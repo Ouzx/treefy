@@ -278,4 +278,13 @@ describe('treefy review', () => {
   test('a name that is no branch, worktree or commit is an error', () => {
     expect(treefy(['review', 'nope'], fx.repo({ 'a.ts': 'a\n' }))).toContain('no branch, worktree or commit named nope')
   })
+
+  test('a word names a branch even where a folder has its name; a path to a worktree starts with . or /', () => {
+    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
+    fx.branch(dir, 'docs', { 'src/job.ts': SEND })
+    expect(treefy(['review', 'docs'], dir)).toStartWith('Review of the branch docs,')
+    fx.git(dir, 'worktree', 'add', '-q', '-b', 'wt/x', `${dir}/wt-x`, 'main')
+    fx.write(`${dir}/wt-x`, { 'src/job.ts': SEND })
+    expect(treefy(['review', './wt-x'], dir)).toStartWith(`Review of the uncommitted changes in ${dir}/wt-x,`)
+  })
 })

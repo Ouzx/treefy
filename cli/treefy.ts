@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 import { blocks, catalog, diff, docDiff, isTree, label, nodes, parse, review, targetOf, textOf, tidy, treeDoc, type Hunk, type Review, type Span } from '../src'
 import { spans } from '../src/spans'
@@ -171,7 +171,8 @@ try {
   else if (command === 'review' && args.filter((a) => !mode(a)).length <= 1) {
     const root = git('rev-parse', '--show-toplevel').trim()
     const word = args.find((a) => !mode(a))
-    const folder = word && existsSync(word) && statSync(word).isDirectory() ? resolve(word) : word
+    // A path to a worktree starts with . or /; any other word is a name
+    const folder = word && /^[./]/.test(word) ? resolve(word) : word
     const r = await review(io, root, await targetOf(io, root, folder))
     if (args.includes('--json')) process.stdout.write(`${JSON.stringify({ ...r, ...(await catalog(io, root)) }, null, 2)}\n`)
     else if (args.includes('--body')) process.stdout.write(body(r))
