@@ -4,7 +4,8 @@
 The review pane: a change's flows beside its code, each side following the other (mod/register.tsx, mod/pane.tsx)
 ├── 1. /treefy-review [branch | worktree | commit] → mod/pane.tsx#open
 │     the change read as `treefy review` reads it (src/review.ts#review), and what else there is to review (src/review.ts#catalog)
-│   └── a word that names nothing → the pane and the command say so
+│   ├── a word that names nothing → the pane and the command say so
+│   └── git's output cut short, or git ended by a signal → the review fails whole, never shown in part → mod/pane.tsx#ioOf
 ├── 2. the pane, drawn from its state → mod/pane.tsx#draw
 │     what it shows and where it stands, kept in `$.state` (mod/state.d.ts)
 │   ├── the variant at the top: pick one to read its review → mod/pane.tsx#choose

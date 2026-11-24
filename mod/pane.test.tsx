@@ -304,17 +304,22 @@ function git(argv: readonly string[]): [number, string] {
 
 /**
  * Hooks beneath the mod that stand for the engine: the shop's git and files, the pane's seat, the prompt box. Drafts put in
- * the prompt and panes opened are kept; git commands holding the word `cut` print more than the session hands back; `swap`
- * puts other words in place of some, in every path and text the repo holds.
+ * the prompt and panes opened are kept; git commands holding the word `cut` print more than the session hands back, and
+ * those holding `kill` end by a signal halfway through, which the session reads as exit 1; `swap` puts other words in
+ * place of some, in every path and text the repo holds.
  */
-function shop(on: On, { drafts = [], opened = [], cut, swap = {} }: { drafts?: string[]; opened?: unknown[]; cut?: string; swap?: Record<string, string> } = {}) {
+function shop(
+  on: On,
+  { drafts = [], opened = [], cut, kill, swap = {} }: { drafts?: string[]; opened?: unknown[]; cut?: string; kill?: string; swap?: Record<string, string> } = {},
+) {
   const pairs = Object.entries(swap)
   const to = (s: string) => pairs.reduce((x, [a, b]) => x.replaceAll(a, b), s)
   const back = (s: string) => pairs.reduce((x, [a, b]) => x.replaceAll(b, a), s)
   on('process.run', (_, e) => {
-    const [exitCode, out] = git(e.argv.slice(1).map(back))
-    const stdout = to(out)
+    const [code, out] = git(e.argv.slice(1).map(back))
     const cutShort = cut !== undefined && e.argv.includes(cut)
+    const killed = kill !== undefined && e.argv.includes(kill)
+    const [exitCode, stdout] = killed ? [1, to(out).slice(0, out.length / 2)] : [code, to(out)]
     return {
       value: { exitCode, stdout: cutShort ? stdout.slice(0, 40) : stdout, stderr: exitCode > 1 ? 'fatal: no such thing' : '', isStdoutTruncated: cutShort, isStderrTruncated: false },
     }
@@ -413,6 +418,20 @@ test('git output cut short fails the review: the pane says why, and shows no par
   expect(await ui.find({ key: 'tree' })).toBeUndefined()
   await ui.unmount()
 })
+
+for (const [what, word] of [
+  ['the diff', '--no-color'],
+  ['a search for tree docs, whose exit 1 is its "no"', '*.md'],
+] as const) {
+  test(`git ended by a signal fails the review, though the session reads that as exit 1: ${what}`, async ($, on) => {
+    shop(on, { kill: word })
+    expect((await run($, 'fix')).text).toBe('treefy: git exited with 1')
+    const ui = await $.ui.mount({ ...seat(NARROW), surface: 'terminal' })
+    expect((await ui.find({ type: 'Text' }))?.text).toBe('treefy: git exited with 1')
+    expect(await ui.find({ key: 'tree' })).toBeUndefined()
+    await ui.unmount()
+  })
+}
 
 test('control characters the repo holds draw as a mark, so the pane draws on every surface', async ($, on) => {
   // An escape or a C1 control in flows' titles and a path, a node's words, a changed line, a branch's name, and a file's name
