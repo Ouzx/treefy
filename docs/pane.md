@@ -35,7 +35,7 @@ Each column draws only the rows its window shows, from a first row of its own ke
 
 ## wide, 120 columns or more
 
-The root tree is the tree doc no other links to. A node whose own text links to a tree doc opens that tree in place under it; it starts open when it leads to a change (src/links.ts#leads). A tree already open higher up the same path stays a plain link, so loops end. `±` marks every line on a path to a change, across links, and the trees the root can't reach follow it.
+The root tree is the catalog's root: `index.md`, else `docs/index.md`, else the top of the biggest attach tree. A node whose own text links to a tree doc opens that tree in place under it; it starts open when it leads to a change (src/links.ts#leads). A tree already open higher up the same path stays a plain link, so loops end. `±` marks every line on a path to a change, across links, and the trees the root can't reach follow it.
 
 ## scroll a side, and the other follows to the matching part
 

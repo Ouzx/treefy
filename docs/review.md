@@ -24,7 +24,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 │   ├── a node change with no code behind it → src/review.ts#unbacked
 │   ├── a stale reference → src/review.ts#stale
 │   ├── a section that names no node → src/review.ts#orphans
-│   ├── a tree doc the root can't reach → src/review.ts#unreachable (the root: src/links.ts#rootOf)
+│   ├── a tree doc the root can't reach → src/review.ts#unreachable (the root: src/links.ts#rootDoc)
 │   └── two worktrees changing one tree doc → src/review.ts#overlaps
 ├── 7. what there is to review here → src/review.ts#catalog
 │   ├── each branch with changes, across the repo and its submodules
