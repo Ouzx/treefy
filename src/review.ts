@@ -249,6 +249,15 @@ function touched(h: Hunk): Record<Diff, number[]> {
   return out
 }
 
+/** The files a version holds: a commit's tree, or the working tree's files ('' as `rev`), deleted ones left out. */
+async function filesAt(io: Io, dir: string, rev: string) {
+  const run = (...args: string[]) => io.git(['-C', dir, ...args])
+  if (rev) return new Set(z(await run('ls-tree', '-r', '-z', '--name-only', rev)))
+  const [all, gone] = await Promise.all([run('ls-files', '-z', '-co', '--exclude-standard'), run('ls-files', '-z', '--deleted')])
+  const deleted = new Set(z(gone))
+  return new Set(z(all).filter((f) => !deleted.has(f)))
+}
+
 /** One repo's part, loaded: its files at either version, the files each version holds, its tree docs read, and its code changes. */
 async function load(io: Io, p: Part) {
   const run = (...args: string[]) => io.git(['-C', p.dir, ...args])
@@ -258,13 +267,7 @@ async function load(io: Io, p: Part) {
     if (!cache.has(key)) cache.set(key, rev ? run('show', key).catch(() => undefined) : io.read(`${p.dir}/${path}`))
     return cache.get(key)!
   }
-  const listed = async (rev: string) => {
-    if (rev) return new Set(z(await run('ls-tree', '-r', '-z', '--name-only', rev)))
-    const [all, gone] = await Promise.all([run('ls-files', '-z', '-co', '--exclude-standard'), run('ls-files', '-z', '--deleted')])
-    const deleted = new Set(z(gone))
-    return new Set(z(all).filter((f) => !deleted.has(f)))
-  }
-  const [after, before, found] = await Promise.all([listed(p.head), p.base === EMPTY ? new Set<string>() : listed(p.base), docPaths(io, p.dir, p.head)])
+  const [after, before, found] = await Promise.all([filesAt(io, p.dir, p.head), p.base === EMPTY ? new Set<string>() : filesAt(io, p.dir, p.base), docPaths(io, p.dir, p.head)])
   const files: Record<Diff, Set<string>> = { '+': after, '-': before }
 
   // The tree docs the change touched, then the rest, unchanged
@@ -461,25 +464,31 @@ const orphans = ({ docs, out }: Loaded): Flag[] =>
   )
 
 /** What another worktree changes: on its branch since its base, and not committed yet. None for one git can't read (a branch with no commits yet). */
-async function changesOf(io: Io, w: { path: string; head: string; branch?: string }) {
+async function changesOf(io: Io, w: { path: string; head: string; branch?: string }, committed = true) {
   try {
     const out = new Set(await uncommitted(io, w.path))
-    if (w.branch && w.head) for (const f of z(await io.git(['-C', w.path, 'diff', '--name-only', '-z', await baseOf(io, w.path, w.head), w.head]))) out.add(f)
+    if (committed && w.branch && w.head) for (const f of z(await io.git(['-C', w.path, 'diff', '--name-only', '-z', await baseOf(io, w.path, w.head), w.head]))) out.add(f)
     return out
   } catch {
     return new Set<string>()
   }
 }
 
-/** Tree docs the change touches that another worktree changes too. A worktree whose head holds the change's own head (its branch, or one stacked on it) is not another. */
+/**
+ * Tree docs the change touches that another worktree changes too. A worktree whose head holds the change's own head (its branch,
+ * or one stacked on it) is not another; for one whose head ours holds, only what it hasn't committed counts.
+ */
 async function overlaps({ io, p, docs, out }: Loaded, mine: string | undefined): Promise<Flag[]> {
   const ours = docs.filter((d) => d.doc.status !== 'unchanged').map((d) => d.doc.path)
   if (!ours.length) return []
-  const holds = async (head: string) => !!p.head && !!head && (await io.git(['-C', p.dir, 'merge-base', p.head, head]).catch(() => '')).trim() === p.head
+  /** The newest commit both heads hold. */
+  const shared = async (head: string) => (p.head && head ? (await io.git(['-C', p.dir, 'merge-base', p.head, head]).catch(() => '')).trim() : '')
   const flags: Flag[] = []
   for (const w of await worktrees(io, p.dir)) {
-    if (w.path === mine || (await holds(w.head))) continue
-    const theirs = await changesOf(io, w)
+    const both = await shared(w.head)
+    if (w.path === mine || (both && both === p.head)) continue
+    // Under ours (our branch is stacked on theirs): their commits are ours, only what they haven't committed is theirs
+    const theirs = await changesOf(io, w, !(both && both === w.head))
     for (const path of ours.filter((x) => theirs.has(x))) {
       const text = `${out(path)}: also changed in the worktree ${w.path}${w.branch ? ` (${w.branch})` : ''}`
       flags.push({ kind: 'overlap', doc: out(path), worktree: w.path, ...(w.branch && { branch: w.branch }), text })
@@ -492,7 +501,7 @@ async function overlaps({ io, p, docs, out }: Loaded, mine: string | undefined):
 type Shelved = { path: string; prefix: string; all: [string, Node][] }
 
 /** The tree docs of one version of the workspace, and each doc's links: the docs its nodes link to, and the ones they attach. */
-function shelve(docs: Shelved[]) {
+function shelve(docs: Shelved[], keep?: string) {
   const paths = docs.map((d) => d.path)
   const out = new Map<string, { links: string[]; attach: Attach[] }>()
   for (const d of docs) {
@@ -507,7 +516,7 @@ function shelve(docs: Shelved[]) {
     }
     out.set(d.path, { links, attach })
   }
-  const root = rootOf(new Map([...out].map(([d, x]) => [d, x.links])))
+  const root = rootOf(new Map([...out].map(([d, x]) => [d, x.links])), keep)
   const reached = reach(root, new Map([...out].map(([d, x]) => [d, x.attach.map((a) => a.doc)])))
   return { paths, shelf: new Map(docs.map((d) => [d.path, d])), graph: out, root, reached }
 }
@@ -578,7 +587,8 @@ export async function review(io: Io, root: string, target: Target): Promise<Revi
     ),
     ...others,
   ]
-  const ws: Workspace = { '+': shelve(side('+')), '-': shelve(side('-')) }
+  const before = shelve(side('-'))
+  const ws: Workspace = { '+': shelve(side('+'), before.root), '-': before }
   const mine = target.kind === 'worktree' ? target.path : undefined
   const out: Review = { target, repos: [], docs: [], files: [], links: [], flags: [] }
   for (const c of loaded) {
@@ -681,6 +691,37 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
     }
   }
   return { ...(ws.root && { root: ws.root }), variants, flows: [...flows.values()].sort((a, b) => (a.path < b.path ? -1 : 1)) }
+}
+
+/** A tree doc, and its nodes that name given files: each node's label and the references that name them. */
+export interface Naming {
+  path: string
+  title: string
+  nodes: { id: string; label: string; refs: string[] }[]
+}
+
+/**
+ * The tree docs the working trees hold, across the repo and its submodules. Given files (paths from the top), only the docs whose
+ * nodes name one, each with those nodes and the references that name them, on a node's line, its notes or its section, as the review reads them.
+ */
+export async function docsNaming(io: Io, root: string, paths: string[]): Promise<Naming[]> {
+  const wanted = new Set(paths)
+  const out: Naming[] = []
+  for (const [dir, prefix] of [[root, ''], ...(await submodules(io, root))] as [string, string][]) {
+    const files = await filesAt(io, dir, '')
+    for (const path of await docPaths(io, dir, '')) {
+      const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? '')
+      if (!doc) continue
+      const { all, refs } = walk({ path, status: 'unchanged', title: doc.title, ...docDiff(doc, doc), attach: [] })
+      const nodes = all.flatMap(([id, n]) => {
+        const hit = (r: Ref) => r.path !== undefined && resolve(files, path, r.path).length === 1 && wanted.has(`${prefix}${resolve(files, path, r.path)[0]}`)
+        const named = [...new Set(refs.get(id)!.filter(hit).map((r) => r.text))]
+        return named.length ? [{ id, label: name(n), refs: named }] : []
+      })
+      if (!paths.length || nodes.length) out.push({ path: `${prefix}${path}`, title: doc.title, nodes })
+    }
+  }
+  return out
 }
 
 /**

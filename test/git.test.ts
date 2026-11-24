@@ -43,6 +43,11 @@ describe('symbolLines: where a symbol is defined, to the end of its block', () =
     expect(symbolLines(ts, 'go')).toBeUndefined()
   })
 
+  test("a method is found before a line that uses its name after a ? or a key's colon", () => {
+    const ts = t('class Config {', '  read(text) {', '    return text', '      ? parse(text)', '      : { data: parse(text), }', '  }', '  parse(text) {', '    return 1', '  }', '}')
+    expect(symbolLines(ts, 'Config.parse')).toEqual([7, 9])
+  })
+
   test('the outermost definition wins: a local of the same name in an earlier function does not hide it', () => {
     expect(symbolLines(t('function trees() {', '  const text = 1', '}', 'function text() {', '  return 2', '}'), 'text')).toEqual([4, 6])
   })

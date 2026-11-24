@@ -74,7 +74,8 @@ function tokens(text: string): Span[] {
       out.push({ kind: 'code', text: code, ...(WHOLE_REF.test(code) ? target(code) : {}) })
     } else if (kind === 'coderef') out.push({ kind: 'coderef', text: value, ...target(value) })
     else if (kind === 'wikilink') {
-      const [to, display] = value.slice(2, -2).split(/\|(.*)/s, 2).map((x) => x.trim())
+      // In a Markdown table the | is written \|
+      const [to, display] = value.slice(2, -2).split(/\\?\|(.*)/s, 2).map((x) => x.trim())
       const [doc, node] = to!.split(/#(.*)/s, 2).map((x) => x.trim())
       out.push({ kind: 'wikilink', text: value, doc: doc!, ...(node && { node }), ...(display && { display }) })
     }

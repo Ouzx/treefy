@@ -4,7 +4,7 @@ export { docDiff, label, treeDoc, type DocDiff, type Section, type SectionChange
 export { patch, type FileChange, type Hunk, type Io, type Status } from './git'
 export { attached, leads, reach, resolveLink, rootOf, wikilinks, type Wikilink } from './links'
 export { isTree, lines, parse, type Diff, type Gap, type Line, type Node, type Note, type Tree } from './parse'
-export { catalog, idOf, review, targetOf, type Attach, type Catalog, type DocChange, type Flag, type Flow, type Link, type Repo, type Review, type Target, type Variant } from './review'
+export { catalog, docsNaming, idOf, review, targetOf, type Attach, type Naming, type Catalog, type DocChange, type Flag, type Flow, type Link, type Repo, type Review, type Target, type Variant } from './review'
 export { textOf, type Place, type Span } from './spans'
 export { symbolLines } from './symbols'
 export { tidy } from './tidy'

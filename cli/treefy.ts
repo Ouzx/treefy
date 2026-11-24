@@ -2,8 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
-import { blocks, catalog, diff, docDiff, isTree, label, nodes, parse, review, targetOf, textOf, tidy, treeDoc, type Hunk, type Review, type Span } from '../src'
-import { spans } from '../src/spans'
+import { blocks, catalog, diff, docsNaming, isTree, label, nodes, parse, review, targetOf, tidy, type Hunk, type Review } from '../src'
 import { io } from './io'
 
 const [command, ...args] = process.argv.slice(2)
@@ -77,38 +76,11 @@ function into(body: string, tree: string) {
   writeFileSync(body, out)
 }
 
-/**
- * The tree docs here, each with its title; given files, only the docs whose nodes name one, each with those nodes and the
- * references that name them, on a node's line, its notes or its section, read as the review reads them.
- */
+/** The tree docs here, each with its title; given files, only the docs whose nodes name one, each with those nodes and the references that name them. */
 async function docs(paths: string[]) {
   const top = git('rev-parse', '--show-toplevel').trim()
-  const z = (out: string) => out.split('\0').filter(Boolean)
-  const files = new Set(z(await io.git(['-C', top, 'ls-files', '-z', '-co', '--exclude-standard'])))
-  const wanted = new Set(paths.map((p) => relative(top, resolve(p))))
-  // A reference's file, as the review reads it: its path from the repo's top, else from the doc's folder, else the one file whose path ends with it
-  const normal = (p: string) => p.split('/').reduce<string[]>((out, part) => (part === '..' ? out.slice(0, -1) : part === '.' || !part ? out : [...out, part]), []).join('/')
-  const fileOf = (doc: string, ref: string) => {
-    const near = [normal(ref), normal(`${doc.slice(0, doc.lastIndexOf('/') + 1)}${ref}`)].find((p) => files.has(p))
-    const ends = near ? [] : [...files].filter((f) => f.endsWith(`/${normal(ref)}`))
-    return near ?? (ends.length === 1 ? ends[0] : undefined)
-  }
-  const refs = (list: Span[]): { text: string; path: string }[] =>
-    list.flatMap((s) => ('spans' in s ? refs(s.spans) : (s.kind === 'code' || s.kind === 'coderef') && s.path ? [{ text: s.text, path: s.path }] : []))
-  const out: string[] = []
-  for (const path of z(await io.git(['-C', top, 'grep', '-l', '-I', '-z', '--untracked', '-e', '├──', '-e', '└──', '--', '*.md']))) {
-    const doc = treeDoc((await io.read(`${top}/${path}`)) ?? '')
-    if (!doc) continue
-    const { tree, sections } = docDiff(doc, doc) // pairs each section with its node
-    const hits = nodes(parse(tree)).flatMap(([id, n]) => {
-      const prose = sections.filter((s) => s.node === id).flatMap((s) => blocks(s.lines.map((l) => l.slice(1)).join('\n')))
-      const lines = [n.spans, ...n.notes.map((x) => x.spans), ...prose.flatMap((b) => (b.code === undefined ? b.source.split('\n').map((l) => spans(l)) : []))]
-      const named = [...new Set(lines.flatMap(refs).filter((r) => wanted.has(fileOf(path, r.path) ?? '')).map((r) => r.text))]
-      return named.length ? [`- ${label(n) || textOf(n.spans)} (${named.join(', ')})`] : []
-    })
-    if (!paths.length || hits.length) out.push(`${path}: ${doc.title}`, ...hits)
-  }
-  return out.length ? `${out.join('\n')}\n` : ''
+  const found = await docsNaming(io, top, paths.map((p) => relative(top, resolve(p))))
+  return found.flatMap((d) => [`${d.path}: ${d.title}`, ...d.nodes.map((n) => `- ${n.label} (${n.refs.join(', ')})`)]).map((l) => `${l}\n`).join('')
 }
 
 /** Lines in a `diff` block, fenced with more backticks than any fence inside them, which could close it otherwise. */

@@ -25,10 +25,14 @@ export function resolveLink(docs: readonly string[], link: string, base = ''): s
   return ends.length === 1 ? ends[0] : undefined
 }
 
-/** The root tree doc: the one no other doc links to, an `index.md` nearest the top first, then the shallowest, then by path. */
-export function rootOf(links: ReadonlyMap<string, readonly string[]>): string | undefined {
+/**
+ * The root tree doc: the one no other doc links to; `keep` (the root before a change) while no other doc links to it, else
+ * an `index.md` nearest the top, then the shallowest, then by path.
+ */
+export function rootOf(links: ReadonlyMap<string, readonly string[]>, keep?: string): string | undefined {
   const linked = new Set([...links].flatMap(([from, to]) => to.filter((x) => x !== from)))
   const free = [...links.keys()].filter((d) => !linked.has(d))
+  if (keep && free.includes(keep)) return keep
   const rank = (d: string) => `${/(^|\/)index\.md$/.test(d) ? 0 : 1}${String(d.split('/').length).padStart(4, '0')}${d}`
   return (free.length ? free : [...links.keys()]).sort((a, b) => (rank(a) < rank(b) ? -1 : 1))[0]
 }

@@ -56,8 +56,9 @@ describe("a node's label, which its section's heading gives", () => {
 })
 
 describe('wikilinks: [[doc]] or [[doc#node label]] links another tree doc', () => {
-  test('| gives a link its display text', () => {
+  test('| gives a link its display text; in a table, \\| does', () => {
     expect(spans('[[docs/review#by symbol|symbols]]')).toEqual([{ kind: 'wikilink', text: '[[docs/review#by symbol|symbols]]', doc: 'docs/review', node: 'by symbol', display: 'symbols' }])
+    expect(spans('[[docs/retry\\|the retry rules]]')).toEqual([{ kind: 'wikilink', text: '[[docs/retry\\|the retry rules]]', doc: 'docs/retry', display: 'the retry rules' }])
   })
 
   test('a wikilink is its own span, and nothing marks inside it', () => {

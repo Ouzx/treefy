@@ -6,13 +6,13 @@ const KEYWORD = String.raw`(?:function\*?|def|fn|fun|func|class|interface|type|e
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const indent = (line: string) => line.length - line.trimStart().length
 
-/** The line from `from` to `to` that defines `name`, outermost first: after a keyword, else as a member, field or assignment at the start of a line, else as a heading. */
+/** The line from `from` to `to` that defines `name`, outermost first: after a keyword, else as a member, field or assignment at the start of a line, else after its type, else as a heading. */
 function find(lines: string[], name: string, from: number, to: number): number | undefined {
   const n = escape(name)
   const keyword = new RegExp(String.raw`^\s*${MOD}${KEYWORD}\s+(?:\([^)]*\)\s*)?\*?${n}(?![\w$])`)
   // After its type, in C-like languages: `public int send(`; a line that starts with a statement word is a call
   const typed = new RegExp(
-    String.raw`^\s*${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo)\b)(?:[\w$<>[\],.?*&:]+\s+)+\*?${n}\s*\(`,
+    String.raw`^\s*${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo)\b)(?:[\w$](?:[\w$<>[\],.?*&]|::)*\s+)+\*?${n}\s*\(`,
   )
   const member = new RegExp(String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*[(<=:]`)
   const call = /^\s*[\w$.]+\s*\(.*\)\s*;?\s*$/
@@ -23,7 +23,7 @@ function find(lines: string[], name: string, from: number, to: number): number |
     for (let i = from; i < to; i++) if (test(lines[i]!) && (best === undefined || indent(lines[i]!) < indent(lines[best]!))) best = i
     return best
   }
-  return at((l) => keyword.test(l)) ?? at((l) => typed.test(l)) ?? at((l) => member.test(l) && !call.test(l)) ?? at((l) => heading.test(l))
+  return at((l) => keyword.test(l)) ?? at((l) => member.test(l) && !call.test(l)) ?? at((l) => typed.test(l)) ?? at((l) => heading.test(l))
 }
 
 /** The last line of the block a definition opens: lines indented deeper, and at its own indent closers or a lone `{`. */

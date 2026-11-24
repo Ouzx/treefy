@@ -106,9 +106,9 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 | Root's words | Words between the tree and the first section belong to the root: a section with the heading `''`. |
 | Label | A node's words before its leader dots, an arrow or a cross-link, without its step number, markers or asides, spaces collapsed (`label`): `1. send it ... up to 5 → done` is `send it`. A heading names the first node, top to bottom, with its label. |
 | Node id | The root's index, then each child's index, joined by dots: `0.1.2` (`nodes`). |
-| Wikilink | `[[path]]` names a tree doc by its path from the repo or workspace root, `.md` left out, as Obsidian writes it; else the one doc whose path ends with it (`resolveLink`). `[[path#label]]` names a node in it; `\|` gives the words to show. |
+| Wikilink | `[[path]]` names a tree doc by its path from the repo or workspace root, `.md` left out, as Obsidian writes it; else the one doc whose path ends with it (`resolveLink`). `[[path#label]]` names a node in it; `\|` gives the words to show (`\\|` in a Markdown table). |
 | Attaching | A node whose own text, its line or its notes, holds a wikilink attaches that tree, or the one node after `#`: viewers open it in place under the node (`attached`). A link in a cross-link, after `←`, stays a plain link and attaches nothing. A tree already open higher up the same path shows as a plain link, so loops end. |
-| Root | The tree doc no other tree links to, so the whole app is navigated from it: an `index.md` nearest the top first, then the shallowest, then by path (`rootOf`). It reaches every doc its nodes attach, at any depth (`reach`). A doc that changed lights up every doc whose nodes lead to it, across links (`leads`), as `changed` does inside one tree. |
+| Root | The tree doc no other tree links to, so the whole app is navigated from it: the root before a change while no other doc links to it, else an `index.md` nearest the top, then the shallowest, then by path (`rootOf`). It reaches every doc its nodes attach, at any depth (`reach`). A doc that changed lights up every doc whose nodes lead to it, across links (`leads`), as `changed` does inside one tree. |
 
 `docDiff(before, after)` compares two versions of a tree doc (either can be missing: a doc added or deleted). Its `tree` is the diff tree `diff` writes; its `sections` pair by heading, as the fewest marked (a longest common subsequence), each with its lines led by ` `, `+` or `-`, a `change` (`+` added, `-` removed, `~` changed, none when the same), and the `node` it belongs to in the diff tree: a section of the version after finds it among the lines not removed, a removed section among the lines not added.
 
@@ -138,6 +138,8 @@ Catalog ... root?, variants, flows
 ├── Variant ... id, target, label, repos, docs: a branch with changes (across the repo and its submodules), or a worktree with uncommitted changes
 └── Flow ...... path, title, tree, attach, variants (ids): every tree doc in the working trees, and the ones only a variant has
 ```
+
+`docsNaming(io, root, paths)` lists the tree docs the working trees hold, across the repo and its submodules, and given files (paths from the top) only the docs whose nodes name one, with those nodes and references, read as the review reads them; `treefy docs` prints it.
 
 `status` is `added`, `deleted`, `modified` or `renamed` (`from` holds the old path), and for a doc also `unchanged`. `patch` reads `git diff` output; a hunk's lines are counted from its header, so a line that reads like a header is content.
 
