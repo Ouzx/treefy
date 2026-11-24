@@ -266,6 +266,22 @@ test('search highlights matches, opens their parents and fades the rest; Enter j
   }
 })
 
+test('where a Client takes the keys, text typed in a burst or without / goes into the search too', async ($) => {
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    const status = async () => (await ui.find({ type: 'Text', text: /match|of \d/, in: 't0' }))?.text
+    await ui.key({ key: '/sta', in: 't0' })
+    await ui.key({ key: 'le', in: 't0' })
+    expect(await status()).toBe('3 matches · Enter: next')
+    await ui.press({ key: 't0/clear' })
+    await ui.key({ key: 'S', shift: true, in: 't0' })
+    await ui.key({ key: 'TALE', in: 't0' })
+    await ui.key({ key: 'return', in: 't0' })
+    expect(await status()).toBe('1 of 3 · Enter: next')
+    await ui.unmount()
+  }
+})
+
 test('a line opened by a search closes by hand while the search holds', async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })

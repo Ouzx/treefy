@@ -195,16 +195,23 @@ function layout(roots: Item[], open: (it: Item) => boolean, shown: (it: Item) =>
   return out
 }
 
+/** The keys a surface names; any other key is text, several characters at once when pasted or typed fast. */
+const NAMED = new Set(['up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown', 'return', 'tab', 'backspace', 'delete', 'escape'])
+
 /**
- * What a key does to the view, where a Client passes keys: ↑ ↓ Home End move, ← → fold, Enter opens or closes;
- * `/` starts a search that the keys type into, Enter jumps to the next match, Esc clears it.
+ * What a key does to the view, where a Client passes keys: ↑ ↓ Home End move, ← → fold, Enter opens or closes.
+ * Text goes into the search as into a field with the cursor at its end (`/` only starts it); there Enter jumps
+ * to the next match, Backspace deletes, and an arrow goes back to moving. Esc clears it.
  */
 export function keys(src: string, s: View, key: ClientKeyEvent): View {
   const m = model(src, s)
+  if (!NAMED.has(key.key) && !key.ctrl && !key.meta) {
+    const text = s.typing ? key.key : key.key.replace(/^\//, '')
+    return text ? search({ ...s, typing: true }, s.q + text) : { ...s, typing: true }
+  }
   if (s.typing) {
     if (key.key === 'return') return m.next(s)
     if (key.key === 'backspace') return s.q ? search(s, s.q.slice(0, -1)) : { ...s, typing: false }
-    if ([...key.key].length === 1 && !key.ctrl && !key.meta) return search(s, s.q + key.key)
     s = { ...s, typing: false }
   }
   const list = m.lines.flatMap((l) => (l.note || l.gap ? [] : [l.it]))
@@ -212,8 +219,6 @@ export function keys(src: string, s: View, key: ClientKeyEvent): View {
   const it = list[cur]
   const go = (i: number) => ({ ...s, sel: list[Math.max(0, Math.min(list.length - 1, i))]?.id })
   switch (key.key) {
-    case '/':
-      return { ...s, typing: true }
     case 'escape':
       return clear(s)
     case 'down':
