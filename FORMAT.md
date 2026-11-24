@@ -22,10 +22,10 @@ Upload job outcome
 | Blank, or only `│` | A gap before the next node. A gap followed by a note, a new tree or the end is dropped. |
 | Starts at the left edge | A new tree; the line is its root. Branches before any root line hang on a bare root with no text. |
 | `Legend:` at the left edge, then a marker | Names the markers: `Legend: ① shipped · ② in review`. Each marker outside parentheses starts an entry; trailing `·` `;` `,` `\|` are separators; a marker named twice keeps both names. `Legend:` followed by anything else is an ordinary root. |
-| Tabs, no-break spaces, fence lines | Tabs read as 4 spaces and no-break spaces as spaces; ```` ``` ```` lines, after at most 3 spaces as in CommonMark, are skipped; trailing spaces don't count. |
+| Tabs, no-break spaces, fence lines | Tabs read as 4 spaces and no-break spaces as spaces; fence lines are skipped; trailing spaces don't count. |
 | `+`, `-` or a space before each line, inside a `diff` fence | An added, removed or unchanged line; the rest parses as usual, within its own version (see Diff trees). |
 
-A block holds a tree when one of its lines has a branch after only `│` and spaces, past any diff mark (`isTree`). Fences keep whatever tag they have: `text`, `diff` or another.
+Fences are read as CommonMark reads them (`blocks`): a fence opens on 3 or more backticks or tildes after at most 3 spaces (after backticks, the rest of the line holds none), closes on the same character at least as many times after at most 3 spaces, and its lines lose the fence's indent; CRLF reads as LF. A fenced block holds a tree when one of its lines has a branch after only `│` and spaces, past any diff mark (`isTree`), whatever its tag: `text`, `diff` or another. A block with a fence inside it (a Markdown example) is code, and so is a `diff` fence with a line that has no mark (git diff output, with its headers and `@@` lines).
 
 ## Inline marks
 

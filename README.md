@@ -79,5 +79,5 @@ cd vscode && bun install && bun test
 ## Limits
 
 - In the terminal, a tree folds by click only in fullscreen; elsewhere it shows as its colored text view. Keys reach a tree after a click on its rails or toolbar, and Esc stays with the prompt: the search box's × clears a search.
-- In the mod, code references open the file in the terminal only; on the other surfaces they show as underlined text. The VS Code extension's preview opens them. The mod's Copy doesn't reach the clipboard in the desktop app yet.
+- In the mod, code references are links only in the terminal in fullscreen; elsewhere they show as underlined text. The VS Code extension's preview opens them. The mod's Copy doesn't reach the clipboard in the desktop app yet.
 - A renamed file shows in a PR's changed files as a delete and an add.
