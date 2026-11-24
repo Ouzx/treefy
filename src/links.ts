@@ -27,16 +27,16 @@ export function resolveLink(docs: readonly string[], link: string, base = ''): s
 
 /**
  * The root tree doc, given each doc's links and the ones that attach: `keep` (the root before a change) while no other doc attaches
- * it; else the one no other doc links to, or when each is linked (a cross-link back to the root), the one no other doc attaches;
- * an `index.md` nearest the top first, then the shallowest, then by path.
+ * it; else one no other doc links to, where a link back up to a doc that attaches the linker (a cross-link back to the root) doesn't
+ * count; an `index.md` nearest the top first, then the shallowest, then by path. Every doc when each is linked.
  */
 export function rootOf(links: ReadonlyMap<string, readonly string[]>, attach: ReadonlyMap<string, readonly string[]> = links, keep?: string): string | undefined {
-  const into = (g: ReadonlyMap<string, readonly string[]>) => new Set([...g].flatMap(([from, to]) => to.filter((x) => x !== from)))
-  const attached = into(attach)
+  const attached = new Set([...attach].flatMap(([from, to]) => to.filter((x) => x !== from)))
   if (keep && links.has(keep) && !attached.has(keep)) return keep
-  const linked = into(links)
-  const unlinked = [...links.keys()].filter((d) => !linked.has(d))
-  const free = unlinked.length ? unlinked : [...links.keys()].filter((d) => !attached.has(d))
+  const reaches = new Map<string, Set<string>>()
+  const up = (from: string, to: string) => (reaches.get(to) ?? reaches.set(to, reach(to, attach)).get(to)!).has(from)
+  const linked = new Set([...attached, ...[...links].flatMap(([from, to]) => to.filter((x) => x !== from && !up(from, x)))])
+  const free = [...links.keys()].filter((d) => !linked.has(d))
   const rank = (d: string) => `${/(^|\/)index\.md$/.test(d) ? 0 : 1}${String(d.split('/').length).padStart(4, '0')}${d}`
   return (free.length ? free : [...links.keys()]).sort((a, b) => (rank(a) < rank(b) ? -1 : 1))[0]
 }

@@ -225,9 +225,18 @@ describe('flags: what a machine can tell before anyone reads', () => {
     expect((await catalog(io, dir)).root).toBe('docs/overview.md')
   })
 
+  test('a cross-link back up the tree to the root leaves it the root, beside a doc nothing links to', async () => {
+    const index = t('# Docs', '```text', 'Docs', '└── uploads → [[docs/job]]', '```', '')
+    const job = (word: string) => doc(NODES[0]!, `├── 2. ${word} it → src/job.ts#send`, '└── back to the start ← see [[docs/index]]')
+    dir = repo({ 'src/job.ts': JOB, 'docs/index.md': index, 'docs/job.md': job('send'), 'docs/notes.md': t('# Notes', '```text', 'Notes', '└── a note', '```', '') })
+    branch(dir, 'wt/x', { 'docs/job.md': job('ship'), 'src/job.ts': SEND })
+    expect(flags(await wt('wt/x'), 'unreachable')).toEqual([])
+    expect((await catalog(io, dir)).root).toBe('docs/index.md')
+  })
+
   test('a doc only cross-linked (after ←) is linked: it never takes the root, whatever its name', async () => {
     const overview = t('# Overview', '```text', 'Overview', '└── retries → [[docs/retry]]', '```', '')
-    const retry = t('# Retry', '```text', 'Retry', '└── again ← terms in [[docs/glossary]]', '```', '')
+    const retry = t('# Retry', '```text', 'Retry', '├── again ← terms in [[docs/glossary]]', '└── back ← see [[docs/overview]]', '```', '')
     dir = repo({ 'docs/overview.md': overview, 'docs/retry.md': retry, 'docs/glossary.md': t('# Glossary', '```text', 'Glossary', '└── slot', '```', '') })
     branch(dir, 'wt/retry', { 'docs/retry.md': retry.replace('again', 'once more') })
     expect(flags(await wt('wt/retry'), 'unreachable')).toEqual([])

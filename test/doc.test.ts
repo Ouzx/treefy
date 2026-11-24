@@ -141,6 +141,11 @@ describe('attaching: a node opens the tree docs its own text links to, so the ap
     expect(rootOf(links)).toBe('index.md')
     expect(rootOf(new Map([['docs/b.md', []], ['docs/a.md', []]]))).toBe('docs/a.md')
     expect(rootOf(new Map([['docs/a.md', ['docs/b.md']], ['docs/b.md', ['docs/a.md']]]))).toBe('docs/a.md')
+    // A link back up to a doc that attaches the linker doesn't count; a link across does
+    const any = new Map([['index.md', ['docs/a.md']], ['docs/a.md', ['index.md', 'docs/g.md']], ['docs/g.md', []], ['docs/z.md', []]])
+    const attach = new Map([['index.md', ['docs/a.md']], ['docs/a.md', []], ['docs/g.md', []], ['docs/z.md', []]])
+    expect(rootOf(any, attach)).toBe('index.md')
+    expect(rootOf(new Map([...any].filter(([d]) => d !== 'index.md').map(([d, to]) => [d, to.filter((x) => x !== 'index.md')])), new Map([['docs/a.md', []], ['docs/g.md', []], ['docs/z.md', []]]))).toBe('docs/a.md')
     expect([...reach('index.md', links)]).toEqual(['index.md', 'docs/a.md', 'docs/b.md'])
   })
 
