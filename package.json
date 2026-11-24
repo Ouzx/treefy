@@ -1,0 +1,10 @@
+{
+  "name": "treefy",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "bun test",
+    "check": "tsc --noEmit"
+  }
+}
