@@ -21,6 +21,15 @@
     ],
     "markdown.previewStyles": [
       "./preview.css"
+    ],
+    "grammars": [
+      {
+        "scopeName": "markdown.treefy.injection",
+        "path": "./syntaxes/treefy.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown"
+        ]
+      }
     ]
   },
   "scripts": {
@@ -31,6 +40,8 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
-    "happy-dom": "^21.0.4"
+    "happy-dom": "^21.0.4",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.3.2"
   }
 }
