@@ -1,0 +1,36 @@
+# Reading a tree
+
+```text
+Reading a tree: plain text with box characters becomes nodes with typed marks, every word kept
+├── 1. each line, classified → src/parse.ts#lines
+│   ├── node ........ `├──` or `└──` after only `│` and spaces
+│   ├── note ........ no branch, indented: more of the node above
+│   ├── gap ......... blank, or only `│`
+│   ├── legend ...... `Legend:` and a marker at the left edge
+│   ├── root ........ any other line at the left edge
+│   └── diff mark ... in a diff fence, `+`, `-` or a space before each line
+├── 2. the marks on each line → src/spans.ts#spans
+│   ├── a line reads `[step] [label ...] condition → outcome ← cross-link`
+│   └── code, code references, asides, quotes, alternatives, markers, refs and wikilinks
+├── 3. lines into nodes → src/parse.ts#parse
+│   ├── a node's parent: the nearest open node whose branch sits further left
+│   └── in a diff tree, each line finds its parent in its own version
+├── 4. the canonical form → src/tidy.ts#tidy
+│   └── 4-column rails, notes at the rail plus 5, leader dots lined up
+├── 5. two versions as one diff tree → src/diff.ts#diff
+│   └── lines compared by kind, depth and words; the fewest marked → src/diff.ts#merge
+└── 6. tree docs → src/doc.ts#treeDoc
+    ├── a title, the tree, then a section for each node that needs more words
+    ├── a section names its node by the node's label → src/doc.ts#label
+    └── two versions → the tree diff and each section's change → src/doc.ts#docDiff
+```
+
+FORMAT.md is the spec; every rule there has a test in `test/`.
+
+## the canonical form
+
+Parsing a tidied tree gives the same tree back, leader dots aside. Tidy takes plain trees: Diff writes diff trees already in this form.
+
+## tree docs
+
+A section's heading is its node's label: the node's words before its leader dots, an arrow or a cross-link, without its step number, markers or asides. Words between the tree and the first section belong to the root.

@@ -1,0 +1,98 @@
+import { blocks } from './fences'
+import { diff, merge } from './diff'
+import { isTree, parse, type Diff, type Node } from './parse'
+import { textOf, type Span } from './spans'
+import { nodes } from './view'
+
+/** A Markdown file whose first block after its title is a tree; a section under it for each node that needs more words. */
+export interface TreeDoc {
+  /** The title's words, without the `#`. */
+  title: string
+  /** The tree's fenced block, fence lines included. */
+  tree: string
+  sections: Section[]
+}
+
+/** The words under a `## ` heading, up to the next one; the heading names a node by its label. Words between the tree and the first heading have the heading '' and belong to the root. */
+export interface Section {
+  heading: string
+  body: string
+}
+
+/** A section in a doc diff: its node's id in the diff tree, whether it was added, removed or changed, and its lines, each led by ' ', '+' or '-'. */
+export interface SectionChange {
+  heading: string
+  node?: string
+  change?: Diff | '~'
+  lines: string[]
+}
+
+/** A tree doc's change: its tree as a diff tree, and its sections. */
+export interface DocDiff {
+  tree: string
+  sections: SectionChange[]
+}
+
+const TITLE = /^ {0,3}#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/
+const HEADING = /^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/
+
+/** The lines of a text, without the blank lines at either end. */
+const trim = (lines: string[]) => lines.join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd()
+
+/** A Markdown text as a tree doc, or undefined when its first block after its title is not a tree. */
+export function treeDoc(md: string): TreeDoc | undefined {
+  const [head, tree, ...rest] = blocks(md)
+  const lines = head?.code === undefined ? (head?.source.split('\n').filter((l) => l.trim()) ?? []) : []
+  const title = lines.length === 1 ? TITLE.exec(lines[0]!) : null
+  if (!title || tree?.code === undefined || !isTree(tree.code)) return undefined
+  const sections: Section[] = []
+  let heading = ''
+  let body: string[] = []
+  const close = () => {
+    if (heading || trim(body)) sections.push({ heading, body: trim(body) })
+  }
+  for (const block of rest) {
+    if (block.code !== undefined) {
+      body.push(block.source)
+      continue
+    }
+    for (const line of block.source.split('\n')) {
+      const h = HEADING.exec(line)
+      if (!h) body.push(line)
+      else {
+        close()
+        heading = h[1]!
+        body = []
+      }
+    }
+  }
+  close()
+  return { title: title[1]!, tree: tree.code, sections }
+}
+
+/** A node's name, which its section's heading gives: its words before its leader dots, an arrow or a cross-link, without its step number, markers or asides. */
+export function label(n: Node): string {
+  const cut = n.spans.findIndex((s) => s.kind === 'leader' || s.kind === 'arrow' || s.kind === 'xref')
+  const words = (list: Span[]): string =>
+    list.map((s) => (s.kind === 'aside' || s.kind === 'step' || s.kind === 'marker' ? '' : 'spans' in s ? words(s.spans) : textOf([s]))).join('')
+  return words(cut < 0 ? n.spans : n.spans.slice(0, cut)).replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * Two versions of a tree doc (undefined where there is none): the tree as Diff draws it, and each section,
+ * paired by heading, added, removed, changed or the same, with its node in the diff tree: a section of the
+ * version after finds its node among the lines not removed, a removed section among the lines not added.
+ */
+export function docDiff(before: TreeDoc | undefined, after: TreeDoc | undefined): DocDiff {
+  const tree = diff(parse(before?.tree ?? ''), parse(after?.tree ?? ''))
+  const all = nodes(parse(tree))
+  const find = (heading: string, skip: Diff) =>
+    all.find(([id, n]) => n.diff !== skip && (heading ? label(n) === heading.replace(/\s+/g, ' ') : !id.includes('.')))?.[0]
+  const sections = merge(before?.sections ?? [], after?.sections ?? [], (x, y) => x.heading === y.heading).map((s): SectionChange => {
+    const lines = merge(s.a?.body.split('\n') ?? [], s.b?.body.split('\n') ?? [], (x, y) => x === y).map((l) => `${l.op}${l.b ?? l.a}`)
+    const node = find(s.op === '-' ? s.a.heading : s.b.heading, s.op === '-' ? '+' : '-')
+    const change = s.op !== ' ' ? s.op : lines.some((l) => l[0] !== ' ') ? '~' : undefined
+    return { heading: (s.b ?? s.a).heading, ...(node && { node }), ...(change && { change }), lines }
+  })
+  return { tree, sections }
+}

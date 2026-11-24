@@ -80,6 +80,36 @@ Parsing a tidied tree gives the same tree back, leader dots aside. Tidy takes pl
 
 Reading a diff tree, an unchanged or added line finds its parent among the lines that are not removed, and a removed line among the lines that are not added; a gap goes with the next node of its own version. So dropping the removed lines leaves exactly the tree after the change.
 
+## Tree docs
+
+A tree doc is a Markdown file whose first block after its title is a tree (`treeDoc`): it holds a flow, and the words each node needs.
+
+````markdown
+# Uploads
+
+```text
+Upload job: send each batch before its window closes
+├── 1. pick the batch → src/upload.ts#nextBatch
+└── 2. send it → src/upload.ts#send ← see [[retry rules]]
+```
+
+## send it
+
+Up to 5 uploads at once; a failure retries by the rules in the other doc.
+````
+
+| Part | Rule |
+| --- | --- |
+| Title | The first line that isn't blank: `# ` and the title. Anything else before the tree, and it is not a tree doc. |
+| Tree | The fenced block right after the title, holding a tree. It still reads as one on GitHub. |
+| Section | Each `## ` heading after the tree opens a section, up to the next one; deeper headings and fenced blocks stay in it. Its heading names a node by the node's label. |
+| Root's words | Words between the tree and the first section belong to the root: a section with the heading `''`. |
+| Label | A node's words before its leader dots, an arrow or a cross-link, without its step number, markers or asides, spaces collapsed (`label`): `1. send it ... up to 5 → done` is `send it`. A heading names the first node, top to bottom, with its label. |
+| Node id | The root's index, then each child's index, joined by dots: `0.1.2` (`nodes`). |
+| Wikilink | `[[name]]` names the tree doc whose path, without `.md`, is `name` or ends in `/name`; `[[name#label]]` a node in it. |
+
+`docDiff(before, after)` compares two versions of a tree doc (either can be missing: a doc added or deleted). Its `tree` is the diff tree `diff` writes; its `sections` pair by heading, as the fewest marked (a longest common subsequence), each with its lines led by ` `, `+` or `-`, a `change` (`+` added, `-` removed, `~` changed, none when the same), and the `node` it belongs to in the diff tree: a section of the version after finds it among the lines not removed, a removed section among the lines not added.
+
 ## Model
 
 ```text
@@ -89,6 +119,11 @@ Tree ... legend (marker → name), roots
     └── Gap .... diff?
 
 Line ... kind, diff?, rails, spans: one source line, for text views
+
+TreeDoc ... title, tree, sections
+└── Section ... heading, body
+DocDiff ... tree (a diff fence), sections
+└── SectionChange ... heading, node?, change?, lines
 ```
 
 `diff` is `+` or `-` on a line of a diff tree, and absent on an unchanged line or a plain tree.

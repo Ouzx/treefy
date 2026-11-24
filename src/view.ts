@@ -1,4 +1,4 @@
-import type { Node } from './parse'
+import type { Node, Tree } from './parse'
 import type { Span } from './spans'
 
 /** What every viewer computes the same way: counts, markers, search and changes. */
@@ -26,3 +26,9 @@ export const matches = (n: Node, query: string) => !query || own(n).some((list) 
 /** In a diff tree: whether a line inside the node, below its own line, was added or removed. */
 export const changed = (n: Node): boolean =>
   n.notes.some((x) => x.diff) || n.children.some((c) => !!c.diff || !!c.gap?.diff || changed(c))
+
+/** Every node of a tree, top to bottom, with its id: the root's index, then each child's index, joined by dots. */
+export const nodes = (tree: Tree): [string, Node][] => {
+  const walk = (n: Node, id: string): [string, Node][] => [[id, n], ...n.children.flatMap((c, i) => walk(c, `${id}.${i}`))]
+  return tree.roots.flatMap((r, i) => walk(r, `${i}`))
+}
