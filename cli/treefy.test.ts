@@ -162,6 +162,25 @@ test('treefy diff reads CRLF docs, and trees in fences indented under a list ite
   expect(treefy(['diff', `${dir}/after.md`, `${dir}/after.md`])).toBe('')
 })
 
+test('treefy docs lists the tree docs here; given files, the ones whose nodes name them, with those nodes', () => {
+  const dir = fx.repo({
+    'src/job.ts': 'export function send(batch: string[]) {\n  return batch.length\n}\n',
+    'src/retry.ts': 'export const again = 3\n',
+    'docs/job.md': t(
+      '# Uploads', '',
+      '```text', 'Upload job (src/job.ts)', '├── pick the batch', '│     the oldest first, by src/job.ts:2', '└── send it → job.ts#send', '```', '',
+      '## send it', '', 'A failure retries by `../src/retry.ts#again`.', '',
+    ),
+    'docs/notes.md': t('# Notes', '', 'Words come first, so this is no tree doc.', '', '```text', 'Upload job', '└── send it → src/job.ts#send', '```', ''),
+    'docs/restore.md': t('# Restores', '', '```text', 'Restore check', '└── a stale volume → back up now', '```', ''),
+  })
+  expect(treefy(['docs'], dir)).toBe(t('docs/job.md: Uploads', 'docs/restore.md: Restores', ''))
+  expect(treefy(['docs', 'src/job.ts'], dir)).toBe(t('docs/job.md: Uploads', '- Upload job (src/job.ts)', '- pick the batch (src/job.ts:2)', '- send it (job.ts#send)', ''))
+  // Paths from the folder it runs in; a reference names a file from the repo's top, the doc's folder, or as the one file whose path ends with it
+  expect(treefy(['docs', 'retry.ts'], `${dir}/src`)).toBe(t('docs/job.md: Uploads', '- send it (../src/retry.ts#again)', ''))
+  expect(treefy(['docs', 'src/other.ts'], dir)).toBe('')
+})
+
 describe('treefy review', () => {
   const job = 'export function send(batch: string[]) {\n  return batch.length\n}\n'
   const doc = (tail = '') => `# Uploads\n\n\`\`\`text\nUpload job (src/job.ts)\n└── send it → src/job.ts#send\n\`\`\`\n${tail}`
