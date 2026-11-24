@@ -58,6 +58,7 @@
 /* the tree: rails drawn as borders, so they fade back */
 .tf-tree { --pad: 2px; --lh: 22px; --elbow: calc(var(--pad) + var(--lh) / 2); padding: 8px 10px; line-height: var(--lh); outline: none; }
 .tf-node { position: relative; --gap: 0px; }
+.tf-tree > .tf-node + .tf-node { margin-top: 10px; }
 .tf-gap { padding-top: 8px; --gap: 8px; }
 .tf-kids { position: relative; padding-left: 22px; }
 .tf-kids > .tf-node::before { content: ""; position: absolute; left: -13px; top: 0; bottom: 0; border-left: 1px solid var(--tf-rail); }
@@ -133,10 +134,10 @@
 }
 .tf-count.tf-changed { background: var(--vscode-gitDecoration-modifiedResourceForeground); color: var(--vscode-editor-background); }
 
-/* the text view: the source as written, no folding */
-.tf-text {
+/* the text view: the source as written, no folding (.tf first, to win over the preview's own pre styles) */
+.tf .tf-text {
   display: none; margin: 0; padding: 10px 12px; border: 0; border-radius: 0; background: none;
-  font: 12.5px/1.6 var(--tf-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 12.5px/1.4 var(--tf-mono); white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .tf-raw .tf-text { display: block; }
 .tf-raw :is(.tf-tree, .tf-path, .tf-find, .tf-levels, .tf-chips) { display: none; }
