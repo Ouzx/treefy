@@ -1,11 +1,14 @@
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { diff, isTree, parse, tidy } from '../src'
 
 const [command, ...args] = process.argv.slice(2)
+const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: Infinity })
 
 /** The trees a file holds, tidied: each fenced block that holds one, or the whole file when it has no fence. */
 const trees = (path: string) => {
-  const text = readFileSync(path, 'utf8')
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : git('show', path) // a path, or <rev>:<path>
+
   return (text.match(/^ *```[^\n]*\n[\s\S]*?^ *```[^\n]*$/gm) ?? [text]).filter(isTree).map((block) => tidy(parse(block)))
 }
 
