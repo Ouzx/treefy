@@ -59,6 +59,23 @@ bun cli/treefy.ts check body.md
 
 `diff` prints a `diff` block for each tree that changed between two versions: plain tree files, the tree blocks of Markdown docs, or `<rev>:<path>` from Git (`/dev/null` for a doc that is new or deleted). `files` prints the files changed since the branch left `<base>` as a tree with the lines each adds and removes, each file linked to its first hunk on the PR's diff page; given a body file as a third argument, it writes the tree under the body's `## Changed files` heading.
 
+## Review a change in the pane
+
+In a session with the mod, `/treefy-review` opens a pane beside the chat: a change beside the flows that explain it. It takes a branch, a worktree or a commit, as `treefy review` does; with no word, the current branch when it has commits of its own, else the uncommitted changes here.
+
+| Part | What it does |
+| --- | --- |
+| Top | The variant under review: pick another branch or worktree to read its review. **Ask about this** puts a draft about the selected node or hunk in the prompt. |
+| Flows | In a pane 120 columns wide or more, the root tree in a column of its own: a node that links to a tree doc opens that tree in place, open where it leads to a change, and `±` marks the paths to changed trees; a press shows that flow. Narrower, a picker above the tree, each flow by its path from the root. |
+| Tree | The flow as a diff tree. A press on a node opens its section and brings the hunks it explains to the top of the code. |
+| Code | Each changed file's hunks, named by the nodes that explain them. A press on a hunk brings its nodes to the top of the tree. |
+
+Scrolling one side moves the other to the matching part, as VS Code's Markdown preview follows its source; the scroll keys move the side scrolled last.
+
+- `claude plugin test` covers the pane on every surface; it hasn't been tried in a live terminal or the desktop app yet. In the terminal, clicks and the wheel reach it only in the fullscreen layout.
+- The mod reads at most 4 MiB of each git command's output: a review that needs more (a diff that large) fails and says so, rather than showing part of the change.
+- A wide character (CJK, an emoji) counts as one column, so a line that holds one can run past its column's edge, where it is cut.
+
 ## Install the VS Code extension
 
 ```bash
