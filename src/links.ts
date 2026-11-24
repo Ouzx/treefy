@@ -26,19 +26,25 @@ export function resolveLink(docs: readonly string[], link: string, base = ''): s
 }
 
 /**
- * The root tree doc, given each doc's links and the ones that attach: `keep` (the root before a change) while no other doc attaches
- * it; else one no other doc links to, where a link back up to a doc that attaches the linker (a cross-link back to the root) doesn't
- * count; an `index.md` nearest the top first, then the shallowest, then by path. Every doc when each is linked.
+ * The root tree doc: the top of the docs' tree, given each doc's links and the ones that attach. `keep` (the root before a change)
+ * while no other doc attaches it; else, among the docs no other doc attaches (every doc when each is attached): an `index.md`, the
+ * nearest the top first; then the one whose attaching links reach the most docs, so a doc beside the tree or a new one never
+ * takes it; then one no other doc links to; then the shallowest, then by path.
  */
 export function rootOf(links: ReadonlyMap<string, readonly string[]>, attach: ReadonlyMap<string, readonly string[]> = links, keep?: string): string | undefined {
-  const attached = new Set([...attach].flatMap(([from, to]) => to.filter((x) => x !== from)))
+  const into = (g: ReadonlyMap<string, readonly string[]>) => new Set([...g].flatMap(([from, to]) => to.filter((x) => x !== from)))
+  const attached = into(attach)
   if (keep && links.has(keep) && !attached.has(keep)) return keep
-  const reaches = new Map<string, Set<string>>()
-  const up = (from: string, to: string) => (reaches.get(to) ?? reaches.set(to, reach(to, attach)).get(to)!).has(from)
-  const linked = new Set([...attached, ...[...links].flatMap(([from, to]) => to.filter((x) => x !== from && !up(from, x)))])
-  const free = [...links.keys()].filter((d) => !linked.has(d))
-  const rank = (d: string) => `${/(^|\/)index\.md$/.test(d) ? 0 : 1}${String(d.split('/').length).padStart(4, '0')}${d}`
-  return (free.length ? free : [...links.keys()]).sort((a, b) => (rank(a) < rank(b) ? -1 : 1))[0]
+  const linked = into(links)
+  const tops = [...links.keys()].filter((d) => !attached.has(d))
+  const rank = (d: string) => {
+    const depth = d.split('/').length
+    const index = /(^|\/)index\.md$/.test(d)
+    return [index ? 0 : 1, index ? depth : 0, -reach(d, attach).size, linked.has(d) ? 1 : 0, depth] as const
+  }
+  const ranked = (tops.length ? tops : [...links.keys()]).map((d) => [rank(d), d] as const)
+  ranked.sort(([a, x], [b, y]) => a.map((v, i) => v - b[i]!).find((v) => v !== 0) ?? (x < y ? -1 : 1))
+  return ranked[0]?.[1]
 }
 
 /** The docs a root reaches through the trees its nodes attach, root first; a doc already reached isn't walked again, so loops end. */

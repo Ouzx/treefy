@@ -234,6 +234,23 @@ describe('flags: what a machine can tell before anyone reads', () => {
     expect((await catalog(io, dir)).root).toBe('docs/index.md')
   })
 
+  test('with no index.md, the root is the top of the biggest tree: not a doc beside it, a doc cross-linked, or one that attaches part of it', async () => {
+    const tree = (...kids: string[]) => t('# Overview', '```text', 'Overview', ...kids, '```', '')
+    const leaf = (title: string, ...kids: string[]) => t(`# ${title}`, '```text', title, ...kids, '```', '')
+    dir = repo({
+      'src/job.ts': JOB,
+      'docs/overview.md': tree('├── jobs → [[docs/job]]', '└── auth → [[docs/auth]]'),
+      'docs/job.md': doc(...NODES.map((n) => n.replace('└──', '├──')), '├── terms ← see [[docs/glossary]]', '└── back to the start ← see [[docs/overview]]'),
+      'docs/auth.md': leaf('Auth', '└── sign in'),
+      'docs/glossary.md': leaf('Glossary', '└── back ← see [[docs/overview]]'),
+      'docs/notes.md': leaf('Notes', '└── a note'),
+      'docs/api.md': leaf('API', '└── calls → [[docs/job]]'),
+    })
+    branch(dir, 'wt/x', { 'src/job.ts': SEND })
+    expect((await catalog(io, dir)).root).toBe('docs/overview.md')
+    expect(flags(await wt('wt/x'), 'unreachable')).toEqual([])
+  })
+
   test('a doc only cross-linked (after ←) is linked: it never takes the root, whatever its name', async () => {
     const overview = t('# Overview', '```text', 'Overview', '└── retries → [[docs/retry]]', '```', '')
     const retry = t('# Retry', '```text', 'Retry', '├── again ← terms in [[docs/glossary]]', '└── back ← see [[docs/overview]]', '```', '')
