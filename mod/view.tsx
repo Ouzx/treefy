@@ -12,13 +12,13 @@ type Els = Pick<ClientElements, 'Box' | 'Text' | 'Button' | 'Link' | 'Input'>
 export type Act = (fn: (s: View) => View) => void
 
 /** A node with its id (its path of child indexes) and depth. */
-type Item = { id: string; node: Node; depth: number; kids: Item[] }
+export type Item = { id: string; node: Node; depth: number; kids: Item[] }
 /** One drawn line: a node (its leader padded to `pad`), a note of it, or a gap before it, after its rails; `diff` if added or removed. */
 type Line = { rails: string; it: Item; pad: number; note?: Span[]; gap?: true; diff?: Diff }
 
-type Look = Pick<TextProps, 'color' | 'backgroundColor' | 'dimColor' | 'italic' | 'weight' | 'mono' | 'underline' | 'strikethrough'>
+export type Look = Pick<TextProps, 'color' | 'backgroundColor' | 'dimColor' | 'italic' | 'weight' | 'mono' | 'underline' | 'strikethrough'>
 /** A stretch of a line in one look; a code reference carries where it opens. */
-type Run = { text: string; look: Look; href?: string }
+export type Run = { text: string; look: Look; href?: string }
 
 /** How each mark looks, in theme keys so it follows the host's theme. */
 const LOOK: { [K in Span['kind']]?: Look } = {
@@ -40,11 +40,11 @@ const BADGES = ['ide', 'merged', 'planMode', 'warning', 'claude', 'permission']
 /** A search match. */
 const FOUND: Look = { backgroundColor: 'warning', color: 'inverseText' }
 /** In a diff tree, an added line and a removed one. */
-const CHANGE: Record<Diff, Look> = { '+': { color: 'success' }, '-': { color: 'error', strikethrough: true } }
+export const CHANGE: Record<Diff, Look> = { '+': { color: 'success' }, '-': { color: 'error', strikethrough: true } }
 
 const DEPTHS = [['1', 1], ['2', 2], ['3', 3], ['All', 99]] as const
 
-const item = (node: Node, id: string, depth: number): Item => ({
+export const item = (node: Node, id: string, depth: number): Item => ({
   id,
   node,
   depth,
@@ -110,7 +110,7 @@ const written = (spans: Span[]): Span[] =>
   spans.map((s) => ('spans' in s ? { ...s, spans: written(s.spans) } : s.kind === 'code' ? { kind: 'code', text: `\`${s.text}\`` } : s))
 
 /** A line's spans as runs of one look each; code references link to their file when `cwd` is known. */
-const runs = (spans: Span[], cwd?: string, look: Look = {}): Run[] =>
+export const runs = (spans: Span[], cwd?: string, look: Look = {}): Run[] =>
   spans.flatMap((s): Run[] => {
     const badge = s.kind === 'marker' && { color: BADGES[(s.text.codePointAt(0)! - 0x2460) % BADGES.length], weight: 'bold' as const }
     const l = { ...look, ...LOOK[s.kind], ...badge }
@@ -125,7 +125,7 @@ const reach = (spans: Span[]) => {
   return i < 0 ? 0 : width(spans.slice(0, i))
 }
 /** A line's spans with its leader dots padded so its siblings' descriptions line up, as Tidy pads them. */
-const lead = (spans: Span[], pad: number) =>
+export const lead = (spans: Span[], pad: number) =>
   spans.map((s): Span => (s.kind === 'leader' ? { kind: 'leader', text: ` ${'.'.repeat(Math.max(3, pad - reach(spans) + 3))} ` } : s))
 
 /** Runs with every stretch that matches the search, in any case, in the match's look; links stay whole. */
@@ -168,7 +168,7 @@ const short = (spans: Span[]) => {
 }
 
 /** The lines a tree shows, the shown ones with their closed lines folded, drawn as Tidy draws them. */
-function layout(roots: Item[], open: (it: Item) => boolean, shown: (it: Item) => boolean): Line[] {
+export function layout(roots: Item[], open: (it: Item) => boolean, shown: (it: Item) => boolean): Line[] {
   const out: Line[] = []
   const notes = (it: Item, rail: string) => {
     for (const n of it.node.notes) out.push({ rails: `${rail}     `, it, pad: 0, note: n.spans, diff: n.diff })
