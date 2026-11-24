@@ -136,6 +136,13 @@ const C3: Record<string, string> = {
   ),
 }
 
+
+/** c4, on c0: ten constants on top of the upload code, and send logs no more (its hunk only removes a line). */
+const C4: Record<string, string> = {
+  ...C0,
+  'src/upload.ts': C0['src/upload.ts']!.replace("import { log } from './log'\n", "import { log } from './log'\n" + Array.from({ length: 10 }, (_, i) => `const LIMIT_${i} = ${i}`).join('\n') + '\n').replace('  log(NAME, batch.length)\n', ''),
+}
+
 /** What `git diff` prints between the commits. */
 const PATCH: Record<string, string> = {
   'c0 c1': t(
@@ -251,9 +258,29 @@ const PATCH: Record<string, string> = {
     ...C3['src/queue.ts']!.split('\n').slice(0, -1).map((l) => `+${l}`),
     '',
   ),
+  'c0 c4': t(
+    'diff --git a/src/upload.ts b/src/upload.ts',
+    '--- a/src/upload.ts',
+    '+++ b/src/upload.ts',
+    '@@ -1,4 +1,14 @@',
+    " import { log } from './log'",
+    ...Array.from({ length: 10 }, (_, i) => `+const LIMIT_${i} = ${i}`),
+    ' ',
+    ' /** The next batch to send. */',
+    ' export function nextBatch(queue: string[][]) {',
+    '@@ -17,7 +27,6 @@ export async function send(batch: string[]) {',
+    '   for (let i = 0; i < batch.length; i += max) {',
+    '     await Promise.all(batch.slice(i, i + max).map(put))',
+    '   }',
+    '-  log(NAME, batch.length)',
+    ' }',
+    ' ',
+    ' async function put(file: string) {',
+    '',
+  ),
 }
 
-const FILES: Record<string, Record<string, string>> = { c0: C0, c1: C1, c2: C2, c3: C3 }
+const FILES: Record<string, Record<string, string>> = { c0: C0, c1: C1, c2: C2, c3: C3, c4: C4 }
 const BRANCHES: Record<string, string> = { fix: 'c1', main: 'c0', topic: 'c2' }
 const ROOT = '/shop'
 
@@ -716,5 +743,16 @@ test('a pane that fails to draw says why, and stays open', async ($, on) => {
   on('state.get', { plugin: 'treefy', key: 'review' }, () => ({ value: { value: { shape: 'review-1', value: { review: { docs: 1 } } }, version: 1 } }))
   const ui = await $.ui.mount({ ...seat(NARROW), surface: 'terminal' })
   expect((await ui.find({ type: 'Text' }))?.text).toMatch(/^treefy: the review pane failed to draw: /)
+  await ui.unmount()
+})
+
+test('a node whose hunk only removes lines: the draft names its code where the file after the change has it', async ($, on) => {
+  const drafts: string[] = []
+  shop(on, { drafts })
+  expect((await run($, 'commit:c4')).text).toBe('Reviewing the commit c4: 1 flow, 1 file, 1 flag.')
+  const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: 'terminal' })
+  await ui.press({ key: 'n:0.1' })
+  await ui.press({ key: 'ask' })
+  expect(drafts.at(-1)).toContain('src/upload.ts:27-32')
   await ui.unmount()
 })

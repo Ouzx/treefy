@@ -368,7 +368,11 @@ function model(d: PaneData, v: PaneView, columns: number) {
   /** Where one side goes when the other's top row is at `at`: the match of the nearest item at or above it that has one, else below. */
   const follow = <T,>(items: T[], at: number, match: (x: T) => number | undefined) => {
     const i = Math.max(0, at)
-    return [...items.slice(0, i + 1).reverse(), ...items.slice(i + 1)].map(match).find((n) => n !== undefined)
+    for (const x of [...items.slice(0, i + 1).reverse(), ...items.slice(i + 1)]) {
+      const n = match(x)
+      if (n !== undefined) return n
+    }
+    return undefined
   }
   const order = [...rowOf.keys()]
   const hunks = [...anchor.keys()].map((k) => [k.slice(0, k.lastIndexOf(':')), +k.slice(k.lastIndexOf(':') + 1)] as const)
@@ -437,7 +441,8 @@ function draft(r: Review, v: PaneView, m: Model) {
   const sel = v.sel
   if (sel && 'node' in sel && m.doc) {
     // A node's code: its symbol's lines, else the hunks it explains
-    const code = [...new Set(m.links.filter((l) => l.node === sel.node).map((l) => (l.lines ? span(l.file, l.lines.first, l.lines.last) : at(l.file, l.hunk))))]
+    // A symbol's lines name its code only where they count in the file after the change; else the hunk's place does
+    const code = [...new Set(m.links.filter((l) => l.node === sel.node).map((l) => (l.lines?.side === '+' ? span(l.file, l.lines.first, l.lines.last) : at(l.file, l.hunk))))]
     return `${head} "${m.name(sel.node)}" in ${m.doc.path}${code.length ? `, and its code at ${code.join(', ')}` : ''}: `
   }
   if (sel && 'file' in sel) {

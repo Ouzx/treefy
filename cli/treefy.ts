@@ -94,8 +94,8 @@ const header = (h: Hunk) => `@@ -${h.old}${h.oldLines === 1 ? '' : `,${h.oldLine
 
 const WORD = { '+': 'added', '-': 'removed', '~': 'changed' } as const
 
-/** Text a PR body shows outside code: an @ written as its entity, so a title or a label in a doc mentions no one on GitHub. */
-const quiet = (text: string) => text.replace(/@/g, '&#64;')
+/** Text a PR body shows outside code: an @ split from its name by a comment, so a title or a label in a doc mentions no one on GitHub (it decodes &#64; first). Code spans stay as written. */
+const quiet = (text: string) => text.replace(/(`[^`]*`)|@/g, (_, code?: string) => code ?? '@<!-- -->')
 
 /** Each tree doc a review shows, under a heading of `level`: its tree diff, then each section that changed. `q` writes the words outside code. */
 const flows = (r: Review, level: string, q = (x: string) => x) =>
@@ -155,7 +155,7 @@ try {
   } else if (command === 'check' && args.length === 1) {
     const root = git('rev-parse', '--show-toplevel').trim()
     const open = unanswered(await review(io, root, await targetOf(io, root)), readFileSync(args[0]!, 'utf8'))
-    if (open.length) throw new Error(`${args[0]} leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open.map((f) => `- ${f.text}`).join('\n')}`)
+    if (open.length) throw new Error(`${args[0]} leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open.map((f) => `- ${quiet(f.text)}`).join('\n')}`)
   } else {
     console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy docs [<path>...]\n       treefy review [<branch> | <worktree> | <commit>] [--json | --body]\n       treefy check <body.md>')
     process.exit(2)

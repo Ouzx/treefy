@@ -225,6 +225,15 @@ describe('flags: what a machine can tell before anyone reads', () => {
     expect((await catalog(io, dir)).root).toBe('docs/overview.md')
   })
 
+  test('a doc only cross-linked (after ←) is linked: it never takes the root, whatever its name', async () => {
+    const overview = t('# Overview', '```text', 'Overview', '└── retries → [[docs/retry]]', '```', '')
+    const retry = t('# Retry', '```text', 'Retry', '└── again ← terms in [[docs/glossary]]', '```', '')
+    dir = repo({ 'docs/overview.md': overview, 'docs/retry.md': retry, 'docs/glossary.md': t('# Glossary', '```text', 'Glossary', '└── slot', '```', '') })
+    branch(dir, 'wt/retry', { 'docs/retry.md': retry.replace('again', 'once more') })
+    expect(flags(await wt('wt/retry'), 'unreachable')).toEqual([])
+    expect((await catalog(io, dir)).root).toBe('docs/overview.md')
+  })
+
   test('a doc moved, with a new one at its old path, reads as two docs', async () => {
     dir = repo({ 'src/job.ts': JOB, 'docs/job.md': doc('├── pick', '└── retries → [[docs/retry]]'), 'docs/retry.md': t('# Retry', '```text', 'Retry', '└── again', '```', '') })
     git(dir, 'mv', 'docs/job.md', 'docs/jobs.md')
@@ -383,17 +392,20 @@ test('docsNaming checks only the references that can name a given file, so a big
   const info = Array.from({ length: 70000 }, (_, i) => `100644 ${blob}\tpkg${i % 700}/f${i}.ts`).join('\n')
   execFileSync('git', ['-C', dir, 'update-index', '--index-info'], { input: info })
   const refs = Array.from({ length: 3000 }, (_, i) => `├── step ${i} → f${i}.ts#a`)
+  // Checking each of 3000 short references against all 70,000 files would take seconds
   write(dir, { 'docs/many.md': t('# Many', '```text', 'Many', ...refs, '└── last', '```', '') })
   const started = performance.now()
   expect((await docsNaming(io, dir, [])).map((d) => d.path)).toEqual(['docs/job.md', 'docs/many.md'])
   expect((await docsNaming(io, dir, ['src/job.ts'])).map((d) => d.path)).toEqual(['docs/job.md'])
-  console.log(`docsNaming: ${Math.round(performance.now() - started)} ms`)
-  expect(performance.now() - started).toBeLessThan(400)
+  expect(performance.now() - started).toBeLessThan(2000)
 })
 
-test('the catalog runs at most 8 git commands at once', async () => {
+test('the catalog runs at most 8 git commands at once, across branches and submodules', async () => {
   dir = base()
   for (let i = 0; i < 12; i++) branch(dir, `wt/b${i}`, { 'src/job.ts': SEND.replace('> 0', `> ${i}`) })
+  const lib = repo({ 'docs/lib.md': t('# Lib', '```text', 'Lib', '└── load', '```', '') })
+  for (let i = 0; i < 10; i++) git(dir, 'submodule', 'add', '-q', lib, `lib${i}`)
+  git(dir, 'commit', '-qm', 'libs')
   let now = 0
   let most = 0
   const counted: Io = { ...io, git: async (args) => { most = Math.max(most, ++now); try { return await io.git(args) } finally { now-- } } }

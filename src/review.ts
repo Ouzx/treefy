@@ -1,7 +1,7 @@
 import { docDiff, label, treeDoc, type DocDiff, type TreeDoc } from './doc'
 import { blocks } from './fences'
 import { patch, type FileChange, type Hunk, type Io, type Status } from './git'
-import { attached, reach, resolveLink, rootOf } from './links'
+import { attached, reach, resolveLink, rootOf, wikilinks } from './links'
 import { parse, type Diff, type Node } from './parse'
 import { spans, textOf, type Span } from './spans'
 import { symbolLines } from './symbols'
@@ -514,15 +514,13 @@ const attachOf = (d: Shelved, paths: string[]): Attach[] =>
     }),
   )
 
-/**
- * The tree docs of one version of the workspace: what each doc's nodes attach, the root (by attaching links: a link after ←
- * attaches nothing, so a cross-link back to the root doesn't unseat it; `keep` stays while no doc attaches it), and what it reaches.
- */
+/** The tree docs of one version of the workspace: what each doc's nodes attach, the root (`rootOf`: `keep` stays while no doc attaches it), and what it reaches. */
 function shelve(docs: Shelved[], keep?: string) {
   const paths = docs.map((d) => d.path)
   const graph = new Map(docs.map((d) => [d.path, { attach: attachOf(d, paths) }]))
   const edges = new Map([...graph].map(([d, x]) => [d, x.attach.map((a) => a.doc)]))
-  const root = rootOf(edges, keep && paths.includes(keep) ? keep : undefined)
+  const links = new Map(docs.map((d) => [d.path, d.all.flatMap(([, n]) => wikilinks(n).flatMap((s) => resolveLink(paths, s.doc, d.prefix) ?? []))]))
+  const root = rootOf(links, edges, keep)
   return { paths, shelf: new Map(docs.map((d) => [d.path, d])), graph, root, reached: reach(root, edges) }
 }
 type Workspace = Record<Diff, ReturnType<typeof shelve>>
@@ -685,7 +683,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
   // Every flow the working trees hold, then the ones only a variant has; the root and the attaching links as the working trees hold them,
   // the root kept from the committed docs, so a doc not committed yet doesn't take it
   const here = (await working(io, repos)).map((w) => ({ shelved: { path: `${w.prefix}${w.path}`, prefix: w.prefix, all: nodes(parse(w.doc.tree)) }, doc: w.doc }))
-  const committed = new Set((await Promise.all(repos.map(async ([dir, prefix]) => (await docPaths(io, dir, 'HEAD').catch(() => [])).map((p) => `${prefix}${p}`)))).flat())
+  const committed = new Set((await each(repos, 8, async ([dir, prefix]) => (await docPaths(io, dir, 'HEAD').catch(() => [])).map((p) => `${prefix}${p}`))).flat())
   const keep = shelve(here.filter((h) => committed.has(h.shelved.path)).map((h) => h.shelved)).root
   const ws = shelve(here.map((h) => h.shelved), keep)
   const flows = new Map<string, Flow>(here.map(({ shelved: { path }, doc }) => [path, { path, title: doc.title, tree: doc.tree, attach: ws.graph.get(path)!.attach, variants: [] }]))

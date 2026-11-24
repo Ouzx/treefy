@@ -64,4 +64,4 @@ A doc the change left alone is checked only where it names a file or a tree doc 
 
 ## a tree doc the root can't reach
 
-The root is the tree doc no other attaches (a cross-link back to it doesn't count), the root before the change while that holds, else an `index.md` nearest the top; it reaches every doc its nodes attach, at any depth. Flagged: a doc the change touched that the root can't reach after it, and one the root reached before the change and can't after.
+The root is the tree doc no other links to (when each is linked, as by a cross-link back to the root, the one no other attaches), the root before the change while no other doc attaches it, else an `index.md` nearest the top; it reaches every doc its nodes attach, at any depth. Flagged: a doc the change touched that the root can't reach after it, and one the root reached before the change and can't after.

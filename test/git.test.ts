@@ -43,6 +43,14 @@ describe('symbolLines: where a symbol is defined, to the end of its block', () =
     expect(symbolLines(ts, 'go')).toBeUndefined()
   })
 
+  test('a definition after its type beats a call that starts a line; generics, pointers and references before the name', () => {
+    const java = t('class Mailer {', '  void run() {', '    send(message,', '      recipients);', '  }', '', '  public int send(String m, List<String> r) {', '    return 1;', '  }', '}')
+    expect(symbolLines(java, 'Mailer.send')).toEqual([7, 9])
+    expect(symbolLines(t('class Lists {', '  public static <T> T first(List<T> list) {', '    return list.get(0);', '  }', '}'), 'Lists.first')).toEqual([2, 4])
+    expect(symbolLines(t('static char * name(int x) {', '  return 0;', '}'), 'name')).toEqual([1, 3])
+    expect(symbolLines(t('int & get(Box &b) {', '  return b.v;', '}'), 'get')).toEqual([1, 3])
+  })
+
   test("a method is found before a line that uses its name after a ? or a key's colon", () => {
     const ts = t('class Config {', '  read(text) {', '    return text', '      ? parse(text)', '      : { data: parse(text), }', '  }', '  parse(text) {', '    return 1', '  }', '}')
     expect(symbolLines(ts, 'Config.parse')).toEqual([7, 9])

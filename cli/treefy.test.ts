@@ -277,16 +277,19 @@ describe('treefy review', () => {
     expect(out.flows.map(({ tree: _, ...f }: { tree: string }) => f)).toEqual([{ path: 'docs/job.md', title: 'Uploads', attach: [], variants: [] }])
   })
 
-  test("a PR body mentions no one: an @ in a doc's title or a flag is written &#64;, and check reads it so", () => {
+  test("a PR body mentions no one: an @ outside code is written @<!-- -->, and check asks for the line as the body holds it", () => {
     const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
-    fx.branch(dir, 'wt/at', { 'docs/job.md': doc().replace('# Uploads', '# Uploads for @alice').replace('└── send it', '└── send it, @bob') })
+    fx.branch(dir, 'wt/at', { 'docs/job.md': doc().replace('# Uploads', '# Uploads for @alice, with `@backoff`').replace('└── send it', '└── send it, @bob') })
     const body = treefy(['review', '--body', 'wt/at'], dir)
-    expect(body).toContain('### docs/job.md: Uploads for &#64;alice (modified)')
-    expect(body).toContain('- docs/job.md › send it, &#64;bob: changed, with no code change behind it')
-    expect(body.split('\n').filter((l) => !/^[ +-]/.test(l) && l.includes('@'))).toEqual([])
+    const flag = '- docs/job.md › send it, @<!-- -->bob: changed, with no code change behind it'
+    expect(body).toContain('### docs/job.md: Uploads for @<!-- -->alice, with `@backoff` (modified)')
+    expect(body).toContain(flag)
+    expect(body.split('\n').filter((l) => !/^[ +-]/.test(l) && /@(?!<!-- -->)/.test(l.replace(/`[^`]*`/g, '')))).toEqual([])
     const file = `${fx.scratch()}/body.md`
-    writeFileSync(file, body.replace('with no code change behind it', 'with no code change behind it → only words'))
+    writeFileSync(file, body)
     fx.git(dir, 'checkout', '-q', 'wt/at')
+    expect(treefy(['check', file], dir)).toContain(`\n${flag}`)
+    writeFileSync(file, body.replace(flag, `${flag} → only words`))
     expect(treefy(['check', file], dir)).toBe('')
   })
 
