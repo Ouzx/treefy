@@ -33,7 +33,11 @@ export interface DocChange extends DocDiff {
   attach: Attach[]
 }
 
-/** A hunk (its index in its file's hunks; -1 for a file with none) and a node that explains it (its id in the doc's diff tree), by the reference that ties them. */
+/**
+ * A hunk (its index in its file's hunks; -1 for a file with none) and a node that explains it (its id in the doc's diff tree), by the
+ * reference that ties them. A link by symbol says where the symbol is: its first and last line, in the file after the change ('+')
+ * or before it ('-'), so a view can go to that part of a long hunk.
+ */
 export interface Link {
   file: string
   hunk: number
@@ -41,6 +45,7 @@ export interface Link {
   node: string
   ref: string
   by: 'symbol' | 'path'
+  lines?: { side: Diff; first: number; last: number }
 }
 
 /** What a machine can tell before anyone reads; `text` says it in a line. */
@@ -322,7 +327,7 @@ async function linksOf({ p, at, files, docs, code, out }: Loaded): Promise<Link[
               if (!r.symbol || !lines) byPath.push(link)
               else {
                 const span = await range(side, paths[side]!, r.symbol)
-                if (span && lines[side].some((l) => l >= span[0] && l <= span[1])) bySymbol.push({ ...link, by: 'symbol' })
+                if (span && lines[side].some((l) => l >= span[0] && l <= span[1])) bySymbol.push({ ...link, by: 'symbol', lines: { side, first: span[0], last: span[1] } })
               }
             }
           }

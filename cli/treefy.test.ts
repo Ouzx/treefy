@@ -272,7 +272,7 @@ describe('treefy review', () => {
     fx.write(dir, { 'src/job.ts': SEND })
     const out = JSON.parse(treefy(['review', '--json'], dir))
     expect(out.target).toEqual({ kind: 'worktree', path: dir })
-    expect(out.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#send', by: 'symbol' }])
+    expect(out.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#send', by: 'symbol', lines: { side: '+', first: 1, last: 3 } }])
     expect(out.root).toBe('docs/job.md')
     expect(out.flows.map(({ tree: _, ...f }: { tree: string }) => f)).toEqual([{ path: 'docs/job.md', title: 'Uploads', attach: [], variants: [] }])
   })

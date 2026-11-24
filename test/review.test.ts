@@ -30,7 +30,7 @@ describe('links: each hunk to the nodes that explain it', () => {
     dir = base()
     branch(dir, 'wt/send', { 'src/job.ts': SEND })
     const r = await wt('wt/send')
-    expect(r.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.1', ref: 'src/job.ts#send', by: 'symbol' }])
+    expect(r.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.1', ref: 'src/job.ts#send', by: 'symbol', lines: { side: '+', first: 5, last: 8 } }])
     expect(r.docs.map((d) => [d.path, d.status, d.title])).toEqual([['docs/job.md', 'unchanged', 'Uploads']])
     expect(r.flags).toEqual([])
   })
@@ -40,7 +40,7 @@ describe('links: each hunk to the nodes that explain it', () => {
     branch(dir, 'wt/drop', { 'src/job.ts': JOB.slice(JOB.indexOf('export function send')), 'docs/job.md': doc('└── 2. send it → src/job.ts#send') })
     const r = await wt('wt/drop')
     expect(r.docs[0]!.tree).toBe(t('```diff', ' Upload job (src/job.ts)', '-├── 1. pick the batch → src/job.ts#pick', ' └── 2. send it → src/job.ts#send', '```', ''))
-    expect(r.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#pick', by: 'symbol' }])
+    expect(r.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#pick', by: 'symbol', lines: { side: '-', first: 1, last: 3 } }])
     expect(r.flags).toEqual([])
   })
 

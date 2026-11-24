@@ -131,7 +131,8 @@ Review ... target, repos, docs, files, links, flags
 │   └── Attach ... node (its id in the tree), doc, at? (the label after #): a node that opens another tree in place, as of its own version
 ├── FileChange ... path, from?, status, binary?, hunks: every other changed file
 │   └── Hunk ... old, oldLines, new, newLines, context, lines (each led by ` `, `+`, `-`, or `\` for no newline at the end)
-├── Link ......... file, hunk (-1 for a file with no hunks), doc, node (its id in the doc's tree), ref, by ("symbol" or "path")
+├── Link ......... file, hunk (-1 for a file with no hunks), doc, node (its id in the doc's tree), ref, by ("symbol" or "path"), lines?
+│                    (by symbol: the symbol's first and last line, in the file after the change, side "+", or before it, "-")
 └── Flag ......... kind, text (the flag in a line), and what it is about
 
 Catalog ... root?, variants, flows
