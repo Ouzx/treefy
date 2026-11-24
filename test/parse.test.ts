@@ -1,6 +1,22 @@
 import { describe, expect, test } from 'bun:test'
-import { parse } from '../src'
+import { lines, parse, textOf } from '../src'
 import { shapes, t } from './shape'
+
+test('lines: each source line with its kind, mark, rails and spans, for text views', () => {
+  const src = t('```diff', ' Legend: ① a', ' Root', ' │', '-├── 1. old ... x', '+├──  new', ' │     note', '', '```')
+  expect(lines(src).map((l) => [l.kind, l.diff ?? '', l.rails, textOf(l.spans)])).toEqual([
+    ['fence', '', '', '```diff'],
+    ['legend', '', '', 'Legend: ① a'],
+    ['root', '', '', 'Root'],
+    ['gap', '', '│', ''],
+    ['node', '-', '├── ', '1. old ... x'],
+    ['node', '+', '├──  ', 'new'],
+    ['note', '', '│     ', 'note'],
+    ['gap', '', '', ''],
+    ['fence', '', '', '```'],
+  ])
+  expect(lines(src)[4]!.spans.map((s) => s.kind)).toEqual(['step', 'text', 'label', 'leader', 'text'])
+})
 
 describe('a branch after only │ and spaces is a node', () => {
   test('its parent is the nearest open node whose branch sits further left', () => {
