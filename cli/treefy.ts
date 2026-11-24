@@ -1,10 +1,22 @@
 import { readFileSync } from 'node:fs'
-import { diff, parse } from '../src'
+import { diff, isTree, parse, tidy } from '../src'
 
 const [command, ...args] = process.argv.slice(2)
-const read = (path: string) => parse(readFileSync(path, 'utf8'))
 
-if (command === 'diff' && args.length === 2) process.stdout.write(diff(read(args[0]!), read(args[1]!)))
+/** The trees a file holds, tidied: each fenced block that holds one, or the whole file when it has no fence. */
+const trees = (path: string) => {
+  const text = readFileSync(path, 'utf8')
+  return (text.match(/^ *```[^\n]*\n[\s\S]*?^ *```[^\n]*$/gm) ?? [text]).filter(isTree).map((block) => tidy(parse(block)))
+}
+
+/** A diff block for each tree that changed: trees both versions hold are left out, the rest pair up in order. */
+function compare(before: string[], after: string[]) {
+  const left = before.filter((tree) => !after.includes(tree))
+  const right = after.filter((tree) => !before.includes(tree))
+  return Array.from({ length: Math.max(left.length, right.length) }, (_, i) => diff(parse(left[i] ?? ''), parse(right[i] ?? ''))).join('\n')
+}
+
+if (command === 'diff' && args.length === 2) process.stdout.write(compare(trees(args[0]!), trees(args[1]!)))
 else {
   console.error('usage: treefy diff <before> <after>')
   process.exit(2)
