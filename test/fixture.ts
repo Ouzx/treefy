@@ -1,4 +1,3 @@
-import { afterAll } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,9 +7,10 @@ import { dirname, join } from 'node:path'
 export type Files = Record<string, string | null>
 
 const made: string[] = []
-afterAll(() => {
-  for (const dir of made) rmSync(dir, { recursive: true, force: true })
-})
+/** Removes every folder the tests made; test/clean.ts runs it once, after all test files (this module loads once for all of them). */
+export const clean = () => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+}
 
 /** A new empty folder, removed after the tests. */
 export const scratch = () => {

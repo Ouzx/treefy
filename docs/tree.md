@@ -25,7 +25,7 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
     ├── a section names its node by the node's label → src/doc.ts#label
     ├── two versions → the tree diff and each section's change → src/doc.ts#docDiff
     └── a node's own links attach other trees, opened in place → src/links.ts
-          the root is the tree doc no other links to; a link after ← attaches nothing
+          the root is index.md, else docs/index.md (src/links.ts#rootDoc); a link after ← attaches nothing
 ```
 
 FORMAT.md is the spec; every rule there has a test in `test/`.

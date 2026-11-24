@@ -206,25 +206,6 @@ describe('flags: what a machine can tell before anyone reads', () => {
     expect([statSync(libIndex).mtimeMs, statSync(index).mtimeMs]).toEqual([libBefore, top])
   })
 
-  test("a doc the change adds, unattached, doesn't take the root from the tree that was there", async () => {
-    const uploads = t('# Uploads', '```text', 'Uploads', '└── retries → [[docs/retry]]', '```', '')
-    const retry = t('# Retry', '```text', 'Retry', '└── again', '```', '')
-    dir = repo({ 'docs/uploads.md': uploads, 'docs/retry.md': retry })
-    branch(dir, 'wt/auth', { 'docs/auth.md': t('# Auth', '```text', 'Auth', '└── sign in', '```', '') })
-    expect(flags(await wt('wt/auth'), 'unreachable')).toEqual(["docs/auth.md: the root tree, docs/uploads.md, can't reach it"])
-  })
-
-  test("a cross-link back to the root doesn't let a new doc take it, in a review or the catalog", async () => {
-    const overview = t('# Overview', '```text', 'Overview', '└── retries → [[docs/retry]]', '```', '')
-    const retry = t('# Retry', '```text', 'Retry', '└── again ← see [[docs/overview]]', '```', '')
-    dir = repo({ 'docs/overview.md': overview, 'docs/retry.md': retry })
-    const api = t('# API', '```text', 'API', '└── calls', '```', '')
-    branch(dir, 'wt/api', { 'docs/api.md': api })
-    expect(flags(await wt('wt/api'), 'unreachable')).toEqual(["docs/api.md: the root tree, docs/overview.md, can't reach it"])
-    write(dir, { 'docs/api.md': api })
-    expect((await catalog(io, dir)).root).toBe('docs/overview.md')
-  })
-
   test('a cross-link back up the tree to the root leaves it the root, beside a doc nothing links to', async () => {
     const index = t('# Docs', '```text', 'Docs', '└── uploads → [[docs/job]]', '```', '')
     const job = (word: string) => doc(NODES[0]!, `├── 2. ${word} it → src/job.ts#send`, '└── back to the start ← see [[docs/index]]')
@@ -234,30 +215,19 @@ describe('flags: what a machine can tell before anyone reads', () => {
     expect((await catalog(io, dir)).root).toBe('docs/index.md')
   })
 
-  test('with no index.md, the root is the top of the biggest tree: not a doc beside it, a doc cross-linked, or one that attaches part of it', async () => {
-    const tree = (...kids: string[]) => t('# Overview', '```text', 'Overview', ...kids, '```', '')
-    const leaf = (title: string, ...kids: string[]) => t(`# ${title}`, '```text', title, ...kids, '```', '')
+  test('without index.md or docs/index.md nothing is flagged unreachable; the catalog shows the top of the biggest tree first', async () => {
+    const uploads = t('# Uploads', '```text', 'Uploads', '├── retries → [[docs/retry]]', '└── auth → [[docs/auth]]', '```', '')
+    const retry = t('# Retry', '```text', 'Retry', '└── again ← see [[docs/uploads]]', '```', '')
     dir = repo({
-      'src/job.ts': JOB,
-      'docs/overview.md': tree('├── jobs → [[docs/job]]', '└── auth → [[docs/auth]]'),
-      'docs/job.md': doc(...NODES.map((n) => n.replace('└──', '├──')), '├── terms ← see [[docs/glossary]]', '└── back to the start ← see [[docs/overview]]'),
-      'docs/auth.md': leaf('Auth', '└── sign in'),
-      'docs/glossary.md': leaf('Glossary', '└── back ← see [[docs/overview]]'),
-      'docs/notes.md': leaf('Notes', '└── a note'),
-      'docs/api.md': leaf('API', '└── calls → [[docs/job]]'),
+      'docs/uploads.md': uploads,
+      'docs/retry.md': retry,
+      'docs/auth.md': t('# Auth', '```text', 'Auth', '└── sign in', '```', ''),
+      'docs/changelog.md': t('# Changelog', '```text', 'Changelog', '└── v1', '```', ''),
+      'docs/adr.md': t('# ADR', '```text', 'ADR', '└── context ← see [[docs/uploads]]', '```', ''),
     })
-    branch(dir, 'wt/x', { 'src/job.ts': SEND })
-    expect((await catalog(io, dir)).root).toBe('docs/overview.md')
-    expect(flags(await wt('wt/x'), 'unreachable')).toEqual([])
-  })
-
-  test('a doc only cross-linked (after ←) is linked: it never takes the root, whatever its name', async () => {
-    const overview = t('# Overview', '```text', 'Overview', '└── retries → [[docs/retry]]', '```', '')
-    const retry = t('# Retry', '```text', 'Retry', '├── again ← terms in [[docs/glossary]]', '└── back ← see [[docs/overview]]', '```', '')
-    dir = repo({ 'docs/overview.md': overview, 'docs/retry.md': retry, 'docs/glossary.md': t('# Glossary', '```text', 'Glossary', '└── slot', '```', '') })
-    branch(dir, 'wt/retry', { 'docs/retry.md': retry.replace('again', 'once more') })
-    expect(flags(await wt('wt/retry'), 'unreachable')).toEqual([])
-    expect((await catalog(io, dir)).root).toBe('docs/overview.md')
+    branch(dir, 'wt/new', { 'docs/billing.md': t('# Billing', '```text', 'Billing', '└── back ← see [[docs/uploads]]', '```', ''), 'docs/retry.md': retry.replace('again', 'once more') })
+    expect(flags(await wt('wt/new'), 'unreachable')).toEqual([])
+    expect((await catalog(io, dir)).root).toBe('docs/uploads.md')
   })
 
   test('a doc moved, with a new one at its old path, reads as two docs', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { attached, docDiff, label, leads, nodes, parse, reach, resolveLink, rootOf, treeDoc } from '../src'
+import { attached, docDiff, label, leads, nodes, parse, reach, resolveLink, rootDoc, rootOf, treeDoc } from '../src'
 import { spans } from '../src/spans'
 import { t } from './shape'
 
@@ -136,48 +136,21 @@ describe('attaching: a node opens the tree docs its own text links to, so the ap
     expect(resolveLink(docs, 'lib/docs/review', 'lib/')).toBe('lib/docs/review.md')
   })
 
-  test('the root is the tree doc no other links to, index.md first; it reaches what its nodes attach, and loops end', () => {
-    const links = new Map([['docs/a.md', ['docs/b.md']], ['docs/b.md', ['docs/a.md']], ['docs/c.md', []], ['index.md', ['docs/a.md']], ['docs/d.md', ['docs/c.md']]])
-    expect(rootOf(links)).toBe('index.md')
-    expect(rootOf(new Map([['docs/b.md', []], ['docs/a.md', []]]))).toBe('docs/a.md')
-    expect(rootOf(new Map([['docs/a.md', ['docs/b.md']], ['docs/b.md', ['docs/a.md']]]))).toBe('docs/a.md')
-    // A link back up to a doc that attaches the linker doesn't count; a link across does
-    const any = new Map([['index.md', ['docs/a.md']], ['docs/a.md', ['index.md', 'docs/g.md']], ['docs/g.md', []], ['docs/z.md', []]])
-    const attach = new Map([['index.md', ['docs/a.md']], ['docs/a.md', []], ['docs/g.md', []], ['docs/z.md', []]])
-    expect(rootOf(any, attach)).toBe('index.md')
-    expect(rootOf(new Map([...any].filter(([d]) => d !== 'index.md').map(([d, to]) => [d, to.filter((x) => x !== 'index.md')])), new Map([['docs/a.md', []], ['docs/g.md', []], ['docs/z.md', []]]))).toBe('docs/a.md')
-    expect([...reach('index.md', links)]).toEqual(['index.md', 'docs/a.md', 'docs/b.md'])
+  test('the root is index.md, else docs/index.md; it reaches what its nodes attach, and loops end', () => {
+    const attach = new Map([['docs/a.md', ['docs/b.md']], ['docs/b.md', ['docs/a.md']], ['docs/c.md', []], ['index.md', ['docs/a.md']], ['docs/d.md', ['docs/c.md']]])
+    expect(rootOf(attach)).toBe('index.md')
+    expect(rootOf(new Map([['docs/index.md', []], ['index.md', []]]))).toBe('index.md')
+    expect(rootOf(new Map([['docs/index.md', ['docs/a.md']], ['docs/a.md', ['docs/index.md']]]))).toBe('docs/index.md')
+    expect([...reach('index.md', attach)]).toEqual(['index.md', 'docs/a.md', 'docs/b.md'])
+    expect(rootDoc(['docs/a.md', 'lib/docs/index.md', 'docs/api/index.md'])).toBeUndefined()
+    expect(rootDoc(['docs/index.md', 'index.md'])).toBe('index.md')
   })
 
-  test('with no index.md at the top, the root is the top of the tree no other tree links into', () => {
-    /** A graph from `doc: kids | cross-links` lines: attaching links, then cross-links. */
-    const graph = (...lines: string[]) => {
-      const links = new Map<string, string[]>()
-      const attach = new Map<string, string[]>()
-      for (const line of lines) {
-        const [doc, rest] = line.split(':') as [string, string]
-        const [kids, cross] = rest.split('|').map((x) => x.split(' ').filter(Boolean)) as [string[], string[]]
-        attach.set(doc, kids)
-        links.set(doc, [...kids, ...(cross ?? [])])
-      }
-      return [links, attach] as const
-    }
-    // A submodule's root, a folder's index, a bigger tree: each only cross-linked from the overview's tree
-    expect(rootOf(...graph('docs/overview.md: docs/job.md |', 'docs/job.md: | lib/docs/index.md', 'lib/docs/index.md: lib/docs/a.md |', 'lib/docs/a.md: |'))).toBe('docs/overview.md')
-    expect(rootOf(...graph('docs/overview.md: docs/job.md | docs/api/index.md', 'docs/job.md: |', 'docs/api/index.md: |'))).toBe('docs/overview.md')
-    expect(rootOf(...graph('docs/overview.md: docs/job.md | docs/reference.md', 'docs/job.md: |', 'docs/reference.md: docs/r1.md docs/r2.md docs/r3.md |', 'docs/r1.md: |', 'docs/r2.md: |', 'docs/r3.md: |'))).toBe('docs/overview.md')
-    // A glossary named index.md, cross-linked from below the root and linking back to it
-    expect(rootOf(...graph('docs/overview.md: docs/job.md docs/auth.md |', 'docs/job.md: | docs/terms/index.md docs/overview.md', 'docs/auth.md: |', 'docs/terms/index.md: | docs/overview.md'))).toBe('docs/overview.md')
-    // An index.md beside the tree, linked by nothing
-    expect(rootOf(...graph('docs/overview.md: docs/job.md docs/auth.md |', 'docs/job.md: |', 'docs/auth.md: |', 'docs/adr/index.md: |'))).toBe('docs/overview.md')
-    // index.md at the top is the root however small its tree
-    expect(rootOf(...graph('docs/index.md: docs/a.md |', 'docs/a.md: |', 'docs/payments.md: docs/p1.md docs/p2.md |', 'docs/p1.md: |', 'docs/p2.md: |'))).toBe('docs/index.md')
-    // Two tops of one size: the one its docs link back to
-    expect(rootOf(...graph('docs/dev.md: docs/d.md |', 'docs/d.md: |', 'docs/user.md: docs/u.md |', 'docs/u.md: | docs/user.md'))).toBe('docs/user.md')
-    // A bigger tree beats a back-link to a smaller one that shares part of it
-    expect(rootOf(...graph('docs/overview.md: docs/job.md docs/auth.md |', 'docs/api.md: docs/job.md |', 'docs/job.md: | docs/api.md', 'docs/auth.md: |'))).toBe('docs/overview.md')
-    // A child that attaches the root back, written without ←, still leaves it the top
-    expect(rootOf(...graph('docs/index.md: docs/a.md |', 'docs/a.md: docs/index.md | docs/terms/index.md', 'docs/terms/index.md: |'))).toBe('docs/index.md')
+  test('with neither, the tree shown first is the top of the biggest attach tree; a doc attached back from below stays a top', () => {
+    const attach = (...lines: string[]) => new Map(lines.map((l) => [l.split(':')[0]!, l.split(':')[1]!.split(' ').filter(Boolean)] as [string, string[]]))
+    expect(rootOf(attach('docs/overview.md: docs/job.md docs/auth.md', 'docs/job.md:', 'docs/auth.md:', 'docs/notes.md:', 'docs/adr.md:'))).toBe('docs/overview.md')
+    expect(rootOf(attach('docs/b.md:', 'docs/a.md:'))).toBe('docs/a.md')
+    expect(rootOf(attach('docs/overview.md: docs/a.md', 'docs/a.md: docs/overview.md', 'docs/notes.md:'))).toBe('docs/a.md')
   })
 
   test('a doc that changed lights up every doc whose nodes lead to it, across links', () => {

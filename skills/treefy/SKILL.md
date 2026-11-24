@@ -83,7 +83,7 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 - Point at code by file and symbol (`src/upload.ts#send`) or by whole file; line numbers go stale.
 - A rule more than one flow follows gets its own tree doc, linked, not copied.
 - A node whose own words hold `[[path]]` (or `[[path#label]]`, or `[[path|words to show]]`) attaches that tree doc: viewers open it in place under the node. A link after `←` stays a plain link. A node that only attaches trees is navigation and needs no code behind it.
-- The root tree is the tree doc no other links to (`index.md` first). Every tree doc hangs under a node the root reaches: a new one is attached in the same change that adds it.
+- The root tree is `docs/index.md` (or `index.md`): create it with a repo's first tree doc. Every tree doc hangs under a node the root reaches: a new one is attached in the same change that adds it. Without a root doc, nothing checks reach.
 
 When you change code:
 

@@ -1,7 +1,7 @@
 import { docDiff, label, treeDoc, type DocDiff, type TreeDoc } from './doc'
 import { blocks } from './fences'
 import { patch, type FileChange, type Hunk, type Io, type Status } from './git'
-import { attached, reach, resolveLink, rootOf, wikilinks } from './links'
+import { attached, reach, resolveLink, rootDoc, rootOf } from './links'
 import { parse, type Diff, type Node } from './parse'
 import { spans, textOf, type Span } from './spans'
 import { symbolLines } from './symbols'
@@ -514,14 +514,16 @@ const attachOf = (d: Shelved, paths: string[]): Attach[] =>
     }),
   )
 
-/** The tree docs of one version of the workspace: what each doc's nodes attach, the root (`rootOf`: `keep` stays while no doc attaches it), and what it reaches. */
-function shelve(docs: Shelved[], keep?: string) {
+/**
+ * The tree docs of one version of the workspace: what each doc's nodes attach, the tree a view shows first (`rootOf`), and the
+ * root doc by convention (`rootDoc`) with what it reaches; without a root doc, nothing checks reach.
+ */
+function shelve(docs: Shelved[]) {
   const paths = docs.map((d) => d.path)
   const graph = new Map(docs.map((d) => [d.path, { attach: attachOf(d, paths) }]))
   const edges = new Map([...graph].map(([d, x]) => [d, x.attach.map((a) => a.doc)]))
-  const links = new Map(docs.map((d) => [d.path, d.all.flatMap(([, n]) => wikilinks(n).flatMap((s) => resolveLink(paths, s.doc, d.prefix) ?? []))]))
-  const root = rootOf(links, edges, keep)
-  return { paths, shelf: new Map(docs.map((d) => [d.path, d])), graph, root, reached: reach(root, edges) }
+  const named = rootDoc(paths)
+  return { paths, shelf: new Map(docs.map((d) => [d.path, d])), graph, root: rootOf(edges), named, reached: reach(named, edges) }
 }
 type Workspace = Record<Diff, ReturnType<typeof shelve>>
 
@@ -547,12 +549,12 @@ async function around(io: Io, root: string, inside: Part[]): Promise<Shelved[]> 
   return (await working(io, repos.filter(([, pre]) => !inside.some((p) => p.prefix === pre)))).map((w) => ({ path: `${w.prefix}${w.path}`, prefix: w.prefix, all: nodes(parse(w.doc.tree)) }))
 }
 
-/** Tree docs the root tree can't reach after the change: the ones it touched, and the ones it cut off. */
+/** Tree docs the root doc can't reach after the change: the ones it touched, and the ones it cut off. None without a root doc. */
 const unreachable = ({ docs, out }: Loaded, ws: Workspace): Flag[] =>
   docs.flatMap(({ doc }): Flag[] => {
     const path = out(doc.path)
-    if (doc.status === 'deleted' || ws['+'].reached.has(path) || (doc.status === 'unchanged' && !ws['-'].reached.has(path))) return []
-    return [{ kind: 'unreachable', doc: path, text: `${path}: the root tree, ${ws['+'].root}, can't reach it` }]
+    if (!ws['+'].named || doc.status === 'deleted' || ws['+'].reached.has(path) || (doc.status === 'unchanged' && !ws['-'].reached.has(path))) return []
+    return [{ kind: 'unreachable', doc: path, text: `${path}: the root tree, ${ws['+'].named}, can't reach it` }]
   })
 
 /** One repo's review: its tree docs and code changes, the links between them, and the flags. */
@@ -595,8 +597,7 @@ export async function review(io: Io, root: string, target: Target): Promise<Revi
     ),
     ...others,
   ]
-  const before = shelve(side('-'))
-  const ws: Workspace = { '+': shelve(side('+'), before.root), '-': before }
+  const ws: Workspace = { '+': shelve(side('+')), '-': shelve(side('-')) }
   const mine = target.kind === 'worktree' ? target.path : undefined
   const out: Review = { target, repos: [], docs: [], files: [], links: [], flags: [] }
   for (const c of loaded) {
@@ -611,7 +612,7 @@ export async function review(io: Io, root: string, target: Target): Promise<Revi
   }
   // A doc of a repo the review left out, which the root reached before the change and can't after it
   for (const { path } of others) {
-    if (ws['-'].reached.has(path) && !ws['+'].reached.has(path)) out.flags.push({ kind: 'unreachable', doc: path, text: `${path}: the root tree, ${ws['+'].root}, can't reach it` })
+    if (ws['+'].named && ws['-'].reached.has(path) && !ws['+'].reached.has(path)) out.flags.push({ kind: 'unreachable', doc: path, text: `${path}: the root tree, ${ws['+'].named}, can't reach it` })
   }
   const order: Flag['kind'][] = ['unexplained', 'unbacked', 'stale', 'orphan', 'unreachable', 'overlap']
   out.flags.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
@@ -680,12 +681,9 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
   })
   variants.push(...dirty.map(({ titles: _, ...v }) => v))
 
-  // Every flow the working trees hold, then the ones only a variant has; the root and the attaching links as the working trees hold them,
-  // the root kept from the committed docs, so a doc not committed yet doesn't take it
+  // Every flow the working trees hold, then the ones only a variant has; the root and the attaching links as the working trees hold them
   const here = (await working(io, repos)).map((w) => ({ shelved: { path: `${w.prefix}${w.path}`, prefix: w.prefix, all: nodes(parse(w.doc.tree)) }, doc: w.doc }))
-  const committed = new Set((await each(repos, 8, async ([dir, prefix]) => (await docPaths(io, dir, 'HEAD').catch(() => [])).map((p) => `${prefix}${p}`))).flat())
-  const keep = shelve(here.filter((h) => committed.has(h.shelved.path)).map((h) => h.shelved)).root
-  const ws = shelve(here.map((h) => h.shelved), keep)
+  const ws = shelve(here.map((h) => h.shelved))
   const flows = new Map<string, Flow>(here.map(({ shelved: { path }, doc }) => [path, { path, title: doc.title, tree: doc.tree, attach: ws.graph.get(path)!.attach, variants: [] }]))
   const elsewhere = (path: string) => [...named.values()].map((e) => e.docs.get(path)).find(Boolean) ?? dirty.map((d) => d.titles.get(path)).find(Boolean)
   for (const v of variants) {
