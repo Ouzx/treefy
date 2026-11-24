@@ -214,6 +214,12 @@ describe('treefy review', () => {
     ))
   })
 
+  test("a changed section's diff block is fenced longer than the fences inside it, so they can't close it", () => {
+    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc('\n## send it\n\n```ts\nsend([])\n```\n') })
+    fx.branch(dir, 'wt/send', { 'docs/job.md': doc('\n## send it\n\n```ts\nsend([])\n```\n\nOne upload.\n') })
+    expect(treefy(['review', 'wt/send'], dir)).toContain(t('#### send it (changed)', '', '````diff', ' ```ts', ' send([])', ' ```', '+', '+One upload.', '````', ''))
+  })
+
   test('--json prints the review, and what else there is to review here', () => {
     const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
     fx.write(dir, { 'src/job.ts': SEND })

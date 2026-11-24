@@ -109,6 +109,12 @@ async function docs(paths: string[]) {
   return out.length ? `${out.join('\n')}\n` : ''
 }
 
+/** Lines in a `diff` block, fenced with more backticks than any fence inside them, which could close it otherwise. */
+const fenced = (lines: string[]) => {
+  const ticks = '`'.repeat(Math.max(2, ...lines.map((l) => /^. {0,3}(`+)/.exec(l)?.[1]?.length ?? 0)) + 1)
+  return [`${ticks}diff`, ...lines, ticks]
+}
+
 /** A hunk's header as git writes it: a count of 1 left out. */
 const header = (h: Hunk) => `@@ -${h.old}${h.oldLines === 1 ? '' : `,${h.oldLines}`} +${h.new}${h.newLines === 1 ? '' : `,${h.newLines}`} @@`
 
@@ -121,7 +127,7 @@ function text(r: Review, since: string) {
   const WORD = { '+': 'added', '-': 'removed', '~': 'changed' } as const
   for (const d of r.docs) {
     out.push(`## ${d.path}: ${d.title} (${d.status}${d.from ? ` from ${d.from}` : ''})`, '', d.tree.trimEnd(), '')
-    for (const s of d.sections) if (s.change) out.push(`#### ${s.heading || '(under the tree)'} (${WORD[s.change]})`, '', '```diff', ...s.lines, '```', '')
+    for (const s of d.sections) if (s.change) out.push(`#### ${s.heading || '(under the tree)'} (${WORD[s.change]})`, '', ...fenced(s.lines), '')
   }
   out.push('## Flags', '', ...(r.flags.length ? r.flags.map((f) => `- ${f.text}`) : ['None.']), '', '## Code', '')
   for (const f of r.files) {
