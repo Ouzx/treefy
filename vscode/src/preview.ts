@@ -1,4 +1,4 @@
-import { count, lines, markers, matches, parse, textOf, type Node, type Span } from '../../src'
+import { changed, count, lines, markers, matches, parse, textOf, type Diff, type Node, type Span } from '../../src'
 
 /** Marker badges take the editor theme's chart colors, in turn. */
 const COLORS = ['blue', 'purple', 'green', 'orange', 'red', 'yellow']
@@ -25,6 +25,9 @@ const wide = (n: Node) => {
 
 /** Every line has a row but a bare root, the one over branches written with no root line. */
 const hasRow = (it: Item) => it.depth > 0 || it.node.spans.length > 0
+
+/** The class of a line added or removed in a diff tree. */
+const change = (diff?: Diff) => (diff ? (diff === '+' ? ' tf-add' : ' tf-del') : '')
 
 /** Draws a tree block in place of its code block, from the source the markdown-it plugin left on it. */
 export function mount(block: HTMLElement) {
@@ -98,7 +101,7 @@ export function mount(block: HTMLElement) {
     const el = h('div', `tf-node tf-d${Math.min(depth, 3)}${node.gap ? ' tf-gap' : ''}`)
     if (!hasRow(it)) el.classList.add('tf-bare')
     else {
-      const row = el.appendChild(h('div', `tf-row${dim}`))
+      const row = el.appendChild(h('div', `tf-row${dim}${change(node.diff)}`))
       row.dataset.id = String(it.id)
       row.setAttribute('role', 'treeitem')
       row.setAttribute('aria-level', String(depth + 1))
@@ -109,11 +112,11 @@ export function mount(block: HTMLElement) {
       if (first?.kind === 'step') row.append(h('span', 'tf-step', first.text.slice(0, -1)))
       marks(row.appendChild(h('span', 'tf-txt')), first?.kind === 'step' ? rest : node.spans, q)
       row.querySelector<HTMLElement>('.tf-label')?.style.setProperty('min-width', `${width}ch`)
-      if (!open) row.append(h('span', 'tf-count', String(count(node))))
+      if (!open) row.append(h('span', `tf-count${changed(node) ? ' tf-changed' : ''}`, String(count(node))))
     }
     if (node.notes.length) {
       const notes = el.appendChild(h('div', `tf-notes${dim}`))
-      for (const note of node.notes) marks(notes.appendChild(h('div', 'tf-note')), note.spans, q)
+      for (const note of node.notes) marks(notes.appendChild(h('div', `tf-note${change(note.diff)}`)), note.spans, q)
     }
     if (it.kids.length && open) {
       const kids = el.appendChild(h('div', 'tf-kids'))
@@ -172,7 +175,7 @@ export function mount(block: HTMLElement) {
   const source = lines(src).filter((l) => l.kind !== 'fence')
   const diffed = source.some((l) => l.diff)
   source.forEach((l, i) => {
-    const line = text.appendChild(h('span', `tf-${l.kind}-line`))
+    const line = text.appendChild(h('span', `tf-${l.kind}-line${change(l.diff)}`))
     line.append(h('span', 'tf-rails', (diffed ? (l.diff ?? ' ') : '') + l.rails))
     marks(line, l.spans, '', true)
     if (i < source.length - 1) text.append('\n')

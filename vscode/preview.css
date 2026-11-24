@@ -125,6 +125,14 @@
   font: 600 10.5px/1 var(--tf-mono); vertical-align: 1px;
 }
 
+/* changes in a diff tree */
+.tf-add { color: var(--vscode-gitDecoration-addedResourceForeground); background: var(--vscode-diffEditor-insertedLineBackground); }
+.tf-del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground); background: var(--vscode-diffEditor-removedLineBackground);
+  text-decoration: line-through;
+}
+.tf-count.tf-changed { background: var(--vscode-gitDecoration-modifiedResourceForeground); color: var(--vscode-editor-background); }
+
 /* the text view: the source as written, no folding */
 .tf-text {
   display: none; margin: 0; padding: 10px 12px; border: 0; border-radius: 0; background: none;
@@ -132,5 +140,6 @@
 }
 .tf-raw .tf-text { display: block; }
 .tf-raw :is(.tf-tree, .tf-path, .tf-find, .tf-levels, .tf-chips) { display: none; }
+.tf-text :is(.tf-add, .tf-del) { display: inline-block; min-width: 100%; }
 .tf-root-line { font-weight: 600; }
 .tf-note-line { color: var(--tf-muted); }

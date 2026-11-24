@@ -261,6 +261,44 @@ test('copy: the block source as plain text', async () => {
   expect(block.querySelector('.tf-copy')!.textContent).toBe('Copied')
 })
 
+const diffed = sample('flow.diff.md').replace(/^```diff\n|```\n$/g, '')
+const changes = (el: Element, sel: string) => [...el.querySelectorAll(sel)].map((x) => (x.querySelector('.tf-txt') ?? x).textContent!.trim())
+
+test('changes: in a diff tree, added lines are marked green, removed lines red and struck through', () => {
+  const block = draw(diffed, 'diff')
+  button(block, 'All').click()
+  expect(changes(block, '.tf-row.tf-add')).toEqual([
+    'catch-up timer ... per region at catchUpHours (default 4 hours)',
+    '2 died mid-send → look in the upload log for our upload',
+    'any other error → held back; 2 saved as a drop right away',
+    'spare / empty ... log line only',
+    '2 nothing reached storage → every slot handed back',
+  ])
+  expect(changes(block, '.tf-row.tf-del')).toEqual([
+    'catch-up ........ per region at catchUpHours (default 4 hours)',
+    'legacy bucket → use it until moved',
+    'spare / empty ... no action',
+  ])
+  expect([block.querySelectorAll('.tf-note.tf-add').length, changes(block, '.tf-note.tf-del')]).toEqual([
+    6, ['(read-only after the move)', 'so a parked placeholder beats the row before it'],
+  ])
+})
+
+test('changes: a closed line is marked when something inside it changed', () => {
+  expect(changes(draw(diffed, 'diff'), '.tf-row:has(.tf-changed)')).toEqual([
+    'a retry of the same job starts from its saved progress',
+    'reading the result, per rejected file',
+    'success → per file',
+    'failed → alert ← alerts.ts#notify',
+  ])
+})
+
+test('changes: the text view keeps each diff mark and its color', () => {
+  const text = draw(diffed, 'diff').querySelector('.tf-text')!
+  expect([text.querySelectorAll('.tf-add').length, text.querySelectorAll('.tf-del').length]).toEqual([13, 6])
+  expect(text.querySelector('.tf-del')!.textContent).toBe('-Legend: ① round 1 (fixes #12, #13)')
+})
+
 test('draws the blocks the preview adds: at load and on each content update', () => {
   document.body.innerHTML = '<div data-treefy="```text\nRoot\n└── a"><pre></pre></div>'
   window.dispatchEvent(new Event('load'))
