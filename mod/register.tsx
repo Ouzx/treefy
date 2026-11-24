@@ -45,6 +45,13 @@ export function parts(md: string) {
 }
 
 export const register: Register = (on) => {
+  // Where code references resolve. Only the terminal opens `file:` links; remote surfaces take `https:` alone.
+  let cwd: string | undefined
+  on('session.start', ($, e, next) => {
+    cwd = e.cwd
+    return next(e)
+  })
+
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     const list = parts(e.props.text)
     if (!list.some((p) => p.tree)) return next(e)
@@ -57,12 +64,13 @@ export const register: Register = (on) => {
         continue
       }
       n++
+      const block = { src: p.text, k, ...(e.surface === 'terminal' && cwd !== undefined && { cwd }) }
       if (e.surface === 'terminal' || e.surface === 'desktop') {
         const { Client } = $.ui.resolve(e)
-        out.push(<Client key={k} module="./client.tsx" props={{ src: p.text, k }} />)
+        out.push(<Client key={k} module="./client.tsx" props={block} />)
       } else {
         const ref = atom({ ...VIEWS, id: `${e.requestId}/${k}` }, START)
-        out.push(view($.ui.resolve(e), p.text, await read($, ref), (fn) => void update($, ref, fn), k))
+        out.push(view($.ui.resolve(e), block, await read($, ref), (fn) => void update($, ref, fn)))
       }
     }
     const { Box } = $.ui.resolve(e)

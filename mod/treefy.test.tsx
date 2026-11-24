@@ -130,7 +130,7 @@ test('trees are found by their box characters in any fence, each block its own v
 
 /** The node rows a tree block draws now, by id. */
 const rows = async (ui: { findAll: (q: { type: string; in?: string }) => Promise<{ key: string | undefined }[]> }, surface: Surface, block = 't0') =>
-  (await ui.findAll({ type: 'Button', ...at(surface, block) })).flatMap((b) => (b.key?.startsWith(`${block}/n:`) ? [b.key.slice(block.length + 3)] : []))
+  (await ui.findAll({ type: 'Button', ...at(surface, block) })).flatMap((b) => b.key?.match(new RegExp(`^${block}/n:([\\d.]+)$`))?.slice(1) ?? [])
 
 /** The path above a tree block: its parts' ids and texts, root first. */
 const path = async (ui: { findAll: (q: { type: string; in?: string }) => Promise<{ key: string | undefined; text: string }[]> }, surface: Surface) =>
@@ -189,6 +189,49 @@ test('keys where a Client takes them: ↑ ↓ Home End move, ← → fold, Enter
     expect(await rows(ui, surface)).toEqual(['0'])
     await key('return')
     expect(await rows(ui, surface)).toContain('0.0')
+    await ui.unmount()
+  }
+})
+
+test('marks get their own look, in theme colors that follow the host', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const tree = t(
+    'Root',
+    '├── 1. step → outcome ← cross-link',
+    '├── call `run(x)` "quoted" (an aside) #42 a │ b ②',
+    '├── short ... desc one',
+    '├── a_longer_label ... desc two',
+    '└── open src/job.ts:120 or `job.ts#retry`',
+    '      then lib/a.ts:3',
+  )
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface })
+    const look = async (text: RegExp) => (await ui.find({ type: 'Text', text, ...at(surface) }))?.props
+    expect(await look(/^├──? ?$/)).toMatchObject({ dimColor: true })
+    expect(await look(/^1\.$/)).toMatchObject({ weight: 'bold' })
+    expect(await look(/^outcome$/)).toMatchObject({ color: 'claude' })
+    expect(await look(/^cross-link$/)).toMatchObject({ italic: true })
+    expect(await look(/^run\(x\)$/)).toMatchObject({ color: 'permission' })
+    expect(await look(/^"quoted"$/)).toMatchObject({ color: 'planMode' })
+    expect(await look(/^\(an aside\)$/)).toMatchObject({ dimColor: true })
+    expect(await look(/^#42$/)).toMatchObject({ mono: true })
+    expect(await look(/^ │ $/)).toMatchObject({ color: 'claude' })
+    expect(await look(/^②$/)).toMatchObject({ color: 'merged', weight: 'bold' })
+    expect((await ui.find({ key: 't0/n:0.2', ...at(surface) }))?.text).toContain('short ............ desc one')
+    expect((await ui.find({ key: 't0/n:0.3', ...at(surface) }))?.text).toContain('a_longer_label ... desc two')
+    const links = (await ui.findAll({ type: 'Link', ...at(surface) })).map((l) => [l.props.href, l.text])
+    if (surface === 'terminal') {
+      expect(links).toEqual([
+        ['file:///repo/src/job.ts', 'src/job.ts:120'],
+        ['file:///repo/job.ts', 'job.ts#retry'],
+        ['file:///repo/lib/a.ts', 'lib/a.ts:3'],
+      ])
+      expect((await ui.find({ key: 't0/n:0.4:2', ...at(surface) }))?.text).toBe(' or ')
+    } else {
+      expect(links).toEqual([])
+      expect(await look(/^src\/job\.ts:120$/)).toMatchObject({ underline: true })
+    }
     await ui.unmount()
   }
 })
