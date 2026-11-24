@@ -1,4 +1,4 @@
-import { count, markers, matches, parse, textOf, type Node, type Span } from '../../src'
+import { count, lines, markers, matches, parse, textOf, type Node, type Span } from '../../src'
 
 /** Marker badges take the editor theme's chart colors, in turn. */
 const COLORS = ['blue', 'purple', 'green', 'orange', 'red', 'yellow']
@@ -67,18 +67,19 @@ export function mount(block: HTMLElement) {
     parent.append(text.slice(at))
   }
 
-  const marks = (parent: Element, list: Span[], q: string) => {
+  /** Draws spans with their marks; raw keeps every character as written, for the text view. */
+  const marks = (parent: Element, list: Span[], q: string, raw = false) => {
     for (const s of list) {
-      if ('spans' in s) marks(parent.appendChild(h('span', `tf-${s.kind}`)), s.spans, q)
+      if ('spans' in s) marks(parent.appendChild(h('span', `tf-${s.kind}`)), s.spans, q, raw)
       else if (s.kind === 'text') put(parent, s.text, q)
       else if (s.kind === 'marker') {
         const n = s.text.charCodeAt(0) - 0x245f
-        const badge = parent.appendChild(h('span', 'tf-marker', String(n)))
+        const badge = parent.appendChild(h('span', 'tf-marker', raw ? s.text : String(n)))
         badge.title = legend[s.text] ?? ''
         badge.style.setProperty('--tf-marker', `var(--vscode-charts-${COLORS[(n - 1) % COLORS.length]})`)
       } else {
         const el = h(s.kind === 'code' ? 'code' : 'span', `tf-${s.kind}`)
-        put(el, s.text, q)
+        put(el, raw ? textOf([s]) : s.text, q)
         if (!('path' in s && s.path)) parent.append(el)
         else {
           const link = parent.appendChild(h('a', 'tf-link'))
@@ -150,11 +151,32 @@ export function mount(block: HTMLElement) {
     return [m, chip] as const
   })
   if (chips.length) bar.appendChild(h('span', 'tf-chips')).append(...chips.map(([, chip]) => chip))
+  const mode = bar.appendChild(h('button', 'tf-mode', 'Text'))
+  mode.setAttribute('aria-pressed', 'false')
+  mode.onclick = () => mode.setAttribute('aria-pressed', String(view.classList.toggle('tf-raw')))
+  const copy = bar.appendChild(h('button', 'tf-copy', 'Copy'))
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(src.slice(src.indexOf('\n') + 1))
+    copy.textContent = 'Copied'
+  }
+  copy.onblur = () => {
+    copy.textContent = 'Copy'
+  }
   const path = view.appendChild(h('nav', 'tf-path'))
   path.setAttribute('aria-label', 'Path')
   const tree = view.appendChild(h('div', 'tf-tree'))
   tree.setAttribute('role', 'tree')
   tree.tabIndex = 0
+  // the text view: every source line but the fence, with the same marks, and no folding
+  const text = view.appendChild(h('pre', 'tf-text'))
+  const source = lines(src).filter((l) => l.kind !== 'fence')
+  const diffed = source.some((l) => l.diff)
+  source.forEach((l, i) => {
+    const line = text.appendChild(h('span', `tf-${l.kind}-line`))
+    line.append(h('span', 'tf-rails', (diffed ? (l.diff ?? ' ') : '') + l.rails))
+    marks(line, l.spans, '', true)
+    if (i < source.length - 1) text.append('\n')
+  })
   const draw = () => {
     tree.replaceChildren(...tops.map((it) => build(it)))
     for (const [m, chip] of chips) chip.setAttribute('aria-pressed', String(only.has(m)))

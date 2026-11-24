@@ -89,33 +89,48 @@
 .tf-d0 > .tf-row .tf-txt { font-weight: 600; }
 .tf-notes { padding: 0 0 2px 24px; color: var(--tf-muted); font-size: .93em; line-height: 20px; }
 
-/* marks */
-.tf-step {
-  flex: none; display: grid; place-items: center; min-width: 20px; height: 20px; margin-top: 1px; padding: 0 4px;
-  font: 600 11px/1 var(--tf-mono); color: var(--tf-accent); border-radius: 6px;
-  background: color-mix(in srgb, var(--tf-accent) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tf-accent) 35%, transparent);
-}
-.tf-arrow { color: var(--tf-accent); font-weight: 600; }
+/* marks: the same colors in the tree and the text view */
+.tf-step, .tf-arrow, .tf-alt { color: var(--tf-accent); font-weight: 600; }
 .tf-outcome { color: var(--vscode-terminal-ansiCyan); }
 .tf-xref { color: var(--vscode-charts-orange); font-style: italic; }
 .tf-aside { color: var(--tf-muted); }
 .tf-quote { color: var(--vscode-debugTokenExpression-string); }
-.tf-ref { color: var(--vscode-debugTokenExpression-number); font-family: var(--tf-mono); font-size: .92em; }
-.tf-alt { color: var(--tf-accent); font-weight: 600; }
-.tf-label { display: inline-block; font-family: var(--tf-mono); font-size: .92em; }
-.tf-leader {
+.tf-ref { color: var(--vscode-debugTokenExpression-number); font-family: var(--tf-mono); }
+.tf-label { font-family: var(--tf-mono); }
+.tf-leader, .tf-rails { color: var(--tf-rail); }
+.tf code, .tf-coderef { font-family: var(--tf-mono); color: var(--vscode-textPreformat-foreground); }
+.tf-marker { color: var(--tf-marker); font-weight: 600; }
+.tf-link { text-decoration: none; }
+.tf-link:hover > * { text-decoration: underline; }
+
+/* shapes in the tree: step chips, lined-up leaders, code chips, marker badges */
+.tf-row .tf-step {
+  flex: none; display: grid; place-items: center; min-width: 20px; height: 20px; margin-top: 1px; padding: 0 4px;
+  font: 600 11px/1 var(--tf-mono); border-radius: 6px;
+  background: color-mix(in srgb, var(--tf-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tf-accent) 35%, transparent);
+}
+.tf-tree .tf-label { display: inline-block; font-size: .92em; }
+.tf-tree .tf-ref { font-size: .92em; }
+.tf-tree .tf-leader {
   display: inline-block; width: 2em; height: 0; overflow: hidden; margin: 0 .5em;
   border-bottom: 1px dotted var(--tf-rail); vertical-align: .3em;
 }
-.tf code, .tf .tf-coderef {
-  font-family: var(--tf-mono); font-size: .9em; padding: 1px 5px; border-radius: 4px;
-  color: var(--vscode-textPreformat-foreground); background: var(--vscode-textPreformat-background);
+.tf-tree code, .tf-tree .tf-coderef {
+  font-size: .9em; padding: 1px 5px; border-radius: 4px; background: var(--vscode-textPreformat-background);
 }
-.tf-link { text-decoration: none; }
-.tf-link:hover > * { text-decoration: underline; }
-.tf-marker {
+.tf-tree .tf-marker, .tf-chip .tf-marker {
   display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; margin-right: 3px;
   border-radius: 9px; background: var(--tf-marker); color: var(--vscode-editor-background);
   font: 600 10.5px/1 var(--tf-mono); vertical-align: 1px;
 }
+
+/* the text view: the source as written, no folding */
+.tf-text {
+  display: none; margin: 0; padding: 10px 12px; border: 0; border-radius: 0; background: none;
+  font: 12.5px/1.6 var(--tf-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.tf-raw .tf-text { display: block; }
+.tf-raw :is(.tf-tree, .tf-path, .tf-find, .tf-levels, .tf-chips) { display: none; }
+.tf-root-line { font-weight: 600; }
+.tf-note-line { color: var(--tf-muted); }

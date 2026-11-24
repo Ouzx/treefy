@@ -56,7 +56,7 @@ test('a gap spaces a line from the one above; branches with no root line hang fr
 test('code is a chip, and a code reference a link that opens the file at its line', () => {
   const block = draw(t('Root', '├── calls `run(x)` from src/jobs/outcome.ts:42', '└── then `alerts.ts#notify`'))
   expect(block.querySelector('code')!.textContent).toBe('run(x)')
-  expect([...block.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
+  expect([...block.querySelectorAll('.tf-tree a')].map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
     ['/src/jobs/outcome.ts#L42', 'src/jobs/outcome.ts:42'],
     ['/alerts.ts', 'alerts.ts#notify'],
   ])
@@ -234,6 +234,31 @@ test('marker filter: a chip keeps only the lines with its marker; with a search,
   expect(faded(block)).toEqual(['a 1', 'a1', 'b1 2'])
   type(block, 'Escape')
   expect([faded(block), chips(block).map((c) => c[3])]).toEqual([[], ['false', 'false']])
+})
+
+test('text view: the source in monospace with the same colors, and no folding', () => {
+  const block = draw(sample('format.txt'))
+  button(block, 'Text').click()
+  const text = block.querySelector('pre.tf-text')!
+  expect([block.querySelector('.tf')!.classList.contains('tf-raw'), button(block, 'Text').getAttribute('aria-pressed')]).toEqual([true, 'true'])
+  expect(text.textContent).toBe(sample('format.txt'))
+  expect([...text.querySelectorAll('.tf-rails')].map((r) => r.textContent).slice(2, 5)).toEqual(['├── ', '│   ├── ', '│   └── '])
+  expect(['.tf-step', '.tf-outcome', '.tf-xref', '.tf-label', '.tf-leader', '.tf-marker'].map((s) => text.querySelector(s)!.textContent)).toEqual([
+    '1.', 'mark files copied', ' ← see the nightly retry', 'real copy', ' ...... ', '①',
+  ])
+  expect(text.querySelector('.tf-fold, .tf-count, :scope > code')).toBeNull()
+  button(block, 'Text').click()
+  expect(block.querySelector('.tf')!.classList.contains('tf-raw')).toBe(false)
+})
+
+test('copy: the block source as plain text', async () => {
+  const copied: string[] = []
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (s: string) => void copied.push(s) } })
+  const block = draw(sample('flow.diff.md').replace(/^```diff\n|```\n$/g, ''), 'diff')
+  button(block, 'Copy').click()
+  await Bun.sleep(0)
+  expect(copied).toEqual([sample('flow.diff.md').replace(/^```diff\n|```\n$/g, '')])
+  expect(block.querySelector('.tf-copy')!.textContent).toBe('Copied')
 })
 
 test('draws the blocks the preview adds: at load and on each content update', () => {
