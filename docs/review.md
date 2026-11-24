@@ -24,7 +24,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 │   ├── a node change with no code behind it → src/review.ts#unbacked
 │   ├── a stale reference → src/review.ts#stale
 │   ├── a section that names no node → src/review.ts#orphans
-│   ├── a tree doc the root can't reach → src/review.ts#unreachable
+│   ├── a tree doc the root can't reach → src/review.ts#unreachable (the root: src/review.ts#shelve)
 │   └── two worktrees changing one tree doc → src/review.ts#overlaps
 ├── 7. what there is to review here → src/review.ts#catalog
 │   ├── each branch with changes, across the repo and its submodules
@@ -64,4 +64,4 @@ A doc the change left alone is checked only where it names a file or a tree doc 
 
 ## a tree doc the root can't reach
 
-The root is the tree doc no other links to (an `index.md` nearest the top first); it reaches every doc its nodes attach, at any depth. Flagged: a doc the change touched that the root can't reach after it, and one the root reached before the change and can't after.
+The root is the tree doc no other attaches (a cross-link back to it doesn't count), the root before the change while that holds, else an `index.md` nearest the top; it reaches every doc its nodes attach, at any depth. Flagged: a doc the change touched that the root can't reach after it, and one the root reached before the change and can't after.

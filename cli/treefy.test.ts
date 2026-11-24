@@ -277,6 +277,19 @@ describe('treefy review', () => {
     expect(out.flows.map(({ tree: _, ...f }: { tree: string }) => f)).toEqual([{ path: 'docs/job.md', title: 'Uploads', attach: [], variants: [] }])
   })
 
+  test("a PR body mentions no one: an @ in a doc's title or a flag is written &#64;, and check reads it so", () => {
+    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
+    fx.branch(dir, 'wt/at', { 'docs/job.md': doc().replace('# Uploads', '# Uploads for @alice').replace('└── send it', '└── send it, @bob') })
+    const body = treefy(['review', '--body', 'wt/at'], dir)
+    expect(body).toContain('### docs/job.md: Uploads for &#64;alice (modified)')
+    expect(body).toContain('- docs/job.md › send it, &#64;bob: changed, with no code change behind it')
+    expect(body.split('\n').filter((l) => !/^[ +-]/.test(l) && l.includes('@'))).toEqual([])
+    const file = `${fx.scratch()}/body.md`
+    writeFileSync(file, body.replace('with no code change behind it', 'with no code change behind it → only words'))
+    fx.git(dir, 'checkout', '-q', 'wt/at')
+    expect(treefy(['check', file], dir)).toBe('')
+  })
+
   test('the CLI reads only regular files: a link to a device reads as no file', async () => {
     const dir = fx.scratch()
     symlinkSync('/dev/zero', `${dir}/zero.ts`)

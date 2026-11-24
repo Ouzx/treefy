@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { execFileSync } from 'node:child_process'
 import { rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
 import { io } from '../cli/io'
 import { catalog, docsNaming, review, targetOf, type Io, type Review } from '../src'
@@ -191,11 +192,18 @@ describe('flags: what a machine can tell before anyone reads', () => {
     utimesSync(`${b}/src/job.ts`, new Date(), new Date(Date.now() + 5000))
     const index = git(b, 'rev-parse', '--path-format=absolute', '--git-path', 'index').trim()
     const before = statSync(index).mtimeMs
+    // A submodule's index too: diff-index asks each submodule whether it is dirty
+    const lib = repo({ 'lib.ts': 'export const a = 1\n' })
+    git(b, 'submodule', 'add', '-q', lib, 'lib')
+    utimesSync(`${b}/lib/lib.ts`, new Date(), new Date(Date.now() + 5000))
+    const libIndex = git(`${b}/lib`, 'rev-parse', '--path-format=absolute', '--git-path', 'index').trim()
+    const libBefore = statSync(libIndex).mtimeMs
     branch(dir, 'wt/doc', { 'src/job.ts': SEND, 'docs/job.md': doc(...NODES).replace('Upload job', 'Upload jobs') })
     await catalog(io, dir)
     await wt('wt/doc')
+    const top = statSync(index).mtimeMs
     await review(io, dir, { kind: 'worktree', path: b })
-    expect(statSync(index).mtimeMs).toBe(before)
+    expect([statSync(libIndex).mtimeMs, statSync(index).mtimeMs]).toEqual([libBefore, top])
   })
 
   test("a doc the change adds, unattached, doesn't take the root from the tree that was there", async () => {
@@ -204,6 +212,35 @@ describe('flags: what a machine can tell before anyone reads', () => {
     dir = repo({ 'docs/uploads.md': uploads, 'docs/retry.md': retry })
     branch(dir, 'wt/auth', { 'docs/auth.md': t('# Auth', '```text', 'Auth', '└── sign in', '```', '') })
     expect(flags(await wt('wt/auth'), 'unreachable')).toEqual(["docs/auth.md: the root tree, docs/uploads.md, can't reach it"])
+  })
+
+  test("a cross-link back to the root doesn't let a new doc take it, in a review or the catalog", async () => {
+    const overview = t('# Overview', '```text', 'Overview', '└── retries → [[docs/retry]]', '```', '')
+    const retry = t('# Retry', '```text', 'Retry', '└── again ← see [[docs/overview]]', '```', '')
+    dir = repo({ 'docs/overview.md': overview, 'docs/retry.md': retry })
+    const api = t('# API', '```text', 'API', '└── calls', '```', '')
+    branch(dir, 'wt/api', { 'docs/api.md': api })
+    expect(flags(await wt('wt/api'), 'unreachable')).toEqual(["docs/api.md: the root tree, docs/overview.md, can't reach it"])
+    write(dir, { 'docs/api.md': api })
+    expect((await catalog(io, dir)).root).toBe('docs/overview.md')
+  })
+
+  test('a doc moved, with a new one at its old path, reads as two docs', async () => {
+    dir = repo({ 'src/job.ts': JOB, 'docs/job.md': doc('├── pick', '└── retries → [[docs/retry]]'), 'docs/retry.md': t('# Retry', '```text', 'Retry', '└── again', '```', '') })
+    git(dir, 'mv', 'docs/job.md', 'docs/jobs.md')
+    write(dir, { 'docs/job.md': t('# Jobs', '```text', 'Jobs → [[docs/jobs]]', '└── list', '```', '') })
+    const r = await review(io, dir, { kind: 'worktree', path: dir })
+    expect(r.docs.map((d) => [d.path, d.status, d.attach.map((a) => a.doc)])).toEqual([['docs/job.md', 'added', ['docs/jobs.md']], ['docs/jobs.md', 'renamed', ['docs/retry.md']]])
+  })
+
+  test("a submodule's doc a top-level change cuts off is flagged", async () => {
+    const lib = repo({ 'docs/api.md': t('# API', '```text', 'API', '└── calls', '```', '') })
+    const index = (link: string) => t('# Docs', '```text', 'Docs', `└── the library ${link} [[lib/docs/api]]`, '```', '')
+    dir = repo({ 'docs/index.md': index('→') })
+    git(dir, 'submodule', 'add', '-q', lib, 'lib')
+    git(dir, 'commit', '-qm', 'add lib')
+    branch(dir, 'wt/cut', { 'docs/index.md': index('←') })
+    expect(flags(await wt('wt/cut'), 'unreachable')).toEqual(["lib/docs/api.md: the root tree, docs/index.md, can't reach it"])
   })
 
   test("a branch stacked on another worktree's branch holds that branch's change: no overlap", async () => {
@@ -338,6 +375,20 @@ test('the tree docs that name given files, across the repo and its submodules, a
     { path: 'lib/docs/lib.md', title: 'Lib', nodes: [{ id: '0.0', label: 'load', refs: ['lib.ts#load'] }] },
   ])
   expect((await docsNaming(io, dir, [])).map((d) => [d.path, d.nodes])).toEqual([['docs/job.md', []], ['lib/docs/lib.md', []]])
+})
+
+test('docsNaming checks only the references that can name a given file, so a big repo answers fast', async () => {
+  dir = base()
+  const blob = git(dir, 'rev-parse', 'HEAD:src/job.ts').trim()
+  const info = Array.from({ length: 70000 }, (_, i) => `100644 ${blob}\tpkg${i % 700}/f${i}.ts`).join('\n')
+  execFileSync('git', ['-C', dir, 'update-index', '--index-info'], { input: info })
+  const refs = Array.from({ length: 3000 }, (_, i) => `├── step ${i} → f${i}.ts#a`)
+  write(dir, { 'docs/many.md': t('# Many', '```text', 'Many', ...refs, '└── last', '```', '') })
+  const started = performance.now()
+  expect((await docsNaming(io, dir, [])).map((d) => d.path)).toEqual(['docs/job.md', 'docs/many.md'])
+  expect((await docsNaming(io, dir, ['src/job.ts'])).map((d) => d.path)).toEqual(['docs/job.md'])
+  console.log(`docsNaming: ${Math.round(performance.now() - started)} ms`)
+  expect(performance.now() - started).toBeLessThan(400)
 })
 
 test('the catalog runs at most 8 git commands at once', async () => {

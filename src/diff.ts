@@ -6,6 +6,18 @@ export type Step<T> = { op: ' '; a: T; b: T } | { op: '-'; a: T; b?: undefined }
 
 /** Two lists as one edit script: the fewest items marked (a longest common subsequence); in each run of changes, removed items come first. */
 export function merge<T>(a: readonly T[], b: readonly T[], same: (x: T, y: T) => boolean): Step<T>[] {
+  // What both lists start and end with is kept as it is: only what lies between needs the table, so an unchanged list costs one pass
+  let start = 0
+  while (start < a.length && start < b.length && same(a[start]!, b[start]!)) start++
+  let end = 0
+  while (end < a.length - start && end < b.length - start && same(a[a.length - 1 - end]!, b[b.length - 1 - end]!)) end++
+  const kept = (from: number, to: number, shift: number) => a.slice(from, to).map((x, i): Step<T> => ({ op: ' ', a: x, b: b[from + shift + i]! }))
+  const shift = b.length - a.length
+  return [...kept(0, start, 0), ...table(a.slice(start, a.length - end), b.slice(start, b.length - end), same), ...kept(a.length - end, a.length, shift)]
+}
+
+/** The edit script of two lists with no common start or end, by a longest common subsequence table. */
+function table<T>(a: readonly T[], b: readonly T[], same: (x: T, y: T) => boolean): Step<T>[] {
   // shared[i * w + j]: how many items a[i..] and b[j..] have in common, in order
   const w = b.length + 1
   const shared = new Uint32Array((a.length + 1) * w)

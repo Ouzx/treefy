@@ -26,8 +26,8 @@ export function resolveLink(docs: readonly string[], link: string, base = ''): s
 }
 
 /**
- * The root tree doc: the one no other doc links to; `keep` (the root before a change) while no other doc links to it, else
- * an `index.md` nearest the top, then the shallowest, then by path.
+ * The root tree doc, given each doc's links: the one no other doc links to; `keep` (the root before a change) while no other doc
+ * links to it, else an `index.md` nearest the top, then the shallowest, then by path. The review passes the links that attach.
  */
 export function rootOf(links: ReadonlyMap<string, readonly string[]>, keep?: string): string | undefined {
   const linked = new Set([...links].flatMap(([from, to]) => to.filter((x) => x !== from)))

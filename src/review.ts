@@ -1,7 +1,7 @@
 import { docDiff, label, treeDoc, type DocDiff, type TreeDoc } from './doc'
 import { blocks } from './fences'
 import { patch, type FileChange, type Hunk, type Io, type Status } from './git'
-import { attached, reach, resolveLink, rootOf, wikilinks } from './links'
+import { attached, reach, resolveLink, rootOf } from './links'
 import { parse, type Diff, type Node } from './parse'
 import { spans, textOf, type Span } from './spans'
 import { symbolLines } from './symbols'
@@ -97,7 +97,7 @@ const EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 const OPTIONS = ['--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '-M', '--src-prefix=a/', '--dst-prefix=b/']
 const DIFF = ['-c', 'core.quotePath=false', 'diff', ...OPTIONS]
 /** A worktree against a commit: diff-index, as git diff would refresh the worktree's index, under its lock, while an agent may be committing there. */
-const LIVE = ['-c', 'core.quotePath=false', 'diff-index', '-p', ...OPTIONS]
+const LIVE = ['--no-optional-locks', '-c', 'core.quotePath=false', 'diff-index', '-p', ...OPTIONS]
 const z = (out: string) => out.split('\0').filter(Boolean)
 
 /** A target as one word: `branch:<name>`, `worktree:<path>` or `commit:<rev>`. */
@@ -505,25 +505,25 @@ async function overlaps({ io, p, docs, out }: Loaded, mine: string | undefined):
 /** A tree doc in one version of the workspace: its path, its repo's path with a slash, and the nodes that version has. */
 type Shelved = { path: string; prefix: string; all: [string, Node][] }
 
-/** The tree docs of one version of the workspace, and each doc's links: the docs its nodes link to, and the ones they attach. */
+/** What a doc's nodes attach, among these tree docs. */
+const attachOf = (d: Shelved, paths: string[]): Attach[] =>
+  d.all.flatMap(([id, n]) =>
+    attached(n).flatMap((s): Attach[] => {
+      const to = resolveLink(paths, s.doc, d.prefix)
+      return to ? [{ node: id, doc: to, ...(s.node && { at: s.node }) }] : []
+    }),
+  )
+
+/**
+ * The tree docs of one version of the workspace: what each doc's nodes attach, the root (by attaching links: a link after ←
+ * attaches nothing, so a cross-link back to the root doesn't unseat it; `keep` stays while no doc attaches it), and what it reaches.
+ */
 function shelve(docs: Shelved[], keep?: string) {
   const paths = docs.map((d) => d.path)
-  const out = new Map<string, { links: string[]; attach: Attach[] }>()
-  for (const d of docs) {
-    const links: string[] = []
-    const attach: Attach[] = []
-    for (const [id, n] of d.all) {
-      for (const s of wikilinks(n)) links.push(...[resolveLink(paths, s.doc, d.prefix) ?? []].flat())
-      for (const s of attached(n)) {
-        const to = resolveLink(paths, s.doc, d.prefix)
-        if (to) attach.push({ node: id, doc: to, ...(s.node && { at: s.node }) })
-      }
-    }
-    out.set(d.path, { links, attach })
-  }
-  const root = rootOf(new Map([...out].map(([d, x]) => [d, x.links])), keep)
-  const reached = reach(root, new Map([...out].map(([d, x]) => [d, x.attach.map((a) => a.doc)])))
-  return { paths, shelf: new Map(docs.map((d) => [d.path, d])), graph: out, root, reached }
+  const graph = new Map(docs.map((d) => [d.path, { attach: attachOf(d, paths) }]))
+  const edges = new Map([...graph].map(([d, x]) => [d, x.attach.map((a) => a.doc)]))
+  const root = rootOf(edges, keep && paths.includes(keep) ? keep : undefined)
+  return { paths, shelf: new Map(docs.map((d) => [d.path, d])), graph, root, reached: reach(root, edges) }
 }
 type Workspace = Record<Diff, ReturnType<typeof shelve>>
 
@@ -531,17 +531,22 @@ type Workspace = Record<Diff, ReturnType<typeof shelve>>
 const version = (all: [string, Node][], skip: Diff): [string, Node][] =>
   all.filter(([, n]) => n.diff !== skip).map(([id, n]) => [id, { ...n, notes: n.notes.filter((x) => x.diff !== skip) }])
 
-/** The tree docs of the repos a review leaves out, as their working trees hold them, so links across repos resolve. */
-async function around(io: Io, root: string, inside: Part[]): Promise<Shelved[]> {
-  const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]
-  const out: Shelved[] = []
-  for (const [dir, prefix] of repos.filter(([, pre]) => !inside.some((p) => p.prefix === pre))) {
+/** The tree docs these repos' working trees hold: each one's repo folder, its path with a slash, the doc's path in the repo, and the doc. */
+async function working(io: Io, repos: [string, string][]) {
+  const out: { dir: string; prefix: string; path: string; doc: TreeDoc }[] = []
+  for (const [dir, prefix] of repos) {
     for (const path of await docPaths(io, dir, '')) {
       const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? '')
-      if (doc) out.push({ path: `${prefix}${path}`, prefix, all: nodes(parse(doc.tree)) })
+      if (doc) out.push({ dir, prefix, path, doc })
     }
   }
   return out
+}
+
+/** The tree docs of the repos a review leaves out, as their working trees hold them, so links across repos resolve. */
+async function around(io: Io, root: string, inside: Part[]): Promise<Shelved[]> {
+  const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]
+  return (await working(io, repos.filter(([, pre]) => !inside.some((p) => p.prefix === pre)))).map((w) => ({ path: `${w.prefix}${w.path}`, prefix: w.prefix, all: nodes(parse(w.doc.tree)) }))
 }
 
 /** Tree docs the root tree can't reach after the change: the ones it touched, and the ones it cut off. */
@@ -561,7 +566,7 @@ async function one(c: Loaded, ws: Workspace, mine: string | undefined) {
     docs: kept.map(({ doc, byId }) => {
       const path = c.out(doc.path)
       // Each node's links in its own version: a removed node's as they were, the rest as they are now
-      const before = ws['-'].graph.get(c.out(doc.from ?? doc.path))?.attach ?? []
+      const before = doc.status === 'added' ? [] : (ws['-'].graph.get(c.out(doc.from ?? doc.path))?.attach ?? [])
       const attach = [...(ws['+'].graph.get(path)?.attach ?? []), ...before.filter((a) => byId.get(a.node)!.diff === '-')]
       const order = [...byId.keys()]
       attach.sort((a, b) => order.indexOf(a.node) - order.indexOf(b.node))
@@ -605,6 +610,10 @@ export async function review(io: Io, root: string, target: Target): Promise<Revi
     out.files.push(...r.files)
     out.links.push(...r.links)
     out.flags.push(...r.flags)
+  }
+  // A doc of a repo the review left out, which the root reached before the change and can't after it
+  for (const { path } of others) {
+    if (ws['-'].reached.has(path) && !ws['+'].reached.has(path)) out.flags.push({ kind: 'unreachable', doc: path, text: `${path}: the root tree, ${ws['+'].root}, can't reach it` })
   }
   const order: Flag['kind'][] = ['unexplained', 'unbacked', 'stale', 'orphan', 'unreachable', 'overlap']
   out.flags.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
@@ -673,15 +682,12 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
   })
   variants.push(...dirty.map(({ titles: _, ...v }) => v))
 
-  // Every flow the working trees hold, then the ones only a variant has; the root and the attaching links as the working trees hold them
-  const here: { shelved: Shelved; doc: TreeDoc }[] = []
-  for (const [dir, prefix] of repos) {
-    for (const path of await docPaths(io, dir, '')) {
-      const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? '')
-      if (doc) here.push({ shelved: { path: `${prefix}${path}`, prefix, all: nodes(parse(doc.tree)) }, doc })
-    }
-  }
-  const ws = shelve(here.map((h) => h.shelved))
+  // Every flow the working trees hold, then the ones only a variant has; the root and the attaching links as the working trees hold them,
+  // the root kept from the committed docs, so a doc not committed yet doesn't take it
+  const here = (await working(io, repos)).map((w) => ({ shelved: { path: `${w.prefix}${w.path}`, prefix: w.prefix, all: nodes(parse(w.doc.tree)) }, doc: w.doc }))
+  const committed = new Set((await Promise.all(repos.map(async ([dir, prefix]) => (await docPaths(io, dir, 'HEAD').catch(() => [])).map((p) => `${prefix}${p}`)))).flat())
+  const keep = shelve(here.filter((h) => committed.has(h.shelved.path)).map((h) => h.shelved)).root
+  const ws = shelve(here.map((h) => h.shelved), keep)
   const flows = new Map<string, Flow>(here.map(({ shelved: { path }, doc }) => [path, { path, title: doc.title, tree: doc.tree, attach: ws.graph.get(path)!.attach, variants: [] }]))
   const elsewhere = (path: string) => [...named.values()].map((e) => e.docs.get(path)).find(Boolean) ?? dirty.map((d) => d.titles.get(path)).find(Boolean)
   for (const v of variants) {
@@ -689,7 +695,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
       if (!flows.has(path)) {
         const doc = elsewhere(path)!
         const prefix = repos.map(([, pre]) => pre).filter((pre) => path.startsWith(pre)).sort((a, b) => b.length - a.length)[0] ?? ''
-        const attach = shelve([...here.map((h) => h.shelved), { path, prefix, all: nodes(parse(doc.tree)) }]).graph.get(path)!.attach
+        const attach = attachOf({ path, prefix, all: nodes(parse(doc.tree)) }, [...ws.paths, path])
         flows.set(path, { path, title: doc.title, tree: doc.tree, attach, variants: [] })
       }
       flows.get(path)!.variants.push(v.id)
@@ -710,21 +716,31 @@ export interface Naming {
  * nodes name one, each with those nodes and the references that name them, on a node's line, its notes or its section, as the review reads them.
  */
 export async function docsNaming(io: Io, root: string, paths: string[]): Promise<Naming[]> {
+  const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]
   const wanted = new Set(paths)
+  const files = new Map<string, Promise<Set<string>>>()
   const out: Naming[] = []
-  for (const [dir, prefix] of [[root, ''], ...(await submodules(io, root))] as [string, string][]) {
-    const files = await filesAt(io, dir, '')
-    for (const path of await docPaths(io, dir, '')) {
-      const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? '')
-      if (!doc) continue
-      const { all, refs } = walk({ path, status: 'unchanged', title: doc.title, ...docDiff(doc, doc), attach: [] })
-      const nodes = all.flatMap(([id, n]) => {
-        const hit = (r: Ref) => r.path !== undefined && resolve(files, path, r.path).length === 1 && wanted.has(`${prefix}${resolve(files, path, r.path)[0]}`)
-        const named = [...new Set(refs.get(id)!.filter(hit).map((r) => r.text))]
-        return named.length ? [{ id, label: name(n), refs: named }] : []
-      })
-      if (!paths.length || nodes.length) out.push({ path: `${prefix}${path}`, title: doc.title, nodes })
+  for (const { dir, prefix, path, doc } of await working(io, repos)) {
+    const { all, refs } = walk({ path, status: 'unchanged', title: doc.title, ...docDiff(doc, doc), attach: [] })
+    if (!files.has(dir)) files.set(dir, filesAt(io, dir, ''))
+    const here = await files.get(dir)!
+    // A reference's file, as the review reads it; one that can't name a wanted file isn't checked against every file
+    const names = (ref: string) => {
+      const p = normal(ref)
+      const near = normal(`${path.slice(0, path.lastIndexOf('/') + 1)}${ref}`)
+      const exact = here.has(p) ? p : here.has(near) ? near : undefined
+      if (exact) return wanted.has(`${prefix}${exact}`)
+      if (![...wanted].some((w) => w.startsWith(prefix) && w.endsWith(`/${p}`))) return false
+      const hit = resolve(here, path, ref)
+      return hit.length === 1 && wanted.has(`${prefix}${hit[0]}`)
     }
+    const nodes_ = wanted.size
+      ? all.flatMap(([id, n]) => {
+          const named = [...new Set(refs.get(id)!.filter((r) => r.path !== undefined && names(r.path)).map((r) => r.text))]
+          return named.length ? [{ id, label: name(n), refs: named }] : []
+        })
+      : []
+    if (!paths.length || nodes_.length) out.push({ path: `${prefix}${path}`, title: doc.title, nodes: nodes_ })
   }
   return out
 }

@@ -94,23 +94,26 @@ const header = (h: Hunk) => `@@ -${h.old}${h.oldLines === 1 ? '' : `,${h.oldLine
 
 const WORD = { '+': 'added', '-': 'removed', '~': 'changed' } as const
 
-/** Each tree doc a review shows, under a heading of `level`: its tree diff, then each section that changed. */
-const flows = (r: Review, level: string) =>
+/** Text a PR body shows outside code: an @ written as its entity, so a title or a label in a doc mentions no one on GitHub. */
+const quiet = (text: string) => text.replace(/@/g, '&#64;')
+
+/** Each tree doc a review shows, under a heading of `level`: its tree diff, then each section that changed. `q` writes the words outside code. */
+const flows = (r: Review, level: string, q = (x: string) => x) =>
   r.docs.flatMap((d) => [
-    `${level} ${d.path}: ${d.title} (${d.status}${d.from ? ` from ${d.from}` : ''})`, '', d.tree.trimEnd(), '',
-    ...d.sections.flatMap((s) => (s.change ? [`#### ${s.heading || '(under the tree)'} (${WORD[s.change]})`, '', ...fenced(s.lines), ''] : [])),
+    `${level} ${q(`${d.path}: ${d.title}`)} (${d.status}${d.from ? ` from ${q(d.from)}` : ''})`, '', d.tree.trimEnd(), '',
+    ...d.sections.flatMap((s) => (s.change ? [`#### ${q(s.heading) || '(under the tree)'} (${WORD[s.change]})`, '', ...fenced(s.lines), ''] : [])),
   ])
 
 /** The flags, one a line: a PR body answers each after an arrow. */
-const flagged = (r: Review) => ['## Flags', '', ...(r.flags.length ? r.flags.map((f) => `- ${f.text}`) : ['None.']), '']
+const flagged = (r: Review, q = (x: string) => x) => ['## Flags', '', ...(r.flags.length ? r.flags.map((f) => `- ${q(f.text)}`) : ['None.']), '']
 
 /** A PR body's parts: the flows under `## Flow` (none when the change touches no flow), the flags to answer, and the heading `treefy files` writes under. */
-const body = (r: Review) => `${[...(r.docs.length ? ['## Flow', '', ...flows(r, '###')] : []), ...flagged(r), '## Changed files'].join('\n')}\n`
+const body = (r: Review) => `${[...(r.docs.length ? ['## Flow', '', ...flows(r, '###', quiet)] : []), ...flagged(r, quiet), '## Changed files'].join('\n')}\n`
 
-/** The flags a PR body leaves unanswered: each must be a line of it, `- <flag> → <answer>`. */
+/** The flags a PR body leaves unanswered: each must be a line of it, `- <flag> → <answer>`, the flag written as the body writes it. */
 const unanswered = (r: Review, body: string) => {
   const lines = body.split('\n')
-  return r.flags.filter((f) => !lines.some((l) => l.startsWith(`- ${f.text} → `) && l.slice(f.text.length + 5).trim()))
+  return r.flags.filter((f) => !lines.some((l) => l.startsWith(`- ${quiet(f.text)} → `) && l.slice(quiet(f.text).length + 5).trim()))
 }
 
 /** A review as Markdown: each flow's tree diff and changed sections, the flags, and the code changes with the nodes that explain them. */
