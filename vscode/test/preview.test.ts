@@ -307,3 +307,18 @@ test('draws the blocks the preview adds: at load and on each content update', ()
   window.dispatchEvent(new CustomEvent('vscode.markdown.updateContent'))
   expect(rows(document.body)).toEqual(['Root', 'b'])
 })
+
+test('an edit elsewhere in the document leaves each tree as it was; an edit to the tree draws it afresh', () => {
+  const page = (tree: string) => `<p>intro</p><div data-treefy="\`\`\`text\n${tree}"><pre><code>${tree}</code></pre></div>`
+  const update = (html: string) => {
+    document.body.innerHTML = html
+    window.dispatchEvent(new CustomEvent('vscode.markdown.updateContent'))
+  }
+  update(page(deep))
+  row(document.body, 'a').click()
+  search(document.body, 'b')
+  update(page(deep).replace('intro', 'intro, edited'))
+  expect([shown(document.body), document.querySelector('input')!.value]).toEqual([['Root', 'a +3', 'b', 'b1', 'b11', 'b111'], 'b'])
+  update(page(deep.replace('b111', 'b112')))
+  expect([shown(document.body), document.querySelector('input')!.value]).toEqual([['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2'], ''])
+})

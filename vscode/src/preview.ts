@@ -289,10 +289,25 @@ export function mount(block: HTMLElement) {
   openTo(2)
   draw()
   block.replaceChildren(view)
+  return view
 }
 
+/** Each drawn view by its source: a preview update redraws every block, and a tree that didn't change gets its view back. */
+const views = new Map<string, HTMLElement>()
+
 /** VS Code's preview adds its content after load, then morphs it on each edit and says so. */
-const all = () => document.querySelectorAll<HTMLElement>('[data-treefy]').forEach((block) => mount(block))
+const all = () => {
+  for (const block of document.querySelectorAll<HTMLElement>('[data-treefy]')) {
+    const src = block.dataset.treefy!
+    const kept = views.get(src)
+    if (!kept || kept.isConnected) views.set(src, mount(block))
+    else {
+      block.removeAttribute('data-treefy')
+      block.replaceChildren(kept)
+    }
+  }
+  for (const [src, view] of views) if (!view.isConnected) views.delete(src)
+}
 window.addEventListener('load', all)
 window.addEventListener('vscode.markdown.updateContent', all)
 all()
