@@ -1,7 +1,10 @@
-import { parse, textOf, type Node, type Span } from '../../src'
+import { count, parse, textOf, type Node, type Span } from '../../src'
 
 /** Marker badges take the editor theme's chart colors, in turn. */
 const COLORS = ['blue', 'purple', 'green', 'orange', 'red', 'yellow']
+
+/** A node of the tree as the view walks it. */
+type Item = { node: Node; id: number; depth: number; parent?: Item; kids: Item[] }
 
 /** An element with its class and, when given, its text: tree text only ever lands in textContent. */
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) {
@@ -20,11 +23,29 @@ const wide = (n: Node) => {
   return label ? [...textOf([label])].length : 0
 }
 
+/** Every line has a row but a bare root, the one over branches written with no root line. */
+const hasRow = (it: Item) => it.depth > 0 || it.node.spans.length > 0
+
 /** Draws a tree block in place of its code block, from the source the markdown-it plugin left on it. */
 export function mount(block: HTMLElement) {
   const src = block.dataset.treefy!
   block.removeAttribute('data-treefy')
   const { legend, roots } = parse(src)
+  const items: Item[] = []
+  const add = (node: Node, depth: number, parent?: Item): Item => {
+    const it: Item = { node, id: items.length, depth, parent, kids: [] }
+    items.push(it)
+    it.kids = node.children.map((c) => add(c, depth + 1, it))
+    return it
+  }
+  const tops = roots.map((r) => add(r, 0))
+
+  const closed = new Set<Item>()
+  let selected: Item | undefined
+  const openTo = (level: number) => {
+    closed.clear()
+    for (const it of items) if (it.kids.length && it.depth >= level) closed.add(it)
+  }
 
   const marks = (parent: Element, list: Span[]) => {
     for (const s of list) {
@@ -43,37 +64,77 @@ export function mount(block: HTMLElement) {
     }
   }
 
-  const build = (node: Node, depth: number, width = 0): HTMLElement => {
+  const build = (it: Item, width = 0): HTMLElement => {
+    const { node, depth } = it
+    const open = !closed.has(it)
     const el = h('div', `tf-node tf-d${Math.min(depth, 3)}${node.gap ? ' tf-gap' : ''}`)
-    if (!depth && !node.spans.length) el.classList.add('tf-bare')
+    if (!hasRow(it)) el.classList.add('tf-bare')
     else {
       const row = el.appendChild(h('div', 'tf-row'))
+      row.dataset.id = String(it.id)
       row.setAttribute('role', 'treeitem')
       row.setAttribute('aria-level', String(depth + 1))
-      row.append(h('span', 'tf-caret'))
+      if (it.kids.length) row.setAttribute('aria-expanded', String(open))
+      if (it === selected) row.classList.add('tf-sel')
+      row.append(h('span', it.kids.length ? 'tf-caret tf-fold' : 'tf-caret'))
       const [first, ...rest] = node.spans
       if (first?.kind === 'step') row.append(h('span', 'tf-step', first.text.slice(0, -1)))
       marks(row.appendChild(h('span', 'tf-txt')), first?.kind === 'step' ? rest : node.spans)
       row.querySelector<HTMLElement>('.tf-label')?.style.setProperty('min-width', `${width}ch`)
+      if (!open) row.append(h('span', 'tf-count', String(count(node))))
     }
     if (node.notes.length) {
       const notes = el.appendChild(h('div', 'tf-notes'))
       for (const note of node.notes) marks(notes.appendChild(h('div', 'tf-note')), note.spans)
     }
-    if (node.children.length) {
+    if (it.kids.length && open) {
       const kids = el.appendChild(h('div', 'tf-kids'))
       kids.setAttribute('role', 'group')
       const w = Math.max(...node.children.map(wide))
-      for (const c of node.children) kids.append(build(c, depth + 1, w))
+      for (const c of it.kids) kids.append(build(c, w))
     }
     return el
   }
 
-  const tree = h('div', 'tf-tree')
-  tree.setAttribute('role', 'tree')
-  tree.append(...roots.map((r) => build(r, 0)))
   const view = h('div', 'tf')
-  view.append(tree)
+  const bar = view.appendChild(h('div', 'tf-bar'))
+  const levels = bar.appendChild(h('span', 'tf-levels', 'Open to'))
+  for (const [label, level] of [['1', 1], ['2', 2], ['3', 3], ['All', Infinity]] as const) {
+    levels.appendChild(h('button', '', label)).onclick = () => {
+      openTo(level)
+      draw()
+    }
+  }
+  const tree = view.appendChild(h('div', 'tf-tree'))
+  tree.setAttribute('role', 'tree')
+  tree.tabIndex = 0
+  const draw = () => tree.replaceChildren(...tops.map((it) => build(it)))
+  const toggle = (it: Item) => it.kids.length && (closed.has(it) ? closed.delete(it) : closed.add(it))
+
+  tree.onclick = (e) => {
+    const row = (e.target as Element).closest<HTMLElement>('.tf-row')
+    if (!row || (e.target as Element).closest('a') || String(getSelection())) return
+    selected = items[+row.dataset.id!]!
+    toggle(selected)
+    draw()
+    tree.focus()
+  }
+  tree.onkeydown = (e) => {
+    const it = selected
+    if (!it) return
+    if (e.key === 'ArrowRight' && closed.has(it)) closed.delete(it)
+    else if (e.key === 'ArrowRight' && it.kids.length) selected = it.kids[0]
+    else if (e.key === 'ArrowLeft' && it.kids.length && !closed.has(it)) closed.add(it)
+    else if (e.key === 'ArrowLeft' && it.parent && hasRow(it.parent)) selected = it.parent
+    else return
+    e.preventDefault()
+    draw()
+  }
+  // a double click toggles twice: keep it from also sending VS Code to the editor
+  view.ondblclick = (e) => e.stopPropagation()
+
+  openTo(2)
+  draw()
   block.replaceChildren(view)
 }
 

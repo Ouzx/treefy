@@ -68,6 +68,71 @@ test('tree text never becomes markup', () => {
   expect(rows(block)[1]).toBe('<img src=x onerror=alert(1)> & <b>bold</b>')
 })
 
+const deep = t(
+  'Root',
+  '├── a',
+  '│   ├── a1',
+  '│   │   └── a11',
+  '│   └── a2',
+  '└── b',
+  '    └── b1',
+  '        └── b11',
+  '            └── b111',
+)
+
+/** Each line on screen, with how many lines it holds when closed. */
+const shown = (el: Element) =>
+  [...el.querySelectorAll('.tf-row')].map((r) => {
+    const n = r.querySelector('.tf-count')?.textContent
+    return r.querySelector('.tf-txt')!.textContent!.trim() + (n ? ` +${n}` : '')
+  })
+const row = (el: Element, text: string) => [...el.querySelectorAll<HTMLElement>('.tf-row')].find((r) => r.querySelector('.tf-txt')!.textContent!.trim() === text)!
+const press = (el: Element, key: string) => el.querySelector('.tf-tree')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+const button = (el: Element, text: string) => [...el.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === text)!
+const selected = (el: Element) => el.querySelector('.tf-sel .tf-txt')?.textContent
+
+test('fold: opens to 2 levels; a closed line shows how many lines it holds', () => {
+  expect(shown(draw(deep))).toEqual(['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2'])
+})
+
+test('fold: click a line to close it, again to open it', () => {
+  const block = draw(deep)
+  row(block, 'a').click()
+  expect(shown(block)).toEqual(['Root', 'a +3', 'b', 'b1 +2'])
+  row(block, 'a').click()
+  expect(shown(block)).toEqual(['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2'])
+  row(block, 'a2').click()
+  expect([selected(block), shown(block)]).toEqual(['a2', ['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2']])
+})
+
+test('fold: "Open to 1 / 2 / 3 / All" sets every line at once', () => {
+  const block = draw(deep)
+  button(block, '1').click()
+  expect(shown(block)).toEqual(['Root', 'a +3', 'b +3'])
+  button(block, '3').click()
+  expect(shown(block)).toEqual(['Root', 'a', 'a1', 'a11', 'a2', 'b', 'b1', 'b11 +1'])
+  button(block, 'All').click()
+  expect(shown(block)).toEqual(['Root', 'a', 'a1', 'a11', 'a2', 'b', 'b1', 'b11', 'b111'])
+  button(block, '2').click()
+  expect(shown(block)).toEqual(['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2'])
+})
+
+test('fold: → opens the selected line or steps into it, ← closes it or steps out', () => {
+  const block = draw(deep)
+  row(block, 'a').click()
+  expect([selected(block), shown(block)]).toEqual(['a', ['Root', 'a +3', 'b', 'b1 +2']])
+  press(block, 'ArrowRight')
+  expect(shown(block)).toEqual(['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2'])
+  press(block, 'ArrowRight')
+  expect(selected(block)).toBe('a1')
+  press(block, 'ArrowRight')
+  expect(shown(block)).toEqual(['Root', 'a', 'a1', 'a11', 'a2', 'b', 'b1 +2'])
+  press(block, 'ArrowLeft')
+  expect(shown(block)).toEqual(['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2'])
+  press(block, 'ArrowLeft')
+  expect(selected(block)).toBe('a')
+})
+
 test('draws the blocks the preview adds: at load and on each content update', () => {
   document.body.innerHTML = '<div data-treefy="```text\nRoot\n└── a"><pre></pre></div>'
   window.dispatchEvent(new Event('load'))

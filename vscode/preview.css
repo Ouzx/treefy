@@ -10,6 +10,20 @@
   border-radius: 6px;
 }
 
+/* the bar above the tree */
+.tf-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 10px;
+  border-bottom: 1px solid var(--tf-line); color: var(--tf-muted); font-size: 12px;
+}
+.tf-bar button {
+  font: inherit; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground);
+  border: 1px solid transparent; border-radius: 4px; padding: 1px 8px; cursor: pointer;
+}
+.tf-bar button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+.tf-bar button[aria-pressed="true"] { border-color: var(--tf-accent); }
+.tf-levels { display: inline-flex; align-items: center; gap: 4px; }
+.tf :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+
 /* the tree: rails drawn as borders, so they fade back */
 .tf-tree { --pad: 2px; --lh: 22px; --elbow: calc(var(--pad) + var(--lh) / 2); padding: 8px 10px; line-height: var(--lh); outline: none; }
 .tf-node { position: relative; --gap: 0px; }
@@ -25,9 +39,21 @@
 .tf-bare > .tf-kids { padding-left: 0; }
 .tf-bare > .tf-kids > .tf-node::before, .tf-bare > .tf-kids > .tf-node::after { display: none; }
 
-.tf-row { display: flex; align-items: flex-start; gap: 6px; padding: var(--pad) 8px var(--pad) 0; border-radius: 4px; }
+.tf-row { display: flex; align-items: flex-start; gap: 6px; padding: var(--pad) 8px var(--pad) 0; border-radius: 4px; cursor: pointer; }
+.tf-row:hover { background: var(--vscode-list-hoverBackground); }
+.tf-row.tf-sel { background: var(--vscode-list-inactiveSelectionBackground); }
 .tf-caret { flex: none; width: 18px; height: var(--lh); display: grid; place-items: center; color: var(--tf-muted); }
 .tf-caret::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--tf-rail); }
+.tf-fold::before {
+  width: 6px; height: 6px; margin-top: -3px; border-radius: 0; background: none;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: 45deg;
+}
+[aria-expanded="false"] > .tf-fold::before { rotate: -45deg; margin: 0 0 0 -3px; }
+.tf-row:hover .tf-fold { color: var(--tf-accent); }
+.tf-count {
+  flex: none; align-self: center; padding: 0 6px; border-radius: 8px; font: 11px/16px var(--tf-mono);
+  background: var(--vscode-badge-background); color: var(--vscode-badge-foreground);
+}
 .tf-txt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .tf-d0 > .tf-row .tf-txt { font-weight: 600; }
 .tf-notes { padding: 0 0 2px 24px; color: var(--tf-muted); font-size: .93em; line-height: 20px; }
