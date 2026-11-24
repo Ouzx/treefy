@@ -18,7 +18,7 @@ One dependency-free TypeScript core (`src/`, to the spec in [FORMAT.md](FORMAT.m
 | Part | What it does | Where |
 | --- | --- | --- |
 | Claude Code mod | Draws each tree in Claude's replies as an interactive view, in the terminal, the desktop app, the VS Code panel and the mobile app | `.claude-plugin/`, `hooks/`, `mod/` |
-| Skill and CLI | Teaches Claude the tree format, and puts each pull request's flow, with its changes marked, and its changed files into the PR body | `skills/treefy/`, `cli/` |
+| Skill and CLI | Teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and builds each pull request's body from them: the flows it changes with their changes marked, every flag answered, and its changed files | `skills/treefy/`, `cli/` |
 | VS Code extension | Renders trees in the Markdown preview and colors them in the editor | `vscode/` |
 
 The plan is in the [design doc](https://claude.ai/artifact/LpBVBTbXmpb5neRCZfLd4v).
@@ -37,7 +37,7 @@ While the repository is private, installing needs read access to it on GitHub an
 
 To try it for one session without installing: `claude --plugin-dir /path/to/treefy`.
 
-The skill's PR step needs [Bun](https://bun.sh) and the GitHub CLI (`gh`).
+The skill's commands need [Bun](https://bun.sh), and its PR step the GitHub CLI (`gh`).
 
 ## Use the CLI
 
@@ -45,10 +45,17 @@ The skill's PR step needs [Bun](https://bun.sh) and the GitHub CLI (`gh`).
 bun cli/treefy.ts diff before.md after.md
 bun cli/treefy.ts diff "$(git merge-base origin/main HEAD):docs/flow.md" docs/flow.md
 bun cli/treefy.ts files origin/main https://github.com/OWNER/REPO/pull/7/files
+bun cli/treefy.ts docs src/upload.ts
 bun cli/treefy.ts review wt/topic
+bun cli/treefy.ts review --body > body.md
+bun cli/treefy.ts check body.md
 ```
 
-`review` reads a change beside the tree docs that explain it: a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes, or a commit. It prints each flow the change touches as a diff tree with its changed sections, the flags (a change no node explains, a node change with no code behind it, a stale reference, a section with no node, two worktrees changing one tree doc), and each hunk with the nodes it links to; `--json` prints the same as JSON, with every branch and worktree there is to review. See [FORMAT.md](FORMAT.md#review).
+`docs` lists the tree docs whose nodes name the given files, each with those nodes and the references that name them (on a node's line, its notes or its section); with no files, every tree doc with its title.
+
+`review` reads a change beside the tree docs that explain it: a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes, or a commit. It prints each flow the change touches as a diff tree with its changed sections, the flags (a change no node explains, a node change with no code behind it, a stale reference, a section with no node, a tree doc the root tree can't reach, two worktrees changing one tree doc), and each hunk with the nodes it links to; `--json` prints the same as JSON, with every branch and worktree there is to review. See [FORMAT.md](FORMAT.md#review).
+
+`review --body` prints the parts of a pull request's body: `## Flow` with each flow's diff tree and changed sections, `## Flags` with a line for each flag, to answer as `- <flag> → <answer>`, and the `## Changed files` heading `files` writes under. `check` reviews what `review` with no word does and fails, naming them, when the body leaves a flag unanswered.
 
 `diff` prints a `diff` block for each tree that changed between two versions: plain tree files, the tree blocks of Markdown docs, or `<rev>:<path>` from Git (`/dev/null` for a doc that is new or deleted). `files` prints the files changed since the branch left `<base>` as a tree with the lines each adds and removes, each file linked to its first hunk on the PR's diff page; given a body file as a third argument, it writes the tree under the body's `## Changed files` heading.
 
