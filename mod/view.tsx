@@ -1,13 +1,13 @@
 import type { ClientElements, ClientKeyEvent, RenderElement, TextProps } from 'claude-code'
-import { count, parse, type Node, type Span } from '../src'
+import { count, matches, parse, type Node, type Span } from '../src'
 import type { View } from './state'
 
-export const START: View = { depth: 2, flip: [] }
+export const START: View = { depth: 2, flip: [], q: '', hit: -1, shut: [] }
 
 /** One tree block: its fence as written, the key its elements carry, and where code references resolve (terminal only). */
 export type Block = { src: string; k: string; cwd?: string }
 /** The elements a view draws with: a Client's own, or the hook's table on surfaces without one. */
-type Els = Pick<ClientElements, 'Box' | 'Text' | 'Button' | 'Link'>
+type Els = Pick<ClientElements, 'Box' | 'Text' | 'Button' | 'Link' | 'Input'>
 /** Changes the view's state: applied to the latest state, wherever it is kept. */
 export type Act = (fn: (s: View) => View) => void
 
@@ -16,7 +16,7 @@ type Item = { id: string; node: Node; depth: number; kids: Item[] }
 /** One drawn line: a node (its leader padded to `pad`), a note of it, or a gap before it, after its rails. */
 type Line = { rails: string; it: Item; pad: number; note?: Span[]; gap?: true }
 
-type Look = Pick<TextProps, 'color' | 'dimColor' | 'italic' | 'weight' | 'mono' | 'underline'>
+type Look = Pick<TextProps, 'color' | 'backgroundColor' | 'dimColor' | 'italic' | 'weight' | 'mono' | 'underline'>
 /** A stretch of a line in one look; a code reference carries where it opens. */
 type Run = { text: string; look: Look; href?: string }
 
@@ -37,6 +37,8 @@ const LOOK: { [K in Span['kind']]?: Look } = {
 }
 /** Marker badges ① to ⑳, colored in turn. */
 const BADGES = ['ide', 'merged', 'planMode', 'warning', 'claude', 'permission']
+/** A search match. */
+const FOUND: Look = { backgroundColor: 'warning', color: 'inverseText' }
 
 const DEPTHS = [['1', 1], ['2', 2], ['3', 3], ['All', 99]] as const
 
@@ -46,18 +48,42 @@ const item = (node: Node, id: string, depth: number): Item => ({
   depth,
   kids: node.children.map((c, i) => item(c, `${id}.${i}`, depth + 1)),
 })
-const items = (src: string) => parse(src).roots.map((r, i) => item(r, `${i}`, 0))
+const flat = (it: Item): Item[] => [it, ...it.kids.flatMap(flat)]
 
 /** The ids of the lines above one, root first. */
 const above = (id: string) => {
   const parts = id.split('.')
   return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join('.'))
 }
+const without = (list: string[], id: string) => list.filter((x) => x !== id)
+const toggled = (list: string[], id: string) => (list.includes(id) ? without(list, id) : [...list, id])
 
 const isOpen = (s: View, id: string) => (id.split('.').length - 1 < s.depth) !== s.flip.includes(id)
-const flip = (s: View, id: string): View => ({ ...s, flip: s.flip.includes(id) ? s.flip.filter((x) => x !== id) : [...s.flip, id] })
+const flip = (s: View, id: string): View => ({ ...s, flip: toggled(s.flip, id) })
 /** Selects a line and opens every line above it. */
-const jump = (s: View, id: string) => above(id).reduce<View>((v, a) => (isOpen(v, a) ? v : flip(v, a)), { ...s, sel: id })
+const jump = (s: View, id: string) =>
+  above(id).reduce<View>((v, a) => (isOpen(v, a) ? v : flip(v, a)), { ...s, sel: id, shut: s.shut.filter((x) => !above(id).includes(x)) })
+const search = (s: View, q: string): View => ({ ...s, q, hit: -1, shut: [] })
+const clear = (s: View): View => ({ ...search(s, ''), typing: false })
+
+/** A tree block's lines as the view shows them now: folded, and opened where the search found something. */
+function model(src: string, s: View) {
+  const roots = parse(src).roots.map((r, i) => item(r, `${i}`, 0))
+  const all = roots.flatMap(flat)
+  const hits = s.q ? all.filter((it) => (it.node.spans.length || it.node.notes.length) && matches(it.node, s.q)) : []
+  const found = new Set(hits.flatMap((it) => above(it.id)))
+  const open = (id: string) => (found.has(id) ? !s.shut.includes(id) : isOpen(s, id))
+  /** Opens or closes a line: one the search opened stays its own business. */
+  const fold = (v: View, id: string): View => (found.has(id) ? { ...v, shut: toggled(v.shut, id) } : flip(v, id))
+  /** Selects the next match, as Enter does in the search; the search keeps the lines above it open. */
+  const next = (v: View): View => {
+    if (!hits.length) return v
+    const hit = (v.hit + 1) % hits.length
+    const id = hits[hit]!.id
+    return { ...v, hit, sel: id, shut: v.shut.filter((x) => !above(id).includes(x)) }
+  }
+  return { roots, all, hits, found, open, fold, next, lines: layout(roots, (it) => open(it.id)) }
+}
 
 /** A line's spans as runs of one look each; code references link to their file when `cwd` is known. */
 const runs = (spans: Span[], cwd?: string, look: Look = {}): Run[] =>
@@ -74,6 +100,34 @@ const reach = (spans: Span[]) => {
   const i = spans.findIndex((s) => s.kind === 'leader')
   return i < 0 ? 0 : width(spans.slice(0, i))
 }
+/** A line's spans with its leader dots padded so its siblings' descriptions line up, as Tidy pads them. */
+const lead = (spans: Span[], pad: number) =>
+  spans.map((s): Span => (s.kind === 'leader' ? { kind: 'leader', text: ` ${'.'.repeat(Math.max(3, pad - reach(spans) + 3))} ` } : s))
+
+/** Runs with every stretch that matches the search, in any case, in the match's look; links stay whole. */
+function mark(list: Run[], q: string): Run[] {
+  const text = list.map((r) => r.text).join('').toLowerCase()
+  const needle = q.toLowerCase()
+  const hit = new Array<boolean>(text.length).fill(false)
+  for (let i = text.indexOf(needle); needle && i >= 0; i = text.indexOf(needle, i + 1)) hit.fill(true, i, i + needle.length)
+  const out: Run[] = []
+  let at = 0
+  for (const r of list) {
+    if (r.href) out.push(r)
+    else {
+      // Cut the run wherever it goes in or out of a match.
+      let from = 0
+      for (let j = 1; j <= r.text.length; j++) {
+        if (j < r.text.length && hit[at + j] === hit[at + from]) continue
+        out.push({ text: r.text.slice(from, j), look: hit[at + from] ? { ...r.look, ...FOUND } : r.look })
+        from = j
+      }
+    }
+    at += r.text.length
+  }
+  return out
+}
+
 /** A line's runs split at its code references: groups of text at even places, a link at each odd one. */
 const split = (list: Run[]) => {
   const parts: Run[][] = [[]]
@@ -83,10 +137,6 @@ const split = (list: Run[]) => {
   }
   return parts
 }
-
-/** A line's spans with its leader dots padded so its siblings' descriptions line up, as Tidy pads them. */
-const lead = (spans: Span[], pad: number) =>
-  spans.map((s): Span => (s.kind === 'leader' ? { kind: 'leader', text: ` ${'.'.repeat(Math.max(3, pad - reach(spans) + 3))} ` } : s))
 
 /** A line's words for the path: code without backticks, leader dots as an ellipsis, cut at a word near 44 characters. */
 const short = (spans: Span[]) => {
@@ -120,13 +170,27 @@ function layout(roots: Item[], open: (it: Item) => boolean): Line[] {
   return out
 }
 
-/** What a key does to the view, where a Client passes keys: ↑ ↓ Home End move, ← → fold, Enter opens or closes. */
+/**
+ * What a key does to the view, where a Client passes keys: ↑ ↓ Home End move, ← → fold, Enter opens or closes;
+ * `/` starts a search that the keys type into, Enter jumps to the next match, Esc clears it.
+ */
 export function keys(src: string, s: View, key: ClientKeyEvent): View {
-  const list = layout(items(src), (it) => isOpen(s, it.id)).flatMap((l) => (l.note || l.gap ? [] : [l.it]))
+  const m = model(src, s)
+  if (s.typing) {
+    if (key.key === 'return') return m.next(s)
+    if (key.key === 'backspace') return s.q ? search(s, s.q.slice(0, -1)) : { ...s, typing: false }
+    if ([...key.key].length === 1 && !key.ctrl && !key.meta) return search(s, s.q + key.key)
+    s = { ...s, typing: false }
+  }
+  const list = m.lines.flatMap((l) => (l.note || l.gap ? [] : [l.it]))
   const cur = list.findIndex((it) => it.id === s.sel)
   const it = list[cur]
   const go = (i: number) => ({ ...s, sel: list[Math.max(0, Math.min(list.length - 1, i))]?.id })
   switch (key.key) {
+    case '/':
+      return { ...s, typing: true }
+    case 'escape':
+      return clear(s)
     case 'down':
       return go(cur + 1)
     case 'up':
@@ -136,32 +200,32 @@ export function keys(src: string, s: View, key: ClientKeyEvent): View {
     case 'end':
       return go(list.length - 1)
     case 'right':
-      return !it ? go(0) : !it.kids.length ? s : isOpen(s, it.id) ? go(cur + 1) : flip(s, it.id)
+      return !it ? go(0) : !it.kids.length ? s : m.open(it.id) ? go(cur + 1) : m.fold(s, it.id)
     case 'left': {
-      if (it?.kids.length && isOpen(s, it.id)) return flip(s, it.id)
+      if (it?.kids.length && m.open(it.id)) return m.fold(s, it.id)
       const up = it && list.find((x) => x.id === above(it.id).at(-1))
       return up ? { ...s, sel: up.id } : s
     }
     case 'return':
-      return it?.kids.length ? flip(s, it.id) : s
+      return it?.kids.length ? m.fold(s, it.id) : s
   }
   return s
 }
 
 /** A tree block as an interactive view. */
 export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): RenderElement {
-  const { Box, Text, Button, Link } = els
-  const roots = items(src)
-  const byId = new Map<string, Item>()
-  const index = (it: Item): void => {
-    byId.set(it.id, it)
-    it.kids.forEach(index)
-  }
-  roots.forEach(index)
-  const open = (it: Item) => isOpen(s, it.id)
+  const { Box, Text, Button, Link, Input } = els
+  const m = model(src, s)
+  const byId = new Map(m.all.map((it) => [it.id, it]))
+  const hits = new Set(m.hits.map((it) => it.id))
   const sel = s.sel === undefined ? undefined : byId.get(s.sel)
   const path = sel ? [...above(sel.id), sel.id].map((id) => byId.get(id)!).filter((it) => it.node.spans.length) : []
-  const texts = (list: Run[], look: Look = {}) => list.map((r) => <Text {...r.look} {...look}>{r.text}</Text>)
+  const status = !s.q ? '' : !m.hits.length ? 'No matches' : `${s.hit < 0 ? `${m.hits.length} match${m.hits.length > 1 ? 'es' : ''}` : `${s.hit + 1} of ${m.hits.length}`} · Enter: next`
+  /** Runs as Texts; a search fades the lines it did not find and marks what it found. */
+  const texts = (it: Item, list: Run[]) => {
+    const faded = s.q !== '' && !hits.has(it.id) && !m.found.has(it.id)
+    return (hits.has(it.id) ? mark(list, s.q) : list).map((r) => <Text {...r.look} {...(faded && { dimColor: true })}>{r.text}</Text>)
+  }
   const link = (r: Run) => <Link href={r.href!} label={r.text} />
 
   const row = ({ rails, it, pad, note, gap }: Line) => {
@@ -170,13 +234,13 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
       return (
         <Box flexDirection="row">
           <Text dimColor mono>{rails}</Text>
-          {split(runs(note, cwd)).map((part, i) => (i % 2 ? link(part[0]!) : part.length > 0 && <Text>{texts(part)}</Text>))}
+          {split(runs(note, cwd)).map((part, i) => (i % 2 ? link(part[0]!) : part.length > 0 && <Text>{texts(it, part)}</Text>))}
         </Box>
       )
     }
     const kids = it.kids.length > 0
-    const closed = kids && !open(it)
-    const press = () => act((v) => (kids ? flip({ ...v, sel: it.id }, it.id) : { ...v, sel: it.id }))
+    const closed = kids && !m.open(it.id)
+    const press = () => act((v) => (kids ? m.fold({ ...v, sel: it.id }, it.id) : { ...v, sel: it.id }))
     // A line's text between its code references is buttons that select and fold it; the references are links.
     const parts = split(runs(lead(it.node.spans, pad), cwd))
     return (
@@ -191,7 +255,7 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
             <Button key={i ? `${k}/n:${it.id}:${i}` : `${k}/n:${it.id}`} plain onPress={press}>
               <Text inverse={it === sel}>
                 {i === 0 && kids && <Text mono>{closed ? '▸ ' : '▾ '}</Text>}
-                {texts(part)}
+                {texts(it, part)}
                 {last && closed && <Text dimColor> +{count(it.node)}</Text>}
               </Text>
             </Button>
@@ -210,6 +274,24 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
             <Text weight={s.depth === depth ? 'bold' : undefined}>{label}</Text>
           </Button>
         ))}
+        <Input
+          key={`${k}/q`}
+          placeholder="Search ( / )"
+          value={s.q}
+          onInput={(q) => act((v) => search(v, q))}
+          onSubmit={(q) =>
+            act((v) => {
+              const w = v.q === q ? v : search(v, q)
+              return model(src, w).next(w)
+            })
+          }
+        />
+        {status && <Text dimColor>{status}</Text>}
+        {s.q && (
+          <Button key={`${k}/clear`} plain onPress={() => act(clear)}>
+            ×
+          </Button>
+        )}
       </Box>
       {path.length > 0 && (
         <Box flexDirection="row" flexWrap="wrap">
@@ -221,7 +303,7 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
           ])}
         </Box>
       )}
-      {layout(roots, open).map(row)}
+      {m.lines.map(row)}
     </Box>
   )
 }

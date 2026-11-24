@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, test, type Mounted } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
@@ -84,6 +84,17 @@ const reply = (text: string) => ({ plugin: 'treefy', component: 'AssistantMessag
 
 /** Where a tree block's elements are: in its Client on the surfaces that have one, else in the hook's own tree. */
 const at = (surface: Surface, block = 't0') => (surface === 'terminal' || surface === 'desktop' ? { in: block } : {})
+
+/** Types a search: into the Client's keys after `/` where it takes them, else into the search field. */
+const find = async (ui: Mounted<Surface, 'AssistantMessage'>, q: string) => {
+  if (ui.surface === 'vscode' || ui.surface === 'mobile') return void (await ui.input({ key: 't0/q', text: q, kind: 'change' }))
+  for (const key of ['/', ...q]) await (ui as Mounted<'terminal', 'AssistantMessage'>).key({ key, in: 't0' })
+}
+/** Jumps to the next match: Enter, in the keys or in the search field. */
+const next = async (ui: Mounted<Surface, 'AssistantMessage'>, q: string) => {
+  if (ui.surface === 'vscode' || ui.surface === 'mobile') return void (await ui.input({ key: 't0/q', text: q }))
+  await (ui as Mounted<'terminal', 'AssistantMessage'>).key({ key: 'return', in: 't0' })
+}
 
 /** A test hook beneath the mod stands for the engine: it draws a reply's markdown as one Text. */
 const engine = (on: On) =>
@@ -189,6 +200,48 @@ test('keys where a Client takes them: ↑ ↓ Home End move, ← → fold, Enter
     expect(await rows(ui, surface)).toEqual(['0'])
     await key('return')
     expect(await rows(ui, surface)).toContain('0.0')
+    await ui.unmount()
+  }
+})
+
+test('search highlights matches, opens their parents and fades the rest; Enter jumps to the next', async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    const sel = async () => (await path(ui, surface)).at(-1)?.[0]
+    const status = async () => (await ui.find({ type: 'Text', text: /match|of \d/, ...at(surface) }))?.text
+    const look = async (text: RegExp) => (await ui.find({ type: 'Text', text, ...at(surface) }))?.props
+
+    expect(await rows(ui, surface)).not.toContain('0.2.1.1')
+    await find(ui, 'stale')
+    expect(await rows(ui, surface)).toContain('0.2.1.1')
+    expect(await status()).toBe('3 matches · Enter: next')
+    expect(await look(/^STALE$/)).toMatchObject({ backgroundColor: 'warning' })
+    expect(await look(/^2\.$/)).toMatchObject({ dimColor: true })
+    expect(await look(/^3\.$/)).not.toMatchObject({ dimColor: true })
+
+    await next(ui, 'stale')
+    expect([await sel(), await status()]).toEqual(['0.0.3', '1 of 3 · Enter: next'])
+    await next(ui, 'stale')
+    await next(ui, 'stale')
+    expect(await sel()).toBe('0.4')
+    await next(ui, 'stale')
+    expect(await sel()).toBe('0.0.3')
+
+    await ui.press({ key: 't0/clear' })
+    expect(await rows(ui, surface)).not.toContain('0.2.1.1')
+    expect(await status()).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('a line opened by a search closes by hand while the search holds', async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    await find(ui, 'STALE')
+    await ui.press({ key: 't0/n:0.2.1' })
+    expect(await rows(ui, surface)).not.toContain('0.2.1.1')
+    await ui.press({ key: 't0/n:0.2.1' })
+    expect(await rows(ui, surface)).toContain('0.2.1.1')
     await ui.unmount()
   }
 })

@@ -6,6 +6,14 @@ export type View = {
   flip: string[]
   /** The selected line's id. */
   sel?: string
+  /** The search: what to find, any case. */
+  q: string
+  /** Which match Enter jumped to last, from 0; -1 before the first. */
+  hit: number
+  /** Lines the search opened that were closed by hand while it holds. */
+  shut: string[]
+  /** Keys type into the search (after `/`), where a Client takes keys. */
+  typing?: boolean
 }
 
 declare module 'claude-code' {
