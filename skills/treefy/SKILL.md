@@ -57,7 +57,7 @@ Marks change how a line looks, never its words. A line reads `[step] [label ... 
 | `landed: read it │ not landed: send it` | alternatives, a `│` with a space each side |
 | ① to ⑳, named on a first line `Legend: ① name · ② name` | markers a reader can filter by (a fix, a round, an owner) |
 | `#42`, `90210` | references and long numbers |
-| `[[docs/retry]]`, `[[docs/retry#send it]]`, `[[docs/retry\|the retry rules]]` | another tree doc by its path from the repo root without `.md`, one node in it by its label, and the words to show |
+| `[[docs/retry]]`, `[[docs/retry#send it]]` | a link to another tree doc by its path from the repo root, `.md` left out, or to one node in it by its label (see Tree docs) |
 
 To show how a tree changed, don't mark lines by hand: write both versions to scratch files and run `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" diff before.txt after.txt`, which marks exactly the lines that changed.
 
@@ -82,14 +82,14 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 - A node is something a person would name; its details go in its section. Tables, state machines and reasons stay as tables or prose there.
 - Point at code by file and symbol (`src/upload.ts#send`) or by whole file; line numbers go stale.
 - A rule more than one flow follows gets its own tree doc, linked, not copied.
-- A node whose own words hold `[[path]]` attaches that tree doc: viewers open it in place under the node. A link after `←` stays a plain link. A node that only attaches trees is navigation and needs no code behind it.
+- A node whose own words hold `[[path]]` (or `[[path#label]]`, or `[[path|words to show]]`) attaches that tree doc: viewers open it in place under the node. A link after `←` stays a plain link. A node that only attaches trees is navigation and needs no code behind it.
 - The root tree is the tree doc no other links to (`index.md` first). Every tree doc hangs under a node the root reaches: a new one is attached in the same change that adds it.
 
 When you change code:
 
 1. Before: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc.
 2. In the same change, update the nodes, sections and references it makes wrong. A process you touch that has no tree doc gets one, drafted from the code (and from its old doc, which the tree doc replaces). A typo or a version bump touches no process.
-3. After: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review` shows each flow the change touches beside its code, and flags what doesn't match: the current branch's commits, or the uncommitted changes on a branch with none; name a branch, worktree or commit to review that. Fix what the flags point at:
+3. After: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
    - a change no node explains → point the node that explains it at the code, or add that node
    - a node change with no code behind it → point the node at its code
    - a stale reference → point it at what is there now
@@ -100,10 +100,10 @@ When you change code:
 
 ## Pull requests
 
-Every PR you open carries the flows it changes, so a reviewer sees the change on GitHub with no extension: each tree doc's tree as a `diff` block, added lines green and removed lines red, with the sections that changed; the flags, each with your answer; and the changed files as a tree, each linked to its hunk. The steps take `main` as the branch the PR merges into. The review compares against where the branch left it, so run `git fetch origin main` first.
+Every PR you open carries the flows it changes, so a reviewer sees the change on GitHub with no extension: each tree doc's tree as a `diff` block, added lines green and removed lines red, with the sections that changed; the flags, each with your answer; and the changed files as a tree, each linked to its hunk. The steps take `main` as the branch the PR merges into. The review compares against where the branch left `main`, so run `git fetch origin main` first.
 
 1. Commit the change and its tree docs, and review it (above) until its flags are only ones to answer.
-2. Write the body in a scratch file outside the repo: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review --body > /path/to/body.md` writes `## Flow` (each tree doc the change touches or that explains its code, its changes marked), `## Flags` and `## Changed files`. Above them, add what changed and why in a few sentences. Answer each flag on its line: `- <flag> → <answer>`. Lines that close the body, such as an attribution line, go at the end.
+2. Write the body in a scratch file outside the repo: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review --body > /path/to/body.md` writes `## Flow` (each tree doc the change touches or that explains its code, its changes marked), `## Flags` and `## Changed files`. Leave the flows as printed. Above them, add what changed and why in a few sentences. Answer each flag on its line: `- <flag> → <answer>`. Lines that close the body, such as an attribution line, go at the end.
 3. Check that every flag is answered, open the PR, put the changed files, linked into its diff, under `## Changed files`, and update the body, in one shell call:
 
    ```bash
