@@ -11,7 +11,7 @@ type Open = { col: number; text: number; node: Node }
 const BRANCH = /^([ │]*)(├──|└──) ?/
 const LEGEND = /^Legend:\s*(?=[①-⑳])/
 
-const node = (text: string): Node => ({ spans: spans(text), notes: [], children: [] })
+const node = (text: string): Node => ({ spans: spans(text, true), notes: [], children: [] })
 
 export function parse(src: string): Tree {
   const tree: Tree = { legend: {}, roots: [] }
