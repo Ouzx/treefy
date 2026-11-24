@@ -1,5 +1,13 @@
 {
   "name": "treefy",
-  "owner": { "name": "Ouzx" },
-  "plugins": [{ "name": "treefy", "source": "./" }]
+  "description": "treefy: interactive views for the plain-text trees Claude writes, and their flows in pull requests.",
+  "owner": {
+    "name": "Ouzx"
+  },
+  "plugins": [
+    {
+      "name": "treefy",
+      "source": "./"
+    }
+  ]
 }

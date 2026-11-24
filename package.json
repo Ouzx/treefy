@@ -5,6 +5,7 @@
   "exports": "./src/index.ts",
   "scripts": {
     "test": "bun test",
+    "test:mod": "d=$(mktemp -d) && cp -r .claude-plugin hooks mod src \"$d\" && claude plugin test \"$d\"; s=$?; rm -rf \"$d\"; exit $s",
     "check": "tsc --noEmit"
   }
 }

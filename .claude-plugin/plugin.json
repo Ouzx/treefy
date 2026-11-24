@@ -2,5 +2,9 @@
   "name": "treefy",
   "version": "0.1.0",
   "description": "Draws the plain-text trees in Claude's replies as interactive views: fold, search, path, marker filter and changes.",
+  "author": {
+    "name": "Ouzx"
+  },
+  "repository": "https://github.com/Ouzx/treefy",
   "types": "./mod/state.d.ts"
 }
