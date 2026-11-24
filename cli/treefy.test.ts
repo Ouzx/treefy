@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -75,5 +76,37 @@ test("treefy diff reads a doc's base version from Git as <rev>:<path>", () => {
   )
   expect(treefy(['diff', 'main:docs/flow.md', 'docs/flow.md'], dir)).toBe(t(
     '```diff', ' Upload job', ' └── 2. failed → alert', '+    └── nothing sent → slots handed back', '```', '',
+  ))
+})
+
+test('treefy files lists the changed files as a tree with lines added and removed, each linked to its first hunk', () => {
+  const ten = Array.from({ length: 10 }, (_, i) => `line ${i + 1}\n`).join('')
+  const dir = repo(
+    { 'README.md': 'treefy\n', 'src/job.ts': ten, 'src/old.ts': 'a\nb\n' },
+    {
+      'README.md': 'treefy\nPlain-text trees.\n',
+      'src/job.ts': ten.replace('line 3', 'line three').replace('line 9', 'line nine'),
+      'src/old.ts': null,
+      'cli/treefy.ts': 'one\ntwo\nthree\n',
+      'docs/how it works.md': 'a doc\n',
+      'docs/logo.png': '\0PNG',
+    },
+  )
+  // GitHub anchors a file's diff at diff-<sha256 of its path>, and a line at R<new line> or L<old line>
+  const link = (path: string, line = '') => `<a href="https://github.com/o/r/pull/1/files#diff-${createHash('sha256').update(path).digest('hex')}${line}">`
+  expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files'], dir)).toBe(t(
+    '<pre>',
+    'Changed files ... +7 −4',
+    `├── ${link('README.md', 'R2')}README.md</a> ... +1 −0`,
+    '├── cli',
+    `│   └── ${link('cli/treefy.ts', 'R1')}treefy.ts</a> ... +3 −0`,
+    '├── docs',
+    `│   ├── ${link('docs/how it works.md', 'R1')}how it works.md</a> ... +1 −0`,
+    `│   └── ${link('docs/logo.png')}logo.png</a> .......... binary`,
+    '└── src',
+    `    ├── ${link('src/job.ts', 'R3')}job.ts</a> ... +2 −2`,
+    `    └── ${link('src/old.ts', 'L1')}old.ts</a> ... +0 −2`,
+    '</pre>',
+    '',
   ))
 })

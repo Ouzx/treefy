@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
 import { diff, isTree, parse, tidy } from '../src'
 
 const [command, ...args] = process.argv.slice(2)
@@ -8,7 +10,6 @@ const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8',
 /** The trees a file holds, tidied: each fenced block that holds one, or the whole file when it has no fence. */
 const trees = (path: string) => {
   const text = existsSync(path) ? readFileSync(path, 'utf8') : git('show', path) // a path, or <rev>:<path>
-
   return (text.match(/^ *```[^\n]*\n[\s\S]*?^ *```[^\n]*$/gm) ?? [text]).filter(isTree).map((block) => tidy(parse(block)))
 }
 
@@ -19,8 +20,46 @@ function compare(before: string[], after: string[]) {
   return Array.from({ length: Math.max(left.length, right.length) }, (_, i) => diff(parse(left[i] ?? ''), parse(right[i] ?? ''))).join('\n')
 }
 
+/**
+ * The files changed since the branch left <base>, as a tree in a <pre> block: the lines each adds and removes,
+ * its name linking to its first hunk on the diff page at <url> (GitHub anchors a file at diff-<sha256 of its path>).
+ */
+function files(base: string, url: string) {
+  const changes = (...opts: string[]) => git('-c', 'core.quotePath=false', 'diff-tree', '-r', '--merge-base', ...opts, base, 'HEAD')
+  const first = new Map<string, string>() // where each file's first hunk starts: R<new line>, or L<old line> if it only removes
+  let path = ''
+  for (const line of changes('-p', '-U0').split('\n')) {
+    const file = /^(?:---|\+\+\+) [ab]\/(.*?)\t?$/.exec(line)
+    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line)
+    if (file) path = file[1]!
+    else if (hunk && !first.has(path)) first.set(path, hunk[3] === '0' ? `L${hunk[1]}` : `R${hunk[2]}`)
+  }
+  const list = changes('--numstat').split('\n').filter(Boolean).map((line) => {
+    const [add, del, path] = line.split('\t') as [string, string, string] // binary files count as - -
+    return { add, del, path }
+  })
+  const sum = (key: 'add' | 'del') => list.reduce((n, f) => n + (Number(f[key]) || 0), 0)
+  // Each directory, then its files; Tidy draws the rails and lines up the dots
+  const rows: { text: string; path?: string }[] = [{ text: `Changed files ... +${sum('add')} −${sum('del')}` }]
+  for (const [dir, group] of Map.groupBy(list, (f) => dirname(f.path))) {
+    if (dir !== '.') rows.push({ text: `├── ${dir}` })
+    for (const { add, del, path } of group)
+      rows.push({ text: `${dir === '.' ? '' : '    '}├── ${basename(path)} ... ${add === '-' ? 'binary' : `+${add} −${del}`}`, path })
+  }
+  const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const lines = tidy(parse(rows.map((r) => r.text).join('\n'))).trimEnd().split('\n').map((line, i) => {
+    const path = rows[i]!.path
+    if (!path) return html(line)
+    const name = html(basename(path))
+    const anchor = `diff-${createHash('sha256').update(path).digest('hex')}${first.get(path) ?? ''}`
+    return html(line).replace(`── ${name}`, `── <a href="${url}#${anchor}">${name}</a>`)
+  })
+  return `<pre>\n${lines.join('\n')}\n</pre>\n`
+}
+
 if (command === 'diff' && args.length === 2) process.stdout.write(compare(trees(args[0]!), trees(args[1]!)))
+else if (command === 'files' && args.length === 2) process.stdout.write(files(args[0]!, args[1]!))
 else {
-  console.error('usage: treefy diff <before> <after>')
+  console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url>')
   process.exit(2)
 }
