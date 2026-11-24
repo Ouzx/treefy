@@ -25,6 +25,13 @@ Write the minimum code that actually works. Best code is no code.
 - Non-negotiable: Never compromise security, trust boundaries, data integrity, or explicitly demanded features.
 - Big or complex change: before writing it, offer to split it into small, self-contained groups the user can review one at a time (e.g. contract → logic → UI). Land one group, pause for review, then continue.
 
+## Worktrees
+
+- Work in the checkout unless the user asks for a worktree or you need a clean branch beside their work.
+- Put it in `worktrees/` at the repo or workspace root (gitignored), named `wt-<repo>-<topic>`, on branch `wt/<topic>`, cut from origin's integration branch (the one PRs target).
+- A new worktree has no `.env` and may have no dependencies: copy or install what it needs.
+- After any merge into the integration branch (with or without a PR, whoever merged it), without being asked: remove the worktree, delete its local branch, and pull the integration branch.
+
 ## Review
 
 Same rule as code: the shortest list of findings that actually matter wins.
@@ -40,6 +47,15 @@ Same rule as code: the shortest list of findings that actually matter wins.
 - Fixes stay minimal: no new guards for impossible states, no scope creep.
 - If an earlier finding was wrong, write one line: "Retracted: X, because Y." No apology, and don't flip to the opposite claim without proof.
 - Stop when a round finds only Notes.
+
+## Full PR review
+
+When the user says "full PR review", start two reviews of the PR at once, each in its own side session (subagents where sessions aren't available), each with a fresh context:
+
+1. The regular review, by the Review rules above, across the whole PR.
+2. A review focused on performance, security, simplicity and logic.
+
+Then merge the findings: drop duplicates, check each one against the code, and report one ranked list.
 
 ## Explaining (tree or table)
 
