@@ -1,6 +1,7 @@
 import { docDiff, label, treeDoc, type DocDiff, type TreeDoc } from './doc'
 import { blocks } from './fences'
 import { patch, type FileChange, type Hunk, type Io, type Status } from './git'
+import { attached, reach, resolveLink, rootOf, wikilinks } from './links'
 import { parse, type Diff, type Node } from './parse'
 import { spans, textOf, type Span } from './spans'
 import { symbolLines } from './symbols'
@@ -16,12 +17,20 @@ export interface Repo {
   head: string
 }
 
-/** A tree doc the change touched, or one whose nodes explain a hunk of it: its path, how it changed, its title, and its tree and section diffs. */
+/** A node that opens another tree doc in place: its id, the doc's path, and after `#` the label of the one node it opens. */
+export interface Attach {
+  node: string
+  doc: string
+  at?: string
+}
+
+/** A tree doc the change touched, or one whose nodes explain a hunk of it: its path, how it changed, its title, its tree and section diffs, and what its nodes attach. */
 export interface DocChange extends DocDiff {
   path: string
   from?: string
   status: Status | 'unchanged'
   title: string
+  attach: Attach[]
 }
 
 /** A hunk (its index in its file's hunks; -1 for a file with none) and a node that explains it (its id in the doc's diff tree), by the reference that ties them. */
@@ -40,6 +49,7 @@ export type Flag =
   | { kind: 'unbacked'; doc: string; node: string; text: string }
   | { kind: 'stale'; doc: string; node: string; ref: string; text: string }
   | { kind: 'orphan'; doc: string; heading: string; text: string }
+  | { kind: 'unreachable'; doc: string; text: string }
   | { kind: 'overlap'; doc: string; worktree: string; branch?: string; text: string }
 
 /** One review: the tree docs a change touches, its code changes, the links between them, and the flags. */
@@ -61,14 +71,18 @@ export interface Variant {
   docs: string[]
 }
 
-/** A tree doc, and the variants that change it. */
+/** A tree doc: its tree as the working tree holds it (or the variant that adds it), what its nodes attach, and the variants that change it. */
 export interface Flow {
   path: string
   title: string
+  tree: string
+  attach: Attach[]
   variants: string[]
 }
 
+/** What there is to review here: the root tree doc, the variants, and every flow. */
 export interface Catalog {
+  root?: string
   variants: Variant[]
   flows: Flow[]
 }
@@ -144,7 +158,12 @@ async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
     const base = (await run(dir, 'rev-parse', 'HEAD')).trim()
     const changes = patch(await run(dir, ...DIFF, base))
     for (const path of z(await run(dir, 'ls-files', '-z', '--others', '--exclude-standard'))) changes.push(untracked(path, await io.read(`${dir}/${path}`)))
-    return [{ dir, prefix: '', base, head: '', changes: changes.sort((a, b) => (a.path < b.path ? -1 : 1)) }]
+    // Its repo is the one that shares its git folder: the top repo or a submodule
+    const common = (d: string) => run(d, 'rev-parse', '--path-format=absolute', '--git-common-dir').then((x) => x.trim())
+    const mine = await common(dir)
+    const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]
+    const prefix = (await Promise.all(repos.map(async ([d, pre]) => ((await common(d).catch(() => '')) === mine ? pre : undefined)))).find((x) => x !== undefined) ?? ''
+    return [{ dir, prefix, base, head: '', changes: changes.sort((a, b) => (a.path < b.path ? -1 : 1)) }]
   }
   if (target.kind === 'commit') {
     const head = (await run(root, 'rev-parse', '--verify', `${target.rev}^{commit}`)).trim()
@@ -243,7 +262,7 @@ async function load(io: Io, p: Part) {
   // The tree docs the change touched, then the rest, unchanged
   const docs: DocChange[] = []
   const make = (path: string, from: string | undefined, status: DocChange['status'], a?: TreeDoc, b?: TreeDoc) =>
-    docs.push({ path, ...(from && { from }), status, title: (b ?? a)!.title, ...docDiff(a, b) })
+    docs.push({ path, ...(from && { from }), status, title: (b ?? a)!.title, ...docDiff(a, b), attach: [] })
   for (const f of p.changes) {
     if (!/\.md$/i.test(f.path) && !/\.md$/i.test(f.from ?? '')) continue
     const a = f.status === 'added' ? undefined : treeDoc((await at(p.base, f.from ?? f.path)) ?? '')
@@ -349,8 +368,8 @@ function twins(all: [string, Node][]) {
 
 /**
  * Node changes with no code behind them: no link to the node or below it, nor, where nothing below it names code, to the
- * nearest node above that does. A node reworded is one change, said on its new words. Once for a new branch of nodes:
- * below a flagged node, nothing more is.
+ * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none. A node reworded
+ * is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.
  */
 function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
   const flags: Flag[] = []
@@ -359,7 +378,9 @@ function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
     const linked = new Set(links.filter((l) => l.doc === out(doc.path)).map((l) => l.node))
     const code = (id: string) => refs.get(id)!.some((r) => r.path)
     const below = (id: string) => all.filter(([x]) => x === id || x.startsWith(`${id}.`)).map(([x]) => x)
-    const backed = (id: string) => below(id).some((x) => linked.has(x)) || (!below(id).some(code) && linked.has(up(id).find(code) ?? ''))
+    // Navigation, a node that names no code and attaches other trees (it or a node below it), needs none behind it
+    const nav = (id: string) => !below(id).some(code) && below(id).some((x) => attached(byId.get(x)!).length > 0)
+    const backed = (id: string) => nav(id) || below(id).some((x) => linked.has(x)) || (!below(id).some(code) && linked.has(up(id).find(code) ?? ''))
     const twin = twins(all)
     const quiet = new Set<string>()
     for (const [id, n] of all) {
@@ -375,15 +396,15 @@ function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
   return flags
 }
 
-/** References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file it touched. */
-async function stale({ p, at, files, docs, out }: Loaded): Promise<Flag[]> {
+/** References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file or doc it touched. */
+async function stale({ p, at, files, docs, out }: Loaded, ws: Workspace): Promise<Flag[]> {
   const touched = new Set(p.changes.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])]))
-  const heads = docs.filter((d) => d.doc.status !== 'deleted')
+  const changed = new Set(docs.filter((d) => d.doc.status !== 'unchanged').map((d) => out(d.doc.path)))
   const why = async (r: Ref, from: string): Promise<string | undefined> => {
     if (r.doc !== undefined) {
-      const target = heads.find(({ doc }) => doc.path.replace(/\.md$/i, '') === r.doc || doc.path.replace(/\.md$/i, '').endsWith(`/${r.doc}`))
-      if (!target) return `no tree doc ${r.doc}`
-      if (r.node && !target.all.some(([, n]) => n.diff !== '-' && label(n) === r.node!.replace(/\s+/g, ' '))) return `no ${r.node} in ${out(target.doc.path)}`
+      const to = resolveLink(ws['+'].paths, r.doc, p.prefix)
+      if (!to) return `no tree doc ${r.doc}`
+      if (r.node && !ws['+'].shelf.get(to)!.all.some(([, n]) => label(n) === r.node!.replace(/\s+/g, ' '))) return `no ${r.node} in ${to}`
       return undefined
     }
     const hit = resolve(files['+'], from, r.path!)
@@ -395,12 +416,15 @@ async function stale({ p, at, files, docs, out }: Loaded): Promise<Flag[]> {
     if (r.line && r.line > count) return `${out(hit[0]!)} has ${plural(count, 'line')}`
     return undefined
   }
+  /** In a doc the change left alone, only what the change touched: a file, or a tree doc it links to. */
+  const mine = (r: Ref, doc: string) =>
+    r.path ? resolve(files['-'], doc, r.path).some((f) => touched.has(f)) : changed.has(resolveLink(ws['-'].paths, r.doc!, p.prefix) ?? '')
   const flags: Flag[] = []
-  for (const { doc, all, byId, refs } of heads) {
+  for (const { doc, all, byId, refs } of docs) {
+    if (doc.status === 'deleted') continue
     for (const [id] of all) {
       for (const r of refs.get(id)!) {
-        if (!r.sides.includes('+')) continue
-        if (doc.status === 'unchanged' && !(r.path && resolve(files['-'], doc.path, r.path).some((f) => touched.has(f)))) continue
+        if (!r.sides.includes('+') || (doc.status === 'unchanged' && !mine(r, doc.path))) continue
         const reason = await why(r, doc.path)
         if (reason) flags.push({ kind: 'stale', doc: out(doc.path), node: id, ref: r.text, text: `${out(doc.path)} › ${name(byId.get(id)!)}: ${r.text}: ${reason}` })
       }
@@ -439,14 +463,70 @@ async function overlaps({ io, p, docs, out }: Loaded, mine: string | undefined):
   return flags
 }
 
+/** A tree doc in one version of the workspace: its path, its repo's path with a slash, and the nodes that version has. */
+type Shelved = { path: string; prefix: string; all: [string, Node][] }
+
+/** The tree docs of one version of the workspace, and each doc's links: the docs its nodes link to, and the ones they attach. */
+function shelve(docs: Shelved[]) {
+  const paths = docs.map((d) => d.path)
+  const out = new Map<string, { links: string[]; attach: Attach[] }>()
+  for (const d of docs) {
+    const links: string[] = []
+    const attach: Attach[] = []
+    for (const [id, n] of d.all) {
+      for (const s of wikilinks(n)) links.push(...[resolveLink(paths, s.doc, d.prefix) ?? []].flat())
+      for (const s of attached(n)) {
+        const to = resolveLink(paths, s.doc, d.prefix)
+        if (to) attach.push({ node: id, doc: to, ...(s.node && { at: s.node }) })
+      }
+    }
+    out.set(d.path, { links, attach })
+  }
+  const root = rootOf(new Map([...out].map(([d, x]) => [d, x.links])))
+  const reached = reach(root, new Map([...out].map(([d, x]) => [d, x.attach.map((a) => a.doc)])))
+  return { paths, shelf: new Map(docs.map((d) => [d.path, d])), graph: out, root, reached }
+}
+type Workspace = Record<Diff, ReturnType<typeof shelve>>
+
+/** A version of a doc's diff tree: the nodes and notes that are not the other version's alone. */
+const version = (all: [string, Node][], skip: Diff): [string, Node][] =>
+  all.filter(([, n]) => n.diff !== skip).map(([id, n]) => [id, { ...n, notes: n.notes.filter((x) => x.diff !== skip) }])
+
+/** The tree docs of the repos a review leaves out, as their working trees hold them, so links across repos resolve. */
+async function around(io: Io, root: string, inside: Part[]): Promise<Shelved[]> {
+  const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]
+  const out: Shelved[] = []
+  for (const [dir, prefix] of repos.filter(([, pre]) => !inside.some((p) => p.prefix === pre))) {
+    for (const path of await docPaths(io, dir, '')) {
+      const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? '')
+      if (doc) out.push({ path: `${prefix}${path}`, prefix, all: nodes(parse(doc.tree)) })
+    }
+  }
+  return out
+}
+
+/** Tree docs the root tree can't reach after the change: the ones it touched, and the ones it cut off. */
+const unreachable = ({ docs, out }: Loaded, ws: Workspace): Flag[] =>
+  docs.flatMap(({ doc }): Flag[] => {
+    const path = out(doc.path)
+    if (doc.status === 'deleted' || ws['+'].reached.has(path) || (doc.status === 'unchanged' && !ws['-'].reached.has(path))) return []
+    return [{ kind: 'unreachable', doc: path, text: `${path}: the root tree, ${ws['+'].root}, can't reach it` }]
+  })
+
 /** One repo's review: its tree docs and code changes, the links between them, and the flags. */
-async function one(io: Io, p: Part, mine: string | undefined) {
-  const c = await load(io, p)
+async function one(c: Loaded, ws: Workspace, mine: string | undefined) {
   const links = await linksOf(c)
-  const flags = [...(await unexplained(c, links)), ...unbacked(c, links), ...(await stale(c)), ...orphans(c), ...(await overlaps(c, mine))]
-  const kept = c.docs.map((d) => d.doc).filter((d) => d.status !== 'unchanged' || links.some((l) => l.doc === c.out(d.path)))
+  const flags = [...(await unexplained(c, links)), ...unbacked(c, links), ...(await stale(c, ws)), ...orphans(c), ...unreachable(c, ws), ...(await overlaps(c, mine))]
+  const kept = c.docs.filter(({ doc }) => doc.status !== 'unchanged' || links.some((l) => l.doc === c.out(doc.path)))
   return {
-    docs: kept.map((d) => ({ ...d, path: c.out(d.path), ...(d.from && { from: c.out(d.from) }) })),
+    docs: kept.map(({ doc, byId }) => {
+      const path = c.out(doc.path)
+      // Each node's links in its own version: a removed node's as they were, the rest as they are now
+      const attach = [...(ws['+'].graph.get(path)?.attach ?? []), ...(ws['-'].graph.get(path)?.attach ?? []).filter((a) => byId.get(a.node)!.diff === '-')]
+      const order = [...byId.keys()]
+      attach.sort((a, b) => order.indexOf(a.node) - order.indexOf(b.node))
+      return { ...doc, path, ...(doc.from && { from: c.out(doc.from) }), attach }
+    }),
     files: c.code.map((f) => ({ ...f, path: c.out(f.path), ...(f.from && { from: c.out(f.from) }) })),
     links,
     flags,
@@ -462,29 +542,39 @@ async function docPaths(io: Io, dir: string, rev: string): Promise<string[]> {
 /** Reviews a target in the repo at `root`: the tree docs it touches, its code changes, the links between them, and the flags. */
 export async function review(io: Io, root: string, target: Target): Promise<Review> {
   const list = await parts(io, root, target)
+  const loaded = await Promise.all(list.map((p) => load(io, p)))
+  const others = await around(io, root, list)
+  const side = (v: Diff): Shelved[] => [
+    ...loaded.flatMap((c) =>
+      c.docs.filter(({ doc }) => doc.status !== (v === '+' ? 'deleted' : 'added')).map(({ doc, all }) => ({ path: c.out(doc.path), prefix: c.p.prefix, all: version(all, v === '+' ? '-' : '+') })),
+    ),
+    ...others,
+  ]
+  const ws: Workspace = { '+': shelve(side('+')), '-': shelve(side('-')) }
   const mine = target.kind === 'worktree' ? target.path : undefined
   const out: Review = { target, repos: [], docs: [], files: [], links: [], flags: [] }
-  for (const p of list) {
+  for (const c of loaded) {
+    const p = c.p
     const own = target.kind === 'branch' ? (await worktrees(io, p.dir)).find((w) => w.branch === target.name)?.path : mine
-    const r = await one(io, p, own)
+    const r = await one(c, ws, own)
     out.repos.push({ path: p.prefix.slice(0, -1), base: p.base, head: p.head })
     out.docs.push(...r.docs)
     out.files.push(...r.files)
     out.links.push(...r.links)
     out.flags.push(...r.flags)
   }
-  const order: Flag['kind'][] = ['unexplained', 'unbacked', 'stale', 'orphan', 'overlap']
+  const order: Flag['kind'][] = ['unexplained', 'unbacked', 'stale', 'orphan', 'unreachable', 'overlap']
   out.flags.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
   return out
 }
 
-/** The tree docs among changed paths, with their titles: as the version holds them, else as its base did (a doc deleted). */
+/** The tree docs among changed paths: as the version holds them, else as its base did (a doc deleted). */
 async function titles(io: Io, dir: string, rev: string, base: string, paths: string[]) {
   const read = (r: string, path: string) => (r ? io.git(['-C', dir, 'show', `${r}:${path}`]).catch(() => undefined) : io.read(`${dir}/${path}`))
-  const out = new Map<string, string>()
+  const out = new Map<string, TreeDoc>()
   for (const path of paths.filter((x) => /\.md$/i.test(x))) {
     const doc = treeDoc((await read(rev, path)) ?? '') ?? treeDoc((await read(base, path)) ?? '')
-    if (doc) out.set(path, doc.title)
+    if (doc) out.set(path, doc)
   }
   return out
 }
@@ -492,8 +582,8 @@ async function titles(io: Io, dir: string, rev: string, base: string, paths: str
 /** What there is to review here: each branch with changes since its base, across the repo and its submodules; each worktree with uncommitted changes; and every flow, with the variants that change it. */
 export async function catalog(io: Io, root: string): Promise<Catalog> {
   const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]
-  const named = new Map<string, { repos: string[]; docs: Map<string, string> }>()
-  const dirty: (Variant & { titles: Map<string, string> })[] = []
+  const named = new Map<string, { repos: string[]; docs: Map<string, TreeDoc> }>()
+  const dirty: (Variant & { titles: Map<string, TreeDoc> })[] = []
   for (const [dir, prefix] of repos) {
     const run = (...args: string[]) => io.git(['-C', dir, ...args])
     const names = (await run('for-each-ref', '--format=%(refname:short)', 'refs/heads')).split('\n').filter(Boolean)
@@ -507,9 +597,9 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
     )
     for (const { name, paths, docs } of found) {
       if (!paths.length) continue
-      const entry = named.get(name) ?? { repos: [] as string[], docs: new Map<string, string>() }
+      const entry = named.get(name) ?? { repos: [] as string[], docs: new Map<string, TreeDoc>() }
       entry.repos.push(prefix.slice(0, -1))
-      for (const [path, title] of docs) entry.docs.set(`${prefix}${path}`, title)
+      for (const [path, doc] of docs) entry.docs.set(`${prefix}${path}`, doc)
       named.set(name, entry)
     }
     for (const w of await worktrees(io, dir)) {
@@ -518,7 +608,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
       const docs = await titles(io, w.path, '', 'HEAD', paths)
       const target: Target = { kind: 'worktree', path: w.path }
       const label = `${w.branch ?? w.path.slice(w.path.lastIndexOf('/') + 1)} · uncommitted`
-      dirty.push({ id: idOf(target), target, label, repos: [prefix.slice(0, -1)], docs: [...docs.keys()].map((d) => `${prefix}${d}`), titles: docs })
+      dirty.push({ id: idOf(target), target, label, repos: [prefix.slice(0, -1)], docs: [...docs.keys()].map((d) => `${prefix}${d}`), titles: new Map([...docs].map(([d, doc]) => [`${prefix}${d}`, doc])) })
     }
   }
   const variants: Variant[] = [...named].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, e]) => {
@@ -527,21 +617,29 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
   })
   variants.push(...dirty.map(({ titles: _, ...v }) => v))
 
-  const flows = new Map<string, Flow>()
+  // Every flow the working trees hold, then the ones only a variant has; the root and the attaching links as the working trees hold them
+  const here: { shelved: Shelved; doc: TreeDoc }[] = []
   for (const [dir, prefix] of repos) {
     for (const path of await docPaths(io, dir, '')) {
       const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? '')
-      if (doc) flows.set(`${prefix}${path}`, { path: `${prefix}${path}`, title: doc.title, variants: [] })
+      if (doc) here.push({ shelved: { path: `${prefix}${path}`, prefix, all: nodes(parse(doc.tree)) }, doc })
     }
   }
-  const title = (path: string) => [...named.values()].map((e) => e.docs.get(path)).find(Boolean) ?? dirty.map((d) => d.titles.get(path)).find(Boolean) ?? path
+  const ws = shelve(here.map((h) => h.shelved))
+  const flows = new Map<string, Flow>(here.map(({ shelved: { path }, doc }) => [path, { path, title: doc.title, tree: doc.tree, attach: ws.graph.get(path)!.attach, variants: [] }]))
+  const elsewhere = (path: string) => [...named.values()].map((e) => e.docs.get(path)).find(Boolean) ?? dirty.map((d) => d.titles.get(path)).find(Boolean)
   for (const v of variants) {
     for (const path of v.docs) {
-      if (!flows.has(path)) flows.set(path, { path, title: title(path), variants: [] })
+      if (!flows.has(path)) {
+        const doc = elsewhere(path)!
+        const prefix = repos.map(([, pre]) => pre).filter((pre) => path.startsWith(pre)).sort((a, b) => b.length - a.length)[0] ?? ''
+        const attach = shelve([...here.map((h) => h.shelved), { path, prefix, all: nodes(parse(doc.tree)) }]).graph.get(path)!.attach
+        flows.set(path, { path, title: doc.title, tree: doc.tree, attach, variants: [] })
+      }
       flows.get(path)!.variants.push(v.id)
     }
   }
-  return { variants, flows: [...flows.values()].sort((a, b) => (a.path < b.path ? -1 : 1)) }
+  return { ...(ws.root && { root: ws.root }), variants, flows: [...flows.values()].sort((a, b) => (a.path < b.path ? -1 : 1)) }
 }
 
 /**

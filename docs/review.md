@@ -12,7 +12,9 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 ├── 3. the changes, file by file → src/git.ts
 ├── 4. the tree docs → src/review.ts#load
 │   ├── changed → both versions, their tree and section diffs → src/doc.ts#docDiff
-│   └── unchanged → kept when a node explains a hunk
+│   ├── unchanged → kept when a node explains a hunk
+│   └── the workspace before and after → its root, what it reaches and what each node attaches → src/review.ts#shelve
+│         the other repos' docs as their working trees hold them, so links across repos resolve (src/review.ts#around)
 ├── 5. links: each hunk to the nodes that explain it → src/review.ts#linksOf
 │   ├── by symbol ... a hunk inside the symbol a node or its section names → src/symbols.ts#symbolLines
 │   │     added lines against the nodes after the change, removed lines against the nodes before it
@@ -22,11 +24,12 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 │   ├── a node change with no code behind it → src/review.ts#unbacked
 │   ├── a stale reference → src/review.ts#stale
 │   ├── a section that names no node → src/review.ts#orphans
+│   ├── a tree doc the root can't reach → src/review.ts#unreachable
 │   └── two worktrees changing one tree doc → src/review.ts#overlaps
 ├── 7. what there is to review here → src/review.ts#catalog
 │   ├── each branch with changes, across the repo and its submodules
 │   ├── each worktree with uncommitted changes
-│   └── every flow, with the variants that change it
+│   └── every flow, with its tree, what it attaches and the variants that change it; and the root
 └── 8. treefy review prints it → cli/treefy.ts#text
       `--json` adds the catalog; the CLI passes git and the files on disk (cli/io.ts), the mod its own
 ```
@@ -53,4 +56,8 @@ A node is backed by a link to it or to a node below it. A node with no code refe
 
 ## a stale reference
 
-A doc the change left alone is checked only where it names a file the change touched.
+A doc the change left alone is checked only where it names a file or a tree doc the change touched.
+
+## a tree doc the root can't reach
+
+The root is the tree doc no other links to (an `index.md` nearest the top first); it reaches every doc its nodes attach, at any depth. Flagged: a doc the change touched that the root can't reach after it, and one the root reached before the change and can't after.

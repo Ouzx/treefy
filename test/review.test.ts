@@ -121,6 +121,25 @@ describe('flags: what a machine can tell before anyone reads', () => {
     expect(flags(await wt('wt/sec'))).toEqual(['docs/job.md: the section "sending" names no node'])
   })
 
+  test('a node that names no code and only attaches other trees is navigation: it needs no code behind it', async () => {
+    const index = (...kids: string[]) => t('# Docs', '', '```text', 'Docs', ...kids, '```', '')
+    dir = repo({ 'src/job.ts': JOB, 'docs/index.md': index('└── uploads → [[docs/job]]'), 'docs/job.md': doc(...NODES) })
+    const retry = t('# Retry', '```text', 'Retry', '└── again → src/job.ts#send', '```', '')
+    branch(dir, 'wt/nav', { 'docs/index.md': index('├── uploads → [[docs/job]]', '└── retries → [[docs/retry]]'), 'docs/retry.md': retry, 'src/job.ts': SEND })
+    expect(flags(await wt('wt/nav'))).toEqual([])
+  })
+
+  test("a tree doc the root can't reach: one the change adds unattached, or one it cuts off", async () => {
+    const index = (...kids: string[]) => t('# Docs', '', '```text', 'Docs', ...kids, '```', '')
+    dir = repo({ 'src/job.ts': JOB, 'docs/index.md': index('└── uploads → [[docs/job]]'), 'docs/job.md': doc(...NODES) })
+    branch(dir, 'wt/new', { 'docs/retry.md': t('# Retry', '```text', 'Retry', '└── again → src/job.ts#send', '```', '') })
+    expect(flags(await wt('wt/new'), 'unreachable')).toEqual(["docs/retry.md: the root tree, docs/index.md, can't reach it"])
+    branch(dir, 'wt/cut', { 'docs/index.md': index('└── uploads ← see [[docs/job]]') })
+    const r = await wt('wt/cut')
+    expect(flags(r, 'unreachable')).toEqual(["docs/job.md: the root tree, docs/index.md, can't reach it"])
+    expect(r.docs.find((d) => d.path === 'docs/index.md')!.attach).toEqual([{ node: '0.0', doc: 'docs/job.md' }])
+  })
+
   test('two worktrees changing one tree doc', async () => {
     dir = base()
     const [a, b] = [`${scratch()}/wt-a`, `${scratch()}/wt-b`]
@@ -186,19 +205,21 @@ describe('targets: a branch, a worktree, a commit', () => {
   })
 })
 
-test('the catalog: every flow, and the branches and worktrees that change each', async () => {
+test('the catalog: every flow with its tree and what it attaches, the root, and the branches and worktrees that change each', async () => {
   dir = base()
   branch(dir, 'wt/a', { 'docs/job.md': doc(...NODES).replace('send it', 'send them') })
   branch(dir, 'wt/b', { 'src/job.ts': SEND })
-  write(dir, { 'docs/new.md': t('# New', '```text', 'New flow', '└── a step', '```', '') })
+  write(dir, { 'docs/new.md': t('# New', '```text', 'New flow', '└── a step → [[docs/job#send it]]', '```', '') })
   const c = await catalog(io, dir)
   expect(c.variants.map((v) => [v.id, v.label, v.repos, v.docs])).toEqual([
     ['branch:wt/a', 'wt/a', [''], ['docs/job.md']],
     ['branch:wt/b', 'wt/b', [''], []],
     [`worktree:${dir}`, 'main · uncommitted', [''], ['docs/new.md']],
   ])
-  expect(c.flows).toEqual([
-    { path: 'docs/job.md', title: 'Uploads', variants: ['branch:wt/a'] },
-    { path: 'docs/new.md', title: 'New', variants: [`worktree:${dir}`] },
+  expect(c.root).toBe('docs/new.md')
+  expect(c.flows.map(({ tree: _, ...f }) => f)).toEqual([
+    { path: 'docs/job.md', title: 'Uploads', attach: [], variants: ['branch:wt/a'] },
+    { path: 'docs/new.md', title: 'New', attach: [{ node: '0.0', doc: 'docs/job.md', at: 'send it' }], variants: [`worktree:${dir}`] },
   ])
+  expect(c.flows[1]!.tree).toBe(t('```text', 'New flow', '└── a step → [[docs/job#send it]]', '```'))
 })

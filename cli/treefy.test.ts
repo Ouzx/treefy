@@ -201,7 +201,8 @@ describe('treefy review', () => {
     const out = JSON.parse(treefy(['review', '--json'], dir))
     expect(out.target).toEqual({ kind: 'worktree', path: dir })
     expect(out.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#send', by: 'symbol' }])
-    expect(out.flows).toEqual([{ path: 'docs/job.md', title: 'Uploads', variants: [] }])
+    expect(out.root).toBe('docs/job.md')
+    expect(out.flows.map(({ tree: _, ...f }: { tree: string }) => f)).toEqual([{ path: 'docs/job.md', title: 'Uploads', attach: [], variants: [] }])
   })
 
   test('a name that is no branch, worktree or commit is an error', () => {

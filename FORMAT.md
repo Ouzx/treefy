@@ -127,15 +127,16 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 ```text
 Review ... target, repos, docs, files, links, flags
 ├── Repo ......... path ('' for the repo reviewed), base, head ('' for the working tree)
-├── DocChange .... path, from?, status, title, tree, sections: a tree doc the change touched, or one that explains a hunk ("unchanged")
+├── DocChange .... path, from?, status, title, tree, sections, attach: a tree doc the change touched, or one that explains a hunk ("unchanged")
+│   └── Attach ... node (its id in the tree), doc, at? (the label after #): a node that opens another tree in place, as of its own version
 ├── FileChange ... path, from?, status, binary?, hunks: every other changed file
 │   └── Hunk ... old, oldLines, new, newLines, context, lines (each led by ` `, `+`, `-`, or `\` for no newline at the end)
 ├── Link ......... file, hunk (-1 for a file with no hunks), doc, node (its id in the doc's tree), ref, by ("symbol" or "path")
 └── Flag ......... kind, text (the flag in a line), and what it is about
 
-Catalog ... variants, flows
+Catalog ... root?, variants, flows
 ├── Variant ... id, target, label, repos, docs: a branch with changes (across the repo and its submodules), or a worktree with uncommitted changes
-└── Flow ...... path, title, variants (ids): every tree doc in the working tree, and the ones only a variant has
+└── Flow ...... path, title, tree, attach, variants (ids): every tree doc in the working trees, and the ones only a variant has
 ```
 
 `status` is `added`, `deleted`, `modified` or `renamed` (`from` holds the old path), and for a doc also `unchanged`. `patch` reads `git diff` output; a hunk's lines are counted from its header, so a line that reads like a header is content.
@@ -156,9 +157,10 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 | Kind | Flagged when | About |
 | --- | --- | --- |
 | `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown and a submodule's pointer need none; a file with no hunks counts whole. | `file`, `hunks` |
-| `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
-| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or naming a file it touched. | `doc`, `node`, `ref` |
+| `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
+| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or naming a file or tree doc it touched. | `doc`, `node`, `ref` |
 | `orphan` | A section after the change names no node. | `doc`, `heading` |
+| `unreachable` | The root tree can't reach a tree doc after the change: one the change touched, or one the root reached before it. The workspace is the repos reviewed, as they are after the change, and the other initialized repos as their working trees hold them. | `doc` |
 | `overlap` | Another worktree changes a tree doc this change touches: on its branch since its base, or not committed yet. | `doc`, `worktree`, `branch` |
 
 ## Model
