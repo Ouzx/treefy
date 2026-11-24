@@ -105,30 +105,71 @@ export function mount(block: HTMLElement) {
       draw()
     }
   }
+  const path = view.appendChild(h('nav', 'tf-path'))
+  path.setAttribute('aria-label', 'Path')
   const tree = view.appendChild(h('div', 'tf-tree'))
   tree.setAttribute('role', 'tree')
   tree.tabIndex = 0
-  const draw = () => tree.replaceChildren(...tops.map((it) => build(it)))
+  const draw = () => {
+    tree.replaceChildren(...tops.map((it) => build(it)))
+    const parts: Item[] = []
+    for (let p = selected; p; p = p.parent) if (hasRow(p)) parts.unshift(p)
+    path.replaceChildren(
+      ...parts.map((p) => {
+        const part = h('button', '', textOf(p.node.spans))
+        part.dataset.id = String(p.id)
+        part.title = part.textContent!
+        return part
+      }),
+    )
+  }
   const toggle = (it: Item) => it.kids.length && (closed.has(it) ? closed.delete(it) : closed.add(it))
+  /** The lines on screen, top to bottom. */
+  const visible = () => {
+    const out: Item[] = []
+    const walk = (it: Item) => {
+      if (hasRow(it)) out.push(it)
+      if (!closed.has(it)) it.kids.forEach(walk)
+    }
+    tops.forEach(walk)
+    return out
+  }
+  const select = (it: Item) => {
+    selected = it
+    draw()
+    tree.querySelector('.tf-sel')?.scrollIntoView({ block: 'nearest' })
+    tree.focus()
+  }
 
   tree.onclick = (e) => {
     const row = (e.target as Element).closest<HTMLElement>('.tf-row')
     if (!row || (e.target as Element).closest('a') || String(getSelection())) return
-    selected = items[+row.dataset.id!]!
-    toggle(selected)
-    draw()
-    tree.focus()
+    const it = items[+row.dataset.id!]!
+    toggle(it)
+    select(it)
+  }
+  path.onclick = (e) => {
+    const part = (e.target as Element).closest<HTMLElement>('button')
+    if (part) select(items[+part.dataset.id!]!)
   }
   tree.onkeydown = (e) => {
     const it = selected
-    if (!it) return
-    if (e.key === 'ArrowRight' && closed.has(it)) closed.delete(it)
-    else if (e.key === 'ArrowRight' && it.kids.length) selected = it.kids[0]
+    const lines = visible()
+    const at = it ? lines.indexOf(it) : -1
+    const go = (i: number) => lines[Math.max(0, Math.min(lines.length - 1, i))]
+    let next = it
+    if (e.key === 'ArrowDown') next = go(at + 1)
+    else if (e.key === 'ArrowUp') next = go(at - 1)
+    else if (e.key === 'Home') next = go(0)
+    else if (e.key === 'End') next = go(lines.length - 1)
+    else if (!it) return
+    else if (e.key === 'ArrowRight' && closed.has(it)) closed.delete(it)
+    else if (e.key === 'ArrowRight' && it.kids.length) next = it.kids[0]
     else if (e.key === 'ArrowLeft' && it.kids.length && !closed.has(it)) closed.add(it)
-    else if (e.key === 'ArrowLeft' && it.parent && hasRow(it.parent)) selected = it.parent
+    else if (e.key === 'ArrowLeft' && it.parent && hasRow(it.parent)) next = it.parent
     else return
     e.preventDefault()
-    draw()
+    if (next) select(next)
   }
   // a double click toggles twice: keep it from also sending VS Code to the editor
   view.ondblclick = (e) => e.stopPropagation()

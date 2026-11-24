@@ -24,6 +24,20 @@
 .tf-levels { display: inline-flex; align-items: center; gap: 4px; }
 .tf :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
 
+/* the path from the root to the selected line */
+.tf-path {
+  display: flex; flex-wrap: wrap; align-items: center; min-height: 26px; padding: 2px 6px;
+  border-bottom: 1px solid var(--tf-line); color: var(--tf-muted); font-size: 12px;
+}
+.tf-path:empty::before { content: "Click a line to see its path"; padding-left: 6px; opacity: .8; }
+.tf-path button {
+  max-width: 24em; padding: 1px 6px; border: 0; border-radius: 4px; background: none; cursor: pointer;
+  font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tf-path button + button::before { content: "›"; margin-right: 8px; }
+.tf-path button:hover { background: var(--vscode-list-hoverBackground); }
+.tf-path button:last-child { color: var(--vscode-foreground); font-weight: 500; }
+
 /* the tree: rails drawn as borders, so they fade back */
 .tf-tree { --pad: 2px; --lh: 22px; --elbow: calc(var(--pad) + var(--lh) / 2); padding: 8px 10px; line-height: var(--lh); outline: none; }
 .tf-node { position: relative; --gap: 0px; }

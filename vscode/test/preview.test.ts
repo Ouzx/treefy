@@ -133,6 +133,35 @@ test('fold: → opens the selected line or steps into it, ← closes it or steps
   expect(selected(block)).toBe('a')
 })
 
+test('move: ↑ ↓ Home End select the lines on screen', () => {
+  const block = draw(deep)
+  press(block, 'ArrowDown')
+  expect(selected(block)).toBe('Root')
+  for (const _ of [1, 2, 3]) press(block, 'ArrowDown')
+  expect(selected(block)).toBe('a2')
+  press(block, 'End')
+  expect(selected(block)).toBe('b1')
+  press(block, 'ArrowDown')
+  expect(selected(block)).toBe('b1')
+  press(block, 'ArrowUp')
+  expect(selected(block)).toBe('b')
+  press(block, 'Home')
+  expect(selected(block)).toBe('Root')
+})
+
+const path = (el: Element) => [...el.querySelectorAll('.tf-path button')].map((b) => b.textContent)
+
+test('path: the path from the root to the selected line sits above the tree; click a part to jump there', () => {
+  const block = draw(deep)
+  expect(path(block)).toEqual([])
+  row(block, 'a1').click()
+  row(block, 'a11').click()
+  expect(path(block)).toEqual(['Root', 'a', 'a1', 'a11'])
+  expect(block.querySelector('.tf-path')!.nextElementSibling).toBe(block.querySelector('.tf-tree'))
+  ;[...block.querySelectorAll<HTMLElement>('.tf-path button')][1]!.click()
+  expect([selected(block), path(block)]).toEqual(['a', ['Root', 'a']])
+})
+
 test('draws the blocks the preview adds: at load and on each content update', () => {
   document.body.innerHTML = '<div data-treefy="```text\nRoot\n└── a"><pre></pre></div>'
   window.dispatchEvent(new Event('load'))
