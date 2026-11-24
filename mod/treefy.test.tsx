@@ -128,6 +128,19 @@ test('a reply without a tree is left to the engine', async ($, on) => {
   }
 })
 
+test('a view that fails on a surface leaves the reply as plain text', async ($, on) => {
+  engine(on)
+  // Every line open draws more than a Client may hold, so the surface unmounts it.
+  const long = t('Root', '└── a', '    └── b', ...Array.from({ length: 1500 }, (_, i) => `        ├── line ${i} → outcome ${i}`))
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...reply(fenced(long)), surface })
+    await ui.press({ key: 't0/open:All' })
+    expect((await ui.drawn()).type).toBe('Text')
+    expect((await ui.find({ type: 'Text' }))?.text).toBe(`engine: ${fenced(long)}`)
+    await ui.unmount()
+  }
+})
+
 test('trees are found by their box characters in any fence, each block its own view', async ($, on) => {
   engine(on)
   const text = t('```diff', ' Root', '+├── added', ' └── kept', '```', 'and', '```', 'Second', '└── only child', '```')

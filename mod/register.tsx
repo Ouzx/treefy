@@ -58,6 +58,13 @@ export const register: Register = (on) => {
     return next(e)
   })
 
+  // A reply whose view failed on its surface draws as the plain text it is.
+  const failed = new Set<string>()
+  on('ui.fault', ($, e, next) => {
+    failed.add(e.requestId)
+    return next(e)
+  })
+
   // A Client's Copy: its post carries the text, which came from code, so only a string is taken.
   on('ui.message', async ($, e, next) => {
     const { copy: text } = (e.data ?? {}) as { copy?: unknown }
@@ -67,7 +74,7 @@ export const register: Register = (on) => {
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     const list = parts(e.props.text)
-    if (!list.some((p) => p.tree)) return next(e)
+    if (failed.has(e.requestId) || !list.some((p) => p.tree)) return next(e)
     const out: RenderElement[] = []
     let n = 0
     for (const [i, p] of list.entries()) {
