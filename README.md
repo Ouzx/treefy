@@ -8,4 +8,8 @@ Planned, all built on one dependency-free TypeScript core:
 - **treefy skill and CLI**: teaches Claude the tree format, and puts each pull request's flow, with its changes marked, into the PR body.
 - **VS Code extension**: renders trees in Markdown files.
 
-Status: design. The plan is in the [design doc](https://claude.ai/artifact/LpBVBTbXmpb5neRCZfLd4v).
+Status: the core is built (`src/`): parser, typed spans, Tidy and Diff, to the spec in [FORMAT.md](FORMAT.md). The plan is in the [design doc](https://claude.ai/artifact/LpBVBTbXmpb5neRCZfLd4v).
+
+```bash
+bun test
+```
