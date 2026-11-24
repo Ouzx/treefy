@@ -576,6 +576,26 @@ test('click a node to open its section and jump the code to its hunks; click a h
   }
 })
 
+test('a hunk only another flow explains: its press shows that flow, the nodes that explain it at the top of the tree', async ($, on) => {
+  shop(on)
+  for (const surface of SURFACES) {
+    for (const columns of [NARROW, WIDE]) {
+      await run($, 'fix')
+      const ui = await $.ui.mount({ ...seat(columns, 30), surface })
+      expect((await ui.find({ key: 'h:src/retry.ts:0' }))?.text).toBe('@@ -6,5 +6,5 @@ → Retries')
+      const code = await top(ui, 'code')
+      await ui.press({ key: 'h:src/retry.ts:0' })
+      expect(await top(ui, 'tree')).toBe('n:0.0')
+      expect((await ui.find({ key: 'n:0.0' }))?.text).toContain('1. wait')
+      // The code stays where it was; the hunk names its node now, and both are marked
+      expect(await top(ui, 'code')).toBe(code)
+      expect((await ui.find({ key: 'h:src/retry.ts:0' }))?.text).toBe('@@ -6,5 +6,5 @@ → wait')
+      expect(JSON.stringify((await ui.find({ key: 'n:0.0' }))?.children)).toContain('"inverse":true')
+      await ui.unmount()
+    }
+  }
+})
+
 test('a hunk several nodes explain by symbol: a node jumps to its symbol, and the code at a symbol brings its node', async ($, on) => {
   const drafts: string[] = []
   shop(on, { drafts })

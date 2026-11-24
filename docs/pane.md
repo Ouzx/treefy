@@ -20,7 +20,7 @@ The review pane: a change's flows beside its code, each side following the other
 │   └── the code's top line → the node whose symbol holds it, else its hunk's nodes, else those of the nearest hunk above it
 ├── 4. a press jumps
 │   ├── a node → its section opens or closes, and its hunks go to the top of the code → mod/pane.tsx#pressNode
-│   ├── a hunk → its nodes go to the top of the tree → mod/pane.tsx#pressHunk
+│   ├── a hunk → its nodes go to the top of the tree, in the flow its first link names when the one shown has none → mod/pane.tsx#pressHunk
 │   └── a line of the root tree → the tree it attaches opens or closes, and its flow shows → mod/pane.tsx#pressNav
 └── 5. Ask about this → a draft about what is selected, in the prompt → mod/pane.tsx#draft
       a node with its code: its symbol's lines, else its hunks'

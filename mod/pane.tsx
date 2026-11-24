@@ -399,8 +399,12 @@ const pressNode = (m: Model, v: PaneView, node: string): PaneView => ({
   code: m.codeOf(node) ?? v.code,
 })
 
-/** A hunk's press: select it, and bring the nodes that explain it to the top of the tree. */
-const pressHunk = (m: Model, v: PaneView, file: string, hunk: number): PaneView => ({ ...v, col: 'code', sel: { file, hunk }, tree: m.treeOf(file, hunk) ?? v.tree })
+/** A hunk's press: select it, and bring the nodes that explain it to the top of the tree, in the flow its first link names when this one has none. */
+function pressHunk(d: PaneData, m: Model, v: PaneView, file: string, hunk: number, columns: number): PaneView {
+  const doc = m.treeOf(file, hunk) === undefined ? d.review!.links.find((l) => l.file === file && l.hunk === hunk)?.doc : undefined
+  const x = doc ? { ...show(v, doc), code: v.code } : v
+  return { ...x, col: 'code', sel: { file, hunk }, tree: (doc ? model(d, x, columns) : m).treeOf(file, hunk) ?? x.tree }
+}
 
 /** Shows a flow of the review: the center starts over, the root tree stays as it is. */
 const show = (v: PaneView, doc: string): PaneView => ({ ...FRESH, nav: v.nav, flip: v.flip, doc, col: v.col })
@@ -503,7 +507,7 @@ function pane(els: Els, d: PaneData, v: PaneView, props: Pick<RenderPropsOf['Pan
     const loose = r.flags.some((x) => x.kind === 'unexplained' && x.file === f.path && (i < 0 || x.hunks.includes(i)))
     return (
       <Box height={1} overflow="hidden">
-        <Button key={`h:${f.path}:${i}`} plain onPress={at((m, x) => pressHunk(m, x, f.path, i))}>
+        <Button key={`h:${f.path}:${i}`} plain onPress={at((m, x) => pressHunk(d, m, x, f.path, i, props.bodyColumns))}>
           <Text wrap="truncate-end" inverse={hunkMarked(f.path, i)}>
             <Text dimColor>{hunk ? `@@ -${hunk.old},${hunk.oldLines} +${hunk.new},${hunk.newLines} @@` : f.binary ? 'binary' : 'no lines'}</Text>
             {here.length > 0 && <Text color="claude">{` → ${here.join(', ')}`}</Text>}
