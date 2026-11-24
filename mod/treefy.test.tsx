@@ -128,6 +128,24 @@ test('a reply without a tree is left to the engine', async ($, on) => {
   }
 })
 
+test('the gate: the flow tree folds, searches and shows its path in a reply, in the desktop app and in the terminal', async ($, on) => {
+  engine(on)
+  for (const surface of ['desktop', 'terminal'] as const) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    expect(await rows(ui, surface)).toHaveLength(21)
+    await ui.press({ key: 't0/n:0.2' })
+    expect(await rows(ui, surface)).toHaveLength(18)
+    await find(ui, 'batch is logged')
+    await next(ui, 'batch is logged')
+    expect((await path(ui, surface)).map(([id]) => id)).toEqual(['0', '0.2', '0.2.1', '0.2.1.1', '0.2.1.1.0', '0.2.1.1.0.0', '0.2.1.1.0.0.0'])
+    expect(await rows(ui, surface)).toContain('0.2.1.1.0.0.0')
+    await ui.press({ key: 't0/p:0.2.1' })
+    expect((await path(ui, surface)).at(-1)?.[0]).toBe('0.2.1')
+    expect((await ui.find({ type: 'Text', text: /^engine: That is the flow\.$/ }))?.text).toBe('engine: That is the flow.')
+    await ui.unmount()
+  }
+})
+
 test('a view that fails on a surface leaves the reply as plain text', async ($, on) => {
   engine(on)
   // Every line open draws more than a Client may hold, so the surface unmounts it.
