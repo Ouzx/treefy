@@ -102,3 +102,11 @@ test('the legend names its markers', () => {
 test('only tree lines in fences are colored: not prose, not other code', () => {
   expect(colors('├── a → b\n```js\nconst f = (a) => "x" // 1234\n```').flat().filter(([, scope]) => scope)).toEqual([])
 })
+
+test('code references: a long run of ~ colors fast, and a link never starts inside a path', () => {
+  const started = performance.now()
+  fence(`└── a ${'~'.repeat(50000)} b`)
+  expect(performance.now() - started).toBeLessThan(1000)
+  const [line] = fence('└── app/[slug]/page.tsx:12 and pkg@2/x.ts:1 and a+b/c.ts:2')
+  expect(line!.filter(([, scope]) => scope === 'markup.underline.link.treefy')).toEqual([])
+})

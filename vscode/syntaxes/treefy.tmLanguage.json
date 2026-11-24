@@ -65,7 +65,7 @@
         { "match": "`[^`]+`", "name": "markup.inline.raw.treefy" },
         { "match": "\"[^\"]+\"", "name": "string.quoted.double.treefy" },
         {
-          "match": "(?<![\\w./:-])[\\w./~-]*\\.[A-Za-z]\\w*(?::\\d+(?:-\\d+)?|#[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*)",
+          "match": "(?<![\\w./:@+)\\]~-])[\\w./~-]*\\.[A-Za-z]\\w*(?::\\d+(?:-\\d+)?|#[A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*)",
           "name": "markup.underline.link.treefy"
         },
         { "match": "[①-⑳]", "name": "entity.name.tag.marker.treefy" },

@@ -117,3 +117,9 @@ test('a code reference never links to a different file than the one written', ()
   expect(spans('`app/[slug]/page.tsx:12`')).toEqual([{ kind: 'code', text: 'app/[slug]/page.tsx:12', path: 'app/[slug]/page.tsx', line: 12 }])
   expect(spans('(src/job.ts:12)')).toEqual([{ kind: 'aside', spans: [text('('), { kind: 'coderef', text: 'src/job.ts:12', path: 'src/job.ts', line: 12 }, text(')')] }])
 })
+
+test('a long run of ~ in a tree line parses fast', () => {
+  const started = performance.now()
+  parse(`└── a ${'~'.repeat(50000)} b`)
+  expect(performance.now() - started).toBeLessThan(500)
+})

@@ -13,10 +13,11 @@ export type Span =
 
 const AT = String.raw`\.[A-Za-z]\w*(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`
 // Whitespace runs are matched from their start only, so a long run costs one pass.
-// A bare reference can't start inside a path it can't read whole (after `)`, `]`, `@`, `+`).
+// A bare reference can't start inside a path it can't read whole (after `)`, `]`, `@`, `+`), nor inside a
+// run of path characters, so a long run costs one pass.
 const MARK = new RegExp(
   String.raw`(?<code>\`[^\`]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
-    String.raw`|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]-])[\w./~-]*${AT})|(?<ref>#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
+    String.raw`|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])[\w./~-]*${AT})|(?<ref>#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
   'g',
 )
 /** In backticks the whole span is the reference, so its path may hold any character. */
