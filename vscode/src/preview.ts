@@ -1,4 +1,4 @@
-import { count, matches, parse, textOf, type Node, type Span } from '../../src'
+import { count, markers, matches, parse, textOf, type Node, type Span } from '../../src'
 
 /** Marker badges take the editor theme's chart colors, in turn. */
 const COLORS = ['blue', 'purple', 'green', 'orange', 'red', 'yellow']
@@ -46,8 +46,10 @@ export function mount(block: HTMLElement) {
     closed.clear()
     for (const it of items) if (it.kids.length && it.depth >= level) closed.add(it)
   }
-  // search: the query (lower case), the lines it finds, the lines lit (those and their parents), the parents it opens
+  // search and marker filter: the query (lower case) and markers kept, the lines they find,
+  // the lines lit (those and their parents), and the parents they open
   let query = ''
+  const only = new Set<string>()
   let hits: Item[] = []
   let hit = -1
   const lit = new Set<Item>()
@@ -91,7 +93,7 @@ export function mount(block: HTMLElement) {
     const { node, depth } = it
     const open = isOpen(it)
     const q = hits.includes(it) ? query : ''
-    const dim = query && !lit.has(it) ? ' tf-dim' : ''
+    const dim = (query || only.size) && !lit.has(it) ? ' tf-dim' : ''
     const el = h('div', `tf-node tf-d${Math.min(depth, 3)}${node.gap ? ' tf-gap' : ''}`)
     if (!hasRow(it)) el.classList.add('tf-bare')
     else {
@@ -134,6 +136,20 @@ export function mount(block: HTMLElement) {
       draw()
     }
   }
+  const tally = new Map<string, number>()
+  for (const it of items) for (const m of markers(it.node)) tally.set(m, (tally.get(m) ?? 0) + 1)
+  const chips = [...new Set([...Object.keys(legend), ...tally.keys()])].sort().map((m) => {
+    const chip = h('button', 'tf-chip')
+    marks(chip, [{ kind: 'marker', text: m }], '')
+    chip.append(h('span', 'tf-name', legend[m] ?? ''), h('span', 'tf-n', String(tally.get(m) ?? 0)))
+    chip.onclick = () => {
+      if (only.has(m)) only.delete(m)
+      else only.add(m)
+      filter()
+    }
+    return [m, chip] as const
+  })
+  if (chips.length) bar.appendChild(h('span', 'tf-chips')).append(...chips.map(([, chip]) => chip))
   const path = view.appendChild(h('nav', 'tf-path'))
   path.setAttribute('aria-label', 'Path')
   const tree = view.appendChild(h('div', 'tf-tree'))
@@ -141,6 +157,7 @@ export function mount(block: HTMLElement) {
   tree.tabIndex = 0
   const draw = () => {
     tree.replaceChildren(...tops.map((it) => build(it)))
+    for (const [m, chip] of chips) chip.setAttribute('aria-pressed', String(only.has(m)))
     const parts: Item[] = []
     for (let p = selected; p; p = p.parent) if (hasRow(p)) parts.unshift(p)
     path.replaceChildren(
@@ -177,9 +194,9 @@ export function mount(block: HTMLElement) {
     draw()
     tree.querySelector('.tf-sel')?.scrollIntoView({ block: 'nearest' })
   }
-  const search = (text: string) => {
-    query = text.trim().toLowerCase()
-    hits = query ? items.filter((it) => hasRow(it) && matches(it.node, query)) : []
+  const filter = () => {
+    const keep = (n: Node) => (!query || matches(n, query)) && (!only.size || markers(n).some((m) => only.has(m)))
+    hits = query || only.size ? items.filter((it) => hasRow(it) && keep(it.node)) : []
     hit = -1
     lit.clear()
     opened.clear()
@@ -207,7 +224,10 @@ export function mount(block: HTMLElement) {
     select(items[+part.dataset.id!]!)
     tree.focus()
   }
-  find.oninput = () => search(find.value)
+  find.oninput = () => {
+    query = find.value.trim().toLowerCase()
+    filter()
+  }
   tree.onkeydown = (e) => {
     const it = selected
     const lines = visible()
@@ -230,8 +250,9 @@ export function mount(block: HTMLElement) {
       hit = (hit + 1) % hits.length
       select(hits[hit]!)
     } else if (e.key === 'Escape') {
-      find.value = ''
-      search('')
+      find.value = query = ''
+      only.clear()
+      filter()
       tree.focus()
     } else if (e.key === '/' && e.target !== find) find.focus()
     else return

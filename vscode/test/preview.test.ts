@@ -214,6 +214,28 @@ test('search: / from the tree goes to the search box', () => {
   expect(document.activeElement).toBe(block.querySelector('input'))
 })
 
+const flagged = t('Legend: ① first · ② second', 'Root', '├── a ①', '│   └── a1', '└── b', '    ├── b1 ②', '    └── b2 ① ②')
+const chips = (el: Element) =>
+  [...el.querySelectorAll('.tf-chip')].map((c) => [c.querySelector('.tf-marker')!.textContent, c.querySelector('.tf-name')!.textContent, c.querySelector('.tf-n')!.textContent, c.getAttribute('aria-pressed')])
+const chip = (el: Element, n: number) => el.querySelectorAll<HTMLElement>('.tf-chip')[n - 1]!
+
+test('marker filter: a legend chip per marker, with its name and how many lines carry it', () => {
+  expect(chips(draw(flagged))).toEqual([['1', 'first', '2', 'false'], ['2', 'second', '2', 'false']])
+  expect(draw(deep).querySelector('.tf-chip')).toBeNull()
+})
+
+test('marker filter: a chip keeps only the lines with its marker; with a search, both must hold', () => {
+  const block = draw(flagged)
+  chip(block, 2).click()
+  expect([faded(block), chips(block)[1]![3]]).toEqual([['a 1', 'a1'], 'true'])
+  chip(block, 1).click()
+  expect(faded(block)).toEqual(['a1'])
+  search(block, 'b2')
+  expect(faded(block)).toEqual(['a 1', 'a1', 'b1 2'])
+  type(block, 'Escape')
+  expect([faded(block), chips(block).map((c) => c[3])]).toEqual([[], ['false', 'false']])
+})
+
 test('draws the blocks the preview adds: at load and on each content update', () => {
   document.body.innerHTML = '<div data-treefy="```text\nRoot\n└── a"><pre></pre></div>'
   window.dispatchEvent(new Event('load'))

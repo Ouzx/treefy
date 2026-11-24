@@ -30,6 +30,15 @@
 .tf-find::placeholder { color: var(--vscode-input-placeholderForeground); }
 .tf mark { color: inherit; background: var(--vscode-editor-findMatchHighlightBackground); border-radius: 2px; }
 .tf-dim { opacity: .4; }
+.tf-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.tf-bar .tf-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 2px; border-radius: 999px;
+  border: 1px solid var(--tf-line); background: none; color: var(--vscode-foreground);
+}
+.tf-bar .tf-chip[aria-pressed="true"] { border-color: var(--tf-accent); background: color-mix(in srgb, var(--tf-accent) 12%, transparent); }
+.tf-chip .tf-marker { margin: 0; }
+.tf-name:empty { display: none; }
+.tf-n { color: var(--tf-muted); font-family: var(--tf-mono); font-size: 11px; }
 .tf :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
 
 /* the path from the root to the selected line */
