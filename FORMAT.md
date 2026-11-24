@@ -91,3 +91,5 @@ Line ... kind, diff?, rails, spans: one source line, for text views
 ```
 
 `diff` is `+` or `-` on a line of a diff tree, and absent on an unchanged line or a plain tree.
+
+Every viewer computes the same things the same way, from `src/view.ts`: `count` (how many lines a closed line holds), `markers` (on a line and its notes), `matches` (search: a line and its notes, code without backticks, any case) and `changed` (a line inside a node was added or removed).
