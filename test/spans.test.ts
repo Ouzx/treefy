@@ -85,6 +85,16 @@ describe('inline marks', () => {
     ])
     expect(spans('at 02:00, ratio 3:4, v1.2:3, job.ts, https://x.io/a.js:1')).toEqual([text('at 02:00, ratio 3:4, v1.2:3, job.ts, https://x.io/a.js:1')])
   })
+
+  test('code reference: a whole file, when its path holds a / and ends in an extension', () => {
+    expect(spans('see src/job.ts, `lib/x.ts` and `./package.json`.')).toEqual([
+      text('see '), { kind: 'coderef', text: 'src/job.ts', path: 'src/job.ts' }, text(', '), { kind: 'code', text: 'lib/x.ts', path: 'lib/x.ts' },
+      text(' and '), { kind: 'code', text: './package.json', path: './package.json' }, text('.'),
+    ])
+    expect(spans('job.ts, e.g. and/or, `ui.fault`, `wt/<topic>`, `src/`')).toEqual([
+      text('job.ts, e.g. and/or, '), { kind: 'code', text: 'ui.fault' }, text(', '), { kind: 'code', text: 'wt/<topic>' }, text(', '), { kind: 'code', text: 'src/' },
+    ])
+  })
 })
 
 test('spans keep every character: textOf gives the line back', () => {

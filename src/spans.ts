@@ -1,4 +1,4 @@
-/** Where a code reference points: a file, at a line or a symbol. */
+/** Where a code reference points: a file, or a line or a symbol in it. */
 export type Target = { path: string; line?: number; symbol?: string }
 
 /**
@@ -9,25 +9,30 @@ export type Span =
   | { kind: 'text' | 'quote' | 'marker' | 'ref' | 'arrow' | 'alt' | 'step' | 'leader'; text: string }
   | ({ kind: 'code'; text: string } & Partial<Target>)
   | ({ kind: 'coderef'; text: string } & Target)
+  /** `[[doc]]` or `[[doc#node label]]`: another tree doc, or a node in it. */
+  | { kind: 'wikilink'; text: string; doc: string; node?: string }
   | { kind: 'label' | 'outcome' | 'aside' | 'xref'; spans: Span[] }
 
-const AT = String.raw`\.[A-Za-z]\w*(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`
+const EXT = String.raw`\.[A-Za-z]\w*`
+const AT = String.raw`${EXT}(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`
+/** A whole file: a path that holds a / and ends in an extension. */
+const FILE = String.raw`[\w.~-]*\/[\w./~-]*${EXT}(?![\w/])`
 // Whitespace runs are matched from their start only, so a long run costs one pass.
 // A bare reference can't start inside a path it can't read whole (after `)`, `]`, `@`, `+`), nor inside a
 // run of path characters, so a long run costs one pass.
 const MARK = new RegExp(
   String.raw`(?<code>\`[^\`]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
-    String.raw`|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])[\w./~-]*${AT})|(?<ref>#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
+    String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|(?<ref>#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
   'g',
 )
 /** In backticks the whole span is the reference, so its path may hold any character. */
-const WHOLE_REF = new RegExp(String.raw`^[^\s:#]*${AT}$`)
+const WHOLE_REF = new RegExp(String.raw`^(?:[^\s:#]*${AT}|[^\s:#]*\/[^\s:#]*${EXT})$`)
 /** Asides nest at most this deep; deeper parentheses are text. */
 const DEPTH = 32
 
 const target = (ref: string): Target => {
-  const [, path, line, symbol] = /^([^:#]+)(?::(\d+)|#(.+))/.exec(ref)!
-  return line ? { path: path!, line: +line } : { path: path!, symbol: symbol! }
+  const [, path, line, symbol] = /^([^:#]+)(?::(\d+)|#(.+))?/.exec(ref)!
+  return line ? { path: path!, line: +line } : symbol ? { path: path!, symbol } : { path: path! }
 }
 
 /** Merges neighbouring text spans. */
@@ -68,6 +73,10 @@ function tokens(text: string): Span[] {
       const code = value.slice(1, -1)
       out.push({ kind: 'code', text: code, ...(WHOLE_REF.test(code) ? target(code) : {}) })
     } else if (kind === 'coderef') out.push({ kind: 'coderef', text: value, ...target(value) })
+    else if (kind === 'wikilink') {
+      const [doc, node] = value.slice(2, -2).split(/#(.*)/s, 2).map((x) => x.trim())
+      out.push({ kind: 'wikilink', text: value, doc: doc!, ...(node && { node }) })
+    }
     else out.push({ kind, text: value } as Span)
   }
   if (at < text.length) out.push({ kind: 'text', text: text.slice(at) })

@@ -34,7 +34,8 @@ Marks change how text looks, never the words. Nothing marks inside code or quote
 | Mark | Written as | Span |
 | --- | --- | --- |
 | Code | a word in backticks | `code`, its text without the backticks |
-| Code reference | `src/job.ts:120`, `job.ts#retry`, bare or in backticks | `coderef` when bare, `code` in backticks; both carry `path` and `line` or `symbol`. The path ends in an extension that starts with a letter; `:120-130` keeps line 120. A bare path that holds `(`, `)`, `[`, `]`, `@` or `+` stays text, so a link never points at part of a path; in backticks any path links. |
+| Code reference | `src/job.ts:120`, `job.ts#retry`, or a whole file, `src/job.ts`; bare or in backticks | `coderef` when bare, `code` in backticks; both carry `path`, and `line` or `symbol` when given. The path ends in an extension that starts with a letter; a whole file's path also holds a `/` (`./package.json`). `:120-130` keeps line 120. A bare path that holds `(`, `)`, `[`, `]`, `@` or `+` stays text, so a link never points at part of a path; in backticks any path links. |
+| Wikilink | `[[retry rules]]`, `[[backup#send it]]` | `wikilink`, carrying `doc` and, after a `#`, `node`: another tree doc by its file name, or a node in it by its label (see Tree docs) |
 | Outcome | `condition → outcome → next` | an `arrow`, then an `outcome` group per part; the condition stays plain |
 | Cross-link | `text ← see the retry branch` | an `xref` group from the first `←` to the end |
 | Leader | `fast_path ...... real copy` | a `label` group, then the `leader` dots. Node lines only: the first 3+ dots with spaces around them and text before them |
