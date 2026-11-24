@@ -466,3 +466,16 @@ test('Open to 1 / 2 / 3 / All sets every line at once', async ($) => {
     await ui.unmount()
   }
 })
+
+test('a view the engine refuses leaves the whole reply as plain text, not just its last part', async ($, on) => {
+  engine(on)
+  // The engine refuses control characters in drawn text, so this tree's view fails where the hook draws it.
+  const text = t('Intro para.', '', '```text', 'Root', '└── a \x1b[31mred', '```', '', 'Outro para.')
+  const mounts = [{ surface: 'vscode' }, { surface: 'mobile' }, { surface: 'terminal', viewport: { columns: 120, rows: 40, isFullscreen: false } }] as const
+  for (const m of mounts) {
+    const ui = await $.ui.mount({ ...reply(text), ...m })
+    // Not the last part replayed (`engine: Outro para.`): the engine draws the props the hook received, the whole reply.
+    expect(await ui.drawn()).toMatchObject({ type: 'engine' })
+    await ui.unmount()
+  }
+})

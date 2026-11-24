@@ -99,5 +99,7 @@ export const register: Register = (on) => {
     }
     const { Box } = $.ui.resolve(e)
     return <Box flexDirection="column">{out}</Box>
-  })
+    // A view the engine refuses (a control character in a tree, say) draws the reply as it came, whole:
+    // replaying `next` would keep only its last part.
+  }).catch(() => ({ type: 'engine', ref: 0 }))
 }
