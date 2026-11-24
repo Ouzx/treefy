@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, dirname } from 'node:path'
-import { blocks, diff, isTree, parse, tidy } from '../src'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, resolve } from 'node:path'
+import { blocks, catalog, diff, isTree, label, nodes, parse, review, targetOf, tidy, type Hunk, type Review } from '../src'
+import { io } from './io'
 
 const [command, ...args] = process.argv.slice(2)
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: Infinity })
@@ -75,12 +76,50 @@ function into(body: string, tree: string) {
   writeFileSync(body, out)
 }
 
-if (command === 'diff' && args.length === 2) process.stdout.write(compare(trees(args[0]!), trees(args[1]!)))
-else if (command === 'files' && (args.length === 2 || args.length === 3)) {
-  const tree = files(args[0]!, args[1]!)
-  if (args[2]) into(args[2], tree)
-  else process.stdout.write(tree)
-} else {
-  console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]')
-  process.exit(2)
+/** A hunk's header as git writes it: a count of 1 left out. */
+const header = (h: Hunk) => `@@ -${h.old}${h.oldLines === 1 ? '' : `,${h.oldLines}`} +${h.new}${h.newLines === 1 ? '' : `,${h.newLines}`} @@`
+
+/** A review as Markdown: each flow's tree diff and changed sections, the flags, and the code changes with the nodes that explain them. */
+function text(r: Review, since: string) {
+  const t = r.target
+  const what = t.kind === 'branch' ? `the branch ${t.name}` : t.kind === 'worktree' ? `the uncommitted changes in ${t.path}` : `the commit ${t.rev}`
+  const out = [`Review of ${what}, since ${since}`, '']
+  const names = new Map(r.docs.map((d) => [d.path, new Map(nodes(parse(d.tree)).map(([id, n]) => [id, label(n)]))]))
+  const WORD = { '+': 'added', '-': 'removed', '~': 'changed' } as const
+  for (const d of r.docs) {
+    out.push(`## ${d.path}: ${d.title} (${d.status}${d.from ? ` from ${d.from}` : ''})`, '', d.tree.trimEnd(), '')
+    for (const s of d.sections) if (s.change) out.push(`#### ${s.heading || '(under the tree)'} (${WORD[s.change]})`, '', '```diff', ...s.lines, '```', '')
+  }
+  out.push('## Flags', '', ...(r.flags.length ? r.flags.map((f) => `- ${f.text}`) : ['None.']), '', '## Code', '')
+  for (const f of r.files) {
+    out.push(`- ${f.path} (${f.status}${f.from ? ` from ${f.from}` : ''})`)
+    const units = f.hunks.length ? f.hunks.map((h, i) => [i, header(h)] as const) : ([[-1, f.binary ? 'binary' : 'no lines']] as const)
+    for (const [i, head] of units) {
+      const links = r.links.filter((l) => l.file === f.path && l.hunk === i).map((l) => `${l.doc} › ${names.get(l.doc)?.get(l.node) ?? l.node} (${l.ref})`)
+      out.push(`  - ${head}${links.length ? ` → ${links.join('; ')}` : ''}`)
+    }
+  }
+  return `${out.join('\n')}\n`
+}
+
+try {
+  if (command === 'diff' && args.length === 2) process.stdout.write(compare(trees(args[0]!), trees(args[1]!)))
+  else if (command === 'files' && (args.length === 2 || args.length === 3)) {
+    const tree = files(args[0]!, args[1]!)
+    if (args[2]) into(args[2], tree)
+    else process.stdout.write(tree)
+  } else if (command === 'review' && args.filter((a) => a !== '--json').length <= 1) {
+    const root = git('rev-parse', '--show-toplevel').trim()
+    const word = args.find((a) => a !== '--json')
+    const folder = word && existsSync(word) && statSync(word).isDirectory() ? resolve(word) : word
+    const r = await review(io, root, await targetOf(io, root, folder))
+    if (args.includes('--json')) process.stdout.write(`${JSON.stringify({ ...r, ...(await catalog(io, root)) }, null, 2)}\n`)
+    else process.stdout.write(text(r, git('rev-parse', '--short', r.repos[0]!.base).trim()))
+  } else {
+    console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy review [<branch> | <worktree> | <commit>] [--json]')
+    process.exit(2)
+  }
+} catch (e) {
+  console.error(`treefy: ${e instanceof Error ? e.message : e}`)
+  process.exit(1)
 }

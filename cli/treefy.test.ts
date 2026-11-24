@@ -1,9 +1,10 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import * as fx from '../test/fixture'
 import { t } from '../test/shape'
 
 const samples = `${import.meta.dir}/../samples`
@@ -159,4 +160,51 @@ test('treefy diff reads CRLF docs, and trees in fences indented under a list ite
     '```diff', ' Legend: ① first', ' Upload job', ' └── 2. failed → alert', '+    └── nothing sent', '```', '',
   ))
   expect(treefy(['diff', `${dir}/after.md`, `${dir}/after.md`])).toBe('')
+})
+
+describe('treefy review', () => {
+  const job = 'export function send(batch: string[]) {\n  return batch.length\n}\n'
+  const doc = (tail = '') => `# Uploads\n\n\`\`\`text\nUpload job (src/job.ts)\n└── send it → src/job.ts#send\n\`\`\`\n${tail}`
+  const SEND = job.replace('batch.length', 'batch.length > 0')
+
+  test('prints the flows a branch changes, their sections, the flags and the code with its links', () => {
+    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
+    fx.branch(dir, 'wt/send', { 'src/job.ts': SEND, 'src/other.ts': 'x\n', 'docs/job.md': doc('\n## send it\n\nOne upload.\n') })
+    expect(treefy(['review', 'wt/send'], dir)).toBe(t(
+      `Review of the branch wt/send, since ${fx.git(dir, 'rev-parse', '--short', 'main').trim()}`,
+      '',
+      '## docs/job.md: Uploads (modified)',
+      '',
+      '```diff', ' Upload job (src/job.ts)', ' └── send it → src/job.ts#send', '```',
+      '',
+      '#### send it (added)',
+      '',
+      '```diff', '+One upload.', '```',
+      '',
+      '## Flags',
+      '',
+      '- src/other.ts: 1 hunk no node explains',
+      '',
+      '## Code',
+      '',
+      '- src/job.ts (modified)',
+      '  - @@ -1,3 +1,3 @@ → docs/job.md › send it (src/job.ts#send)',
+      '- src/other.ts (added)',
+      '  - @@ -0,0 +1 @@',
+      '',
+    ))
+  })
+
+  test('--json prints the review, and what else there is to review here', () => {
+    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
+    fx.write(dir, { 'src/job.ts': SEND })
+    const out = JSON.parse(treefy(['review', '--json'], dir))
+    expect(out.target).toEqual({ kind: 'worktree', path: dir })
+    expect(out.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#send', by: 'symbol' }])
+    expect(out.flows).toEqual([{ path: 'docs/job.md', title: 'Uploads', variants: [] }])
+  })
+
+  test('a name that is no branch, worktree or commit is an error', () => {
+    expect(treefy(['review', 'nope'], fx.repo({ 'a.ts': 'a\n' }))).toContain('no branch, worktree or commit named nope')
+  })
 })

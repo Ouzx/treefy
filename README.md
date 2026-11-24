@@ -45,7 +45,10 @@ The skill's PR step needs [Bun](https://bun.sh) and the GitHub CLI (`gh`).
 bun cli/treefy.ts diff before.md after.md
 bun cli/treefy.ts diff "$(git merge-base origin/main HEAD):docs/flow.md" docs/flow.md
 bun cli/treefy.ts files origin/main https://github.com/OWNER/REPO/pull/7/files
+bun cli/treefy.ts review wt/topic
 ```
+
+`review` reads a change beside the tree docs that explain it: a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes, or a commit. It prints each flow the change touches as a diff tree with its changed sections, the flags (a change no node explains, a node change with no code behind it, a stale reference, a section with no node, two worktrees changing one tree doc), and each hunk with the nodes it links to; `--json` prints the same as JSON, with every branch and worktree there is to review. See [FORMAT.md](FORMAT.md#review).
 
 `diff` prints a `diff` block for each tree that changed between two versions: plain tree files, the tree blocks of Markdown docs, or `<rev>:<path>` from Git (`/dev/null` for a doc that is new or deleted). `files` prints the files changed since the branch left `<base>` as a tree with the lines each adds and removes, each file linked to its first hunk on the PR's diff page; given a body file as a third argument, it writes the tree under the body's `## Changed files` heading.
 
