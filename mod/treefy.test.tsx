@@ -1,0 +1,167 @@
+import { expect, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
+type Surface = (typeof SURFACES)[number]
+
+const t = (...lines: string[]) => lines.join('\n')
+
+const SMALL = t(
+  'Legend: ① first fix · ② second fix',
+  'Upload job outcome',
+  '├── 1. success → mark files copied',
+  '│   ├── real copy ...... VERIFIED',
+  '│   └── spare / empty ...... log line only',
+  '└── 2. failed → alert',
+  '    └── ② nothing sent → slots handed back ← see the nightly retry',
+  '          (spare → placeholder; real → requeued)',
+)
+
+/** samples/flow.txt (a test can't read files): the stand-in for the design doc's 57-line flow. */
+const FLOW = t(
+  'Legend: ① round 1 (fixes #12, #13) · ② round 2 (fix #15)',
+  'Nightly backup: copy every volume offsite before its retention window closes (W)',
+  '│',
+  '├── 1. Who starts a backup → backup(volume)',
+  '│   ├── scheduled_run ........ the nightly timer, per region',
+  '│   ├── manual_run ... someone presses "Back up now"',
+  '│   ├── catch-up timer ...... per region at catchUpHours (default 4 hours)',
+  "│   │   ├── first copy: last run before the volume's deadline (D)",
+  '│   │   │     └── missed → copied on a later run while W is open',
+  '│   │   ├── retry: every run, for volumes still marked PENDING',
+  '│   │   │     (W open, spare slots allowed) ← everything parked below lands here',
+  '│   │   └── from D+3 days (or the last run before W): the slow tier when slots run out',
+  '│   └── restore_check ......... volumes a restore test found stale',
+  '│',
+  '├── 2. backup() picks a target',
+  '│   ├── not a volume / read-only / past W / backups disabled → skip',
+  '│   ├── its own bucket → use it',
+  '│   ├── spare slot: fast pool → shared pool → slow tier (in its window)',
+  '│   │     claimed atomically, never a slot already holding a copy;',
+  '│   │     ① regions compared as 2-letter codes',
+  '│   ├── nothing → empty run (placeholder), unless empty runs are off',
+  '│   └── copy row written → batched per region for 10 min → one upload job',
+  '│         ② once batched, nothing fails the run: a failed log or schedule error',
+  '│           no longer frees the slot while the batch still sends it',
+  '│',
+  '├── 3. Uploader: sends the batch to storage (≤ 5 uploads per job)',
+  '│   ├── a retry of the same job starts from its saved progress',
+  '│   │   ├── ② died mid-send → look in the upload log for our upload',
+  '│   │   │     (newer than the mark, same file count)',
+  '│   │   │     → landed: read its result │ not landed: send it again',
+  '│   │   ├── nothing sent yet → fresh run',
+  '│   │   ├── ① replacements fetched but not sent → upload them first',
+  '│   │   └── otherwise → already copied, skip',
+  '│   ├── reading the result, per rejected file',
+  '│   │   ├── 4040 / 4100 (volume gone) → dropped, not fatal',
+  '│   │   ├── 4290 on a spare slot → storage gives a replacement',
+  '│   │   │     (old row marked [STALE], fresh slot) → next upload',
+  '│   │   │   └── ① no replacement left → dropped; the other files keep going',
+  '│   │   │       └── all files dropped → the run ends early',
+  '│   │   │           └── the batch is logged as "empty" ← see step 5',
+  '│   │   └── any other error → held back; ② saved as a drop right away',
+  '│   └── a failure before the result is read (network, timeout)',
+  '│         → queue retry, resuming as above',
+  '│',
+  '├── 4. Backend reads the outcome (src/jobs/outcome.ts:42)',
+  '│   ├── success → per file',
+  '│   │   ├── real copy ....... VERIFIED',
+  '│   │   └── spare / empty ... log line only',
+  '│   ├── failed → alert ← `alerts.ts#notify`',
+  '│   │   └── ② nothing reached storage → every slot handed back',
+  '│   │         (spare → placeholder + slot freed; real → requeued)',
+  '│   └── retry by hand',
+  '│       ├── refused when the failure freed slots',
+  '│       └── allowed after a mid-send death',
+  '│',
+  '└── 5. Next nightly run: every placeholder is retried while W is open',
+  '      the newest copy wins by id when two rows tie,',
+  '        so a parked placeholder beats the stale row before it',
+)
+
+const fenced = (tree: string, tag = 'text') => t('Here it is:', '', '```' + tag, tree, '```', '', 'That is the flow.')
+const reply = (text: string) => ({ plugin: 'treefy', component: 'AssistantMessage', props: { text, isFirstOfReply: true } }) as const
+
+/** Where a tree block's elements are: in its Client on the surfaces that have one, else in the hook's own tree. */
+const at = (surface: Surface, block = 't0') => (surface === 'terminal' || surface === 'desktop' ? { in: block } : {})
+
+/** A test hook beneath the mod stands for the engine: it draws a reply's markdown as one Text. */
+const engine = (on: On) =>
+  on('ui.render', { component: 'AssistantMessage' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine: {e.props.text}</Text>
+  })
+
+test('a tree block in a reply draws as a tree view, the prose around it as the engine draws it', async ($, on) => {
+  engine(on)
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface })
+    expect((await ui.find({ type: 'Text', text: /^engine: Here it is:/ }))?.text).toBe('engine: Here it is:')
+    expect((await ui.find({ type: 'Text', text: /^engine: That is/ }))?.text).toBe('engine: That is the flow.')
+    expect((await ui.find({ key: 't0/n:0', ...at(surface) }))?.text).toContain('Upload job outcome')
+    expect((await ui.find({ key: 't0/n:0.0', ...at(surface) }))?.text).toContain('1. success → mark files copied')
+    expect((await ui.find({ key: 't0/n:0.1.0', ...at(surface) }))?.text).toContain('② nothing sent')
+    await ui.unmount()
+  }
+})
+
+test('a reply without a tree is left to the engine', async ($, on) => {
+  engine(on)
+  const text = t('Run this:', '```ts', 'const a = 1 // │ not a tree', '```', '└── not fenced')
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(text), surface })
+    expect((await ui.drawn()).type).toBe('Text')
+    expect((await ui.find({ type: 'Text' }))?.text).toBe(`engine: ${text}`)
+    await ui.unmount()
+  }
+})
+
+test('trees are found by their box characters in any fence, each block its own view', async ($, on) => {
+  engine(on)
+  const text = t('```diff', ' Root', '+├── added', ' └── kept', '```', 'and', '```', 'Second', '└── only child', '```')
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(text), surface })
+    expect((await ui.find({ key: 't0/n:0.0', ...at(surface, 't0') }))?.text).toContain('added')
+    expect((await ui.find({ key: 't1/n:0.0', ...at(surface, 't1') }))?.text).toContain('only child')
+    expect((await ui.find({ type: 'Text', text: /^engine: and/ }))?.text).toBe('engine: and')
+    await ui.unmount()
+  }
+})
+
+/** The node rows a tree block draws now, by id. */
+const rows = async (ui: { findAll: (q: { type: string; in?: string }) => Promise<{ key: string | undefined }[]> }, surface: Surface, block = 't0') =>
+  (await ui.findAll({ type: 'Button', ...at(surface, block) })).flatMap((b) => (b.key?.startsWith(`${block}/n:`) ? [b.key.slice(block.length + 3)] : []))
+
+test('click a line to open or close it; a closed line shows how many lines it holds', async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    expect(await rows(ui, surface)).toContain('0.0.2')
+    expect(await rows(ui, surface)).not.toContain('0.0.2.0')
+    expect((await ui.find({ key: 't0/n:0.0.2', ...at(surface) }))?.text).toContain('catch-up timer')
+    expect((await ui.find({ key: 't0/n:0.0.2', ...at(surface) }))?.text).toMatch(/\+4$/)
+    await ui.press({ key: 't0/n:0.0.2' })
+    expect(await rows(ui, surface)).toContain('0.0.2.0')
+    expect((await ui.find({ key: 't0/n:0.0.2', ...at(surface) }))?.text).not.toMatch(/\+4$/)
+    await ui.press({ key: 't0/n:0.0.2' })
+    expect(await rows(ui, surface)).not.toContain('0.0.2.0')
+    await ui.press({ key: 't0/n:0' })
+    expect(await rows(ui, surface)).toEqual(['0'])
+    await ui.unmount()
+  }
+})
+
+test('Open to 1 / 2 / 3 / All sets every line at once', async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    await ui.press({ key: 't0/n:0.0.2' })
+    await ui.press({ key: 't0/open:1' })
+    expect(await rows(ui, surface)).toEqual(['0', '0.0', '0.1', '0.2', '0.3', '0.4'])
+    await ui.press({ key: 't0/open:3' })
+    expect(await rows(ui, surface)).toContain('0.0.2.0')
+    expect(await rows(ui, surface)).not.toContain('0.0.2.0.0')
+    await ui.press({ key: 't0/open:All' })
+    expect(await rows(ui, surface)).toContain('0.2.1.1.0.0.0')
+    expect(await rows(ui, surface)).toHaveLength(40)
+    await ui.unmount()
+  }
+})

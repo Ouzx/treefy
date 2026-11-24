@@ -1,0 +1,5 @@
+{
+  "name": "treefy",
+  "owner": { "name": "Ouzx" },
+  "plugins": [{ "name": "treefy", "source": "./" }]
+}
