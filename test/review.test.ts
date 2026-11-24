@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { rmSync } from 'node:fs'
 import { io } from '../cli/io'
-import { catalog, review, type Review } from '../src'
+import { catalog, review, targetOf, type Review } from '../src'
 import { branch, commit, git, repo, scratch, t, write } from './fixture'
 
 const JOB = t(
@@ -61,6 +62,16 @@ describe('links: each hunk to the nodes that explain it', () => {
 })
 
 describe('flags: what a machine can tell before anyone reads', () => {
+  test("tests, snapshots, a submodule's pointer and .gitmodules need no node, wherever the review runs", async () => {
+    const lib = repo({ 'lib.ts': 'export const a = 1\n' })
+    dir = repo({ 'src/job.ts': JOB, 'docs/job.md': doc(...NODES), 'src/__snapshots__/job.test.ts.snap': 'a\n' })
+    git(dir, 'checkout', '-qb', 'wt/sub')
+    git(dir, 'submodule', 'add', '-q', lib, 'lib')
+    commit(dir, { 'src/__snapshots__/job.test.ts.snap': 'b\n', 'src/job.test.d.ts': 'export {}\n' })
+    git(dir, 'checkout', '-q', 'main')
+    expect(flags(await wt('wt/sub'))).toEqual([])
+  })
+
   test('a change no node explains; tests and Markdown need no node', async () => {
     dir = repo({ 'src/job.ts': JOB, 'src/other.ts': 'a\n', 'docs/job.md': doc(...NODES), 'test/job.test.ts': 'x\n', 'README.md': 'r\n' })
     branch(dir, 'wt/misc', { 'src/other.ts': 'b\n', 'test/job.test.ts': 'y\n', 'src/job.spec.ts': 'z\n', 'README.md': 's\n' })
@@ -140,6 +151,25 @@ describe('flags: what a machine can tell before anyone reads', () => {
     expect(r.docs.find((d) => d.path === 'docs/index.md')!.attach).toEqual([{ node: '0.0', doc: 'docs/job.md' }])
   })
 
+  test('a link from a doc the change left alone, to a node or a doc the change renamed or deleted, is stale', async () => {
+    const other = t('# Other', '```text', 'Other', '└── retries → see [[job#send it]]', '```', '')
+    dir = repo({ 'src/job.ts': JOB, 'docs/job.md': doc(...NODES), 'docs/other.md': other })
+    branch(dir, 'wt/rename', { 'docs/job.md': doc(NODES[0]!, '└── 2. send them → src/job.ts#send'), 'src/job.ts': SEND })
+    expect(flags(await wt('wt/rename'), 'stale')).toEqual(['docs/other.md › retries: [[job#send it]]: no send it in docs/job.md'])
+    branch(dir, 'wt/drop', { 'docs/job.md': null })
+    expect(flags(await wt('wt/drop'), 'stale')).toEqual(['docs/other.md › retries: [[job#send it]]: no tree doc job'])
+  })
+
+  test('a worktree whose folder is gone is left out', async () => {
+    dir = base()
+    const gone = `${scratch()}/wt-gone`
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/gone', gone, 'main')
+    rmSync(gone, { recursive: true, force: true })
+    branch(dir, 'wt/doc', { 'src/job.ts': SEND, 'docs/job.md': doc(...NODES).replace('Upload job', 'Upload jobs') })
+    expect(flags(await wt('wt/doc'))).toEqual([])
+    expect((await catalog(io, dir)).variants.map((v) => v.id)).toEqual(['branch:wt/doc'])
+  })
+
   test('two worktrees changing one tree doc', async () => {
     dir = base()
     const [a, b] = [`${scratch()}/wt-a`, `${scratch()}/wt-b`]
@@ -155,6 +185,25 @@ describe('flags: what a machine can tell before anyone reads', () => {
 })
 
 describe('targets: a branch, a worktree, a commit', () => {
+  test('a word is a name unless it starts with branch:, worktree: or commit:', async () => {
+    dir = base()
+    branch(dir, 'commits', { 'src/job.ts': SEND })
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/two', `${scratch()}/branch2`, 'main')
+    expect(await targetOf(io, dir, 'commits')).toEqual({ kind: 'branch', name: 'commits' })
+    expect((await targetOf(io, dir, 'branch2')).kind).toBe('worktree')
+    expect(await targetOf(io, dir, 'commit:commits')).toEqual({ kind: 'commit', rev: 'commits' })
+  })
+
+  test('a branch and a tag of one name, and git set to color everything or show submodule diffs inline, read the same', async () => {
+    dir = base()
+    branch(dir, 'v1', { 'src/job.ts': SEND })
+    git(dir, 'tag', 'v1', 'main')
+    git(dir, 'config', 'color.ui', 'always')
+    git(dir, 'config', 'diff.submodule', 'diff')
+    expect((await catalog(io, dir)).variants.map((v) => v.id)).toEqual(['branch:v1'])
+    expect((await wt('v1')).links.map((l) => l.node)).toEqual(['0.1'])
+  })
+
   test("a branch's changes since it left main: what main got since is not the branch's", async () => {
     dir = base()
     branch(dir, 'wt/send', { 'src/job.ts': SEND })

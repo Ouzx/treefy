@@ -156,7 +156,7 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 
 | Kind | Flagged when | About |
 | --- | --- | --- |
-| `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown and a submodule's pointer need none; a file with no hunks counts whole. | `file`, `hunks` |
+| `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown, `.gitmodules` and a submodule's pointer need none; a file with no hunks counts whole. | `file`, `hunks` |
 | `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
 | `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or naming a file or tree doc it touched. | `doc`, `node`, `ref` |
 | `orphan` | A section after the change names no node. | `doc`, `heading` |

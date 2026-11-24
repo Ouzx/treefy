@@ -89,7 +89,7 @@ export interface Catalog {
 
 /** Git's empty tree: the base of a first commit. */
 const EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
-const DIFF = ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '-M', '--src-prefix=a/', '--dst-prefix=b/']
+const DIFF = ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '-M', '--src-prefix=a/', '--dst-prefix=b/']
 const z = (out: string) => out.split('\0').filter(Boolean)
 
 /** A target as one word: `branch:<name>`, `worktree:<path>` or `commit:<rev>`. */
@@ -119,7 +119,7 @@ async function worktrees(io: Io, dir: string) {
   const out = await io.git(['-C', dir, 'worktree', 'list', '--porcelain'])
   return out.split('\n\n').flatMap((entry) => {
     const path = /^worktree (.+)$/m.exec(entry)?.[1]
-    if (!path || /^bare$/m.test(entry)) return []
+    if (!path || /^(bare|prunable)\b/m.test(entry)) return []
     const branch = /^branch refs\/heads\/(.+)$/m.exec(entry)?.[1]
     return [{ path, head: /^HEAD (\w+)$/m.exec(entry)?.[1] ?? '', ...(branch && { branch }) }]
   })
@@ -213,7 +213,7 @@ function walk(doc: DocChange) {
 }
 
 const name = (n: Node) => label(n) || textOf(n.spans)
-const isTest = (path: string) => /(^|\/)(tests?|__tests__|spec)\//.test(path) || /[._-](test|spec)\.\w+$/.test(path) || /(^|\/)test_[^/]*$/.test(path)
+const isTest = (path: string) => /(^|\/)(tests?|__tests__|__snapshots__|spec)\//.test(path) || /[._-](test|spec)\.[^/]+$/.test(path) || /(^|\/)test_[^/]*$/.test(path)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** A path's folders and file, with `.` and `..` read. */
@@ -281,6 +281,13 @@ type Loaded = Awaited<ReturnType<typeof load>>
 /** Each hunk to the nodes whose symbol it changes, else to the nodes that name its whole file or a line in it. */
 async function linksOf({ p, at, files, docs, code, out }: Loaded): Promise<Link[]> {
   const links: Link[] = []
+  // A reference's file, found once per version, not once per hunk: a short path is checked against every file
+  const found = new Map<string, string[]>()
+  const named = (side: Diff, doc: string, path: string) => {
+    const key = `${side}${doc}\0${path}`
+    if (!found.has(key)) found.set(key, resolve(files[side], doc, path))
+    return found.get(key)!
+  }
   const symbols = new Map<string, Promise<[number, number] | undefined>>()
   const range = (side: Diff, path: string, symbol: string) => {
     const key = `${side}${path}#${symbol}`
@@ -298,7 +305,7 @@ async function linksOf({ p, at, files, docs, code, out }: Loaded): Promise<Link[
           for (const r of refs.get(id)!) {
             if (!r.path) continue
             for (const side of r.sides) {
-              const hit = resolve(files[side], doc.path, r.path)
+              const hit = named(side, doc.path, r.path)
               if (!paths[side] || hit.length !== 1 || hit[0] !== paths[side]) continue
               const link: Link = { file: out(f.path), hunk, doc: out(doc.path), node: id, ref: r.text, by: 'path' }
               if (!r.symbol || !lines) byPath.push(link)
@@ -320,11 +327,13 @@ async function linksOf({ p, at, files, docs, code, out }: Loaded): Promise<Link[
   return links
 }
 
-/** Code changes no node explains: code only, not tests, Markdown or a submodule's pointer. */
-async function unexplained({ io, p, code, out }: Loaded, links: Link[]): Promise<Flag[]> {
-  const subs = new Set((await submodules(io, p.dir)).map(([, path]) => path.slice(0, -1)))
+/** A submodule's pointer: each line its change adds or removes is a `Subproject commit`. */
+const pointer = (f: FileChange) => f.hunks.length > 0 && f.hunks.every((h) => h.lines.every((l) => !/^[-+]/.test(l) || /^[-+]Subproject commit /.test(l)))
+
+/** Code changes no node explains: code only, not tests, Markdown, a submodule's pointer or `.gitmodules`. */
+function unexplained({ code, out }: Loaded, links: Link[]): Flag[] {
   return code.flatMap((f): Flag[] => {
-    if (/\.md$/i.test(f.path) || isTest(f.path) || subs.has(f.path)) return []
+    if (/\.md$/i.test(f.path) || isTest(f.path) || f.path === '.gitmodules' || pointer(f)) return []
     const linked = new Set(links.filter((l) => l.file === out(f.path)).map((l) => l.hunk))
     const loose = f.hunks.length ? f.hunks.map((_, i) => i).filter((i) => !linked.has(i)) : linked.has(-1) ? [] : [-1]
     if (!loose.length) return []
@@ -516,7 +525,7 @@ const unreachable = ({ docs, out }: Loaded, ws: Workspace): Flag[] =>
 /** One repo's review: its tree docs and code changes, the links between them, and the flags. */
 async function one(c: Loaded, ws: Workspace, mine: string | undefined) {
   const links = await linksOf(c)
-  const flags = [...(await unexplained(c, links)), ...unbacked(c, links), ...(await stale(c, ws)), ...orphans(c), ...unreachable(c, ws), ...(await overlaps(c, mine))]
+  const flags = [...unexplained(c, links), ...unbacked(c, links), ...(await stale(c, ws)), ...orphans(c), ...unreachable(c, ws), ...(await overlaps(c, mine))]
   const kept = c.docs.filter(({ doc }) => doc.status !== 'unchanged' || links.some((l) => l.doc === c.out(doc.path)))
   return {
     docs: kept.map(({ doc, byId }) => {
@@ -535,7 +544,7 @@ async function one(c: Loaded, ws: Workspace, mine: string | undefined) {
 
 /** The tree docs a version holds, by path: Markdown files with a branch in them, read and kept when they parse. `rev` '' is the working tree. */
 async function docPaths(io: Io, dir: string, rev: string): Promise<string[]> {
-  const grep = ['-C', dir, 'grep', '-l', '-I', '-z', '-e', '├──', '-e', '└──', ...(rev ? [rev] : ['--untracked']), '--', '*.md']
+  const grep = ['-C', dir, 'grep', '--color=never', '-l', '-I', '-z', '-e', '├──', '-e', '└──', ...(rev ? [rev] : ['--untracked']), '--', '*.md']
   return z(await io.git(grep)).map((x) => (rev ? x.slice(rev.length + 1) : x))
 }
 
@@ -586,7 +595,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
   const dirty: (Variant & { titles: Map<string, TreeDoc> })[] = []
   for (const [dir, prefix] of repos) {
     const run = (...args: string[]) => io.git(['-C', dir, ...args])
-    const names = (await run('for-each-ref', '--format=%(refname:short)', 'refs/heads')).split('\n').filter(Boolean)
+    const names = (await run('for-each-ref', '--format=%(refname)', 'refs/heads')).split('\n').filter(Boolean).map((r) => r.slice('refs/heads/'.length))
     const found = await Promise.all(
       names.map(async (name) => {
         const head = (await run('rev-parse', `refs/heads/${name}`)).trim()
@@ -654,7 +663,7 @@ export async function targetOf(io: Io, root: string, word?: string): Promise<Tar
     const head = name && (await run('rev-parse', 'HEAD')).trim()
     return head && (await baseOf(io, root, head)) !== head ? { kind: 'branch', name } : { kind: 'worktree', path: root }
   }
-  const [kind, rest] = [word.slice(0, word.indexOf(':')), word.slice(word.indexOf(':') + 1)]
+  const [kind, rest] = word.includes(':') ? [word.slice(0, word.indexOf(':')), word.slice(word.indexOf(':') + 1)] : ['', word]
   if (kind === 'branch') return { kind, name: rest }
   if (kind === 'worktree') return { kind, path: rest }
   if (kind === 'commit') return { kind, rev: rest }

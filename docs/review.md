@@ -48,7 +48,7 @@ A definition opens on its keyword (`function`, `def`, `fn`, `func`, `class`, `co
 
 ## a change no node explains
 
-Tests (a `test`, `tests`, `__tests__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown and a submodule's pointer need no node.
+Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown, `.gitmodules` and a submodule's pointer need no node: a pointer is a change whose lines are all `Subproject commit`, wherever the review runs.
 
 ## a node change with no code behind it
 
