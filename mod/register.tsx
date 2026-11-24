@@ -1,9 +1,15 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, RenderElement } from 'claude-code'
+import type { EngineInterface, Register, RenderElement, RenderSurface } from 'claude-code'
 import { isTree } from '../src'
 import { START, view } from './view'
 
 const VIEWS = { plugin: 'treefy', key: 'views' } as const
+
+/** Puts a tree's text on the clipboard of the surface it is drawn on, and says how that went. */
+async function copy($: EngineInterface, text: string, surface: RenderSurface) {
+  const done = await $.ui.copy({ text, surface })
+  $.ui.toast(done.isCopied ? 'Copied the tree as plain text' : `The tree was not copied: ${done.reason}`)
+}
 
 /** A reply's markdown in parts: the prose, and each closed ``` fence that holds a tree. */
 export function parts(md: string) {
@@ -52,6 +58,13 @@ export const register: Register = (on) => {
     return next(e)
   })
 
+  // A Client's Copy: its post carries the text, which came from code, so only a string is taken.
+  on('ui.message', async ($, e, next) => {
+    const { copy: text } = (e.data ?? {}) as { copy?: unknown }
+    if (typeof text === 'string') await copy($, text, e.surface)
+    return next(e)
+  })
+
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     const list = parts(e.props.text)
     if (!list.some((p) => p.tree)) return next(e)
@@ -70,7 +83,8 @@ export const register: Register = (on) => {
         out.push(<Client key={k} module="./client.tsx" props={block} />)
       } else {
         const ref = atom({ ...VIEWS, id: `${e.requestId}/${k}` }, START)
-        out.push(view($.ui.resolve(e), block, await read($, ref), (fn) => void update($, ref, fn)))
+        const s = await read($, ref)
+        out.push(view($.ui.resolve(e), block, s, (fn) => void update($, ref, fn), (text) => copy($, text, e.surface)))
       }
     }
     const { Box } = $.ui.resolve(e)

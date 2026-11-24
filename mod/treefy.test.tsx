@@ -1,5 +1,6 @@
 import { expect, test, type Mounted } from 'claude-code/testing'
 import type { On } from 'claude-code'
+import { parse, tidy } from '../src'
 
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 type Surface = (typeof SURFACES)[number]
@@ -283,6 +284,48 @@ test('in a diff tree added lines are green, removed lines red and struck through
     expect((await ui.find({ key: 't0/n:0.0', ...at(surface) }))?.text).not.toContain('±')
     await ui.press({ key: 't0/n:0.0' })
     expect((await ui.find({ key: 't0/n:0.0', ...at(surface) }))?.text).toMatch(/\+3 ±$/)
+    await ui.unmount()
+  }
+})
+
+test('the text view shows the source as written, in the same colors and unfolded; Tidy shows its canonical form', async ($) => {
+  const diff = t(' Root', '-├── old ... a', '+├── new ... b', ' └── kept')
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(t(fenced(SMALL), fenced(diff, 'diff'))), surface })
+    const line = async (text: string, block = 't0') => (await ui.find({ type: 'Text', text, ...at(surface, block) }))?.text
+    await ui.press({ key: 't0/text' })
+    expect(await rows(ui, surface)).toEqual([])
+    expect(await line('real copy')).toBe('│   ├── real copy ...... VERIFIED')
+    expect(await line('Legend:')).toBe('Legend: ① first fix · ② second fix')
+    expect((await ui.find({ type: 'Text', text: /^mark files copied$/, ...at(surface) }))?.props).toMatchObject({ color: 'claude' })
+    await ui.press({ key: 't0/tidy' })
+    expect(await line('real copy')).toBe('│   ├── real copy ....... VERIFIED')
+    expect(await line('spare / empty')).toBe('│   └── spare / empty ... log line only')
+    await ui.press({ key: 't0/text' })
+    expect(await rows(ui, surface)).toContain('0.0')
+
+    expect(await ui.find({ key: 't1/tidy', ...at(surface, 't1') })).toBeUndefined()
+    await ui.press({ key: 't1/text' })
+    expect(await line('-├── old', 't1')).toBe('-├── old ... a')
+    expect((await ui.find({ type: 'Text', text: '-├── old', ...at(surface, 't1') }))?.props).toMatchObject({ color: 'error', strikethrough: true })
+    expect(await line(' └── kept', 't1')).toBe(' └── kept')
+    await ui.unmount()
+  }
+})
+
+test('Copy puts the tree on the clipboard as plain text: as written, or tidied', async ($, on) => {
+  const copied: string[] = []
+  on('ui.copy', (_, e) => {
+    copied.push(`${e.surface}: ${e.text}`)
+    return { value: { isCopied: true } }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface })
+    await ui.press({ key: 't0/copy' })
+    await ui.press({ key: 't0/tidy' })
+    await ui.press({ key: 't0/copy' })
+    expect(copied.splice(0)).toEqual([`${surface}: ${SMALL}\n`, `${surface}: ${tidy(parse(SMALL))}`])
     await ui.unmount()
   }
 })

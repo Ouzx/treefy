@@ -1,5 +1,5 @@
 import type { ClientElements, ClientKeyEvent, RenderElement, TextProps } from 'claude-code'
-import { changed, count, markers, matches, parse, type Diff, type Node, type Span } from '../src'
+import { changed, count, lines, markers, matches, parse, tidy, type Diff, type Node, type Span } from '../src'
 import type { View } from './state'
 
 export const START: View = { depth: 2, flip: [], q: '', hit: -1, shut: [] }
@@ -92,8 +92,22 @@ function model(src: string, s: View) {
     return { ...v, hit, sel: id, shut: v.shut.filter((x) => !above(id).includes(x)) }
   }
   const legend = [...new Set([...Object.keys(tree.legend), ...all.flatMap((it) => markers(it.node))])].sort()
-  return { legend: legend.map((m) => [m, tree.legend[m] || 'unnamed'] as const), all, hits, found, open, fold, next, lines: layout(roots, (it) => open(it.id), shown) }
+  return {
+    tree,
+    legend: legend.map((m) => [m, tree.legend[m] || 'unnamed'] as const),
+    all,
+    hits,
+    found,
+    open,
+    fold,
+    next,
+    lines: layout(roots, (it) => open(it.id), shown),
+  }
 }
+
+/** Spans as written: code keeps its backticks. */
+const written = (spans: Span[]): Span[] =>
+  spans.map((s) => ('spans' in s ? { ...s, spans: written(s.spans) } : s.kind === 'code' ? { kind: 'code', text: `\`${s.text}\`` } : s))
 
 /** A line's spans as runs of one look each; code references link to their file when `cwd` is known. */
 const runs = (spans: Span[], cwd?: string, look: Look = {}): Run[] =>
@@ -223,10 +237,13 @@ export function keys(src: string, s: View, key: ClientKeyEvent): View {
   return s
 }
 
-/** A tree block as an interactive view. */
-export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): RenderElement {
+/** A tree block as an interactive view; `copy` puts text on the clipboard of the surface it draws on. */
+export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act, copy: (text: string) => unknown): RenderElement {
   const { Box, Text, Button, Link, Input } = els
   const m = model(src, s)
+  // Tidy takes plain trees: a diff fence's tree stays as written.
+  const isDiff = /^\s*```\s*diff(?!\S)/.test(src)
+  const plain = s.tidy ? tidy(m.tree) : `${src.split('\n').slice(1, -1).join('\n')}\n`
   const byId = new Map(m.all.map((it) => [it.id, it]))
   const hits = new Set(m.hits.map((it) => it.id))
   const sel = s.sel === undefined ? undefined : byId.get(s.sel)
@@ -281,6 +298,46 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
     )
   }
 
+  const tools = [
+    <Button key={`${k}/text`} plain onPress={() => act((v) => ({ ...v, text: !v.text, tidy: false }))}>
+      {s.text ? 'Tree' : 'Text'}
+    </Button>,
+    !isDiff && (
+      <Button key={`${k}/tidy`} plain onPress={() => act((v) => ({ ...v, text: true, tidy: !v.tidy }))}>
+        <Text weight={s.tidy ? 'bold' : undefined}>Tidy</Text>
+      </Button>
+    ),
+    <Button key={`${k}/copy`} plain onPress={() => copy(plain)}>
+      Copy
+    </Button>,
+  ]
+
+  if (s.text) {
+    // The source line by line, diff marks and all, in the tree's colors.
+    return (
+      <Box flexDirection="column">
+        <Box flexDirection="row" gap={1}>
+          {tools}
+        </Box>
+        {lines(s.tidy ? plain : src).flatMap((l) =>
+          l.kind === 'fence'
+            ? []
+            : [
+                <Text mono {...(l.diff && CHANGE[l.diff])}>
+                  {/* A blank line keeps its row. */}
+                  <Text dimColor>{(l.diff ?? (isDiff ? ' ' : '')) + l.rails || (l.spans.length ? '' : ' ')}</Text>
+                  {runs(written(l.spans)).map((r) => (
+                    <Text {...r.look} {...(l.diff && CHANGE[l.diff])}>
+                      {r.text}
+                    </Text>
+                  ))}
+                </Text>,
+              ],
+        )}
+      </Box>
+    )
+  }
+
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={1}>
@@ -308,6 +365,7 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
             ×
           </Button>
         )}
+        {tools}
       </Box>
       {m.legend.length > 0 && (
         <Box flexDirection="row" flexWrap="wrap" gap={1}>

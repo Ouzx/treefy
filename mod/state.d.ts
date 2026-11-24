@@ -16,6 +16,10 @@ export type View = {
   typing?: boolean
   /** Only the lines with this marker show, and the lines above them. */
   marker?: string
+  /** The text view: the source as written, unfolded. */
+  text?: boolean
+  /** The text view shows the canonical form instead. */
+  tidy?: boolean
 }
 
 declare module 'claude-code' {
