@@ -1,4 +1,4 @@
-import { changed, count, lines, markers, matches, parse, textOf, type Diff, type Node, type Span } from '../../src'
+import { changed, count, hits as spots, lines, markers, matches, parse, textOf, type Diff, type Node, type Span } from '../../src'
 
 /** Marker badges take the editor theme's chart colors, in turn. */
 const COLORS = ['blue', 'purple', 'green', 'orange', 'red', 'yellow']
@@ -49,7 +49,7 @@ export function mount(block: HTMLElement) {
     closed.clear()
     for (const it of items) if (it.kids.length && it.depth >= level) closed.add(it)
   }
-  // search and marker filter: the query (lower case) and markers kept, the lines they find,
+  // search and marker filter: the query and markers kept, the lines they find,
   // the lines lit (those and their parents), and the parents they open
   let query = ''
   const only = new Set<string>()
@@ -61,11 +61,10 @@ export function mount(block: HTMLElement) {
 
   /** Appends text, each match of the query in a mark. */
   const put = (parent: Element, text: string, q: string) => {
-    const lower = text.toLowerCase()
     let at = 0
-    for (let i = q ? lower.indexOf(q) : -1; i >= 0; i = lower.indexOf(q, at)) {
-      parent.append(text.slice(at, i), h('mark', '', text.slice(i, i + q.length)))
-      at = i + q.length
+    for (const [i, end] of spots(text, q)) {
+      parent.append(text.slice(at, i), h('mark', '', text.slice(i, end)))
+      at = end
     }
     parent.append(text.slice(at))
   }
@@ -250,7 +249,7 @@ export function mount(block: HTMLElement) {
     tree.focus()
   }
   find.oninput = () => {
-    query = find.value.trim().toLowerCase()
+    query = find.value.trim()
     filter()
   }
   tree.onkeydown = (e) => {

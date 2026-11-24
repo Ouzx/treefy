@@ -1,5 +1,5 @@
 import type { ClientElements, ClientKeyEvent, RenderElement, TextProps } from 'claude-code'
-import { changed, count, lines, markers, matches, parse, tidy, type Diff, type Node, type Span } from '../src'
+import { changed, count, hits as spots, lines, markers, matches, parse, tidy, type Diff, type Node, type Span } from '../src'
 import type { View } from './state'
 
 export const START: View = { depth: 2, flip: [], q: '', hit: -1, shut: [] }
@@ -130,10 +130,9 @@ const lead = (spans: Span[], pad: number) =>
 
 /** Runs with every stretch that matches the search, in any case, in the match's look; links stay whole. */
 function mark(list: Run[], q: string): Run[] {
-  const text = list.map((r) => r.text).join('').toLowerCase()
-  const needle = q.toLowerCase()
+  const text = list.map((r) => r.text).join('')
   const hit = new Array<boolean>(text.length).fill(false)
-  for (let i = text.indexOf(needle); needle && i >= 0; i = text.indexOf(needle, i + 1)) hit.fill(true, i, i + needle.length)
+  for (const [a, b] of spots(text, q)) hit.fill(true, a, b)
   const out: Run[] = []
   let at = 0
   for (const r of list) {

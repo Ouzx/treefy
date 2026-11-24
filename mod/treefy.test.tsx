@@ -491,3 +491,12 @@ test('a fence holding other fences, or git diff output, is left to the engine as
     await ui.unmount()
   }
 })
+
+test('a search highlight stays on its match after a letter whose lower case is longer (İ)', async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(t('Root', '└── İstanbul ofisi'))), surface })
+    await find(ui, 'ofis')
+    expect((await ui.find({ type: 'Text', text: /^ofis$/, ...at(surface) }))?.props).toMatchObject({ backgroundColor: 'warning' })
+    await ui.unmount()
+  }
+})

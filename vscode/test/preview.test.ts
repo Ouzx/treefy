@@ -322,3 +322,11 @@ test('an edit elsewhere in the document leaves each tree as it was; an edit to t
   update(page(deep.replace('b111', 'b112')))
   expect([shown(document.body), document.querySelector('input')!.value]).toEqual([['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2'], ''])
 })
+
+test('search: a highlight stays on its match after a letter whose lower case is longer (İ)', () => {
+  const block = draw(t('Root', '└── İstanbul ofisi'))
+  search(block, 'ofis')
+  expect(marked(block)).toEqual(['ofis'])
+  search(block, 'İst')
+  expect(marked(block)).toEqual(['İst'])
+})
