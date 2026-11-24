@@ -240,6 +240,23 @@ describe('treefy review', () => {
     expect(treefy(['review', 'typo', '--body'], dir)).toBe(t('## Flags', '', 'None.', '', '## Changed files', ''))
   })
 
+  test('treefy check passes a PR body that answers every flag of the branch here, and fails naming each one it leaves unanswered', () => {
+    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
+    fx.branch(dir, 'wt/send', { 'src/job.ts': SEND, 'src/more.ts': 'y\n', 'src/other.ts': 'x\n' })
+    fx.git(dir, 'checkout', '-q', 'wt/send')
+    const body = `${fx.scratch()}/body.md`
+    const check = (...flags: string[]) => {
+      writeFileSync(body, t('Sends only full batches.', '', '## Flags', '', ...flags, '', '## Changed files', ''))
+      const run = Bun.spawnSync([process.execPath, `${import.meta.dir}/treefy.ts`, 'check', body], { cwd: dir })
+      return [run.exitCode, run.stdout.toString() + run.stderr.toString()]
+    }
+    expect(check('- src/more.ts: 1 hunk no node explains → a fixture, not code', '- src/other.ts: 1 hunk no node explains →')).toEqual([
+      1,
+      t(`treefy: ${body} leaves these flags unanswered; answer each as "- <flag> → <answer>":`, '- src/other.ts: 1 hunk no node explains', ''),
+    ])
+    expect(check('- src/more.ts: 1 hunk no node explains → a fixture, not code', '- src/other.ts: 1 hunk no node explains → one too')).toEqual([0, ''])
+  })
+
   test("a changed section's diff block is fenced longer than the fences inside it, so they can't close it", () => {
     const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc('\n## send it\n\n```ts\nsend([])\n```\n') })
     fx.branch(dir, 'wt/send', { 'docs/job.md': doc('\n## send it\n\n```ts\nsend([])\n```\n\nOne upload.\n') })

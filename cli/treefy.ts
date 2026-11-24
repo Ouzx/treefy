@@ -133,6 +133,12 @@ const flagged = (r: Review) => ['## Flags', '', ...(r.flags.length ? r.flags.map
 /** A PR body's parts: the flows under `## Flow` (none when the change touches no flow), the flags to answer, and the heading `treefy files` writes under. */
 const body = (r: Review) => `${[...(r.docs.length ? ['## Flow', '', ...flows(r, '###')] : []), ...flagged(r), '## Changed files'].join('\n')}\n`
 
+/** The flags a PR body leaves unanswered: each must be a line of it, `- <flag> → <answer>`. */
+const unanswered = (r: Review, body: string) => {
+  const lines = body.split('\n')
+  return r.flags.filter((f) => !lines.some((l) => l.startsWith(`- ${f.text} → `) && l.slice(f.text.length + 5).trim()))
+}
+
 /** A review as Markdown: each flow's tree diff and changed sections, the flags, and the code changes with the nodes that explain them. */
 function text(r: Review, since: string) {
   const t = r.target
@@ -168,8 +174,12 @@ try {
     if (args.includes('--json')) process.stdout.write(`${JSON.stringify({ ...r, ...(await catalog(io, root)) }, null, 2)}\n`)
     else if (args.includes('--body')) process.stdout.write(body(r))
     else process.stdout.write(text(r, git('rev-parse', '--short', r.repos[0]!.base).trim()))
+  } else if (command === 'check' && args.length === 1) {
+    const root = git('rev-parse', '--show-toplevel').trim()
+    const open = unanswered(await review(io, root, await targetOf(io, root)), readFileSync(args[0]!, 'utf8'))
+    if (open.length) throw new Error(`${args[0]} leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open.map((f) => `- ${f.text}`).join('\n')}`)
   } else {
-    console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy docs [<path>...]\n       treefy review [<branch> | <worktree> | <commit>] [--json | --body]')
+    console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy docs [<path>...]\n       treefy review [<branch> | <worktree> | <commit>] [--json | --body]\n       treefy check <body.md>')
     process.exit(2)
   }
 } catch (e) {
