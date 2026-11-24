@@ -86,13 +86,16 @@ const reply = (text: string) => ({ plugin: 'treefy', component: 'AssistantMessag
 /** Where a tree block's elements are: in its Client on the surfaces that have one, else in the hook's own tree. */
 const at = (surface: Surface, block = 't0') => (surface === 'terminal' || surface === 'desktop' ? { in: block } : {})
 
+/** A tree in a reply, mounted on some of the surfaces. */
+type Reply = Mounted<Surface, 'AssistantMessage'> | Mounted<'terminal' | 'desktop', 'AssistantMessage'>
+
 /** Types a search: into the Client's keys after `/` where it takes them, else into the search field. */
-const find = async (ui: Mounted<Surface, 'AssistantMessage'>, q: string) => {
+const find = async (ui: Reply, q: string) => {
   if (ui.surface === 'vscode' || ui.surface === 'mobile') return void (await ui.input({ key: 't0/q', text: q, kind: 'change' }))
   for (const key of ['/', ...q]) await (ui as Mounted<'terminal', 'AssistantMessage'>).key({ key, in: 't0' })
 }
 /** Jumps to the next match: Enter, in the keys or in the search field. */
-const next = async (ui: Mounted<Surface, 'AssistantMessage'>, q: string) => {
+const next = async (ui: Reply, q: string) => {
   if (ui.surface === 'vscode' || ui.surface === 'mobile') return void (await ui.input({ key: 't0/q', text: q }))
   await (ui as Mounted<'terminal', 'AssistantMessage'>).key({ key: 'return', in: 't0' })
 }
