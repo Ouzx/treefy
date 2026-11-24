@@ -261,6 +261,32 @@ test('a legend chip keeps only the lines with that marker', async ($) => {
   }
 })
 
+test('in a diff tree added lines are green, removed lines red and struck through; a closed line is marked when something inside changed', async ($) => {
+  const tree = t(
+    ' Upload job outcome',
+    ' ├── 1. success → mark files copied',
+    ' │   ├── real copy ....... VERIFIED',
+    '-│   └── spare / empty ... no action',
+    '+│   └── spare / empty ... log line only',
+    ' └── 2. failed → alert',
+    '+    └── nothing sent → slots handed back',
+    '+          (spare → placeholder)',
+  )
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree, 'diff')), surface })
+    const look = async (text: RegExp) => (await ui.find({ type: 'Text', text, ...at(surface) }))?.props
+    expect(await look(/^no action$/)).toMatchObject({ color: 'error', strikethrough: true })
+    expect(await look(/^log line only$/)).toMatchObject({ color: 'success' })
+    expect(await look(/^nothing sent$/)).toMatchObject({ color: 'success' })
+    expect(await look(/^placeholder\)$/)).toMatchObject({ color: 'success' })
+    expect(await look(/^VERIFIED$/)).not.toMatchObject({ color: 'success' })
+    expect((await ui.find({ key: 't0/n:0.0', ...at(surface) }))?.text).not.toContain('±')
+    await ui.press({ key: 't0/n:0.0' })
+    expect((await ui.find({ key: 't0/n:0.0', ...at(surface) }))?.text).toMatch(/\+3 ±$/)
+    await ui.unmount()
+  }
+})
+
 test('marks get their own look, in theme colors that follow the host', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })

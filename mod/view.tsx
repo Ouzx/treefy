@@ -1,5 +1,5 @@
 import type { ClientElements, ClientKeyEvent, RenderElement, TextProps } from 'claude-code'
-import { count, markers, matches, parse, type Node, type Span } from '../src'
+import { changed, count, markers, matches, parse, type Diff, type Node, type Span } from '../src'
 import type { View } from './state'
 
 export const START: View = { depth: 2, flip: [], q: '', hit: -1, shut: [] }
@@ -13,10 +13,10 @@ export type Act = (fn: (s: View) => View) => void
 
 /** A node with its id (its path of child indexes) and depth. */
 type Item = { id: string; node: Node; depth: number; kids: Item[] }
-/** One drawn line: a node (its leader padded to `pad`), a note of it, or a gap before it, after its rails. */
-type Line = { rails: string; it: Item; pad: number; note?: Span[]; gap?: true }
+/** One drawn line: a node (its leader padded to `pad`), a note of it, or a gap before it, after its rails; `diff` if added or removed. */
+type Line = { rails: string; it: Item; pad: number; note?: Span[]; gap?: true; diff?: Diff }
 
-type Look = Pick<TextProps, 'color' | 'backgroundColor' | 'dimColor' | 'italic' | 'weight' | 'mono' | 'underline'>
+type Look = Pick<TextProps, 'color' | 'backgroundColor' | 'dimColor' | 'italic' | 'weight' | 'mono' | 'underline' | 'strikethrough'>
 /** A stretch of a line in one look; a code reference carries where it opens. */
 type Run = { text: string; look: Look; href?: string }
 
@@ -39,6 +39,8 @@ const LOOK: { [K in Span['kind']]?: Look } = {
 const BADGES = ['ide', 'merged', 'planMode', 'warning', 'claude', 'permission']
 /** A search match. */
 const FOUND: Look = { backgroundColor: 'warning', color: 'inverseText' }
+/** In a diff tree, an added line and a removed one. */
+const CHANGE: Record<Diff, Look> = { '+': { color: 'success' }, '-': { color: 'error', strikethrough: true } }
 
 const DEPTHS = [['1', 1], ['2', 2], ['3', 3], ['All', 99]] as const
 
@@ -156,15 +158,15 @@ const short = (spans: Span[]) => {
 function layout(roots: Item[], open: (it: Item) => boolean, shown: (it: Item) => boolean): Line[] {
   const out: Line[] = []
   const notes = (it: Item, rail: string) => {
-    for (const n of it.node.notes) out.push({ rails: `${rail}     `, it, pad: 0, note: n.spans })
+    for (const n of it.node.notes) out.push({ rails: `${rail}     `, it, pad: 0, note: n.spans, diff: n.diff })
   }
   const walk = (kids: Item[], prefix: string) => {
     const pad = Math.max(0, ...kids.map((it) => reach(it.node.spans)))
     const its = kids.filter(shown)
     its.forEach((it, i) => {
       const last = i === its.length - 1
-      if (it.node.gap) out.push({ rails: `${prefix}│`, it, pad, gap: true })
-      out.push({ rails: prefix + (last ? '└── ' : '├── '), it, pad })
+      if (it.node.gap) out.push({ rails: `${prefix}│`, it, pad, gap: true, diff: it.node.gap.diff })
+      out.push({ rails: prefix + (last ? '└── ' : '├── '), it, pad, diff: it.node.diff })
       notes(it, prefix + (last ? ' ' : '│'))
       if (open(it)) walk(it.kids, prefix + (last ? '    ' : '│   '))
     })
@@ -172,7 +174,7 @@ function layout(roots: Item[], open: (it: Item) => boolean, shown: (it: Item) =>
   roots.filter(shown).forEach((root, i) => {
     if (i) out.push({ rails: '', it: root, pad: 0, gap: true })
     const bare = !root.node.spans.length
-    if (!bare) out.push({ rails: '', it: root, pad: 0 })
+    if (!bare) out.push({ rails: '', it: root, pad: 0, diff: root.node.diff })
     notes(root, root.kids.length && open(root) ? '│' : ' ')
     if (bare || open(root)) walk(root.kids, '')
   })
@@ -230,20 +232,24 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
   const sel = s.sel === undefined ? undefined : byId.get(s.sel)
   const path = sel ? [...above(sel.id), sel.id].map((id) => byId.get(id)!).filter((it) => it.node.spans.length) : []
   const status = !s.q ? '' : !m.hits.length ? 'No matches' : `${s.hit < 0 ? `${m.hits.length} match${m.hits.length > 1 ? 'es' : ''}` : `${s.hit + 1} of ${m.hits.length}`} · Enter: next`
-  /** Runs as Texts; a search fades the lines it did not find and marks what it found. */
-  const texts = (it: Item | undefined, list: Run[]) => {
+  /** Runs as Texts, an added or removed line's in its change's look; a search fades the lines it did not find and marks what it found. */
+  const texts = (it: Item | undefined, list: Run[], diff?: Diff) => {
     const faded = it && s.q !== '' && !hits.has(it.id) && !m.found.has(it.id)
-    return (it && s.q && hits.has(it.id) ? mark(list, s.q) : list).map((r) => <Text {...r.look} {...(faded && { dimColor: true })}>{r.text}</Text>)
+    return (it && s.q && hits.has(it.id) ? mark(list, s.q) : list).map((r) => (
+      <Text {...r.look} {...(diff && CHANGE[diff])} {...(faded && { dimColor: true })}>
+        {r.text}
+      </Text>
+    ))
   }
   const link = (r: Run) => <Link href={r.href!} label={r.text} />
 
-  const row = ({ rails, it, pad, note, gap }: Line) => {
-    if (gap) return <Text dimColor mono>{rails || ' '}</Text>
+  const row = ({ rails, it, pad, note, gap, diff }: Line) => {
+    if (gap) return <Text dimColor mono {...(diff && CHANGE[diff])}>{rails || ' '}</Text>
     if (note) {
       return (
         <Box flexDirection="row">
           <Text dimColor mono>{rails}</Text>
-          {split(runs(note, cwd)).map((part, i) => (i % 2 ? link(part[0]!) : part.length > 0 && <Text>{texts(it, part)}</Text>))}
+          {split(runs(note, cwd)).map((part, i) => (i % 2 ? link(part[0]!) : part.length > 0 && <Text>{texts(it, part, diff)}</Text>))}
         </Box>
       )
     }
@@ -264,8 +270,9 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
             <Button key={i ? `${k}/n:${it.id}:${i}` : `${k}/n:${it.id}`} plain onPress={press}>
               <Text inverse={it === sel}>
                 {i === 0 && kids && <Text mono>{closed ? '▸ ' : '▾ '}</Text>}
-                {texts(it, part)}
+                {texts(it, part, diff)}
                 {last && closed && <Text dimColor> +{count(it.node)}</Text>}
+                {last && closed && changed(it.node) && <Text color="warning"> ±</Text>}
               </Text>
             </Button>
           )
