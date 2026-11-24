@@ -14,6 +14,8 @@ export type View = {
   shut: string[]
   /** Keys type into the search (after `/`), where a Client takes keys. */
   typing?: boolean
+  /** Only the lines with this marker show, and the lines above them. */
+  marker?: string
 }
 
 declare module 'claude-code' {

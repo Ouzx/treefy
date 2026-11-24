@@ -246,6 +246,21 @@ test('a line opened by a search closes by hand while the search holds', async ($
   }
 })
 
+test('a legend chip keeps only the lines with that marker', async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    expect((await ui.find({ key: 't0/m:①', ...at(surface) }))?.text).toBe('① round 1 (fixes #12, #13)')
+    await ui.press({ key: 't0/m:②' })
+    expect(await rows(ui, surface)).toEqual(['0', '0.1', '0.1.4', '0.2', '0.2.0', '0.2.0.0', '0.2.1', '0.2.1.2', '0.3', '0.3.1', '0.3.1.0'])
+    await ui.press({ key: 't0/m:②' })
+    expect(await rows(ui, surface)).toContain('0.0')
+    await ui.press({ key: 't0/m:①' })
+    await ui.press({ key: 't0/clear' })
+    expect(await rows(ui, surface)).toContain('0.0')
+    await ui.unmount()
+  }
+})
+
 test('marks get their own look, in theme colors that follow the host', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })

@@ -1,5 +1,5 @@
 import type { ClientElements, ClientKeyEvent, RenderElement, TextProps } from 'claude-code'
-import { count, matches, parse, type Node, type Span } from '../src'
+import { count, markers, matches, parse, type Node, type Span } from '../src'
 import type { View } from './state'
 
 export const START: View = { depth: 2, flip: [], q: '', hit: -1, shut: [] }
@@ -64,14 +64,21 @@ const flip = (s: View, id: string): View => ({ ...s, flip: toggled(s.flip, id) }
 const jump = (s: View, id: string) =>
   above(id).reduce<View>((v, a) => (isOpen(v, a) ? v : flip(v, a)), { ...s, sel: id, shut: s.shut.filter((x) => !above(id).includes(x)) })
 const search = (s: View, q: string): View => ({ ...s, q, hit: -1, shut: [] })
-const clear = (s: View): View => ({ ...search(s, ''), typing: false })
+const clear = (s: View): View => ({ ...search(s, ''), typing: false, marker: undefined })
 
-/** A tree block's lines as the view shows them now: folded, and opened where the search found something. */
+/** A tree block's lines as the view shows them now: folded, opened where a search or marker found something, filtered. */
 function model(src: string, s: View) {
-  const roots = parse(src).roots.map((r, i) => item(r, `${i}`, 0))
+  const tree = parse(src)
+  const roots = tree.roots.map((r, i) => item(r, `${i}`, 0))
   const all = roots.flatMap(flat)
-  const hits = s.q ? all.filter((it) => (it.node.spans.length || it.node.notes.length) && matches(it.node, s.q)) : []
+  const filtered = s.q !== '' || s.marker !== undefined
+  const hits = all.filter(
+    (it) => filtered && (it.node.spans.length || it.node.notes.length) && matches(it.node, s.q) && (!s.marker || markers(it.node).includes(s.marker)),
+  )
   const found = new Set(hits.flatMap((it) => above(it.id)))
+  const ids = new Set(hits.map((it) => it.id))
+  /** A marker keeps only its lines and the lines above them. */
+  const shown = (it: Item) => !s.marker || ids.has(it.id) || found.has(it.id)
   const open = (id: string) => (found.has(id) ? !s.shut.includes(id) : isOpen(s, id))
   /** Opens or closes a line: one the search opened stays its own business. */
   const fold = (v: View, id: string): View => (found.has(id) ? { ...v, shut: toggled(v.shut, id) } : flip(v, id))
@@ -82,7 +89,8 @@ function model(src: string, s: View) {
     const id = hits[hit]!.id
     return { ...v, hit, sel: id, shut: v.shut.filter((x) => !above(id).includes(x)) }
   }
-  return { roots, all, hits, found, open, fold, next, lines: layout(roots, (it) => open(it.id)) }
+  const legend = [...new Set([...Object.keys(tree.legend), ...all.flatMap((it) => markers(it.node))])].sort()
+  return { legend: legend.map((m) => [m, tree.legend[m] || 'unnamed'] as const), all, hits, found, open, fold, next, lines: layout(roots, (it) => open(it.id), shown) }
 }
 
 /** A line's spans as runs of one look each; code references link to their file when `cwd` is known. */
@@ -144,14 +152,15 @@ const short = (spans: Span[]) => {
   return text.length > 44 ? `${text.slice(0, 44).replace(/\s+\S*$/, '')}…` : text
 }
 
-/** The lines a tree shows with its closed lines folded, drawn as Tidy draws them. */
-function layout(roots: Item[], open: (it: Item) => boolean): Line[] {
+/** The lines a tree shows, the shown ones with their closed lines folded, drawn as Tidy draws them. */
+function layout(roots: Item[], open: (it: Item) => boolean, shown: (it: Item) => boolean): Line[] {
   const out: Line[] = []
   const notes = (it: Item, rail: string) => {
     for (const n of it.node.notes) out.push({ rails: `${rail}     `, it, pad: 0, note: n.spans })
   }
-  const walk = (its: Item[], prefix: string) => {
-    const pad = Math.max(0, ...its.map((it) => reach(it.node.spans)))
+  const walk = (kids: Item[], prefix: string) => {
+    const pad = Math.max(0, ...kids.map((it) => reach(it.node.spans)))
+    const its = kids.filter(shown)
     its.forEach((it, i) => {
       const last = i === its.length - 1
       if (it.node.gap) out.push({ rails: `${prefix}│`, it, pad, gap: true })
@@ -160,7 +169,7 @@ function layout(roots: Item[], open: (it: Item) => boolean): Line[] {
       if (open(it)) walk(it.kids, prefix + (last ? '    ' : '│   '))
     })
   }
-  roots.forEach((root, i) => {
+  roots.filter(shown).forEach((root, i) => {
     if (i) out.push({ rails: '', it: root, pad: 0, gap: true })
     const bare = !root.node.spans.length
     if (!bare) out.push({ rails: '', it: root, pad: 0 })
@@ -222,9 +231,9 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
   const path = sel ? [...above(sel.id), sel.id].map((id) => byId.get(id)!).filter((it) => it.node.spans.length) : []
   const status = !s.q ? '' : !m.hits.length ? 'No matches' : `${s.hit < 0 ? `${m.hits.length} match${m.hits.length > 1 ? 'es' : ''}` : `${s.hit + 1} of ${m.hits.length}`} · Enter: next`
   /** Runs as Texts; a search fades the lines it did not find and marks what it found. */
-  const texts = (it: Item, list: Run[]) => {
-    const faded = s.q !== '' && !hits.has(it.id) && !m.found.has(it.id)
-    return (hits.has(it.id) ? mark(list, s.q) : list).map((r) => <Text {...r.look} {...(faded && { dimColor: true })}>{r.text}</Text>)
+  const texts = (it: Item | undefined, list: Run[]) => {
+    const faded = it && s.q !== '' && !hits.has(it.id) && !m.found.has(it.id)
+    return (it && s.q && hits.has(it.id) ? mark(list, s.q) : list).map((r) => <Text {...r.look} {...(faded && { dimColor: true })}>{r.text}</Text>)
   }
   const link = (r: Run) => <Link href={r.href!} label={r.text} />
 
@@ -287,12 +296,23 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act): Rende
           }
         />
         {status && <Text dimColor>{status}</Text>}
-        {s.q && (
+        {(s.q || s.marker) && (
           <Button key={`${k}/clear`} plain onPress={() => act(clear)}>
             ×
           </Button>
         )}
       </Box>
+      {m.legend.length > 0 && (
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {m.legend.map(([marker, name]) => (
+            <Button key={`${k}/m:${marker}`} plain onPress={() => act((v) => ({ ...search(v, v.q), marker: v.marker === marker ? undefined : marker }))}>
+              <Text inverse={s.marker === marker}>
+                {texts(undefined, runs([{ kind: 'marker', text: marker }]))} {name}
+              </Text>
+            </Button>
+          ))}
+        </Box>
+      )}
       {path.length > 0 && (
         <Box flexDirection="row" flexWrap="wrap">
           {path.map((it, i) => [
