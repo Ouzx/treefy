@@ -479,3 +479,15 @@ test('a view the engine refuses leaves the whole reply as plain text, not just i
     await ui.unmount()
   }
 })
+
+test('a fence holding other fences, or git diff output, is left to the engine as code', async ($, on) => {
+  engine(on)
+  const example = ['````markdown', '# Flow', '', '```text', 'Root', '└── a', '```', '````']
+  const gitDiff = ['```diff', 'diff --git a/x b/x', '@@ -1 +1,2 @@', ' Root', '+└── a', '```']
+  const text = t('An example:', ...example, '', 'And a patch:', ...gitDiff)
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(text), surface })
+    expect((await ui.find({ type: 'Text' }))?.text).toBe(`engine: ${text}`)
+    await ui.unmount()
+  }
+})

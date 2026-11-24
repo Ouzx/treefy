@@ -15,8 +15,9 @@ export function extendMarkdownIt<T extends MarkdownIt>(md: T): T {
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const html = fence(tokens, idx, options, env, self)
     const token = tokens[idx]!
-    if (!isTree(token.content)) return html
-    return `<div data-treefy="${md.utils.escapeHtml('```' + token.info + '\n' + token.content)}"${self.renderAttrs(token)}>${html}</div>\n`
+    const src = '```' + token.info + '\n' + token.content
+    if (!isTree(src)) return html
+    return `<div data-treefy="${md.utils.escapeHtml(src)}"${self.renderAttrs(token)}>${html}</div>\n`
   }
   return md
 }

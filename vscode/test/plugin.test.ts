@@ -37,3 +37,8 @@ test('tree text never becomes markup', () => {
 test('the extension hands VS Code its markdown-it plugin', () => {
   expect(activate().extendMarkdownIt).toBe(extendMarkdownIt)
 })
+
+test('a fence holding other fences, or git diff output, renders as code', () => {
+  expect(fence('markdown', '# Flow\n\n```text\nRoot\n└── a\n```\n')).toStartWith('<pre>')
+  expect(fence('diff', 'diff --git a/x b/x\n@@ -1 +1,2 @@\n Root\n+└── a\n')).toStartWith('<pre>')
+})

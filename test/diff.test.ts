@@ -107,3 +107,17 @@ describe('review fixes', () => {
     expect(shapes(after(tree))).toEqual([{ text: 'Root', children: [{ text: 'a' }, { text: 'b' }] }])
   })
 })
+
+test('a fence holding other fences, or git diff output, is code, not a tree', () => {
+  const example = ['# Flow', '', '```text', 'Root', '└── a', '```']
+  expect(isTree(t('````markdown', ...example, '````', ''))).toBe(false)
+  expect(isTree(t(...example))).toBe(false)
+  const gitDiff = ['diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1,2 +1,3 @@', ' Root', '+└── a']
+  expect(isTree(t('```diff', ...gitDiff, '```'))).toBe(false)
+  expect(isTree(t('```diff', ' Root', '+└── a', '```', ''))).toBe(true)
+  expect(isTree(t('```text', 'Root', '└── a', '```'))).toBe(true)
+})
+
+test('an untagged fence holding a tree is a tree', () => {
+  expect(isTree(t('```', '├── a', '```'))).toBe(true)
+})

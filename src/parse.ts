@@ -24,8 +24,18 @@ type Open = { col: number; text: number; node: Node }
 const BRANCH = /^([ │]*)(├──|└──) ?/
 const LEGEND = /^Legend:\s*(?=[①-⑳])/
 
-/** Whether a block's text holds a tree: a branch after only │ and spaces, past any diff mark. */
-export const isTree = (text: string) => /^[-+ ]?[ │]*[├└]──/m.test(text)
+/**
+ * Whether a block holds a tree: a branch after only │ and spaces, past any diff mark. A block
+ * with a fence inside it (a Markdown example) is code, and so is a diff fence with a line that
+ * has no mark (git diff output, with its headers and @@ lines). Pass the fence lines along.
+ */
+export function isTree(text: string) {
+  const open = /^ {0,3}```[ \t]*(\S*).*\n/.exec(text)
+  const body = text.slice(open?.[0].length ?? 0).replace(/\n {0,3}```[^\n]*\s*$/, '')
+  if (/^ {0,3}```/m.test(body)) return false
+  if (open?.[1] === 'diff' && /^[^-+ \n]/m.test(body)) return false
+  return /^[-+ ]?[ │]*[├└]──/m.test(body)
+}
 
 /** Every source line of a block, classified. */
 export function lines(src: string): Line[] {
