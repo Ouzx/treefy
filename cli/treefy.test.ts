@@ -136,3 +136,17 @@ test('treefy files links a file whose name holds $& or a quote, and escapes the 
     `└── <a href="https://github.com/o/r/pull/1/files?w=&quot;1&quot;&amp;x#${anchor}">x$&amp;y&quot;.ts</a> ... +1 −1`,
   )
 })
+
+test('treefy diff pairs changed trees by their root line, and leaves out examples in longer fences', () => {
+  const upload = ['```text', 'Upload job', '└── 2. failed → alert']
+  const example = (leaf: string) => ['````markdown', '```text', 'Example', `└── ${leaf}`, '```', '````']
+  const nightly = ['```text', 'Nightly run', '└── retry while W is open', '```']
+  const dir = scratch({
+    'before.md': t(...upload, '```', '', ...example('one'), '', ...nightly, ''),
+    'after.md': t('```text', 'Restore check', '└── a stale volume → back up now', '```', '', ...upload, '    └── nothing sent → slots handed back', '```', '', ...example('two'), '', ...nightly, ''),
+  })
+  expect(treefy(['diff', `${dir}/before.md`, `${dir}/after.md`])).toBe(t(
+    '```diff', '+Restore check', '+└── a stale volume → back up now', '```', '',
+    '```diff', ' Upload job', ' └── 2. failed → alert', '+    └── nothing sent → slots handed back', '```', '',
+  ))
+})
