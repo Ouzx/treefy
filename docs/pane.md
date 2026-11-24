@@ -20,7 +20,7 @@ The review pane: a change's flows beside its code, each side following the other
 │         a picker's values are places in its list, since a value can't hold one (mod/pane.tsx#pane)
 ├── 3. scroll a side, and the other follows to the matching part → mod/pane.tsx#scrolled
 │   ├── the tree's top node → its code to the top of the code, else that of the nearest node above it
-│   └── the code's top line → the node whose symbol holds it, else its hunk's nodes, else those of the nearest hunk above it
+│   └── the code's top line → the node whose symbol holds it or the nearest line above it, else its hunk's nodes, else those of the nearest hunk above it
 ├── 4. a press jumps
 │   ├── a node → its section opens or closes, and its hunks go to the top of the code → mod/pane.tsx#pressNode
 │   ├── a hunk → its nodes go to the top of the tree, in the flow its first link names when the one shown has none → mod/pane.tsx#pressHunk
@@ -41,4 +41,4 @@ The root tree is the tree doc no other links to. A node whose own text links to 
 
 As VS Code's Markdown preview follows its source: the side under the wheel moves, and the other puts the match of its new top line at its top. The scroll keys move the side moved last. Neither side scrolls past its last row.
 
-A node's code is a hunk; a node that names a symbol has its symbol's lines in the hunk (mod/pane.tsx#model). So a hunk several nodes explain, as a new file is, parts among them: a node goes to its symbol's first line (to the hunk's header when the symbol starts before the hunk's first change), and a line of the code brings the node whose symbol holds it or the nearest line above it.
+A node's code is a hunk; a node that names a symbol has its symbol's lines in the hunk (mod/pane.tsx#model). So a hunk several nodes explain, as a new file is, parts among them: a node goes to its symbol's first line (to the top of the hunk when the symbol starts before its first change), and a line of the code brings the node whose symbol holds it or the nearest line above it.
