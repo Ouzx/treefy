@@ -13,10 +13,12 @@ import {
   textOf,
   type Attach,
   type Catalog,
+  type Diff,
   type DocChange,
   type FileChange,
   type Hunk,
   type Io,
+  type Link,
   type Node,
   type Review,
   type Span,
@@ -148,6 +150,13 @@ function scrolled(d: PaneData, v: PaneView, e: UiScrollInput): PaneView {
 
 /** A hunk's lines as drawn: its ` `, `+` and `-` lines, without git's notes on a missing newline. */
 const body = (h: Hunk) => h.lines.filter((l) => l[0] !== '\\')
+/** Each line of a hunk as drawn, by its number in the file after the change ('+') or before it ('-'); none where that file lacks it. */
+function numbers(h: Hunk, side: Diff) {
+  let n = side === '+' ? h.new : h.old
+  return body(h).map((l) => (l[0] === (side === '+' ? '-' : '+') ? undefined : n++))
+}
+/** Whether a link's symbol holds a line, by its number in the file the symbol's lines count in. */
+const holds = (l: Link, n: number | undefined) => !!l.lines && n !== undefined && n >= l.lines.first && n <= l.lines.last
 /** Text a surface draws: control characters (a carriage return, say) as a replacement mark. */
 const clean = (s: string) => s.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '�')
 /** Spans as the pane shows them: a wikilink by its display words, where it has them. */
@@ -314,19 +323,41 @@ function model(d: PaneData, v: PaneView, columns: number) {
   const code = codeRows(r.files)
   const links = doc ? r.links.filter((l) => l.doc === doc.path) : []
   const names = new Map(doc ? nodes(parse(doc.tree)).map(([id, n]) => [id, named(n)]) : [])
-  // Each node's first row, and each hunk's anchor: the header of its file for a file's first hunk, else its own
+  // Each node's first row; each hunk's anchor (the header of its file for a file's first hunk, else its own) and its first line's row
   const rowOf = new Map<string, number>()
   tree.forEach((row, i) => row.key && row.node !== undefined && !rowOf.has(row.node) && rowOf.set(row.node, i))
   const anchor = new Map<string, number>()
-  code.forEach((row, i) => row.line === undefined && !anchor.has(`${row.file.path}:${row.hunk}`) && anchor.set(`${row.file.path}:${row.hunk}`, i))
+  const start = new Map<string, number>()
+  code.forEach((row, i) => {
+    const k = `${row.file.path}:${row.hunk}`
+    if (row.line === undefined) anchor.has(k) || anchor.set(k, i)
+    else if (row.line === 0) start.set(k, i)
+  })
   const least = (list: (number | undefined)[]) => list.filter((n): n is number => n !== undefined).sort((a, b) => a - b)[0]
+  /** The code row a link goes to: its symbol's first line in the hunk, when that comes after the hunk's first change; else the hunk's anchor. */
+  const landing = (l: Link) => {
+    const k = `${l.file}:${l.hunk}`
+    const h = l.lines && r.files.find((f) => f.path === l.file)?.hunks[l.hunk]
+    const i = h ? numbers(h, l.lines!.side).findIndex((n) => holds(l, n)) : -1
+    return h && i > body(h).findIndex((x) => x[0] !== ' ') ? start.get(k)! + i : anchor.get(k)
+  }
   /** The code row a node's hunks start at: its own, else the ones of the nodes below it. */
   const codeOf = (node: string) => {
     const own = links.filter((l) => l.node === node)
-    return least((own.length ? own : links.filter((l) => l.node.startsWith(`${node}.`))).map((l) => anchor.get(`${l.file}:${l.hunk}`)))
+    return least((own.length ? own : links.filter((l) => l.node.startsWith(`${node}.`))).map(landing))
   }
   /** The tree row a hunk's nodes start at. */
   const treeOf = (file: string, hunk: number) => least(links.filter((l) => l.file === file && l.hunk === hunk).map((l) => rowOf.get(l.node)))
+  /** The tree row a line of a hunk brings: the nodes whose symbol holds it, else the ones whose symbol holds the nearest line above it. */
+  const nodeAt = (c: CodeRow) => {
+    const h = c.file.hunks[c.hunk]!
+    const own = links.filter((l) => l.file === c.file.path && l.hunk === c.hunk && l.lines)
+    const at = { '+': numbers(h, '+'), '-': numbers(h, '-') }
+    for (let j = c.line!; j >= 0 && own.length; j--) {
+      const n = least(own.filter((l) => holds(l, at[l.lines!.side][j])).map((l) => rowOf.get(l.node)))
+      if (n !== undefined) return n
+    }
+  }
   /** Where one side goes when the other's top row is at `at`: the match of the nearest item at or above it that has one, else below. */
   const follow = <T,>(items: T[], at: number, match: (x: T) => number | undefined) => {
     const i = Math.max(0, at)
@@ -352,7 +383,8 @@ function model(d: PaneData, v: PaneView, columns: number) {
     codeAt: (t: number) => follow(order, order.indexOf(tree[t]?.node ?? ''), codeOf),
     treeAt: (c: number) => {
       const row = code[c]
-      return follow(hunks, row ? hunks.findIndex(([f, h]) => f === row.file.path && h === row.hunk) : 0, ([f, h]) => treeOf(f, h))
+      const near = row?.line !== undefined ? nodeAt(row) : undefined
+      return near ?? follow(hunks, row ? hunks.findIndex(([f, h]) => f === row.file.path && h === row.hunk) : 0, ([f, h]) => treeOf(f, h))
     },
   }
 }
@@ -382,8 +414,10 @@ function pressNav(d: PaneData, m: Model, v: PaneView, key: string): PaneView {
   return doc && doc !== m.doc?.path ? { ...show(v, doc), flip, col: 'nav' } : { ...v, flip, col: 'nav' }
 }
 
+/** Lines of a file: `path:first-last`, or `path:line` for one. */
+const span = (file: string, first: number, last: number) => `${file}:${first}${last > first ? `-${last}` : ''}`
 /** A hunk's place: its file and the lines it covers after the change (before it, for a hunk that only removes). */
-const place = (file: string, h?: Hunk) => (!h ? file : `${file}:${h.newLines ? h.new : h.old}${h.newLines > 1 ? `-${h.new + h.newLines - 1}` : ''}`)
+const place = (file: string, h?: Hunk) => (!h ? file : h.newLines ? span(file, h.new, h.new + h.newLines - 1) : span(file, h.old, h.old))
 
 /** The draft Ask about this puts in the prompt: the review, then the node or hunk selected and what it ties to, else the flow. */
 function draft(r: Review, v: PaneView, m: Model) {
@@ -391,7 +425,8 @@ function draft(r: Review, v: PaneView, m: Model) {
   const at = (file: string, hunk: number) => place(file, r.files.find((f) => f.path === file)?.hunks[hunk])
   const sel = v.sel
   if (sel && 'node' in sel && m.doc) {
-    const code = [...new Set(m.links.filter((l) => l.node === sel.node).map((l) => at(l.file, l.hunk)))]
+    // A node's code: its symbol's lines, else the hunks it explains
+    const code = [...new Set(m.links.filter((l) => l.node === sel.node).map((l) => (l.lines ? span(l.file, l.lines.first, l.lines.last) : at(l.file, l.hunk))))]
     return `${head} "${m.name(sel.node)}" in ${m.doc.path}${code.length ? `, and its code at ${code.join(', ')}` : ''}: `
   }
   if (sel && 'file' in sel) {

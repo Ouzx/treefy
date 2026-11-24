@@ -103,6 +103,39 @@ const C2: Record<string, string> = {
   ),
 }
 
+/** The commit c3, on c0: a queue the batches wait in, a new file, which new nodes of the upload flow name by symbol. */
+const C3: Record<string, string> = {
+  ...C0,
+  'docs/upload.md': C0['docs/upload.md']!.replace(
+    '└── 3. log the outcome → src/log.ts',
+    t('├── 3. log the outcome → src/log.ts', '└── 4. queue the next batch → src/queue.ts#push', '    ├── taken oldest first → src/queue.ts#take', '    └── counted → src/queue.ts#size'),
+  ),
+  'src/queue.ts': t(
+    '/** The batches waiting to be sent. */',
+    'const queue: string[][] = []',
+    '',
+    '/** Puts a batch at the end of the queue. */',
+    'export function push(batch: string[]) {',
+    '  queue.push(batch)',
+    '}',
+    '',
+    '/** Takes the oldest batch. */',
+    'export function take() {',
+    '  return queue.splice(oldest(), 1)[0]',
+    '}',
+    '',
+    'function oldest() {',
+    '  return 0',
+    '}',
+    '',
+    '/** How many batches wait. */',
+    'export function size() {',
+    '  return queue.length',
+    '}',
+    '',
+  ),
+}
+
 /** What `git diff` prints between the commits. */
 const PATCH: Record<string, string> = {
   'c0 c1': t(
@@ -194,9 +227,33 @@ const PATCH: Record<string, string> = {
     ' /** Waits before a retry. */',
     '',
   ),
+  'c0 c3': t(
+    'diff --git a/docs/upload.md b/docs/upload.md',
+    '--- a/docs/upload.md',
+    '+++ b/docs/upload.md',
+    '@@ -6,7 +6,10 @@',
+    ' ├── 2. send it → src/upload.ts#send',
+    ' │   ├── success → mark the files copied',
+    ' │   └── failed → [[docs/retry]]',
+    '-└── 3. log the outcome → src/log.ts',
+    '+├── 3. log the outcome → src/log.ts',
+    '+└── 4. queue the next batch → src/queue.ts#push',
+    '+    ├── taken oldest first → src/queue.ts#take',
+    '+    └── counted → src/queue.ts#size',
+    ' ```',
+    ' ',
+    ' ## send it',
+    'diff --git a/src/queue.ts b/src/queue.ts',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/src/queue.ts',
+    '@@ -0,0 +1,21 @@',
+    ...C3['src/queue.ts']!.split('\n').slice(0, -1).map((l) => `+${l}`),
+    '',
+  ),
 }
 
-const FILES: Record<string, Record<string, string>> = { c0: C0, c1: C1, c2: C2 }
+const FILES: Record<string, Record<string, string>> = { c0: C0, c1: C1, c2: C2, c3: C3 }
 const BRANCHES: Record<string, string> = { fix: 'c1', main: 'c0', topic: 'c2' }
 const ROOT = '/shop'
 
@@ -206,7 +263,8 @@ function git(argv: readonly string[]): [number, string] {
   while (a[0] === '-C' || a[0] === '-c') a = a.slice(2)
   const [cmd, ...rest] = a
   const last = rest.at(-1) ?? ''
-  const rev = (r: string) => BRANCHES[r.replace(/^refs\/heads\//, '')] ?? (r in FILES ? r : undefined)
+  // Every commit but c0 is a child of c0
+  const rev = (r: string) => BRANCHES[r.replace(/^refs\/heads\//, '')] ?? (r in FILES ? r : /^c[1-9]\^$/.test(r) ? 'c0' : undefined)
   const z = (list: string[]) => list.map((x) => `${x}\0`).join('')
   switch (cmd) {
     case 'rev-parse': {
@@ -501,6 +559,39 @@ test('click a node to open its section and jump the code to its hunks; click a h
   }
 })
 
+test('a hunk several nodes explain by symbol: a node jumps to its symbol, and the code at a symbol brings its node', async ($, on) => {
+  const drafts: string[] = []
+  shop(on, { drafts })
+  for (const surface of SURFACES) {
+    expect((await run($, 'commit:c3')).text).toBe('Reviewing the commit c3: 1 flow, 1 file, no flags.')
+    const ui = await $.ui.mount({ ...seat(NARROW, 30), surface })
+    // A new file is one hunk, which three nodes explain: each goes to its symbol's first line, not to the top of the file
+    await ui.press({ key: 'n:0.3.1' })
+    expect(await top(ui, 'code')).toMatch(/^@@ -0,0 \+19,3 @@\n\+export function size\(\) \{/)
+    await ui.press({ key: 'n:0.3.0' })
+    expect(await top(ui, 'code')).toMatch(/^@@ -0,0 \+10,12 @@\n\+export function take\(\) \{/)
+    await ui.press({ key: 'ask' })
+    expect(drafts.at(-1)).toBe('In the review of the commit c3, about "taken oldest first" in docs/upload.md, and its code at src/queue.ts:10-12: ')
+    // The code's top line brings the node whose symbol holds it, else the one that holds the nearest line above it
+    await wheel($, 1, 60, 30)
+    expect(await top(ui, 'tree')).toBe('n:0.3.0')
+    await wheel($, 3, 60, 30)
+    expect(await top(ui, 'code')).toMatch(/^@@ -0,0 \+14,8 @@\n\+function oldest\(\) \{/)
+    expect(await top(ui, 'tree')).toBe('n:0.3.0')
+    await wheel($, 5, 60, 30)
+    expect(await top(ui, 'tree')).toBe('n:0.3.1')
+    // Above the first symbol: the hunk's first node
+    await wheel($, -17, 60, 30)
+    expect(await top(ui, 'code')).toMatch(/^@@ -0,0 \+2,20 @@\n\+const queue/)
+    expect(await top(ui, 'tree')).toBe('n:0.3')
+    // The tree's side: its top node's symbol comes to the top of the code
+    await wheel($, 2, 5, 30)
+    expect(await top(ui, 'tree')).toBe('n:0.3.0')
+    expect(await top(ui, 'code')).toMatch(/^@@ -0,0 \+10,12 @@\n\+export function take\(\) \{/)
+    await ui.unmount()
+  }
+})
+
 test('Ask about this puts a draft about what is selected in the prompt', async ($, on) => {
   const drafts: string[] = []
   shop(on, { drafts })
@@ -514,7 +605,7 @@ test('Ask about this puts a draft about what is selected in the prompt', async (
   await ui.press({ key: 'ask' })
   expect(drafts).toEqual([
     'In the review of the branch fix, about the flow Uploads (docs/upload.md): ',
-    'In the review of the branch fix, about "send it" in docs/upload.md, and its code at src/upload.ts:13-19: ',
+    'In the review of the branch fix, about "send it" in docs/upload.md, and its code at src/upload.ts:15-21: ',
     'In the review of the branch fix, about the change at src/log.ts:1-3, which "log the outcome" in docs/upload.md explains: ',
   ])
   await ui.unmount()
