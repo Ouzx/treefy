@@ -1,6 +1,6 @@
 ---
 name: treefy
-description: Rules for the plain-text trees (├── └── │) that explain flows, hierarchies and decisions, and the pull-request step that puts the flow a PR changes, with its changes marked, into the PR body. Use whenever you draw a tree in a reply or a doc, and every time you open a pull request.
+description: Rules for the plain-text trees (├── └── │) that explain flows, hierarchies and decisions; for tree docs, the Markdown files that hold a repo's flows as its docs, read before the code they cover changes and updated with it; and for pull requests, whose body carries the flows a change touches, their changes marked, with every flag answered. Use whenever you draw a tree in a reply or a doc, before you change code, and every time you open a pull request.
 ---
 
 # treefy
@@ -57,27 +57,63 @@ Marks change how a line looks, never its words. A line reads `[step] [label ... 
 | `landed: read it │ not landed: send it` | alternatives, a `│` with a space each side |
 | ① to ⑳, named on a first line `Legend: ① name · ② name` | markers a reader can filter by (a fix, a round, an owner) |
 | `#42`, `90210` | references and long numbers |
+| `[[docs/retry]]`, `[[docs/retry#send it]]`, `[[docs/retry\|the retry rules]]` | another tree doc by its path from the repo root without `.md`, one node in it by its label, and the words to show |
 
-To show how a tree changed, don't mark lines by hand: write both versions and let `treefy diff` (below) mark exactly the lines that changed.
+To show how a tree changed, don't mark lines by hand: write both versions to scratch files and run `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" diff before.txt after.txt`, which marks exactly the lines that changed.
+
+## Tree docs
+
+A repo's flows are its docs, one tree doc per process a person would name. A tree doc is a Markdown file: its `# title`, the tree in a `text` fence right under it, then a `## ` section for each node that needs more words, headed with the node's label (its words before `...`, `→` or `←`, without step number, markers or asides).
+
+````markdown
+# Uploads
+
+```text
+Upload job: send each batch before its window closes
+├── 1. pick the batch → src/upload.ts#nextBatch
+└── 2. send it → src/upload.ts#send ← see [[docs/retry]]
+```
+
+## send it
+
+Up to 5 uploads at once; a failure retries by the rules in the other doc.
+````
+
+- A node is something a person would name; its details go in its section. Tables, state machines and reasons stay as tables or prose there.
+- Point at code by file and symbol (`src/upload.ts#send`) or by whole file; line numbers go stale.
+- A rule more than one flow follows gets its own tree doc, linked, not copied.
+- A node whose own words hold `[[path]]` attaches that tree doc: viewers open it in place under the node. A link after `←` stays a plain link. A node that only attaches trees is navigation and needs no code behind it.
+- The root tree is the tree doc no other links to (`index.md` first). Every tree doc hangs under a node the root reaches: a new one is attached in the same change that adds it.
+
+When you change code:
+
+1. Before: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc.
+2. In the same change, update the nodes, sections and references it makes wrong. A process you touch that has no tree doc gets one, drafted from the code (and from its old doc, which the tree doc replaces). A typo or a version bump touches no process.
+3. After: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review` shows each flow the change touches beside its code, and flags what doesn't match: the current branch's commits, or the uncommitted changes on a branch with none; name a branch, worktree or commit to review that. Fix what the flags point at:
+   - a change no node explains → point the node that explains it at the code, or add that node
+   - a node change with no code behind it → point the node at its code
+   - a stale reference → point it at what is there now
+   - a section that names no node → head it with its node's label
+   - a tree doc the root can't reach → attach it under a node
+
+   What is right as it is (a rename, a doc catching up with old code, another worktree changing the same doc) is answered in the PR body.
 
 ## Pull requests
 
-Every PR you open carries the flow it changes, so a reviewer sees the change on GitHub with no extension: a `diff` block holding the whole flow after the PR, added lines green and removed lines red, and under it the changed files as a tree, each file linked to its hunk. The steps below take `main` as the branch the PR merges into; Git compares against where the branch left `origin/main`, so run `git fetch origin main` first. The commands below name that point as `$(git merge-base origin/main HEAD)`: changes `main` got since are not the PR's.
+Every PR you open carries the flows it changes, so a reviewer sees the change on GitHub with no extension: each tree doc's tree as a `diff` block, added lines green and removed lines red, with the sections that changed; the flags, each with your answer; and the changed files as a tree, each linked to its hunk. The steps take `main` as the branch the PR merges into. The review compares against where the branch left it, so run `git fetch origin main` first.
 
-1. Get the flow, with its changes marked.
-   - A doc the PR changes holds the flow (a tree in a `.md` that `git diff --name-only origin/main...HEAD` lists) → compare its base and PR versions; for a doc the PR adds, the base is `/dev/null`, and for one it deletes, the PR version is:
-     `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" diff "$(git merge-base origin/main HEAD):docs/flow.md" docs/flow.md`
-   - Otherwise → write the flow by the rules above as two trees in scratch files outside the repo: `before.txt` from the base code (read it with `git show "$(git merge-base origin/main HEAD):<path>"`, not from memory) and `after.txt` from the PR's code. Then:
-     `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" diff before.txt after.txt`
-   - It prints nothing → no tree changed: check that the right doc or files were compared.
-2. Write the body in a scratch file outside the repo: what changed and why in a few sentences, then `## Flow` with the `diff` blocks exactly as printed, then a `## Changed files` heading. Lines that close a body, such as an attribution line, go after the heading.
-3. Open the PR, then put the changed files, linked into its diff, under that heading and update the body, in one shell call:
+1. Commit the change and its tree docs, and review it (above) until its flags are only ones to answer.
+2. Write the body in a scratch file outside the repo: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review --body > /path/to/body.md` writes `## Flow` (each tree doc the change touches or that explains its code, its changes marked), `## Flags` and `## Changed files`. Above them, add what changed and why in a few sentences. Answer each flag on its line: `- <flag> → <answer>`. Lines that close the body, such as an attribution line, go at the end.
+3. Check that every flag is answered, open the PR, put the changed files, linked into its diff, under `## Changed files`, and update the body, in one shell call:
 
    ```bash
-   body=/path/to/body.md
+   t="${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" body=/path/to/body.md
+   bun "$t" check "$body" &&
    url=$(gh pr create --base main --title "<title>" --body-file "$body") &&
-   bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" files origin/main "$url/files" "$body" &&
+   bun "$t" files origin/main "$url/files" "$body" &&
    gh pr edit "$url" --body-file "$body"
    ```
 
-Updating a PR you opened: rebuild the body the same way with its URL, and `gh pr edit` it. A PR that changes no flow at all (a typo, a version bump) skips `## Flow` and keeps the changed files.
+   `check` stops it there, naming each flag the body leaves unanswered.
+
+Updating a PR you opened: rebuild the body the same way, keep the answers that still hold, and `gh pr edit` it.

@@ -4,6 +4,7 @@
 treefy: the plain-text trees Claude writes, read, drawn in replies, and used to review a change
 ├── reading a tree → [[docs/tree]]
 ├── a tree in a reply → [[docs/reply]]
+├── changing code → [[docs/change]]
 ├── a pull request's flow → [[docs/pr]]
 └── reviewing a change → [[docs/review]]
 ```
