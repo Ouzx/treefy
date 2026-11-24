@@ -2,18 +2,16 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
-import { diff, isTree, parse, tidy } from '../src'
+import { blocks, diff, isTree, parse, tidy } from '../src'
 
 const [command, ...args] = process.argv.slice(2)
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: Infinity })
 
-/**
- * The trees a file holds, tidied: each fenced block that holds one (a fence closes on one at least as
- * long as its opener), or the whole file when it has no fence.
- */
+/** The trees a file holds, tidied: each fenced block that holds one, as CommonMark cuts them, or the whole file when it has no fence. */
 const trees = (path: string) => {
   const text = existsSync(path) ? readFileSync(path, 'utf8') : git('show', path) // a path, or <rev>:<path>
-  return (text.match(/^ *(`{3,})[^\n]*\n[\s\S]*?^ *\1`*[ \t]*$/gm) ?? [text]).filter(isTree).map((block) => tidy(parse(block)))
+  const fenced = blocks(text).flatMap((block) => (block.code === undefined ? [] : [block.code]))
+  return (fenced.length ? fenced : [text]).filter(isTree).map((block) => tidy(parse(block)))
 }
 
 /**

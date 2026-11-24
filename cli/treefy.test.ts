@@ -150,3 +150,13 @@ test('treefy diff pairs changed trees by their root line, and leaves out example
     '```diff', ' Upload job', ' └── 2. failed → alert', '+    └── nothing sent → slots handed back', '```', '',
   ))
 })
+
+test('treefy diff reads CRLF docs, and trees in fences indented under a list item', () => {
+  const doc = (...leaf: string[]) =>
+    t('1. The flow:', '   ```text', '   Legend: ① first', '   Upload job', '   └── 2. failed → alert', ...leaf, '   ```', '').replace(/\n/g, '\r\n')
+  const dir = scratch({ 'before.md': doc(), 'after.md': doc('       └── nothing sent') })
+  expect(treefy(['diff', `${dir}/before.md`, `${dir}/after.md`])).toBe(t(
+    '```diff', ' Legend: ① first', ' Upload job', ' └── 2. failed → alert', '+    └── nothing sent', '```', '',
+  ))
+  expect(treefy(['diff', `${dir}/after.md`, `${dir}/after.md`])).toBe('')
+})

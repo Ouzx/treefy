@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement, RenderSurface } from 'claude-code'
-import { isTree } from '../src'
+import { blocks, isTree } from '../src'
 import { source, START, view } from './view'
 
 const VIEWS = { plugin: 'treefy', key: 'views' } as const
@@ -11,41 +11,21 @@ async function copy($: EngineInterface, text: string, surface: RenderSurface) {
   $.ui.toast(done.isCopied ? 'Copied the tree as plain text' : `The tree was not copied: ${done.reason}`)
 }
 
-/** A reply's markdown in parts: the prose, and each closed ``` fence that holds a tree. */
+/** A reply's markdown in parts: the prose, and each closed fence that holds a tree, cut as CommonMark cuts them. */
 function parts(md: string) {
   const out: { text: string; tree?: true }[] = []
   let prose: string[] = []
-  let fence: string[] | undefined
-  let pad = ''
-  let ticks = 0
   const flush = () => {
     const text = prose.join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd()
     if (text) out.push({ text })
     prose = []
   }
-  for (const line of md.split('\n')) {
-    if (!fence) {
-      const open = /^(\s*)(`{3,})/.exec(line)
-      if (!open) {
-        prose.push(line)
-        continue
-      }
-      fence = [line]
-      pad = open[1]!
-      ticks = open[2]!.length
-      continue
-    }
-    fence.push(line)
-    if ((/^\s*(`{3,})\s*$/.exec(line)?.[1]!.length ?? 0) < ticks) continue
-    // A fence indented under a list item: its lines read from the fence's own column.
-    const block = fence.map((l) => (l.startsWith(pad) ? l.slice(pad.length) : l.trimStart())).join('\n')
-    if (isTree(block)) {
+  for (const block of blocks(md)) {
+    if (block.code !== undefined && isTree(block.code)) {
       flush()
-      out.push({ text: block, tree: true })
-    } else prose.push(...fence)
-    fence = undefined
+      out.push({ text: block.code, tree: true })
+    } else prose.push(block.source)
   }
-  prose.push(...(fence ?? []))
   flush()
   return out
 }

@@ -1,4 +1,8 @@
+import { closes, opener, type Fence } from './fences'
 import { spans, textOf, type Span } from './spans'
+
+/** A fence's language: the first word of its info string. */
+const tag = (fence?: Fence) => fence?.info.split(/\s/)[0]
 
 export interface Tree { legend: Record<string, string>; roots: Node[] }
 export interface Node { spans: Span[]; notes: Note[]; children: Node[]; gap?: Gap; diff?: Diff }
@@ -30,25 +34,30 @@ const LEGEND = /^Legend:\s*(?=[①-⑳])/
  * has no mark (git diff output, with its headers and @@ lines). Pass the fence lines along.
  */
 export function isTree(text: string) {
-  const open = /^ {0,3}```[ \t]*(\S*).*\n/.exec(text)
-  const body = text.slice(open?.[0].length ?? 0).replace(/\n {0,3}```[^\n]*\s*$/, '')
-  if (/^ {0,3}```/m.test(body)) return false
-  if (open?.[1] === 'diff' && /^[^-+ \n]/m.test(body)) return false
-  return /^[-+ ]?[ │]*[├└]──/m.test(body)
+  let body = text.replace(/\r\n?/g, '\n').split('\n')
+  const fence = opener(body[0] ?? '')
+  if (fence) {
+    body = body.slice(1)
+    const end = body.findIndex((line) => closes(line, fence))
+    if (end >= 0) body = body.slice(0, end)
+  }
+  if (body.some((line) => opener(line))) return false
+  if (tag(fence) === 'diff' && body.some((line) => /^[^-+ ]/.test(line))) return false
+  return body.some((line) => /^[-+ ]?[ │]*[├└]──/.test(line))
 }
 
 /** Every source line of a block, classified. */
 export function lines(src: string): Line[] {
   const out: Line[] = []
-  let fence: string | undefined
+  let fence: Fence | undefined
   for (const raw of src.split(/\r\n?|\n/)) {
-    const fenceLine = /^ {0,3}```\s*(\S*)/.exec(raw)
-    if (fenceLine) {
-      fence = fence === undefined ? fenceLine[1] : undefined
+    const open = fence ? undefined : opener(raw)
+    if (open || (fence && closes(raw, fence))) {
+      fence = open
       out.push({ kind: 'fence', rails: '', spans: [{ kind: 'text', text: raw }] })
       continue
     }
-    const mark = fence === 'diff' && /^[-+ ]/.test(raw) ? raw[0]! : ''
+    const mark = tag(fence) === 'diff' && /^[-+ ]/.test(raw) ? raw[0]! : ''
     const diff = mark === '+' || mark === '-' ? { diff: mark as Diff } : {}
     const line = raw.slice(mark.length).replace(/\t/g, '    ').replace(/ /g, ' ').trimEnd()
     const lead = /^[ │]*/.exec(line)![0]

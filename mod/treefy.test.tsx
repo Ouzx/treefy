@@ -500,3 +500,24 @@ test('a search highlight stays on its match after a letter whose lower case is l
     await ui.unmount()
   }
 })
+
+test('a tree quoted in another fence keeps that block whole, and a fence closes only as CommonMark closes it', async ($, on) => {
+  engine(on)
+  const readme = ['# Tool', '```text', 'Root', '└── a', '```', 'See [docs](https://example.com/x)']
+  const quoted = [
+    t('Here is the README:', '~~~markdown', ...readme, '~~~', '', 'That was the README.'),
+    t('Here is the README:', '````markdown', ...readme, '````', '', 'That was the README.'),
+  ]
+  const indentedClose = t('```text', 'Root', '└── a', '    ```', '[x](https://example.com/y)', '```', 'after')
+  for (const surface of SURFACES) {
+    for (const text of quoted) {
+      const ui = await $.ui.mount({ ...reply(text), surface })
+      expect((await ui.drawn()).type).toBe('Text')
+      expect((await ui.find({ type: 'Text' }))?.text).toBe(`engine: ${text}`)
+      await ui.unmount()
+    }
+    const ui = await $.ui.mount({ ...reply(indentedClose), surface })
+    expect((await ui.find({ type: 'Text', text: /^engine: / }))?.text).toBe('engine: after')
+    await ui.unmount()
+  }
+})
