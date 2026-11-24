@@ -157,8 +157,8 @@ function numbers(h: Hunk, side: Diff) {
 }
 /** Whether a link's symbol holds a line, by its number in the file the symbol's lines count in. */
 const holds = (l: Link, n: number | undefined) => !!l.lines && n !== undefined && n >= l.lines.first && n <= l.lines.last
-/** Text a surface draws: control characters (a carriage return, say) as a replacement mark. */
-const clean = (s: string) => s.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '�')
+/** Text a surface draws: control characters (a carriage return, an escape, a C1 control) as a replacement mark. */
+const clean = (s: string) => s.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '�')
 /** Spans as the pane shows them: a wikilink by its display words, where it has them. */
 const shown = (list: Span[]): Span[] =>
   list.map((s) => (s.kind === 'wikilink' && s.display ? { ...s, text: s.display } : 'spans' in s ? { ...s, spans: shown(s.spans) } : s))
@@ -376,8 +376,8 @@ function model(d: PaneData, v: PaneView, columns: number) {
     nav: wide ? navOf(d, docs, v.flip) : { rows: [] as Row[], meta: new Map<string, { doc: string; node: string; opens: string[] }>() },
     links,
     sections: new Set(doc?.sections.flatMap((s) => (s.node ? [s.node] : [])) ?? []),
-    name: (node: string) => names.get(node) ?? node,
-    crumbs: (p: string) => crumbs(d, docs, p),
+    name: (node: string) => clean(names.get(node) ?? node),
+    crumbs: (p: string) => crumbs(d, docs, p).map(clean),
     codeOf,
     treeOf,
     codeAt: (t: number) => follow(order, order.indexOf(tree[t]?.node ?? ''), codeOf),
@@ -455,11 +455,11 @@ type Acts = { view: (fn: (v: PaneView) => PaneView) => unknown; variant: (id: st
 function pane(els: Els, d: PaneData, v: PaneView, props: Pick<RenderPropsOf['Pane'], 'bodyColumns' | 'scroll' | 'placement'>, act: Acts): RenderElement {
   const { Box, Text, Button, Select, Code } = els
   // A read that fails keeps the review shown, and says why beside its picker
-  if (d.error && !d.review) return <Text color="warning">{d.error}</Text>
-  if (d.loading) return <Text dimColor>{d.loading}</Text>
+  if (d.error && !d.review) return <Text color="warning">{clean(d.error)}</Text>
+  if (d.loading) return <Text dimColor>{clean(d.loading)}</Text>
   if (!d.review) return <Text dimColor>Run /treefy-review to review a change: a branch, a worktree or a commit.</Text>
   const r = d.review
-  if (props.placement === 'widget') return <Text>{summary(r)}</Text>
+  if (props.placement === 'widget') return <Text>{clean(summary(r))}</Text>
   const m = model(d, v, props.bodyColumns)
   const height = Math.max(1, props.scroll.bodyRows - m.top)
   const sel = v.sel
@@ -531,7 +531,7 @@ function pane(els: Els, d: PaneData, v: PaneView, props: Pick<RenderPropsOf['Pan
     }
     let j = i
     while (j < window.length && window[j]!.line !== undefined && window[j]!.file === c.file && window[j]!.hunk === c.hunk) j++
-    code.push(<Code format="diff" path={c.file.path} wrap="truncate-end" source={chunk(c.file.hunks[c.hunk]!, c.line, window[j - 1]!.line! + 1)} />)
+    code.push(<Code format="diff" path={clean(c.file.path)} wrap="truncate-end" source={chunk(c.file.hunks[c.hunk]!, c.line, window[j - 1]!.line! + 1)} />)
     i = j
   }
 
@@ -540,15 +540,22 @@ function pane(els: Els, d: PaneData, v: PaneView, props: Pick<RenderPropsOf['Pan
   const variants = (d.catalog?.variants ?? []).map((x) => ({ value: x.id, label: x.label }))
   if (!variants.some((x) => x.value === current))
     variants.unshift({ value: current, label: t.kind === 'branch' ? t.name : t.kind === 'commit' ? `commit ${t.rev}` : `${t.path.slice(t.path.lastIndexOf('/') + 1)} · uncommitted` })
+  // A picker's values are places in its list: a path or a branch's name may hold what a value can't
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={1} height={1} overflow="hidden">
-        <Select key="variant" label="Review" options={variants} value={current} onSelect={(id) => void act.variant(id)} />
+        <Select
+          key="variant"
+          label="Review"
+          options={variants.map((x, i) => ({ value: `${i}`, label: clean(x.label) }))}
+          value={`${variants.findIndex((x) => x.value === current)}`}
+          onSelect={(i) => void act.variant(variants[+i]!.value)}
+        />
         <Button key="ask" plain onPress={() => act.ask()}>
           Ask about this
         </Button>
         {d.error ? (
-          <Text color="warning" wrap="truncate-end">{d.error}</Text>
+          <Text color="warning" wrap="truncate-end">{clean(d.error)}</Text>
         ) : (
           m.wide && m.doc && <Text dimColor wrap="truncate-end">{m.crumbs(m.doc.path).join(' › ')}</Text>
         )}
@@ -558,9 +565,9 @@ function pane(els: Els, d: PaneData, v: PaneView, props: Pick<RenderPropsOf['Pan
           <Select
             key="flow"
             label="Flow"
-            options={r.docs.map((x) => ({ value: x.path, label: m.crumbs(x.path).join(' › ') }))}
-            value={m.doc?.path}
-            onSelect={(doc) => void act.view((x) => show(x, doc))}
+            options={r.docs.map((x, i) => ({ value: `${i}`, label: m.crumbs(x.path).join(' › ') }))}
+            value={`${r.docs.findIndex((x) => x.path === m.doc?.path)}`}
+            onSelect={(i) => void act.view((x) => show(x, r.docs[+i]!.path))}
           />
         </Box>
       )}

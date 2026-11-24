@@ -304,19 +304,24 @@ function git(argv: readonly string[]): [number, string] {
 
 /**
  * Hooks beneath the mod that stand for the engine: the shop's git and files, the pane's seat, the prompt box. Drafts put in
- * the prompt and panes opened are kept; git commands holding the word `cut` print more than the session hands back.
+ * the prompt and panes opened are kept; git commands holding the word `cut` print more than the session hands back; `swap`
+ * puts other words in place of some, in every path and text the repo holds.
  */
-function shop(on: On, { drafts = [], opened = [], cut }: { drafts?: string[]; opened?: unknown[]; cut?: string } = {}) {
+function shop(on: On, { drafts = [], opened = [], cut, swap = {} }: { drafts?: string[]; opened?: unknown[]; cut?: string; swap?: Record<string, string> } = {}) {
+  const pairs = Object.entries(swap)
+  const to = (s: string) => pairs.reduce((x, [a, b]) => x.replaceAll(a, b), s)
+  const back = (s: string) => pairs.reduce((x, [a, b]) => x.replaceAll(b, a), s)
   on('process.run', (_, e) => {
-    const [exitCode, stdout] = git(e.argv.slice(1))
+    const [exitCode, out] = git(e.argv.slice(1).map(back))
+    const stdout = to(out)
     const cutShort = cut !== undefined && e.argv.includes(cut)
     return {
       value: { exitCode, stdout: cutShort ? stdout.slice(0, 40) : stdout, stderr: exitCode > 1 ? 'fatal: no such thing' : '', isStdoutTruncated: cutShort, isStderrTruncated: false },
     }
   })
   on('fs.read', (_, e) => {
-    const text = C0[e.path.slice(ROOT.length + 1)]
-    return text === undefined ? { deny: `no such file ${e.path}` } : { value: text }
+    const text = C0[back(e.path).slice(ROOT.length + 1)]
+    return text === undefined ? { deny: `no such file ${e.path}` } : { value: to(text) }
   })
   on('ui.open', (_, e) => (opened.push(e), { value: { isPlaced: true } }))
   on('prompt.fill', (_, e) => {
@@ -409,6 +414,44 @@ test('git output cut short fails the review: the pane says why, and shows no par
   await ui.unmount()
 })
 
+test('control characters the repo holds draw as a mark, so the pane draws on every surface', async ($, on) => {
+  // An escape or a C1 control in flows' titles and a path, a node's words, a changed line, a branch's name, and a file's name
+  // (which a bare reference can't hold, so the review flags its hunks)
+  const swap = { 'docs/retry': 'docs/re\x1btry', '# Uploads': '# Up\x1bloads', '# Retries': '# Re\x1btries', 'log the outcome': 'log the \x1boutcome' }
+  shop(on, { swap: { ...swap, 'src/upload.ts': 'src/up\x85load.ts', '2 ** attempt': '2 ** \x9battempt', topic: 'to\x85pic' } })
+  for (const surface of SURFACES) {
+    for (const columns of [NARROW, WIDE]) {
+      await run($, 'fix')
+      const ui = await $.ui.mount({ ...seat(columns, 40), surface })
+      expect((await ui.find({ key: 'h:src/log.ts:0' }))?.text).toBe('@@ -1,3 +1,3 @@ → log the �outcome')
+      expect((await ui.find({ key: 'h:src/retry.ts:0' }))?.text).toBe('@@ -6,5 +6,5 @@ → Re�tries')
+      expect((await ui.find({ type: 'Code', text: /2 \*\* �attempt/ }))?.props.path).toBe('src/retry.ts')
+      expect((await ui.find({ type: 'Code', text: /queue\.sort/ }))?.props.path).toBe('src/up�load.ts')
+      // The pickers' values are their places in the list
+      expect((await ui.find({ key: 'variant' }))?.props.options).toEqual([
+        { value: '0', label: 'fix' },
+        { value: '1', label: 'to�pic' },
+      ])
+      if (columns === WIDE) expect((await ui.find({ type: 'Text', text: /^Shop › / }))?.text).toBe('Shop › uploads › Up�loads')
+      else
+        expect((await ui.find({ key: 'flow' }))?.props.options).toEqual([
+          { value: '0', label: 'Shop › uploads › Up�loads' },
+          { value: '1', label: 'Shop › uploads › failed › Re�tries' },
+        ])
+      await ui.unmount()
+    }
+  }
+  // A word with one in it fails, and says so beside the review; a review in a widget names its branch
+  await run($, 'no\x1bsuch')
+  const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^treefy: / }))?.text).toBe('treefy: no branch, worktree or commit named no�such')
+  await ui.unmount()
+  await run($, 'to\x85pic')
+  const widget = await $.ui.mount({ ...seat(NARROW), props: { ...seat(NARROW).props, placement: 'widget' }, surface: 'desktop' })
+  expect((await widget.find({ type: 'Text' }))?.text).toBe('Reviewing the branch to�pic: 1 flow, 1 file, no flags.')
+  await widget.unmount()
+})
+
 test('in a narrow pane the flows are a picker above the tree: pick a flow, or another variant', async ($, on) => {
   shop(on)
   await run($, 'fix')
@@ -417,29 +460,30 @@ test('in a narrow pane the flows are a picker above the tree: pick a flow, or an
     expect(await ui.find({ key: 'nav' })).toBeUndefined()
     expect((await ui.find({ key: 'tree' }))?.props).toMatchObject({ width: 44 })
     expect((await ui.find({ key: 'code' }))?.props).toMatchObject({ width: 55 })
+    // Each picker's values are the places in its list
     const flow = await ui.find({ key: 'flow' })
     expect(flow?.props.options).toEqual([
-      { value: 'docs/upload.md', label: 'Shop › uploads › Uploads' },
-      { value: 'docs/retry.md', label: 'Shop › uploads › failed › Retries' },
+      { value: '0', label: 'Shop › uploads › Uploads' },
+      { value: '1', label: 'Shop › uploads › failed › Retries' },
     ])
-    expect(flow?.props.value).toBe('docs/upload.md')
+    expect(flow?.props.value).toBe('0')
     expect((await ui.find({ key: 'variant' }))?.props).toMatchObject({
-      value: 'branch:fix',
+      value: '0',
       options: [
-        { value: 'branch:fix', label: 'fix' },
-        { value: 'branch:topic', label: 'topic' },
+        { value: '0', label: 'fix' },
+        { value: '1', label: 'topic' },
       ],
     })
-    await ui.select({ key: 'flow', value: 'docs/retry.md' })
+    await ui.select({ key: 'flow', value: '1' })
     expect((await ui.find({ key: 'n:0' }))?.text).toContain('Retry: a failed batch goes again')
     expect((await ui.find({ key: 'h:src/retry.ts:0' }))?.text).toContain('wait')
-    await ui.select({ key: 'flow', value: 'docs/upload.md' })
+    await ui.select({ key: 'flow', value: '0' })
     await ui.unmount()
   }
   const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: 'desktop' })
-  await ui.select({ key: 'variant', value: 'branch:topic' })
-  expect((await ui.find({ key: 'variant' }))?.props.value).toBe('branch:topic')
-  expect((await ui.find({ key: 'flow' }))?.props.options).toEqual([{ value: 'docs/retry.md', label: 'Shop › uploads › failed › Retries' }])
+  await ui.select({ key: 'variant', value: '1' })
+  expect((await ui.find({ key: 'variant' }))?.props.value).toBe('1')
+  expect((await ui.find({ key: 'flow' }))?.props.options).toEqual([{ value: '0', label: 'Shop › uploads › failed › Retries' }])
   expect((await ui.find({ type: 'Text', text: /^3\. give up after 5 tries/ }))?.props).toMatchObject({ color: 'success' })
   expect(await keys(ui, 'h:')).toEqual(['h:src/retry.ts:0'])
   await ui.unmount()
@@ -452,9 +496,9 @@ test('a variant that fails to read leaves the review shown, and says why beside 
     for (const columns of [NARROW, WIDE]) {
       await run($, 'fix')
       const ui = await $.ui.mount({ ...seat(columns, 30), surface })
-      await ui.select({ key: 'variant', value: 'branch:topic' })
+      await ui.select({ key: 'variant', value: '1' })
       expect((await ui.find({ type: 'Text', text: /^treefy: / }))?.text).toBe('treefy: git printed more than the mod can read (4 MiB)')
-      expect((await ui.find({ key: 'variant' }))?.props.value).toBe('branch:fix')
+      expect((await ui.find({ key: 'variant' }))?.props).toMatchObject({ value: '0', options: [{ value: '0', label: 'fix' }, { value: '1', label: 'topic' }] })
       expect((await ui.find({ key: 'n:0' }))?.text).toContain('Upload job')
       expect(await keys(ui, 'h:')).toEqual(['h:src/log.ts:0', 'h:src/retry.ts:0', 'h:src/upload.ts:0', 'h:src/upload.ts:1'])
       await ui.unmount()

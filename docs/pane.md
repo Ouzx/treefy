@@ -13,8 +13,10 @@ The review pane: a change's flows beside its code, each side following the other
 │   ├── narrow → a picker of the review's flows above the tree, each by its breadcrumb → mod/pane.tsx#crumbs
 │   ├── the flow's tree diff, each line wrapped to the column → mod/pane.tsx#treeRows
 │   │     in the tree view's rails and looks (mod/view.tsx); a node's flags, and its section once opened, under its line
-│   └── the code: each file's hunks, named by the nodes that explain them → mod/pane.tsx#codeRows
-│         a hunk the window cuts draws under a header of its own (mod/pane.tsx#chunk)
+│   ├── the code: each file's hunks, named by the nodes that explain them → mod/pane.tsx#codeRows
+│   │     a hunk the window cuts draws under a header of its own (mod/pane.tsx#chunk)
+│   └── a control character in the repo's text → drawn as a mark, so every surface takes the pane → mod/pane.tsx#clean
+│         a picker's values are places in its list, since a value can't hold one (mod/pane.tsx#pane)
 ├── 3. scroll a side, and the other follows to the matching part → mod/pane.tsx#scrolled
 │   ├── the tree's top node → its code to the top of the code, else that of the nearest node above it
 │   └── the code's top line → the node whose symbol holds it, else its hunk's nodes, else those of the nearest hunk above it
