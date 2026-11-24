@@ -392,6 +392,7 @@ test('Copy puts the tree on the clipboard as plain text: as written, or tidied',
 
 test('marks get their own look, in theme colors that follow the host', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   const tree = t(
     'Root',

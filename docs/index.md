@@ -6,7 +6,8 @@ treefy: the plain-text trees Claude writes, read, drawn in replies, and used to 
 ├── a tree in a reply → [[docs/reply]]
 ├── changing code → [[docs/change]]
 ├── a pull request's flow → [[docs/pr]]
-└── reviewing a change → [[docs/review]]
+├── reviewing a change → [[docs/review]]
+└── the review pane → [[docs/pane]]
 ```
 
 This is the root tree: every other flow hangs under one of its nodes, and opens there in place.

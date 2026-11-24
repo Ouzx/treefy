@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement, RenderSurface } from 'claude-code'
 import { blocks, isTree } from '../src'
+import { draw, open, PANE, scroll } from './pane'
 import { source, START, view } from './view'
 
 const VIEWS = { plugin: 'treefy', key: 'views' } as const
@@ -33,10 +34,24 @@ function parts(md: string) {
 export const register: Register = (on) => {
   // Where code references resolve. Only the terminal opens `file:` links; remote surfaces take `https:` alone.
   let cwd: string | undefined
-  on('session.start', ($, e, next) => {
+  on('session.start', async ($, e, next) => {
     cwd = e.cwd
+    await $.command.register({
+      name: 'treefy-review',
+      description: 'Review a change beside the flows that explain it: a branch, a worktree or a commit',
+      argumentHint: '[branch | worktree | commit]',
+    })
     return next(e)
   })
+
+  // The review pane: /treefy-review opens it; each of its columns scrolls by itself, so the pane's own window stays still.
+  on('command.run', { command: 'treefy-review' }, async ($, e) => ({ text: await open($, e.args.trim() || undefined) }))
+  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => draw($, e)).catch(($, e, next) => {
+    // A drawing that fails says why: with nothing drawn, the engine would close the pane
+    const { Text } = $.ui.resolve(e)
+    return <Text color="warning">treefy: the review pane failed to draw: {next.error.message ?? next.error.kind}</Text>
+  })
+  on('ui.scroll', { requestId: PANE }, async ($, e) => (await scroll($, e), {}))
 
   // A reply whose view failed on its surface draws as the plain text it is.
   const failed = new Set<string>()
