@@ -8,6 +8,7 @@ The review pane: a change's flows beside its code, each side following the other
 ├── 2. the pane, drawn from its state → mod/pane.tsx#draw
 │     what it shows and where it stands, kept in `$.state` (mod/state.d.ts)
 │   ├── the variant at the top: pick one to read its review → mod/pane.tsx#choose
+│   │   └── a read that fails → the review stays, the error beside the picker → mod/pane.tsx#pane
 │   ├── wide, 120 columns or more → the root tree, a column of its own → mod/pane.tsx#navOf
 │   ├── narrow → a picker of the review's flows above the tree, each by its breadcrumb → mod/pane.tsx#crumbs
 │   ├── the flow's tree diff, each line wrapped to the column → mod/pane.tsx#treeRows

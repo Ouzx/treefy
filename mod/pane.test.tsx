@@ -445,6 +445,23 @@ test('in a narrow pane the flows are a picker above the tree: pick a flow, or an
   await ui.unmount()
 })
 
+test('a variant that fails to read leaves the review shown, and says why beside the picker', async ($, on) => {
+  // The branch topic reads as more than the session hands back
+  shop(on, { cut: 'refs/heads/topic' })
+  for (const surface of SURFACES) {
+    for (const columns of [NARROW, WIDE]) {
+      await run($, 'fix')
+      const ui = await $.ui.mount({ ...seat(columns, 30), surface })
+      await ui.select({ key: 'variant', value: 'branch:topic' })
+      expect((await ui.find({ type: 'Text', text: /^treefy: / }))?.text).toBe('treefy: git printed more than the mod can read (4 MiB)')
+      expect((await ui.find({ key: 'variant' }))?.props.value).toBe('branch:fix')
+      expect((await ui.find({ key: 'n:0' }))?.text).toContain('Upload job')
+      expect(await keys(ui, 'h:')).toEqual(['h:src/log.ts:0', 'h:src/retry.ts:0', 'h:src/upload.ts:0', 'h:src/upload.ts:1'])
+      await ui.unmount()
+    }
+  }
+})
+
 test('in a wide pane the flows are the root tree: paths to changed trees light up, an attached tree opens in place, loops end', async ($, on) => {
   shop(on)
   for (const surface of SURFACES) {

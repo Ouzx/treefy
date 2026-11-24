@@ -450,7 +450,8 @@ type Acts = { view: (fn: (v: PaneView) => PaneView) => unknown; variant: (id: st
  */
 function pane(els: Els, d: PaneData, v: PaneView, props: Pick<RenderPropsOf['Pane'], 'bodyColumns' | 'scroll' | 'placement'>, act: Acts): RenderElement {
   const { Box, Text, Button, Select, Code } = els
-  if (d.error) return <Text color="warning">{d.error}</Text>
+  // A read that fails keeps the review shown, and says why beside its picker
+  if (d.error && !d.review) return <Text color="warning">{d.error}</Text>
   if (d.loading) return <Text dimColor>{d.loading}</Text>
   if (!d.review) return <Text dimColor>Run /treefy-review to review a change: a branch, a worktree or a commit.</Text>
   const r = d.review
@@ -542,7 +543,11 @@ function pane(els: Els, d: PaneData, v: PaneView, props: Pick<RenderPropsOf['Pan
         <Button key="ask" plain onPress={() => act.ask()}>
           Ask about this
         </Button>
-        {m.wide && m.doc && <Text dimColor wrap="truncate-end">{m.crumbs(m.doc.path).join(' › ')}</Text>}
+        {d.error ? (
+          <Text color="warning" wrap="truncate-end">{d.error}</Text>
+        ) : (
+          m.wide && m.doc && <Text dimColor wrap="truncate-end">{m.crumbs(m.doc.path).join(' › ')}</Text>
+        )}
       </Box>
       {m.top > 1 && (
         <Box height={1} overflow="hidden">
