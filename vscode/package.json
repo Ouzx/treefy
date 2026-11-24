@@ -1,0 +1,30 @@
+{
+  "name": "treefy",
+  "displayName": "treefy",
+  "description": "Renders the plain-text trees Claude writes (├── └── │) as interactive views in the Markdown preview, and colors them in the editor.",
+  "version": "0.1.0",
+  "publisher": "treefy",
+  "private": true,
+  "repository": "https://github.com/Ouzx/treefy",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "markdown.markdownItPlugins": true
+  },
+  "scripts": {
+    "build": "bun build src/extension.ts --outdir dist --target node --format cjs",
+    "vscode:prepublish": "bun run build",
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "happy-dom": "^21.0.4"
+  }
+}
