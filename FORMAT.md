@@ -35,7 +35,7 @@ Marks change how text looks, never the words. Nothing marks inside code or quote
 | --- | --- | --- |
 | Code | a word in backticks | `code`, its text without the backticks |
 | Code reference | `src/job.ts:120`, `job.ts#retry`, or a whole file, `src/job.ts`; bare or in backticks | `coderef` when bare, `code` in backticks; both carry `path`, and `line` or `symbol` when given. The path ends in an extension that starts with a letter; a whole file's path also holds a `/` (`./package.json`). `:120-130` keeps line 120. A bare path that holds `(`, `)`, `[`, `]`, `@` or `+` stays text, so a link never points at part of a path; in backticks any path links. |
-| Wikilink | `[[retry rules]]`, `[[backup#send it]]` | `wikilink`, carrying `doc` and, after a `#`, `node`: another tree doc by its file name, or a node in it by its label (see Tree docs) |
+| Wikilink | `[[docs/retry]]`, `[[docs/backup#send it\|sending]]` | `wikilink`, carrying `doc`, after a `#` the `node`, and after a `\|` the `display` words: another tree doc, or a node in it by its label (see Tree docs) |
 | Outcome | `condition → outcome → next` | an `arrow`, then an `outcome` group per part; the condition stays plain |
 | Cross-link | `text ← see the retry branch` | an `xref` group from the first `←` to the end |
 | Leader | `fast_path ...... real copy` | a `label` group, then the `leader` dots. Node lines only: the first 3+ dots with spaces around them and text before them |
@@ -106,7 +106,9 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 | Root's words | Words between the tree and the first section belong to the root: a section with the heading `''`. |
 | Label | A node's words before its leader dots, an arrow or a cross-link, without its step number, markers or asides, spaces collapsed (`label`): `1. send it ... up to 5 → done` is `send it`. A heading names the first node, top to bottom, with its label. |
 | Node id | The root's index, then each child's index, joined by dots: `0.1.2` (`nodes`). |
-| Wikilink | `[[name]]` names the tree doc whose path, without `.md`, is `name` or ends in `/name`; `[[name#label]]` a node in it. |
+| Wikilink | `[[path]]` names a tree doc by its path from the repo or workspace root, `.md` left out, as Obsidian writes it; else the one doc whose path ends with it (`resolveLink`). `[[path#label]]` names a node in it; `\|` gives the words to show. |
+| Attaching | A node whose own text, its line or its notes, holds a wikilink attaches that tree, or the one node after `#`: viewers open it in place under the node (`attached`). A link in a cross-link, after `←`, stays a plain link and attaches nothing. A tree already open higher up the same path shows as a plain link, so loops end. |
+| Root | The tree doc no other tree links to, so the whole app is navigated from it: an `index.md` nearest the top first, then the shallowest, then by path (`rootOf`). It reaches every doc its nodes attach, at any depth (`reach`). A doc that changed lights up every doc whose nodes lead to it, across links (`leads`), as `changed` does inside one tree. |
 
 `docDiff(before, after)` compares two versions of a tree doc (either can be missing: a doc added or deleted). Its `tree` is the diff tree `diff` writes; its `sections` pair by heading, as the fewest marked (a longest common subsequence), each with its lines led by ` `, `+` or `-`, a `change` (`+` added, `-` removed, `~` changed, none when the same), and the `node` it belongs to in the diff tree: a section of the version after finds it among the lines not removed, a removed section among the lines not added.
 

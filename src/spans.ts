@@ -9,8 +9,8 @@ export type Span =
   | { kind: 'text' | 'quote' | 'marker' | 'ref' | 'arrow' | 'alt' | 'step' | 'leader'; text: string }
   | ({ kind: 'code'; text: string } & Partial<Place>)
   | ({ kind: 'coderef'; text: string } & Place)
-  /** `[[doc]]` or `[[doc#node label]]`: another tree doc, or a node in it. */
-  | { kind: 'wikilink'; text: string; doc: string; node?: string }
+  /** `[[doc]]` or `[[doc#node label]]`, and after `|` the words to show: another tree doc, or a node in it. */
+  | { kind: 'wikilink'; text: string; doc: string; node?: string; display?: string }
   | { kind: 'label' | 'outcome' | 'aside' | 'xref'; spans: Span[] }
 
 const EXT = String.raw`\.[A-Za-z]\w*`
@@ -74,8 +74,9 @@ function tokens(text: string): Span[] {
       out.push({ kind: 'code', text: code, ...(WHOLE_REF.test(code) ? target(code) : {}) })
     } else if (kind === 'coderef') out.push({ kind: 'coderef', text: value, ...target(value) })
     else if (kind === 'wikilink') {
-      const [doc, node] = value.slice(2, -2).split(/#(.*)/s, 2).map((x) => x.trim())
-      out.push({ kind: 'wikilink', text: value, doc: doc!, ...(node && { node }) })
+      const [to, display] = value.slice(2, -2).split(/\|(.*)/s, 2).map((x) => x.trim())
+      const [doc, node] = to!.split(/#(.*)/s, 2).map((x) => x.trim())
+      out.push({ kind: 'wikilink', text: value, doc: doc!, ...(node && { node }), ...(display && { display }) })
     }
     else out.push({ kind, text: value } as Span)
   }

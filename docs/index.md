@@ -1,0 +1,11 @@
+# treefy
+
+```text
+treefy: the plain-text trees Claude writes, read, drawn in replies, and used to review a change
+├── reading a tree → [[docs/tree]]
+├── a tree in a reply → [[docs/reply]]
+├── a pull request's flow → [[docs/pr]]
+└── reviewing a change → [[docs/review]]
+```
+
+This is the root tree: every other flow hangs under one of its nodes, and opens there in place.

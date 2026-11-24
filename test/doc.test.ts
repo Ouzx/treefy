@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { docDiff, label, nodes, parse, treeDoc } from '../src'
+import { attached, docDiff, label, leads, nodes, parse, reach, resolveLink, rootOf, treeDoc } from '../src'
 import { spans } from '../src/spans'
 import { t } from './shape'
 
@@ -56,6 +56,10 @@ describe("a node's label, which its section's heading gives", () => {
 })
 
 describe('wikilinks: [[doc]] or [[doc#node label]] links another tree doc', () => {
+  test('| gives a link its display text', () => {
+    expect(spans('[[docs/review#by symbol|symbols]]')).toEqual([{ kind: 'wikilink', text: '[[docs/review#by symbol|symbols]]', doc: 'docs/review', node: 'by symbol', display: 'symbols' }])
+  })
+
   test('a wikilink is its own span, and nothing marks inside it', () => {
     expect(spans('retry ← see [[retry rules]]')).toEqual([
       { kind: 'text', text: 'retry' },
@@ -112,4 +116,35 @@ test("treefy's own flows are tree docs: every section names a node, and every co
     const paths = [...readFileSync(`${dir}/${file}`, 'utf8').matchAll(/`?([\w./-]+\.[a-z]+)[#:][\w.$]+`?/g)].map((m) => m[1]!)
     for (const path of paths) expect({ file, path, exists: existsSync(`${import.meta.dir}/../${path}`) }).toEqual({ file, path, exists: true })
   }
+})
+
+describe('attaching: a node opens the tree docs its own text links to, so the app navigates from one root tree', () => {
+  test('a wikilink on a node or its notes attaches; after ← it stays a plain link', () => {
+    const [, a, b] = nodes(parse(t('Root', '├── a → [[docs/x]] and [[docs/y#send it|sending]]', '│     more in [[docs/z.md]]', '└── b ← see [[docs/w]]')))
+    expect(attached(a![1]).map((s) => [s.doc, s.node, s.display])).toEqual([['docs/x', undefined, undefined], ['docs/y', 'send it', 'sending'], ['docs/z.md', undefined, undefined]])
+    expect(attached(b![1])).toEqual([])
+  })
+
+  test('a link names a doc by its path from the repo or the top, with or without .md; else the one doc whose path ends with it', () => {
+    const docs = ['index.md', 'docs/review.md', 'lib/docs/review.md', 'docs/pr.md']
+    expect(resolveLink(docs, 'docs/review')).toBe('docs/review.md')
+    expect(resolveLink(docs, 'docs/pr.md')).toBe('docs/pr.md')
+    expect(resolveLink(docs, 'pr')).toBe('docs/pr.md')
+    expect(resolveLink(docs, 'review')).toBeUndefined()
+    expect(resolveLink(docs, 'docs/review', 'lib/')).toBe('lib/docs/review.md')
+    expect(resolveLink(docs, 'lib/docs/review', 'lib/')).toBe('lib/docs/review.md')
+  })
+
+  test('the root is the tree doc no other links to, index.md first; it reaches what its nodes attach, and loops end', () => {
+    const links = new Map([['docs/a.md', ['docs/b.md']], ['docs/b.md', ['docs/a.md']], ['docs/c.md', []], ['index.md', ['docs/a.md']], ['docs/d.md', ['docs/c.md']]])
+    expect(rootOf(links)).toBe('index.md')
+    expect(rootOf(new Map([['docs/b.md', []], ['docs/a.md', []]]))).toBe('docs/a.md')
+    expect(rootOf(new Map([['docs/a.md', ['docs/b.md']], ['docs/b.md', ['docs/a.md']]]))).toBe('docs/a.md')
+    expect([...reach('index.md', links)]).toEqual(['index.md', 'docs/a.md', 'docs/b.md'])
+  })
+
+  test('a doc that changed lights up every doc whose nodes lead to it, across links', () => {
+    const attach = new Map([['index.md', ['docs/a.md', 'docs/c.md']], ['docs/a.md', ['docs/b.md']], ['docs/b.md', ['docs/a.md']], ['docs/c.md', []]])
+    expect([...leads(attach, new Set(['docs/b.md']))].sort()).toEqual(['docs/a.md', 'docs/b.md', 'index.md'])
+  })
 })
