@@ -132,6 +132,36 @@ test('trees are found by their box characters in any fence, each block its own v
 const rows = async (ui: { findAll: (q: { type: string; in?: string }) => Promise<{ key: string | undefined }[]> }, surface: Surface, block = 't0') =>
   (await ui.findAll({ type: 'Button', ...at(surface, block) })).flatMap((b) => (b.key?.startsWith(`${block}/n:`) ? [b.key.slice(block.length + 3)] : []))
 
+/** The path above a tree block: its parts' ids and texts, root first. */
+const path = async (ui: { findAll: (q: { type: string; in?: string }) => Promise<{ key: string | undefined; text: string }[]> }, surface: Surface) =>
+  (await ui.findAll({ type: 'Button', ...at(surface) })).flatMap((b) => (b.key?.startsWith('t0/p:') ? [[b.key.slice(5), b.text]] : []))
+
+test('the path from the root to the selected line sits above the tree; click a part to jump there', async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    expect(await path(ui, surface)).toEqual([])
+    await ui.press({ key: 't0/n:0.0.2' })
+    expect(JSON.stringify((await ui.find({ key: 't0/n:0.0.2', ...at(surface) }))?.children)).toContain('"inverse":true')
+    expect(JSON.stringify((await ui.find({ key: 't0/n:0.0', ...at(surface) }))?.children)).not.toContain('"inverse":true')
+    expect(await path(ui, surface)).toEqual([
+      ['0', 'Nightly backup: copy every volume offsite…'],
+      ['0.0', '1. Who starts a backup → backup(volume)'],
+      ['0.0.2', 'catch-up timer … per region at catchUpHours…'],
+    ])
+    await ui.press({ key: 't0/p:0.0' })
+    expect((await path(ui, surface)).map(([id]) => id)).toEqual(['0', '0.0'])
+
+    await ui.press({ key: 't0/open:All' })
+    await ui.press({ key: 't0/n:0.2.1.1.0.0.0' })
+    await ui.press({ key: 't0/open:1' })
+    expect(await rows(ui, surface)).not.toContain('0.2.1.1')
+    await ui.press({ key: 't0/p:0.2.1.1' })
+    expect(await rows(ui, surface)).toContain('0.2.1.1')
+    expect((await path(ui, surface)).map(([id]) => id)).toEqual(['0', '0.2', '0.2.1', '0.2.1.1'])
+    await ui.unmount()
+  }
+})
+
 test('click a line to open or close it; a closed line shows how many lines it holds', async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })

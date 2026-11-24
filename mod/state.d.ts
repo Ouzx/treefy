@@ -4,6 +4,8 @@ export type View = {
   depth: number
   /** Lines opened or closed by hand since, by id. */
   flip: string[]
+  /** The selected line's id. */
+  sel?: string
 }
 
 declare module 'claude-code' {

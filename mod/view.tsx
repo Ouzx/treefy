@@ -23,6 +23,23 @@ const item = (node: Node, id: string, depth: number): Item => ({
   kids: node.children.map((c, i) => item(c, `${id}.${i}`, depth + 1)),
 })
 
+/** The ids of the lines above one, root first. */
+const above = (id: string) => {
+  const parts = id.split('.')
+  return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join('.'))
+}
+
+const isOpen = (s: View, id: string) => (id.split('.').length - 1 < s.depth) !== s.flip.includes(id)
+const flip = (s: View, id: string): View => ({ ...s, flip: s.flip.includes(id) ? s.flip.filter((x) => x !== id) : [...s.flip, id] })
+/** Selects a line and opens every line above it. */
+const jump = (s: View, id: string) => above(id).reduce<View>((v, a) => (isOpen(v, a) ? v : flip(v, a)), { ...s, sel: id })
+
+/** A line's words for the path: code without backticks, leader dots as an ellipsis, cut at a word near 44 characters. */
+const short = (spans: Span[]): string => {
+  const text = spans.map((s) => (s.kind === 'leader' ? ' … ' : 'spans' in s ? short(s.spans) : s.text)).join('')
+  return text.length > 44 ? `${text.slice(0, 44).replace(/\s+\S*$/, '')}…` : text
+}
+
 /** The lines a tree shows with its closed lines folded, drawn as Tidy draws them. */
 function layout(roots: Item[], open: (it: Item) => boolean): Line[] {
   const out: Line[] = []
@@ -51,8 +68,15 @@ function layout(roots: Item[], open: (it: Item) => boolean): Line[] {
 export function view(els: Els, src: string, s: View, act: Act, k: string): RenderElement {
   const { Box, Text, Button } = els
   const roots = parse(src).roots.map((r, i) => item(r, `${i}`, 0))
-  const open = (it: Item) => (it.depth < s.depth) !== s.flip.includes(it.id)
-  const toggle = (id: string) => act((v) => ({ ...v, flip: v.flip.includes(id) ? v.flip.filter((x) => x !== id) : [...v.flip, id] }))
+  const byId = new Map<string, Item>()
+  const index = (it: Item): void => {
+    byId.set(it.id, it)
+    it.kids.forEach(index)
+  }
+  roots.forEach(index)
+  const open = (it: Item) => isOpen(s, it.id)
+  const sel = s.sel === undefined ? undefined : byId.get(s.sel)
+  const path = sel ? [...above(sel.id), sel.id].map((id) => byId.get(id)!).filter((it) => it.node.spans.length) : []
 
   const row = ({ rails, it, note, gap }: Line) => {
     if (gap) return <Text dimColor>{rails || ' '}</Text>
@@ -63,10 +87,12 @@ export function view(els: Els, src: string, s: View, act: Act, k: string): Rende
         {note ? (
           <Text>{textOf(note)}</Text>
         ) : (
-          <Button key={`${k}/n:${it.id}`} plain onPress={() => toggle(it.id)}>
-            {kids && <Text dimColor>{open(it) ? '▾ ' : '▸ '}</Text>}
-            {textOf(it.node.spans)}
-            {kids && !open(it) && <Text dimColor> +{count(it.node)}</Text>}
+          <Button key={`${k}/n:${it.id}`} plain onPress={() => act((v) => (kids ? flip({ ...v, sel: it.id }, it.id) : { ...v, sel: it.id }))}>
+            <Text inverse={it === sel}>
+              {kids && <Text dimColor>{open(it) ? '▾ ' : '▸ '}</Text>}
+              {textOf(it.node.spans)}
+              {kids && !open(it) && <Text dimColor> +{count(it.node)}</Text>}
+            </Text>
           </Button>
         )}
       </Box>
@@ -83,6 +109,16 @@ export function view(els: Els, src: string, s: View, act: Act, k: string): Rende
           </Button>
         ))}
       </Box>
+      {path.length > 0 && (
+        <Box flexDirection="row" flexWrap="wrap">
+          {path.map((it, i) => [
+            i > 0 && <Text dimColor> › </Text>,
+            <Button key={`${k}/p:${it.id}`} plain onPress={() => act((v) => jump(v, it.id))}>
+              <Text weight={it.id === s.sel ? 'bold' : undefined}>{short(it.node.spans)}</Text>
+            </Button>,
+          ])}
+        </Box>
+      )}
       {layout(roots, open).map(row)}
     </Box>
   )
