@@ -1,0 +1,56 @@
+# Reviewing a change
+
+```text
+Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (src/review.ts)
+├── 1. what to review → src/review.ts#targetOf
+│   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it
+│   ├── a worktree ... its uncommitted changes, untracked files included
+│   ├── a commit ..... against its parent; the first commit against nothing
+│   └── no word → the current branch when it has commits of its own, else the uncommitted changes here
+├── 2. the base → src/review.ts#baseOf
+│   └── the newest commit the branch shares with origin's default branch or its local copy
+├── 3. the changes, file by file → src/git.ts
+├── 4. the tree docs → src/review.ts#load
+│   ├── changed → both versions, their tree and section diffs → src/doc.ts#docDiff
+│   └── unchanged → kept when a node explains a hunk
+├── 5. links: each hunk to the nodes that explain it → src/review.ts#linksOf
+│   ├── by symbol ... a hunk inside the symbol a node or its section names → src/symbols.ts#symbolLines
+│   │     added lines against the nodes after the change, removed lines against the nodes before it
+│   └── by path ..... else the nodes that name its whole file, or a line in it
+├── 6. flags: what a machine can tell before anyone reads
+│   ├── a change no node explains → src/review.ts#unexplained
+│   ├── a node change with no code behind it → src/review.ts#unbacked
+│   ├── a stale reference → src/review.ts#stale
+│   ├── a section that names no node → src/review.ts#orphans
+│   └── two worktrees changing one tree doc → src/review.ts#overlaps
+├── 7. what there is to review here → src/review.ts#catalog
+│   ├── each branch with changes, across the repo and its submodules
+│   ├── each worktree with uncommitted changes
+│   └── every flow, with the variants that change it
+└── 8. treefy review prints it → cli/treefy.ts#text
+      `--json` adds the catalog; the CLI passes git and the files on disk (cli/io.ts), the mod its own
+```
+
+## what to review
+
+A word names the target: `branch:`, `worktree:` or `commit:` and its name; else a branch here or in a submodule, a worktree by its folder or the end of it, or a commit, in that order.
+
+## a branch
+
+A branch name reviews as one group in the repo and every submodule that has a branch by that name, so one task's `wt/<topic>` across repos reads as one change. Paths in a submodule start with the submodule's path.
+
+## by symbol
+
+A definition opens on its keyword (`function`, `def`, `fn`, `func`, `class`, `const` and the like) or on its name at the start of a line, and its block runs while the lines below it are indented deeper, closers at its own indent included. `Job.run` finds `run` inside `Job`. A heuristic across languages: a node that names a symbol it can't find is a stale reference.
+
+## a change no node explains
+
+Tests (a `test`, `tests`, `__tests__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown and a submodule's pointer need no node.
+
+## a node change with no code behind it
+
+A node is backed by a link to it or to a node below it. A node with no code reference below it is backed by its nearest node above that has one. Below a flagged node nothing more is flagged, so a new branch of nodes reads as one flag.
+
+## a stale reference
+
+A doc the change left alone is checked only where it names a file the change touched.

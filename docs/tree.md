@@ -1,7 +1,7 @@
 # Reading a tree
 
 ```text
-Reading a tree: plain text with box characters becomes nodes with typed marks, every word kept
+Reading a tree: plain text with box characters becomes nodes with typed marks, every word kept (src/index.ts)
 ├── 1. each line, classified → src/parse.ts#lines
 │   ├── node ........ `├──` or `└──` after only `│` and spaces
 │   ├── note ........ no branch, indented: more of the node above
@@ -9,12 +9,13 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
 │   ├── legend ...... `Legend:` and a marker at the left edge
 │   ├── root ........ any other line at the left edge
 │   └── diff mark ... in a diff fence, `+`, `-` or a space before each line
-├── 2. the marks on each line → src/spans.ts#spans
+├── 2. the marks on each line → src/spans.ts
 │   ├── a line reads `[step] [label ...] condition → outcome ← cross-link`
 │   └── code, code references, asides, quotes, alternatives, markers, refs and wikilinks
 ├── 3. lines into nodes → src/parse.ts#parse
 │   ├── a node's parent: the nearest open node whose branch sits further left
-│   └── in a diff tree, each line finds its parent in its own version
+│   ├── in a diff tree, each line finds its parent in its own version
+│   └── node ids: the root's index, then each child's index → src/view.ts#nodes
 ├── 4. the canonical form → src/tidy.ts#tidy
 │   └── 4-column rails, notes at the rail plus 5, leader dots lined up
 ├── 5. two versions as one diff tree → src/diff.ts#diff

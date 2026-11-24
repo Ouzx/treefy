@@ -1,7 +1,7 @@
 # A pull request's flow
 
 ```text
-A pull request's flow: every PR carries the flow it changes, its changes marked, and its changed files (skills/treefy/SKILL.md)
+A pull request's flow: every PR carries the flow it changes, its changes marked, and its changed files (skills/treefy/SKILL.md, cli/treefy.ts)
 ├── 1. get the flow, its changes marked
 │   ├── a doc the PR changes holds it → treefy diff of its base and PR versions → cli/treefy.ts#compare
 │   │     each version a file, or `<rev>:<path>` from Git; /dev/null for a doc added or deleted (cli/treefy.ts#trees)

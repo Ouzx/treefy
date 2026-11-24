@@ -1,0 +1,204 @@
+import { describe, expect, test } from 'bun:test'
+import { io } from '../cli/io'
+import { catalog, review, type Review } from '../src'
+import { branch, commit, git, repo, scratch, t, write } from './fixture'
+
+const JOB = t(
+  'export function pick(slots: number[]) {',
+  '  return slots[0]',
+  '}',
+  '',
+  'export function send(batch: string[]) {',
+  '  for (const file of batch) upload(file)',
+  '  return batch.length',
+  '}',
+  '',
+)
+/** The upload job's tree doc, with these nodes under its root. */
+const doc = (...kids: string[]) => t('# Uploads', '', '```text', 'Upload job (src/job.ts)', ...kids, '```', '')
+const NODES = ['├── 1. pick the batch → src/job.ts#pick', '└── 2. send it → src/job.ts#send']
+const base = () => repo({ 'src/job.ts': JOB, 'docs/job.md': doc(...NODES) })
+const SEND = JOB.replace('return batch.length', 'return batch.length > 0')
+const flags = (r: Review, kind?: string) => r.flags.filter((f) => !kind || f.kind === kind).map((f) => f.text)
+/** The repo the test is on; wt reviews one of its branches. */
+let dir = ''
+const wt = (name: string) => review(io, dir, { kind: 'branch', name })
+
+describe('links: each hunk to the nodes that explain it', () => {
+  test('a hunk links to the node whose path#symbol it changes', async () => {
+    dir = base()
+    branch(dir, 'wt/send', { 'src/job.ts': SEND })
+    const r = await wt('wt/send')
+    expect(r.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.1', ref: 'src/job.ts#send', by: 'symbol' }])
+    expect(r.docs.map((d) => [d.path, d.status, d.title])).toEqual([['docs/job.md', 'unchanged', 'Uploads']])
+    expect(r.flags).toEqual([])
+  })
+
+  test('code removed with its node links to the node as it was', async () => {
+    dir = base()
+    branch(dir, 'wt/drop', { 'src/job.ts': JOB.slice(JOB.indexOf('export function send')), 'docs/job.md': doc('└── 2. send it → src/job.ts#send') })
+    const r = await wt('wt/drop')
+    expect(r.docs[0]!.tree).toBe(t('```diff', ' Upload job (src/job.ts)', '-├── 1. pick the batch → src/job.ts#pick', ' └── 2. send it → src/job.ts#send', '```', ''))
+    expect(r.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#pick', by: 'symbol' }])
+    expect(r.flags).toEqual([])
+  })
+
+  test('a hunk outside every symbol named in its file links to the nodes that name the whole file', async () => {
+    dir = base()
+    branch(dir, 'wt/retry', { 'src/job.ts': `${JOB}export function retry() {\n  return 3\n}\n` })
+    const r = await wt('wt/retry')
+    expect(r.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0', ref: 'src/job.ts', by: 'path' }])
+    expect(r.flags).toEqual([])
+  })
+
+  test("a section names code for its node; a line reference names its file", async () => {
+    dir = repo({ 'src/job.ts': JOB, 'docs/job.md': `${doc('├── 1. pick the batch → src/job.ts:1', '└── 2. send it')}\n## send it\n\nCalls \`src/job.ts#send\`.\n` })
+    branch(dir, 'wt/send', { 'src/job.ts': SEND })
+    branch(dir, 'wt/pick', { 'src/job.ts': JOB.replace('slots[0]', 'slots[1]') })
+    expect((await wt('wt/send')).links.map((l) => [l.node, l.ref, l.by])).toEqual([['0.1', 'src/job.ts#send', 'symbol']])
+    expect((await wt('wt/pick')).links.map((l) => [l.node, l.ref, l.by])).toEqual([['0', 'src/job.ts', 'path'], ['0.0', 'src/job.ts:1', 'path']])
+  })
+})
+
+describe('flags: what a machine can tell before anyone reads', () => {
+  test('a change no node explains; tests and Markdown need no node', async () => {
+    dir = repo({ 'src/job.ts': JOB, 'src/other.ts': 'a\n', 'docs/job.md': doc(...NODES), 'test/job.test.ts': 'x\n', 'README.md': 'r\n' })
+    branch(dir, 'wt/misc', { 'src/other.ts': 'b\n', 'test/job.test.ts': 'y\n', 'src/job.spec.ts': 'z\n', 'README.md': 's\n' })
+    const r = await wt('wt/misc')
+    expect(r.flags).toEqual([{ kind: 'unexplained', file: 'src/other.ts', hunks: [0], text: 'src/other.ts: 1 hunk no node explains' }])
+  })
+
+  test('a node change with no code behind it, once for a new branch of nodes', async () => {
+    dir = base()
+    branch(dir, 'wt/log', {
+      'src/job.ts': SEND,
+      'docs/job.md': doc('├── 1. pick the batch → src/job.ts#pick', '├── 2. send it → src/job.ts#send', '│   └── counts the files sent', '└── 3. log it → src/job.ts#pick', '    └── one line per batch'),
+    })
+    const r = await wt('wt/log')
+    expect(r.flags).toEqual([{ kind: 'unbacked', doc: 'docs/job.md', node: '0.2', text: 'docs/job.md › log it: added, with no code change behind it' }])
+  })
+
+  test('a node reworded is one change: the removed line goes with the added line that took its place', async () => {
+    const words = doc('├── 1. pick the batch → src/job.ts#pick', '└── 2. send them → src/job.ts#send')
+    dir = base()
+    branch(dir, 'wt/words', { 'docs/job.md': words })
+    expect(flags(await wt('wt/words'))).toEqual(['docs/job.md › send them: changed, with no code change behind it'])
+    branch(dir, 'wt/both', { 'docs/job.md': words, 'src/job.ts': SEND })
+    expect(flags(await wt('wt/both'))).toEqual([])
+  })
+
+  test('under a reworded parent, a reworded child pairs with its new words too', async () => {
+    dir = base()
+    const words = t('# Uploads', '', '```text', 'Upload jobs (src/job.ts)', '├── 1. pick the batch → src/job.ts#pick', '└── 2. send it → src/job.ts', '```', '')
+    branch(dir, 'wt/retry', { 'src/job.ts': `${JOB}export function retry() {\n  return 3\n}\n`, 'docs/job.md': words })
+    expect(flags(await wt('wt/retry'))).toEqual([])
+  })
+
+  test('a stale reference: a file, symbol, line, tree doc or node that is not there', async () => {
+    dir = base()
+    const kids = ['├── 1. pick the batch → src/job.ts#pick', '├── 2. send it → src/job.ts#send', '├── gone → src/gone.ts#x', '├── nope → src/job.ts#nope', '├── far → src/job.ts:99', '├── see [[missing]]', '└── see [[job#nowhere]]']
+    branch(dir, 'wt/refs', { 'docs/job.md': doc(...kids) })
+    expect(flags(await wt('wt/refs'), 'stale')).toEqual([
+      'docs/job.md › gone: src/gone.ts#x: no such file',
+      'docs/job.md › nope: src/job.ts#nope: no nope in src/job.ts',
+      'docs/job.md › far: src/job.ts:99: src/job.ts has 8 lines',
+      'docs/job.md › see [[missing]]: [[missing]]: no tree doc missing',
+      'docs/job.md › see [[job#nowhere]]: [[job#nowhere]]: no nowhere in docs/job.md',
+    ])
+  })
+
+  test('code that a doc the change left alone still names is checked too', async () => {
+    dir = base()
+    branch(dir, 'wt/rename', { 'src/job.ts': JOB.replace('function send', 'function push') })
+    const r = await wt('wt/rename')
+    expect(r.links.map((l) => l.node)).toEqual(['0.1'])
+    expect(flags(r)).toEqual(['docs/job.md › send it: src/job.ts#send: no send in src/job.ts'])
+  })
+
+  test('a section that names no node', async () => {
+    dir = base()
+    branch(dir, 'wt/sec', { 'src/job.ts': SEND, 'docs/job.md': `${doc(...NODES)}\n## send it\n\nUp to 5.\n\n## sending\n\nOld words.\n` })
+    expect(flags(await wt('wt/sec'))).toEqual(['docs/job.md: the section "sending" names no node'])
+  })
+
+  test('two worktrees changing one tree doc', async () => {
+    dir = base()
+    const [a, b] = [`${scratch()}/wt-a`, `${scratch()}/wt-b`]
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/a', a, 'main')
+    commit(a, { 'src/job.ts': SEND, 'docs/job.md': doc(...NODES).replace('send it', 'send them') })
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/b', b, 'main')
+    write(b, { 'docs/job.md': doc(...NODES).replace('pick the batch', 'pick a batch') })
+    const r = await wt('wt/a')
+    expect(r.flags.filter((f) => f.kind === 'overlap')).toEqual([
+      { kind: 'overlap', doc: 'docs/job.md', worktree: b, branch: 'wt/b', text: `docs/job.md: also changed in the worktree ${b} (wt/b)` },
+    ])
+  })
+})
+
+describe('targets: a branch, a worktree, a commit', () => {
+  test("a branch's changes since it left main: what main got since is not the branch's", async () => {
+    dir = base()
+    branch(dir, 'wt/send', { 'src/job.ts': SEND })
+    commit(dir, { 'src/other.ts': 'later on main\n' })
+    const r = await wt('wt/send')
+    expect(r.repos).toEqual([{ path: '', base: git(dir, 'rev-parse', 'main~').trim(), head: git(dir, 'rev-parse', 'wt/send').trim() }])
+    expect(r.files.map((f) => f.path)).toEqual(['src/job.ts'])
+  })
+
+  test("a worktree's uncommitted changes, untracked files included", async () => {
+    dir = base()
+    write(dir, { 'src/job.ts': JOB.replace('slots[0]', 'slots[1]'), 'src/new.ts': 'export const a = 1\n' })
+    const r = await review(io, dir, { kind: 'worktree', path: dir })
+    expect(r.repos).toEqual([{ path: '', base: git(dir, 'rev-parse', 'HEAD').trim(), head: '' }])
+    expect(r.files.map((f) => [f.path, f.status, f.hunks.map((h) => h.lines)])).toEqual([
+      ['src/job.ts', 'modified', [[' export function pick(slots: number[]) {', '-  return slots[0]', '+  return slots[1]', ' }', ' ', ' export function send(batch: string[]) {']]],
+      ['src/new.ts', 'added', [['+export const a = 1']]],
+    ])
+    expect(r.links.map((l) => [l.file, l.node])).toEqual([['src/job.ts', '0.0']])
+    expect(flags(r)).toEqual(['src/new.ts: 1 hunk no node explains'])
+  })
+
+  test('one commit, against its parent; the first commit against nothing', async () => {
+    dir = base()
+    const sha = commit(dir, { 'src/job.ts': JOB.replace('slots[0]', 'slots[1]') })
+    const r = await review(io, dir, { kind: 'commit', rev: sha.slice(0, 7) })
+    expect(r.repos).toEqual([{ path: '', base: git(dir, 'rev-parse', `${sha}~`).trim(), head: sha }])
+    expect(r.links.map((l) => l.node)).toEqual(['0.0'])
+    const first = await review(io, dir, { kind: 'commit', rev: git(dir, 'rev-list', '--max-parents=0', 'HEAD').trim() })
+    expect(first.docs.map((d) => [d.path, d.status])).toEqual([['docs/job.md', 'added']])
+    expect(first.files.map((f) => [f.path, f.status])).toEqual([['src/job.ts', 'added']])
+    expect(first.flags).toEqual([])
+  })
+
+  test('a branch in the repo and in its submodules reviews as one group', async () => {
+    const lib = repo({ 'lib.ts': 'export function load() {\n  return 1\n}\n', 'docs/lib.md': t('# Lib', '```text', 'Lib', '└── load → lib.ts#load', '```', '') })
+    dir = base()
+    git(dir, 'submodule', 'add', '-q', lib, 'lib')
+    git(dir, 'commit', '-qm', 'add lib')
+    branch(dir, 'wt/x', { 'src/job.ts': JOB.replace('slots[0]', 'slots[1]') })
+    git(`${dir}/lib`, 'checkout', '-qb', 'wt/x')
+    commit(`${dir}/lib`, { 'lib.ts': 'export function load() {\n  return 2\n}\n' })
+    const r = await review(io, dir, { kind: 'branch', name: 'wt/x' })
+    expect(r.repos.map((x) => x.path)).toEqual(['', 'lib'])
+    expect(r.files.map((f) => f.path)).toEqual(['src/job.ts', 'lib/lib.ts'])
+    expect(r.links.map((l) => [l.file, l.doc, l.node])).toEqual([['src/job.ts', 'docs/job.md', '0.0'], ['lib/lib.ts', 'lib/docs/lib.md', '0.0']])
+    expect(r.flags).toEqual([])
+  })
+})
+
+test('the catalog: every flow, and the branches and worktrees that change each', async () => {
+  dir = base()
+  branch(dir, 'wt/a', { 'docs/job.md': doc(...NODES).replace('send it', 'send them') })
+  branch(dir, 'wt/b', { 'src/job.ts': SEND })
+  write(dir, { 'docs/new.md': t('# New', '```text', 'New flow', '└── a step', '```', '') })
+  const c = await catalog(io, dir)
+  expect(c.variants.map((v) => [v.id, v.label, v.repos, v.docs])).toEqual([
+    ['branch:wt/a', 'wt/a', [''], ['docs/job.md']],
+    ['branch:wt/b', 'wt/b', [''], []],
+    [`worktree:${dir}`, 'main · uncommitted', [''], ['docs/new.md']],
+  ])
+  expect(c.flows).toEqual([
+    { path: 'docs/job.md', title: 'Uploads', variants: ['branch:wt/a'] },
+    { path: 'docs/new.md', title: 'New', variants: [`worktree:${dir}`] },
+  ])
+})

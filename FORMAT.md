@@ -110,6 +110,55 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 
 `docDiff(before, after)` compares two versions of a tree doc (either can be missing: a doc added or deleted). Its `tree` is the diff tree `diff` writes; its `sections` pair by heading, as the fewest marked (a longest common subsequence), each with its lines led by ` `, `+` or `-`, a `change` (`+` added, `-` removed, `~` changed, none when the same), and the `node` it belongs to in the diff tree: a section of the version after finds it among the lines not removed, a removed section among the lines not added.
 
+## Review
+
+`review(io, root, target)` reads a change beside the tree docs that explain it; `treefy review` prints it, and `--json` prints it as JSON with the `catalog`. `io` is how it reaches the repo: `git(args)` runs git and resolves what it prints when git exits 0 or 1 (its "no"), and `read(path)` gives a file's text. The CLI and the mod each pass their own; the tests pass the CLI's, on fixture repos.
+
+| Target | Compares |
+| --- | --- |
+| `{ kind: 'branch', name }` | The branch's head against its base: the newest commit it shares with origin's default branch or its local copy (`main` or `master` without a remote). In the repo and every initialized submodule with a branch by that name, as one review; a submodule's paths start with its path. |
+| `{ kind: 'worktree', path }` | The worktree's files against its `HEAD`: its uncommitted changes, untracked files included. |
+| `{ kind: 'commit', rev }` | The commit against its first parent; a first commit against nothing. |
+
+`targetOf(io, root, word)` reads a word as `branch:`, `worktree:` or `commit:` and a name; else as a branch here or in a submodule, a worktree by its folder or the end of it, or a commit. With no word: the current branch when it has commits of its own, else the uncommitted changes here.
+
+```text
+Review ... target, repos, docs, files, links, flags
+├── Repo ......... path ('' for the repo reviewed), base, head ('' for the working tree)
+├── DocChange .... path, from?, status, title, tree, sections: a tree doc the change touched, or one that explains a hunk ("unchanged")
+├── FileChange ... path, from?, status, binary?, hunks: every other changed file
+│   └── Hunk ... old, oldLines, new, newLines, context, lines (each led by ` `, `+`, `-`, or `\` for no newline at the end)
+├── Link ......... file, hunk (-1 for a file with no hunks), doc, node (its id in the doc's tree), ref, by ("symbol" or "path")
+└── Flag ......... kind, text (the flag in a line), and what it is about
+
+Catalog ... variants, flows
+├── Variant ... id, target, label, repos, docs: a branch with changes (across the repo and its submodules), or a worktree with uncommitted changes
+└── Flow ...... path, title, variants (ids): every tree doc in the working tree, and the ones only a variant has
+```
+
+`status` is `added`, `deleted`, `modified` or `renamed` (`from` holds the old path), and for a doc also `unchanged`. `patch` reads `git diff` output; a hunk's lines are counted from its header, so a line that reads like a header is content.
+
+### Links
+
+A hunk links to the nodes whose code it changes; each node's references are on its line, its notes and its sections, outside their fenced blocks.
+
+| Rule | |
+| --- | --- |
+| By symbol | A node names `path#symbol`, and the hunk adds a line inside the symbol in the file after the change, or removes one inside it in the file before. Added lines are matched against the nodes after the change, removed lines against the nodes before it. |
+| By path | A hunk no symbol claims links to the nodes that name its whole file, or a line in it. |
+| A reference's file | Its path from the repo's top, else from the doc's folder, else the one file whose path ends with it. |
+| A symbol's lines | `symbolLines`, a heuristic across languages: the outermost line that defines it, on a keyword (`function`, `def`, `fn`, `func`, `class`, `const`, ...) or with its name at the start of a line, else a heading; its block runs while the lines below are indented deeper, closers at its own indent included. `Job.run` finds `run` inside `Job`. |
+
+### Flags
+
+| Kind | Flagged when | About |
+| --- | --- | --- |
+| `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown and a submodule's pointer need none; a file with no hunks counts whole. | `file`, `hunks` |
+| `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
+| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or naming a file it touched. | `doc`, `node`, `ref` |
+| `orphan` | A section after the change names no node. | `doc`, `heading` |
+| `overlap` | Another worktree changes a tree doc this change touches: on its branch since its base, or not committed yet. | `doc`, `worktree`, `branch` |
+
 ## Model
 
 ```text

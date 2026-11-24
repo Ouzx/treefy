@@ -1,5 +1,5 @@
 /** Where a code reference points: a file, or a line or a symbol in it. */
-export type Target = { path: string; line?: number; symbol?: string }
+export type Place = { path: string; line?: number; symbol?: string }
 
 /**
  * A piece of a line. Leaves hold their exact source text (code without its backticks);
@@ -7,8 +7,8 @@ export type Target = { path: string; line?: number; symbol?: string }
  */
 export type Span =
   | { kind: 'text' | 'quote' | 'marker' | 'ref' | 'arrow' | 'alt' | 'step' | 'leader'; text: string }
-  | ({ kind: 'code'; text: string } & Partial<Target>)
-  | ({ kind: 'coderef'; text: string } & Target)
+  | ({ kind: 'code'; text: string } & Partial<Place>)
+  | ({ kind: 'coderef'; text: string } & Place)
   /** `[[doc]]` or `[[doc#node label]]`: another tree doc, or a node in it. */
   | { kind: 'wikilink'; text: string; doc: string; node?: string }
   | { kind: 'label' | 'outcome' | 'aside' | 'xref'; spans: Span[] }
@@ -30,7 +30,7 @@ const WHOLE_REF = new RegExp(String.raw`^(?:[^\s:#]*${AT}|[^\s:#]*\/[^\s:#]*${EX
 /** Asides nest at most this deep; deeper parentheses are text. */
 const DEPTH = 32
 
-const target = (ref: string): Target => {
+const target = (ref: string): Place => {
   const [, path, line, symbol] = /^([^:#]+)(?::(\d+)|#(.+))?/.exec(ref)!
   return line ? { path: path!, line: +line } : symbol ? { path: path!, symbol } : { path: path! }
 }
