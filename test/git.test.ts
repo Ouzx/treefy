@@ -1,0 +1,58 @@
+import { describe, expect, test } from 'bun:test'
+import { patch, symbolLines } from '../src'
+import { commit, git, repo, t } from './fixture'
+
+describe('patch reads git diff output, file by file', () => {
+  test('renames, binaries, added, deleted and empty files, a missing newline, a path with a space or a quote', () => {
+    const dir = repo({ 'old name.ts': 'a\nb\nc\nd\ne\nf\n', 'gone.ts': 'x\n', 'logo.png': '\0PNG', 'keep.ts': 'one\ntwo' })
+    commit(dir, { 'old name.ts': null, 'new name.ts': 'a\nb\nc\nd\ne\nF\n', 'gone.ts': null, 'logo.png': '\0PNG2', 'keep.ts': 'one\ntwo\n', 'x"y.ts': 'q\n', 'empty.ts': '' })
+    const out = git(dir, '-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '-M', '--src-prefix=a/', '--dst-prefix=b/', 'HEAD~', 'HEAD')
+    const files = new Map(patch(out).map((f) => [f.path, f]))
+    expect([...files.keys()].sort()).toEqual(['empty.ts', 'gone.ts', 'keep.ts', 'logo.png', 'new name.ts', 'x"y.ts'])
+    expect(files.get('empty.ts')).toEqual({ path: 'empty.ts', status: 'added', hunks: [] })
+    expect(files.get('gone.ts')).toEqual({ path: 'gone.ts', status: 'deleted', hunks: [{ old: 1, oldLines: 1, new: 0, newLines: 0, context: '', lines: ['-x'] }] })
+    expect(files.get('keep.ts')).toEqual({
+      path: 'keep.ts', status: 'modified',
+      hunks: [{ old: 1, oldLines: 2, new: 1, newLines: 2, context: '', lines: [' one', '-two', '\\ No newline at end of file', '+two'] }],
+    })
+    expect(files.get('logo.png')).toEqual({ path: 'logo.png', status: 'modified', binary: true, hunks: [] })
+    expect(files.get('new name.ts')).toEqual({
+      path: 'new name.ts', from: 'old name.ts', status: 'renamed',
+      hunks: [{ old: 3, oldLines: 4, new: 3, newLines: 4, context: 'b', lines: [' c', ' d', ' e', '-f', '+F'] }],
+    })
+    expect(files.get('x"y.ts')).toEqual({ path: 'x"y.ts', status: 'added', hunks: [{ old: 0, oldLines: 0, new: 1, newLines: 1, context: '', lines: ['+q'] }] })
+  })
+
+  test("a hunk's lines are counted, so a line that reads like a header is content", () => {
+    const out = t('diff --git a/x.md b/x.md', '--- a/x.md', '+++ b/x.md', '@@ -1,2 +1,2 @@ ## Intro', '--- a/y', '+++ b/y', ' kept', '')
+    expect(patch(out)).toEqual([{ path: 'x.md', status: 'modified', hunks: [{ old: 1, oldLines: 2, new: 1, newLines: 2, context: '## Intro', lines: ['--- a/y', '+++ b/y', ' kept'] }] }])
+  })
+})
+
+describe('symbolLines: where a symbol is defined, to the end of its block', () => {
+  test('TypeScript: functions, consts, members and methods; a call is not a definition', () => {
+    const ts = t(
+      'import x from "y"', '', 'export async function review(', '  io: Io,', '): Promise<R> {', '  return 1', '}', '',
+      'export const LOOK = {', '  step: 1,', '  label: 2,', '}', 'class Job {', '  run(a) {', '    go(a)', '  }', '  stop = () => 0', '}',
+    )
+    expect(symbolLines(ts, 'review')).toEqual([3, 7])
+    expect(symbolLines(ts, 'LOOK')).toEqual([9, 12])
+    expect(symbolLines(ts, 'label')).toEqual([11, 11])
+    expect(symbolLines(ts, 'Job.run')).toEqual([14, 16])
+    expect(symbolLines(ts, 'stop')).toEqual([17, 17])
+    expect(symbolLines(ts, 'go')).toBeUndefined()
+  })
+
+  test('the outermost definition wins: a local of the same name in an earlier function does not hide it', () => {
+    expect(symbolLines(t('function trees() {', '  const text = 1', '}', 'function text() {', '  return 2', '}'), 'text')).toEqual([4, 6])
+  })
+
+  test('Python, Go, Rust and Markdown headings', () => {
+    const py = t('class Repo:', '    def diff(self, a):', '        return a', '', '    def log(self):', '        pass', 'LIMIT = 3')
+    expect(symbolLines(py, 'Repo.diff')).toEqual([2, 3])
+    expect(symbolLines(py, 'LIMIT')).toEqual([7, 7])
+    expect(symbolLines(t('func (r *Repo) Diff(a int) int {', '\treturn a', '}'), 'Diff')).toEqual([1, 3])
+    expect(symbolLines(t('pub(crate) fn diff() {', '    1', '}'), 'diff')).toEqual([1, 3])
+    expect(symbolLines(t('# Tool', '## Install', 'run it'), 'Install')).toEqual([2, 2])
+  })
+})
