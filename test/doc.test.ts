@@ -149,6 +149,37 @@ describe('attaching: a node opens the tree docs its own text links to, so the ap
     expect([...reach('index.md', links)]).toEqual(['index.md', 'docs/a.md', 'docs/b.md'])
   })
 
+  test('with no index.md at the top, the root is the top of the tree no other tree links into', () => {
+    /** A graph from `doc: kids | cross-links` lines: attaching links, then cross-links. */
+    const graph = (...lines: string[]) => {
+      const links = new Map<string, string[]>()
+      const attach = new Map<string, string[]>()
+      for (const line of lines) {
+        const [doc, rest] = line.split(':') as [string, string]
+        const [kids, cross] = rest.split('|').map((x) => x.split(' ').filter(Boolean)) as [string[], string[]]
+        attach.set(doc, kids)
+        links.set(doc, [...kids, ...(cross ?? [])])
+      }
+      return [links, attach] as const
+    }
+    // A submodule's root, a folder's index, a bigger tree: each only cross-linked from the overview's tree
+    expect(rootOf(...graph('docs/overview.md: docs/job.md |', 'docs/job.md: | lib/docs/index.md', 'lib/docs/index.md: lib/docs/a.md |', 'lib/docs/a.md: |'))).toBe('docs/overview.md')
+    expect(rootOf(...graph('docs/overview.md: docs/job.md | docs/api/index.md', 'docs/job.md: |', 'docs/api/index.md: |'))).toBe('docs/overview.md')
+    expect(rootOf(...graph('docs/overview.md: docs/job.md | docs/reference.md', 'docs/job.md: |', 'docs/reference.md: docs/r1.md docs/r2.md docs/r3.md |', 'docs/r1.md: |', 'docs/r2.md: |', 'docs/r3.md: |'))).toBe('docs/overview.md')
+    // A glossary named index.md, cross-linked from below the root and linking back to it
+    expect(rootOf(...graph('docs/overview.md: docs/job.md docs/auth.md |', 'docs/job.md: | docs/terms/index.md docs/overview.md', 'docs/auth.md: |', 'docs/terms/index.md: | docs/overview.md'))).toBe('docs/overview.md')
+    // An index.md beside the tree, linked by nothing
+    expect(rootOf(...graph('docs/overview.md: docs/job.md docs/auth.md |', 'docs/job.md: |', 'docs/auth.md: |', 'docs/adr/index.md: |'))).toBe('docs/overview.md')
+    // index.md at the top is the root however small its tree
+    expect(rootOf(...graph('docs/index.md: docs/a.md |', 'docs/a.md: |', 'docs/payments.md: docs/p1.md docs/p2.md |', 'docs/p1.md: |', 'docs/p2.md: |'))).toBe('docs/index.md')
+    // Two tops of one size: the one its docs link back to
+    expect(rootOf(...graph('docs/dev.md: docs/d.md |', 'docs/d.md: |', 'docs/user.md: docs/u.md |', 'docs/u.md: | docs/user.md'))).toBe('docs/user.md')
+    // A bigger tree beats a back-link to a smaller one that shares part of it
+    expect(rootOf(...graph('docs/overview.md: docs/job.md docs/auth.md |', 'docs/api.md: docs/job.md |', 'docs/job.md: | docs/api.md', 'docs/auth.md: |'))).toBe('docs/overview.md')
+    // A child that attaches the root back, written without ←, still leaves it the top
+    expect(rootOf(...graph('docs/index.md: docs/a.md |', 'docs/a.md: docs/index.md | docs/terms/index.md', 'docs/terms/index.md: |'))).toBe('docs/index.md')
+  })
+
   test('a doc that changed lights up every doc whose nodes lead to it, across links', () => {
     const attach = new Map([['index.md', ['docs/a.md', 'docs/c.md']], ['docs/a.md', ['docs/b.md']], ['docs/b.md', ['docs/a.md']], ['docs/c.md', []]])
     expect([...leads(attach, new Set(['docs/b.md']))].sort()).toEqual(['docs/a.md', 'docs/b.md', 'index.md'])

@@ -26,23 +26,33 @@ export function resolveLink(docs: readonly string[], link: string, base = ''): s
 }
 
 /**
- * The root tree doc: the top of the docs' tree, given each doc's links and the ones that attach. `keep` (the root before a change)
- * while no other doc attaches it; else, among the docs no other doc attaches (every doc when each is attached): an `index.md`, the
- * nearest the top first; then the one whose attaching links reach the most docs, so a doc beside the tree or a new one never
- * takes it; then one no other doc links to; then the shallowest, then by path.
+ * The root tree doc, the top the whole app is navigated from, given each doc's links and the ones that attach. A link to a doc
+ * from one it reaches itself is a link back (`← see [[docs/index]]`, or one written without the ←): it neither attaches nor enters.
+ * 1. `keep` (the root before a change) while no other doc attaches it;
+ * 2. else `index.md`, then `docs/index.md`, while no other doc attaches it;
+ * 3. else, among the docs no other doc attaches (every doc when each is attached): one no other tree links into first; then the one
+ *    whose attaching links reach the most docs; then the one most docs link back to; then one no other doc links to; then the
+ *    shallowest, then by path.
  */
 export function rootOf(links: ReadonlyMap<string, readonly string[]>, attach: ReadonlyMap<string, readonly string[]> = links, keep?: string): string | undefined {
-  const into = (g: ReadonlyMap<string, readonly string[]>) => new Set([...g].flatMap(([from, to]) => to.filter((x) => x !== from)))
-  const attached = into(attach)
-  if (keep && links.has(keep) && !attached.has(keep)) return keep
-  const linked = into(links)
-  const tops = [...links.keys()].filter((d) => !attached.has(d))
-  const rank = (d: string) => {
-    const depth = d.split('/').length
-    const index = /(^|\/)index\.md$/.test(d)
-    return [index ? 0 : 1, index ? depth : 0, -reach(d, attach).size, linked.has(d) ? 1 : 0, depth] as const
-  }
-  const ranked = (tops.length ? tops : [...links.keys()]).map((d) => [rank(d), d] as const)
+  const down = new Map<string, Set<string>>()
+  const below = (d: string) => down.get(d) ?? down.set(d, reach(d, attach)).get(d)!
+  const around = new Map<string, Set<string>>()
+  const near = (d: string) => around.get(d) ?? around.set(d, reach(d, links)).get(d)!
+  /** The docs that link to `d` from elsewhere, and the ones that link back to it, from docs it reaches itself. */
+  const into = (g: ReadonlyMap<string, readonly string[]>, d: string, own: Set<string>) =>
+    [...g].filter(([from, to]) => from !== d && to.includes(d)).map(([from]) => [from, own.has(from)] as const)
+  const attached = (d: string) => into(attach, d, below(d)).some(([, back]) => !back)
+  const top = (d?: string): d is string => d !== undefined && links.has(d) && !attached(d)
+  if (top(keep)) return keep
+  const named = ['index.md', 'docs/index.md'].find(top)
+  if (named) return named
+  const tops = [...links.keys()].filter(top)
+  const ranked = (tops.length ? tops : [...links.keys()]).map((d) => {
+    const linkers = into(links, d, near(d))
+    const entered = linkers.some(([, back]) => !back)
+    return [[entered ? 1 : 0, -below(d).size, -linkers.filter(([, back]) => back).length, linkers.length ? 1 : 0, d.split('/').length], d] as const
+  })
   ranked.sort(([a, x], [b, y]) => a.map((v, i) => v - b[i]!).find((v) => v !== 0) ?? (x < y ? -1 : 1))
   return ranked[0]?.[1]
 }
