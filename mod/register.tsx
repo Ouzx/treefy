@@ -12,7 +12,7 @@ async function copy($: EngineInterface, text: string, surface: RenderSurface) {
 }
 
 /** A reply's markdown in parts: the prose, and each closed ``` fence that holds a tree. */
-export function parts(md: string) {
+function parts(md: string) {
   const out: { text: string; tree?: true }[] = []
   let prose: string[] = []
   let fence: string[] | undefined

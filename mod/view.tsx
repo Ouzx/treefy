@@ -357,7 +357,7 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act, copy: 
 
   return (
     <Box flexDirection="column">
-      <Box flexDirection="row" gap={1}>
+      <Box flexDirection="row" flexWrap="wrap" gap={1}>
         <Text dimColor>Open to</Text>
         {DEPTHS.map(([label, depth]) => (
           <Button key={`${k}/open:${label}`} plain onPress={() => act((v) => ({ ...v, depth, flip: [] }))}>
