@@ -29,13 +29,13 @@ function files(base: string, url: string) {
   const first = new Map<string, string>() // where each file's first hunk starts: R<new line>, or L<old line> if it only removes
   let path = ''
   for (const line of changes('-p', '-U0').split('\n')) {
-    const file = /^(?:---|\+\+\+) [ab]\/(.*?)\t?$/.exec(line)
+    const file = /^(?:---|\+\+\+) ("?)[ab]\/(.*?)\1\t?$/.exec(line) // Git quotes a path that holds " or \\
     const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line)
-    if (file) path = file[1]!
+    if (file) path = file[1] ? JSON.parse(`"${file[2]}"`) : file[2]!
     else if (hunk && !first.has(path)) first.set(path, hunk[3] === '0' ? `L${hunk[1]}` : `R${hunk[2]}`)
   }
-  const list = changes('--numstat').split('\n').filter(Boolean).map((line) => {
-    const [add, del, path] = line.split('\t') as [string, string, string] // binary files count as - -
+  const list = changes('--numstat', '-z').split('\0').filter(Boolean).map((entry) => {
+    const [, add, del, path] = /^(\S+)\t(\S+)\t(.*)$/s.exec(entry) as unknown as [string, string, string, string] // binary files count as - -
     return { add, del, path }
   })
   const sum = (key: 'add' | 'del') => list.reduce((n, f) => n + (Number(f[key]) || 0), 0)
@@ -46,13 +46,13 @@ function files(base: string, url: string) {
     for (const { add, del, path } of group)
       rows.push({ text: `${dir === '.' ? '' : '    '}├── ${basename(path)} ... ${add === '-' ? 'binary' : `+${add} −${del}`}`, path })
   }
-  const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const lines = tidy(parse(rows.map((r) => r.text).join('\n'))).trimEnd().split('\n').map((line, i) => {
     const path = rows[i]!.path
     if (!path) return html(line)
     const name = html(basename(path))
     const anchor = `diff-${createHash('sha256').update(path).digest('hex')}${first.get(path) ?? ''}`
-    return html(line).replace(`── ${name}`, `── <a href="${url}#${anchor}">${name}</a>`)
+    return html(line).replace(`── ${name}`, () => `── <a href="${html(url)}#${anchor}">${name}</a>`)
   })
   return `<pre>\n${lines.join('\n')}\n</pre>\n`
 }

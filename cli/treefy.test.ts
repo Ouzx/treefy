@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { afterAll, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -26,7 +26,13 @@ const write = (dir: string, files: Record<string, string | null>) => {
   return dir
 }
 
-const scratch = (files: Record<string, string>) => write(mkdtempSync(join(tmpdir(), 'treefy-')), files)
+const made: string[] = []
+afterAll(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }) })
+const scratch = (files: Record<string, string>) => {
+  const dir = mkdtempSync(join(tmpdir(), 'treefy-'))
+  made.push(dir)
+  return write(dir, files)
+}
 
 /** A Git repo: main commits `base`, and the checked-out feature branch commits `head` on top. */
 const repo = (base: Record<string, string>, head: Record<string, string | null>) => {
@@ -121,4 +127,12 @@ test('given a PR body, treefy files writes the tree under its "## Changed files"
   ))
   writeFileSync(body, 'Summary.\n')
   expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files', body], dir)).toContain(`${body} has no "## Changed files" heading`)
+})
+
+test('treefy files links a file whose name holds $& or a quote, and escapes the link', () => {
+  const dir = repo({ 'x$&y".ts': 'a\n' }, { 'x$&y".ts': 'b\n' })
+  const anchor = `diff-${createHash('sha256').update('x$&y".ts').digest('hex')}R1`
+  expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files?w="1"&x'], dir)).toContain(
+    `└── <a href="https://github.com/o/r/pull/1/files?w=&quot;1&quot;&amp;x#${anchor}">x$&amp;y&quot;.ts</a> ... +1 −1`,
+  )
 })
