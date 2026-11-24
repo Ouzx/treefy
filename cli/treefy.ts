@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, posix, relative, resolve } from 'node:path'
+import { basename, dirname, relative, resolve } from 'node:path'
 import { blocks, catalog, diff, docDiff, isTree, label, nodes, parse, review, targetOf, textOf, tidy, treeDoc, type Hunk, type Review, type Span } from '../src'
 import { spans } from '../src/spans'
 import { io } from './io'
@@ -86,10 +86,12 @@ async function docs(paths: string[]) {
   const z = (out: string) => out.split('\0').filter(Boolean)
   const files = new Set(z(await io.git(['-C', top, 'ls-files', '-z', '-co', '--exclude-standard'])))
   const wanted = new Set(paths.map((p) => relative(top, resolve(p))))
-  // A reference's file: its path from the repo's top, else from the doc's folder, else the one file whose path ends with it
+  // A reference's file, as the review reads it: its path from the repo's top, else from the doc's folder, else the one file whose path ends with it
+  const normal = (p: string) => p.split('/').reduce<string[]>((out, part) => (part === '..' ? out.slice(0, -1) : part === '.' || !part ? out : [...out, part]), []).join('/')
   const fileOf = (doc: string, ref: string) => {
-    const ends = [...files].filter((f) => f.endsWith(`/${posix.normalize(ref)}`))
-    return [posix.normalize(ref), posix.join(posix.dirname(doc), ref)].find((p) => files.has(p)) ?? (ends.length === 1 ? ends[0] : undefined)
+    const near = [normal(ref), normal(`${doc.slice(0, doc.lastIndexOf('/') + 1)}${ref}`)].find((p) => files.has(p))
+    const ends = near ? [] : [...files].filter((f) => f.endsWith(`/${normal(ref)}`))
+    return near ?? (ends.length === 1 ? ends[0] : undefined)
   }
   const refs = (list: Span[]): { text: string; path: string }[] =>
     list.flatMap((s) => ('spans' in s ? refs(s.spans) : (s.kind === 'code' || s.kind === 'coderef') && s.path ? [{ text: s.text, path: s.path }] : []))
