@@ -1,4 +1,4 @@
-import type { ClientElements, RenderElement } from 'claude-code'
+import type { ClientElements, ClientKeyEvent, RenderElement } from 'claude-code'
 import { count, parse, textOf, type Node, type Span } from '../src'
 import type { View } from './state'
 
@@ -22,6 +22,7 @@ const item = (node: Node, id: string, depth: number): Item => ({
   depth,
   kids: node.children.map((c, i) => item(c, `${id}.${i}`, depth + 1)),
 })
+const items = (src: string) => parse(src).roots.map((r, i) => item(r, `${i}`, 0))
 
 /** The ids of the lines above one, root first. */
 const above = (id: string) => {
@@ -64,10 +65,38 @@ function layout(roots: Item[], open: (it: Item) => boolean): Line[] {
   return out
 }
 
+/** What a key does to the view, where a Client passes keys: ↑ ↓ Home End move, ← → fold, Enter opens or closes. */
+export function keys(src: string, s: View, key: ClientKeyEvent): View {
+  const list = layout(items(src), (it) => isOpen(s, it.id)).flatMap((l) => (l.note || l.gap ? [] : [l.it]))
+  const cur = list.findIndex((it) => it.id === s.sel)
+  const it = list[cur]
+  const go = (i: number) => ({ ...s, sel: list[Math.max(0, Math.min(list.length - 1, i))]?.id })
+  switch (key.key) {
+    case 'down':
+      return go(cur + 1)
+    case 'up':
+      return go(cur - 1)
+    case 'home':
+      return go(0)
+    case 'end':
+      return go(list.length - 1)
+    case 'right':
+      return !it ? go(0) : !it.kids.length ? s : isOpen(s, it.id) ? go(cur + 1) : flip(s, it.id)
+    case 'left': {
+      if (it?.kids.length && isOpen(s, it.id)) return flip(s, it.id)
+      const up = it && list.find((x) => x.id === above(it.id).at(-1))
+      return up ? { ...s, sel: up.id } : s
+    }
+    case 'return':
+      return it?.kids.length ? flip(s, it.id) : s
+  }
+  return s
+}
+
 /** A tree block as an interactive view; `k` keys its elements apart from other blocks'. */
 export function view(els: Els, src: string, s: View, act: Act, k: string): RenderElement {
   const { Box, Text, Button } = els
-  const roots = parse(src).roots.map((r, i) => item(r, `${i}`, 0))
+  const roots = items(src)
   const byId = new Map<string, Item>()
   const index = (it: Item): void => {
     byId.set(it.id, it)

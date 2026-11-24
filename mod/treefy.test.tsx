@@ -162,6 +162,37 @@ test('the path from the root to the selected line sits above the tree; click a p
   }
 })
 
+test('keys where a Client takes them: ↑ ↓ Home End move, ← → fold, Enter opens or closes', async ($) => {
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
+    const key = (name: string) => ui.key({ key: name, in: 't0' })
+    const sel = async () => (await path(ui, surface)).at(-1)?.[0]
+    await key('down')
+    expect(await sel()).toBe('0')
+    await key('down')
+    await key('right')
+    expect(await sel()).toBe('0.0.0')
+    await key('up')
+    await key('left')
+    expect(await sel()).toBe('0.0')
+    expect(await rows(ui, surface)).not.toContain('0.0.0')
+    await key('left')
+    expect(await sel()).toBe('0')
+    await key('down')
+    await key('right')
+    expect(await rows(ui, surface)).toContain('0.0.0')
+    await key('end')
+    expect(await sel()).toBe('0.4')
+    await key('home')
+    expect(await sel()).toBe('0')
+    await key('return')
+    expect(await rows(ui, surface)).toEqual(['0'])
+    await key('return')
+    expect(await rows(ui, surface)).toContain('0.0')
+    await ui.unmount()
+  }
+})
+
 test('click a line to open or close it; a closed line shows how many lines it holds', async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface })
