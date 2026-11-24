@@ -363,6 +363,16 @@ test('the text view shows the source as written, in the same colors and unfolded
   }
 })
 
+test("the terminal's main screen takes no clicks, so a tree there shows as its text view: the source in the same colors, unfolded", async ($) => {
+  const viewport = { columns: 120, rows: 40, isFullscreen: false }
+  const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface: 'terminal', viewport })
+  expect(await ui.find({ type: 'Client' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: 'real copy' }))?.text).toBe('│   ├── real copy ...... VERIFIED')
+  expect((await ui.find({ type: 'Text', text: /^mark files copied$/ }))?.props).toMatchObject({ color: 'claude' })
+  await ui.unmount()
+})
+
 test('Copy puts the tree on the clipboard as plain text: as written, or tidied', async ($, on) => {
   const copied: string[] = []
   on('ui.copy', (_, e) => {

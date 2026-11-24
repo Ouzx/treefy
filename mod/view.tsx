@@ -242,12 +242,38 @@ export function keys(src: string, s: View, key: ClientKeyEvent): View {
   return s
 }
 
+const isDiff = (src: string) => /^\s*```\s*diff(?!\S)/.test(src)
+
+/**
+ * A block's source line by line, diff marks and all, in the tree's colors and unfolded:
+ * the text view, and the whole view where nothing can be clicked.
+ */
+export function source({ Box, Text }: Pick<Els, 'Box' | 'Text'>, src: string): RenderElement {
+  return (
+    <Box flexDirection="column">
+      {lines(src).flatMap((l) =>
+        l.kind === 'fence'
+          ? []
+          : [
+              <Text mono {...(l.diff && CHANGE[l.diff])}>
+                {/* A blank line keeps its row. */}
+                <Text dimColor>{(l.diff ?? (isDiff(src) ? ' ' : '')) + l.rails || (l.spans.length ? '' : ' ')}</Text>
+                {runs(written(l.spans)).map((r) => (
+                  <Text {...r.look} {...(l.diff && CHANGE[l.diff])}>
+                    {r.text}
+                  </Text>
+                ))}
+              </Text>,
+            ],
+      )}
+    </Box>
+  )
+}
+
 /** A tree block as an interactive view; `copy` puts text on the clipboard of the surface it draws on. */
 export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act, copy: (text: string) => unknown): RenderElement {
   const { Box, Text, Button, Link, Input } = els
   const m = model(src, s)
-  // Tidy takes plain trees: a diff fence's tree stays as written.
-  const isDiff = /^\s*```\s*diff(?!\S)/.test(src)
   const plain = s.tidy ? tidy(m.tree) : `${src.split('\n').slice(1, -1).join('\n')}\n`
   const byId = new Map(m.all.map((it) => [it.id, it]))
   const hits = new Set(m.hits.map((it) => it.id))
@@ -307,7 +333,8 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act, copy: 
     <Button key={`${k}/text`} plain onPress={() => act((v) => ({ ...v, text: !v.text, tidy: false }))}>
       {s.text ? 'Tree' : 'Text'}
     </Button>,
-    !isDiff && (
+    // Tidy takes plain trees: a diff fence's tree stays as written.
+    !isDiff(src) && (
       <Button key={`${k}/tidy`} plain onPress={() => act((v) => ({ ...v, text: true, tidy: !v.tidy }))}>
         <Text weight={s.tidy ? 'bold' : undefined}>Tidy</Text>
       </Button>
@@ -318,27 +345,12 @@ export function view(els: Els, { src, k, cwd }: Block, s: View, act: Act, copy: 
   ]
 
   if (s.text) {
-    // The source line by line, diff marks and all, in the tree's colors.
     return (
       <Box flexDirection="column">
         <Box flexDirection="row" gap={1}>
           {tools}
         </Box>
-        {lines(s.tidy ? plain : src).flatMap((l) =>
-          l.kind === 'fence'
-            ? []
-            : [
-                <Text mono {...(l.diff && CHANGE[l.diff])}>
-                  {/* A blank line keeps its row. */}
-                  <Text dimColor>{(l.diff ?? (isDiff ? ' ' : '')) + l.rails || (l.spans.length ? '' : ' ')}</Text>
-                  {runs(written(l.spans)).map((r) => (
-                    <Text {...r.look} {...(l.diff && CHANGE[l.diff])}>
-                      {r.text}
-                    </Text>
-                  ))}
-                </Text>,
-              ],
-        )}
+        {source(els, s.tidy ? plain : src)}
       </Box>
     )
   }

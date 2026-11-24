@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement, RenderSurface } from 'claude-code'
 import { isTree } from '../src'
-import { START, view } from './view'
+import { source, START, view } from './view'
 
 const VIEWS = { plugin: 'treefy', key: 'views' } as const
 
@@ -85,7 +85,10 @@ export const register: Register = (on) => {
       }
       n++
       const block = { src: p.text, k, ...(e.surface === 'terminal' && cwd !== undefined && { cwd }) }
-      if (e.surface === 'terminal' || e.surface === 'desktop') {
+      if (e.surface === 'terminal' && e.viewport?.isFullscreen === false) {
+        // The main screen reports no clicks, so nothing there could open a folded line: the text view, unfolded.
+        out.push(source($.ui.resolve(e), p.text))
+      } else if (e.surface === 'terminal' || e.surface === 'desktop') {
         const { Client } = $.ui.resolve(e)
         out.push(<Client key={k} module="./client.tsx" props={block} />)
       } else {
