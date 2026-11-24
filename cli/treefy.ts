@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import { diff, isTree, parse, tidy } from '../src'
 
@@ -57,9 +57,20 @@ function files(base: string, url: string) {
   return `<pre>\n${lines.join('\n')}\n</pre>\n`
 }
 
+/** Puts the tree under a PR body's `## Changed files` heading, so the lines that close the body stay last. */
+function into(body: string, tree: string) {
+  const text = readFileSync(body, 'utf8')
+  const out = text.replace(/^## Changed files$/m, (heading) => `${heading}\n\n${tree.trimEnd()}`)
+  if (out === text) throw new Error(`${body} has no "## Changed files" heading`)
+  writeFileSync(body, out)
+}
+
 if (command === 'diff' && args.length === 2) process.stdout.write(compare(trees(args[0]!), trees(args[1]!)))
-else if (command === 'files' && args.length === 2) process.stdout.write(files(args[0]!, args[1]!))
-else {
-  console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url>')
+else if (command === 'files' && (args.length === 2 || args.length === 3)) {
+  const tree = files(args[0]!, args[1]!)
+  if (args[2]) into(args[2], tree)
+  else process.stdout.write(tree)
+} else {
+  console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]')
   process.exit(2)
 }

@@ -110,3 +110,15 @@ test('treefy files lists the changed files as a tree with lines added and remove
     '',
   ))
 })
+
+test('given a PR body, treefy files writes the tree under its "## Changed files" heading, above the closing lines', () => {
+  const dir = repo({ 'job.ts': 'a\n' }, { 'job.ts': 'b\n' })
+  const body = `${scratch({ 'body.md': t('Summary.', '', '## Changed files', '', 'Closes #12', '') })}/body.md`
+  expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files', body], dir)).toBe('')
+  const link = `<a href="https://github.com/o/r/pull/1/files#diff-${createHash('sha256').update('job.ts').digest('hex')}R1">`
+  expect(readFileSync(body, 'utf8')).toBe(t(
+    'Summary.', '', '## Changed files', '', '<pre>', 'Changed files ... +1 −1', `└── ${link}job.ts</a> ... +1 −1`, '</pre>', '', 'Closes #12', '',
+  ))
+  writeFileSync(body, 'Summary.\n')
+  expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files', body], dir)).toContain(`${body} has no "## Changed files" heading`)
+})
