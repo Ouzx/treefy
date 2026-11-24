@@ -11,13 +11,18 @@ export type Span =
   | ({ kind: 'coderef'; text: string } & Target)
   | { kind: 'label' | 'outcome' | 'aside' | 'xref'; spans: Span[] }
 
-const REF = String.raw`[\w./~-]*\.[A-Za-z]\w*(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`
+const AT = String.raw`\.[A-Za-z]\w*(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`
+// Whitespace runs are matched from their start only, so a long run costs one pass.
+// A bare reference can't start inside a path it can't read whole (after `)`, `]`, `@`, `+`).
 const MARK = new RegExp(
-  String.raw`(?<code>\`[^\`]+\`)|(?<quote>"[^"]+")|(?<arrow>\s*[→←]\s*)|(?<leader>\s+\.{3,}\s+)|(?<alt>\s│\s)` +
-    String.raw`|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:-])${REF})|(?<ref>#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
+  String.raw`(?<code>\`[^\`]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
+    String.raw`|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]-])[\w./~-]*${AT})|(?<ref>#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
   'g',
 )
-const WHOLE_REF = new RegExp(`^${REF}$`)
+/** In backticks the whole span is the reference, so its path may hold any character. */
+const WHOLE_REF = new RegExp(String.raw`^[^\s:#]*${AT}$`)
+/** Asides nest at most this deep; deeper parentheses are text. */
+const DEPTH = 32
 
 const target = (ref: string): Target => {
   const [, path, line, symbol] = /^([^:#]+)(?::(\d+)|#(.+))/.exec(ref)!
@@ -38,32 +43,34 @@ const merge = (list: Span[]) => join(list.map((s) => (s.kind === 'leader' ? { ki
 
 /** The marks of a stretch of text, with asides grouped. */
 function tokens(text: string): Span[] {
-  const frames = [{ free: false, list: [] as Span[] }]
-  const push = (...s: Span[]) => frames.at(-1)!.list.push(...s)
+  const out: Span[] = []
+  const opens: { aside: boolean; at: number }[] = [] // every open parenthesis, aside or not
+  let asides = 0
   let at = 0
   for (const m of text.matchAll(MARK)) {
-    if (m.index > at) push({ kind: 'text', text: text.slice(at, m.index) })
+    if (m.index > at) out.push({ kind: 'text', text: text.slice(at, m.index) })
     at = m.index + m[0].length
     const [kind, value] = Object.entries(m.groups!).find(([, v]) => v !== undefined) as [string, string]
     if (value === '(') {
-      frames.push({ free: !/[\p{L}\p{N}_\]]/u.test(text[m.index - 1] ?? ''), list: [{ kind: 'text', text: '(' }] })
-    } else if (value === ')' && frames.length > 1) {
-      const { free, list } = frames.pop()!
-      list.push({ kind: 'text', text: ')' })
-      if (free) push({ kind: 'aside', spans: merge(list) })
-      else push(...list)
+      const aside = asides < DEPTH && !/[\p{L}\p{N}_\]]/u.test(text[m.index - 1] ?? '')
+      if (aside) asides++
+      opens.push({ aside, at: out.length })
+      out.push({ kind: 'text', text: '(' })
+    } else if (value === ')') {
+      out.push({ kind: 'text', text: ')' })
+      const open = opens.pop()
+      if (open?.aside) {
+        asides--
+        out.push({ kind: 'aside', spans: merge(out.splice(open.at)) })
+      }
     } else if (kind === 'code') {
       const code = value.slice(1, -1)
-      push({ kind: 'code', text: code, ...(WHOLE_REF.test(code) ? target(code) : {}) })
-    } else if (kind === 'coderef') push({ kind: 'coderef', text: value, ...target(value) })
-    else push({ kind: kind === 'paren' ? 'text' : kind, text: value } as Span)
+      out.push({ kind: 'code', text: code, ...(WHOLE_REF.test(code) ? target(code) : {}) })
+    } else if (kind === 'coderef') out.push({ kind: 'coderef', text: value, ...target(value) })
+    else out.push({ kind, text: value } as Span)
   }
-  if (at < text.length) push({ kind: 'text', text: text.slice(at) })
-  while (frames.length > 1) {
-    const { list } = frames.pop()!
-    push(...list)
-  }
-  return frames[0]!.list
+  if (at < text.length) out.push({ kind: 'text', text: text.slice(at) })
+  return out
 }
 
 /**
@@ -87,7 +94,8 @@ export function spans(text: string, node = false): Span[] {
   let seg: Span[] = []
   let outcome = false
   const flush = () => {
-    if (seg.length) body.push(...(outcome ? [{ kind: 'outcome', spans: merge(seg) } as Span] : merge(seg)))
+    if (outcome && seg.length) body.push({ kind: 'outcome', spans: merge(seg) })
+    else for (const s of merge(seg)) body.push(s)
     seg = []
   }
   for (const s of list) {

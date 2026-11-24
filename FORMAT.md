@@ -17,12 +17,12 @@ Upload job outcome
 
 | Line | Meaning |
 | --- | --- |
-| `├──` or `└──` after only `│` and spaces | A node. Its parent is the nearest open node whose branch sits further left. Its text starts after the branch and one optional space. |
+| `├──` or `└──` after only `│` and spaces | A node. Its parent is the nearest open node whose branch sits further left. Its text starts at the first character after the branch and its spaces. |
 | No branch, indented | A note: a continuation of the deepest open node whose text starts at or left of the note's first character. A note left of every node's text belongs to the root. |
 | Blank, or only `│` | A gap before the next node. A gap followed by a note, a new tree or the end is dropped. |
 | Starts at the left edge | A new tree; the line is its root. Branches before any root line hang on a bare root with no text. |
-| `Legend:` at the left edge, then a marker | Names the markers: `Legend: ① shipped · ② in review`. Entries split at each marker; trailing `·` `;` `,` `\|` are separators. `Legend:` followed by anything else is an ordinary root. |
-| Tabs, no-break spaces, fence lines | Tabs read as 4 spaces and no-break spaces as spaces; ```` ``` ```` lines are skipped; trailing spaces don't count. |
+| `Legend:` at the left edge, then a marker | Names the markers: `Legend: ① shipped · ② in review`. Each marker outside parentheses starts an entry; trailing `·` `;` `,` `\|` are separators; a marker named twice keeps both names. `Legend:` followed by anything else is an ordinary root. |
+| Tabs, no-break spaces, fence lines | Tabs read as 4 spaces and no-break spaces as spaces; ```` ``` ```` lines, after at most 3 spaces as in CommonMark, are skipped; trailing spaces don't count. |
 | `+`, `-` or a space before each line, inside a `diff` fence | An added, removed or unchanged line; the rest parses as usual, within its own version (see Diff trees). |
 
 A block holds a tree when one of its lines has a branch after only `│` and spaces, past any diff mark (`isTree`). Fences keep whatever tag they have: `text`, `diff` or another.
@@ -34,7 +34,7 @@ Marks change how text looks, never the words. Nothing marks inside code or quote
 | Mark | Written as | Span |
 | --- | --- | --- |
 | Code | a word in backticks | `code`, its text without the backticks |
-| Code reference | `src/job.ts:120`, `job.ts#retry`, bare or in backticks | `coderef` when bare, `code` in backticks; both carry `path` and `line` or `symbol`. The path ends in an extension that starts with a letter; `:120-130` keeps line 120. |
+| Code reference | `src/job.ts:120`, `job.ts#retry`, bare or in backticks | `coderef` when bare, `code` in backticks; both carry `path` and `line` or `symbol`. The path ends in an extension that starts with a letter; `:120-130` keeps line 120. A bare path that holds `(`, `)`, `[`, `]`, `@` or `+` stays text, so a link never points at part of a path; in backticks any path links. |
 | Outcome | `condition → outcome → next` | an `arrow`, then an `outcome` group per part; the condition stays plain |
 | Cross-link | `text ← see the retry branch` | an `xref` group from the first `←` to the end |
 | Leader | `fast_path ...... real copy` | a `label` group, then the `leader` dots. Node lines only: the first 3+ dots with spaces around them and text before them |

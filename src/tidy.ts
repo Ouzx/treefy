@@ -27,7 +27,7 @@ export function rows(tree: Tree): Row[] {
     for (const note of n.notes) out.push({ key: `n${depth} ${textOf(note.spans)}`, text: `${rail}     ${textOf(note.spans)}` })
   }
   const walk = (kids: Node[], prefix: string, depth: number) => {
-    const pad = Math.max(0, ...kids.map(reach))
+    const pad = kids.reduce((most, n) => Math.max(most, reach(n)), 0)
     kids.forEach((n, i) => {
       const last = i === kids.length - 1
       if (n.gap) out.push({ key: `G${depth}`, text: `${prefix}│` })

@@ -32,7 +32,7 @@ export function lines(src: string): Line[] {
   const out: Line[] = []
   let fence: string | undefined
   for (const raw of src.split(/\r\n?|\n/)) {
-    const fenceLine = /^\s*```\s*(\S*)/.exec(raw)
+    const fenceLine = /^ {0,3}```\s*(\S*)/.exec(raw)
     if (fenceLine) {
       fence = fence === undefined ? fenceLine[1] : undefined
       out.push({ kind: 'fence', rails: '', spans: [{ kind: 'text', text: raw }] })
@@ -48,12 +48,16 @@ export function lines(src: string): Line[] {
     if (!rest) out.push({ kind: 'gap', ...diff, rails: line, spans: [] })
     else if (branch) out.push({ kind: 'node', ...diff, rails: line.slice(0, line.length - text.length), spans: spans(text, true) })
     else if (lead) out.push({ kind: 'note', ...diff, rails: lead, spans: spans(text) })
-    else out.push({ kind: LEGEND.test(text) ? 'legend' : 'root', ...diff, rails: '', spans: spans(text, true) })
+    else if (LEGEND.test(text)) out.push({ kind: 'legend', ...diff, rails: '', spans: spans(text) })
+    else out.push({ kind: 'root', ...diff, rails: '', spans: spans(text, true) })
   }
   return out
 }
 
 const node = (list: Span[], diff?: Diff): Node => ({ spans: list, notes: [], children: [], ...(diff && { diff }) })
+
+/** The spans of a line, with outcome, cross-link and label groups opened up; asides stay whole. */
+const outside = (list: Span[]): Span[] => list.flatMap((s) => ('spans' in s && s.kind !== 'aside' ? outside(s.spans) : [s]))
 
 export function parse(src: string): Tree {
   const tree: Tree = { legend: {}, roots: [] }
@@ -70,10 +74,18 @@ export function parse(src: string): Tree {
     if (kind === 'fence') continue
     if (kind === 'gap') { if (rails || tree.roots.length) gaps[view] = diff ? { diff } : {}; continue }
     if (kind === 'legend') {
-      for (const part of textOf(list).replace(LEGEND, '').split(/(?=[①-⑳])/)) {
-        const entry = part.replace(/[\s·;,|]+$/, '')
-        tree.legend[entry[0]!] = entry.slice(1).trim()
+      // Each marker outside an aside starts an entry; a marker named twice keeps both names.
+      const entries: [string, string][] = []
+      for (const s of outside(list)) {
+        if (s.kind === 'marker') entries.push([s.text, ''])
+        else if (entries.length) entries.at(-1)![1] += textOf([s])
       }
+      const named: Record<string, string> = {}
+      for (const [m, raw] of entries) {
+        const name = raw.replace(/[\s·;,|]+$/, '').trim()
+        named[m] = m in named ? `${named[m]} · ${name}` : name
+      }
+      Object.assign(tree.legend, named)
       continue
     }
     if (kind === 'root') {
@@ -81,8 +93,11 @@ export function parse(src: string): Tree {
       for (const v of views) delete gaps[v]
       continue
     }
-    const bare = views.filter((v) => !open[v].length)
-    if (bare.length) start(node([]), bare)
+    if (views.some((v) => !open[v].length)) {
+      // A bare root for every version that has no root yet; it is marked if only one version has it.
+      const bare = (['+', '-'] as View[]).filter((v) => !open[v].length)
+      start(node([], bare.length === 1 ? bare[0] : undefined), bare)
+    }
     const gap = views.map((v) => gaps[v]).find(Boolean)
     for (const v of views) delete gaps[v]
     if (kind === 'node') {
@@ -91,7 +106,7 @@ export function parse(src: string): Tree {
       const n = node(list, diff)
       if (gap) n.gap = gap
       open[view].at(-1)!.node.children.push(n)
-      for (const v of views) open[v].push({ col, text: Math.min(rails.length, col + 4), node: n })
+      for (const v of views) open[v].push({ col, text: rails.length, node: n })
     } else {
       open[view].findLast((o) => o.text <= rails.length)!.node.notes.push({ spans: list, ...(diff && { diff }) })
     }

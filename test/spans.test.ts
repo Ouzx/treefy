@@ -108,3 +108,12 @@ test('roots and nodes get steps and leaders; notes do not', () => {
   expect(root.children[0]!.spans.map((s) => s.kind)).toEqual(['step', 'text', 'label', 'leader', 'text'])
   expect(root.children[0]!.notes[0]!.spans).toEqual([text('3. e ... f')])
 })
+
+test('a code reference never links to a different file than the one written', () => {
+  const kinds = (s: string) => spans(s).flatMap(function all(x): string[] { return 'spans' in x ? x.spans.flatMap(all) : [x.kind] })
+  expect(kinds('app/[slug]/page.tsx:12')).not.toContain('coderef')
+  expect(kinds('app/(auth)/login/page.tsx:5')).not.toContain('coderef')
+  expect(kinds('pkg@2/x.ts:1 and a+b/c.ts:2')).not.toContain('coderef')
+  expect(spans('`app/[slug]/page.tsx:12`')).toEqual([{ kind: 'code', text: 'app/[slug]/page.tsx:12', path: 'app/[slug]/page.tsx', line: 12 }])
+  expect(spans('(src/job.ts:12)')).toEqual([{ kind: 'aside', spans: [text('('), { kind: 'coderef', text: 'src/job.ts:12', path: 'src/job.ts', line: 12 }, text(')')] }])
+})

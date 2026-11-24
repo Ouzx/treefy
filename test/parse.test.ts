@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { lines, parse, textOf } from '../src'
+import { lines, parse, textOf, tidy } from '../src'
 import { shapes, t } from './shape'
 
 test('lines: each source line with its kind, mark, rails and spans, for text views', () => {
@@ -116,4 +116,31 @@ describe('Legend: at the left edge names the markers', () => {
 test('tabs read as 4 spaces; fence lines, CRLF, no-break spaces and trailing spaces are ignored', () => {
   const tree = parse('```text\r\nRoot  \r\n├── a\r\n\t└── a1\r\n│     └── a11\r\n```\r\n')
   expect(shapes(tree)).toEqual([{ text: 'Root', children: [{ text: 'a', children: [{ text: 'a1', children: [{ text: 'a11' }] }] }] }])
+})
+
+describe('review fixes', () => {
+  test("a note left of a node's text, even with extra spaces after the branch, joins the parent", () => {
+    expect(shapes(parse(t('Root', '├──    b', '│    note')))).toEqual([{ text: 'Root', notes: ['note'], children: [{ text: 'b' }] }])
+  })
+
+  test('legend names keep every word: markers inside a name, arrows, and a marker named twice', () => {
+    expect(parse('Legend: ① shipped (see ②) · ② in review').legend).toEqual({ '①': 'shipped (see ②)', '②': 'in review' })
+    expect(parse('Legend: ① fast → slow · ② x').legend).toEqual({ '①': 'fast → slow', '②': 'x' })
+    expect(parse('Legend: ① shipped · ① in review').legend).toEqual({ '①': 'shipped · in review' })
+  })
+
+  test('a fence is ``` after at most 3 spaces, as in CommonMark', () => {
+    expect(shapes(parse(t('Root', '└── run it', '      ```sh``` is inline code')))).toEqual([
+      { text: 'Root', children: [{ text: 'run it', notes: ['```sh``` is inline code'] }] },
+    ])
+  })
+
+  test('huge or deeply nested input neither throws nor hangs', () => {
+    const started = performance.now()
+    expect(() => tidy(parse(`└── ${'('.repeat(30000)}${')'.repeat(30000)}`))).not.toThrow()
+    expect(() => parse(`└── ${'('.repeat(100000)}`)).not.toThrow()
+    expect(() => parse(`└── a${' '.repeat(30000)}b ...`)).not.toThrow()
+    expect(() => tidy(parse('├── x\n'.repeat(130000)))).not.toThrow()
+    expect(performance.now() - started).toBeLessThan(3000)
+  })
 })

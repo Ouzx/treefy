@@ -93,3 +93,17 @@ describe('Diff turns two versions of a tree into one diff tree', () => {
     expect(diff(tree, tree)).toBe(`\`\`\`diff\n${tidy(tree).replace(/^/gm, ' ').replace(/^ $/gm, '').trimEnd()}\n\`\`\`\n`)
   })
 })
+
+describe('review fixes', () => {
+  test('a tree with no root line stays one tree when its first line changes', () => {
+    expect(shapes(parse(diff(parse(t('├── x', '└── a')), parse('└── a'))))).toEqual([{ text: '', children: [{ text: 'x', diff: '-' }, { text: 'a' }] }])
+    expect(shapes(parse(t('```diff', '+├── new', ' ├── a', ' └── b', '```')))).toEqual([
+      { text: '', children: [{ text: 'new', diff: '+' }, { text: 'a' }, { text: 'b' }] },
+    ])
+  })
+
+  test('a root line added above a tree with none leaves exactly the tree after', () => {
+    const tree = parse(t('```diff', '+Root', ' ├── a', ' └── b', '```'))
+    expect(shapes(after(tree))).toEqual([{ text: 'Root', children: [{ text: 'a' }, { text: 'b' }] }])
+  })
+})
