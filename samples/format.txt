@@ -1,0 +1,8 @@
+Legend: ① first fix · ② second fix
+Upload job outcome
+├── 1. success → mark files copied
+│   ├── real copy ...... VERIFIED
+│   └── spare / empty ...... log line only
+└── 2. failed → alert
+    └── ② nothing sent → slots handed back ← see the nightly retry
+          (spare → placeholder; real → requeued)

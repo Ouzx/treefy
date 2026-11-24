@@ -1,0 +1,32 @@
+Legend: ① a marker the legend names · ② another one
+Tree format: plain text that turns into an interactive tree
+├── 1. Structure
+│   ├── `├──` or `└──` opens a node; `│` carries the rail down
+│   ├── a line with no branch continues the node above it
+│   │     (indent it under that node's text)
+│   ├── a line with only `│` leaves a gap between groups
+│   │
+│   └── a line at the left edge starts a new tree
+├── 2. Inline marks
+│   ├── `code` → code chip
+│   ├── condition → outcome → next outcome
+│   ├── short_label ... a description lined up with its siblings
+│   ├── a_much_longer_label ... Tidy lines the dots up
+│   ├── (an aside) → muted
+│   ├── "quoted text" → string
+│   ├── landed: read it │ not landed: send again → two alternatives
+│   ├── a node that points elsewhere ← cross-link to another branch
+│   └── src/spans.ts:1 or spans.ts#textOf → opens the file there
+├── 3. Markers
+│   ├── ① tags a node; click its chip above to filter
+│   ├── ② markers can sit anywhere in the text
+│   └── `Legend:` on the first line names them
+├── 4. Numbers
+│   ├── `1.` at the start of a node → step chip
+│   └── #42 → reference │ 90210 → number
+└── 5. Keys
+    ├── `↑` `↓` move · `←` `→` fold · `Enter` toggles
+    └── `/` searches · `Esc` clears
+
+A second tree starts at the left edge
+└── each one folds on its own
