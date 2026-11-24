@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { rmSync } from 'node:fs'
+import { rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
 import { io } from '../cli/io'
-import { catalog, review, targetOf, type Review } from '../src'
+import { catalog, review, targetOf, type Io, type Review } from '../src'
 import { branch, commit, git, repo, scratch, t, write } from './fixture'
 
 const JOB = t(
@@ -67,7 +67,7 @@ describe('flags: what a machine can tell before anyone reads', () => {
     dir = repo({ 'src/job.ts': JOB, 'docs/job.md': doc(...NODES), 'src/__snapshots__/job.test.ts.snap': 'a\n' })
     git(dir, 'checkout', '-qb', 'wt/sub')
     git(dir, 'submodule', 'add', '-q', lib, 'lib')
-    commit(dir, { 'src/__snapshots__/job.test.ts.snap': 'b\n', 'src/job.test.d.ts': 'export {}\n' })
+    commit(dir, { 'src/__snapshots__/job.test.ts.snap': 'b\n', 'src/job.test.d.ts': 'export {}\n', 'Tests/AppTests/JobTests.swift': 'x\n', 'App.Tests/JobTests.cs': 'x\n' })
     git(dir, 'checkout', '-q', 'main')
     expect(flags(await wt('wt/sub'))).toEqual([])
   })
@@ -160,6 +160,44 @@ describe('flags: what a machine can tell before anyone reads', () => {
     expect(flags(await wt('wt/drop'), 'stale')).toEqual(['docs/other.md › retries: [[job#send it]]: no tree doc job'])
   })
 
+  test('a doc renamed or deleted leaves the links to it stale, from docs the change left alone', async () => {
+    dir = repo({ 'src/job.ts': JOB, 'docs/job.md': doc(...NODES), 'docs/other.md': t('# Other', '```text', 'Other', '└── uploads → [[job]]', '```', '') })
+    branch(dir, 'wt/move', { 'docs/job.md': null, 'docs/jobs.md': doc(...NODES) })
+    expect(flags(await wt('wt/move'), 'stale')).toEqual(['docs/other.md › uploads: [[job]]: no tree doc job'])
+  })
+
+  test('a worktree on a branch with no commits yet is left out', async () => {
+    dir = base()
+    git(dir, 'worktree', 'add', '-q', '--orphan', '-b', 'wt/empty', `${scratch()}/wt-empty`)
+    branch(dir, 'wt/doc', { 'src/job.ts': SEND, 'docs/job.md': doc(...NODES).replace('Upload job', 'Upload jobs') })
+    expect(flags(await wt('wt/doc'))).toEqual([])
+  })
+
+  test('a commit is not an overlap with the branch that holds it', async () => {
+    dir = base()
+    const a = `${scratch()}/wt-a`
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/a', a, 'main')
+    const sha = commit(a, { 'src/job.ts': SEND, 'docs/job.md': doc(...NODES).replace('Upload job', 'Upload jobs') })
+    expect((await review(io, dir, { kind: 'commit', rev: sha })).flags).toEqual([])
+    write(a, { 'docs/job.md': doc(...NODES).replace('Upload job', 'Upload work') })
+    expect((await review(io, dir, await targetOf(io, dir, `worktree:${a}/docs`))).flags.filter((f) => f.kind === 'overlap')).toEqual([])
+  })
+
+  test("reading the other worktrees writes nothing to their index, so an agent's commit there never meets a lock", async () => {
+    dir = base()
+    const b = `${scratch()}/wt-b`
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/b', b, 'main')
+    write(b, { 'docs/job.md': doc(...NODES).replace('Upload job', 'Upload work') })
+    utimesSync(`${b}/src/job.ts`, new Date(), new Date(Date.now() + 5000))
+    const index = git(b, 'rev-parse', '--path-format=absolute', '--git-path', 'index').trim()
+    const before = statSync(index).mtimeMs
+    branch(dir, 'wt/doc', { 'src/job.ts': SEND, 'docs/job.md': doc(...NODES).replace('Upload job', 'Upload jobs') })
+    await catalog(io, dir)
+    await wt('wt/doc')
+    await review(io, dir, { kind: 'worktree', path: b })
+    expect(statSync(index).mtimeMs).toBe(before)
+  })
+
   test('a worktree whose folder is gone is left out', async () => {
     dir = base()
     const gone = `${scratch()}/wt-gone`
@@ -185,6 +223,21 @@ describe('flags: what a machine can tell before anyone reads', () => {
 })
 
 describe('targets: a branch, a worktree, a commit', () => {
+  test("a branch's base, when origin's HEAD names a branch that is gone: main", async () => {
+    dir = base()
+    branch(dir, 'wt/send', { 'src/job.ts': SEND })
+    git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master')
+    expect((await wt('wt/send')).repos[0]!.base).toBe(git(dir, 'rev-parse', 'main').trim())
+  })
+
+  test('with no word, the branch checked out, even where a tag has its name', async () => {
+    dir = base()
+    branch(dir, 'v2', { 'src/job.ts': SEND })
+    git(dir, 'tag', 'v2', 'main')
+    git(dir, 'checkout', '-q', 'v2')
+    expect(await targetOf(io, dir)).toEqual({ kind: 'branch', name: 'v2' })
+  })
+
   test('a word is a name unless it starts with branch:, worktree: or commit:', async () => {
     dir = base()
     branch(dir, 'commits', { 'src/job.ts': SEND })
@@ -252,6 +305,16 @@ describe('targets: a branch, a worktree, a commit', () => {
     expect(r.links.map((l) => [l.file, l.doc, l.node])).toEqual([['src/job.ts', 'docs/job.md', '0.0'], ['lib/lib.ts', 'lib/docs/lib.md', '0.0']])
     expect(r.flags).toEqual([])
   })
+})
+
+test('the catalog runs at most 8 git commands at once', async () => {
+  dir = base()
+  for (let i = 0; i < 12; i++) branch(dir, `wt/b${i}`, { 'src/job.ts': SEND.replace('> 0', `> ${i}`) })
+  let now = 0
+  let most = 0
+  const counted: Io = { ...io, git: async (args) => { most = Math.max(most, ++now); try { return await io.git(args) } finally { now-- } } }
+  expect((await catalog(counted, dir)).variants).toHaveLength(12)
+  expect(most).toBeLessThanOrEqual(8)
 })
 
 test('the catalog: every flow with its tree and what it attaches, the root, and the branches and worktrees that change each', async () => {

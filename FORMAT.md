@@ -114,15 +114,15 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 
 ## Review
 
-`review(io, root, target)` reads a change beside the tree docs that explain it; `treefy review` prints it, and `--json` prints it as JSON with the `catalog`. `io` is how it reaches the repo: `git(args)` runs git and resolves what it prints when git exits 0 or 1 (its "no"), and `read(path)` gives a file's text. The CLI and the mod each pass their own; the tests pass the CLI's, on fixture repos.
+`review(io, root, target)` reads a change beside the tree docs that explain it; `treefy review` prints it, and `--json` prints it as JSON with the `catalog`. `io` is how it reaches the repo: `git(args)` runs git and resolves what it prints when git exits 0 or 1 (its "no"), and rejects otherwise, or when it can't give all of it (a runner that cuts long output); `read(path)` gives a regular file's text. The CLI and the mod each pass their own; the tests pass the CLI's, on fixture repos.
 
 | Target | Compares |
 | --- | --- |
-| `{ kind: 'branch', name }` | The branch's head against its base: the newest commit it shares with origin's default branch or its local copy (`main` or `master` without a remote). In the repo and every initialized submodule with a branch by that name, as one review; a submodule's paths start with its path. |
-| `{ kind: 'worktree', path }` | The worktree's files against its `HEAD`: its uncommitted changes, untracked files included. |
+| `{ kind: 'branch', name }` | The branch's head against its base: the newest commit it shares with origin's default branch or its local copy (`main` or `master` when origin names none, or one that is gone). In the repo and every initialized submodule with a branch by that name, as one review; a submodule's paths start with its path. |
+| `{ kind: 'worktree', path }` | The worktree's files against its `HEAD`: its uncommitted changes, untracked files included. Read without writing its index, where an agent may be committing. |
 | `{ kind: 'commit', rev }` | The commit against its first parent; a first commit against nothing. |
 
-`targetOf(io, root, word)` reads a word as `branch:`, `worktree:` or `commit:` and a name; else as a branch here or in a submodule, a worktree by its folder or the end of it, or a commit. With no word: the current branch when it has commits of its own, else the uncommitted changes here.
+`targetOf(io, root, word)` reads a word as `branch:`, `worktree:` (any folder in it) or `commit:` and a name; else as a branch here or in a submodule, a worktree by its folder or the end of it, or a commit. With no word: the current branch when it has commits of its own, else the uncommitted changes here.
 
 ```text
 Review ... target, repos, docs, files, links, flags
@@ -150,18 +150,18 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 | By symbol | A node names `path#symbol`, and the hunk adds a line inside the symbol in the file after the change, or removes one inside it in the file before. Added lines are matched against the nodes after the change, removed lines against the nodes before it. |
 | By path | A hunk no symbol claims links to the nodes that name its whole file, or a line in it. |
 | A reference's file | Its path from the repo's top, else from the doc's folder, else the one file whose path ends with it. |
-| A symbol's lines | `symbolLines`, a heuristic across languages: the outermost line that defines it, on a keyword (`function`, `def`, `fn`, `func`, `class`, `const`, ...) or with its name at the start of a line, else a heading; its block runs while the lines below are indented deeper, closers at its own indent included. `Job.run` finds `run` inside `Job`. |
+| A symbol's lines | `symbolLines`, a heuristic across languages: the outermost line that defines it, on a keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const`, ...), else after its type (`public int send(`, not after `return` or `await`), else with its name at the start of a line, else a heading; its block runs while the lines below are indented deeper, closers and a lone `{` at its own indent included. `Job.run` finds `run` inside `Job`. |
 
 ### Flags
 
 | Kind | Flagged when | About |
 | --- | --- | --- |
-| `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown, `.gitmodules` and a submodule's pointer need none; a file with no hunks counts whole. | `file`, `hunks` |
+| `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, `App.Tests/` too, or a `.test.` or `.spec.` name, in any case), Markdown, `.gitmodules` and a submodule's pointer (a change whose lines are all `Subproject commit`) need none; a file with no hunks counts whole. | `file`, `hunks` |
 | `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
 | `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or naming a file or tree doc it touched. | `doc`, `node`, `ref` |
 | `orphan` | A section after the change names no node. | `doc`, `heading` |
 | `unreachable` | The root tree can't reach a tree doc after the change: one the change touched, or one the root reached before it. The workspace is the repos reviewed, as they are after the change, and the other initialized repos as their working trees hold them. | `doc` |
-| `overlap` | Another worktree changes a tree doc this change touches: on its branch since its base, or not committed yet. | `doc`, `worktree`, `branch` |
+| `overlap` | Another worktree changes a tree doc this change touches: on its branch since its base, or not committed yet. A worktree whose head holds the change's own head (its branch, or one stacked on it) is not another, nor one git can't read. | `doc`, `worktree`, `branch` |
 
 ## Model
 

@@ -4,11 +4,11 @@
 Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (src/review.ts)
 ├── 1. what to review → src/review.ts#targetOf
 │   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it
-│   ├── a worktree ... its uncommitted changes, untracked files included
+│   ├── a worktree ... its uncommitted changes, untracked files included, read without writing its index
 │   ├── a commit ..... against its parent; the first commit against nothing
 │   └── no word → the current branch when it has commits of its own, else the uncommitted changes here
 ├── 2. the base → src/review.ts#baseOf
-│   └── the newest commit the branch shares with origin's default branch or its local copy
+│   └── the newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
 ├── 3. the changes, file by file → src/git.ts
 ├── 4. the tree docs → src/review.ts#load
 │   ├── changed → both versions, their tree and section diffs → src/doc.ts#docDiff
@@ -16,7 +16,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 │   └── the workspace before and after → its root, what it reaches and what each node attaches → src/review.ts#shelve
 │         the other repos' docs as their working trees hold them, so links across repos resolve (src/review.ts#around)
 ├── 5. links: each hunk to the nodes that explain it → src/review.ts#linksOf
-│   ├── by symbol ... a hunk inside the symbol a node or its section names → src/symbols.ts#symbolLines
+│   ├── by symbol ... a hunk inside the symbol a node or its section names → src/symbols.ts
 │   │     added lines against the nodes after the change, removed lines against the nodes before it
 │   └── by path ..... else the nodes that name its whole file, or a line in it
 ├── 6. flags: what a machine can tell before anyone reads
@@ -44,7 +44,7 @@ A branch name reviews as one group in the repo and every submodule that has a br
 
 ## by symbol
 
-A definition opens on its keyword (`function`, `def`, `fn`, `func`, `class`, `const` and the like) or on its name at the start of a line, and its block runs while the lines below it are indented deeper, closers at its own indent included. `Job.run` finds `run` inside `Job`. A heuristic across languages: a node that names a symbol it can't find is a stale reference.
+A definition opens on its keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const` and the like), after its type (`public int send(`), or on its name at the start of a line, and its block runs while the lines below it are indented deeper, closers at its own indent included. `Job.run` finds `run` inside `Job`. A heuristic across languages: a node that names a symbol it can't find is a stale reference.
 
 ## a change no node explains
 
@@ -53,6 +53,10 @@ Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, or a `.
 ## a node change with no code behind it
 
 A node is backed by a link to it or to a node below it. A node with no code reference below it is backed by its nearest node above that has one. Below a flagged node nothing more is flagged, so a new branch of nodes reads as one flag.
+
+## two worktrees changing one tree doc
+
+Another worktree's changes are its branch's commits since its base and what it hasn't committed, read without writing its index. A worktree whose head holds the reviewed head (its own branch, or one stacked on it) is not another, and one git can't read is left out.
 
 ## a stale reference
 

@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { symlinkSync } from 'node:fs'
 import * as fx from '../test/fixture'
+import { io } from './io'
 import { t } from '../test/shape'
 
 const samples = `${import.meta.dir}/../samples`
@@ -273,6 +275,12 @@ describe('treefy review', () => {
     expect(out.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#send', by: 'symbol' }])
     expect(out.root).toBe('docs/job.md')
     expect(out.flows.map(({ tree: _, ...f }: { tree: string }) => f)).toEqual([{ path: 'docs/job.md', title: 'Uploads', attach: [], variants: [] }])
+  })
+
+  test('the CLI reads only regular files: a link to a device reads as no file', async () => {
+    const dir = fx.scratch()
+    symlinkSync('/dev/zero', `${dir}/zero.ts`)
+    expect(await io.read(`${dir}/zero.ts`)).toBeUndefined()
   })
 
   test('a name that is no branch, worktree or commit is an error', () => {

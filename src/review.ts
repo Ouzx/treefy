@@ -89,7 +89,10 @@ export interface Catalog {
 
 /** Git's empty tree: the base of a first commit. */
 const EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
-const DIFF = ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '-M', '--src-prefix=a/', '--dst-prefix=b/']
+const OPTIONS = ['--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '-M', '--src-prefix=a/', '--dst-prefix=b/']
+const DIFF = ['-c', 'core.quotePath=false', 'diff', ...OPTIONS]
+/** A worktree against a commit: diff-index, as git diff would refresh the worktree's index, under its lock, while an agent may be committing there. */
+const LIVE = ['-c', 'core.quotePath=false', 'diff-index', '-p', ...OPTIONS]
 const z = (out: string) => out.split('\0').filter(Boolean)
 
 /** A target as one word: `branch:<name>`, `worktree:<path>` or `commit:<rev>`. */
@@ -104,14 +107,20 @@ async function submodules(io: Io, root: string): Promise<[string, string][]> {
   })
 }
 
-/** Where a branch left the integration branch: the newest commit it shares with origin's default branch or its local copy (main or master without one). */
-async function baseOf(io: Io, dir: string, head: string): Promise<string> {
+/** The integration branch's refs: origin's default branch and its local copy; main or master when origin names none, or one that is gone. */
+async function integration(io: Io, dir: string): Promise<string[]> {
   const run = (...args: string[]) => io.git(['-C', dir, ...args])
-  const remote = (await run('symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD')).trim()
-  const names = remote ? [remote.slice(remote.indexOf('/') + 1)] : ['main', 'master']
-  const refs = names.flatMap((n) => [`refs/heads/${n}`, `refs/remotes/origin/${n}`])
-  const found = (await Promise.all(refs.map(async (r) => ((await run('rev-parse', '-q', '--verify', r)).trim() ? [r] : [])))).flat()
-  return (found.length && (await run('merge-base', head, ...found)).trim()) || EMPTY
+  const remote = (await run('symbolic-ref', '-q', 'refs/remotes/origin/HEAD')).trim().replace(/^refs\/remotes\/origin\//, '')
+  const found = async (names: string[]) =>
+    (await Promise.all(names.flatMap((n) => [`refs/heads/${n}`, `refs/remotes/origin/${n}`]).map(async (r) => ((await run('rev-parse', '-q', '--verify', r)).trim() ? [r] : [])))).flat()
+  const refs = remote ? await found([remote]) : []
+  return refs.length ? refs : found(['main', 'master'])
+}
+
+/** Where a branch left the integration branch: the newest commit it shares with it, or the empty tree. */
+async function baseOf(io: Io, dir: string, head: string, refs?: string[]): Promise<string> {
+  const from = refs ?? (await integration(io, dir))
+  return (from.length && (await io.git(['-C', dir, 'merge-base', head, ...from])).trim()) || EMPTY
 }
 
 /** A worktree's entries: its folder, head and branch. */
@@ -125,10 +134,9 @@ async function worktrees(io: Io, dir: string) {
   })
 }
 
-/** The paths a worktree changed and hasn't committed, untracked files included. */
+/** The paths a worktree changed and hasn't committed, untracked files included; read without writing its index. */
 async function uncommitted(io: Io, dir: string) {
-  const [changed, others] = await Promise.all([io.git(['-C', dir, 'diff', '--name-only', '-z', 'HEAD']), io.git(['-C', dir, 'ls-files', '-z', '--others', '--exclude-standard'])])
-  return [...z(changed), ...z(others)]
+  return z(await io.git(['-C', dir, '--no-optional-locks', 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all'])).map((e) => e.slice(3))
 }
 
 /** A file git doesn't track yet, as an added file. */
@@ -156,7 +164,7 @@ async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
   if (target.kind === 'worktree') {
     const dir = target.path
     const base = (await run(dir, 'rev-parse', 'HEAD')).trim()
-    const changes = patch(await run(dir, ...DIFF, base))
+    const changes = patch(await run(dir, ...LIVE, base))
     for (const path of z(await run(dir, 'ls-files', '-z', '--others', '--exclude-standard'))) changes.push(untracked(path, await io.read(`${dir}/${path}`)))
     // Its repo is the one that shares its git folder: the top repo or a submodule
     const common = (d: string) => run(d, 'rev-parse', '--path-format=absolute', '--git-common-dir').then((x) => x.trim())
@@ -213,7 +221,7 @@ function walk(doc: DocChange) {
 }
 
 const name = (n: Node) => label(n) || textOf(n.spans)
-const isTest = (path: string) => /(^|\/)(tests?|__tests__|__snapshots__|spec)\//.test(path) || /[._-](test|spec)\.[^/]+$/.test(path) || /(^|\/)test_[^/]*$/.test(path)
+const isTest = (path: string) => /(^|[/.])(tests?|__tests__|__snapshots__|spec)\//i.test(path) || /[._-](test|spec)\.[^/]+$/i.test(path) || /(^|\/)test_[^/]*$/i.test(path)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** A path's folders and file, with `.` and `..` read. */
@@ -408,7 +416,7 @@ function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
 /** References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file or doc it touched. */
 async function stale({ p, at, files, docs, out }: Loaded, ws: Workspace): Promise<Flag[]> {
   const touched = new Set(p.changes.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])]))
-  const changed = new Set(docs.filter((d) => d.doc.status !== 'unchanged').map((d) => out(d.doc.path)))
+  const changed = new Set(docs.filter((d) => d.doc.status !== 'unchanged').flatMap((d) => [out(d.doc.path), ...(d.doc.from ? [out(d.doc.from)] : [])]))
   const why = async (r: Ref, from: string): Promise<string | undefined> => {
     if (r.doc !== undefined) {
       const to = resolveLink(ws['+'].paths, r.doc, p.prefix)
@@ -452,18 +460,26 @@ const orphans = ({ docs, out }: Loaded): Flag[] =>
         ),
   )
 
-/** Tree docs the change touches that another worktree changes too: on its branch, or not committed yet. */
+/** What another worktree changes: on its branch since its base, and not committed yet. None for one git can't read (a branch with no commits yet). */
+async function changesOf(io: Io, w: { path: string; head: string; branch?: string }) {
+  try {
+    const out = new Set(await uncommitted(io, w.path))
+    if (w.branch && w.head) for (const f of z(await io.git(['-C', w.path, 'diff', '--name-only', '-z', await baseOf(io, w.path, w.head), w.head]))) out.add(f)
+    return out
+  } catch {
+    return new Set<string>()
+  }
+}
+
+/** Tree docs the change touches that another worktree changes too. A worktree whose head holds the change's own head (its branch, or one stacked on it) is not another. */
 async function overlaps({ io, p, docs, out }: Loaded, mine: string | undefined): Promise<Flag[]> {
   const ours = docs.filter((d) => d.doc.status !== 'unchanged').map((d) => d.doc.path)
   if (!ours.length) return []
+  const holds = async (head: string) => !!p.head && !!head && (await io.git(['-C', p.dir, 'merge-base', p.head, head]).catch(() => '')).trim() === p.head
   const flags: Flag[] = []
   for (const w of await worktrees(io, p.dir)) {
-    if (w.path === mine) continue
-    const theirs = new Set(await uncommitted(io, w.path).catch(() => []))
-    if (w.branch && w.head) {
-      const base = await baseOf(io, w.path, w.head)
-      for (const f of z(await io.git(['-C', w.path, 'diff', '--name-only', '-z', base, w.head]))) theirs.add(f)
-    }
+    if (w.path === mine || (await holds(w.head))) continue
+    const theirs = await changesOf(io, w)
     for (const path of ours.filter((x) => theirs.has(x))) {
       const text = `${out(path)}: also changed in the worktree ${w.path}${w.branch ? ` (${w.branch})` : ''}`
       flags.push({ kind: 'overlap', doc: out(path), worktree: w.path, ...(w.branch && { branch: w.branch }), text })
@@ -531,7 +547,8 @@ async function one(c: Loaded, ws: Workspace, mine: string | undefined) {
     docs: kept.map(({ doc, byId }) => {
       const path = c.out(doc.path)
       // Each node's links in its own version: a removed node's as they were, the rest as they are now
-      const attach = [...(ws['+'].graph.get(path)?.attach ?? []), ...(ws['-'].graph.get(path)?.attach ?? []).filter((a) => byId.get(a.node)!.diff === '-')]
+      const before = ws['-'].graph.get(c.out(doc.from ?? doc.path))?.attach ?? []
+      const attach = [...(ws['+'].graph.get(path)?.attach ?? []), ...before.filter((a) => byId.get(a.node)!.diff === '-')]
       const order = [...byId.keys()]
       attach.sort((a, b) => order.indexOf(a.node) - order.indexOf(b.node))
       return { ...doc, path, ...(doc.from && { from: c.out(doc.from) }), attach }
@@ -555,7 +572,9 @@ export async function review(io: Io, root: string, target: Target): Promise<Revi
   const others = await around(io, root, list)
   const side = (v: Diff): Shelved[] => [
     ...loaded.flatMap((c) =>
-      c.docs.filter(({ doc }) => doc.status !== (v === '+' ? 'deleted' : 'added')).map(({ doc, all }) => ({ path: c.out(doc.path), prefix: c.p.prefix, all: version(all, v === '+' ? '-' : '+') })),
+      c.docs
+        .filter(({ doc }) => doc.status !== (v === '+' ? 'deleted' : 'added'))
+        .map(({ doc, all }) => ({ path: c.out(v === '-' ? (doc.from ?? doc.path) : doc.path), prefix: c.p.prefix, all: version(all, v === '+' ? '-' : '+') })),
     ),
     ...others,
   ]
@@ -588,6 +607,20 @@ async function titles(io: Io, dir: string, rev: string, base: string, paths: str
   return out
 }
 
+/** Runs `fn` on each item, at most `n` at once, the results in the items' order. */
+async function each<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = []
+  let next = 0
+  const work = async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await fn(items[i]!)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, work))
+  return out
+}
+
 /** What there is to review here: each branch with changes since its base, across the repo and its submodules; each worktree with uncommitted changes; and every flow, with the variants that change it. */
 export async function catalog(io: Io, root: string): Promise<Catalog> {
   const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]
@@ -595,15 +628,14 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
   const dirty: (Variant & { titles: Map<string, TreeDoc> })[] = []
   for (const [dir, prefix] of repos) {
     const run = (...args: string[]) => io.git(['-C', dir, ...args])
-    const names = (await run('for-each-ref', '--format=%(refname)', 'refs/heads')).split('\n').filter(Boolean).map((r) => r.slice('refs/heads/'.length))
-    const found = await Promise.all(
-      names.map(async (name) => {
-        const head = (await run('rev-parse', `refs/heads/${name}`)).trim()
-        const base = await baseOf(io, dir, head)
-        const paths = z(await run('diff', '--name-only', '-z', base, head))
-        return { name, paths, docs: await titles(io, dir, head, base, paths) }
-      }),
-    )
+    const heads = (await run('for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads')).split('\n').filter(Boolean)
+    const refs = await integration(io, dir)
+    const found = await each(heads, 8, async (line) => {
+      const [head, ref] = [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]
+      const base = await baseOf(io, dir, head, refs)
+      const paths = z(await run('diff', '--name-only', '-z', base, head))
+      return { name: ref.slice('refs/heads/'.length), paths, docs: await titles(io, dir, head, base, paths) }
+    })
     for (const { name, paths, docs } of found) {
       if (!paths.length) continue
       const entry = named.get(name) ?? { repos: [] as string[], docs: new Map<string, TreeDoc>() }
@@ -659,13 +691,13 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
 export async function targetOf(io: Io, root: string, word?: string): Promise<Target> {
   const run = (...args: string[]) => io.git(['-C', root, ...args])
   if (!word) {
-    const name = (await run('symbolic-ref', '-q', '--short', 'HEAD')).trim()
+    const name = (await run('symbolic-ref', '-q', 'HEAD')).trim().replace(/^refs\/heads\//, '')
     const head = name && (await run('rev-parse', 'HEAD')).trim()
     return head && (await baseOf(io, root, head)) !== head ? { kind: 'branch', name } : { kind: 'worktree', path: root }
   }
   const [kind, rest] = word.includes(':') ? [word.slice(0, word.indexOf(':')), word.slice(word.indexOf(':') + 1)] : ['', word]
   if (kind === 'branch') return { kind, name: rest }
-  if (kind === 'worktree') return { kind, path: rest }
+  if (kind === 'worktree') return { kind, path: (await io.git(['-C', rest, 'rev-parse', '--show-toplevel'])).trim() }
   if (kind === 'commit') return { kind, rev: rest }
   for (const dir of [root, ...(await submodules(io, root)).map(([d]) => d)]) {
     if ((await io.git(['-C', dir, 'rev-parse', '-q', '--verify', `refs/heads/${word}`])).trim()) return { kind: 'branch', name: word }

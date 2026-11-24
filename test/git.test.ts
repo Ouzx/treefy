@@ -47,6 +47,15 @@ describe('symbolLines: where a symbol is defined, to the end of its block', () =
     expect(symbolLines(t('function trees() {', '  const text = 1', '}', 'function text() {', '  return 2', '}'), 'text')).toEqual([4, 6])
   })
 
+  test('Kotlin, Java, C#, C and Dart: a definition after its type; a call after return or await is not one', () => {
+    expect(symbolLines(t('class Job {', '    fun send(x: Int): Int {', '        return x', '    }', '}'), 'send')).toEqual([2, 4])
+    expect(symbolLines(t('public class Job {', '  public int send(int x) {', '    return x;', '  }', '}'), 'Job.send')).toEqual([2, 4])
+    expect(symbolLines(t('  public async Task<int> Send(int x)', '  {', '    return await Send(x);', '  }'), 'Send')).toEqual([1, 4])
+    expect(symbolLines(t('static int send(int x) {', '  return x;', '}'), 'send')).toEqual([1, 3])
+    expect(symbolLines(t('Future<void> send() async {', '  await other();', '}'), 'send')).toEqual([1, 3])
+    expect(symbolLines(t('void run() {', '  return send(x);', '  await send(y);', '}'), 'send')).toBeUndefined()
+  })
+
   test('Python, Go, Rust and Markdown headings', () => {
     const py = t('class Repo:', '    def diff(self, a):', '        return a', '', '    def log(self):', '        pass', 'LIMIT = 3')
     expect(symbolLines(py, 'Repo.diff')).toEqual([2, 3])
