@@ -62,12 +62,12 @@ To show how a tree changed, don't mark lines by hand: write both versions and le
 
 ## Pull requests
 
-Every PR you open carries the flow it changes, so a reviewer sees the change on GitHub with no extension: a `diff` block holding the whole flow after the PR, added lines green and removed lines red, and under it the changed files as a tree, each file linked to its hunk. The steps below take `main` as the branch the PR merges into; Git compares against `origin/main`, so run `git fetch origin main` first.
+Every PR you open carries the flow it changes, so a reviewer sees the change on GitHub with no extension: a `diff` block holding the whole flow after the PR, added lines green and removed lines red, and under it the changed files as a tree, each file linked to its hunk. The steps below take `main` as the branch the PR merges into; Git compares against where the branch left `origin/main`, so run `git fetch origin main` first. The commands below name that point as `$(git merge-base origin/main HEAD)`: changes `main` got since are not the PR's.
 
 1. Get the flow, with its changes marked.
-   - A doc the PR changes holds the flow (a tree in a `.md` that `git diff --name-only origin/main...HEAD` lists) → compare its base and PR versions; for a doc new in the PR, the base is `/dev/null`:
-     `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" diff origin/main:docs/flow.md docs/flow.md`
-   - Otherwise → write the flow by the rules above as two trees in scratch files outside the repo: `before.txt` from the base code (read it with `git show origin/main:<path>`, not from memory) and `after.txt` from the PR's code. Then:
+   - A doc the PR changes holds the flow (a tree in a `.md` that `git diff --name-only origin/main...HEAD` lists) → compare its base and PR versions; for a doc the PR adds, the base is `/dev/null`, and for one it deletes, the PR version is:
+     `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" diff "$(git merge-base origin/main HEAD):docs/flow.md" docs/flow.md`
+   - Otherwise → write the flow by the rules above as two trees in scratch files outside the repo: `before.txt` from the base code (read it with `git show "$(git merge-base origin/main HEAD):<path>"`, not from memory) and `after.txt` from the PR's code. Then:
      `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" diff before.txt after.txt`
    - It prints nothing → no tree changed: check that the right doc or files were compared.
 2. Write the body in a scratch file outside the repo: what changed and why in a few sentences, then `## Flow` with the `diff` blocks exactly as printed, then a `## Changed files` heading. Lines that close a body, such as an attribution line, go after the heading.

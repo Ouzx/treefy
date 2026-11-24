@@ -43,11 +43,11 @@ The skill's PR step needs [Bun](https://bun.sh) and the GitHub CLI (`gh`).
 
 ```bash
 bun cli/treefy.ts diff before.md after.md
-bun cli/treefy.ts diff origin/main:docs/flow.md docs/flow.md
+bun cli/treefy.ts diff "$(git merge-base origin/main HEAD):docs/flow.md" docs/flow.md
 bun cli/treefy.ts files origin/main https://github.com/OWNER/REPO/pull/7/files
 ```
 
-`diff` prints a `diff` block for each tree that changed between two versions: plain tree files, the tree blocks of Markdown docs, or `<rev>:<path>` from Git (`/dev/null` for a doc that is new). `files` prints the files changed since `<base>` as a tree with the lines each adds and removes, each file linked to its first hunk on the PR's diff page; given a body file as a third argument, it writes the tree under the body's `## Changed files` heading.
+`diff` prints a `diff` block for each tree that changed between two versions: plain tree files, the tree blocks of Markdown docs, or `<rev>:<path>` from Git (`/dev/null` for a doc that is new or deleted). `files` prints the files changed since the branch left `<base>` as a tree with the lines each adds and removes, each file linked to its first hunk on the PR's diff page; given a body file as a third argument, it writes the tree under the body's `## Changed files` heading.
 
 ## Install the VS Code extension
 
@@ -79,5 +79,5 @@ cd vscode && bun install && bun test
 ## Limits
 
 - In the terminal, a tree folds by click only in fullscreen; elsewhere it shows as its colored text view. Keys reach a tree after a click on its rails or toolbar, and Esc stays with the prompt: the search box's × clears a search.
-- Code references open the file in the terminal and in VS Code; on other surfaces they show as underlined text. The mod's Copy doesn't reach the clipboard in the desktop app yet.
+- In the mod, code references open the file in the terminal only; on the other surfaces they show as underlined text. The VS Code extension's preview opens them. The mod's Copy doesn't reach the clipboard in the desktop app yet.
 - A renamed file shows in a PR's changed files as a delete and an add.
