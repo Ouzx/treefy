@@ -1,15 +1,83 @@
 # treefy
 
-Interactive views for the plain-text trees Claude writes (`├──`, `└──`, `│`). The tree stays plain text that reads fine anywhere.
+Interactive views for the plain-text trees Claude writes (`├──`, `└──`, `│`). The tree stays plain text that reads fine anywhere; treefy adds folding, search, the path to a line, a marker filter and colored marks on top.
 
-Planned, all built on one dependency-free TypeScript core:
+```text
+Legend: ① first fix · ② second fix
+Upload job outcome
+├── 1. success → mark files copied
+│   ├── real copy ....... VERIFIED
+│   └── spare / empty ... log line only
+└── 2. failed → alert
+    └── ② nothing sent → slots handed back ← see the nightly retry
+          (spare → placeholder; real → requeued)
+```
 
-- **Claude Code mod**: renders trees in Claude's replies on every Claude Code surface (terminal, desktop app, VS Code panel, mobile app).
-- **treefy skill and CLI**: teaches Claude the tree format, and puts each pull request's flow, with its changes marked, into the PR body.
-- **VS Code extension**: renders trees in Markdown files.
+One dependency-free TypeScript core (`src/`, to the spec in [FORMAT.md](FORMAT.md)) serves every part:
 
-Status: the core is built (`src/`): parser, typed spans, Tidy and Diff, to the spec in [FORMAT.md](FORMAT.md). The plan is in the [design doc](https://claude.ai/artifact/LpBVBTbXmpb5neRCZfLd4v).
+| Part | What it does | Where |
+| --- | --- | --- |
+| Claude Code mod | Draws each tree in Claude's replies as an interactive view, in the terminal, the desktop app, the VS Code panel and the mobile app | `.claude-plugin/`, `hooks/`, `mod/` |
+| Skill and CLI | Teaches Claude the tree format, and puts each pull request's flow, with its changes marked, and its changed files into the PR body | `skills/treefy/`, `cli/` |
+| VS Code extension | Renders trees in the Markdown preview and colors them in the editor | `vscode/` |
+
+The plan is in the [design doc](https://claude.ai/artifact/LpBVBTbXmpb5neRCZfLd4v).
+
+## Install the mod and the skill
+
+The repository is a Claude Code plugin: installing it adds both the mod and the `treefy` skill. At the prompt of a terminal session:
+
+```text
+/plugin install treefy --marketplace Ouzx/treefy
+```
+
+Answer `y` to add the marketplace, then pick a scope. From a shell, run the same as `claude plugin install treefy --marketplace Ouzx/treefy`. In the desktop app: **+** next to the prompt box, then **Plugins**, **Add marketplace** with `Ouzx/treefy`, then **Add plugin**.
+
+While the repository is private, installing needs read access to it on GitHub and a git credential for github.com (`gh auth login`, then `gh auth setup-git`).
+
+To try it for one session without installing: `claude --plugin-dir /path/to/treefy`.
+
+The skill's PR step needs [Bun](https://bun.sh) and the GitHub CLI (`gh`).
+
+## Use the CLI
+
+```bash
+bun cli/treefy.ts diff before.md after.md
+bun cli/treefy.ts diff origin/main:docs/flow.md docs/flow.md
+bun cli/treefy.ts files origin/main https://github.com/OWNER/REPO/pull/7/files
+```
+
+`diff` prints a `diff` block for each tree that changed between two versions: plain tree files, the tree blocks of Markdown docs, or `<rev>:<path>` from Git (`/dev/null` for a doc that is new). `files` prints the files changed since `<base>` as a tree with the lines each adds and removes, each file linked to its first hunk on the PR's diff page; given a body file as a third argument, it writes the tree under the body's `## Changed files` heading.
+
+## Install the VS Code extension
+
+```bash
+cd vscode
+bun run build
+```
+
+Then in VS Code run **Developer: Install Extension from Location...** and pick the `vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
+
+Or package it and install the `.vsix`:
+
+```bash
+cd vscode
+bunx @vscode/vsce package --no-dependencies --skip-license
+code --install-extension treefy-0.1.0.vsix
+```
+
+## Develop
 
 ```bash
 bun test
+bun run test:mod
+cd vscode && bun install && bun test
 ```
+
+`bun test` runs the core's and the CLI's tests; `bun run test:mod` runs the mod's with `claude plugin test` on every surface; the extension's tests need its dev dependencies.
+
+## Limits
+
+- In the terminal, a tree folds by click only in fullscreen; elsewhere it shows as its colored text view. Keys reach a tree after a click on its rails or toolbar, and Esc stays with the prompt: the search box's × clears a search.
+- Code references open the file in the terminal and in VS Code; on other surfaces they show as underlined text. The mod's Copy doesn't reach the clipboard in the desktop app yet.
+- A renamed file shows in a PR's changed files as a delete and an add.
