@@ -1,0 +1,3 @@
+[test]
+# The VS Code extension runs its own tests, with its own dev dependencies: cd vscode && bun test
+pathIgnorePatterns = ["vscode/**"]
