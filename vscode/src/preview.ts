@@ -1,4 +1,4 @@
-import { count, parse, textOf, type Node, type Span } from '../../src'
+import { count, matches, parse, textOf, type Node, type Span } from '../../src'
 
 /** Marker badges take the editor theme's chart colors, in turn. */
 const COLORS = ['blue', 'purple', 'green', 'orange', 'red', 'yellow']
@@ -46,31 +46,56 @@ export function mount(block: HTMLElement) {
     closed.clear()
     for (const it of items) if (it.kids.length && it.depth >= level) closed.add(it)
   }
+  // search: the query (lower case), the lines it finds, the lines lit (those and their parents), the parents it opens
+  let query = ''
+  let hits: Item[] = []
+  let hit = -1
+  const lit = new Set<Item>()
+  const opened = new Set<Item>()
+  const isOpen = (it: Item) => !closed.has(it) || opened.has(it)
 
-  const marks = (parent: Element, list: Span[]) => {
+  /** Appends text, each match of the query in a mark. */
+  const put = (parent: Element, text: string, q: string) => {
+    const lower = text.toLowerCase()
+    let at = 0
+    for (let i = q ? lower.indexOf(q) : -1; i >= 0; i = lower.indexOf(q, at)) {
+      parent.append(text.slice(at, i), h('mark', '', text.slice(i, i + q.length)))
+      at = i + q.length
+    }
+    parent.append(text.slice(at))
+  }
+
+  const marks = (parent: Element, list: Span[], q: string) => {
     for (const s of list) {
-      if ('spans' in s) marks(parent.appendChild(h('span', `tf-${s.kind}`)), s.spans)
-      else if (s.kind === 'text') parent.append(s.text)
+      if ('spans' in s) marks(parent.appendChild(h('span', `tf-${s.kind}`)), s.spans, q)
+      else if (s.kind === 'text') put(parent, s.text, q)
       else if (s.kind === 'marker') {
         const n = s.text.charCodeAt(0) - 0x245f
         const badge = parent.appendChild(h('span', 'tf-marker', String(n)))
         badge.title = legend[s.text] ?? ''
         badge.style.setProperty('--tf-marker', `var(--vscode-charts-${COLORS[(n - 1) % COLORS.length]})`)
-      } else if ('path' in s && s.path) {
-        const link = parent.appendChild(h('a', 'tf-link'))
-        link.setAttribute('href', href(s as { path: string; line?: number }))
-        link.append(h(s.kind === 'code' ? 'code' : 'span', `tf-${s.kind}`, s.text))
-      } else parent.append(h(s.kind === 'code' ? 'code' : 'span', `tf-${s.kind}`, s.text))
+      } else {
+        const el = h(s.kind === 'code' ? 'code' : 'span', `tf-${s.kind}`)
+        put(el, s.text, q)
+        if (!('path' in s && s.path)) parent.append(el)
+        else {
+          const link = parent.appendChild(h('a', 'tf-link'))
+          link.setAttribute('href', href(s as { path: string; line?: number }))
+          link.append(el)
+        }
+      }
     }
   }
 
   const build = (it: Item, width = 0): HTMLElement => {
     const { node, depth } = it
-    const open = !closed.has(it)
+    const open = isOpen(it)
+    const q = hits.includes(it) ? query : ''
+    const dim = query && !lit.has(it) ? ' tf-dim' : ''
     const el = h('div', `tf-node tf-d${Math.min(depth, 3)}${node.gap ? ' tf-gap' : ''}`)
     if (!hasRow(it)) el.classList.add('tf-bare')
     else {
-      const row = el.appendChild(h('div', 'tf-row'))
+      const row = el.appendChild(h('div', `tf-row${dim}`))
       row.dataset.id = String(it.id)
       row.setAttribute('role', 'treeitem')
       row.setAttribute('aria-level', String(depth + 1))
@@ -79,13 +104,13 @@ export function mount(block: HTMLElement) {
       row.append(h('span', it.kids.length ? 'tf-caret tf-fold' : 'tf-caret'))
       const [first, ...rest] = node.spans
       if (first?.kind === 'step') row.append(h('span', 'tf-step', first.text.slice(0, -1)))
-      marks(row.appendChild(h('span', 'tf-txt')), first?.kind === 'step' ? rest : node.spans)
+      marks(row.appendChild(h('span', 'tf-txt')), first?.kind === 'step' ? rest : node.spans, q)
       row.querySelector<HTMLElement>('.tf-label')?.style.setProperty('min-width', `${width}ch`)
       if (!open) row.append(h('span', 'tf-count', String(count(node))))
     }
     if (node.notes.length) {
-      const notes = el.appendChild(h('div', 'tf-notes'))
-      for (const note of node.notes) marks(notes.appendChild(h('div', 'tf-note')), note.spans)
+      const notes = el.appendChild(h('div', `tf-notes${dim}`))
+      for (const note of node.notes) marks(notes.appendChild(h('div', 'tf-note')), note.spans, q)
     }
     if (it.kids.length && open) {
       const kids = el.appendChild(h('div', 'tf-kids'))
@@ -98,6 +123,10 @@ export function mount(block: HTMLElement) {
 
   const view = h('div', 'tf')
   const bar = view.appendChild(h('div', 'tf-bar'))
+  const find = bar.appendChild(h('input', 'tf-find'))
+  find.type = 'search'
+  find.placeholder = 'Search  /'
+  find.setAttribute('aria-label', 'Search the tree')
   const levels = bar.appendChild(h('span', 'tf-levels', 'Open to'))
   for (const [label, level] of [['1', 1], ['2', 2], ['3', 3], ['All', Infinity]] as const) {
     levels.appendChild(h('button', '', label)).onclick = () => {
@@ -123,22 +152,45 @@ export function mount(block: HTMLElement) {
       }),
     )
   }
-  const toggle = (it: Item) => it.kids.length && (closed.has(it) ? closed.delete(it) : closed.add(it))
+  const toggle = (it: Item) => {
+    if (!it.kids.length) return
+    if (!isOpen(it)) closed.delete(it)
+    else {
+      closed.add(it)
+      opened.delete(it)
+    }
+  }
   /** The lines on screen, top to bottom. */
   const visible = () => {
     const out: Item[] = []
     const walk = (it: Item) => {
       if (hasRow(it)) out.push(it)
-      if (!closed.has(it)) it.kids.forEach(walk)
+      if (isOpen(it)) it.kids.forEach(walk)
     }
     tops.forEach(walk)
     return out
   }
+  /** Selects a line, opening its parents for good. */
   const select = (it: Item) => {
     selected = it
+    for (let p = it.parent; p; p = p.parent) closed.delete(p)
     draw()
     tree.querySelector('.tf-sel')?.scrollIntoView({ block: 'nearest' })
-    tree.focus()
+  }
+  const search = (text: string) => {
+    query = text.trim().toLowerCase()
+    hits = query ? items.filter((it) => hasRow(it) && matches(it.node, query)) : []
+    hit = -1
+    lit.clear()
+    opened.clear()
+    for (const it of hits) {
+      lit.add(it)
+      for (let p = it.parent; p; p = p.parent) {
+        lit.add(p)
+        opened.add(p)
+      }
+    }
+    draw()
   }
 
   tree.onclick = (e) => {
@@ -147,11 +199,15 @@ export function mount(block: HTMLElement) {
     const it = items[+row.dataset.id!]!
     toggle(it)
     select(it)
+    tree.focus()
   }
   path.onclick = (e) => {
     const part = (e.target as Element).closest<HTMLElement>('button')
-    if (part) select(items[+part.dataset.id!]!)
+    if (!part) return
+    select(items[+part.dataset.id!]!)
+    tree.focus()
   }
+  find.oninput = () => search(find.value)
   tree.onkeydown = (e) => {
     const it = selected
     const lines = visible()
@@ -162,14 +218,24 @@ export function mount(block: HTMLElement) {
     else if (e.key === 'ArrowUp') next = go(at - 1)
     else if (e.key === 'Home') next = go(0)
     else if (e.key === 'End') next = go(lines.length - 1)
-    else if (!it) return
-    else if (e.key === 'ArrowRight' && closed.has(it)) closed.delete(it)
-    else if (e.key === 'ArrowRight' && it.kids.length) next = it.kids[0]
-    else if (e.key === 'ArrowLeft' && it.kids.length && !closed.has(it)) closed.add(it)
-    else if (e.key === 'ArrowLeft' && it.parent && hasRow(it.parent)) next = it.parent
-    else return
+    else if (!it || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return
+    else if (e.key === 'ArrowRight' && it.kids.length && isOpen(it)) next = it.kids[0]
+    else if (e.key === 'ArrowLeft' && !(it.kids.length && isOpen(it))) next = it.parent && hasRow(it.parent) ? it.parent : it
+    else toggle(it)
     e.preventDefault()
     if (next) select(next)
+  }
+  view.onkeydown = (e) => {
+    if (e.key === 'Enter' && e.target === find && hits.length) {
+      hit = (hit + 1) % hits.length
+      select(hits[hit]!)
+    } else if (e.key === 'Escape') {
+      find.value = ''
+      search('')
+      tree.focus()
+    } else if (e.key === '/' && e.target !== find) find.focus()
+    else return
+    e.preventDefault()
   }
   // a double click toggles twice: keep it from also sending VS Code to the editor
   view.ondblclick = (e) => e.stopPropagation()

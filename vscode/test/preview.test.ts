@@ -162,6 +162,58 @@ test('path: the path from the root to the selected line sits above the tree; cli
   expect([selected(block), path(block)]).toEqual(['a', ['Root', 'a']])
 })
 
+const search = (el: Element, query: string) => {
+  const box = el.querySelector('input')!
+  box.value = query
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+}
+const type = (el: Element, key: string) => el.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+const faded = (el: Element) => [...el.querySelectorAll('.tf-row.tf-dim .tf-txt')].map((x) => x.textContent!.trim())
+const marked = (el: Element) => [...el.querySelectorAll('mark')].map((m) => m.textContent)
+
+test('search: highlights matches in any case, opens their parents and fades the rest', () => {
+  const block = draw(deep)
+  search(block, 'B11')
+  expect(shown(block)).toEqual(['Root', 'a', 'a1 +1', 'a2', 'b', 'b1', 'b11', 'b111'])
+  expect(faded(block)).toEqual(['a', 'a1', 'a2'])
+  expect(marked(block)).toEqual(['b11', 'b11'])
+  row(block, 'b1').click()
+  expect(shown(block)).toEqual(['Root', 'a', 'a1 +1', 'a2', 'b', 'b1 +2'])
+})
+
+test('search: reads notes, and code without its backticks', () => {
+  const block = draw(sample('format.txt'))
+  search(block, 'placeholder;')
+  expect(marked(block)).toEqual(['placeholder;'])
+  expect(faded(block)).toEqual(['success → mark files copied', 'real copy ...... VERIFIED', 'spare / empty ...... log line only'])
+  const code = draw(t('Root', '├── calls `run(x)` here', '└── other'))
+  search(code, 'RUN(X) here')
+  expect(faded(code)).toEqual(['other'])
+  search(code, 'RUN(X)')
+  expect(marked(code)).toEqual(['run(x)'])
+})
+
+test('search: Enter jumps to the next match, Esc clears it and keeps the place', () => {
+  const block = draw(deep)
+  search(block, 'b11')
+  type(block, 'Enter')
+  expect(selected(block)).toBe('b11')
+  type(block, 'Enter')
+  expect(selected(block)).toBe('b111')
+  type(block, 'Enter')
+  expect(selected(block)).toBe('b11')
+  type(block, 'Escape')
+  expect([block.querySelector('input')!.value, faded(block), marked(block)]).toEqual(['', [], []])
+  expect(shown(block)).toEqual(['Root', 'a', 'a1 +1', 'a2', 'b', 'b1', 'b11', 'b111'])
+  expect(selected(block)).toBe('b11')
+})
+
+test('search: / from the tree goes to the search box', () => {
+  const block = draw(deep)
+  press(block, '/')
+  expect(document.activeElement).toBe(block.querySelector('input'))
+})
+
 test('draws the blocks the preview adds: at load and on each content update', () => {
   document.body.innerHTML = '<div data-treefy="```text\nRoot\n└── a"><pre></pre></div>'
   window.dispatchEvent(new Event('load'))
