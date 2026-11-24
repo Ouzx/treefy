@@ -118,18 +118,27 @@ const fenced = (lines: string[]) => {
 /** A hunk's header as git writes it: a count of 1 left out. */
 const header = (h: Hunk) => `@@ -${h.old}${h.oldLines === 1 ? '' : `,${h.oldLines}`} +${h.new}${h.newLines === 1 ? '' : `,${h.newLines}`} @@`
 
+const WORD = { '+': 'added', '-': 'removed', '~': 'changed' } as const
+
+/** Each tree doc a review shows, under a heading of `level`: its tree diff, then each section that changed. */
+const flows = (r: Review, level: string) =>
+  r.docs.flatMap((d) => [
+    `${level} ${d.path}: ${d.title} (${d.status}${d.from ? ` from ${d.from}` : ''})`, '', d.tree.trimEnd(), '',
+    ...d.sections.flatMap((s) => (s.change ? [`#### ${s.heading || '(under the tree)'} (${WORD[s.change]})`, '', ...fenced(s.lines), ''] : [])),
+  ])
+
+/** The flags, one a line: a PR body answers each after an arrow. */
+const flagged = (r: Review) => ['## Flags', '', ...(r.flags.length ? r.flags.map((f) => `- ${f.text}`) : ['None.']), '']
+
+/** A PR body's parts: the flows under `## Flow` (none when the change touches no flow), the flags to answer, and the heading `treefy files` writes under. */
+const body = (r: Review) => `${[...(r.docs.length ? ['## Flow', '', ...flows(r, '###')] : []), ...flagged(r), '## Changed files'].join('\n')}\n`
+
 /** A review as Markdown: each flow's tree diff and changed sections, the flags, and the code changes with the nodes that explain them. */
 function text(r: Review, since: string) {
   const t = r.target
   const what = t.kind === 'branch' ? `the branch ${t.name}` : t.kind === 'worktree' ? `the uncommitted changes in ${t.path}` : `the commit ${t.rev}`
-  const out = [`Review of ${what}, since ${since}`, '']
+  const out = [`Review of ${what}, since ${since}`, '', ...flows(r, '##'), ...flagged(r), '## Code', '']
   const names = new Map(r.docs.map((d) => [d.path, new Map(nodes(parse(d.tree)).map(([id, n]) => [id, label(n)]))]))
-  const WORD = { '+': 'added', '-': 'removed', '~': 'changed' } as const
-  for (const d of r.docs) {
-    out.push(`## ${d.path}: ${d.title} (${d.status}${d.from ? ` from ${d.from}` : ''})`, '', d.tree.trimEnd(), '')
-    for (const s of d.sections) if (s.change) out.push(`#### ${s.heading || '(under the tree)'} (${WORD[s.change]})`, '', ...fenced(s.lines), '')
-  }
-  out.push('## Flags', '', ...(r.flags.length ? r.flags.map((f) => `- ${f.text}`) : ['None.']), '', '## Code', '')
   for (const f of r.files) {
     out.push(`- ${f.path} (${f.status}${f.from ? ` from ${f.from}` : ''})`)
     const units = f.hunks.length ? f.hunks.map((h, i) => [i, header(h)] as const) : ([[-1, f.binary ? 'binary' : 'no lines']] as const)
@@ -141,6 +150,9 @@ function text(r: Review, since: string) {
   return `${out.join('\n')}\n`
 }
 
+/** `treefy review`'s modes; any other word names what to review. */
+const mode = (arg: string) => arg === '--json' || arg === '--body'
+
 try {
   if (command === 'diff' && args.length === 2) process.stdout.write(compare(trees(args[0]!), trees(args[1]!)))
   else if (command === 'files' && (args.length === 2 || args.length === 3)) {
@@ -148,15 +160,16 @@ try {
     if (args[2]) into(args[2], tree)
     else process.stdout.write(tree)
   } else if (command === 'docs') process.stdout.write(await docs(args))
-  else if (command === 'review' && args.filter((a) => a !== '--json').length <= 1) {
+  else if (command === 'review' && args.filter((a) => !mode(a)).length <= 1) {
     const root = git('rev-parse', '--show-toplevel').trim()
-    const word = args.find((a) => a !== '--json')
+    const word = args.find((a) => !mode(a))
     const folder = word && existsSync(word) && statSync(word).isDirectory() ? resolve(word) : word
     const r = await review(io, root, await targetOf(io, root, folder))
     if (args.includes('--json')) process.stdout.write(`${JSON.stringify({ ...r, ...(await catalog(io, root)) }, null, 2)}\n`)
+    else if (args.includes('--body')) process.stdout.write(body(r))
     else process.stdout.write(text(r, git('rev-parse', '--short', r.repos[0]!.base).trim()))
   } else {
-    console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy docs [<path>...]\n       treefy review [<branch> | <worktree> | <commit>] [--json]')
+    console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy docs [<path>...]\n       treefy review [<branch> | <worktree> | <commit>] [--json | --body]')
     process.exit(2)
   }
 } catch (e) {

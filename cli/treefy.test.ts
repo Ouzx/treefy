@@ -214,6 +214,32 @@ describe('treefy review', () => {
     ))
   })
 
+  test('--body prints a PR body: the flows under ## Flow, the flags to answer, and the heading treefy files writes under', () => {
+    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc(), 'README.md': 'treefy\n' })
+    fx.branch(dir, 'wt/send', { 'src/job.ts': SEND, 'src/other.ts': 'x\n', 'docs/job.md': doc('\n## send it\n\nOne upload.\n') })
+    expect(treefy(['review', 'wt/send', '--body'], dir)).toBe(t(
+      '## Flow',
+      '',
+      '### docs/job.md: Uploads (modified)',
+      '',
+      '```diff', ' Upload job (src/job.ts)', ' └── send it → src/job.ts#send', '```',
+      '',
+      '#### send it (added)',
+      '',
+      '```diff', '+One upload.', '```',
+      '',
+      '## Flags',
+      '',
+      '- src/other.ts: 1 hunk no node explains',
+      '',
+      '## Changed files',
+      '',
+    ))
+    // A change that touches no flow has no ## Flow
+    fx.branch(dir, 'typo', { 'README.md': 'treefy, fixed\n' })
+    expect(treefy(['review', 'typo', '--body'], dir)).toBe(t('## Flags', '', 'None.', '', '## Changed files', ''))
+  })
+
   test("a changed section's diff block is fenced longer than the fences inside it, so they can't close it", () => {
     const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc('\n## send it\n\n```ts\nsend([])\n```\n') })
     fx.branch(dir, 'wt/send', { 'docs/job.md': doc('\n## send it\n\n```ts\nsend([])\n```\n\nOne upload.\n') })
