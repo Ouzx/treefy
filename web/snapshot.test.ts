@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { basename } from 'node:path'
 import { io } from '../cli/io'
 import { branch, commit, git, repo, scratch, t, write } from '../test/fixture'
-import { fileKey, type Snapshot } from './app/types'
+import { snapshot as source } from './app/source'
+import { fileKey, type Note, type Snapshot, type Tour } from './app/types'
+import { saveTour } from './notes'
 import { snapshot } from './snapshot'
 
 const JOB = t('export function send(batch: string[]) {', '  return batch.length', '}', '')
@@ -76,6 +78,37 @@ describe('snapshot', () => {
     })
     expect(Object.keys(p.logs)).toEqual(['docs/job.md'])
     expect(p.logs['docs/job.md']!.map((c) => c.subject)).toEqual(['base'])
+  })
+
+  test("holds each entry's tour, keyed by the entry's id as the page writes it, and the app's Source reads it", async () => {
+    const { dir, other } = fixture()
+    const name = basename(dir)
+    const tour = (entry: string): Tour => ({ entry, title: `A walk through ${entry}`, steps: [{ title: 'send it', at: { doc: 'docs/job.md', node: 'send it' }, text: 'Check the guard.' }], written: '2026-11-25T10:00:00.000Z' })
+    for (const entry of ['branch:wt/send', `worktree:${dir}`, 'branch:gone']) saveTour(`${dir}/.git/treefy`, tour(entry))
+    const out = data(await snapshot(io, [dir], { commits: 1, dist: build() }))
+    const me = `worktree:~/${name}`
+    // The entry, in the id and in the words, written as the page writes the entries: no absolute path; a tour no entry has is left out
+    expect(out.projects[name]!.tours).toEqual({ 'branch:wt/send': tour('branch:wt/send'), [me]: tour(me) })
+    const src = source(out)
+    expect(await src.tour(name, me)).toEqual(out.projects[name]!.tours![me]!)
+    expect(await src.tour(name, `worktree:${other.replace(/^\/(home\/[^/]+|tmp)\//, '~/')}`)).toBeUndefined()
+  })
+
+  test("the app's Source keeps a snapshot's notes in this browser, in memory where there is no storage", async () => {
+    const { dir } = fixture()
+    const name = basename(dir)
+    const src = source(data(await snapshot(io, [dir], { commits: 1, dist: build() })))
+    const note = (id: string, created: string, entry = 'branch:wt/send'): Note => ({ id, entry, at: { file: 'src/job.ts', lines: [1, 3] }, text: id, created })
+    expect(await src.notes(name, 'branch:wt/send')).toEqual([])
+    await src.saveNote(name, note('late', '2026-11-25T11:00:00.000Z'))
+    await src.saveNote(name, note('early', '2026-11-25T09:00:00.000Z'))
+    await src.saveNote(name, note('elsewhere', '2026-11-25T10:00:00.000Z', 'branch:other'))
+    expect((await src.notes(name, 'branch:wt/send')).map((n) => n.id)).toEqual(['early', 'late'])
+    expect(await src.saveNote(name, { ...note('late', '2026-11-25T11:00:00.000Z'), reply: 'done' })).toMatchObject({ reply: 'done' })
+    expect(await src.notes(name, 'branch:wt/send')).toEqual([note('early', '2026-11-25T09:00:00.000Z'), { ...note('late', '2026-11-25T11:00:00.000Z'), reply: 'done' }])
+    await src.deleteNote(name, 'early')
+    expect((await src.notes(name, 'branch:wt/send')).map((n) => n.id)).toEqual(['late'])
+    expect((await src.notes(name, 'branch:other')).map((n) => n.id)).toEqual(['elsewhere'])
   })
 
   test('holds no absolute path: a root is ~/<name>, any other home or temp folder ~', async () => {

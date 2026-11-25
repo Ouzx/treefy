@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { blocks, catalog, diff, docsNaming, isTree, label, nodes, parse, review, targetOf, tidy, type Review } from '../src'
+import { blocks, catalog, diff, docsNaming, idOf, isTree, label, nodes, parse, review, targetOf, tidy, type Review } from '../src'
+import { here, home, listing, named, notes, resolveNote, saveTour, tour, tourFor, tourText } from '../web/notes'
 import { body, flagged, flows, header, quiet, unanswered } from './body'
 import { io } from './io'
 
@@ -111,6 +112,9 @@ function browse(url: string) {
 /** `treefy review`'s modes; any other word names what to review. */
 const mode = (arg: string) => arg === '--json' || arg === '--body'
 
+/** A word for notes and tours: a path to a worktree (it starts with . or /), any submodule's included, else a name. */
+const entryWord = (word: string) => (/^[./]/.test(word) ? `worktree:${resolve(word)}` : word)
+
 try {
   if (command === 'diff' && args.length === 2) process.stdout.write(compare(trees(args[0]!), trees(args[1]!)))
   else if (command === 'files' && (args.length === 2 || args.length === 3)) {
@@ -135,11 +139,47 @@ try {
     const { values } = parseArgs({ args, options: { port: { type: 'string' }, 'no-open': { type: 'boolean' } } })
     const { ensureBuild, serve } = await import('../web/server')
     ensureBuild()
-    const url = `${serve({ root: git('rev-parse', '--show-toplevel').trim(), port: values.port === undefined ? undefined : Number(values.port) }).url}`
+    // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share
+    const url = `${serve({ root: (await home(io, '.')).root, port: values.port === undefined ? undefined : Number(values.port) }).url}`
     process.stdout.write(`${url}\n`)
     if (!values['no-open']) browse(url)
+  } else if (command === 'notes') {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { all: { type: 'boolean' }, json: { type: 'boolean' }, resolve: { type: 'string' }, reply: { type: 'string' } } })
+    if (positionals.length > (values.resolve ? 0 : 1)) throw new Error(`too many words: ${positionals.slice(values.resolve ? 0 : 1).join(' ')}`)
+    const { root, store } = await home(io, '.')
+    if (values.resolve) resolveNote(store, values.resolve, values.reply)
+    else {
+      const word = positionals[0]
+      const on = values.all ? undefined : word ? [idOf(await named(io, root, entryWord(word)))] : await here(io, git('rev-parse', '--show-toplevel').trim())
+      const open = notes(store).filter((n) => !n.resolved && (!on || on.includes(n.entry)))
+      process.stdout.write(values.json ? `${JSON.stringify(open, null, 2)}\n` : listing(open))
+    }
+  } else if (command === 'tour') {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { write: { type: 'string' } } })
+    if (positionals.length > 1) throw new Error(`too many words: ${positionals.slice(1).join(' ')}`)
+    const { root, store } = await home(io, '.')
+    const word = positionals[0]
+    const target = word ? await named(io, root, entryWord(word)) : await targetOf(io, git('rev-parse', '--show-toplevel').trim())
+    if (values.write) saveTour(store, await tourFor(io, root, target, readFileSync(values.write, 'utf8')))
+    else {
+      const saved = tour(store, idOf(target))
+      if (!saved) throw new Error(`no tour for ${idOf(target)}: write one with treefy tour --write <tour.md>`)
+      process.stdout.write(tourText(saved))
+    }
   } else {
-    console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy docs [<path>...]\n       treefy review [<branch> | <worktree> | <commit>] [--json | --body]\n       treefy check <body.md>\n       treefy web [--port N] [--no-open]')
+    console.error(
+      [
+        'usage: treefy diff <before> <after>',
+        '       treefy files <base> <url> [<body.md>]',
+        '       treefy docs [<path>...]',
+        '       treefy review [<branch> | <worktree> | <commit>] [--json | --body]',
+        '       treefy check <body.md>',
+        "       treefy web [--port N] [--no-open]   (serves the outermost repo around here: a submodule's workspace)",
+        '       treefy notes [<branch> | <worktree> | <commit>] [--all] [--json]',
+        '       treefy notes --resolve <id> [--reply <text>]',
+        '       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md>]',
+      ].join('\n'),
+    )
     process.exit(2)
   }
 } catch (e) {

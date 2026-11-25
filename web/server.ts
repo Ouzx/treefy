@@ -3,11 +3,40 @@ import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
-import type { Side } from './app/types'
+import type { Note, Side } from './app/types'
 import { file, log, project, safe } from './data'
+import { deleteNote, home, notes, saveNote, tour } from './notes'
 
 const fail = (status: number, error: string) => Response.json({ error }, { status })
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/
+
+/** Why a request's body is no Note, or undefined when it is one: no key it doesn't know, each of its type and in its bounds, the anchor's paths in the repo. */
+function flaw(x: unknown): string | undefined {
+  const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+  const string = (v: unknown, max = Infinity): v is string => typeof v === 'string' && v.length <= max
+  const date = (v: unknown) => string(v) && ISO.test(v) && !Number.isNaN(Date.parse(v))
+  if (!object(x)) return 'a note is a JSON object'
+  const at = x.at
+  const unknown = [
+    ...Object.keys(x).filter((k) => !['id', 'entry', 'at', 'text', 'created', 'resolved', 'reply'].includes(k)),
+    ...(object(at) ? Object.keys(at).filter((k) => !['doc', 'node', 'file', 'lines', 'symbol'].includes(k)).map((k) => `at.${k}`) : []),
+  ]
+  if (unknown.length) return `a note has no ${unknown.join(', ')}`
+  if (!string(x.id) || !/^[A-Za-z0-9_-]{1,64}$/.test(x.id)) return 'id is 1 to 64 letters, digits, _ or -'
+  if (!string(x.entry, 512) || !x.entry) return 'entry is 1 to 512 characters'
+  if (!string(x.text, 20_000)) return 'text is at most 20000 characters'
+  if (!date(x.created)) return 'created is an ISO 8601 date and time'
+  if (x.resolved !== undefined && !date(x.resolved)) return 'resolved is an ISO 8601 date and time'
+  if (x.reply !== undefined && !string(x.reply, 20_000)) return 'reply is at most 20000 characters'
+  if (!object(at)) return 'at is an object'
+  for (const k of ['doc', 'node', 'file', 'symbol']) if (at[k] !== undefined && !string(at[k])) return `at.${k} is a string`
+  for (const k of ['doc', 'file']) if (at[k] !== undefined && !safe(at[k] as string)) return `at.${k} is not a path in the repo`
+  const l = at.lines
+  if (l !== undefined && !(Array.isArray(l) && l.length === 2 && l.every(Number.isInteger) && l[0] >= 1 && l[1] >= l[0])) return 'at.lines is [first, last], from line 1'
+  return undefined
+}
 
 /** Builds the UI into `dist` when it has no build yet: installs its packages first if they're missing. The first `treefy web` does this once. */
 export function ensureBuild(dir = import.meta.dir) {
@@ -28,6 +57,10 @@ export function ensureBuild(dir = import.meta.dir) {
 export function serve({ root, port = 8733, dev = false, dist = join(import.meta.dir, 'dist') }: { root: string; port?: number; dev?: boolean; dist?: string }) {
   if (!dev && !existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`bun run build\` in web/`)
 
+  // The notes and tours, in the store of the outermost repo around root, where the CLI keeps them too
+  let stored: Promise<string> | undefined
+  const store = () => (stored ??= home(io, root).then((h) => h.store))
+
   // Each entry's last review: a commit's is kept; a branch's or a worktree's is made again on each /api/review, and files read the last one
   const reviews = new Map<string, Review>()
   const reviewed = async (id: string, again: boolean): Promise<Review | Response> => {
@@ -42,21 +75,21 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     }
   }
 
-  async function api(url: URL): Promise<Response> {
+  async function api(req: Request, url: URL): Promise<Response> {
     const q = (key: string) => url.searchParams.get(key) ?? ''
     const path = q('path')
     if ((url.pathname === '/api/file' || url.pathname === '/api/log') && !safe(path)) return fail(400, `not a path in the repo: ${path}`)
-    switch (url.pathname) {
-      case '/api/projects':
+    switch (`${req.method} ${url.pathname}`) {
+      case 'GET /api/projects':
         return Response.json([basename(root)])
-      case '/api/project':
+      case 'GET /api/project':
         return Response.json(await project(io, root))
-      case '/api/review': {
+      case 'GET /api/review': {
         if (!q('entry')) return fail(400, 'entry is required')
         const r = await reviewed(q('entry'), true)
         return r instanceof Response ? r : Response.json(r)
       }
-      case '/api/file': {
+      case 'GET /api/file': {
         const [entry, side] = [q('entry'), q('side')]
         if (entry && side !== 'base' && side !== 'head') return fail(400, 'side is base or head')
         const r = entry ? await reviewed(entry, false) : undefined
@@ -64,10 +97,25 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         const text = await file(io, root, path, r && { review: r, side: side as Side })
         return text === undefined ? fail(404, `no file ${path}`) : new Response(text, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
       }
-      case '/api/log':
+      case 'GET /api/log':
         return Response.json(await log(io, root, path))
+      case 'GET /api/notes':
+        return Response.json(notes(await store()).filter((n) => n.entry === q('entry')))
+      case 'POST /api/notes': {
+        // JSON only: another site's page can't send that without asking first, which this server never answers
+        if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'a note is sent as application/json')
+        const body: unknown = await req.json().catch(() => undefined)
+        const why = flaw(body)
+        return why ? fail(400, why) : Response.json(saveNote(await store(), body as Note))
+      }
+      case 'DELETE /api/notes':
+        return deleteNote(await store(), q('id')) ? new Response(null, { status: 204 }) : fail(404, `no note ${q('id')}`)
+      case 'GET /api/tour': {
+        const t = tour(await store(), q('entry'))
+        return t ? Response.json(t) : fail(404, `no tour for ${q('entry')}`)
+      }
     }
-    return fail(404, `no ${url.pathname}`)
+    return fail(404, `no ${req.method} ${url.pathname}`)
   }
 
   /** A file of the build, else its index.html; a path that would leave the build is refused. */
@@ -98,7 +146,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       if (site && site !== 'same-origin' && site !== 'none') return fail(403, 'not from this page')
       const url = new URL(req.url)
       try {
-        if (url.pathname.startsWith('/api/')) return await api(url)
+        if (url.pathname.startsWith('/api/')) return await api(req, url)
         return dev ? fail(404, `no ${url.pathname}`) : await page(url.pathname)
       } catch (e) {
         return fail(500, message(e))
@@ -107,11 +155,11 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
   })
 }
 
-// bun web/server.ts [--port N] [--dev] [--repo <path>]
+// bun web/server.ts [--port N] [--dev] [--repo <path>]: serves the outermost repo around <path>, or around here, as treefy web does
 if (import.meta.main) {
   try {
     const { values } = parseArgs({ args: process.argv.slice(2), options: { port: { type: 'string' }, dev: { type: 'boolean' }, repo: { type: 'string' } } })
-    const root = (await io.git(['-C', values.repo ?? '.', 'rev-parse', '--show-toplevel'])).trim()
+    const { root } = await home(io, values.repo ?? '.')
     if (!values.dev) ensureBuild()
     console.log(`${serve({ root, port: values.port === undefined ? undefined : Number(values.port), dev: values.dev }).url}`)
   } catch (e) {

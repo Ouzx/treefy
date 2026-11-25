@@ -117,3 +117,29 @@ Every PR you open carries the flows it changes, so a reviewer sees the change on
    `check` stops it there, naming each flag the body leaves unanswered.
 
 Updating a PR you opened: rebuild the body the same way, keep the answers that still hold, and `gh pr edit` it.
+
+## Notes and tours
+
+In `treefy web` the person leaves you notes on a branch, a worktree or a commit, at a node of a tree doc or at lines of a file, and plays the tours you write. Both are kept in the outermost repo, so a note left at a workspace's top reaches you in a submodule or a worktree of one.
+
+- Before you continue work on a branch, run `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" notes`: the open notes on where you are (a word names another branch, worktree or commit; `--all` lists every one). Act on each, then resolve it with what you did, which the person reads beside their note: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" notes --resolve <id> --reply "<what you did>"`.
+- When a change is ready for review, after you open its PR, write a tour in a scratch file and save it with `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" tour --write /path/to/tour.md`. Walk the reviewer through the change in flow order, one step per node or change worth reading: why it is there, and what to check.
+
+````markdown
+# Send only full batches
+
+Storage refused empty batches, so the job stops sending them.
+
+## send it
+at: docs/upload.md › send it
+code: src/upload.ts#send
+
+It returns before the upload when the batch is empty. Check that a batch of one still goes out.
+
+## the nightly retry
+code: src/retry.ts:12-30
+
+A batch skipped is no failure, so nothing retries it.
+````
+
+Under a step's heading, `at:` names a tree doc and one of its nodes by its label, and `code:` a file, with `:<first>-<last>` or `#<symbol>`; both are optional. Write paths from your repo's top; where the workspace's top repo has the same path, or several files end with it, write it from the workspace's top (`lib/src/upload.ts`). `tour --write` checks the tour against the change and the tree docs, and lists every problem without saving it. `tour` with no `--write` prints the saved tour, to edit and write again.

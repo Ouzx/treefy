@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { symlinkSync } from 'node:fs'
 import * as fx from '../test/fixture'
+import type { Note } from '../web/app/types'
+import { notes, saveNote, tour } from '../web/notes'
 import { io } from './io'
 import { t } from '../test/shape'
 
@@ -310,5 +312,161 @@ describe('treefy review', () => {
     fx.git(dir, 'worktree', 'add', '-q', '-b', 'wt/x', `${dir}/wt-x`, 'main')
     fx.write(`${dir}/wt-x`, { 'src/job.ts': SEND })
     expect(treefy(['review', './wt-x'], dir)).toStartWith(`Review of the uncommitted changes in ${dir}/wt-x,`)
+  })
+})
+
+describe('treefy notes and treefy tour', () => {
+  const JOB = 'export function send(batch: string[]) {\n  return batch.length\n}\n'
+  const SEND = JOB.replace('batch.length', 'batch.length > 0')
+  const DOC = t('# Uploads', '', '```text', 'Upload job (src/job.ts)', '└── send it → src/job.ts#send', '```', '')
+  const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
+
+  /** Runs the CLI in a folder: its exit code, and what it prints, errors included. */
+  const run = (args: string[], cwd: string) => {
+    const done = Bun.spawnSync([process.execPath, `${import.meta.dir}/treefy.ts`, ...args], { cwd })
+    return [done.exitCode, done.stdout.toString() + done.stderr.toString()] as const
+  }
+
+  /**
+   * A workspace with a map of its own and a lib submodule; lib has a worktree under worktrees/ on wt/send, which commits a change.
+   * The agent works in that worktree; the notes and tours are kept in the workspace's store.
+   */
+  const workspace = () => {
+    const lib = fx.repo({ 'src/job.ts': JOB, 'scripts/job.ts': 'send([])\n', 'docs/job.md': DOC, 'docs/index.md': t('# Lib', '', '```text', 'Lib', '└── jobs → [[docs/job]]', '```', '') })
+    const ws = fx.repo({ '.gitignore': 'worktrees/\n', 'docs/index.md': t('# Workspace', '', '```text', 'Workspace', '└── uploads → [[lib/docs/job]]', '```', '') })
+    fx.git(ws, 'submodule', 'add', '-q', lib, 'lib')
+    fx.commit(ws, {}, 'add lib')
+    const wt = `${ws}/worktrees/wt-lib-send`
+    fx.git(`${ws}/lib`, 'worktree', 'add', '-q', '-b', 'wt/send', wt)
+    fx.commit(wt, { 'src/job.ts': SEND }, 'send only a full batch')
+    return { ws, wt, store: `${ws}/.git/treefy` }
+  }
+
+  const note = (id: string, entry: string, minute: number, more: Partial<Note> = {}): Note => ({ id, entry, at: {}, text: `${id}.`, created: `2026-11-25T10:${String(minute).padStart(2, '0')}:00.000Z`, ...more })
+
+  test('treefy notes prints the open notes on where the agent works; a word names another entry, --all every one, --json as JSON', () => {
+    const { ws, wt, store } = workspace()
+    const head = fx.git(ws, 'rev-parse', 'HEAD').trim()
+    const branch = note('n-branch', 'branch:wt/send', 1, { at: { doc: 'lib/docs/job.md', node: 'send it', file: 'lib/src/job.ts', lines: [1, 3] }, text: 'Send only full batches.\n\nAnd say so in the log.\n' })
+    const tree = note('n-tree', `worktree:${wt}`, 2, { at: { file: 'lib/src/job.ts', symbol: 'send' } })
+    const done = note('n-done', 'branch:wt/send', 3, { resolved: '2026-11-25T11:00:00.000Z', reply: 'Done.' })
+    const old = note('n-commit', `commit:${head}`, 4, { at: { doc: 'docs/index.md' } })
+    const other = note('n-other', 'branch:other', 0, { at: { file: 'lib/src/job.ts', lines: [2, 2] } })
+    for (const n of [branch, tree, done, old, other]) saveNote(store, n)
+
+    expect(run(['notes'], wt)).toEqual([0, t(
+      `- n-branch on branch:wt/send, at lib/docs/job.md › send it, lib/src/job.ts:1-3`,
+      '  Send only full batches.',
+      '',
+      '  And say so in the log.',
+      '',
+      `- n-tree on worktree:${wt}, at lib/src/job.ts#send`,
+      '  n-tree.',
+      '',
+      `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`,
+      '',
+    )])
+    // A commit by any of its names, as the app names it: by its whole hash
+    expect(run(['notes', head.slice(0, 7)], wt)).toEqual([0, t(`- n-commit on commit:${head}, at docs/index.md`, '  n-commit.', '', `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`, '')])
+    expect(run(['notes', 'main'], ws)).toEqual([0, 'No open notes.\n'])
+    expect(run(['notes', '--all'], ws)[1]).toStartWith('- n-other on branch:other, at lib/src/job.ts:2\n')
+    expect(JSON.parse(run(['notes', '--all', '--json'], ws)[1]).map((n: Note) => n.id)).toEqual(['n-other', 'n-branch', 'n-tree', 'n-commit'])
+    expect(JSON.parse(run(['notes', '--json'], wt)[1])).toEqual([branch, tree])
+  })
+
+  test('treefy notes --resolve marks a note resolved now, with the reply; it no longer shows as open', () => {
+    const { wt, store } = workspace()
+    saveNote(store, note('n-1', 'branch:wt/send', 1))
+    saveNote(store, note('n-2', 'branch:wt/send', 2))
+    expect(run(['notes', '--resolve', 'n-1', '--reply', 'Made the size a setting.'], wt)).toEqual([0, ''])
+    const [resolved] = notes(store)
+    expect(resolved).toEqual({ ...note('n-1', 'branch:wt/send', 1), resolved: expect.stringMatching(ISO), reply: 'Made the size a setting.' })
+    expect(run(['notes'], wt)[1]).toStartWith('- n-2 on branch:wt/send\n')
+    expect(run(['notes', '--resolve', 'nope'], wt)).toEqual([1, 'treefy: no note nope\n'])
+    // A reply left unquoted would be cut short: the words past it are refused
+    expect(run(['notes', '--resolve', 'n-2', '--reply', 'made', 'it'], wt)).toEqual([1, 'treefy: too many words: it\n'])
+    expect(notes(store)[1]!.resolved).toBeUndefined()
+  })
+
+  const TOUR = t(
+    '# Send only full batches',
+    '',
+    "The job sent empty batches; now it doesn't.",
+    '',
+    "## The job's flow",
+    'at: docs/job.md › send it',
+    'code: src/job.ts#send',
+    '',
+    '`send` returns early on an empty batch:',
+    '',
+    '```markdown',
+    '## not a step: a fence holds it',
+    '```',
+    '',
+    '## Where it hangs',
+    'at: docs/index.md › uploads',
+    '',
+    "The workspace's map: a path from the workspace's top is its own, before lib's that ends with it.",
+    '',
+    '## A line to check',
+    'code: src/job.ts:2',
+    '',
+    'The guard.',
+    '',
+  )
+
+  test('treefy tour --write checks the tour against the review and saves it; treefy tour prints it back, to edit and write again', () => {
+    const { ws, wt, store } = workspace()
+    expect(run(['tour'], wt)).toEqual([1, 'treefy: no tour for branch:wt/send: write one with treefy tour --write <tour.md>\n'])
+    const file = `${fx.scratch()}/tour.md`
+    writeFileSync(file, TOUR)
+    expect(run(['tour', '--write', file], wt)).toEqual([0, ''])
+    const saved = tour(store, 'branch:wt/send')
+    expect(saved).toEqual({
+      entry: 'branch:wt/send',
+      title: 'Send only full batches',
+      intro: "The job sent empty batches; now it doesn't.",
+      steps: [
+        { title: "The job's flow", at: { doc: 'lib/docs/job.md', node: 'send it', file: 'lib/src/job.ts', symbol: 'send' }, text: t('`send` returns early on an empty batch:', '', '```markdown', '## not a step: a fence holds it', '```') },
+        { title: 'Where it hangs', at: { doc: 'docs/index.md', node: 'uploads' }, text: "The workspace's map: a path from the workspace's top is its own, before lib's that ends with it." },
+        { title: 'A line to check', at: { file: 'lib/src/job.ts', lines: [2, 2] }, text: 'The guard.' },
+      ],
+      written: expect.stringMatching(ISO),
+    })
+
+    // Printed with each path from the workspace's top, which reads back the same, here or at the top, where a word names the branch
+    const printed = run(['tour'], wt)
+    expect(printed).toEqual([0, TOUR.replace('docs/job.md ›', 'lib/docs/job.md ›').replaceAll('code: src/', 'code: lib/src/')])
+    writeFileSync(file, printed[1])
+    expect(run(['tour', 'wt/send', '--write', file], ws)).toEqual([0, ''])
+    expect({ ...tour(store, 'branch:wt/send'), written: '' }).toEqual({ ...saved!, written: '' })
+  })
+
+  test('treefy tour --write lists every problem and saves nothing: no title, an unknown doc, node or path, an ambiguous path', () => {
+    const { wt, store } = workspace()
+    const file = `${fx.scratch()}/tour.md`
+    writeFileSync(file, t(
+      'Words before the title.', '', '# Broken', '',
+      '## Unknown doc', 'at: docs/nope.md › send it', '',
+      '## Unknown node', 'at: docs/job.md › nope', '',
+      '## Unknown path', 'code: src/nope.ts', '',
+      '## Ambiguous path', 'code: job.ts', '',
+      '## Two places', 'at: docs/job.md › send it', 'at: docs/job.md › send it', '',
+      '## Lines backwards', 'code: src/job.ts:3-1', '',
+    ))
+    expect(run(['tour', '--write', file], wt)).toEqual([1, t(
+      "treefy: the tour has problems, so it isn't saved:",
+      '- it starts with no "# <title>" line',
+      '- step 1 (Unknown doc): at: no tree doc docs/nope.md in the review or the catalog',
+      '- step 2 (Unknown node): at: no node "nope" in lib/docs/job.md',
+      '- step 3 (Unknown path): code: no file src/nope.ts in the review or at its head',
+      '- step 4 (Ambiguous path): code: job.ts could be lib/scripts/job.ts or lib/src/job.ts',
+      '- step 5 (Two places): two at: lines',
+      '- step 6 (Lines backwards): code: lines run first-last from 1, not 3-1',
+      '',
+    )])
+    expect(tour(store, 'branch:wt/send')).toBeUndefined()
+    writeFileSync(file, 'No steps at all.\n')
+    expect(run(['tour', '--write', file], wt)[1]).toBe(t("treefy: the tour has problems, so it isn't saved:", '- it starts with no "# <title>" line', '- it has no steps: each starts with a "## <title>" line', ''))
   })
 })
