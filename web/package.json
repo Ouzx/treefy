@@ -1,0 +1,21 @@
+{
+  "name": "treefy-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot server.ts --dev",
+    "build": "rm -rf dist && bun build app/index.html --outdir dist --minify",
+    "check": "tsc --noEmit -p .",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.11.4",
+    "highlight.js": "^11.12.0",
+    "marked": "^18.3.0",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

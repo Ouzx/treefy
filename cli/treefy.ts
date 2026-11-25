@@ -1,8 +1,10 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
-import { blocks, catalog, diff, docsNaming, isTree, label, nodes, parse, review, targetOf, tidy, type Hunk, type Review } from '../src'
+import { parseArgs } from 'node:util'
+import { blocks, catalog, diff, docsNaming, isTree, label, nodes, parse, review, targetOf, tidy, type Review } from '../src'
+import { body, flagged, flows, header, quiet, unanswered } from './body'
 import { io } from './io'
 
 const [command, ...args] = process.argv.slice(2)
@@ -83,39 +85,6 @@ async function docs(paths: string[]) {
   return found.flatMap((d) => [`${d.path}: ${d.title}`, ...d.nodes.map((n) => `- ${n.label} (${n.refs.join(', ')})`)]).map((l) => `${l}\n`).join('')
 }
 
-/** Lines in a `diff` block, fenced with more backticks than any fence inside them, which could close it otherwise. */
-const fenced = (lines: string[]) => {
-  const ticks = '`'.repeat(Math.max(2, ...lines.map((l) => /^. {0,3}(`+)/.exec(l)?.[1]?.length ?? 0)) + 1)
-  return [`${ticks}diff`, ...lines, ticks]
-}
-
-/** A hunk's header as git writes it: a count of 1 left out. */
-const header = (h: Hunk) => `@@ -${h.old}${h.oldLines === 1 ? '' : `,${h.oldLines}`} +${h.new}${h.newLines === 1 ? '' : `,${h.newLines}`} @@`
-
-const WORD = { '+': 'added', '-': 'removed', '~': 'changed' } as const
-
-/** Text a PR body shows outside code: an @ split from its name by a comment, so a title or a label in a doc mentions no one on GitHub (it decodes &#64; first). Code spans stay as written. */
-const quiet = (text: string) => text.replace(/(`[^`]*`)|@/g, (_, code?: string) => code ?? '@<!-- -->')
-
-/** Each tree doc a review shows, under a heading of `level`: its tree diff, then each section that changed. `q` writes the words outside code. */
-const flows = (r: Review, level: string, q = (x: string) => x) =>
-  r.docs.flatMap((d) => [
-    `${level} ${q(`${d.path}: ${d.title}`)} (${d.status}${d.from ? ` from ${q(d.from)}` : ''})`, '', d.tree.trimEnd(), '',
-    ...d.sections.flatMap((s) => (s.change ? [`#### ${q(s.heading) || '(under the tree)'} (${WORD[s.change]})`, '', ...fenced(s.lines), ''] : [])),
-  ])
-
-/** The flags, one a line: a PR body answers each after an arrow. */
-const flagged = (r: Review, q = (x: string) => x) => ['## Flags', '', ...(r.flags.length ? r.flags.map((f) => `- ${q(f.text)}`) : ['None.']), '']
-
-/** A PR body's parts: the flows under `## Flow` (none when the change touches no flow), the flags to answer, and the heading `treefy files` writes under. */
-const body = (r: Review) => `${[...(r.docs.length ? ['## Flow', '', ...flows(r, '###', quiet)] : []), ...flagged(r, quiet), '## Changed files'].join('\n')}\n`
-
-/** The flags a PR body leaves unanswered: each must be a line of it, `- <flag> → <answer>`, the flag written as the body writes it. */
-const unanswered = (r: Review, body: string) => {
-  const lines = body.split('\n')
-  return r.flags.filter((f) => !lines.some((l) => l.startsWith(`- ${quiet(f.text)} → `) && l.slice(quiet(f.text).length + 5).trim()))
-}
-
 /** A review as Markdown: each flow's tree diff and changed sections, the flags, and the code changes with the nodes that explain them. */
 function text(r: Review, since: string) {
   const t = r.target
@@ -131,6 +100,12 @@ function text(r: Review, since: string) {
     }
   }
   return `${out.join('\n')}\n`
+}
+
+/** Opens a URL in the browser, in the background; with no opener there, the URL printed is enough. */
+function browse(url: string) {
+  const [cmd, ...rest] = process.platform === 'darwin' ? ['open'] : process.platform === 'win32' ? ['cmd', '/c', 'start', ''] : ['xdg-open']
+  spawn(cmd!, [...rest, url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
 }
 
 /** `treefy review`'s modes; any other word names what to review. */
@@ -156,8 +131,15 @@ try {
     const root = git('rev-parse', '--show-toplevel').trim()
     const open = unanswered(await review(io, root, await targetOf(io, root)), readFileSync(args[0]!, 'utf8'))
     if (open.length) throw new Error(`${args[0]} leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open.map((f) => `- ${quiet(f.text)}`).join('\n')}`)
+  } else if (command === 'web') {
+    const { values } = parseArgs({ args, options: { port: { type: 'string' }, 'no-open': { type: 'boolean' } } })
+    const { ensureBuild, serve } = await import('../web/server')
+    ensureBuild()
+    const url = `${serve({ root: git('rev-parse', '--show-toplevel').trim(), port: values.port === undefined ? undefined : Number(values.port) }).url}`
+    process.stdout.write(`${url}\n`)
+    if (!values['no-open']) browse(url)
   } else {
-    console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy docs [<path>...]\n       treefy review [<branch> | <worktree> | <commit>] [--json | --body]\n       treefy check <body.md>')
+    console.error('usage: treefy diff <before> <after>\n       treefy files <base> <url> [<body.md>]\n       treefy docs [<path>...]\n       treefy review [<branch> | <worktree> | <commit>] [--json | --body]\n       treefy check <body.md>\n       treefy web [--port N] [--no-open]')
     process.exit(2)
   }
 } catch (e) {

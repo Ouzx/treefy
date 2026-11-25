@@ -1,0 +1,65 @@
+import { basename, join } from 'node:path'
+import { catalog, idOf, type Io, type Review } from '../src'
+import type { Commit, Entry, Project, Side } from './app/types'
+
+const SEP = '\x1f'
+const FORMAT = `--format=${['%H', '%h', '%s', '%an', '%aI'].join(SEP)}`
+
+/** Commits as `git log` prints them in FORMAT, one a line. */
+const commits = (out: string): Commit[] =>
+  out
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [rev = '', short = '', subject = '', author = '', date = ''] = line.split(SEP)
+      return { rev, short, subject, author, date }
+    })
+
+/** A path a request may read: relative, inside the repo, with no `..` part. */
+export const safe = (path: string) => !!path && !path.startsWith('/') && !path.includes('\0') && !path.split(/[\\/]/).includes('..')
+
+/** The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest commits). */
+export async function project(io: Io, root: string, recent = 20): Promise<Project> {
+  const run = (...args: string[]) => io.git(['-C', root, ...args])
+  const [branch, rev, status, cat, log] = await Promise.all([
+    run('symbolic-ref', '-q', '--short', 'HEAD').then((s) => s.trim() || undefined),
+    run('rev-parse', 'HEAD').then((s) => s.trim()),
+    run('status', '--porcelain', '--untracked-files=normal'),
+    catalog(io, root),
+    run('log', `-n${recent}`, FORMAT, 'HEAD'),
+  ])
+  const entries: Entry[] = []
+  for (const v of cat.variants) {
+    const tip = v.target.kind === 'branch' ? commits(await run('log', '-n1', FORMAT, `refs/heads/${v.target.name}`))[0] : undefined
+    entries.push({ id: v.id, target: v.target, label: v.label, subject: tip?.subject, author: tip?.author, date: tip?.date })
+  }
+  const here = idOf({ kind: 'worktree', path: root })
+  if (status.trim() && !entries.some((e) => e.id === here))
+    entries.push({ id: here, target: { kind: 'worktree', path: root }, label: `${basename(root)} · uncommitted` })
+  for (const c of commits(log)) entries.push({ id: idOf({ kind: 'commit', rev: c.rev }), target: { kind: 'commit', rev: c.rev }, label: `commit ${c.short}`, subject: c.subject, author: c.author, date: c.date })
+  return { name: basename(root), head: { branch, rev, dirty: !!status.trim() }, catalog: cat, entries }
+}
+
+/**
+ * A file's text: on one side of a review (its repo's base or head commit; a head of '' is the working tree), or as the working tree
+ * holds it. Undefined when the path is unsafe or that side has no such file.
+ */
+export async function file(io: Io, root: string, path: string, at?: { review: Review; side: Side }): Promise<string | undefined> {
+  if (!safe(path)) return undefined
+  if (!at) return io.read(join(root, path))
+  // The repo the path is in: the longest folder that holds it, the top repo ('') last
+  const repo = [...at.review.repos].sort((a, b) => b.path.length - a.path.length).find((r) => r.path === '' || path.startsWith(`${r.path}/`))
+  if (!repo) return undefined
+  const dir = repo.path ? join(root, repo.path) : root
+  const inner = repo.path ? path.slice(repo.path.length + 1) : path
+  const rev = at.side === 'base' ? repo.base : repo.head
+  // No head is a worktree's working tree: the folder the review read, maybe another worktree than root's
+  if (!rev) return at.review.target.kind === 'worktree' ? io.read(join(at.review.target.path, inner)) : undefined
+  return io.git(['-C', dir, 'show', `${rev}:${inner}`]).catch(() => undefined)
+}
+
+/** The commits that changed a path in the top repo, newest first, following renames. */
+export async function log(io: Io, root: string, path: string, n = 30): Promise<Commit[]> {
+  if (!safe(path)) return []
+  return commits(await io.git(['-C', root, 'log', `-n${n}`, FORMAT, '--follow', '--', path]).catch(() => ''))
+}

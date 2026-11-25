@@ -1,0 +1,112 @@
+import { describe, expect, test } from 'bun:test'
+import { basename, relative } from 'node:path'
+import { io } from '../cli/io'
+import { review, targetOf } from '../src'
+import { branch, commit, git, repo, scratch, t, write } from '../test/fixture'
+import { file, log, project, safe } from './data'
+
+const JOB = t('export function send(batch: string[]) {', '  return batch.length', '}', '')
+const SEND = JOB.replace('batch.length', 'batch.length > 0')
+const DOC = t('# Uploads', '', '```text', 'Upload job (src/job.ts)', '└── send it → src/job.ts#send', '```', '')
+const rev = (dir: string, ref = 'HEAD') => git(dir, 'rev-parse', ref).trim()
+
+describe('project', () => {
+  test('lists the variants (branches, then worktrees with changes), then the newest commits on HEAD', async () => {
+    const dir = repo({ 'src/job.ts': JOB, 'docs/job.md': DOC })
+    const first = rev(dir)
+    branch(dir, 'wt/send', { 'src/job.ts': SEND })
+    const second = commit(dir, { 'README.md': 'treefy\n' }, 'readme')
+    write(dir, { 'src/job.ts': SEND })
+    const p = await project(io, dir)
+    expect(p.name).toBe(basename(dir))
+    expect(p.head).toEqual({ branch: 'main', rev: second, dirty: true })
+    expect(p.catalog.flows.map((f) => f.path)).toEqual(['docs/job.md'])
+    expect(p.entries.map(({ id, label, subject, author }) => ({ id, label, subject, author }))).toEqual([
+      { id: 'branch:wt/send', label: 'wt/send', subject: 'wt/send', author: 't' },
+      { id: `worktree:${dir}`, label: 'main · uncommitted', subject: undefined, author: undefined },
+      { id: `commit:${second}`, label: `commit ${second.slice(0, 7)}`, subject: 'readme', author: 't' },
+      { id: `commit:${first}`, label: `commit ${first.slice(0, 7)}`, subject: 'base', author: 't' },
+    ])
+    expect(p.entries[0]!.target).toEqual({ kind: 'branch', name: 'wt/send' })
+    expect(p.entries[2]!.date).toMatch(/^\d{4}-\d\d-\d\dT/)
+    // Only the newest commits
+    expect((await project(io, dir, 1)).entries.map((e) => e.id)).toEqual(['branch:wt/send', `worktree:${dir}`, `commit:${second}`])
+  })
+
+  test('a clean repo has no uncommitted entry', async () => {
+    const dir = repo({ 'a.ts': 'a\n' })
+    const p = await project(io, dir)
+    expect(p.head.dirty).toBe(false)
+    expect(p.entries.map((e) => e.id)).toEqual([`commit:${rev(dir)}`])
+  })
+})
+
+describe('file', () => {
+  test("reads a branch's base and head, and the working tree without a side", async () => {
+    const dir = repo({ 'src/job.ts': JOB, 'docs/job.md': DOC })
+    branch(dir, 'wt/send', { 'src/job.ts': SEND, 'src/new.ts': 'new\n' })
+    write(dir, { 'src/job.ts': 'on disk\n' })
+    const r = await review(io, dir, { kind: 'branch', name: 'wt/send' })
+    expect(await file(io, dir, 'src/job.ts', { review: r, side: 'base' })).toBe(JOB)
+    expect(await file(io, dir, 'src/job.ts', { review: r, side: 'head' })).toBe(SEND)
+    expect(await file(io, dir, 'src/new.ts', { review: r, side: 'head' })).toBe('new\n')
+    expect(await file(io, dir, 'src/new.ts', { review: r, side: 'base' })).toBeUndefined()
+    expect(await file(io, dir, 'src/job.ts')).toBe('on disk\n')
+    expect(await file(io, dir, 'src/none.ts')).toBeUndefined()
+  })
+
+  test("reads a worktree's head from its own folder, uncommitted changes included", async () => {
+    const dir = repo({ 'src/job.ts': JOB })
+    const other = `${scratch()}/wt-send`
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/send', other, 'main')
+    write(other, { 'src/job.ts': SEND })
+    write(dir, { 'src/job.ts': 'main on disk\n' })
+    const mine = await review(io, dir, await targetOf(io, dir, `worktree:${dir}`))
+    expect(await file(io, dir, 'src/job.ts', { review: mine, side: 'head' })).toBe('main on disk\n')
+    expect(await file(io, dir, 'src/job.ts', { review: mine, side: 'base' })).toBe(JOB)
+    const theirs = await review(io, dir, await targetOf(io, dir, `worktree:${other}`))
+    expect(await file(io, dir, 'src/job.ts', { review: theirs, side: 'head' })).toBe(SEND)
+    expect(await file(io, dir, 'src/job.ts', { review: theirs, side: 'base' })).toBe(JOB)
+  })
+
+  test("reads a renamed file's base at its old path and its head at its new one", async () => {
+    const lines = t('one', 'two', 'three', 'four', 'five', '')
+    const dir = repo({ 'src/old.ts': lines })
+    branch(dir, 'wt/move', { 'src/old.ts': null, 'src/new.ts': lines.replace('five', 'five!') })
+    const r = await review(io, dir, { kind: 'branch', name: 'wt/move' })
+    expect(r.files.map(({ path, from, status }) => ({ path, from, status }))).toEqual([{ path: 'src/new.ts', from: 'src/old.ts', status: 'renamed' }])
+    expect(await file(io, dir, 'src/old.ts', { review: r, side: 'base' })).toBe(lines)
+    expect(await file(io, dir, 'src/new.ts', { review: r, side: 'head' })).toBe(lines.replace('five', 'five!'))
+    expect(await file(io, dir, 'src/new.ts', { review: r, side: 'base' })).toBeUndefined()
+  })
+
+  test('reads nothing outside the repo', async () => {
+    const dir = repo({ 'a.ts': 'a\n' })
+    const secret = relative(dir, `${write(scratch(), { 'secret.txt': 'secret\n' })}/secret.txt`) // ../treefy-…/secret.txt
+    const r = await review(io, dir, { kind: 'commit', rev: rev(dir) })
+    for (const path of [secret, `x/../${secret}`, `${dir}/a.ts`, '', 'a.ts\0']) {
+      expect(safe(path)).toBe(false)
+      expect(await file(io, dir, path)).toBeUndefined()
+      expect(await file(io, dir, path, { review: r, side: 'head' })).toBeUndefined()
+    }
+    expect(safe(secret.replaceAll('/', '\\'))).toBe(false)
+    expect(safe('./a.ts')).toBe(true)
+    expect(await file(io, dir, 'a.ts')).toBe('a\n')
+  })
+})
+
+describe('log', () => {
+  test('lists the commits that changed a path, newest first, across a rename', async () => {
+    const lines = t('one', 'two', 'three', 'four', 'five', '')
+    const dir = repo({ 'src/old.ts': lines, 'other.ts': 'x\n' })
+    const edit = commit(dir, { 'src/old.ts': lines.replace('one', 'one!') }, 'edit')
+    commit(dir, { 'other.ts': 'y\n' }, 'unrelated')
+    const move = commit(dir, { 'src/old.ts': null, 'src/new.ts': lines.replace('one', 'one!') }, 'move')
+    const out = await log(io, dir, 'src/new.ts')
+    expect(out.map((c) => c.subject)).toEqual(['move', 'edit', 'base'])
+    expect(out[0]).toEqual({ rev: move, short: move.slice(0, 7), subject: 'move', author: 't', date: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) })
+    expect(out[1]!.rev).toBe(edit)
+    expect(await log(io, dir, 'src/none.ts')).toEqual([])
+    expect(await log(io, dir, '../other.ts')).toEqual([])
+  })
+})
