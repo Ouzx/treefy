@@ -1,0 +1,47 @@
+import { Marked, type Tokens } from 'marked'
+import { escape } from './highlight'
+
+/** Hrefs a section may link to: the web, mail, or a place on this page. Anything else (javascript:, data:) is dropped. */
+const safeHref = (href: string) => (/^(https?:|mailto:|#)/i.test(href.trim()) ? href.trim() : undefined)
+
+/** A code span that names a file, a line or a symbol in it, as tree docs write code references. */
+const REF = /^([\w./~-]*\/[\w./~-]*\.[A-Za-z]\w*|[\w./~-]+\.[A-Za-z]\w*(?=[:#]))(?::(\d+)(?:-\d+)?|#([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*))?$/
+
+const md = new Marked({ gfm: true })
+md.use({
+  extensions: [
+    {
+      name: 'wikilink',
+      level: 'inline',
+      start: (src: string) => src.indexOf('[['),
+      tokenizer(src: string) {
+        const m = /^\[\[([^[\]|#\n]+)(?:#([^[\]|\n]+))?(?:\|([^[\]\n]+))?\]\]/.exec(src)
+        return m ? { type: 'wikilink', raw: m[0], doc: m[1]!.trim(), node: m[2]?.trim(), display: m[3]?.trim() } : undefined
+      },
+      renderer(t: Tokens.Generic) {
+        const words = t.display ?? (t.node ? `${t.doc} › ${t.node}` : t.doc)
+        return `<button type="button" class="s-wiki" data-doc="${escape(t.doc)}"${t.node ? ` data-node="${escape(t.node)}"` : ''}>${escape(words)}</button>`
+      },
+    },
+  ],
+  renderer: {
+    // Raw HTML in a doc shows as text: a repo's Markdown never runs script here
+    html: (t: Tokens.HTML | Tokens.Tag) => escape(t.text),
+    image: (t: Tokens.Image) => escape(t.text || ''),
+    link(this: { parser: { parseInline(tokens: Tokens.Generic[]): string } }, t: Tokens.Link) {
+      const text = this.parser.parseInline(t.tokens)
+      const href = safeHref(t.href)
+      return href ? `<a href="${escape(href)}" target="_blank" rel="noreferrer noopener">${text}</a>` : text
+    },
+    codespan(t: Tokens.Codespan) {
+      const raw = t.text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      const m = REF.exec(raw)
+      if (!m) return `<code>${t.text}</code>`
+      const attrs = `data-path="${escape(m[1]!)}"${m[2] ? ` data-line="${m[2]}"` : ''}${m[3] ? ` data-symbol="${escape(m[3])}"` : ''}`
+      return `<code class="s-coderef" ${attrs}>${t.text}</code>`
+    },
+  },
+})
+
+/** A section's Markdown as safe HTML. */
+export const render = (src: string) => md.parse(src, { async: false }) as string

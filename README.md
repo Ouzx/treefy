@@ -76,6 +76,24 @@ Scrolling one side moves the other to the matching part, as VS Code's Markdown p
 - The mod reads at most 4 MiB of each git command's output: a review that needs more (a diff that large) fails and says so, rather than showing part of the change.
 - A wide character (CJK, an emoji) counts as one column, so a line that holds one can run past its column's edge, where it is cut.
 
+## Review in the browser
+
+```bash
+bun cli/treefy.ts web
+```
+
+The repo at the current folder opens at `http://127.0.0.1:8733`:
+
+| View | What it shows |
+| --- | --- |
+| Overview | Each branch, worktree and recent commit with its flows, lines and flags; the repo's health; a small atlas. |
+| Review | The change's flows beside its code, each side following the other; a map of hunks against nodes; the flags, each with an answer, and the PR body that passes `treefy check`. |
+| Atlas | Every tree doc around the root tree, lit along the paths to a change. |
+| Docs | A tree doc read whole: its tree, its sections, what links to it, the code it names, its history. |
+| Files | A file with each line under the nodes whose symbol holds it. |
+
+The first run installs the UI's packages and builds it into `web/dist`. `⌘K` searches everything, and `?` lists the keys. To share a review without a server, build a snapshot page: one HTML file holding the app and the repo's reviews (`cd web && bun run build`, then `bun web/snapshot.ts --out page.html <repo>`). The flow is in [docs/web.md](docs/web.md).
+
 ## Install the VS Code extension
 
 ```bash

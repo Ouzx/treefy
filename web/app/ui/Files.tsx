@@ -1,0 +1,198 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { symbolLines } from '../../../src'
+import { body } from '../lib/derive'
+import { hl } from '../lib/highlight'
+import { model, places } from '../lib/tree'
+import { fuzzy, plural, splitPath } from '../lib/util'
+import { go, loadReview, name, project, reviews, route, src } from '../store'
+import { Badge, Empty, Loading } from './bits'
+import { Book, Code, FileIcon, Search } from './icons'
+
+interface Naming {
+  doc: string
+  title: string
+  id: string
+  node: string
+  symbol?: string
+  line?: number
+}
+
+export function Files() {
+  const p = project.value!
+  const r = route.value
+  const review = r.entry ? reviews.value.get(r.entry) : undefined
+  useEffect(() => {
+    if (r.entry) loadReview(r.entry).catch(() => {})
+  }, [r.entry])
+  const named = useMemo(() => {
+    const map = new Map<string, Naming[]>()
+    for (const f of p.catalog.flows) {
+      const m = model(f.tree)
+      for (const [id, n] of m.byId)
+        for (const pl of places(n)) {
+          const list = map.get(pl.path) ?? []
+          list.push({ doc: f.path, title: f.title, id, node: m.names.get(id) ?? id, symbol: pl.symbol, line: pl.line })
+          map.set(pl.path, list)
+        }
+    }
+    return map
+  }, [p])
+  const changed = new Set(review?.files.map((f) => f.path) ?? [])
+  const all = useMemo(() => [...new Set([...named.keys(), ...changed])].sort(), [named, review])
+  const [q, setQ] = useState('')
+  const list = q.trim() ? all.filter((x) => fuzzy(q, x)) : all
+  const path = r.file ?? all[0]
+  const groups = new Map<string, string[]>()
+  for (const f of list) {
+    const { dir } = splitPath(f)
+    groups.set(dir, [...(groups.get(dir) ?? []), f])
+  }
+  return (
+    <div class="split2">
+      <aside class="side">
+        <div class="sh">
+          <div style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>Files</div>
+          <div class="muted" style={{ fontSize: '12.5px' }}>
+            The files tree docs name{review ? ', and the ones this change touches' : ''}.
+          </div>
+          <div style={{ position: 'relative' }}>
+            <span style={{ position: 'absolute', left: '10px', top: '9px', color: 'var(--fg-3)' }}>
+              <Search size={15} />
+            </span>
+            <input class="input" style={{ paddingLeft: '32px' }} placeholder="Filter" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Filter the files" />
+          </div>
+        </div>
+        <div class="body ftree">
+          {[...groups].map(([dir, files]) => (
+            <div key={dir}>
+              <div class="dir">{dir || './'}</div>
+              {files.map((f) => (
+                <button type="button" key={f} class={`fi ${f === path ? 'on' : ''}`} onClick={() => go({ ...r, view: 'files', file: f, line: undefined, side: changed.has(f) ? r.side ?? 'head' : undefined })} title={f}>
+                  <span class="nm">{splitPath(f).name}</span>
+                  {changed.has(f) && <span class="dot green" title="Changed in this review" />}
+                  <span class="n">{named.get(f)?.length ?? ''}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </aside>
+      {path ? (
+        <Viewer key={`${path}|${r.entry ?? ''}|${r.side ?? ''}`} path={path} names={named.get(path) ?? []} line={r.line} symbol={r.symbol} />
+      ) : (
+        <Empty icon={<FileIcon />} title="No files to show">
+          No tree doc names a file yet. Code references look like src/job.ts#retry.
+        </Empty>
+      )}
+    </div>
+  )
+}
+
+function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; line?: number; symbol?: string }) {
+  const r = route.value
+  const review = r.entry ? reviews.value.get(r.entry) : undefined
+  const change = review?.files.find((f) => f.path === path || f.from === path)
+  const at = r.entry && r.side && change ? { entry: r.entry, side: r.side } : undefined
+  const [text, setText] = useState<string | undefined | null>(null)
+  const [hover, setHover] = useState<number | undefined>()
+  const body$ = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    setText(null)
+    src.value.file(name.value, path, at).then(setText, () => setText(undefined))
+  }, [path, at?.entry, at?.side])
+  const lines = useMemo(() => (text ?? '').replace(/\n$/, '').split('\n'), [text])
+  const cover = useMemo(() => {
+    const byLine = new Map<number, Naming[]>()
+    const whole: Naming[] = []
+    if (!text) return { byLine, whole }
+    for (const n of names) {
+      const span = n.symbol ? symbolLines(text, n.symbol) : n.line ? ([n.line, n.line] as [number, number]) : undefined
+      if (!span) {
+        whole.push(n)
+        continue
+      }
+      for (let i = span[0]; i <= span[1]; i++) byLine.set(i, [...(byLine.get(i) ?? []), n])
+    }
+    return { byLine, whole }
+  }, [text, names])
+  const touched = useMemo(() => {
+    const set = new Set<number>()
+    if (!change || at?.side === 'base') return set
+    for (const h of change.hunks) {
+      let n = h.new
+      for (const l of body(h.lines)) {
+        if (l[0] === '+') set.add(n)
+        if (l[0] !== '-') n++
+      }
+    }
+    return set
+  }, [change, at?.side])
+  // The lines to show: a symbol's, else one line
+  const aim = useMemo((): [number, number] | undefined => (symbol && text ? symbolLines(text, symbol) : line ? [line, line] : undefined), [symbol, line, text])
+  useLayoutEffect(() => {
+    if (!aim || !text) return
+    body$.current?.querySelector(`[data-line="${aim[0]}"]`)?.scrollIntoView({ block: aim[1] > aim[0] ? 'start' : 'center' })
+  }, [aim, text])
+  const { dir, name: file } = splitPath(path)
+  const tip = hover !== undefined ? cover.byLine.get(hover) : undefined
+  return (
+    <section class="viewer">
+      <div class="vhead">
+        <FileIcon />
+        <span class="fp">
+          <span class="dir">{dir}</span>
+          {file}
+        </span>
+        {at && <Badge tone={at.side === 'head' ? 'green' : 'red'}>{at.side === 'head' ? 'after the change' : 'before the change'}</Badge>}
+        {!at && <Badge>working tree</Badge>}
+        <Badge tone="blue">named by {plural(names.length, 'node')}</Badge>
+        {change && (
+          <button type="button" class="btn small" style={{ marginLeft: 'auto' }} onClick={() => go({ view: 'review', entry: r.entry, file: change.path, hunk: change.hunks.length ? 0 : -1 })}>
+            <Code size={14} /> Show in the review
+          </button>
+        )}
+      </div>
+      <div class="covtip">
+        {tip?.length ? (
+          tip.map((n) => (
+            <button type="button" key={`${n.doc}#${n.id}`} class="chip link" onClick={() => go({ view: 'docs', doc: n.doc, node: n.id })} title={n.title}>
+              <Book size={11} /> {n.node}
+            </button>
+          ))
+        ) : cover.whole.length ? (
+          <>
+            <span>The whole file:</span>
+            {cover.whole.map((n) => (
+              <button type="button" key={`${n.doc}#${n.id}`} class="chip" onClick={() => go({ view: 'docs', doc: n.doc, node: n.id })}>
+                {n.node}
+              </button>
+            ))}
+          </>
+        ) : (
+          <span class="faint">Hover a line with a blue bar to see the nodes that cover it.</span>
+        )}
+      </div>
+      <div class="vbody" ref={body$} onMouseLeave={() => setHover(undefined)}>
+        {text === null ? (
+          <Loading text="Reading the file…" />
+        ) : text === undefined ? (
+          <Empty icon={<FileIcon />} title="Not in this snapshot">
+            {path} isn't on {at ? `the ${at.side} side of this change` : 'disk'}{src.value.snapshot ? ', or this page didn’t keep it' : ''}.
+          </Empty>
+        ) : (
+          lines.map((l, i) => {
+            const n = i + 1
+            const c = cover.byLine.get(n)
+            return (
+              <div key={n} data-line={n} class={`fl ${c ? 'covered' : ''} ${c && hover !== undefined && tip === c ? 'hot' : ''} ${touched.has(n) ? 'changed' : ''} ${aim && n >= aim[0] && n <= aim[1] ? 'target' : ''}`} onMouseEnter={() => c && setHover(n)}>
+                <span class="ln">{n}</span>
+                <span class="cov" />
+                <span class="src" dangerouslySetInnerHTML={{ __html: hl(path, l) }} />
+              </div>
+            )
+          })
+        )}
+      </div>
+    </section>
+  )
+}
