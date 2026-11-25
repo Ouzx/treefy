@@ -2,13 +2,13 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { fuzzy, plural } from '../lib/util'
 import { model, places } from '../lib/tree'
-import { go, helpOpen, name, names, open, paletteOpen, patch, project, reviews, route, theme, toasts, type Route, type View } from '../store'
+import { failure, go, helpOpen, name, names, open, paletteOpen, patch, project, reviews, route, theme, toasts, type Route, type View } from '../store'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
-import { Avatar, EntryIcon, Keys, Loading, Menu } from './bits'
+import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
 import { Docs } from './Docs'
 import { Files } from './Files'
-import { Book, Code, Columns, Command, FileIcon, Keyboard, Logo, Monitor, Moon, Orbit, Pulse, Search, Sun, Tree, UpDown } from './icons'
+import { Alert, Book, Code, Columns, Command, FileIcon, Keyboard, Logo, Monitor, Moon, Orbit, Pulse, Search, Sun, Tree, UpDown } from './icons'
 import { Overview } from './Overview'
 import { ReviewView } from './Review'
 
@@ -136,7 +136,17 @@ export function Shell() {
           ))}
         </nav>
       </header>
-      <main>{p ? <Page view={r.view} /> : <Loading text="Reading the repo…" />}</main>
+      <main>
+        {p ? (
+          <Page view={r.view} />
+        ) : failure.value ? (
+          <Empty icon={<Alert />} title="This repo can't be read">
+            {failure.value}
+          </Empty>
+        ) : (
+          <Loading text="Reading the repo…" />
+        )}
+      </main>
       {paletteOpen.value && <Palette />}
       {helpOpen.value && <Help />}
       <div class="toasts" aria-live="polite">

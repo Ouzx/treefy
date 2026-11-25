@@ -33,6 +33,18 @@ describe('project', () => {
     expect((await project(io, dir, 1)).entries.map((e) => e.id)).toEqual(['branch:wt/send', `worktree:${dir}`, `commit:${second}`])
   })
 
+  test("a branch only a submodule has: its tip is read in that submodule, as a workspace's tasks run there", async () => {
+    const lib = repo({ 'src/job.ts': JOB })
+    const dir = repo({ 'README.md': 'workspace\n' })
+    git(dir, 'submodule', 'add', '-q', lib, 'lib')
+    commit(dir, {}, 'add lib')
+    git(`${dir}/lib`, 'switch', '-q', '-c', 'wt/send')
+    commit(`${dir}/lib`, { 'src/job.ts': SEND }, 'send only a full batch')
+    git(`${dir}/lib`, 'switch', '-q', '--detach', 'HEAD~')
+    const p = await project(io, dir)
+    expect(p.entries.find((e) => e.id === 'branch:wt/send')).toMatchObject({ label: 'wt/send', subject: 'send only a full batch', author: 't' })
+  })
+
   test('a clean repo has no uncommitted entry', async () => {
     const dir = repo({ 'a.ts': 'a\n' })
     const p = await project(io, dir)

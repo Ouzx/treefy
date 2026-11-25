@@ -30,7 +30,9 @@ export async function project(io: Io, root: string, recent = 20): Promise<Projec
   ])
   const entries: Entry[] = []
   for (const v of cat.variants) {
-    const tip = v.target.kind === 'branch' ? commits(await run('log', '-n1', FORMAT, `refs/heads/${v.target.name}`))[0] : undefined
+    // A branch's tip, read in the first repo that has it: a workspace's task branch may live only in its submodules
+    const where = join(root, v.repos[0] ?? '')
+    const tip = v.target.kind === 'branch' ? commits(await io.git(['-C', where, 'log', '-n1', FORMAT, `refs/heads/${v.target.name}`]).catch(() => ''))[0] : undefined
     entries.push({ id: v.id, target: v.target, label: v.label, subject: tip?.subject, author: tip?.author, date: tip?.date })
   }
   const here = idOf({ kind: 'worktree', path: root })
