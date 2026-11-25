@@ -2,13 +2,14 @@ import { Fragment } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { label, resolveLink, treeDoc, type Catalog } from '../../../src'
 import { render as md } from '../lib/md'
-import { links as linksOf, model, places, rows as treeRows } from '../lib/tree'
+import { links as linksOf, model, places } from '../lib/tree'
 import { ago, fuzzy, plural } from '../lib/util'
 import { go, name, project, route, src } from '../store'
 import type { Commit } from '../types'
-import { Badge, Empty, Loading, Spans } from './bits'
+import { Badge, Empty, Loading } from './bits'
 import { Book, Code, History, Link, Search } from './icons'
 import { Outline, outline } from './outline'
+import { FlowTree } from './Tree'
 
 /** A wikilink's doc as a path in the catalog. */
 export const resolveDoc = (cat: Catalog, link: string) => resolveLink(cat.flows.map((f) => f.path), link)
@@ -129,7 +130,6 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
         {path} has no tree after its title.
       </Empty>
     )
-  const rows = treeRows(m.tree, closed)
   const intro = sections.find((s) => s.heading === '')
   const loose = sections.filter((s) => s.heading && !ids.has(s.heading))
   const showNode = (id: string) => {
@@ -176,38 +176,20 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
                 Unfold
               </button>
             </div>
-            <div class="tree" style={{ paddingBottom: '12px' }}>
-              {rows.map((row) => {
-                const isNode = row.kind === 'node'
-                const sec = isNode && secOf.get(row.id)
-                return (
-                  <div key={row.key} class={`trow ${isNode ? 'node' : ''} ${isNode && hot === row.id ? 'sel' : ''}`} onClick={isNode ? () => showNode(row.id) : undefined} onMouseEnter={isNode && sec ? () => setHot(row.id) : undefined}>
-                    <span class="gut" />
-                    {isNode && row.kids ? (
-                      <button type="button" class="fold" aria-label={row.open ? 'Fold' : 'Unfold'} onClick={(e) => (e.stopPropagation(), setClosed((c) => toggle(c, row.id)))}>
-                        <svg width="10" height="10" viewBox="0 0 10 10" style={{ transform: row.open ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }} aria-hidden="true">
-                          <path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-                        </svg>
-                      </button>
-                    ) : (
-                      <span class="fold" />
-                    )}
-                    <span class="rails">{row.rails}</span>
-                    <span class="txt">
-                      {row.kind === 'gap' ? ' ' : <Spans spans={row.spans} onRef={(pl) => go({ view: 'files', file: pl.path, line: pl.line, symbol: pl.symbol })} onWiki={(l) => {
-                        const to = resolveDoc(cat, l.doc)
-                        if (to) go({ view: 'docs', doc: to })
-                      }} />}
-                      {sec && (
-                        <span class="chips">
-                          <span class="chip sec">§</span>
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
+            <FlowTree
+              tree={m.tree}
+              closed={closed}
+              sel={hot}
+              decor={(id) => ({ section: secOf.has(id) ? { changed: false } : undefined, hidden: closed.has(id) ? m.order.filter((x) => x.startsWith(`${id}.`)).length : 0 })}
+              onPress={showNode}
+              onOpen={showNode}
+              onFold={(id) => setClosed((c) => toggle(c, id))}
+              onRef={(pl) => go({ view: 'files', file: pl.path, line: pl.line, symbol: pl.symbol })}
+              onWiki={(l) => {
+                const to = resolveDoc(cat, l.doc)
+                if (to) go({ view: 'docs', doc: to })
+              }}
+            />
           </div>
           <div class="prose">
             {intro?.body.trim() && <div class="psec" dangerouslySetInnerHTML={{ __html: md(intro.body) }} />}

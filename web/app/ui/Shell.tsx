@@ -2,29 +2,27 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { fuzzy, plural } from '../lib/util'
 import { model, places } from '../lib/tree'
-import { failure, go, helpOpen, name, names, open, paletteOpen, patch, project, reviews, route, theme, toasts, type Route, type View } from '../store'
+import { active, cycleTheme, failure, go, helpOpen, name, names, notes, notesOpen, open, paletteOpen, patch, project, reviews, route, settings, settingsOpen, toasts, writeNote, type Route, type View } from '../store'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
 import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
 import { Docs } from './Docs'
 import { Files } from './Files'
-import { Alert, Book, Code, Columns, Command, FileIcon, Keyboard, Logo, Monitor, Moon, Orbit, Pulse, Search, Sun, Tree, UpDown } from './icons'
+import { Alert, Book, Code, Columns, Command, FileIcon, Gear, Keyboard, Logo, Message, Monitor, Moon, Orbit, Pulse, Search, Sun, Tree, UpDown, Wand } from './icons'
+import { NotesDrawer } from './Notes'
 import { Overview } from './Overview'
-import { ReviewView } from './Review'
+import { ReviewView, typing } from './Review'
+import { SettingsDialog } from './Settings'
+import { Wizard } from './Wizard'
 
 const TABS: { view: View; label: string; icon: ComponentChildren }[] = [
   { view: 'overview', label: 'Overview', icon: <Pulse size={15} /> },
   { view: 'review', label: 'Review', icon: <Columns size={15} /> },
+  { view: 'wizard', label: 'Wizard', icon: <Wand size={15} /> },
   { view: 'atlas', label: 'Atlas', icon: <Orbit size={15} /> },
   { view: 'docs', label: 'Docs', icon: <Book size={15} /> },
   { view: 'files', label: 'Files', icon: <Code size={15} /> },
 ]
-
-/** Whether a key press belongs to a field, not to the app's shortcuts. */
-const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  return !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
-}
 
 /** The entry a review opens on when none is picked: the first variant, else the newest commit. */
 export const firstEntry = (entries: Entry[]) => entries.find((e) => e.target.kind !== 'commit') ?? entries[0]
@@ -42,18 +40,20 @@ export function Shell() {
       }
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === '?') helpOpen.value = !helpOpen.value
-      else if (e.key === 'Escape') (paletteOpen.value = false), (helpOpen.value = false)
+      else if (e.key === 'Escape') (paletteOpen.value = false), (helpOpen.value = false), (settingsOpen.value = false), (notesOpen.value = false)
+      else if (e.key === ',') settingsOpen.value = !settingsOpen.value
+      else if (e.key === 'N') notesOpen.value ? (notesOpen.value = false) : writeNote()
       else if (e.key === '/') {
         e.preventDefault()
         paletteOpen.value = true
       } else if (g) {
         g = false
-        const view = ({ o: 'overview', r: 'review', a: 'atlas', d: 'docs', f: 'files' } as Record<string, View>)[e.key]
+        const view = ({ o: 'overview', r: 'review', w: 'wizard', a: 'atlas', d: 'docs', f: 'files' } as Record<string, View>)[e.key]
         if (view) go({ view, entry: route.value.entry })
       } else if (e.key === 'g') {
         g = true
         setTimeout(() => (g = false), 900)
-      } else if (e.key === 't') theme.value = theme.value === 'system' ? 'light' : theme.value === 'light' ? 'dark' : 'system'
+      } else if (e.key === 't') cycleTheme()
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
@@ -103,7 +103,7 @@ export function Shell() {
               </>
             )}
           </Menu>
-          {p && (r.view === 'review' || r.view === 'atlas' || (r.view === 'files' && r.entry)) && (
+          {p && (r.view === 'review' || r.view === 'wizard' || r.view === 'atlas' || (r.view === 'files' && r.entry)) && (
             <>
               <span class="slash">/</span>
               <EntryMenu entries={p.entries} current={entry} onPick={(e) => patch({ entry: e.id, doc: undefined, node: undefined, file: undefined, hunk: undefined })} />
@@ -115,7 +115,11 @@ export function Shell() {
             <span class="lbl">Search flows, nodes, files…</span>
             <Keys keys={['⌘', 'K']} />
           </button>
+          <NotesButton />
           <ThemeButton />
+          <button type="button" class="iconbtn" onClick={() => (settingsOpen.value = true)} aria-label="Settings" title="Settings (,)">
+            <Gear />
+          </button>
           <button type="button" class="iconbtn" onClick={() => (helpOpen.value = true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
             <Keyboard />
           </button>
@@ -127,7 +131,7 @@ export function Shell() {
               key={t.view}
               class="tab"
               aria-current={r.view === t.view ? 'page' : undefined}
-              onClick={() => go({ view: t.view, entry: r.entry ?? (t.view === 'review' && p ? firstEntry(p.entries)?.id : undefined) })}
+              onClick={() => go({ view: t.view, entry: r.entry ?? ((t.view === 'review' || t.view === 'wizard') && p ? firstEntry(p.entries)?.id : undefined) })}
             >
               {t.icon}
               {t.label}
@@ -149,6 +153,8 @@ export function Shell() {
       </main>
       {paletteOpen.value && <Palette />}
       {helpOpen.value && <Help />}
+      {settingsOpen.value && <SettingsDialog />}
+      {notesOpen.value && p && <NotesDrawer />}
       <div class="toasts" aria-live="polite">
         {toasts.value.map((t) => (
           <div key={t.id} class="toast">
@@ -162,6 +168,7 @@ export function Shell() {
 
 function Page({ view }: { view: View }) {
   if (view === 'review') return <ReviewView />
+  if (view === 'wizard') return <Wizard />
   if (view === 'atlas') return <Atlas />
   if (view === 'docs') return <Docs />
   if (view === 'files') return <Files />
@@ -219,11 +226,25 @@ function EntryMenu({ entries, current, onPick }: { entries: Entry[]; current?: E
   )
 }
 
+/** The notes button: how many notes on the change wait for your agent. */
+function NotesButton() {
+  const open = notes.value.filter((n) => !n.resolved).length
+  const answered = notes.value.filter((n) => n.resolved && n.reply).length
+  return (
+    <button type="button" class="notesbtn" onClick={() => writeNote()} aria-label={`Notes for your agent: ${open} open`} title="Notes for your agent (N)" disabled={!active.value}>
+      <Message size={15} />
+      <span class="lbl">Notes</span>
+      {open > 0 && <span class="count">{open}</span>}
+      {!open && answered > 0 && <span class="count ok" title="Answered by your agent">{answered}</span>}
+    </button>
+  )
+}
+
 function ThemeButton() {
-  const t = theme.value
+  const t = settings.value.theme
   const next = t === 'system' ? 'light' : t === 'light' ? 'dark' : 'system'
   return (
-    <button type="button" class="iconbtn" onClick={() => (theme.value = next)} aria-label={`Theme: ${t}. Switch to ${next}`} title={`Theme: ${t} (t)`}>
+    <button type="button" class="iconbtn" onClick={cycleTheme} aria-label={`Theme: ${t}. Switch to ${next}`} title={`Theme: ${t} (t)`}>
       {t === 'system' ? <Monitor /> : t === 'light' ? <Sun /> : <Moon />}
     </button>
   )
@@ -253,11 +274,12 @@ function Palette() {
     const views: [View, string, ComponentChildren][] = [
       ['overview', 'Overview', <Pulse />],
       ['review', 'Review', <Columns />],
+      ['wizard', 'Wizard', <Wand />],
       ['atlas', 'Atlas', <Orbit />],
       ['docs', 'Docs', <Book />],
       ['files', 'Files', <Code />],
     ]
-    for (const [view, label, icon] of views) out.push({ group: 'Go to', label, icon, run: to({ view, entry: route.value.entry ?? (view === 'review' ? firstEntry(p.entries)?.id : undefined) }) })
+    for (const [view, label, icon] of views) out.push({ group: 'Go to', label, icon, run: to({ view, entry: route.value.entry ?? (view === 'review' || view === 'wizard' ? firstEntry(p.entries)?.id : undefined) }) })
     for (const e of p.entries) out.push({ group: 'Changes', label: e.label, hint: e.subject, icon: <EntryIcon entry={e} />, run: to({ view: 'review', entry: e.id }) })
     const seenFiles = new Set<string>()
     for (const f of p.catalog.flows) {
@@ -281,7 +303,9 @@ function Palette() {
           out.push({ group: 'Files', label: f.path, hint: 'changed', icon: <FileIcon />, run: to({ view: 'files', file: f.path, entry: route.value.entry, side: 'head' }) })
         }
     const act = (label: string, icon: ComponentChildren, run: () => void, hint?: string) => out.push({ group: 'Commands', label, icon, hint, run: () => (close(), run()) })
-    act('Switch theme', <Monitor />, () => (theme.value = theme.value === 'system' ? 'light' : theme.value === 'light' ? 'dark' : 'system'), 't')
+    act('Switch theme', <Monitor />, cycleTheme, 't')
+    act('Settings', <Gear />, () => (settingsOpen.value = true), ',')
+    act('Leave a note for your agent', <Message />, () => writeNote(), 'N')
     act('Keyboard shortcuts', <Keyboard />, () => (helpOpen.value = true), '?')
     if (route.value.view === 'review') {
       act('Show the flags and the PR body', <Command />, () => patch({ mode: 'flags' }), 'f')
@@ -374,8 +398,9 @@ const mark = (s: string, hits: number[]) => {
 
 function Help() {
   const groups: [string, [string, string[]][]][] = [
-    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Switch theme', ['t']], ['Go to Overview, Review, Atlas, Docs, Files', ['g', 'o r a d f']]]],
-    ['Review', [['Next or previous changed node', ['j', 'k']], ['Next or previous hunk', ['n', 'p']], ['Mark the node reviewed', ['x']], ['Open or close its section', ['o']], ['Next or previous flow', [']', '[']], ['Flows beside code, map, flags', ['s', 'm', 'f']], ['Copy a draft for Claude', ['a']]]],
+    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Notes for your agent', ['⇧', 'N']], ['Switch theme', ['t']], ['Go to Overview, Review, Wizard, Atlas, Docs, Files', ['g', 'o r w a d f']]]],
+    ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Leave a note on what you picked', ['c']], ['Next or previous flow', [']', '[']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Copy a draft for Claude', ['a']]]],
+    ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Leave a note on the step', ['c']]]],
   ]
   return (
     <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && (helpOpen.value = false)}>

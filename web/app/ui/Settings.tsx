@@ -1,0 +1,94 @@
+import type { ComponentChildren } from 'preact'
+import { chime } from '../lib/sound'
+import { active, DEFAULTS, mark, marks, project, set, settings, settingsOpen, toast, type Settings } from '../store'
+import { Seg } from './bits'
+import { Gear, Volume } from './icons'
+
+/** A switch: on or off. */
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} class={`switch2 ${on ? 'on' : ''}`} onClick={() => onChange(!on)}>
+      <span />
+    </button>
+  )
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ComponentChildren }) {
+  return (
+    <div class="srow">
+      <div>
+        <div class="sl">{label}</div>
+        {hint && <div class="sh2">{hint}</div>}
+      </div>
+      <div class="sc">{children}</div>
+    </div>
+  )
+}
+
+/** Settings: how the app looks, and how a review behaves; all of it kept in this browser. */
+export function SettingsDialog() {
+  const s = settings.value
+  const close = () => (settingsOpen.value = false)
+  const on = (key: keyof Settings, label: string) => <Toggle on={!!s[key]} label={label} onChange={(v) => set({ [key]: v })} />
+  const entry = project.value?.entries.find((e) => e.id === active.value)
+  return (
+    <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div class="modal settings" role="dialog" aria-label="Settings">
+        <div class="mh">
+          <Gear />
+          <h2>Settings</h2>
+          <span class="spacer" />
+          <kbd>esc</kbd>
+        </div>
+        <div class="sbody2">
+          <h4>Look</h4>
+          <Row label="Theme">
+            <Seg value={s.theme} onChange={(theme) => set({ theme })} options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+          </Row>
+          <Row label="Trees" hint="Lines and dots, or the text rails the docs hold.">
+            <Seg value={s.tree} onChange={(tree) => set({ tree })} options={[{ value: 'modern', label: 'Modern' }, { value: 'classic', label: 'Text' }]} />
+          </Row>
+          <Row label="Code size">
+            <Seg value={String(s.code)} onChange={(v) => set({ code: Number(v) })} options={['12', '12.5', '13.5', '14.5'].map((v) => ({ value: v, label: v }))} />
+          </Row>
+          <Row label="Wrap long lines of code">{on('wrap', 'Wrap long lines of code')}</Row>
+          <h4>Review</h4>
+          <Row label="Chime when you check" hint="A soft bell; a brighter one when a flow, or the whole change, is done.">
+            <span class="vol">
+              {s.sound && (
+                <>
+                  <input type="range" min={0.1} max={1} step={0.05} value={s.volume} aria-label="Volume" onInput={(e) => set({ volume: Number(e.currentTarget.value) })} />
+                  <button type="button" class="iconbtn" title="Play it" aria-label="Play the chime" onClick={() => chime('check', s.volume)}>
+                    <Volume />
+                  </button>
+                </>
+              )}
+              {on('sound', 'Chime when you check')}
+            </span>
+          </Row>
+          <Row label="Go on after a check" hint="To the next change, then the next node and flow with something left.">
+            {on('advance', 'Go on after a check')}
+          </Row>
+          <Row label="Fold reviewed changes" hint="A reviewed change shows as one line until you open it.">
+            {on('fold', 'Fold reviewed changes')}
+          </Row>
+          <Row label="Open changed sections" hint="Under their nodes, when a flow opens. Off: press § or o.">
+            {on('sections', 'Open changed sections')}
+          </Row>
+          <Row label="Show the files panel">{on('files', 'Show the files panel')}</Row>
+          <h4>This browser</h4>
+          <Row label="Review marks" hint={entry ? `On ${entry.label}: ${marks.value.size} marked.` : undefined}>
+            <button type="button" class="btn small" disabled={!marks.value.size} onClick={() => (mark([...marks.value], false), toast('Marks cleared'))}>
+              Clear
+            </button>
+          </Row>
+          <Row label="Settings">
+            <button type="button" class="btn small" onClick={() => (settings.value = { ...DEFAULTS }, toast('Settings reset'))}>
+              Reset
+            </button>
+          </Row>
+        </div>
+      </div>
+    </div>
+  )
+}

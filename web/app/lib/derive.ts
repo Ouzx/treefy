@@ -59,13 +59,12 @@ export function stats(r: Review) {
   return { flows: r.docs.filter((d) => d.status !== 'unchanged').length, docs: r.docs.length, files: r.files.length, added, removed, flags, flagCount: r.flags.length }
 }
 
-/** A flag's words without the doc and node it is shown under. */
+/** A flag's words without the doc and node it is shown under; git's "hunk" said as the app says it, a change. The PR body keeps the core's words. */
 export const flagWords = (f: Flag, names?: Map<string, string>) => {
   const node = 'node' in f && names?.get(f.node)
   const pre = 'doc' in f ? `${f.doc} › ${node ?? ''}`.trimEnd() : ''
-  if (node && f.text.startsWith(`${pre}: `)) return f.text.slice(pre.length + 2)
-  if ('doc' in f && f.text.startsWith(`${f.doc}: `)) return f.text.slice(f.doc.length + 2)
-  return f.text
+  const text = node && f.text.startsWith(`${pre}: `) ? f.text.slice(pre.length + 2) : 'doc' in f && f.text.startsWith(`${f.doc}: `) ? f.text.slice(f.doc.length + 2) : f.text
+  return text.replace(/\b(\d+) hunks?\b/g, (_, n: string) => `${n} change${n === '1' ? '' : 's'}`)
 }
 
 /** A hunk's key. */

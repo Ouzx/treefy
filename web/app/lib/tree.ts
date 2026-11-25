@@ -39,13 +39,14 @@ const reach = (spans: Span[]) => {
 export const lead = (spans: Span[], pad: number) =>
   spans.map((s): Span => (s.kind === 'leader' ? { kind: 'leader', text: ` ${'.'.repeat(Math.max(3, pad - reach(spans) + 3))} ` } : s))
 
-/** The lines a tree draws, closed nodes folded, drawn as Tidy draws them (the mod's layout). */
-function layout(roots: Item[], open: (it: Item) => boolean): Line[] {
+/** The lines a tree draws, closed nodes folded, drawn as Tidy draws them (the mod's layout); `keep` leaves the other nodes out. */
+function layout(roots: Item[], open: (it: Item) => boolean, keep: (it: Item) => boolean = () => true): Line[] {
   const out: Line[] = []
   const notes = (it: Item, rail: string) => {
     for (const n of it.node.notes) out.push({ rails: `${rail}     `, it, pad: 0, note: n.spans, diff: n.diff })
   }
-  const walk = (kids: Item[], prefix: string) => {
+  const walk = (all: Item[], prefix: string) => {
+    const kids = all.filter(keep)
     const pad = Math.max(0, ...kids.map((it) => reach(it.node.spans)))
     kids.forEach((it, i) => {
       const last = i === kids.length - 1
@@ -55,42 +56,76 @@ function layout(roots: Item[], open: (it: Item) => boolean): Line[] {
       if (open(it)) walk(it.kids, prefix + (last ? '    ' : '│   '))
     })
   }
-  roots.forEach((root, i) => {
+  roots.filter(keep).forEach((root, i) => {
     if (i) out.push({ rails: '', it: root, pad: 0, gap: true })
     const bare = !root.node.spans.length
     if (!bare) out.push({ rails: '', it: root, pad: 0, diff: root.node.diff })
-    notes(root, root.kids.length && open(root) ? '│' : ' ')
+    notes(root, root.kids.some(keep) && open(root) ? '│' : ' ')
     if (bare || open(root)) walk(root.kids, '')
   })
   return out
 }
 
-/** A row the UI draws. */
-export interface Row {
-  key: string
+/**
+ * A node and its notes, drawn as one block: where it sits (its depth, the lines of the nodes above that pass it, whether it is the
+ * last of its siblings), its line and notes, and the text rails Tidy would draw them with.
+ */
+export interface Group {
   id: string
-  kind: 'node' | 'note' | 'gap'
-  rails: string
-  spans: Span[]
+  depth: number
+  /** For each column left of the node's own connector: whether a line of a node above passes there. */
+  guides: boolean[]
+  /** The last of its siblings, where its parent's line ends; undefined for a root. */
+  last?: boolean
+  /** A blank or rails-only line before it, and how that line changed. */
+  gap?: { diff?: Diff; rails: string }
   diff?: Diff
+  spans: Span[]
+  /** Its line with the leader dots padded to its siblings', as text rails draw it. */
+  lead: Span[]
+  rails: string
+  notes: { spans: Span[]; diff?: Diff; rails: string }[]
+  /** Whether it has children, and whether they show. */
   kids: boolean
   open: boolean
 }
 
-/** A tree's rows, with the nodes in `closed` folded. */
-export function rows(tree: Tree, closed: ReadonlySet<string> = new Set()): Row[] {
+/** What a line's text rails say about where it sits: four characters a column, │ where a line passes, then ├── or └── for its own connector. */
+export function railsOf(rails: string) {
+  const cols = rails.match(/.{4}/g) ?? []
+  const own = cols.pop()
+  return { guides: cols.map((c) => c[0] === '│'), last: own === undefined ? undefined : own[0] === '└' }
+}
+
+/** A tree as blocks to draw, closed nodes folded and only the nodes `keep` keeps. */
+export function groups(tree: Tree, closed: ReadonlySet<string> = new Set(), keep?: (id: string) => boolean): Group[] {
   const roots = tree.roots.map((n, i) => item(n, `${i}`, 0))
-  let n = 0
-  return layout(roots, (it) => !closed.has(it.id)).map((l) => ({
-    key: `${l.it.id}|${l.gap ? 'g' : l.note ? `n${n++}` : 'x'}`,
-    id: l.it.id,
-    kind: l.gap ? 'gap' : l.note ? 'note' : 'node',
-    rails: l.rails,
-    spans: l.note ?? lead(l.it.node.spans, l.pad),
-    diff: l.diff,
-    kids: l.it.kids.length > 0,
-    open: !closed.has(l.it.id),
-  }))
+  const shown = keep && ((it: Item) => keep(it.id))
+  const out: Group[] = []
+  let gap: Line | undefined
+  for (const l of layout(roots, (it) => !closed.has(it.id), shown)) {
+    const last = out[out.length - 1]
+    if (l.gap) gap = l
+    else if (l.note) {
+      if (last?.id === l.it.id) last.notes.push({ spans: l.note, diff: l.diff, rails: l.rails })
+    } else {
+      out.push({
+        id: l.it.id,
+        depth: l.it.depth,
+        ...railsOf(l.rails),
+        gap: gap && { diff: gap.diff, rails: gap.rails },
+        diff: l.diff,
+        spans: l.it.node.spans,
+        lead: lead(l.it.node.spans, l.pad),
+        rails: l.rails,
+        notes: [],
+        kids: l.it.kids.some((k) => !keep || keep(k.id)),
+        open: !closed.has(l.it.id),
+      })
+      gap = undefined
+    }
+  }
+  return out
 }
 
 /** A node's name: its label, else its whole text. */

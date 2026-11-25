@@ -2,30 +2,46 @@
 
 ```text
 The web UI: review a change by its flows in a browser, from a local server or a snapshot page (web/app/main.tsx, web/app/index.html)
-├── 1. treefy web [--port N] [--no-open] → the repo here on 127.0.0.1:8733, opened in the browser → cli/treefy.ts
+├── 1. treefy web [--port N] [--no-open] → the outermost repo around here on 127.0.0.1:8733, opened in the browser → cli/treefy.ts
+│     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (web/notes.ts#home)
+│     bun web/server.ts --repo <path> serves the one around <path>
 │   ├── no build yet → the UI's packages installed and built into web/dist, once → web/server.ts#ensureBuild
 │   ├── the server → the build, and an API over git through the core → web/server.ts#serve
 │   │   ├── /api/project ... where HEAD is, the catalog, and what there is to review → web/data.ts#project
 │   │   ├── /api/review .... a commit's review kept, a branch's or a worktree's made again each time
 │   │   ├── /api/file ...... a file on one side of a review, or in the working tree → web/data.ts#file
-│   │   └── /api/log ....... the commits that changed a path → web/data.ts#log
+│   │   ├── /api/log ....... the commits that changed a path → web/data.ts#log
+│   │   ├── /api/notes ..... an entry's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
+│   │   └── /api/tour ...... the tour an agent wrote for an entry → web/notes.ts#tour
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
 │     every review, the files they read and the tree docs' history; home and temp paths written as ~
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
-│   ├── where it stands → the view, the change, the selection; reviewed marks and flag answers kept in this browser → web/app/store.ts
-│   ├── the shell → the project and change switchers, the tabs, ⌘K and the shortcuts → web/app/ui/Shell.tsx
+│   ├── where it stands → the view, the change, the selection; settings, review marks and flag answers kept in this browser → web/app/store.ts
+│   ├── the shell → the project and change switchers, the tabs, ⌘K, notes, settings and the shortcuts → web/app/ui/Shell.tsx
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
-│   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView
-│   │   ├── flows beside code → the outline, the flow's tree diff and the code, each side following the other → web/app/ui/Review.tsx#Split
-│   │   ├── map → each hunk against the nodes that explain it, by symbol or by path → web/app/ui/Review.tsx#MapView
+│   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
+│   │   ├── flows → four panels, the flow driving the changes → web/app/ui/Review.tsx#Panels
+│   │   │   ├── the root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is → web/app/ui/Review.tsx#RootPane
+│   │   │   │     in the root tree's order, each with what it attaches (web/app/ui/Review.tsx#docRows, web/app/ui/Review.tsx#subtree), then the code no node explains (web/app/ui/Review.tsx#LOOSE)
+│   │   │   ├── the flow → its tree; a node pressed is picked, its section and flags open under it on § → web/app/ui/Review.tsx#FlowPane
+│   │   │   │     a section read as text, or as its diff (web/app/ui/Review.tsx#Section)
+│   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → web/app/ui/Review.tsx#ChangesPane
+│   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (web/app/ui/Review.tsx#ChangeCard, web/app/ui/Review.tsx#short, web/app/ui/Review.tsx#removedIn)
+│   │   │   └── the files → off until asked for; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
+│   │   ├── review marks → each code change, and each doc change no code backs; a check rings → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
+│   │   ├── map → each flow as its tree against the changed files, a count of changes a cell → web/app/ui/Review.tsx#MapView
 │   │   └── flags → an answer for each, and the PR body that carries them and passes treefy check → web/app/ui/Review.tsx#FlagsView, cli/body.ts#unanswered
+│   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx#Wizard
+│   ├── notes → a note for your agent on a node, a change or the whole change, from any page; its answer once resolved → web/app/ui/Notes.tsx#NotesDrawer ← see [[docs/notes]]
+│   ├── settings → the theme, the trees' style, the code's size and wrap, the chime, going on after a check → web/app/ui/Settings.tsx
 │   ├── Atlas → every tree doc around the root, lit along the paths to a change → web/app/ui/Atlas.tsx
 │   ├── Docs → a tree doc read whole: its tree, sections, links in, code and history → web/app/ui/Docs.tsx, web/app/ui/outline.tsx
 │   ├── Files → a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx
 │   └── the look → Geist, black and white with one blue, light and dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
-└── 4. trees drawn as the mod draws them, sections as safe Markdown, code highlighted → web/app/lib/tree.ts#rows
-      the rest of the app's helpers (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)
+└── 4. trees as blocks, a node with its notes: lines and dots, or the text rails → web/app/lib/tree.ts#groups, web/app/ui/Tree.tsx#FlowTree
+      laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted, and the rest of the app's helpers
+      (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)
       and its package (web/package.json, web/bun.lock, web/tsconfig.json, web/bunfig.toml, web/.gitignore)
 ```
 
@@ -39,8 +55,20 @@ Build the UI (`cd web && bun run build`), then `bun web/snapshot.ts --out page.h
 
 ## the app reads through one Source
 
-A Source has five reads: the projects, a project, a review, a file and a log. The server answers them over HTTP, and a snapshot from what it holds. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
+A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, and a snapshot from what it holds, its notes kept in the browser. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
 
-## flows beside code
+## flows
 
-Pressing a node opens its section and brings its code to the top. Pressing a hunk brings up its nodes, and switches flows when another one explains it. Scrolling either side moves the other to the matching part. `j` and `k` walk the changed nodes, `n` and `p` the hunks, and `x` marks a node reviewed.
+Pressing a node picks it: the changes panel lists the code changes it explains, else the ones the nodes under it explain, and when none changed, the code it names. A node's block holds its notes, so whatever marks it covers them too. § opens its section and flags under it; they start closed. Pressing a change lights the nodes that explain it. `j` and `k` walk the nodes with something to review, `n` and `p` the changes, `x` marks what was picked last, `o` opens the section, `c` leaves a note, `[` and `]` change flows, and `esc` goes back to the whole flow.
+
+## review marks
+
+A code change's mark is its file and a hash of its lines; a node's own mark, for a change in its doc that no code backs, is its doc, its name and a hash of its line, notes and section. So a new commit that leaves a change alone keeps it reviewed, and one that changes it doesn't. Checking a node marks its changes; a flow is reviewed once all its marks are, and a tree in the root tree once everything under it is. After a check the app goes on to the next change, then the next node and flow with something left, unless the settings say not to.
+
+## map
+
+Each flow is drawn as its tree, with only the nodes the change touches and the ones above them, against the changed files. A number is how many changes that node explains in that file: filled when one links by symbol, outlined when only by path, green once reviewed. The code no node explains has its own row.
+
+## Wizard
+
+An agent writes a tour with `treefy tour --write`: steps in the order to read, each at a node or some lines, with what to check. The Wizard plays it a step at a time: the agent's words, the node in its flow, its section, and its changes, each step done once its marks are. Without a tour it walks every node with something to review, flow by flow, then the code no node explains.

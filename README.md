@@ -49,6 +49,9 @@ bun cli/treefy.ts docs src/upload.ts
 bun cli/treefy.ts review wt/topic
 bun cli/treefy.ts review --body > body.md
 bun cli/treefy.ts check body.md
+bun cli/treefy.ts notes
+bun cli/treefy.ts notes --resolve <id> --reply "Made the size a setting."
+bun cli/treefy.ts tour --write tour.md
 ```
 
 `docs` lists the tree docs whose nodes name the given files, each with those nodes and the references that name them (on a node's line, its notes or its section); with no files, every tree doc with its title.
@@ -56,6 +59,8 @@ bun cli/treefy.ts check body.md
 `review` reads a change beside the tree docs that explain it: a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes, or a commit, named by a word (a path to a worktree starts with `.` or `/`). It prints each flow the change touches as a diff tree with its changed sections, the flags (a change no node explains, a node change with no code behind it, a stale reference, a section with no node, a tree doc the root tree can't reach, two worktrees changing one tree doc), and each hunk with the nodes it links to; `--json` prints the same as JSON, with every branch and worktree there is to review. See [FORMAT.md](FORMAT.md#review).
 
 `review --body` prints the parts of a pull request's body (an `@` outside code written `@<!-- -->`, so a doc mentions no one): `## Flow` with each flow's diff tree and changed sections, `## Flags` with a line for each flag, to answer as `- <flag> → <answer>`, and the `## Changed files` heading `files` writes under. `check` reviews what `review` with no word does and fails, naming them, when the body leaves a flag unanswered.
+
+`notes` prints the open notes the person left in the web UI on where you work: the branch, the worktree and what `review` reviews there (a word names another one; `--all` prints every one, `--json` as JSON). `notes --resolve` marks one done, with a reply the web UI shows. `tour --write` checks a tour of a change (an intro, then steps, each at a node of a tree doc and lines of a file) against the change's review, and saves it for the web UI to play; `tour` prints it back. Both are kept in the outermost repo, so they reach a workspace's submodules and their worktrees. The flow is in [docs/notes.md](docs/notes.md).
 
 `diff` prints a `diff` block for each tree that changed between two versions: plain tree files, the tree blocks of Markdown docs, or `<rev>:<path>` from Git (`/dev/null` for a doc that is new or deleted). `files` prints the files changed since the branch left `<base>` as a tree with the lines each adds and removes, each file linked to its first hunk on the PR's diff page; given a body file as a third argument, it writes the tree under the body's `## Changed files` heading.
 
@@ -82,17 +87,18 @@ Scrolling one side moves the other to the matching part, as VS Code's Markdown p
 bun cli/treefy.ts web
 ```
 
-The repo at the current folder opens at `http://127.0.0.1:8733`:
+The outermost repo around the current folder opens at `http://127.0.0.1:8733`: in a submodule, or a worktree of one, its workspace.
 
 | View | What it shows |
 | --- | --- |
 | Overview | Each branch, worktree and recent commit with its flows, lines and flags; the repo's health; a small atlas. |
-| Review | The change's flows beside its code, each side following the other; a map of hunks against nodes; the flags, each with an answer, and the PR body that passes `treefy check`. |
+| Review | Four panels: the root tree, every doc's review state in it; the flow, where pressing a node brings up the code changes it explains; those changes, each checked off with a chime; the changed files, off until asked for. A map of each flow's nodes against the files, and the flags, each with an answer, and the PR body that passes `treefy check`. |
+| Wizard | The tour your agent wrote with `treefy tour --write`, a step at a time; without one, every node with something to review. |
 | Atlas | Every tree doc around the root tree, lit along the paths to a change. |
 | Docs | A tree doc read whole: its tree, its sections, what links to it, the code it names, its history. |
 | Files | A file with each line under the nodes whose symbol holds it. |
 
-The first run installs the UI's packages and builds it into `web/dist`. `⌘K` searches everything, and `?` lists the keys. To share a review without a server, build a snapshot page: one HTML file holding the app and the repo's reviews (`cd web && bun run build`, then `bun web/snapshot.ts --out page.html <repo>`). The flow is in [docs/web.md](docs/web.md).
+The first run installs the UI's packages and builds it into `web/dist`. `⌘K` searches everything, `?` lists the keys, and `,` opens the settings. From any page, **Notes** leaves your agent a note on a node, a change or the whole change; it reads them with `treefy notes`, and its answer shows beside yours. To share a review without a server, build a snapshot page: one HTML file holding the app and the repo's reviews (`cd web && bun run build`, then `bun web/snapshot.ts --out page.html <repo>`). The flow is in [docs/web.md](docs/web.md).
 
 ## Install the VS Code extension
 

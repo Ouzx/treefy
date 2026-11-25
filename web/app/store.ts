@@ -1,21 +1,22 @@
-import { batch, effect, signal } from '@preact/signals'
+import { batch, computed, effect, signal } from '@preact/signals'
 import type { Review } from '../../src'
 import { store as kept } from './lib/util'
-import type { Project, Side, Source } from './types'
+import type { Anchor, Note, Project, Side, Source, Tour } from './types'
 
-export type View = 'overview' | 'review' | 'atlas' | 'docs' | 'files'
+export type View = 'overview' | 'review' | 'wizard' | 'atlas' | 'docs' | 'files'
 export type Mode = 'split' | 'map' | 'flags'
+const VIEWS: View[] = ['overview', 'review', 'wizard', 'atlas', 'docs', 'files']
 
 /** Where the app stands: the view, and what it shows. */
 export interface Route {
   view: View
-  /** The review entry (review, atlas, files at a review's side). */
+  /** The review entry (review, wizard, atlas, files at a review's side). */
   entry?: string
   /** The tree doc shown (review's flow, docs page). */
   doc?: string
   /** A node id: in the review's diff tree, or in the docs page's tree. */
   node?: string
-  /** Review: the selected hunk's file. Files: the path shown. */
+  /** Review: the selected change's file. Files: the path shown. */
   file?: string
   hunk?: number
   mode?: Mode
@@ -23,6 +24,8 @@ export interface Route {
   /** Files: a symbol to show, by the core's symbolLines. */
   symbol?: string
   side?: Side
+  /** Wizard: the step shown, from 0. */
+  step?: number
 }
 
 export const src = signal<Source>(null as unknown as Source)
@@ -34,21 +37,47 @@ export const route = signal<Route>({ view: 'overview' })
 export const reviews = signal<ReadonlyMap<string, Review>>(new Map())
 export const loading = signal<ReadonlySet<string>>(new Set())
 export const errors = signal<ReadonlyMap<string, string>>(new Map())
-export const theme = signal<'system' | 'light' | 'dark'>(kept.get('treefy:theme', 'system'))
 export const paletteOpen = signal(false)
 export const helpOpen = signal(false)
+export const settingsOpen = signal(false)
 export const toasts = signal<{ id: number; text: string }[]>([])
+
+/** How the app looks and behaves, kept in this browser. */
+export interface Settings {
+  theme: 'system' | 'light' | 'dark'
+  /** Trees drawn with lines and dots, or with the text rails the docs hold. */
+  tree: 'modern' | 'classic'
+  sound: boolean
+  volume: number
+  /** After a check, go on to the next thing to review. */
+  advance: boolean
+  /** Reviewed changes show as one line until opened. */
+  fold: boolean
+  /** The files panel shows when a review opens. */
+  files: boolean
+  /** A node's section opens under it when its text changed. */
+  sections: boolean
+  wrap: boolean
+  /** The code's font size, in pixels. */
+  code: number
+}
+export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 12.5 }
+export const settings = signal<Settings>({ ...DEFAULTS, theme: kept.get('treefy:theme', DEFAULTS.theme), ...kept.get<Partial<Settings>>('treefy:settings', {}) })
+export const set = (s: Partial<Settings>) => (settings.value = { ...settings.value, ...s })
 
 // A page that embeds the app (an artifact viewer) may set data-theme itself: only a theme this app set is cleared
 let ours = false
 effect(() => {
-  const t = theme.value
-  kept.set('treefy:theme', t)
+  const s = settings.value
+  kept.set('treefy:settings', s)
   const root = document.documentElement
-  if (t !== 'system') root.setAttribute('data-theme', t)
+  if (s.theme !== 'system') root.setAttribute('data-theme', s.theme)
   else if (ours) root.removeAttribute('data-theme')
-  ours = t !== 'system'
+  ours = s.theme !== 'system'
+  root.style.setProperty('--code-size', `${s.code}px`)
+  root.classList.toggle('wrap-code', s.wrap)
 })
+export const cycleTheme = () => set({ theme: settings.value.theme === 'system' ? 'light' : settings.value.theme === 'light' ? 'dark' : 'system' })
 
 let next = 0
 export function toast(text: string) {
@@ -106,29 +135,89 @@ export function loadReview(entry: string): Promise<Review> {
   return p
 }
 
-/** Per review, kept in this browser: the nodes marked reviewed (`doc#node`), and the answers to its flags (by flag text). */
-export const reviewed = signal<ReadonlySet<string>>(new Set())
+/** The entry being worked on: the one picked, else the first branch or worktree, else the newest commit. */
+export const active = computed(() => {
+  const e = project.value?.entries
+  return route.value.entry ?? (e?.find((x) => x.target.kind !== 'commit') ?? e?.[0])?.id
+})
+
+/** Per entry, kept in this browser: what is marked reviewed (see lib/marks), and the answers to its flags (by flag text). */
+export const marks = signal<ReadonlySet<string>>(new Set())
 export const answers = signal<Readonly<Record<string, string>>>({})
 let marksOf = ''
 const keyOf = (kind: string, entry: string) => `treefy:${kind}:${name.value}:${entry}`
 effect(() => {
-  const entry = route.value.entry ?? ''
+  const entry = active.value ?? ''
   const at = `${name.value}\u0000${entry}`
   if (at === marksOf) return
   marksOf = at
-  reviewed.value = new Set(kept.get<string[]>(keyOf('reviewed', entry), []))
+  marks.value = new Set(kept.get<string[]>(keyOf('marks', entry), []))
   answers.value = kept.get<Record<string, string>>(keyOf('answers', entry), {})
 })
-export function toggleReviewed(key: string, on?: boolean) {
-  const s = new Set(reviewed.value)
-  if (on ?? !s.has(key)) s.add(key)
-  else s.delete(key)
-  reviewed.value = s
-  kept.set(keyOf('reviewed', route.value.entry ?? ''), [...s])
+/** Marks these reviewed, or not. */
+export function mark(keys: readonly string[], on: boolean) {
+  const s = new Set(marks.value)
+  for (const k of keys) on ? s.add(k) : s.delete(k)
+  marks.value = s
+  kept.set(keyOf('marks', active.value ?? ''), [...s])
 }
 export function setAnswer(flag: string, text: string) {
   answers.value = { ...answers.value, [flag]: text }
-  kept.set(keyOf('answers', route.value.entry ?? ''), answers.value)
+  kept.set(keyOf('answers', active.value ?? ''), answers.value)
+}
+
+/** The notes on the entry being worked on, open and resolved; the drawer that writes them, and where a new one points. */
+export const notes = signal<Note[]>([])
+export const notesOpen = signal(false)
+export const noteAt = signal<Anchor | undefined>(undefined)
+let notesOf = ''
+export async function loadNotes(force = false) {
+  const entry = active.value
+  const at = `${name.value}\u0000${entry ?? ''}`
+  if (!entry || !name.value || (!force && at === notesOf)) return
+  notesOf = at
+  try {
+    const list = await src.value.notes(name.value, entry)
+    if (notesOf === at) notes.value = list
+  } catch {
+    if (notesOf === at) notes.value = []
+  }
+}
+effect(() => void (active.value, name.value, loadNotes()))
+/** Opens the drawer to write a note, pointing at `at` (nothing: the change as a whole). */
+export function writeNote(at?: Anchor) {
+  noteAt.value = at
+  notesOpen.value = true
+  void loadNotes(true)
+}
+export async function putNote(note: Note) {
+  const saved = await src.value.saveNote(name.value, note)
+  notes.value = [...notes.value.filter((n) => n.id !== saved.id), saved].sort((a, b) => a.created.localeCompare(b.created))
+  return saved
+}
+export async function dropNote(id: string) {
+  await src.value.deleteNote(name.value, id)
+  notes.value = notes.value.filter((n) => n.id !== id)
+}
+/** The open notes that point at a node, or at lines of a file that overlap these. */
+export const notesOn = (list: Note[], at: Anchor) =>
+  list.filter(
+    (n) =>
+      !n.resolved &&
+      (at.node !== undefined
+        ? n.at.doc === at.doc && n.at.node === at.node
+        : at.file !== undefined && n.at.file === at.file && !n.at.node && (!at.lines || !n.at.lines || (n.at.lines[0] <= at.lines[1] && n.at.lines[1] >= at.lines[0]))),
+  )
+
+/** The tour an agent wrote for each entry, once read; null when there is none. */
+export const tours = signal<ReadonlyMap<string, Tour | null>>(new Map())
+export async function loadTour(entry: string) {
+  if (tours.value.has(entry)) return
+  let t: Tour | undefined
+  try {
+    t = await src.value.tour(name.value, entry)
+  } catch {}
+  tours.value = new Map(tours.value).set(entry, t ?? null)
 }
 
 /** A route as a page hash (`#review?entry=…&doc=…`), and back. Only the local app keeps routes in its address. */
@@ -139,9 +228,9 @@ export function toHash(r: Route) {
   return `#${r.view}${q ? `?${q}` : ''}`
 }
 export function fromHash(hash: string): Route | undefined {
-  const m = /^#(overview|review|atlas|docs|files)(?:\?(.*))?$/.exec(hash)
-  if (!m) return undefined
+  const m = /^#(\w+)(?:\?(.*))?$/.exec(hash)
+  if (!m || !VIEWS.includes(m[1] as View)) return undefined
   const r: Route = { view: m[1] as View }
-  for (const [k, v] of new URLSearchParams(m[2] ?? '')) (r as unknown as Record<string, unknown>)[k] = k === 'hunk' || k === 'line' ? Number(v) : v
+  for (const [k, v] of new URLSearchParams(m[2] ?? '')) (r as unknown as Record<string, unknown>)[k] = k === 'hunk' || k === 'line' || k === 'step' ? Number(v) : v
   return r
 }
