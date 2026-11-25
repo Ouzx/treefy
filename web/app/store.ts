@@ -39,11 +39,15 @@ export const paletteOpen = signal(false)
 export const helpOpen = signal(false)
 export const toasts = signal<{ id: number; text: string }[]>([])
 
+// A page that embeds the app (an artifact viewer) may set data-theme itself: only a theme this app set is cleared
+let ours = false
 effect(() => {
   const t = theme.value
   kept.set('treefy:theme', t)
-  if (t === 'system') document.documentElement.removeAttribute('data-theme')
-  else document.documentElement.setAttribute('data-theme', t)
+  const root = document.documentElement
+  if (t !== 'system') root.setAttribute('data-theme', t)
+  else if (ours) root.removeAttribute('data-theme')
+  ours = t !== 'system'
 })
 
 let next = 0
