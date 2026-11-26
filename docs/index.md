@@ -9,7 +9,8 @@ treefy: the plain-text trees Claude writes, read, drawn in replies, and used to 
 ├── reviewing a change → [[docs/review]]
 ├── the review pane → [[docs/pane]]
 ├── the web UI → [[docs/web]]
-└── notes and tours → [[docs/notes]]
+├── notes and tours → [[docs/notes]]
+└── the design, and why it is so → [[design/README]]
 ```
 
 This is the root tree: every other flow hangs under one of its nodes, and opens there in place.

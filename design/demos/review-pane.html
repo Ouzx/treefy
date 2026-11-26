@@ -1,0 +1,563 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>treefy Review Pane</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* Layout: a quiet page around one hero, the review pane docked beside a slim chat column; how to read it below. */
+:root {
+  --bg: #f2f3f5;
+  --surface: #ffffff;
+  --text: #1c1f24;
+  --muted: #5a606a;
+  --line: #d6d9df;
+  --accent: #b9562f;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* The pane, in Claude Code's light theme colors */
+  --p-bg: #fdfdfc;
+  --p-fg: #1f1f1f;
+  --p-dim: #72757c;
+  --p-claude: #bd5d3c;
+  --p-success: #2c7a39;
+  --p-error: #ab2b3f;
+  --p-warning: #8a6114;
+  --p-ide: #2f6db5;
+  --p-permission: #4b5bd3;
+  --p-plan: #006666;
+  --p-merged: #7a1fd6;
+  --p-add: rgba(44, 122, 57, 0.11);
+  --p-del: rgba(171, 43, 63, 0.10);
+  --p-inv-bg: #1f1f1f;
+  --p-inv-fg: #fdfdfc;
+  --p-hover: rgba(30, 30, 40, 0.06);
+  --hl-kw: #a1286a;
+  --hl-str: #2c7a39;
+  --hl-fn: #2f6db5;
+  --hl-cm: #7c7f87;
+  --hl-num: #9a5600;
+  --hl-ty: #00706e;
+  --hl-at: #7a1fd6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1013; --surface: #17181c; --text: #e6e7ea; --muted: #9ba0aa; --line: #2b2d34; --accent: #e08a6a;
+    --p-bg: #141517; --p-fg: #e6e6e6; --p-dim: #8c8f97; --p-claude: #d77757; --p-success: #4eba65; --p-error: #ff6b80;
+    --p-warning: #ffc107; --p-ide: #5d9de2; --p-permission: #b1b9f9; --p-plan: #48968c; --p-merged: #af87ff;
+    --p-add: rgba(78, 186, 101, 0.14); --p-del: rgba(255, 107, 128, 0.13); --p-inv-bg: #e6e6e6; --p-inv-fg: #141517;
+    --p-hover: rgba(255, 255, 255, 0.07);
+    --hl-kw: #ff8fbd; --hl-str: #7ee08e; --hl-fn: #82bdff; --hl-cm: #8b919b; --hl-num: #ffae6b; --hl-ty: #5fd6d6; --hl-at: #d4b0ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1013; --surface: #17181c; --text: #e6e7ea; --muted: #9ba0aa; --line: #2b2d34; --accent: #e08a6a;
+  --p-bg: #141517; --p-fg: #e6e6e6; --p-dim: #8c8f97; --p-claude: #d77757; --p-success: #4eba65; --p-error: #ff6b80;
+  --p-warning: #ffc107; --p-ide: #5d9de2; --p-permission: #b1b9f9; --p-plan: #48968c; --p-merged: #af87ff;
+  --p-add: rgba(78, 186, 101, 0.14); --p-del: rgba(255, 107, 128, 0.13); --p-inv-bg: #e6e6e6; --p-inv-fg: #141517;
+  --p-hover: rgba(255, 255, 255, 0.07);
+  --hl-kw: #ff8fbd; --hl-str: #7ee08e; --hl-fn: #82bdff; --hl-cm: #8b919b; --hl-num: #ffae6b; --hl-ty: #5fd6d6; --hl-at: #d4b0ff;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 1680px; margin: 0 auto; display: grid; gap: 22px; }
+code, kbd { font-family: var(--mono); font-size: 0.88em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Header */
+.intro { display: grid; gap: 10px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h1 .cmd { font-family: var(--mono); font-weight: 400; font-size: 0.72em; color: var(--accent); letter-spacing: 0; }
+.lead { margin: 0; max-width: 72ch; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; margin-top: 6px; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group > .label { font-size: 13px; color: var(--muted); margin-right: 4px; }
+.chip {
+  font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px; cursor: pointer;
+  display: inline-flex; gap: 7px; align-items: baseline;
+}
+.chip small { color: var(--muted); font-size: 12px; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* Stage: chat beside the docked pane */
+.stage { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1320px) { .stage { grid-template-columns: 300px minmax(0, 1fr); } }
+.chat {
+  display: grid; gap: 12px; align-content: start; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 14px; min-width: 0;
+}
+@media (max-width: 1319px) { .chat { order: 2; } }
+.chat h2, .notes h2 { margin: 0; font-size: 12px; font-family: var(--mono); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.msg { margin: 0; font-size: 14px; }
+.msg.you { font-family: var(--mono); font-size: 13px; background: var(--bg); border-radius: 8px; padding: 7px 10px; justify-self: start; }
+.msg.reply { color: var(--text); }
+.prompt { display: grid; gap: 6px; }
+.prompt textarea {
+  width: 100%; min-height: 108px; resize: vertical; font-family: var(--mono); font-size: 13px; line-height: 1.5;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px;
+}
+.prompt .cap { font-size: 12px; color: var(--muted); }
+
+.dock { min-width: 0; display: grid; gap: 10px; }
+.scroller { overflow-x: auto; max-width: 100%; }
+.pane {
+  --pad: 10px;
+  position: relative; font-family: var(--mono); font-size: 13px; line-height: 20px; color: var(--p-fg);
+  background: var(--p-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px var(--pad) var(--pad);
+  font-variant-ligatures: none;
+}
+.pane:focus-visible { outline-offset: 3px; }
+.close { position: absolute; top: -1px; right: 12px; transform: translateY(-50%); background: var(--p-bg); color: var(--p-dim); padding: 0 6px; line-height: 16px; font-size: 12px; }
+.top { display: flex; gap: 1ch; height: 20px; align-items: center; white-space: pre; overflow: hidden; }
+.top .crumbs { color: var(--p-dim); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+.top label { display: inline-flex; gap: 1ch; align-items: center; color: var(--p-dim); }
+.top select {
+  font: inherit; color: var(--p-fg); background: transparent; border: 0; border-bottom: 1px dotted var(--p-dim);
+  padding: 0 2px; max-width: 60ch; cursor: pointer;
+}
+.top select option { color: initial; background: initial; }
+.plainbtn { font: inherit; color: var(--p-fg); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--p-dim); text-underline-offset: 3px; }
+.cols { display: flex; gap: 1ch; margin-top: 4px; touch-action: pan-x; }
+.col { overflow: hidden; flex: none; }
+.row { display: flex; height: 20px; white-space: pre; overflow: hidden; }
+.rails, .gut, .ln, .mk { flex: none; }
+.txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: block; }
+.btn:hover { background: var(--p-hover); }
+.row.code.add { background: var(--p-add); }
+.row.code.del { background: var(--p-del); }
+
+/* Looks, as the mod names them */
+.dim { color: var(--p-dim); }
+.b { font-weight: 700; }
+.i { font-style: italic; }
+.u { text-decoration: underline; text-underline-offset: 2px; }
+.s { text-decoration: line-through; }
+.u.s { text-decoration: underline line-through; }
+.inv, .inv * { background: var(--p-inv-bg) !important; color: var(--p-inv-fg) !important; }
+.c-claude { color: var(--p-claude); }
+.c-success { color: var(--p-success); }
+.c-error { color: var(--p-error); }
+.c-warning { color: var(--p-warning); }
+.c-ide { color: var(--p-ide); }
+.c-permission { color: var(--p-permission); }
+.c-planMode { color: var(--p-plan); }
+.c-merged { color: var(--p-merged); }
+.c-inverseText { color: var(--p-bg); }
+.bg-warning { background: var(--p-warning); }
+.src .hljs-keyword, .src .hljs-meta { color: var(--hl-kw); }
+.src .hljs-string, .src .hljs-regexp, .src .hljs-template-tag { color: var(--hl-str); }
+.src .hljs-title, .src .hljs-function { color: var(--hl-fn); }
+.src .hljs-comment, .src .hljs-quote { color: var(--hl-cm); font-style: italic; }
+.src .hljs-number, .src .hljs-literal { color: var(--hl-num); }
+.src .hljs-type, .src .hljs-built_in, .src .hljs-class { color: var(--hl-ty); }
+.src .hljs-attr, .src .hljs-property, .src .hljs-section, .src .hljs-variable.language_ { color: var(--hl-at); }
+.src .hljs-section { font-weight: 700; }
+
+.hint { margin: 0; font-size: 13px; color: var(--muted); max-width: 110ch; }
+
+/* Notes */
+.notes { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 10px; min-width: 0; }
+.card p, .card ul { margin: 0; }
+.card ul { padding-left: 18px; display: grid; gap: 6px; }
+table { border-collapse: collapse; font-size: 14px; width: 100%; }
+th, td { text-align: left; padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
+td.mark { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+pre.cmdline { margin: 0; font-family: var(--mono); font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; overflow-x: auto; }
+.copy { font: inherit; font-size: 13px; justify-self: start; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.probe { position: absolute; visibility: hidden; white-space: pre; font-family: var(--mono); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <div class="eyebrow">treefy v2 · preview before you install</div>
+    <h1>treefy Review Pane <span class="cmd">/treefy-review</span></h1>
+    <p class="lead">This is the pane <code>/treefy-review</code> opens beside the chat: the flows a change touches on one side, its code on the other, each following the other. Every press and scroll runs the pane's own code from treefy's <code>mod/pane.tsx</code>, on real <code>treefy review</code> output. Only the drawing is redone in HTML.</p>
+    <div class="controls">
+      <div class="group" role="tablist" aria-label="Change to review" id="tabs"></div>
+      <div class="group" aria-label="Pane width">
+        <span class="label">Pane width</span>
+        <button class="chip" type="button" id="w-wide" aria-pressed="false">Wide <small>root tree column</small></button>
+        <button class="chip" type="button" id="w-narrow" aria-pressed="false">Narrow <small>flow picker</small></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="chat" aria-label="The chat beside the pane">
+      <h2>Chat</h2>
+      <p class="msg you" id="cmd">/treefy-review</p>
+      <p class="msg reply" id="reply"></p>
+      <label class="prompt">
+        <textarea id="prompt" placeholder="Ask about this puts its draft here, for you to finish"></textarea>
+        <span class="cap">Your prompt. Select a node or a hunk in the pane, then press Ask about this.</span>
+      </label>
+    </section>
+
+    <section class="dock" aria-label="Review pane">
+      <div class="scroller" id="scroller">
+        <div class="pane" id="pane" tabindex="0">
+          <span class="close" aria-hidden="true">×</span>
+          <div class="top" id="top"></div>
+          <div class="top" id="top2" hidden></div>
+          <div class="cols" id="cols">
+            <div class="col" id="c-nav" data-col="nav" aria-label="Root tree"></div>
+            <div class="col" id="c-tree" data-col="tree" aria-label="Flow"></div>
+            <div class="col" id="c-code" data-col="code" aria-label="Code"></div>
+          </div>
+          <span class="probe" id="probe" aria-hidden="true"></span>
+        </div>
+      </div>
+      <p class="hint">Press a node: its section opens and the code it explains comes to the top. Press a hunk's <code>@@</code> line: the nodes that explain it come to the top. Scroll either side and the other follows; the arrow and page keys move the side you scrolled last. In the root tree, press a line to open or close the tree it links to.</p>
+    </section>
+  </main>
+
+  <section class="notes" aria-label="How to read it">
+    <div class="card">
+      <h2>Reading the pane</h2>
+      <table>
+        <thead><tr><th>Mark</th><th>Means</th></tr></thead>
+        <tbody>
+          <tr><td class="mark"><span class="c-warning">±</span></td><td>In the root tree: this line leads to a tree the change touched.</td></tr>
+          <tr><td class="mark">§ <span class="c-warning">§</span></td><td>The node has a section. Yellow when the change touched it; press the node to open it.</td></tr>
+          <tr><td class="mark">┆</td><td>The lines of an open section.</td></tr>
+          <tr><td class="mark"><span class="c-warning">!</span></td><td>A flag, spelled out under the node or at the top of the flow.</td></tr>
+          <tr><td class="mark"><span class="c-claude">→ name</span></td><td>On a hunk: the nodes in this flow that explain it.</td></tr>
+          <tr><td class="mark"><span class="dim">→ title</span></td><td>On a hunk: the flow that explains it, when it's another one.</td></tr>
+          <tr><td class="mark"><span class="c-warning">· no node</span></td><td>Code that no tree doc explains.</td></tr>
+          <tr><td class="mark"><span class="c-success">added</span> <span class="c-error s">removed</span></td><td>Lines the change added or removed, in the trees and the sections.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>The flags in the sample shop</h2>
+      <ul>
+        <li><b>unbacked</b>: a node added or changed with no code change behind it. "Hold it for 10 minutes" is new, but the cart code didn't change.</li>
+        <li><b>unexplained</b>: code that no node explains, here all of <code>src/coupons.ts</code>.</li>
+        <li><b>stale</b>: a reference to something that isn't there, <code>src/credit.ts#issue</code>.</li>
+        <li><b>unreachable</b>: a tree doc the root tree can't reach, <code>docs/gift-cards.md</code>.</li>
+        <li><b>overlap</b>: another worktree changes the same doc. <code>wt/receipts</code> also edits the checkout flow; pick it under Review to read that change.</li>
+      </ul>
+      <p>The sixth kind, <b>orphan</b>, is a section whose heading names no node. The sample has none.</p>
+    </div>
+    <div class="card">
+      <h2>What's real here</h2>
+      <ul>
+        <li>The data is <code>treefy review --json</code> output: the made-up shop repo's two branches, and treefy's own commit <code>ed44b60</code>.</li>
+        <li>The behavior is the pane's code at <code>8e5c9f5</code>, the finished v2, bundled into this page: its rows, wrapping, presses, scroll sync and the Ask draft.</li>
+        <li>The drawing is new: Claude Code's terminal colors in a web font. The desktop app draws the same parts in its own style.</li>
+        <li>The pane hasn't been tried in a live terminal or the desktop app yet. Its tests cover every surface.</li>
+      </ul>
+      <p>To try the real pane without installing, start Claude Code with the plugin folder, then run <code>/treefy-review</code>. In a terminal, clicks and the wheel reach the pane only in fullscreen.</p>
+      <pre class="cmdline" id="try">claude --plugin-dir ~/Projects/treefy</pre>
+      <button class="copy" type="button" id="copy">Copy command</button>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>(()=>{var X=(...t)=>({});function fe(t){let e=/^( {0,3})(`{3,}|~{3,})(.*)$/.exec(t);if(!e||e[2][0]==="`"&&e[3].includes("`"))return;return{indent:e[1].length,char:e[2][0],length:e[2].length,info:e[3].trim()}}function pe(t,e){let n=/^ {0,3}(`+|~+)[ \t]*$/.exec(t);return!!n&&n[1][0]===e.char&&n[1].length>=e.length}var J=String.raw`\.[A-Za-z]\w*`,he=String.raw`${J}(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`,Ie=String.raw`[\w.~-]*\/[\w./~-]*${J}(?![\w/])`,Ee=new RegExp(String.raw`(?<code>\`[^\`]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)`+String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${he}|${Ie}))|(?<ref>#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,"g"),Ne=new RegExp(String.raw`^(?:[^\s:#]*${he}|[^\s:#]*\/[^\s:#]*${J})$`);var ue=(t)=>{let[,e,n,o]=/^([^:#]+)(?::(\d+)|#(.+))?/.exec(t);return n?{path:e,line:+n}:o?{path:e,symbol:o}:{path:e}},ge=(t)=>t.reduce((e,n)=>{let o=e.at(-1);if(n.kind==="text"&&o?.kind==="text")e[e.length-1]={kind:"text",text:o.text+n.text};else e.push(n);return e},[]),A=(t)=>ge(t.map((e)=>e.kind==="leader"?{kind:"text",text:e.text}:e));function Le(t){let e=[],n=[],o=0,s=0;for(let r of t.matchAll(Ee)){if(r.index>s)e.push({kind:"text",text:t.slice(s,r.index)});s=r.index+r[0].length;let[i,c]=Object.entries(r.groups).find(([,a])=>a!==void 0);if(c==="("){let a=o<32&&!/[\p{L}\p{N}_\]]/u.test(t[r.index-1]??"");if(a)o++;n.push({aside:a,at:e.length}),e.push({kind:"text",text:"("})}else if(c===")"){e.push({kind:"text",text:")"});let a=n.pop();if(a?.aside)o--,e.push({kind:"aside",spans:A(e.splice(a.at))})}else if(i==="code"){let a=c.slice(1,-1);e.push({kind:"code",text:a,...Ne.test(a)?ue(a):{}})}else if(i==="coderef")e.push({kind:"coderef",text:c,...ue(c)});else if(i==="wikilink"){let[a,d]=c.slice(2,-2).split(/\\?\|(.*)/s,2).map((u)=>u.trim()),[p,g]=a.split(/#(.*)/s,2).map((u)=>u.trim());e.push({kind:"wikilink",text:c,doc:p,...g&&{node:g},...d&&{display:d}})}else e.push({kind:i,text:c})}if(s<t.length)e.push({kind:"text",text:t.slice(s)});return e}function N(t,e=!1){let n=[],o=e?/^(\d+\.)(\s+)/.exec(t):null;if(o)n.push({kind:"step",text:o[1]},{kind:"text",text:o[2]}),t=t.slice(o[0].length);let s=Le(t),r=s.findIndex((u)=>u.kind==="arrow"&&u.text.includes("←")),i=r<0?[]:[{kind:"xref",spans:A(s.splice(r))}],c=e?s.findIndex((u)=>u.kind==="leader"):-1;if(c>0)n.push({kind:"label",spans:A(s.splice(0,c))},s.shift());let a=[],d=[],p=!1,g=()=>{if(p&&d.length)a.push({kind:"outcome",spans:A(d)});else for(let u of A(d))a.push(u);d=[]};for(let u of s)if(u.kind==="arrow")g(),a.push(u),p=!0;else d.push(u);return g(),ge([...n,...a,...i])}var C=(t)=>t.map((e)=>("spans"in e)?C(e.spans):e.kind==="code"?`\`${e.text}\``:e.text).join("");var Oe=(t)=>t?.info.split(/\s/)[0],Be=/^([ │]*)(├──|└──) ?/,Ae=/^Legend:\s*(?=[①-⑳])/;function ee(t){let e=[],n;for(let o of t.split(/\r\n?|\n/)){let s=n?void 0:fe(o);if(s||n&&pe(o,n)){n=s,e.push({kind:"fence",rails:"",spans:[{kind:"text",text:o}]});continue}let r=Oe(n)==="diff"&&/^[-+ ]/.test(o)?o[0]:"",i=r==="+"||r==="-"?{diff:r}:{},c=o.slice(r.length).replace(/\t/g,"    ").replace(/ /g," ").trimEnd(),a=/^[ │]*/.exec(c)[0],d=c.slice(a.length),p=Be.exec(c),g=p?c.slice(p[0].length).trim():d;if(!d)e.push({kind:"gap",...i,rails:c,spans:[]});else if(p)e.push({kind:"node",...i,rails:c.slice(0,c.length-g.length),spans:N(g,!0)});else if(a)e.push({kind:"note",...i,rails:a,spans:N(g)});else if(Ae.test(g))e.push({kind:"legend",...i,rails:"",spans:N(g)});else e.push({kind:"root",...i,rails:"",spans:N(g,!0)})}return e}var Q=(t,e)=>({spans:t,notes:[],children:[],...e&&{diff:e}}),me=(t)=>t.flatMap((e)=>("spans"in e)&&e.kind!=="aside"?me(e.spans):[e]);function I(t){let e={legend:{},roots:[]},n={"+":[],"-":[]},o={},s=(r,i)=>{e.roots.push(r);for(let c of i)n[c]=[{col:-1,text:0,node:r}]};for(let{kind:r,diff:i,rails:c,spans:a}of ee(t)){let d=i?[i]:["+","-"],p=d[0];if(r==="fence")continue;if(r==="gap"){if(c||e.roots.length)o[p]=i?{diff:i}:{};continue}if(r==="legend"){let u=[];for(let m of me(a))if(m.kind==="marker")u.push([m.text,""]);else if(u.length)u.at(-1)[1]+=C([m]);let f={};for(let[m,y]of u){let v=y.replace(/[\s·;,|]+$/,"").trim();f[m]=m in f?`${f[m]} · ${v}`:v}Object.assign(e.legend,f);continue}if(r==="root"){s(Q(a,i),d);for(let u of d)delete o[u];continue}if(d.some((u)=>!n[u].length)){let u=["+","-"].filter((f)=>!n[f].length);s(Q([],u.length===1?u[0]:void 0),u)}let g=d.map((u)=>o[u]).find(Boolean);for(let u of d)delete o[u];if(r==="node"){let u=c.search(/[├└]/);for(let m of d)while(n[m].at(-1).col>=u)n[m].pop();let f=Q(a,i);if(g)f.gap=g;n[p].at(-1).node.children.push(f);for(let m of d)n[m].push({col:u,text:c.length,node:f})}else n[p].findLast((u)=>u.text<=c.length).node.notes.push({spans:a,...i&&{diff:i}})}return e}var E=(t)=>{let e=(n,o)=>[[o,n],...n.children.flatMap((s,r)=>e(s,`${o}.${r}`))];return t.roots.flatMap((n,o)=>e(n,`${o}`))};function L(t){let e=t.spans.findIndex((o)=>o.kind==="leader"||o.kind==="arrow"||o.kind==="xref"),n=(o)=>o.map((s)=>s.kind==="aside"||s.kind==="step"||s.kind==="marker"?"":("spans"in s)?n(s.spans):C([s])).join("");return n(e<0?t.spans:t.spans.slice(0,e)).replace(/\s+/g," ").trim()}function q(t,e){let n=new Set,o=t?[t]:[];while(o.length){let s=o.shift();if(n.has(s))continue;n.add(s),o.push(...e.get(s)??[])}return n}function te(t,e){let n=new Set(e);for(let o=!0;o;){o=!1;for(let[s,r]of t)if(!n.has(s)&&r.some((i)=>n.has(i)))n.add(s),o=!0}return n}var Ot=String.raw`(?:(?:export|default|async|static|public|private|protected|internal|pub(?:\([^)]*\))?|override|abstract|readonly|declare|final|open|inline|unsafe|extern|virtual|const|partial|sealed)\s+)*`,Bt=String.raw`(?:function\*?|def|fn|fun|func|class|interface|type|enum|struct|trait|impl|module|namespace|const|let|var|val|sub|proc|object|record)`;var xe=["--no-color","--no-ext-diff","--no-textconv","--submodule=short","-M","--src-prefix=a/","--dst-prefix=b/"],Gt=["-c","core.quotePath=false","diff",...xe],Kt=["--no-optional-locks","-c","core.quotePath=false","diff-index","-p",...xe];var it={step:{weight:"bold",mono:!0},label:{mono:!0},leader:{dimColor:!0,mono:!0},arrow:{dimColor:!0},outcome:{color:"claude"},xref:{italic:!0},aside:{dimColor:!0},code:{color:"permission",mono:!0},coderef:{color:"ide",underline:!0},quote:{color:"planMode"},alt:{color:"claude",weight:"bold"},ref:{mono:!0}},ke=["ide","merged","planMode","warning","claude","permission"];var _={"+":{color:"success"},"-":{color:"error",strikethrough:!0}};var ne=(t,e,n)=>({id:e,node:t,depth:n,kids:t.children.map((o,s)=>ne(o,`${e}.${s}`,n+1))});var O=(t,e,n={})=>t.flatMap((o)=>{let s=o.kind==="marker"&&{color:ke[(o.text.codePointAt(0)-9312)%ke.length],weight:"bold"},r={...n,...it[o.kind],...s};if("spans"in o)return O(o.spans,e,r);let i=e&&"path"in o&&o.path?`file://${o.path.startsWith("/")?"":`${e}/`}${o.path}`:void 0;return[{text:o.text,look:r,...i&&{href:i}}]}),rt=(t)=>[...O(t).map((e)=>e.text).join("")].length,ye=(t)=>{let e=t.findIndex((n)=>n.kind==="leader");return e<0?0:rt(t.slice(0,e))},oe=(t,e)=>t.map((n)=>n.kind==="leader"?{kind:"leader",text:` ${".".repeat(Math.max(3,e-ye(t)+3))} `}:n);function se(t,e,n){let o=[],s=(i,c)=>{for(let a of i.node.notes)o.push({rails:`${c}     `,it:i,pad:0,note:a.spans,diff:a.diff})},r=(i,c)=>{let a=Math.max(0,...i.map((p)=>ye(p.node.spans))),d=i.filter(n);d.forEach((p,g)=>{let u=g===d.length-1;if(p.node.gap)o.push({rails:`${c}│`,it:p,pad:a,gap:!0,diff:p.node.gap.diff});if(o.push({rails:c+(u?"└── ":"├── "),it:p,pad:a,diff:p.node.diff}),s(p,c+(u?" ":"│")),e(p))r(p.kids,c+(u?"    ":"│   "))})};return t.filter(n).forEach((i,c)=>{if(c)o.push({rails:"",it:i,pad:0,gap:!0});let a=!i.node.spans.length;if(!a)o.push({rails:"",it:i,pad:0,diff:i.node.diff});if(s(i,i.kids.length&&e(i)?"│":" "),a||e(i))r(i.kids,"")}),o}var K={nav:0,tree:0,code:0,col:"tree",open:[],flip:[]},wn=X({plugin:"treefy",key:"review"},{},{shape:"review-1"}),xn=X({plugin:"treefy",key:"pane"},K,{shape:"pane-1"}),at=120,ae={dimColor:!0},V={color:"warning"};var ve=(t)=>t.kind==="branch"?`the branch ${t.name}`:t.kind==="worktree"?`the uncommitted changes in ${t.path}`:`the commit ${t.rev}`,ie=(t,e)=>`${t} ${e}${t===1?"":"s"}`,Te=(t)=>`Reviewing ${ve(t.target)}: ${ie(t.docs.length,"flow")}, ${ie(t.files.length,"file")}, ${t.flags.length?ie(t.flags.length,"flag"):"no flags"}.`,de=(t)=>(t.docs.find((e)=>e.status!=="unchanged")??t.docs[0])?.path;var De=(t,e)=>t.includes(e)?t.filter((n)=>n!==e):[...t,e];var F=(t)=>t.lines.filter((e)=>e[0]!=="\\");function re(t,e){let n=e==="+"?t.new:t.old;return F(t).map((o)=>o[0]===(e==="+"?"-":"+")?void 0:n++)}var be=(t,e)=>!!t.lines&&e!==void 0&&e>=t.lines.first&&e<=t.lines.last,$e=(t)=>t.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g,"\ufffd"),G=(t)=>t.map((e)=>e.kind==="wikilink"&&e.display?{...e,text:e.display}:("spans"in e)?{...e,spans:G(e.spans)}:e),le=(t)=>L(t)||C(t.spans);function Se(t,e,n){let o=0;return t.flatMap((s)=>{let[r,i]=[Math.max(e,o),Math.min(n,o+s.text.length)];return o+=s.text.length,r<i?[{...s,text:s.text.slice(r-(o-s.text.length),i-(o-s.text.length))}]:[]})}function z(t,e,n=e){let o=t.map((i)=>i.text).join(""),s=[],r=0;for(let i=Math.max(e,8);o.length-r>i;i=Math.max(n,8)){let c=o.lastIndexOf(" ",r+i),a=c>r?c:r+i;s.push(Se(t,r,a)),r=c>r?c+1:a}return[...s,Se(t,r,o.length)]}function ct(t,e,n,o){let s=[],r=e.flags.filter((d)=>("doc"in d)&&d.doc===t.path),i=(d,p)=>z([{text:d,look:V}],o-p.length-2).map((g,u)=>({rails:p,gutter:{text:u?"  ":"! ",look:V},runs:g}));for(let d of r)if(!("node"in d))s.push(...i(d.text,""));let c=new Map(t.sections.flatMap((d)=>d.node?[[d.node,d]]:[])),a=[];for(let d of se(I(t.tree).roots.map((p,g)=>ne(p,`${g}`,0)),()=>!0,()=>!0)){let p=d.it.id,g=d.diff&&_[d.diff];if(!d.note)s.push(...a),a=[];if(d.gap)s.push({rails:d.rails||" ",runs:[],node:p,look:g});else if(d.note)s.push(...z(O(G(d.note)),o-d.rails.length).map((u)=>({rails:d.rails,runs:u,node:p,look:g})));else{let u=d.rails?d.rails.replace("├──","│  ").replace("└──","   "):d.it.kids.length?"│ ":"  ",f=c.get(p),m=r.filter((k)=>("node"in k)&&k.node===p),y=[...f?[{text:" §",look:f.change?V:ae}]:[],...m.length?[{text:" !",look:V}]:[]],v=z([...O(G(oe(d.it.node.spans,d.pad))),...y],o-d.rails.length,o-u.length);s.push(...v.map((k,T)=>({rails:T?u:d.rails,runs:k,node:p,look:g,key:T?`n:${p}:${T}`:`n:${p}`})));let M=`${t.path} › ${le(d.it.node)}: `;for(let k of m)a.push(...i(k.text.startsWith(M)?k.text.slice(M.length):k.text,u).map((T)=>({...T,node:p})));for(let k of f&&n.includes(p)?f.lines:[]){let T=k[0]==="+"||k[0]==="-"?_[k[0]]:void 0,D=z([{text:k.slice(1),look:{}}],o-u.length-2);a.push(...D.map((R)=>({rails:u,gutter:{text:"┆ ",look:ae},runs:R,node:p,look:T})))}}}return[...s,...a]}var dt=(t)=>t.flatMap((e)=>[{file:e,hunk:e.hunks.length?0:-1,head:!0},...e.hunks.length?e.hunks.flatMap((n,o)=>[{file:e,hunk:o},...F(n).map((s,r)=>({file:e,hunk:o,line:r}))]):[{file:e,hunk:-1}]]);function lt(t){let e=new Map((t.catalog?.flows??[]).map((n)=>[n.path,n]));for(let n of t.review?.docs??[])e.set(n.path,n);return e}function ft(t,e,n){let o=new Map([...e].map(([f,m])=>[f,m.attach.map((y)=>y.doc)])),s=te(o,new Set(t.review.docs.filter((f)=>f.status!=="unchanged").map((f)=>f.path))),r=new Map,i=(f,m,y,v,M,k)=>{let T=`${k}${f}#${y}`,D=e.get(f).attach.filter((S)=>S.node===y),R=D.filter((S)=>!M.includes(S.doc)&&e.has(S.doc));r.set(T,{doc:f,node:y,opens:R.map((S)=>S.doc),lit:D.some((S)=>s.has(S.doc))});let Y=R.some((S)=>s.has(S.doc))!==n.includes(T),j=m.children.map((S,W)=>i(f,S,`${y}.${W}`,v+1,M,k));return{id:T,node:m,depth:v,kids:[...Y?R.flatMap((S)=>c(S,v+1,[...M,S.doc],`${T}>`)):[],...j]}},c=(f,m,y,v)=>{let M=I(e.get(f.doc).tree),k=f.at?.replace(/\s+/g," ");return(k?E(M).filter(([,D])=>D.diff!=="-"&&L(D)===k).slice(0,1):M.roots.map((D,R)=>[`${R}`,D])).map(([D,R])=>i(f.doc,R,D,m,y,v))},a=t.catalog?.root&&e.has(t.catalog.root)?t.catalog.root:void 0,d=q(a,o),p=[...a?[a]:[],...[...e.keys()].filter((f)=>!d.has(f)).sort()].flatMap((f)=>c({doc:f},0,[f],"")),g=(f)=>r.get(f.id).lit||f.node.notes.some((m)=>!!m.diff)||f.kids.some((m)=>!!m.node.diff||g(m));return{rows:se(p,()=>!0,()=>!0).flatMap((f)=>{if(f.note)return[];let m=f.diff&&_[f.diff];if(f.gap)return[{rails:f.rails||" ",runs:[],look:m}];let y=g(f.it)?[{text:" ±",look:V}]:[];return[{rails:f.rails,runs:[...O(G(oe(f.it.node.spans,f.pad))),...y],look:m,key:`r:${f.it.id}`}]}),meta:r}}function pt(t,e,n){let o=(a)=>e.get(a)?.title??a,s=t.catalog?.root,r=new Map,i=new Set(s&&e.has(s)?[s]:[]);for(let a=[...i];a.length;){let d=a.shift();for(let p of e.get(d)?.attach??[])if(!i.has(p.doc))i.add(p.doc),r.set(p.doc,{...p,by:d}),a.push(p.doc)}if(!s||!i.has(n))return[o(n)];let c=[];for(let a=r.get(n);a;a=r.get(a.by)){let d=E(I(e.get(a.by).tree)).find(([p])=>p===a.node)?.[1];c.unshift(d?L(d):a.node)}return n===s?[o(s)]:[o(s),...c,o(n)]}function U(t,e,n){let o=t.review,s=o.docs.find((l)=>l.path===e.doc)??o.docs.find((l)=>l.path===de(o)),r=n>=at,i=r?Math.min(32,Math.floor(n*0.22)):0,c=n-i-(r?2:1),a={nav:i,tree:Math.floor(c*0.45),code:c-Math.floor(c*0.45)},d={tree:r?i+1:0,code:(r?i+1:0)+a.tree+1},p=lt(t),g=s?ct(s,o,e.open,a.tree):[{rails:"",runs:[{text:"No flow explains this change.",look:ae}]}],u=dt(o.files),f=s?o.links.filter((l)=>l.doc===s.path):[],m=new Map(s?E(I(s.tree)).map(([l,w])=>[l,le(w)]):[]),y=new Map;g.forEach((l,w)=>l.key&&l.node!==void 0&&!y.has(l.node)&&y.set(l.node,w));let v=new Map,M=new Map;u.forEach((l,w)=>{let x=`${l.file.path}:${l.hunk}`;if(l.line===void 0)v.has(x)||v.set(x,w);else if(l.line===0)M.set(x,w)});let k=(l)=>l.filter((w)=>w!==void 0).sort((w,x)=>w-x)[0],T=(l)=>{let w=`${l.file}:${l.hunk}`,x=l.lines&&o.files.find((b)=>b.path===l.file)?.hunks[l.hunk],P=x?re(x,l.lines.side).findIndex((b)=>be(l,b)):-1;return x&&P>F(x).findIndex((b)=>b[0]!==" ")?M.get(w)+P:v.get(w)},D=(l)=>{let w=f.filter((x)=>x.node===l);return k((w.length?w:f.filter((x)=>x.node.startsWith(`${l}.`))).map(T))},R=(l,w)=>k(f.filter((x)=>x.file===l&&x.hunk===w).map((x)=>y.get(x.node))),Y=(l)=>{let w=l.file.hunks[l.hunk],x=f.filter((b)=>b.file===l.file.path&&b.hunk===l.hunk&&b.lines),P={"+":re(w,"+"),"-":re(w,"-")};for(let b=l.line;b>=0&&x.length;b--){let B=k(x.filter((H)=>be(H,P[H.lines.side][b])).map((H)=>y.get(H.node)));if(B!==void 0)return B}},j=(l,w,x)=>{let P=Math.max(0,w);for(let b of[...l.slice(0,P+1).reverse(),...l.slice(P+1)]){let B=x(b);if(B!==void 0)return B}return},S=[...y.keys()],W=[...v.keys()].map((l)=>[l.slice(0,l.lastIndexOf(":")),+l.slice(l.lastIndexOf(":")+1)]);return{doc:s,wide:r,w:a,x:d,top:r||!o.docs.length?1:2,tree:g,code:u,nav:r?ft(t,p,e.flip):{rows:[],meta:new Map},links:f,sections:new Set(s?.sections.flatMap((l)=>l.node?[l.node]:[])??[]),name:(l)=>$e(m.get(l)??l),crumbs:(l)=>pt(t,p,l).map($e),codeOf:D,treeOf:R,codeAt:(l)=>j(S,S.indexOf(g[l]?.node??""),D),treeAt:(l)=>{let w=u[l];return(w?.line!==void 0?Y(w):void 0)??j(W,w?W.findIndex(([P,b])=>P===w.file.path&&b===w.hunk):0,([P,b])=>R(P,b))}}}var Me=(t,e,n)=>({...e,col:"tree",sel:{node:n},open:t.sections.has(n)?De(e.open,n):e.open,code:t.codeOf(n)??e.code});function Re(t,e,n,o,s,r){let i=e.treeOf(o,s)===void 0?t.review.links.find((a)=>a.file===o&&a.hunk===s)?.doc:void 0,c=i?{...Z(n,i),code:n.code}:n;return{...c,col:"code",sel:{file:o,hunk:s},tree:(i?U(t,c,r):e).treeOf(o,s)??c.tree}}var Z=(t,e)=>({...K,nav:t.nav,flip:t.flip,doc:e,col:t.col});function Pe(t,e,n,o){let s=e.nav.meta.get(o);if(!s)return n;let r=s.opens.length?De(n.flip,o):n.flip,i=[...s.opens,s.doc].find((c)=>t.review.docs.some((a)=>a.path===c));return i&&i!==e.doc?.path?{...Z(n,i),flip:r,col:"nav"}:{...n,flip:r,col:"nav"}}var ce=(t,e,n)=>`${t}:${e}${n>e?`-${n}`:""}`,ut=(t,e)=>!e?t:e.newLines?ce(t,e.new,e.new+e.newLines-1):ce(t,e.old,e.old);function Ce(t,e,n){let o=`In the review of ${ve(t.target)}, about`,s=(i,c)=>ut(i,t.files.find((a)=>a.path===i)?.hunks[c]),r=e.sel;if(r&&"node"in r&&n.doc){let i=[...new Set(n.links.filter((c)=>c.node===r.node).map((c)=>c.lines?.side==="+"?ce(c.file,c.lines.first,c.lines.last):s(c.file,c.hunk)))];return`${o} "${n.name(r.node)}" in ${n.doc.path}${i.length?`, and its code at ${i.join(", ")}`:""}: `}if(r&&"file"in r){let i=(a,d)=>{let p=E(I(t.docs.find((g)=>g.path===a)?.tree??"")).find(([g])=>g===d)?.[1];return p?le(p):d},c=[...new Set(t.links.filter((a)=>a.file===r.file&&a.hunk===r.hunk).map((a)=>`"${i(a.doc,a.node)}" in ${a.doc}`))];return`${o} the change at ${s(r.file,r.hunk)}${c.length?`, which ${c.join(" and ")} explain${c.length>1?"":"s"}`:""}: `}return n.doc?`${o} the flow ${n.doc.title} (${n.doc.path}): `:`${o} its code: `}function ht(t,e,n,o,s){let r=U(t,e,s),i=(a,d)=>Math.max(0,Math.min(a,d-1));if(n==="nav")return{...e,col:n,nav:i(e.nav+o,r.nav.rows.length)};if(n==="tree"){let a=i(e.tree+o,r.tree.length);return{...e,col:n,tree:a,code:r.codeAt(a)??e.code}}let c=i(e.code+o,r.code.length);return{...e,col:n,code:c,tree:r.treeAt(c)??e.tree}}globalThis.Treefy={model:U,pressNode:Me,pressHunk:Re,pressNav:Pe,show:Z,draft:Ce,summary:Te,first:de,FRESH:K,body:F,scrollBy:ht};})();
+</script>
+<script>window.REVIEWS={"samples":[{"id":"shop","tab":"Sample shop","sub":"made-up repo, every kind of flag","word":"wt/refunds","start":"branch:wt/refunds","variants":{"branch:wt/refunds":{"catalog":{"root":"docs/index.md","variants":[{"id":"branch:wt/receipts","target":{"kind":"branch","name":"wt/receipts"},"label":"wt/receipts","repos":[""],"docs":["docs/checkout.md"]},{"id":"branch:wt/refunds","target":{"kind":"branch","name":"wt/refunds"},"label":"wt/refunds","repos":[""],"docs":["docs/after-sale.md","docs/checkout.md","docs/gift-cards.md"]}],"flows":[{"path":"docs/after-sale.md","title":"After the sale","tree":"```text\nAfter the sale: refunds and returns (src/refunds.ts)\n├── 1. a refund request → src/refunds.ts#request\n│   └── older than 30 days → refuse it, say why\n└── 2. a return label → src/labels.ts#label\n```","attach":[],"variants":["branch:wt/refunds"]},{"path":"docs/checkout.md","title":"Checkout","tree":"```text\nCheckout: from a full cart to a paid order (src/checkout.ts)\n├── 1. validate the cart → src/cart.ts#validate\n│   ├── empty → stop with \"Your cart is empty\"\n│   └── an item out of stock → drop it and tell the customer\n├── 2. charge the card → src/pay.ts#charge\n│   ├── declined → show the error, keep the cart\n│   └── paid → create the order → src/orders.ts#create\n└── 3. send the receipt → src/mail.ts#receipt\n```","attach":[],"variants":["branch:wt/receipts","branch:wt/refunds"]},{"path":"docs/gift-cards.md","title":"Gift cards","tree":"```text\nGift cards: bought like any item, spent at checkout (src/giftcards.ts)\n└── 1. redeem a card → src/giftcards.ts#redeem\n    └── spent → the balance drops, never below zero\n```","attach":[],"variants":["branch:wt/refunds"]},{"path":"docs/index.md","title":"Shop","tree":"```text\nShop: from a cart to a delivered order\n├── buying → [[docs/checkout]]\n└── after the sale → [[docs/after-sale]]\n```","attach":[{"node":"0.0","doc":"docs/checkout.md"},{"node":"0.1","doc":"docs/after-sale.md"}],"variants":[]}]},"review":{"target":{"kind":"branch","name":"wt/refunds"},"repos":[{"path":"","base":"2e6cd10141737021aeb04e43700b3b72ff0464a1","head":"68795d12d18f52132394cb28a8a68a7087cb76a7"}],"docs":[{"path":"docs/after-sale.md","status":"modified","title":"After the sale","tree":"```diff\n After the sale: refunds and returns (src/refunds.ts)\n ├── 1. a refund request → src/refunds.ts#request\n-│   └── older than 30 days → refuse it, say why\n+│   ├── older than 60 days → refuse it, say why\n+│   └── approved → money back to the card → src/refunds.ts#approve, src/pay.ts#refund\n ├── 2. a return label → src/labels.ts#label\n+└── 3. store credit instead of money → src/credit.ts#issue\n```\n","sections":[{"heading":"a refund request","node":"0.0","change":"~","lines":["-A customer asks from the order page. Support sees each request in the refunds queue.","+A customer asks from the order page within 60 days. Support approves it in the refunds queue, and the money goes back to the card it came from."]}],"attach":[]},{"path":"docs/checkout.md","status":"modified","title":"Checkout","tree":"```diff\n Checkout: from a full cart to a paid order (src/checkout.ts)\n ├── 1. validate the cart → src/cart.ts#validate\n │   ├── empty → stop with \"Your cart is empty\"\n-│   └── an item out of stock → drop it and tell the customer\n+│   └── an item out of stock → hold it for 10 minutes, then drop it\n ├── 2. charge the card → src/pay.ts#charge\n │   ├── declined → show the error, keep the cart\n │   └── paid → create the order → src/orders.ts#create\n └── 3. send the receipt → src/mail.ts#receipt\n```\n","sections":[{"heading":"charge the card","node":"0.1","change":"~","lines":["-One charge per cart: a retry reuses the cart's idempotency key, so a double click can't charge twice.","+One charge per cart, in the cart's currency: a retry reuses the cart's idempotency key, so a double click can't charge twice."]},{"heading":"send the receipt","node":"0.2","lines":[" The receipt lists each item, the total and the delivery date."]}],"attach":[]},{"path":"docs/gift-cards.md","status":"added","title":"Gift cards","tree":"```diff\n+Gift cards: bought like any item, spent at checkout (src/giftcards.ts)\n+└── 1. redeem a card → src/giftcards.ts#redeem\n+    └── spent → the balance drops, never below zero\n```\n","sections":[],"attach":[]}],"files":[{"path":"src/coupons.ts","status":"added","hunks":[{"old":0,"oldLines":0,"new":1,"newLines":3,"context":"","lines":["+export function apply(code: string, total: number) {","+  return code === 'WELCOME10' ? Math.round(total * 0.9) : total","+}"]}]},{"path":"src/giftcards.ts","status":"added","hunks":[{"old":0,"oldLines":0,"new":1,"newLines":8,"context":"","lines":["+import { db } from './db'","+","+export function redeem(code: string, amount: number) {","+  const card = db.giftCards.get(code)","+  const spent = Math.min(card.balance, amount)","+  db.giftCards.update(code, { balance: card.balance - spent })","+  return spent","+}"]}]},{"path":"src/pay.ts","status":"modified","hunks":[{"old":2,"oldLines":8,"new":2,"newLines":12,"context":"import { gateway } from './gateway'","lines":[" "," export class DeclinedError extends Error {}"," ","-export async function charge(cartId: string, amount: number) {","-  const result = await gateway.charge({ amount, idempotencyKey: `cart-${cartId}` })","+export async function charge(cartId: string, amount: number, currency = 'USD') {","+  const result = await gateway.charge({ amount, currency, idempotencyKey: `cart-${cartId}` })","   if (result.status === 'declined') throw new DeclinedError(result.reason)","   return result"," }","+","+export async function refund(paymentId: string, amount: number) {","+  return gateway.refund({ paymentId, amount, idempotencyKey: `refund-${paymentId}` })","+}"]}]},{"path":"src/refunds.ts","status":"modified","hunks":[{"old":1,"oldLines":8,"new":1,"newLines":15,"context":"","lines":[" import { db } from './db'","+import { refund } from './pay'"," "," const DAYS = 24 * 60 * 60 * 1000"," "," export function request(order: Order, reason: string) {","-  if (Date.now() - order.paidAt > 30 * DAYS) return { ok: false, why: 'Refunds are possible for 30 days after payment.' }","+  if (Date.now() - order.paidAt > 60 * DAYS) return { ok: false, why: 'Refunds are possible for 60 days after payment.' }","   return db.refunds.insert({ orderId: order.id, reason, status: 'open' })"," }","+","+export async function approve(refundId: string) {","+  const open = db.refunds.get(refundId)","+  await refund(open.paymentId, open.amount)","+  return db.refunds.update(refundId, { status: 'paid' })","+}"]}]}],"links":[{"file":"src/giftcards.ts","hunk":0,"doc":"docs/gift-cards.md","node":"0.0","ref":"src/giftcards.ts#redeem","by":"symbol","lines":{"side":"+","first":3,"last":8}},{"file":"src/pay.ts","hunk":0,"doc":"docs/after-sale.md","node":"0.0.2","ref":"src/pay.ts#refund","by":"symbol","lines":{"side":"+","first":11,"last":13}},{"file":"src/pay.ts","hunk":0,"doc":"docs/checkout.md","node":"0.1","ref":"src/pay.ts#charge","by":"symbol","lines":{"side":"+","first":5,"last":9}},{"file":"src/refunds.ts","hunk":0,"doc":"docs/after-sale.md","node":"0.0","ref":"src/refunds.ts#request","by":"symbol","lines":{"side":"+","first":6,"last":9}},{"file":"src/refunds.ts","hunk":0,"doc":"docs/after-sale.md","node":"0.0.2","ref":"src/refunds.ts#approve","by":"symbol","lines":{"side":"+","first":11,"last":15}}],"flags":[{"kind":"unexplained","file":"src/coupons.ts","hunks":[0],"text":"src/coupons.ts: 1 hunk no node explains"},{"kind":"unbacked","doc":"docs/after-sale.md","node":"0.2","text":"docs/after-sale.md › store credit instead of money: added, with no code change behind it"},{"kind":"unbacked","doc":"docs/checkout.md","node":"0.0.2","text":"docs/checkout.md › an item out of stock: changed, with no code change behind it"},{"kind":"stale","doc":"docs/after-sale.md","node":"0.2","ref":"src/credit.ts#issue","text":"docs/after-sale.md › store credit instead of money: src/credit.ts#issue: no such file"},{"kind":"unreachable","doc":"docs/gift-cards.md","text":"docs/gift-cards.md: the root tree, docs/index.md, can't reach it"},{"kind":"overlap","doc":"docs/checkout.md","worktree":"~/code/shop-receipts","branch":"wt/receipts","text":"docs/checkout.md: also changed in the worktree ~/code/shop-receipts (wt/receipts)"}]}},"branch:wt/receipts":{"catalog":{"root":"docs/index.md","variants":[{"id":"branch:wt/receipts","target":{"kind":"branch","name":"wt/receipts"},"label":"wt/receipts","repos":[""],"docs":["docs/checkout.md"]},{"id":"branch:wt/refunds","target":{"kind":"branch","name":"wt/refunds"},"label":"wt/refunds","repos":[""],"docs":["docs/after-sale.md","docs/checkout.md","docs/gift-cards.md"]}],"flows":[{"path":"docs/after-sale.md","title":"After the sale","tree":"```text\nAfter the sale: refunds and returns (src/refunds.ts)\n├── 1. a refund request → src/refunds.ts#request\n│   └── older than 30 days → refuse it, say why\n└── 2. a return label → src/labels.ts#label\n```","attach":[],"variants":["branch:wt/refunds"]},{"path":"docs/checkout.md","title":"Checkout","tree":"```text\nCheckout: from a full cart to a paid order (src/checkout.ts)\n├── 1. validate the cart → src/cart.ts#validate\n│   ├── empty → stop with \"Your cart is empty\"\n│   └── an item out of stock → drop it and tell the customer\n├── 2. charge the card → src/pay.ts#charge\n│   ├── declined → show the error, keep the cart\n│   └── paid → create the order → src/orders.ts#create\n└── 3. send the receipt → src/mail.ts#receipt\n```","attach":[],"variants":["branch:wt/receipts","branch:wt/refunds"]},{"path":"docs/gift-cards.md","title":"Gift cards","tree":"```text\nGift cards: bought like any item, spent at checkout (src/giftcards.ts)\n└── 1. redeem a card → src/giftcards.ts#redeem\n    └── spent → the balance drops, never below zero\n```","attach":[],"variants":["branch:wt/refunds"]},{"path":"docs/index.md","title":"Shop","tree":"```text\nShop: from a cart to a delivered order\n├── buying → [[docs/checkout]]\n└── after the sale → [[docs/after-sale]]\n```","attach":[{"node":"0.0","doc":"docs/checkout.md"},{"node":"0.1","doc":"docs/after-sale.md"}],"variants":[]}]},"review":{"target":{"kind":"branch","name":"wt/receipts"},"repos":[{"path":"","base":"2e6cd10141737021aeb04e43700b3b72ff0464a1","head":"9d06de4d3ac65c39da6b8bfe013c30fa781f78ac"}],"docs":[{"path":"docs/checkout.md","status":"modified","title":"Checkout","tree":"```diff\n Checkout: from a full cart to a paid order (src/checkout.ts)\n ├── 1. validate the cart → src/cart.ts#validate\n │   ├── empty → stop with \"Your cart is empty\"\n │   └── an item out of stock → drop it and tell the customer\n ├── 2. charge the card → src/pay.ts#charge\n │   ├── declined → show the error, keep the cart\n │   └── paid → create the order → src/orders.ts#create\n-└── 3. send the receipt → src/mail.ts#receipt\n+└── 3. send the receipt with the delivery date → src/mail.ts#receipt\n```\n","sections":[{"heading":"charge the card","node":"0.1","lines":[" One charge per cart: a retry reuses the cart's idempotency key, so a double click can't charge twice."]},{"heading":"send the receipt","node":"0.2","change":"-","lines":["-The receipt lists each item, the total and the delivery date."]},{"heading":"send the receipt with the delivery date","node":"0.3","change":"+","lines":["+The receipt lists each item, the total and the delivery date."]}],"attach":[]}],"files":[{"path":"src/mail.ts","status":"modified","hunks":[{"old":2,"oldLines":7,"new":2,"newLines":8,"context":"import { send } from './smtp'","lines":[" "," export async function receipt(order: Order) {","   const lines = order.items.map((item) => `${item.quantity} × ${item.name}  ${money(item.price * item.quantity)}`)","-  await send(order.customer.email, 'Your receipt', [...lines, `Total ${money(order.total)}`].join('\\n'))","+  const delivery = `Arrives by ${order.deliveryDate.toDateString()}`","+  await send(order.customer.email, 'Your receipt', [...lines, `Total ${money(order.total)}`, delivery].join('\\n'))"," }"," "," export function notify(customer: Customer, text: string) {"]}]}],"links":[{"file":"src/mail.ts","hunk":0,"doc":"docs/checkout.md","node":"0.2","ref":"src/mail.ts#receipt","by":"symbol","lines":{"side":"-","first":3,"last":6}},{"file":"src/mail.ts","hunk":0,"doc":"docs/checkout.md","node":"0.3","ref":"src/mail.ts#receipt","by":"symbol","lines":{"side":"+","first":3,"last":7}}],"flags":[]}}}},{"id":"treefy","tab":"treefy","sub":"its own commit ed44b60","word":"ed44b60","start":"commit:ed44b60","variants":{"commit:ed44b60":{"catalog":{"root":"docs/index.md","variants":[],"flows":[{"path":"docs/change.md","title":"Changing code","tree":"```text\nChanging code: the tree docs that cover it are read first and change with it, so they stay the app's docs (skills/treefy/SKILL.md)\n├── 1. read the docs first → the tree docs and nodes that name the files to touch, submodules included → src/review.ts#docsNaming\n│   └── no files named → every tree doc, with its title\n├── 2. change them with the code → each node, section and reference the change makes wrong, in the same change\n│   ├── a process touched with no tree doc → one drafted from the code and its old doc\n│   │     attached under a node the root tree reaches\n│   └── a rule more than one flow follows → its own tree doc, linked, not copied\n└── 3. check them → `treefy review` flags what doesn't match → fixed, or answered in the PR ← see [[docs/pr]]\n```","attach":[],"variants":[]},{"path":"docs/index.md","title":"treefy","tree":"```text\ntreefy: the plain-text trees Claude writes, read, drawn in replies, and used to review a change\n├── reading a tree → [[docs/tree]]\n├── a tree in a reply → [[docs/reply]]\n├── changing code → [[docs/change]]\n├── a pull request's flow → [[docs/pr]]\n├── reviewing a change → [[docs/review]]\n└── the review pane → [[docs/pane]]\n```","attach":[{"node":"0.0","doc":"docs/tree.md"},{"node":"0.1","doc":"docs/reply.md"},{"node":"0.2","doc":"docs/change.md"},{"node":"0.3","doc":"docs/pr.md"},{"node":"0.4","doc":"docs/review.md"},{"node":"0.5","doc":"docs/pane.md"}],"variants":[]},{"path":"docs/pane.md","title":"The review pane","tree":"```text\nThe review pane: a change's flows beside its code, each side following the other (mod/register.tsx, mod/pane.tsx)\n├── 1. /treefy-review [branch | worktree | commit] → mod/pane.tsx#open\n│     the change read as `treefy review` reads it (src/review.ts#review), and what else there is to review (src/review.ts#catalog)\n│   ├── a word that names nothing → the pane and the command say so\n│   └── git's output cut short, or git ended by a signal → the review fails whole, never shown in part → mod/pane.tsx#ioOf\n├── 2. the pane, drawn from its state → mod/pane.tsx#draw\n│     what it shows and where it stands, kept in `$.state` (mod/state.d.ts)\n│   ├── the variant at the top: pick one to read its review → mod/pane.tsx#choose\n│   │   └── a read that fails → the review stays, the error beside the picker → mod/pane.tsx#pane\n│   ├── wide, 120 columns or more → the root tree, a column of its own → mod/pane.tsx#navOf\n│   ├── narrow → a picker of the review's flows above the tree, each by its breadcrumb → mod/pane.tsx#crumbs\n│   ├── the flow's tree diff, each line wrapped to the column → mod/pane.tsx#treeRows\n│   │     in the tree view's rails and looks (mod/view.tsx); a node's flags, and its section once opened, under its line\n│   ├── the code: each file's hunks, named by the nodes that explain them → mod/pane.tsx#codeRows\n│   │     a hunk the window cuts draws under a header of its own (mod/pane.tsx#chunk)\n│   └── a control character in the repo's text → drawn as a mark, so every surface takes the pane → mod/pane.tsx#clean\n│         a picker's values are places in its list, since a value can't hold one (mod/pane.tsx#pane)\n├── 3. scroll a side, and the other follows to the matching part → mod/pane.tsx#scrolled\n│   ├── the tree's top node → its code to the top of the code, else that of the nearest node above it\n│   └── the code's top line → the node whose symbol holds it or the nearest line above it, else its hunk's nodes, else those of the nearest hunk above it\n├── 4. a press jumps\n│   ├── a node → its section opens or closes, and its hunks go to the top of the code → mod/pane.tsx#pressNode\n│   ├── a hunk → its nodes go to the top of the tree, in the flow its first link names when the one shown has none → mod/pane.tsx#pressHunk\n│   └── a line of the root tree → the tree it attaches opens or closes, and its flow shows → mod/pane.tsx#pressNav\n└── 5. Ask about this → a draft about what is selected, in the prompt → mod/pane.tsx#draft\n      a node with its code: its symbol's lines, else its hunks'\n```","attach":[],"variants":[]},{"path":"docs/pr.md","title":"A pull request's flow","tree":"```text\nA pull request's flow: every PR carries the flows it changes, their changes marked, every flag answered, and its changed files (skills/treefy/SKILL.md, cli/treefy.ts)\n├── 1. the flows and the flags → `treefy review --body` → cli/treefy.ts#body\n│   ├── each tree doc the change touches or that explains its code → its tree diff, then each section it changed → cli/treefy.ts#flows\n│   ├── each flag on a line of its own, to answer → cli/treefy.ts#flagged\n│   └── no tree doc touched → no `## Flow`\n├── 2. the body → what changed and why on top, an answer after each flag, the closing lines last\n│   └── a flag left unanswered → no PR → cli/treefy.ts#unanswered\n├── 3. open the PR → `gh pr create`\n└── 4. the changed files as a tree, each linked to its first hunk → cli/treefy.ts#files\n      written under the body's `## Changed files` heading (cli/treefy.ts#into)\n```","attach":[],"variants":[]},{"path":"docs/reply.md","title":"A tree in a reply","tree":"```text\nA tree in a reply: each tree block Claude writes draws as a view the reader folds and searches (mod/register.tsx#register)\n├── 1. find the trees → mod/register.tsx#parts\n│   ├── cut the reply as CommonMark cuts it → src/fences.ts#blocks\n│   ├── a closed fence that holds a tree → a part of its own → src/parse.ts#isTree\n│   └── no tree → the engine draws the reply as it came\n├── 2. draw each tree for its surface\n│   ├── terminal main screen → the text view, unfolded → mod/view.tsx#source\n│   ├── terminal fullscreen, desktop → a Client keeps the view's state and takes keys → mod/client.tsx#Tree\n│   └── VS Code panel, mobile → the view's state in `$.state`, one per block\n├── 3. the view → mod/view.tsx#view\n│   ├── fold ............... click a line, or press left and right; Open to 1 / 2 / 3 / All\n│   ├── search ............. matches highlighted, their parents opened, the rest faded (mod/view.tsx#keys)\n│   ├── path ............... the lines above the selected one; click a part to jump there\n│   ├── marker filter ...... a legend chip keeps only its marker's lines\n│   ├── changes ............ in a diff tree, added lines green, removed lines red and struck through\n│   └── Text, Tidy, Copy ... the source as written, its canonical form, the clipboard\n└── 4. a view that fails → the whole reply as plain text\n```","attach":[],"variants":[]},{"path":"docs/review.md","title":"Reviewing a change","tree":"```text\nReviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (src/review.ts)\n├── 1. what to review → src/review.ts#targetOf\n│   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it\n│   ├── a worktree ... its uncommitted changes, untracked files included, read without writing its index\n│   ├── a commit ..... against its parent; the first commit against nothing\n│   └── no word → the current branch when it has commits of its own, else the uncommitted changes here\n├── 2. the base → src/review.ts#baseOf\n│   └── the newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)\n├── 3. the changes, file by file → src/git.ts\n├── 4. the tree docs → src/review.ts#load\n│   ├── changed → both versions, their tree and section diffs → src/doc.ts#docDiff\n│   ├── unchanged → kept when a node explains a hunk\n│   └── the workspace before and after → its root, what it reaches and what each node attaches → src/review.ts#shelve\n│         the other repos' docs as their working trees hold them, so links across repos resolve (src/review.ts#around)\n├── 5. links: each hunk to the nodes that explain it → src/review.ts#linksOf\n│   ├── by symbol ... a hunk inside the symbol a node or its section names → src/symbols.ts\n│   │     added lines against the nodes after the change, removed lines against the nodes before it\n│   └── by path ..... else the nodes that name its whole file, or a line in it\n├── 6. flags: what a machine can tell before anyone reads\n│   ├── a change no node explains → src/review.ts#unexplained\n│   ├── a node change with no code behind it → src/review.ts#unbacked\n│   ├── a stale reference → src/review.ts#stale\n│   ├── a section that names no node → src/review.ts#orphans\n│   ├── a tree doc the root can't reach → src/review.ts#unreachable (the root: src/links.ts#rootDoc)\n│   └── two worktrees changing one tree doc → src/review.ts#overlaps\n├── 7. what there is to review here → src/review.ts#catalog\n│   ├── each branch with changes, across the repo and its submodules\n│   ├── each worktree with uncommitted changes\n│   └── every flow, with its tree, what it attaches and the variants that change it; and the root\n└── 8. treefy review prints it → cli/treefy.ts#text\n      `--json` adds the catalog; the CLI passes git and the files on disk (cli/io.ts), the mod its own\n```","attach":[],"variants":[]},{"path":"docs/tree.md","title":"Reading a tree","tree":"```text\nReading a tree: plain text with box characters becomes nodes with typed marks, every word kept (src/index.ts)\n├── 1. each line, classified → src/parse.ts#lines\n│   ├── node ........ `├──` or `└──` after only `│` and spaces\n│   ├── note ........ no branch, indented: more of the node above\n│   ├── gap ......... blank, or only `│`\n│   ├── legend ...... `Legend:` and a marker at the left edge\n│   ├── root ........ any other line at the left edge\n│   └── diff mark ... in a diff fence, `+`, `-` or a space before each line\n├── 2. the marks on each line → src/spans.ts\n│   ├── a line reads `[step] [label ...] condition → outcome ← cross-link`\n│   └── code, code references, asides, quotes, alternatives, markers, refs and wikilinks\n├── 3. lines into nodes → src/parse.ts#parse\n│   ├── a node's parent: the nearest open node whose branch sits further left\n│   ├── in a diff tree, each line finds its parent in its own version\n│   └── node ids: the root's index, then each child's index → src/view.ts#nodes\n├── 4. the canonical form → src/tidy.ts#tidy\n│   └── 4-column rails, notes at the rail plus 5, leader dots lined up\n├── 5. two versions as one diff tree → src/diff.ts#diff\n│   └── lines compared by kind, depth and words; the fewest marked → src/diff.ts#merge\n└── 6. tree docs → src/doc.ts#treeDoc\n    ├── a title, the tree, then a section for each node that needs more words\n    ├── a section names its node by the node's label → src/doc.ts#label\n    ├── two versions → the tree diff and each section's change → src/doc.ts#docDiff\n    └── a node's own links attach other trees, opened in place → src/links.ts\n          the root is index.md, else docs/index.md (src/links.ts#rootDoc); a link after ← attaches nothing\n```","attach":[],"variants":[]}]},"review":{"target":{"kind":"commit","rev":"ed44b60"},"repos":[{"path":"","base":"e10e04d1c39cf02e7160faa59ed67098be21e913","head":"ed44b607b702b73a31eb67ced148fb6514734578"}],"docs":[{"path":"docs/review.md","status":"modified","title":"Reviewing a change","tree":"```diff\n Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (src/review.ts)\n ├── 1. what to review → src/review.ts#targetOf\n │   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it\n │   ├── a worktree ... its uncommitted changes, untracked files included\n │   ├── a commit ..... against its parent; the first commit against nothing\n │   └── no word → the current branch when it has commits of its own, else the uncommitted changes here\n ├── 2. the base → src/review.ts#baseOf\n │   └── the newest commit the branch shares with origin's default branch or its local copy\n ├── 3. the changes, file by file → src/git.ts\n ├── 4. the tree docs → src/review.ts#load\n │   ├── changed → both versions, their tree and section diffs → src/doc.ts#docDiff\n │   ├── unchanged → kept when a node explains a hunk\n+│   └── the workspace before and after → its root, what it reaches and what each node attaches → src/review.ts#shelve\n+│         the other repos' docs as their working trees hold them, so links across repos resolve (src/review.ts#around)\n ├── 5. links: each hunk to the nodes that explain it → src/review.ts#linksOf\n │   ├── by symbol ... a hunk inside the symbol a node or its section names → src/symbols.ts#symbolLines\n │   │     added lines against the nodes after the change, removed lines against the nodes before it\n │   └── by path ..... else the nodes that name its whole file, or a line in it\n ├── 6. flags: what a machine can tell before anyone reads\n │   ├── a change no node explains → src/review.ts#unexplained\n │   ├── a node change with no code behind it → src/review.ts#unbacked\n │   ├── a stale reference → src/review.ts#stale\n │   ├── a section that names no node → src/review.ts#orphans\n+│   ├── a tree doc the root can't reach → src/review.ts#unreachable\n │   └── two worktrees changing one tree doc → src/review.ts#overlaps\n ├── 7. what there is to review here → src/review.ts#catalog\n │   ├── each branch with changes, across the repo and its submodules\n │   ├── each worktree with uncommitted changes\n-│   └── every flow, with the variants that change it\n+│   └── every flow, with its tree, what it attaches and the variants that change it; and the root\n └── 8. treefy review prints it → cli/treefy.ts#text\n       `--json` adds the catalog; the CLI passes git and the files on disk (cli/io.ts), the mod its own\n```\n","sections":[{"heading":"what to review","node":"0.0","lines":[" A word names the target: `branch:`, `worktree:` or `commit:` and its name; else a branch here or in a submodule, a worktree by its folder or the end of it, or a commit, in that order."]},{"heading":"a branch","node":"0.0.0","lines":[" A branch name reviews as one group in the repo and every submodule that has a branch by that name, so one task's `wt/<topic>` across repos reads as one change. Paths in a submodule start with the submodule's path."]},{"heading":"by symbol","node":"0.4.0","lines":[" A definition opens on its keyword (`function`, `def`, `fn`, `func`, `class`, `const` and the like) or on its name at the start of a line, and its block runs while the lines below it are indented deeper, closers at its own indent included. `Job.run` finds `run` inside `Job`. A heuristic across languages: a node that names a symbol it can't find is a stale reference."]},{"heading":"a change no node explains","node":"0.5.0","lines":[" Tests (a `test`, `tests`, `__tests__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown and a submodule's pointer need no node."]},{"heading":"a node change with no code behind it","node":"0.5.1","lines":[" A node is backed by a link to it or to a node below it. A node with no code reference below it is backed by its nearest node above that has one. Below a flagged node nothing more is flagged, so a new branch of nodes reads as one flag."]},{"heading":"a stale reference","node":"0.5.2","change":"~","lines":["-A doc the change left alone is checked only where it names a file the change touched.","+A doc the change left alone is checked only where it names a file or a tree doc the change touched."]},{"heading":"a tree doc the root can't reach","node":"0.5.4","change":"+","lines":["+The root is the tree doc no other links to (an `index.md` nearest the top first); it reaches every doc its nodes attach, at any depth. Flagged: a doc the change touched that the root can't reach after it, and one the root reached before the change and can't after."]}],"attach":[]},{"path":"docs/tree.md","status":"unchanged","title":"Reading a tree","tree":"```diff\n Reading a tree: plain text with box characters becomes nodes with typed marks, every word kept (src/index.ts)\n ├── 1. each line, classified → src/parse.ts#lines\n │   ├── node ........ `├──` or `└──` after only `│` and spaces\n │   ├── note ........ no branch, indented: more of the node above\n │   ├── gap ......... blank, or only `│`\n │   ├── legend ...... `Legend:` and a marker at the left edge\n │   ├── root ........ any other line at the left edge\n │   └── diff mark ... in a diff fence, `+`, `-` or a space before each line\n ├── 2. the marks on each line → src/spans.ts\n │   ├── a line reads `[step] [label ...] condition → outcome ← cross-link`\n │   └── code, code references, asides, quotes, alternatives, markers, refs and wikilinks\n ├── 3. lines into nodes → src/parse.ts#parse\n │   ├── a node's parent: the nearest open node whose branch sits further left\n │   ├── in a diff tree, each line finds its parent in its own version\n │   └── node ids: the root's index, then each child's index → src/view.ts#nodes\n ├── 4. the canonical form → src/tidy.ts#tidy\n │   └── 4-column rails, notes at the rail plus 5, leader dots lined up\n ├── 5. two versions as one diff tree → src/diff.ts#diff\n │   └── lines compared by kind, depth and words; the fewest marked → src/diff.ts#merge\n └── 6. tree docs → src/doc.ts#treeDoc\n     ├── a title, the tree, then a section for each node that needs more words\n     ├── a section names its node by the node's label → src/doc.ts#label\n     ├── two versions → the tree diff and each section's change → src/doc.ts#docDiff\n     └── a node's own links attach other trees, opened in place → src/links.ts\n           the root is the tree doc no other links to; a link after ← attaches nothing\n```\n","sections":[{"heading":"","node":"0","lines":[" FORMAT.md is the spec; every rule there has a test in `test/`."]},{"heading":"the canonical form","node":"0.3","lines":[" Parsing a tidied tree gives the same tree back, leader dots aside. Tidy takes plain trees: Diff writes diff trees already in this form."]},{"heading":"tree docs","node":"0.5","lines":[" A section's heading is its node's label: the node's words before its leader dots, an arrow or a cross-link, without its step number, markers or asides. Words between the tree and the first section belong to the root."]}],"attach":[]}],"files":[{"path":"FORMAT.md","status":"modified","hunks":[{"old":127,"oldLines":15,"new":127,"newLines":16,"context":"Up to 5 uploads at once; a failure retries by the rules in the other doc.","lines":[" ```text"," Review ... target, repos, docs, files, links, flags"," ├── Repo ......... path ('' for the repo reviewed), base, head ('' for the working tree)","-├── DocChange .... path, from?, status, title, tree, sections: a tree doc the change touched, or one that explains a hunk (\"unchanged\")","+├── DocChange .... path, from?, status, title, tree, sections, attach: a tree doc the change touched, or one that explains a hunk (\"unchanged\")","+│   └── Attach ... node (its id in the tree), doc, at? (the label after #): a node that opens another tree in place, as of its own version"," ├── FileChange ... path, from?, status, binary?, hunks: every other changed file"," │   └── Hunk ... old, oldLines, new, newLines, context, lines (each led by ` `, `+`, `-`, or `\\` for no newline at the end)"," ├── Link ......... file, hunk (-1 for a file with no hunks), doc, node (its id in the doc's tree), ref, by (\"symbol\" or \"path\")"," └── Flag ......... kind, text (the flag in a line), and what it is about"," ","-Catalog ... variants, flows","+Catalog ... root?, variants, flows"," ├── Variant ... id, target, label, repos, docs: a branch with changes (across the repo and its submodules), or a worktree with uncommitted changes","-└── Flow ...... path, title, variants (ids): every tree doc in the working tree, and the ones only a variant has","+└── Flow ...... path, title, tree, attach, variants (ids): every tree doc in the working trees, and the ones only a variant has"," ```"," "," `status` is `added`, `deleted`, `modified` or `renamed` (`from` holds the old path), and for a doc also `unchanged`. `patch` reads `git diff` output; a hunk's lines are counted from its header, so a line that reads like a header is content."]},{"old":156,"oldLines":9,"new":157,"newLines":10,"context":"A hunk links to the nodes whose code it changes; each node's references are on i","lines":[" | Kind | Flagged when | About |"," | --- | --- | --- |"," | `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown and a submodule's pointer need none; a file with no hunks counts whole. | `file`, `hunks` |","-| `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |","-| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or naming a file it touched. | `doc`, `node`, `ref` |","+| `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |","+| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or naming a file or tree doc it touched. | `doc`, `node`, `ref` |"," | `orphan` | A section after the change names no node. | `doc`, `heading` |","+| `unreachable` | The root tree can't reach a tree doc after the change: one the change touched, or one the root reached before it. The workspace is the repos reviewed, as they are after the change, and the other initialized repos as their working trees hold them. | `doc` |"," | `overlap` | Another worktree changes a tree doc this change touches: on its branch since its base, or not committed yet. | `doc`, `worktree`, `branch` |"," "," ## Model"]}]},{"path":"cli/treefy.test.ts","status":"modified","hunks":[{"old":201,"oldLines":7,"new":201,"newLines":8,"context":"describe('treefy review', () => {","lines":["     const out = JSON.parse(treefy(['review', '--json'], dir))","     expect(out.target).toEqual({ kind: 'worktree', path: dir })","     expect(out.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#send', by: 'symbol' }])","-    expect(out.flows).toEqual([{ path: 'docs/job.md', title: 'Uploads', variants: [] }])","+    expect(out.root).toBe('docs/job.md')","+    expect(out.flows.map(({ tree: _, ...f }: { tree: string }) => f)).toEqual([{ path: 'docs/job.md', title: 'Uploads', attach: [], variants: [] }])","   })"," ","   test('a name that is no branch, worktree or commit is an error', () => {"]}]},{"path":"src/index.ts","status":"modified","hunks":[{"old":4,"oldLines":7,"new":4,"newLines":7,"context":"export { docDiff, label, treeDoc, type DocDiff, type Section, type SectionChange","lines":[" export { patch, type FileChange, type Hunk, type Io, type Status } from './git'"," export { attached, leads, reach, resolveLink, rootOf, wikilinks, type Wikilink } from './links'"," export { isTree, lines, parse, type Diff, type Gap, type Line, type Node, type Note, type Tree } from './parse'","-export { catalog, idOf, review, targetOf, type Catalog, type DocChange, type Flag, type Flow, type Link, type Repo, type Review, type Target, type Variant } from './review'","+export { catalog, idOf, review, targetOf, type Attach, type Catalog, type DocChange, type Flag, type Flow, type Link, type Repo, type Review, type Target, type Variant } from './review'"," export { textOf, type Place, type Span } from './spans'"," export { symbolLines } from './symbols'"," export { tidy } from './tidy'"]}]},{"path":"src/review.ts","status":"modified","hunks":[{"old":1,"oldLines":6,"new":1,"newLines":7,"context":"","lines":[" import { docDiff, label, treeDoc, type DocDiff, type TreeDoc } from './doc'"," import { blocks } from './fences'"," import { patch, type FileChange, type Hunk, type Io, type Status } from './git'","+import { attached, reach, resolveLink, rootOf, wikilinks } from './links'"," import { parse, type Diff, type Node } from './parse'"," import { spans, textOf, type Span } from './spans'"," import { symbolLines } from './symbols'"]},{"old":16,"oldLines":12,"new":17,"newLines":20,"context":"export interface Repo {","lines":["   head: string"," }"," ","-/** A tree doc the change touched, or one whose nodes explain a hunk of it: its path, how it changed, its title, and its tree and section diffs. */","+/** A node that opens another tree doc in place: its id, the doc's path, and after `#` the label of the one node it opens. */","+export interface Attach {","+  node: string","+  doc: string","+  at?: string","+}","+","+/** A tree doc the change touched, or one whose nodes explain a hunk of it: its path, how it changed, its title, its tree and section diffs, and what its nodes attach. */"," export interface DocChange extends DocDiff {","   path: string","   from?: string","   status: Status | 'unchanged'","   title: string","+  attach: Attach[]"," }"," "," /** A hunk (its index in its file's hunks; -1 for a file with none) and a node that explains it (its id in the doc's diff tree), by the reference that ties them. */"]},{"old":40,"oldLines":6,"new":49,"newLines":7,"context":"export type Flag =","lines":["   | { kind: 'unbacked'; doc: string; node: string; text: string }","   | { kind: 'stale'; doc: string; node: string; ref: string; text: string }","   | { kind: 'orphan'; doc: string; heading: string; text: string }","+  | { kind: 'unreachable'; doc: string; text: string }","   | { kind: 'overlap'; doc: string; worktree: string; branch?: string; text: string }"," "," /** One review: the tree docs a change touches, its code changes, the links between them, and the flags. */"]},{"old":61,"oldLines":14,"new":71,"newLines":18,"context":"export interface Variant {","lines":["   docs: string[]"," }"," ","-/** A tree doc, and the variants that change it. */","+/** A tree doc: its tree as the working tree holds it (or the variant that adds it), what its nodes attach, and the variants that change it. */"," export interface Flow {","   path: string","   title: string","+  tree: string","+  attach: Attach[]","   variants: string[]"," }"," ","+/** What there is to review here: the root tree doc, the variants, and every flow. */"," export interface Catalog {","+  root?: string","   variants: Variant[]","   flows: Flow[]"," }"]},{"old":144,"oldLines":7,"new":158,"newLines":12,"context":"async function parts(io: Io, root: string, target: Target): Promise<Part[]> {","lines":["     const base = (await run(dir, 'rev-parse', 'HEAD')).trim()","     const changes = patch(await run(dir, ...DIFF, base))","     for (const path of z(await run(dir, 'ls-files', '-z', '--others', '--exclude-standard'))) changes.push(untracked(path, await io.read(`${dir}/${path}`)))","-    return [{ dir, prefix: '', base, head: '', changes: changes.sort((a, b) => (a.path < b.path ? -1 : 1)) }]","+    // Its repo is the one that shares its git folder: the top repo or a submodule","+    const common = (d: string) => run(d, 'rev-parse', '--path-format=absolute', '--git-common-dir').then((x) => x.trim())","+    const mine = await common(dir)","+    const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]","+    const prefix = (await Promise.all(repos.map(async ([d, pre]) => ((await common(d).catch(() => '')) === mine ? pre : undefined)))).find((x) => x !== undefined) ?? ''","+    return [{ dir, prefix, base, head: '', changes: changes.sort((a, b) => (a.path < b.path ? -1 : 1)) }]","   }","   if (target.kind === 'commit') {","     const head = (await run(root, 'rev-parse', '--verify', `${target.rev}^{commit}`)).trim()"]},{"old":243,"oldLines":7,"new":262,"newLines":7,"context":"async function load(io: Io, p: Part) {","lines":["   // The tree docs the change touched, then the rest, unchanged","   const docs: DocChange[] = []","   const make = (path: string, from: string | undefined, status: DocChange['status'], a?: TreeDoc, b?: TreeDoc) =>","-    docs.push({ path, ...(from && { from }), status, title: (b ?? a)!.title, ...docDiff(a, b) })","+    docs.push({ path, ...(from && { from }), status, title: (b ?? a)!.title, ...docDiff(a, b), attach: [] })","   for (const f of p.changes) {","     if (!/\\.md$/i.test(f.path) && !/\\.md$/i.test(f.from ?? '')) continue","     const a = f.status === 'added' ? undefined : treeDoc((await at(p.base, f.from ?? f.path)) ?? '')"]},{"old":349,"oldLines":8,"new":368,"newLines":8,"context":"function twins(all: [string, Node][]) {","lines":[" "," /**","  * Node changes with no code behind them: no link to the node or below it, nor, where nothing below it names code, to the","- * nearest node above that does. A node reworded is one change, said on its new words. Once for a new branch of nodes:","- * below a flagged node, nothing more is.","+ * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none. A node reworded","+ * is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.","  */"," function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {","   const flags: Flag[] = []"]},{"old":359,"oldLines":7,"new":378,"newLines":9,"context":"function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {","lines":["     const linked = new Set(links.filter((l) => l.doc === out(doc.path)).map((l) => l.node))","     const code = (id: string) => refs.get(id)!.some((r) => r.path)","     const below = (id: string) => all.filter(([x]) => x === id || x.startsWith(`${id}.`)).map(([x]) => x)","-    const backed = (id: string) => below(id).some((x) => linked.has(x)) || (!below(id).some(code) && linked.has(up(id).find(code) ?? ''))","+    // Navigation, a node that names no code and attaches other trees (it or a node below it), needs none behind it","+    const nav = (id: string) => !below(id).some(code) && below(id).some((x) => attached(byId.get(x)!).length > 0)","+    const backed = (id: string) => nav(id) || below(id).some((x) => linked.has(x)) || (!below(id).some(code) && linked.has(up(id).find(code) ?? ''))","     const twin = twins(all)","     const quiet = new Set<string>()","     for (const [id, n] of all) {"]},{"old":375,"oldLines":15,"new":396,"newLines":15,"context":"function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {","lines":["   return flags"," }"," ","-/** References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file it touched. */","-async function stale({ p, at, files, docs, out }: Loaded): Promise<Flag[]> {","+/** References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file or doc it touched. */","+async function stale({ p, at, files, docs, out }: Loaded, ws: Workspace): Promise<Flag[]> {","   const touched = new Set(p.changes.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])]))","-  const heads = docs.filter((d) => d.doc.status !== 'deleted')","+  const changed = new Set(docs.filter((d) => d.doc.status !== 'unchanged').map((d) => out(d.doc.path)))","   const why = async (r: Ref, from: string): Promise<string | undefined> => {","     if (r.doc !== undefined) {","-      const target = heads.find(({ doc }) => doc.path.replace(/\\.md$/i, '') === r.doc || doc.path.replace(/\\.md$/i, '').endsWith(`/${r.doc}`))","-      if (!target) return `no tree doc ${r.doc}`","-      if (r.node && !target.all.some(([, n]) => n.diff !== '-' && label(n) === r.node!.replace(/\\s+/g, ' '))) return `no ${r.node} in ${out(target.doc.path)}`","+      const to = resolveLink(ws['+'].paths, r.doc, p.prefix)","+      if (!to) return `no tree doc ${r.doc}`","+      if (r.node && !ws['+'].shelf.get(to)!.all.some(([, n]) => label(n) === r.node!.replace(/\\s+/g, ' '))) return `no ${r.node} in ${to}`","       return undefined","     }","     const hit = resolve(files['+'], from, r.path!)"]},{"old":395,"oldLines":12,"new":416,"newLines":15,"context":"async function stale({ p, at, files, docs, out }: Loaded): Promise<Flag[]> {","lines":["     if (r.line && r.line > count) return `${out(hit[0]!)} has ${plural(count, 'line')}`","     return undefined","   }","+  /** In a doc the change left alone, only what the change touched: a file, or a tree doc it links to. */","+  const mine = (r: Ref, doc: string) =>","+    r.path ? resolve(files['-'], doc, r.path).some((f) => touched.has(f)) : changed.has(resolveLink(ws['-'].paths, r.doc!, p.prefix) ?? '')","   const flags: Flag[] = []","-  for (const { doc, all, byId, refs } of heads) {","+  for (const { doc, all, byId, refs } of docs) {","+    if (doc.status === 'deleted') continue","     for (const [id] of all) {","       for (const r of refs.get(id)!) {","-        if (!r.sides.includes('+')) continue","-        if (doc.status === 'unchanged' && !(r.path && resolve(files['-'], doc.path, r.path).some((f) => touched.has(f)))) continue","+        if (!r.sides.includes('+') || (doc.status === 'unchanged' && !mine(r, doc.path))) continue","         const reason = await why(r, doc.path)","         if (reason) flags.push({ kind: 'stale', doc: out(doc.path), node: id, ref: r.text, text: `${out(doc.path)} › ${name(byId.get(id)!)}: ${r.text}: ${reason}` })","       }"]},{"old":439,"oldLines":14,"new":463,"newLines":70,"context":"async function overlaps({ io, p, docs, out }: Loaded, mine: string | undefined):","lines":["   return flags"," }"," ","+/** A tree doc in one version of the workspace: its path, its repo's path with a slash, and the nodes that version has. */","+type Shelved = { path: string; prefix: string; all: [string, Node][] }","+","+/** The tree docs of one version of the workspace, and each doc's links: the docs its nodes link to, and the ones they attach. */","+function shelve(docs: Shelved[]) {","+  const paths = docs.map((d) => d.path)","+  const out = new Map<string, { links: string[]; attach: Attach[] }>()","+  for (const d of docs) {","+    const links: string[] = []","+    const attach: Attach[] = []","+    for (const [id, n] of d.all) {","+      for (const s of wikilinks(n)) links.push(...[resolveLink(paths, s.doc, d.prefix) ?? []].flat())","+      for (const s of attached(n)) {","+        const to = resolveLink(paths, s.doc, d.prefix)","+        if (to) attach.push({ node: id, doc: to, ...(s.node && { at: s.node }) })","+      }","+    }","+    out.set(d.path, { links, attach })","+  }","+  const root = rootOf(new Map([...out].map(([d, x]) => [d, x.links])))","+  const reached = reach(root, new Map([...out].map(([d, x]) => [d, x.attach.map((a) => a.doc)])))","+  return { paths, shelf: new Map(docs.map((d) => [d.path, d])), graph: out, root, reached }","+}","+type Workspace = Record<Diff, ReturnType<typeof shelve>>","+","+/** A version of a doc's diff tree: the nodes and notes that are not the other version's alone. */","+const version = (all: [string, Node][], skip: Diff): [string, Node][] =>","+  all.filter(([, n]) => n.diff !== skip).map(([id, n]) => [id, { ...n, notes: n.notes.filter((x) => x.diff !== skip) }])","+","+/** The tree docs of the repos a review leaves out, as their working trees hold them, so links across repos resolve. */","+async function around(io: Io, root: string, inside: Part[]): Promise<Shelved[]> {","+  const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]","+  const out: Shelved[] = []","+  for (const [dir, prefix] of repos.filter(([, pre]) => !inside.some((p) => p.prefix === pre))) {","+    for (const path of await docPaths(io, dir, '')) {","+      const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? '')","+      if (doc) out.push({ path: `${prefix}${path}`, prefix, all: nodes(parse(doc.tree)) })","+    }","+  }","+  return out","+}","+","+/** Tree docs the root tree can't reach after the change: the ones it touched, and the ones it cut off. */","+const unreachable = ({ docs, out }: Loaded, ws: Workspace): Flag[] =>","+  docs.flatMap(({ doc }): Flag[] => {","+    const path = out(doc.path)","+    if (doc.status === 'deleted' || ws['+'].reached.has(path) || (doc.status === 'unchanged' && !ws['-'].reached.has(path))) return []","+    return [{ kind: 'unreachable', doc: path, text: `${path}: the root tree, ${ws['+'].root}, can't reach it` }]","+  })","+"," /** One repo's review: its tree docs and code changes, the links between them, and the flags. */","-async function one(io: Io, p: Part, mine: string | undefined) {","-  const c = await load(io, p)","+async function one(c: Loaded, ws: Workspace, mine: string | undefined) {","   const links = await linksOf(c)","-  const flags = [...(await unexplained(c, links)), ...unbacked(c, links), ...(await stale(c)), ...orphans(c), ...(await overlaps(c, mine))]","-  const kept = c.docs.map((d) => d.doc).filter((d) => d.status !== 'unchanged' || links.some((l) => l.doc === c.out(d.path)))","+  const flags = [...(await unexplained(c, links)), ...unbacked(c, links), ...(await stale(c, ws)), ...orphans(c), ...unreachable(c, ws), ...(await overlaps(c, mine))]","+  const kept = c.docs.filter(({ doc }) => doc.status !== 'unchanged' || links.some((l) => l.doc === c.out(doc.path)))","   return {","-    docs: kept.map((d) => ({ ...d, path: c.out(d.path), ...(d.from && { from: c.out(d.from) }) })),","+    docs: kept.map(({ doc, byId }) => {","+      const path = c.out(doc.path)","+      // Each node's links in its own version: a removed node's as they were, the rest as they are now","+      const attach = [...(ws['+'].graph.get(path)?.attach ?? []), ...(ws['-'].graph.get(path)?.attach ?? []).filter((a) => byId.get(a.node)!.diff === '-')]","+      const order = [...byId.keys()]","+      attach.sort((a, b) => order.indexOf(a.node) - order.indexOf(b.node))","+      return { ...doc, path, ...(doc.from && { from: c.out(doc.from) }), attach }","+    }),","     files: c.code.map((f) => ({ ...f, path: c.out(f.path), ...(f.from && { from: c.out(f.from) }) })),","     links,","     flags,"]},{"old":462,"oldLines":29,"new":542,"newLines":39,"context":"async function docPaths(io: Io, dir: string, rev: string): Promise<string[]> {","lines":[" /** Reviews a target in the repo at `root`: the tree docs it touches, its code changes, the links between them, and the flags. */"," export async function review(io: Io, root: string, target: Target): Promise<Review> {","   const list = await parts(io, root, target)","+  const loaded = await Promise.all(list.map((p) => load(io, p)))","+  const others = await around(io, root, list)","+  const side = (v: Diff): Shelved[] => [","+    ...loaded.flatMap((c) =>","+      c.docs.filter(({ doc }) => doc.status !== (v === '+' ? 'deleted' : 'added')).map(({ doc, all }) => ({ path: c.out(doc.path), prefix: c.p.prefix, all: version(all, v === '+' ? '-' : '+') })),","+    ),","+    ...others,","+  ]","+  const ws: Workspace = { '+': shelve(side('+')), '-': shelve(side('-')) }","   const mine = target.kind === 'worktree' ? target.path : undefined","   const out: Review = { target, repos: [], docs: [], files: [], links: [], flags: [] }","-  for (const p of list) {","+  for (const c of loaded) {","+    const p = c.p","     const own = target.kind === 'branch' ? (await worktrees(io, p.dir)).find((w) => w.branch === target.name)?.path : mine","-    const r = await one(io, p, own)","+    const r = await one(c, ws, own)","     out.repos.push({ path: p.prefix.slice(0, -1), base: p.base, head: p.head })","     out.docs.push(...r.docs)","     out.files.push(...r.files)","     out.links.push(...r.links)","     out.flags.push(...r.flags)","   }","-  const order: Flag['kind'][] = ['unexplained', 'unbacked', 'stale', 'orphan', 'overlap']","+  const order: Flag['kind'][] = ['unexplained', 'unbacked', 'stale', 'orphan', 'unreachable', 'overlap']","   out.flags.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))","   return out"," }"," ","-/** The tree docs among changed paths, with their titles: as the version holds them, else as its base did (a doc deleted). */","+/** The tree docs among changed paths: as the version holds them, else as its base did (a doc deleted). */"," async function titles(io: Io, dir: string, rev: string, base: string, paths: string[]) {","   const read = (r: string, path: string) => (r ? io.git(['-C', dir, 'show', `${r}:${path}`]).catch(() => undefined) : io.read(`${dir}/${path}`))","-  const out = new Map<string, string>()","+  const out = new Map<string, TreeDoc>()","   for (const path of paths.filter((x) => /\\.md$/i.test(x))) {","     const doc = treeDoc((await read(rev, path)) ?? '') ?? treeDoc((await read(base, path)) ?? '')","-    if (doc) out.set(path, doc.title)","+    if (doc) out.set(path, doc)","   }","   return out"," }"]},{"old":492,"oldLines":8,"new":582,"newLines":8,"context":"async function titles(io: Io, dir: string, rev: string, base: string, paths: str","lines":[" /** What there is to review here: each branch with changes since its base, across the repo and its submodules; each worktree with uncommitted changes; and every flow, with the variants that change it. */"," export async function catalog(io: Io, root: string): Promise<Catalog> {","   const repos: [string, string][] = [[root, ''], ...(await submodules(io, root))]","-  const named = new Map<string, { repos: string[]; docs: Map<string, string> }>()","-  const dirty: (Variant & { titles: Map<string, string> })[] = []","+  const named = new Map<string, { repos: string[]; docs: Map<string, TreeDoc> }>()","+  const dirty: (Variant & { titles: Map<string, TreeDoc> })[] = []","   for (const [dir, prefix] of repos) {","     const run = (...args: string[]) => io.git(['-C', dir, ...args])","     const names = (await run('for-each-ref', '--format=%(refname:short)', 'refs/heads')).split('\\n').filter(Boolean)"]},{"old":507,"oldLines":9,"new":597,"newLines":9,"context":"export async function catalog(io: Io, root: string): Promise<Catalog> {","lines":["     )","     for (const { name, paths, docs } of found) {","       if (!paths.length) continue","-      const entry = named.get(name) ?? { repos: [] as string[], docs: new Map<string, string>() }","+      const entry = named.get(name) ?? { repos: [] as string[], docs: new Map<string, TreeDoc>() }","       entry.repos.push(prefix.slice(0, -1))","-      for (const [path, title] of docs) entry.docs.set(`${prefix}${path}`, title)","+      for (const [path, doc] of docs) entry.docs.set(`${prefix}${path}`, doc)","       named.set(name, entry)","     }","     for (const w of await worktrees(io, dir)) {"]},{"old":518,"oldLines":7,"new":608,"newLines":7,"context":"export async function catalog(io: Io, root: string): Promise<Catalog> {","lines":["       const docs = await titles(io, w.path, '', 'HEAD', paths)","       const target: Target = { kind: 'worktree', path: w.path }","       const label = `${w.branch ?? w.path.slice(w.path.lastIndexOf('/') + 1)} · uncommitted`","-      dirty.push({ id: idOf(target), target, label, repos: [prefix.slice(0, -1)], docs: [...docs.keys()].map((d) => `${prefix}${d}`), titles: docs })","+      dirty.push({ id: idOf(target), target, label, repos: [prefix.slice(0, -1)], docs: [...docs.keys()].map((d) => `${prefix}${d}`), titles: new Map([...docs].map(([d, doc]) => [`${prefix}${d}`, doc])) })","     }","   }","   const variants: Variant[] = [...named].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, e]) => {"]},{"old":527,"oldLines":21,"new":617,"newLines":29,"context":"export async function catalog(io: Io, root: string): Promise<Catalog> {","lines":["   })","   variants.push(...dirty.map(({ titles: _, ...v }) => v))"," ","-  const flows = new Map<string, Flow>()","+  // Every flow the working trees hold, then the ones only a variant has; the root and the attaching links as the working trees hold them","+  const here: { shelved: Shelved; doc: TreeDoc }[] = []","   for (const [dir, prefix] of repos) {","     for (const path of await docPaths(io, dir, '')) {","       const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? '')","-      if (doc) flows.set(`${prefix}${path}`, { path: `${prefix}${path}`, title: doc.title, variants: [] })","+      if (doc) here.push({ shelved: { path: `${prefix}${path}`, prefix, all: nodes(parse(doc.tree)) }, doc })","     }","   }","-  const title = (path: string) => [...named.values()].map((e) => e.docs.get(path)).find(Boolean) ?? dirty.map((d) => d.titles.get(path)).find(Boolean) ?? path","+  const ws = shelve(here.map((h) => h.shelved))","+  const flows = new Map<string, Flow>(here.map(({ shelved: { path }, doc }) => [path, { path, title: doc.title, tree: doc.tree, attach: ws.graph.get(path)!.attach, variants: [] }]))","+  const elsewhere = (path: string) => [...named.values()].map((e) => e.docs.get(path)).find(Boolean) ?? dirty.map((d) => d.titles.get(path)).find(Boolean)","   for (const v of variants) {","     for (const path of v.docs) {","-      if (!flows.has(path)) flows.set(path, { path, title: title(path), variants: [] })","+      if (!flows.has(path)) {","+        const doc = elsewhere(path)!","+        const prefix = repos.map(([, pre]) => pre).filter((pre) => path.startsWith(pre)).sort((a, b) => b.length - a.length)[0] ?? ''","+        const attach = shelve([...here.map((h) => h.shelved), { path, prefix, all: nodes(parse(doc.tree)) }]).graph.get(path)!.attach","+        flows.set(path, { path, title: doc.title, tree: doc.tree, attach, variants: [] })","+      }","       flows.get(path)!.variants.push(v.id)","     }","   }","-  return { variants, flows: [...flows.values()].sort((a, b) => (a.path < b.path ? -1 : 1)) }","+  return { ...(ws.root && { root: ws.root }), variants, flows: [...flows.values()].sort((a, b) => (a.path < b.path ? -1 : 1)) }"," }"," "," /**"]}]},{"path":"test/review.test.ts","status":"modified","hunks":[{"old":121,"oldLines":6,"new":121,"newLines":25,"context":"describe('flags: what a machine can tell before anyone reads', () => {","lines":["     expect(flags(await wt('wt/sec'))).toEqual(['docs/job.md: the section \"sending\" names no node'])","   })"," ","+  test('a node that names no code and only attaches other trees is navigation: it needs no code behind it', async () => {","+    const index = (...kids: string[]) => t('# Docs', '', '```text', 'Docs', ...kids, '```', '')","+    dir = repo({ 'src/job.ts': JOB, 'docs/index.md': index('└── uploads → [[docs/job]]'), 'docs/job.md': doc(...NODES) })","+    const retry = t('# Retry', '```text', 'Retry', '└── again → src/job.ts#send', '```', '')","+    branch(dir, 'wt/nav', { 'docs/index.md': index('├── uploads → [[docs/job]]', '└── retries → [[docs/retry]]'), 'docs/retry.md': retry, 'src/job.ts': SEND })","+    expect(flags(await wt('wt/nav'))).toEqual([])","+  })","+","+  test(\"a tree doc the root can't reach: one the change adds unattached, or one it cuts off\", async () => {","+    const index = (...kids: string[]) => t('# Docs', '', '```text', 'Docs', ...kids, '```', '')","+    dir = repo({ 'src/job.ts': JOB, 'docs/index.md': index('└── uploads → [[docs/job]]'), 'docs/job.md': doc(...NODES) })","+    branch(dir, 'wt/new', { 'docs/retry.md': t('# Retry', '```text', 'Retry', '└── again → src/job.ts#send', '```', '') })","+    expect(flags(await wt('wt/new'), 'unreachable')).toEqual([\"docs/retry.md: the root tree, docs/index.md, can't reach it\"])","+    branch(dir, 'wt/cut', { 'docs/index.md': index('└── uploads ← see [[docs/job]]') })","+    const r = await wt('wt/cut')","+    expect(flags(r, 'unreachable')).toEqual([\"docs/job.md: the root tree, docs/index.md, can't reach it\"])","+    expect(r.docs.find((d) => d.path === 'docs/index.md')!.attach).toEqual([{ node: '0.0', doc: 'docs/job.md' }])","+  })","+","   test('two worktrees changing one tree doc', async () => {","     dir = base()","     const [a, b] = [`${scratch()}/wt-a`, `${scratch()}/wt-b`]"]},{"old":186,"oldLines":19,"new":205,"newLines":21,"context":"describe('targets: a branch, a worktree, a commit', () => {","lines":["   })"," })"," ","-test('the catalog: every flow, and the branches and worktrees that change each', async () => {","+test('the catalog: every flow with its tree and what it attaches, the root, and the branches and worktrees that change each', async () => {","   dir = base()","   branch(dir, 'wt/a', { 'docs/job.md': doc(...NODES).replace('send it', 'send them') })","   branch(dir, 'wt/b', { 'src/job.ts': SEND })","-  write(dir, { 'docs/new.md': t('# New', '```text', 'New flow', '└── a step', '```', '') })","+  write(dir, { 'docs/new.md': t('# New', '```text', 'New flow', '└── a step → [[docs/job#send it]]', '```', '') })","   const c = await catalog(io, dir)","   expect(c.variants.map((v) => [v.id, v.label, v.repos, v.docs])).toEqual([","     ['branch:wt/a', 'wt/a', [''], ['docs/job.md']],","     ['branch:wt/b', 'wt/b', [''], []],","     [`worktree:${dir}`, 'main · uncommitted', [''], ['docs/new.md']],","   ])","-  expect(c.flows).toEqual([","-    { path: 'docs/job.md', title: 'Uploads', variants: ['branch:wt/a'] },","-    { path: 'docs/new.md', title: 'New', variants: [`worktree:${dir}`] },","+  expect(c.root).toBe('docs/new.md')","+  expect(c.flows.map(({ tree: _, ...f }) => f)).toEqual([","+    { path: 'docs/job.md', title: 'Uploads', attach: [], variants: ['branch:wt/a'] },","+    { path: 'docs/new.md', title: 'New', attach: [{ node: '0.0', doc: 'docs/job.md', at: 'send it' }], variants: [`worktree:${dir}`] },","   ])","+  expect(c.flows[1]!.tree).toBe(t('```text', 'New flow', '└── a step → [[docs/job#send it]]', '```'))"," })"]}]}],"links":[{"file":"src/index.ts","hunk":0,"doc":"docs/tree.md","node":"0","ref":"src/index.ts","by":"path"},{"file":"src/review.ts","hunk":0,"doc":"docs/review.md","node":"0","ref":"src/review.ts","by":"path"},{"file":"src/review.ts","hunk":1,"doc":"docs/review.md","node":"0","ref":"src/review.ts","by":"path"},{"file":"src/review.ts","hunk":2,"doc":"docs/review.md","node":"0","ref":"src/review.ts","by":"path"},{"file":"src/review.ts","hunk":3,"doc":"docs/review.md","node":"0","ref":"src/review.ts","by":"path"},{"file":"src/review.ts","hunk":4,"doc":"docs/review.md","node":"0","ref":"src/review.ts","by":"path"},{"file":"src/review.ts","hunk":5,"doc":"docs/review.md","node":"0.3","ref":"src/review.ts#load","by":"symbol","lines":{"side":"+","first":245,"last":278}},{"file":"src/review.ts","hunk":6,"doc":"docs/review.md","node":"0","ref":"src/review.ts","by":"path"},{"file":"src/review.ts","hunk":7,"doc":"docs/review.md","node":"0.5.1","ref":"src/review.ts#unbacked","by":"symbol","lines":{"side":"+","first":374,"last":397}},{"file":"src/review.ts","hunk":8,"doc":"docs/review.md","node":"0.5.2","ref":"src/review.ts#stale","by":"symbol","lines":{"side":"+","first":400,"last":434}},{"file":"src/review.ts","hunk":9,"doc":"docs/review.md","node":"0.5.2","ref":"src/review.ts#stale","by":"symbol","lines":{"side":"+","first":400,"last":434}},{"file":"src/review.ts","hunk":10,"doc":"docs/review.md","node":"0.3.2","ref":"src/review.ts#shelve","by":"symbol","lines":{"side":"+","first":470,"last":488}},{"file":"src/review.ts","hunk":10,"doc":"docs/review.md","node":"0.5.4","ref":"src/review.ts#unreachable","by":"symbol","lines":{"side":"+","first":509,"last":514}},{"file":"src/review.ts","hunk":11,"doc":"docs/review.md","node":"0","ref":"src/review.ts","by":"path"},{"file":"src/review.ts","hunk":12,"doc":"docs/review.md","node":"0.6","ref":"src/review.ts#catalog","by":"symbol","lines":{"side":"+","first":583,"last":643}},{"file":"src/review.ts","hunk":13,"doc":"docs/review.md","node":"0.6","ref":"src/review.ts#catalog","by":"symbol","lines":{"side":"+","first":583,"last":643}},{"file":"src/review.ts","hunk":14,"doc":"docs/review.md","node":"0.6","ref":"src/review.ts#catalog","by":"symbol","lines":{"side":"+","first":583,"last":643}},{"file":"src/review.ts","hunk":15,"doc":"docs/review.md","node":"0.6","ref":"src/review.ts#catalog","by":"symbol","lines":{"side":"+","first":583,"last":643}}],"flags":[]}}}}]};
+</script>
+<script>
+(() => {
+  const T = window.Treefy
+  const DATA = window.REVIEWS
+  const ROW = 20
+  const $ = (id) => document.getElementById(id)
+  const pane = $('pane'), cols = $('cols'), top = $('top'), top2 = $('top2'), probe = $('probe')
+  const st = { sample: null, vid: '', d: null, v: null, mode: '', cols: 120, rows: 26, fit: 120, acc: 0 }
+  let acts = []
+  let drag = null
+
+  const clean = (s) => String(s).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '\ufffd')
+  const esc = (s) => clean(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const idOf = (t) => (t.kind === 'branch' ? `branch:${t.name}` : t.kind === 'worktree' ? `worktree:${t.path}` : `commit:${t.rev}`)
+  const model = () => T.model(st.d, st.v, st.cols)
+  const act = (fn) => (acts.push(fn), acts.length - 1)
+
+  // A look, as the mod's Text props spell it, to classes
+  function cls(look) {
+    if (!look) return ''
+    const c = []
+    if (look.dimColor) c.push('dim')
+    if (look.color) c.push('c-' + look.color)
+    if (look.backgroundColor) c.push('bg-' + look.backgroundColor)
+    if (look.weight === 'bold') c.push('b')
+    if (look.italic) c.push('i')
+    if (look.underline) c.push('u')
+    if (look.strikethrough) c.push('s')
+    if (look.inverse) c.push('inv')
+    return c.join(' ')
+  }
+  // As the pane's texts(): each run in its look, the row's look over it
+  const runs = (list, rowLook) =>
+    list.length ? list.map((r) => `<span class="${cls({ ...r.look, ...rowLook })}">${esc(r.text)}</span>`).join('') : ' '
+  function row(x, a, marked) {
+    const rails = `<span class="rails dim">${esc(x.rails)}</span>`
+    const gut = x.gutter ? `<span class="gut ${cls(x.gutter.look)}">${esc(x.gutter.text)}</span>` : ''
+    const body = runs(x.runs, x.look)
+    const text = x.key && a !== null
+      ? `<button type="button" class="txt btn ${cls(x.look)}${marked ? ' inv' : ''}" data-a="${a}">${body}</button>`
+      : `<span class="txt ${cls(x.look)}">${body}</span>`
+    return `<div class="row">${rails}${gut}${text}</div>`
+  }
+
+  // Code lines: numbered as a diff gutter numbers them, highlighted once
+  const numbered = new WeakMap()
+  function linesOf(h) {
+    if (numbered.has(h)) return numbered.get(h)
+    let o = h.old, n = h.new
+    const out = T.body(h).map((s) => {
+      const mark = s[0], text = s.slice(1)
+      if (mark === '-') return { mark, num: o++, text }
+      if (mark === '+') return { mark, num: n++, text }
+      o++
+      return { mark: ' ', num: n++, text }
+    })
+    numbered.set(h, out)
+    return out
+  }
+  const LANGS = { ts: 'typescript', tsx: 'typescript', mts: 'typescript', js: 'javascript', jsx: 'javascript', mjs: 'javascript', md: 'markdown', json: 'json', sh: 'bash', css: 'css', html: 'xml', yml: 'yaml', yaml: 'yaml', rs: 'rust', py: 'python', go: 'go' }
+  const lit = new Map()
+  function hl(path, text) {
+    const key = path + '\0' + text
+    if (lit.has(key)) return lit.get(key)
+    let out = esc(text)
+    const lang = LANGS[(path.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase()]
+    if (window.hljs && lang && hljs.getLanguage(lang)) {
+      try { out = hljs.highlight(clean(text), { language: lang, ignoreIllegals: true }).value } catch {}
+    }
+    lit.set(key, out)
+    return out
+  }
+
+  function fileHead(f) {
+    const lines = f.hunks.flatMap(T.body)
+    const count = (c) => lines.filter((l) => l[0] === c).length
+    const status = f.from ? ` (renamed from ${f.from})` : f.binary ? ' (binary)' : f.status === 'modified' ? '' : ` (${f.status})`
+    return `<div class="row"><span class="txt"><span class="b">${esc(f.path)}</span>${esc(status)}<span class="dim"> +${count('+')} −${count('-')}</span></span></div>`
+  }
+  function hunkHead(m, f, i) {
+    const r = st.d.review, v = st.v, h = f.hunks[i]
+    const here = [...new Set(m.links.filter((l) => l.file === f.path && l.hunk === i).map((l) => m.name(l.node)))]
+    const elsewhere = here.length ? [] : [...new Set(r.links.filter((l) => l.file === f.path && l.hunk === i).map((l) => m.crumbs(l.doc).at(-1)))]
+    const loose = r.flags.some((x) => x.kind === 'unexplained' && x.file === f.path && (i < 0 || x.hunks.includes(i)))
+    const sel = v.sel
+    const marked = !!sel && ('node' in sel ? m.links.some((l) => l.node === sel.node && l.file === f.path && l.hunk === i) : sel.file === f.path && sel.hunk === i)
+    const a = act(() => T.pressHunk(st.d, model(), st.v, f.path, i, st.cols))
+    let t = `<span class="dim">${h ? `@@ -${h.old},${h.oldLines} +${h.new},${h.newLines} @@` : f.binary ? 'binary' : 'no lines'}</span>`
+    if (here.length) t += `<span class="c-claude"> → ${esc(here.join(', '))}</span>`
+    if (elsewhere.length) t += `<span class="dim"> → ${esc(elsewhere.join(', '))}</span>`
+    if (loose) t += `<span class="c-warning"> · no node explains it</span>`
+    if (h && h.context) t += `<span class="dim"> ${esc(h.context)}</span>`
+    return `<div class="row"><button type="button" class="txt btn${marked ? ' inv' : ''}" data-a="${a}">${t}</button></div>`
+  }
+  function codeLine(f, i, line) {
+    const l = linesOf(f.hunks[i])[line]
+    const kind = l.mark === '+' ? 'add' : l.mark === '-' ? 'del' : ''
+    const mk = kind === 'add' ? 'c-success' : kind === 'del' ? 'c-error' : 'dim'
+    return `<div class="row code ${kind}"><span class="ln dim">${String(l.num).padStart(4)} </span><span class="mk ${mk}">${l.mark} </span><span class="txt src">${hl(f.path, l.text)}</span></div>`
+  }
+
+  function option(value, label, current) {
+    return `<option value="${esc(value)}"${value === current ? ' selected' : ''}>${esc(label)}</option>`
+  }
+
+  function render() {
+    const d = st.d, v = st.v, r = d.review
+    const m = model()
+    const height = Math.max(1, st.rows - m.top)
+    acts = []
+
+    // The top: the variant under review, Ask about this, and (wide) where the flow hangs in the root tree
+    const current = idOf(r.target), t = r.target
+    const variants = (d.catalog?.variants ?? []).map((x) => ({ value: x.id, label: x.label }))
+    if (!variants.some((x) => x.value === current))
+      variants.unshift({ value: current, label: t.kind === 'branch' ? t.name : t.kind === 'commit' ? `commit ${t.rev}` : `${t.path.slice(t.path.lastIndexOf('/') + 1)} · uncommitted` })
+    top.innerHTML =
+      `<label>Review <select id="variant">${variants.map((x) => option(x.value, x.label, current)).join('')}</select></label>` +
+      `<button type="button" class="plainbtn" id="ask">Ask about this</button>` +
+      (m.wide && m.doc ? `<span class="crumbs">${esc(m.crumbs(m.doc.path).join(' › '))}</span>` : '')
+    top2.hidden = !(m.top > 1)
+    top2.innerHTML = m.top > 1
+      ? `<label>Flow <select id="flow">${r.docs.map((x) => option(x.path, m.crumbs(x.path).join(' › '), m.doc?.path)).join('')}</select></label>`
+      : ''
+
+    // The columns, each drawing only the rows its window shows
+    const sel = v.sel
+    const nodeMarked = (node) => !!sel && node !== undefined && ('node' in sel ? sel.node === node : m.links.some((l) => l.file === sel.file && l.hunk === sel.hunk && l.node === node))
+    const nav = $('c-nav'), tree = $('c-tree'), code = $('c-code')
+    nav.hidden = !m.wide
+    nav.style.width = `${m.w.nav}ch`
+    tree.style.width = `${m.w.tree}ch`
+    code.style.width = `${m.w.code}ch`
+    for (const c of [nav, tree, code]) c.style.height = `${height * ROW}px`
+    nav.innerHTML = m.wide
+      ? m.nav.rows.slice(v.nav, v.nav + height).map((x) => {
+          const it = x.key && m.nav.meta.get(x.key.slice(2))
+          const a = x.key ? act(() => T.pressNav(st.d, model(), st.v, x.key.slice(2))) : null
+          return row(x, a, !!it && it.doc === m.doc?.path && it.node === '0')
+        }).join('')
+      : ''
+    tree.innerHTML = m.tree.slice(v.tree, v.tree + height).map((x) => {
+      const a = x.key ? act(() => T.pressNode(model(), st.v, x.node)) : null
+      return row(x, a, nodeMarked(x.node))
+    }).join('')
+    code.innerHTML = m.code.slice(v.code, v.code + height).map((c) =>
+      c.head ? fileHead(c.file) : c.line === undefined ? hunkHead(m, c.file, c.hunk) : codeLine(c.file, c.hunk, c.line)
+    ).join('')
+    pane.style.width = `calc(${st.cols}ch + 2 * var(--pad) + 2px)`
+  }
+
+  // Width: the columns the pane gets, as bodyColumns would be
+  function measure() {
+    probe.textContent = '0'.repeat(200)
+    const ch = probe.getBoundingClientRect().width / 200 || 7.8
+    const room = $('scroller').clientWidth - 2 * 10 - 2
+    st.fit = Math.max(40, Math.floor(room / ch))
+    st.rows = Math.max(14, Math.min(32, Math.floor((window.innerHeight - 250) / ROW)))
+    if (!st.mode) st.mode = st.fit >= 120 ? 'wide' : 'narrow'
+    st.cols = st.mode === 'wide' ? Math.max(120, st.fit) : Math.min(st.fit, 100)
+    $('w-wide').setAttribute('aria-pressed', String(st.mode === 'wide'))
+    $('w-narrow').setAttribute('aria-pressed', String(st.mode === 'narrow'))
+  }
+
+  function load(sample, vid) {
+    st.sample = sample
+    st.vid = vid
+    st.d = sample.variants[vid]
+    st.v = { ...T.FRESH, doc: T.first(st.d.review) }
+  }
+  function showSample(sample) {
+    load(sample, sample.start)
+    $('cmd').textContent = `/treefy-review ${sample.word}`
+    $('reply').textContent = T.summary(sample.variants[sample.start].review)
+    $('prompt').value = ''
+    for (const b of $('tabs').querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.id === sample.id))
+    render()
+  }
+
+  // Tabs
+  $('tabs').innerHTML = DATA.samples
+    .map((s) => `<button type="button" class="chip" role="tab" data-id="${esc(s.id)}" aria-selected="false">${esc(s.tab)} <small>${esc(s.sub)}</small></button>`)
+    .join('')
+  $('tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-id]')
+    if (b) showSample(DATA.samples.find((s) => s.id === b.dataset.id))
+  })
+  $('w-wide').addEventListener('click', () => { st.mode = 'wide'; measure(); render() })
+  $('w-narrow').addEventListener('click', () => { st.mode = 'narrow'; measure(); render() })
+
+  // Presses
+  pane.addEventListener('click', (e) => {
+    if (drag && drag.moved) return
+    if (e.target.closest('#ask')) {
+      const p = $('prompt')
+      p.value = T.draft(st.d.review, st.v, model())
+      p.focus()
+      p.setSelectionRange(p.value.length, p.value.length)
+      return
+    }
+    const b = e.target.closest('[data-a]')
+    if (!b) return
+    const fn = acts[+b.dataset.a]
+    if (!fn) return
+    st.v = fn()
+    render()
+  })
+  pane.addEventListener('change', (e) => {
+    if (e.target.id === 'variant') {
+      const id = e.target.value
+      if (st.sample.variants[id] && id !== idOf(st.d.review.target)) load(st.sample, id)
+      render()
+    } else if (e.target.id === 'flow') {
+      st.v = T.show(st.v, e.target.value)
+      render()
+    }
+  })
+
+  // Scrolling: the column under the wheel moves and the other follows, as the pane's ui.scroll hook does
+  function scroll(col, by) {
+    st.v = T.scrollBy(st.d, st.v, col, by, st.cols)
+    render()
+  }
+  cols.addEventListener('wheel', (e) => {
+    const col = e.target.closest('.col')
+    if (!col) return
+    e.preventDefault()
+    const unit = e.deltaMode === 1 ? ROW : e.deltaMode === 2 ? ROW * st.rows : 1
+    st.acc += e.deltaY * unit
+    const by = Math.trunc(st.acc / ROW)
+    if (!by) return
+    st.acc -= by * ROW
+    scroll(col.dataset.col, by)
+  }, { passive: false })
+  cols.addEventListener('pointerdown', (e) => {
+    const col = e.target.closest('.col')
+    drag = e.pointerType === 'touch' && col ? { y: e.clientY, col: col.dataset.col, moved: false } : null
+  })
+  cols.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerType !== 'touch') return
+    const by = Math.trunc((drag.y - e.clientY) / ROW)
+    if (!by) return
+    drag.y -= by * ROW
+    drag.moved = true
+    scroll(drag.col, by)
+  })
+  window.addEventListener('pointerup', () => setTimeout(() => { drag = null }, 0))
+  pane.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'SELECT') return
+    const height = Math.max(1, st.rows - model().top)
+    const by = { ArrowDown: 1, ArrowUp: -1, PageDown: height, PageUp: -height, End: 1e6, Home: -1e6 }[e.key]
+    if (by === undefined) return
+    e.preventDefault()
+    scroll(st.v.col, by)
+  })
+
+  $('copy').addEventListener('click', async () => {
+    const text = $('try').textContent
+    try {
+      await navigator.clipboard.writeText(text)
+      $('copy').textContent = 'Copied'
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents($('try'))
+      const s = getSelection()
+      s.removeAllRanges()
+      s.addRange(range)
+      $('copy').textContent = 'Selected: press Ctrl+C'
+    }
+  })
+
+  let resizing = 0
+  window.addEventListener('resize', () => {
+    clearTimeout(resizing)
+    resizing = setTimeout(() => { measure(); render() }, 120)
+  })
+
+  measure()
+  showSample(DATA.samples[0])
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); render() })
+})()
+</script>
+
+</body></html>

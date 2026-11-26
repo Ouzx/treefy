@@ -21,7 +21,7 @@ One dependency-free TypeScript core (`src/`, to the spec in [FORMAT.md](FORMAT.m
 | Skill and CLI | Teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and builds each pull request's body from them: the flows it changes with their changes marked, every flag answered, and its changed files | `skills/treefy/`, `cli/` |
 | VS Code extension | Renders trees in the Markdown preview and colors them in the editor | `vscode/` |
 
-The plan is in the [design doc](https://claude.ai/artifact/LpBVBTbXmpb5neRCZfLd4v).
+The plan, the decisions and the status are in [design/](design/README.md).
 
 ## Install the mod and the skill
 

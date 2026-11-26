@@ -1,6 +1,6 @@
 # treefy
 
-A guide for agents working in this repo. What treefy is and how people use it is in [README.md](README.md), and the tree format in [FORMAT.md](FORMAT.md). The plan, the decisions and the status are in the [design doc](https://claude.ai/artifact/LpBVBTbXmpb5neRCZfLd4v). Its status links the latest hand-off, which is the place to start when you continue earlier work.
+A guide for agents working in this repo. What treefy is and how people use it is in [README.md](README.md), and the tree format in [FORMAT.md](FORMAT.md). The plan, the decisions and the status are in [design/](design/README.md). To continue earlier work, start from the hand-off, [design/handoff.md](design/handoff.md).
 
 ## Map
 
@@ -13,6 +13,7 @@ treefy: one TypeScript core, and the parts that use it
 ├── web/ → treefy web: the server and what it reads (server.ts, data.ts, notes.ts, snapshot.ts); the app is web/app/ (Preact)
 ├── vscode/ → the VS Code extension
 ├── docs/ → the flows, as tree docs under the root tree docs/index.md
+├── design/ → the design, version by version; the hand-off; two demo pages
 └── test/ → the core's tests, and the fixture repos they make
 ```
 
