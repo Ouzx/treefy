@@ -122,10 +122,11 @@ code --install-extension treefy-0.1.0.vsix
 ```bash
 bun test
 bun run test:mod
+cd web && bun install && bun test
 cd vscode && bun install && bun test
 ```
 
-`bun test` runs the core's and the CLI's tests; `bun run test:mod` runs the mod's with `claude plugin test` on every surface; the extension's tests need its dev dependencies.
+`bun test` runs the core's and the CLI's tests; `bun run test:mod` runs the mod's with `claude plugin test` on every surface; the web UI's and the extension's tests need their own packages. Agents working here start from [AGENTS.md](AGENTS.md).
 
 ## Limits
 
