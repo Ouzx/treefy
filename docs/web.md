@@ -30,6 +30,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     its progress with a check for all of it (web/app/ui/Review.tsx#DocState), and a legend of the dots, checks and colors (web/app/ui/Tree.tsx#Legend)
 │   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → web/app/ui/Review.tsx#ChangesPane
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (web/app/ui/Review.tsx#ChangeCard, web/app/ui/Review.tsx#short, web/app/ui/Review.tsx#removedIn)
+│   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (web/app/ui/Review.tsx#Lines, web/app/lib/words.ts#wordMarks)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell → web/app/ui/Review.tsx#MapView
@@ -44,7 +45,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
-      laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted, and the rest of the app's helpers
+      laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted by Shiki in the background, and the rest of the app's helpers
       (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)
       and its package (web/package.json, web/bun.lock, web/tsconfig.json, web/bunfig.toml, web/.gitignore)
 ```

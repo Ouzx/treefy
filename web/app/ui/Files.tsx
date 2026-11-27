@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { symbolLines } from '../../../src'
 import { body } from '../lib/derive'
-import { hl } from '../lib/highlight'
+import { paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
 import { fuzzy, plural, splitPath } from '../lib/util'
 import { go, loadReview, name, project, reviews, route, src } from '../store'
@@ -101,6 +101,7 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
     src.value.file(name.value, path, at).then(setText, () => setText(undefined))
   }, [path, at?.entry, at?.side])
   const lines = useMemo(() => (text ?? '').replace(/\n$/, '').split('\n'), [text])
+  const toks = useTokens(path, (text ?? '').replace(/\n$/, ''))
   const cover = useMemo(() => {
     const byLine = new Map<number, Naming[]>()
     const whole: Naming[] = []
@@ -187,7 +188,7 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
               <div key={n} data-line={n} class={`fl ${c ? 'covered' : ''} ${c && hover !== undefined && tip === c ? 'hot' : ''} ${touched.has(n) ? 'changed' : ''} ${aim && n >= aim[0] && n <= aim[1] ? 'target' : ''}`} onMouseEnter={() => c && setHover(n)}>
                 <span class="ln">{n}</span>
                 <span class="cov" />
-                <span class="src" dangerouslySetInnerHTML={{ __html: hl(path, l) }} />
+                <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks[i] ?? [{ text: l }]) }} />
               </div>
             )
           })

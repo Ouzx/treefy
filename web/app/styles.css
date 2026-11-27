@@ -41,13 +41,8 @@
   --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.05);
   --shadow-3: 0 24px 60px rgba(0, 0, 0, 0.14), 0 6px 18px rgba(0, 0, 0, 0.08);
   --scrim: rgba(250, 250, 250, 0.6);
-  --syn-kw: #c2185b;
-  --syn-str: #1a7f37;
-  --syn-fn: #0b5cad;
-  --syn-cm: #8f8f99;
-  --syn-num: #a64f00;
-  --syn-ty: #0a7c72;
-  --syn-at: #7a2fc2;
+  --add-word: rgba(26, 127, 55, 0.22);
+  --del-word: rgba(207, 34, 46, 0.18);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -61,7 +56,7 @@
     --add-bg: rgba(63, 185, 80, 0.14); --add-strong: rgba(63, 185, 80, 0.24); --del-bg: rgba(248, 81, 73, 0.13); --del-strong: rgba(248, 81, 73, 0.24);
     --shadow-1: none; --shadow-2: 0 0 0 1px rgba(255, 255, 255, 0.03); --shadow-3: 0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.07);
     --scrim: rgba(0, 0, 0, 0.55);
-    --syn-kw: #ff7ab3; --syn-str: #7ee0a1; --syn-fn: #7cc4ff; --syn-cm: #6b6b74; --syn-num: #ffb86b; --syn-ty: #5eead4; --syn-at: #d8b4fe;
+    --add-word: rgba(63, 185, 80, 0.36); --del-word: rgba(248, 81, 73, 0.34);
     color-scheme: dark;
   }
 }
@@ -75,7 +70,7 @@
   --add-bg: rgba(63, 185, 80, 0.14); --add-strong: rgba(63, 185, 80, 0.24); --del-bg: rgba(248, 81, 73, 0.13); --del-strong: rgba(248, 81, 73, 0.24);
   --shadow-1: none; --shadow-2: 0 0 0 1px rgba(255, 255, 255, 0.03); --shadow-3: 0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.07);
   --scrim: rgba(0, 0, 0, 0.55);
-  --syn-kw: #ff7ab3; --syn-str: #7ee0a1; --syn-fn: #7cc4ff; --syn-cm: #6b6b74; --syn-num: #ffb86b; --syn-ty: #5eead4; --syn-at: #d8b4fe;
+  --add-word: rgba(63, 185, 80, 0.36); --del-word: rgba(248, 81, 73, 0.34);
   color-scheme: dark;
 }
 
@@ -378,14 +373,9 @@ button.chip:hover { filter: brightness(0.95); }
 .cl.add { background: var(--add-bg); } .cl.add .ln { background: var(--add-strong); color: var(--fg-2); } .cl.add .mk { color: var(--green); }
 .cl.del { background: var(--del-bg); } .cl.del .ln { background: var(--del-strong); color: var(--fg-2); } .cl.del .mk { color: var(--red); }
 .cl.hl { box-shadow: inset 3px 0 0 var(--accent); }
-.hljs-keyword, .hljs-meta .hljs-keyword, .hljs-doctag, .hljs-selector-tag { color: var(--syn-kw); }
-.hljs-string, .hljs-regexp, .hljs-template-tag, .hljs-addition, .hljs-meta .hljs-string { color: var(--syn-str); }
-.hljs-title, .hljs-title.function_, .hljs-section, .hljs-name { color: var(--syn-fn); }
-.hljs-comment, .hljs-quote, .hljs-deletion { color: var(--syn-cm); font-style: italic; }
-.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: var(--syn-num); }
-.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-class { color: var(--syn-ty); }
-.hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable.language_, .hljs-params, .hljs-meta, .hljs-tag { color: var(--syn-at); }
-.hljs-emphasis { font-style: italic; } .hljs-strong { font-weight: 700; }
+/* The words a changed line differs by, darker on its side's color */
+.cl.add .wd { background: var(--add-word); border-radius: 2px; }
+.cl.del .wd { background: var(--del-word); border-radius: 2px; }
 
 /* Map */
 .map { padding: 20px max(16px, env(safe-area-inset-right, 0px)) 60px max(16px, env(safe-area-inset-left, 0px)); overflow: auto; height: 100%; }

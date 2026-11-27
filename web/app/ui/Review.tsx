@@ -3,11 +3,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { body as prBody, quiet, unanswered } from '../../../cli/body'
 import { docDiff, leads, nodes, parse, symbolLines, treeDoc, type Catalog, type DocChange, type FileChange, type Flag, type Hunk, type Link, type Review } from '../../../src'
 import { body, docView, flagWords, hk, KINDS, KIND_ORDER, stats, type DocView } from '../lib/derive'
-import { hl } from '../lib/highlight'
+import { paint, useTokens } from '../lib/highlight'
 import { count, span, stateOf, units, where, type Units } from '../lib/marks'
 import { render as md } from '../lib/md'
 import { chime } from '../lib/sound'
 import { ancestors, groups, places, railsOf } from '../lib/tree'
+import { wordMarks } from '../lib/words'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
@@ -966,6 +967,7 @@ export function NamedCode({ place }: { place: { path: string; line?: number; sym
   const range = text == null ? undefined : place.symbol ? symbolLines(text, place.symbol) : place.line ? [Math.max(1, place.line - 3), Math.min(lines.length, place.line + 14)] : [1, Math.min(lines.length, 24)]
   const [a, b] = range ?? [1, 0]
   const cap = Math.min(b, a + 59)
+  const toks = useTokens(place.path, lines.slice(a - 1, cap).join('\n'))
   return (
     <div class="chg named-code">
       <div class="ch">
@@ -993,7 +995,7 @@ export function NamedCode({ place }: { place: { path: string; line?: number; sym
           {lines.slice(a - 1, cap).map((l, i) => (
             <div key={i} class="cl one">
               <span class="ln">{a + i}</span>
-              <span class="src" dangerouslySetInnerHTML={{ __html: hl(place.path, l) }} />
+              <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks[i] ?? [{ text: l }]) }} />
             </div>
           ))}
           {cap < b && <div class="more">{plural(b - cap, 'more line')}</div>}
@@ -1103,15 +1105,24 @@ export function ChangeCard({
   )
 }
 
+/** A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked. */
 function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' | '-'; first: number; last: number } }) {
+  const lines = body(h.lines)
+  const before = useTokens(path, lines.filter((l) => l[0] !== '+').map((l) => l.slice(1)).join('\n'))
+  const after = useTokens(path, lines.filter((l) => l[0] !== '-').map((l) => l.slice(1)).join('\n'))
+  const words = useMemo(() => wordMarks(lines), [h])
   let o = h.old
   let n = h.new
+  let b = 0
+  let a = 0
   return (
     <div class="lines">
-      {body(h.lines).map((l, i) => {
+      {lines.map((l, i) => {
         const mark = l[0]
         const oldN = mark === '+' ? '' : o++
         const newN = mark === '-' ? '' : n++
+        const toks = mark === '-' ? before[b++] : after[a++]
+        if (mark === ' ') b++
         const at = focus && (focus.side === '+' ? newN : oldN)
         const hit = typeof at === 'number' && at >= focus!.first && at <= focus!.last
         return (
@@ -1119,7 +1130,7 @@ function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' 
             <span class="ln">{oldN}</span>
             <span class="ln">{newN}</span>
             <span class="mk">{mark === ' ' ? '' : mark === '-' ? '−' : '+'}</span>
-            <span class="src" dangerouslySetInnerHTML={{ __html: hl(path, l.slice(1)) }} />
+            <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks ?? [{ text: l.slice(1) }], words.get(i)) }} />
           </div>
         )
       })}
