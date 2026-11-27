@@ -191,20 +191,26 @@ const trimEnd = (list: Span[]): Span[] => {
 
 /**
  * A node's line read as three parts: its name, up to its leader dots or its first arrow; what it says about it, after them; and the
- * code it names, taken out of both, with the brackets, commas and arrows that only held code.
+ * code it names, taken out of both, with the brackets, commas and arrows that only held code. A name that is only code stays code.
  */
 export function parts(spans: Span[]): { name: Span[]; desc: Span[]; refs: Ref[] } {
-  const refs: Ref[] = []
-  const strip = (list: Span[]): Span[] =>
+  const strip = (list: Span[], refs: Ref[]): Span[] =>
     list.flatMap((s): Span[] => {
       if (s.kind === 'coderef') return (refs.push(s), [])
       if (!('spans' in s)) return [s]
-      const inner = strip(s.spans)
+      const inner = strip(s.spans, refs)
       return bare(inner) ? [] : [{ ...s, spans: inner }]
     })
-  const kept = strip(spans).filter((s, i, all) => s.kind !== 'arrow' || (i < all.length - 1 && all[i + 1]!.kind !== 'arrow'))
-  const cut = kept.findIndex((s) => s.kind === 'leader' || s.kind === 'arrow')
-  const name = trimEnd(cut < 0 ? kept : kept.slice(0, cut))
-  const desc = cut < 0 ? [] : trimEnd(kept.slice(cut + 1))
-  return { name, desc: bare(desc) ? [] : desc, refs }
+  const cut = spans.findIndex((s) => s.kind === 'leader' || s.kind === 'arrow')
+  const head = cut < 0 ? spans : spans.slice(0, cut)
+  const own: Ref[] = []
+  const named = strip(head, own)
+  const keep = bare(named)
+  const refs = keep ? [] : own
+  // An arrow stays only between words: not first, not last, not after another
+  const desc: Span[] = []
+  for (const s of strip(cut < 0 ? [] : spans.slice(cut + 1), refs)) if (s.kind !== 'arrow' || (desc.length && desc[desc.length - 1]!.kind !== 'arrow')) desc.push(s)
+  while (desc[desc.length - 1]?.kind === 'arrow') desc.pop()
+  const said = trimEnd(desc)
+  return { name: trimEnd(keep ? head : named), desc: bare(said) ? [] : said, refs }
 }

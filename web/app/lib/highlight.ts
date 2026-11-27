@@ -68,7 +68,7 @@ export function tokens(path: string, code: string): Tok[][] {
     } catch {
       out = plain(code)
     }
-    if (cache.size > 400) cache.clear()
+    if (cache.size >= 500) cache.delete(cache.keys().next().value!)
     cache.set(key, out)
   }
   return out
@@ -81,25 +81,23 @@ const pump = () => {
   if (queue.length) setTimeout(pump, 0)
 }
 
-/** A block's tokens: at once when read before, else plain until its turn in the queue comes. */
+/** A block's tokens: at once when read before, else plain until its turn in the queue comes; then kept, whatever the cache forgets. */
 export function useTokens(path: string, code: string): Tok[][] {
   const key = keyOf(path, code)
-  const [, ready] = useState(0)
-  const have = !langOf(path) || cache.has(key)
+  const [got, setGot] = useState<{ key: string; toks: Tok[][] } | undefined>()
   useEffect(() => {
-    if (have) return
+    if (!langOf(path)) return
+    const have = cache.get(key)
+    if (have) return void setGot({ key, toks: have })
     let live = true
-    queue.push(() => {
-      if (!live) return
-      tokens(path, code)
-      ready((n) => n + 1)
-    })
+    queue.push(() => live && setGot({ key, toks: tokens(path, code) }))
     if (queue.length === 1) setTimeout(pump, 0)
     return () => {
       live = false
     }
   }, [key])
-  return have ? tokens(path, code) : plain(code)
+  if (!langOf(path)) return plain(code)
+  return got?.key === key ? got.toks : (cache.get(key) ?? plain(code))
 }
 
 /** A line of tokens as HTML, the ranges given marked as changed words. */

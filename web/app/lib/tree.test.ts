@@ -41,6 +41,19 @@ describe('parts: a node read as its name, what it says about it, and the code it
     expect(refs('just a name (src/a.ts)')).toEqual(['src/a.ts'])
   })
 
+  test('code between two outcomes leaves no arrow hanging', () => {
+    const p = parts(node('a job → src/job.ts → runs it again'))
+    expect(words(p.desc)).toBe('runs it again')
+    expect(p.refs.map((r) => r.text)).toEqual(['src/job.ts'])
+  })
+
+  test('a node named by its code keeps that code as its name', () => {
+    const p = parts(node('src/job.ts#retry → tries a failed job again (src/queue.ts)'))
+    expect(words(p.name)).toBe('src/job.ts#retry')
+    expect(words(p.desc)).toBe('tries a failed job again')
+    expect(p.refs.map((r) => r.text)).toEqual(['src/queue.ts'])
+  })
+
   test('arrows between outcomes stay; a cross-link stays in the description', () => {
     const p = parts(node('a note → saved → listed ← see [[docs/notes]]'))
     expect(words(p.name)).toBe('a note')
