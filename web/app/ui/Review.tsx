@@ -9,14 +9,14 @@ import { render as md } from '../lib/md'
 import { chime } from '../lib/sound'
 import { ancestors, groups, places, railsOf } from '../lib/tree'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
-import { answers, errors, go, loadReview, mark, marks, name, notes, notesOn, patch, project, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
+import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
 import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, Sparkles, X } from './icons'
 import { outline, type OutlineRow } from './outline'
 import { firstEntry } from './Shell'
-import { CheckButton, FlowTree, Guides, TreeLine, type Decor } from './Tree'
+import { CheckButton, FlowTree, Guides, Legend, TreeLine, type Decor } from './Tree'
 
 const gone = new WeakMap<Review, Set<string>>()
 /** The nodes a review's diff trees hold only before the change, as `doc#id`. */
@@ -44,7 +44,7 @@ export function ReviewView() {
   const r = route.value
   const id = r.entry ?? firstEntry(p.entries)?.id
   useEffect(() => {
-    if (!r.entry && id) patch({ entry: id })
+    if (!r.entry && id) fill({ entry: id })
   }, [r.entry, id])
   useEffect(() => {
     if (id) loadReview(id).catch(() => {})
@@ -94,8 +94,8 @@ export function subtree(rows: OutlineRow[], u: Units) {
   return out
 }
 
-/** Marks these reviewed or not; a check rings, and rings brighter when it finishes a flow or the whole change. */
-export function check(keys: readonly string[], on: boolean, u: Units, titles: ReadonlyMap<string, string>) {
+/** Marks these reviewed or not; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it finishes a flow or the whole change. */
+export function check(keys: readonly string[], on: boolean, u: Units, titles: ReadonlyMap<string, string>, kind: 'tree' | 'code') {
   const before = marks.value
   mark(keys, on)
   if (!on) return
@@ -103,7 +103,7 @@ export function check(keys: readonly string[], on: boolean, u: Units, titles: Re
   const all = u.all.length > 0 && u.all.every((k) => after.has(k)) && !u.all.every((k) => before.has(k))
   const flow = [...u.doc].find(([, ks]) => ks.length && ks.some((k) => keys.includes(k)) && ks.every((k) => after.has(k)) && !ks.every((k) => before.has(k)))
   const s = settings.value
-  if (s.sound) chime(all ? 'all' : flow ? 'flow' : 'check', s.volume)
+  if (s.sound) chime(all ? 'all' : flow ? 'flow' : kind, s.volume)
   if (all) toast('Everything in this change is reviewed')
   else if (flow) toast(`Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}`)
 }
@@ -126,7 +126,7 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
   }
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim')) return
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim, :popover-open')) return
       if (e.key === 's') patch({ mode: 'split' })
       else if (e.key === 'm') patch({ mode: 'map' })
       else if (e.key === 'f') patch({ mode: 'flags' })
@@ -275,7 +275,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
   const path = r.doc ?? start
   // The flow it opens on stays put: a check that finishes it doesn't move the page to the next one
   useEffect(() => {
-    if (!r.doc && start) patch({ doc: start })
+    if (!r.doc && start) fill({ doc: start })
   }, [r.doc, start])
   const other = useOther(path, views, review)
   const cur = path === LOOSE ? undefined : (views.find((v) => v.doc.path === path) ?? other)
@@ -284,6 +284,10 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
   const [showFiles, setShowFiles] = useState(s.files)
   const [wide, setWide] = useState(false)
   const [picked, setPicked] = useState<string | undefined>()
+  // Going back or forward to a place without the file picked lets go of it
+  useEffect(() => {
+    if (picked !== undefined && r.file !== picked) setPicked(undefined)
+  }, [r.file])
   const [mobile, setMobile] = useState<'root' | 'flow' | 'changes'>('flow')
   const [flowFr, setFlowFr] = useState(() => kept.get('treefy:flow-fr', 0.85))
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
@@ -381,14 +385,14 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
     const keys = u.node.get(`${cur.doc.path}#${id}`)
     if (!keys) return
     const on = stateOf(keys, marks.value) !== 'done'
-    check(keys, on, u, titles)
+    check(keys, on, u, titles, 'tree')
     if (on && s.advance) advanceFrom(id)
   }
   const checkChange = (it: Item) => {
     const key = u.change.get(it.key)
     if (!key) return
     const on = !marks.value.has(key)
-    check([key], on, u, titles)
+    check([key], on, u, titles, 'code')
     if (!on || !s.advance) return
     const i = items.indexOf(it)
     const next = [...items.slice(i + 1), ...items.slice(0, i)].find((x) => !marks.value.has(u.change.get(x.key) ?? ''))
@@ -404,7 +408,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.scrim')) return
+      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.scrim, :popover-open')) return
       const walk = cur ? cur.m.order.filter((id) => u.node.has(`${cur.doc.path}#${id}`)) : []
       const nodes = walk.length ? walk : (cur?.m.order ?? [])
       if (e.key === 'j' || e.key === 'k') {
@@ -436,26 +440,32 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
     return () => document.removeEventListener('keydown', keys)
   })
 
+  // A drag moves the panels' CSS width alone, so nothing renders again until it ends; the page selects no text meanwhile
   const drag = (e: PointerEvent) => {
     const el = panes.current
     const flow = flowRef.current
+    const bar = e.currentTarget as HTMLElement
     if (!el || !flow) return
+    e.preventDefault()
+    bar.setPointerCapture(e.pointerId)
     const left = flow.getBoundingClientRect().left
-    const right = (chgRef.current?.getBoundingClientRect().right ?? el.getBoundingClientRect().right)
+    const right = chgRef.current?.getBoundingClientRect().right ?? el.getBoundingClientRect().right
+    let fr = flowFr
     const move = (mv: PointerEvent) => {
       const a = mv.clientX - left
       const b = right - mv.clientX
-      if (a > 220 && b > 280) setFlowFr(Math.min(3, Math.max(0.3, a / b)))
+      if (a > 220 && b > 280) el.style.setProperty('--flow', `${(fr = Math.min(3, Math.max(0.3, a / b)))}fr`)
     }
     const up = () => {
-      document.removeEventListener('pointermove', move)
-      document.removeEventListener('pointerup', up)
-      ;(e.target as HTMLElement).classList.remove('drag')
-      setFlowFr((f) => (kept.set('treefy:flow-fr', f), f))
+      bar.removeEventListener('pointermove', move)
+      bar.removeEventListener('lostpointercapture', up)
+      document.documentElement.classList.remove('resizing')
+      setFlowFr(fr)
+      kept.set('treefy:flow-fr', fr)
     }
-    ;(e.target as HTMLElement).classList.add('drag')
-    document.addEventListener('pointermove', move)
-    document.addEventListener('pointerup', up)
+    document.documentElement.classList.add('resizing')
+    bar.addEventListener('pointermove', move)
+    bar.addEventListener('lostpointercapture', up)
   }
   const flipRoot = () => (setShowRoot(!showRoot), kept.set('treefy:root', !showRoot))
 
@@ -478,6 +488,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
             <div class="p">{path === LOOSE ? 'code changes no tree doc names' : `${cur?.doc.path ?? ''}${cur?.doc.from ? ` (from ${cur.doc.from})` : ''}`}</div>
           </div>
           <div class="r">
+            <Legend />
             {cur && <DocState v={cur} u={u} titles={titles} inReview={views.includes(cur)} />}
             {cur && (
               <button type="button" class="btn small ghost" onClick={() => go({ view: 'docs', doc: cur.doc.path })} title="Read the whole doc">
@@ -560,7 +571,7 @@ function DocState({ v, u, titles, inReview }: { v: DocView; u: Units; titles: Re
           <span class="num">
             {count(keys, marks.value)}/{keys.length}
           </span>
-          <CheckButton state={st} label="this whole flow" onClick={() => check(keys, st !== 'done', u, titles)} />
+          <CheckButton state={st} label="this whole flow" onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />
         </span>
       )}
     </>
@@ -609,7 +620,7 @@ function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: Outlin
                       {count(keys, m)}/{keys.length}
                     </span>
                   )}
-                  {st && <CheckButton size={16} state={st} label={`everything in ${row.title}`} onClick={() => check(keys, st !== 'done', u, titles)} />}
+                  {st && <CheckButton size={16} state={st} label={`everything in ${row.title}`} onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />}
                 </span>
               </div>
               {!classic && <Guides g={{ id: row.path, depth: row.depth, ...railsOf(row.rails), kids, open: true }} d={{ state: st === 'done' ? 'done' : undefined }} kind={kind} />}
@@ -628,7 +639,7 @@ function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: Outlin
                     {count(u.loose, m)}/{u.loose.length}
                   </span>
                 )}
-                {loose && <CheckButton size={16} state={loose} label="the code no node explains" onClick={() => check(u.loose, loose !== 'done', u, titles)} />}
+                {loose && <CheckButton size={16} state={loose} label="the code no node explains" onClick={() => check(u.loose, loose !== 'done', u, titles, 'code')} />}
               </span>
             </div>
             <span class="guides">
@@ -843,7 +854,7 @@ function ChangesPane({
           )}
           {scope !== 'loose' && <Seg value={wide ? 'all' : 'sel'} onChange={(v) => onWide(v === 'all')} options={[{ value: 'sel', label: 'Picked' }, { value: 'all', label: 'All' }]} />}
           {st && st !== 'done' && items.length > 1 && (
-            <button type="button" class="btn small ghost" title="Mark every change listed here reviewed" onClick={() => check(keys, true, u, titles)}>
+            <button type="button" class="btn small ghost" title="Mark every change listed here reviewed" onClick={() => check(keys, true, u, titles, 'code')}>
               <Check size={13} /> All
             </button>
           )}

@@ -4,7 +4,7 @@ import type { State } from '../lib/marks'
 import { groups, type Group } from '../lib/tree'
 import { settings } from '../store'
 import { Spans } from './bits'
-import { Check, Flag, Message } from './icons'
+import { Check, Flag, Info, Message } from './icons'
 
 /** What a node shows beside its words. */
 export interface Decor {
@@ -138,10 +138,25 @@ export function TreeLine({ g, d = {}, onPress }: { g: Group; d?: Decor; onPress?
   )
 }
 
+/** What a dot says, by its kind: its tooltip, and the legend's words. */
+export const DOTS = {
+  root: 'The root of the tree',
+  none: 'Untouched by this change',
+  code: 'Same text, but code it names changed',
+  chg: 'Its text changed',
+  add: 'Added in this change',
+  del: 'Removed in this change',
+  done: 'Reviewed',
+  lit: 'On the way to a doc this change touches',
+  warn: 'Code no node explains',
+}
+
 /** The lines of the levels above a node, its connector, the line down to its children, and its dot: a fold button when it has children. */
 export function Guides({ g, d, onFold, kind: as }: { g: Geo; d: Decor; onFold?: (id: string) => void; kind?: string }) {
   const kind = d.state === 'done' ? 'done' : (as ?? (g.diff === '+' ? 'add' : g.diff === '-' ? 'del' : d.changed ? 'chg' : d.codes ? 'code' : ''))
   const can = g.kids && !!onFold
+  const say = DOTS[(kind || (g.depth === 0 ? 'root' : 'none')) as keyof typeof DOTS]
+  const tip = `${say}${g.kids && !g.open ? `; ${d.hidden ? `${d.hidden} nodes` : 'its children'} folded under it` : ''}${can ? `. Press to ${g.open ? 'fold' : 'unfold'} its children` : ''}`
   const dot = (
     <>
       {d.state === 'done' && <Check size={9} />}
@@ -160,11 +175,11 @@ export function Guides({ g, d, onFold, kind: as }: { g: Geo; d: Decor; onFold?: 
       {g.depth > 0 && <i class={`ge ${tone(g.diff)}`} style={{ '--k': g.depth - 1 }} />}
       {g.kids && g.open && <i class="gd" style={{ '--k': g.depth }} />}
       {can ? (
-        <button type="button" class={cls} style={{ '--k': g.depth }} aria-label={g.open ? 'Fold its children' : 'Unfold its children'} aria-expanded={g.open} onClick={(e) => (e.stopPropagation(), onFold!(g.id))}>
+        <button type="button" class={cls} style={{ '--k': g.depth }} title={tip} aria-label={g.open ? 'Fold its children' : 'Unfold its children'} aria-expanded={g.open} onClick={(e) => (e.stopPropagation(), onFold!(g.id))}>
           {dot}
         </button>
       ) : (
-        <span class={cls} style={{ '--k': g.depth }}>
+        <span class={cls} style={{ '--k': g.depth }} title={tip}>
           {dot}
         </span>
       )}
@@ -224,5 +239,53 @@ export function CheckButton({ state, onClick, label, size = 18 }: { state: State
     >
       <Check size={Math.round(size * 0.62)} />
     </button>
+  )
+}
+
+/** What the dots, the checks, the colors and the chips mean, in a popover behind a button. */
+export function Legend() {
+  const dot = (k: string, children?: ComponentChildren) => <span class={`tm ${k}`}>{children}</span>
+  const row = (mark: ComponentChildren, words: string) => (
+    <div class="dk">
+      <span class="dkm">{mark}</span>
+      <span>{words}</span>
+    </div>
+  )
+  return (
+    <>
+      <button type="button" class="iconbtn" popovertarget="dotkey" title="What the dots and colors mean" aria-label="What the dots and colors mean">
+        <Info size={15} />
+      </button>
+      <div id="dotkey" popover="auto" class="dotkey">
+        <h4>A node's dot</h4>
+        {row(dot('root'), DOTS.root)}
+        {row(dot(''), DOTS.none)}
+        {row(dot('code'), DOTS.code)}
+        {row(dot('chg'), DOTS.chg)}
+        {row(dot('add'), DOTS.add)}
+        {row(dot('del'), DOTS.del)}
+        {row(dot('done', <Check size={9} />), DOTS.done)}
+        {row(dot('shut'), 'Its children folded: press the dot to unfold them')}
+        <h4>In the root tree</h4>
+        {row(dot('chg'), 'The doc changed')}
+        {row(dot('code'), 'Same doc, but code its nodes name changed')}
+        {row(dot('lit'), DOTS.lit)}
+        {row(dot('warn'), DOTS.warn)}
+        <h4>Checks</h4>
+        {row(<span class="ck todo" />, 'Not reviewed: press to mark it')}
+        {row(<span class="ck part" />, 'Partly reviewed: some of what is under it')}
+        {row(<span class="ck done"><Check size={10} /></span>, 'Reviewed')}
+        <h4>Lines</h4>
+        {row(<span class="dkl add" />, 'Added in this change')}
+        {row(<span class="dkl del" />, 'Removed in this change')}
+        {row(<span class="dkl sel" />, 'Picked')}
+        {row(<span class="dkl linked" />, 'Explains the change you picked')}
+        <h4>Chips</h4>
+        {row(<span class="chip sec">§</span>, 'Its section: press to read it under the node')}
+        {row(<span class="chip flag"><Flag size={11} /> 1</span>, 'Its flags: what treefy asks about it')}
+        {row(<span class="chip link">2</span>, 'The code changes it explains')}
+        {row(<span class="cm has"><Message size={13} /><span>1</span></span>, 'Open notes for your agent')}
+      </div>
+    </>
   )
 }

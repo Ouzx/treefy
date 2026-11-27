@@ -2,7 +2,7 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { fuzzy, plural } from '../lib/util'
 import { model, places } from '../lib/tree'
-import { active, cycleTheme, failure, go, helpOpen, name, names, notes, notesOpen, open, paletteOpen, patch, project, reviews, route, settings, settingsOpen, toasts, writeNote, type Route, type View } from '../store'
+import { active, cycleTheme, failure, go, helpOpen, name, names, notes, notesOpen, open, paletteOpen, patch, project, reviews, route, settings, settingsOpen, src, toasts, writeNote, type Route, type View } from '../store'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
 import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
@@ -36,6 +36,13 @@ export function Shell() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         paletteOpen.value = !paletteOpen.value
+        return
+      }
+      // Back and forward, as the browser's own Alt+arrows and the mouse's side buttons go, where the app keeps its place in the address
+      if (e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !typing(e) && !src.value.snapshot) {
+        e.preventDefault()
+        if (e.key === 'ArrowLeft') history.back()
+        else history.forward()
         return
       }
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return
@@ -398,7 +405,7 @@ const mark = (s: string, hits: number[]) => {
 
 function Help() {
   const groups: [string, [string, string[]][]][] = [
-    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Notes for your agent', ['⇧', 'N']], ['Switch theme', ['t']], ['Go to Overview, Review, Wizard, Atlas, Docs, Files', ['g', 'o r w a d f']]]],
+    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Notes for your agent', ['⇧', 'N']], ['Switch theme', ['t']], ['Go to Overview, Review, Wizard, Atlas, Docs, Files', ['g', 'o r w a d f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']]]],
     ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Leave a note on what you picked', ['c']], ['Next or previous flow', [']', '[']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Copy a draft for Claude', ['a']]]],
     ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Leave a note on the step', ['c']]]],
   ]

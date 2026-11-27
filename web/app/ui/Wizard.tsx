@@ -6,7 +6,7 @@ import { stateOf, units, type Units } from '../lib/marks'
 import { render as md } from '../lib/md'
 import { ancestors } from '../lib/tree'
 import { copy, store as kept } from '../lib/util'
-import { errors, go, loadReview, loadTour, marks, name, patch, project, reviews, route, toast, tours, writeNote } from '../store'
+import { errors, fill, go, loadReview, loadTour, marks, name, patch, project, reviews, route, toast, tours, writeNote } from '../store'
 import type { Anchor, Entry, Tour } from '../types'
 import { Empty, EntryIcon, Loading, Ring } from './bits'
 import { Alert, Arrow, ArrowLeft, Check, CopyIcon, Message, Wand } from './icons'
@@ -75,7 +75,7 @@ export function Wizard() {
   const r = route.value
   const id = r.entry ?? firstEntry(p.entries)?.id
   useEffect(() => {
-    if (!r.entry && id) patch({ entry: id })
+    if (!r.entry && id) fill({ entry: id })
   }, [r.entry, id])
   useEffect(() => {
     if (!id) return
@@ -132,7 +132,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
   }
   const finish = () => {
     if (!step) return
-    if (step.keys.length && !step.keys.every((x) => marks.value.has(x))) check(step.keys, true, u, titles)
+    if (step.keys.length && !step.keys.every((x) => marks.value.has(x))) check(step.keys, true, u, titles, step.v ? 'tree' : 'code')
     next()
   }
   useEffect(() => {
@@ -228,7 +228,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
                     onPick={() => {}}
                     onCheck={() => {
                       const key = u.change.get(it.key)
-                      if (key) check([key], !marks.value.has(key), u, titles)
+                      if (key) check([key], !marks.value.has(key), u, titles, 'code')
                     }}
                     onNode={(doc, n) => go({ view: 'review', mode: 'split', entry: id, doc, node: n })}
                   />

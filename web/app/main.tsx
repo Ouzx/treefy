@@ -1,7 +1,7 @@
 import { effect } from '@preact/signals'
 import { render } from 'preact'
 import { api, snapshot } from './source'
-import { fromHash, names, open, route, src, toHash } from './store'
+import { fromHash, isFilling, names, open, route, src, toHash } from './store'
 import type { Snapshot } from './types'
 import { Shell } from './ui/Shell'
 import './styles.css'
@@ -15,18 +15,22 @@ declare global {
 const data = window.TREEFY_SNAPSHOT
 src.value = data ? snapshot(data) : api()
 
-// The local app keeps its place in the address; a snapshot page (an artifact) keeps it in memory
+// The local app keeps its place in the address, each move a step of the browser's history; a snapshot page (an artifact) keeps it in memory
 if (!data) {
   const start = fromHash(location.hash)
   if (start) route.value = start
+  let first = true
   effect(() => {
     const h = toHash(route.value)
-    if (h !== location.hash) history.replaceState(null, '', h)
+    if (h !== location.hash) history[first || isFilling() ? 'replaceState' : 'pushState'](null, '', h)
+    first = false
   })
-  addEventListener('hashchange', () => {
+  const back = () => {
     const r = fromHash(location.hash)
-    if (r) route.value = r
-  })
+    if (r && toHash(r) !== toHash(route.value)) route.value = r
+  }
+  addEventListener('popstate', back)
+  addEventListener('hashchange', back)
 }
 
 void (async () => {

@@ -53,12 +53,12 @@ export function SettingsDialog() {
           </Row>
           <Row label="Wrap long lines of code">{on('wrap', 'Wrap long lines of code')}</Row>
           <h4>Review</h4>
-          <Row label="Chime when you check" hint="A soft bell; a brighter one when a flow, or the whole change, is done.">
+          <Row label="Chime when you check" hint="A glass bell for a code change, a wooden knock for a node or a flow; brighter when a flow, or the whole change, is done.">
             <span class="vol">
               {s.sound && (
                 <>
                   <input type="range" min={0.1} max={1} step={0.05} value={s.volume} aria-label="Volume" onInput={(e) => set({ volume: Number(e.currentTarget.value) })} />
-                  <button type="button" class="iconbtn" title="Play it" aria-label="Play the chime" onClick={() => chime('check', s.volume)}>
+                  <button type="button" class="iconbtn" title="Play them: code, then a node" aria-label="Play the chimes" onClick={() => (chime('code', s.volume), setTimeout(() => chime('tree', s.volume), 600))}>
                     <Volume />
                   </button>
                 </>

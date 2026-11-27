@@ -88,6 +88,18 @@ export function toast(text: string) {
 
 export const go = (r: Route) => (route.value = r)
 export const patch = (r: Partial<Route>) => (route.value = { ...route.value, ...r })
+// Each move is a step that back and forward retrace, except a page filling in its defaults
+let filling = false
+/** Fills in what a page defaults to, in place: no step of its own to go back to. */
+export const fill = (r: Partial<Route>) => {
+  filling = true
+  try {
+    patch(r)
+  } finally {
+    filling = false
+  }
+}
+export const isFilling = () => filling
 
 /** Opens a project: forgets the last one's reviews and reads the new one. */
 export async function open(projectName: string) {
