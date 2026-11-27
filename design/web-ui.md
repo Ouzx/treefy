@@ -2,7 +2,32 @@
 
 ## Status
 
-Your feedback round is built and pushed: main `e1ddf0a` (notes and tours) and `3fb05f8` (the UI), on 2026-11-25. `bun cli/treefy.ts web` opens the outermost repo around the current folder at 127.0.0.1:8733. Its flow is `docs/web.md`; notes and tours have their own, `docs/notes.md`. 147 root tests and 39 web tests pass. Next: your design review.
+Your second feedback round is built and pushed on 2026-11-28: main `c0de47c` to `e7733f0`, a commit per piece, each with `treefy review` showing no flags. 147 root tests and 60 web tests pass. `bun cli/treefy.ts web` opens the outermost repo around the current folder at 127.0.0.1:8733; in `web/`, `bun run dev` serves the source with hot reload. The flow is `docs/web.md`. Next: your pick from [the ideas](ideas.md).
+
+## Your feedback of 2026-11-27
+
+All ten points are done. Your words are shortened; the second column is what each became.
+
+| You said | What it became |
+| --- | --- |
+| When I check the file, fold it. | Your slip, you said: a checked change already folds. Nothing changed. |
+| The dark theme's contrast is hard to read. | It moved off pure black to a soft dark gray, with brighter borders, tree guides and faint text, and calmer diff gutters. |
+| The tree is super dense. | Names first and more air, as you picked both: a node on one line, its name, then what it says, quieter. The node you pick opens in full, what it says on a line of its own and its code as chips; Details, in the flow's header, the Docs tree and the settings, opens them all. |
+| Resizing the panels lags, and selects text. | A drag moves a CSS width alone, so nothing renders until it ends, and no text is selected. |
+| A package for the diff and its highlighting? | Shiki, as you picked: VS Code's grammars in GitHub's colors, each side of a change read as one block, and the words a changed line differs by marked, as on GitHub. |
+| A file tree like VS Code's, with folding. | The Files view and the review's files panel share one: folders first, a chain of lone folders as one, folding, guides, a file's type in its icon's color, fold or unfold all, and VS Code's arrow keys. |
+| Back and forth with the mouse and the keyboard. | Each move is a step of the browser's history: the mouse's side buttons, and Alt+← and Alt+→, retrace them. |
+| What do empty and filled dots, and red, green, blue and gray, mean? A tooltip? | Each dot says what it is on hover, and a legend, the ⓘ in the flow's header, lists the dots, checks, line colors and chips. |
+| A different chime per kind of check. | A glass bell for a code change, a wooden knock for a node or a flow; a finished flow and a finished change keep their chords. |
+| A side session to brainstorm, creative mode on. | [Ideas](ideas.md): 92 ideas in ten themes, and the seven to build first. |
+
+These are choices of this round to review; none came from you.
+
+- **A page filling in its defaults adds no step.** Opening the review fills in the change and the flow in place, so back never lands on a page that fills itself in again.
+- **The one-line tree is the modern style's.** The text rails still show every line. The node you pick is always in full; Details is kept in this browser.
+- **Code colors in a moment after it shows.** Shiki reads a block in about 10 ms and a long file in a few hundred, so blocks wait their turn in the background and a page of changes paints at once. The app's script grew to 1.46 MB, most of it grammars; a snapshot page grows the same.
+- **Word marks pair lines in order.** A run of removed lines pairs with the run of added lines right after it, line by line; a pair sharing under 40% of its text gets no marks.
+- **Three files are named whole in `docs/web.md`.** Review.tsx, Tree.tsx and Wizard.tsx, besides their symbols, so a change to their imports has a node; the core still flags import-only changes.
 
 ## Your feedback of 2026-11-25
 
@@ -24,7 +49,7 @@ All thirteen points are done. Your words are shortened; the second column is wha
 | Node attachments closed by default, but easy to open. | A node's section and flags start closed. § or `o` opens them, and the changes panel shows them for the node you pick. |
 | Highlighting a node lights only its first line, not the + line under it. | A node and its note lines are one block now, so a highlight covers both. |
 
-## Decided while building
+## Decided while building the first round
 
 These are choices to review; none came from you.
 
@@ -37,9 +62,9 @@ These are choices to review; none came from you.
 ## Open
 
 - **Waiting on you:** whether to update your installed plugin. It is still v2 (`8e5c9f5`, version 0.1.0), so agents can't read your notes or write tours until it is updated.
-- **Waiting on you:** your design review of v1, v2 and this web UI.
-- **Stale:** the demo page [treefy Web](demos/web.html) shows the old UI.
-- **Known limits:** two note saves within a few milliseconds can lose one; a snapshot of a submodule alone holds tours with workspace paths; nobody has heard the chime yet.
+- **Waiting on you:** what to build next, from [the ideas](ideas.md).
+- **Stale:** the demo page [treefy Web](demos/web.html) shows the UI from before both rounds.
+- **Known limits:** two note saves within a few milliseconds can lose one; a snapshot of a submodule alone holds tours with workspace paths; nobody has heard the chimes yet.
 - **Proposed, not started:** a tree doc's `Up:` line links prose docs, which treefy flags as stale; a change that only edits imports is flagged as unexplained; a review compares against origin's default branch, though some repos open PRs into another one.
 
 The [hand-off](handoff.md) carries the steps, commands and gotchas for the next session.

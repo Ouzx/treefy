@@ -1,10 +1,10 @@
 # treefy hand-off
 
-Nov 26, 2026
+Nov 28, 2026
 
 ## Goal
 
-Pick up treefy where the web UI's feedback round ended: main `3fb05f8`, pushed on 2026-11-25. Done means three things: the user's open decision is settled (update the installed plugin or not), their design review of the web UI is in, and its next round is built, checked and pushed.
+Pick up treefy where the web UI's second feedback round ended: main, pushed on 2026-11-28, its last code commit `e7733f0`. Done means three things: the user's open decision is settled (update the installed plugin or not), they pick what to build next from [the ideas](ideas.md), and it is built, checked and pushed.
 
 Start the next session in `~/Projects/treefy` (private repo Ouzx/treefy). Its `AGENTS.md` maps the repo, its commands and its rules. The plan, the decisions and the status live in `design/` ([its index](README.md)); this round is [web-ui.md](web-ui.md).
 
@@ -33,15 +33,21 @@ treefy main
 │   ├── store → .git/treefy in the outermost repo around a folder → web/notes.ts#home
 │   ├── server → GET, POST, DELETE /api/notes and GET /api/tour → web/server.ts
 │   └── CLI → treefy notes [--all | --json], --resolve <id> --reply <text>, treefy tour [--write <file>]
-└── 3fb05f8 the web UI round
-    ├── review in four panels: root tree, flow, changes, files → web/app/ui/Review.tsx#Panels
-    ├── marks per change, a chime on each check, reviewed changes folded → web/app/lib/marks.ts
-    ├── trees as blocks, a node with its notes, in lines and dots or text rails → web/app/ui/Tree.tsx
-    ├── the map, the Wizard, the notes drawer, the settings dialog
-    └── docs: docs/web.md, docs/notes.md (new), README.md, the skill's Notes and tours section
+├── 3fb05f8 the web UI round
+│   ├── review in four panels: root tree, flow, changes, files → web/app/ui/Review.tsx#Panels
+│   ├── marks per change, a chime on each check, reviewed changes folded → web/app/lib/marks.ts
+│   ├── trees as blocks, a node with its notes, in lines and dots or text rails → web/app/ui/Tree.tsx
+│   ├── the map, the Wizard, the notes drawer, the settings dialog
+│   └── docs: docs/web.md, docs/notes.md (new), README.md, the skill's Notes and tours section
+└── c0de47c to e7733f0 the second feedback round, in design/web-ui.md
+    ├── back and forward, a chime per kind of check, a legend of the dots, a smooth panel drag → web/app/main.tsx
+    ├── a calmer tree, names first, and a soft dark theme → web/app/lib/tree.ts#parts, web/app/styles.css
+    ├── the files as VS Code's explorer lists them → web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree
+    └── code highlighted by Shiki, the changed words of a line marked → web/app/lib/highlight.ts, web/app/lib/words.ts#wordMarks
 ```
 
-- Checks: 147 root tests and 39 web tests pass, `tsc` is clean in both, and `treefy review` shows no flags.
+- Checks: 147 root tests and 60 web tests pass, `tsc` is clean in both, and `treefy review` shows no flags for each commit.
+- The second round was tried in the desktop app's browser pane on treefy itself, dark and light: back and forward, Alt+←, the legend and Escape closing it, the drag, the one-line tree and Details, the Docs tree, both file trees and their keys, Shiki and word marks, and the production build from `web/dist`. The chimes were not heard.
 - Tried in a browser on treefy itself and on the work workspace: the panels, checking and folding, root-tree states, the map, the Wizard with and without a tour, and settings. Also a note written in the app, read and resolved from the CLI, with the answer back in the app. Dark mode, text-rail trees and phone width work too.
 - A real tour is saved for a work demo branch, in the work workspace's `.git/treefy/tours/`. It is local only.
 - The work workspace's session memory (`treefy-project`) records this round.
@@ -50,13 +56,13 @@ treefy main
 ## Remaining work
 
 1. **Ask about the plugin.** The installed `treefy@treefy` (user scope) is still at `8e5c9f5`, version 0.1.0. That is v2, from before the web UI, so agents have neither `treefy notes` nor `treefy tour`, nor the skill's Notes and tours section. On a yes: bump `.claude-plugin/plugin.json` to 0.2.0, commit and push, update the treefy marketplace and then the plugin, and check that `~/.claude/plugins/installed_plugins.json` shows the new commit.
-2. **The user's design review** of v1, v2 and the web UI. Build their next round the same way: plan, build, self-review, check it in a browser, commit and push, then report once.
+2. **What to build next.** The user picks from [the ideas](ideas.md); its top seven are guardrail hooks, doubts, since your last look, promote a note to a rule, pre-review, one inbox, and plan first. Build it the same way: plan, build, self-review, check it in a browser, commit and push, then report once.
 3. **The demo page** [`demos/web.html`](demos/web.html) still shows the old UI. Rebuild it with `bun web/snapshot.ts --out design/demos/web.html <repo>...` from treefy and a made-up sample repo, with no work data, when the user wants it.
 4. **Three gaps a real PR showed** (proposed, not started):
    - A tree doc's `Up:` line links prose docs, and treefy flags those links as stale.
-   - A change that only edits imports is flagged as unexplained.
+   - A change that only edits imports is flagged as unexplained. For now `docs/web.md` names Review.tsx, Tree.tsx and Wizard.tsx whole, besides their symbols.
    - A review compares against origin's default branch, but some repos open PRs into another one, such as `dev`.
-5. **Known limits**, fix if they bite: two note saves within a few milliseconds can lose one (`notes.json` is read and rewritten whole). A snapshot of a submodule alone holds tours with workspace paths. Nobody has heard the chime yet.
+5. **Known limits**, fix if they bite: two note saves within a few milliseconds can lose one (`notes.json` is read and rewritten whole). A snapshot of a submodule alone holds tours with workspace paths. Nobody has heard the chimes yet. Shiki's grammars made the app's script 1.46 MB, and a snapshot page as much bigger.
 6. **Only when the user says:** close the two work demo PRs. Their numbers and commands are in the work workspace's session memory (`treefy-project`), since work names stay out of this repo. Re-uploading sloth on claude.ai is the user's own step.
 
 ## How to verify
@@ -78,6 +84,8 @@ To look at the UI in the desktop app's browser pane, `preview_start` reads `.cla
 
 ## Watch out for
 
+- **A stale error.** The browser pane keeps console errors from a bundle that hot reload replaced; check the bundle's name in the trace before chasing one.
+- **The dev server's config.** `.claude/launch.json` in treefy is local and untracked: it runs `bun --hot web/server.ts --dev` on port 8733 for the browser pane. The server ignores the port the pane offers, so the entry pins 8733.
 - **One global stylesheet.** A new class can collide with an old one: `.mk` once drew circles on every code line, and the tree's marker is now `.tm`. Search before naming a class.
 - **A stale page.** The server serves `web/dist`: rebuild after a UI change, and reload with a new query string (`?v=N`), since a change of hash alone keeps the old script.
 - **The store's walk-up.** The workspace's submodules keep `.git` inside their checkout, so `home()` walks up with `git rev-parse --show-superproject-working-tree`. Without it, the server and an agent in a submodule would use different stores.

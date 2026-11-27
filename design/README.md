@@ -5,6 +5,7 @@ The design: why treefy is built the way it is, version by version
 ├── v1 → the format, the viewer, pull requests and the phases → design/v1.md
 ├── v2 → PR reviews: the problem, the idea, the plan and its status → design/v2-pr-reviews.md
 ├── the web UI → each feedback round and what it became → design/web-ui.md
+├── ideas → a brainstorm of what treefy could become, nothing decided → design/ideas.md
 ├── the hand-off → where the work stands, for the next session → design/handoff.md
 └── demos → pages that run in a browser, with no server
     ├── treefy Web → the web UI on treefy and a made-up shop, before the four panels → design/demos/web.html
