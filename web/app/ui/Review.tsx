@@ -16,7 +16,7 @@ import { resolveDoc } from './Docs'
 import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, Sparkles, X } from './icons'
 import { outline, type OutlineRow } from './outline'
 import { firstEntry } from './Shell'
-import { CheckButton, FlowTree, Guides, Legend, TreeLine, type Decor } from './Tree'
+import { CheckButton, DetailsToggle, FlowTree, Guides, Legend, TreeLine, type Decor } from './Tree'
 
 const gone = new WeakMap<Review, Set<string>>()
 /** The nodes a review's diff trees hold only before the change, as `doc#id`. */
@@ -488,6 +488,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
             <div class="p">{path === LOOSE ? 'code changes no tree doc names' : `${cur?.doc.path ?? ''}${cur?.doc.from ? ` (from ${cur.doc.from})` : ''}`}</div>
           </div>
           <div class="r">
+            <DetailsToggle />
             <Legend />
             {cur && <DocState v={cur} u={u} titles={titles} inReview={views.includes(cur)} />}
             {cur && (

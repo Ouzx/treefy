@@ -47,6 +47,8 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark'
   /** Trees drawn with lines and dots, or with the text rails the docs hold. */
   tree: 'modern' | 'classic'
+  /** Every node in full; else each on one line, the picked one in full. */
+  details: boolean
   sound: boolean
   volume: number
   /** After a check, go on to the next thing to review. */
@@ -61,7 +63,7 @@ export interface Settings {
   /** The code's font size, in pixels. */
   code: number
 }
-export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 12.5 }
+export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', details: false, sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 12.5 }
 export const settings = signal<Settings>({ ...DEFAULTS, theme: kept.get('treefy:theme', DEFAULTS.theme), ...kept.get<Partial<Settings>>('treefy:settings', {}) })
 export const set = (s: Partial<Settings>) => (settings.value = { ...settings.value, ...s })
 

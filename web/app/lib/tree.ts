@@ -175,3 +175,36 @@ export function links(n: Node) {
   for (const note of n.notes) walk(note.spans)
   return out
 }
+
+type Ref = Extract<Span, { kind: 'coderef' }>
+// What code in parentheses or a list of code leaves behind once the code is out: brackets, commas, spaces
+const bare = (list: Span[]) => list.every((s) => !('spans' in s) && s.kind !== 'wikilink' && /^[\s(),;]*$/.test(s.text))
+/** Spans with their trailing spaces cut, into the last span that holds words. */
+const trimEnd = (list: Span[]): Span[] => {
+  const last = list[list.length - 1]
+  if (!last) return list
+  if ('spans' in last) return [...list.slice(0, -1), { ...last, spans: trimEnd(last.spans) }]
+  if (last.kind !== 'text') return list
+  const text = last.text.trimEnd()
+  return text ? [...list.slice(0, -1), { ...last, text }] : trimEnd(list.slice(0, -1))
+}
+
+/**
+ * A node's line read as three parts: its name, up to its leader dots or its first arrow; what it says about it, after them; and the
+ * code it names, taken out of both, with the brackets, commas and arrows that only held code.
+ */
+export function parts(spans: Span[]): { name: Span[]; desc: Span[]; refs: Ref[] } {
+  const refs: Ref[] = []
+  const strip = (list: Span[]): Span[] =>
+    list.flatMap((s): Span[] => {
+      if (s.kind === 'coderef') return (refs.push(s), [])
+      if (!('spans' in s)) return [s]
+      const inner = strip(s.spans)
+      return bare(inner) ? [] : [{ ...s, spans: inner }]
+    })
+  const kept = strip(spans).filter((s, i, all) => s.kind !== 'arrow' || (i < all.length - 1 && all[i + 1]!.kind !== 'arrow'))
+  const cut = kept.findIndex((s) => s.kind === 'leader' || s.kind === 'arrow')
+  const name = trimEnd(cut < 0 ? kept : kept.slice(0, cut))
+  const desc = cut < 0 ? [] : trimEnd(kept.slice(cut + 1))
+  return { name, desc: bare(desc) ? [] : desc, refs }
+}

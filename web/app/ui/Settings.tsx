@@ -48,6 +48,9 @@ export function SettingsDialog() {
           <Row label="Trees" hint="Lines and dots, or the text rails the docs hold.">
             <Seg value={s.tree} onChange={(tree) => set({ tree })} options={[{ value: 'modern', label: 'Modern' }, { value: 'classic', label: 'Text' }]} />
           </Row>
+          <Row label="Every node in full" hint="Off: each node on one line, its name first; the one you pick opens in full.">
+            {on('details', 'Every node in full')}
+          </Row>
           <Row label="Code size">
             <Seg value={String(s.code)} onChange={(v) => set({ code: Number(v) })} options={['12', '12.5', '13.5', '14.5'].map((v) => ({ value: v, label: v }))} />
           </Row>

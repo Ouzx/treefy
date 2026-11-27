@@ -9,7 +9,7 @@ import type { Commit } from '../types'
 import { Badge, Empty, Loading } from './bits'
 import { Book, Code, History, Link, Search } from './icons'
 import { Outline, outline } from './outline'
-import { FlowTree } from './Tree'
+import { DetailsToggle, FlowTree } from './Tree'
 
 /** A wikilink's doc as a path in the catalog. */
 export const resolveDoc = (cat: Catalog, link: string) => resolveLink(cat.flows.map((f) => f.path), link)
@@ -169,6 +169,7 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
             <div class="tch">
               <span>Tree</span>
               <span class="spacer" />
+              <DetailsToggle />
               <button type="button" class="btn small ghost" onClick={() => setClosed(new Set(m.order.filter((id) => id.includes('.') && m.byId.get(id)!.children.length)))}>
                 Fold
               </button>

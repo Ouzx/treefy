@@ -1,8 +1,8 @@
 import type { ComponentChildren } from 'preact'
-import type { Span, Tree } from '../../../src'
+import { textOf, type Span, type Tree } from '../../../src'
 import type { State } from '../lib/marks'
-import { groups, type Group } from '../lib/tree'
-import { settings } from '../store'
+import { groups, parts, type Group } from '../lib/tree'
+import { set, settings } from '../store'
 import { Spans } from './bits'
 import { Check, Flag, Info, Message } from './icons'
 
@@ -68,7 +68,9 @@ const sign = (d?: string) => (d === '+' ? '+' : d === '-' ? '−' : '')
 function Block({ g, classic, p }: { g: Group; classic: boolean; p: TreeProps }) {
   const d = p.decor?.(g.id) ?? {}
   const pressable = !!p.onPress
-  const cls = ['grp', g.gap && 'gap', p.sel === g.id && 'sel', p.linked?.has(g.id) && 'linked', d.state === 'done' && 'done', pressable && 'press'].filter(Boolean).join(' ')
+  // Modern draws a node on one line, its name first; the picked one, or all of them with Details on, in full
+  const full = classic || p.sel === g.id || settings.value.details
+  const cls = ['grp', g.gap && 'gap', p.sel === g.id && 'sel', p.linked?.has(g.id) && 'linked', d.state === 'done' && 'done', pressable && 'press', !classic && (full ? 'full' : 'short')].filter(Boolean).join(' ')
   const words = (spans: Span[]) => <Spans spans={spans} onRef={p.onRef} onWiki={p.onWiki} />
   const extra = p.under?.(g.id)
   return (
@@ -82,10 +84,12 @@ function Block({ g, classic, p }: { g: Group; classic: boolean; p: TreeProps }) 
       <div class={`gl ${tone(g.diff)}`}>
         <span class="gm">{sign(g.diff)}</span>
         {classic && <span class="rails">{g.rails}</span>}
-        <span class="gt">{classic ? words(g.lead) : <Words spans={g.spans} words={words} />}</span>
+        <span class="gt" title={full ? undefined : textOf(g.spans)}>
+          {classic ? words(g.lead) : <Words spans={g.spans} words={words} full={full} />}
+        </span>
         <Side g={g} d={d} p={p} />
       </div>
-      {g.notes.map((n, i) => (
+      {full && g.notes.map((n, i) => (
         <div key={i} class={`gn ${tone(n.diff)}`}>
           <span class="gm">{sign(n.diff)}</span>
           {classic && <span class="rails">{n.rails}</span>}
@@ -102,20 +106,40 @@ function Block({ g, classic, p }: { g: Group; classic: boolean; p: TreeProps }) 
   )
 }
 
-/** A node's words, modern: its step as a badge, and a dot where the leader's dots were, its description quieter after it. */
-function Words({ spans, words }: { spans: Span[]; words: (s: Span[]) => ComponentChildren }) {
+/**
+ * A node's words, modern: its step as a badge, then its name; on one line, what it says follows a dot, quieter, and its code is left
+ * for when it opens; in full, what it says is a line of its own and its code a row of chips under it.
+ */
+function Words({ spans, words, full = true }: { spans: Span[]; words: (s: Span[]) => ComponentChildren; full?: boolean }) {
   const fix = (list: Span[]) =>
     list.flatMap((s, j): Span[] => (s.kind === 'step' ? [{ ...s, text: s.text.replace(/\.$/, '') }] : s.kind === 'text' && !s.text.trim() && list[j - 1]?.kind === 'step' ? [] : [s]))
-  const i = spans.findIndex((s) => s.kind === 'leader')
-  if (i < 0) return <>{words(fix(spans))}</>
+  const { name, desc, refs } = parts(spans)
   return (
     <>
-      {words(fix(spans.slice(0, i)))}
-      <span class="s-sep" aria-hidden="true">
-        ·
-      </span>
-      <span class="desc">{words(spans.slice(i + 1))}</span>
+      <span class="nm">{words(fix(name))}</span>
+      {desc.length > 0 &&
+        (full ? (
+          <span class="desc">{words(desc)}</span>
+        ) : (
+          <>
+            <span class="s-sep" aria-hidden="true">
+              ·
+            </span>
+            <span class="desc">{words(desc)}</span>
+          </>
+        ))}
+      {full && refs.length > 0 && <span class="refs">{words(refs)}</span>}
     </>
+  )
+}
+
+/** Every node in full, or each on one line with the picked one in full. */
+export function DetailsToggle() {
+  const on = settings.value.details
+  return (
+    <button type="button" class="btn small ghost" aria-pressed={on} title={on ? 'Show each node on one line' : 'Show every node in full: what it says, and its code'} onClick={() => set({ details: !on })}>
+      Details
+    </button>
   )
 }
 
@@ -131,7 +155,7 @@ export function TreeLine({ g, d = {}, onPress }: { g: Group; d?: Decor; onPress?
       <div class={`gl ${tone(g.diff)}`}>
         <span class="gm">{sign(g.diff)}</span>
         {classic && <span class="rails">{g.rails}</span>}
-        <span class="gt">{classic ? words(g.lead) : <Words spans={g.spans} words={words} />}</span>
+        <span class="gt">{classic ? words(g.lead) : <Words spans={g.spans} words={words} full={false} />}</span>
       </div>
       {!classic && <Guides g={g} d={d} />}
     </div>
