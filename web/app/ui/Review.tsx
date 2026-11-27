@@ -16,6 +16,7 @@ import { resolveDoc } from './Docs'
 import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, Sparkles, X } from './icons'
 import { outline, type OutlineRow } from './outline'
 import { firstEntry } from './Shell'
+import { FileTree } from './FileTree'
 import { CheckButton, DetailsToggle, FlowTree, Guides, Legend, TreeLine, type Decor } from './Tree'
 
 const gone = new WeakMap<Review, Set<string>>()
@@ -1130,7 +1131,9 @@ function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' 
 function FilesPane({ review, u, current, onPick, onClose }: { review: Review; u: Units; current?: string; onPick: (path: string) => void; onClose: () => void }) {
   const m = marks.value
   const loose = useMemo(() => new Set(review.flags.flatMap((f) => (f.kind === 'unexplained' ? [f.file] : []))), [review])
-  const byDir = useMemo(() => Map.groupBy(review.files, (f) => splitPath(f.path).dir), [review])
+  const byPath = useMemo(() => new Map(review.files.map((f) => [f.path, f])), [review])
+  const paths = useMemo(() => review.files.map((f) => f.path), [review])
+  const stateIn = (f: FileChange) => stateOf((f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap((i) => u.change.get(hk(f.path, i)) ?? []), m)
   return (
     <>
       <div class="phead">
@@ -1144,28 +1147,31 @@ function FilesPane({ review, u, current, onPick, onClose }: { review: Review; u:
           </button>
         </div>
       </div>
-      <div class="flist">
-        {[...byDir].map(([dir, files]) => (
-          <div key={dir}>
-            {dir && <div class="fdir mono">{dir}</div>}
-            {files.map((f) => {
-              const keys = (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap((i) => u.change.get(hk(f.path, i)) ?? [])
-              const st = stateOf(keys, m)
-              const lines = f.hunks.flatMap((h) => h.lines)
-              return (
-                <button type="button" key={f.path} class={`fitem2 ${current === f.path ? 'on' : ''} ${st === 'done' ? 'done' : ''}`} onClick={() => onPick(f.path)} title={f.path}>
-                  <span class={`fst ${st ?? ''}`}>{st === 'done' ? <Check size={10} /> : null}</span>
-                  <span class="nm mono">{splitPath(f.path).name}</span>
-                  {loose.has(f.path) && <span class="dot amber" title="Some of it no node explains" />}
-                  <span class="num cnt">
-                    <span class="plus">+{lines.filter((l) => l[0] === '+').length}</span> <span class="minus">−{lines.filter((l) => l[0] === '-').length}</span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        ))}
-      </div>
+      <FileTree
+        paths={paths}
+        current={current}
+        onPick={onPick}
+        rowClass={(path) => (stateIn(byPath.get(path)!) === 'done' ? 'done' : '')}
+        side={(path) => {
+          const f = byPath.get(path)!
+          const st = stateIn(f)
+          const lines = f.hunks.flatMap((h) => h.lines)
+          return (
+            <>
+              {loose.has(f.path) && <span class="dot amber" title="Some of it no node explains" />}
+              <span class="num cnt">
+                <span class="plus">+{lines.filter((l) => l[0] === '+').length}</span> <span class="minus">−{lines.filter((l) => l[0] === '-').length}</span>
+              </span>
+              <span class={`gst ${f.status}`} title={f.from ? `renamed from ${f.from}` : f.status}>
+                {f.from ? 'R' : f.status === 'added' ? 'A' : f.status === 'deleted' ? 'D' : 'M'}
+              </span>
+              <span class={`fst ${st ?? ''}`} title={st === 'done' ? 'Reviewed' : st === 'part' ? 'Partly reviewed' : 'Not reviewed'}>
+                {st === 'done' ? <Check size={10} /> : null}
+              </span>
+            </>
+          )
+        }}
+      />
     </>
   )
 }

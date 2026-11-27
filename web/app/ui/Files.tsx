@@ -6,6 +6,7 @@ import { model, places } from '../lib/tree'
 import { fuzzy, plural, splitPath } from '../lib/util'
 import { go, loadReview, name, project, reviews, route, src } from '../store'
 import { Badge, Empty, Loading } from './bits'
+import { FileTree } from './FileTree'
 import { Book, Code, FileIcon, Search } from './icons'
 
 interface Naming {
@@ -42,11 +43,6 @@ export function Files() {
   const [q, setQ] = useState('')
   const list = q.trim() ? all.filter((x) => fuzzy(q, x)) : all
   const path = r.file ?? all[0]
-  const groups = new Map<string, string[]>()
-  for (const f of list) {
-    const { dir } = splitPath(f)
-    groups.set(dir, [...(groups.get(dir) ?? []), f])
-  }
   return (
     <div class="split2">
       <aside class="side">
@@ -62,19 +58,23 @@ export function Files() {
             <input class="input" style={{ paddingLeft: '32px' }} placeholder="Filter" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Filter the files" />
           </div>
         </div>
-        <div class="body ftree">
-          {[...groups].map(([dir, files]) => (
-            <div key={dir}>
-              <div class="dir">{dir || './'}</div>
-              {files.map((f) => (
-                <button type="button" key={f} class={`fi ${f === path ? 'on' : ''}`} onClick={() => go({ ...r, view: 'files', file: f, line: undefined, side: changed.has(f) ? r.side ?? 'head' : undefined })} title={f}>
-                  <span class="nm">{splitPath(f).name}</span>
-                  {changed.has(f) && <span class="dot green" title="Changed in this review" />}
-                  <span class="n">{named.get(f)?.length ?? ''}</span>
-                </button>
-              ))}
-            </div>
-          ))}
+        <div class="body">
+          <FileTree
+            paths={list}
+            current={path}
+            all={!!q.trim()}
+            onPick={(f) => go({ ...r, view: 'files', file: f, line: undefined, side: changed.has(f) ? (r.side ?? 'head') : undefined })}
+            side={(f) => (
+              <>
+                {changed.has(f) && <span class="dot green" title="Changed in this review" />}
+                {named.has(f) && (
+                  <span class="n" title={`Named by ${plural(named.get(f)!.length, 'node')}`}>
+                    {named.get(f)!.length}
+                  </span>
+                )}
+              </>
+            )}
+          />
         </div>
       </aside>
       {path ? (

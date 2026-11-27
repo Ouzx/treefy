@@ -81,3 +81,4 @@ export const Volume = (p: P) => svg(<><path d="M11 5 6 9H3v6h3l5 4z" /><path d="
 export const ArrowLeft = (p: P) => svg(<path d="M19 12H5M11 6l-6 6 6 6" />, p)
 export const Trash = (p: P) => svg(<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />, p)
 export const Dot = (p: P) => svg(<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />, p)
+export const FoldAll = (p: P) => svg(<path d="m7 4 5 5 5-5M7 20l5-5 5 5" />, p)
