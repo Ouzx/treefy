@@ -33,13 +33,17 @@ md.use({
       const href = safeHref(t.href)
       return href ? `<a href="${escape(href)}" target="_blank" rel="noreferrer noopener">${text}</a>` : text
     },
+    // A code span's text comes as written, so it's escaped here
     codespan(t: Tokens.Codespan) {
-      const raw = t.text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-      const m = REF.exec(raw)
-      if (!m) return `<code>${t.text}</code>`
+      const m = REF.exec(t.text)
+      if (!m) return `<code>${escape(t.text)}</code>`
       const attrs = `data-path="${escape(m[1]!)}"${m[2] ? ` data-line="${m[2]}"` : ''}${m[3] ? ` data-symbol="${escape(m[3])}"` : ''}`
-      return `<code class="s-coderef" ${attrs}>${t.text}</code>`
+      return `<code class="s-coderef" ${attrs}>${escape(t.text)}</code>`
     },
+  },
+  // marked passes text after an inline <kbd>, <code>, <pre> or <script> through as HTML: it's escaped as any other text
+  walkTokens: (t) => {
+    if (t.type === 'text') t.escaped = false
   },
 })
 

@@ -223,6 +223,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
       hover and the pick tint its rows under the words, a bar at its left on top; on a diff's green, the words in the text's own color
       laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code colored by Shiki off the page's thread, and the rest of the app's helpers
       (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)
+      a section's HTML shown as text, in a code span or after a tag too, its links only to the web, mail or the page (web/app/lib/md.ts#render)
       code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens (web/app/lib/highlight.ts#useTokens, web/app/worker.ts)
       once the page is idle, the review's changed files and the first tree docs colored ahead, readying each grammar's rules with real code (web/app/main.tsx)
       each chunk going on from the grammar's state where the last ended; each grammar read the first time a file needs it (web/app/lib/shiki.ts#highlight)
