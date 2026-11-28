@@ -662,6 +662,8 @@ button.chip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 
 .prose table { border-collapse: collapse; margin: 0 0 16px; font-size: var(--text-base); }
 .prose th, .prose td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
 .prose blockquote { margin: 0 0 12px; padding: 2px 16px; border-left: 2px solid var(--border-2); color: var(--fg-2); }
+.mdv { margin-top: 0; }
+.mdv .treecard { margin: 0 0 16px; }
 .ftree { font-size: var(--text-md); }
 /* Files as VS Code's explorer lists them: chevrons, a guide down each level, and each row's icon (.ficon, below) */
 .xtree { --ind: calc(16px * var(--indent, 1)); padding: 0 0 24px; font-size: var(--text-base); }

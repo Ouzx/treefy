@@ -4,17 +4,20 @@ import { symbolLines } from '../../../src'
 import { outlineOf } from '../lib/box'
 import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
+import { parts } from '../lib/md'
 import { model, places } from '../lib/tree'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
 import { fileNow, go, loadReview, name, noteRefs, patch, project, readFile, reviews, route, src, writeNote } from '../store'
 import type { Blame } from '../types'
 import { Avatar, Badge, Empty, Loading, Seg } from './bits'
 import { Crumbs } from './Crumbs'
+import { resolveDoc } from './Docs'
 import { CodeHistory, Outline } from './FileSide'
 import { FileTree } from './FileTree'
 import { dragLines } from './Hunk'
 import { Book, Code, External, FileIcon, History, PanelRight, Search } from './icons'
 import { typing } from './Review'
+import { FlowTree } from './Tree'
 import { SearchPane } from './Search'
 import { here, openInEditor, openOnGitHub } from './where'
 
@@ -260,6 +263,25 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
   const toks = useTokens(step?.path ?? path, (shown ?? '').replace(/\n$/, ''), aim?.[0])
   // Hovering a line renders the file again: its lines' HTML is kept until its tokens change
   const html = useMemo(() => toks.map((l) => paint(l)), [toks])
+  // A Markdown file reads as it renders, its trees drawn as trees; Source, a line or symbol aimed at, or the blame shows its lines
+  const [view, setView] = useState<'preview' | 'source'>()
+  useEffect(() => setView(undefined), [path])
+  const isMd = /\.(md|markdown)$/i.test(path)
+  const prose = isMd && !blameOn.value && !step && (view ?? (line || symbol ? 'source' : 'preview')) === 'preview'
+  const mdParts = useMemo(() => (prose && shown ? parts(shown) : []), [prose, shown])
+  // In the prose, a wikilink opens its doc and a code reference its file
+  const onProse = (e: MouseEvent) => {
+    const t = e.target as HTMLElement
+    const wiki = t.closest<HTMLElement>('[data-doc]')
+    const cat = project.value?.catalog
+    if (wiki && cat) {
+      const to = resolveDoc(cat, wiki.dataset.doc!)
+      if (to) go({ view: 'docs', doc: to })
+      return
+    }
+    const ref = t.closest<HTMLElement>('[data-path]')
+    if (ref) go({ view: 'files', file: ref.dataset.path!, line: ref.dataset.line ? Number(ref.dataset.line) : undefined, symbol: ref.dataset.symbol })
+  }
   useLayoutEffect(() => {
     if (!aim || !shown) return
     body$.current?.querySelector(`[data-line="${aim[0]}"]`)?.scrollIntoView({ block: aim[1] > aim[0] ? 'start' : 'center' })
@@ -370,6 +392,19 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
             <External size={13} /> GitHub
           </button>
         )}
+        {isMd && (
+          <Seg
+            value={prose ? 'preview' : 'source'}
+            onChange={(v) => {
+              setView(v)
+              if (v === 'preview') blameOn.value = false
+            }}
+            options={[
+              { value: 'preview', label: 'Preview' },
+              { value: 'source', label: 'Source' },
+            ]}
+          />
+        )}
         <button type="button" class="btn small ghost" aria-pressed={blameOn.value} title="Who last changed each line (b)" onClick={() => (blameOn.value = !blameOn.value)}>
           <History size={13} /> Blame
         </button>
@@ -456,6 +491,18 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
             <Empty icon={<FileIcon />} title="Not in this snapshot">
               {path} isn't on {at ? `the ${at.side} side of this change` : 'disk'}{src.value.snapshot ? ', or this page didn’t keep it' : ''}.
             </Empty>
+          ) : prose ? (
+            <div class="article prose mdv" onClick={onProse as unknown as (e: Event) => void}>
+              {mdParts.map((p, i) =>
+                'tree' in p ? (
+                  <div class="treecard" key={i}>
+                    <FlowTree tree={model(p.tree).tree} onRef={(pl) => go({ view: 'files', file: pl.path, line: pl.line, symbol: pl.symbol })} />
+                  </div>
+                ) : (
+                  <div key={i} dangerouslySetInnerHTML={{ __html: p.html }} />
+                ),
+              )}
+            </div>
           ) : (
             rows
           )}

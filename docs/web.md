@@ -214,6 +214,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope
 │   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit (web/app/ui/FileSide.tsx#Outline)
 │   │     b: who last changed each line, a run of one commit's lines under its subject, warmer the newer (web/app/ui/Files.tsx#blameOn)
+│   │     a Markdown file reads as it renders, its trees drawn as trees; Source, a line aimed at or the blame shows its lines (web/app/lib/md.ts#parts)
 │   │     a commit opens its review, with its flows; a step goes to the blame before it, the file as the commit before left it
 │   │     its history beside it: the commits of the lines picked, else of the symbol aimed at, else of the file (web/app/ui/FileSide.tsx#CodeHistory)
 │   │     a node in Docs shows the commits that changed the symbols and lines it names, each opening its review

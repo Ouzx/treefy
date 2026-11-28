@@ -1,4 +1,5 @@
-import { Marked, type Tokens } from 'marked'
+import { Marked, type Token, type Tokens } from 'marked'
+import { isTree } from '../../../src'
 import { escape } from './highlight'
 
 /** Hrefs a section may link to: the web, mail, or a place on this page. Anything else (javascript:, data:) is dropped. */
@@ -49,3 +50,21 @@ md.use({
 
 /** A section's Markdown as safe HTML. */
 export const render = (src: string) => md.parse(src, { async: false }) as string
+
+/** A Markdown file in parts: its prose as safe HTML, and each fenced tree apart, to draw as a tree. */
+export function parts(src: string): ({ html: string } | { tree: string })[] {
+  const all = md.lexer(src)
+  const out: ({ html: string } | { tree: string })[] = []
+  let run: Token[] = []
+  const flush = () => {
+    if (run.length) out.push({ html: md.parser(Object.assign(run, { links: all.links })) })
+    run = []
+  }
+  for (const t of all)
+    if (t.type === 'code' && isTree(t.text)) {
+      flush()
+      out.push({ tree: t.text })
+    } else run.push(t)
+  flush()
+  return out
+}
