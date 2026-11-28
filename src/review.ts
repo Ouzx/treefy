@@ -226,7 +226,7 @@ function walk(doc: DocChange) {
 }
 
 const name = (n: Node) => label(n) || textOf(n.spans)
-const isTest = (path: string) => /(^|[/.])(tests?|__tests__|__snapshots__|spec)\//i.test(path) || /[._-](test|spec)\.[^/]+$/i.test(path) || /(^|\/)test_[^/]*$/i.test(path)
+export const isTest = (path: string) => /(^|[/.])(tests?|__tests__|__snapshots__|spec)\//i.test(path) || /[._-](test|spec)\.[^/]+$/i.test(path) || /(^|\/)test_[^/]*$/i.test(path)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** A path's folders and file, with `.` and `..` read. */

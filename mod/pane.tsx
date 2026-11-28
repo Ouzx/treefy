@@ -59,7 +59,7 @@ const no = (args: string[]) => {
  * means that and that printed nothing: the session reads git ended by a signal as exit 1 too. That, and output the
  * session cut short, fail, so a review is whole or not at all. A file it can't read is no file.
  */
-function ioOf($: EngineInterface): Io {
+export function ioOf($: EngineInterface): Io {
   return {
     git: async (args) => {
       const done = await $.process.run(['git', ...args])

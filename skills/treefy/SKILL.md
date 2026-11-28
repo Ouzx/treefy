@@ -87,7 +87,7 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 
 When you change code:
 
-1. Before: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc.
+1. Before: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc. The plugin's hooks hand you the same nodes at your first edit of each file, or ask you to name a file no node names in its flow.
 2. In the same change, update the nodes, sections and references it makes wrong. A process you touch that has no tree doc gets one, drafted from the code (and from its old doc, which the tree doc replaces). A typo or a version bump touches no process.
 3. After: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
    - a change no node explains → point the node that explains it at the code, or add that node
@@ -97,6 +97,8 @@ When you change code:
    - a tree doc the root can't reach → attach it under a node
 
    What is right as it is (a rename, a doc catching up with old code, another worktree changing the same doc) is answered in the PR body.
+
+   When you stop after changing files, the hooks run this review and hold the stop once while flags are open, or, on a branch other than the default one, while no tour is saved for the change.
 
 ## Pull requests
 
