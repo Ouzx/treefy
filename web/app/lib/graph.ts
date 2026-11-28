@@ -292,15 +292,15 @@ const LH = 58
 const GUTTER = 2 * BEND + IN
 
 /**
- * Metro: each base a trunk, and its PRs on rows below it, in columns in time order. A column takes PRs one after another, each on
- * the free row nearest its trunk, until it holds as many as keep the whole about a screen's shape; then the next begins, so a gap in
- * time is a step like any other. Each PR on a trunk starts a line, what hangs from a node goes on along its line, the first of it,
- * and the rest start lines of their own, leaving it. A line holds its row while anything is still to come on it: its stations, the
- * lines leaving it and those landing back on it; then it ends, in the next gutter: a merged line rises into its trunk, or a stacked
- * one onto its parent's line, a closed one stops, and an open one runs on to now, keeping its row. A row a line has left goes to the
- * next line needing one. Lines move between rows only in the gutters, where no name is, and each column is as wide as its widest
- * name. Without bases (docs), the roots start the lines. Its lines and joins are kept as the stations they pass, so they're drawn
- * from wherever those stations are.
+ * Metro: each base a trunk in the middle of its PRs' rows, in columns in time order. A column takes PRs one after another, each on
+ * the free row nearest its trunk, the one below before the one above, until it holds as many as keep the whole about a screen's
+ * shape; then the next begins, so a gap in time is a step like any other. Each PR on a trunk starts a line, what hangs from a node
+ * goes on along its line, the first of it, and the rest start lines of their own, leaving it. A line holds its row while anything is
+ * still to come on it: its stations, the lines leaving it and those landing back on it; then it ends, in the next gutter: a merged
+ * line goes back into its trunk, from above or below, or a stacked one onto its parent's line, a closed one stops, and an open one
+ * runs on to now, keeping its row. A row a line has left goes to the next line needing one. Lines move between rows only in the
+ * gutters, where no name is, and each column is as wide as its widest name. Without bases (docs), the roots start the lines, down
+ * from the top. Its lines and joins are kept as the stations they pass, so they're drawn from wherever those stations are.
  */
 function metro(nodes: GNode[], measure: Measure): Laid {
   const { kids, roots, timed, before } = shapeOf(nodes)
@@ -385,12 +385,16 @@ function metro(nodes: GNode[], measure: Measure): Laid {
   const xs = [GUTTER]
   for (let c = 1; c <= last; c++) xs.push(xs[c - 1]! + wide[c - 1]! + 6 + GUTTER)
   const gutter = (c: number) => xs[c]! - GUTTER
+  // Each band in turn, a row apart: a trunk in the middle of its rows, the first below it, the next above, and on out; without one
+  // (docs), its rows down from the top
   let y = 0
   for (const b of blocks.values()) {
-    if (b.base !== undefined) [b.ty, y] = [y, y + LH]
-    ;[b.top, y] = [y, y + b.rows.length * LH]
+    if (b.base === undefined) b.top = y
+    else b.ty = y + (b.rows.length >> 1) * LH
+    y += (b.rows.length + 2) * LH
   }
-  const pos = new Map([...col].map(([id, c]) => [id, { x: xs[c]!, y: lineOf.get(id)!.block.top + lineOf.get(id)!.row * LH }]))
+  const yOf = ({ block: b, row: r }: Line) => (b.ty === undefined ? b.top + r * LH : b.ty + (r % 2 ? -1 : 1) * ((r >> 1) + 1) * LH)
+  const pos = new Map([...col].map(([id, c]) => [id, { x: xs[c]!, y: yOf(lineOf.get(id)!) }]))
 
   // Where a line leaves l or lands on it in column c's gutter, across from a station of its own: level with l's station in column c,
   // else its last before, whose stretch reaches out to there
@@ -418,8 +422,12 @@ function metro(nodes: GNode[], measure: Measure): Laid {
   })
   for (const [i, l] of lines.entries()) if (hold.has(l)) drawn[i]!.hold = hold.get(l)
   ground.push(...drawn)
-  for (const b of blocks.values())
-    if (b.ty !== undefined) ground.push({ kind: 'trunk', label: fit(b.base!, 220, 'label', measure), d: `M -20 ${b.ty} H ${r1(gutter(last) + 30)}`, lx: -20, ly: b.ty - 10, x: -20, y: b.ty, w: gutter(last) + 50, h: 0 })
+  // Each trunk's name at its left end, in line with it, clear of the lines leaving it up and down
+  for (const b of blocks.values()) {
+    if (b.ty === undefined) continue
+    const name = fit(b.base!, 220, 'label', measure)
+    ground.push({ kind: 'trunk', label: name, d: `M -20 ${b.ty} H ${r1(gutter(last) + 30)}`, lx: -28 - measure(name, 'label'), ly: b.ty + 4, x: -20, y: b.ty, w: gutter(last) + 50, h: 0 })
+  }
   return { pos, labels, ground }
 }
 

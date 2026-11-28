@@ -142,8 +142,10 @@ describe('plan: where each shape puts a graph', () => {
     expect(at(p, 'c').x).toBeGreaterThan(at(p, 'b').x)
     expect(lineOf(p, 'd').stops).toEqual(['d'])
     expect(lineOf(p, p.ground.find((g) => g.kind === 'join' && g.at === 'd')!.from!).stops).toContain('b')
-    // dev's trunk lies below everything on main's
-    for (const id of ['a', 'b', 'c', 'd']) expect(at(p, 'e').y).toBeGreaterThan(at(p, id).y)
+    // main's first PR on the row below its trunk, the next on the row above; dev's trunk and its PR below everything on main's
+    const [main, dev] = p.ground.filter((x) => x.kind === 'trunk').map((x) => x.y!)
+    expect([at(p, 'a').y - main!, at(p, 'b').y - main!]).toEqual([58, -58])
+    for (const id of ['a', 'b', 'c', 'd']) expect(Math.min(dev!, at(p, 'e').y)).toBeGreaterThan(at(p, id).y)
   })
 
   test('lanes: a row of cards for each lane, in time, none overlapping', () => {
@@ -472,10 +474,44 @@ describe('metro: many PRs in little space', () => {
     expect(rows.length).toBeLessThan(lines.length / 3)
     for (const g of lines) {
       const s = at(p, g.stops![0]!)
-      // Every row nearer the trunk is held where it starts: a line on it began there or before, and runs on past it
-      for (const y of rows.filter((r) => r < s.y)) expect(lines.some((o) => o !== g && along(o, y).some((x) => x <= s.x) && along(o, y).some((x) => x > s.x))).toBe(true)
+      // Every row nearer the trunk, on either side, the one below first, is held where it starts: a line on it began there or before,
+      // and runs on past it
+      const far = (y: number) => Math.abs(y - trunk.y!) * 2 - (y > trunk.y! ? 1 : 0)
+      for (const y of rows.filter((r) => far(r) < far(s.y))) expect(lines.some((o) => o !== g && along(o, y).some((x) => x <= s.x) && along(o, y).some((x) => x > s.x))).toBe(true)
       // Past an open line's first station, nothing else on its row
       if (g.now !== undefined) for (const n of hundred) if (!g.stops!.includes(n.id) && at(p, n.id).y === s.y) expect(at(p, n.id).x).toBeLessThan(s.x)
+    }
+  })
+
+  test('rows on both sides of the trunk, the first below it, the next above, so it sits in the middle of its PRs', () => {
+    const [above, below] = [rows.filter((y) => y < trunk.y!), rows.filter((y) => y > trunk.y!)]
+    expect(below.length - above.length).toBeOneOf([0, 1])
+    // Above it too, lines leave it and land on it, and stacked lines leave theirs and land back on them
+    const up = (id: string) => at(p, id).y < trunk.y!
+    expect(lines.some((g) => up(g.stops![0]!) && g.ty !== undefined)).toBe(true)
+    expect(p.ground.some((g) => g.kind === 'join' && g.from !== undefined && up(g.from))).toBe(true)
+    expect(lines.some((g) => g.into !== undefined && up(g.into))).toBe(true)
+  })
+
+  test("two trunks: each in the middle of its own PRs, their bands apart; no line through a trunk's name", () => {
+    // A quarter of the PRs on dev into release/2.0 instead
+    const two = hundred.map((n) => (n.base && Number(n.id.slice(3)) % 4 === 0 ? { ...n, base: 'release/2.0' } : n))
+    const q = plan('metro', two, [])
+    const trunks = q.ground.filter((g) => g.kind === 'trunk')
+    expect(trunks.map((g) => g.label)).toEqual(['dev', 'release/2.0'])
+    const root = (n: GNode): GNode => (n.parent ? root(two.find((m) => m.id === n.parent)!) : n)
+    const bands = trunks.map((t) => {
+      const on = two.filter((n) => root(n).base === t.label)
+      expect(on.some((n) => at(q, n.id).y < t.y!) && on.some((n) => at(q, n.id).y > t.y!)).toBe(true)
+      return [Math.min(...on.map((n) => boxOf(q, n.id).y0)), Math.max(...on.map((n) => boxOf(q, n.id).y1))] as const
+    })
+    expect(bands[0]![1]).toBeLessThan(bands[1]![0])
+    expect(clashes(q)).toEqual([])
+    expect(through(q)).toEqual([])
+    for (const t of trunks) {
+      const b = { x0: t.lx!, y0: t.ly! - 12, x1: t.lx! + guess(t.label!, 'label'), y1: t.ly! + 4 }
+      for (const g of q.ground.filter((x) => x.kind === 'line' || x.kind === 'join'))
+        if (points(g.d!).some((r) => r.x > b.x0 && r.x < b.x1 && r.y > b.y0 && r.y < b.y1)) expect(`${g.kind} to ${g.at} through ${t.label}`).toBe('')
     }
   })
 
