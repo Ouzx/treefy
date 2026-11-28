@@ -6,6 +6,7 @@ import { fuzzy, plural, store as kept } from '../lib/util'
 import { cycleTheme, go, helpOpen, name, paletteOpen, patch, project, readFile, reviews, route, settingsOpen, src, writeNote, type Route, type View } from '../store'
 import type { Def, Pr } from '../types'
 import { EntryIcon, Keys } from './bits'
+import { Kind } from './Crumbs'
 import { Book, Branch, Code, Columns, Command, External, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
 import { firstEntry } from './Shell'
 import { openInEditor, openOnGitHub } from './where'
@@ -266,16 +267,6 @@ export function Palette() {
         </div>
       </div>
     </div>
-  )
-}
-
-/** A symbol's kind as a letter in a colored tile, as an outline marks it. */
-export const Kind = ({ kind }: { kind: string }) => {
-  const k = /class|interface|struct|enum|trait|impl|object|record|module|namespace/.test(kind) ? 'c' : kind === 'heading' ? 'h' : kind === 'field' || /const|let|var|val/.test(kind) ? 'v' : kind === 'type' ? 't' : 'f'
-  return (
-    <span class={`sym-k ${k}`} title={kind} aria-hidden="true">
-      {{ c: 'C', h: '#', v: 'v', t: 'T', f: 'ƒ' }[k]}
-    </span>
   )
 }
 

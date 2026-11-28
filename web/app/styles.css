@@ -1159,3 +1159,20 @@ button.mpill:hover { transform: scale(1.08); }
 .vact svg { transition: transform 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
 .vact:hover svg { transform: translate(1.5px, -1.5px); }
 .vact:active { transform: scale(0.97); }
+/* Breadcrumbs: the path and the symbols around the line in view, each crumb a menu of what's beside it */
+.bc { display: flex; align-items: center; gap: 1px; min-width: 0; flex-wrap: wrap; font: 13px var(--font-mono); }
+.bc-i { display: inline-flex; gap: 6px; align-items: center; height: 26px; padding: 0 6px; border: 0; border-radius: var(--radius-s); background: none; color: var(--fg-3); font: inherit; white-space: nowrap; transition: background 0.12s, color 0.12s, transform 0.1s; }
+.bc-i:hover, .bc-i.on { background: var(--hover); color: var(--fg); }
+.bc-i:active { transform: scale(0.97); }
+.bc-i.file { color: var(--fg); font-weight: 500; }
+.bc-i.sym { color: var(--fg-2); animation: bc-in 0.18s ease; }
+.bc-sep { flex: none; color: var(--border-2); }
+@keyframes bc-in { from { opacity: 0; transform: translateX(-4px); } }
+/* Sticky scopes: the first lines of the scopes the view is inside, held at its top, each a way back up */
+.ss { position: sticky; top: 0; left: 0; z-index: 3; height: 0; }
+.ss-in { background: var(--bg); border-bottom: 1px solid var(--border); box-shadow: 0 8px 12px -10px rgba(0, 0, 0, 0.3); }
+.ss-l { display: grid; grid-template-columns: 56px 4px max-content; font: var(--code-size, 12.5px) var(--font-mono); line-height: calc(1.6 * var(--space, 1)); white-space: nowrap; overflow: hidden; cursor: pointer; animation: ss-in 0.16s ease; transition: background 0.12s; }
+.ss-l:hover { background: var(--hover); }
+.ss-l .ln { color: var(--fg-3); text-align: right; padding-right: 12px; font-variant-numeric: tabular-nums; }
+.ss-l .src { white-space: pre; padding: 0 24px 0 14px; }
+@keyframes ss-in { from { opacity: 0; transform: translateY(-3px); } }

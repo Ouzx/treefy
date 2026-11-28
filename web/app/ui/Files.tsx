@@ -1,15 +1,17 @@
 import { signal } from '@preact/signals'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { symbolLines } from '../../../src'
+import { outlineOf } from '../lib/box'
 import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
-import { fuzzy, plural, splitPath } from '../lib/util'
+import { fuzzy, plural } from '../lib/util'
 import { fileNow, go, loadReview, name, noteRefs, project, readFile, reviews, route, src, writeNote } from '../store'
 import { Badge, Empty, Loading } from './bits'
+import { Crumbs } from './Crumbs'
 import { FileTree } from './FileTree'
 import { dragLines } from './Hunk'
-import { Book, Code, External, FileIcon, PathIcon, Search } from './icons'
+import { Book, Code, External, FileIcon, Search } from './icons'
 import { here, openInEditor, openOnGitHub } from './where'
 
 interface Naming {
@@ -71,6 +73,8 @@ export function Files() {
     return hits.length > 400 ? hits.sort((a, b) => b.score - a.score).slice(0, 400).map((h) => h.x) : hits.map((h) => h.x)
   }, [q, all])
   const path = r.file ?? known[0] ?? all[0]
+  // A file opens on the side of the review it's in, else in the working tree
+  const open = (f: string) => go({ ...r, view: 'files', file: f, line: undefined, symbol: undefined, side: changed.has(f) ? (r.side ?? 'head') : undefined })
   return (
     <div class="split2">
       <aside class="side">
@@ -103,7 +107,7 @@ export function Files() {
             folded={!!repoFiles}
             shown={known}
             rowClass={(f) => (repoFiles && !named.has(f) ? 'unnamed' : '')}
-            onPick={(f) => go({ ...r, view: 'files', file: f, line: undefined, symbol: undefined, side: changed.has(f) ? (r.side ?? 'head') : undefined })}
+            onPick={open}
             side={(f) => (
               <>
                 {changed.has(f) && <span class="dot green" title="Changed in this review" />}
@@ -118,7 +122,7 @@ export function Files() {
         </div>
       </aside>
       {path ? (
-        <Viewer key={`${path}|${r.entry ?? ''}|${r.side ?? ''}`} path={path} names={named.get(path) ?? []} line={r.line} symbol={r.symbol} />
+        <Viewer key={`${path}|${r.entry ?? ''}|${r.side ?? ''}`} path={path} names={named.get(path) ?? []} line={r.line} symbol={r.symbol} files={all} onFile={open} />
       ) : (
         <Empty icon={<FileIcon />} title="No files to show">
           No tree doc names a file yet. Code references look like src/job.ts#retry.
@@ -128,7 +132,7 @@ export function Files() {
   )
 }
 
-function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; line?: number; symbol?: string }) {
+function Viewer({ path, names, line, symbol, files, onFile }: { path: string; names: Naming[]; line?: number; symbol?: string; files: readonly string[]; onFile: (path: string) => void }) {
   const r = route.value
   const review = r.entry ? reviews.value.get(r.entry) : undefined
   const change = review?.files.find((f) => f.path === path || f.from === path)
@@ -183,7 +187,21 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
   }, [aim, text])
   // Where `.` opens the editor: the line the pointer was on last, else the one aimed at
   useEffect(() => void (here.value = { path, line: aim?.[0] ?? 1, at }), [path, aim?.[0], at?.side])
-  const { dir, name: file } = splitPath(path)
+  // The file's outline, and the line at the top of the view: the symbols around it are the breadcrumbs, the ones begun above it stick
+  const outline = useMemo(() => (text ? outlineOf(path, text) : []), [path, text])
+  const [top, setTop] = useState(1)
+  const frame = useRef(0)
+  const onScroll = () => {
+    frame.current ||= requestAnimationFrame(() => {
+      frame.current = 0
+      const box = body$.current?.getBoundingClientRect()
+      const row = box && document.elementsFromPoint(box.left + 70, box.top + 2).find((e) => e.classList.contains('fl'))
+      setTop(Number((row as HTMLElement | undefined)?.dataset.line) || 1)
+    })
+  }
+  const around = useMemo(() => outline.filter((s) => s.line <= top && top <= s.end), [outline, top])
+  const stuck = around.filter((s) => s.line < top).slice(-4)
+  const toLine = (n: number) => body$.current?.querySelector(`.fl[data-line="${n}"]`)?.scrollIntoView({ block: 'start' })
   const tip = hover !== undefined ? cover.byLine.get(hover) : undefined
   // The groups of lines one set of nodes covers, numbered: a hover lights its group by a rule, not by drawing every line again
   const groups = useMemo(() => {
@@ -219,11 +237,7 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
   return (
     <section class="viewer">
       <div class="vhead">
-        <PathIcon path={path} />
-        <span class="fp">
-          <span class="dir">{dir}</span>
-          {file}
-        </span>
+        <Crumbs path={path} files={files} outline={outline} around={around} onFile={onFile} onSymbol={(s) => go({ ...r, view: 'files', file: path, symbol: s.path, line: undefined })} />
         {at && <Badge tone={at.side === 'head' ? 'green' : 'red'}>{at.side === 'head' ? 'after the change' : 'before the change'}</Badge>}
         {!at && <Badge>working tree</Badge>}
         <Badge tone="blue">named by {plural(names.length, 'node')}</Badge>
@@ -270,6 +284,7 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
         data-entry={at?.entry}
         data-side={at?.side}
         ref={body$}
+        onScroll={onScroll}
         onMouseLeave={() => setHover(undefined)}
         onMouseOver={(e) => {
           // A peek open under a line is its own code, not that line's
@@ -279,6 +294,20 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
         }}
       >
         {tip && <style>{`.vbody .fl[data-cov="${groups.get(tip)}"] { background: var(--accent-soft); }`}</style>}
+        {stuck.length > 0 && (
+          // The first lines of the scopes the view is inside, held at its top; one pressed scrolls back to it
+          <div class="ss" aria-label="The scopes these lines are in">
+            <div class="ss-in">
+              {stuck.map((s) => (
+                <div key={`${s.path}:${s.line}`} class="ss-l" role="button" tabIndex={0} title={`Back to ${s.path}`} onClick={() => toLine(s.line)} onKeyDown={(e) => e.key === 'Enter' && toLine(s.line)}>
+                  <span class="ln">{s.line}</span>
+                  <span class="cov" />
+                  <span class="src" dangerouslySetInnerHTML={{ __html: html[s.line - 1] ?? '' }} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {text === null ? (
           <Loading text="Reading the file…" />
         ) : text === undefined ? (
