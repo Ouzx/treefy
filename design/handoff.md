@@ -4,12 +4,12 @@ Nov 28, 2026
 
 ## Goal
 
-Pick up treefy where the web UI's seventh round ended: main, pushed on 2026-11-28, its last code commit `1ccd9ee`. Done means two things:
+Pick up treefy where the web UI's seventh round ended: main, pushed on 2026-11-28, its last code commit `1ccd9ee`. Since then treefy moved into the orkide-solutions workspace, its code unchanged. Done means two things:
 
-- the user has settled the open decisions in [the future plan](future.md);
+- the user has settled the open decisions in [the plan](plan.md) (the research behind each is in [future.md](future.md));
 - what they pick next is built, checked and pushed.
 
-Start the next session in `~/Projects/treefy` (private repo Ouzx/treefy). Its `AGENTS.md` maps the repo, its commands and its rules. The plan, the decisions and the status live in `design/` ([its index](README.md)); the rounds are in [web-ui.md](web-ui.md).
+treefy is now `~/Projects/orkide-solutions/treefy`, the submodule `treefy` of the private workspace Ouzx/orkide-solutions; its own repo is still Ouzx/treefy. Start the next session at the workspace's root, as its `CLAUDE.md` asks, and work inside `treefy/`; or start it in `treefy/` itself. treefy's `AGENTS.md` maps the repo, its commands and its rules. Where it is going is [the plan](plan.md); the decisions and the status live in `design/` ([its index](README.md)); the rounds are in [web-ui.md](web-ui.md).
 
 ## Context and decisions
 
@@ -101,7 +101,7 @@ All finished. The first five are archived; treefy-review-2 keeps its worktree un
 
 ## Remaining work
 
-1. **The future plan's decisions.** These are in [future.md](future.md): license and going public, GPUI or Tauri for the desktop app, one Rust core, the workspace layout and the move under Orkide, the domain, Windows signing, the preview's budget, telemetry, and when agents start.
+1. **The plan's decisions.** These are in [the plan](plan.md), the research behind each in [future.md](future.md): license and going public, GPUI or Tauri for the desktop app, one Rust core, the site as a second workspace project (the move itself is done), the domain, Windows signing, the preview's budget, telemetry, and when agents start.
 2. **The reviews' notes**, if the user wants them: sixteen from the second (a parent moved forward with `reset --hard origin/x` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error), and eleven from the first, among them:
    - `z` undoing in whatever repo is open;
    - a disconnected repo's watcher never stopping;
@@ -110,9 +110,10 @@ All finished. The first five are archived; treefy-review-2 keeps its worktree un
    - fsmonitor making the server rebuild forever;
    - binary files marked by path only.
 3. **Two limits the restack fix leaves.** A branch made with `git branch part1 feat~2` still draws on top of `feat`, since git's history can't tell it from a branch started off an older commit; only a PR's base can say which is the bottom. A parent that was reset, not amended or rebased, has the commits it dropped replayed by a restack: kept, but it may stop on a conflict.
-4. **Prefetch on hover** beyond Overview: the PR list, the box, `j` and `n`, the Wizard.
-5. **Parked until the user says:** the plugin update (still v2, `8e5c9f5`), the VS Code extension, a language server for exact definitions, and the demo page [`demos/web.html`](demos/web.html), which still shows the old UI.
-6. **Known limits**, fix if they bite:
+4. **The overlap check in an absorbed submodule** (found in the move, code not changed): git lists an absorbed submodule's own checkout as `<superproject>/.git/modules/<name>`, and the review counts that as another worktree changing the same files. The fix is to skip the worktree whose git folder is the repo's own. Until then treefy keeps its `.git` in its checkout.
+5. **Prefetch on hover** beyond Overview: the PR list, the box, `j` and `n`, the Wizard.
+6. **Parked until the user says:** the plugin update (still v2, `8e5c9f5`), the VS Code extension, a language server for exact definitions, and the demo page [`demos/web.html`](demos/web.html), which still shows the old UI.
+7. **Known limits**, fix if they bite:
    - two note saves within a few milliseconds can lose one;
    - a hand-broken `repos.json` stops `treefy web` without naming the file;
    - review marks are kept by project name;
@@ -120,7 +121,7 @@ All finished. The first five are archived; treefy-review-2 keeps its worktree un
 
 ## How to verify
 
-Run from `~/Projects/treefy`. Each part keeps its own tests, so the root run skips `web/`, `mod/` and `vscode/`.
+Run from `~/Projects/orkide-solutions/treefy`. Each part keeps its own tests, so the root run skips `web/`, `mod/` and `vscode/`.
 
 ```bash
 bun test                                  # core and CLI: 155
@@ -147,6 +148,10 @@ To look at the UI in the desktop app's browser pane, `preview_start` with the `t
 - **Taking a side branch onto main.** Cherry-pick in order, or merge when the branch rewrote a shared file, such as the stylesheet: one resolution, not one per commit. Resolve `docs/web.md` and `web/server.test.ts` by hand, since both sides add nodes and tests at the same places. Two branches once added the same route (`/api/commits`); the review's became `/api/picks`.
 - **One global stylesheet.** A new class can collide with an old one; search before naming a class.
 - **A stale page.** The server serves `web/dist`: rebuild after a UI change, and reload with a new query string (`?v=N`).
+- **treefy inside the workspace.** Since the move, the outermost repo around treefy is orkide-solutions. So `treefy web` (and the preview's `bun --hot web/server.ts --dev`) serves the whole workspace, treefy one of its submodules, as the work workspace is served; agents' notes and tours are kept in the workspace's `.git/treefy`. To see treefy alone, connect its folder with **Connect a folder**, which serves a submodule as a repo of its own. `treefy review` is unchanged: it reviews the repo you're in.
+- **treefy keeps its `.git` in its checkout**, not absorbed into the workspace's `.git/modules/` like Orkide's projects. Absorbed, git lists the checkout as `.git/modules/treefy`, and treefy's overlap check then flags every change as also changed in that "other" worktree. Leave it this way until that check is fixed (in remaining work).
+- **Two commits for one change.** Commit and push in `treefy/` (straight to main, as `AGENTS.md` says); the workspace's root records the new pointer with `git add treefy` only when the user asks. The root also holds the user's own uncommitted changes; never stage those.
+- **The move's loose ends.** `~/.agents/skills/sloth` now points at `~/Projects/orkide-solutions/treefy/skills/sloth`. Claude Code keeps memory by folder: treefy's memories were copied to the workspace root's and to `treefy/`'s. Pocket-box gets treefy with `git submodule update --init treefy` once the root's pointer is pushed.
 - **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos, so every `treefy web` here serves them. Their names, branches and PRs never go into this repo, a commit message or a design doc.
 - **Tidy trees.** A tree in a doc must stay as Tidy draws it, and every code reference must resolve. A change only CSS explains belongs under *the look*, which names `web/app/styles.css`; elsewhere it is flagged as a node changed with no code behind it.
 - **Don't touch:** the work repos' branches and PRs, the user's installed plugins, `skills/sloth`, the extension and the mod, until the user says.

@@ -6,7 +6,7 @@ Goal: "Make my PR reviews simple." Written down on 2026-11-24 from the first tal
 
 v2 is built and pushed: main `8e5c9f5`, on 2026-11-25, after eight review rounds whose last found only Notes. 143 core and CLI tests, 39 mod tests and 38 VS Code tests pass; `tsc` is clean and the plugin validates.
 
-- **Try it without installing:** start Claude Code with `claude --plugin-dir ~/Projects/treefy`, then run `/treefy-review`. In a terminal, only fullscreen gets clicks and the wheel. From a shell: `bun ~/Projects/treefy/cli/treefy.ts review <branch>`.
+- **Try it without installing:** start Claude Code with `claude --plugin-dir ~/Projects/orkide-solutions/treefy`, then run `/treefy-review`. In a terminal, only fullscreen gets clicks and the wheel. From a shell: `bun ~/Projects/orkide-solutions/treefy/cli/treefy.ts review <branch>`.
 - **Preview:** [treefy Review Pane](demos/review-pane.html) runs the pane's own code on real `treefy review` output.
 - **Not checked live:** the pane has run only in the test kit, not in a real terminal or the desktop app.
 - **Choices to review:** the root tree is `index.md`, else `docs/index.md`, after seven rounds of guessing it from the links broke. The command is `/treefy-review`, since Claude Code already ships `/review`. Tests, Markdown and submodule pointers need no node.

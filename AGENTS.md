@@ -1,6 +1,8 @@
 # treefy
 
-A guide for agents working in this repo. What treefy is and how people use it is in [README.md](README.md), and the tree format in [FORMAT.md](FORMAT.md). The plan, the decisions and the status are in [design/](design/README.md). To continue earlier work, start from the hand-off, [design/handoff.md](design/handoff.md).
+A guide for agents working in this repo. What treefy is and how people use it is in [README.md](README.md), and the tree format in [FORMAT.md](FORMAT.md). Where it is going is [the plan](design/plan.md); the decisions and the status are in [design/](design/README.md). To continue earlier work, start from the hand-off, [design/handoff.md](design/handoff.md).
+
+treefy lives in the private workspace `orkide-solutions`, as its submodule `treefy` (`~/Projects/orkide-solutions/treefy`). It isn't built on Orkide, so the workspace's stack and rules don't apply here; this file's do. Commit and push here first; the workspace's root records the new pointer only when the user asks.
 
 ## Map
 
