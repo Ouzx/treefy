@@ -45,7 +45,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
-      laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted by Shiki in the background, and the rest of the app's helpers
+      laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted by Shiki as it paints, a long file a screen first, and the rest of the app's helpers
       (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)
       and its package (web/package.json, web/bun.lock, web/tsconfig.json, web/bunfig.toml, web/.gitignore)
 ```

@@ -1,5 +1,6 @@
 import { effect } from '@preact/signals'
 import { render } from 'preact'
+import { warm } from './lib/highlight'
 import { api, snapshot } from './source'
 import { fromHash, isFilling, names, open, route, src, toHash } from './store'
 import type { Snapshot } from './types'
@@ -43,4 +44,6 @@ void (async () => {
   }
   render(<Shell />, document.getElementById('app')!)
   if (names.value[0]) await open(names.value[0])
+  // The grammars start once the page is idle, not when the first file opens
+  setTimeout(warm, 1200)
 })()

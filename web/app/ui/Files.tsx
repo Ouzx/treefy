@@ -101,9 +101,6 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
     src.value.file(name.value, path, at).then(setText, () => setText(undefined))
   }, [path, at?.entry, at?.side])
   const lines = useMemo(() => (text ?? '').replace(/\n$/, '').split('\n'), [text])
-  const toks = useTokens(path, (text ?? '').replace(/\n$/, ''))
-  // Hovering a line renders the file again: its lines' HTML is kept until its tokens change
-  const html = useMemo(() => toks.map((l) => paint(l)), [toks])
   const cover = useMemo(() => {
     const byLine = new Map<number, Naming[]>()
     const whole: Naming[] = []
@@ -132,6 +129,9 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
   }, [change, at?.side])
   // The lines to show: a symbol's, else one line
   const aim = useMemo((): [number, number] | undefined => (symbol && text ? symbolLines(text, symbol) : line ? [line, line] : undefined), [symbol, line, text])
+  const toks = useTokens(path, (text ?? '').replace(/\n$/, ''), aim?.[0])
+  // Hovering a line renders the file again: its lines' HTML is kept until its tokens change
+  const html = useMemo(() => toks.map((l) => paint(l)), [toks])
   useLayoutEffect(() => {
     if (!aim || !text) return
     body$.current?.querySelector(`[data-line="${aim[0]}"]`)?.scrollIntoView({ block: aim[1] > aim[0] ? 'start' : 'center' })

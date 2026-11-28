@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { createHighlighterCoreSync, type HighlighterCore, type ThemedToken } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import csharp from 'shiki/dist/langs/csharp.mjs'
@@ -74,30 +74,66 @@ export function tokens(path: string, code: string): Tok[][] {
   return out
 }
 
-// Blocks wait their turn, one a task, so a page of changes paints at once and colors in as each is read
+// Blocks wait their turn, one a task, so a long page paints at once and colors in as each is read
 const queue: (() => void)[] = []
 const pump = () => {
   queue.shift()?.()
   if (queue.length) setTimeout(pump, 0)
 }
 
-/** A block's tokens: at once when read before, else plain until its turn in the queue comes; then kept, whatever the cache forgets. */
-export function useTokens(path: string, code: string): Tok[][] {
+// What highlighting has cost this task: a block is read while it paints until that passes a few frames, so what a page shows
+// first is colored at once; the blocks past that, mostly out of sight, wait their turn in the queue
+const BUDGET = 50
+let spent = 0
+const charge = (from: number) => {
+  if (!spent) setTimeout(() => (spent = 0))
+  spent += performance.now() - from || 0.01
+}
+// A long block is read while it paints only as far as a screen or so past where the view opens; the rest follows in the queue
+const HEAD = 240
+
+/**
+ * A block's tokens: read while it paints when the task can afford it, a long one up to a screen past line `at`; the rest, or all
+ * of it once the task can't, plain until its turn in the queue. What it read is kept, whatever the cache forgets.
+ */
+export function useTokens(path: string, code: string, at = 0): Tok[][] {
   const key = keyOf(path, code)
-  const [got, setGot] = useState<{ key: string; toks: Tok[][] } | undefined>()
+  const held = useRef<{ key: string; toks: Tok[][]; whole: boolean } | undefined>(undefined)
+  const [, ready] = useState(0)
+  const lang = langOf(path)
+  if (held.current?.key !== key) held.current = undefined
+  if (lang && !held.current) {
+    const known = cache.get(key)
+    if (known) held.current = { key, toks: known, whole: true }
+    else if (spent < BUDGET) {
+      const from = performance.now()
+      const lines = code.split('\n')
+      const head = Math.max(HEAD, at + HEAD / 2)
+      const whole = lines.length <= head
+      held.current = { key, toks: whole ? tokens(path, code) : [...tokens(path, lines.slice(0, head).join('\n')), ...plain(lines.slice(head).join('\n'))], whole }
+      charge(from)
+    }
+  }
   useEffect(() => {
-    if (!langOf(path)) return
-    const have = cache.get(key)
-    if (have) return void setGot({ key, toks: have })
+    if (!lang || held.current?.whole) return
     let live = true
-    queue.push(() => live && setGot({ key, toks: tokens(path, code) }))
+    queue.push(() => {
+      if (!live) return
+      held.current = { key, toks: tokens(path, code), whole: true }
+      ready((n) => n + 1)
+    })
     if (queue.length === 1) setTimeout(pump, 0)
     return () => {
       live = false
     }
   }, [key])
-  if (!langOf(path)) return plain(code)
-  return got?.key === key ? got.toks : (cache.get(key) ?? plain(code))
+  return lang ? (held.current?.toks ?? plain(code)) : plain(code)
+}
+
+/** Reads a little of each common language once the page is idle, so the first file opened doesn't pay for its grammar's start. */
+export function warm() {
+  const sample = `import { a, type B } from './b'\nexport interface C<T> { d?: T[]; e: Record<string, number> }\n/** f */\nexport async function g(h: string, i = 1): Promise<void> {\n  const j = \`\${h}-\${i}\` // k\n  if (!/^x+$/i.test(j)) throw new Error('l')\n  for (const [m, n] of Object.entries({ o: 2 })) await p?.(m, n ?? 0)\n}\nconst q = (r: number) => <div class="s">{r > 2 ? 't' : null}</div>\nexport default class U extends V implements W { #x = 0; get y() { return this.#x } }\n`
+  for (const path of ['a.ts', 'a.tsx']) tokens(path, sample)
 }
 
 /** A line of tokens as HTML, the ranges given marked as changed words. */
