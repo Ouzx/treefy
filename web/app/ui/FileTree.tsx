@@ -112,6 +112,7 @@ export function FileTree({
             type="button"
             key={r.path}
             data-path={r.path}
+            data-at={JSON.stringify({ file: r.path })}
             class={`xr file ${r.path === current ? 'on' : ''} ${rowClass?.(r.path) ?? ''}`}
             style={{ '--d': r.depth }}
             role="treeitem"

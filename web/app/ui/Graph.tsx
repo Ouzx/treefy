@@ -119,6 +119,8 @@ export function GraphDraw({
   // In metro, a stack and what hangs from what are the lines themselves
   const drawn = edges.filter((e) => !(shape === 'metro' && (e.kind === 'stack' || e.kind === 'tree')))
   const dim = (id: string) => (near && !near.has(id) ? 'dim' : '')
+  // What a node is, for the review session to mention
+  const at$ = (id: string) => JSON.stringify(docs ? { doc: id } : { pr: id })
   return (
     <g class={`graph ${shape}`}>
       {p.ground.map((g, i) => {
@@ -176,7 +178,7 @@ export function GraphDraw({
         const tip = `${n.label}${n.sub ? `\n${n.sub}` : ''}`
         if (shape === 'lanes')
           return (
-            <g key={n.id} class={`${cls} card`} transform={`translate(${q.x} ${q.y - p.card.h / 2})`} onClick={() => onPick(n.id)} onDblClick={() => onOpen(n.id)}>
+            <g key={n.id} class={`${cls} card`} data-at={at$(n.id)} transform={`translate(${q.x} ${q.y - p.card.h / 2})`} onClick={() => onPick(n.id)} onDblClick={() => onOpen(n.id)}>
               <title>{tip}</title>
               <rect class="g-card" width={p.card.w} height={p.card.h} rx={10} />
               <g transform="translate(16 20)">
@@ -191,7 +193,7 @@ export function GraphDraw({
             </g>
           )
         return (
-          <g key={n.id} class={cls} transform={`translate(${q.x} ${q.y})`} onClick={() => onPick(n.id)} onDblClick={() => onOpen(n.id)}>
+          <g key={n.id} class={cls} data-at={at$(n.id)} transform={`translate(${q.x} ${q.y})`} onClick={() => onPick(n.id)} onDblClick={() => onOpen(n.id)}>
             <title>{tip}</title>
             <circle class="g-hit" r={14} />
             <Marker state={n.state} docs={docs} />

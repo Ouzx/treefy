@@ -156,6 +156,7 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
             </div>
             <FlowTree
               tree={m.tree}
+              doc={path}
               closed={closed}
               sel={hot}
               decor={(id) => ({ section: secOf.has(id) ? { changed: false } : undefined, hidden: closed.has(id) ? m.order.filter((x) => x.startsWith(`${id}.`)).length : 0 })}
@@ -177,7 +178,7 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
               .map((id) => {
                 const s = secOf.get(id)!
                 return (
-                  <div key={id} data-sec={id} class={`psec ${hot === id ? 'hot' : ''}`} onMouseEnter={() => setHot(id)}>
+                  <div key={id} data-sec={id} data-at={JSON.stringify({ doc: path, node: m.names.get(id) ?? id })} class={`psec ${hot === id ? 'hot' : ''}`} onMouseEnter={() => setHot(id)}>
                     <h2>
                       {s.heading}
                       <span class="chip">{id.split('.').length > 1 ? `node ${id.split('.').slice(1).map((n) => Number(n) + 1).join('.')}` : 'root'}</span>
@@ -187,7 +188,7 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
                 )
               })}
             {loose.map((s) => (
-              <div key={s.heading} class="psec">
+              <div key={s.heading} class="psec" data-at={JSON.stringify({ doc: path })}>
                 <h2>
                   {s.heading} <Badge tone="purple">no node</Badge>
                 </h2>

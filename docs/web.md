@@ -41,6 +41,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
+│   │   └── mentions → words picked anywhere offer to go in, quoted from where they are; a right-click on a node, a change, lines, a file, a doc or a PR adds it as a chip → web/app/ui/Mention.tsx
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the chime, going on after a check → web/app/ui/Settings.tsx
 │   ├── Docs and PRs → two atlases, the tree docs' lit along the paths to a change, and the PRs'; each in the shape picked beside its legend → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
 │   │     both drawn as one graph (web/app/ui/Graph.tsx#GraphDraw, web/app/ui/Graph.tsx#docsGraph, web/app/ui/Graph.tsx#prsGraph)
@@ -51,7 +52,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     folders first, a chain of lone folders as one, each folding; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn in blocks skipped out of sight (web/app/store.ts#readFile)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
-└── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/ui/Tree.tsx
+└── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/lib/tree.ts#Group, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
       laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted by Shiki as it paints, a long file a screen first, and the rest of the app's helpers
       (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)

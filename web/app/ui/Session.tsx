@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { render as md } from '../lib/md'
 import { model } from '../lib/tree'
 import { ago, copy, plural } from '../lib/util'
-import { active, dropNote, go, loadNotes, newSessionId, noteAt, notes, openSession, project, putNote, reviews, route, sessionId, sessionList, sessionOpen, src, toast } from '../store'
+import { active, dropNote, go, loadNotes, newSessionId, noteId, noteRefs, notes, openSession, project, putNote, reviews, route, sessionId, sessionList, sessionOpen, src, toast } from '../store'
 import type { Anchor, Note } from '../types'
-import { Check, CopyIcon, Message, Minus, Plus, Trash, X } from './icons'
+import { Check, CopyIcon, Message, Minus, Plus, Sparkles, Trash, X } from './icons'
 
 /** Where a note points, in words. */
 export function anchorWords(a?: Anchor) {
-  if (!a || (!a.doc && !a.file && !a.pr)) return 'The whole change'
+  if (!a || (!a.doc && !a.file && !a.pr)) return a?.quote ? `“${a.quote.replace(/\s+/g, ' ').slice(0, 40)}${a.quote.length > 40 ? '…' : ''}”` : 'The whole change'
   const parts: string[] = []
   if (a.pr) parts.push(a.pr.startsWith('pr:') ? `PR #${a.pr.slice(3)}` : `branch ${a.pr.slice(7)}`)
   if (a.doc) parts.push(a.node ? `${a.doc} › ${a.node}` : a.doc)
@@ -34,14 +34,17 @@ export function goTo(a: Anchor, entry = active.value) {
   go({ view: 'review', mode: 'split', entry, doc: a.doc })
 }
 
-const newId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+/** Where a note points: its place, then the others, those with somewhere to go. */
+const placesOf = (n: Note) => [n.at, ...(n.refs ?? [])].filter((a) => a.doc || a.file || a.pr || a.quote)
 
-/** The open notes as one prompt an agent acts on: the session, each note in order with its id, change and place, and how to resolve it. */
+/** The open notes as one prompt an agent acts on: the session, each note in order with its id, change, places and the words picked there. */
 function asPrompt(id: string, open: Note[]) {
   const one = (n: Note, i: number) => {
-    const where = [n.entry && `on ${n.entry}`, (n.at.doc || n.at.file || n.at.pr) && `at ${anchorWords(n.at)}`].filter(Boolean).join(', ')
+    const places = placesOf(n).filter((a) => a.doc || a.file || a.pr)
+    const where = [n.entry && `on ${n.entry}`, places.length > 0 && `at ${places.map((a) => anchorWords(a)).join('; ')}`].filter(Boolean).join(', ')
+    const quotes = placesOf(n).flatMap((a) => (a.quote ? a.quote.split('\n').map((l) => `   > ${l}`.trimEnd()) : []))
     const words = n.text ? n.text.split('\n').map((l) => `   ${l}`.trimEnd()) : []
-    return [`${i + 1}. [${n.id}]${where ? ` ${where}` : ''}`, ...words].join('\n')
+    return [`${i + 1}. [${n.id}]${where ? ` ${where}` : ''}`, ...quotes, ...words].join('\n')
   }
   return `My review notes from treefy web, session ${id}: ${plural(open.length, 'open note')}. Act on each, in order; when one is done, resolve it with what you did: treefy notes --resolve <id> --reply "<what you did>"\n\n${open.map(one).join('\n\n')}\n`
 }
@@ -56,9 +59,8 @@ export function SessionDock() {
   if (!project.value) return null
   if (!sessionOpen.value)
     return (
-      <button type="button" class="dockpill" onClick={() => (sessionOpen.value = true)} title="Review session (N)" aria-label={`Review session: ${waiting} open`}>
-        <Message size={15} />
-        Review session
+      <button type="button" class="dockfab" onClick={() => (sessionOpen.value = true)} title={`Review session${waiting ? `: ${waiting} open` : ''} (N)`} aria-label={`Review session: ${waiting} open`}>
+        <Sparkles size={22} />
         {waiting > 0 && <span class="count">{waiting}</span>}
       </button>
     )
@@ -68,7 +70,7 @@ export function SessionDock() {
 function Dock() {
   const list = notes.value
   const id = sessionId.value
-  const at = noteAt.value
+  const refs = noteRefs.value
   const s = sessionList.value.find((x) => x.id === id)
   const open = list.filter((n) => !n.resolved)
   const [text, setText] = useState('')
@@ -77,7 +79,7 @@ function Dock() {
   const [menu, setMenu] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => box.current?.focus(), [at])
+  useEffect(() => box.current?.focus(), [refs.length])
   useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [list.length, id])
   // An agent answers while the session is open: read it again now and then
   useEffect(() => {
@@ -85,15 +87,15 @@ function Dock() {
     return () => clearInterval(t)
   }, [])
   const add = async () => {
-    if ((!text.trim() && !at) || busy) return
+    if ((!text.trim() && !refs.length) || busy) return
     setBusy(true)
     try {
       const entry = route.value.entry
       // Written before the sessions were read: the note starts one
       const session = id ?? (sessionId.value = newSessionId())
-      await putNote({ id: newId(), session, ...(entry && { entry }), at: at ?? {}, text: text.trim(), created: new Date().toISOString() })
+      await putNote({ id: noteId(), session, ...(entry && { entry }), at: refs[0] ?? {}, ...(refs.length > 1 && { refs: refs.slice(1) }), text: text.trim(), created: new Date().toISOString() })
       setText('')
-      noteAt.value = undefined
+      noteRefs.value = []
     } catch (err) {
       toast(`The note wasn't saved: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
@@ -154,19 +156,24 @@ function Dock() {
         </div>
       )}
       <div class="dockc">
-        {at && (
+        {refs.length > 0 && (
           <div class="dockat">
-            <span class="anchor mono">{anchorWords(at)}</span>
-            <button type="button" class="iconbtn sm" onClick={() => (noteAt.value = undefined)} aria-label="Point at nothing" title="Point at nothing">
-              <X size={13} />
-            </button>
+            {refs.map((a, i) => (
+              <span class="dchip" key={i} title={a.quote ?? anchorWords(a)}>
+                <span class="mono">{anchorWords(a)}</span>
+                {a.quote && (a.doc || a.file || a.pr) && <span class="dq">“…”</span>}
+                <button type="button" onClick={() => (noteRefs.value = refs.filter((_, j) => j !== i))} aria-label="Take it out" title="Take it out">
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
           </div>
         )}
         <textarea
           ref={box}
           class="input"
           rows={2}
-          placeholder={at ? 'Your note on it, or Enter to keep it as a reference' : 'A note or a question for your agent'}
+          placeholder={refs.length ? 'Your note on these, or Enter to keep them as references' : 'A note or a question for your agent'}
           value={text}
           onInput={(e) => setText(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -187,7 +194,7 @@ function Dock() {
               </>
             )}
           </span>
-          <button type="button" class="btn small" disabled={!open.length} onClick={() => void copyAll()} title="Copy the open notes as one prompt for your agent">
+          <button type="button" class="btn small vivid" disabled={!open.length} onClick={() => void copyAll()} title="Copy the open notes as one prompt for your agent">
             <CopyIcon size={13} /> Copy review notes
           </button>
         </div>
@@ -198,14 +205,18 @@ function Dock() {
 
 function Item({ n }: { n: Note }) {
   const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e))
-  const placed = !!(n.at.doc || n.at.file || n.at.pr)
+  const places = placesOf(n)
   return (
     <div class={`dnote ${n.resolved ? 'resolved' : ''}`}>
       <div class="dnh">
-        {placed ? (
-          <button type="button" class="anchor mono linkish" title="Show it" onClick={() => goTo(n.at, n.entry)}>
-            {anchorWords(n.at)}
-          </button>
+        {places.length ? (
+          <span class="dplaces">
+            {places.map((a, i) => (
+              <button type="button" key={i} class="anchor mono linkish" title="Show it" onClick={() => goTo(a, n.entry)}>
+                {anchorWords(a)}
+              </button>
+            ))}
+          </span>
         ) : (
           <span class="faint">To your agent</span>
         )}
@@ -220,6 +231,7 @@ function Item({ n }: { n: Note }) {
           <Trash size={14} />
         </button>
       </div>
+      {places.map((a, i) => a.quote && <pre key={i} class="dquote">{a.quote}</pre>)}
       {n.text && <div class="prose small" dangerouslySetInnerHTML={{ __html: md(n.text) }} />}
       {n.reply && (
         <div class="reply">

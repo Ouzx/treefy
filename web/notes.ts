@@ -137,8 +137,10 @@ const codeAt = (at: Anchor) => `${at.file}${at.lines ? `:${at.lines[0]}${at.line
 
 /** A note as an agent reads it: its id, its change and place, its words indented under it. */
 const one = (n: Note) => {
-  const at = [...(n.at.doc ? [docAt(n.at)] : []), ...(n.at.file ? [codeAt(n.at)] : []), ...(n.at.pr ? [n.at.pr] : [])].join(', ')
-  return [`- ${n.id}${n.entry ? ` on ${n.entry}` : ''}${at ? `, at ${at}` : ''}`, ...n.text.split('\n').map((l) => (l.trim() ? `  ${l}` : ''))].join('\n').trimEnd()
+  const places = [n.at, ...(n.refs ?? [])]
+  const at = places.flatMap((a) => [...(a.doc ? [docAt(a)] : []), ...(a.file ? [codeAt(a)] : []), ...(a.pr ? [a.pr] : [])]).join(', ')
+  const quotes = places.flatMap((a) => (a.quote ? a.quote.split('\n').map((l) => `  > ${l}`.trimEnd()) : []))
+  return [`- ${n.id}${n.entry ? ` on ${n.entry}` : ''}${at ? `, at ${at}` : ''}`, ...quotes, ...n.text.split('\n').map((l) => (l.trim() ? `  ${l}` : ''))].join('\n').trimEnd()
 }
 
 /** Sessions' open notes as Markdown an agent reads: each session, whether it's the one open in the app, its counts and file; its notes; then how to resolve one. */

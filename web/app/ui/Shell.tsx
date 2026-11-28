@@ -8,6 +8,7 @@ import { Atlas } from './Atlas'
 import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
 import { Files } from './Files'
 import { Alert, Book, Branch, Code, Columns, Command, FileIcon, Gear, Keyboard, Logo, Message, Monitor, Moon, Orbit, Pulse, Search, Sun, Tree, UpDown, Wand } from './icons'
+import { Mention } from './Mention'
 import { SessionDock } from './Session'
 import { Overview } from './Overview'
 import { ReviewView, typing } from './Review'
@@ -160,6 +161,7 @@ export function Shell() {
       {helpOpen.value && <Help />}
       {settingsOpen.value && <SettingsDialog />}
       <SessionDock />
+      <Mention />
       <div class="toasts" aria-live="polite">
         {toasts.value.map((t) => (
           <div key={t.id} class="toast">

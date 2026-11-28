@@ -382,6 +382,19 @@ describe('treefy notes and treefy tour', () => {
     expect(run(['notes', 'main'], ws)).toEqual([1, 'treefy: too many words: main\n'])
   })
 
+  test('a note on several places lists each, and the words picked there quoted under it', () => {
+    const { wt, store } = workspace()
+    saveNote(store, note('n-many', 's1', 1, { at: { file: 'lib/src/job.ts', lines: [1, 2], quote: 'export function send(batch: string[]) {\n  return batch.length' }, refs: [{ doc: 'lib/docs/job.md', node: 'send it' }, { pr: 'pr:7' }], text: 'Is this the same rule?' }))
+    activate(store, 's1')
+    expect(run(['notes'], wt)[1]).toContain(t(
+      '- n-many on branch:wt/send, at lib/src/job.ts:1-2, lib/docs/job.md › send it, pr:7',
+      '  > export function send(batch: string[]) {',
+      '  >   return batch.length',
+      '  Is this the same rule?',
+      '',
+    ))
+  })
+
   test('treefy notes --resolve marks a note resolved now, with the reply; it no longer shows as open', () => {
     const { wt, store } = workspace()
     saveNote(store, note('n-1', 's1', 1))

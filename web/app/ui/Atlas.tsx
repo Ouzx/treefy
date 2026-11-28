@@ -199,6 +199,7 @@ function Sky({ cat, review, focus, hover, onHover, onOpen, mini }: { cat: Catalo
         return (
           <g
             key={s.path}
+            data-at={JSON.stringify({ doc: s.path })}
             class={`a-doc ${s.root ? 'root' : ''} ${changed ? 'changed' : ''} ${s.loose ? 'orphan' : ''} ${near && !near.has(s.path) ? 'dim' : ''} ${focus === s.path ? 'focus' : ''}`}
             onMouseEnter={(e) => onHover?.(s.path, e as unknown as MouseEvent)}
             onMouseMove={(e) => onHover?.(s.path, e as unknown as MouseEvent)}
@@ -502,6 +503,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
               <button
                 type="button"
                 key={x.path}
+                data-at={JSON.stringify({ doc: x.path })}
                 class={`flowitem ${focus === x.path ? 'focus' : ''}`}
                 onMouseEnter={() => setFocus(x.path)}
                 onClick={() => (center(x.path), patch({ doc: x.path, node: undefined }))}

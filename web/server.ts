@@ -22,11 +22,20 @@ function flaw(x: unknown): string | undefined {
   const string = (v: unknown, max = Infinity): v is string => typeof v === 'string' && v.length <= max
   const date = (v: unknown) => string(v) && ISO.test(v) && !Number.isNaN(Date.parse(v))
   if (!object(x)) return 'a note is a JSON object'
-  const at = x.at
-  const unknown = [
-    ...Object.keys(x).filter((k) => !['id', 'session', 'entry', 'at', 'text', 'created', 'resolved', 'reply'].includes(k)),
-    ...(object(at) ? Object.keys(at).filter((k) => !['doc', 'node', 'file', 'lines', 'symbol', 'pr'].includes(k)).map((k) => `at.${k}`) : []),
-  ]
+  // A place: a node, lines of a file, a PR, and the words picked there
+  const place = (at: unknown, name: string): string | undefined => {
+    if (!object(at)) return `${name} is an object`
+    const extra = Object.keys(at).filter((k) => !['doc', 'node', 'file', 'lines', 'symbol', 'pr', 'quote'].includes(k))
+    if (extra.length) return `a note has no ${extra.map((k) => `${name}.${k}`).join(', ')}`
+    for (const k of ['doc', 'node', 'file', 'symbol']) if (at[k] !== undefined && !string(at[k])) return `${name}.${k} is a string`
+    for (const k of ['doc', 'file']) if (at[k] !== undefined && !safe(at[k] as string)) return `${name}.${k} is not a path in the repo`
+    if (at.pr !== undefined && !(string(at.pr) && PR.test(at.pr))) return `${name}.pr is a PR, pr:<number>, or a branch, branch:<name>`
+    if (at.quote !== undefined && !string(at.quote, 20_000)) return `${name}.quote is at most 20000 characters`
+    const l = at.lines
+    if (l !== undefined && !(Array.isArray(l) && l.length === 2 && l.every(Number.isInteger) && l[0] >= 1 && l[1] >= l[0])) return `${name}.lines is [first, last], from line 1`
+    return undefined
+  }
+  const unknown = Object.keys(x).filter((k) => !['id', 'session', 'entry', 'at', 'refs', 'text', 'created', 'resolved', 'reply'].includes(k))
   if (unknown.length) return `a note has no ${unknown.join(', ')}`
   if (!string(x.id) || !/^[A-Za-z0-9_-]{1,64}$/.test(x.id)) return 'id is 1 to 64 letters, digits, _ or -'
   if (!string(x.session) || !ID.test(x.session)) return 'session is 1 to 64 letters, digits, _ or -'
@@ -35,12 +44,11 @@ function flaw(x: unknown): string | undefined {
   if (!date(x.created)) return 'created is an ISO 8601 date and time'
   if (x.resolved !== undefined && !date(x.resolved)) return 'resolved is an ISO 8601 date and time'
   if (x.reply !== undefined && !string(x.reply, 20_000)) return 'reply is at most 20000 characters'
-  if (!object(at)) return 'at is an object'
-  for (const k of ['doc', 'node', 'file', 'symbol']) if (at[k] !== undefined && !string(at[k])) return `at.${k} is a string`
-  for (const k of ['doc', 'file']) if (at[k] !== undefined && !safe(at[k] as string)) return `at.${k} is not a path in the repo`
-  if (at.pr !== undefined && !(string(at.pr) && PR.test(at.pr))) return 'at.pr is a PR, pr:<number>, or a branch, branch:<name>'
-  const l = at.lines
-  if (l !== undefined && !(Array.isArray(l) && l.length === 2 && l.every(Number.isInteger) && l[0] >= 1 && l[1] >= l[0])) return 'at.lines is [first, last], from line 1'
+  if (x.refs !== undefined && !(Array.isArray(x.refs) && x.refs.length <= 20)) return 'refs is a list of at most 20 places'
+  for (const [at, name] of [[x.at, 'at'], ...((x.refs as unknown[] | undefined) ?? []).map((r, i) => [r, `refs.${i}`])] as [unknown, string][]) {
+    const why = place(at, name)
+    if (why) return why
+  }
   return undefined
 }
 

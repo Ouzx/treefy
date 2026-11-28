@@ -10,12 +10,12 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   └── a write → whole or not at all: a temp file, renamed over the old one → web/notes.ts#putText
 ├── 2. review sessions: the person to their agent
 │   ├── 1. written in order in a window floating on every page → POST /api/notes → web/server.ts#serve, web/app/ui/Session.tsx#SessionDock
-│   │     on a node, a change, lines of a file, a flag, or on nothing: a question written straight in
+│   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
 │   │   └── not a note → 400, nothing saved → web/server.ts#flaw
-│   │         a key it doesn't know, a session or path out of bounds, no date, a text too long; not sent as JSON → 415
+│   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places; not sent as JSON → 415
 │   ├── 2. saved by id in its session: a new one added, a known one replaced whole → web/notes.ts#saveNote
 │   ├── 3. the session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → web/notes.ts#activate
-│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, with its file → web/notes.ts#listing
+│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with its places and the words quoted, and the session's file → web/notes.ts#listing, web/notes.ts#one
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (web/notes.ts#sessionList)
 │   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → web/notes.ts#resolveNote
 │   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one

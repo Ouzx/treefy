@@ -669,6 +669,7 @@ function FlowPane({
     <>
       <FlowTree
         tree={v.m.tree}
+        doc={v.doc.path}
         closed={closed}
         sel={sel}
         linked={linked}
@@ -860,7 +861,7 @@ export function NodeCard({ v, id, has, bare }: { v: DocView; id: string; has: bo
   }, [n])
   if (!n) return null
   return (
-    <div class="nodecard">
+    <div class="nodecard" data-at={JSON.stringify({ doc: v.doc.path, node: v.m.names.get(id) ?? id })}>
       {!bare && crumbs.length > 0 && <div class="crumbs">{crumbs.join(' › ')} ›</div>}
       {!bare && (
         <div class="nt">
@@ -1017,7 +1018,7 @@ export function ChangeCard({
   const at = { file: f.path, lines: span(h) }
   const n = notesOn(notes.value, at).length
   return (
-    <div class={`chg ${done ? 'done' : 'todo'} ${sel ? 'sel' : ''} ${open ? 'open' : ''}`} data-hunk={it.key}>
+    <div class={`chg ${done ? 'done' : 'todo'} ${sel ? 'sel' : ''} ${open ? 'open' : ''}`} data-hunk={it.key} data-at={JSON.stringify(at)}>
       <div
         class="ch"
         onClick={() => {
@@ -1085,7 +1086,7 @@ function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' 
         const at = focus && (focus.side === '+' ? newN : oldN)
         const hit = typeof at === 'number' && at >= focus!.first && at <= focus!.last
         return (
-          <div key={i} class={`cl ${mark === '+' ? 'add' : mark === '-' ? 'del' : ''} ${hit ? 'hl' : ''}`}>
+          <div key={i} class={`cl ${mark === '+' ? 'add' : mark === '-' ? 'del' : ''} ${hit ? 'hl' : ''}`} data-line={newN === '' ? undefined : newN}>
             <span class="ln">{oldN}</span>
             <span class="ln">{newN}</span>
             <span class="mk">{mark === ' ' ? '' : mark === '-' ? '−' : '+'}</span>

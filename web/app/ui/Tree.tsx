@@ -29,6 +29,8 @@ type Place = { path: string; line?: number; symbol?: string }
 
 export interface TreeProps {
   tree: Tree
+  /** The doc it draws: its nodes can then be mentioned in the review session. */
+  doc?: string
   closed?: ReadonlySet<string>
   keep?: (id: string) => boolean
   sel?: string
@@ -54,7 +56,7 @@ export function FlowTree(props: TreeProps) {
   const classic = settings.value.tree === 'classic'
   const list = groups(props.tree, props.closed, props.keep)
   return (
-    <div class={`ftree ${classic ? 'classic' : 'modern'} ${props.dense ? 'dense' : ''}`} role="tree">
+    <div class={`ftree ${classic ? 'classic' : 'modern'} ${props.dense ? 'dense' : ''}`} role="tree" data-at={props.doc && JSON.stringify({ doc: props.doc })}>
       {list.map((g) => (
         <Block key={g.id} g={g} classic={classic} p={props} />
       ))}
@@ -74,7 +76,7 @@ function Block({ g, classic, p }: { g: Group; classic: boolean; p: TreeProps }) 
   const words = (spans: Span[]) => <Spans spans={spans} onRef={p.onRef} onWiki={p.onWiki} />
   const extra = p.under?.(g.id)
   return (
-    <div class={cls} data-node={g.id} style={{ '--d': g.depth }} role="treeitem" aria-selected={p.sel === g.id} onClick={pressable ? () => p.onPress!(g.id) : undefined}>
+    <div class={cls} data-node={g.id} data-name={g.name} style={{ '--d': g.depth }} role="treeitem" aria-selected={p.sel === g.id} onClick={pressable ? () => p.onPress!(g.id) : undefined}>
       {classic && g.gap && (
         <div class={`gl ${tone(g.gap.diff)}`}>
           <span class="gm">{sign(g.gap.diff)}</span>

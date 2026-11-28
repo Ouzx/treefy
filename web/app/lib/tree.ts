@@ -72,6 +72,8 @@ function layout(roots: Item[], open: (it: Item) => boolean, keep: (it: Item) => 
  */
 export interface Group {
   id: string
+  /** Its name, as notes and mentions name it. */
+  name: string
   depth: number
   /** For each column left of the node's own connector: whether a line of a node above passes there. */
   guides: boolean[]
@@ -111,6 +113,7 @@ export function groups(tree: Tree, closed: ReadonlySet<string> = new Set(), keep
     } else {
       out.push({
         id: l.it.id,
+        name: named(l.it.node),
         depth: l.it.depth,
         ...railsOf(l.rails),
         gap: gap && { diff: gap.diff, rails: gap.rails },

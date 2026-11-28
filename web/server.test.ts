@@ -203,6 +203,11 @@ describe('notes and tours', () => {
       { ...NOTE, resolved: 'now' },
       { ...NOTE, reply: 7 },
       { ...NOTE, reply: 'x'.repeat(20_001) },
+      { ...NOTE, at: { file: 'src/job.ts', quote: 'x'.repeat(20_001) } },
+      { ...NOTE, refs: {} },
+      { ...NOTE, refs: [{ file: '../x' }] },
+      { ...NOTE, refs: [{ color: 'red' }] },
+      { ...NOTE, refs: Array.from({ length: 21 }, () => ({ file: 'src/job.ts' })) },
     ]
     for (const body of bad) expect([body, await status(body)]).toEqual([body, 400])
     expect(await json('/api/notes?session=s1')).toEqual([])
@@ -210,6 +215,8 @@ describe('notes and tours', () => {
     // The shortest note: no anchor, no words; a note on a PR, or on a branch with none
     expect((await post({ ...NOTE, at: {}, text: '' })).status).toBe(200)
     expect((await post({ ...NOTE, id: 'n-pr', at: { pr: 'pr:12' } })).status).toBe(200)
+    // More places than one, each with the words picked there
+    expect((await post({ ...NOTE, id: 'n-refs', at: { file: 'src/job.ts', lines: [1, 2], quote: 'export function send' }, refs: [{ doc: 'docs/job.md', node: 'send it' }, { pr: 'pr:7', quote: 'the PR' }] })).status).toBe(200)
     expect((await post({ ...NOTE, id: 'n-br', at: { pr: 'branch:wt/send' } })).status).toBe(200)
   })
 

@@ -51,6 +51,8 @@ export interface Anchor {
   symbol?: string
   /** A PR, pr:<number>, or a branch with none, branch:<name>. */
   pr?: string
+  /** The words picked there, when the place came from a selection. */
+  quote?: string
 }
 
 /**
@@ -65,6 +67,8 @@ export interface Note {
   /** The change it was written on, if any. */
   entry?: string
   at: Anchor
+  /** More places it points at, after `at`. */
+  refs?: Anchor[]
   /** Markdown. */
   text: string
   /** ISO 8601. */

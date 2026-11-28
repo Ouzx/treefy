@@ -95,7 +95,7 @@ export function PrSide({
         </div>
       )}
       {pr && (
-        <div class="pcard">
+        <div class="pcard" data-at={JSON.stringify({ pr: pr.id })}>
           <div class="pct">
             <span class={`pdot ${pr.state}`} />
             <b>{pr.number ? `#${pr.number} ` : ''}{pr.title}</b>
@@ -196,7 +196,7 @@ export function PrSide({
       )}
       <div class="scroll plist">
         {list.map((p) => (
-          <button type="button" key={p.id} class={`pitem ${p.id === sel ? 'on' : ''}`} onClick={() => pick(p.id)}>
+          <button type="button" key={p.id} data-at={JSON.stringify({ pr: p.id })} class={`pitem ${p.id === sel ? 'on' : ''}`} onClick={() => pick(p.id)}>
             <span class={`pdot ${p.state}`} />
             <span style={{ minWidth: 0 }}>
               <span class="nm">

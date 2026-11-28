@@ -6,7 +6,7 @@ import { stateOf, units, type Units } from '../lib/marks'
 import { render as md } from '../lib/md'
 import { ancestors } from '../lib/tree'
 import { copy, store as kept } from '../lib/util'
-import { errors, fill, go, loadReview, loadTour, marks, name, patch, project, reviews, route, toast, tours, writeNote } from '../store'
+import { askAgent, errors, fill, go, loadReview, loadTour, marks, name, patch, project, reviews, route, toast, tours, writeNote } from '../store'
 import type { Anchor, Entry, Tour } from '../types'
 import { Empty, EntryIcon, Loading, Ring } from './bits'
 import { Alert, Arrow, ArrowLeft, Check, CopyIcon, Message, Wand } from './icons'
@@ -152,7 +152,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
   const names = useMemo(() => new Map(views.map((v) => [v.doc.path, v.m.names])), [views])
   // Where a step is, as a chapter: its flow's title, or its file
   const chapter = (a: Anchor) => (a.doc ? (titles.get(a.doc) ?? a.doc) : a.file ? (a.file.split('/').pop() ?? a.file) : 'The whole change')
-  const ask = () => void copy(ASK).then((ok) => toast(ok ? 'Copied: paste it into Claude' : 'Copy failed: your browser blocked the clipboard'))
+  const ask = () => void askAgent(ASK).catch((e: unknown) => toast(`The ask wasn't saved: ${e instanceof Error ? e.message : String(e)}`))
   return (
     <div class="wizard">
       <aside class="wside">
@@ -169,7 +169,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
             <div class="wnone">
               No agent wrote a tour for this change yet, so this one walks every node with something to review, in flow order.
               <button type="button" class="btn small" onClick={ask}>
-                <CopyIcon size={13} /> Ask for a tour
+                <Message size={13} /> Ask for a tour
               </button>
             </div>
           )}
@@ -199,7 +199,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
       </aside>
       <main class="wmain">
         {step ? (
-          <div class="wcard" key={i}>
+          <div class="wcard" key={i} data-at={JSON.stringify(step.at)}>
             <div class="wmeta">
               Step {i + 1} of {steps.length} · {chapter(step.at)}
               {doneAt(i) && (
@@ -291,7 +291,7 @@ function Context({ v, id, u, onOpen }: { v: DocView; id: string; u: Units; onOpe
         <span>{v.doc.title}</span>
         <span class="mono faint">{v.doc.path}</span>
       </div>
-      <FlowTree tree={v.m.tree} keep={(x) => keep.has(x)} sel={id} decor={decor} onPress={onOpen} dense />
+      <FlowTree tree={v.m.tree} doc={v.doc.path} keep={(x) => keep.has(x)} sel={id} decor={decor} onPress={onOpen} dense />
     </div>
   )
 }

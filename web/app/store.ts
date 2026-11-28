@@ -219,7 +219,10 @@ export const sessionId = signal<string | undefined>(undefined)
 export const sessionList = signal<Session[]>([])
 export const sessionOpen = signal(kept.get('treefy:session-open', false))
 effect(() => kept.set('treefy:session-open', sessionOpen.value))
-export const noteAt = signal<Anchor | undefined>(undefined)
+/** The places the next note points at, as chips in its composer: what c, a note button, a menu or a selection added. */
+export const noteRefs = signal<Anchor[]>([])
+const placeKey = (a: Anchor) => JSON.stringify([a.doc, a.node, a.file, a.lines, a.symbol, a.pr, a.quote])
+export const noteId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
 export const newSessionId = () => `s${Date.now().toString(36)}`
 
 let notesOf = ''
@@ -243,9 +246,17 @@ export async function loadNotes(force = false) {
 }
 effect(() => void (name.value, loadNotes()))
 
-/** Opens the session's window, the next note pointing at `at` (nothing: a note on no place, written straight in). */
+/** Opens the session's window; a place given joins the next note's chips, once. */
 export function writeNote(at?: Anchor) {
-  noteAt.value = at
+  if (at && (at.doc || at.file || at.pr || at.quote) && !noteRefs.value.some((x) => placeKey(x) === placeKey(at))) noteRefs.value = [...noteRefs.value, at]
+  sessionOpen.value = true
+}
+
+/** Asks your agent something in the session shown, as a note of its own, and shows it: the app's AI buttons go through here. */
+export async function askAgent(text: string, at: Anchor = {}) {
+  const session = sessionId.value ?? (sessionId.value = newSessionId())
+  const entry = route.value.entry
+  await putNote({ id: noteId(), session, ...(entry && { entry }), at, text, created: new Date().toISOString() })
   sessionOpen.value = true
 }
 
