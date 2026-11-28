@@ -57,10 +57,10 @@ export function Crumbs({ path, files, outline, around, onFile, onSymbol }: { pat
                 .map((x) => (
                   <button type="button" key={`${x.path}:${x.line}`} class={`mi ${x.path === s.path ? 'on' : ''}`} onClick={() => (close(), onSymbol(x))}>
                     <Kind kind={x.kind} />
-                    <span class="mono" style={{ fontSize: '12.5px' }}>
+                    <span class="mono" style={{ fontSize: 'var(--text-md)' }}>
                       {x.name}
                     </span>
-                    <span class="faint num" style={{ fontSize: '12px' }}>
+                    <span class="faint num" style={{ fontSize: 'var(--text-sm)' }}>
                       {x.line}
                     </span>
                   </button>

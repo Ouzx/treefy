@@ -21,7 +21,7 @@ import { tally, type Noise } from '../lib/noise'
 import { ago, copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marked, marks, name, notes, notesOn, patch, project, readFile, revNow, reviews, route, setAnswer, settings, shown, src, step, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
-import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits'
+import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans, useFold } from './bits'
 import { resolveDoc } from './Docs'
 import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, PathIcon, X } from './icons'
 import { Outline, outline, type OutlineRow } from './outline'
@@ -799,7 +799,7 @@ function Section({ heading, lines, change, onClose }: { heading: string; lines: 
       </div>
       <div class="sb">
         {as === 'read' ? (
-          <div class="prose" style={{ marginTop: 0, fontSize: '14px' }} dangerouslySetInnerHTML={{ __html: md(after) }} />
+          <div class="prose" style={{ marginTop: 0, fontSize: 'var(--text-base)' }} dangerouslySetInnerHTML={{ __html: md(after) }} />
         ) : (
           <pre class="sd">
             {lines.map((l, i) => (
@@ -969,7 +969,7 @@ export function NodeCard({ v, id, has, bare }: { v: DocView; id: string; has: bo
           ))}
         </div>
       )}
-      {!bare && !has && !named.length && !s && !flags.length && <div class="faint" style={{ fontSize: '13px', padding: '4px 2px' }}>This node names no code and has no section.</div>}
+      {!bare && !has && !named.length && !s && !flags.length && <div class="faint" style={{ fontSize: 'var(--text-md)', padding: '4px 2px' }}>This node names no code and has no section.</div>}
     </div>
   )
 }
@@ -1018,11 +1018,11 @@ export function NamedCode({ place }: { place: { path: string; line?: number; sym
         </button>
       </div>
       {text === null ? (
-        <div class="faint" style={{ padding: '8px 14px', fontSize: '12.5px' }}>
+        <div class="faint" style={{ padding: '8px 14px', fontSize: 'var(--text-md)' }}>
           Reading…
         </div>
       ) : text === undefined || !range ? (
-        <div class="faint" style={{ padding: '8px 14px', fontSize: '12.5px' }}>
+        <div class="faint" style={{ padding: '8px 14px', fontSize: 'var(--text-md)' }}>
           {text === undefined ? 'This file is not there.' : `No ${place.symbol} in this file.`}
         </div>
       ) : (
@@ -1069,6 +1069,8 @@ export function ChangeCard({
   const done = marks.value.has(u.change.get(it.key) ?? '')
   const fold = settings.value.fold
   const [open, setOpen] = useState(!(done && fold))
+  // Reviewed, its body eases shut; opened again, it eases open
+  const drawn = useFold(open)
   useEffect(() => {
     if (done && fold) setOpen(false)
     if (!done) setOpen(true)
@@ -1104,11 +1106,12 @@ export function ChangeCard({
         class="ch"
         title={open ? 'Fold it to this line' : 'Unfold it'}
         onClick={(e) => {
+          // Folded from its header held at the top: the card's top comes back into view first, then it eases shut there
+          const head = e.currentTarget as HTMLElement
+          const card = head.parentElement!
+          if (open && card.getBoundingClientRect().top < head.getBoundingClientRect().top) card.scrollIntoView({ block: 'start' })
           onPick()
           setOpen(!open)
-          // Folded from its header held at the top: the card comes back into view, not left far above
-          const card = (e.currentTarget as HTMLElement).parentElement!
-          if (open) setTimeout(() => card.scrollIntoView({ block: 'nearest' }))
         }}
       >
         <CheckButton state={done ? 'done' : 'todo'} label="this change" onClick={onCheck} />
@@ -1150,40 +1153,44 @@ export function ChangeCard({
           <External size={13} />
         </button>
       </div>
-      {open && (
-        <div class="cx">
-          {h?.context && <span class="ctx mono">{h.context}</span>}
-          {explains.map((l) => (
-            <button type="button" key={`${l.doc}#${l.node}`} class="chip link" title={`${l.by === 'symbol' ? 'By symbol' : 'By path'}: ${l.ref}`} onClick={(e) => (e.stopPropagation(), onNode(l.doc, l.node))}>
-              → {l.doc !== cur?.doc.path ? `${short(titles.get(l.doc) ?? l.doc)} › ` : ''}
-              {short(names.get(l.doc)?.get(l.node) ?? l.node)}
-            </button>
-          ))}
-          {!explains.length && (
-            <span class="chip flag">
-              <Alert size={11} /> no node explains it
-            </span>
-          )}
-          {prior && (
-            <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
-              <Seg value={whole ? 'whole' : 'since'} onChange={(v) => setWhole(v === 'whole')} options={[{ value: 'since', label: 'Since your review' }, { value: 'whole', label: 'Whole' }]} />
-            </span>
-          )}
+      {drawn.shown && (
+        <div class={`cbody ${drawn.state}`}>
+          <div>
+            <div class="cx">
+              {h?.context && <span class="ctx mono">{h.context}</span>}
+              {explains.map((l) => (
+                <button type="button" key={`${l.doc}#${l.node}`} class="chip link" title={`${l.by === 'symbol' ? 'By symbol' : 'By path'}: ${l.ref}`} onClick={(e) => (e.stopPropagation(), onNode(l.doc, l.node))}>
+                  → {l.doc !== cur?.doc.path ? `${short(titles.get(l.doc) ?? l.doc)} › ` : ''}
+                  {short(names.get(l.doc)?.get(l.node) ?? l.node)}
+                </button>
+              ))}
+              {!explains.length && (
+                <span class="chip flag">
+                  <Alert size={11} /> no node explains it
+                </span>
+              )}
+              {prior && (
+                <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
+                  <Seg value={whole ? 'whole' : 'since'} onChange={(v) => setWhole(v === 'whole')} options={[{ value: 'since', label: 'Since your review' }, { value: 'whole', label: 'Whole' }]} />
+                </span>
+              )}
+            </div>
+            {h && (
+              // Its lines are built as it nears the view: a change list can hold tens of thousands
+              <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 13px))`}>
+                {() =>
+                  prior && !whole ? (
+                    <SinceLines then={prior} now={h.lines} />
+                  ) : side ? (
+                    <Split path={f.path} h={h} more={more} moved={movesIn(review).get(it.key)} />
+                  ) : (
+                    <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />
+                  )
+                }
+              </Near>
+            )}
+          </div>
         </div>
-      )}
-      {open && h && (
-        // Its lines are built as it nears the view: a change list can hold tens of thousands
-        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>
-          {() =>
-            prior && !whole ? (
-              <SinceLines then={prior} now={h.lines} />
-            ) : side ? (
-              <Split path={f.path} h={h} more={more} moved={movesIn(review).get(it.key)} />
-            ) : (
-              <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />
-            )
-          }
-        </Near>
       )}
     </div>
   )
@@ -1567,7 +1574,7 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                           <FlagIcon size={14} />
                         </span>
                         <span class="tx">
-                          {'doc' in f && <span class="mono faint" style={{ fontSize: '12px' }}>{f.doc} › </span>}
+                          {'doc' in f && <span class="mono faint" style={{ fontSize: 'var(--text-sm)' }}>{f.doc} › </span>}
                           {flagWords(f, 'doc' in f ? names.get(f.doc) : undefined)}
                         </span>
                         <button type="button" class="btn small ghost" onClick={() => jump(f)}>
@@ -1612,7 +1619,7 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
               <CopyIcon size={14} /> Copy
             </button>
           </div>
-          <div class="muted" style={{ padding: '0 16px 12px', fontSize: '12.5px' }}>
+          <div class="muted" style={{ padding: '0 16px 12px', fontSize: 'var(--text-md)' }}>
             The flows, their changed sections and the flags with your answers, as <span class="mono">treefy review --body</span> writes them. <span class="mono">treefy files</span> fills in <span class="mono">## Changed files</span>.
           </div>
           <pre>{text}</pre>

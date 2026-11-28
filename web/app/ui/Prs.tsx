@@ -140,7 +140,7 @@ export function PrSide({
       <div class="head">
         <div>
           <div style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>PR atlas</div>
-          <div class="muted" style={{ fontSize: '13px' }}>
+          <div class="muted" style={{ fontSize: 'var(--text-md)' }}>
             {plural(g.prs.filter((p) => p.number).length, 'PR')} from {g.source === 'github' ? 'GitHub' : 'no GitHub here'}, {branches(g.prs.filter((p) => !p.number).length)} with none, into <span class="mono">{g.base}</span>
           </div>
         </div>
@@ -392,7 +392,7 @@ export function PrSide({
             <CheckDot c={p.checks} />
           </button>
         ))}
-        {!list.length && <p class="faint" style={{ padding: '12px 16px', fontSize: '13px' }}>{g.prs.length ? 'None in the states shown.' : 'No PRs, and no branches with work of their own.'}</p>}
+        {!list.length && <p class="faint" style={{ padding: '12px 16px', fontSize: 'var(--text-md)' }}>{g.prs.length ? 'None in the states shown.' : 'No PRs, and no branches with work of their own.'}</p>}
       </div>
     </div>
   )

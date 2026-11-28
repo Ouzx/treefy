@@ -137,7 +137,7 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
           </div>
           <h1>{doc?.title ?? flow?.title ?? path}</h1>
           <div class="meta">
-            <span class="mono" style={{ fontSize: '12.5px' }}>
+            <span class="mono" style={{ fontSize: 'var(--text-md)' }}>
               {path}
             </span>
             <Badge>{plural(m.order.length, 'node')}</Badge>
@@ -236,7 +236,7 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
                 </button>
               ))
             ) : (
-              <p class="faint" style={{ fontSize: '13px' }}>
+              <p class="faint" style={{ fontSize: 'var(--text-md)' }}>
                 {path === cat.root ? 'This is the root: the top of every flow.' : 'No other doc links here.'}
               </p>
             )}
@@ -283,7 +283,7 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
                 )
               })
             ) : (
-              <p class="faint" style={{ fontSize: '13px' }}>
+              <p class="faint" style={{ fontSize: 'var(--text-md)' }}>
                 No commits yet.
               </p>
             )}

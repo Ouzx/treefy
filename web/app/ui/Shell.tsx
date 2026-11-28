@@ -5,7 +5,7 @@ import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, pa
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
-import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
+import { Avatar, Empty, EntryIcon, Keys, Loading, Menu, useSlide } from './bits'
 import { Files, filterFiles } from './Files'
 import { Alert, Branch, Code, Columns, Command, Gear, Keyboard, Logo, Monitor, Moon, Orbit, Plus, Pulse, Search, Sun, UpDown, Wand, X } from './icons'
 import { Mention } from './Mention'
@@ -36,6 +36,8 @@ export const firstEntry = (entries: Entry[]) => entries.find((e) => e.target.kin
 export function Shell() {
   const p = project.value
   const r = route.value
+  // The tab underline slides to the view open
+  const tabs = useSlide<HTMLElement>(r.view, '[aria-current="page"]')
   useEffect(() => {
     let g = false
     const keys = (e: KeyboardEvent) => {
@@ -129,7 +131,7 @@ export function Shell() {
             <Keyboard />
           </button>
         </div>
-        <nav class="tabs" aria-label="Views">
+        <nav class="tabs" aria-label="Views" ref={tabs}>
           {TABS.map((t) => (
             <button
               type="button"
@@ -256,7 +258,7 @@ function Projects({ close }: { close: () => void }) {
           </button>
         ))}
       {error && (
-        <div role="alert" style={{ padding: '6px 10px', color: 'var(--red)', fontSize: '12.5px', overflowWrap: 'anywhere' }}>
+        <div role="alert" style={{ padding: '6px 10px', color: 'var(--red)', fontSize: 'var(--text-md)', overflowWrap: 'anywhere' }}>
           {error}
         </div>
       )}
@@ -284,7 +286,7 @@ function EntryMenu({ entries, current, onPick }: { entries: Entry[]; current?: E
       trigger={() => (
         <button type="button" class="switch">
           <EntryIcon entry={current} />
-          <span class="label mono" style={{ fontSize: '13px' }}>
+          <span class="label mono" style={{ fontSize: 'var(--text-md)' }}>
             {current?.label ?? 'Pick a change'}
           </span>
           <UpDown size={14} class="chev" />
@@ -308,7 +310,7 @@ function EntryMenu({ entries, current, onPick }: { entries: Entry[]; current?: E
                 >
                   <EntryIcon entry={e} />
                   <span style={{ minWidth: 0 }}>
-                    <span class="mono" style={{ fontSize: '12.5px' }}>
+                    <span class="mono" style={{ fontSize: 'var(--text-md)' }}>
                       {e.label}
                     </span>
                     {e.subject && <span class="sub">{e.subject}</span>}

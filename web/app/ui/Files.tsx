@@ -109,7 +109,7 @@ export function Files() {
         ) : (
           <>
             <div class="sh">
-              <div class="muted" style={{ fontSize: '12.5px' }}>
+              <div class="muted" style={{ fontSize: 'var(--text-md)' }}>
                 {repoFiles
                   ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.length.toLocaleString()}` : ''}; the ones no tree doc names are shaded${review ? ', and a dot marks what this change touches' : ''}.`
                   : `The files tree docs name${review ? ', and the ones this change touches' : ''}.`}

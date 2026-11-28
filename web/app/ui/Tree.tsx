@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact'
+import { useRef } from 'preact/hooks'
 import { textOf, type Span, type Tree } from '../../../src'
 import type { State } from '../lib/marks'
 import { groups, parts, type Group } from '../lib/tree'
@@ -57,10 +58,19 @@ export interface TreeProps {
 export function FlowTree(props: TreeProps) {
   const classic = settings.value.tree === 'classic'
   const list = groups(props.tree, props.closed, props.keep)
+  // The node unfolded last: the nodes it shows now grow in under it, a beat apart; another tree starts still
+  const grew = useRef<string | undefined>(undefined)
+  const drawn = useRef(props.tree)
+  if (drawn.current !== props.tree) {
+    drawn.current = props.tree
+    grew.current = undefined
+  }
+  const p = props.onFold ? { ...props, onFold: (id: string) => ((grew.current = id), props.onFold!(id)) } : props
+  let k = 0
   return (
     <div class={`ftree ${classic ? 'classic' : 'modern'} ${props.dense ? 'dense' : ''}`} role="tree" data-at={props.doc && JSON.stringify({ doc: props.doc })}>
       {list.map((g) => (
-        <Block key={g.id} g={g} classic={classic} p={props} />
+        <Block key={g.id} g={g} classic={classic} p={p} grow={grew.current && g.id.startsWith(`${grew.current}.`) ? k++ : undefined} />
       ))}
     </div>
   )
@@ -69,16 +79,16 @@ export function FlowTree(props: TreeProps) {
 const tone = (d?: string) => (d === '+' ? 'add' : d === '-' ? 'del' : '')
 const sign = (d?: string) => (d === '+' ? '+' : d === '-' ? '−' : '')
 
-function Block({ g, classic, p }: { g: Group; classic: boolean; p: TreeProps }) {
+function Block({ g, classic, p, grow }: { g: Group; classic: boolean; p: TreeProps; grow?: number }) {
   const d = p.decor?.(g.id) ?? {}
   const pressable = !!p.onPress
   // Modern draws a node on one line, its name first; the picked one, or all of them with Details on, in full
   const full = classic || p.sel === g.id || settings.value.details
-  const cls = ['grp', g.gap && 'gap', p.sel === g.id && 'sel', p.linked?.has(g.id) && 'linked', d.state === 'done' && 'done', pressable && 'press', !classic && (full ? 'full' : 'short')].filter(Boolean).join(' ')
+  const cls = ['grp', g.gap && 'gap', p.sel === g.id && 'sel', p.linked?.has(g.id) && 'linked', d.state === 'done' && 'done', pressable && 'press', !classic && (full ? 'full' : 'short'), grow !== undefined && 'grow'].filter(Boolean).join(' ')
   const words = (spans: Span[]) => <Spans spans={spans} onRef={p.onRef} onWiki={p.onWiki} />
   const extra = p.under?.(g.id)
   return (
-    <div class={cls} data-node={g.id} data-name={g.name} style={{ '--d': g.depth }} role="treeitem" aria-selected={p.sel === g.id} onClick={pressable ? () => p.onPress!(g.id) : undefined}>
+    <div class={cls} data-node={g.id} data-name={g.name} style={{ '--d': g.depth, '--i': grow }} role="treeitem" aria-selected={p.sel === g.id} onClick={pressable ? () => p.onPress!(g.id) : undefined}>
       {classic && g.gap && (
         <div class={`gl ${tone(g.gap.diff)}`}>
           <span class="gm">{sign(g.gap.diff)}</span>
@@ -189,8 +199,8 @@ export function Guides({ g, d, onFold, kind: as }: { g: Geo; d: Decor; onFold?: 
     <>
       {d.state === 'done' && <Check size={9} />}
       {can && (
-        <svg class="chev" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
-          <path d={g.open ? 'M2 3.5 5 6.5 8 3.5' : 'M3.5 2 6.5 5 3.5 8'} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        <svg class={`chev ${g.open ? 'open' : ''}`} width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M3.5 2 6.5 5 3.5 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       )}
     </>

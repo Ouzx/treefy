@@ -58,7 +58,8 @@ export const store = {
 export function hue(name: string) {
   let h = 0
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return `hsl(${h % 360} 62% 48%)`
+  // One lightness for every hue, so its white initial reads at 4.5:1 or more on any of them
+  return `oklch(53% 0.14 ${h % 360})`
 }
 
 /** Copies text; resolves whether the clipboard took it. */
@@ -78,3 +79,8 @@ export async function copy(text: string) {
 }
 
 export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
+
+/** The code sizes the settings offer, whole pixels as the type scale's are. */
+export const CODE_SIZES = [12, 13, 14, 15]
+/** A code size kept from before, on the scale: a half pixel reads as the whole one above it, a size out of range as its nearer end. */
+export const codeSize = (px: number) => Math.min(Math.max(Math.round(px), CODE_SIZES[0]!), CODE_SIZES[CODE_SIZES.length - 1]!)
