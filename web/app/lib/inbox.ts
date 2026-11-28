@@ -22,6 +22,8 @@ export interface Change {
   /** The worktree its branch is checked out in has uncommitted changes. */
   dirty?: boolean
   rev?: string
+  /** The head its review read in its own repo (headOf): what its marks and an approval here are for. */
+  head?: string
   notes?: readonly Note[]
   seen?: Seen
   verdict?: Verdict
@@ -71,9 +73,11 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
     if (pr?.checks?.state === 'fail') return { section: 'agent', why: `${how}, but its checks fail`, next: look }
     if (pr?.merge === 'conflicts') return { section: 'agent', why: `${how}, but it conflicts with ${pr.base}`, next: look }
     const open = pr?.state === 'open' && !!pr.number && !!pr.sha
-    const why = [how, pr?.checks && (pr.checks.state === 'pending' ? 'checks running' : 'checks passing'), c.kind === 'worktree' ? 'not committed yet' : pr?.state === 'draft' ? 'still a draft' : !pr?.number && 'no PR yet'].filter(Boolean).join(', ')
+    // GitHub merges its own head: one reviewed here only when it's the head this review read, unless GitHub approved it
+    const unseen = open && pr?.review !== 'approved' && c.head !== pr?.sha
+    const why = [how, pr?.checks && (pr.checks.state === 'pending' ? 'checks running' : 'checks passing'), c.kind === 'worktree' ? 'not committed yet' : pr?.state === 'draft' ? 'still a draft' : !pr?.number && 'no PR yet', unseen && "GitHub's head isn't the one reviewed here"].filter(Boolean).join(', ')
     if (pr?.auto) return { section: 'merge', why: `${why}; auto-merge on` }
-    return { section: 'merge', why, next: open ? 'merge' : look }
+    return { section: 'merge', why, next: open && !unseen ? 'merge' : look }
   }
   const fresh = c.date !== undefined && now - Date.parse(c.date) < WRITING
   if (!c.verdict && !t?.state && !looked && (c.kind === 'worktree' || c.dirty || fresh))

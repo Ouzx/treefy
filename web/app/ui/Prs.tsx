@@ -3,7 +3,7 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { docView } from '../lib/derive'
 import { units } from '../lib/marks'
-import { answered, stackOf, turns } from '../lib/prs'
+import { answered, headOf, stackOf, turns } from '../lib/prs'
 import { chime } from '../lib/sound'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
 import { go, loadNotes, loadReview, marksIn, name, notes, patch, project, reviews, sessionOpen, settings, src, toast, writeNote } from '../store'
@@ -107,7 +107,8 @@ export function PrSide({
     const mine = marksIn(pr.entry)
     return all.length > 0 && all.every((k) => mine.has(k))
   }, [review, pr?.entry])
-  const reviewed = pr?.review === 'approved' || marked
+  // The marks are for the head the review read: GitHub merges its own, so they count only when it's that one
+  const reviewed = pr?.review === 'approved' || (marked && !!pr?.sha && headOf(review) === pr.sha)
   if (!g) return <div class="prside muted">Reading the PRs…</div>
   const byId = new Map(g.prs.map((p) => [p.id, p]))
   const merged = new Set(g.prs.filter((p) => p.state === 'merged' && p.entry).map((p) => p.head)).size
@@ -346,7 +347,7 @@ export function PrSide({
                 type="button"
                 class="btn small pmerge"
                 disabled={!reviewed}
-                title={reviewed ? `GitHub merges it with ${WAY[g.method]} once its checks and reviews allow` : 'Mark every change of it reviewed here, or approve it on GitHub, first'}
+                title={reviewed ? `GitHub merges it with ${WAY[g.method]} once its checks and reviews allow` : marked ? `GitHub's head ${pr.sha.slice(0, 7)} isn't the one reviewed here: fetch it, then look again` : 'Mark every change of it reviewed here, or approve it on GitHub, first'}
                 onClick={() => askMerge(pr, g.method!, () => reload(true))}
               >
                 <MergeIcon size={14} /> Merge when ready

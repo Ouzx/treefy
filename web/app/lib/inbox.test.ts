@@ -46,10 +46,15 @@ describe('sortOf: the inbox section a change sits in, why in a few words, and wh
     const seen = { rev: 'r2', at: before(HOUR / 2) }
     const approved = { kind: 'approved' as const, rev: 'r2', at: seen.at }
     const open = pr('pr:7', { sha: 'a'.repeat(40), checks: pass })
-    expect(sort(branch({ seen, verdict: approved, pr: open }))).toEqual({ section: 'merge', why: 'approved, checks passing', next: 'merge' })
+    const head = open.sha
+    expect(sort(branch({ seen, verdict: approved, pr: open, head }))).toEqual({ section: 'merge', why: 'approved, checks passing', next: 'merge' })
+    // Marks and an approval here are for the head this review read: GitHub's other head, pushed from elsewhere or not read again, isn't merged on them
+    for (const other of [undefined, 'b'.repeat(40)])
+      expect(sort(branch({ seen, verdict: approved, marked: true, pr: open, ...(other && { head: other }) }))).toEqual({ section: 'merge', why: "approved, checks passing, GitHub's head isn't the one reviewed here", next: 'review' })
+    expect(sort(branch({ seen, pr: { ...open, review: 'approved' }, head: 'b'.repeat(40) }))).toEqual({ section: 'merge', why: 'approved on GitHub, checks passing', next: 'merge' })
     expect(sort(branch({ seen, marked: true }))).toEqual({ section: 'merge', why: 'every change reviewed, no PR yet', next: 'review' })
     expect(sort({ kind: 'pr', pr: { ...open, review: 'approved', checks: { ...pass, state: 'pending', pending: 1 } } })).toEqual({ section: 'merge', why: 'approved on GitHub, checks running', next: 'merge' })
-    expect(sort(branch({ seen, verdict: approved, pr: { ...open, auto: 'squash' } }))).toEqual({ section: 'merge', why: 'approved, checks passing; auto-merge on' })
+    expect(sort(branch({ seen, verdict: approved, pr: { ...open, auto: 'squash' }, head }))).toEqual({ section: 'merge', why: 'approved, checks passing; auto-merge on' })
     expect(sort({ kind: 'worktree', rev: 'r2', seen, verdict: approved })).toEqual({ section: 'merge', why: 'approved, not committed yet', next: 'review' })
     // What blocks the merge is the agent's to fix
     expect(sort(branch({ seen, verdict: approved, pr: { ...open, checks: { ...pass, state: 'fail', fail: 1, failing: [{ name: 'lint' }] } } }))).toEqual({ section: 'agent', why: 'approved, but its checks fail', next: 'review' })

@@ -1,6 +1,10 @@
+import type { Review } from '../../../src'
 import type { Note, Pr, PrGraph } from '../types'
 
 const live = (p: Pr) => p.state !== 'merged' && p.state !== 'closed'
+
+/** The head a review read in its own repo: marks and an approval here are for that commit alone, so a merge goes by it. */
+export const headOf = (r?: Pick<Review, 'repos'>) => r?.repos.find((x) => x.path === '')?.head || undefined
 
 /**
  * The stack a review's branch sits in, from the bottom up: the PRs it's stacked on, it, then the one stacked on it and so on up, one

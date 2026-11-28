@@ -4,6 +4,7 @@ import { docView, stats, KINDS, KIND_ORDER } from '../lib/derive'
 import { groupOf, rowsOf, sortOf, SECTIONS, type Row, type Section, type Sorted } from '../lib/inbox'
 import { pointer } from '../lib/intent'
 import { units } from '../lib/marks'
+import { headOf } from '../lib/prs'
 import { model, places } from '../lib/tree'
 import { revOf } from '../lib/turns'
 import { ago, plural } from '../lib/util'
@@ -128,7 +129,7 @@ export function Overview() {
           ...(row.pr && { pr: row.pr }),
           ...(row.entry?.date && { date: row.entry.date }),
           ...(row.dirty && { dirty: true }),
-          ...(id && { rev: r && revOf(r), notes: notes.value.filter((n) => n.entry === id), seen: seen.value[id], verdict: verdicts.value[id], marked: !!r && markedAll(id, r) }),
+          ...(id && { rev: r && revOf(r), head: headOf(r), notes: notes.value.filter((n) => n.entry === id), seen: seen.value[id], verdict: verdicts.value[id], marked: !!r && markedAll(id, r) }),
           ...(!row.entry && g && row.pr && { news: isNews(g, row.pr) }),
           ...(g && row.pr && (row.pr.head === g.base || g.prs.some((q) => q.base === row.pr!.head)) && { into: true }),
         },

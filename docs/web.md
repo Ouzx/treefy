@@ -98,6 +98,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── the inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → web/app/lib/inbox.ts#sortOf
 │   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
+│   │   │     Merge when ready only for the head GitHub would merge: the one the review here read, unless GitHub approved it (web/app/lib/prs.ts#headOf)
 │   │   │     in progress: with no verdict and nothing looked at as it is, a draft, uncommitted changes or a commit in the last five minutes (web/app/lib/inbox.ts#WRITING)
 │   │   │     each branch and worktree here with its PR, then each PR with none (web/app/lib/inbox.ts#rowsOf); the empty sections folded into a line (web/app/lib/inbox.ts#groupOf)
 │   │   │     a change the server tells reads its rows' reviews again, a pass at most every three seconds, so an agent writing fast isn't a rebuild a second (web/app/ui/Overview.tsx#Overview)
@@ -186,7 +187,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
 │   │     each PR's checks as one glyph, "conflicts" or "behind", and bold when it changed since you looked, which this browser keeps (web/app/ui/Prs.tsx#CheckDot, web/app/ui/Prs.tsx#isNews)
 │   │     a branch here that conflicts with the base or another branch says which, and its card lists the files
-│   │     Merge when ready on one approved on GitHub, or whose every change is marked reviewed here, with the repo's method (web/app/ui/Prs.tsx#askMerge)
+│   │     Merge when ready on one approved on GitHub, or whose every change is marked reviewed here at GitHub's head, with the repo's method (web/app/ui/Prs.tsx#askMerge)
 │   │     each action asks first in one confirm: exactly what will change, a spinner, then a tick or the refusal in place (web/app/ui/Prs.tsx#Confirm)
 │   │     Restack on a branch whose parent moved on; Clean up for the merged branches still here, or one merged PR's branch and worktree (web/app/ui/Prs.tsx#askRestack, web/app/ui/Prs.tsx#askCleanup)
 │   │     Review in a worktree on an open PR whose branch isn't here, which opens its review; once it merges, its card offers to remove it (web/app/ui/Prs.tsx#askCheckout)
@@ -259,7 +260,7 @@ A Source has five reads (the projects, a project, a review, a file and a log), a
 
 ## the inbox
 
-Each change sits in one section, the first rule that fits deciding. Merged lately: a merged PR whose branch is still here, and hasn't moved past what merged, offers Clean up; one whose branch is gone stays a week. The agent's turn: a must-fix open or changes requested, as the review's turn says, or GitHub's changes requested for a PR not reviewed here. In progress: a draft not looked at as it is. Ready to merge: approved here or on GitHub, or every change marked reviewed, with no must-fix open; failing checks, or a conflict with its base, send it back to the agent. In progress again: no verdict, nothing looked at as it is, and uncommitted changes or a commit in the last five minutes. Your turn: the rest, ready or new since you looked. A PR whose branch isn't here goes by what GitHub says of it, and Review in a worktree checks it out.
+Each change sits in one section, the first rule that fits deciding. Merged lately: a merged PR whose branch is still here, and hasn't moved past what merged, offers Clean up; one whose branch is gone stays a week. The agent's turn: a must-fix open or changes requested, as the review's turn says, or GitHub's changes requested for a PR not reviewed here. In progress: a draft not looked at as it is. Ready to merge: approved here or on GitHub, or every change marked reviewed, with no must-fix open; failing checks, or a conflict with its base, send it back to the agent. It offers Merge when ready only when the head reviewed here is the one GitHub would merge, or GitHub approved it: a push from elsewhere not fetched yet, or a review not read again, is never merged on marks made before it. In progress again: no verdict, nothing looked at as it is, and uncommitted changes or a commit in the last five minutes. Your turn: the rest, ready or new since you looked. A PR whose branch isn't here goes by what GitHub says of it, and Review in a worktree checks it out.
 
 ## where work stands
 

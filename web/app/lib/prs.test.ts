@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Note, Pr, PrGraph } from '../types'
-import { answered, stackOf, turns } from './prs'
+import { answered, headOf, stackOf, turns } from './prs'
 
 const pr = (id: string, more: Partial<Pr> = {}): Pr => ({ id, title: id, state: 'open', base: 'main', head: id, created: '2026-11-20T10:00:00Z', additions: 1, deletions: 0, files: [], mentions: [], entry: `branch:${id}`, ...more })
 
@@ -66,5 +66,12 @@ describe("answered: the notes your agent answered since the last read", () => {
     const before = [note('a'), note('b'), note('c', { reply: 'Done.', resolved: '2026-11-28T11:00:00Z' }), note('d')]
     const after = [note('a', { reply: 'Because.', resolved: '2026-11-28T11:00:00Z' }), note('b', { resolved: '2026-11-28T11:00:00Z' }), note('c', { reply: 'Done.', resolved: '2026-11-28T11:00:00Z' }), note('d'), note('e', { reply: 'Hi' })]
     expect(answered(before, after).map((n) => n.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('headOf: the head a review read in its own repo, which marks and an approval here are for', () => {
+  test("the repo's own, not a submodule's; none for a working tree's or no review", () => {
+    expect(headOf({ repos: [{ path: 'lib/sub', base: 's0', head: 's1' }, { path: '', base: 'h0', head: 'h1' }] })).toBe('h1')
+    expect([headOf({ repos: [{ path: '', base: 'h0', head: '' }] }), headOf(undefined)]).toEqual([undefined, undefined])
   })
 })
