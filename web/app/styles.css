@@ -987,3 +987,13 @@ button.mpill:hover { transform: scale(1.08); }
   --ci-yellow-folder-alt: #ffc076;
 }
 /* end of Charmed Icons palettes */
+
+/* Reviewing a change, borrowed from other tools (design/borrow.md, R and K): line ranges, context, side by side, moves, noise, turns, undo */
+/* R6 Lines picked by their numbers: lit while dragged, a glow once they're in the session */
+.cl .ln { cursor: pointer; transition: color 0.12s; }
+.cl .ln:hover { color: var(--accent); }
+.picking, .picking * { cursor: ns-resize !important; user-select: none; }
+.cl.lpick, .fl.lpick { background: var(--accent-soft-2); box-shadow: inset 3px 0 0 var(--accent-fill); }
+.cl.lpick .ln, .fl.lpick .ln { background: none; color: var(--accent); }
+.cl.lpinned, .fl.lpinned { animation: lpinned 0.7s ease-out; }
+@keyframes lpinned { from { background: var(--accent-soft-2); box-shadow: inset 3px 0 0 var(--accent-fill); } }

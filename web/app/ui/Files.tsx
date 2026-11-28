@@ -4,9 +4,10 @@ import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
 import { fuzzy, plural, splitPath } from '../lib/util'
-import { fileNow, go, loadReview, noteRefs, project, readFile, reviews, route, src, writeNote } from '../store'
+import { fileNow, go, loadReview, project, readFile, reviews, route, src } from '../store'
 import { Badge, Empty, Loading } from './bits'
 import { FileTree } from './FileTree'
+import { dragLines } from './Hunk'
 import { Book, Code, FileIcon, PathIcon, Search } from './icons'
 
 interface Naming {
@@ -155,15 +156,9 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
     for (const c of cover.byLine.values()) if (!out.has(c)) out.set(c, out.size)
     return out
   }, [cover])
-  // A line number refers to its line in the review session; shift takes the lines from the one referred to before
-  const refer = (n: number, more: boolean) => {
-    const refs = noteRefs.value
-    const last = refs[refs.length - 1]
-    if (!more || last?.file !== path || !last.lines) return writeNote({ file: path, lines: [n, n] })
-    noteRefs.value = [...refs.slice(0, -1), { ...last, lines: [Math.min(last.lines[0], n), Math.max(last.lines[0], n)] }]
-    writeNote()
-  }
-  // The lines, built once a file, in blocks of a hundred the browser skips while they're out of sight
+  // The lines, built once a file, in blocks of a hundred the browser skips while they're out of sight; a line number, pressed or
+  // dragged over, refers to those lines in the review session
+  const pick = (e: PointerEvent) => dragLines(e, path)
   const rows = useMemo(() => {
     const out = []
     for (let from = 0; from < lines.length; from += 100)
@@ -174,7 +169,7 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
             const c = cover.byLine.get(n)
             return (
               <div key={n} data-line={n} data-cov={c ? groups.get(c) : undefined} class={`fl ${c ? 'covered' : ''} ${touched.has(n) ? 'changed' : ''} ${aim && n >= aim[0] && n <= aim[1] ? 'target' : ''}`}>
-                <span class="ln" title="Add this line to the review session; shift-click to take the lines up to it" onClick={(e) => refer(n, e.shiftKey)}>
+                <span class="ln" title="Add this line to the review session, or drag for more; shift-click to take the lines up to it" onPointerDown={pick}>
                   {n}
                 </span>
                 <span class="cov" />

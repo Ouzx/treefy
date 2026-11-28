@@ -9,6 +9,8 @@ import { render as md } from '../lib/md'
 import { chime } from '../lib/sound'
 import { ancestors, groups, places } from '../lib/tree'
 import { wordMarks } from '../lib/words'
+import { positions } from '../lib/lines'
+import { dragLines } from './Hunk'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
@@ -1069,12 +1071,16 @@ export function ChangeCard({
   )
 }
 
+const PICK = 'Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one'
+
 /** A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked. */
 function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' | '-'; first: number; last: number } }) {
   const lines = body(h.lines)
   const before = useTokens(path, lines.filter((l) => l[0] !== '+').map((l) => l.slice(1)).join('\n'))
   const after = useTokens(path, lines.filter((l) => l[0] !== '-').map((l) => l.slice(1)).join('\n'))
   const words = useMemo(() => wordMarks(lines), [h])
+  const pos = useMemo(() => positions(lines, h.new), [h])
+  const pick = (e: PointerEvent) => dragLines(e, path)
   let o = h.old
   let n = h.new
   let b = 0
@@ -1090,9 +1096,13 @@ function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' 
         const at = focus && (focus.side === '+' ? newN : oldN)
         const hit = typeof at === 'number' && at >= focus!.first && at <= focus!.last
         return (
-          <div key={i} class={`cl ${mark === '+' ? 'add' : mark === '-' ? 'del' : ''} ${hit ? 'hl' : ''}`} data-line={newN === '' ? undefined : newN}>
-            <span class="ln">{oldN}</span>
-            <span class="ln">{newN}</span>
+          <div key={i} class={`cl ${mark === '+' ? 'add' : mark === '-' ? 'del' : ''} ${hit ? 'hl' : ''}`} data-line={newN === '' ? undefined : newN} data-pos={pos[i]}>
+            <span class="ln" onPointerDown={pick} title={PICK}>
+              {oldN}
+            </span>
+            <span class="ln" onPointerDown={pick} title={PICK}>
+              {newN}
+            </span>
             <span class="mk">{mark === ' ' ? '' : mark === '-' ? '−' : '+'}</span>
             <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks ?? [{ text: l.slice(1) }], words.get(i)) }} />
           </div>
