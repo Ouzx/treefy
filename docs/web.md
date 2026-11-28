@@ -114,6 +114,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)
 │   │         u goes to the next flag with no answer, its box focused, and Enter in one goes on to the next (web/app/ui/Review.tsx#nextFlag)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
+│   │     by weight: the core first, the node whose code changed most first, then docs alone, wiring and tests, each step saying why
+│   │     (web/app/ui/Wizard.tsx#autoTour, web/app/lib/weigh.ts#weigh, web/app/lib/weigh.ts#byWeight)
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   │   └── mentions → words picked anywhere offer to go in, quoted from where they are; a right-click on a node, a change, lines, a file, a doc or a PR adds it as a chip → web/app/ui/Mention.tsx
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
@@ -193,7 +195,7 @@ Each flow is drawn as its tree, with only the nodes the change touches and the o
 
 ## Wizard
 
-An agent writes a tour with `treefy tour --write`: steps in the order to read, each at a node or some lines, with what to check. The Wizard plays it a step at a time: the agent's words, the node in its flow, its section, and its changes, each step done once its marks are. Without a tour it walks every node with something to review, flow by flow, then the code no node explains.
+An agent writes a tour with `treefy tour --write`: steps in the order to read, each at a node or some lines, with what to check. The Wizard plays it a step at a time: the agent's words, the node in its flow, its section, and its changes, each step done once its marks are. Without a tour it walks every node with something to review, and the code no node explains, by weight: the core first, the node whose code changed most first among it, counting no imports, blank lines or lines only re-indented; then nodes changed in their docs alone, then wiring (imports, exports, config, whitespace), then tests. Each step says in a line why it sits where it does, and ties keep the flows' order.
 
 ## Docs and PRs
 

@@ -12,6 +12,7 @@ import { Empty, EntryIcon, Loading, Ring } from './bits'
 import { Alert, Arrow, ArrowLeft, Check, CopyIcon, Message, Wand } from './icons'
 import { ChangeCard, changesFor, check, docRows, NamedCode, NodeCard, short, titlesOf, typing, what, type Item } from './Review'
 import { revOf } from '../lib/turns'
+import { byWeight, weigh, type Weight } from '../lib/weigh'
 import { useWidth } from './Hunk'
 import { firstEntry } from './Shell'
 import { FlowTree, type Decor } from './Tree'
@@ -27,6 +28,8 @@ interface Step {
   keys: string[]
   /** Code the step names that the change leaves alone. */
   place?: { path: string; line?: number; symbol?: string }
+  /** The chapter it reads under, when it's not its flow's: in a walk by weight, the core, docs alone, wiring or tests. */
+  group?: string
 }
 
 /** A tour's steps against the review: each one's node and changes, found by the node's label and the file's lines. */
@@ -49,25 +52,39 @@ function fromTour(t: Tour, r: Review, views: DocView[], u: Units): Step[] {
   })
 }
 
-/** With no tour written: every node with something to review, flow by flow in the root tree's order, then the code no node explains, by file. */
+const GROUPS: Record<Weight, string> = { core: 'The core, most changed first', doc: 'Docs alone', wiring: 'Wiring and whitespace', tests: 'Tests' }
+/** The hunks a step's changes hold, each with its file's path. */
+const hunksOf = (items: Item[]) => items.flatMap((x) => (x.i >= 0 ? [{ path: x.f.path, lines: x.f.hunks[x.i]!.lines }] : []))
+
+/**
+ * With no tour written (R11): every node with something to review, and the code no node explains by file, walked by weight: the core
+ * first, the step whose code changed most first among it, then nodes changed in their docs alone, wiring and tests; each step says
+ * why it sits where it does. Ties keep the flows' order, as the root tree draws them.
+ */
 function autoTour(r: Review, views: DocView[], u: Units, rank: Map<string, number>): Step[] {
-  const out: Step[] = []
+  const out: (Step & { kind: Weight; weight: number })[] = []
   for (const v of [...views].sort((a, b) => (rank.get(a.doc.path) ?? 1e9) - (rank.get(b.doc.path) ?? 1e9)))
     for (const id of v.m.order) {
       const keys = u.node.get(`${v.doc.path}#${id}`)
       if (!keys) continue
       const label = v.m.names.get(id) ?? id
-      out.push({ title: short(label), text: '', at: { doc: v.doc.path, node: label }, v, node: id, items: changesFor('node', r, v, id, undefined), keys })
+      const items = changesFor('node', r, v, id, undefined)
+      const w = weigh(hunksOf(items), !items.length)
+      out.push({ title: short(label), text: w.why, at: { doc: v.doc.path, node: label }, v, node: id, items, keys, group: GROUPS[w.kind], ...w })
     }
-  for (const [path, items] of Map.groupBy(changesFor('loose', r, undefined, undefined, undefined), (x) => x.f.path))
+  for (const [path, items] of Map.groupBy(changesFor('loose', r, undefined, undefined, undefined), (x) => x.f.path)) {
+    const w = weigh(hunksOf(items), false)
     out.push({
       title: `${path.split('/').pop()}: code no node explains`,
-      text: 'No tree doc names this code. Decide whether a node should, or answer its flag in the review.',
+      text: `${w.why} No tree doc names this code: decide whether a node should, or answer its flag in the review.`,
       at: { file: path },
       items,
       keys: items.flatMap((x) => u.change.get(x.key) ?? []),
+      group: GROUPS[w.kind === 'doc' ? 'wiring' : w.kind],
+      ...w,
     })
-  return out
+  }
+  return out.sort(byWeight)
 }
 
 const ASK = 'Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: one step per node or change worth reading, in flow order, each saying why it is there and what to check.'
@@ -158,7 +175,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
   useEffect(() => void (revNow.value = revOf(review)), [review])
   const names = useMemo(() => new Map(views.map((v) => [v.doc.path, v.m.names])), [views])
   // Where a step is, as a chapter: its flow's title, or its file
-  const chapter = (a: Anchor) => (a.doc ? (titles.get(a.doc) ?? a.doc) : a.file ? (a.file.split('/').pop() ?? a.file) : 'The whole change')
+  const chapter = (s: Step) => s.group ?? (s.at.doc ? (titles.get(s.at.doc) ?? s.at.doc) : s.at.file ? (s.at.file.split('/').pop() ?? s.at.file) : 'The whole change')
   const ask = () => void askAgent(ASK).catch((e: unknown) => toast(`The ask wasn't saved: ${e instanceof Error ? e.message : String(e)}`))
   return (
     <div class="wizard">
@@ -174,7 +191,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
           {tour?.intro && <div class="prose small" dangerouslySetInnerHTML={{ __html: md(tour.intro) }} />}
           {!tour && (
             <div class="wnone">
-              No agent wrote a tour for this change yet, so this one walks every node with something to review, in flow order.
+              No agent wrote a tour for this change yet, so this one walks every node with something to review by weight: the core first, the most changed first, then docs alone, wiring and tests.
               <button type="button" class="btn small" onClick={ask}>
                 <Message size={13} /> Ask for a tour
               </button>
@@ -189,10 +206,10 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
         </div>
         <ol class="wlist">
           {steps.map((s, k) => {
-            const head = chapter(s.at)
+            const head = chapter(s)
             return (
               <Fragment key={k}>
-                {head !== (k ? chapter(steps[k - 1]!.at) : '') && <li class="wgrp">{head}</li>}
+                {head !== (k ? chapter(steps[k - 1]!) : '') && <li class="wgrp">{head}</li>}
                 <li>
                   <button type="button" class={`wi ${k === i ? 'on' : ''} ${doneAt(k) ? 'done' : ''}`} onClick={() => to(k)} aria-current={k === i ? 'step' : undefined}>
                     <span class="wn">{doneAt(k) ? <Check size={11} /> : k + 1}</span>
@@ -208,7 +225,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
         {step ? (
           <div class="wcard" key={i} data-at={JSON.stringify(step.at)}>
             <div class="wmeta">
-              Step {i + 1} of {steps.length} · {chapter(step.at)}
+              Step {i + 1} of {steps.length} · {chapter(step)}
               {doneAt(i) && (
                 <span class="wdone">
                   <Check size={12} /> done
