@@ -46,6 +46,6 @@ export async function asks($: EngineInterface, root: string): Promise<string[]> 
   // Tours are kept by the entry's id, encoded as the file's name (apps/local/notes.ts)
   const saved = async () => $.fs.exists(`${(await home(io, root)).store}/tours/${encodeURIComponent(idOf(target))}.json`)
   if (branch && branch !== main && files.length && !(await saved()))
-    out.push(`treefy: no tour is saved for ${idOf(target)}. Write one for its reviewer and save it with: cd "${root}" && bun "${$.plugin.root}/cli/treefy.ts" tour --write <tour.md>`)
+    out.push(`treefy: no tour is saved for ${idOf(target)}. Write one for its reviewer and save it with: cd "${root}" && bun "${$.plugin.root}/apps/cli/treefy.ts" tour --write <tour.md>`)
   return out
 }

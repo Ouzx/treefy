@@ -155,7 +155,7 @@ const FLAGS = t(
 /** The ask for a tour, with the plugin's own folder in its command: a pattern, as a test can't know that folder. */
 const lit = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const asked = (before: string, id: string) =>
-  new RegExp(`^${lit(before)}${lit(`treefy: no tour is saved for ${id}. Write one for its reviewer and save it with: cd "/shop" && bun "`)}/.+${lit('/cli/treefy.ts" tour --write <tour.md>')}$`)
+  new RegExp(`^${lit(before)}${lit(`treefy: no tour is saved for ${id}. Write one for its reviewer and save it with: cd "/shop" && bun "`)}/.+${lit('/apps/cli/treefy.ts" tour --write <tour.md>')}$`)
 
 test('the first edit of a file hands over the tree-doc nodes that name it, once', async ($, on) => {
   shop(on)
