@@ -1,4 +1,8 @@
+import type { ComponentChildren } from 'preact'
 import { reach, type Catalog } from '../../../src'
+import { railsOf } from '../lib/tree'
+import { settings } from '../store'
+import { Guides } from './Tree'
 
 /** A tree doc as the outline shows it: its depth under the root, the rails before it, and whether it leads to a change. */
 export interface OutlineRow {
@@ -36,28 +40,54 @@ export function outline(cat: Catalog): OutlineRow[] {
   return out
 }
 
-/** The outline as rows to press: `lit` docs lead to a change (±), `current` is open. */
-export function Outline({ rows, current, lit, onOpen }: { rows: OutlineRow[]; current?: string; lit?: ReadonlySet<string>; onOpen: (path: string) => void }) {
+/**
+ * The outline as rows to press, drawn as the trees are: each doc's dot and the lines of the levels above it, or the text rails.
+ * `kind` colors a doc's dot (chg, code, lit), `done` checks it, `side` sits at the end of its row; `current` is open.
+ */
+export function Outline({
+  rows,
+  current,
+  onOpen,
+  kind,
+  done,
+  side,
+}: {
+  rows: OutlineRow[]
+  current?: string
+  onOpen: (path: string) => void
+  kind?: (row: OutlineRow) => string
+  done?: (row: OutlineRow) => boolean
+  side?: (row: OutlineRow) => ComponentChildren
+}) {
+  const classic = settings.value.tree === 'classic'
   return (
-    <div class="navtree" role="tree">
-      {rows.map((r) => (
-        <div
-          key={r.path}
-          role="treeitem"
-          tabIndex={0}
-          aria-current={r.path === current}
-          class={`nrow ${r.path === current ? 'cur' : ''}`}
-          title={r.path}
-          onClick={() => onOpen(r.path)}
-          onKeyDown={(e) => e.key === 'Enter' && onOpen(r.path)}
-        >
-          <span class="rails">{r.rails}</span>
-          <span class="lbl" style={r.loose ? { color: 'var(--red)' } : undefined}>
-            {r.title}
-          </span>
-          {lit?.has(r.path) && <span class="lit">±</span>}
-        </div>
-      ))}
+    <div class={`ftree ${classic ? 'classic' : 'modern'} dense`} role="tree">
+      {rows.map((row, i) => {
+        const k = kind?.(row) ?? ''
+        const ok = !!done?.(row)
+        return (
+          <div
+            key={row.path}
+            class={`grp one press ${row.path === current ? 'sel' : ''} ${ok ? 'done' : ''} ${k ? 'touch' : 'quiet'}`}
+            style={{ '--d': row.depth }}
+            title={row.path}
+            role="treeitem"
+            tabIndex={0}
+            aria-current={row.path === current}
+            onClick={() => onOpen(row.path)}
+            onKeyDown={(e) => e.key === 'Enter' && onOpen(row.path)}
+          >
+            <div class="gl">
+              {classic && <span class="rails">{row.rails}</span>}
+              <span class="gt" style={row.loose ? { color: 'var(--red)' } : undefined}>
+                {row.title}
+              </span>
+              {side && <span class="gside">{side(row)}</span>}
+            </div>
+            {!classic && <Guides g={{ id: row.path, depth: row.depth, ...railsOf(row.rails), kids: (rows[i + 1]?.depth ?? -1) > row.depth, open: true }} d={{ state: ok ? 'done' : undefined }} kind={k} />}
+          </div>
+        )
+      })}
     </div>
   )
 }

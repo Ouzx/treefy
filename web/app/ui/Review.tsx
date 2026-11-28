@@ -7,7 +7,7 @@ import { paint, useTokens } from '../lib/highlight'
 import { count, span, stateOf, units, where, type Units } from '../lib/marks'
 import { render as md } from '../lib/md'
 import { chime } from '../lib/sound'
-import { ancestors, groups, places, railsOf } from '../lib/tree'
+import { ancestors, groups, places } from '../lib/tree'
 import { wordMarks } from '../lib/words'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
@@ -15,10 +15,10 @@ import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
 import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, Sparkles, X } from './icons'
-import { outline, type OutlineRow } from './outline'
+import { Outline, outline, type OutlineRow } from './outline'
 import { firstEntry } from './Shell'
 import { FileTree } from './FileTree'
-import { CheckButton, DetailsToggle, FlowTree, Guides, Legend, TreeLine, type Decor } from './Tree'
+import { CheckButton, DetailsToggle, FlowTree, Legend, TreeLine, type Decor } from './Tree'
 
 const gone = new WeakMap<Review, Set<string>>()
 /** The nodes a review's diff trees hold only before the change, as `doc#id`. */
@@ -585,7 +585,6 @@ function DocState({ v, u, titles, inReview }: { v: DocView; u: Units; titles: Re
 function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: OutlineRow[]; review: Review; u: Units; sub: Map<string, string[]>; titles: ReadonlyMap<string, string>; path?: string; onOpen: (path: string) => void }) {
   const p = project.value!
   const m = marks.value
-  const classic = settings.value.tree === 'classic'
   const changed = useMemo(() => new Set(review.docs.filter((d) => d.status !== 'unchanged').map((d) => d.path)), [review])
   const explains = useMemo(() => new Set(review.docs.filter((d) => d.status === 'unchanged').map((d) => d.path)), [review])
   const lit = useMemo(() => leads(new Map(p.catalog.flows.map((f) => [f.path, f.attach.map((a) => a.doc)])), new Set([...changed, ...explains])), [p, changed, explains])
@@ -595,42 +594,27 @@ function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: Outlin
       <div class="psec">
         Root tree <span class="n">{rows.length}</span>
       </div>
-      <div class={`ftree ${classic ? 'classic' : 'modern'} dense`}>
-        {rows.map((row, i) => {
+      <Outline
+        rows={rows}
+        current={path}
+        onOpen={onOpen}
+        kind={(row) => (changed.has(row.path) ? 'chg' : explains.has(row.path) ? 'code' : lit.has(row.path) ? 'lit' : '')}
+        done={(row) => stateOf(sub.get(row.path) ?? [], m) === 'done'}
+        side={(row) => {
           const keys = sub.get(row.path) ?? []
           const st = stateOf(keys, m)
-          const kind = changed.has(row.path) ? 'chg' : explains.has(row.path) ? 'code' : lit.has(row.path) ? 'lit' : ''
-          const kids = (rows[i + 1]?.depth ?? -1) > row.depth
           return (
-            <div
-              key={row.path}
-              class={`grp one press ${row.path === path ? 'sel' : ''} ${st === 'done' ? 'done' : ''} ${kind ? 'touch' : 'quiet'}`}
-              style={{ '--d': row.depth }}
-              title={row.path}
-              role="button"
-              tabIndex={0}
-              onClick={() => onOpen(row.path)}
-              onKeyDown={(e) => e.key === 'Enter' && onOpen(row.path)}
-            >
-              <div class="gl">
-                {classic && <span class="rails">{row.rails}</span>}
-                <span class="gt" style={row.loose ? { color: 'var(--red)' } : undefined}>
-                  {row.title}
+            <>
+              {keys.length > 0 && st !== 'done' && (
+                <span class="rn num">
+                  {count(keys, m)}/{keys.length}
                 </span>
-                <span class="gside">
-                  {keys.length > 0 && st !== 'done' && (
-                    <span class="rn num">
-                      {count(keys, m)}/{keys.length}
-                    </span>
-                  )}
-                  {st && <CheckButton size={16} state={st} label={`everything in ${row.title}`} onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />}
-                </span>
-              </div>
-              {!classic && <Guides g={{ id: row.path, depth: row.depth, ...railsOf(row.rails), kids, open: true }} d={{ state: st === 'done' ? 'done' : undefined }} kind={kind} />}
-            </div>
+              )}
+              {st && <CheckButton size={16} state={st} label={`everything in ${row.title}`} onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />}
+            </>
           )
-        })}
-      </div>
+        }}
+      />
       {u.loose.length > 0 && (
         <div class="ftree modern dense" style={{ marginTop: '10px' }}>
           <div class={`grp one press loosedoc ${path === LOOSE ? 'sel' : ''} ${loose === 'done' ? 'done' : ''}`} style={{ '--d': 0 }} role="button" tabIndex={0} onClick={() => onOpen(LOOSE)} onKeyDown={(e) => e.key === 'Enter' && onOpen(LOOSE)}>

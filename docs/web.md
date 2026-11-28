@@ -39,7 +39,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── notes → a note for your agent on a node, a change or the whole change, from any page; its answer once resolved → web/app/ui/Notes.tsx#NotesDrawer ← see [[docs/notes]]
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the chime, going on after a check → web/app/ui/Settings.tsx
 │   ├── Atlas → every tree doc around the root, lit along the paths to a change → web/app/ui/Atlas.tsx
-│   ├── Docs → a tree doc read whole: its tree, sections, links in, code and history → web/app/ui/Docs.tsx, web/app/ui/outline.tsx
+│   ├── Docs → the tree docs, listed as the root tree draws them, and one read whole: its tree, sections, links in, code and history → web/app/ui/Docs.tsx, web/app/ui/outline.tsx#Outline
 │   ├── Files → the files as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx
 │   │     folders first, a chain of lone folders as one, each folding; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx

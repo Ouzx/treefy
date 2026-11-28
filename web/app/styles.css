@@ -318,13 +318,6 @@ select.input { padding-right: 28px; }
 .splitter::after { content: ''; position: absolute; top: 50%; left: 1px; width: 3px; height: 32px; margin-top: -16px; border-radius: 3px; background: var(--border-2); opacity: 0; transition: opacity 0.15s; }
 .splitter:hover::after, .resizing .splitter::after { opacity: 1; }
 .resizing, .resizing * { cursor: col-resize !important; user-select: none; }
-.navtree { font: 12px/22px var(--font-mono); padding: 4px 8px 4px 12px; }
-.navtree .nrow { display: flex; white-space: pre; border-radius: 4px; padding: 0 4px; cursor: pointer; color: var(--fg-2); }
-.navtree .nrow:hover { background: var(--hover); color: var(--fg); }
-.navtree .nrow.cur { background: var(--active); color: var(--fg); }
-.navtree .rails { color: var(--fg-3); flex: none; }
-.navtree .lbl { overflow: hidden; text-overflow: ellipsis; }
-.navtree .lit { color: var(--amber); margin-left: 6px; }
 
 /* Flow pane */
 .callout { margin: 10px 18px 0; padding: 9px 12px; border-radius: var(--radius); background: var(--amber-soft); color: var(--fg); font-size: 13px; display: flex; gap: 10px; align-items: flex-start; }
