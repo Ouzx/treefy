@@ -2,13 +2,15 @@
 
 ## Status
 
-Your seventh round is built and pushed on 2026-11-28: main up to `f0db1c7`, each commit with `treefy review` showing no flags but worktree overlaps. 155 core tests and 244 web tests pass. The extension and the mod are untouched since round four, as you asked. Three things are in motion: the review session is fixing its seven findings, the design branch waits on your word, and [the future plan](future.md) holds nine decisions for you.
+Your seventh round is built and pushed on 2026-11-28: main up to `47719b2`, each commit with `treefy review` showing no flags but worktree overlaps. 155 core tests and 259 web tests pass. The design system is merged and the review's seven fixes are in. The extension and the mod are untouched since round four, as you asked. [The future plan](future.md) holds nine decisions for you.
 
 ## Your feedback of 2026-11-28, round seven
 
 | You said | What it became |
 | --- | --- |
-| Fix all of the review's findings. | The review session that found them is fixing them, test first, a commit each. They go onto main when it reports. |
+| Fix all of the review's findings. | All seven, by the review session that found them, test first, a commit each: Markdown that could run HTML, restack dropping commits, merge when ready for a head nobody reviewed, stale reviews, a change missed during a build, tours not read again, and suggestions losing a file's mode or links. |
+| Merge the design branch. | Merged, its nine style conflicts resolved as main's behavior in its tokens; then the inbox, lanes and atlas moved onto them too. A fold now eases shut, and a change folded from its sticky header brings its top into view first. |
+| Let the side sessions carry on. | Both finished their work after a usage limit stopped them once. |
 | The session's round button covers the Wizard's bar; blur the bar's background. | The bar ends clear of the button and is see-through with a 16 px blur. |
 | A file's header should stay on top while I scroll it, and a press should fold it to the header. | Every change's header is held under the pane's header while its lines scroll. A press folds any change to that line, and the card comes back into view. |
 | The shortcuts overflow and don't scroll. | Dialogs fit the window and their list scrolls inside. |
@@ -33,8 +35,8 @@ Your seventh round is built and pushed on 2026-11-28: main up to `f0db1c7`, each
 | More lines around a use in the peek; a right-click to open it, in the review's diff too. | Two lines of context around each use. A right-click on any code line opens its file at that line. |
 | The atlas's controls disappear, and a focused node can't be let go. | It fits the whole graph and keeps its controls in the window. The background, Esc or a close button lets the node go. |
 | A setting and a key to center the content. | Settings › Center the content, ⇧L, off by default, shared by the file and tree views. |
-| The composer looks slate; dense and low contrast overall. | The design session's branch: tokens, a type scale, the composer and one set of motion. It waits on your word. |
-| A full review of the code, in a session. | 7 findings to fix and 11 notes. The fixes are under way. |
+| The composer looks slate; dense and low contrast overall. | The design system: one type scale, a 4px grid, every text at 4.5:1 and icon at 3:1 in both themes, the composer in each note's color, one set of motion. Merged in round seven. |
+| A full review of the code, in a session. | 7 findings to fix and 11 notes. The seven are fixed in round seven. |
 | Diff colors cut off when I scroll sideways, in the Wizard and the review. | The rows stretch to the longest line. |
 | Research Zed; plan treefy under Orkide, with a landing page, the mod and extension, and a Rust desktop app as the main one. | [future.md](future.md): a desktop app built as Zed is, one core, a page to try it, and how it ships. Nine decisions are yours. |
 | No mention popover on the app's own words. | Only on content: code, trees, docs and PRs. |
@@ -141,8 +143,7 @@ These are choices to review; none came from you.
 
 ## Open
 
-- **Waiting on you:** whether to merge the design branch, and the nine decisions in [the future plan](future.md).
-- **In progress:** the review session's seven fixes, taken onto main when it reports.
+- **Waiting on you:** the nine decisions in [the future plan](future.md), and whether to fix the review's eleven notes.
 - **Parked until you say:** the installed plugin, still v2 (`8e5c9f5`), so agents lack the hooks and `treefy notes` for sessions; the VS Code extension; a language server.
 - **Stale:** the demo page [treefy Web](demos/web.html) shows the UI from before these rounds.
 - **Not checked live:** the hooks in a real Claude Code session; the PR atlas's drawing of real GitHub PRs (the connected work repo's PRs were read, not looked at); the chimes, by ear.

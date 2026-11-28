@@ -4,10 +4,8 @@ Nov 28, 2026
 
 ## Goal
 
-Pick up treefy where the web UI's seventh round ended: main, pushed on 2026-11-28, its last code commit `f0db1c7`. Done means four things:
+Pick up treefy where the web UI's seventh round ended: main, pushed on 2026-11-28, its last code commit `47719b2`. Done means two things:
 
-- the review session's seven fixes are on main;
-- the user has decided on the design branch;
 - the user has settled the open decisions in [the future plan](future.md);
 - what they pick next is built, checked and pushed.
 
@@ -58,50 +56,54 @@ treefy main
 │   ├── lanes: the base and each branch as git's graph → web/lanes.ts#lanes
 │   └── the atlas: branches as hubs, each line its color, a PR's marks, fit to view, unfocus → web/app/ui/Atlas.tsx
 ├── b3162fd the future: a desktop app built as Zed is, one core, a landing page → design/future.md
-└── 403636a and f0db1c7 round seven
+└── 403636a to 47719b2 round seven
     ├── :shortcodes: in subjects and PR titles as emoji, from GitHub's list → web/emoji.ts#emojify
-    └── sticky change headers that fold, the Wizard's bar blurred, dialogs that scroll, a pie check, tints under the words
+    ├── sticky change headers that fold, the Wizard's bar blurred, dialogs that scroll, a pie check, tints under the words
+    ├── d0fdb37 the design system merged, bb99d10 the newer rules on its tokens → web/app/styles.css
+    │   └── one type scale, a 4px grid, colors measured to AA in both themes, one set of motion (web/app/ui/bits.tsx#useFold)
+    └── 4693388 to 47719b2 the full review's seven fixes, a commit each, test first
+        ├── Markdown escapes code spans and the text after an inline tag → web/app/lib/md.ts
+        ├── restack keeps every commit, and a split's bottom stays the bottom → web/prs.ts
+        ├── merge when ready only for the head reviewed here → web/app/lib/prs.ts#headOf
+        ├── every review read is read again on a change; tours too → web/app/store.ts
+        ├── an ask during a build waits for the next one → web/server.ts#keep
+        └── a suggestion is written in place, its mode and links kept → web/server.ts#serve
 ```
 
-- Checks: 155 core tests and 244 web tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
+- Checks: 155 core tests and 259 web tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
 - Round seven was tried in the desktop app's browser pane, at 1440×900 and at 1200×750 (the user's 120% on a 2K screen):
   - a change's header held under the pane's header, and folding from there scrolls the card back into view;
   - the shortcuts dialog scrolls to its last row;
   - the Wizard's bar is 39 px clear of the session's button;
   - the pie at five fractions, and the toast drawn as a mock (no real marks were touched).
+- After the design merge: the sticky header and fold, the Wizard's bar and the dialog checked again; Overview's inbox and lanes and the PR atlas on the tokens. After the fixes: the review, the Wizard and prose with code spans load, with no server errors.
 - Round six's atlas was checked on the work workspace's 101 PRs at 100% and 120%.
 
 ## Side sessions
 
-| Session | State | What's left |
-| --- | --- | --- |
-| treefy-review (full code review) | Fixing its seven findings, test first, a commit each, on `claude/code-review-d457ca` | Cherry-pick its commits onto main, then run every check; remove its worktree |
-| treefy-design (design system) | Its branch `claude/design-system-556a89` holds tokens, the composer and one set of motion (a03fcfd, b59970f, a43be5e); finishing its leftovers on top, no rebase | The user decides whether to merge. Its stylesheet changes most lines, so a merge redoes main's newer rules (inbox, atlas, `.wnav`, `.ck.part`, `.grp`, `.tundo`, `.ch`) in its tokens |
-| treefy-future (Zed research) | Done: [future.md](future.md) | Nine decisions for the user |
-| treefy-borrow, treefy-ideas | Done: [borrow.md](borrow.md), [ideas.md](ideas.md) | None |
+All finished; their worktrees are under `.claude/worktrees/` until the sessions are archived.
+
+| Session | What it left |
+| --- | --- |
+| treefy-review (full code review) | The seven fixes, on main; eleven notes not fixed, in its report |
+| treefy-design (design system) | Merged (`d0fdb37`, `bb99d10`); the contrast table it measured is in its report |
+| treefy-future (Zed research) | [future.md](future.md), with nine decisions for the user |
+| treefy-borrow, treefy-ideas | [borrow.md](borrow.md), [ideas.md](ideas.md) |
 
 ## Remaining work
 
-1. **Land the review's fixes.** When treefy-review reports, cherry-pick its commits onto main in order and resolve `docs/web.md` by hand. Then run the checks below and push. The seven fixes:
-   - Markdown code spans that could run HTML (`web/app/lib/md.ts`);
-   - restack and `--fork-point` dropping commits, or a stack drawn upside down (`web/prs.ts`);
-   - merge when ready not comparing the reviewed head with GitHub's;
-   - reviews of entries not open going stale;
-   - `keep()` joining a build that started before a change;
-   - tours not read again on a change;
-   - suggestions dropping the exec bit and replacing symlinks.
-2. **The design branch.** Merge only on the user's word. The user was reviewing it in the app on 2026-11-28.
-3. **The future plan's decisions.** These are in [future.md](future.md): license and going public, GPUI or Tauri for the desktop app, one Rust core, the workspace layout and the move under Orkide, the domain, Windows signing, the preview's budget, telemetry, and when agents start.
-4. **The review's eleven notes**, if the user wants them. Its report lists them, among them:
+1. **The future plan's decisions.** These are in [future.md](future.md): license and going public, GPUI or Tauri for the desktop app, one Rust core, the workspace layout and the move under Orkide, the domain, Windows signing, the preview's budget, telemetry, and when agents start.
+2. **The review's eleven notes**, if the user wants them. Among them:
    - `z` undoing in whatever repo is open;
    - a disconnected repo's watcher never stopping;
    - `g w` also firing Review's `w`;
    - git's exit code 1 counted as success;
    - fsmonitor making the server rebuild forever;
    - binary files marked by path only.
-5. **Prefetch on hover** beyond Overview: the PR list, the box, `j` and `n`, the Wizard.
-6. **Parked until the user says:** the plugin update (still v2, `8e5c9f5`), the VS Code extension, a language server for exact definitions, and the demo page [`demos/web.html`](demos/web.html), which still shows the old UI.
-7. **Known limits**, fix if they bite:
+3. **Two limits the restack fix leaves.** A branch made with `git branch part1 feat~2` still draws on top of `feat`, since git's history can't tell it from a branch started off an older commit; only a PR's base can say which is the bottom. A parent that was reset, not amended or rebased, has the commits it dropped replayed by a restack: kept, but it may stop on a conflict.
+4. **Prefetch on hover** beyond Overview: the PR list, the box, `j` and `n`, the Wizard.
+5. **Parked until the user says:** the plugin update (still v2, `8e5c9f5`), the VS Code extension, a language server for exact definitions, and the demo page [`demos/web.html`](demos/web.html), which still shows the old UI.
+6. **Known limits**, fix if they bite:
    - two note saves within a few milliseconds can lose one;
    - a hand-broken `repos.json` stops `treefy web` without naming the file;
    - review marks are kept by project name;
@@ -113,7 +115,7 @@ Run from `~/Projects/treefy`. Each part keeps its own tests, so the root run ski
 
 ```bash
 bun test                                  # core and CLI: 155
-(cd web && bun test)                      # server, notes, snapshot, the app's helpers: 244
+(cd web && bun test)                      # server, notes, snapshot, the app's helpers: 259
 bunx tsc --noEmit && (cd web && bunx tsc --noEmit -p .)
 (cd web && bun run build)                 # the server serves web/dist, so rebuild after UI changes
 bun cli/treefy.ts review                  # no flags but worktree overlaps before each commit
@@ -131,7 +133,8 @@ To look at the UI in the desktop app's browser pane, `preview_start` with the `t
 - **A hidden pane pauses `requestAnimationFrame`.** Work queued on a frame never runs while the browser pane is hidden, so code that must run after a render uses `setTimeout`.
 - **Playwright's browser is shared** with side sessions. Never close pages you didn't open, and never await a click or a wait without a timeout (one hung for 30 minutes).
 - **A kept copy first.** The server answers from what it built last and builds again behind it, so a `curl` right after a change shows the old answer; ask again with `after=<x-treefy-tag>` for the new one.
-- **Taking a side branch onto main.** Cherry-pick in order. Resolve `docs/web.md` and `web/server.test.ts` by hand, since both sides add nodes and tests at the same places. Two branches once added the same route (`/api/commits`); the review's became `/api/picks`.
+- **A branch's own review.** Once a branch has commits, `bun cli/treefy.ts review` with no argument reviews the committed ones, not what is about to be committed; check a commit with `review commit:HEAD~1..HEAD` after it.
+- **Taking a side branch onto main.** Cherry-pick in order, or merge when the branch rewrote a shared file, such as the stylesheet: one resolution, not one per commit. Resolve `docs/web.md` and `web/server.test.ts` by hand, since both sides add nodes and tests at the same places. Two branches once added the same route (`/api/commits`); the review's became `/api/picks`.
 - **One global stylesheet.** A new class can collide with an old one; search before naming a class.
 - **A stale page.** The server serves `web/dist`: rebuild after a UI change, and reload with a new query string (`?v=N`).
 - **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos, so every `treefy web` here serves them. Their names, branches and PRs never go into this repo, a commit message or a design doc.
