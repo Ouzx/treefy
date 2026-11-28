@@ -1,5 +1,5 @@
 import type { Io } from '../src'
-import type { Checks, Pr, PrGraph } from './app/types'
+import type { Checks, Method, Pr, PrGraph } from './app/types'
 
 /**
  * Runs the GitHub CLI in a folder, its arguments as a list, never through a shell: what it prints. It rejects with what gh said when it
@@ -47,9 +47,23 @@ interface GhPr {
   mergeStateStatus?: string | null
   updatedAt?: string | null
   headRefOid?: string | null
+  autoMergeRequest?: { mergeMethod?: string } | null
 }
 
-const FIELDS = 'number,title,state,isDraft,baseRefName,headRefName,author,createdAt,mergedAt,closedAt,url,additions,deletions,files,body,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,headRefOid'
+const FIELDS = 'number,title,state,isDraft,baseRefName,headRefName,author,createdAt,mergedAt,closedAt,url,additions,deletions,files,body,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,headRefOid,autoMergeRequest'
+const METHODS: Method[] = ['merge', 'squash', 'rebase']
+
+/** How the repo merges a PR, as GitHub's own button picks it: the one you used last when the repo still allows it, else the first it allows. */
+async function methodOf(run: Gh, root: string): Promise<Method | undefined> {
+  try {
+    const r = JSON.parse(await run(['repo', 'view', '--json', 'viewerDefaultMergeMethod,mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed'], root))
+    const allowed = METHODS.filter((m) => r[{ merge: 'mergeCommitAllowed', squash: 'squashMergeAllowed', rebase: 'rebaseMergeAllowed' }[m]] === true)
+    const mine = String(r.viewerDefaultMergeMethod ?? '').toLowerCase() as Method
+    return allowed.includes(mine) ? mine : allowed[0]
+  } catch {
+    return undefined
+  }
+}
 
 const FAILED = ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE']
 const PASSED = ['SUCCESS', 'NEUTRAL', 'SKIPPED']
@@ -104,6 +118,7 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
       const checks = checksOf(p.statusCheckRollup)
       const review = REVIEW[p.reviewDecision ?? '']
       const merge = p.mergeable === 'CONFLICTING' ? 'conflicts' : MERGE[p.mergeStateStatus ?? '']
+      const auto = METHODS.find((m) => m === p.autoMergeRequest?.mergeMethod?.toLowerCase())
       return {
         id: `pr:${p.number}`,
         number: p.number,
@@ -125,6 +140,7 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
         ...(checks && { checks }),
         ...(review && { review }),
         ...(merge && { merge }),
+        ...(auto && { auto }),
       }
     })
 
@@ -195,7 +211,8 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
       meet(a, b.head, files)
       meet(b, a.head, files)
     }
-  return { base, source: raw === undefined ? 'local' : 'github', prs }
+  const method = raw === undefined ? undefined : await methodOf(run, root)
+  return { base, source: raw === undefined ? 'local' : 'github', prs, ...(method && { method }) }
 }
 
 /** How many of the newest live branches here are checked against each other: 10 make 45 pairs. */
@@ -218,4 +235,31 @@ async function clash(io: Io, root: string, a: string, b: string) {
     clashes.set(key, files)
   }
   return files
+}
+
+/** Why an action on the PRs is refused, with the HTTP status that says so. */
+export class Refusal extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/**
+ * Turns on auto-merge for an open PR, with the method you confirmed, for the head you saw: GitHub merges it once its checks and
+ * reviews allow, at once when they already do, and never a head that moved since. What gh said, else why it was refused.
+ */
+export async function merge(run: Gh, root: string, g: PrGraph, input: unknown) {
+  const ok = object(input) && Object.keys(input).sort().join() === 'method,number,sha' && Number.isInteger(input.number) && (input.number as number) > 0 && METHODS.includes(input.method as Method) && typeof input.sha === 'string' && /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(input.sha)
+  if (!ok) throw new Refusal(400, 'send {"number": <the PR>, "method": "merge", "squash" or "rebase", "sha": <the head commit you saw>}')
+  const { number, method, sha } = input as { number: number; method: Method; sha: string }
+  const p = g.prs.find((q) => q.number === number)
+  if (!p) throw new Refusal(404, `no PR #${number}`)
+  if (p.state !== 'open') throw new Refusal(409, `#${number} is ${p.state === 'draft' ? 'a draft' : p.state}: only an open PR merges`)
+  if (p.sha !== sha) throw new Refusal(409, `#${number} has moved since you looked: read the PRs again`)
+  return (await run(['pr', 'merge', String(number), '--auto', `--${method}`, '--match-head-commit', sha], root)).trim()
 }

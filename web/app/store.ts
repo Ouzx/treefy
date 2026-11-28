@@ -313,6 +313,8 @@ export function setAnswer(flag: string, text: string) {
   answers.value = { ...answers.value, [flag]: text }
   kept.set(keyOf('answers', active.value ?? ''), answers.value)
 }
+/** What is marked reviewed in any entry, the one shown or not. */
+export const marksIn = (entry: string) => new Set(kept.get<string[]>(keyOf('marks', entry), []))
 
 /**
  * The review session the app shows: its notes in the order written, open and resolved; every session; whether its window is open,

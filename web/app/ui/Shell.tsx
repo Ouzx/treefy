@@ -15,6 +15,7 @@ import { searchCode } from './Search'
 import { nextNote, SessionDock } from './Session'
 import { nextYours } from './Verdict'
 import { Overview } from './Overview'
+import { Confirm } from './Prs'
 import { ReviewView, typing } from './Review'
 import { SettingsDialog } from './Settings'
 import { openInEditor } from './where'
@@ -159,6 +160,7 @@ export function Shell() {
       <SessionDock />
       <Mention />
       <PeekKeys />
+      <Confirm />
       <div class="toasts" aria-live="polite">
         {toasts.value.map((t) => (
           <div key={t.id} class="toast">

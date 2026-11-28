@@ -1,10 +1,12 @@
 import { signal } from '@preact/signals'
-import { Fragment } from 'preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { Fragment, type ComponentChildren } from 'preact'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { docView } from '../lib/derive'
+import { units } from '../lib/marks'
 import { stackOf } from '../lib/prs'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
-import { go, name, patch, src, toast, writeNote } from '../store'
-import type { Checks, Pr, PrGraph, PrLink } from '../types'
+import { go, loadReview, marksIn, name, patch, reviews, src, toast, writeNote } from '../store'
+import type { Checks, Method, Pr, PrGraph, PrLink } from '../types'
 import { Badge } from './bits'
 import { Branch, Check, ChevronRight, Code, External, Link, Message, Search, X } from './icons'
 import { typing } from './Review'
@@ -88,6 +90,18 @@ export function PrSide({
   useEffect(() => {
     if (g && pr && isNews(g, pr)) (look(g, pr), seen((n) => n + 1))
   }, [g, pr])
+  // Reviewed: approved on GitHub, or every change of its branch marked here, which needs its review read
+  useEffect(() => {
+    if (pr?.entry) loadReview(pr.entry).catch(() => {})
+  }, [pr?.entry])
+  const review = pr?.entry ? reviews.value.get(pr.entry) : undefined
+  const marked = useMemo(() => {
+    if (!review || !pr?.entry) return false
+    const all = units(review, review.docs.map((d) => docView(review, d))).all
+    const mine = marksIn(pr.entry)
+    return all.length > 0 && all.every((k) => mine.has(k))
+  }, [review, pr?.entry])
+  const reviewed = pr?.review === 'approved' || marked
   if (!g) return <div class="prside muted">Reading the PRs…</div>
   const byId = new Map(g.prs.map((p) => [p.id, p]))
   const flip = (s: Pr['state']) => {
@@ -265,10 +279,26 @@ export function PrSide({
                 })}
             </div>
           )}
+          {pr.auto && (
+            <div class="prow pauto">
+              <MergeIcon size={13} /> GitHub merges it with {WAY[pr.auto]} once its checks and reviews allow
+            </div>
+          )}
           <div class="pact">
             {pr.entry && (
               <button type="button" class="btn small" onClick={() => go({ view: 'review', entry: pr.entry })}>
                 <Code size={14} /> Review it
+              </button>
+            )}
+            {pr.state === 'open' && pr.number && pr.sha && g.method && !pr.auto && src.value.act && (
+              <button
+                type="button"
+                class="btn small pmerge"
+                disabled={!reviewed}
+                title={reviewed ? `GitHub merges it with ${WAY[g.method]} once its checks and reviews allow` : 'Mark every change of it reviewed here, or approve it on GitHub, first'}
+                onClick={() => askMerge(pr, g.method!, () => reload(true))}
+              >
+                <MergeIcon size={14} /> Merge when ready
               </button>
             )}
             {pr.url && (
@@ -374,5 +404,128 @@ export function PrStack({ entry }: { entry?: string }) {
         <kbd>⇧K</kbd> down <kbd>⇧J</kbd> up
       </span>
     </nav>
+  )
+}
+
+/** How each method merges, in a sentence. */
+const WAY: Record<Method, string> = { merge: 'a merge commit', squash: 'its commits squashed into one', rebase: 'its commits rebased' }
+
+/** git's merge glyph: two lines joining. */
+const MergeIcon = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+    <circle cx="6" cy="5" r="2.2" />
+    <circle cx="6" cy="19" r="2.2" />
+    <circle cx="18" cy="12" r="2.2" />
+    <path d="M6 7.2v9.6M6 7.5c0 3 3 4.5 9.8 4.5" />
+  </svg>
+)
+
+/** Asks before turning on auto-merge, naming the PR and the method; what stands in its way is said too. */
+function askMerge(p: Pr, method: Method, done: () => void) {
+  asking.value = {
+    title: `Merge #${p.number} when it's ready?`,
+    lines: [
+      <>
+        GitHub merges <b>#{p.number} {p.title}</b> into <span class="mono">{p.base}</span> with {WAY[method]}, once its checks pass and its reviews are in; if they already are, at once.
+      </>,
+      <>
+        Only the head you saw, <span class="mono">{p.sha!.slice(0, 7)}</span>: a push after it stops the merge.
+      </>,
+      ...(p.checks?.state === 'fail' ? [<>Its checks are failing now: GitHub waits until they pass.</>] : []),
+      ...(p.merge === 'conflicts' ? [<>It conflicts with its base: GitHub can't merge it until that's fixed.</>] : []),
+    ],
+    note: `Runs gh pr merge ${p.number} --auto --${method}.`,
+    go: 'Merge when ready',
+    run: async () => {
+      const r = (await src.value.act!(name.value, 'merge', { number: p.number, method, sha: p.sha })) as { said?: string }
+      done()
+      return r.said || `Auto-merge is on for #${p.number}`
+    },
+  }
+}
+
+/** What a confirm asks: what will change, exactly, the button's words, and what pressing it runs; why it can't run, when it can't. */
+export interface Ask {
+  title: string
+  lines: ComponentChildren[]
+  note?: string
+  /** Why it can't run now: the button stays off. */
+  blocked?: string
+  go: string
+  /** It removes something: Cancel takes the focus, so Enter doesn't press it. */
+  danger?: boolean
+  /** Resolves what to say once done; rejects with why it was refused, which shows in place. */
+  run: () => Promise<string>
+}
+export const asking = signal<Ask | undefined>(undefined)
+
+/** The confirm every action on the PRs goes through: what will change, then a press; its progress, its refusal in place, a tick when done. */
+export function Confirm() {
+  const a = asking.value
+  const [state, setState] = useState<'ask' | 'busy' | 'done' | 'closing'>('ask')
+  const [error, setError] = useState<{ text: string; n: number }>()
+  const first = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    setState('ask')
+    setError(undefined)
+    if (a) setTimeout(() => first.current?.focus(), 0)
+  }, [a])
+  const close = () => {
+    setState('closing')
+    setTimeout(() => asking.value === a && (asking.value = undefined), 150)
+  }
+  useEffect(() => {
+    if (!a) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && state !== 'busy' && (e.stopPropagation(), close())
+    document.addEventListener('keydown', esc, true)
+    return () => document.removeEventListener('keydown', esc, true)
+  }, [a, state])
+  if (!a) return null
+  const press = async () => {
+    setState('busy')
+    setError(undefined)
+    try {
+      const said = await a.run()
+      setState('done')
+      toast(said)
+      setTimeout(close, 700)
+    } catch (e) {
+      setState('ask')
+      setError((x) => ({ text: e instanceof Error ? e.message : String(e), n: (x?.n ?? 0) + 1 }))
+    }
+  }
+  return (
+    <div class={`scrim pask-scrim ${state === 'closing' ? 'closing' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && state === 'ask' && close()}>
+      <div class={`modal pask ${state}`} role="alertdialog" aria-modal="true" aria-labelledby="pask-title">
+        <div class="mh">
+          <h2 id="pask-title">{a.title}</h2>
+          <span class="spacer" />
+          <kbd>esc</kbd>
+        </div>
+        <ul class="pask-list">
+          {a.lines.map((l, i) => (
+            <li key={i} style={{ '--i': i }}>
+              {l}
+            </li>
+          ))}
+        </ul>
+        {a.note && <p class="pask-note faint">{a.note}</p>}
+        {a.blocked && <p class="pask-no">{a.blocked}</p>}
+        {error && (
+          <p key={error.n} class="pask-no shake" role="alert">
+            {error.text}
+          </p>
+        )}
+        <div class="pask-foot">
+          <button type="button" class="btn small ghost" ref={a.danger ? first : undefined} disabled={state !== 'ask'} onClick={close}>
+            Cancel
+          </button>
+          <button type="button" class={`btn small ${a.danger ? 'pdanger' : 'primary'}`} ref={a.danger ? undefined : first} disabled={!!a.blocked || state !== 'ask'} onClick={() => void press()}>
+            {state === 'busy' ? <span class="pspin" aria-hidden="true" /> : state === 'done' ? <Check size={14} class="pdone" /> : null}
+            {a.go}
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }

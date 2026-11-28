@@ -50,7 +50,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     each with its checks rolled up, its reviews' decision and what GitHub says of merging it; a failing check's run linked when it's a web page (web/prs.ts#checksOf)
 │   │   │     each branch here with its tip and its newest commit's date; gh run with its arguments as a list, its refusal in its own words (web/prs.ts#gh)
 │   │   │     before any PR, each live branch here meets the base, and the ten newest each other, in git's merge-tree: what conflicts, and in which files (web/prs.ts#clash)
-│   │   └── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
+│   │   │     the repo's merge method, as GitHub's own button picks it, and each PR's auto-merge once on (web/prs.ts#methodOf)
+│   │   ├── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
+│   │   └── /api/prs/merge .. auto-merge on for an open PR, with the method you confirmed, for the head you saw: gh pr merge --auto → web/prs.ts#merge
+│   │         a draft, one merged or closed, or a head that moved since → 409; gh's own refusal → 502, in its words
+│   │         an action is a POST of JSON only, so another site's page can't send one; each refusal says why (web/prs.ts#Refusal)
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
@@ -135,6 +139,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
 │   │     each PR's checks as one glyph, "conflicts" or "behind", and bold when it changed since you looked, which this browser keeps (web/app/ui/Prs.tsx#CheckDot, web/app/ui/Prs.tsx#isNews)
 │   │     a branch here that conflicts with the base or another branch says which, and its card lists the files
+│   │     Merge when ready on one approved on GitHub, or whose every change is marked reviewed here, with the repo's method (web/app/ui/Prs.tsx#askMerge)
+│   │     each action asks first in one confirm: exactly what will change, a spinner, then a tick or the refusal in place (web/app/ui/Prs.tsx#Confirm)
 │   │     and the rest of the PR side's file, its imports among them (web/app/ui/Prs.tsx)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (web/app/ui/Docs.tsx)
 │   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)

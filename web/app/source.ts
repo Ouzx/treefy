@@ -74,6 +74,7 @@ export function api(): Source {
       return r.status === 404 ? undefined : ((await ok(r)).json() as Promise<Tour>)
     },
     prs: (name, again, fresh) => kept<PrGraph>(`/api/prs?${of(name)}${again ? '&again=1' : ''}`, fresh),
+    act: (name, action, input) => json(`/api/prs/${action}?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }),
     links: (name) => json<PrLink[]>(`/api/links?${of(name)}`),
     async saveLink(name, link) {
       await ok(await fetch(`/api/links?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(link) }))

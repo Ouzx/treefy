@@ -1391,9 +1391,36 @@ a.pfail:hover { text-decoration-color: var(--red); }
 .pstk .pchk { margin-top: 0; }
 .pstk-sep { flex: none; color: var(--fg-3); }
 .pstk-keys { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding-left: 12px; }
+/* Merge when ready: purple, as merged PRs are; once on, a line says how GitHub will merge it */
+.btn.pmerge:not([disabled]) { border-color: color-mix(in srgb, var(--purple) 40%, var(--border)); color: var(--purple); }
+.btn.pmerge:not([disabled]):hover { background: var(--purple-soft); border-color: var(--purple); }
+.pact .btn:not([disabled]):active { transform: scale(0.97); }
+.pact .btn { transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.12s var(--pr-ease); }
+.pauto { gap: 6px; color: var(--purple); animation: pr-rise 0.3s var(--pr-ease); }
+/* The confirm every action on the PRs goes through: what will change, line by line; a spinner while it runs, then a tick; a refusal shakes in place */
+.pask { width: min(560px, 100%); }
+.pask-list { display: grid; gap: 8px; margin: 0; padding: 14px 20px 2px 38px; color: var(--fg-2); font-size: 13.5px; line-height: 1.5; }
+.pask-list li { animation: pr-rise 0.32s var(--pr-ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.pask-list b { color: var(--fg); font-weight: 600; }
+.pask-note { margin: 8px 20px 0; font: 12px var(--font-mono); overflow-wrap: anywhere; }
+.pask-no { margin: 10px 20px 0; padding: 8px 10px; border-radius: var(--radius-s); background: var(--red-soft); color: var(--red); font-size: 13px; overflow-wrap: anywhere; }
+.pask-no.shake { animation: pr-shake 0.28s linear; }
+.pask-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px; }
+.pask-scrim.closing { animation: pr-out 0.15s var(--pr-ease) forwards; }
+.pask-scrim.closing .pask { animation: pr-sink 0.15s var(--pr-ease) forwards; }
+.btn.pdanger { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.pdanger:not([disabled]):hover { filter: brightness(1.08); }
+.pspin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
+.pdone { stroke-width: 2.6; animation: pr-pop 0.4s var(--pr-pop); }
+.pask.done .pask-foot .btn:last-child { opacity: 1; }
+@keyframes pr-out { to { opacity: 0; } }
+@keyframes pr-sink { to { transform: scale(0.96); opacity: 0; } }
+@keyframes pr-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(6px); } 50% { transform: translateX(-6px); } 75% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) {
   .pchk, .ptag, .pchk.pending::after { animation: none; }
   .pchk, .ptag, .pchk.pending::after, .pclash { animation: none; }
   .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on { animation: none; }
   .pstk:hover, .pstk:active { transform: none; }
+  .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on, .pauto, .pask-list li, .pask-no.shake, .pdone { animation: none; }
+  .pstk:hover, .pstk:active, .pact .btn:active { transform: none; }
 }

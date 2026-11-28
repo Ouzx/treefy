@@ -159,6 +159,28 @@ describe('prGraph: the PRs and the branches with none, as the PR atlas draws the
     expect([of('branch:wt/b0'), of('branch:wt/b1')]).toEqual([undefined, undefined])
   })
 
+  test("the repo's merge method, as GitHub's own button picks it: yours when the repo allows it, else the first it allows; and a PR's auto-merge", async () => {
+    const dir = repo({ 'src/job.ts': 'job\n' })
+    const method = async (view: object | Error) =>
+      (
+        await prGraph(io, dir, async (args) => {
+          if (args[0] !== 'repo') return JSON.stringify([pr(1, 'a', 'main', { autoMergeRequest: { mergeMethod: 'REBASE' } }), pr(2, 'b', 'main', { autoMergeRequest: null })])
+          if (view instanceof Error) throw view
+          expect(args).toEqual(['repo', 'view', '--json', 'viewerDefaultMergeMethod,mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed'])
+          return JSON.stringify(view)
+        })
+      ).method
+    const all = { mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: true }
+    expect(await method({ ...all, viewerDefaultMergeMethod: 'SQUASH' })).toBe('squash')
+    expect(await method({ ...all, mergeCommitAllowed: false, viewerDefaultMergeMethod: 'MERGE' })).toBe('squash')
+    expect(await method({ ...all, mergeCommitAllowed: false, squashMergeAllowed: false, viewerDefaultMergeMethod: 'MERGE' })).toBe('rebase')
+    expect(await method(new Error('gh: HTTP 403'))).toBeUndefined()
+    const g = await prGraph(io, dir, gh([pr(1, 'a', 'main', { autoMergeRequest: { mergeMethod: 'SQUASH' } }), pr(2, 'b', 'main', { autoMergeRequest: null })]))
+    expect(g.prs.map((p) => p.auto)).toEqual(['squash', undefined])
+    // No gh, no method
+    expect((await prGraph(io, dir, async () => Promise.reject(new Error('no gh')))).method).toBeUndefined()
+  })
+
   test("each branch here names its tip and its newest commit's date, so the app can tell what's new", async () => {
     const dir = repo({ 'src/job.ts': 'job\n' })
     branch(dir, 'retry', { 'src/job.ts': 'retry\n' })

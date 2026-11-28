@@ -415,7 +415,7 @@ describe('notes and tours', () => {
 
   test('/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1', async () => {
     let reads = 0
-    const { get } = start(fixture(), { gh: async () => (reads++, JSON.stringify([PR])), warm: true })
+    const { get } = start(fixture(), { gh: async (args) => (args[1] === 'list' && reads++, JSON.stringify([PR])), warm: true })
     for (let i = 0; i < 100 && !reads; i++) await Bun.sleep(20)
     expect(reads).toBe(1)
     // Under a minute old: the graph kept, with nothing read behind it
@@ -683,6 +683,57 @@ describe('suggestions applied', () => {
     for (const id of ['n-plain', 'n-commit', 'n-away', 'n-else']) expect([id, (await ask(send, { id })).status]).toEqual([id, 400])
     expect(readFileSync(`${elsewhere}/src/job.ts`, 'utf8')).toBe(JOB)
     expect(readFileSync(`${dir}/src/job.ts`, 'utf8')).toBe(JOB)
+  })
+})
+
+describe('acting on PRs', () => {
+  const SHA = 'a'.repeat(40)
+  /** A stand-in gh: it lists the PRs given and the repo's merge method, and answers anything else with `act`, keeping what it was asked. */
+  const stand = (prs: object[], act: (args: string[]) => string | Error = () => '') => {
+    const asked: { args: string[]; cwd: string }[] = []
+    const gh: Gh = async (args, cwd) => {
+      if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify(prs)
+      if (args[0] === 'repo') return JSON.stringify({ viewerDefaultMergeMethod: 'SQUASH', squashMergeAllowed: true })
+      asked.push({ args, cwd })
+      const out = act(args)
+      if (out instanceof Error) throw out
+      return out
+    }
+    return { gh, asked }
+  }
+  const action = (send: ReturnType<typeof start>['send'], path: string, body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', path, typeof body === 'string' ? body : JSON.stringify(body), headers)
+
+  test('POST /api/prs/merge turns on auto-merge with the method you confirmed, for the head you saw: gh pr merge --auto, and nothing more', async () => {
+    const dir = fixture()
+    const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], () => '✓ Pull request #7 will be automatically merged via squash when all requirements are met\n')
+    const { send, json } = start(dir, { gh })
+    expect((await json('/api/prs')).method).toBe('squash')
+    const r = await action(send, '/api/prs/merge', { number: 7, method: 'squash', sha: SHA })
+    expect([r.status, await r.json()]).toEqual([200, { said: '✓ Pull request #7 will be automatically merged via squash when all requirements are met' }])
+    expect(asked).toEqual([{ args: ['pr', 'merge', '7', '--auto', '--squash', '--match-head-commit', SHA], cwd: dir }])
+  })
+
+  test("POST /api/prs/merge refuses anything but a PR to merge as JSON, a draft or one that's done, a head that moved, or another site; gh's own refusal comes back in its words", async () => {
+    const dir = fixture()
+    const prs = [{ ...PR, headRefOid: SHA }, { ...PR, number: 8, isDraft: true, headRefOid: SHA }, { ...PR, number: 9, state: 'MERGED', headRefOid: SHA }]
+    const { gh, asked } = stand(prs, () => new Error('GraphQL: Pull request Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'))
+    const { send } = start(dir, { gh })
+    const status = async (body: unknown, headers?: Record<string, string>) => (await action(send, '/api/prs/merge', body, headers)).status
+    const ok = { number: 7, method: 'squash', sha: SHA }
+    expect(await status(ok, { 'content-type': 'text/plain' })).toBe(415)
+    expect(await status(ok, {})).toBe(415)
+    for (const bad of ['{', '[]', '7', { ...ok, number: '7' }, { ...ok, number: 7.5 }, { ...ok, number: 0 }, { ...ok, number: -7 }, { ...ok, method: 'fast' }, { ...ok, method: undefined }, { ...ok, sha: 'abc' }, { ...ok, sha: 'A'.repeat(40) }, { ...ok, more: 1 }, { number: 7, method: 'squash' }])
+      expect([bad, await status(bad)]).toEqual([bad, 400])
+    expect(await status({ ...ok, number: 70 })).toBe(404)
+    expect(await status({ ...ok, number: 8 })).toBe(409)
+    expect(await status({ ...ok, number: 9 })).toBe(409)
+    expect(await status({ ...ok, sha: 'b'.repeat(40) })).toBe(409)
+    expect(await status(ok, { 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).toBe(403)
+    expect(await status({ ...ok, number: 7 }, { 'content-type': 'application/json', Host: 'evil.example' })).toBe(403)
+    expect(asked).toEqual([])
+    const r = await action(send, '/api/prs/merge', ok)
+    expect([r.status, (await r.json()).error]).toEqual([502, 'GraphQL: Pull request Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'])
+    expect(asked.length).toBe(1)
   })
 })
 

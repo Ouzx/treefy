@@ -178,7 +178,12 @@ export interface Pr {
   merge?: 'conflicts' | 'behind' | 'blocked' | 'ready'
   /** What its branch here conflicts with, as git's merge-tree finds before any PR: the base, or another branch here, and the files. */
   conflicts?: { with: string; files: string[] }[]
+  /** Auto-merge is on: GitHub merges it this way once its checks and reviews allow. */
+  auto?: Method
 }
+
+/** How GitHub merges a PR: a merge commit, one squashed commit, or its commits rebased. */
+export type Method = 'merge' | 'squash' | 'rebase'
 
 /** A PR's checks on GitHub: failing when one fails, else pending while one runs, else passing; how many of each; the failing ones with their runs. */
 export interface Checks {
@@ -194,6 +199,8 @@ export interface PrGraph {
   base: string
   source: 'github' | 'local'
   prs: Pr[]
+  /** How the repo merges a PR, as GitHub's own button picks it. */
+  method?: Method
 }
 
 /** A connection you draw between two PRs (or branches), with a word on why. */
@@ -268,6 +275,8 @@ export interface Source {
   tour(name: string, entry: string): Promise<Tour | undefined>
   /** The PRs, and the branches with none; read from GitHub again when `again`, else kept, as a project is. */
   prs(name: string, again?: boolean, fresh?: (g: PrGraph) => void): Promise<PrGraph>
+  /** The server only: an action on the PRs, its input as JSON; what it did, else it rejects with why it was refused. */
+  act?(name: string, action: 'merge' | 'restack' | 'cleanup' | 'checkout', input: object): Promise<unknown>
   /** The connections drawn between PRs. A snapshot keeps them in this browser. */
   links(name: string): Promise<PrLink[]>
   saveLink(name: string, link: PrLink): Promise<void>
