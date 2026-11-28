@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { symbolLines, type Io, type Review } from '../src'
-import type { Blame, Def, Grep, Hit, Side } from './app/types'
-import { file } from './data'
+import type { Blame, Commit, Def, Grep, Hit, Side } from './app/types'
+import { commits, file, FORMAT } from './data'
 
 /** A side of a review, as the routes that read code take it; none is the working tree. */
 type At = { review: Review; side: Side } | undefined
@@ -150,4 +150,18 @@ export async function blame(io: Io, root: string, path: string, at?: At | { rev:
     }
   }
   return b
+}
+
+/**
+ * The commits that changed some lines of a file, newest first, by `git log -L`, which follows the lines as they move: the lines
+ * given, or a symbol's as the core finds it in the file where the log starts, a side of a review or else HEAD; undefined when the
+ * file there has no such symbol. At most `cap`; `cut` when there were more.
+ */
+export async function history(io: Io, root: string, path: string, what: { lines: [number, number] } | { symbol: string }, at?: At, cap = 50): Promise<{ commits: Commit[]; lines: [number, number]; cut: boolean } | undefined> {
+  const { dir, prefix, rev = 'HEAD' } = await repoOf(io, root, path, at)
+  const inner = path.slice(prefix.length)
+  const lines = 'lines' in what ? what.lines : symbolLines((await io.git(['-C', dir, 'show', `${rev}:${inner}`]).catch(() => '')) ?? '', what.symbol)
+  if (!lines) return undefined
+  const all = commits(await io.git(['-C', dir, 'log', `-L${lines[0]},${lines[1]}:${inner}`, '--no-patch', FORMAT, `-n${cap + 1}`, rev]))
+  return { commits: all.slice(0, cap), lines, cut: all.length > cap }
 }

@@ -31,6 +31,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/blame ...... who last changed each line, by git blame -w -M -C, the commits .git-blame-ignore-revs names skipped → web/code.ts#blame
 │   │   │     in the working tree, a submodule's file in its own repo, on a side of a review, or at a commit: the blame before a change (web/code.ts#repoOf)
 │   │   │     each commit with what it says, who and when, and the commit before it; at most 20,000 lines
+│   │   ├── /api/history .... the commits that changed some lines, by git log -L, followed as they move; or a symbol's lines → web/code.ts#history
+│   │   │     a symbol's lines as the core finds them where the log starts: a side of a review, else HEAD; at most 50, newest first
+│   │   │     each commit read as /api/log reads them (web/data.ts#commits, web/data.ts#FORMAT)
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
@@ -105,6 +108,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit (web/app/ui/FileSide.tsx#Outline)
 │   │     b: who last changed each line, a run of one commit's lines under its subject, warmer the newer (web/app/ui/Files.tsx#blameOn)
 │   │     a commit opens its review, with its flows; a step goes to the blame before it, the file as the commit before left it
+│   │     its history beside it: the commits of the lines picked, else of the symbol aimed at, else of the file (web/app/ui/FileSide.tsx#CodeHistory)
+│   │     a node in Docs shows the commits that changed the symbols and lines it names, each opening its review
 │   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → web/app/ui/Peek.tsx#PeekKeys
 │   │     Shift+F12, or Shift with the click, lists its uses by file, each opening in Files; Esc closes it, and the view keeps its place
 │   │     matched by name, and says so; asked from its own definition, it lists the uses (web/app/ui/Peek.tsx#Peek, web/app/ui/Peek.tsx#DefCode)

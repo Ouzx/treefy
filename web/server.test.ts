@@ -750,4 +750,36 @@ describe('getting around the code', () => {
       expect([bad, (await get(bad)).status]).toEqual([bad, 400])
     expect((await get('/api/blame?path=src/none.ts')).status).toBe(404)
   })
+
+  /** Two functions changed one at a time, then a line put above them both. */
+  const lived = () => {
+    const dir = repo({ 'src/job.ts': t('export function send() {', '  return 1', '}', '', 'export function mail() {', '  return 2', '}', '') })
+    commit(dir, { 'src/job.ts': t('export function send() {', '  return 10', '}', '', 'export function mail() {', '  return 2', '}', '') }, 'send changes')
+    commit(dir, { 'src/job.ts': t('export function send() {', '  return 10', '}', '', 'export function mail() {', '  return 20', '}', '') }, 'mail changes')
+    commit(dir, { 'src/job.ts': t('// jobs', 'export function send() {', '  return 10', '}', '', 'export function mail() {', '  return 20', '}', '') }, 'top')
+    return dir
+  }
+  const subjects = (h: { commits: { subject: string }[] }) => h.commits.map((c) => c.subject)
+
+  test("/api/history: the commits that changed some lines, by git log -L, followed as they move; or a symbol's, its lines as the core finds them", async () => {
+    const dir = lived()
+    branch(dir, 'wt/send', { 'src/job.ts': t('// jobs', 'export function send() {', '  return 100', '}', '', 'export function mail() {', '  return 20', '}', '') })
+    const { json } = start(dir)
+    expect(subjects(await json('/api/history?path=src/job.ts&symbol=send'))).toEqual(['send changes', 'base'])
+    expect(await json('/api/history?path=src/job.ts&symbol=mail')).toMatchObject({ lines: [6, 8], cut: false })
+    expect(subjects(await json('/api/history?path=src/job.ts&symbol=mail'))).toEqual(['mail changes', 'base'])
+    expect(subjects(await json('/api/history?path=src/job.ts&lines=1,1'))).toEqual(['top'])
+    // From a side of a review
+    expect(subjects(await json('/api/history?path=src/job.ts&symbol=send&entry=branch:wt/send&side=head'))).toEqual(['wt/send', 'send changes', 'base'])
+    const { history, io } = await code()
+    expect(await history(io, dir, 'src/job.ts', { symbol: 'send' }, undefined, 1)).toMatchObject({ commits: [{ subject: 'send changes' }], cut: true })
+  })
+
+  test('/api/history refuses a bad request: 400 for a path, lines or symbol amiss; 404 for a symbol not there; lines past the end read to it', async () => {
+    const { get, json } = start(lived())
+    for (const bad of ['/api/history?path=src/job.ts', '/api/history?path=..%2Fx&lines=1,1', '/api/history?path=src/job.ts&lines=0,1', '/api/history?path=src/job.ts&lines=3,2', '/api/history?path=src/job.ts&lines=1', '/api/history?path=src/job.ts&symbol=a%20b', '/api/history?path=src/none.ts&lines=1,1'])
+      expect([bad, (await get(bad)).status]).toEqual([bad, 400])
+    expect((await get('/api/history?path=src/job.ts&symbol=nope')).status).toBe(404)
+    expect(subjects(await json('/api/history?path=src/job.ts&lines=1,999'))).toEqual(['top', 'mail changes', 'send changes', 'base'])
+  })
 })

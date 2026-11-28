@@ -8,9 +8,9 @@ import { model, places } from '../lib/tree'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
 import { fileNow, go, loadReview, name, noteRefs, project, readFile, reviews, route, src, writeNote } from '../store'
 import type { Blame } from '../types'
-import { Avatar, Badge, Empty, Loading } from './bits'
+import { Avatar, Badge, Empty, Loading, Seg } from './bits'
 import { Crumbs } from './Crumbs'
-import { Outline } from './FileSide'
+import { CodeHistory, Outline } from './FileSide'
 import { FileTree } from './FileTree'
 import { dragLines } from './Hunk'
 import { Book, Code, External, FileIcon, History, PanelRight, Search } from './icons'
@@ -146,10 +146,26 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
   // A file read before draws at once; a new one shows nothing for a moment rather than a spinner, as it rarely takes one
   const [text, setText] = useState<string | undefined | null>(() => fileNow(path, at))
   const [hover, setHover] = useState<number | undefined>()
-  // What shows beside the file, kept in this browser
-  const [side, setSide] = useState<'outline' | 'none'>(() => kept.get('treefy:files-side', 'outline'))
-  useEffect(() => kept.set('treefy:files-side', side), [side])
+  // What shows beside the file, its outline or its history, kept in this browser
+  const [panel, setPanel] = useState<{ open: boolean; tab: 'outline' | 'history' }>(() => kept.get('treefy:files-panel', { open: true, tab: 'outline' }))
+  useEffect(() => kept.set('treefy:files-panel', panel), [panel])
   const body$ = useRef<HTMLDivElement>(null)
+  // The lines picked in the view, by a selection over them: what its history tells of. A selection that ends at a line's very start leaves that line out
+  const [picked, setPicked] = useState<[number, number]>()
+  useEffect(() => {
+    const pick = () => {
+      const s = getSelection()
+      if (!s || s.isCollapsed || !s.rangeCount) return
+      const r = s.getRangeAt(0)
+      const row = (n: Node) => (n instanceof Element ? n : n.parentElement)?.closest<HTMLElement>('.fl')
+      const [a, b] = [row(r.startContainer), row(r.endContainer)]
+      if (!a || !b || !body$.current?.contains(a) || a.closest('.pk-host')) return
+      const [x, y] = [Number(a.dataset.line), Number(b.dataset.line) - (r.endOffset === 0 && b !== a ? 1 : 0)]
+      setPicked((p) => (p?.[0] === Math.min(x, y) && p[1] === Math.max(x, y) ? p : [Math.min(x, y), Math.max(x, y)]))
+    }
+    document.addEventListener('selectionchange', pick)
+    return () => document.removeEventListener('selectionchange', pick)
+  }, [])
   useEffect(() => {
     let live = true
     setText(fileNow(path, at))
@@ -332,7 +348,7 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
         <button type="button" class="btn small ghost" aria-pressed={blameOn.value} title="Who last changed each line (b)" onClick={() => (blameOn.value = !blameOn.value)}>
           <History size={13} /> Blame
         </button>
-        <button type="button" class={`iconbtn sm ${side === 'outline' ? 'on' : ''}`} aria-pressed={side === 'outline'} title="The file's outline" aria-label="The file's outline" onClick={() => setSide(side === 'outline' ? 'none' : 'outline')}>
+        <button type="button" class={`iconbtn sm ${panel.open ? 'on' : ''}`} aria-pressed={panel.open} title="The file's outline and history" aria-label="The file's outline and history" onClick={() => setPanel({ ...panel, open: !panel.open })}>
           <PanelRight size={15} />
         </button>
       </div>
@@ -419,10 +435,28 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
             rows
           )}
         </div>
-        {side === 'outline' && shown && (
-          <aside class="vside" aria-label="Outline">
-            <div class="vside-h">Outline</div>
-            <Outline outline={outline} names={names} touched={touched} inView={around[around.length - 1]} onSymbol={(s) => go({ ...r, view: 'files', file: path, symbol: s.path, line: undefined })} onNode={(n) => go({ view: 'docs', doc: n.doc, node: n.id })} />
+        {panel.open && shown && (
+          <aside class="vside" aria-label={panel.tab === 'outline' ? 'Outline' : 'History'}>
+            <div class="vside-h">
+              <Seg value={panel.tab} onChange={(tab) => setPanel({ ...panel, tab })} options={[{ value: 'outline', label: 'Outline' }, { value: 'history', label: 'History' }]} />
+            </div>
+            {panel.tab === 'outline' ? (
+              <Outline outline={outline} names={names} touched={touched} inView={around[around.length - 1]} onSymbol={(s) => go({ ...r, view: 'files', file: path, symbol: s.path, line: undefined })} onNode={(n) => go({ view: 'docs', doc: n.doc, node: n.id })} />
+            ) : (
+              <>
+                <div class="hx-of">
+                  {picked ? `Lines ${picked[0]}–${picked[1]}` : symbol ? <span class="mono">{symbol}</span> : 'The whole file'}
+                  {picked ? (
+                    <button type="button" class="linkish" onClick={() => setPicked(undefined)}>
+                      the whole file
+                    </button>
+                  ) : (
+                    <span class="faint">· select lines for theirs</span>
+                  )}
+                </div>
+                <CodeHistory asks={[picked ? { path, lines: picked } : symbol ? { path, symbol } : { path }]} at={at} />
+              </>
+            )}
           </aside>
         )}
       </div>

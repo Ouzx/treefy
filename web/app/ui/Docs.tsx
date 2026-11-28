@@ -7,6 +7,7 @@ import { ago, fuzzy, plural } from '../lib/util'
 import { go, name, project, route, src, writeNote } from '../store'
 import type { Commit } from '../types'
 import { Badge, Empty, Loading } from './bits'
+import { CodeHistory } from './FileSide'
 import { Book, Code, History, Link, Search } from './icons'
 import { Outline, outline } from './outline'
 import { DetailsToggle, FlowTree } from './Tree'
@@ -86,6 +87,12 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
     for (const n of m.byId.values()) for (const pl of places(n)) seen.set(`${pl.path}#${pl.symbol ?? pl.line ?? ''}`, pl)
     return [...seen.values()]
   }, [m])
+  // The symbols and lines the node in view names: their commits are its history in the code
+  const named = useMemo(() => {
+    const n = hot === undefined ? undefined : m.byId.get(hot)
+    const seen = new Map((n ? places(n) : []).flatMap((pl) => (pl.symbol || pl.line ? [[`${pl.path}#${pl.symbol ?? pl.line}`, { path: pl.path, ...(pl.symbol ? { symbol: pl.symbol } : { lines: [pl.line!, pl.line!] as [number, number] }) }] as const] : [])))
+    return [...seen.values()]
+  }, [hot, m])
   useEffect(() => {
     if (!node) return
     requestAnimationFrame(() => article.current?.querySelector(`[data-sec="${CSS.escape(node)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
@@ -247,6 +254,14 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
                   </span>
                 </button>
               ))}
+            </div>
+          )}
+          {named.length > 0 && (
+            <div>
+              <h4>
+                <History size={12} /> {m.names.get(hot!) ?? 'This node'}, in the code
+              </h4>
+              <CodeHistory asks={named} />
             </div>
           )}
           <div>

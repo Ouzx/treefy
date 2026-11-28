@@ -6,7 +6,7 @@ import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
 import type { Note, PrLink, Side } from './app/types'
 import { worker } from './build'
-import { blame, definitions, files, grep } from './code'
+import { blame, definitions, files, grep, history } from './code'
 import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
@@ -299,7 +299,8 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         return Response.json(await files(io, repo.top))
       case 'GET /api/grep':
       case 'GET /api/defs':
-      case 'GET /api/blame': {
+      case 'GET /api/blame':
+      case 'GET /api/history': {
         const [entry, side] = [q('entry'), q('side')]
         if (entry && side !== 'base' && side !== 'head') return fail(400, 'side is base or head')
         let at: { review: Review; side: Side } | undefined
@@ -307,6 +308,20 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
           at = entry ? { review: await repo.reviewOf(entry).value(), side: side as Side } : undefined
         } catch (e) {
           return fail(404, message(e))
+        }
+        if (url.pathname === '/api/history') {
+          // Some lines, first,last; else a symbol, as a code reference names one
+          if (!safe(path)) return fail(400, `not a path in the repo: ${path}`)
+          const m = /^(\d{1,7}),(\d{1,7})$/.exec(q('lines'))
+          const lines = m ? ([Number(m[1]), Number(m[2])] as [number, number]) : undefined
+          if (q('lines') && !(lines && lines[0] >= 1 && lines[1] >= lines[0])) return fail(400, 'lines is <first>,<last>, from line 1')
+          if (!lines && !/^[\w$.]{1,200}$/.test(q('symbol'))) return fail(400, 'lines, or a symbol as a code reference names it')
+          try {
+            const h = await history(io, repo.top, path, lines ? { lines } : { symbol: q('symbol') }, at)
+            return h ? Response.json(h) : fail(404, `no ${q('symbol')} in ${path}`)
+          } catch (e) {
+            return fail(400, message(e))
+          }
         }
         if (url.pathname === '/api/blame') {
           // At a commit, as the blame before a change asks it, else on the side asked, else in the working tree

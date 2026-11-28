@@ -3,10 +3,10 @@ import { catalog, idOf, type Io, type Review } from '../src'
 import type { Commit, Entry, Project, Side } from './app/types'
 
 const SEP = '\x1f'
-const FORMAT = `--format=${['%H', '%h', '%s', '%an', '%aI'].join(SEP)}`
+export const FORMAT = `--format=${['%H', '%h', '%s', '%an', '%aI'].join(SEP)}`
 
 /** Commits as `git log` prints them in FORMAT, one a line. */
-const commits = (out: string): Commit[] =>
+export const commits = (out: string): Commit[] =>
   out
     .split('\n')
     .filter(Boolean)

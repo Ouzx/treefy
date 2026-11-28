@@ -54,6 +54,10 @@ export function api(): Source {
       json(`/api/grep?${of(name)}&pattern=${enc(q.pattern)}${q.word ? '&word=1' : ''}${q.regex ? '&regex=1' : ''}${q.case ? '&case=1' : ''}${(q.paths ?? []).map((p) => `&path=${enc(p)}`).join('')}${side(at)}`),
     definitions: (name, symbol, from, at) => json(`/api/defs?${of(name)}&name=${enc(symbol)}${from ? `&from=${enc(from)}` : ''}${side(at)}`),
     blame: (name, path, at) => json(`/api/blame?${of(name)}&path=${enc(path)}${at && 'rev' in at ? `&rev=${at.rev}` : side(at)}`),
+    async history(name, path, what, at) {
+      const r = await fetch(`/api/history?${of(name)}&path=${enc(path)}${'lines' in what ? `&lines=${what.lines.join(',')}` : `&symbol=${enc(what.symbol)}`}${side(at)}`)
+      return r.status === 404 ? undefined : (await ok(r)).json()
+    },
     sessions: (name) => json<{ active: string | null; sessions: Session[] }>(`/api/sessions?${of(name)}`),
     async activate(name, id) {
       await ok(await fetch(`/api/sessions/active?${of(name)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }))
