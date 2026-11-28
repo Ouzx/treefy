@@ -2,9 +2,9 @@ import { io } from '../cli/io'
 import { type Hunk, review, type Review, targetOf, patch } from '../src'
 import { fresh, worker } from './build'
 import { blame, commitsWith, definitions, files, grep, history } from './code'
-import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { basename, isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { KINDS_OF_NOTE, type Note, type NoteKind, type PrLink, type Side } from './app/types'
 import { commitsOf, file, log, project as projectOf, safe } from './data'
@@ -199,13 +199,22 @@ export function keep<T>(build: () => Promise<T>, fresh = 0, file?: () => Promise
   }
 }
 
+/** The OS's own folder dialog, which the local server opens: the folder picked, else undefined when it was closed. */
+async function pickFolder(): Promise<string | undefined> {
+  const asks = process.platform === 'darwin' ? ['osascript', '-e', 'POSIX path of (choose folder with prompt "Connect a folder to treefy")'] : Bun.which('zenity') ? ['zenity', '--file-selection', '--directory', '--title=Connect a folder to treefy'] : Bun.which('kdialog') ? ['kdialog', '--getexistingdirectory', homedir()] : undefined
+  if (!asks || !Bun.which(asks[0]!)) throw new Error('no folder dialog here')
+  const p = Bun.spawn(asks, { stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' })
+  const out = (await new Response(p.stdout).text()).trim()
+  return (await p.exited) === 0 && out ? out.replace(/(.)\/$/, '$1') : undefined
+}
+
 /**
  * Serves the UI and its API on 127.0.0.1 only, for the repo at `root` and the ones connected to it, which a list kept for the user
  * outside any repo holds for the next time. Each repo's project, reviews and PRs are read ahead, unless `warm` is false. `dev`
  * serves the UI's source through Bun's HTML import, with hot reload; else the build in `dist`, with its index.html for any path that
  * names no file there.
  */
-export function serve({ root, port = 8733, dev = false, dist = join(import.meta.dir, 'dist'), gh = ghCli, warm = true }: { root: string; port?: number; dev?: boolean; dist?: string; gh?: Gh; warm?: boolean }) {
+export function serve({ root, port = 8733, dev = false, dist = join(import.meta.dir, 'dist'), gh = ghCli, pick = pickFolder, warm = true }: { root: string; port?: number; dev?: boolean; dist?: string; gh?: Gh; pick?: () => Promise<string | undefined>; warm?: boolean }) {
   if (!dev && !existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`bun run build\` in web/`)
 
   /** A repo it serves, by its top folder and the name it's served under, with its own store, project, reviews and PRs, each kept. */
@@ -284,7 +293,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
   // A folder the list names that is gone is skipped, not fatal
   for (const top of listed()) if (existsSync(top)) add(top)
 
-  async function api(req: Request, url: URL): Promise<Response> {
+  async function api(req: Request, url: URL, server: { timeout(req: Request, seconds: number): void }): Promise<Response> {
     const q = (key: string) => url.searchParams.get(key) ?? ''
     switch (`${req.method} ${url.pathname}`) {
       case 'GET /api/projects':
@@ -316,15 +325,38 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'a folder is sent as application/json')
         const body: unknown = await req.json().catch(() => undefined)
         const folder = typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).join() === 'path' ? (body as { path: unknown }).path : undefined
-        if (typeof folder !== 'string') return fail(400, `send {"path": "<a folder's absolute path>"}`)
-        if (!isAbsolute(folder)) return fail(400, `${folder} is not an absolute path`)
+        if (typeof folder !== 'string') return fail(400, `send {"path": "<a folder's absolute path, or a GitHub link>"}`)
+        // A GitHub link: its repo cloned once by gh into treefy's own folder, outside any repo, then connected as a folder is
+        const hub = /^(?:https:\/\/)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/.exec(folder.trim())
+        const slug = hub && !/^\.+$/.test(hub[1]!) && !/^\.+$/.test(hub[2]!) ? `${hub[1]}/${hub[2]}` : undefined
+        const at = slug ? join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'treefy', 'repos', slug) : folder
+        if (!isAbsolute(at)) return fail(400, `${folder} is not an absolute path or a GitHub link`)
+        if (slug && !existsSync(join(at, '.git'))) {
+          // A big repo takes minutes: this request waits for it
+          server.timeout(req, 0)
+          const fresh = !existsSync(at)
+          mkdirSync(dirname(at), { recursive: true })
+          try {
+            await gh(['repo', 'clone', slug, at], dirname(at))
+          } catch (e) {
+            if (fresh) rmSync(at, { recursive: true, force: true })
+            return fail(400, `${slug} couldn't be cloned: ${message(e)}`)
+          }
+        }
         // The repo whose top folder holds it: a submodule is a repo of its own, with its own branches and PRs
-        const top = (await io.git(['-C', folder, 'rev-parse', '--show-toplevel']).catch(() => '')).trim()
+        const top = (await io.git(['-C', at, 'rev-parse', '--show-toplevel']).catch(() => '')).trim()
         if (!top) return fail(400, `${folder} is not a folder in a git repo`)
         const name = add(top)
         const kept = listed()
         if (name !== started && !kept.includes(top)) put(list, [...kept, top])
         return Response.json({ name })
+      }
+      case 'POST /api/pick': {
+        if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'asked as application/json')
+        // The dialog stays open as long as you take
+        server.timeout(req, 0)
+        const picked = await pick().catch(() => null)
+        return picked === null ? fail(501, 'no folder dialog here: type its path') : Response.json({ path: picked ?? null })
       }
       case 'DELETE /api/projects': {
         const gone = repos.get(q('name'))
@@ -638,7 +670,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       if (site && site !== 'same-origin' && site !== 'none') return fail(403, 'not from this page')
       const url = new URL(req.url)
       try {
-        if (url.pathname.startsWith('/api/')) return await api(req, url)
+        if (url.pathname.startsWith('/api/')) return await api(req, url, server)
         return dev ? await devFile(url.pathname) : await page(url.pathname)
       } catch (e) {
         return fail(500, message(e))

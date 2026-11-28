@@ -189,6 +189,7 @@ function Projects({ close }: { close: () => void }) {
   const [adding, setAdding] = useState(false)
   const [path, setPath] = useState('')
   const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => field.current?.focus(), [adding])
   const pick = (n: string) => {
@@ -201,9 +202,18 @@ function Projects({ close }: { close: () => void }) {
   // Refused: the reason shows in place, under the list
   const run = (act: () => Promise<void>) => {
     setError(undefined)
-    act().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+    setBusy(true)
+    act()
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false))
   }
   const s = src.value
+  // A folder's path or a GitHub link: a link's repo is cloned first, which a big one takes minutes for
+  const attach = async (to: string) => {
+    const n = await s.connect!(to.trim())
+    names.value = await s.projects()
+    pick(n)
+  }
   return (
     <>
       <div class="mg">Projects</div>
@@ -239,22 +249,36 @@ function Projects({ close }: { close: () => void }) {
             style={{ display: 'flex', gap: '8px', padding: '8px 4px 2px' }}
             onSubmit={(e) => {
               e.preventDefault()
-              run(async () => {
-                const n = await s.connect!(path.trim())
-                names.value = await s.projects()
-                pick(n)
-              })
+              run(() => attach(path))
             }}
           >
-            <input ref={field} class="input" required placeholder="/path/to/a/repo" value={path} onInput={(e) => setPath(e.currentTarget.value)} aria-label="The folder's absolute path" />
-            <button type="submit" class="btn">
-              Connect
+            <input ref={field} class="input" required disabled={busy} placeholder="/path/to/a/repo or a GitHub link" value={path} onInput={(e) => setPath(e.currentTarget.value)} aria-label="A folder's absolute path, or a GitHub link" />
+            {s.pick && (
+              <button
+                type="button"
+                class="btn ghost"
+                disabled={busy}
+                title="Pick a folder in your system's dialog"
+                onClick={() =>
+                  run(async () => {
+                    const to = await s.pick!()
+                    if (!to) return
+                    setPath(to)
+                    await attach(to)
+                  })
+                }
+              >
+                Browse…
+              </button>
+            )}
+            <button type="submit" class="btn" disabled={busy}>
+              {busy ? (/github\.com\//i.test(path) ? 'Cloning…' : 'Connecting…') : 'Connect'}
             </button>
           </form>
         ) : (
           <button type="button" class="mi" onClick={() => setAdding(true)}>
             <Plus size={14} />
-            <span>Connect a folder…</span>
+            <span>Connect a folder or a GitHub repo…</span>
           </button>
         ))}
       {error && (

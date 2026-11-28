@@ -302,6 +302,8 @@ export interface Source {
   projects(): Promise<string[]>
   /** The server only: connects the git repo whose top folder holds a folder, by its absolute path, and gives the name it's served under. */
   connect?(path: string): Promise<string>
+  /** The server only: opens the OS's folder dialog, and gives the folder picked, or null when it was closed. */
+  pick?(): Promise<string | null>
   /** The server only: disconnects a repo, never the one it started with. */
   disconnect?(name: string): Promise<void>
   /**

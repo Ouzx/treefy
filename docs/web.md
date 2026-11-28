@@ -17,6 +17,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a commit's subject and a PR's title as GitHub shows them, their :shortcodes: as emoji (web/emoji.ts#emojify, web/emojis.json, web/lanes.ts, web/code.ts)
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → web/server.ts#serve
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
+│   │   │     or a GitHub link: gh clones its repo once into $XDG_DATA_HOME/treefy/repos, else ~/.local/share/treefy/repos, then connects it
+│   │   │     /api/pick opens the OS's own folder dialog and gives the folder picked, null when closed, 501 with none
 │   │   │     DELETE disconnects one, never the one it started with
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
@@ -89,7 +91,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │     and, whatever the view, every other branch's and worktree's review read here, a pass at most every three seconds, so none stays as it was
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks, flag answers and the project open last kept in this browser; a project's reviews and tours never shown in another → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
-│   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one
+│   │     the project switcher connects a folder's repo by its absolute path, a folder picked in the system's dialog or a GitHub link, the reason shown in place when refused, and disconnects one
 │   │     GitHub's letters: t filters the files, . opens VS Code, b blames in Files; the theme turns from its button or the box (web/app/ui/Files.tsx#filterFiles)
 │   ├── the box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → web/app/ui/Palette.tsx#Palette
 │   │     > commands, each with its key; @ the open file's symbols; # symbols anywhere; : a line; a number a PR; ? the prefixes; Tab cycles them (web/app/lib/box.ts#read, web/app/lib/box.ts#cycle)
@@ -256,7 +258,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 
 The first run builds the UI into `web/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. Each build is stamped with a hash of what it's made from: the app, the core's and the CLI's code it bundles, the build itself and its lockfile. So a `treefy web` started after a pull that changed any of it builds again, rather than serve the app as it was; a server already running serves what is built, so a change made while it runs needs `bun run build`. In `web/`, `bun run dev` serves the app's source with hot reload instead, and builds the worker each time a page starts it, as Bun's HTML import leaves it out.
 
-More repos join from the project switcher: Connect a folder… takes a folder's absolute path and serves the git repo whose top folder holds it, a submodule as a repo of its own, with its own branches and PRs. The repos you connect are kept for you in `repos.json`, in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, so the next `treefy web` serves them too, wherever it starts; a folder gone since is skipped. Disconnecting one takes it off the list; the repo `treefy web` started in stays.
+More repos join from the project switcher: Connect a folder… takes a folder's absolute path, or one picked in the system's folder dialog (Browse…, which the local server opens: zenity or kdialog on Linux, the Finder's on macOS), and serves the git repo whose top folder holds it, a submodule as a repo of its own, with its own branches and PRs. It takes a GitHub link too: `gh` clones that repo once into `$XDG_DATA_HOME/treefy/repos/<owner>/<name>`, else `~/.local/share/treefy/repos/…`, and it is connected as any folder; the request waits for the clone, which a big repo takes minutes for. The repos you connect are kept for you in `repos.json`, in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, so the next `treefy web` serves them too, wherever it starts; a folder gone since is skipped. Disconnecting one takes it off the list; the repo `treefy web` started in stays.
 
 ## a snapshot page
 

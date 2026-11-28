@@ -31,9 +31,10 @@ afterAll(() => {
  * browser on 127.0.0.1 would, unless headers say otherwise, and `send` with another method; a repo's route names the repo it started
  * with, unless the path names a project itself.
  */
-const start = (root: string, { config = scratch(), gh, warm = false }: { config?: string; gh?: Gh; warm?: boolean } = {}) => {
+const start = (root: string, { config = scratch(), data = scratch(), gh, pick, warm = false }: { config?: string; data?: string; gh?: Gh; pick?: () => Promise<string | undefined>; warm?: boolean } = {}) => {
   process.env.XDG_CONFIG_HOME = config
-  const server = serve({ root, port: 0, dist: `${build()}/dist`, gh, warm })
+  process.env.XDG_DATA_HOME = data
+  const server = serve({ root, port: 0, dist: `${build()}/dist`, gh, pick, warm })
   servers.push(server)
   const named = (path: string) => (!path.startsWith('/api/') || path.startsWith('/api/projects') || path.includes('project=') ? path : `${path}${path.includes('?') ? '&' : '?'}project=${encodeURIComponent(basename(root))}`)
   const send = (method: string, path: string, body?: string, headers?: Record<string, string>) => fetch(`http://127.0.0.1:${server.port}${named(path)}`, { method, body, headers })
@@ -246,7 +247,7 @@ describe('projects', () => {
     expect((await refused({ path: b }, { 'content-type': 'text/plain' }))[0]).toBe(415)
     expect((await refused({ path: b }, {}))[0]).toBe(415)
     for (const body of ['{"path":', '[]', '"x"', 'null', {}, { path: 7 }, { path: b, more: 1 }]) expect([body, (await refused(body))[0]]).toEqual([body, 400])
-    expect(await refused({ path: 'src' })).toEqual([400, 'src is not an absolute path'])
+    expect(await refused({ path: 'src' })).toEqual([400, 'src is not an absolute path or a GitHub link'])
     expect(await refused({ path: none })).toEqual([400, `${none} is not a folder in a git repo`])
     expect(await refused({ path: `${b}/nope` })).toEqual([400, `${b}/nope is not a folder in a git repo`])
     expect(await refused({ path: `${b}/src/mail.ts` })).toEqual([400, `${b}/src/mail.ts is not a folder in a git repo`])
@@ -284,6 +285,53 @@ describe('projects', () => {
     expect(await start(a, { config }).json('/api/projects')).toEqual([basename(a), basename(b)])
     expect(await start(b, { config }).json('/api/projects')).toEqual([basename(b)])
     expect(JSON.parse(readFileSync(`${config}/treefy/repos.json`, 'utf8'))).toEqual([b, c])
+  })
+
+  test('POST /api/projects takes a GitHub link too: its repo cloned once by gh into $XDG_DATA_HOME/treefy/repos, then connected as any folder', async () => {
+    const [a, data] = [fixture(), scratch()]
+    const asked: string[][] = []
+    const gh: Gh = async (args) => {
+      asked.push(args)
+      if (args[0] === 'repo' && args[1] === 'clone') {
+        if (args[2] === 'shop/gone') throw new Error('GraphQL: Could not resolve to a Repository')
+        mkdirSync(args[3]!, { recursive: true })
+        repo({ 'README.md': 'shop\n' }, args[3])
+      }
+      return ''
+    }
+    const { json, connect } = start(a, { data, gh })
+    const name = async (path: string) => {
+      const r = await connect({ path })
+      const j = await r.json()
+      return [r.status, j.name ?? j.error]
+    }
+    expect(await name('https://github.com/shop/cart')).toEqual([200, 'cart'])
+    expect(await name('github.com/shop/cart.git')).toEqual([200, 'cart'])
+    expect(await name('https://github.com/shop/cart/pull/7')).toEqual([200, 'cart'])
+    expect(asked).toEqual([['repo', 'clone', 'shop/cart', `${data}/treefy/repos/shop/cart`]])
+    expect(await json('/api/projects')).toEqual([basename(a), 'cart'])
+    const r = await connect({ path: 'https://github.com/shop/gone' })
+    expect([r.status, (await r.json()).error]).toEqual([400, "shop/gone couldn't be cloned: GraphQL: Could not resolve to a Repository"])
+    expect(existsSync(`${data}/treefy/repos/shop/gone`)).toBe(false)
+    for (const path of ['https://github.com/../x', 'https://github.com/shop/..', 'https://gitlab.com/shop/cart']) expect((await connect({ path })).status).toBe(400)
+    expect(asked.length).toBe(2)
+  })
+
+  test('POST /api/pick opens the OS\'s folder dialog: the folder picked, null when it was closed, 501 with no dialog; JSON only', async () => {
+    const answers: (string | undefined | Error)[] = ['/home/you/shop', undefined, new Error('no folder dialog here')]
+    const pick = async () => {
+      const a = answers.shift()
+      if (a instanceof Error) throw a
+      return a
+    }
+    const { send } = start(fixture(), { pick })
+    const ask = (headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', '/api/pick', '{}', headers)
+    expect((await ask({})).status).toBe(415)
+    expect(await (await ask()).json()).toEqual({ path: '/home/you/shop' })
+    expect(await (await ask()).json()).toEqual({ path: null })
+    const r = await ask()
+    expect([r.status, (await r.json()).error]).toEqual([501, 'no folder dialog here: type its path'])
+    expect((await ask({ 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
   })
 
   test('two repos of one name are told apart', async () => {

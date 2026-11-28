@@ -32,6 +32,7 @@ export function api(): Source {
     snapshot: false,
     projects: () => json<string[]>('/api/projects'),
     connect: async (path) => (await json<{ name: string }>('/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) })).name,
+    pick: async () => (await json<{ path: string | null }>('/api/pick', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).path,
     async disconnect(name) {
       await ok(await fetch(`/api/projects?name=${enc(name)}`, { method: 'DELETE' }))
     },
