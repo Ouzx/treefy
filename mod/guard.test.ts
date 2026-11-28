@@ -25,7 +25,8 @@ const C1 = { ...C0, 'src/log.ts': C0['src/log.ts']!.replace('console.log(name)',
 /** The branch tidy, c2: send counts twice, which its node explains. */
 const C2 = { ...C0, 'src/upload.ts': C0['src/upload.ts']!.replace('return batch.length', 'return batch.length * 2') }
 const FILES: Record<string, Record<string, string>> = { c0: C0, c1: C1, c2: C2 }
-const BRANCHES: Record<string, string> = { main: 'c0', fix: 'c1', tidy: 'c2' }
+/** The branch pushed: its commits all on main, as after git push origin HEAD:main, so it has none of its own. */
+const BRANCHES: Record<string, string> = { main: 'c0', fix: 'c1', tidy: 'c2', pushed: 'c0' }
 
 /** The log line's change, as `git diff` prints it: the branch fix's, or the same left uncommitted on main. */
 const LOG = t(
@@ -228,6 +229,16 @@ test('on a branch with no flags, a missing tour alone holds the stop; a saved on
   s.tours = ['/shop/.git/treefy/tours/branch%3Atidy.json']
   await edit($, '/shop/src/upload.ts')
   expect((await stop($)).block).toBeUndefined()
+})
+
+test('on a branch with nothing of its own, its work pushed to main, a stop asks no tour of an empty change; one with changes again does', async ($, on) => {
+  const s: Shop = { head: 'pushed' }
+  shop(on, s)
+  await edit($, '/shop/src/log.ts')
+  expect((await stop($)).block).toBeUndefined()
+  s.dirty = true
+  await edit($, '/shop/src/log.ts')
+  expect((await stop($)).block).toMatch(asked(`${FLAGS}\n\n`, 'worktree:/shop'))
 })
 
 test('on the default branch flags alone count: they hold the stop, and with none it goes through', async ($, on) => {

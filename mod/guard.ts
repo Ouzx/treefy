@@ -28,13 +28,14 @@ export async function handOver($: EngineInterface, file: string): Promise<{ root
 
 /**
  * What a repo's change still asks before a stop, reviewed as `treefy review` reviews it with no word: its open flags, and,
- * on a branch other than the default one (origin's, else main), a tour when none is saved for it.
+ * on a branch other than the default one (origin's, else main), a tour when none is saved for it and it holds a change: none of
+ * an empty one, as a branch whose work was pushed to main reads.
  */
 export async function asks($: EngineInterface, root: string): Promise<string[]> {
   const io = ioOf($)
   const run = async (...args: string[]) => (await io.git(['-C', root, ...args])).trim()
   const target = await targetOf(io, root)
-  const { flags } = await review(io, root, target)
+  const { flags, files } = await review(io, root, target)
   const out: string[] = []
   if (flags.length) {
     const head = `treefy: the change in ${root} has open flags. Fix the docs or the code each one points at, or answer it in the PR body as "- <flag> → <answer>":`
@@ -44,7 +45,7 @@ export async function asks($: EngineInterface, root: string): Promise<string[]> 
   const main = (await run('symbolic-ref', '-q', 'refs/remotes/origin/HEAD')).replace(/^refs\/remotes\/origin\//, '') || 'main'
   // Tours are kept by the entry's id, encoded as the file's name (web/notes.ts)
   const saved = async () => $.fs.exists(`${(await home(io, root)).store}/tours/${encodeURIComponent(idOf(target))}.json`)
-  if (branch && branch !== main && !(await saved()))
+  if (branch && branch !== main && files.length && !(await saved()))
     out.push(`treefy: no tour is saved for ${idOf(target)}. Write one for its reviewer and save it with: cd "${root}" && bun "${$.plugin.root}/cli/treefy.ts" tour --write <tour.md>`)
   return out
 }
