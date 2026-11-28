@@ -28,7 +28,7 @@ const start = (root: string, dist = `${build()}/dist`) => {
   return { server, get, send, post, json: async (path: string) => (await get(path)).json() }
 }
 
-const NOTE: Note = { id: 'n-1', entry: 'branch:wt/send', at: { doc: 'docs/job.md', node: 'send it', file: 'src/job.ts', lines: [1, 3], symbol: 'send' }, text: 'Send only **full** batches.', created: '2026-11-25T10:00:00.000Z' }
+const NOTE: Note = { id: 'n-1', session: 's1', entry: 'branch:wt/send', at: { doc: 'docs/job.md', node: 'send it', file: 'src/job.ts', lines: [1, 3], symbol: 'send' }, text: 'Send only **full** batches.', created: '2026-11-25T10:00:00.000Z' }
 
 /** A repo with a branch, a commit on main and an uncommitted change. */
 const fixture = () => {
@@ -127,30 +127,55 @@ describe('API', () => {
 })
 
 describe('notes and tours', () => {
-  test("/api/notes: GET lists an entry's notes oldest first, POST creates or replaces one by id, DELETE removes one", async () => {
+  test("/api/notes: GET lists a session's notes oldest first, POST creates or replaces one by id, DELETE removes one", async () => {
     const dir = fixture()
     const { post, send, json } = start(dir)
-    const list = (entry: string) => json(`/api/notes?entry=${encodeURIComponent(entry)}`)
-    expect(await list('branch:wt/send')).toEqual([])
-    // Later than NOTE, though its date's text sorts first
-    const late = { ...NOTE, id: 'late', created: '2026-11-25T09:30:00-01:00', at: {} }
-    const other = { ...NOTE, id: 'other', entry: `worktree:${dir}`, created: '2026-11-25T10:15:00.000Z' }
+    const list = (session: string) => json(`/api/notes?session=${session}`)
+    expect(await list('s1')).toEqual([])
+    // Later than NOTE, though its date's text sorts first; a note may name no change, and point at nothing
+    const late = { ...NOTE, id: 'late', created: '2026-11-25T09:30:00-01:00', at: {}, entry: undefined }
+    const other = { ...NOTE, id: 'other', session: 's2', created: '2026-11-25T10:15:00.000Z' }
     for (const n of [NOTE, late, other]) {
       const r = await post(n)
-      expect([r.status, await r.json()]).toEqual([200, n])
+      expect([r.status, await r.json()]).toEqual([200, JSON.parse(JSON.stringify(n))])
     }
-    expect((await list('branch:wt/send')).map((n: Note) => n.id)).toEqual(['n-1', 'late'])
-    expect(await list(`worktree:${dir}`)).toEqual([other])
+    expect((await list('s1')).map((n: Note) => n.id)).toEqual(['n-1', 'late'])
+    expect(await list('s2')).toEqual([other])
     // Resolved: the same id, replaced whole
     const done = { ...NOTE, resolved: '2026-11-25T12:00:00.000Z', reply: 'Done: `send` returns early.' }
     expect((await post(done)).status).toBe(200)
-    expect(await list('branch:wt/send')).toEqual([done, late])
+    expect((await list('s1')).map((n: Note) => n.id)).toEqual(['n-1', 'late'])
+    expect((await list('s1'))[0]).toEqual(done)
     // Kept in the store of the outermost repo around the root, where the CLI reads them
-    expect(notes(`${dir}/.git/treefy`).map((n) => n.id)).toEqual(['n-1', 'other', 'late'])
+    expect(notes(`${dir}/.git/treefy`, 's1').map((n) => n.id)).toEqual(['n-1', 'late'])
     const gone = await send('DELETE', '/api/notes?id=late')
     expect([gone.status, await gone.text()]).toEqual([204, ''])
     expect((await send('DELETE', '/api/notes?id=late')).status).toBe(404)
-    expect(await list('branch:wt/send')).toEqual([done])
+    expect(await list('s1')).toEqual([done])
+    expect((await send('GET', '/api/notes?session=..%2Fx')).status).toBe(400)
+  })
+
+  test('/api/sessions: every review session with its counts, and the active one; PUT /api/sessions/active points the agent at another', async () => {
+    const dir = fixture()
+    const { post, send, json } = start(dir)
+    expect(await json('/api/sessions')).toEqual({ active: null, sessions: [] })
+    await post(NOTE)
+    await post({ ...NOTE, id: 'n-2', session: 's2', created: '2026-11-25T11:00:00.000Z', text: 'Why 50?' })
+    expect(await json('/api/sessions')).toEqual({
+      active: 's2',
+      sessions: [
+        { id: 's2', started: '2026-11-25T11:00:00.000Z', title: 'Why 50?', notes: 1, open: 1 },
+        { id: 's1', started: '2026-11-25T10:00:00.000Z', title: 'Send only **full** batches.', notes: 1, open: 1 },
+      ],
+    })
+    const put = (body: string, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('PUT', '/api/sessions/active', body, headers)
+    const r = await put(JSON.stringify({ id: 's1' }))
+    expect([r.status, await r.json()]).toEqual([200, { active: 's1' }])
+    expect((await json('/api/sessions')).active).toBe('s1')
+    expect((await put(JSON.stringify({ id: 's1' }), { 'content-type': 'text/plain' })).status).toBe(415)
+    for (const bad of ['{"id":"../x"}', '{"id":7}', '{}', '"s1"', '{"id":"s1","more":1}']) expect([bad, (await put(bad)).status]).toEqual([bad, 400])
+    expect((await put(JSON.stringify({ id: 's3' }), { 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
+    expect((await json('/api/sessions')).active).toBe('s1')
   })
 
   test('POST /api/notes takes only a note as JSON: anything else is refused and nothing is saved', async () => {
@@ -169,6 +194,7 @@ describe('notes and tours', () => {
       { ...NOTE, at: { ...NOTE.at, color: 'red' } },
       ...['', 'a b', 'x'.repeat(65), '../x', 7].map((id) => ({ ...NOTE, id })),
       { ...NOTE, id: undefined },
+      ...['', 'a b', 'x'.repeat(65), '../x', 7, undefined].map((session) => ({ ...NOTE, session })),
       ...['', 'x'.repeat(513), 7].map((entry) => ({ ...NOTE, entry })),
       ...['x'.repeat(20_001), 7, undefined].map((text) => ({ ...NOTE, text })),
       ...[undefined, 'docs/job.md', [], { doc: 7 }, { node: ['send it'] }, { doc: '../x.md' }, { file: '/etc/passwd' }, { file: 'src/../../x' }, { file: '' }].map((at) => ({ ...NOTE, at })),
@@ -179,8 +205,8 @@ describe('notes and tours', () => {
       { ...NOTE, reply: 'x'.repeat(20_001) },
     ]
     for (const body of bad) expect([body, await status(body)]).toEqual([body, 400])
-    expect(await json('/api/notes?entry=branch%3Awt%2Fsend')).toEqual([])
-    expect(notes(`${dir}/.git/treefy`)).toEqual([])
+    expect(await json('/api/notes?session=s1')).toEqual([])
+    expect(notes(`${dir}/.git/treefy`, 's1')).toEqual([])
     // The shortest note: no anchor, no words
     expect((await post({ ...NOTE, at: {}, text: '' })).status).toBe(200)
   })
@@ -232,12 +258,12 @@ describe('guards and the app', () => {
     expect((await post(NOTE, { ...json, 'Sec-Fetch-Site': 'same-site' })).status).toBe(403)
     expect((await post(NOTE, { ...json, Host: 'evil.example' })).status).toBe(403)
     expect((await post(NOTE, { ...json, Host: `evil.example:${server.port}` })).status).toBe(403)
-    expect(notes(`${dir}/.git/treefy`)).toEqual([])
+    expect(notes(`${dir}/.git/treefy`, 's1')).toEqual([])
     expect((await post(NOTE, { ...json, 'Sec-Fetch-Site': 'same-origin' })).status).toBe(200)
     expect((await send('DELETE', '/api/notes?id=n-1', undefined, { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
     expect((await send('DELETE', '/api/notes?id=n-1', undefined, { Host: 'evil.example' })).status).toBe(403)
-    expect((await get('/api/notes?entry=branch%3Awt%2Fsend', { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
-    expect(notes(`${dir}/.git/treefy`)).toEqual([NOTE])
+    expect((await get('/api/notes?session=s1', { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
+    expect(notes(`${dir}/.git/treefy`, 's1')).toEqual([NOTE])
   })
 
   test('listens on 127.0.0.1 only', () => {

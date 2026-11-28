@@ -94,21 +94,33 @@ describe('snapshot', () => {
     expect(await src.tour(name, `worktree:${other.replace(/^\/(home\/[^/]+|tmp)\//, '~/')}`)).toBeUndefined()
   })
 
-  test("the app's Source keeps a snapshot's notes in this browser, in memory where there is no storage", async () => {
+  test("the app's Source keeps a snapshot's review sessions in this browser, in memory where there is no storage", async () => {
     const { dir } = fixture()
     const name = basename(dir)
     const src = source(data(await snapshot(io, [dir], { commits: 1, dist: build() })))
-    const note = (id: string, created: string, entry = 'branch:wt/send'): Note => ({ id, entry, at: { file: 'src/job.ts', lines: [1, 3] }, text: id, created })
-    expect(await src.notes(name, 'branch:wt/send')).toEqual([])
+    const note = (id: string, created: string, session = 's1'): Note => ({ id, session, entry: 'branch:wt/send', at: { file: 'src/job.ts', lines: [1, 3] }, text: id, created })
+    expect(await src.sessions(name)).toEqual({ active: null, sessions: [] })
+    expect(await src.notes(name, 's1')).toEqual([])
     await src.saveNote(name, note('late', '2026-11-25T11:00:00.000Z'))
     await src.saveNote(name, note('early', '2026-11-25T09:00:00.000Z'))
-    await src.saveNote(name, note('elsewhere', '2026-11-25T10:00:00.000Z', 'branch:other'))
-    expect((await src.notes(name, 'branch:wt/send')).map((n) => n.id)).toEqual(['early', 'late'])
+    await src.saveNote(name, note('elsewhere', '2026-11-25T10:00:00.000Z', 's2'))
+    expect((await src.notes(name, 's1')).map((n) => n.id)).toEqual(['early', 'late'])
     expect(await src.saveNote(name, { ...note('late', '2026-11-25T11:00:00.000Z'), reply: 'done' })).toMatchObject({ reply: 'done' })
-    expect(await src.notes(name, 'branch:wt/send')).toEqual([note('early', '2026-11-25T09:00:00.000Z'), { ...note('late', '2026-11-25T11:00:00.000Z'), reply: 'done' }])
+    expect(await src.notes(name, 's1')).toEqual([note('early', '2026-11-25T09:00:00.000Z'), { ...note('late', '2026-11-25T11:00:00.000Z'), reply: 'done' }])
     await src.deleteNote(name, 'early')
-    expect((await src.notes(name, 'branch:wt/send')).map((n) => n.id)).toEqual(['late'])
-    expect((await src.notes(name, 'branch:other')).map((n) => n.id)).toEqual(['elsewhere'])
+    expect((await src.notes(name, 's1')).map((n) => n.id)).toEqual(['late'])
+    expect((await src.notes(name, 's2')).map((n) => n.id)).toEqual(['elsewhere'])
+    // The newest session is active until another is
+    expect((await src.sessions(name)).active).toBe('s1')
+    await src.activate(name, 's3')
+    expect(await src.sessions(name)).toEqual({
+      active: 's3',
+      sessions: [
+        { id: 's3', title: '', notes: 0, open: 0 },
+        { id: 's1', started: '2026-11-25T11:00:00.000Z', title: 'late', notes: 1, open: 1 },
+        { id: 's2', started: '2026-11-25T10:00:00.000Z', title: 'elsewhere', notes: 1, open: 1 },
+      ],
+    })
   })
 
   test('holds no absolute path: a root is ~/<name>, any other home or temp folder ~', async () => {

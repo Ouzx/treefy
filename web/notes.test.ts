@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { io } from '../cli/io'
 import { commit, git, repo, scratch, write } from '../test/fixture'
 import type { Note, Tour } from './app/types'
-import { deleteNote, home, notes, resolveNote, saveNote, saveTour, tour } from './notes'
+import { activate, active, deleteNote, home, notes, resolveNote, saveNote, saveTour, sessions, tour } from './notes'
 
-const note = (id: string, created: string, text = 'a note'): Note => ({ id, entry: 'branch:wt/send', at: { file: 'src/job.ts', lines: [1, 3] }, text, created })
+const note = (id: string, session: string, created: string, text = 'a note'): Note => ({ id, session, entry: 'branch:wt/send', at: { file: 'src/job.ts', lines: [1, 3] }, text, created })
 
 describe('home', () => {
   test('a plain repo is its own home: its root, and a folder in its git folder', async () => {
@@ -53,31 +53,61 @@ describe('home', () => {
 })
 
 describe('the store', () => {
-  test('notes: oldest first, a note saved again replaced whole in one write, deleted, resolved with a reply', () => {
+  test('a review session: its notes oldest first in a file of its own, replaced whole in one write, resolved and deleted in any session', () => {
     const store = `${scratch()}/treefy`
-    expect(notes(store)).toEqual([])
-    saveNote(store, note('late', '2026-11-25T10:00:00.000Z'))
-    saveNote(store, note('early', '2026-11-25T09:00:00.000Z'))
-    expect(notes(store).map((n) => n.id)).toEqual(['early', 'late'])
+    expect(notes(store, 's1')).toEqual([])
+    saveNote(store, note('late', 's1', '2026-11-25T10:00:00.000Z'))
+    saveNote(store, note('early', 's1', '2026-11-25T09:00:00.000Z'))
+    saveNote(store, note('other', 's2', '2026-11-25T08:00:00.000Z'))
+    expect(notes(store, 's1').map((n) => n.id)).toEqual(['early', 'late'])
+    expect(notes(store, 's2').map((n) => n.id)).toEqual(['other'])
 
     // Replaced by id: a new file renamed over the old one, so a reader never sees half of it, and no temp file is left
-    const file = `${store}/notes.json`
+    const file = `${store}/sessions/s1.json`
     const before = statSync(file).ino
-    expect(saveNote(store, note('late', '2026-11-25T10:00:00.000Z', 'changed'))).toEqual(note('late', '2026-11-25T10:00:00.000Z', 'changed'))
+    expect(saveNote(store, note('late', 's1', '2026-11-25T10:00:00.000Z', 'changed'))).toEqual(note('late', 's1', '2026-11-25T10:00:00.000Z', 'changed'))
     expect(statSync(file).ino).not.toBe(before)
-    expect(readdirSync(store)).toEqual(['notes.json'])
-    expect(notes(store).map((n) => [n.id, n.text])).toEqual([['early', 'a note'], ['late', 'changed']])
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toHaveLength(2)
+    expect(readdirSync(`${store}/sessions`).sort()).toEqual(['s1.json', 's2.json'])
+    expect(notes(store, 's1').map((n) => [n.id, n.text])).toEqual([['early', 'a note'], ['late', 'changed']])
 
-    const done = resolveNote(store, 'early', 'Made it a setting.')
-    expect(done).toEqual({ ...note('early', '2026-11-25T09:00:00.000Z'), resolved: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), reply: 'Made it a setting.' })
+    const done = resolveNote(store, 'other', 'Made it a setting.')
+    expect(done).toEqual({ ...note('other', 's2', '2026-11-25T08:00:00.000Z'), resolved: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), reply: 'Made it a setting.' })
     expect(Date.now() - Date.parse(done.resolved!)).toBeLessThan(60_000)
-    expect(notes(store)[0]).toEqual(done)
+    expect(notes(store, 's2')[0]).toEqual(done)
     expect(() => resolveNote(store, 'nope')).toThrow('no note nope')
 
     expect(deleteNote(store, 'late')).toBe(true)
     expect(deleteNote(store, 'late')).toBe(false)
-    expect(notes(store).map((n) => n.id)).toEqual(['early'])
+    expect(notes(store, 's1').map((n) => n.id)).toEqual(['early'])
+  })
+
+  test('the active session, the one the app shows and treefy notes reads: as set, else the newest; sessions newest first, with their counts', () => {
+    const store = `${scratch()}/treefy`
+    expect(active(store)).toBeUndefined()
+    expect(sessions(store)).toEqual([])
+    saveNote(store, note('a', 's1', '2026-11-25T09:00:00.000Z', 'First look.\nMore.'))
+    saveNote(store, { ...note('b', 's2', '2026-11-25T10:00:00.000Z', 'Why 50?'), resolved: '2026-11-25T11:00:00.000Z' })
+    saveNote(store, note('c', 's2', '2026-11-25T10:05:00.000Z'))
+    expect(active(store)).toBe('s2')
+    activate(store, 's1')
+    expect(active(store)).toBe('s1')
+    expect(readFileSync(`${store}/sessions/active`, 'utf8').trim()).toBe('s1')
+    // A new session is active before its first note
+    activate(store, 's3')
+    expect(sessions(store)).toEqual([
+      { id: 's3', title: '', notes: 0, open: 0 },
+      { id: 's2', started: '2026-11-25T10:00:00.000Z', title: 'Why 50?', notes: 2, open: 1 },
+      { id: 's1', started: '2026-11-25T09:00:00.000Z', title: 'First look.', notes: 1, open: 1 },
+    ])
+    expect(() => activate(store, '../x')).toThrow('a session id is 1 to 64 letters, digits, _ or -')
+  })
+
+  test('notes kept before sessions become a session of their own', () => {
+    const store = `${scratch()}/treefy`
+    write(store, { 'notes.json': JSON.stringify([{ id: 'x', entry: 'branch:wt/send', at: {}, text: 'Old.', created: '2026-11-24T09:00:00.000Z' }]) })
+    expect(sessions(store).map((x) => x.id)).toEqual(['earlier'])
+    expect(notes(store, 'earlier')).toEqual([{ id: 'x', session: 'earlier', entry: 'branch:wt/send', at: {}, text: 'Old.', created: '2026-11-24T09:00:00.000Z' }])
+    expect(existsSync(`${store}/notes.json`)).toBe(false)
   })
 
   test('tours: one file each, by entry, which no entry can lead out of the folder', () => {

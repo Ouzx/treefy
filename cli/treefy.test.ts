@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { symlinkSync } from 'node:fs'
 import * as fx from '../test/fixture'
 import type { Note } from '../web/app/types'
-import { notes, saveNote, tour } from '../web/notes'
+import { activate, notes, saveNote, tour } from '../web/notes'
 import { io } from './io'
 import { t } from '../test/shape'
 
@@ -342,20 +342,25 @@ describe('treefy notes and treefy tour', () => {
     return { ws, wt, store: `${ws}/.git/treefy` }
   }
 
-  const note = (id: string, entry: string, minute: number, more: Partial<Note> = {}): Note => ({ id, entry, at: {}, text: `${id}.`, created: `2026-11-25T10:${String(minute).padStart(2, '0')}:00.000Z`, ...more })
+  const note = (id: string, session: string, minute: number, more: Partial<Note> = {}): Note => ({ id, session, entry: 'branch:wt/send', at: {}, text: `${id}.`, created: `2026-11-25T10:${String(minute).padStart(2, '0')}:00.000Z`, ...more })
 
-  test('treefy notes prints the open notes on where the agent works; a word names another entry, --all every one, --json as JSON', () => {
+  test('treefy notes prints the open notes of the review session open in treefy web; --session names another, --all every one, --json as JSON, --sessions lists them', () => {
     const { ws, wt, store } = workspace()
-    const head = fx.git(ws, 'rev-parse', 'HEAD').trim()
-    const branch = note('n-branch', 'branch:wt/send', 1, { at: { doc: 'lib/docs/job.md', node: 'send it', file: 'lib/src/job.ts', lines: [1, 3] }, text: 'Send only full batches.\n\nAnd say so in the log.\n' })
-    const tree = note('n-tree', `worktree:${wt}`, 2, { at: { file: 'lib/src/job.ts', symbol: 'send' } })
-    const done = note('n-done', 'branch:wt/send', 3, { resolved: '2026-11-25T11:00:00.000Z', reply: 'Done.' })
-    const old = note('n-commit', `commit:${head}`, 4, { at: { doc: 'docs/index.md' } })
-    const other = note('n-other', 'branch:other', 0, { at: { file: 'lib/src/job.ts', lines: [2, 2] } })
-    for (const n of [branch, tree, done, old, other]) saveNote(store, n)
+    expect(run(['notes'], wt)).toEqual([0, 'No review session yet: leave notes in treefy web.\n'])
+    const branch = note('n-branch', 's1', 1, { at: { doc: 'lib/docs/job.md', node: 'send it', file: 'lib/src/job.ts', lines: [1, 3] }, text: 'Send only full batches.\n\nAnd say so in the log.\n' })
+    const tree = note('n-tree', 's1', 2, { entry: `worktree:${wt}`, at: { file: 'lib/src/job.ts', symbol: 'send' } })
+    const done = note('n-done', 's1', 3, { resolved: '2026-11-25T11:00:00.000Z', reply: 'Done.' })
+    // A question with no change and no place: written straight into the session
+    const free = note('n-free', 's1', 4, { entry: undefined, text: 'Why a batch of 50?' })
+    const old = note('n-old', 's0', 0, { at: { doc: 'docs/index.md' } })
+    for (const n of [branch, tree, done, free, old]) saveNote(store, n)
+    activate(store, 's1')
 
+    const how = `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`
     expect(run(['notes'], wt)).toEqual([0, t(
-      `- n-branch on branch:wt/send, at lib/docs/job.md › send it, lib/src/job.ts:1-3`,
+      `Review session s1, open in treefy web: 3 open of 4 (${store}/sessions/s1.json)`,
+      '',
+      '- n-branch on branch:wt/send, at lib/docs/job.md › send it, lib/src/job.ts:1-3',
       '  Send only full batches.',
       '',
       '  And say so in the log.',
@@ -363,29 +368,33 @@ describe('treefy notes and treefy tour', () => {
       `- n-tree on worktree:${wt}, at lib/src/job.ts#send`,
       '  n-tree.',
       '',
-      `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`,
+      '- n-free',
+      '  Why a batch of 50?',
+      '',
+      how,
       '',
     )])
-    // A commit by any of its names, as the app names it: by its whole hash
-    expect(run(['notes', head.slice(0, 7)], wt)).toEqual([0, t(`- n-commit on commit:${head}, at docs/index.md`, '  n-commit.', '', `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`, '')])
-    expect(run(['notes', 'main'], ws)).toEqual([0, 'No open notes.\n'])
-    expect(run(['notes', '--all'], ws)[1]).toStartWith('- n-other on branch:other, at lib/src/job.ts:2\n')
-    expect(JSON.parse(run(['notes', '--all', '--json'], ws)[1]).map((n: Note) => n.id)).toEqual(['n-other', 'n-branch', 'n-tree', 'n-commit'])
-    expect(JSON.parse(run(['notes', '--json'], wt)[1])).toEqual([branch, tree])
+    expect(run(['notes', '--session', 's0'], ws)).toEqual([0, t(`Review session s0: 1 open of 1 (${store}/sessions/s0.json)`, '', '- n-old on branch:wt/send, at docs/index.md', '  n-old.', '', how, '')])
+    // Newest session first, each one's notes oldest first
+    expect(JSON.parse(run(['notes', '--all', '--json'], ws)[1]).map((n: Note) => n.id)).toEqual(['n-branch', 'n-tree', 'n-free', 'n-old'])
+    expect(JSON.parse(run(['notes', '--json'], wt)[1])).toEqual(JSON.parse(JSON.stringify([branch, tree, free])))
+    expect(run(['notes', '--sessions'], ws)).toEqual([0, t('- s1, open in treefy web: 3 open of 4. Send only full batches.', '- s0: 1 open of 1. n-old.', '')])
+    expect(run(['notes', 'main'], ws)).toEqual([1, 'treefy: too many words: main\n'])
   })
 
   test('treefy notes --resolve marks a note resolved now, with the reply; it no longer shows as open', () => {
     const { wt, store } = workspace()
-    saveNote(store, note('n-1', 'branch:wt/send', 1))
-    saveNote(store, note('n-2', 'branch:wt/send', 2))
+    saveNote(store, note('n-1', 's1', 1))
+    saveNote(store, note('n-2', 's1', 2))
     expect(run(['notes', '--resolve', 'n-1', '--reply', 'Made the size a setting.'], wt)).toEqual([0, ''])
-    const [resolved] = notes(store)
-    expect(resolved).toEqual({ ...note('n-1', 'branch:wt/send', 1), resolved: expect.stringMatching(ISO), reply: 'Made the size a setting.' })
-    expect(run(['notes'], wt)[1]).toStartWith('- n-2 on branch:wt/send\n')
+    const [resolved] = notes(store, 's1')
+    expect(resolved).toEqual({ ...note('n-1', 's1', 1), resolved: expect.stringMatching(ISO), reply: 'Made the size a setting.' })
+    expect(run(['notes'], wt)[1]).toContain('\n- n-2 on branch:wt/send\n')
+    expect(run(['notes'], wt)[1]).not.toContain('n-1')
     expect(run(['notes', '--resolve', 'nope'], wt)).toEqual([1, 'treefy: no note nope\n'])
     // A reply left unquoted would be cut short: the words past it are refused
     expect(run(['notes', '--resolve', 'n-2', '--reply', 'made', 'it'], wt)).toEqual([1, 'treefy: too many words: it\n'])
-    expect(notes(store)[1]!.resolved).toBeUndefined()
+    expect(notes(store, 's1')[1]!.resolved).toBeUndefined()
   })
 
   const TOUR = t(

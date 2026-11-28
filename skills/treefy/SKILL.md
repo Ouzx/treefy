@@ -120,9 +120,9 @@ Updating a PR you opened: rebuild the body the same way, keep the answers that s
 
 ## Notes and tours
 
-In `treefy web` the person leaves you notes on a branch, a worktree or a commit, at a node of a tree doc or at lines of a file, and plays the tours you write. Both are kept in the outermost repo, so a note left at a workspace's top reaches you in a submodule or a worktree of one.
+In `treefy web` the person reviews in a session: notes, questions and references for you, in the order they wrote them, each on a node of a tree doc, a change, lines of a file, a flag, or on nothing. The session open on their screen is the one `treefy notes` reads, so they never pass you an id. Sessions and the tours you write are kept in the outermost repo, so they reach you in a submodule or a worktree of one.
 
-- Before you continue work on a branch, run `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" notes`: the open notes on where you are (a word names another branch, worktree or commit; `--all` lists every one). Act on each, then resolve it with what you did, which the person reads beside their note: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" notes --resolve <id> --reply "<what you did>"`.
+- When you start or continue work, and whenever the person says they reviewed, run `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" notes`: the open notes of the session they have open, oldest first, with where each points (`--session <id>` reads one they name; its file is `.git/treefy/sessions/<id>.json`). Act on each in order, then resolve it with what you did, which they read beside their note: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" notes --resolve <id> --reply "<what you did>"`.
 - When a change is ready for review, after you open its PR, write a tour in a scratch file and save it with `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" tour --write /path/to/tour.md`. Walk the reviewer through the change in flow order, one step per node or change worth reading: why it is there, and what to check.
 
 ````markdown

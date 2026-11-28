@@ -4,7 +4,7 @@ import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
 import { fuzzy, plural, splitPath } from '../lib/util'
-import { go, loadReview, name, project, reviews, route, src } from '../store'
+import { go, loadReview, name, noteAt, project, reviews, route, src, writeNote } from '../store'
 import { Badge, Empty, Loading } from './bits'
 import { FileTree } from './FileTree'
 import { Book, Code, FileIcon, Search } from './icons'
@@ -138,6 +138,12 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
   }, [aim, text])
   const { dir, name: file } = splitPath(path)
   const tip = hover !== undefined ? cover.byLine.get(hover) : undefined
+  // A line number refers to its line in the review session; shift takes the lines from the one referred to before
+  const refer = (n: number, more: boolean) => {
+    const was = noteAt.value
+    const from = more && was?.file === path && was.lines ? was.lines[0] : n
+    writeNote({ file: path, lines: [Math.min(from, n), Math.max(from, n)] })
+  }
   return (
     <section class="viewer">
       <div class="vhead">
@@ -188,7 +194,9 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
             const c = cover.byLine.get(n)
             return (
               <div key={n} data-line={n} class={`fl ${c ? 'covered' : ''} ${c && hover !== undefined && tip === c ? 'hot' : ''} ${touched.has(n) ? 'changed' : ''} ${aim && n >= aim[0] && n <= aim[1] ? 'target' : ''}`} onMouseEnter={() => c && setHover(n)}>
-                <span class="ln">{n}</span>
+                <span class="ln" title="Add this line to the review session; shift-click to take the lines up to it" onClick={(e) => refer(n, e.shiftKey)}>
+                  {n}
+                </span>
                 <span class="cov" />
                 <span class="src" dangerouslySetInnerHTML={{ __html: html[i] ?? escape(l) }} />
               </div>

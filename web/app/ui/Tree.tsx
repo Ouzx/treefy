@@ -239,7 +239,7 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
       ) : null}
       {d.hidden ? <span class="chip">+{d.hidden}</span> : null}
       {p.onComment && (
-        <button type="button" class={`cm ${d.notes ? 'has' : ''}`} title="Leave a note for your agent (c)" aria-label="Leave a note for your agent" onClick={(e) => (e.stopPropagation(), p.onComment!(g.id))}>
+        <button type="button" class={`cm ${d.notes ? 'has' : ''}`} title="Add it to the review session (c)" aria-label="Add it to the review session" onClick={(e) => (e.stopPropagation(), p.onComment!(g.id))}>
           <Message size={13} />
           {d.notes ? <span>{d.notes}</span> : null}
         </button>
@@ -308,7 +308,7 @@ export function Legend() {
         {row(<span class="chip sec">§</span>, 'Its section: press to read it under the node')}
         {row(<span class="chip flag"><Flag size={11} /> 1</span>, 'Its flags: what treefy asks about it')}
         {row(<span class="chip link">2</span>, 'The code changes it explains')}
-        {row(<span class="cm has"><Message size={13} /><span>1</span></span>, 'Open notes for your agent')}
+        {row(<span class="cm has"><Message size={13} /><span>1</span></span>, 'Open notes in your review session')}
       </div>
     </>
   )

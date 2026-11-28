@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { blocks, catalog, diff, docsNaming, idOf, isTree, label, nodes, parse, review, targetOf, tidy, type Review } from '../src'
-import { here, home, listing, named, notes, resolveNote, saveTour, tour, tourFor, tourText } from '../web/notes'
+import { active, home, listing, named, notes, resolveNote, saveTour, sessionList, sessions, tour, tourFor, tourText } from '../web/notes'
 import { body, flagged, flows, header, quiet, unanswered } from './body'
 import { io } from './io'
 
@@ -144,15 +144,18 @@ try {
     process.stdout.write(`${url}\n`)
     if (!values['no-open']) browse(url)
   } else if (command === 'notes') {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { all: { type: 'boolean' }, json: { type: 'boolean' }, resolve: { type: 'string' }, reply: { type: 'string' } } })
-    if (positionals.length > (values.resolve ? 0 : 1)) throw new Error(`too many words: ${positionals.slice(values.resolve ? 0 : 1).join(' ')}`)
-    const { root, store } = await home(io, '.')
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { all: { type: 'boolean' }, json: { type: 'boolean' }, session: { type: 'string' }, sessions: { type: 'boolean' }, resolve: { type: 'string' }, reply: { type: 'string' } } })
+    if (positionals.length) throw new Error(`too many words: ${positionals.join(' ')}`)
+    const { store } = await home(io, '.')
     if (values.resolve) resolveNote(store, values.resolve, values.reply)
+    else if (values.sessions) process.stdout.write(sessionList(store))
     else {
-      const word = positionals[0]
-      const on = values.all ? undefined : word ? [idOf(await named(io, root, entryWord(word)))] : await here(io, git('rev-parse', '--show-toplevel').trim())
-      const open = notes(store).filter((n) => !n.resolved && (!on || on.includes(n.entry)))
-      process.stdout.write(values.json ? `${JSON.stringify(open, null, 2)}\n` : listing(open))
+      // The session the app shows, unless another is named: the agent reads where the person left off
+      const id = values.session ?? active(store)
+      const list = sessions(store).filter((x) => values.all || x.id === id)
+      const open = list.flatMap((x) => notes(store, x.id).filter((n) => !n.resolved))
+      if (values.json) process.stdout.write(`${JSON.stringify(open, null, 2)}\n`)
+      else process.stdout.write(list.length ? listing(store, list) : 'No review session yet: leave notes in treefy web.\n')
     }
   } else if (command === 'tour') {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { write: { type: 'string' } } })
@@ -175,7 +178,8 @@ try {
         '       treefy review [<branch> | <worktree> | <commit>] [--json | --body]',
         '       treefy check <body.md>',
         "       treefy web [--port N] [--no-open]   (serves the outermost repo around here: a submodule's workspace)",
-        '       treefy notes [<branch> | <worktree> | <commit>] [--all] [--json]',
+        '       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy web)',
+        '       treefy notes --sessions',
         '       treefy notes --resolve <id> [--reply <text>]',
         '       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md>]',
       ].join('\n'),

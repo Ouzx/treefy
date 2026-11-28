@@ -1,7 +1,7 @@
 import { batch, computed, effect, signal } from '@preact/signals'
 import type { Review } from '../../src'
 import { store as kept } from './lib/util'
-import type { Anchor, Note, Project, Side, Source, Tour } from './types'
+import type { Anchor, Note, Project, Session, Side, Source, Tour } from './types'
 
 export type View = 'overview' | 'review' | 'wizard' | 'atlas' | 'docs' | 'files'
 export type Mode = 'split' | 'map' | 'flags'
@@ -180,39 +180,66 @@ export function setAnswer(flag: string, text: string) {
   kept.set(keyOf('answers', active.value ?? ''), answers.value)
 }
 
-/** The notes on the entry being worked on, open and resolved; the drawer that writes them, and where a new one points. */
+/**
+ * The review session the app shows: its notes in the order written, open and resolved; every session; whether its window is open,
+ * and where the next note points. The session the app shows is the one `treefy notes` reads, so an agent picks up where you are.
+ */
 export const notes = signal<Note[]>([])
-export const notesOpen = signal(false)
+export const sessionId = signal<string | undefined>(undefined)
+export const sessionList = signal<Session[]>([])
+export const sessionOpen = signal(kept.get('treefy:session-open', false))
+effect(() => kept.set('treefy:session-open', sessionOpen.value))
 export const noteAt = signal<Anchor | undefined>(undefined)
+export const newSessionId = () => `s${Date.now().toString(36)}`
+
 let notesOf = ''
+/** Reads the sessions, and the active one's notes: once a project, and again when forced, as an agent answers. */
 export async function loadNotes(force = false) {
-  const entry = active.value
-  const at = `${name.value}\u0000${entry ?? ''}`
-  if (!entry || !name.value || (!force && at === notesOf)) return
+  const at = name.value
+  if (!at || (!force && at === notesOf)) return
   notesOf = at
   try {
-    const list = await src.value.notes(name.value, entry)
-    if (notesOf === at) notes.value = list
-  } catch {
-    if (notesOf === at) notes.value = []
-  }
+    const s = await src.value.sessions(at)
+    // Before the first note there is no session: one starts with it
+    const id = s.active ?? sessionId.value ?? newSessionId()
+    const list = s.active ? await src.value.notes(at, id) : []
+    if (notesOf !== at) return
+    batch(() => {
+      sessionId.value = id
+      sessionList.value = s.sessions
+      notes.value = list
+    })
+  } catch {}
 }
-effect(() => void (active.value, name.value, loadNotes()))
-/** Opens the drawer to write a note, pointing at `at` (nothing: the change as a whole). */
+effect(() => void (name.value, loadNotes()))
+
+/** Opens the session's window, the next note pointing at `at` (nothing: a note on no place, written straight in). */
 export function writeNote(at?: Anchor) {
   noteAt.value = at
-  notesOpen.value = true
-  void loadNotes(true)
+  sessionOpen.value = true
 }
+
+/** Saves a note in the session shown, which becomes the agent's too if it wasn't yet. */
 export async function putNote(note: Note) {
+  if (!sessionList.value.some((x) => x.id === note.session)) await src.value.activate(name.value, note.session)
   const saved = await src.value.saveNote(name.value, note)
   notes.value = [...notes.value.filter((n) => n.id !== saved.id), saved].sort((a, b) => a.created.localeCompare(b.created))
+  void loadNotes(true)
   return saved
 }
 export async function dropNote(id: string) {
   await src.value.deleteNote(name.value, id)
   notes.value = notes.value.filter((n) => n.id !== id)
+  void loadNotes(true)
 }
+/** Shows another session, or a new one: the app and `treefy notes` both point at it. */
+export async function openSession(id = newSessionId()) {
+  await src.value.activate(name.value, id)
+  sessionId.value = id
+  notes.value = []
+  await loadNotes(true)
+}
+
 /** The open notes that point at a node, or at lines of a file that overlap these. */
 export const notesOn = (list: Note[], at: Anchor) =>
   list.filter(

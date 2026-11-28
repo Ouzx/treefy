@@ -14,7 +14,7 @@ import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesO
 import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
-import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, Sparkles, X } from './icons'
+import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, X } from './icons'
 import { Outline, outline, type OutlineRow } from './outline'
 import { firstEntry } from './Shell'
 import { FileTree } from './FileTree'
@@ -121,18 +121,12 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
   const st = useMemo(() => stats(review), [review])
   const done = count(u.all, marks.value)
   const repo = review.repos[0]
-  const draft = () => {
-    const cur = views.find((v) => v.doc.path === route.value.doc)
-    const text = ask(review, cur, route.value)
-    void copy(text).then((ok) => toast(ok ? 'Draft copied: paste it into Claude' : 'Copy failed: your browser blocked the clipboard'))
-  }
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim, :popover-open')) return
       if (e.key === 's') patch({ mode: 'split' })
       else if (e.key === 'm') patch({ mode: 'map' })
       else if (e.key === 'f') patch({ mode: 'flags' })
-      else if (e.key === 'a') draft()
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
@@ -176,30 +170,11 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
               { value: 'flags', label: <><FlagIcon size={14} /> Flags {review.flags.length ? <Badge tone="amber">{review.flags.length}</Badge> : null}</> },
             ]}
           />
-          <button type="button" class="btn small" onClick={draft} title="Copy a prompt about what you selected (a)">
-            <Sparkles size={14} /> Ask Claude
-          </button>
         </div>
       </div>
       {mode === 'map' ? <MapView review={review} views={views} u={u} /> : mode === 'flags' ? <FlagsView review={review} views={views} /> : <Panels review={review} views={views} u={u} />}
     </div>
   )
-}
-
-/** A prompt about what is selected, as the mod's Ask about this writes it. */
-function ask(r: Review, cur: DocView | undefined, at: { node?: string; file?: string; hunk?: number }) {
-  const head = `In the review of ${what(r)}, about`
-  const place = (file: string, h?: Hunk) => (!h ? file : h.newLines ? `${file}:${h.new}${h.newLines > 1 ? `-${h.new + h.newLines - 1}` : ''}` : `${file}:${h.old}`)
-  const hunkAt = (file: string, i: number) => place(file, r.files.find((f) => f.path === file)?.hunks[i])
-  if (at.file !== undefined && at.hunk !== undefined) {
-    const by = [...new Set(r.links.filter((l) => l.file === at.file && l.hunk === at.hunk).map((l) => `"${l.node}" in ${l.doc}`))]
-    return `${head} the change at ${hunkAt(at.file, at.hunk)}${by.length ? `, which ${by.join(' and ')} explain${by.length > 1 ? '' : 's'}` : ''}: `
-  }
-  if (at.node && cur) {
-    const code = [...new Set(cur.links.filter((l) => l.node === at.node).map((l) => (l.lines?.side === '+' ? `${l.file}:${l.lines.first}${l.lines.last > l.lines.first ? `-${l.lines.last}` : ''}` : hunkAt(l.file, l.hunk))))]
-    return `${head} "${cur.m.names.get(at.node) ?? at.node}" in ${cur.doc.path}${code.length ? `, and its code at ${code.join(', ')}` : ''}: `
-  }
-  return cur ? `${head} the flow ${cur.doc.title} (${cur.doc.path}): ` : `${head} its code: `
 }
 
 /** A change as the changes panel lists it: its file, its hunk's index (-1 for a file with none) and its key. */
@@ -1063,7 +1038,7 @@ export function ChangeCard({
             <span class="plus">+{add}</span> <span class="minus">−{del}</span>
           </span>
         )}
-        <button type="button" class={`cm ${n ? 'has' : ''}`} title="Leave a note for your agent about this change (c)" aria-label="Leave a note for your agent about this change" onClick={(e) => (e.stopPropagation(), writeNote(at))}>
+        <button type="button" class={`cm ${n ? 'has' : ''}`} title="Add this change to the review session (c)" aria-label="Add this change to the review session" onClick={(e) => (e.stopPropagation(), writeNote(at))}>
           <Message size={13} />
           {n ? <span>{n}</span> : null}
         </button>
@@ -1410,6 +1385,9 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                         </span>
                         <button type="button" class="btn small ghost" onClick={() => jump(f)}>
                           Show
+                        </button>
+                        <button type="button" class="iconbtn sm" title="Add it to the review session" aria-label="Add the flag to the review session" onClick={() => writeNote('node' in f ? { doc: f.doc, node: names.get(f.doc)?.get(f.node) ?? f.node } : 'file' in f ? { file: f.file } : { doc: f.doc })}>
+                          <Message size={14} />
                         </button>
                       </div>
                       <div class="ans">

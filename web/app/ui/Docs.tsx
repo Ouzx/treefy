@@ -4,7 +4,7 @@ import { label, resolveLink, treeDoc, type Catalog } from '../../../src'
 import { render as md } from '../lib/md'
 import { links as linksOf, model, places } from '../lib/tree'
 import { ago, fuzzy, plural } from '../lib/util'
-import { go, name, project, route, src } from '../store'
+import { go, name, project, route, src, writeNote } from '../store'
 import type { Commit } from '../types'
 import { Badge, Empty, Loading } from './bits'
 import { Book, Code, History, Link, Search } from './icons'
@@ -185,6 +185,7 @@ function Doc({ path, text, cat, log, node }: { path: string; text: string | unde
               onPress={showNode}
               onOpen={showNode}
               onFold={(id) => setClosed((c) => toggle(c, id))}
+              onComment={(id) => writeNote({ doc: path, node: m.names.get(id) ?? id })}
               onRef={(pl) => go({ view: 'files', file: pl.path, line: pl.line, symbol: pl.symbol })}
               onWiki={(l) => {
                 const to = resolveDoc(cat, l.doc)

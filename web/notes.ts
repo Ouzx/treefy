@@ -1,45 +1,105 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { blocks, catalog, idOf, label, nodes, parse, review, targetOf, type Io, type Review, type Target } from '../src'
-import type { Anchor, Note, Tour, TourStep } from './app/types'
+import { newestFirst, summary, type Anchor, type Note, type Session, type Tour, type TourStep } from './app/types'
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
 
 // The store's home is the core's, so the mod finds it too
 export { home } from '../src'
 
-/** Writes JSON whole or not at all: a temp file in the same folder, renamed over the old one. */
-function put(path: string, data: unknown) {
+/** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one. */
+function putText(path: string, text: string) {
   const temp = `${path}.${process.pid}.tmp`
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`)
+  writeFileSync(temp, text)
   renameSync(temp, path)
 }
+const put = (path: string, data: unknown) => putText(path, `${JSON.stringify(data, null, 2)}\n`)
 
 const got = (path: string) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined)
 
-/** Every note in a store, oldest first. */
-export const notes = (store: string): Note[] => ((got(join(store, 'notes.json')) ?? []) as Note[]).sort((a, b) => Date.parse(a.created) - Date.parse(b.created))
+// Review sessions: the notes a person leaves their agent while they review, in the order they write them, each session a file of
+// its own; `active` names the one the app shows, which `treefy notes` reads, so the agent never needs to be told which
+/** A session's id, as a note's: a file name that can't lead out of the folder. */
+export const ID = /^[A-Za-z0-9_-]{1,64}$/
+const folder = (store: string) => join(store, 'sessions')
+const fileOf = (store: string, id: string) => {
+  if (!ID.test(id)) throw new Error('a session id is 1 to 64 letters, digits, _ or -')
+  return join(folder(store), `${id}.json`)
+}
+const byDate = (a: Note, b: Note) => Date.parse(a.created) - Date.parse(b.created)
 
-/** Creates a note, or replaces the one with its id. */
+/** Notes kept before sessions, all in one notes.json, become the session "earlier". */
+function migrate(store: string) {
+  const old = join(store, 'notes.json')
+  if (!existsSync(old)) return
+  put(fileOf(store, 'earlier'), [...((got(fileOf(store, 'earlier')) ?? []) as Note[]), ...(got(old) as Note[])])
+  rmSync(old)
+}
+
+/** A session's notes, oldest first. */
+export function notes(store: string, session: string): Note[] {
+  migrate(store)
+  return ((got(fileOf(store, session)) ?? []) as Note[]).map((n) => ({ ...n, session })).sort(byDate)
+}
+
+/** Every session that has a file. */
+const ids = (store: string) => (existsSync(folder(store)) ? readdirSync(folder(store)).flatMap((f) => (f.endsWith('.json') && ID.test(f.slice(0, -5)) ? [f.slice(0, -5)] : [])) : [])
+
+/** Creates a note in its session, or replaces the one with its id. */
 export function saveNote(store: string, note: Note) {
-  put(join(store, 'notes.json'), [...notes(store).filter((n) => n.id !== note.id), note])
+  put(fileOf(store, note.session), [...notes(store, note.session).filter((n) => n.id !== note.id), note])
   return note
 }
 
-/** Removes a note: false when there's none with that id. */
+/** Removes a note from whichever session holds it: false when none does. */
 export function deleteNote(store: string, id: string) {
-  const all = notes(store)
-  const kept = all.filter((n) => n.id !== id)
-  if (kept.length < all.length) put(join(store, 'notes.json'), kept)
-  return kept.length < all.length
+  migrate(store)
+  for (const s of ids(store)) {
+    const all = notes(store, s)
+    const kept = all.filter((n) => n.id !== id)
+    if (kept.length < all.length) return (put(fileOf(store, s), kept), true)
+  }
+  return false
 }
 
-/** Marks a note resolved now, with the agent's reply. */
+/** Marks a note resolved now, in whichever session holds it, with the agent's reply. */
 export function resolveNote(store: string, id: string, reply?: string) {
-  const note = notes(store).find((n) => n.id === id)
+  migrate(store)
+  const note = ids(store)
+    .flatMap((s) => notes(store, s))
+    .find((n) => n.id === id)
   if (!note) throw new Error(`no note ${id}`)
   return saveNote(store, { ...note, resolved: new Date().toISOString(), ...(reply !== undefined && { reply }) })
+}
+
+/** Sessions with files, newest first: when each began, its first note's first line, how many notes, how many still open. */
+function kept(store: string): Session[] {
+  migrate(store)
+  return ids(store)
+    .map((id) => summary(id, notes(store, id)))
+    .sort(newestFirst)
+}
+
+/** The session the app shows and `treefy notes` reads: the one set last, else the newest; none before the first. */
+export function active(store: string): string | undefined {
+  const pointer = join(folder(store), 'active')
+  const set = existsSync(pointer) ? readFileSync(pointer, 'utf8').trim() : ''
+  return ID.test(set) ? set : kept(store)[0]?.id
+}
+
+/** Points the app and `treefy notes` at a session, a new one before its first note too. */
+export function activate(store: string, id: string) {
+  fileOf(store, id)
+  putText(join(folder(store), 'active'), `${id}\n`)
+}
+
+/** Every session, newest first, the active one first while it has no note yet. */
+export function sessions(store: string): Session[] {
+  const list = kept(store)
+  const on = active(store)
+  return on && !list.some((x) => x.id === on) ? [{ id: on, title: '', notes: 0, open: 0 }, ...list] : list
 }
 
 /** A tour's file: its entry encoded, so no entry leads out of the folder. */
@@ -49,12 +109,6 @@ const tourFile = (store: string, entry: string) => join(store, 'tours', `${encod
 export const tour = (store: string, entry: string): Tour | undefined => got(tourFile(store, entry))
 
 export const saveTour = (store: string, t: Tour) => put(tourFile(store, t.entry), t)
-
-/** The entries an agent works on in its repo's top folder: the one `treefy review` reviews there, its branch, and its worktree. */
-export async function here(io: Io, top: string): Promise<string[]> {
-  const branch = (await io.git(['-C', top, 'symbolic-ref', '-q', '--short', 'HEAD'])).trim()
-  return [idOf(await targetOf(io, top)), ...(branch ? [`branch:${branch}`] : []), `worktree:${top}`]
-}
 
 /** The target a word names in the home, as `treefy review` takes one; a commit by its whole hash, as the app names its entries. */
 export async function named(io: Io, root: string, word: string): Promise<Target> {
@@ -67,14 +121,31 @@ const docAt = (at: Anchor) => `${at.doc}${at.node ? ` › ${at.node}` : ''}`
 /** A code anchor as code references write it: `file:a-b` (`file:a` for one line), `file#symbol`, or the file. */
 const codeAt = (at: Anchor) => `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ''}` : at.symbol ? `#${at.symbol}` : ''}`
 
-/** Open notes as Markdown an agent reads: each one's id, entry and anchor, its words indented under it; then how to resolve one. */
-export function listing(list: Note[]) {
-  if (!list.length) return 'No open notes.\n'
-  const one = (n: Note) => {
-    const at = [...(n.at.doc ? [docAt(n.at)] : []), ...(n.at.file ? [codeAt(n.at)] : [])].join(', ')
-    return [`- ${n.id} on ${n.entry}${at ? `, at ${at}` : ''}`, ...n.text.split('\n').map((l) => (l.trim() ? `  ${l}` : ''))].join('\n').trimEnd()
-  }
-  return `${list.map(one).join('\n\n')}\n\nResolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"\n`
+/** A note as an agent reads it: its id, its change and place, its words indented under it. */
+const one = (n: Note) => {
+  const at = [...(n.at.doc ? [docAt(n.at)] : []), ...(n.at.file ? [codeAt(n.at)] : [])].join(', ')
+  return [`- ${n.id}${n.entry ? ` on ${n.entry}` : ''}${at ? `, at ${at}` : ''}`, ...n.text.split('\n').map((l) => (l.trim() ? `  ${l}` : ''))].join('\n').trimEnd()
+}
+
+/** Sessions' open notes as Markdown an agent reads: each session, whether it's the one open in the app, its counts and file; its notes; then how to resolve one. */
+export function listing(store: string, list: Session[]) {
+  const on = active(store)
+  const head = (s: Session) => `Review session ${s.id}${s.id === on ? ', open in treefy web' : ''}: ${s.open} open of ${s.notes} (${fileOf(store, s.id)})`
+  const parts = list.map((s) => {
+    const open = notes(store, s.id).filter((n) => !n.resolved)
+    return [head(s), '', ...(open.length ? [open.map(one).join('\n\n')] : ['No open notes.'])].join('\n')
+  })
+  const any = list.some((s) => s.open)
+  return `${parts.join('\n\n')}\n${any ? `\nResolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"\n` : ''}`
+}
+
+/** The sessions as a list: each one's id, whether it's open in the app, its counts and its first words. */
+export const sessionList = (store: string) => {
+  const on = active(store)
+  return sessions(store)
+    .map((s) => `- ${s.id}${s.id === on ? ', open in treefy web' : ''}: ${s.open} open of ${s.notes}.${s.title ? ` ${s.title}` : ''}`)
+    .join('\n')
+    .concat('\n')
 }
 
 /** A tour's Markdown in its parts: the `# title`, the intro, then each step's `## title`, the `at:` and `code:` lines right under it, and its words. */

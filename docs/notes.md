@@ -1,21 +1,26 @@
 # Notes and tours
 
 ```text
-Notes and tours: the person's notes to their agent on a change, and the agent's walk through it for them, kept where the server and the CLI meet (web/notes.ts)
+Notes and tours: the person's review sessions for their agent, and the agent's walk through a change for them, kept where the server and the CLI meet (web/notes.ts)
 ├── 1. the store → the outermost repo around a folder, a folder in its git folder → src/git.ts#home
-│   ├── notes.json ...... every note, oldest first → web/notes.ts#notes
-│   ├── tours/<entry> ... one tour each, the entry's id encoded as the file's name → web/notes.ts#tour
-│   └── a write → whole or not at all: a temp file, renamed over the old one → web/notes.ts#put
-├── 2. notes: the person to their agent
-│   ├── 1. left in the app on an entry, at a node and/or lines → POST /api/notes → web/server.ts#serve
+│   ├── sessions/<id>.json ... a review session: its notes, oldest first → web/notes.ts#notes
+│   ├── sessions/active ...... the session the app shows, which treefy notes reads → web/notes.ts#active
+│   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → web/notes.ts#tour
+│   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → web/notes.ts#migrate
+│   └── a write → whole or not at all: a temp file, renamed over the old one → web/notes.ts#putText
+├── 2. review sessions: the person to their agent
+│   ├── 1. written in order in a window floating on every page → POST /api/notes → web/server.ts#serve, web/app/ui/Session.tsx#SessionDock
+│   │     on a node, a change, lines of a file, a flag, or on nothing: a question written straight in
 │   │   └── not a note → 400, nothing saved → web/server.ts#flaw
-│   │         a key it doesn't know, a path out of the repo, no date, a text too long; not sent as JSON → 415
-│   ├── 2. saved by id: a new one added, a known one replaced whole → web/notes.ts#saveNote
-│   ├── 3. treefy notes → the open notes on where the agent works, as Markdown → web/notes.ts#here, web/notes.ts#listing
-│   │     a word names another entry, --all every one, --json as JSON
-│   ├── 4. acted on → treefy notes --resolve <id> --reply <what was done> → web/notes.ts#resolveNote
-│   └── 5. the app shows each note with its reply → GET /api/notes; DELETE removes one
-│         a snapshot page keeps its notes in the browser, in memory where it has no storage (web/app/source.ts#snapshot)
+│   │         a key it doesn't know, a session or path out of bounds, no date, a text too long; not sent as JSON → 415
+│   ├── 2. saved by id in its session: a new one added, a known one replaced whole → web/notes.ts#saveNote
+│   ├── 3. the session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → web/notes.ts#activate
+│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, with its file → web/notes.ts#listing
+│   │     --session names another, --all every one, --json as JSON, --sessions lists them (web/notes.ts#sessionList)
+│   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → web/notes.ts#resolveNote
+│   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
+│   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (web/app/source.ts#snapshot)
+│   └── 7. copied as one prompt → then a new session, or the same one kept going → web/app/ui/Session.tsx#asPrompt
 └── 3. tours: the agent to its reviewer
     ├── 1. written as Markdown → treefy tour --write <tour.md> → web/notes.ts#tourFor
     │   ├── each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
@@ -33,7 +38,7 @@ Anchors' paths start at the home's root, which `treefy web` serves.
 
 ## treefy notes
 
-Where the agent works is the entry `treefy review` reviews in its repo's top folder (its branch when it has commits of its own, else its uncommitted changes), plus its branch and its worktree, so a note left on either reaches it. A word names an entry as `treefy review` takes one, in the home: a commit by any of its names is kept as its whole hash, as the app names its entries, and a path to a worktree, which starts with `.` or `/`, may be a submodule's.
+The session the app shows is the one `treefy notes` reads, so the person never passes an id: opening another session in the app, or a new one, points the agent there. A session is one JSON file in the store's sessions folder, named by its id, which an agent may be given whole; `--session <id>` reads another. A note says where it points, if anywhere, and the change it was written on, if any.
 
 ## written as Markdown
 

@@ -18,7 +18,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │     every review, the files they read and the tree docs' history; home and temp paths written as ~
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks and flag answers kept in this browser → web/app/store.ts
-│   ├── the shell → the project and change switchers, the tabs, ⌘K, notes, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
+│   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
 │   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (web/app/ui/Review.tsx)
@@ -37,7 +37,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   └── flags → an answer for each, and the PR body that carries them and passes treefy check → web/app/ui/Review.tsx#FlagsView, cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
-│   ├── notes → a note for your agent on a node, a change or the whole change, from any page; its answer once resolved → web/app/ui/Notes.tsx#NotesDrawer ← see [[docs/notes]]
+│   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx#SessionDock ← see [[docs/notes]]
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the chime, going on after a check → web/app/ui/Settings.tsx
 │   ├── Atlas → every tree doc around the root, lit along the paths to a change → web/app/ui/Atlas.tsx
 │   ├── Docs → the tree docs, listed as the root tree draws them, and one read whole: its tree, sections, links in, code and history → web/app/ui/Docs.tsx, web/app/ui/outline.tsx#Outline
@@ -65,7 +65,7 @@ A Source has five reads (the projects, a project, a review, a file and a log), a
 
 ## flows
 
-Pressing a node picks it and opens it in full, its code as chips: the changes panel lists the code changes it explains, else the ones the nodes under it explain, and when none changed, the code it names. A node's block holds its notes, so whatever marks it covers them too. § opens its section and flags under it; they start closed. Pressing a change lights the nodes that explain it. `j` and `k` walk the nodes with something to review, `n` and `p` the changes, `x` marks what was picked last, `o` opens the section, `c` leaves a note, `[` and `]` change flows, and `esc` goes back to the whole flow. Each pick is a step in the browser's history, so back and forward (Alt+← and Alt+→, or the mouse's side buttons) retrace them.
+Pressing a node picks it and opens it in full, its code as chips: the changes panel lists the code changes it explains, else the ones the nodes under it explain, and when none changed, the code it names. A node's block holds its notes, so whatever marks it covers them too. § opens its section and flags under it; they start closed. Pressing a change lights the nodes that explain it. `j` and `k` walk the nodes with something to review, `n` and `p` the changes, `x` marks what was picked last, `o` opens the section, `c` adds what was picked to the review session, `[` and `]` change flows, and `esc` goes back to the whole flow. Each pick is a step in the browser's history, so back and forward (Alt+← and Alt+→, or the mouse's side buttons) retrace them.
 
 ## review marks
 

@@ -5,7 +5,7 @@ import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
 import type { Note, Side } from './app/types'
 import { file, log, project, safe } from './data'
-import { deleteNote, home, notes, saveNote, tour } from './notes'
+import { activate, active, deleteNote, home, ID, notes, saveNote, sessions, tour } from './notes'
 
 const fail = (status: number, error: string) => Response.json({ error }, { status })
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -20,12 +20,13 @@ function flaw(x: unknown): string | undefined {
   if (!object(x)) return 'a note is a JSON object'
   const at = x.at
   const unknown = [
-    ...Object.keys(x).filter((k) => !['id', 'entry', 'at', 'text', 'created', 'resolved', 'reply'].includes(k)),
+    ...Object.keys(x).filter((k) => !['id', 'session', 'entry', 'at', 'text', 'created', 'resolved', 'reply'].includes(k)),
     ...(object(at) ? Object.keys(at).filter((k) => !['doc', 'node', 'file', 'lines', 'symbol'].includes(k)).map((k) => `at.${k}`) : []),
   ]
   if (unknown.length) return `a note has no ${unknown.join(', ')}`
   if (!string(x.id) || !/^[A-Za-z0-9_-]{1,64}$/.test(x.id)) return 'id is 1 to 64 letters, digits, _ or -'
-  if (!string(x.entry, 512) || !x.entry) return 'entry is 1 to 512 characters'
+  if (!string(x.session) || !ID.test(x.session)) return 'session is 1 to 64 letters, digits, _ or -'
+  if (x.entry !== undefined && (!string(x.entry, 512) || !x.entry)) return 'entry is 1 to 512 characters'
   if (!string(x.text, 20_000)) return 'text is at most 20000 characters'
   if (!date(x.created)) return 'created is an ISO 8601 date and time'
   if (x.resolved !== undefined && !date(x.resolved)) return 'resolved is an ISO 8601 date and time'
@@ -100,7 +101,18 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       case 'GET /api/log':
         return Response.json(await log(io, root, path))
       case 'GET /api/notes':
-        return Response.json(notes(await store()).filter((n) => n.entry === q('entry')))
+        return ID.test(q('session')) ? Response.json(notes(await store(), q('session'))) : fail(400, 'session is 1 to 64 letters, digits, _ or -')
+      case 'GET /api/sessions':
+        return Response.json({ active: active(await store()) ?? null, sessions: sessions(await store()) })
+      case 'PUT /api/sessions/active': {
+        // JSON only, as a note is: another site's page can't send that without asking first
+        if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'the session is sent as application/json')
+        const body: unknown = await req.json().catch(() => undefined)
+        const id = typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).join() === 'id' ? (body as { id: unknown }).id : undefined
+        if (typeof id !== 'string' || !ID.test(id)) return fail(400, 'send {"id": "<session>"}: 1 to 64 letters, digits, _ or -')
+        activate(await store(), id)
+        return Response.json({ active: id })
+      }
       case 'POST /api/notes': {
         // JSON only: another site's page can't send that without asking first, which this server never answers
         if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'a note is sent as application/json')

@@ -247,7 +247,7 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
             <button type="button" class="btn" disabled={i === 0} onClick={() => to(i - 1)}>
               <ArrowLeft size={15} /> Back
             </button>
-            <button type="button" class="btn ghost" onClick={() => writeNote(step.at)} title="Leave a note for your agent on this step (c)">
+            <button type="button" class="btn ghost" onClick={() => writeNote(step.at)} title="Add this step to the review session (c)">
               <Message size={15} /> Note
             </button>
             <span class="spacer" />

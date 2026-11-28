@@ -2,14 +2,14 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { fuzzy, plural } from '../lib/util'
 import { model, places } from '../lib/tree'
-import { active, cycleTheme, failure, go, helpOpen, name, names, notes, notesOpen, open, paletteOpen, patch, project, reviews, route, settings, settingsOpen, src, toasts, writeNote, type Route, type View } from '../store'
+import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, sessionOpen, paletteOpen, patch, project, reviews, route, settings, settingsOpen, src, toasts, writeNote, type Route, type View } from '../store'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
 import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
 import { Docs } from './Docs'
 import { Files } from './Files'
 import { Alert, Book, Code, Columns, Command, FileIcon, Gear, Keyboard, Logo, Message, Monitor, Moon, Orbit, Pulse, Search, Sun, Tree, UpDown, Wand } from './icons'
-import { NotesDrawer } from './Notes'
+import { SessionDock } from './Session'
 import { Overview } from './Overview'
 import { ReviewView, typing } from './Review'
 import { SettingsDialog } from './Settings'
@@ -47,9 +47,9 @@ export function Shell() {
       }
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === '?') helpOpen.value = !helpOpen.value
-      else if (e.key === 'Escape') (paletteOpen.value = false), (helpOpen.value = false), (settingsOpen.value = false), (notesOpen.value = false)
+      else if (e.key === 'Escape') (paletteOpen.value = false), (helpOpen.value = false), (settingsOpen.value = false), (sessionOpen.value = false)
       else if (e.key === ',') settingsOpen.value = !settingsOpen.value
-      else if (e.key === 'N') notesOpen.value ? (notesOpen.value = false) : writeNote()
+      else if (e.key === 'N') sessionOpen.value = !sessionOpen.value
       else if (e.key === '/') {
         e.preventDefault()
         paletteOpen.value = true
@@ -122,7 +122,6 @@ export function Shell() {
             <span class="lbl">Search flows, nodes, files…</span>
             <Keys keys={['⌘', 'K']} />
           </button>
-          <NotesButton />
           <ThemeButton />
           <button type="button" class="iconbtn" onClick={() => (settingsOpen.value = true)} aria-label="Settings" title="Settings (,)">
             <Gear />
@@ -161,7 +160,7 @@ export function Shell() {
       {paletteOpen.value && <Palette />}
       {helpOpen.value && <Help />}
       {settingsOpen.value && <SettingsDialog />}
-      {notesOpen.value && p && <NotesDrawer />}
+      <SessionDock />
       <div class="toasts" aria-live="polite">
         {toasts.value.map((t) => (
           <div key={t.id} class="toast">
@@ -233,20 +232,6 @@ function EntryMenu({ entries, current, onPick }: { entries: Entry[]; current?: E
   )
 }
 
-/** The notes button: how many notes on the change wait for your agent. */
-function NotesButton() {
-  const open = notes.value.filter((n) => !n.resolved).length
-  const answered = notes.value.filter((n) => n.resolved && n.reply).length
-  return (
-    <button type="button" class="notesbtn" onClick={() => writeNote()} aria-label={`Notes for your agent: ${open} open`} title="Notes for your agent (N)" disabled={!active.value}>
-      <Message size={15} />
-      <span class="lbl">Notes</span>
-      {open > 0 && <span class="count">{open}</span>}
-      {!open && answered > 0 && <span class="count ok" title="Answered by your agent">{answered}</span>}
-    </button>
-  )
-}
-
 function ThemeButton() {
   const t = settings.value.theme
   const next = t === 'system' ? 'light' : t === 'light' ? 'dark' : 'system'
@@ -312,7 +297,7 @@ function Palette() {
     const act = (label: string, icon: ComponentChildren, run: () => void, hint?: string) => out.push({ group: 'Commands', label, icon, hint, run: () => (close(), run()) })
     act('Switch theme', <Monitor />, cycleTheme, 't')
     act('Settings', <Gear />, () => (settingsOpen.value = true), ',')
-    act('Leave a note for your agent', <Message />, () => writeNote(), 'N')
+    act('Write in the review session', <Message />, () => writeNote(), 'N')
     act('Keyboard shortcuts', <Keyboard />, () => (helpOpen.value = true), '?')
     if (route.value.view === 'review') {
       act('Show the flags and the PR body', <Command />, () => patch({ mode: 'flags' }), 'f')
@@ -405,9 +390,9 @@ const mark = (s: string, hits: number[]) => {
 
 function Help() {
   const groups: [string, [string, string[]][]][] = [
-    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Notes for your agent', ['⇧', 'N']], ['Switch theme', ['t']], ['Go to Overview, Review, Wizard, Atlas, Docs, Files', ['g', 'o r w a d f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']]]],
-    ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Leave a note on what you picked', ['c']], ['Next or previous flow', [']', '[']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Copy a draft for Claude', ['a']]]],
-    ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Leave a note on the step', ['c']]]],
+    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Switch theme', ['t']], ['Go to Overview, Review, Wizard, Atlas, Docs, Files', ['g', 'o r w a d f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']]]],
+    ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Add what you picked to the review session', ['c']], ['Next or previous flow', [']', '[']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']]]],
+    ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Add the step to the review session', ['c']]]],
   ]
   return (
     <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && (helpOpen.value = false)}>

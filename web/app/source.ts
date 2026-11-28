@@ -1,4 +1,4 @@
-import { fileKey, type Commit, type Note, type Project, type Review, type Side, type Snapshot, type Source, type Tour } from './types'
+import { fileKey, newestFirst, summary, type Commit, type Note, type Project, type Review, type Session, type Side, type Snapshot, type Source, type Tour } from './types'
 
 const enc = encodeURIComponent
 const oldestFirst = (a: Note, b: Note) => Date.parse(a.created) - Date.parse(b.created)
@@ -20,7 +20,11 @@ export function api(): Source {
       return r.ok ? r.text() : undefined
     },
     log: (_, path) => json<Commit[]>(`/api/log?path=${enc(path)}`),
-    notes: (_, entry) => json<Note[]>(`/api/notes?entry=${enc(entry)}`),
+    sessions: () => json<{ active: string | null; sessions: Session[] }>('/api/sessions'),
+    async activate(_, id) {
+      await ok(await fetch('/api/sessions/active', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }))
+    },
+    notes: (_, session) => json<Note[]>(`/api/notes?session=${enc(session)}`),
     saveNote: (_, note) => json<Note>('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(note) }),
     async deleteNote(_, id) {
       await ok(await fetch(`/api/notes?id=${enc(id)}`, { method: 'DELETE' }))
@@ -39,21 +43,24 @@ export function snapshot(s: Snapshot): Source {
     if (!x) throw new Error(`No project named ${name} in this snapshot`)
     return x
   }
-  // A page may have no storage (an artifact's frame, a private window) or be refused it: then its notes last as long as the page
-  const memory: Record<string, Note[]> = {}
-  const kept = (name: string): Note[] => {
+  // A page may have no storage (an artifact's frame, a private window) or be refused it: then its sessions last as long as the page
+  const memory: Record<string, string> = {}
+  const read = (key: string) => {
     try {
-      const saved = localStorage.getItem(`treefy:notes:${name}`)
-      if (saved !== null) return JSON.parse(saved) as Note[]
+      const saved = localStorage.getItem(key)
+      if (saved !== null) return saved
     } catch {}
-    return memory[name] ?? []
+    return memory[key]
   }
-  const keep = (name: string, list: Note[]) => {
-    memory[name] = list
+  const write = (key: string, value: string) => {
+    memory[key] = value
     try {
-      localStorage.setItem(`treefy:notes:${name}`, JSON.stringify(list))
+      localStorage.setItem(key, value)
     } catch {}
   }
+  const kept = (name: string): Note[] => JSON.parse(read(`treefy:notes:${name}`) ?? '[]') as Note[]
+  const keep = (name: string, list: Note[]) => write(`treefy:notes:${name}`, JSON.stringify(list))
+  const all = (name: string) => [...Map.groupBy(kept(name).sort(oldestFirst), (n) => n.session)].map(([id, list]) => summary(id, list)).sort(newestFirst)
   return {
     snapshot: true,
     projects: async () => Object.keys(s.projects),
@@ -65,7 +72,13 @@ export function snapshot(s: Snapshot): Source {
     },
     file: async (name, path, at?: { entry: string; side: Side }) => p(name).files[fileKey(path, at)],
     log: async (name, path) => p(name).logs[path] ?? [],
-    notes: async (name, entry) => kept(name).filter((n) => n.entry === entry).sort(oldestFirst),
+    async sessions(name) {
+      const list = all(name)
+      const active = read(`treefy:session:${name}`) ?? list[0]?.id ?? null
+      return { active, sessions: active && !list.some((x) => x.id === active) ? [{ id: active, title: '', notes: 0, open: 0 }, ...list] : list }
+    },
+    activate: async (name, id) => write(`treefy:session:${name}`, id),
+    notes: async (name, session) => kept(name).filter((n) => n.session === session).sort(oldestFirst),
     async saveNote(name, note) {
       keep(name, [...kept(name).filter((n) => n.id !== note.id), note])
       return note

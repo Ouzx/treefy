@@ -51,11 +51,17 @@ export interface Anchor {
   symbol?: string
 }
 
-/** A note the person leaves for their agent, on a review entry. The agent reads open notes with `treefy notes` and resolves them. */
+/**
+ * A note the person leaves their agent in a review session: on a node or lines, or on nothing, a question written straight in.
+ * The agent reads the open notes of the session the app shows with `treefy notes`, and resolves them.
+ */
 export interface Note {
   /** Made by whoever writes it first: unique, URL-safe. */
   id: string
-  entry: string
+  /** The review session it belongs to. */
+  session: string
+  /** The change it was written on, if any. */
+  entry?: string
   at: Anchor
   /** Markdown. */
   text: string
@@ -66,6 +72,20 @@ export interface Note {
   /** The agent's answer when it resolved the note. */
   reply?: string
 }
+
+/** A review session as lists show it: when it began, its first note's first line, how many notes it has and how many are open. */
+export interface Session {
+  id: string
+  /** ISO 8601: its first note's; none before the first. */
+  started?: string
+  title: string
+  notes: number
+  open: number
+}
+
+/** A session's summary from its notes, oldest first; and sessions newest first, one with no note yet before them. */
+export const summary = (id: string, list: Note[]): Session => ({ id, ...(list[0] && { started: list[0].created }), title: list[0]?.text.split('\n')[0]!.trim().slice(0, 80) ?? '', notes: list.length, open: list.filter((n) => !n.resolved).length })
+export const newestFirst = (a: Session, b: Session) => (b.started ? Date.parse(b.started) : Infinity) - (a.started ? Date.parse(a.started) : Infinity)
 
 /** One stop of a tour: what to look at, and the agent's words on it. */
 export interface TourStep {
@@ -96,8 +116,12 @@ export interface Source {
   file(name: string, path: string, at?: { entry: string; side: Side }): Promise<string | undefined>
   /** The commits that changed a path, newest first. */
   log(name: string, path: string): Promise<Commit[]>
-  /** The notes left on an entry, open and resolved. A snapshot keeps them in this browser. */
-  notes(name: string, entry: string): Promise<Note[]>
+  /** Every review session, and the active one: what the app shows and `treefy notes` reads. A snapshot keeps them in this browser. */
+  sessions(name: string): Promise<{ active: string | null; sessions: Session[] }>
+  /** Makes a session the active one, a new one before its first note too. */
+  activate(name: string, id: string): Promise<void>
+  /** A session's notes, open and resolved, oldest first. */
+  notes(name: string, session: string): Promise<Note[]>
   /** Creates or replaces a note, by its id. */
   saveNote(name: string, note: Note): Promise<Note>
   deleteNote(name: string, id: string): Promise<void>
