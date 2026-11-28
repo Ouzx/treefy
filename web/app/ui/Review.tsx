@@ -11,6 +11,8 @@ import { ancestors, groups, places } from '../lib/tree'
 import { wordMarks } from '../lib/words'
 import { around, positions, type Ctx } from '../lib/lines'
 import { CtxRows, dragLines, MoreLines } from './Hunk'
+import { hidden, hides, NoiseMenu, useGenerated } from './Noise'
+import { tally, type Noise } from '../lib/noise'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
@@ -287,7 +289,11 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
   const baseItems = useMemo(() => changesFor(base, review, cur, selNode, picked), [base, review, cur, selNode, picked])
   const stray = selChange !== undefined && (base === 'node' || base === 'flow') && !baseItems.some((x) => x.key === selChange)
   const scope: Scope = stray ? 'file' : base
-  const items = useMemo(() => (stray ? changesFor('file', review, cur, undefined, r.file) : baseItems), [stray, baseItems, review, cur, r.file])
+  const listed = useMemo(() => (stray ? changesFor('file', review, cur, undefined, r.file) : baseItems), [stray, baseItems, review, cur, r.file])
+  // What the filter hides, apart from the change picked: n, p and the check for all walk only what's left
+  const gen = useGenerated(review)
+  const noisy = (it: Item) => hides(it.f, m.has(u.change.get(it.key) ?? ''), gen)
+  const items = listed.filter((it) => it.key === selChange || !noisy(it))
   const selItem = items.find((x) => x.key === selChange)
 
   const linked = useMemo(() => {
@@ -512,6 +518,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
           u={u}
           scope={scope}
           items={items}
+          noise={{ counts: tally(listed.map((it) => [it.f, m.has(u.change.get(it.key) ?? '')]), gen), off: listed.length - items.length }}
           node={selNode}
           file={picked ?? r.file}
           sel={selChange}
@@ -528,7 +535,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
       </section>
       {showFiles && (
         <aside class="pane filespane" aria-label="Changed files">
-          <FilesPane review={review} u={u} current={picked ?? r.file} onPick={pickFile} onClose={() => setShowFiles(false)} />
+          <FilesPane review={review} u={u} gen={gen} current={picked ?? r.file} onPick={pickFile} onClose={() => setShowFiles(false)} />
         </aside>
       )}
     </div>
@@ -772,6 +779,7 @@ function ChangesPane({
   onNode,
   showFiles,
   onFiles,
+  noise,
 }: {
   review: Review
   views: DocView[]
@@ -779,6 +787,8 @@ function ChangesPane({
   u: Units
   scope: Scope
   items: Item[]
+  /** The noise in the list before the filter, by kind, and how many changes it hides. */
+  noise: { counts: Record<Noise, number>; off: number }
   node?: string
   file?: string
   sel?: string
@@ -823,6 +833,7 @@ function ChangesPane({
               <Check size={13} /> All
             </button>
           )}
+          <NoiseMenu counts={noise.counts} off={noise.off} what="changes" />
           <button type="button" class={`iconbtn ${showFiles ? 'on' : ''}`} onClick={onFiles} aria-label={showFiles ? 'Hide the files' : 'Show the files'} title="Changed files">
             <PanelRight />
           </button>
@@ -835,6 +846,13 @@ function ChangesPane({
             <ChangeCard key={it.key} it={it} review={review} u={u} names={names} titles={titles} cur={cur} sel={sel === it.key} onPick={() => onPick(it)} onCheck={() => onCheck(it)} onNode={onNode} />
           ))}
         </div>
+      ) : noise.off ? (
+        <Empty icon={<Check size={20} />} title={`${plural(noise.off, 'change')} hidden`}>
+          The filter hides everything listed here.{' '}
+          <button type="button" class="linkish" onClick={() => (hidden.value = [])}>
+            Show everything
+          </button>
+        </Empty>
       ) : scope === 'node' ? null : (
         <Empty icon={<FileIcon />} title={review.files.length ? 'No code changes here' : 'No code changed'}>
           {scope === 'flow' && cur
@@ -1160,12 +1178,15 @@ function useMore(f: FileChange, i: number): More | undefined {
 }
 
 /** The changed files, by folder: each one's lines, how much of it is reviewed, and whether some of it no node explains. */
-function FilesPane({ review, u, current, onPick, onClose }: { review: Review; u: Units; current?: string; onPick: (path: string) => void; onClose: () => void }) {
+function FilesPane({ review, u, gen, current, onPick, onClose }: { review: Review; u: Units; gen: (path: string) => boolean; current?: string; onPick: (path: string) => void; onClose: () => void }) {
   const m = marks.value
   const loose = useMemo(() => new Set(review.flags.flatMap((f) => (f.kind === 'unexplained' ? [f.file] : []))), [review])
   const byPath = useMemo(() => new Map(review.files.map((f) => [f.path, f])), [review])
-  const paths = useMemo(() => review.files.map((f) => f.path), [review])
   const stateIn = (f: FileChange) => stateOf((f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap((i) => u.change.get(hk(f.path, i)) ?? []), m)
+  // The filter hides files as it hides changes, all of a file reviewed for it to hide as reviewed; the file shown stays
+  const all = review.files.map((f): [FileChange, boolean] => [f, stateIn(f) === 'done'])
+  const shown = all.filter(([f, done]) => f.path === current || !hides(f, done, gen))
+  const paths = useMemo(() => shown.map(([f]) => f.path), [shown.map(([f]) => f.path).join('\0')])
   return (
     <>
       <div class="phead">
@@ -1174,6 +1195,7 @@ function FilesPane({ review, u, current, onPick, onClose }: { review: Review; u:
           <div class="p">{plural(review.files.length, 'changed file')}</div>
         </div>
         <div class="r">
+          <NoiseMenu counts={tally(all, gen)} off={all.length - shown.length} what="files" />
           <button type="button" class="iconbtn" onClick={onClose} aria-label="Hide the files">
             <X size={15} />
           </button>

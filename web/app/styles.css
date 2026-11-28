@@ -1009,3 +1009,15 @@ button.mpill:hover { transform: scale(1.08); }
 .cl.xtra { background: color-mix(in srgb, var(--bg-2) 60%, transparent); animation: xtra 0.22s ease-out; }
 .cl.xtra .src { color: var(--fg-2); }
 @keyframes xtra { from { opacity: 0; } }
+/* R10 The noise filter: a funnel that fills when it hides something, the count popping in as it changes */
+.nfilt { gap: 5px; padding: 0 7px; color: var(--fg-3); }
+.nfilt.on { color: var(--accent); }
+.nfilt.on svg { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
+.nfilt.open { background: var(--active); }
+.nhid { font-size: 11.5px; font-variant-numeric: tabular-nums; animation: nhid 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes nhid { from { transform: scale(0.6); opacity: 0; } }
+.menu .nrow { grid-template-columns: 18px minmax(0, 1fr) auto; }
+.nck { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--border-2); display: grid; place-items: center; color: #fff; transition: background 0.12s, border-color 0.12s, transform 0.12s; }
+.nrow.on .nck { background: var(--accent-fill); border-color: var(--accent-fill); }
+.nrow:active .nck { transform: scale(0.85); }
+.nfoot { padding: 8px 10px 4px; font-size: 12px; border-top: 1px solid var(--border); margin-top: 4px; }

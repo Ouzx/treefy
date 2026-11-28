@@ -53,6 +53,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     (web/app/ui/Hunk.tsx#dragLines, web/app/lib/lines.ts#pin, web/app/lib/lines.ts#positions)
 │   │   │   │     ↑ and ↓ at its edges show twenty more of the lines around it, read from its file after the change; its whole file opens in Files
 │   │   │   │     (web/app/ui/Review.tsx#useMore, web/app/lib/lines.ts#around, web/app/ui/Hunk.tsx#MoreLines, web/app/ui/Hunk.tsx#CtxRows)
+│   │   │   │     a funnel hides the noise, here and in the files: reviewed, tests, generated (lockfiles, linguist-generated) and deleted, with a count
+│   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser (web/app/ui/Noise.tsx#NoiseMenu, web/app/ui/Noise.tsx#hides)
+│   │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (web/app/ui/Noise.tsx#useGenerated, web/app/lib/noise.ts#generated, web/app/lib/noise.ts#tally)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → web/app/ui/Review.tsx#MapView
