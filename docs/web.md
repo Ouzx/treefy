@@ -80,6 +80,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs (web/app/source.ts#api)
 │     a change the server tells has the project, the review on screen and the notes asked for again (web/app/store.ts#listen)
+│     and, whatever the view, every other branch's and worktree's review read here, a pass at most every three seconds, so none stays as it was
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks, flag answers and the project open last kept in this browser; a project's reviews and tours never shown in another → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
 │   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one
@@ -101,7 +102,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     Merge when ready only for the head GitHub would merge: the one the review here read, unless GitHub approved it (web/app/lib/prs.ts#headOf)
 │   │   │     in progress: with no verdict and nothing looked at as it is, a draft, uncommitted changes or a commit in the last five minutes (web/app/lib/inbox.ts#WRITING)
 │   │   │     each branch and worktree here with its PR, then each PR with none (web/app/lib/inbox.ts#rowsOf); the empty sections folded into a line (web/app/lib/inbox.ts#groupOf)
-│   │   │     a change the server tells reads its rows' reviews again, a pass at most every three seconds, so an agent writing fast isn't a rebuild a second (web/app/ui/Overview.tsx#Overview)
+│   │   │     a change the server tells reads its rows' reviews again, a pass at most every three seconds, so an agent writing fast isn't a rebuild a second (web/app/store.ts#listen)
+│   │   │     and the PRs, as often (web/app/ui/Overview.tsx#Overview)
 │   │   │     Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (web/app/ui/Prs.tsx#askMerge, web/app/ui/Prs.tsx#askCleanup, web/app/ui/Prs.tsx#askCheckout)
 │   │   │     no Clean up offered for a branch other PRs merge into (web/app/lib/inbox.ts#Change)
 │   │   │     a change the server tells reads the rows' reviews and the PRs again (web/app/store.ts#reread, web/app/ui/Prs.tsx#readPrs)

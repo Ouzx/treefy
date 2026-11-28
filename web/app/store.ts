@@ -157,6 +157,16 @@ export const isFilling = () => filling
  * changed replaces them. `changes` counts them, for whatever else on screen wants to follow.
  */
 export const changes = signal(0)
+// The other reviews read here, read again as the server tells a change, whatever the view: at most a pass every few seconds, since an
+// agent writing fast tells a change a second and each pass has the server build again every branch's and worktree's review read here
+const PASS = 3000
+let lastPass = 0
+let queued: ReturnType<typeof setTimeout> | undefined
+const pass = () => {
+  lastPass = Date.now()
+  queued = undefined
+  for (const e of project.value?.entries ?? []) if (e.target.kind !== 'commit' && e.id !== active.value && reviews.value.has(e.id)) reread(e.id)
+}
 export function listen() {
   src.value.listen?.((p) => {
     if (p !== name.value) return
@@ -165,6 +175,9 @@ export function listen() {
     const e = active.value
     if (e && reviews.value.has(e)) void src.value.review(p, e, (r) => name.value === p && (reviews.value = new Map(reviews.value).set(e, r)), true).catch(() => {})
     void loadNotes(true)
+    const wait = PASS - (Date.now() - lastPass)
+    if (wait <= 0) pass()
+    else queued ??= setTimeout(pass, wait)
   })
 }
 

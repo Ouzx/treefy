@@ -8,7 +8,7 @@ import { headOf } from '../lib/prs'
 import { model, places } from '../lib/tree'
 import { revOf } from '../lib/turns'
 import { ago, plural } from '../lib/util'
-import { active, changes, errors, go, loadReview, loading, marksIn, name, notes, project, reread, reviews, src } from '../store'
+import { changes, errors, go, loadReview, loading, marksIn, name, notes, project, reviews, src } from '../store'
 import type { Entry, Lanes, Pr, PrGraph } from '../types'
 import { Badge, EntryIcon } from './bits'
 import { MiniAtlas } from './Atlas'
@@ -42,7 +42,7 @@ function markedAll(entry: string, r: Review) {
   return keys.length > 0 && keys.every((k) => mine.has(k))
 }
 
-// The inbox's last pass over the reviews it reads, and the one waiting its turn
+// The inbox's last read of the PRs, and the one waiting its turn
 const PASS = 3000
 let lastPass = 0
 let queued: ReturnType<typeof setTimeout> | undefined
@@ -84,7 +84,7 @@ export function Overview() {
     }
   }, [p])
 
-  // The PRs, read once a project; a change the server tells reads the reviews read here again and the PRs, so each row follows it
+  // The PRs, read once a project; a change the server tells reads them again, as the store reads the reviews again, so each row follows it
   const g = graph.value?.at === name.value ? graph.value.g : undefined
   useEffect(() => {
     if (!g) readPrs().catch(() => {})
@@ -92,12 +92,10 @@ export function Overview() {
   const told = changes.value
   useEffect(() => {
     if (!told) return
-    // At most a pass every few seconds: an agent writing fast tells a change a second, and each pass has the server build again
-    // every branch's and worktree's review read here
+    // At most a pass every few seconds: an agent writing fast tells a change a second
     const pass = () => {
       lastPass = Date.now()
       queued = undefined
-      for (const e of project.peek()?.entries ?? []) if (e.target.kind !== 'commit' && e.id !== active.peek() && reviews.peek().has(e.id)) reread(e.id)
       readPrs().catch(() => {})
     }
     const wait = PASS - (Date.now() - lastPass)
