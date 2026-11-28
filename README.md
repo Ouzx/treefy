@@ -39,7 +39,7 @@ While the repository is private, installing needs read access to it on GitHub an
 
 To try it for one session without installing: `claude --plugin-dir /path/to/treefy`.
 
-The skill's commands need [Bun](https://bun.sh), and its PR step the GitHub CLI (`gh`).
+The skill's commands need [Bun](https://bun.sh), which runs the CLI from the plugin's copy with nothing to install, and its PR step the GitHub CLI (`gh`).
 
 ## Use the CLI
 
@@ -100,35 +100,43 @@ The outermost repo around the current folder opens at `http://127.0.0.1:8733`: i
 | Docs | A tree doc read whole: its tree, its sections, what links to it, the code it names, its history. |
 | Files | A file with each line under the nodes whose symbol holds it. |
 
-The first run installs the UI's packages and builds it into `apps/local/dist`. `⌘K` searches everything, `?` lists the keys, and `,` opens the settings. From any page, the **review session** floating at the bottom right keeps your notes, questions and references for your agent in the order you write them: press `c` on a node or a change, a note button, a line number in Files, or write straight in. The session you have open is the one your agent reads with `treefy notes`, so you never pass it an id; its answers show beside yours. Copy the open notes as one prompt, then start a new session or keep going. To share a review without a server, build a snapshot page: one HTML file holding the app and the repo's reviews (`cd apps/local && bun run build`, then `bun apps/local/snapshot.ts --out page.html <repo>`). The flow is in [docs/web.md](docs/web.md).
+The first run installs the UI's packages with [pnpm](https://pnpm.io) where they're missing, and builds it into `apps/local/dist` with Vite. `⌘K` searches everything, `?` lists the keys, and `,` opens the settings. From any page, the **review session** floating at the bottom right keeps your notes, questions and references for your agent in the order you write them: press `c` on a node or a change, a note button, a line number in Files, or write straight in. The session you have open is the one your agent reads with `treefy notes`, so you never pass it an id; its answers show beside yours. Copy the open notes as one prompt, then start a new session or keep going. To share a review without a server, build a snapshot page: one HTML file holding the app and the repo's reviews (`cd apps/local && bun run build`, then `bun apps/local/snapshot.ts --out page.html <repo>`). The flow is in [docs/web.md](docs/web.md).
 
 ## Install the VS Code extension
 
 ```bash
 cd apps/vscode
-bun run build
+pnpm build
 ```
 
-Then in VS Code run **Developer: Install Extension from Location...** and pick the `vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
+Then in VS Code run **Developer: Install Extension from Location...** and pick the `apps/vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
 
-Or package it and install the `.vsix`:
+Or package it and install the `.vsix`. Its workspace package is named `@treefy/vscode`, and `vsce` takes only a plain name, so package a copy of the built extension whose manifest names it `treefy`, with no scripts or packages to run:
 
 ```bash
 cd apps/vscode
-bunx @vscode/vsce package --no-dependencies --skip-license
-code --install-extension treefy-0.1.0.vsix
+pnpm build
+d=$(mktemp -d) && cp -r README.md preview.css syntaxes dist "$d"
+node -e 'const p = require("./package.json"); p.name = "treefy"; for (const k of ["scripts", "dependencies", "devDependencies"]) delete p[k]; require("fs").writeFileSync(process.argv[1] + "/package.json", JSON.stringify(p, null, 2))' "$d"
+(cd "$d" && pnpm dlx @vscode/vsce package --skip-license) && code --install-extension "$d/treefy-0.1.0.vsix"
 ```
 
 ## Develop
 
 ```bash
-bun test
-bun run test:mod
-cd apps/local && bun install && bun test
-cd apps/vscode && bun install && bun test
+pnpm install
+pnpm check
+pnpm typecheck
+pnpm test
+pnpm test:mod
+pnpm build
 ```
 
-`bun test` runs the core's and the CLI's tests; `bun run test:mod` runs the mod's with `claude plugin test` on every surface; the web UI's and the extension's tests need their own packages. Agents working here start from [AGENTS.md](AGENTS.md).
+The repository is an [Orkide](https://github.com/Ouzx/orkide) monorepo: pnpm workspaces, turbo, Vitest and Ultracite. `pnpm test` runs every package's tests, treefy's and the site's; `pnpm test:mod` runs the mod's with `claude plugin test` on every surface. Bun runs the CLI and the local server, and isn't the test runner. Agents working here start from [CLAUDE.md](CLAUDE.md).
+
+## License
+
+MIT, in [LICENSE](LICENSE). If treefy helps your work, [CITATION.cff](CITATION.cff) says how to cite it; that is a request, not a condition.
 
 ## Limits
 

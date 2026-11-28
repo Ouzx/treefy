@@ -7,7 +7,7 @@ Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md)
 ```text
 treefy's plan: PR and codebase management for agentic development, fast and simple
 ├── its home → orkide-solutions, as the submodule treefy beside Orkide's projects; done on 2026-11-28
-├── 0. a project derived from Orkide → the site, the preview and the desktop app as its apps, today's treefy moved in with its history; not started
+├── 0. a project derived from Orkide → the site, the preview and the desktop app as its apps, today's treefy moved in with its history; done on 2026-11-28
 │     in treefy's own repo, on Orkide's tooling from then on: pnpm and Vitest
 ├── 1. the desktop app → the main app, in Rust; plain GPUI, as Zed is built
 │   ├── a slice first → one agent branch's review, timed against today's web app
@@ -52,7 +52,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 
 ## Next
 
-1. **The project derived from Orkide:** the site, the preview and the desktop app as its apps, today's treefy moved in; once you say.
+1. **The project derived from Orkide:** done on 2026-11-28 (ADR-036): treefy's parts are its apps and packages, on pnpm, Vitest and Vite; the site, the preview and the desktop app join as apps.
 2. **The landing page:** one designer agent, from its approved prompt, once the project exists.
 3. **The samples:** hyper-sync and ouzx-me given tree docs and PRs that follow treefy, then snapshotted for the preview; those PRs deleted after.
 4. **The GPUI slice:** one review in a GPUI window, fed by `treefy review --json`, timed against the web app.

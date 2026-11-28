@@ -15,30 +15,23 @@ Code references such as `src/job.ts:120` open the file at that line, from the wo
 
 ## Install from this folder
 
-The core in `../src` is bundled into `dist/` (not committed), so build first:
+The core (`@treefy/core`, in `packages/core`) is bundled into `dist/` (not committed) by Vite, so build first:
 
 ```bash
-cd vscode
-bun run build
+cd apps/vscode
+pnpm build
 ```
 
-Then in VS Code run **Developer: Install Extension from Location...** and pick this `vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
+Then in VS Code run **Developer: Install Extension from Location...** and pick this `apps/vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
 
-Or package it and install the `.vsix`:
-
-```bash
-cd vscode
-bunx @vscode/vsce package --no-dependencies --skip-license
-code --install-extension treefy-0.1.0.vsix
-```
+To package a `.vsix`, see the repository's README: the workspace names this package `@treefy/vscode`, and `vsce` takes only a plain name.
 
 ## Develop
 
 ```bash
-cd vscode
-bun install
-bun test
-bun run check
+pnpm install
+pnpm --filter @treefy/vscode test
+pnpm --filter @treefy/vscode typecheck
 ```
 
-`bun install` brings the test tools only (happy-dom, vscode-textmate, vscode-oniguruma); the extension has no runtime dependencies.
+Its packages are the build and test tools only (Vite, Vitest, happy-dom, vscode-textmate, vscode-oniguruma); the extension has no runtime dependencies.

@@ -2,6 +2,7 @@
 
 ```text
 The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its apps and packages beside the site's Workers (./pnpm-workspace.yaml)
+│     MIT-licensed, a citation asked for, not required (./LICENSE, ./CITATION.cff); the agents' guide CLAUDE.md, AGENTS.md linking to it
 ├── 1. installed → pnpm install: one lock for every package, each outside version from the catalog, the packages linked by workspace:* → ./pnpm-lock.yaml
 ├── 2. treefy's parts → in apps/ and packages/; the mod, the hooks and the skills at the root, the plugin's source being the repo ← see [[docs/reply]]
 │   ├── the core → parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic: git and files come in through its Io → packages/core/package.json

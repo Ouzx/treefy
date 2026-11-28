@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If treefy helps your work, please cite it as below. This is a request, not a condition: the MIT license is all that applies."
+title: treefy
+type: software
+authors:
+  - family-names: Kandakoğlu
+    given-names: Oğuzhan
+repository-code: "https://github.com/Ouzx/treefy"
+license: MIT

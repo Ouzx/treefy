@@ -126,37 +126,38 @@ All finished. The first five are archived; treefy-review-2 keeps its worktree un
 
 ## How to verify
 
-Run from `~/Projects/orkide-solutions/treefy`. Each part keeps its own tests, so the root run skips `web/`, `mod/` and `vscode/`.
+Run from `~/Projects/orkide-solutions/treefy`. Since 2026-11-28 the repo is derived from Orkide (ADR-036): pnpm, turbo and Vitest run every package, Orkide's and treefy's, and Bun runs the CLI and the local server only. [CLAUDE.md](../CLAUDE.md) has the map and every command.
 
 ```bash
-bun test                                  # core and CLI: 156
-(cd web && bun test)                      # server, notes, snapshot, the app's helpers: 274
-bun run test:mod                          # the mod, through claude plugin test: 54
-bunx tsc --noEmit && (cd web && bunx tsc --noEmit -p .)
-(cd web && bun run build)                 # the server serves web/dist, so rebuild after UI changes
-bun cli/treefy.ts review                  # no flags but worktree overlaps before each commit
-bun cli/treefy.ts review commit:HEAD~1..HEAD   # a commit's own flags, after committing
-bun cli/treefy.ts web                     # the outermost repo around here, on 127.0.0.1:8733
+pnpm install
+pnpm check && pnpm typecheck
+pnpm test                                 # core 131, CLI 25, local app 276, extension 38, and Orkide's
+pnpm test:mod                             # the mod, through claude plugin test: 54
+pnpm build                                # the local app into apps/local/dist (Vite), so rebuild after UI changes
+bun apps/cli/treefy.ts review             # no flags on treefy's code before each commit
+bun apps/cli/treefy.ts review commit:HEAD~1..HEAD   # a commit's own flags, after committing
+bun apps/cli/treefy.ts web --no-open      # the outermost repo around here, on 127.0.0.1:8733
 ```
 
 To look at the UI in the desktop app's browser pane, `preview_start` with the `treefy-web` entry of `.claude/launch.json`. Then the review page is `http://localhost:8733/?v=N#review?entry=<entry id>`. For the user's screen, emulate 1200×750: their 2K screen at 120% browser zoom.
 
 ## Watch out for
 
-- **Hot reload misses server modules.** `bun --hot` often keeps an old copy of a module the server imports (`web/prs.ts` once). After a server change, restart the preview server (`preview_stop`, then `preview_start`), not just reload.
+- **Hot reload misses server modules.** `bun --hot` often keeps an old copy of a module the server imports (`apps/local/prs.ts` once). After a server change, restart the preview server (`preview_stop`, then `preview_start`), not just reload.
 - **The app's size is CSS zoom.** `vh` and `vw` don't follow zoom, so use `calc(N * var(--vh))` and `var(--vw)`. Divide a place taken from the pointer by `zoomOf()`.
 - **Sticky inside a card.** `overflow: hidden` on an ancestor stops `position: sticky`; `.chg` uses `overflow: clip`.
 - **A hidden pane pauses `requestAnimationFrame`.** Work queued on a frame never runs while the browser pane is hidden, so code that must run after a render uses `setTimeout`.
 - **Playwright's browser is shared** with side sessions. Never close pages you didn't open, and never await a click or a wait without a timeout (one hung for 30 minutes).
 - **A kept copy first.** The server answers from what it built last and builds again behind it, so a `curl` right after a change shows the old answer; ask again with `after=<x-treefy-tag>` for the new one.
-- **A branch's own review.** Once a branch has commits, `bun cli/treefy.ts review` with no argument reviews the committed ones, not what is about to be committed; check a commit with `review commit:HEAD~1..HEAD` after it.
-- **Taking a side branch onto main.** Cherry-pick in order, or merge when the branch rewrote a shared file, such as the stylesheet: one resolution, not one per commit. Resolve `docs/web.md` and `web/server.test.ts` by hand, since both sides add nodes and tests at the same places. Two branches once added the same route (`/api/commits`); the review's became `/api/picks`.
+- **A branch's own review.** Once a branch has commits, `bun apps/cli/treefy.ts review` with no argument reviews the committed ones, not what is about to be committed; check a commit with `review commit:HEAD~1..HEAD` after it.
+- **Taking a side branch onto main.** Cherry-pick in order, or merge when the branch rewrote a shared file, such as the stylesheet: one resolution, not one per commit. Resolve `docs/web.md` and `apps/local/server.test.ts` by hand, since both sides add nodes and tests at the same places. Two branches once added the same route (`/api/commits`); the review's became `/api/picks`.
 - **One global stylesheet.** A new class can collide with an old one; search before naming a class.
-- **A stale page.** The server serves `web/dist`: rebuild after a UI change, and reload with a new query string (`?v=N`).
-- **treefy inside the workspace.** Since the move, the outermost repo around treefy is orkide-solutions. So `treefy web` (and the preview's `bun --hot web/server.ts --dev`) serves the whole workspace, treefy one of its submodules, as the work workspace is served; agents' notes and tours are kept in the workspace's `.git/treefy`. To see treefy alone, connect its folder with **Connect a folder**, which serves a submodule as a repo of its own. `treefy review` is unchanged: it reviews the repo you're in.
+- **A stale page.** The server serves `apps/local/dist`: rebuild after a UI change (`pnpm build` in `apps/local`), and reload with a new query string (`?v=N`).
+- **treefy inside the workspace.** Since the move, the outermost repo around treefy is orkide-solutions. So `treefy web` (and the preview's `bun --hot apps/local/server.ts --dev`) serves the whole workspace, treefy one of its submodules, as the work workspace is served; agents' notes and tours are kept in the workspace's `.git/treefy`. To see treefy alone, connect its folder with **Connect a folder**, which serves a submodule as a repo of its own. `treefy review` is unchanged: it reviews the repo you're in.
 - **treefy keeps its `.git` in its checkout**, not absorbed into the workspace's `.git/modules/` like Orkide's projects. Absorbed, git lists the checkout as `.git/modules/treefy`, and treefy's overlap check then flags every change as also changed in that "other" worktree. Leave it this way until that check is fixed (in remaining work).
 - **Two commits for one change.** Commit and push in `treefy/` (straight to main, as `AGENTS.md` says); the workspace's root records the new pointer with `git add treefy` only when the user asks. The root also holds the user's own uncommitted changes; never stage those.
 - **The move's loose ends.** `~/.agents/skills/sloth` now points at `~/Projects/orkide-solutions/treefy/skills/sloth`. Claude Code keeps memory by folder: treefy's memories were copied to the workspace root's and to `treefy/`'s. Pocket-box gets treefy with `git submodule update --init treefy` once the root's pointer is pushed.
 - **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos, so every `treefy web` here serves them. Their names, branches and PRs never go into this repo, a commit message or a design doc.
-- **Tidy trees.** A tree in a doc must stay as Tidy draws it, and every code reference must resolve. A change only CSS explains belongs under *the look*, which names `web/app/styles.css`; elsewhere it is flagged as a node changed with no code behind it.
+- **Tidy trees.** A tree in a doc must stay as Tidy draws it, and every code reference must resolve. A change only CSS explains belongs under *the look*, which names `apps/local/app/styles.css`; elsewhere it is flagged as a node changed with no code behind it.
+- **Orkide's tooling.** Formatting with `pnpm fix` leaves treefy's Markdown alone (Oxfmt breaks its tables and nested fences); some oxlint rules are off for treefy's folders because their fixes change behaviour (`.at()` on a `DOMRectList`, an array made a `Set`, `sort-keys` on ordered tables). Run the tests again after a fix. Orkide's apps and packages have no tree docs, so the review flags their changes as no node explaining them.
 - **Don't touch:** the work repos' branches and PRs, the user's installed plugins, `skills/sloth`, the extension and the mod, until the user says.
