@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { lines, parse, textOf, tidy } from "../src";
+import { slow } from "./fixture";
 import { shapes, t } from "./shape";
 
 test("lines: each source line with its kind, mark, rails and spans, for text views", () => {
@@ -256,6 +257,6 @@ describe("review fixes", () => {
     expect(() => parse(`└── ${"(".repeat(100_000)}`)).not.toThrow();
     expect(() => parse(`└── a${" ".repeat(30_000)}b ...`)).not.toThrow();
     expect(() => tidy(parse("├── x\n".repeat(130_000)))).not.toThrow();
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(performance.now() - started).toBeLessThan(3000 * slow);
   });
 });

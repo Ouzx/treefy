@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 
-import { git, scratch, write } from "@treefy/core/test/fixture";
+import { git, scratch, slow, write } from "@treefy/core/test/fixture";
 import { huge } from "@treefy/core/test/huge";
 import { afterAll, expect, test } from "vitest";
 
@@ -75,6 +75,6 @@ test(`speed budget: on a huge repo, the project, its big branch's review and a f
   );
   console.log("warm reads, the slowest of ten, in ms:", worst);
   for (const ms of Object.values(worst)) {
-    expect(ms).toBeLessThan(BUDGET);
+    expect(ms).toBeLessThan(BUDGET * slow);
   }
 }, 60_000);

@@ -17,6 +17,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │         its look and its grammar (apps/vscode/preview.css, apps/vscode/syntaxes/treefy.tmLanguage.json)
 │         and its package (apps/vscode/package.json, apps/vscode/tsconfig.json, apps/vscode/.vscodeignore)
 └── 3. tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
+      the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
       the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod
       pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
       linted and formatted by Ultracite on Orkide's rules, some off for treefy's folders, each with its reason (./oxlint.config.ts)

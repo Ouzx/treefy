@@ -5,7 +5,17 @@ import { describe, expect, test } from "vitest";
 
 import { catalog, docsNaming, idOf, review, targetOf } from "../src";
 import type { Io, Review } from "../src";
-import { branch, commit, git, io, repo, scratch, t, write } from "./fixture";
+import {
+  branch,
+  commit,
+  git,
+  io,
+  repo,
+  scratch,
+  slow,
+  t,
+  write,
+} from "./fixture";
 
 const JOB = t(
   "export function pick(slots: number[]) {",
@@ -929,7 +939,7 @@ test("docsNaming checks only the references that can name a given file, so a big
   expect(
     (await docsNaming(io, dir, ["src/job.ts"])).map((d) => d.path)
   ).toEqual(["docs/job.md"]);
-  expect(performance.now() - started).toBeLessThan(2000);
+  expect(performance.now() - started).toBeLessThan(2000 * slow);
 });
 
 test("the catalog runs at most 8 git commands at once, across branches and submodules", async () => {

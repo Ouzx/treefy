@@ -111,3 +111,9 @@ export const io: Io = {
       ? readFile(path, "utf-8").catch(() => undefined)
       : undefined,
 };
+
+/**
+ * How many times the main machine's time a timed check may take: a CI runner is slower, and shares its cores with every
+ * package's tests at once.
+ */
+export const slow = process.env.CI ? 5 : 1;
