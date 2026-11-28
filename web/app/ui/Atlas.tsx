@@ -1,16 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { leads, resolveLink, type Catalog, type Review } from '../../../src'
-import { plan, SHAPES, type Shape } from '../lib/graph'
+import { hubbed, plan, SHAPES, type GNode, type Shape } from '../lib/graph'
 import { links as linksOf, model, places, touched } from '../lib/tree'
 import { fuzzy, plural, store as kept, zoomOf } from '../lib/util'
 import { go, loadReview, name, patch, project, reviews, route, src, toast } from '../store'
 import type { Pr, PrGraph, PrLink } from '../types'
 import { Badge, EntryIcon } from './bits'
 import { DocPanel } from './Docs'
-import { ArrowDef, calm, docsGraph, Glyph, GraphDraw, measure, prsGraph, remeasure } from './Graph'
+import { ArrowDef, calm, docsGraph, Glyph, GraphDraw, Marker, measure, prsGraph, remeasure, tint } from './Graph'
 import { Fit, Minus, Plus, Search } from './icons'
 import { outline } from './outline'
-import { PrSide, shownStates } from './Prs'
+import { isNews, PrSide, shownStates } from './Prs'
 
 interface Dot {
   x: number
@@ -256,23 +256,32 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     }
     return g
   }, [which, prs, links, states, flowsByFile, rows, lit, lead, geo])
+  // In radial, force and islands, each branch the PRs merge into is a hub they gather around
+  const shown = useMemo(() => hubbed(shape, graph.nodes, graph.edges), [shape, graph])
+  // Where you dropped nodes, each atlas and shape its own: the next plan keeps them, Unpin lets them go
+  const pinsBy = useMemo(() => new Map<Shape, Map<string, { x: number; y: number }>>(), [which])
+  const pinsOf = (s: Shape) => pinsBy.get(s) ?? pinsBy.set(s, new Map()).get(s)!
+  const [, setPinned] = useState(0)
+  const [unpinned, setUnpinned] = useState(0)
   // Labels are measured in the atlas's fonts: again once they've loaded
   const [fonts, setFonts] = useState(0)
   useEffect(() => void document.fonts?.ready.then(() => (remeasure(), setFonts(1))), [])
-  const gp = useMemo(() => plan(shape, graph.nodes, graph.edges, measure), [shape, graph, fonts])
+  const gp = useMemo(() => plan(shape, shown.nodes, shown.edges, measure, pinsOf(shape)), [shape, shown, fonts, unpinned, pinsBy])
   const box = gp.box
   const sky = which === 'docs' && (shape === 'radial' || shape === 'force')
-  // A node picked keeps its stack or its tree, what it names and what names it, and its links bright
+  // A node picked keeps its stack or its tree, what it names and what names it, its hub and its links bright; a hub its PRs
   const near = useMemo(() => {
-    const at = which === 'prs' ? r.pr : focus
+    const at = which === 'prs' ? (r.pr ?? focus) : focus
     if (!at) return undefined
     const keep = new Set([at])
-    for (const e of graph.edges) if (e.from === at || e.to === at) keep.add(e.from).add(e.to)
+    for (const e of shown.edges) if (e.from === at || e.to === at) keep.add(e.from).add(e.to)
     return keep
-  }, [which, r.pr, focus, graph])
+  }, [which, r.pr, focus, shown])
   const picked = which === 'prs' ? r.pr : r.doc
   const pickNode = (id: string) => {
     if (which === 'docs') return (setFocus(id), patch({ doc: id, node: undefined }))
+    // A hub lights its PRs, the view's own pick: the PR picked lets go for it
+    if (id.startsWith('hub:')) return void (setFocus(id), r.pr && patch({ pr: undefined }))
     if (connecting && connecting !== id)
       return void src.value
         .saveLink(name.value, { from: connecting, to: id })
@@ -368,9 +377,8 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     return { x: ((x - b.left) / z - c.x) / c.k, y: ((y - b.top) / z - c.y) / c.k }
   }
   const pan = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean; z: number } | null>(null)
-  // The nodes dropped in the force shape, and a press to let them all go
-  const [pins, setPins] = useState(0)
-  const [unpin, setUnpin] = useState(0)
+  const pins = pinsOf(shape)
+  const unpin = () => (pins.clear(), setUnpinned((n) => n + 1))
   const tip = useRef<((path?: string, e?: PointerEvent) => void) | undefined>(undefined)
   const openDoc = (path: string) => {
     if (review && lit.docs.has(path)) go({ view: 'review', entry, doc: path })
@@ -378,6 +386,9 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
   }
   const shownRows = q.trim() ? rows.filter((x) => fuzzy(q, `${x.title} ${x.path}`)) : rows
   const changed = [...lit.changed]
+  // A PR that changed since you looked: its name bold, until you pick it
+  const prById = useMemo(() => new Map((prs?.prs ?? []).map((x) => [x.id, x])), [prs])
+  const news = prs && which === 'prs' ? (id: string) => id !== r.pr && !!prById.get(id) && isNews(prs, prById.get(id)!) : undefined
 
   return (
     <div class={`atlas-wrap ${which === 'docs' && r.doc ? 'reading' : ''}`}>
@@ -416,15 +427,16 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
               key={which}
               shape={shape}
               plan={gp}
-              nodes={graph.nodes}
-              edges={graph.edges}
+              nodes={shown.nodes}
+              edges={shown.edges}
               docs={which === 'docs'}
-              sel={which === 'prs' ? r.pr : (r.doc ?? focus)}
+              sel={which === 'prs' ? (r.pr ?? focus) : (r.doc ?? focus)}
               near={near}
               live={live}
               toWorld={toWorld}
-              unpin={unpin}
-              onPins={setPins}
+              pins={pins}
+              news={news}
+              onPins={() => setPinned((n) => n + 1)}
               onPick={pickNode}
               onOpen={openNode}
               onHover={which === 'docs' ? (id, e) => tip.current?.(id, e) : undefined}
@@ -443,12 +455,12 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
           <button type="button" class="btn small" onClick={() => fit()}>
             <Fit size={14} /> Fit
           </button>
-          {shape === 'force' && pins > 0 && (
-            <button type="button" class="btn small atlas-unpin" onClick={() => setUnpin((n) => n + 1)} title="Let every node you dropped go back">
+          {pins.size > 0 && (
+            <button type="button" class="btn small atlas-unpin" onClick={unpin} title="Let every node you dropped in this shape go back to its place">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M9 4h6M10 4v5.5L7 13h10l-3-3.5V4M12 13v7" />
               </svg>
-              Unpin {pins}
+              Unpin <span key={pins.size} class="num atlas-count">{pins.size}</span>
             </button>
           )}
         </div>
@@ -479,7 +491,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
               </span>
             </div>
           ) : (
-            <GraphLegend key={which} prs={which === 'prs'} />
+            <GraphLegend key={which} prs={which === 'prs'} hubs={shape === 'radial' || shape === 'force' || shape === 'islands'} />
           )}
         </div>
       </div>
@@ -585,41 +597,63 @@ function ShapePicker({ value, onChange }: { value: Shape; onChange: (s: Shape) =
   )
 }
 
-/** What the generic shapes' markers and lines mean: a PR's state, or a doc's part in a change; then the lines. */
-function GraphLegend({ prs }: { prs: boolean }) {
-  const dot = (state: string) => (
-    <svg width="16" height="16" aria-hidden="true">
-      <g transform="translate(8 8)" class={`g-node ${prs ? 'pr' : 'doc'} ${state}`}>
-        {prs ? <circle class="gm-pr" r={6} /> : <rect class="gm-doc" x={-5} y={-5} width={10} height={10} rx={2.5} />}
+/**
+ * What the generic shapes' markers and lines mean: a doc's part in a change; a PR's state by its marker's shape and fill, its line's
+ * color by the ring, what it carries, the hubs; then the lines.
+ */
+function GraphLegend({ prs, hubs }: { prs: boolean; hubs: boolean }) {
+  const mk = (state: string, marks: GNode['marks'] = {}) => (
+    <svg width="18" height="18" viewBox="-11 -11 22 22" aria-hidden="true">
+      <g class={`g-node ${prs ? 'pr' : 'doc'} ${state} plain-ring`}>
+        <Marker n={{ id: '', label: '', state, lane: '', group: '', marks }} docs={!prs} />
       </g>
     </svg>
   )
-  const line = (kind: string) => (
+  const line = (kind: string, hue?: number) => (
     <svg width="22" height="10" aria-hidden="true">
-      <path d="M1 5h20" class={`g-edge ${kind}`} />
+      <path d="M1 5h20" class={`g-edge ${kind} ${hue === undefined ? '' : 'hued'}`} style={tint(hue)} />
     </svg>
   )
+  if (!prs)
+    return (
+      <div class="legend" aria-label="Legend">
+        <span>
+          {mk('root')} root {mk('chg')} changed {mk('lit')} on the way {mk('plain')} untouched
+        </span>
+        <span>
+          {line('tree')} attached {line('cross')} cross-link
+        </span>
+      </div>
+    )
   return (
     <div class="legend" aria-label="Legend">
-      {prs ? (
-        <span>
-          {dot('open')} open {dot('draft')} draft {dot('local')} branch {dot('merged')} merged {dot('closed')} closed
+      <span title="A PR's state reads from its marker's middle: its shape and fill">
+        {mk('open')} open {mk('draft')} draft {mk('local')} branch {mk('merged')} merged {mk('closed')} closed
+      </span>
+      <span title="Each line has a color of its own, as on a subway map: a PR's ring, its lines and its card's edge">
+        <span class="legend-hues">
+          {[0, 1, 2, 3, 4, 5, 6].map((h) => (
+            <i key={h} style={tint(h)} />
+          ))}
         </span>
-      ) : (
-        <span>
-          {dot('root')} root {dot('chg')} changed {dot('lit')} on the way {dot('plain')} untouched
-        </span>
-      )}
-      <span>
-        {prs ? (
+        its line's color
+        {hubs && (
           <>
-            {line('stack')} stacked {line('mention')} names {line('link')} your link
-          </>
-        ) : (
-          <>
-            {line('tree')} attached {line('cross')} cross-link
+            <svg width="30" height="16" aria-hidden="true">
+              <rect class="g-hub" x="1" y="2" width="28" height="12" rx="6" />
+            </svg>
+            the branch it merges into
           </>
         )}
+      </span>
+      <span>
+        {mk('open', { checks: 'pass' })} checks pass {mk('open', { checks: 'fail' })} fail {mk('open', { checks: 'pending' })} running
+      </span>
+      <span>
+        {mk('open', { clash: true })} conflicts {mk('open', { restack: true })} restack <b class="legend-news">bold</b> new since you looked
+      </span>
+      <span>
+        {line('stack', 0)} stacked {line('mention')} names {line('link')} your link
       </span>
     </div>
   )

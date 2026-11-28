@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { fit, guess, plan, settled, step, type Body, type Box, type GEdge, type GNode, type Plan, type Sim } from './graph'
+import { fit, guess, hubbed, hues, LINES, plan, settled, slot, step, track, type Body, type Box, type GEdge, type GNode, type Plan, type Sim } from './graph'
 
 const day = (d: number) => Date.parse(`2026-11-${String(d).padStart(2, '0')}T10:00:00Z`)
 // Two PRs on main, the second with a PR stacked on it, and one more on that; and a PR into another branch
@@ -66,8 +66,9 @@ function points(d: string) {
   const out: { x: number; y: number }[] = []
   let [x, y, i, cmd] = [0, 0, 0, '']
   const num = () => Number(tok[i++])
+  // In whole steps, so each piece's end is among its points
   const line = (nx: number, ny: number) => {
-    for (let t = 0; t <= 1; t += 0.02) out.push({ x: x + (nx - x) * t, y: y + (ny - y) * t })
+    for (let i = 0; i <= 50; i++) out.push({ x: x + ((nx - x) * i) / 50, y: y + ((ny - y) * i) / 50 })
     ;[x, y] = [nx, ny]
   }
   while (i < tok.length) {
@@ -80,7 +81,8 @@ function points(d: string) {
     else if (cmd === 'v') line(x, y + num())
     else if (cmd === 'C') {
       const [x1, y1, x2, y2, x3, y3] = [num(), num(), num(), num(), num(), num()]
-      for (let t = 0; t <= 1; t += 0.01) {
+      for (let i = 0; i <= 100; i++) {
+        const t = i / 100
         const u = 1 - t
         out.push({ x: u * u * u * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, y: u * u * u * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3 })
       }
@@ -225,6 +227,165 @@ describe('labels: where names go, none over another', () => {
 
   test('force: settled, no label or marker over another', () => {
     expect(clashes(plan('force', stacked, [{ from: 'p3', to: 's1', kind: 'stack' }, { from: 'p3', to: 's2', kind: 'stack' }, { from: 'p0', to: 'p5', kind: 'mention' }]))).toEqual([])
+  })
+})
+
+describe('hubs: each branch PRs merge into, a node they gather around', () => {
+  const kinds = (g: { edges: GEdge[] }, kind: GEdge['kind']) => g.edges.filter((e) => e.kind === kind).map((e) => `${e.from}>${e.to}`).sort()
+
+  test('radial and force: a hub for each base, an edge from it to each PR on it not stacked on another; metro and lanes none', () => {
+    for (const shape of ['radial', 'force'] as const) {
+      const g = hubbed(shape, prs, edges)
+      expect(g.nodes.filter((n) => n.state === 'hub').map((n) => [n.id, n.label])).toEqual([['hub:main', 'main'], ['hub:dev', 'dev']])
+      expect(kinds(g, 'base')).toEqual(['hub:dev>e', 'hub:main>a', 'hub:main>b'])
+      // The PRs' own lines as they were
+      expect(g.edges.filter((e) => e.kind !== 'base')).toEqual(edges)
+    }
+    // In metro the trunks are the branches already; lanes have none
+    for (const shape of ['metro', 'lanes'] as const) expect(hubbed(shape, prs, edges)).toEqual({ nodes: prs, edges })
+    // Docs merge into nothing
+    expect(hubbed('force', [{ id: 'x', label: 'X', state: 'root', lane: 'x', group: 'x' }], []).nodes.map((n) => n.id)).toEqual(['x'])
+  })
+
+  test('a PR whose parent is hidden hangs from the hub of the branch it merges into', () => {
+    const g = hubbed('force', prs.filter((n) => n.id !== 'b'), [])
+    expect(kinds(g, 'base')).toEqual(['hub:b>c', 'hub:b>d', 'hub:dev>e', 'hub:main>a'])
+    const lone = hubbed('force', [{ ...prs[2]!, parent: undefined }], [])
+    expect(kinds(lone, 'base')).toEqual(['hub:b>c'])
+  })
+
+  test('radial: one base, its hub in the middle and its PRs around; two, the hubs on the first ring and their PRs further out', () => {
+    const one = hubbed('radial', seven, [])
+    const p1 = plan('radial', one.nodes, one.edges)
+    expect(at(p1, 'hub:main')).toEqual({ x: 0, y: 0 })
+    expect(clashes(p1)).toEqual([])
+    const two = hubbed('radial', stacked, [])
+    const p2 = plan('radial', two.nodes, two.edges)
+    const r = (id: string) => Math.hypot(at(p2, id).x, at(p2, id).y)
+    expect(Math.round(r('hub:main'))).toBe(Math.round(r('hub:release/2.0')))
+    for (const n of stacked) expect(r(n.id)).toBeGreaterThan(r('hub:main') + 20)
+    expect(clashes(p2)).toEqual([])
+  })
+
+  test("force: each PR nearer its own hub than another's; no name over another", () => {
+    const g = hubbed('force', stacked, [{ from: 'p3', to: 's1', kind: 'stack' }, { from: 'p3', to: 's2', kind: 'stack' }])
+    const p = plan('force', g.nodes, g.edges)
+    expect(clashes(p)).toEqual([])
+    const d = (a: string, b: string) => Math.hypot(at(p, a).x - at(p, b).x, at(p, a).y - at(p, b).y)
+    for (const e of g.edges.filter((x) => x.kind === 'base')) for (const other of ['hub:main', 'hub:release/2.0']) if (other !== e.from) expect(d(e.to, e.from)).toBeLessThan(d(e.to, other))
+  })
+
+  test('force: a hundred PRs, most round one busy hub, still no name over another', () => {
+    const many: GNode[] = Array.from({ length: 100 }, (_, i) => ({
+      id: `pr:${i + 1}`,
+      label: `#${i + 1} ${titles[i % titles.length]}`,
+      sub: `someone · feat/${titles[i % titles.length]!.toLowerCase().replace(/\W+/g, '-').slice(0, 24)}`,
+      state: i % 9 ? 'merged' : 'open',
+      base: i % 7 ? 'dev' : 'main',
+      time: day(1) + i * hour,
+      lane: 'x',
+      group: 'x',
+      marks: {},
+    }))
+    const g = hubbed('force', many, [])
+    expect(clashes(plan('force', g.nodes, g.edges))).toEqual([])
+  })
+
+  test("islands: each island its own hub for each base its PRs merge into, in its middle, inside the ring of its PRs", () => {
+    const g = hubbed('islands', stacked, [])
+    expect(g.nodes.filter((n) => n.state === 'hub').map((n) => n.id)).toEqual(['hub:main@billing', 'hub:main@jobs', 'hub:main@auth', 'hub:release/2.0@billing'])
+    expect(kinds(g, 'base')).toContain('hub:release/2.0@billing>v')
+    const p = plan('islands', g.nodes, g.edges)
+    expect(clashes(p)).toEqual([])
+    for (const isle of p.ground.filter((x) => x.kind === 'island')) {
+      const on = g.nodes.filter((n) => n.group === isle.label)
+      const far = (n: GNode) => Math.hypot(at(p, n.id).x - isle.cx!, at(p, n.id).y - isle.cy!)
+      const nearest = Math.min(...on.filter((n) => n.state !== 'hub').map(far))
+      for (const h of on.filter((n) => n.state === 'hub')) expect(far(h)).toBeLessThan(nearest)
+    }
+  })
+
+  test("a hub's name sits in its pill, the pill its box", () => {
+    const g = hubbed('force', prs, [])
+    const l = plan('force', g.nodes, g.edges).labels.get('hub:main')!
+    expect(l).toMatchObject({ name: 'main', anchor: 'middle', x: 0 })
+    expect(l.box.x0).toBeCloseTo(-l.box.x1)
+    expect(l.box.x1 * 2).toBeGreaterThan(guess('main', 'hub'))
+  })
+})
+
+describe('line colors: each line its own, the same for a branch whatever else shows', () => {
+  test('what goes on along a line shares its color; a branch off it has its own', () => {
+    const h = hues(prs)
+    expect(h.get('c')).toBe(h.get('b'))
+    expect(h.get('b')).toBe(slot('b'))
+    expect(h.get('d')).toBe(slot('d'))
+    expect(h.get('e')).toBe(slot('e'))
+    for (const v of h.values()) expect(v).toBeGreaterThanOrEqual(0), expect(v).toBeLessThan(LINES)
+  })
+
+  test('the same whatever else is shown or added, so a filter never repaints a line', () => {
+    const all = hues(prs)
+    const fewer = hues(prs.filter((n) => n.id !== 'a' && n.id !== 'e'))
+    const more = hues([...prs, { id: 'f', label: 'F', state: 'open', parent: 'b', time: day(9), lane: 'b', group: 'jobs' }])
+    for (const id of ['b', 'c', 'd']) expect([fewer.get(id), more.get(id)]).toEqual([all.get(id), all.get(id)])
+  })
+
+  test("PRs opened one after another take colors apart; a branch's color is its name's", () => {
+    expect(new Set([11, 12, 13, 14, 15, 16, 17].map((n) => slot(`pr:${n}`))).size).toBe(LINES)
+    expect(slot('branch:feat/x')).toBe(slot('branch:feat/x'))
+  })
+})
+
+describe('pins: a node dropped stays where it was dropped', () => {
+  const pin = { x: 4321, y: -1234 }
+  test('every shape keeps a pinned node at its pin when it plans again, the rest where they were, the box around it', () => {
+    for (const shape of ['metro', 'lanes', 'islands', 'radial'] as const) {
+      const free = plan(shape, stacked, [])
+      const p = plan(shape, stacked, [], guess, new Map([['p3', pin]]))
+      expect(at(p, 'p3')).toEqual(pin)
+      for (const n of stacked) if (n.id !== 'p3') expect(at(p, n.id)).toEqual(at(free, n.id))
+      expect(p.box.x1).toBeGreaterThan(pin.x)
+      expect(p.box.y0).toBeLessThan(pin.y)
+    }
+  })
+
+  test('force: a pinned node held at its pin while the rest settle around it, the same each time', () => {
+    const e: GEdge[] = [{ from: 'p3', to: 's1', kind: 'stack' }, { from: 'p0', to: 'p5', kind: 'mention' }]
+    const pins = new Map([['p0', { x: 600, y: 40 }]])
+    const p = plan('force', stacked, e, guess, pins)
+    expect(at(p, 'p0')).toEqual({ x: 600, y: 40 })
+    expect(plan('force', stacked, e, guess, pins).pos).toEqual(p.pos)
+    expect(clashes(p)).toEqual([])
+  })
+})
+
+describe('metro: its lines drawn from where the stations are', () => {
+  const p = plan('metro', prs, edges)
+  const line = p.ground.find((g) => g.kind === 'line' && g.stops?.includes('c'))!
+  const join = p.ground.find((g) => g.kind === 'join' && g.at === 'd')!
+  const near = (d: string, q: { x: number; y: number }) => points(d).some((r) => Math.hypot(r.x - q.x, r.y - q.y) < 1.5)
+
+  test('as planned, each line and join is the path drawn from the planned places', () => {
+    for (const g of p.ground.filter((x) => x.kind === 'line' || x.kind === 'join')) expect(track(g, (id) => p.pos.get(id))).toBe(g.d!)
+    expect(line.stops).toEqual(['b', 'c'])
+  })
+
+  test('a station moved takes its line through its new place, and the joins at it with it', () => {
+    const moved = new Map(p.pos)
+    moved.set('c', { x: at(p, 'c').x + 100, y: at(p, 'c').y + 40 })
+    moved.set('b', { x: at(p, 'b').x - 30, y: at(p, 'b').y - 20 })
+    moved.set('d', { x: at(p, 'd').x + 60, y: at(p, 'd').y + 90 })
+    const l = track(line, (id) => moved.get(id))!
+    expect(near(l, moved.get('b')!)).toBe(true)
+    expect(near(l, moved.get('c')!)).toBe(true)
+    // The join leaves b's station as far along as it did, and ends at d
+    const [was, now] = [points(join.d!), points(track(join, (id) => moved.get(id))!)]
+    expect(now[0]!.x - moved.get('b')!.x).toBeCloseTo(was[0]!.x - at(p, 'b').x)
+    expect(now[0]!.y).toBeCloseTo(moved.get('b')!.y)
+    expect(near(track(join, (id) => moved.get(id))!, moved.get('d')!)).toBe(true)
+    // A station with no place yet draws nothing
+    expect(track(line, (id) => (id === 'c' ? undefined : moved.get(id)))).toBeUndefined()
   })
 })
 

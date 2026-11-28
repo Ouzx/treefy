@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { guess, settled, simulate, step, type Font, type GEdge, type GNode, type Measure, type Plan, type Shape, type Sim } from '../lib/graph'
-import type { PrGraph, PrLink } from '../types'
+import { guess, hues, settled, simulate, step, track, type Font, type GEdge, type GNode, type Ground, type Measure, type Plan, type Shape, type Sim } from '../lib/graph'
+import type { Pr, PrGraph, PrLink } from '../types'
 import type { OutlineRow } from './outline'
 
 /**
@@ -32,8 +32,9 @@ export function docsGraph(rows: OutlineRow[], changed: ReadonlySet<string>, lit:
 }
 
 /**
- * The PRs as a graph: each on the one it's stacked on, the PRs it names, the links you drew. Lanes: a stack's own, else its base's;
- * islands: the flow most of its files are in, so PRs on one flow sit together.
+ * The PRs as a graph: each on the one it's stacked on, else on the branch it merges into, the PRs it names, the links you drew. Lanes:
+ * a stack's own, else its base's; islands: the flow most of its files are in, so PRs on one flow sit together. Each its line's color,
+ * and its checks, a conflict and a parent that moved on, for its marker.
  */
 export function prsGraph(g: PrGraph, links: PrLink[], flowOf: (file: string) => string | undefined) {
   const byId = new Map(g.prs.map((p) => [p.id, p]))
@@ -41,8 +42,10 @@ export function prsGraph(g: PrGraph, links: PrLink[], flowOf: (file: string) => 
     const up = byId.get(id)?.parent
     return up && byId.has(up) ? top(up) : id
   }
+  // On the PR it's stacked on while that one shows, else on the branch it merges into
+  const on = (p: Pr) => (p.parent && byId.has(p.parent) ? p.parent : undefined)
   const nodes: GNode[] = g.prs.map((p) => {
-    const stacked = !!p.parent || g.prs.some((q) => q.parent === p.id)
+    const stacked = !!on(p) || g.prs.some((q) => on(q) === p.id)
     const tally = new Map<string, number>()
     for (const f of p.files) {
       const flow = flowOf(f)
@@ -54,15 +57,18 @@ export function prsGraph(g: PrGraph, links: PrLink[], flowOf: (file: string) => 
       label: p.number ? `#${p.number} ${p.title}` : p.title,
       sub: [p.author, p.head].filter(Boolean).join(' · '),
       state: p.state,
-      ...(p.parent ? { parent: p.parent } : { base: p.base }),
+      ...(on(p) ? { parent: on(p) } : { base: p.base }),
       time: Date.parse(p.created) || 0,
       ...(p.closed && { end: Date.parse(p.closed) }),
       lane: stacked ? `stack on ${byId.get(top(p.id))!.head}` : `into ${p.base}`,
       group: main ?? 'No flow',
+      marks: { ...(p.checks && { checks: p.checks.state }), ...((p.merge === 'conflicts' || !!p.conflicts?.length) && { clash: true }), ...(p.restack && { restack: true }) },
     }
   })
+  const hue = hues(nodes)
+  for (const n of nodes) n.hue = hue.get(n.id)
   const edges: GEdge[] = [
-    ...g.prs.flatMap((p): GEdge[] => (p.parent ? [{ from: p.parent, to: p.id, kind: 'stack' }] : [])),
+    ...g.prs.flatMap((p): GEdge[] => (on(p) ? [{ from: p.parent!, to: p.id, kind: 'stack' }] : [])),
     ...g.prs.flatMap((p) => p.mentions.filter((m) => byId.has(m)).map((m): GEdge => ({ from: p.id, to: m, kind: 'mention' }))),
     ...links.filter((l) => byId.has(l.from) && byId.has(l.to)).map((l): GEdge => ({ from: l.from, to: l.to, kind: 'link' })),
   ]
@@ -72,8 +78,10 @@ export function prsGraph(g: PrGraph, links: PrLink[], flowOf: (file: string) => 
 /** The atlas's fonts, as its stylesheet sets them, and their letter spacing per character. */
 const FONTS: Record<Font, [string, number]> = {
   name: ['500 12px Geist, ui-sans-serif, system-ui, sans-serif', -0.12],
+  strong: ['700 12px Geist, ui-sans-serif, system-ui, sans-serif', -0.12],
   sub: ['10.5px "Geist Mono", ui-monospace, monospace', 0],
   label: ['600 11px Geist, ui-sans-serif, system-ui, sans-serif', 0.44],
+  hub: ['600 11.5px "Geist Mono", ui-monospace, monospace', 0],
 }
 const widths = new Map<string, number>()
 let pen: CanvasRenderingContext2D | null | undefined
@@ -100,11 +108,11 @@ type Pt = { x: number; y: number }
 const f1 = (v: number) => Math.round(v * 10) / 10
 
 /**
- * A line between two places as a shape draws it: what hangs from what straight, cards on one row edge to edge, the rest bent away from
- * the straight line, so lines that share ends don't hide each other; an arrow stops at the marker it points to.
+ * A line between two places as a shape draws it: what hangs from what straight, a hub's spokes too, cards on one row edge to edge,
+ * the rest bent away from the straight line, so lines that share ends don't hide each other; an arrow stops at the marker it points to.
  */
 function edgePath(shape: Shape, e: GEdge, a: Pt, b: Pt, card: Plan['card']) {
-  const straight = (e.kind === 'stack' || e.kind === 'tree') && shape !== 'islands'
+  const straight = e.kind === 'base' || ((e.kind === 'stack' || e.kind === 'tree') && shape !== 'islands')
   if (shape === 'lanes' && straight && Math.abs(a.y - b.y) < 1) {
     const s = Math.sign(b.x - a.x) || 1
     return `M ${f1(a.x + (s * card.w) / 2)} ${f1(a.y)} L ${f1(b.x - (s * card.w) / 2)} ${f1(b.y)}`
@@ -119,17 +127,38 @@ function edgePath(shape: Shape, e: GEdge, a: Pt, b: Pt, card: Plan['card']) {
   return `M ${f1(a.x)} ${f1(a.y)} Q ${f1(c.x)} ${f1(c.y)} ${to(c)}`
 }
 
-/** A node's marker: a PR's state as its shape and color, a doc's part in a change. */
-function Marker({ state, docs }: { state: string; docs: boolean }) {
+/**
+ * A node's marker: a doc's part in a change; a PR's state as the shape and fill in a ring of its line's color, and what it carries:
+ * a red ring when it conflicts, its checks' glyph, an amber mark when its parent moved on. Each mark pops in as it comes.
+ */
+export function Marker({ n, docs }: { n: GNode; docs: boolean }) {
   if (docs) return <rect class="gm-doc" x={-6} y={-6} width={12} height={12} rx={3} />
+  const m = n.marks ?? {}
   return (
     <>
-      <circle class="gm-pr" r={7} />
-      {state === 'merged' && <path class="gm-ink" d="M -3.2 0.2 L -0.9 2.6 L 3.4 -2.4" />}
-      {state === 'closed' && <path class="gm-ink" d="M -2.8 -2.8 L 2.8 2.8 M 2.8 -2.8 L -2.8 2.8" />}
+      {m.clash && <circle class="gm-clash" r={11.5} />}
+      <circle class="gm-ring" r={8} />
+      <circle class="gm-pr" r={4.6} />
+      {n.state === 'merged' && <path class="gm-ink" d="M -2.4 0.1 L -0.7 1.8 L 2.5 -1.7" />}
+      {n.state === 'closed' && <path class="gm-ink" d="M -2.2 -2.2 L 2.2 2.2 M 2.2 -2.2 L -2.2 2.2" />}
+      {m.restack && (
+        <g class="gm-restack" transform="translate(-7.2 6.8)">
+          <circle r={4} />
+          <path d="M -1.9 0.3 A 1.9 1.9 0 1 1 0.4 1.85 M -1.9 0.3 L -2.3 -1.3 M -1.9 0.3 L -0.4 -0.2" />
+        </g>
+      )}
+      {m.checks && (
+        <g key={m.checks} class={`gm-chk ${m.checks}`} transform="translate(7.2 6.8)">
+          <circle r={4.2} />
+          {m.checks === 'pass' ? <path d="M -1.9 0.1 L -0.5 1.5 L 2 -1.3" /> : m.checks === 'fail' ? <path d="M -1.5 -1.5 L 1.5 1.5 M 1.5 -1.5 L -1.5 1.5" /> : <circle class="gm-run" r={1.6} />}
+        </g>
+      )}
     </>
   )
 }
+
+/** A line's color, as the stylesheet sets it for each theme. */
+export const tint = (hue?: number) => (hue === undefined ? undefined : { '--c': `var(--line-${hue})` })
 
 /** A tree doc's glyph: a root and two branches. */
 export const Glyph = () => (
@@ -165,7 +194,6 @@ function Star({ n }: { n: GNode }) {
 
 interface Motion {
   raf: number
-  last: number
   /** Each node on its way from where it was to where the shape puts it. */
   tween?: { from: Map<string, Pt>; to: Map<string, Pt>; t0: number }
   /** The force shape, running while it's warm; its bodies in `ids`' order. */
@@ -173,20 +201,16 @@ interface Motion {
   ids: string[]
   /** A node pressed, and whether it has moved enough to be dragged. */
   drag?: { id: string; x: number; y: number; dx: number; dy: number; moved: boolean }
-  /** The nodes let go in the other shapes, springing back to their places, with their speed. */
-  back: Map<string, Pt>
-  /** Where you dropped nodes in the force shape: they stay there until reset. */
-  pins: Map<string, Pt>
   /** A drag just ended: the click that follows it picks nothing. */
   dragged: boolean
 }
 
 /**
  * A graph as a shape lays it out: its ground (trunks and lines, lanes, islands, rings), the lines between nodes, and the nodes, as
- * markers, stars or cards, with their names. Nodes move: from shape to shape, in the force shape's simulation, and under the pointer,
- * a dragged one pinned where it's dropped in force and springing back in the other shapes. Hovering a node lights it, its neighbors and
- * the lines between them. Pressing a node picks it; pressing it twice opens it. Their places are written straight to the page each
- * frame, from `live`, which the atlas reads to center on one.
+ * markers, stars, cards or hubs, with their names. Nodes move: from shape to shape, in the force shape's simulation, and under the
+ * pointer, a dragged one pinned where it's dropped, in every shape. Metro's lines and joins follow their stations as they move.
+ * Hovering a node lights it, its neighbors and the lines between them. Pressing a node picks it; pressing it twice opens it. Their
+ * places are written straight to the page each frame, from `live`, which the atlas reads to center on one.
  */
 export function GraphDraw({
   shape,
@@ -198,7 +222,8 @@ export function GraphDraw({
   near,
   live,
   toWorld,
-  unpin,
+  pins,
+  news,
   onPins,
   onPick,
   onOpen,
@@ -215,21 +240,24 @@ export function GraphDraw({
   live: Map<string, Pt>
   /** A point on the page, in the graph's own units. */
   toWorld: (x: number, y: number) => Pt
-  /** Changed to unpin every node dropped in the force shape. */
-  unpin: number
-  onPins: (n: number) => void
+  /** Where nodes were dropped in this shape: a drop adds one, and the plan keeps them. */
+  pins: Map<string, Pt>
+  /** Whether a PR changed since you looked at it: its name bold. */
+  news?: (id: string) => boolean
+  /** A node was dropped, and pinned. */
+  onPins: () => void
   onPick: (id: string) => void
   onOpen: (id: string) => void
   onHover?: (id?: string, e?: PointerEvent) => void
 }) {
   const root = useRef<SVGGElement>(null)
-  const m = useRef<Motion>({ raf: 0, last: 0, ids: [], back: new Map(), pins: new Map(), dragged: false }).current
+  const m = useRef<Motion>({ raf: 0, ids: [], dragged: false }).current
   const [hover, setHover] = useState<string>()
   // In metro, a stack and what hangs from what are the lines themselves
   const drawn = useMemo(() => edges.filter((e) => !(shape === 'metro' && (e.kind === 'stack' || e.kind === 'tree'))), [edges, shape])
   const now = useRef({ drawn, shape, p })
   now.current = { drawn, shape, p }
-  const els = useRef<{ nodes: [string, Element][]; edges: [GEdge, Element][] }>({ nodes: [], edges: [] })
+  const els = useRef<{ nodes: [string, Element][]; edges: [GEdge, Element][]; tracks: [Ground, Element][] }>({ nodes: [], edges: [], tracks: [] })
 
   const paint = () => {
     const { shape, p } = now.current
@@ -241,11 +269,14 @@ export function GraphDraw({
       const [a, b] = [live.get(e.from), live.get(e.to)]
       if (a && b) el.setAttribute('d', edgePath(shape, e, a, b, p.card))
     }
+    // Metro's lines through where their stations are now
+    for (const [g, el] of els.current.tracks) {
+      const d = track(g, (id) => live.get(id))
+      if (d) el.setAttribute('d', d)
+    }
   }
   const frame = (t: number) => {
     m.raf = 0
-    const dt = Math.min(0.05, m.last ? (t - m.last) / 1000 : 1 / 60)
-    m.last = t
     let busy = false
     const tw = m.tween
     if (tw) {
@@ -267,50 +298,31 @@ export function GraphDraw({
       })
       busy = true
     }
-    // A spring, a little bouncy, back to the node's place
-    for (const [id, v] of m.back) {
-      const [q, to] = [live.get(id), now.current.p.pos.get(id)]
-      if (!q || !to) {
-        m.back.delete(id)
-        continue
-      }
-      v.x += (-260 * (q.x - to.x) - 22 * v.x) * dt
-      v.y += (-260 * (q.y - to.y) - 22 * v.y) * dt
-      ;[q.x, q.y] = [q.x + v.x * dt, q.y + v.y * dt]
-      if (Math.hypot(q.x - to.x, q.y - to.y) < 0.3 && Math.hypot(v.x, v.y) < 4) {
-        ;[q.x, q.y] = [to.x, to.y]
-        m.back.delete(id)
-      } else busy = true
-    }
     paint()
     if (busy) m.raf = requestAnimationFrame(frame)
-    else m.last = 0
   }
   const kick = () => {
     if (!m.raf) m.raf = requestAnimationFrame(frame)
   }
   useEffect(() => () => cancelAnimationFrame(m.raf), [])
 
-  /** Every node on its way to where the shape puts it, a pinned one to its pin in force; at once for new nodes, or with less motion. */
+  /** Every node on its way to where the shape puts it, a pinned one to its pin; at once for new nodes, or with less motion. */
   const arrive = () => {
     const to = new Map<string, Pt>()
-    for (const [id, q] of p.pos) to.set(id, (shape === 'force' && m.pins.get(id)) || q)
+    for (const [id, q] of p.pos) to.set(id, pins.get(id) ?? q)
     const from = new Map<string, Pt>()
     for (const [id, q] of live) {
       if (to.has(id)) from.set(id, { ...q })
       else live.delete(id)
     }
     for (const [id, q] of to) if (!live.has(id)) live.set(id, { ...q })
-    m.back.clear()
     m.tween = undefined
     m.ids = nodes.map((n) => n.id)
     m.sim = shape === 'force' ? simulate(nodes, edges, to, p.labels) : undefined
     for (const [i, id] of m.ids.entries()) {
-      const pin = m.sim && m.pins.get(id)
+      const pin = m.sim && pins.get(id)
       if (pin) Object.assign(m.sim!.bodies[i]!, { fx: pin.x, fy: pin.y })
     }
-    // Nodes held where they were dropped: the rest settle around them
-    if (m.sim && m.pins.size) m.sim.alpha = 0.3
     if (calm() || !from.size) {
       for (const [id, q] of to) Object.assign(live.get(id)!, q)
       if (m.sim) while (!settled(m.sim)) step(m.sim)
@@ -321,21 +333,12 @@ export function GraphDraw({
     kick()
   }
   useLayoutEffect(arrive, [p])
-  // A press on unpin lets every node go back; a drawing just made has none pinned
-  const unpinned = useRef(unpin)
-  useEffect(() => {
-    if (unpin !== unpinned.current) {
-      unpinned.current = unpin
-      m.pins.clear()
-      arrive()
-    }
-    onPins(m.pins.size)
-  }, [unpin])
   // After each render: the elements to move, then their places now
   useLayoutEffect(() => {
     const g = root.current!
     els.current.nodes = [...g.querySelectorAll(':scope > .g-nodes > [data-id]')].map((el) => [(el as SVGElement).dataset.id!, el])
     els.current.edges = [...g.querySelectorAll(':scope > .g-edges > path')].map((el, i) => [drawn[i]!, el])
+    els.current.tracks = [...g.querySelectorAll(':scope > .g-ground [data-g]')].map((el) => [p.ground[Number((el as SVGElement).dataset.g)]!, el])
     paint()
   })
 
@@ -357,7 +360,6 @@ export function GraphDraw({
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return
       d.moved = true
       ;(e.currentTarget as Element).classList.add('held')
-      m.back.delete(d.id)
     }
     const [w, q] = [toWorld(e.clientX, e.clientY), live.get(d.id)]
     if (!q) return
@@ -381,16 +383,16 @@ export function GraphDraw({
     ;(e.currentTarget as Element).classList.remove('held')
     const q = live.get(d.id)
     if (!q) return
+    // It stays where it's dropped, in every shape
+    pins.set(d.id, { x: q.x, y: q.y })
+    onPins()
     if (m.sim) {
-      m.pins.set(d.id, { ...q })
-      onPins(m.pins.size)
       m.sim.target = 0
       if (calm()) {
         while (!settled(m.sim)) step(m.sim)
         m.sim.bodies.forEach((b, i) => Object.assign(live.get(m.ids[i]!)!, { x: b.x, y: b.y }))
       }
-    } else if (calm()) Object.assign(q, p.pos.get(d.id))
-    else m.back.set(d.id, { x: 0, y: 0 })
+    }
     paint()
     kick()
   }
@@ -412,6 +414,8 @@ export function GraphDraw({
   // What a node is, for the review session to mention
   const at$ = (id: string) => JSON.stringify(docs ? { doc: id } : { pr: id })
   const { w, h } = p.card
+  // Each node's line color: a metro line and join take their station's, a stack and a spoke the PR's they lead to
+  const hueOf = useMemo(() => new Map(nodes.map((n) => [n.id, n.hue])), [nodes])
   return (
     <g ref={root} class={`graph ${shape} ${look}s ${at ? 'hovering' : ''}`}>
       <g class="g-ground" key={shape}>
@@ -445,9 +449,10 @@ export function GraphDraw({
                 )}
               </g>
             )
+          const hue = g.kind === 'trunk' ? undefined : hueOf.get(g.at!)
           return (
             <g key={i}>
-              <path class={`g-${g.kind} ${g.state ?? ''}`} d={g.d} />
+              <path class={`g-${g.kind} ${g.state ?? ''} ${hue === undefined ? '' : 'hued'}`} style={tint(hue)} d={g.d} data-g={g.kind === 'trunk' ? undefined : i} />
               {g.kind === 'trunk' && (
                 <text class="g-label" x={g.lx} y={g.ly}>
                   {g.label}
@@ -461,11 +466,12 @@ export function GraphDraw({
         {drawn.map((e, i) => {
           const on = bright?.has(e.from) && bright.has(e.to)
           const hot = lead && (e.from === lead || e.to === lead) && on
+          const hue = e.kind === 'stack' || e.kind === 'base' ? hueOf.get(e.to) : undefined
           return (
             <path
               key={`${e.kind}:${e.from}>${e.to}`}
-              class={`g-edge ${e.kind} ${e.lit ? 'lit' : ''} ${hot ? 'hot' : bright && !on ? 'dim' : ''}`}
-              style={{ '--i': Math.min(i, 40) }}
+              class={`g-edge ${e.kind} ${e.lit ? 'lit' : ''} ${hue === undefined ? '' : 'hued'} ${hot ? 'hot' : bright && !on ? 'dim' : ''}`}
+              style={{ '--i': Math.min(i, 40), ...tint(hue) }}
               marker-end={e.kind === 'stack' || e.kind === 'link' ? 'url(#g-arrow)' : undefined}
             />
           )
@@ -475,13 +481,16 @@ export function GraphDraw({
         {nodes.map((n, i) => {
           const l = p.labels.get(n.id)
           if (!l) return null
-          const cls = `a-doc g-node ${look} ${docs ? 'doc' : 'pr'} ${n.state} ${sel === n.id ? 'sel' : ''} ${at === n.id ? 'hot' : ''} ${bright && !bright.has(n.id) ? 'dim' : ''}`
+          const lk = n.state === 'hub' ? 'hub' : look
+          const cls = `a-doc g-node ${lk} ${docs ? 'doc' : 'pr'} ${n.state} ${sel === n.id ? 'sel' : ''} ${at === n.id ? 'hot' : ''} ${bright && !bright.has(n.id) ? 'dim' : ''}`
+          const [bw, bh] = [l.box.x1 - l.box.x0, l.box.y1 - l.box.y0]
           return (
             <g
               key={n.id}
               data-id={n.id}
               class={cls}
-              data-at={at$(n.id)}
+              style={tint(n.hue)}
+              data-at={lk === 'hub' ? undefined : at$(n.id)}
               onPointerDown={(e) => press(e as unknown as PointerEvent, n.id)}
               onPointerMove={(e) => (m.drag ? move(e as unknown as PointerEvent) : onHover?.(n.id, e as unknown as PointerEvent))}
               onPointerUp={(e) => release(e as unknown as PointerEvent)}
@@ -495,31 +504,49 @@ export function GraphDraw({
               }}
               onDblClick={() => m.dragged || onOpen(n.id)}
             >
-              {!docs && <title>{`${n.label}${n.sub ? `\n${n.sub}` : ''}`}</title>}
-              {shape === 'force' && m.pins.has(n.id) && <circle class="g-pin" r={look === 'star' ? (n.r ?? 16) + 19 : 12} />}
-              <g class="g-pop" key={look} style={{ '--i': Math.min(i, 30) }}>
-                {look === 'card' ? (
+              {!docs && <title>{lk === 'hub' ? `${n.label}: the branch the PRs around it merge into` : `${n.label}${n.sub ? `\n${n.sub}` : ''}`}</title>}
+              {pins.has(n.id) &&
+                (lk === 'card' || lk === 'hub' ? (
+                  // Around its box: a card's, or a hub's pill
+                  <rect class="g-pin" x={l.box.x0 - 5} y={l.box.y0 - 5} width={bw + 10} height={bh + 10} rx={lk === 'card' ? 14 : bh / 2 + 5} />
+                ) : (
+                  <circle class="g-pin" r={lk === 'star' ? (n.r ?? 16) + 19 : 15} />
+                ))}
+              {sel === n.id && lk === 'dot' && !docs && <circle class="g-halo" r={15} />}
+              <g class="g-pop" key={lk} style={{ '--i': Math.min(i, 30) }}>
+                {lk === 'hub' ? (
+                  // A branch: its name in a pill, apart from the PRs around it
+                  <g class="g-mk">
+                    <rect class="g-hub" x={l.box.x0} y={l.box.y0} width={bw} height={bh} rx={bh / 2} />
+                    <text class="g-hubname" x={0} y={l.y} text-anchor="middle">
+                      {l.name}
+                    </text>
+                  </g>
+                ) : lk === 'card' ? (
                   <>
                     <rect class="g-card" x={-w / 2} y={-h / 2} width={w} height={h} rx={10} />
-                    <g transform={`translate(${-w / 2 + 16} ${-h / 2 + 20})`}>
+                    {n.hue !== undefined && <rect class="g-stripe" x={-w / 2 + 4} y={-h / 2 + 12} width={3} height={h - 24} rx={1.5} />}
+                    <g transform={`translate(${-w / 2 + 19} ${-h / 2 + 20})`}>
                       <g class="g-mk">
-                        <Marker state={n.state} docs={docs} />
+                        <Marker n={n} docs={docs} />
                       </g>
                     </g>
                   </>
-                ) : look === 'star' ? (
+                ) : lk === 'star' ? (
                   <Star n={n} />
                 ) : (
                   <>
                     <circle class="g-hit" r={14} />
                     <g class="g-mk">
-                      <Marker state={n.state} docs={docs} />
+                      <Marker n={n} docs={docs} />
                     </g>
                   </>
                 )}
-                <text class="g-name" x={l.x} y={l.y} text-anchor={l.anchor}>
-                  {l.name}
-                </text>
+                {lk !== 'hub' && (
+                  <text class={`g-name ${news?.(n.id) ? 'news' : ''}`} x={l.x} y={l.y} text-anchor={l.anchor}>
+                    {l.name}
+                  </text>
+                )}
                 {l.sub && (
                   <text class="g-sub" x={l.x} y={l.sy} text-anchor={l.anchor}>
                     {l.sub}
