@@ -4,7 +4,7 @@ Nov 28, 2026
 
 ## Goal
 
-Pick up treefy where the web UI's seventh round ended: main, pushed on 2026-11-28, its last code commit `47719b2`. Done means two things:
+Pick up treefy where the web UI's seventh round ended: main, pushed on 2026-11-28, its last code commit `1ccd9ee`. Done means two things:
 
 - the user has settled the open decisions in [the future plan](future.md);
 - what they pick next is built, checked and pushed.
@@ -68,9 +68,17 @@ treefy main
         ├── every review read is read again on a change; tours too → web/app/store.ts
         ├── an ask during a build waits for the next one → web/server.ts#keep
         └── a suggestion is written in place, its mode and links kept → web/server.ts#serve
+└── 8da6735 to 1ccd9ee the second full review's seven fixes
+    ├── a worktree: link names only this repo's worktrees, so git never runs another repo's config → src/review.ts#targetOf
+    ├── restack keeps a commit its parent left by git branch -f or switch -C → web/prs.ts
+    ├── git status without the index lock, so an agent's add or commit never fails on it → web/data.ts#project
+    ├── the stop hook asks no tour of an empty change → mod/guard.ts#asks
+    ├── a lane for uncommitted changes alone opens its worktree → web/app/lib/inbox.ts#laneEntry
+    ├── a suggestion never written into .git → web/server.ts#serve
+    └── the UI built again when its code changed since its build → web/build.ts#fresh
 ```
 
-- Checks: 155 core tests and 259 web tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
+- Checks: 156 core, 266 web and 54 mod tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
 - Round seven was tried in the desktop app's browser pane, at 1440×900 and at 1200×750 (the user's 120% on a 2K screen):
   - a change's header held under the pane's header, and folding from there scrolls the card back into view;
   - the shortcuts dialog scrolls to its last row;
@@ -81,11 +89,12 @@ treefy main
 
 ## Side sessions
 
-All finished; their worktrees are under `.claude/worktrees/` until the sessions are archived.
+All finished. The first five are archived; treefy-review-2 keeps its worktree until it is archived too.
 
 | Session | What it left |
 | --- | --- |
-| treefy-review (full code review) | The seven fixes, on main; eleven notes not fixed, in its report |
+| treefy-review (full code review) | Archived; its seven fixes on main, its eleven notes not fixed |
+| treefy-review-2 (second full review) | Its seven fixes on main; sixteen notes not fixed, in `review-2.md` in the side sessions' notes folder |
 | treefy-design (design system) | Merged (`d0fdb37`, `bb99d10`); the contrast table it measured is in its report |
 | treefy-future (Zed research) | [future.md](future.md), with nine decisions for the user |
 | treefy-borrow, treefy-ideas | [borrow.md](borrow.md), [ideas.md](ideas.md) |
@@ -93,7 +102,7 @@ All finished; their worktrees are under `.claude/worktrees/` until the sessions 
 ## Remaining work
 
 1. **The future plan's decisions.** These are in [future.md](future.md): license and going public, GPUI or Tauri for the desktop app, one Rust core, the workspace layout and the move under Orkide, the domain, Windows signing, the preview's budget, telemetry, and when agents start.
-2. **The review's eleven notes**, if the user wants them. Among them:
+2. **The reviews' notes**, if the user wants them: sixteen from the second (a parent moved forward with `reset --hard origin/x` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error), and eleven from the first, among them:
    - `z` undoing in whatever repo is open;
    - a disconnected repo's watcher never stopping;
    - `g w` also firing Review's `w`;
@@ -115,7 +124,8 @@ Run from `~/Projects/treefy`. Each part keeps its own tests, so the root run ski
 
 ```bash
 bun test                                  # core and CLI: 155
-(cd web && bun test)                      # server, notes, snapshot, the app's helpers: 259
+(cd web && bun test)                      # server, notes, snapshot, the app's helpers: 266
+bun run test:mod                          # the mod, through claude plugin test: 54
 bunx tsc --noEmit && (cd web && bunx tsc --noEmit -p .)
 (cd web && bun run build)                 # the server serves web/dist, so rebuild after UI changes
 bun cli/treefy.ts review                  # no flags but worktree overlaps before each commit

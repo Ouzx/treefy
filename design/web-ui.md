@@ -2,7 +2,7 @@
 
 ## Status
 
-Your seventh round is built and pushed on 2026-11-28: main up to `47719b2`, each commit with `treefy review` showing no flags but worktree overlaps. 155 core tests and 259 web tests pass. The design system is merged and the review's seven fixes are in. The extension and the mod are untouched since round four, as you asked. [The future plan](future.md) holds nine decisions for you.
+Your seventh round is built and pushed on 2026-11-28: main up to `1ccd9ee`, each commit with `treefy review` showing no flags but worktree overlaps. 156 core, 266 web and 54 mod tests pass. The design system is merged, and both full reviews' seven fixes each are in; the second's mod fix (the stop hook) with your yes. The extension and the mod are untouched since round four, as you asked. [The future plan](future.md) holds nine decisions for you.
 
 ## Your feedback of 2026-11-28, round seven
 
@@ -11,6 +11,7 @@ Your seventh round is built and pushed on 2026-11-28: main up to `47719b2`, each
 | Fix all of the review's findings. | All seven, by the review session that found them, test first, a commit each: Markdown that could run HTML, restack dropping commits, merge when ready for a head nobody reviewed, stale reviews, a change missed during a build, tours not read again, and suggestions losing a file's mode or links. |
 | Merge the design branch. | Merged, its nine style conflicts resolved as main's behavior in its tokens; then the inbox, lanes and atlas moved onto them too. A fold now eases shut, and a change folded from its sticky header brings its top into view first. |
 | Let the side sessions carry on. | Both finished their work after a usage limit stopped them once. |
+| Another full review of the repo, in a new session; fix all seven. | It found 7 to fix and 16 notes. All seven are in: a `worktree:` link can't make git run another repo's config, restack keeps a commit left by `git branch -f`, `git status` no longer takes the index lock from an agent, the stop hook asks no tour of an empty change, a lane for uncommitted changes opens its worktree, a suggestion is never written into `.git`, and the UI is built again when its code changed. |
 | The session's round button covers the Wizard's bar; blur the bar's background. | The bar ends clear of the button and is see-through with a 16 px blur. |
 | A file's header should stay on top while I scroll it, and a press should fold it to the header. | Every change's header is held under the pane's header while its lines scroll. A press folds any change to that line, and the card comes back into view. |
 | The shortcuts overflow and don't scroll. | Dialogs fit the window and their list scrolls inside. |
@@ -143,7 +144,7 @@ These are choices to review; none came from you.
 
 ## Open
 
-- **Waiting on you:** the nine decisions in [the future plan](future.md), and whether to fix the review's eleven notes.
+- **Waiting on you:** the nine decisions in [the future plan](future.md), and whether to fix the reviews' notes (eleven from the first, sixteen from the second).
 - **Parked until you say:** the installed plugin, still v2 (`8e5c9f5`), so agents lack the hooks and `treefy notes` for sessions; the VS Code extension; a language server.
 - **Stale:** the demo page [treefy Web](demos/web.html) shows the UI from before these rounds.
 - **Not checked live:** the hooks in a real Claude Code session; the PR atlas's drawing of real GitHub PRs (the connected work repo's PRs were read, not looked at); the chimes, by ear.
