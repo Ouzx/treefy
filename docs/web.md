@@ -10,6 +10,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (web/server.ts#keep)
 │   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
+│   │     an ask while one builds waits for the build after it, as that one read the repo before the change the page was told of
 │   │     the copies kept on disk too, under the code's version, so a server started later answers at once ← see [[docs/notes]]
 │   │     each repo's project, then each review it lists and its PRs, read ahead when it starts or is connected
 │   │     a commit's subject and a PR's title as GitHub shows them, their :shortcodes: as emoji (web/emoji.ts#emojify, web/emojis.json, web/lanes.ts, web/code.ts)

@@ -150,6 +150,8 @@ const sendJson = (body: string, headers: Record<string, string> = {}) => new Res
 export function keep<T>(build: () => Promise<T>, fresh = 0, file?: () => Promise<string>) {
   let last: { value: T; body: string; tag: string; at: number } | undefined
   let running: Promise<NonNullable<typeof last>> | undefined
+  // The build after the one running, for the asks made while it ran: one that read the repo before them can't answer them
+  let queued: Promise<NonNullable<typeof last>> | undefined
   let read: Promise<void> | undefined
   const load = () =>
     (read ??= (async () => {
@@ -171,6 +173,8 @@ export function keep<T>(build: () => Promise<T>, fresh = 0, file?: () => Promise
         throw e
       })
       .finally(() => (running = undefined)))
+  /** A build that starts after now: a new one, else the one after the one running. */
+  const anew = () => (running ? (queued ??= running.then(() => {}, () => {}).then(() => ((queued = undefined), run()))) : run())
   return {
     /** The copy kept, else the one being built, else a new one. */
     value: async () => (await load(), last ?? (await run())).value,
@@ -179,13 +183,14 @@ export function keep<T>(build: () => Promise<T>, fresh = 0, file?: () => Promise
       await load()
       const tagged = (b: NonNullable<typeof last>, more: Record<string, string> = {}) => sendJson(b.body, { 'x-treefy-tag': b.tag, ...more })
       if (after) {
-        const now = await (running ?? run())
+        const now = await (queued ?? running ?? run())
         return now.tag === after ? new Response(null, { status: 204, headers: { 'x-treefy-tag': now.tag } }) : tagged(now)
       }
-      if (!last || again) return tagged(await run())
+      if (!last) return tagged(await run())
+      if (again) return tagged(await anew())
       if (!running && Date.now() - last.at < fresh) return tagged(last)
       const kept = last
-      void run().catch(() => {})
+      void anew().catch(() => {})
       return tagged(kept, { 'x-treefy-kept': kept.tag })
     },
   }

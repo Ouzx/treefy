@@ -7,7 +7,7 @@ import type { Lane, Lanes, Note, Tour } from './app/types'
 import { lanes } from './lanes'
 import { notes, saveTour } from './notes'
 import type { Gh } from './prs'
-import { serve } from './server'
+import { keep, serve } from './server'
 
 // A restack makes commits: as a test author, unsigned and with no hooks, whatever this machine's own git config says
 Object.assign(process.env, { GIT_CONFIG_COUNT: '4', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 't', GIT_CONFIG_KEY_1: 'user.email', GIT_CONFIG_VALUE_1: 't@t', GIT_CONFIG_KEY_2: 'commit.gpgsign', GIT_CONFIG_VALUE_2: 'false', GIT_CONFIG_KEY_3: 'core.hooksPath', GIT_CONFIG_VALUE_3: '/dev/null' })
@@ -1151,5 +1151,29 @@ describe('getting around the code', () => {
     const { get } = start(searched())
     for (const bad of ['/api/commits', '/api/commits?path=src/', `/api/commits?contents=${'x'.repeat(501)}`, '/api/commits?contents=x&path=..%2Fx', `/api/commits?contents=x&path=${encodeURIComponent(':(top)x')}`])
       expect([bad, (await get(bad)).status]).toEqual([bad, 400])
+  })
+})
+
+describe('keep: a copy kept, answered at once, and a build behind it', () => {
+  test('an ask made while a build runs gets a build that starts after it, so a change made meanwhile shows', async () => {
+    let state = 1
+    let release = () => {}
+    let wait = Promise.resolve()
+    const k = keep(async () => {
+      const seen = state
+      await wait
+      return { state: seen }
+    })
+    expect(await (await k.answer('')).json()).toEqual({ state: 1 })
+    // A slow build starts behind the next ask, reading the repo as it is
+    wait = new Promise((r) => (release = r))
+    await k.answer('')
+    // A change lands while it runs; the page, told, asks again, then after the tag it was given
+    state = 2
+    const told = await k.answer('')
+    const after = k.answer(told.headers.get('x-treefy-kept')!)
+    release()
+    const fresh = await after
+    expect([fresh.status, fresh.status === 200 && (await fresh.json())]).toEqual([200, { state: 2 }])
   })
 })
