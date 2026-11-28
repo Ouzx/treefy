@@ -315,6 +315,17 @@ describe('restack: a stack whose parent moved on, rebased onto its new tip with 
     expect([git(dir, 'rev-parse', 'b'), git(wt, 'status', '--porcelain'), existsSync(git(wt, 'rev-parse', '--git-path', 'rebase-merge').trim())]).toEqual([tip, '', false])
   })
 
+  test("two asks at once run one after the other, so one can't undo the other's rebase: the second finds nothing left to do", async () => {
+    const dir = stack()
+    const wt = `${scratch()}/wt-c`
+    git(dir, 'worktree', 'add', '-q', wt, 'c')
+    const g = await prGraph(io, dir, gh([]))
+    const { tag } = (await act(io, gh([]), dir, g, 'restack', { branch: 'b', dry: true })) as { tag: string }
+    const both = await Promise.allSettled([act(io, gh([]), dir, g, 'restack', { branch: 'b', tag }), act(io, gh([]), dir, g, 'restack', { branch: 'b', tag })])
+    expect(both.map((x) => (x.status === 'fulfilled' ? x.value : (x.reason as { status: number }).status))).toEqual([{ done: ['c', 'b'] }, 409])
+    expect([holds(dir, 'c', 'a'), git(wt, 'status', '--porcelain')]).toEqual([true, ''])
+  })
+
   test('only a branch here stacked on another branch here that moved on', async () => {
     const dir = stack()
     const g = await prGraph(io, dir, gh([]))

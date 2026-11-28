@@ -314,7 +314,8 @@ export async function restackPlan(io: Io, root: string, g: PrGraph, branch: stri
   const me = g.prs.find((p) => p.head === branch && here(p))
   const under = g.prs.find((p) => p.id === me?.parent)
   if (!me || !under || !here(under)) throw new Refusal(404, `${branch} is no branch here stacked on another branch here`)
-  if (!me.restack) throw new Refusal(409, `${branch} already holds every commit of ${under.head}`)
+  // As git says now, not the graph kept, which an action a moment ago may have outdated
+  if (Number(await io.git(['-C', root, 'rev-list', '--count', `${branch}..${under.head}`])) === 0) throw new Refusal(409, `${branch} already holds every commit of ${under.head}`)
   // It and each live branch here stacked on it, up, parents first
   const chain = [me]
   for (let i = 0; i < chain.length; i++) chain.push(...g.prs.filter((p) => p.parent === chain[i]!.id && here(p) && !chain.includes(p)))
@@ -445,11 +446,21 @@ export async function checkout(io: Io, run: Gh, root: string, plan: CheckoutPlan
   return { entry: `branch:${branch}`, path: plan.path }
 }
 
+/** The last action asked of each repo: the next waits for it, so two at once can't undo each other's rebase. */
+const lanes = new Map<string, Promise<unknown>>()
+
 /**
- * An action on the PRs as a request sends it, its input checked whole. A restack, a clean up and a checkout run in two asks:
- * {"dry": true} says what it would change and gives a tag, then {"tag": …} runs it only while it would change exactly that.
+ * An action on the PRs as a request sends it, its input checked whole, one at a time per repo. A restack, a clean up and a checkout
+ * run in two asks: {"dry": true} says what it would change and gives a tag, then {"tag": …} runs it only while it would change
+ * exactly that.
  */
-export async function act(io: Io, run: Gh, root: string, g: PrGraph, action: string, input: unknown): Promise<object> {
+export function act(io: Io, run: Gh, root: string, g: PrGraph, action: string, input: unknown): Promise<object> {
+  const next = (lanes.get(root) ?? Promise.resolve()).then(() => actNow(io, run, root, g, action, input))
+  lanes.set(root, next.catch(() => {}))
+  return next
+}
+
+async function actNow(io: Io, run: Gh, root: string, g: PrGraph, action: string, input: unknown): Promise<object> {
   if (action === 'merge') return { said: await merge(run, root, g, input) }
   const fields = { restack: ['branch', 'dry', 'tag'], cleanup: ['only', 'dry', 'tag'], checkout: ['number', 'dry', 'tag'] }[action]
   if (!fields) throw new Refusal(404, `no action ${action}`)

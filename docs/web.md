@@ -57,8 +57,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/prs/merge .. auto-merge on for an open PR, with the method you confirmed, for the head you saw: gh pr merge --auto → web/prs.ts#merge
 │   │   │     a draft, one merged or closed, or a head that moved since → 409; gh's own refusal → 502, in its words
 │   │   │     an action is a POST of JSON only, so another site's page can't send one; each refusal says why (web/prs.ts#Refusal)
+│   │   │     one repo's actions run one at a time, so two at once can't undo each other's rebase (web/prs.ts#act)
 │   │   ├── /api/prs/restack  a stack whose parent here moved on, rebased with --update-refs at each of its worktrees, bottom up → web/prs.ts#restackPlan, web/prs.ts#restack
-│   │   │     {"dry": true} says each rebase, where, and the branches that move with it, and gives a tag; only that tag runs it, else 409 (web/prs.ts#act)
+│   │   │     {"dry": true} says each rebase, where, and the branches that move with it, and gives a tag; only that tag runs it, else 409 (web/prs.ts#actNow)
 │   │   │     a branch checked out nowhere rebases in a worktree made for it, removed after; a branch name as git takes one, never one it expands
 │   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; nothing pushed
 │   │   ├── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → web/prs.ts#cleanupPlan, web/prs.ts#cleanup
