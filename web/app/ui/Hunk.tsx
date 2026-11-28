@@ -6,23 +6,25 @@ import { body } from '../lib/derive'
 import { paint, useTokens } from '../lib/highlight'
 import { numbered, pin, positions, rewritten, sideRows, type Ctx } from '../lib/lines'
 import { moves, type Move } from '../lib/moves'
-import { plural, splitPath } from '../lib/util'
+import { ago, plural, splitPath } from '../lib/util'
 import { wordMarks } from '../lib/words'
 import { span, type Units } from '../lib/marks'
 import { lastReviewed, since, type Since } from '../lib/since'
-import { ago } from '../lib/util'
 import { dropNote, marked, name, newSessionId, noteId, noteRefs, patch, putNote, reread, sessionId, sessionOpen, src, step, toast, type Marked } from '../store'
 import type { Note } from '../types'
 
 export const PICK = 'Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one'
 
-/** How wide the pane the changes are listed in is: a rewritten hunk opens old beside new where it's wide enough. */
-export const paneWidth = signal(0)
+/**
+ * Whether the pane the changes are listed in is wide enough, 900 pixels, for a rewritten hunk to open old beside new. Only crossing
+ * that width renders the changes again, so dragging the panels' line stays as smooth as it was.
+ */
+export const paneWide = signal(false)
 export function useWidth(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const look = new ResizeObserver(() => (paneWidth.value = el.clientWidth))
+    const look = new ResizeObserver(() => (paneWide.value = el.clientWidth >= 900))
     look.observe(el)
     return () => look.disconnect()
   }, [])
@@ -30,7 +32,7 @@ export function useWidth(ref: RefObject<HTMLElement | null>) {
 
 /** The changes turned old beside new, or back, by hand (v), by key; the rest are side by side when rewritten in a wide pane. */
 export const sides = signal<ReadonlyMap<string, boolean>>(new Map())
-export const sideOf = (key: string, h: Hunk) => sides.value.get(key) ?? (paneWidth.value >= 900 && rewritten(body(h.lines)))
+export const sideOf = (key: string, h: Hunk) => sides.value.get(key) ?? (paneWide.value && rewritten(body(h.lines)))
 export const flipSide = (key: string, h: Hunk) => (sides.value = new Map(sides.value).set(key, !sideOf(key, h)))
 
 const moved = new WeakMap<Review, ReturnType<typeof moves>>()

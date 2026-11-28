@@ -45,6 +45,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → web/server.ts#serve
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → web/server.ts#applyHunk
 │   │   │     git apply on just that hunk; a modified text file of a worktree only (web/server.ts#isHunk, web/server.ts#sameHunk)
+│   │   │     it and /api/suggestion write in this workspace alone, a worktree of another repo refused (web/server.ts#inside)
 │   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
 │   │   └── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)

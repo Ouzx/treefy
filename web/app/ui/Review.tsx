@@ -19,7 +19,7 @@ import { Commits, pickerOpen } from './Commits'
 import { revOf } from '../lib/turns'
 import { tally, type Noise } from '../lib/noise'
 import { ago, copy, plural, splitPath, store as kept } from '../lib/util'
-import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, revNow, reviews, route, setAnswer, settings, shown, src, step, toast, writeNote, type Mode } from '../store'
+import { answers, errors, fill, go, loadReview, mark, marked, marks, name, notes, notesOn, patch, project, readFile, revNow, reviews, route, setAnswer, settings, shown, src, step, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
@@ -143,8 +143,8 @@ function Workspace({ review, full, entry }: { review: Review; full?: Review; ent
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
   const whole = r.commits ? full : review
   useLooked(id, whole)
-  // Marks made now remember this revision
-  useEffect(() => void (revNow.value = revOf(review)), [review])
+  // Marks made now remember this revision: the branch's, whatever commits of it are picked
+  useEffect(() => void (revNow.value = revOf(whole ?? review)), [whole, review])
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim, :popover-open')) return
@@ -1092,7 +1092,8 @@ export function ChangeCard({
   const more = useMore(f, i)
   const side = !!h && sideOf(it.key, h)
   // Changed since you reviewed an earlier version of it: what moved since then first, the whole a press away
-  const prior = !done && h ? priorOf(u, f.path, h.lines) : undefined
+  const remembered = marked.value
+  const prior = useMemo(() => (!done && h ? priorOf(u, f.path, h.lines) : undefined), [done, h, u, remembered])
   const [whole, setWhole] = useState(false)
   return (
     <div class={`chg ${done ? 'done' : 'todo'} ${sel ? 'sel' : ''} ${open ? 'open' : ''}`} data-hunk={it.key} data-at={JSON.stringify(at)}>

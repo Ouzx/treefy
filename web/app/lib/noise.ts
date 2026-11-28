@@ -1,4 +1,4 @@
-import { isTest, type FileChange } from '../../../src'
+import { isTest, type FileChange, type Hunk } from '../../../src'
 import { spaceOnly } from './moves'
 
 /** What a review can hide as noise: the changes you reviewed, tests, files a tool made, deleted files, and changes of whitespace alone. */
@@ -65,10 +65,14 @@ export function tally(list: [FileChange, boolean, number?][], gen: (path: string
   return out
 }
 
+/** Whether a hunk only moves whitespace, worked out once a hunk: the panels ask on every render. */
+const spaced = new WeakMap<Hunk, boolean>()
+const space = (h: Hunk) => spaced.get(h) ?? (spaced.set(h, spaceOnly(h.lines)), spaced.get(h)!)
+
 /** The noise a changed file, or a hunk of it, is apart from being reviewed: a test, generated, deleted, whitespace alone. */
 export const noiseOf = (f: FileChange, gen: (path: string) => boolean, hunk?: number): Noise[] => [
   ...(isTest(f.path) ? (['tests'] as const) : []),
   ...(gen(f.path) ? (['generated'] as const) : []),
   ...(f.status === 'deleted' ? (['deleted'] as const) : []),
-  ...((hunk === undefined ? f.hunks.length > 0 && f.hunks.every((h) => spaceOnly(h.lines)) : hunk >= 0 && spaceOnly(f.hunks[hunk]!.lines)) ? (['space'] as const) : []),
+  ...((hunk === undefined ? f.hunks.length > 0 && f.hunks.every(space) : hunk >= 0 && space(f.hunks[hunk]!)) ? (['space'] as const) : []),
 ]

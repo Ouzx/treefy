@@ -578,6 +578,10 @@ describe('changes in a worktree, kept or undone', () => {
     expect((await post({ ...ask, entry: 'branch:wt/x' })).status).toBe(400)
     expect((await post({ ...ask, file: 'src/other.ts' })).status).toBe(400)
     expect((await post({ ...ask, hunk: { ...hunks[0], lines: [' nope'] } })).status).toBe(400)
+    // A worktree of another repo on the machine is no worktree of this one: nothing outside the workspace is written
+    const away = edited()
+    expect((await post({ ...ask, entry: `worktree:${away}`, hunks: await hunksOf(async (path) => (await send('GET', path.replace(encodeURIComponent(`worktree:${dir}`), encodeURIComponent(`worktree:${away}`)))).json(), dir) })).status).toBe(400)
+    expect(readFileSync(`${away}/src/long.ts`, 'utf8')).toContain('line three')
     // The file changed after the review read it: refused, the change left as it is
     write(dir, { 'src/long.ts': `${disk}line 31\n` })
     const late = await post(ask)
@@ -673,7 +677,11 @@ describe('suggestions applied', () => {
     expect((await ask(send, { id: 'n-ok' }, { 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
     for (const bad of ['{', '[]', { id: 7 }, { id: 'n-ok', more: 1 }, { id: 'n-ok', undo: 'yes' }]) expect([bad, (await ask(send, bad)).status]).toEqual([bad, 400])
     expect((await ask(send, { id: 'nope' })).status).toBe(404)
-    for (const id of ['n-plain', 'n-commit', 'n-away']) expect([id, (await ask(send, { id })).status]).toEqual([id, 400])
+    // A worktree of another repo on the machine is none of this one's
+    const elsewhere = repo({ 'src/job.ts': JOB })
+    await post(suggestion('n-else', `worktree:${elsewhere}`))
+    for (const id of ['n-plain', 'n-commit', 'n-away', 'n-else']) expect([id, (await ask(send, { id })).status]).toEqual([id, 400])
+    expect(readFileSync(`${elsewhere}/src/job.ts`, 'utf8')).toBe(JOB)
     expect(readFileSync(`${dir}/src/job.ts`, 'utf8')).toBe(JOB)
   })
 })
