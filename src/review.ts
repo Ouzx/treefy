@@ -7,8 +7,11 @@ import { spans, textOf, type Span } from './spans'
 import { symbolLines } from './symbols'
 import { nodes } from './view'
 
-/** What to review: a branch's commits since it left its base (in the repo and each submodule that has it), a worktree's uncommitted changes, or one commit. */
-export type Target = { kind: 'branch'; name: string } | { kind: 'worktree'; path: string } | { kind: 'commit'; rev: string }
+/**
+ * What to review: a branch's commits since it left its base (in the repo and each submodule that has it), a worktree's uncommitted
+ * changes, or one commit; with `from`, the commits after `from` up to `rev`, as one change.
+ */
+export type Target = { kind: 'branch'; name: string } | { kind: 'worktree'; path: string } | { kind: 'commit'; rev: string; from?: string }
 
 /** A repo a review compared: its folder relative to the one reviewed ('' for it), its base commit, and its head ('' for the working tree). */
 export interface Repo {
@@ -100,8 +103,8 @@ const DIFF = ['-c', 'core.quotePath=false', 'diff', ...OPTIONS]
 const LIVE = ['--no-optional-locks', '-c', 'core.quotePath=false', 'diff-index', '-p', ...OPTIONS]
 const z = (out: string) => out.split('\0').filter(Boolean)
 
-/** A target as one word: `branch:<name>`, `worktree:<path>` or `commit:<rev>`. */
-export const idOf = (t: Target) => (t.kind === 'branch' ? `branch:${t.name}` : t.kind === 'worktree' ? `worktree:${t.path}` : `commit:${t.rev}`)
+/** A target as one word: `branch:<name>`, `worktree:<path>`, `commit:<rev>`, or `commit:<from>..<rev>` for a range. */
+export const idOf = (t: Target) => (t.kind === 'branch' ? `branch:${t.name}` : t.kind === 'worktree' ? `worktree:${t.path}` : `commit:${t.from ? `${t.from}..` : ''}${t.rev}`)
 
 /** The repo's initialized submodules, nested ones included: each folder, and its path with a slash. */
 async function submodules(io: Io, root: string): Promise<[string, string][]> {
@@ -180,7 +183,7 @@ async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
   }
   if (target.kind === 'commit') {
     const head = (await run(root, 'rev-parse', '--verify', `${target.rev}^{commit}`)).trim()
-    const base = (await run(root, 'rev-parse', '-q', '--verify', `${head}^`)).trim() || EMPTY
+    const base = target.from ? (await run(root, 'rev-parse', '--verify', `${target.from}^{commit}`)).trim() : (await run(root, 'rev-parse', '-q', '--verify', `${head}^`)).trim() || EMPTY
     return [{ dir: root, prefix: '', base, head, changes: patch(await run(root, ...DIFF, base, head)) }]
   }
   const out: Part[] = []
@@ -756,7 +759,7 @@ export async function targetOf(io: Io, root: string, word?: string): Promise<Tar
   const [kind, rest] = word.includes(':') ? [word.slice(0, word.indexOf(':')), word.slice(word.indexOf(':') + 1)] : ['', word]
   if (kind === 'branch') return { kind, name: rest }
   if (kind === 'worktree') return { kind, path: (await io.git(['-C', rest, 'rev-parse', '--show-toplevel'])).trim() }
-  if (kind === 'commit') return { kind, rev: rest }
+  if (kind === 'commit') return rest.includes('..') ? { kind, rev: rest.slice(rest.indexOf('..') + 2), from: rest.slice(0, rest.indexOf('..')) } : { kind, rev: rest }
   for (const dir of [root, ...(await submodules(io, root)).map(([d]) => d)]) {
     if ((await io.git(['-C', dir, 'rev-parse', '-q', '--verify', `refs/heads/${word}`])).trim()) return { kind: 'branch', name: word }
   }

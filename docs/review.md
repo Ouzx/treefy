@@ -6,6 +6,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 │   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it
 │   ├── a worktree ... its uncommitted changes, untracked files included, read without writing its index
 │   ├── a commit ..... against its parent; the first commit against nothing
+│   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (src/review.ts#idOf, src/review.ts#parts)
 │   └── no word → the current branch when it has commits of its own, else the uncommitted changes here
 ├── 2. the base → src/review.ts#baseOf
 │   └── the newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
 import { io } from '../cli/io'
-import { catalog, docsNaming, review, targetOf, type Io, type Review } from '../src'
+import { catalog, docsNaming, idOf, review, targetOf, type Io, type Review } from '../src'
 import { branch, commit, git, repo, scratch, t, write } from './fixture'
 
 const JOB = t(
@@ -351,6 +351,20 @@ describe('targets: a branch, a worktree, a commit', () => {
     expect(first.docs.map((d) => [d.path, d.status])).toEqual([['docs/job.md', 'added']])
     expect(first.files.map((f) => [f.path, f.status])).toEqual([['src/job.ts', 'added']])
     expect(first.flags).toEqual([])
+  })
+
+  test('a range of commits, from one (left out) to another, as one change; its id names both and reads back', async () => {
+    dir = base()
+    const one = commit(dir, { 'src/job.ts': JOB.replace('slots[0]', 'slots[1]') })
+    const two = commit(dir, { 'src/other.ts': 'two\n' })
+    const three = commit(dir, { 'src/third.ts': 'three\n' })
+    const range = { kind: 'commit' as const, rev: three, from: one }
+    expect(idOf(range)).toBe(`commit:${one}..${three}`)
+    expect(await targetOf(io, dir, idOf(range))).toEqual(range)
+    expect(idOf({ kind: 'commit', rev: two })).toBe(`commit:${two}`)
+    const r = await review(io, dir, range)
+    expect(r.repos).toEqual([{ path: '', base: one, head: three }])
+    expect(r.files.map((f) => f.path)).toEqual(['src/other.ts', 'src/third.ts'])
   })
 
   test('a branch in the repo and in its submodules reviews as one group', async () => {
