@@ -44,6 +44,8 @@ void (async () => {
     return
   }
   render(<Shell />, document.getElementById('app')!)
+  // ?perf: each move's time against 100 ms, in a corner
+  if (new URLSearchParams(location.search).has('perf')) void import('./ui/Perf').then((perf) => perf.start())
   // The project open before this load, while the server still serves it; else the one it started with
   const last = kept.get<string>('treefy:project', '')
   const first = names.value.includes(last) ? last : names.value[0]

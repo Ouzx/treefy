@@ -69,6 +69,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   │   └── mentions → words picked anywhere offer to go in, quoted from where they are; a right-click on a node, a change, lines, a file, a doc or a PR adds it as a chip → web/app/ui/Mention.tsx
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
+│   ├── ?perf → each move's time against 100 ms, in a corner: a route change, opening a review, a file → web/app/ui/Perf.tsx#start
+│   │     from its input to the paint once the page settled: no read still out, nothing drawn still changing but code coloring in (web/app/lib/perf.ts#moves)
 │   ├── Docs and PRs → two atlases, the tree docs' lit along the paths to a change, and the PRs'; each in one of five shapes picked beside its legend → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
 │   │     both drawn as one graph, docs as stars in radial and force (web/app/ui/Graph.tsx#GraphDraw, web/app/ui/Graph.tsx#docsGraph, web/app/ui/Graph.tsx#prsGraph)
 │   │     and the rest of their files, the graph's types, its markers and its lines among them (web/app/lib/graph.ts, web/app/ui/Graph.tsx)
@@ -130,6 +132,12 @@ Each atlas has five shapes. Radial rings what hangs from what around its root, o
 Force is a live simulation: each link pulls toward its length, every pair of nodes pushes apart and out of each other's labels, and the middle pulls the rest together. It runs from where the nodes stand, cools, and stops, so a still atlas costs nothing. A node dragged in force is held under the pointer while its neighbors follow through their links, and stays where it's dropped, pinned, until Unpin lets every node go back. In the other shapes a dragged node springs back to its place. A press that doesn't move picks the node, two open it, and a press on the background pans.
 
 Hovering a node lights it, its neighbors and the lines between them, and dims the rest; a picked node keeps its ring. Switching shapes moves each node from where it was to its new place, a new node pops in, and picking a node glides the view to it. Zoomed far out, second lines fade, then names. With less motion asked for, every move is instant.
+
+## ?perf
+
+With `?perf` in the address, before the `#`, a corner shows the last eight moves, each against 100 ms: a route change, opening a review, opening a file. A move is timed from its input to the paint once the page settled on it: two frames in a row with no read still out and nothing drawn changing. Code coloring in follows a move rather than being part of it, and so does the newer copy the server builds behind one shown. A move cut short by the next shows as at least its time so far.
+
+The server keeps a budget too: `web/budget.test.ts` serves a made-up huge repo (`test/huge.ts`: 400 modules, a 2,000-line file, and a branch that changes 3,300 lines in 301 files), and each warm read the app makes as you move, the project, the branch's review and a file, answers within 50 ms.
 
 ## the look
 
