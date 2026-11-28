@@ -7,7 +7,7 @@ import type { Entry } from '../types'
 import { Atlas } from './Atlas'
 import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
 import { Files } from './Files'
-import { Alert, Book, Branch, Code, Columns, Command, FileIcon, Gear, Keyboard, Logo, Message, Monitor, Moon, Orbit, Pulse, Search, Sun, Tree, UpDown, Wand } from './icons'
+import { Alert, Book, Branch, Code, Columns, Command, FileIcon, Gear, Keyboard, Logo, Message, Monitor, Moon, Orbit, Plus, Pulse, Search, Sun, Tree, UpDown, Wand, X } from './icons'
 import { Mention } from './Mention'
 import { SessionDock } from './Session'
 import { Overview } from './Overview'
@@ -86,29 +86,7 @@ export function Shell() {
               </button>
             )}
           >
-            {(close) => (
-              <>
-                <div class="mg">Projects</div>
-                {names.value.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    class={`mi ${n === name.value ? 'on' : ''}`}
-                    onClick={() => {
-                      close()
-                      if (n !== name.value) {
-                        go({ view: 'overview' })
-                        void open(n)
-                      }
-                    }}
-                  >
-                    <Avatar name={n} />
-                    <span>{n}</span>
-                    {n === name.value && <span class="faint">current</span>}
-                  </button>
-                ))}
-              </>
-            )}
+            {(close) => <Projects close={close} />}
           </Menu>
           {p && (r.view === 'review' || r.view === 'wizard' || r.view === 'docs' || (r.view === 'files' && r.entry)) && (
             <>
@@ -170,6 +148,88 @@ export function Shell() {
         ))}
       </div>
     </div>
+  )
+}
+
+/** The project switcher's list: each repo, and with the server, a folder's repo connected by its path, or one disconnected. */
+function Projects({ close }: { close: () => void }) {
+  const [adding, setAdding] = useState(false)
+  const [path, setPath] = useState('')
+  const [error, setError] = useState<string>()
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => field.current?.focus(), [adding])
+  const pick = (n: string) => {
+    close()
+    if (n !== name.value) {
+      go({ view: 'overview' })
+      void open(n)
+    }
+  }
+  // Refused: the reason shows in place, under the list
+  const run = (act: () => Promise<void>) => {
+    setError(undefined)
+    act().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+  }
+  const s = src.value
+  return (
+    <>
+      <div class="mg">Projects</div>
+      {names.value.map((n, i) => (
+        <div key={n} style={{ display: 'flex', alignItems: 'center' }}>
+          <button type="button" class={`mi ${n === name.value ? 'on' : ''}`} onClick={() => pick(n)}>
+            <Avatar name={n} />
+            <span>{n}</span>
+            {n === name.value && <span class="faint">current</span>}
+          </button>
+          {i > 0 && s.disconnect && (
+            <button
+              type="button"
+              class="iconbtn sm"
+              aria-label={`Disconnect ${n}`}
+              title="Disconnect"
+              onClick={() =>
+                run(async () => {
+                  await s.disconnect!(n)
+                  names.value = names.value.filter((x) => x !== n)
+                  if (n === name.value) pick(names.value[0]!)
+                })
+              }
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      ))}
+      {s.connect &&
+        (adding ? (
+          <form
+            style={{ display: 'flex', gap: '6px', padding: '6px 4px 2px' }}
+            onSubmit={(e) => {
+              e.preventDefault()
+              run(async () => {
+                const n = await s.connect!(path.trim())
+                names.value = await s.projects()
+                pick(n)
+              })
+            }}
+          >
+            <input ref={field} class="input" required placeholder="/path/to/a/repo" value={path} onInput={(e) => setPath(e.currentTarget.value)} aria-label="The folder's absolute path" />
+            <button type="submit" class="btn">
+              Connect
+            </button>
+          </form>
+        ) : (
+          <button type="button" class="mi" onClick={() => setAdding(true)}>
+            <Plus size={14} />
+            <span>Connect a folder…</span>
+          </button>
+        ))}
+      {error && (
+        <div role="alert" style={{ padding: '6px 10px', color: 'var(--red)', fontSize: '12.5px', overflowWrap: 'anywhere' }}>
+          {error}
+        </div>
+      )}
+    </>
   )
 }
 

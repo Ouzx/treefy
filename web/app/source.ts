@@ -3,43 +3,48 @@ import { fileKey, newestFirst, summary, type Commit, type Note, type PrGraph, ty
 const enc = encodeURIComponent
 const oldestFirst = (a: Note, b: Note) => Date.parse(a.created) - Date.parse(b.created)
 
-/** The local server's API (`treefy web`): one project, the repo it serves. */
+/** The local server's API (`treefy web`): the repos it serves, each route naming one, and more connected by their folders. */
 export function api(): Source {
   const ok = async (r: Response) => {
     if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `${r.status} ${r.statusText}`)
     return r
   }
   const json = async <T>(url: string, init?: RequestInit): Promise<T> => (await ok(await fetch(url, init))).json() as Promise<T>
+  const of = (name: string) => `project=${enc(name)}`
   return {
     snapshot: false,
     projects: () => json<string[]>('/api/projects'),
-    project: () => json<Project>('/api/project'),
-    review: (_, entry) => json<Review>(`/api/review?entry=${enc(entry)}`),
-    async file(_, path, at) {
-      const r = await fetch(`/api/file?path=${enc(path)}${at ? `&entry=${enc(at.entry)}&side=${at.side}` : ''}`)
+    connect: async (path) => (await json<{ name: string }>('/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) })).name,
+    async disconnect(name) {
+      await ok(await fetch(`/api/projects?name=${enc(name)}`, { method: 'DELETE' }))
+    },
+    project: (name) => json<Project>(`/api/project?${of(name)}`),
+    review: (name, entry) => json<Review>(`/api/review?${of(name)}&entry=${enc(entry)}`),
+    async file(name, path, at) {
+      const r = await fetch(`/api/file?${of(name)}&path=${enc(path)}${at ? `&entry=${enc(at.entry)}&side=${at.side}` : ''}`)
       return r.ok ? r.text() : undefined
     },
-    log: (_, path) => json<Commit[]>(`/api/log?path=${enc(path)}`),
-    sessions: () => json<{ active: string | null; sessions: Session[] }>('/api/sessions'),
-    async activate(_, id) {
-      await ok(await fetch('/api/sessions/active', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }))
+    log: (name, path) => json<Commit[]>(`/api/log?${of(name)}&path=${enc(path)}`),
+    sessions: (name) => json<{ active: string | null; sessions: Session[] }>(`/api/sessions?${of(name)}`),
+    async activate(name, id) {
+      await ok(await fetch(`/api/sessions/active?${of(name)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }))
     },
-    notes: (_, session) => json<Note[]>(`/api/notes?session=${enc(session)}`),
-    saveNote: (_, note) => json<Note>('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(note) }),
-    async deleteNote(_, id) {
-      await ok(await fetch(`/api/notes?id=${enc(id)}`, { method: 'DELETE' }))
+    notes: (name, session) => json<Note[]>(`/api/notes?${of(name)}&session=${enc(session)}`),
+    saveNote: (name, note) => json<Note>(`/api/notes?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(note) }),
+    async deleteNote(name, id) {
+      await ok(await fetch(`/api/notes?${of(name)}&id=${enc(id)}`, { method: 'DELETE' }))
     },
-    async tour(_, entry) {
-      const r = await fetch(`/api/tour?entry=${enc(entry)}`)
+    async tour(name, entry) {
+      const r = await fetch(`/api/tour?${of(name)}&entry=${enc(entry)}`)
       return r.status === 404 ? undefined : ((await ok(r)).json() as Promise<Tour>)
     },
-    prs: (_, again) => json<PrGraph>(`/api/prs${again ? '?again=1' : ''}`),
-    links: () => json<PrLink[]>('/api/links'),
-    async saveLink(_, link) {
-      await ok(await fetch('/api/links', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(link) }))
+    prs: (name, again) => json<PrGraph>(`/api/prs?${of(name)}${again ? '&again=1' : ''}`),
+    links: (name) => json<PrLink[]>(`/api/links?${of(name)}`),
+    async saveLink(name, link) {
+      await ok(await fetch(`/api/links?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(link) }))
     },
-    async deleteLink(_, from, to) {
-      await ok(await fetch(`/api/links?from=${enc(from)}&to=${enc(to)}`, { method: 'DELETE' }))
+    async deleteLink(name, from, to) {
+      await ok(await fetch(`/api/links?${of(name)}&from=${enc(from)}&to=${enc(to)}`, { method: 'DELETE' }))
     },
   }
 }

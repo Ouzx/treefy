@@ -15,9 +15,9 @@ function putText(path: string, text: string) {
   writeFileSync(temp, text)
   renameSync(temp, path)
 }
-const put = (path: string, data: unknown) => putText(path, `${JSON.stringify(data, null, 2)}\n`)
+export const put = (path: string, data: unknown) => putText(path, `${JSON.stringify(data, null, 2)}\n`)
 
-const got = (path: string) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined)
+export const got = (path: string) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined)
 
 // Review sessions: the notes a person leaves their agent while they review, in the order they write them, each session a file of
 // its own; `active` names the one the app shows, which `treefy notes` reads, so the agent never needs to be told which

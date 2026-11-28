@@ -87,7 +87,7 @@ Scrolling one side moves the other to the matching part, as VS Code's Markdown p
 bun cli/treefy.ts web
 ```
 
-The outermost repo around the current folder opens at `http://127.0.0.1:8733`: in a submodule, or a worktree of one, its workspace.
+The outermost repo around the current folder opens at `http://127.0.0.1:8733`: in a submodule, or a worktree of one, its workspace. More repos join from the project switcher: **Connect a folder…** takes a folder's absolute path and opens the git repo that holds it, a submodule as a repo of its own, with its own branches and PRs. The repos you connect are kept for you in `~/.config/treefy/repos.json` (`$XDG_CONFIG_HOME/treefy/repos.json` when that is set), so the next `treefy web` serves them too, wherever it starts; disconnect one with its ×. The repo `treefy web` started in always stays.
 
 | View | What it shows |
 | --- | --- |

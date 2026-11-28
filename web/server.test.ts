@@ -1,13 +1,16 @@
 import { afterAll, describe, expect, test } from 'bun:test'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { basename } from 'node:path'
 import { branch, commit, git, repo, scratch, t, write } from '../test/fixture'
 import type { Note, Tour } from './app/types'
 import { notes, saveTour } from './notes'
+import type { Gh } from './prs'
 import { serve } from './server'
 
 const JOB = t('export function send(batch: string[]) {', '  return batch.length', '}', '')
 const SEND = JOB.replace('batch.length', 'batch.length > 0')
 const DOC = t('# Uploads', '', '```text', 'Upload job (src/job.ts)', '└── send it → src/job.ts#send', '```', '')
+const MAIL = t('export function mail(to: string) {', '  return to', '}', '')
 
 /** A fake build: an index.html and a script, in a folder that also holds a file outside it. */
 const build = () => write(scratch(), { 'dist/index.html': '<!doctype html><p>treefy</p>', 'dist/app.js': 'console.log(1)\n', 'secret.txt': 'TOP SECRET\n' })
@@ -17,16 +20,27 @@ afterAll(() => {
   for (const s of servers) s.stop(true)
 })
 
-/** Serves a repo; `get` asks it for a path as a browser on 127.0.0.1 would, unless headers say otherwise, and `send` with another method. */
-const start = (root: string, dist = `${build()}/dist`) => {
-  const server = serve({ root, port: 0, dist })
+/**
+ * Serves a repo, keeping its list of connected repos in `config`, a scratch folder, never the user's. `get` asks it for a path as a
+ * browser on 127.0.0.1 would, unless headers say otherwise, and `send` with another method; a repo's route names the repo it started
+ * with, unless the path names a project itself.
+ */
+const start = (root: string, { config = scratch(), gh }: { config?: string; gh?: Gh } = {}) => {
+  process.env.XDG_CONFIG_HOME = config
+  const server = serve({ root, port: 0, dist: `${build()}/dist`, gh })
   servers.push(server)
-  const send = (method: string, path: string, body?: string, headers?: Record<string, string>) => fetch(`http://127.0.0.1:${server.port}${path}`, { method, body, headers })
+  const named = (path: string) => (!path.startsWith('/api/') || path.startsWith('/api/projects') || path.includes('project=') ? path : `${path}${path.includes('?') ? '&' : '?'}project=${encodeURIComponent(basename(root))}`)
+  const send = (method: string, path: string, body?: string, headers?: Record<string, string>) => fetch(`http://127.0.0.1:${server.port}${named(path)}`, { method, body, headers })
   const get = (path: string, headers?: Record<string, string>) => send('GET', path, undefined, headers)
   /** Posts a note as the app does: JSON, unless headers say otherwise. */
   const post = (body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', '/api/notes', typeof body === 'string' ? body : JSON.stringify(body), headers)
-  return { server, get, send, post, json: async (path: string) => (await get(path)).json() }
+  /** Connects a folder as the app does: JSON, unless headers say otherwise. */
+  const connect = (body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', '/api/projects', typeof body === 'string' ? body : JSON.stringify(body), headers)
+  return { server, get, send, post, connect, json: async (path: string) => (await get(path)).json() }
 }
+
+/** A PR as gh lists it. */
+const PR = { number: 7, title: 'Send', state: 'OPEN', isDraft: false, baseRefName: 'main', headRefName: 'wt/send', createdAt: '2026-11-25T10:00:00Z', url: 'https://example.com/7', additions: 1, deletions: 1, files: [{ path: 'src/job.ts' }], body: '' }
 
 const NOTE: Note = { id: 'n-1', session: 's1', entry: 'branch:wt/send', at: { doc: 'docs/job.md', node: 'send it', file: 'src/job.ts', lines: [1, 3], symbol: 'send' }, text: 'Send only **full** batches.', created: '2026-11-25T10:00:00.000Z' }
 
@@ -39,8 +53,15 @@ const fixture = () => {
   return dir
 }
 
+/** Another repo, with a branch of the same name that changes another file. */
+const other = (dir = scratch()) => {
+  repo({ 'src/mail.ts': MAIL }, dir)
+  branch(dir, 'wt/send', { 'src/mail.ts': MAIL.replace('return to', 'return to.trim()') })
+  return dir
+}
+
 describe('API', () => {
-  test('/api/projects and /api/project: the one repo it serves', async () => {
+  test('/api/projects and /api/project: the repo it started with', async () => {
     const dir = fixture()
     const { json } = start(dir)
     expect(await json('/api/projects')).toEqual([basename(dir)])
@@ -123,6 +144,122 @@ describe('API', () => {
     expect(await status('/api/log')).toBe(400)
     expect(await status(`/api/log?path=${encodeURIComponent('../x')}`)).toBe(400)
     expect(await status('/api/nope')).toBe(404)
+    // A repo's route names one it serves
+    expect(await status('/api/project?project=')).toBe(400)
+    expect(await status('/api/project?project=nope')).toBe(404)
+    expect(await status(`/api/file?project=nope&path=src/job.ts`)).toBe(404)
+    expect(await status('/api/notes?project=nope&session=s1')).toBe(404)
+  })
+})
+
+describe('projects', () => {
+  test('/api/projects: the repo it started with, then each one connected; every other route names its repo, which keeps its own store, reviews and PRs', async () => {
+    const [a, b] = [fixture(), other()]
+    const gh: Gh = async (_, cwd) => JSON.stringify([{ ...PR, number: cwd === a ? 7 : 8 }])
+    const { get, send, json, connect } = start(a, { gh })
+    const [na, nb] = [basename(a), basename(b)]
+    expect(await json('/api/projects')).toEqual([na])
+    const r = await connect({ path: b })
+    expect([r.status, await r.json()]).toEqual([200, { name: nb }])
+    expect(await json('/api/projects')).toEqual([na, nb])
+    const p = await json(`/api/project?project=${nb}`)
+    expect([p.name, p.entries.map((e: { id: string }) => e.id)]).toEqual([nb, ['branch:wt/send', `commit:${git(b, 'rev-parse', 'HEAD').trim()}`]])
+    // One branch's name in both: each repo's own review, and the files read from it
+    const files = async (name: string) => (await json(`/api/review?project=${name}&entry=branch:wt/send`)).files.map((f: { path: string }) => f.path)
+    expect([await files(na), await files(nb)]).toEqual([['src/job.ts'], ['src/mail.ts']])
+    expect(await (await get(`/api/file?project=${nb}&path=src/mail.ts&entry=branch:wt/send&side=base`)).text()).toBe(MAIL)
+    expect((await json(`/api/log?project=${nb}&path=src/mail.ts`)).map((c: { subject: string }) => c.subject)).toEqual(['base'])
+    // Each one's notes in its own store
+    expect((await send('POST', `/api/notes?project=${nb}`, JSON.stringify(NOTE), { 'content-type': 'application/json' })).status).toBe(200)
+    expect([notes(`${b}/.git/treefy`, 's1'), notes(`${a}/.git/treefy`, 's1')]).toEqual([[NOTE], []])
+    expect([await json(`/api/notes?project=${na}&session=s1`), await json(`/api/notes?project=${nb}&session=s1`)]).toEqual([[], [NOTE]])
+    // And its own PRs, though the other's were read a moment ago
+    const prs = async (name: string) => (await json(`/api/prs?project=${name}`)).prs.map((x: { id: string }) => x.id)
+    expect([await prs(na), await prs(nb)]).toEqual([['pr:7'], ['pr:8']])
+  })
+
+  test('POST /api/projects connects the repo whose top folder holds the folder: one served already keeps its name, a submodule stays itself', async () => {
+    const a = fixture()
+    const top = repo({ 'README.md': 'workspace\n' })
+    git(top, 'submodule', 'add', '-q', repo({ 'lib.ts': 'export const load = () => 1\n', 'src/x.ts': 'x\n' }), 'lib')
+    git(top, 'commit', '-qm', 'add lib')
+    git(`${top}/lib`, 'checkout', '-qb', 'wt/load')
+    commit(`${top}/lib`, { 'lib.ts': 'export const load = () => 2\n' }, 'load')
+    git(`${top}/lib`, 'checkout', '-q', 'main')
+    const { json, connect } = start(a)
+    const name = async (path: string) => (await (await connect({ path })).json()).name
+    expect(await name(`${top}/lib/src`)).toBe('lib')
+    expect(await name(`${top}/lib`)).toBe('lib')
+    expect(await name(`${a}/src`)).toBe(basename(a))
+    expect(await json('/api/projects')).toEqual([basename(a), 'lib'])
+    // Its own branches, reviewed as a repo of its own, not as a part of its workspace
+    expect((await json('/api/project?project=lib')).entries.map((e: { id: string }) => e.id)).toContain('branch:wt/load')
+    const r = await json('/api/review?project=lib&entry=branch:wt/load')
+    expect([r.repos.map((x: { path: string }) => x.path), r.files.map((f: { path: string }) => f.path)]).toEqual([[''], ['lib.ts']])
+  })
+
+  test("POST /api/projects takes a folder's absolute path as JSON: anything else, a folder in no repo, or another site's request is refused, and nothing is connected", async () => {
+    const [a, b, none] = [fixture(), other(), scratch()]
+    const config = scratch()
+    const { json, connect } = start(a, { config })
+    const refused = async (body: unknown, headers?: Record<string, string>) => {
+      const r = await connect(body, headers)
+      return [r.status, (await r.json()).error]
+    }
+    expect((await refused({ path: b }, { 'content-type': 'text/plain' }))[0]).toBe(415)
+    expect((await refused({ path: b }, {}))[0]).toBe(415)
+    for (const body of ['{"path":', '[]', '"x"', 'null', {}, { path: 7 }, { path: b, more: 1 }]) expect([body, (await refused(body))[0]]).toEqual([body, 400])
+    expect(await refused({ path: 'src' })).toEqual([400, 'src is not an absolute path'])
+    expect(await refused({ path: none })).toEqual([400, `${none} is not a folder in a git repo`])
+    expect(await refused({ path: `${b}/nope` })).toEqual([400, `${b}/nope is not a folder in a git repo`])
+    expect(await refused({ path: `${b}/src/mail.ts` })).toEqual([400, `${b}/src/mail.ts is not a folder in a git repo`])
+    expect((await refused({ path: b }, { 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' }))[0]).toBe(403)
+    expect((await refused({ path: b }, { 'content-type': 'application/json', Host: 'evil.example' }))[0]).toBe(403)
+    expect(await json('/api/projects')).toEqual([basename(a)])
+    expect(existsSync(`${config}/treefy`)).toBe(false)
+  })
+
+  test('DELETE /api/projects?name= disconnects a repo connected, never the one it started with', async () => {
+    const [a, b] = [fixture(), other()]
+    const config = scratch()
+    const { get, send, json, connect } = start(a, { config })
+    const nb = (await (await connect({ path: b })).json()).name
+    expect((await send('DELETE', `/api/projects?name=${basename(a)}`)).status).toBe(400)
+    expect((await send('DELETE', '/api/projects?name=nope')).status).toBe(404)
+    expect((await send('DELETE', `/api/projects?name=${nb}`, undefined, { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
+    expect(await json('/api/projects')).toEqual([basename(a), nb])
+    const r = await send('DELETE', `/api/projects?name=${nb}`)
+    expect([r.status, await r.text()]).toEqual([204, ''])
+    expect(await json('/api/projects')).toEqual([basename(a)])
+    expect((await get(`/api/project?project=${nb}`)).status).toBe(404)
+    expect(JSON.parse(readFileSync(`${config}/treefy/repos.json`, 'utf8'))).toEqual([])
+  })
+
+  test('the list is kept outside any repo, written whole to $XDG_CONFIG_HOME/treefy/repos.json; the next server serves it, a folder gone skipped', async () => {
+    const [a, b, c] = [fixture(), other(), other()]
+    const config = scratch()
+    const first = start(a, { config })
+    for (const path of [b, c, a, b]) expect((await first.connect({ path })).status).toBe(200)
+    // The one it started with isn't listed: it's served wherever treefy web starts
+    expect(JSON.parse(readFileSync(`${config}/treefy/repos.json`, 'utf8'))).toEqual([b, c])
+    expect(readdirSync(`${config}/treefy`)).toEqual(['repos.json'])
+    rmSync(c, { recursive: true, force: true })
+    expect(await start(a, { config }).json('/api/projects')).toEqual([basename(a), basename(b)])
+    expect(await start(b, { config }).json('/api/projects')).toEqual([basename(b)])
+    expect(JSON.parse(readFileSync(`${config}/treefy/repos.json`, 'utf8'))).toEqual([b, c])
+  })
+
+  test('two repos of one name are told apart', async () => {
+    const [a, b] = [`${scratch()}/app`, `${scratch()}/app`]
+    mkdirSync(a)
+    mkdirSync(b)
+    repo({ 'src/job.ts': JOB }, a)
+    other(b)
+    const { json, connect } = start(a)
+    expect(await (await connect({ path: b })).json()).toEqual({ name: 'app-2' })
+    expect(await json('/api/projects')).toEqual(['app', 'app-2'])
+    const p = await json('/api/project?project=app-2')
+    expect([p.name, p.head.rev]).toEqual(['app-2', git(b, 'rev-parse', 'HEAD').trim()])
   })
 })
 
@@ -221,20 +358,17 @@ describe('notes and tours', () => {
   })
 
   test('/api/prs: the PRs gh lists and the branches with none; /api/links: the connections drawn between them, JSON only', async () => {
-    const dir = fixture()
-    const server = serve({ root: dir, port: 0, dist: `${build()}/dist`, gh: async () => JSON.stringify([{ number: 7, title: 'Send', state: 'OPEN', isDraft: false, baseRefName: 'main', headRefName: 'wt/send', createdAt: '2026-11-25T10:00:00Z', url: 'https://example.com/7', additions: 1, deletions: 1, files: [{ path: 'src/job.ts' }], body: '' }]) })
-    servers.push(server)
-    const at = (path: string, init?: RequestInit) => fetch(`http://127.0.0.1:${server.port}${path}`, init)
-    const g = await (await at('/api/prs')).json()
+    const { send, json } = start(fixture(), { gh: async () => JSON.stringify([PR]) })
+    const g = await json('/api/prs')
     expect([g.base, g.source, g.prs.map((p: { id: string; entry?: string }) => [p.id, p.entry])]).toEqual(['main', 'github', [['pr:7', 'branch:wt/send']]])
-    expect(await (await at('/api/links')).json()).toEqual([])
-    const post = (body: string, type = 'application/json') => at('/api/links', { method: 'POST', body, headers: { 'content-type': type } })
+    expect(await json('/api/links')).toEqual([])
+    const post = (body: string, type = 'application/json') => send('POST', '/api/links', body, { 'content-type': type })
     expect([(await post(JSON.stringify({ from: 'pr:7', to: 'branch:x', note: 'same rules' }))).status]).toEqual([200])
     expect((await post(JSON.stringify({ from: 'pr:7', to: 'pr:8' }), 'text/plain')).status).toBe(415)
     for (const bad of ['{}', '{"from":"pr:7"}', '{"from":"pr:7","to":"x:1"}', '{"from":"pr:7","to":"pr:7"}', '{"from":"pr:7","to":"pr:8","more":1}', `{"from":"pr:7","to":"pr:8","note":"${'x'.repeat(501)}"}`]) expect([bad, (await post(bad)).status]).toEqual([bad, 400])
-    expect(await (await at('/api/links')).json()).toEqual([{ from: 'pr:7', to: 'branch:x', note: 'same rules' }])
-    expect((await at('/api/links?from=pr%3A7&to=branch%3Ax', { method: 'DELETE' })).status).toBe(204)
-    expect((await at('/api/links?from=pr%3A7&to=branch%3Ax', { method: 'DELETE' })).status).toBe(404)
+    expect(await json('/api/links')).toEqual([{ from: 'pr:7', to: 'branch:x', note: 'same rules' }])
+    expect((await send('DELETE', '/api/links?from=pr%3A7&to=branch%3Ax')).status).toBe(204)
+    expect((await send('DELETE', '/api/links?from=pr%3A7&to=branch%3Ax')).status).toBe(404)
   })
 
   test('/api/tour: the tour the store holds for an entry, else 404', async () => {

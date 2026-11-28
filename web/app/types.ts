@@ -155,7 +155,12 @@ export interface Tour {
 export interface Source {
   /** Whether this is a snapshot: a page that holds its data and can't read more. */
   readonly snapshot: boolean
+  /** The repos' names; the server's first is the one it started with. */
   projects(): Promise<string[]>
+  /** The server only: connects the git repo whose top folder holds a folder, by its absolute path, and gives the name it's served under. */
+  connect?(path: string): Promise<string>
+  /** The server only: disconnects a repo, never the one it started with. */
+  disconnect?(name: string): Promise<void>
   project(name: string): Promise<Project>
   review(name: string, entry: string): Promise<Review>
   /** A file's text on one side of a review, or as the working tree holds it when `at` is left out; undefined when there is none. */

@@ -2,11 +2,16 @@
 
 ```text
 The web UI: review a change by its flows in a browser, from a local server or a snapshot page (web/app/main.tsx, web/app/index.html)
-├── 1. treefy web [--port N] [--no-open] → the outermost repo around here on 127.0.0.1:8733, opened in the browser → cli/treefy.ts
+├── 1. treefy web [--port N] [--no-open] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, opened in the browser → cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (src/git.ts#home)
 │     bun web/server.ts --repo <path> serves the one around <path>
 │   ├── no build yet → the UI's packages installed and built into web/dist, once → web/server.ts#ensureBuild
-│   ├── the server → the build, and an API over git through the core → web/server.ts#serve
+│   ├── the server → the build, and an API over git through the core; each repo its own store, reviews and PRs → web/server.ts#serve
+│   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
+│   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → web/server.ts#serve
+│   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
+│   │   │     DELETE disconnects one, never the one it started with
+│   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
 │   │   ├── /api/review ..... a commit's review kept, a branch's or a worktree's made again each time
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
@@ -22,6 +27,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks and flag answers kept in this browser → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
+│   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
 │   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (web/app/ui/Review.tsx)
@@ -65,13 +71,15 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 
 The first run builds the UI into `web/dist`, which git ignores, so a rebuild never shows up as a change to review. In `web/`, `bun run dev` serves the app's source with hot reload instead.
 
+More repos join from the project switcher: Connect a folder… takes a folder's absolute path and serves the git repo whose top folder holds it, a submodule as a repo of its own, with its own branches and PRs. The repos you connect are kept for you in `repos.json`, in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, so the next `treefy web` serves them too, wherever it starts; a folder gone since is skipped. Disconnecting one takes it off the list; the repo `treefy web` started in stays.
+
 ## a snapshot page
 
 Build the UI (`cd web && bun run build`), then `bun web/snapshot.ts --out page.html <repo>...`. The page holds each repo's reviews (its branches and worktrees, and twelve commits by default: `--commits N`), the files they read, and the tree docs' history. It runs wherever a browser does, a claude.ai artifact included, and reads nothing more.
 
 ## the app reads through one Source
 
-A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, and a snapshot from what it holds, its notes kept in the browser. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
+A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, each naming its repo, and connects a folder's repo or disconnects one; a snapshot answers from what it holds, its notes kept in the browser. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
 
 ## flows
 
