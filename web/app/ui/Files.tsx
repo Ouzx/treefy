@@ -4,7 +4,7 @@ import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
 import { fuzzy, plural, splitPath } from '../lib/util'
-import { go, loadReview, name, noteAt, project, reviews, route, src, writeNote } from '../store'
+import { fileNow, go, loadReview, noteAt, project, readFile, reviews, route, src, writeNote } from '../store'
 import { Badge, Empty, Loading } from './bits'
 import { FileTree } from './FileTree'
 import { Book, Code, FileIcon, Search } from './icons'
@@ -58,7 +58,13 @@ export function Files() {
             <input class="input" style={{ paddingLeft: '32px' }} placeholder="Filter" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Filter the files" />
           </div>
         </div>
-        <div class="body">
+        <div
+          class="body"
+          onPointerOver={(e) => {
+            const f = (e.target as Element).closest<HTMLElement>('.xr.file')?.dataset.path
+            if (f) void readFile(f, changed.has(f) && r.entry ? { entry: r.entry, side: r.side ?? 'head' } : undefined)
+          }}
+        >
           <FileTree
             paths={list}
             current={path}
@@ -93,12 +99,17 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
   const review = r.entry ? reviews.value.get(r.entry) : undefined
   const change = review?.files.find((f) => f.path === path || f.from === path)
   const at = r.entry && r.side && change ? { entry: r.entry, side: r.side } : undefined
-  const [text, setText] = useState<string | undefined | null>(null)
+  // A file read before draws at once; a new one shows nothing for a moment rather than a spinner, as it rarely takes one
+  const [text, setText] = useState<string | undefined | null>(() => fileNow(path, at))
   const [hover, setHover] = useState<number | undefined>()
   const body$ = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    setText(null)
-    src.value.file(name.value, path, at).then(setText, () => setText(undefined))
+    let live = true
+    setText(fileNow(path, at))
+    void readFile(path, at).then((t) => live && setText(t))
+    return () => {
+      live = false
+    }
   }, [path, at?.entry, at?.side])
   const lines = useMemo(() => (text ?? '').replace(/\n$/, '').split('\n'), [text])
   const cover = useMemo(() => {
@@ -138,12 +149,41 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
   }, [aim, text])
   const { dir, name: file } = splitPath(path)
   const tip = hover !== undefined ? cover.byLine.get(hover) : undefined
+  // The groups of lines one set of nodes covers, numbered: a hover lights its group by a rule, not by drawing every line again
+  const groups = useMemo(() => {
+    const out = new Map<Naming[], number>()
+    for (const c of cover.byLine.values()) if (!out.has(c)) out.set(c, out.size)
+    return out
+  }, [cover])
   // A line number refers to its line in the review session; shift takes the lines from the one referred to before
   const refer = (n: number, more: boolean) => {
     const was = noteAt.value
     const from = more && was?.file === path && was.lines ? was.lines[0] : n
     writeNote({ file: path, lines: [Math.min(from, n), Math.max(from, n)] })
   }
+  // The lines, built once a file, in blocks of a hundred the browser skips while they're out of sight
+  const rows = useMemo(() => {
+    const out = []
+    for (let from = 0; from < lines.length; from += 100)
+      out.push(
+        <div class="fchunk" key={from}>
+          {lines.slice(from, from + 100).map((l, j) => {
+            const n = from + j + 1
+            const c = cover.byLine.get(n)
+            return (
+              <div key={n} data-line={n} data-cov={c ? groups.get(c) : undefined} class={`fl ${c ? 'covered' : ''} ${touched.has(n) ? 'changed' : ''} ${aim && n >= aim[0] && n <= aim[1] ? 'target' : ''}`}>
+                <span class="ln" title="Add this line to the review session; shift-click to take the lines up to it" onClick={(e) => refer(n, e.shiftKey)}>
+                  {n}
+                </span>
+                <span class="cov" />
+                <span class="src" dangerouslySetInnerHTML={{ __html: html[from + j] ?? escape(l) }} />
+              </div>
+            )
+          })}
+        </div>,
+      )
+    return out
+  }, [lines, html, cover, groups, touched, aim, path])
   return (
     <section class="viewer">
       <div class="vhead">
@@ -181,7 +221,16 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
           <span class="faint">Hover a line with a blue bar to see the nodes that cover it.</span>
         )}
       </div>
-      <div class="vbody" ref={body$} onMouseLeave={() => setHover(undefined)}>
+      <div
+        class="vbody"
+        ref={body$}
+        onMouseLeave={() => setHover(undefined)}
+        onMouseOver={(e) => {
+          const n = Number((e.target as Element).closest<HTMLElement>('.fl')?.dataset.line)
+          if (n && n !== hover && cover.byLine.has(n)) setHover(n)
+        }}
+      >
+        {tip && <style>{`.vbody .fl[data-cov="${groups.get(tip)}"] { background: var(--accent-soft); }`}</style>}
         {text === null ? (
           <Loading text="Reading the file…" />
         ) : text === undefined ? (
@@ -189,19 +238,7 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
             {path} isn't on {at ? `the ${at.side} side of this change` : 'disk'}{src.value.snapshot ? ', or this page didn’t keep it' : ''}.
           </Empty>
         ) : (
-          lines.map((l, i) => {
-            const n = i + 1
-            const c = cover.byLine.get(n)
-            return (
-              <div key={n} data-line={n} class={`fl ${c ? 'covered' : ''} ${c && hover !== undefined && tip === c ? 'hot' : ''} ${touched.has(n) ? 'changed' : ''} ${aim && n >= aim[0] && n <= aim[1] ? 'target' : ''}`} onMouseEnter={() => c && setHover(n)}>
-                <span class="ln" title="Add this line to the review session; shift-click to take the lines up to it" onClick={(e) => refer(n, e.shiftKey)}>
-                  {n}
-                </span>
-                <span class="cov" />
-                <span class="src" dangerouslySetInnerHTML={{ __html: html[i] ?? escape(l) }} />
-              </div>
-            )
-          })
+          rows
         )}
       </div>
     </section>

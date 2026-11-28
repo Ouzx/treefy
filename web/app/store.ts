@@ -116,6 +116,9 @@ export async function open(projectName: string) {
   })
   try {
     project.value = await src.value.project(projectName)
+    // The change you'll most likely look at is read now, so the Review tab opens on it at once
+    const first = active.value
+    if (first) setTimeout(() => void loadReview(first).catch(() => {}), 0)
   } catch (e) {
     failure.value = e instanceof Error ? e.message : String(e)
   }
@@ -149,6 +152,31 @@ export function loadReview(entry: string): Promise<Review> {
     pending.set(key, p)
   }
   return p
+}
+
+/**
+ * Files' texts as the app reads them, by repo, change, side and path: what a commit holds is kept, the rest read again after a few
+ * seconds; reads of one file share one request. What was read draws at once (`fileNow`), so a file seen before opens with no wait.
+ */
+const texts = new Map<string, { at: number; text: Promise<string | undefined>; done: boolean; got?: string }>()
+const textKey = (path: string, at?: { entry: string; side: Side }) => `${name.value}\u0000${at?.entry ?? ''}\u0000${at?.side ?? ''}\u0000${path}`
+export function readFile(path: string, at?: { entry: string; side: Side }) {
+  const key = textKey(path, at)
+  const hit = texts.get(key)
+  if (hit && (at?.entry.startsWith('commit:') || Date.now() - hit.at < 8000)) return hit.text
+  const read: { at: number; text: Promise<string | undefined>; done: boolean; got?: string } = { at: Date.now(), text: Promise.resolve(undefined), done: false }
+  read.text = src.value.file(name.value, path, at).then(
+    (t) => ((read.done = true), (read.got = t), t),
+    () => ((read.done = true), undefined),
+  )
+  if (texts.size >= 400) texts.delete(texts.keys().next().value!)
+  texts.set(key, read)
+  return read.text
+}
+/** A file's text when it was read already, else null. */
+export function fileNow(path: string, at?: { entry: string; side: Side }): string | undefined | null {
+  const hit = texts.get(textKey(path, at))
+  return hit?.done ? hit.got : null
 }
 
 /** The entry being worked on: the one picked, else the first branch or worktree, else the newest commit. */

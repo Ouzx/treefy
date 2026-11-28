@@ -49,6 +49,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)
 │   ├── Files → the files as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx
 │   │     folders first, a chain of lone folders as one, each folding; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
+│   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn in blocks skipped out of sight (web/app/store.ts#readFile)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
