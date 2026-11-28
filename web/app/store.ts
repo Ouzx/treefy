@@ -95,6 +95,38 @@ export function toast(text: string) {
   setTimeout(() => (toasts.value = toasts.value.filter((t) => t.id !== id)), 2600)
 }
 
+/** A step a press took that a press can take back (K3): what it did, and how to undo it. */
+export interface Step {
+  id: number
+  text: string
+  undo: () => unknown
+}
+/** The steps taken, newest last, twenty at most; the newest shows a while as a toast with Undo, and z takes it back. */
+export const steps = signal<Step[]>([])
+export const stepShown = signal<Step | undefined>(undefined)
+let stepTimer: ReturnType<typeof setTimeout> | undefined
+/** Takes a step that can be undone, instead of asking first: says so in a toast with Undo, kept for z after it goes. */
+export function step(text: string, undo: () => unknown) {
+  const s = { id: ++next, text, undo }
+  steps.value = [...steps.value.slice(-19), s]
+  stepShown.value = s
+  clearTimeout(stepTimer)
+  stepTimer = setTimeout(() => stepShown.value?.id === s.id && (stepShown.value = undefined), 6000)
+}
+/** Takes back the newest step, and says whether it could. */
+export async function undo() {
+  const s = steps.value[steps.value.length - 1]
+  if (!s) return toast('Nothing to undo')
+  steps.value = steps.value.slice(0, -1)
+  if (stepShown.value?.id === s.id) stepShown.value = undefined
+  try {
+    await s.undo()
+    toast(`Undone: ${s.text}`)
+  } catch (e) {
+    toast(`Not undone: ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
+
 export const go = (r: Route) => (route.value = r)
 export const patch = (r: Partial<Route>) => (route.value = { ...route.value, ...r })
 // Each move is a step that back and forward retrace, except a page filling in its defaults

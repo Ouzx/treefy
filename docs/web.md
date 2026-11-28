@@ -89,6 +89,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     and the rest of their files, their imports among them (web/app/lib/lines.ts, web/app/lib/moves.ts, web/app/lib/noise.ts, web/app/ui/Hunk.tsx, web/app/ui/Noise.tsx)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
+│   │   │     each check a step that undoes instead of asking first: a toast with Undo, and z any time after (web/app/store.ts#step, web/app/store.ts#undo)
 │   │   ├── its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → web/app/ui/Verdict.tsx#VerdictBar, web/app/lib/turns.ts#turnOf
 │   │   │     r a approves it at its revision, r n asks for changes and opens the session on a must-fix; each pressed again takes it back (web/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (web/app/ui/Verdict.tsx#TurnPill)

@@ -17,7 +17,7 @@ import { judge, useLooked, VerdictBar, verdicts } from './Verdict'
 import { revOf } from '../lib/turns'
 import { tally, type Noise } from '../lib/noise'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
-import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
+import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, reviews, route, setAnswer, settings, src, step, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
@@ -106,18 +106,21 @@ export function subtree(rows: OutlineRow[], u: Units) {
   return out
 }
 
-/** Marks these reviewed or not; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it finishes a flow or the whole change. */
+/**
+ * Marks these reviewed or not, a step z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
+ * finishes a flow or the whole change.
+ */
 export function check(keys: readonly string[], on: boolean, u: Units, titles: ReadonlyMap<string, string>, kind: 'tree' | 'code') {
   const before = marks.value
   mark(keys, on)
-  if (!on) return
   const after = marks.value
-  const all = u.all.length > 0 && u.all.every((k) => after.has(k)) && !u.all.every((k) => before.has(k))
-  const flow = [...u.doc].find(([, ks]) => ks.length && ks.some((k) => keys.includes(k)) && ks.every((k) => after.has(k)) && !ks.every((k) => before.has(k)))
+  const all = on && u.all.length > 0 && u.all.every((k) => after.has(k)) && !u.all.every((k) => before.has(k))
+  const flow = on ? [...u.doc].find(([, ks]) => ks.length && ks.some((k) => keys.includes(k)) && ks.every((k) => after.has(k)) && !ks.every((k) => before.has(k))) : undefined
+  // Undone, each mark is as it was: what was marked before stays so
+  const back = () => (mark(keys.filter((k) => before.has(k)), true), mark(keys.filter((k) => !before.has(k)), false))
+  step(all ? 'Everything in this change is reviewed' : flow ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}` : `${on ? 'Marked' : 'Unmarked'} ${plural(keys.length, kind === 'code' ? 'change' : 'mark')} reviewed`, back)
   const s = settings.value
-  if (s.sound) chime(all ? 'all' : flow ? 'flow' : kind, s.volume)
-  if (all) toast('Everything in this change is reviewed')
-  else if (flow) toast(`Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}`)
+  if (on && s.sound) chime(all ? 'all' : flow ? 'flow' : kind, s.volume)
 }
 
 /** Each doc's title, from the catalog and the review. */

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { render as md } from '../lib/md'
 import { model } from '../lib/tree'
 import { ago, copy, plural } from '../lib/util'
-import { active, dropNote, go, loadNotes, newSessionId, noteId, noteRefs, notes, openSession, project, putNote, reviews, route, sessionId, sessionList, sessionOpen, src, toast } from '../store'
+import { active, dropNote, go, loadNotes, newSessionId, noteId, noteRefs, notes, openSession, project, putNote, reviews, route, sessionId, sessionList, sessionOpen, src, step, toast } from '../store'
 import type { Anchor, Note, NoteKind } from '../types'
 import { Check, CopyIcon, Message, Minus, Plus, Sparkles, Trash, X } from './icons'
 
@@ -255,11 +255,17 @@ function Item({ n }: { n: Note }) {
         <span class="faint">{ago(n.created)}</span>
         <span class="spacer" />
         {!n.resolved && (
-          <button type="button" class="iconbtn sm" title="Mark it resolved yourself" aria-label="Mark resolved" onClick={() => void putNote({ ...n, resolved: new Date().toISOString() }).catch(fail)}>
+          <button
+            type="button"
+            class="iconbtn sm"
+            title="Mark it resolved yourself (z takes it back)"
+            aria-label="Mark resolved"
+            onClick={() => void putNote({ ...n, resolved: new Date().toISOString() }).then(() => step('Note resolved', () => putNote(n)), fail)}
+          >
             <Check size={14} />
           </button>
         )}
-        <button type="button" class="iconbtn sm" title="Delete" aria-label="Delete the note" onClick={() => void dropNote(n.id).catch(fail)}>
+        <button type="button" class="iconbtn sm" title="Delete (z brings it back)" aria-label="Delete the note" onClick={() => void dropNote(n.id).then(() => step('Note deleted', () => putNote(n)), fail)}>
           <Trash size={14} />
         </button>
       </div>

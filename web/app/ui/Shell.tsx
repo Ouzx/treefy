@@ -1,6 +1,8 @@
 import { Fragment, type ComponentChildren } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, sessionOpen, paletteOpen, patch, project, route, settings, settingsOpen, src, toasts, type View } from '../store'
+import { model, places } from '../lib/tree'
+import { fuzzy, plural } from '../lib/util'
+import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, paletteOpen, patch, project, reviews, route, type Route, sessionOpen, settings, settingsOpen, src, stepShown, toasts, undo, type View, writeNote } from '../store'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
 import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
@@ -60,6 +62,7 @@ export function Shell() {
       else if (e.key === ',') settingsOpen.value = !settingsOpen.value
       else if (e.key === 'N') sessionOpen.value = !sessionOpen.value
       else if (e.key === 'O') nextNote()
+      else if (e.key === 'z') void undo()
       else if (e.key === 'y' && !g) void nextYours()
       else if (e.key === '/') {
         e.preventDefault()
@@ -162,6 +165,14 @@ export function Shell() {
             {t.text}
           </div>
         ))}
+        {stepShown.value && (
+          <div key={`step${stepShown.value.id}`} class="toast tstep">
+            {stepShown.value.text}
+            <button type="button" class="tundo" onClick={() => void undo()} title="Take it back (z)">
+              Undo <kbd>z</kbd>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -321,7 +332,7 @@ function ThemeButton() {
 
 function Help() {
   const groups: [string, [string, string[]][]][] = [
-    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']], ['The next open note in the session', ['⇧', 'O']], ['The next change whose turn is yours', ['y']]]],
+    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']], ['The next open note in the session', ['⇧', 'O']], ['The next change whose turn is yours', ['y']], ['Undo the last mark, resolve, delete or git action', ['z']]]],
     ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Add what you picked to the review session', ['c']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Hide or show whitespace-only changes', ['w']], ['The change picked old beside new, or back', ['v']], ['Approve the change, or take it back', ['r', 'a']], ['Request changes: a must-fix to write', ['r', 'n']], ['The next unanswered flag', ['u']]]],
     ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Add the step to the review session', ['c']]]],
     ['Code', [['Filter the files', ['t']], ['Search the code', ['⇧', '⌘', 'F']], ['Blame: who last changed each line, in Files', ['b']], ['Open VS Code at the line you’re on', ['.']], ['Where a name is defined, under its line; or ⌘ and a click', ['F12']], ['Where it’s used', ['⇧', 'F12']], ['Close the peek', ['esc']]]],
