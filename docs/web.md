@@ -68,8 +68,12 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   │   └── mentions → words picked anywhere offer to go in, quoted from where they are; a right-click on a node, a change, lines, a file, a doc or a PR adds it as a chip → web/app/ui/Mention.tsx
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
-│   ├── Docs and PRs → two atlases, the tree docs' lit along the paths to a change, and the PRs'; each in the shape picked beside its legend → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
-│   │     both drawn as one graph (web/app/ui/Graph.tsx#GraphDraw, web/app/ui/Graph.tsx#docsGraph, web/app/ui/Graph.tsx#prsGraph)
+│   ├── Docs and PRs → two atlases, the tree docs' lit along the paths to a change, and the PRs'; each in one of five shapes picked beside its legend → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
+│   │     both drawn as one graph, docs as stars in radial and force (web/app/ui/Graph.tsx#GraphDraw, web/app/ui/Graph.tsx#docsGraph, web/app/ui/Graph.tsx#prsGraph)
+│   │     and the rest of their files, the graph's types, its markers and its lines among them (web/app/lib/graph.ts, web/app/ui/Graph.tsx)
+│   │     each name measured and cut to fit, none over another, the core or a line it can keep off (web/app/lib/graph.ts#fit, web/app/ui/Graph.tsx#measure)
+│   │     force: a simulation that settles, then stops (web/app/lib/graph.ts#step, web/app/lib/graph.ts#simulate)
+│   │     nodes glide between shapes and follow the pointer; the view glides to a pick and toward the pointer on the wheel
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (web/app/ui/Docs.tsx)
 │   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)
@@ -115,6 +119,14 @@ Each flow is drawn as its tree, with only the nodes the change touches and the o
 ## Wizard
 
 An agent writes a tour with `treefy tour --write`: steps in the order to read, each at a node or some lines, with what to check. The Wizard plays it a step at a time: the agent's words, the node in its flow, its section, and its changes, each step done once its marks are. Without a tour it walks every node with something to review, flow by flow, then the code no node explains.
+
+## Docs and PRs
+
+Each atlas has five shapes. Radial rings what hangs from what around its root, or around the bases, named in the middle; islands gather a flow's PRs or an area's docs. In both, a name points away from the middle, left of it ending at its node, right of it starting there, centered near the top and bottom, and each ring sits as close in as its names allow. Metro gives each PR into a base a line of its own, the latest nearest its trunk, so a line coming down from the trunk passes the later stations before they start; a branch leaves its parent's line past the names on it, and a merged line rises back into its trunk past the names in its way. Names draw on a halo of the page's color, so a line under them doesn't cross their letters. Lanes cut a card's name and second line to the card. Every name is measured in the atlas's own fonts and cut with an ellipsis; the whole stays in its tip.
+
+Force is a live simulation: each link pulls toward its length, every pair of nodes pushes apart and out of each other's labels, and the middle pulls the rest together. It runs from where the nodes stand, cools, and stops, so a still atlas costs nothing. A node dragged in force is held under the pointer while its neighbors follow through their links, and stays where it's dropped, pinned, until Unpin lets every node go back. In the other shapes a dragged node springs back to its place. A press that doesn't move picks the node, two open it, and a press on the background pans.
+
+Hovering a node lights it, its neighbors and the lines between them, and dims the rest; a picked node keeps its ring. Switching shapes moves each node from where it was to its new place, a new node pops in, and picking a node glides the view to it. Zoomed far out, second lines fade, then names. With less motion asked for, every move is instant.
 
 ## the look
 

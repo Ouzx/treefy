@@ -7,7 +7,7 @@ import { go, loadReview, name, patch, project, reviews, route, src, toast } from
 import type { Pr, PrGraph, PrLink } from '../types'
 import { Badge, EntryIcon } from './bits'
 import { DocPanel } from './Docs'
-import { ArrowDef, docsGraph, GraphDraw, prsGraph } from './Graph'
+import { ArrowDef, calm, docsGraph, Glyph, GraphDraw, measure, prsGraph, remeasure } from './Graph'
 import { Fit, Minus, Plus, Search } from './icons'
 import { outline } from './outline'
 import { PrSide, shownStates } from './Prs'
@@ -170,84 +170,35 @@ function layout(cat: Catalog, lit: ReturnType<typeof lighting>) {
   return { stars, edges, box, attach }
 }
 
-/** The atlas drawing: stars (docs), their node dots, the attach tree and cross-links, lit along the paths to a review's changes. */
-function Sky({ cat, review, focus, hover, onHover, onOpen, mini }: { cat: Catalog; review?: Review; focus?: string; hover?: string; onHover?: (p?: string, e?: MouseEvent) => void; onOpen?: (p: string) => void; mini?: boolean }) {
-  const lit = useMemo(() => lighting(review), [review])
-  const { stars, edges, attach } = useMemo(() => layout(cat, lit), [cat, lit])
-  const path = useMemo(() => {
-    if (!lit.changed.size) return new Set<string>()
-    return new Set([...leads(attach, lit.changed), ...lit.changed])
-  }, [attach, lit])
-  const near = useMemo(() => {
-    const at = hover ?? focus
-    if (!at) return undefined
-    const set = new Set([at])
-    for (let s = stars.get(at); s?.parent; s = stars.get(s.parent)) set.add(s.parent)
-    const down = (p: string) => {
-      for (const st of stars.values()) if (st.parent === p && !set.has(st.path)) (set.add(st.path), down(st.path))
-    }
-    down(at)
-    return set
-  }, [hover, focus, stars])
-  return (
-    <g>
-      {edges.map((e) => (
-        <path key={`${e.from}>${e.to}`} class={`a-edge ${e.cross ? 'cross' : ''} ${!e.cross && path.has(e.to) && path.has(e.from) ? 'lit' : ''}`} d={e.d} style={near && !(near.has(e.from) && near.has(e.to)) ? { opacity: 0.25 } : undefined} />
-      ))}
-      {[...stars.values()].map((s) => {
-        const changed = lit.changed.has(s.path)
-        return (
-          <g
-            key={s.path}
-            data-at={JSON.stringify({ doc: s.path })}
-            class={`a-doc ${s.root ? 'root' : ''} ${changed ? 'changed' : ''} ${s.loose ? 'orphan' : ''} ${near && !near.has(s.path) ? 'dim' : ''} ${focus === s.path ? 'focus' : ''}`}
-            onMouseEnter={(e) => onHover?.(s.path, e as unknown as MouseEvent)}
-            onMouseMove={(e) => onHover?.(s.path, e as unknown as MouseEvent)}
-            onMouseLeave={() => onHover?.(undefined)}
-            onClick={(e) => (e.stopPropagation(), onOpen?.(s.path))}
-          >
-            {changed && !mini && <circle class="a-pulse" cx={s.x} cy={s.y} r={s.r + 4} />}
-            {s.dots.map((d, i) => (
-              <circle key={i} class={`a-dot ${d.tone ?? ''}`} cx={d.x} cy={d.y} r={mini ? 1.6 : 2.2} />
-            ))}
-            <circle class="disc" cx={s.x} cy={s.y} r={s.r} />
-            <g class="glyph" transform={`translate(${s.x - 7},${s.y - 7})`}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M5 4v16M5 9h7M5 16h7" />
-                <circle cx="15" cy="9" r="2.2" />
-                <circle cx="15" cy="16" r="2.2" />
-              </svg>
-            </g>
-            {!mini && (
-              <>
-                <text class="name" x={s.x} y={s.y + s.r + 26} text-anchor="middle">
-                  {s.title.length > 34 ? `${s.title.slice(0, 33)}…` : s.title}
-                </text>
-                <text class="path" x={s.x} y={s.y + s.r + 40} text-anchor="middle">
-                  {s.path}
-                </text>
-              </>
-            )}
-          </g>
-        )
-      })}
-    </g>
-  )
-}
-
-/** The atlas, small and still, for the overview. */
+/** The atlas, small and still, for the overview: stars (docs), their node dots, the attach tree and cross-links, lit along the paths to a change. */
 export function MiniAtlas({ cat, review }: { cat: Catalog; review?: Review }) {
   const lit = useMemo(() => lighting(review), [review])
-  const { box } = useMemo(() => layout(cat, lit), [cat, lit])
+  const { stars, edges, attach, box } = useMemo(() => layout(cat, lit), [cat, lit])
+  const path = useMemo(() => new Set([...leads(attach, lit.changed), ...lit.changed]), [attach, lit])
   return (
     <svg viewBox={`${box.x0} ${box.y0} ${box.x1 - box.x0} ${box.y1 - box.y0}`} style={{ width: '100%', height: '220px', display: 'block' }} aria-label="The tree docs as an atlas">
-      <Sky cat={cat} review={review} mini />
+      {edges.map((e) => (
+        <path key={`${e.from}>${e.to}`} class={`a-edge ${e.cross ? 'cross' : ''} ${!e.cross && path.has(e.to) && path.has(e.from) ? 'lit' : ''}`} d={e.d} />
+      ))}
+      {[...stars.values()].map((s) => (
+        <g key={s.path} data-at={JSON.stringify({ doc: s.path })} class={`a-doc ${s.root ? 'root' : ''} ${lit.changed.has(s.path) ? 'changed' : ''} ${s.loose ? 'orphan' : ''}`}>
+          {s.dots.map((d, i) => (
+            <circle key={i} class={`a-dot ${d.tone ?? ''}`} cx={d.x} cy={d.y} r={1.6} />
+          ))}
+          <circle class="disc" cx={s.x} cy={s.y} r={s.r} />
+          <g class="glyph" transform={`translate(${s.x - 7},${s.y - 7})`}>
+            <Glyph />
+          </g>
+        </g>
+      ))}
     </svg>
   )
 }
 
-/** The atlas page: the whole app's tree docs, panned and zoomed, lit by a change. */
-/** An atlas page: the tree docs' (a doc picked is read in its side), or the PRs'; drawn in the shape picked for it. */
+/**
+ * An atlas page: the tree docs' (a doc picked is read in its side), or the PRs'; drawn in the shape picked for it, panned and zoomed,
+ * the view gliding to a node picked and toward the pointer on the wheel.
+ */
 export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
   const p = project.value!
   const cat = p.catalog
@@ -258,9 +209,6 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     if (entry) loadReview(entry).catch(() => {})
   }, [entry])
   const stage = useRef<HTMLDivElement>(null)
-  const [view, setView] = useState({ k: 1, x: 0, y: 0 })
-  const [size, setSize] = useState({ w: 800, h: 600 })
-  const [hover, setHover] = useState<{ path: string; x: number; y: number } | undefined>()
   const [focus, setFocus] = useState<string | undefined>()
   const [q, setQ] = useState('')
   const lit = useMemo(() => lighting(review), [review])
@@ -298,25 +246,33 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
   }, [cat])
   const flowsOf = (pr: Pr) => [...new Map(pr.files.flatMap((f) => flowsByFile.get(f) ?? []).map((x) => [x.path, x])).values()]
   const lead = useMemo(() => new Set([...leads(geo.attach, lit.changed), ...lit.changed]), [geo, lit])
-  const graph = useMemo(
-    () =>
-      which === 'prs'
-        ? prsGraph({ base: prs?.base ?? '', source: prs?.source ?? 'local', prs: (prs?.prs ?? []).filter((x) => states.has(x.state)) }, links, (f) => flowsByFile.get(f)?.[0]?.title)
-        : docsGraph(rows, lit.changed, lead, geo.edges.filter((e) => e.cross)),
-    [which, prs, links, states, flowsByFile, rows, lit, lead, geo],
-  )
-  const sky = which === 'docs' && shape === 'radial'
-  const gp = useMemo(() => plan(shape, graph.nodes, graph.edges), [shape, graph])
-  const box = sky ? geo.box : gp.box
-  // A PR picked keeps its stack, what it names and what names it, and its links bright
+  const graph = useMemo(() => {
+    if (which === 'prs') return prsGraph({ base: prs?.base ?? '', source: prs?.source ?? 'local', prs: (prs?.prs ?? []).filter((x) => states.has(x.state)) }, links, (f) => flowsByFile.get(f)?.[0]?.title)
+    const g = docsGraph(rows, lit.changed, lead, geo.edges.filter((e) => e.cross))
+    // Each doc a star as big as its tree, a dot for each of its nodes
+    for (const n of g.nodes) {
+      const s = geo.stars.get(n.id)
+      if (s) Object.assign(n, { r: s.r, dots: s.dots.map((d) => d.tone) })
+    }
+    return g
+  }, [which, prs, links, states, flowsByFile, rows, lit, lead, geo])
+  // Labels are measured in the atlas's fonts: again once they've loaded
+  const [fonts, setFonts] = useState(0)
+  useEffect(() => void document.fonts?.ready.then(() => (remeasure(), setFonts(1))), [])
+  const gp = useMemo(() => plan(shape, graph.nodes, graph.edges, measure), [shape, graph, fonts])
+  const box = gp.box
+  const sky = which === 'docs' && (shape === 'radial' || shape === 'force')
+  // A node picked keeps its stack or its tree, what it names and what names it, and its links bright
   const near = useMemo(() => {
-    if (which !== 'prs' || !r.pr) return undefined
-    const keep = new Set([r.pr])
-    for (const e of graph.edges) if (e.from === r.pr || e.to === r.pr) keep.add(e.from).add(e.to)
+    const at = which === 'prs' ? r.pr : focus
+    if (!at) return undefined
+    const keep = new Set([at])
+    for (const e of graph.edges) if (e.from === at || e.to === at) keep.add(e.from).add(e.to)
     return keep
-  }, [which, r.pr, graph])
+  }, [which, r.pr, focus, graph])
+  const picked = which === 'prs' ? r.pr : r.doc
   const pickNode = (id: string) => {
-    if (which === 'docs') return (center(id), patch({ doc: id, node: undefined }))
+    if (which === 'docs') return (setFocus(id), patch({ doc: id, node: undefined }))
     if (connecting && connecting !== id)
       return void src.value
         .saveLink(name.value, { from: connecting, to: id })
@@ -331,34 +287,90 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     else if (x?.url) window.open(x.url, '_blank', 'noopener')
   }
 
-  const fit = () => {
-    const k = Math.min(size.w / (box.x1 - box.x0), size.h / (box.y1 - box.y0), 1.6)
-    setView({ k, x: size.w / 2 - ((box.x0 + box.x1) / 2) * k, y: size.h / 2 - ((box.y0 + box.y1) / 2) * k })
+  // The view: drawn straight to the page each frame, gliding toward where it's aimed
+  const vp = useRef<SVGGElement>(null)
+  const cam = useRef({ k: 1, x: 0, y: 0 })
+  const aim = useRef<{ k: number; x: number; y: number } | undefined>(undefined)
+  const size = useRef({ w: 0, h: 0 })
+  const glider = useRef(0)
+  const far = useRef('')
+  const draw = () => {
+    const c = cam.current
+    vp.current?.setAttribute('transform', `translate(${c.x} ${c.y}) scale(${c.k})`)
+    // Far out, second lines fade, then names, but for the ones lit
+    const f = c.k < 0.3 ? 'names' : c.k < 0.5 ? 'subs' : ''
+    if (f !== far.current) stage.current?.setAttribute('data-far', (far.current = f))
+  }
+  const glide = (to: { k: number; x: number; y: number }, smooth = true) => {
+    if (!smooth || calm()) {
+      ;[cam.current, aim.current] = [to, undefined]
+      return draw()
+    }
+    aim.current = to
+    if (glider.current) return
+    let last = performance.now()
+    const tick = (t: number) => {
+      const [a, c] = [aim.current, cam.current]
+      if (!a) return void (glider.current = 0)
+      const f = 1 - Math.exp(-(t - last) / 80)
+      last = t
+      cam.current = { k: c.k + (a.k - c.k) * f, x: c.x + (a.x - c.x) * f, y: c.y + (a.y - c.y) * f }
+      if (Math.abs(a.k - c.k) < a.k * 1e-3 && Math.abs(a.x - c.x) < 0.5 && Math.abs(a.y - c.y) < 0.5) [cam.current, aim.current] = [a, undefined]
+      draw()
+      glider.current = aim.current ? requestAnimationFrame(tick) : 0
+    }
+    glider.current = requestAnimationFrame(tick)
+  }
+  useEffect(() => () => cancelAnimationFrame(glider.current), [])
+  const fit = (smooth = true) => {
+    const { w, h } = size.current
+    if (!w || !h) return
+    const k = Math.min(w / (box.x1 - box.x0), h / (box.y1 - box.y0), 1.6)
+    glide({ k, x: w / 2 - ((box.x0 + box.x1) / 2) * k, y: h / 2 - ((box.y0 + box.y1) / 2) * k }, smooth)
   }
   useLayoutEffect(() => {
-    const el = stage.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }))
+    const el = stage.current!
+    size.current = { w: el.clientWidth, h: el.clientHeight }
+    // A stage that changes size keeps what's in its middle there
+    const ro = new ResizeObserver(() => {
+      const [w, h, s] = [el.clientWidth, el.clientHeight, size.current]
+      for (const v of [cam.current, aim.current]) if (v) [v.x, v.y] = [v.x + (w - s.w) / 2, v.y + (h - s.h) / 2]
+      size.current = { w, h }
+      draw()
+    })
     ro.observe(el)
-    setSize({ w: el.clientWidth, h: el.clientHeight })
     return () => ro.disconnect()
   }, [])
-  useEffect(fit, [box, size.w, size.h])
-
-  const center = (path: string) => {
-    const at = sky ? geo.stars.get(path) : gp.pos.get(path)
-    const s = at && !sky && shape === 'lanes' ? { x: at.x + gp.card.w / 2, y: at.y } : at
-    if (!s) return
-    const k = Math.max(view.k, 1)
-    setView({ k, x: size.w / 2 - s.x * k, y: size.h / 2 - s.y * k })
-    setFocus(path)
+  const fitted = useRef(false)
+  useEffect(() => {
+    fit(fitted.current)
+    fitted.current = true
+  }, [box.x0, box.y0, box.x1, box.y1])
+  // Each atlas its own places, written by the drawing as its nodes move
+  const live = useMemo(() => new Map<string, { x: number; y: number }>(), [which])
+  const center = (id: string, closer = false) => {
+    const [at, { w, h }, v] = [live.get(id), size.current, aim.current ?? cam.current]
+    if (!at || !w) return
+    const k = closer ? Math.max(v.k, 1) : v.k
+    glide({ k, x: w / 2 - at.x * k, y: h / 2 - at.y * k })
   }
-  const zoom = (f: number, cx = size.w / 2, cy = size.h / 2) =>
-    setView((v) => {
-      const k = Math.min(4, Math.max(0.25, v.k * f))
-      return { k, x: cx - ((cx - v.x) / v.k) * k, y: cy - ((cy - v.y) / v.k) * k }
-    })
-  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
+  useEffect(() => {
+    if (picked) center(picked)
+  }, [picked])
+  const zoom = (f: number, cx = size.current.w / 2, cy = size.current.h / 2) => {
+    const v = aim.current ?? cam.current
+    const k = Math.min(4, Math.max(0.05, v.k * f))
+    glide({ k, x: cx - ((cx - v.x) / v.k) * k, y: cy - ((cy - v.y) / v.k) * k })
+  }
+  const toWorld = (x: number, y: number) => {
+    const [b, c] = [stage.current!.getBoundingClientRect(), cam.current]
+    return { x: (x - b.left - c.x) / c.k, y: (y - b.top - c.y) / c.k }
+  }
+  const pan = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
+  // The nodes dropped in the force shape, and a press to let them all go
+  const [pins, setPins] = useState(0)
+  const [unpin, setUnpin] = useState(0)
+  const tip = useRef<((path?: string, e?: PointerEvent) => void) | undefined>(undefined)
   const openDoc = (path: string) => {
     if (review && lit.docs.has(path)) go({ view: 'review', entry, doc: path })
     else patch({ doc: path, node: undefined })
@@ -370,49 +382,56 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     <div class={`atlas-wrap ${which === 'docs' && r.doc ? 'reading' : ''}`}>
       <div
         ref={stage}
-        class={`atlas-stage ${drag.current?.moved ? 'dragging' : ''}`}
+        class="atlas-stage"
         onWheel={(e) => {
           e.preventDefault()
-          const box = stage.current!.getBoundingClientRect()
-          zoom(Math.exp(-e.deltaY * 0.0016), e.clientX - box.left, e.clientY - box.top)
+          const b = stage.current!.getBoundingClientRect()
+          zoom(Math.exp(-e.deltaY * 0.0016), e.clientX - b.left, e.clientY - b.top)
         }}
         onPointerDown={(e) => {
           // A press on a node or a control is theirs: only the background pans
           if ((e.target as Element).closest('.a-doc, .atlas-float, .atlas-tools, button, input, select')) return
           ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-          drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }
+          pan.current = { x: e.clientX, y: e.clientY, vx: cam.current.x, vy: cam.current.y, moved: false }
         }}
         onPointerMove={(e) => {
-          const d = drag.current
+          const d = pan.current
           if (!d) return
-          if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true
-          setView((v) => ({ ...v, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y }))
+          if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) (d.moved = true), e.currentTarget.classList.add('dragging')
+          aim.current = undefined
+          cam.current = { ...cam.current, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y }
+          draw()
         }}
-        onPointerUp={() => {
-          if (drag.current && !drag.current.moved) setFocus(undefined)
-          drag.current = null
+        onPointerUp={(e) => {
+          if (pan.current && !pan.current.moved) setFocus(undefined)
+          pan.current = null
+          e.currentTarget.classList.remove('dragging')
         }}
       >
         <svg role="img" aria-label={which === 'prs' ? 'The PRs of this project' : 'The tree docs of this project'}>
           <ArrowDef />
-          <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
-            {!sky && <GraphDraw shape={shape} plan={gp} nodes={graph.nodes} edges={graph.edges} docs={which === 'docs'} sel={which === 'prs' ? r.pr : focus} near={near} onPick={pickNode} onOpen={openNode} />}
-            {sky && <Sky
-              cat={cat}
-              review={review}
-              focus={focus}
-              hover={hover?.path}
-              onHover={(path, e) => {
-                if (!path || !e) return setHover(undefined)
-                const box = stage.current!.getBoundingClientRect()
-                setHover({ path, x: e.clientX - box.left, y: e.clientY - box.top })
-              }}
-              onOpen={openDoc}
-            />}
+          <g ref={vp} transform={`translate(${cam.current.x} ${cam.current.y}) scale(${cam.current.k})`}>
+            <GraphDraw
+              key={which}
+              shape={shape}
+              plan={gp}
+              nodes={graph.nodes}
+              edges={graph.edges}
+              docs={which === 'docs'}
+              sel={which === 'prs' ? r.pr : (r.doc ?? focus)}
+              near={near}
+              live={live}
+              toWorld={toWorld}
+              unpin={unpin}
+              onPins={setPins}
+              onPick={pickNode}
+              onOpen={openNode}
+              onHover={which === 'docs' ? (id, e) => tip.current?.(id, e) : undefined}
+            />
           </g>
         </svg>
 
-        {hover && <Tip path={hover.path} x={hover.x} y={hover.y} w={size.w} cat={cat} lit={lit} review={review} />}
+        {which === 'docs' && <DocTip api={tip} stage={stage} cat={cat} lit={lit} review={review} />}
         <div class="atlas-tools">
           <button type="button" class="btn small" onClick={() => zoom(1.25)} aria-label="Zoom in">
             <Plus size={14} />
@@ -420,36 +439,47 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
           <button type="button" class="btn small" onClick={() => zoom(0.8)} aria-label="Zoom out">
             <Minus size={14} />
           </button>
-          <button type="button" class="btn small" onClick={fit}>
+          <button type="button" class="btn small" onClick={() => fit()}>
             <Fit size={14} /> Fit
           </button>
+          {shape === 'force' && pins > 0 && (
+            <button type="button" class="btn small atlas-unpin" onClick={() => setUnpin((n) => n + 1)} title="Let every node you dropped go back">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 4h6M10 4v5.5L7 13h10l-3-3.5V4M12 13v7" />
+              </svg>
+              Unpin {pins}
+            </button>
+          )}
         </div>
         <div class="atlas-float">
-        <ShapePicker value={shape} onChange={pickShape} />
-        {!sky && <GraphLegend prs={which === 'prs'} />}
-        {sky && <div class="legend" aria-label="Legend">
-          <span>
-            <svg width="22" height="10" aria-hidden="true">
-              <path d="M1 5h20" class="a-edge lit" />
-            </svg>
-            path to a change
-          </span>
-          <span>
-            <svg width="22" height="10" aria-hidden="true">
-              <path d="M1 5h20" class="a-edge cross" />
-            </svg>
-            cross-link
-          </span>
-          <span>
-            <span class="dot green" /> added <span class="dot red" /> removed <span class="dot amber" /> flagged
-          </span>
-          <span>
-            <svg width="14" height="14" aria-hidden="true">
-              <circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--red)" stroke-dasharray="3 3" />
-            </svg>
-            the root can't reach it
-          </span>
-        </div>}
+          <ShapePicker value={shape} onChange={pickShape} />
+          {sky ? (
+            <div class="legend" key="sky" aria-label="Legend">
+              <span>
+                <svg width="22" height="10" aria-hidden="true">
+                  <path d="M1 5h20" class="a-edge lit" />
+                </svg>
+                path to a change
+              </span>
+              <span>
+                <svg width="22" height="10" aria-hidden="true">
+                  <path d="M1 5h20" class="a-edge cross" />
+                </svg>
+                cross-link
+              </span>
+              <span>
+                <span class="dot green" /> added <span class="dot red" /> removed <span class="dot amber" /> flagged
+              </span>
+              <span>
+                <svg width="14" height="14" aria-hidden="true">
+                  <circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--red)" stroke-dasharray="3 3" />
+                </svg>
+                the root can't reach it
+              </span>
+            </div>
+          ) : (
+            <GraphLegend key={which} prs={which === 'prs'} />
+          )}
         </div>
       </div>
       {which === 'docs' && r.doc ? (
@@ -506,7 +536,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
                 data-at={JSON.stringify({ doc: x.path })}
                 class={`flowitem ${focus === x.path ? 'focus' : ''}`}
                 onMouseEnter={() => setFocus(x.path)}
-                onClick={() => (center(x.path), patch({ doc: x.path, node: undefined }))}
+                onClick={() => (center(x.path, true), setFocus(x.path), patch({ doc: x.path, node: undefined }))}
                 style={{ paddingLeft: `${8 + x.depth * 14}px` }}
               >
                 <span class={`dot ${lit.changed.has(x.path) ? 'amber' : x.loose ? 'red' : ''}`} />
@@ -536,12 +566,13 @@ const SHAPE_ICONS: Record<Shape, preact.JSX.Element> = {
   metro: <><path d="M3 8h18M8 8c3.5 0 3.5 8 7 8h6" /><circle cx="15" cy="16" r="1.6" fill="currentColor" /></>,
   lanes: <><rect x="3" y="4.5" width="7.5" height="5.5" rx="1.6" /><rect x="13.5" y="4.5" width="7.5" height="5.5" rx="1.6" /><rect x="3" y="14" width="7.5" height="5.5" rx="1.6" /></>,
   islands: <><circle cx="8" cy="9" r="5" /><circle cx="16.5" cy="15.5" r="4.5" /></>,
+  force: <><circle cx="6" cy="7" r="2.2" /><circle cx="17.5" cy="5.5" r="1.8" /><circle cx="11.5" cy="17.5" r="2.4" /><circle cx="19.5" cy="15.5" r="1.6" /><path d="M8.1 6.6 15.7 5.8M7.1 9 10.4 15.4M14 16.9l3.9-1.1M17.8 7.3l1.4 6.5" /></>,
 }
 
-/** The shapes an atlas can take, as icons beside its legend. */
+/** The shapes an atlas can take, as icons beside its legend; the one picked lit by a pill that slides to it. */
 function ShapePicker({ value, onChange }: { value: Shape; onChange: (s: Shape) => void }) {
   return (
-    <div class="shapes" role="radiogroup" aria-label="The atlas's shape">
+    <div class="shapes" role="radiogroup" aria-label="The atlas's shape" style={{ '--at': SHAPES.findIndex((s) => s.value === value) }}>
       {SHAPES.map((s) => (
         <button type="button" key={s.value} role="radio" aria-checked={value === s.value} class={value === s.value ? 'on' : ''} title={s.label} aria-label={s.label} onClick={() => onChange(s.value)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
@@ -593,6 +624,16 @@ function GraphLegend({ prs }: { prs: boolean }) {
   )
 }
 
+/** The tip of the doc under the pointer, beside it; it alone draws again as the pointer moves. */
+function DocTip({ api, stage, ...rest }: { api: { current?: (path?: string, e?: PointerEvent) => void }; stage: { current: HTMLDivElement | null }; cat: Catalog; lit: ReturnType<typeof lighting>; review?: Review }) {
+  const [at, setAt] = useState<{ path: string; x: number; y: number }>()
+  api.current = (path, e) => {
+    const b = stage.current?.getBoundingClientRect()
+    setAt(path && e && b ? { path, x: e.clientX - b.left, y: e.clientY - b.top } : undefined)
+  }
+  return at ? <Tip {...at} w={stage.current?.clientWidth ?? 0} {...rest} /> : null
+}
+
 function Tip({ path, x, y, w, cat, lit, review }: { path: string; x: number; y: number; w: number; cat: Catalog; lit: ReturnType<typeof lighting>; review?: Review }) {
   const f = cat.flows.find((x) => x.path === path)
   const l = lit.docs.get(path)
@@ -613,7 +654,7 @@ function Tip({ path, x, y, w, cat, lit, review }: { path: string; x: number; y: 
         {tones.flag ? <Badge tone="amber">{plural(tones.flag, 'flag')}</Badge> : null}
       </div>
       <div class="faint" style={{ marginTop: '8px', fontSize: '12px' }}>
-        {review && l ? 'Click to review this flow' : 'Click to read it'}
+        {review && l ? 'Press to read it, twice to review this flow' : 'Press to read it'}
       </div>
     </div>
   )

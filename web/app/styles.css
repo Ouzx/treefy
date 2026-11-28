@@ -255,15 +255,12 @@ kbd {
 @keyframes flow { to { stroke-dashoffset: -28; } }
 .a-doc { cursor: pointer; }
 .a-doc .disc { fill: var(--surface); stroke: var(--border-2); stroke-width: 1.2; transition: stroke 0.15s; }
-.a-doc:hover .disc, .a-doc.focus .disc { stroke: var(--fg); }
+.a-doc:hover .disc { stroke: var(--fg); }
 .a-doc.root .disc { fill: var(--fg); stroke: var(--fg); }
 .a-doc.root .glyph { color: var(--bg); }
 .a-doc.changed .disc { stroke: var(--amber-fill); stroke-width: 2; }
 .a-doc.orphan .disc { stroke: var(--red); stroke-dasharray: 3 3; }
 .a-doc .glyph { color: var(--fg-2); }
-.a-doc .name { fill: var(--fg); font: 500 12px var(--font-sans); letter-spacing: -0.01em; }
-.a-doc .path { fill: var(--fg-3); font: 10.5px var(--font-mono); }
-.a-doc.dim { opacity: 0.32; }
 .a-dot { fill: var(--border-2); }
 .a-dot.add { fill: var(--green); } .a-dot.del { fill: var(--red); } .a-dot.flag { fill: var(--amber-fill); }
 .a-pulse { fill: none; stroke: var(--amber-fill); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: pulse 2.6s ease-out infinite; }
@@ -271,11 +268,13 @@ kbd {
 /* The atlases' shapes: metro lines, lanes of cards, islands and rings, for docs and PRs alike */
 /* The shape picker floats with the legend at the atlas's bottom right */
 .atlas-float { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.atlas-float .legend { position: static; }
-.shapes { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(8px); box-shadow: var(--shadow-2); }
-.shapes button { width: 34px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: var(--fg-3); }
+.atlas-float .legend { position: static; animation: rise 0.22s var(--ease-out); }
+.shapes { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(8px); box-shadow: var(--shadow-2); }
+.shapes::before { content: ''; position: absolute; left: 3px; top: 3px; width: 34px; height: 30px; border-radius: 999px; background: var(--accent-soft); transform: translateX(calc(var(--at, 0) * 36px)); transition: transform 0.28s var(--ease-out); }
+.shapes button { position: relative; width: 34px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: var(--fg-3); transition: color 0.15s ease, background 0.15s ease, transform 0.12s ease; }
 .shapes button:hover { color: var(--fg); background: var(--hover); }
-.shapes button.on { color: var(--accent); background: var(--accent-soft); }
+.shapes button:active { transform: scale(0.9); }
+.shapes button.on, .shapes button.on:hover { color: var(--accent); background: none; }
 /* A doc read in the docs atlas's side, which widens for it */
 .atlas-wrap.reading { grid-template-columns: minmax(0, 1fr) min(640px, 46vw); }
 .docpanel { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: hidden auto; }
@@ -285,7 +284,11 @@ kbd {
 .docpanel .article { padding: 20px 22px 28px; }
 .docpanel .article h1 { font-size: 26px; }
 .docpanel > .side.right { border-left: 0; border-top: 1px solid var(--border); }
-.atlas-wrap { --pr-open: var(--green); --pr-draft: var(--fg-3); --pr-local: var(--accent); --pr-merged: var(--purple); --pr-closed: var(--red); }
+.atlas-wrap { --pr-open: var(--green); --pr-draft: var(--fg-3); --pr-local: var(--accent); --pr-merged: var(--purple); --pr-closed: var(--red); --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+.g-pop { animation: g-pop 0.42s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 14ms); transition: transform 0.18s var(--ease-out); }
+@keyframes g-pop { from { opacity: 0; transform: scale(0.35); } }
+.g-ground { animation: g-fade 0.4s ease backwards; }
+@keyframes g-fade { from { opacity: 0; } }
 .g-trunk { fill: none; stroke: var(--fg-3); stroke-width: 4; stroke-linecap: round; opacity: 0.5; }
 .g-line, .g-join { fill: none; stroke: var(--fg-3); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .g-line.open, .g-join.open { stroke: var(--pr-open); } .g-line.draft, .g-join.draft { stroke: var(--pr-draft); stroke-dasharray: 2 6; }
@@ -297,18 +300,44 @@ kbd {
 .g-ring { fill: none; stroke: var(--border); stroke-dasharray: 2 6; }
 .g-ring.core { fill: var(--surface); stroke: var(--fg-3); stroke-dasharray: none; }
 .g-label { fill: var(--fg-3); font: 600 11px var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; }
-.g-edge { fill: none; stroke: var(--border-2); stroke-width: 1.4; }
+.g-edge { fill: none; stroke: var(--border-2); stroke-width: 1.4; animation: g-fade 0.5s ease backwards; animation-delay: calc(0.12s + var(--i, 0) * 8ms); transition: opacity 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease; }
 .g-edge.tree, .g-edge.stack { stroke: var(--fg-3); stroke-width: 1.6; }
+/* Between stars, what hangs from what is drawn lighter, as the overview draws it */
+.graph.stars .g-edge.tree:not(.lit, .hot) { stroke: var(--border-2); stroke-width: 1.2; }
 .g-edge.mention { stroke: var(--amber-fill); stroke-dasharray: 5 5; }
 .g-edge.link { stroke: var(--accent); stroke-dasharray: 1.5 5; stroke-width: 2.2; stroke-linecap: round; }
 .g-edge.cross { stroke: var(--fg-3); stroke-dasharray: 3 5; opacity: 0.6; }
-.g-edge.dim { opacity: 0.12; }
+.g-edge.lit { stroke: var(--accent); stroke-width: 1.8; stroke-dasharray: 6 8; animation: flow 1.1s linear infinite; }
+.g-edge.dim { opacity: 0.1; }
+/* The lines of the node hovered, or of the one picked */
+.g-edge.hot { stroke: var(--accent); stroke-width: 2.2; }
 .g-arrowhead { fill: var(--fg-3); }
-.g-node { cursor: pointer; }
+.g-node { cursor: pointer; transition: opacity 0.2s ease; }
 .g-node .g-hit { fill: transparent; }
 .g-node .g-name { fill: var(--fg); font: 500 12px var(--font-sans); letter-spacing: -0.01em; }
 .g-node .g-sub { fill: var(--fg-3); font: 10.5px var(--font-mono); }
-.g-node.dim { opacity: 0.25; }
+/* A halo in the stage's color, so a line under a name doesn't cross its letters */
+.g-node .g-name, .g-node .g-sub, .g-ground .g-label { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.g-node.card .g-name, .g-node.card .g-sub, .g-ring.core + .g-label { stroke: none; }
+.g-node text { transition: opacity 0.2s ease; }
+.g-node.dim { opacity: 0.22; }
+.g-node.sel.dim { opacity: 0.6; }
+/* A marker grows under the pointer and while held, and gives under a press */
+.g-mk { transition: transform 0.18s var(--ease-out); }
+.g-node:hover .g-mk, .g-node.hot .g-mk { transform: scale(1.22); }
+.g-node.star:hover .g-mk, .g-node.star.hot .g-mk { transform: scale(1.06); }
+.g-node:active .g-mk { transform: scale(0.88); }
+.g-node.held .g-mk { transform: scale(1.3); }
+.g-node.held { cursor: grabbing; }
+.g-node.card:hover .g-pop { transform: scale(1.02); }
+.g-node.card:active .g-pop { transform: scale(0.98); }
+.g-pin { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 2 3; }
+.g-node.chg .disc { stroke: var(--amber-fill); stroke-width: 2; }
+.g-node.loose .disc { stroke: var(--red); stroke-dasharray: 3 3; }
+.g-node.sel .disc { stroke: var(--accent); stroke-width: 2.5; }
+/* Zoomed far out, second lines fade, then names, but for the nodes lit */
+.atlas-stage[data-far='subs'] .g-sub, .atlas-stage[data-far='names'] .g-node text { opacity: 0; }
+.atlas-stage[data-far='names'] .graph.hovering .g-node:not(.dim) .g-name, .atlas-stage[data-far] .g-node.sel .g-name { opacity: 1; }
 .gm-pr { fill: var(--pr-open); stroke: var(--bg); stroke-width: 2; }
 .g-node.draft .gm-pr { fill: var(--bg); stroke: var(--pr-draft); stroke-dasharray: 2 2; }
 .g-node.local .gm-pr { fill: var(--bg); stroke: var(--pr-local); stroke-width: 2.2; }
@@ -322,14 +351,17 @@ kbd {
 .g-node.lit .gm-doc { stroke: var(--amber-fill); stroke-width: 2; }
 .g-node.loose .gm-doc { stroke: var(--red); stroke-dasharray: 2 2; }
 .g-node.sel .gm-pr, .g-node.sel .gm-doc { stroke: var(--accent); stroke-width: 3; }
-.g-card { fill: var(--surface); stroke: var(--border-2); }
+.g-card { fill: var(--surface); stroke: var(--border-2); transition: stroke 0.15s ease; }
 .g-node.card:hover .g-card { stroke: var(--fg-3); }
 .g-node.card.sel .g-card { stroke: var(--accent); stroke-width: 2; }
 /* The PR atlas's side */
 .prside { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .prside .head { padding: 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--border); }
 .pstates { display: flex; flex-wrap: wrap; gap: 4px; }
-.pstate { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--fg-3); font-size: 12px; }
+.pstate { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--fg-3); font-size: 12px; transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.12s ease; }
+.pstate:active { transform: scale(0.94); }
+.pstate .pdot { transition: transform 0.25s cubic-bezier(0.34, 1.36, 0.64, 1), opacity 0.15s ease; }
+.pstate:not(.on) .pdot { transform: scale(0.6); opacity: 0.55; }
 .pstate.on { color: var(--fg); border-color: var(--border-2); background: var(--hover); }
 .pdot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--green); }
 .pdot.draft { background: none; border: 1.5px dashed var(--fg-3); } .pdot.local { background: none; border: 2px solid var(--accent); }
@@ -353,9 +385,11 @@ kbd {
 .atlas-side { border-left: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
 .atlas-side .head { padding: 16px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
 .atlas-tools { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 6px; z-index: 2; }
+.atlas-unpin { animation: rise 0.2s var(--ease-out); }
 .legend { position: absolute; right: 16px; bottom: 16px; z-index: 2; display: grid; gap: 6px; font-size: 12px; color: var(--fg-2); padding: 10px 12px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: var(--radius); }
 .legend span { display: inline-flex; gap: 8px; align-items: center; }
 .tip {
+  animation: fade 0.12s ease;
   position: absolute; z-index: 5; pointer-events: none; min-width: 220px; max-width: 320px; padding: 12px 14px; border-radius: var(--radius);
   background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-3); font-size: 13px;
 }
