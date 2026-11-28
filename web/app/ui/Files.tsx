@@ -1,10 +1,11 @@
+import { signal } from '@preact/signals'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { symbolLines } from '../../../src'
 import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
 import { fuzzy, plural, splitPath } from '../lib/util'
-import { fileNow, go, loadReview, project, readFile, reviews, route, src } from '../store'
+import { fileNow, go, loadReview, name, noteRefs, project, readFile, reviews, route, src, writeNote } from '../store'
 import { Badge, Empty, Loading } from './bits'
 import { FileTree } from './FileTree'
 import { dragLines } from './Hunk'
@@ -17,6 +18,19 @@ interface Naming {
   node: string
   symbol?: string
   line?: number
+}
+
+/** The repo's files as the server last listed them, by project: shown at once, and read again each time Files opens. */
+const repoFiles = signal<{ name: string; files: string[]; cut: boolean } | undefined>(undefined)
+function useRepoFiles() {
+  const at = name.value
+  useEffect(() => {
+    src.value
+      .files?.(at)
+      .then((l) => name.value === at && (repoFiles.value = { name: at, ...l }))
+      .catch(() => {})
+  }, [at])
+  return repoFiles.value?.name === at ? repoFiles.value : undefined
 }
 
 export function Files() {
@@ -40,23 +54,37 @@ export function Files() {
     return map
   }, [p])
   const changed = new Set(review?.files.map((f) => f.path) ?? [])
-  const all = useMemo(() => [...new Set([...named.keys(), ...changed])].sort(), [named, review])
+  const known = useMemo(() => [...new Set([...named.keys(), ...changed])].sort(), [named, review])
+  // The whole repo, once the server lists it; a snapshot holds only the files named and changed
+  const repoFiles = useRepoFiles()
+  const all = useMemo(() => (repoFiles ? [...new Set([...repoFiles.files, ...known])].sort() : known), [repoFiles, known])
   const [q, setQ] = useState('')
-  const list = q.trim() ? all.filter((x) => fuzzy(q, x)) : all
-  const path = r.file ?? all[0]
+  // Filtering a whole repo keeps the best matches, a few hundred, in the tree's order
+  const list = useMemo(() => {
+    const s = q.trim()
+    if (!s) return all
+    const hits = all.flatMap((x) => {
+      const m = fuzzy(s, x)
+      return m ? [{ x, score: m.score }] : []
+    })
+    return hits.length > 400 ? hits.sort((a, b) => b.score - a.score).slice(0, 400).map((h) => h.x) : hits.map((h) => h.x)
+  }, [q, all])
+  const path = r.file ?? known[0] ?? all[0]
   return (
     <div class="split2">
       <aside class="side">
         <div class="sh">
           <div style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>Files</div>
           <div class="muted" style={{ fontSize: '12.5px' }}>
-            The files tree docs name{review ? ', and the ones this change touches' : ''}.
+            {repoFiles
+              ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.length.toLocaleString()}` : ''}; the ones no tree doc names are shaded${review ? ', and a dot marks what this change touches' : ''}.`
+              : `The files tree docs name${review ? ', and the ones this change touches' : ''}.`}
           </div>
           <div style={{ position: 'relative' }}>
             <span style={{ position: 'absolute', left: '10px', top: '9px', color: 'var(--fg-3)' }}>
               <Search size={15} />
             </span>
-            <input class="input" style={{ paddingLeft: '32px' }} placeholder="Filter" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Filter the files" />
+            <input class="input files-filter" style={{ paddingLeft: '32px' }} placeholder="Filter" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Filter the files" />
           </div>
         </div>
         <div
@@ -67,10 +95,14 @@ export function Files() {
           }}
         >
           <FileTree
+            key={repoFiles ? 'repo' : 'named'}
             paths={list}
             current={path}
             all={!!q.trim()}
-            onPick={(f) => go({ ...r, view: 'files', file: f, line: undefined, side: changed.has(f) ? (r.side ?? 'head') : undefined })}
+            folded={!!repoFiles}
+            shown={known}
+            rowClass={(f) => (repoFiles && !named.has(f) ? 'unnamed' : '')}
+            onPick={(f) => go({ ...r, view: 'files', file: f, line: undefined, symbol: undefined, side: changed.has(f) ? (r.side ?? 'head') : undefined })}
             side={(f) => (
               <>
                 {changed.has(f) && <span class="dot green" title="Changed in this review" />}

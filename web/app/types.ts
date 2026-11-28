@@ -173,6 +173,8 @@ export interface Source {
   file(name: string, path: string, at?: { entry: string; side: Side }): Promise<string | undefined>
   /** The commits that changed a path, newest first. */
   log(name: string, path: string): Promise<Commit[]>
+  /** The server only: every file the repo tracks, at most 50,000, and whether there were more. */
+  files?(name: string): Promise<{ files: string[]; cut: boolean }>
   /** Every review session, and the active one: what the app shows and `treefy notes` reads. A snapshot keeps them in this browser. */
   sessions(name: string): Promise<{ active: string | null; sessions: Session[] }>
   /** Makes a session the active one, a new one before its first note too. */

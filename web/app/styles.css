@@ -1082,3 +1082,10 @@ button.mpill:hover { transform: scale(1.08); }
 .perf-ms { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg); }
 .perf-move.slow .perf-ms { color: var(--red); }
 .perf-none { color: var(--fg-3); }
+
+/* Getting around the code: every file in Files, definitions and uses in a peek, the box's prefixes, breadcrumbs and sticky scopes,
+   the outline, blame, the history of lines, and code search. Each control moves on hover, press and change; reduced motion stills it all */
+.xr.file.unnamed .xn { color: var(--fg-3); transition: color 0.15s; }
+.xr.file.unnamed .ficon { opacity: 0.5; transition: opacity 0.15s; }
+.xr.file.unnamed:hover .xn, .xr.file.unnamed.on .xn { color: var(--fg); }
+.xr.file.unnamed:hover .ficon, .xr.file.unnamed.on .ficon { opacity: 1; }

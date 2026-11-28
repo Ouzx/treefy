@@ -21,6 +21,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → web/watch.ts
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
 │   │   ├── /api/log ........ the commits that changed a path → web/data.ts#log
+│   │   ├── /api/files ...... every file the repo tracks, its submodules' too, at most 50,000, and whether there were more → web/code.ts#files
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
@@ -80,8 +81,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (web/app/ui/Docs.tsx)
 │   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)
-│   ├── Files → the files as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx, web/app/lib/files.ts
-│   │     folders first, a chain of lone folders as one, each folding; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
+│   ├── Files → every file in the repo as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx, web/app/lib/files.ts
+│   │     the files no node names shaded; a snapshot, which holds no list, shows the files named and changed (web/app/ui/Files.tsx#useRepoFiles)
+│   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn in blocks skipped out of sight (web/app/store.ts#readFile)
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (web/app/lib/files.ts#iconFor, web/app/ui/icons.tsx#PathIcon)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
@@ -107,7 +109,7 @@ Build the UI (`cd web && bun run build`), then `bun web/snapshot.ts --out page.h
 
 ## the app reads through one Source
 
-A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, each naming its repo, and connects a folder's repo or disconnects one; a snapshot answers from what it holds, its notes kept in the browser. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
+A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, each naming its repo, and connects a folder's repo or disconnects one; a snapshot answers from what it holds, its notes kept in the browser. The server alone also reads the code through git: every file the repo tracks. A snapshot can't, so its Files lists the files named and changed, as before. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
 
 ## flows
 

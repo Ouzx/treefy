@@ -12,15 +12,18 @@ interface Row {
 }
 
 /** The rows a tree shows: each folder, then what it holds while it is open; then the files. */
-function rowsOf(d: Dir, closed: ReadonlySet<string>, all: boolean, depth = 0): Row[] {
+function rowsOf(d: Dir, isOpen: (path: string) => boolean, depth = 0): Row[] {
   return [
     ...d.dirs.flatMap((x) => {
-      const open = all || !closed.has(x.path)
-      return [{ dir: true, path: x.path, name: x.name, depth, open }, ...(open ? rowsOf(x, closed, all, depth + 1) : [])]
+      const open = isOpen(x.path)
+      return [{ dir: true, path: x.path, name: x.name, depth, open }, ...(open ? rowsOf(x, isOpen, depth + 1) : [])]
     }),
     ...d.files.map((f) => ({ dir: false, path: f, name: f.slice(f.lastIndexOf('/') + 1), depth })),
   ]
 }
+
+/** The folders a path is in, outermost first. */
+const foldersOf = (path: string) => path.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))
 
 /**
  * Files as VS Code's explorer lists them: folders that fold, a chain of lone folders as one, folders first, a guide down each level,
@@ -33,6 +36,8 @@ export function FileTree({
   side,
   rowClass,
   all,
+  folded,
+  shown = [],
 }: {
   paths: readonly string[]
   current?: string
@@ -42,6 +47,9 @@ export function FileTree({
   rowClass?: (path: string) => string
   /** Every folder open, as while filtering. */
   all?: boolean
+  /** Folders start closed, as in a whole repo, but the ones that hold `shown`. */
+  folded?: boolean
+  shown?: readonly string[]
 }) {
   const tree = useMemo(() => fileTree(paths), [paths])
   const dirs = useMemo(() => {
@@ -50,22 +58,27 @@ export function FileTree({
     walk(tree)
     return out
   }, [tree])
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
+  // The folders flipped from how they start: closed ones when they start open, open ones when folded
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(() => new Set(folded ? [...shown, ...(current ? [current] : [])].flatMap(foldersOf) : []))
+  const isOpen = (path: string) => !!all || flipped.has(path) === !!folded
   // The file shown stays in sight: the folders it is in open
   useEffect(() => {
-    if (current) setClosed((c) => ([...c].some((d) => current.startsWith(`${d}/`)) ? new Set([...c].filter((d) => !current.startsWith(`${d}/`))) : c))
+    if (!current) return
+    const up = foldersOf(current)
+    setFlipped((c) => (up.every((d) => c.has(d) === !!folded) ? c : new Set(folded ? [...c, ...up] : [...c].filter((d) => !up.includes(d)))))
   }, [current])
-  const rows = rowsOf(tree, closed, !!all)
+  const rows = rowsOf(tree, isOpen)
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (current) box.current?.querySelector(`[data-path="${CSS.escape(current)}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [current, tree])
   const flip = (path: string) =>
-    setClosed((c) => {
+    setFlipped((c) => {
       const n = new Set(c)
       if (!n.delete(path)) n.add(path)
       return n
     })
+  const foldAll = (open: boolean) => setFlipped(new Set(open === !!folded ? dirs : []))
   // Up and down walk the rows; right opens a folder, then goes into it; left closes it, then goes up to the folder above
   const keys = (e: KeyboardEvent) => {
     const list = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-path]')]
@@ -91,10 +104,10 @@ export function FileTree({
     <div class="xtree" role="tree" ref={box} onKeyDown={keys}>
       {dirs.length > 0 && !all && (
         <div class="xbar">
-          <button type="button" class="iconbtn" title="Fold every folder" aria-label="Fold every folder" onClick={() => setClosed(new Set(dirs))}>
+          <button type="button" class="iconbtn" title="Fold every folder" aria-label="Fold every folder" onClick={() => foldAll(false)}>
             <FoldAll size={14} />
           </button>
-          <button type="button" class="iconbtn" title="Unfold every folder" aria-label="Unfold every folder" onClick={() => setClosed(new Set())}>
+          <button type="button" class="iconbtn" title="Unfold every folder" aria-label="Unfold every folder" onClick={() => foldAll(true)}>
             <UpDown size={14} />
           </button>
         </div>

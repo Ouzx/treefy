@@ -586,3 +586,23 @@ describe('guards and the app', () => {
     expect(() => serve({ root: fixture(), port: 0, dist: scratch() })).toThrow(/no build in .*: run `bun run build` in web\//)
   })
 })
+
+describe('getting around the code', () => {
+  /** The fixture, with a submodule and a file git doesn't track. */
+  const workspace = () => {
+    const dir = fixture()
+    git(dir, 'submodule', 'add', '-q', repo({ 'lib.ts': 'export const load = () => 1\n' }), 'lib')
+    git(dir, 'commit', '-qm', 'lib')
+    write(dir, { 'loose.ts': 'loose\n' })
+    return dir
+  }
+  const code = async () => ({ ...(await import('./code')), ...(await import('../cli/io')) })
+
+  test("/api/files: every file the repo tracks, its submodules' too, the untracked ones not; cut at a cap, saying so", async () => {
+    const dir = workspace()
+    const { json } = start(dir)
+    expect(await json('/api/files')).toEqual({ files: ['.gitmodules', 'README.md', 'docs/job.md', 'lib/lib.ts', 'src/job.ts'], cut: false })
+    const { files, io } = await code()
+    expect(await files(io, dir, 2)).toEqual({ files: ['.gitmodules', 'README.md'], cut: true })
+  })
+})

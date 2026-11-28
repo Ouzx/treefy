@@ -6,6 +6,7 @@ import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
 import type { Note, PrLink, Side } from './app/types'
 import { worker } from './build'
+import { files } from './code'
 import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
@@ -293,6 +294,9 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       }
       case 'GET /api/log':
         return Response.json(await log(io, repo.top, path))
+      // Getting around the code: every file
+      case 'GET /api/files':
+        return Response.json(await files(io, repo.top))
       case 'GET /api/notes':
         return ID.test(q('session')) ? Response.json(notes(await store(), q('session'))) : fail(400, 'session is 1 to 64 letters, digits, _ or -')
       case 'GET /api/sessions':

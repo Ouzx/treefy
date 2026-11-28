@@ -48,6 +48,7 @@ export function api(): Source {
       return r.ok ? r.text() : undefined
     },
     log: (name, path) => json<Commit[]>(`/api/log?${of(name)}&path=${enc(path)}`),
+    files: (name) => json(`/api/files?${of(name)}`),
     sessions: (name) => json<{ active: string | null; sessions: Session[] }>(`/api/sessions?${of(name)}`),
     async activate(name, id) {
       await ok(await fetch(`/api/sessions/active?${of(name)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }))
