@@ -1,9 +1,9 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
 import { go, name, patch, src, toast, writeNote } from '../store'
-import type { Pr, PrGraph, PrLink } from '../types'
+import type { Checks, Pr, PrGraph, PrLink } from '../types'
 import { Badge } from './bits'
-import { Branch, Code, External, Link, Message, Search, X } from './icons'
+import { Branch, Check, Code, External, Link, Message, Search, X } from './icons'
 
 export const STATES: Pr['state'][] = ['open', 'draft', 'local', 'merged', 'closed']
 const WORD: Record<Pr['state'], string> = { open: 'open', draft: 'draft', local: 'branch, no PR', merged: 'merged', closed: 'closed' }
@@ -13,6 +13,44 @@ const branches = (n: number) => `${n} ${n === 1 ? 'branch' : 'branches'}`
 
 /** Which PR states the atlas shows, kept in this browser. */
 export const shownStates = () => new Set(kept.get<Pr['state'][]>('treefy:pr-states', STATES))
+
+/** What GitHub says of merging a PR, and of its reviews, as a badge's words and tone. */
+const MERGE: Record<NonNullable<Pr['merge']>, [string, string]> = { conflicts: ['conflicts', 'red'], behind: ['behind', 'amber'], blocked: ['blocked', 'outline'], ready: ['ready to merge', 'green'] }
+const REVIEW: Record<NonNullable<Pr['review']>, [string, string]> = { approved: ['approved', 'green'], changes: ['changes requested', 'red'], required: ['review required', 'amber'] }
+
+/** A PR's checks as one glyph: a tick when all pass, a cross when one fails, a pulsing dot while one runs. */
+export function CheckDot({ c }: { c?: Checks }) {
+  if (!c) return null
+  const all = plural(c.pass + c.fail + c.pending, 'check')
+  const words = c.state === 'fail' ? `${c.fail} of ${all} failing` : c.state === 'pending' ? `${c.pending} of ${all} running` : `${all} passing`
+  return (
+    <span key={c.state} class={`pchk ${c.state}`} title={words} role="img" aria-label={words}>
+      {c.state === 'pass' ? <Check size={10} /> : c.state === 'fail' ? <X size={10} /> : null}
+    </span>
+  )
+}
+
+/** What makes a PR news: its branch's tip here, its head on GitHub, its last change there, its checks, reviews and merging. */
+const stamp = (p: Pr) => [p.tip, p.sha, p.updated, p.checks?.state, p.review, p.merge].join('|')
+
+/** Each PR's stamp when you last looked at it, kept in this browser per project; a first visit takes every PR as seen. */
+let looked: { at: string; seen: Record<string, string> } | undefined
+function seenOf(g: PrGraph) {
+  const key = `treefy:looked:${name.value}`
+  if (looked?.at !== key) {
+    const saved = kept.get<Record<string, string> | null>(key, null)
+    looked = { at: key, seen: saved ?? Object.fromEntries(g.prs.map((p) => [p.id, stamp(p)])) }
+    if (!saved) kept.set(key, looked.seen)
+  }
+  return looked
+}
+/** Whether a PR changed since you last looked at it; and looking at it, which keeps it seen. */
+export const isNews = (g: PrGraph, p: Pr) => seenOf(g).seen[p.id] !== stamp(p)
+export function look(g: PrGraph, p: Pr) {
+  const l = seenOf(g)
+  l.seen = { ...l.seen, [p.id]: stamp(p) }
+  kept.set(l.at, l.seen)
+}
 
 /**
  * The PR atlas's side: where its PRs come from, which states show, the list to find one in, and the one picked: its stack, what it
@@ -40,9 +78,14 @@ export function PrSide({
   reload: (again?: boolean) => void
 }) {
   const [q, setQ] = useState('')
+  const [, seen] = useState(0)
+  const pr = sel ? g?.prs.find((p) => p.id === sel) : undefined
+  // Picking a PR is looking at it: what was new about it no longer is
+  useEffect(() => {
+    if (g && pr && isNews(g, pr)) (look(g, pr), seen((n) => n + 1))
+  }, [g, pr])
   if (!g) return <div class="prside muted">Reading the PRs…</div>
   const byId = new Map(g.prs.map((p) => [p.id, p]))
-  const pr = sel ? byId.get(sel) : undefined
   const flip = (s: Pr['state']) => {
     const n = new Set(states)
     if (!n.delete(s)) n.add(s)
@@ -102,10 +145,32 @@ export function PrSide({
           </div>
           <div class="pmeta">
             <Badge tone={TONE[pr.state]}>{WORD[pr.state]}</Badge>
+            {pr.review && <Badge tone={REVIEW[pr.review][1]}>{REVIEW[pr.review][0]}</Badge>}
+            {pr.merge && <Badge tone={MERGE[pr.merge][1]}>{MERGE[pr.merge][0]}</Badge>}
             <span class="mono">
               {pr.base} ← {pr.head}
             </span>
           </div>
+          {pr.checks && (
+            <div class="prow">
+              <span class="faint">Checks</span>
+              <CheckDot c={pr.checks} />
+              <span>
+                {pr.checks.state === 'pass' ? `all ${pr.checks.pass} passing` : [pr.checks.pass && `${pr.checks.pass} passing`, pr.checks.fail && `${pr.checks.fail} failing`, pr.checks.pending && `${pr.checks.pending} running`].filter(Boolean).join(', ')}
+              </span>
+              {pr.checks.failing.map((f, i) =>
+                f.url ? (
+                  <a key={i} class="linkish pfail" href={f.url} target="_blank" rel="noreferrer noopener" title={`Open the run of ${f.name}`}>
+                    {f.name} <External size={11} />
+                  </a>
+                ) : (
+                  <span key={i} class="pfail">
+                    {f.name}
+                  </span>
+                ),
+              )}
+            </div>
+          )}
           <div class="pmeta faint">
             {pr.author && <span>{pr.author}</span>}
             <span>opened {ago(pr.created)}</span>
@@ -196,9 +261,9 @@ export function PrSide({
       )}
       <div class="scroll plist">
         {list.map((p) => (
-          <button type="button" key={p.id} data-at={JSON.stringify({ pr: p.id })} class={`pitem ${p.id === sel ? 'on' : ''}`} onClick={() => pick(p.id)}>
+          <button type="button" key={p.id} data-at={JSON.stringify({ pr: p.id })} class={`pitem ${p.id === sel ? 'on' : ''} ${isNews(g, p) ? 'news' : ''}`} onClick={() => pick(p.id)} title={isNews(g, p) ? 'New since you looked' : undefined}>
             <span class={`pdot ${p.state}`} />
-            <span style={{ minWidth: 0 }}>
+            <span class="pbody">
               <span class="nm">
                 {p.number ? `#${p.number} ` : ''}
                 {p.title}
@@ -206,8 +271,10 @@ export function PrSide({
               <span class="pth">
                 {p.parent ? <Branch size={11} /> : null} {p.head}
                 {p.author ? ` · ${p.author}` : ''}
+                {(p.merge === 'conflicts' || p.merge === 'behind') && <span class={`ptag ${p.merge}`}>{p.merge}</span>}
               </span>
             </span>
+            <CheckDot c={p.checks} />
           </button>
         ))}
         {!list.length && <p class="faint" style={{ padding: '12px 16px', fontSize: '13px' }}>{g.prs.length ? 'None in the states shown.' : 'No PRs, and no branches with work of their own.'}</p>}

@@ -47,6 +47,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     git apply on just that hunk; a modified text file of a worktree only (web/server.ts#isHunk, web/server.ts#sameHunk)
 │   │   │     it and /api/suggestion write in this workspace alone, a worktree of another repo refused (web/server.ts#inside)
 │   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
+│   │   │     each with its checks rolled up, its reviews' decision and what GitHub says of merging it; a failing check's run linked when it's a web page (web/prs.ts#checksOf)
+│   │   │     each branch here with its tip and its newest commit's date; gh run with its arguments as a list, its refusal in its own words (web/prs.ts#gh)
 │   │   └── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
@@ -129,6 +131,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     force: a simulation that settles, then stops (web/app/lib/graph.ts#step, web/app/lib/graph.ts#simulate)
 │   │     nodes glide between shapes and follow the pointer; the view glides to a pick and toward the pointer on the wheel
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
+│   │     each PR's checks as one glyph, "conflicts" or "behind", and bold when it changed since you looked, which this browser keeps (web/app/ui/Prs.tsx#CheckDot, web/app/ui/Prs.tsx#isNews)
+│   │     and the rest of the PR side's file, its imports among them (web/app/ui/Prs.tsx)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (web/app/ui/Docs.tsx)
 │   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)
 │   ├── Files → every file in the repo as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx, web/app/lib/files.ts

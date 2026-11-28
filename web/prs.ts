@@ -1,17 +1,28 @@
 import type { Io } from '../src'
-import type { Pr, PrGraph } from './app/types'
+import type { Checks, Pr, PrGraph } from './app/types'
 
-/** Runs the GitHub CLI in a folder: what it prints, or undefined when it can't (not installed, signed out, a repo GitHub doesn't know). */
-export type Gh = (args: string[], cwd: string) => Promise<string | undefined>
+/**
+ * Runs the GitHub CLI in a folder, its arguments as a list, never through a shell: what it prints. It rejects with what gh said when it
+ * fails: not installed, signed out, a repo GitHub doesn't know, or a refusal.
+ */
+export type Gh = (args: string[], cwd: string) => Promise<string>
 
 export const gh: Gh = async (args, cwd) => {
-  try {
-    const p = Bun.spawn(['gh', ...args], { cwd, stdout: 'pipe', stderr: 'ignore' })
-    const out = await new Response(p.stdout).text()
-    return (await p.exited) === 0 ? out : undefined
-  } catch {
-    return undefined
-  }
+  const p = Bun.spawn(['gh', ...args], { cwd, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
+  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])
+  if ((await p.exited) !== 0) throw new Error(err.trim() || `gh ${args.slice(0, 2).join(' ')} failed`)
+  return out
+}
+
+/** A check as gh lists it: a check run (its status, then its conclusion) or a commit status (its state). */
+interface GhCheck {
+  name?: string
+  context?: string
+  status?: string
+  conclusion?: string | null
+  state?: string
+  detailsUrl?: string | null
+  targetUrl?: string | null
 }
 
 interface GhPr {
@@ -30,9 +41,35 @@ interface GhPr {
   deletions: number
   files?: { path: string }[] | null
   body?: string | null
+  statusCheckRollup?: GhCheck[] | null
+  reviewDecision?: string | null
+  mergeable?: string | null
+  mergeStateStatus?: string | null
+  updatedAt?: string | null
+  headRefOid?: string | null
 }
 
-const FIELDS = 'number,title,state,isDraft,baseRefName,headRefName,author,createdAt,mergedAt,closedAt,url,additions,deletions,files,body'
+const FIELDS = 'number,title,state,isDraft,baseRefName,headRefName,author,createdAt,mergedAt,closedAt,url,additions,deletions,files,body,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,headRefOid'
+
+const FAILED = ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE']
+const PASSED = ['SUCCESS', 'NEUTRAL', 'SKIPPED']
+
+/** The checks rolled up: a run's conclusion once it completed, a status's state; a link only to a web page, since anyone's CI writes it. */
+function checksOf(list: GhCheck[] | null | undefined): Checks | undefined {
+  if (!list?.length) return undefined
+  const c: Checks = { state: 'pass', pass: 0, fail: 0, pending: 0, failing: [] }
+  for (const x of list) {
+    const word = x.state ?? (x.status === 'COMPLETED' ? (x.conclusion ?? '') : '')
+    const url = x.detailsUrl || x.targetUrl
+    if (FAILED.includes(word)) c.failing.push({ name: x.name ?? x.context ?? 'a check', ...(url && /^https?:\/\//i.test(url) && { url }) })
+    c[FAILED.includes(word) ? 'fail' : PASSED.includes(word) ? 'pass' : 'pending']++
+  }
+  c.state = c.fail ? 'fail' : c.pending ? 'pending' : 'pass'
+  return c
+}
+
+const REVIEW: Record<string, Pr['review']> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes', REVIEW_REQUIRED: 'required' }
+const MERGE: Record<string, Pr['merge']> = { DIRTY: 'conflicts', BEHIND: 'behind', BLOCKED: 'blocked', CLEAN: 'ready', HAS_HOOKS: 'ready', UNSTABLE: 'ready' }
 
 /** The branch PRs merge into: origin's default, else main or master, else the one checked out. */
 async function baseOf(io: Io, root: string, heads: string[]) {
@@ -47,11 +84,14 @@ async function baseOf(io: Io, root: string, heads: string[]) {
  * built on, else the base. A PR or branch whose branch is here names its review entry.
  */
 export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGraph> {
-  const heads = (await io.git(['-C', root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads'])).split('\n').filter(Boolean)
+  // Each branch here, with its tip and its newest commit's date
+  const refs = (await io.git(['-C', root, 'for-each-ref', '--format=%(refname:short)%00%(objectname)%00%(committerdate:iso-strict)', 'refs/heads'])).split('\n').filter(Boolean).map((l) => l.split('\0'))
+  const heads = refs.map(([h]) => h!)
+  const tips = new Map(refs.map(([h, tip, date]) => [h!, { tip: tip!, date: date! }]))
   const base = await baseOf(io, root, heads)
   // The base as git finds it: its branch here, else origin's, where a clone has no branch of its own for it
   const ref = heads.includes(base) ? base : `origin/${base}`
-  const raw = await run(['pr', 'list', '--state', 'all', '--limit', '100', '--json', FIELDS], root)
+  const raw = await run(['pr', 'list', '--state', 'all', '--limit', '100', '--json', FIELDS], root).catch(() => undefined)
   let list: GhPr[] = []
   try {
     list = raw ? (JSON.parse(raw) as GhPr[]) : []
@@ -60,40 +100,49 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
   const here = new Set(heads)
   const prs: Pr[] = list
     .sort((a, b) => a.number - b.number)
-    .map((p) => ({
-      id: `pr:${p.number}`,
-      number: p.number,
-      title: p.title,
-      state: p.state === 'MERGED' ? 'merged' : p.state === 'CLOSED' ? 'closed' : p.isDraft ? 'draft' : 'open',
-      base: p.baseRefName,
-      head: p.headRefName,
-      ...(p.author?.login && { author: p.author.login }),
-      created: p.createdAt,
-      ...((p.mergedAt ?? p.closedAt) && { closed: (p.mergedAt ?? p.closedAt)! }),
-      url: p.url,
-      additions: p.additions,
-      deletions: p.deletions,
-      files: (p.files ?? []).map((f) => f.path),
-      mentions: [...new Set([...`${p.title}\n${p.body ?? ''}`.matchAll(/#(\d+)\b/g)].map((m) => Number(m[1])))].filter((n) => n !== p.number && numbers.has(n)).map((n) => `pr:${n}`),
-      ...(here.has(p.headRefName) && { entry: `branch:${p.headRefName}` }),
-    }))
+    .map((p) => {
+      const checks = checksOf(p.statusCheckRollup)
+      const review = REVIEW[p.reviewDecision ?? '']
+      const merge = p.mergeable === 'CONFLICTING' ? 'conflicts' : MERGE[p.mergeStateStatus ?? '']
+      return {
+        id: `pr:${p.number}`,
+        number: p.number,
+        title: p.title,
+        state: p.state === 'MERGED' ? 'merged' : p.state === 'CLOSED' ? 'closed' : p.isDraft ? 'draft' : 'open',
+        base: p.baseRefName,
+        head: p.headRefName,
+        ...(p.author?.login && { author: p.author.login }),
+        created: p.createdAt,
+        ...((p.mergedAt ?? p.closedAt) && { closed: (p.mergedAt ?? p.closedAt)! }),
+        url: p.url,
+        additions: p.additions,
+        deletions: p.deletions,
+        files: (p.files ?? []).map((f) => f.path),
+        mentions: [...new Set([...`${p.title}\n${p.body ?? ''}`.matchAll(/#(\d+)\b/g)].map((m) => Number(m[1])))].filter((n) => n !== p.number && numbers.has(n)).map((n) => `pr:${n}`),
+        ...(here.has(p.headRefName) && { entry: `branch:${p.headRefName}`, tip: tips.get(p.headRefName)!.tip }),
+        ...(p.headRefOid && { sha: p.headRefOid }),
+        ...(p.updatedAt && { updated: p.updatedAt }),
+        ...(checks && { checks }),
+        ...(review && { review }),
+        ...(merge && { merge }),
+      }
+    })
 
   // A branch here that no PR comes from: built on the nearest branch whose tip it holds, the one furthest from the base
   const ahead = new Map<string, number>()
   const count = async (b: string) => ahead.get(b) ?? ahead.set(b, Number((await io.git(['-C', root, 'rev-list', '--count', `${ref}..${b}`])).trim() || 0)).get(b)!
-  const tip = (b: string) => io.git(['-C', root, 'rev-parse', b]).then((x) => x.trim())
   const fromPr = new Set(prs.map((p) => p.head))
   for (const b of heads.filter((h) => h !== base && !fromPr.has(h)).sort()) {
     // A branch git can't read is left out, not the atlas
     try {
       if (!(await count(b))) continue
-      const mine = await tip(b)
+      const mine = tips.get(b)!.tip
       const under = (await io.git(['-C', root, 'for-each-ref', '--merged', b, '--format=%(refname:short)', 'refs/heads'])).split('\n').filter((h) => h && h !== b && h !== base)
       let on = ref
       let best = 0
       for (const h of under) {
         const n = await count(h)
-        if (n > best && (await tip(h)) !== mine) [on, best] = [h, n]
+        if (n > best && tips.get(h)?.tip !== mine) [on, best] = [h, n]
       }
       const [subject, author, first] = await Promise.all([
         io.git(['-C', root, 'log', '-1', '--format=%s', b]),
@@ -114,6 +163,8 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
         files: stat.map((s) => s[2]!),
         mentions: [],
         entry: `branch:${b}`,
+        tip: mine,
+        updated: tips.get(b)!.date,
       })
     } catch {}
   }

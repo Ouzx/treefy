@@ -164,6 +164,27 @@ export interface Pr {
   mentions: string[]
   /** Its review entry, when its branch is here. */
   entry?: string
+  /** The commit its branch here points at. */
+  tip?: string
+  /** GitHub's: the commit its head points at. */
+  sha?: string
+  /** ISO 8601: when anything last changed on GitHub, else its branch's newest commit. */
+  updated?: string
+  /** Its checks on GitHub, rolled up. */
+  checks?: Checks
+  /** What its reviews on GitHub decided: approved, changes asked for, or a review still required. */
+  review?: 'approved' | 'changes' | 'required'
+  /** What GitHub says of merging it: it conflicts with its base, its branch is behind the base, something else blocks it, or it's ready. */
+  merge?: 'conflicts' | 'behind' | 'blocked' | 'ready'
+}
+
+/** A PR's checks on GitHub: failing when one fails, else pending while one runs, else passing; how many of each; the failing ones with their runs. */
+export interface Checks {
+  state: 'pass' | 'fail' | 'pending'
+  pass: number
+  fail: number
+  pending: number
+  failing: { name: string; url?: string }[]
 }
 
 /** The PRs of a repo, from GitHub when `gh` can reach it, else its branches alone; and the branch they merge into. */

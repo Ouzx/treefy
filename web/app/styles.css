@@ -1351,3 +1351,29 @@ button.round:active { transform: scale(0.95); }
 .cpick.on .cnum { background: var(--accent-fill); color: #fff; }
 .cpick .csub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cpick:active { transform: scale(0.99); }
+
+/* ── Many branches and PRs (design/borrow.md P2–P8): checks, conflicts, stacks, merging, your turn, restack and clean up ── */
+:root { --pr-ease: cubic-bezier(0.22, 1, 0.36, 1); --pr-pop: cubic-bezier(0.34, 1.36, 0.64, 1); }
+.pitem { transition: background 0.15s, color 0.15s, box-shadow 0.35s var(--pr-ease); }
+.pitem:active { background: var(--active); }
+.pitem .pbody { flex: 1; min-width: 0; }
+/* News since you looked: the title bold, a blue edge that slides away once you look */
+.pitem.news { box-shadow: inset 3px 0 0 var(--accent-fill); }
+.pitem.news .nm { font-weight: 600; color: var(--fg); }
+/* A PR's checks: a tick, a cross, or a pulsing dot while one runs; it pops when its state changes */
+.pchk { position: relative; flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-top: 2px; border-radius: 50%; color: #fff; animation: pr-pop 0.4s var(--pr-pop); }
+.pchk svg { stroke-width: 3.2; }
+.pchk.pass { background: var(--green); }
+.pchk.fail { background: var(--red); }
+.pchk.pending::before, .pchk.pending::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--amber-fill); }
+.pchk.pending::after { animation: pulse 1.4s ease-out infinite; }
+.prow .pchk { margin-top: 0; }
+@keyframes pr-pop { from { transform: scale(0.3); opacity: 0; } }
+.ptag { display: inline-flex; align-items: center; height: 15px; margin-left: 4px; padding: 0 5px; border-radius: 999px; font: 500 10.5px var(--font-sans); animation: pr-pop 0.4s var(--pr-pop); }
+.ptag.conflicts { background: var(--red-soft); color: var(--red); }
+.ptag.behind { background: var(--amber-soft); color: var(--amber); }
+.pfail { display: inline-flex; align-items: center; gap: 3px; color: var(--red); }
+a.pfail { color: var(--red); text-decoration-color: color-mix(in srgb, var(--red) 35%, transparent); transition: text-decoration-color 0.15s; }
+a.pfail:hover { text-decoration-color: var(--red); }
+@media (prefers-reduced-motion: reduce) {
+  .pchk, .ptag, .pchk.pending::after { animation: none; }

@@ -2,10 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import { io } from '../cli/io'
 import { branch, commit, git, repo, scratch } from '../test/fixture'
 import { deleteLink, links, saveLink } from './notes'
-import { prGraph } from './prs'
+import { prGraph, type Gh } from './prs'
 
 /** What `gh pr list --json …` prints, for the PRs given. */
-const gh = (prs: object[]) => async () => JSON.stringify(prs)
+const gh = (prs: object[]): Gh => async () => JSON.stringify(prs)
 const pr = (number: number, head: string, base: string, more: object = {}) => ({
   number,
   title: `PR ${number}`,
@@ -81,8 +81,56 @@ describe('prGraph: the PRs and the branches with none, as the PR atlas draws the
   test("with no gh, or a repo GitHub doesn't know, the branches alone", async () => {
     const dir = repo({ 'src/job.ts': 'job\n' })
     branch(dir, 'retry', { 'src/job.ts': 'retry\n' })
-    const g = await prGraph(io, dir, async () => undefined)
+    const g = await prGraph(io, dir, async () => {
+      throw new Error('gh: no GitHub remote here')
+    })
     expect([g.source, g.prs.map((p) => p.id)]).toEqual(['local', ['branch:retry']])
+  })
+
+  test("checks, reviews and merging, as GitHub rolls them up: a failing check names its run, a web page's only; what a field doesn't say is left out", async () => {
+    const dir = repo({ 'src/job.ts': 'job\n' })
+    const asked: string[][] = []
+    const run = (c: object) => ({ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS', detailsUrl: '', ...c })
+    const status = (c: object) => ({ __typename: 'StatusContext', state: 'SUCCESS', targetUrl: '', ...c })
+    const g = await prGraph(io, dir, async (args) => {
+      asked.push(args)
+      return JSON.stringify([
+        pr(5, 'red', 'main', {
+          statusCheckRollup: [run({ name: 'build' }), run({ name: 'lint', conclusion: 'FAILURE', detailsUrl: 'https://ci.example.com/run/2' }), status({ context: 'deploy', state: 'ERROR', targetUrl: 'javascript:alert(1)' }), run({ name: 'docs', conclusion: 'SKIPPED' })],
+          reviewDecision: 'CHANGES_REQUESTED',
+          mergeable: 'CONFLICTING',
+          mergeStateStatus: 'DIRTY',
+          updatedAt: '2026-11-27T08:00:00Z',
+          headRefOid: 'a'.repeat(40),
+        }),
+        pr(6, 'slow', 'main', { statusCheckRollup: [run({ name: 'build', status: 'IN_PROGRESS', conclusion: '' }), status({ context: 'deploy', state: 'PENDING' }), run({ name: 'unit' })], reviewDecision: 'APPROVED', mergeable: 'MERGEABLE', mergeStateStatus: 'BEHIND' }),
+        pr(7, 'green', 'main', { statusCheckRollup: [run({ name: 'build' }), run({ name: 'flaky', conclusion: 'NEUTRAL' })], reviewDecision: 'REVIEW_REQUIRED', mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED' }),
+        pr(8, 'quiet', 'main', { statusCheckRollup: [], reviewDecision: '', mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' }),
+        pr(9, 'ready', 'main', { statusCheckRollup: null, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' }),
+      ])
+    })
+    expect(asked[0]!.join(' ')).toContain('statusCheckRollup,reviewDecision,mergeable,mergeStateStatus')
+    expect(g.prs.map((p) => [p.id, p.checks, p.review, p.merge])).toEqual([
+      ['pr:5', { state: 'fail', pass: 2, fail: 2, pending: 0, failing: [{ name: 'lint', url: 'https://ci.example.com/run/2' }, { name: 'deploy' }] }, 'changes', 'conflicts'],
+      ['pr:6', { state: 'pending', pass: 1, fail: 0, pending: 2, failing: [] }, 'approved', 'behind'],
+      ['pr:7', { state: 'pass', pass: 2, fail: 0, pending: 0, failing: [] }, 'required', 'blocked'],
+      ['pr:8', undefined, undefined, undefined],
+      ['pr:9', undefined, undefined, 'ready'],
+    ])
+    expect([g.prs[0]!.updated, g.prs[0]!.sha]).toEqual(['2026-11-27T08:00:00Z', 'a'.repeat(40)])
+  })
+
+  test("each branch here names its tip and its newest commit's date, so the app can tell what's new", async () => {
+    const dir = repo({ 'src/job.ts': 'job\n' })
+    branch(dir, 'retry', { 'src/job.ts': 'retry\n' })
+    branch(dir, 'solo', { 'src/solo.ts': 'solo\n' })
+    const g = await prGraph(io, dir, gh([pr(2, 'retry', 'main', { updatedAt: '2026-11-27T08:00:00Z' })]))
+    const tip = (b: string) => git(dir, 'rev-parse', b).trim()
+    const date = (b: string) => git(dir, 'log', '-1', '--format=%cI', b).trim()
+    expect(g.prs.map((p) => [p.id, p.tip, p.updated])).toEqual([
+      ['pr:2', tip('retry'), '2026-11-27T08:00:00Z'],
+      ['branch:solo', tip('solo'), date('solo')],
+    ])
   })
 })
 
