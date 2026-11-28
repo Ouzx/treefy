@@ -118,10 +118,14 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
     } catch {}
   }
 
-  // Stacked: on the one whose head is its base, an open one before a merged or closed one
+  // Stacked: on the one whose head is its base, an open one before a merged or closed one; never one into the base itself, nor one
+  // that hangs, through others, from it already, as bases that go round (dev into main, main into dev) would have it
   const live = (p: Pr) => p.state !== 'merged' && p.state !== 'closed'
+  const byId = new Map(prs.map((p) => [p.id, p]))
+  const from = (q: Pr | undefined, p: Pr): boolean => !!q && (q === p || from(q.parent ? byId.get(q.parent) : undefined, p))
   for (const p of prs) {
-    const under = prs.filter((q) => q !== p && q.head === p.base).sort((a, b) => Number(live(b)) - Number(live(a)))[0]
+    if (p.base === base) continue
+    const under = prs.filter((q) => q !== p && q.head === p.base && !from(q, p)).sort((a, b) => Number(live(b)) - Number(live(a)))[0]
     if (under) p.parent = under.id
   }
   return { base, source: raw === undefined ? 'local' : 'github', prs }

@@ -5,7 +5,7 @@ import type { Anchor, Note, Project, Session, Side, Source, Tour } from './types
 
 export type View = 'overview' | 'review' | 'wizard' | 'docs' | 'prs' | 'files'
 export type Mode = 'split' | 'map' | 'flags'
-const VIEWS: View[] = ['overview', 'review', 'wizard', 'docs', 'prs', 'files']
+const VIEWS: View[] = ['overview', 'review', 'wizard', 'prs', 'files', 'docs']
 
 /** Where the app stands: the view, and what it shows. */
 export interface Route {
@@ -67,7 +67,7 @@ export interface Settings {
   /** The space between lines, a multiple of the usual: trees, code, the files' rows and text. */
   space: number
 }
-export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', details: false, sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 12.5, space: 1 }
+export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', details: false, sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 12.5, space: 1.3 }
 export const settings = signal<Settings>({ ...DEFAULTS, theme: kept.get('treefy:theme', DEFAULTS.theme), ...kept.get<Partial<Settings>>('treefy:settings', {}) })
 export const set = (s: Partial<Settings>) => (settings.value = { ...settings.value, ...s })
 

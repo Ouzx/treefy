@@ -19,9 +19,9 @@ const TABS: { view: View; label: string; icon: ComponentChildren }[] = [
   { view: 'overview', label: 'Overview', icon: <Pulse size={15} /> },
   { view: 'review', label: 'Review', icon: <Columns size={15} /> },
   { view: 'wizard', label: 'Wizard', icon: <Wand size={15} /> },
-  { view: 'docs', label: 'Docs', icon: <Orbit size={15} /> },
   { view: 'prs', label: 'PRs', icon: <Branch size={15} /> },
   { view: 'files', label: 'Files', icon: <Code size={15} /> },
+  { view: 'docs', label: 'Docs', icon: <Orbit size={15} /> },
 ]
 
 /** The entry a review opens on when none is picked: the first variant, else the newest commit. */
@@ -328,9 +328,9 @@ function Palette() {
       ['overview', 'Overview', <Pulse />],
       ['review', 'Review', <Columns />],
       ['wizard', 'Wizard', <Wand />],
-      ['docs', 'Docs', <Orbit />],
       ['prs', 'PRs', <Branch />],
       ['files', 'Files', <Code />],
+      ['docs', 'Docs', <Orbit />],
     ]
     for (const [view, label, icon] of views) out.push({ group: 'Go to', label, icon, run: to({ view, entry: route.value.entry ?? (view === 'review' || view === 'wizard' ? firstEntry(p.entries)?.id : undefined) }) })
     for (const e of p.entries) out.push({ group: 'Changes', label: e.label, hint: e.subject, icon: <EntryIcon entry={e} />, run: to({ view: 'review', entry: e.id }) })

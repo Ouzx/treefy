@@ -22,6 +22,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → web/prs.ts#prGraph, web/server.ts#serve
+│   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
 │   │   └── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
@@ -43,6 +44,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → web/app/ui/Review.tsx#ChangesPane
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (web/app/ui/Review.tsx#ChangeCard, web/app/ui/Review.tsx#short, web/app/ui/Review.tsx#removedIn)
 │   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (web/app/ui/Review.tsx#Lines, web/app/lib/words.ts#wordMarks)
+│   │   │   │     its lines built only as it nears the view, a box of their height till then, so a list of thousands opens at once (web/app/ui/bits.tsx#Near)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → web/app/ui/Review.tsx#MapView

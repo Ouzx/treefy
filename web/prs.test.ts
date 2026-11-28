@@ -48,6 +48,17 @@ describe('prGraph: the PRs and the branches with none, as the PR atlas draws the
     })
   })
 
+  test('no PR hangs from itself: one into the base is stacked on none, and bases that go round stack until they would close the loop', async () => {
+    const dir = repo({ 'src/job.ts': 'job\n' })
+    const g = await prGraph(io, dir, gh([pr(1, 'dev', 'main'), pr(2, 'main', 'dev'), pr(3, 'x', 'y'), pr(4, 'y', 'x')]))
+    expect(g.prs.map((p) => [p.id, p.parent])).toEqual([
+      ['pr:1', undefined],
+      ['pr:2', 'pr:1'],
+      ['pr:3', 'pr:4'],
+      ['pr:4', undefined],
+    ])
+  })
+
   test('branches here with no PR, each on the branch it was built on, else the base; a PR whose branch is here can be reviewed', async () => {
     const dir = repo({ 'src/job.ts': 'job\n' })
     branch(dir, 'retry', { 'src/job.ts': 'retry\n' })

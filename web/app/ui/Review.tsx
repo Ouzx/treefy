@@ -12,7 +12,7 @@ import { wordMarks } from '../lib/words'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
-import { Badge, Empty, EntryIcon, Loading, Ring, Seg, Spans } from './bits'
+import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
 import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, PathIcon, X } from './icons'
 import { Outline, outline, type OutlineRow } from './outline'
@@ -1061,7 +1061,10 @@ export function ChangeCard({
           )}
         </div>
       )}
-      {open && h && <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} />}
+      {open && h && (
+        // Its lines are built as it nears the view: a change list can hold tens of thousands
+        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>{() => <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} />}</Near>
+      )}
     </div>
   )
 }

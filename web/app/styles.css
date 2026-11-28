@@ -47,8 +47,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0f0f12; --bg-2: #141418; --surface: #18181c; --hover: #222228; --active: #2b2b33; --border: #2c2c34; --border-2: #45454f;
-    --fg: #f2f2f4; --fg-2: #bcbcc6; --fg-3: #8e8e9a; --grid: rgba(255, 255, 255, 0.06);
+    --bg: #0f0f12; --bg-2: #141418; --surface: #18181c; --hover: #222228; --active: #2b2b33; --border: #2c2c34; --border-2: #52525e;
+    --fg: #f2f2f4; --fg-2: #bcbcc6; --fg-3: #a0a0ac; --grid: rgba(255, 255, 255, 0.06);
     --accent: #6cb4ff; --accent-fill: #2f7ff0; --accent-soft: rgba(108, 180, 255, 0.13); --accent-soft-2: rgba(108, 180, 255, 0.26);
     --green: #4cd07f; --green-soft: rgba(76, 208, 127, 0.15); --red: #ff7b72; --red-soft: rgba(255, 123, 114, 0.15);
     --amber: #f5b94a; --amber-fill: #f0a830; --amber-soft: rgba(245, 185, 74, 0.16); --purple: #c9a3ff; --purple-soft: rgba(201, 163, 255, 0.15);
@@ -61,8 +61,8 @@
   }
 }
 :root[data-theme='dark'] {
-  --bg: #0f0f12; --bg-2: #141418; --surface: #18181c; --hover: #222228; --active: #2b2b33; --border: #2c2c34; --border-2: #45454f;
-  --fg: #f2f2f4; --fg-2: #bcbcc6; --fg-3: #8e8e9a; --grid: rgba(255, 255, 255, 0.06);
+  --bg: #0f0f12; --bg-2: #141418; --surface: #18181c; --hover: #222228; --active: #2b2b33; --border: #2c2c34; --border-2: #52525e;
+  --fg: #f2f2f4; --fg-2: #bcbcc6; --fg-3: #a0a0ac; --grid: rgba(255, 255, 255, 0.06);
   --accent: #6cb4ff; --accent-fill: #2f7ff0; --accent-soft: rgba(108, 180, 255, 0.13); --accent-soft-2: rgba(108, 180, 255, 0.26);
   --green: #4cd07f; --green-soft: rgba(76, 208, 127, 0.15); --red: #ff7b72; --red-soft: rgba(255, 123, 114, 0.15);
   --amber: #f5b94a; --amber-fill: #f0a830; --amber-soft: rgba(245, 185, 74, 0.16); --purple: #c9a3ff; --purple-soft: rgba(201, 163, 255, 0.15);
@@ -708,7 +708,7 @@ button.chip:hover { filter: brightness(0.95); }
 .grp:hover .cm, .grp.sel .cm, .cm.has, .chg .cm, .cm:focus-visible { opacity: 1; }
 .cm:hover { background: var(--hover); color: var(--fg); }
 .cm.has { color: var(--accent); }
-.ck { flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--border-2); background: var(--surface); color: transparent; padding: 0; transition: background 0.15s, border-color 0.15s, transform 0.12s; }
+.ck { flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--fg-3); background: var(--surface); color: transparent; padding: 0; transition: background 0.15s, border-color 0.15s, transform 0.12s; }
 .ck:hover { border-color: var(--green); color: color-mix(in srgb, var(--green) 60%, transparent); }
 .ck.part { border-color: var(--green); background: linear-gradient(90deg, var(--green) 50%, var(--surface) 50%); }
 .ck.done { background: var(--green); border-color: var(--green); color: #fff; }

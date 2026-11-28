@@ -28,6 +28,23 @@ export const Avatar = ({ name }: { name: string }) => (
 export const EntryIcon = ({ entry, size = 14 }: { entry?: Entry; size?: number }) =>
   entry?.target.kind === 'branch' ? <Branch size={size} /> : entry?.target.kind === 'worktree' ? <Worktree size={size} /> : <Commit size={size} />
 
+/**
+ * Its children once it comes within a screen of its scrolling pane's view, and from then on; until then an empty box `height` tall,
+ * so the pane scrolls as if they were there. A long list builds only what's near the eye.
+ */
+export function Near({ height, children }: { height: string; children: () => ComponentChildren }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const el = box.current
+    if (near || !el) return
+    const io = new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && setNear(true), { root: el.closest('.pane, .wmain, .scroll'), rootMargin: '100% 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [near])
+  return near ? <>{children()}</> : <div ref={box} style={{ height }} />
+}
+
 export function Empty({ icon, title, children }: { icon: ComponentChildren; title: string; children?: ComponentChildren }) {
   return (
     <div class="empty-state">
