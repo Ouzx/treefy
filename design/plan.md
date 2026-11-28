@@ -7,14 +7,15 @@ Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md)
 ```text
 treefy's plan: PR and codebase management for agentic development, fast and simple
 ├── its home → orkide-solutions, as the submodule treefy beside Orkide's projects; done on 2026-11-28
-├── 0. a project derived from Orkide → the site, the preview and the desktop app as its apps, today's treefy moved in; not started
+├── 0. a project derived from Orkide → the site, the preview and the desktop app as its apps, today's treefy moved in with its history; not started
+│     in treefy's own repo, on Orkide's tooling from then on: pnpm and Vitest
 ├── 1. the desktop app → the main app, in Rust; plain GPUI, as Zed is built
 │   ├── a slice first → one agent branch's review, timed against today's web app
 │   │   ├── fast enough → the app is built on GPUI
 │   │   └── too slow, or GPUI blocks the work → Tauri around today's app, and GPUI waits
 │   └── the core → today's TypeScript core first, through the CLI; ported to Rust only if the slice shows it is the bottleneck
-├── 2. the web view → a preview only: a public repo by its GitHub link, or a sample such as treefy itself
-│     ported into the Orkide project, since Workers run no Bun and no git; until the desktop app covers it, it stays your UI
+├── 2. the web view → a preview only: prebuilt snapshots of two sample repos, hyper-sync and ouzx-me
+│     ported into the Orkide project; a public repo by its link is the desktop app's, as Workers run no git; until the desktop app covers it, it stays your UI
 ├── 3. the landing page → no blog, no content management; at most a small backend that counts who, where, when and what
 │     in the web app's design language, by one Opus 5.5 max agent once you've read its prompt
 ├── 4. the mod and the extension → raised to match the app, once the web app is as you want it
@@ -29,8 +30,14 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | Inspiration | VS Code, and now Zed, are where solved problems are looked up, not models to match or rivals | 2026-11-28 |
 | Where treefy lives | In the private workspace `orkide-solutions`, as the submodule `treefy`, its own repo `Ouzx/treefy` | Moved 2026-11-28 |
 | What comes first | A new project derived from Orkide, with treefy's parts as its apps; not before you say | 2026-11-28 |
+| The new project's shape | treefy's history comes along, it stays in treefy's own repo, and it follows Orkide from then on: pnpm and Vitest instead of Bun's runner | 2026-11-28 |
 | The main app | A Rust desktop app on plain GPUI; GPUI Kit is Longbridge's, not Zed's, so it is left out | 2026-11-28 |
-| The web view | A preview: public repos by a GitHub link, and samples such as treefy itself; ported into the Orkide project | 2026-11-28 |
+| The web view | A preview of prebuilt snapshots only, ported into the Orkide project; no repo by link there, as Workers run no git | 2026-11-28 |
+| Any repo by its link | The desktop app's; the local web app connects one already, cloned by `gh` | 2026-11-28 |
+| The preview's samples | hyper-sync and ouzx-me: each given tree docs and PRs that follow treefy, snapshotted, and those PRs deleted after | 2026-11-28 |
+| The license | MIT, with a `CITATION.cff` that asks for a citation without making it a condition | 2026-11-28 |
+| The site's address and language | `treefy.ouzx.me`, in English only | 2026-11-28 |
+| The site's designer prompt | Approved as drafted, beside the workspace's briefs in `worktrees/.prototypes/treefy-landing/prompt.md` | 2026-11-28 |
 | The site | A landing page in the web app's design language, no blog or content management; stats at most, from a small backend | 2026-11-28 |
 | Who builds the site | One Opus 5.5 agent at max effort, after you've read its prompt | 2026-11-28 |
 | The mod and the extension | Wait until the web app is as you want it | 2026-11-28 |
@@ -41,20 +48,13 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 
 ## Still yours to decide
 
-1. **The license.** Open source and free to use. Pick: MIT with a `CITATION.cff`, which asks for a citation without making it a condition. If you want attribution to travel with every copy, pick Apache-2.0 with a `NOTICE` file instead.
-2. **The new project's shape.**
-   - Whether treefy's history comes along.
-   - Which repo it lives in.
-   - Whether its tests move from Bun's runner to Vitest.
-3. **The domain.** Pick: `treefy.ouzx.me`.
-4. **The site's languages.** Pick: English only, as ouzx.me went.
-5. **The preview's budget.** Pick: sample snapshots now, any public repo later, capped at about $20 a month.
-6. **Starting agents from treefy.** Pick: later, once the app covers the web UI.
+1. **Starting agents from treefy.** Pick: later, once the app covers the web UI.
 
 ## Next
 
 1. **The project derived from Orkide:** the site, the preview and the desktop app as its apps, today's treefy moved in; once you say.
-2. **The landing page:** one designer agent, from its prompt once you've read it.
-3. **The GPUI slice:** one review in a GPUI window, fed by `treefy review --json`, timed against the web app.
+2. **The landing page:** one designer agent, from its approved prompt, once the project exists.
+3. **The samples:** hyper-sync and ouzx-me given tree docs and PRs that follow treefy, then snapshotted for the preview; those PRs deleted after.
+4. **The GPUI slice:** one review in a GPUI window, fed by `treefy review --json`, timed against the web app.
 
-The phases, with their sizes, are in [future.md](future.md#phases); since then, signing, Homebrew, winget and Flathub are out, and so is GPUI Kit.
+The phases, with their sizes, are in [future.md](future.md#phases); since then, signing, Homebrew, winget and Flathub are out, so are GPUI Kit and a sandbox for any repo in the preview.

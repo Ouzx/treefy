@@ -78,7 +78,7 @@ treefy main
     └── the UI built again when its code changed since its build → web/build.ts#fresh
 ```
 
-Round eight, in [web-ui.md](web-ui.md): a change folds from its header without moving the view; a tree indent setting; Markdown rendered in Files, its trees drawn as trees; Connect takes a folder from the system's dialog or a GitHub link, cloned once by `gh`; metro reworked (columns in time, rows reused, what meets a dragged station follows it). Bun's repo is cloned to `~/Projects/bun` and connected as the heavy sample, its Zig-to-Rust port, PR #30412, as the branch `pr/30412`: about a million lines, drawn in 1.7 s.
+Round eight, in [web-ui.md](web-ui.md): a change folds from its header without moving the view; a tree indent setting; Markdown rendered in Files, its trees drawn as trees; Connect takes a folder from the system's dialog or a GitHub link, cloned once by `gh`; metro reworked (columns in time, rows reused, what meets a dragged station follows it). Bun's repo served once as the heavy sample, its Zig-to-Rust port PR of about a million lines drawn in 1.7 s, then was removed on the user's word: it has no tree docs. The preview's samples are to be hyper-sync and ouzx-me.
 
 - Checks (round seven): 156 core, 266 web and 54 mod tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
 - Round seven was tried in the desktop app's browser pane, at 1440×900 and at 1200×750 (the user's 120% on a 2K screen):
@@ -103,9 +103,10 @@ All finished. The first five are archived; treefy-review-2 keeps its worktree un
 
 ## Remaining work
 
-1. **The plan's decisions.** Most are made, in [the plan](plan.md). Six are still open: the license, the new project's shape, the domain, the site's languages, the preview's budget and starting agents.
+1. **The plan's decisions.** All but one are made, in [the plan](plan.md); starting agents from treefy waits.
    - Then the next step: a project derived from Orkide, with the site, the preview and the desktop app as its apps and today's treefy moved in. Not before the user says.
-   - The landing page's designer prompt is drafted in the workspace, `worktrees/.prototypes/treefy-landing/prompt.md`. One Opus 5.5 max agent runs it once the user has read it and the project exists.
+   - The landing page's designer prompt, approved, is in the workspace, `worktrees/.prototypes/treefy-landing/prompt.md`. One Opus 5.5 max agent runs it once the project exists.
+   - The samples: hyper-sync and ouzx-me given tree docs and PRs that follow treefy, snapshotted for the preview, those PRs deleted after.
 2. **The reviews' notes**, if the user wants them: sixteen from the second (a parent moved forward with `reset --hard origin/x` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error), and eleven from the first, among them:
    - `z` undoing in whatever repo is open;
    - a disconnected repo's watcher never stopping;
