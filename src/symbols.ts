@@ -10,9 +10,10 @@ const indent = (line: string) => line.length - line.trimStart().length
 function find(lines: string[], name: string, from: number, to: number): number | undefined {
   const n = escape(name)
   const keyword = new RegExp(String.raw`^\s*${MOD}${KEYWORD}\s+(?:\([^)]*\)\s*)?\*?${n}(?![\w$])`)
-  // After its type, in C-like languages: `public int send(`; a line that starts with a statement word is a call
+  // After its type, in C-like languages: `public int send(`; a line that starts with a statement word is a call, and so is
+  // JavaScript's `void open(n)`: a bare `void` defines its name only with typed parameters or a block on its line
   const typed = new RegExp(
-    String.raw`^\s*${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`,
+    String.raw`^\s*(?!void\s+${n}\s*\((?!\s*[\w$.<>[\]]+\s+[\w$]+)(?!.*\{\s*$))${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`,
   )
   const member = new RegExp(String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*[(<=:]`)
   const call = /^\s*[\w$.]+\s*\(.*\)\s*;?\s*$/

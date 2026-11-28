@@ -11,6 +11,7 @@ export function api(): Source {
   }
   const json = async <T>(url: string, init?: RequestInit): Promise<T> => (await ok(await fetch(url, init))).json() as Promise<T>
   const of = (name: string) => `project=${enc(name)}`
+  const side = (at?: { entry: string; side: Side }) => (at ? `&entry=${enc(at.entry)}&side=${at.side}` : '')
   /**
    * What the server keeps: its copy at once; when it was a kept one, the one built behind it goes to `fresh`, unless it's the same.
    * With `again`, a copy built fresh goes to `fresh` too, being newer than the page's.
@@ -49,6 +50,9 @@ export function api(): Source {
     },
     log: (name, path) => json<Commit[]>(`/api/log?${of(name)}&path=${enc(path)}`),
     files: (name) => json(`/api/files?${of(name)}`),
+    grep: (name, q, at) =>
+      json(`/api/grep?${of(name)}&pattern=${enc(q.pattern)}${q.word ? '&word=1' : ''}${q.regex ? '&regex=1' : ''}${q.case ? '&case=1' : ''}${(q.paths ?? []).map((p) => `&path=${enc(p)}`).join('')}${side(at)}`),
+    definitions: (name, symbol, from, at) => json(`/api/defs?${of(name)}&name=${enc(symbol)}${from ? `&from=${enc(from)}` : ''}${side(at)}`),
     sessions: (name) => json<{ active: string | null; sessions: Session[] }>(`/api/sessions?${of(name)}`),
     async activate(name, id) {
       await ok(await fetch(`/api/sessions/active?${of(name)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }))

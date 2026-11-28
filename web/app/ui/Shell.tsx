@@ -9,6 +9,7 @@ import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
 import { Files } from './Files'
 import { Alert, Book, Branch, Code, Columns, Command, FileIcon, Gear, Keyboard, Logo, Message, Monitor, Moon, Orbit, Plus, Pulse, Search, Sun, Tree, UpDown, Wand, X } from './icons'
 import { Mention } from './Mention'
+import { PeekKeys } from './Peek'
 import { SessionDock } from './Session'
 import { Overview } from './Overview'
 import { ReviewView, typing } from './Review'
@@ -140,6 +141,7 @@ export function Shell() {
       {settingsOpen.value && <SettingsDialog />}
       <SessionDock />
       <Mention />
+      <PeekKeys />
       <div class="toasts" aria-live="polite">
         {toasts.value.map((t) => (
           <div key={t.id} class="toast">

@@ -22,6 +22,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
 │   │   ├── /api/log ........ the commits that changed a path → web/data.ts#log
 │   │   ├── /api/files ...... every file the repo tracks, its submodules' too, at most 50,000, and whether there were more → web/code.ts#files
+│   │   ├── /api/grep ....... the lines that hold a pattern, by git grep: a string or a regular expression, words, case, some paths → web/code.ts#grep
+│   │   │     in the working tree, its submodules too, or each repo of a review at a side, a worktree's untracked files too
+│   │   │     at most 50 hits a file and 1,000 in all, a long line cut around its match, and whether there were more; a bad pattern → 400
+│   │   ├── /api/defs ....... where a name is defined: the lines git grep -w turns up that the core's finder reads as one → web/code.ts#definitions
+│   │   │     the file asked from first, then its neighbors; at most 10, read from 20 files, each its first 120 lines (src/symbols.ts#symbolLines)
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
@@ -86,6 +91,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn in blocks skipped out of sight (web/app/store.ts#readFile)
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (web/app/lib/files.ts#iconFor, web/app/ui/icons.tsx#PathIcon)
+│   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → web/app/ui/Peek.tsx#PeekKeys
+│   │     Shift+F12, or Shift with the click, lists its uses by file, each opening in Files; Esc closes it, and the view keeps its place
+│   │     matched by name, and says so; asked from its own definition, it lists the uses (web/app/ui/Peek.tsx#Peek, web/app/ui/Peek.tsx#DefCode)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
 │         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (web/app/lib/charmed.ts, web/icons.ts)
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/lib/tree.ts#Group, web/app/ui/Tree.tsx
@@ -109,7 +117,7 @@ Build the UI (`cd web && bun run build`), then `bun web/snapshot.ts --out page.h
 
 ## the app reads through one Source
 
-A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, each naming its repo, and connects a folder's repo or disconnects one; a snapshot answers from what it holds, its notes kept in the browser. The server alone also reads the code through git: every file the repo tracks. A snapshot can't, so its Files lists the files named and changed, as before. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
+A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, each naming its repo, and connects a folder's repo or disconnects one; a snapshot answers from what it holds, its notes kept in the browser. The server alone also reads the code through git: every file the repo tracks, the lines that hold a pattern, and where a name is defined. A snapshot can't, so its Files lists the files named and changed, as before, and a peek says it needs the server. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
 
 ## flows
 
@@ -140,6 +148,10 @@ Hovering a node lights it, its neighbors and the lines between them, and dims th
 With `?perf` in the address, before the `#`, a corner shows the last eight moves, each against 100 ms: a route change, opening a review, opening a file. A move is timed from its input to the paint once the page settled on it: two frames in a row with no read still out and nothing drawn changing. Code coloring in follows a move rather than being part of it, and so does the newer copy the server builds behind one shown. A move cut short by the next shows as at least its time so far.
 
 The server keeps a budget too: `web/budget.test.ts` serves a made-up huge repo (`test/huge.ts`: 400 modules, a 2,000-line file, and a branch that changes 3,300 lines in 301 files), and each warm read the app makes as you move, the project, the branch's review and a file, answers within 50 ms.
+
+## a peek
+
+The cheap way to definitions and uses, until a language server: the server runs `git grep -w` for the name, keeps the files where a matching line reads as a definition to the core's symbol finder, and reads each whole for the definition's lines. So it matches by name, and says so: a name defined in two places shows both, as tabs, and one made at run time or in a package shows none. The file it was asked from comes first, then the files that share the most folders with it. A Ctrl or Cmd+click inside a peek reads the name there in the same peek; anything that moves the view closes it.
 
 ## the look
 

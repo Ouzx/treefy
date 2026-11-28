@@ -6,7 +6,7 @@ import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
 import type { Note, PrLink, Side } from './app/types'
 import { worker } from './build'
-import { files } from './code'
+import { definitions, files, grep } from './code'
 import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
@@ -294,9 +294,36 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       }
       case 'GET /api/log':
         return Response.json(await log(io, repo.top, path))
-      // Getting around the code: every file
+      // Getting around the code: every file; in the working tree or on a side of a review, a search and a name's definitions
       case 'GET /api/files':
         return Response.json(await files(io, repo.top))
+      case 'GET /api/grep':
+      case 'GET /api/defs': {
+        const [entry, side] = [q('entry'), q('side')]
+        if (entry && side !== 'base' && side !== 'head') return fail(400, 'side is base or head')
+        let at: { review: Review; side: Side } | undefined
+        try {
+          at = entry ? { review: await repo.reviewOf(entry).value(), side: side as Side } : undefined
+        } catch (e) {
+          return fail(404, message(e))
+        }
+        if (url.pathname === '/api/defs') {
+          if (!/^[\p{L}_$][\p{L}\p{N}_$]{0,199}$/u.test(q('name'))) return fail(400, 'name is a word of code: letters, digits, _ or $')
+          if (q('from') && !safe(q('from'))) return fail(400, `not a path in the repo: ${q('from')}`)
+          return Response.json(await definitions(io, repo.top, q('name'), q('from'), at))
+        }
+        const pattern = q('pattern')
+        if (!pattern || pattern.length > 500) return fail(400, 'pattern is 1 to 500 characters')
+        // A path is the repo's, with none of git's magic: `src/`, `*.ts`
+        const paths = url.searchParams.getAll('path')
+        const bad = paths.find((p) => !safe(p) || p.startsWith(':'))
+        if (bad !== undefined || paths.length > 20) return fail(400, bad === undefined ? 'at most 20 paths' : `not a path in the repo: ${bad}`)
+        try {
+          return Response.json(await grep(io, repo.top, { pattern, word: q('word') === '1', regex: q('regex') === '1', case: q('case') === '1', paths }, at))
+        } catch (e) {
+          return fail(400, message(e))
+        }
+      }
       case 'GET /api/notes':
         return ID.test(q('session')) ? Response.json(notes(await store(), q('session'))) : fail(400, 'session is 1 to 64 letters, digits, _ or -')
       case 'GET /api/sessions':

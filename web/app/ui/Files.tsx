@@ -253,10 +253,13 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
       <div
         class="vbody"
         data-at={JSON.stringify({ file: path })}
+        data-entry={at?.entry}
+        data-side={at?.side}
         ref={body$}
         onMouseLeave={() => setHover(undefined)}
         onMouseOver={(e) => {
-          const n = Number((e.target as Element).closest<HTMLElement>('.fl')?.dataset.line)
+          // A peek open under a line is its own code, not that line's
+          const n = (e.target as Element).closest('.pk-host') ? 0 : Number((e.target as Element).closest<HTMLElement>('.fl')?.dataset.line)
           if (n && n !== hover && cover.byLine.has(n)) setHover(n)
         }}
       >

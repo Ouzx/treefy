@@ -605,4 +605,88 @@ describe('getting around the code', () => {
     const { files, io } = await code()
     expect(await files(io, dir, 2)).toEqual({ files: ['.gitmodules', 'README.md'], cut: true })
   })
+
+  /** A repo whose job calls a mail defined twice, a doc headed by a name, and a branch that changes the mail. */
+  const MAILER = t('export function mail(to: string) {', '  return to', '}', '')
+  const calls = () => {
+    const dir = repo({
+      'src/job.ts': t('import { mail } from "./mail"', 'export function send(batch: string[]) {', '  return mail(batch.join())', '}', ''),
+      'src/mail.ts': MAILER,
+      'lib/mail.ts': t('export const mail = (to: string) => to', ''),
+      'docs/send.md': t('# send', '', 'Call send to mail a batch.', ''),
+    })
+    branch(dir, 'wt/mail', { 'src/mail.ts': MAILER.replace('to: string', 'to: string, cc = ""').replace('return to', 'return to + cc') })
+    return dir
+  }
+  const at = (hits: { path: string; line: number }[]) => hits.map((h) => `${h.path}:${h.line}`)
+
+  test('/api/defs: where a name is defined, by the core\'s finder over the files git grep -w turns up; the file asked from first, then its neighbors', async () => {
+    const dir = calls()
+    const { json } = start(dir)
+    const mail = await json('/api/defs?name=mail&from=src/job.ts')
+    expect(mail).toEqual({ defs: [{ path: 'src/mail.ts', lines: [1, 3], text: MAILER.trimEnd(), cut: false }, { path: 'lib/mail.ts', lines: [1, 1], text: 'export const mail = (to: string) => to', cut: false }], cut: false })
+    // A call is no definition; a doc's heading is one, by name, after the code asked from
+    expect((await json('/api/defs?name=send&from=src/job.ts')).defs.map((d: { path: string; lines: number[] }) => [d.path, d.lines])).toEqual([['src/job.ts', [2, 4]], ['docs/send.md', [1, 1]]])
+    expect(await json('/api/defs?name=batch')).toEqual({ defs: [], cut: false })
+    // Either side of a review
+    const head = await json('/api/defs?name=mail&from=src/job.ts&entry=branch:wt/mail&side=head')
+    expect(head.defs[0].text).toContain('cc = ""')
+    expect((await json('/api/defs?name=mail&from=src/job.ts&entry=branch:wt/mail&side=base')).defs[0].text).toBe(MAILER.trimEnd())
+  })
+
+  test('/api/defs: a long definition is cut to its first lines, and more files than it reads say so', async () => {
+    const dir = repo({ 'src/long.ts': t('export function long() {', ...Array.from({ length: 200 }, (_, i) => `  const x${i} = ${i}`), '}', ''), ...Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`src/m${i}.ts`, `export const m = ${i}\n`])) })
+    const { json } = start(dir)
+    const long = (await json('/api/defs?name=long')).defs[0]
+    expect([long.lines, long.text.split('\n').length, long.cut]).toEqual([[1, 202], 120, true])
+    const many = await json('/api/defs?name=m')
+    expect([many.defs.length, many.cut]).toEqual([10, true])
+  })
+
+  test('/api/grep: the lines that hold a pattern, as words, in any case unless asked, or as a regular expression; in the paths asked', async () => {
+    const dir = calls()
+    const { json } = start(dir)
+    expect(at((await json('/api/grep?pattern=mail&word=1&case=1')).hits)).toEqual(['docs/send.md:3', 'lib/mail.ts:1', 'src/job.ts:1', 'src/job.ts:3', 'src/mail.ts:1'])
+    expect((await json('/api/grep?pattern=mail&word=1&case=1')).hits[3]).toEqual({ path: 'src/job.ts', line: 3, text: '  return mail(batch.join())' })
+    expect(at((await json('/api/grep?pattern=MAIL&word=1')).hits)).toHaveLength(5)
+    expect((await json('/api/grep?pattern=MAIL&word=1&case=1')).hits).toEqual([])
+    expect(at((await json('/api/grep?pattern=ail(')).hits)).toEqual(['src/job.ts:3', 'src/mail.ts:1'])
+    expect(at((await json(`/api/grep?pattern=${encodeURIComponent('^export (function|const) m')}&regex=1`)).hits)).toEqual(['lib/mail.ts:1', 'src/mail.ts:1'])
+    expect(at((await json('/api/grep?pattern=mail&path=lib/&path=docs/')).hits)).toEqual(['docs/send.md:3', 'lib/mail.ts:1'])
+    expect(at((await json(`/api/grep?pattern=mail&path=${encodeURIComponent('*.md')}`)).hits)).toEqual(['docs/send.md:3'])
+    // Either side of a review; a worktree's files git doesn't track yet too
+    expect(at((await json('/api/grep?pattern=cc&word=1&entry=branch:wt/mail&side=head')).hits)).toEqual(['src/mail.ts:1', 'src/mail.ts:2'])
+    expect((await json('/api/grep?pattern=cc&word=1&entry=branch:wt/mail&side=base')).hits).toEqual([])
+    write(dir, { 'src/new.ts': 'mail("x")\n' })
+    expect(at((await json('/api/grep?pattern=mail&path=src/new.ts')).hits)).toEqual([])
+    expect(at((await json(`/api/grep?pattern=mail&path=src/new.ts&entry=${encodeURIComponent(`worktree:${dir}`)}&side=head`)).hits)).toEqual(['src/new.ts:1'])
+  })
+
+  test("/api/grep: a submodule's files are searched; hits are cut per file and in all, saying so", async () => {
+    const dir = workspace()
+    const { json } = start(dir)
+    expect(at((await json('/api/grep?pattern=load&word=1')).hits)).toEqual(['lib/lib.ts:1'])
+    const { grep, io } = await code()
+    const many = repo({ 'a.ts': 'x\nx\nx\n', 'b.ts': 'x\n', 'c.ts': 'x\n' })
+    expect(await grep(io, many, { pattern: 'x' }, undefined, { hits: 10, perFile: 2 })).toEqual({ hits: [{ path: 'a.ts', line: 1, text: 'x' }, { path: 'a.ts', line: 2, text: 'x' }, { path: 'b.ts', line: 1, text: 'x' }, { path: 'c.ts', line: 1, text: 'x' }], cut: true })
+    expect((await grep(io, many, { pattern: 'x' }, undefined, { hits: 2, perFile: 5 })).hits).toHaveLength(2)
+    expect((await grep(io, many, { pattern: 'x' }, undefined, { hits: 5, perFile: 5 })).cut).toBe(false)
+    const wide = repo({ 'w.ts': `${'y'.repeat(1000)}\n${'z'.repeat(5000)} needle ${'z'.repeat(5000)}\n` })
+    expect((await grep(io, wide, { pattern: 'y' })).hits[0]!.text).toBe(`${'y'.repeat(400)}…`)
+    // A long line is cut around its first match
+    const far = (await grep(io, wide, { pattern: 'needle' })).hits[0]!.text
+    expect([far.length, far.indexOf('needle'), far.startsWith('…'), far.endsWith('…')]).toEqual([402, 81, true, true])
+  })
+
+  test('/api/grep and /api/defs refuse a bad request: 400 for a missing or bad pattern or name, an unsafe path or a side missing', async () => {
+    const { get } = start(calls())
+    const status = async (path: string) => {
+      const r = await get(path)
+      expect((await r.json()).error).toBeString()
+      return r.status
+    }
+    for (const bad of ['/api/grep', '/api/grep?pattern=', `/api/grep?pattern=${'x'.repeat(501)}`, '/api/grep?pattern=(&regex=1', '/api/grep?pattern=x&path=..%2Fx', '/api/grep?pattern=x&path=%2Fetc', `/api/grep?pattern=x&path=${encodeURIComponent(':(top)x')}`, '/api/grep?pattern=x&entry=branch:wt/mail', '/api/defs', '/api/defs?name=a%20b', '/api/defs?name=--all', '/api/defs?name=a.b', '/api/defs?name=x&from=..%2Fx', '/api/defs?name=x&entry=branch:wt/mail&side=middle'])
+      expect([bad, await status(bad)]).toEqual([bad, 400])
+    expect(await status('/api/grep?pattern=x&entry=branch:nope&side=head')).toBe(404)
+  })
 })

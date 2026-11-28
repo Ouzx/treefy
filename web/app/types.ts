@@ -38,6 +38,33 @@ export interface Project {
 /** A side of a review a file is read from. */
 export type Side = 'base' | 'head'
 
+/** A search of the code by git grep: a fixed string or a POSIX extended regular expression, in any case unless asked, in some paths. */
+export interface Grep {
+  pattern: string
+  /** Whole words only. */
+  word?: boolean
+  regex?: boolean
+  /** Upper and lower case told apart. */
+  case?: boolean
+  /** Where the hits may be: `src/`, `*.ts`. */
+  paths?: string[]
+}
+
+/** A line that holds what was searched for. */
+export interface Hit {
+  path: string
+  line: number
+  text: string
+}
+
+/** Where a name is defined: its file, its first and last line, and their text, cut to its first lines when long. */
+export interface Def {
+  path: string
+  lines: [number, number]
+  text: string
+  cut: boolean
+}
+
 /** What a note or a tour step points at: a node of a tree doc (by its label, which survives edits), and/or lines of a file. */
 export interface Anchor {
   /** A tree doc's path, as the review names it. */
@@ -175,6 +202,10 @@ export interface Source {
   log(name: string, path: string): Promise<Commit[]>
   /** The server only: every file the repo tracks, at most 50,000, and whether there were more. */
   files?(name: string): Promise<{ files: string[]; cut: boolean }>
+  /** The server only: the lines that hold a pattern, in the working tree or on a side of a review, and whether there were more. */
+  grep?(name: string, q: Grep, at?: { entry: string; side: Side }): Promise<{ hits: Hit[]; cut: boolean }>
+  /** The server only: where a name of code is defined, the file it's asked from and its neighbors first. */
+  definitions?(name: string, symbol: string, from?: string, at?: { entry: string; side: Side }): Promise<{ defs: Def[]; cut: boolean }>
   /** Every review session, and the active one: what the app shows and `treefy notes` reads. A snapshot keeps them in this browser. */
   sessions(name: string): Promise<{ active: string | null; sessions: Session[] }>
   /** Makes a session the active one, a new one before its first note too. */

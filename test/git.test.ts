@@ -77,4 +77,13 @@ describe('symbolLines: where a symbol is defined, to the end of its block', () =
     expect(symbolLines(t('pub(crate) fn diff() {', '    1', '}'), 'diff')).toEqual([1, 3])
     expect(symbolLines(t('# Tool', '## Install', 'run it'), 'Install')).toEqual([2, 2])
   })
+
+  test("JavaScript's void before a call is no type: a bare void line defines its name only with typed parameters or a block", () => {
+    expect(symbolLines(t('function load() {', '  void readFile(path, at).then((t) => t)', '  void open(n)', '  void add()', '}'), 'readFile')).toBeUndefined()
+    expect(symbolLines('  void open(n);', 'open')).toBeUndefined()
+    expect(symbolLines('  void add()', 'add')).toBeUndefined()
+    expect(symbolLines(t('class Job {', '  void run() {', '    go();', '  }', '}'), 'Job.run')).toEqual([2, 4])
+    expect(symbolLines(t('interface Mailer {', '  void Send(string m);', '}'), 'Mailer.Send')).toEqual([2, 2])
+    expect(symbolLines(t('public class Job', '{', '  public void Run()', '  {', '  }', '}'), 'Run')).toEqual([3, 5])
+  })
 })
