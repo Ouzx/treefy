@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --hot server.ts --dev",
-    "build": "rm -rf dist && bun build app/index.html --outdir dist --minify",
+    "build": "bun ./build.ts",
     "check": "tsc --noEmit -p .",
     "test": "bun test"
   },

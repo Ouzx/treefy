@@ -5,7 +5,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ├── 1. treefy web [--port N] [--no-open] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, opened in the browser → cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (src/git.ts#home)
 │     bun web/server.ts --repo <path> serves the one around <path>
-│   ├── no build yet → the UI's packages installed and built into web/dist, once → web/server.ts#ensureBuild
+│   ├── no build yet → the UI's packages installed and built into web/dist, once → web/server.ts#ensureBuild, web/build.ts#build
 │   ├── the server → the build, and an API over git through the core; each repo its own store, reviews and PRs → web/server.ts#serve
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (web/server.ts#keep)
@@ -30,6 +30,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
+│     the build's page that holds all in one script, its code colored on the page's own thread: no server to load a worker or a grammar from
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs (web/app/source.ts#api)
 │     a change the server tells has the project, the review on screen and the notes asked for again (web/app/store.ts#listen)
@@ -85,20 +86,22 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (web/app/lib/charmed.ts, web/icons.ts)
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/lib/tree.ts#Group, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
-      laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted by Shiki as it paints, a long file a screen first, and the rest of the app's helpers
+      laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code colored by Shiki off the page's thread, and the rest of the app's helpers
       (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)
+      code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens (web/app/lib/highlight.ts#useTokens, web/app/worker.ts)
+      each chunk going on from the grammar's state where the last ended; each grammar read the first time a file needs it (web/app/lib/shiki.ts#highlight)
       and its package (web/package.json, web/bun.lock, web/tsconfig.json, web/bunfig.toml, web/.gitignore)
 ```
 
 ## treefy web [--port N] [--no-open]
 
-The first run builds the UI into `web/dist`, which git ignores, so a rebuild never shows up as a change to review. In `web/`, `bun run dev` serves the app's source with hot reload instead.
+The first run builds the UI into `web/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. In `web/`, `bun run dev` serves the app's source with hot reload instead, and builds the worker each time a page starts it, as Bun's HTML import leaves it out.
 
 More repos join from the project switcher: Connect a folder… takes a folder's absolute path and serves the git repo whose top folder holds it, a submodule as a repo of its own, with its own branches and PRs. The repos you connect are kept for you in `repos.json`, in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, so the next `treefy web` serves them too, wherever it starts; a folder gone since is skipped. Disconnecting one takes it off the list; the repo `treefy web` started in stays.
 
 ## a snapshot page
 
-Build the UI (`cd web && bun run build`), then `bun web/snapshot.ts --out page.html <repo>...`. The page holds each repo's reviews (its branches and worktrees, and twelve commits by default: `--commits N`), the files they read, and the tree docs' history. It runs wherever a browser does, a claude.ai artifact included, and reads nothing more.
+Build the UI (`cd web && bun run build`), then `bun web/snapshot.ts --out page.html <repo>...`. The page holds each repo's reviews (its branches and worktrees, and twelve commits by default: `--commits N`), the files they read, and the tree docs' history. It runs wherever a browser does, a claude.ai artifact included, and reads nothing more. So it colors code on the page's own thread, a chunk of lines a task: with no server, it has no worker or grammar file to load.
 
 ## the app reads through one Source
 

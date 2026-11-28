@@ -1,27 +1,8 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { createHighlighterCoreSync, type HighlighterCore, type ThemedToken } from 'shiki/core'
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
-import csharp from 'shiki/dist/langs/csharp.mjs'
-import css from 'shiki/dist/langs/css.mjs'
-import go from 'shiki/dist/langs/go.mjs'
-import html from 'shiki/dist/langs/html.mjs'
-import javascript from 'shiki/dist/langs/javascript.mjs'
-import json from 'shiki/dist/langs/json.mjs'
-import markdown from 'shiki/dist/langs/markdown.mjs'
-import python from 'shiki/dist/langs/python.mjs'
-import rust from 'shiki/dist/langs/rust.mjs'
-import shellscript from 'shiki/dist/langs/shellscript.mjs'
-import toml from 'shiki/dist/langs/toml.mjs'
-import tsx from 'shiki/dist/langs/tsx.mjs'
-import typescript from 'shiki/dist/langs/typescript.mjs'
-import xml from 'shiki/dist/langs/xml.mjs'
-import yaml from 'shiki/dist/langs/yaml.mjs'
-import dark from 'shiki/dist/themes/github-dark-default.mjs'
-import light from 'shiki/dist/themes/github-light-default.mjs'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Range } from './words'
 
 // JavaScript's grammar reads JSX too, and HTML's brings it along
-const EXT: Record<string, string> = {
+export const EXT: Record<string, string> = {
   ts: 'typescript', mts: 'typescript', cts: 'typescript', tsx: 'tsx', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
   json: 'json', md: 'markdown', sh: 'shellscript', bash: 'shellscript', zsh: 'shellscript', css: 'css', html: 'html', xml: 'xml', svg: 'xml',
   yml: 'yaml', yaml: 'yaml', toml: 'toml', rs: 'rust', py: 'python', go: 'go', cs: 'csharp',
@@ -29,115 +10,124 @@ const EXT: Record<string, string> = {
 
 export const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
-/** The language a path's extension names, if one is loaded. */
+/** The language a path's extension names, if one is colored. */
 export const langOf = (path: string) => EXT[/\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? '']
 
 /** A token: its text, and its style: a color for both themes, which the page's color-scheme picks. */
 export type Tok = { text: string; style?: string }
 
-let shiki: HighlighterCore | undefined
-const cache = new Map<string, Tok[][]>()
-const keyOf = (path: string, code: string) => `${langOf(path) ?? ''}\u0000${code}`
 const plain = (code: string): Tok[][] => code.split('\n').map((text) => [{ text }])
-// A token's inline style, its colors as CSS light-dark() and without Shiki's own custom properties
-const styleOf = (t: ThemedToken) =>
-  Object.entries(t.htmlStyle ?? {})
-    .filter(([k]) => !k.startsWith('--'))
-    .map(([k, v]) => `${k}:${v}`)
-    .join(';') || undefined
+
+/** Colors a block of a language a chunk of lines at a time, each chunk to `each`, then says it's `done`. */
+type Colorer = (lang: string, code: string, first: number, each: (toks: Tok[][]) => void, done: () => void) => void
 
 /**
- * Code's lines as tokens, highlighted as one block by the language its path names, as VS Code's grammars and GitHub's themes read it,
- * so a comment or a string over several lines stays one; plain text where no language fits, or the code is too long to be quick.
+ * Where code is colored: in a worker, so no long file holds up a scroll or a key. A snapshot page has no server to start one from,
+ * and a test no page: they color here, a chunk a task, with the grammars at hand (lib/shiki.ts).
  */
-export function tokens(path: string, code: string): Tok[][] {
-  const lang = langOf(path)
-  if (!lang || code.length > 300_000) return plain(code)
-  const key = keyOf(path, code)
-  let out = cache.get(key)
-  if (!out) {
-    shiki ??= createHighlighterCoreSync({
-      themes: [light, dark],
-      langs: [csharp, css, go, html, javascript, json, markdown, python, rust, shellscript, toml, tsx, typescript, xml, yaml],
-      engine: createJavaScriptRegexEngine(),
-    })
-    try {
-      out = shiki
-        .codeToTokens(code, { lang, themes: { light: 'github-light-default', dark: 'github-dark-default' }, defaultColor: 'light-dark()' })
-        .tokens.map((line) => line.map((t) => ({ text: t.content, style: styleOf(t) })))
-    } catch {
-      out = plain(code)
-    }
-    if (cache.size >= 500) cache.delete(cache.keys().next().value!)
-    cache.set(key, out)
+function colorer(): Colorer {
+  if (typeof window === 'undefined' || window.TREEFY_SNAPSHOT)
+    return (lang, code, first, each, done) =>
+      void import('./shiki')
+        .then((s) => s.highlight(lang, code, each, first))
+        .catch(() => false)
+        .finally(done)
+  const worker = new Worker('/worker.js', { type: 'module' })
+  const asked = new Map<number, { each: (toks: Tok[][]) => void; done: () => void }>()
+  let ids = 0
+  worker.onmessage = ({ data }: MessageEvent<{ id: number; toks?: Tok[][]; done?: true }>) => {
+    const a = asked.get(data.id)
+    if (data.toks) a?.each(data.toks)
+    if (data.done) asked.delete(data.id), a?.done()
   }
-  return out
+  return (lang, code, first, each, done) => {
+    asked.set(++ids, { each, done })
+    worker.postMessage({ id: ids, lang, code, first })
+  }
 }
 
-// Blocks wait their turn, one a task, so a long page paints at once and colors in as each is read
-const queue: (() => void)[] = []
-const pump = () => {
-  queue.shift()?.()
-  if (queue.length) setTimeout(pump, 0)
+let ask: Colorer | undefined
+// The newest 500 blocks colored, and the ones being colored, so a block asked for twice is colored once
+const cache = new Map<string, Tok[][]>()
+type Run = { lines: Tok[][]; shows: Set<(toks: Tok[][]) => void> }
+const runs = new Map<string, Run>()
+const keyOf = (path: string, code: string) => `${langOf(path) ?? ''}\u0000${code}`
+
+/** Starts coloring a block: each chunk adds to its lines and goes to whoever shows it; once done, it's kept whole. */
+function begin(key: string, lang: string, code: string, first: number): Run {
+  const run: Run = { lines: [], shows: new Set() }
+  runs.set(key, run)
+  const each = (toks: Tok[][]) => {
+    run.lines = run.lines.concat(toks)
+    for (const s of run.shows) s(run.lines)
+  }
+  ;(ask ??= colorer())(lang, code, first, each, () => {
+    runs.delete(key)
+    // What it couldn't color stays plain
+    const rest = code.split('\n').slice(run.lines.length)
+    if (rest.length) each(rest.map((text) => [{ text }]))
+    if (cache.size >= 500) cache.delete(cache.keys().next().value!)
+    cache.set(key, run.lines)
+  })
+  return run
 }
 
-// What highlighting has cost this task: a block is read while it paints until that passes a few frames, so what a page shows
-// first is colored at once; the blocks past that, mostly out of sight, wait their turn in the queue
-const BUDGET = 50
-let spent = 0
-const charge = (from: number) => {
-  if (!spent) setTimeout(() => (spent = 0))
-  spent += performance.now() - from || 0.01
-}
-// A long block is read while it paints only as far as a screen or so past where the view opens; the rest follows in the queue
+// A long block's first chunk ends a screen or so past where the view opens, so that much is colored first
 const HEAD = 240
 
 /**
- * A block's tokens: read while it paints when the task can afford it, a long one up to a screen past line `at`; the rest, or all
- * of it once the task can't, plain until its turn in the queue. What it read is kept, whatever the cache forgets.
+ * Colors a block by the language its path names, giving `show` its colored lines as they come: a chunk at a time, `first` lines
+ * first, each time with the lines before kept, so a colored line never goes plain; a block colored before, whole at once; plain
+ * text where no language fits. Returns what stops the showing.
+ */
+export function color(path: string, code: string, show: (toks: Tok[][]) => void, first = HEAD): () => void {
+  const key = keyOf(path, code)
+  const lang = langOf(path)
+  const whole = cache.get(key)
+  if (whole || !lang) {
+    show(whole ?? plain(code))
+    return () => {}
+  }
+  const run = runs.get(key) ?? begin(key, lang, code, first)
+  if (run.lines.length) show(run.lines)
+  run.shows.add(show)
+  return () => run.shows.delete(show)
+}
+
+/**
+ * A block's tokens: plain at once, colored as its colors come, a chunk of lines at a time, the first up to a screen past line
+ * `at`. A block colored before draws colored at once; what came is kept, whatever the cache forgets.
  */
 export function useTokens(path: string, code: string, at = 0): Tok[][] {
   const key = keyOf(path, code)
-  const held = useRef<{ key: string; toks: Tok[][]; whole: boolean } | undefined>(undefined)
-  const [, ready] = useState(0)
-  const lang = langOf(path)
-  if (held.current?.key !== key) held.current = undefined
-  if (lang && !held.current) {
-    const known = cache.get(key)
-    if (known) held.current = { key, toks: known, whole: true }
-    else if (spent < BUDGET) {
-      const from = performance.now()
-      const lines = code.split('\n')
-      const head = Math.max(HEAD, at + HEAD / 2)
-      const whole = lines.length <= head
-      held.current = { key, toks: whole ? tokens(path, code) : [...tokens(path, lines.slice(0, head).join('\n')), ...plain(lines.slice(head).join('\n'))], whole }
-      charge(from)
-    }
-  }
+  const flat = useMemo(() => plain(code), [code])
+  const held = useRef<{ key: string; toks: Tok[][] }>(undefined)
+  const [, drew] = useState(0)
+  const known = cache.get(key)
+  if (known) held.current = { key, toks: known }
   useEffect(() => {
-    if (!lang || held.current?.whole) return
-    let live = true
-    queue.push(() => {
-      if (!live) return
-      held.current = { key, toks: tokens(path, code), whole: true }
-      ready((n) => n + 1)
-    })
-    if (queue.length === 1) setTimeout(pump, 0)
-    return () => {
-      live = false
+    if (!langOf(path) || cache.has(key)) return
+    const show = (toks: Tok[][]) => {
+      held.current = { key, toks: toks.length < flat.length ? toks.concat(flat.slice(toks.length)) : toks }
+      drew((n) => n + 1)
     }
+    return color(path, code, show, Math.max(HEAD, at + HEAD / 2))
   }, [key])
-  return lang ? (held.current?.toks ?? plain(code)) : plain(code)
+  return held.current?.key === key ? held.current.toks : flat
 }
 
-/** Reads a little of each common language once the page is idle, so the first file opened doesn't pay for its grammar's start. */
+/** Starts the highlighter once the page is idle, with the commonest grammars, so the first file opened colors at once. */
 export function warm() {
   const sample = `import { a, type B } from './b'\nexport interface C<T> { d?: T[]; e: Record<string, number> }\n/** f */\nexport async function g(h: string, i = 1): Promise<void> {\n  const j = \`\${h}-\${i}\` // k\n  if (!/^x+$/i.test(j)) throw new Error('l')\n  for (const [m, n] of Object.entries({ o: 2 })) await p?.(m, n ?? 0)\n}\nconst q = (r: number) => <div class="s">{r > 2 ? 't' : null}</div>\nexport default class U extends V implements W { #x = 0; get y() { return this.#x } }\n`
-  for (const path of ['a.ts', 'a.tsx']) tokens(path, sample)
+  for (const path of ['a.ts', 'a.tsx']) color(path, sample, () => {})
 }
+
+// A line's HTML unmarked, by its tokens: a long file drawn again as its colors come draws only the lines newly colored
+const painted = new WeakMap<readonly Tok[], string>()
 
 /** A line of tokens as HTML, the ranges given marked as changed words. */
 export function paint(line: readonly Tok[], marks: readonly Range[] = []): string {
+  if (!marks.length && painted.has(line)) return painted.get(line)!
   let at = 0
   let out = ''
   for (const t of line) {
@@ -151,5 +141,6 @@ export function paint(line: readonly Tok[], marks: readonly Range[] = []): strin
     }
     at = end
   }
+  if (!marks.length) painted.set(line, out)
   return out
 }

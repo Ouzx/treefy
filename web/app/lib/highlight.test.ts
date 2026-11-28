@@ -1,17 +1,86 @@
 import { describe, expect, test } from 'bun:test'
-import { paint, tokens } from './highlight'
+import { color, EXT, langOf, paint, type Tok } from './highlight'
+import { highlight } from './shiki'
 
-describe('tokens: code highlighted as a block, a line at a time', () => {
-  test('each line is its tokens, their text the line, their color in both themes', () => {
-    const lines = tokens('a.ts', 'const a = 1\n/* two\nlines */')
+/** A block's chunks as the highlighter colors them, in order; none for a language with no grammar. */
+const chunks = async (lang: string, code: string, first?: number) => {
+  const out: Tok[][][] = []
+  await highlight(lang, code, (toks) => out.push(toks), first)
+  return out
+}
+
+/** Code longer than 300,000 characters: 12,000 lines. */
+const LONG = Array.from({ length: 1000 }, (_, i) => [`/** Row ${i} */`, `export const row${i} = { id: ${i}, name: 'row-${i}' }`, ...Array(10).fill(`export const pad${i} = [1, 2, 3].map((n) => n * ${i})`)]).flat().join('\n')
+
+describe('highlight: code colored as a block, a chunk of lines at a time, off the main thread', () => {
+  test('each line is its tokens, their text the line, their color in both themes', async () => {
+    const lines = (await chunks('typescript', 'const a = 1\n/* two\nlines */')).flat()
     expect(lines.map((l) => l.map((t) => t.text).join(''))).toEqual(['const a = 1', '/* two', 'lines */'])
     expect(lines[0]![0]!.style).toMatch(/^color:light-dark\(/)
     // A comment's second line is still a comment: the block is read whole
     expect(lines[2]![0]!.style).toBe(lines[1]![0]!.style)
   })
 
-  test('a file no language fits is plain text', () => {
-    expect(tokens('notes.unknown', 'a <b>')).toEqual([[{ text: 'a <b>' }]])
+  test('each language a path can name has its grammar, read the first time a file needs it', async () => {
+    for (const lang of new Set(Object.values(EXT))) expect((await chunks(lang, 'a = "b"')).flat(2).some((t) => t.style)).toBe(true)
+  })
+
+  test('a file no language fits is plain text', async () => {
+    expect(langOf('notes.unknown')).toBeUndefined()
+    expect(await highlight('nothing', 'a <b>', () => {})).toBe(false)
+  })
+
+  test('code over 300,000 characters is colored to its end, a chunk at a time', async () => {
+    expect(LONG.length).toBeGreaterThan(300_000)
+    const got = await chunks('typescript', LONG, 240)
+    expect(got.map((c) => c.length)).toEqual([240, ...Array(11).fill(1000), 760])
+    const lines = got.flat()
+    expect(lines.map((l) => l.map((t) => t.text).join(''))).toEqual(LONG.split('\n'))
+    expect(lines[11_000]!.filter((t) => t.style).length).toBeGreaterThan(3)
+  })
+
+  test('a block comment opened in one chunk and closed in the next is colored as a comment on both sides', async () => {
+    const [one, two] = await chunks('typescript', 'const a = 1\n/* a comment\nover two chunks */ const b = 2', 2)
+    const comment = one![1]![0]!.style
+    expect(two![0]![0]).toEqual({ text: 'over two chunks */', style: comment })
+    expect(two![0]!.find((t) => t.text === 'const')!.style).not.toBe(comment)
+  })
+
+  test('a line of 2,000 characters or more is left plain, so it holds up no chunk', async () => {
+    const line = `const x = [${Array(400).fill("'abc'").join(', ')}]`
+    expect((await chunks('typescript', `${line}\nconst y = 1`)).flat().map((l) => l.filter((t) => t.style).length > 0)).toEqual([false, true])
+  })
+
+  test("the worker answers a block a chunk at a time, then says it's done; one it can't color with no chunk", async () => {
+    const worker = new Worker(new URL('../worker.ts', import.meta.url).href)
+    const ask = (data: { id: number; lang: string; code: string; first?: number }) =>
+      new Promise((done) => {
+        const got: unknown[] = []
+        worker.onmessage = (e) => (got.push(e.data), e.data.done && done(got))
+        worker.postMessage(data)
+      })
+    expect(await ask({ id: 1, lang: 'typescript', code: 'const a = 1\nconst b = 2', first: 1 })).toEqual([
+      { id: 1, toks: (await chunks('typescript', 'const a = 1'))[0] },
+      { id: 1, toks: (await chunks('typescript', 'const b = 2'))[0] },
+      { id: 1, done: true },
+    ])
+    expect(await ask({ id: 2, lang: 'nothing', code: 'a' })).toEqual([{ id: 2, done: true }])
+    worker.terminate()
+  })
+})
+
+describe('color: what a view shows of a block while it colors', () => {
+  test('the colored lines come a chunk at a time, each time the ones before them kept, colored, to the end', async () => {
+    const shown: Tok[][][] = []
+    await new Promise<void>((done) => color('a.ts', LONG, (toks) => (shown.push(toks), toks.length === 12_000 && done())))
+    expect(shown.length).toBeGreaterThan(2)
+    for (let i = 1; i < shown.length; i++) expect(shown[i - 1]!.every((line, j) => shown[i]![j] === line)).toBe(true)
+    // The head's colors survive the whole file: every line has some, to the last
+    expect(shown.at(-1)!.every((line, j) => line.some((t) => t.style) || !LONG.split('\n')[j]!.trim())).toBe(true)
+    // Asked again, it is whole at once
+    let again: Tok[][] | undefined
+    color('a.ts', LONG, (toks) => (again = toks))()
+    expect(again).toBe(shown.at(-1))
   })
 })
 

@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
 import type { Note, PrLink, Side } from './app/types'
+import { worker } from './build'
 import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
@@ -342,6 +343,14 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     return fail(404, `no ${req.method} ${url.pathname}`)
   }
 
+  // Bun's HTML import bundles the page, not the highlighter's worker: built here each time a page starts it, its files kept to read
+  let built = new Map<string, Blob>()
+  async function devFile(pathname: string) {
+    if (pathname === '/worker.js') built = new Map((await Bun.build(worker)).outputs.map((o) => [o.path.slice(1), o]))
+    const asked = built.get(pathname)
+    return asked ? new Response(asked) : fail(404, `no ${pathname}`)
+  }
+
   /** A file of the build, else its index.html; a path that would leave the build is refused. */
   async function page(pathname: string) {
     let path: string
@@ -371,7 +380,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       const url = new URL(req.url)
       try {
         if (url.pathname.startsWith('/api/')) return await api(req, url)
-        return dev ? fail(404, `no ${url.pathname}`) : await page(url.pathname)
+        return dev ? await devFile(url.pathname) : await page(url.pathname)
       } catch (e) {
         return fail(500, message(e))
       }

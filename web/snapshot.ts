@@ -82,8 +82,8 @@ function page(dist: string, data: string) {
     .transform(readFileSync(join(dist, 'index.html'), 'utf8'))
 }
 
-/** One page that holds the built app and a snapshot of each repo, with its newest `commits` commits: it opens with no server. */
-export async function snapshot(io: Io, roots: string[], { commits = 12, dist = join(import.meta.dir, 'dist') } = {}) {
+/** One page that holds the built app, its page that keeps all in one script, and a snapshot of each repo, with its newest `commits` commits: it opens with no server. */
+export async function snapshot(io: Io, roots: string[], { commits = 12, dist = join(import.meta.dir, 'dist', 'page') } = {}) {
   if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`bun run build\` in web/`)
   const data: Snapshot = { projects: {} }
   for (const root of roots) {
