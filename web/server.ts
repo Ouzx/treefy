@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util'
 import { KINDS_OF_NOTE, type Note, type NoteKind, type PrLink, type Side } from './app/types'
 import { commitsOf, file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, noteById, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
-import { type Gh, gh as ghCli, merge, prGraph, Refusal } from './prs'
+import { act, type Gh, gh as ghCli, merge, prGraph, Refusal } from './prs'
 import { watchRepo } from './watch'
 
 const fail = (status: number, error: string) => Response.json({ error }, { status })
@@ -447,14 +447,16 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         } catch (e) {
           return fail(500, `the PRs weren't read: ${message(e)}`)
         }
-      case 'POST /api/prs/merge': {
+      case 'POST /api/prs/merge':
+      case 'POST /api/prs/restack':
+      case 'POST /api/prs/cleanup': {
         // JSON only, as a note is: another site's page can't send that without asking first; a refusal says why, gh's in its words
         if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'an action is sent as application/json')
         const body: unknown = await req.json().catch(() => undefined)
         try {
-          return Response.json({ said: await merge(gh, repo.top, await repo.prs.value(), body) })
+          return Response.json(await act(io, gh, repo.top, await repo.prs.value(), url.pathname.slice('/api/prs/'.length), body))
         } catch (e) {
-          return e instanceof Refusal ? fail(e.status, e.message) : fail(502, message(e))
+          return e instanceof Refusal ? fail(e.status, e.message) : fail(500, message(e))
         }
       }
       case 'GET /api/links':

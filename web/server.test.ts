@@ -7,6 +7,9 @@ import { notes, saveTour } from './notes'
 import type { Gh } from './prs'
 import { serve } from './server'
 
+// A restack makes commits: as a test author, unsigned and with no hooks, whatever this machine's own git config says
+Object.assign(process.env, { GIT_CONFIG_COUNT: '4', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 't', GIT_CONFIG_KEY_1: 'user.email', GIT_CONFIG_VALUE_1: 't@t', GIT_CONFIG_KEY_2: 'commit.gpgsign', GIT_CONFIG_VALUE_2: 'false', GIT_CONFIG_KEY_3: 'core.hooksPath', GIT_CONFIG_VALUE_3: '/dev/null' })
+
 const JOB = t('export function send(batch: string[]) {', '  return batch.length', '}', '')
 const SEND = JOB.replace('batch.length', 'batch.length > 0')
 const DOC = t('# Uploads', '', '```text', 'Upload job (src/job.ts)', '└── send it → src/job.ts#send', '```', '')
@@ -734,6 +737,56 @@ describe('acting on PRs', () => {
     const r = await action(send, '/api/prs/merge', ok)
     expect([r.status, (await r.json()).error]).toEqual([502, 'GraphQL: Pull request Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'])
     expect(asked.length).toBe(1)
+  })
+
+  test('POST /api/prs/restack: what it would change first, with a tag; that tag runs it, only while it would change exactly that', async () => {
+    const dir = repo({ 'src/a.ts': 'a\n', 'src/b.ts': 'b\n' })
+    git(dir, 'checkout', '-qb', 'a')
+    commit(dir, { 'src/a.ts': 'a1\n' }, 'a1')
+    git(dir, 'checkout', '-qb', 'b')
+    commit(dir, { 'src/b.ts': 'b1\n' }, 'b1')
+    git(dir, 'checkout', '-q', 'a')
+    commit(dir, { 'src/a.ts': 'a2\n' }, 'a2')
+    git(dir, 'checkout', '-q', 'main')
+    const { send } = start(dir, { gh: stand([]).gh })
+    const dry = async () => (await action(send, '/api/prs/restack', { branch: 'b', dry: true })).json()
+    const first = await dry()
+    expect(first.plan).toEqual({ onto: 'a', steps: [{ branch: 'b', on: 'a', moves: [] }], dirty: [] })
+    // A branch now points into what would move: the tag no longer fits, and nothing runs
+    git(dir, 'branch', 'b-copy', 'b')
+    const stale = await action(send, '/api/prs/restack', { branch: 'b', tag: first.tag })
+    expect([stale.status, git(dir, 'rev-list', '--count', 'b..a').trim()]).toEqual([409, '1'])
+    const next = await dry()
+    expect(next.plan.steps).toEqual([{ branch: 'b', on: 'a', moves: ['b-copy'] }])
+    const r = await action(send, '/api/prs/restack', { branch: 'b', tag: next.tag })
+    expect([r.status, await r.json(), git(dir, 'rev-list', '--count', 'b..a').trim()]).toEqual([200, { done: ['b', 'b-copy'] }, '0'])
+  })
+
+  test('POST /api/prs/restack and /api/prs/cleanup refuse anything but their input as JSON, a branch name git would expand or refuse, and another site', async () => {
+    const dir = fixture()
+    const { send } = start(dir, { gh: stand([]).gh })
+    const status = async (path: string, body: unknown, headers?: Record<string, string>) => (await action(send, path, body, headers)).status
+    expect(await status('/api/prs/restack', { branch: 'wt/send', dry: true }, { 'content-type': 'text/plain' })).toBe(415)
+    for (const bad of ['{', '[]', { dry: true }, { branch: 'wt/send' }, { branch: 'wt/send', dry: false, tag: 'x' }, { branch: 'wt/send', dry: true, more: 1 }, ...['@{-1}', '-x', 'a..b', 'a b', '', 7, 'x'.repeat(251)].map((branch) => ({ branch, dry: true }))])
+      expect([bad, await status('/api/prs/restack', bad)]).toEqual([bad, 400])
+    expect(await status('/api/prs/restack', { branch: 'nope', dry: true })).toBe(404)
+    expect(await status('/api/prs/restack', { branch: 'wt/send', dry: true })).toBe(404)
+    for (const bad of [{ only: 'wt/send', dry: true }, { only: ['@{-1}'], dry: true }, { only: Array(101).fill('wt/send'), dry: true }, { dry: true, branch: 'wt/send' }, {}])
+      expect([bad, await status('/api/prs/cleanup', bad)]).toEqual([bad, 400])
+    expect(await status('/api/prs/cleanup', { dry: true }, { 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).toBe(403)
+    expect(await status('/api/prs/nope', { dry: true })).toBe(404)
+  })
+
+  test('POST /api/prs/cleanup deletes the branches here whose PRs merged, and their worktrees, after its dry run', async () => {
+    const dir = fixture()
+    branch(dir, 'done', { 'src/done.ts': 'done\n' })
+    const wt = `${scratch()}/wt-done`
+    git(dir, 'worktree', 'add', '-q', wt, 'done')
+    const { send } = start(dir, { gh: stand([{ ...PR, number: 3, headRefName: 'done', state: 'MERGED', headRefOid: git(dir, 'rev-parse', 'done').trim() }]).gh })
+    const dry = await (await action(send, '/api/prs/cleanup', { dry: true })).json()
+    expect(dry.plan).toEqual({ remove: [{ branch: 'done', pr: 3, worktree: wt }], kept: [] })
+    const r = await action(send, '/api/prs/cleanup', { tag: dry.tag })
+    expect([r.status, await r.json(), git(dir, 'branch', '--list', 'done'), existsSync(wt)]).toEqual([200, { removed: [{ branch: 'done', pr: 3, worktree: wt }] }, '', false])
   })
 })
 

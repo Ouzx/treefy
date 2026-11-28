@@ -180,10 +180,39 @@ export interface Pr {
   conflicts?: { with: string; files: string[] }[]
   /** Auto-merge is on: GitHub merges it this way once its checks and reviews allow. */
   auto?: Method
+  /** The worktree its branch is checked out in, but for the repo's own folder: from that folder when inside it. */
+  worktree?: string
+  /** Stacked on a branch here that moved on since: a restack would rebase it onto that branch's new commits. */
+  restack?: true
 }
 
 /** How GitHub merges a PR: a merge commit, one squashed commit, or its commits rebased. */
 export type Method = 'merge' | 'squash' | 'rebase'
+
+/** A step of a restack: `branch` rebased onto `on`'s new tip, in its worktree, else in one made for it, carrying `moves` with it. */
+export interface RestackStep {
+  branch: string
+  on: string
+  worktree?: string
+  moves: string[]
+}
+/** What a restack does, a step at a time from the bottom up; the worktrees with uncommitted changes, which refuse it. */
+export interface RestackPlan {
+  onto: string
+  steps: RestackStep[]
+  dirty: string[]
+}
+/** What it did: the branches moved; or where it stopped, the rebase aborted, with the files that conflict or what git said. */
+export interface Restacked {
+  done: string[]
+  stopped?: { branch: string; on: string; files: string[]; error?: string }
+}
+
+/** What a clean up does: each branch it deletes, with its worktree; each it keeps, with why. */
+export interface CleanPlan {
+  remove: { branch: string; pr: number; worktree?: string }[]
+  kept: { branch: string; pr: number; why: string }[]
+}
 
 /** A PR's checks on GitHub: failing when one fails, else pending while one runs, else passing; how many of each; the failing ones with their runs. */
 export interface Checks {

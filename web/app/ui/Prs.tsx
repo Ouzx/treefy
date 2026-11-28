@@ -7,7 +7,7 @@ import { answered, stackOf, turns } from '../lib/prs'
 import { chime } from '../lib/sound'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
 import { go, loadNotes, loadReview, marksIn, name, notes, patch, project, reviews, sessionOpen, settings, src, toast, writeNote } from '../store'
-import type { Checks, Method, Pr, PrGraph, PrLink } from '../types'
+import type { Checks, CleanPlan, Method, Pr, PrGraph, PrLink, Restacked, RestackPlan } from '../types'
 import { Badge } from './bits'
 import { Branch, Check, ChevronRight, Code, External, Link, Message, Search, X } from './icons'
 import { typing } from './Review'
@@ -110,6 +110,14 @@ export function PrSide({
   const reviewed = pr?.review === 'approved' || marked
   if (!g) return <div class="prside muted">Reading the PRs…</div>
   const byId = new Map(g.prs.map((p) => [p.id, p]))
+  const merged = new Set(g.prs.filter((p) => p.state === 'merged' && p.entry).map((p) => p.head)).size
+  // After a restack or a clean up: the PRs read again, the project too, and the reviews of the branches that moved
+  const after = (moved: string[]) => {
+    reload(true)
+    reviews.value = new Map([...reviews.value].filter(([k]) => !moved.includes(k.replace(/^branch:/, ''))))
+    const at = name.value
+    void src.value.project(at, (p) => name.value === at && (project.value = p)).then((p) => name.value === at && (project.value = p))
+  }
   const flip = (s: Pr['state']) => {
     const n = new Set(states)
     if (!n.delete(s)) n.add(s)
@@ -149,9 +157,16 @@ export function PrSide({
           </span>
           <input class="input" style={{ paddingLeft: '32px' }} placeholder="Find a PR or a branch" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Find a PR or a branch" />
         </div>
-        <button type="button" class="btn small ghost" onClick={() => reload(true)} title="Read the PRs from GitHub again">
-          Read again
-        </button>
+        <div class="pheadacts">
+          <button type="button" class="btn small ghost" onClick={() => reload(true)} title="Read the PRs from GitHub again">
+            Read again
+          </button>
+          {src.value.act && merged > 0 && (
+            <button type="button" class="btn small ghost pclean" onClick={() => void askCleanup(undefined, after)} title="Delete the branches here whose PRs merged, and their worktrees, after a look at exactly what goes">
+              <Broom /> Clean up <span class="num faint">{merged}</span>
+            </button>
+          )}
+        </div>
       </div>
       {connecting && (
         <div class="pconnect">
@@ -285,15 +300,37 @@ export function PrSide({
                 })}
             </div>
           )}
+          {pr.restack && (
+            <div class="prow prestack">
+              <Restack size={13} />
+              <span>{pr.base} moved on since this was built on it: a restack rebases it, and what's on it, onto the new commits</span>
+            </div>
+          )}
+          {pr.state === 'merged' && pr.entry && (
+            <div class="prow faint">
+              Merged; its branch is still here{pr.worktree ? <>, in <span class="mono">{pr.worktree}</span></> : null}
+            </div>
+          )}
           {pr.auto && (
             <div class="prow pauto">
-              <MergeIcon size={13} /> GitHub merges it with {WAY[pr.auto]} once its checks and reviews allow
+              <MergeIcon size={13} />
+              <span>GitHub merges it with {WAY[pr.auto]} once its checks and reviews allow</span>
             </div>
           )}
           <div class="pact">
             {pr.entry && (
               <button type="button" class="btn small" onClick={() => go({ view: 'review', entry: pr.entry })}>
                 <Code size={14} /> Review it
+              </button>
+            )}
+            {pr.restack && src.value.act && (
+              <button type="button" class="btn small prestack" onClick={() => void askRestack(pr, after)} title={`Rebase it onto ${pr.base}'s new commits, after a look at exactly what moves`}>
+                <Restack size={14} /> Restack
+              </button>
+            )}
+            {pr.state === 'merged' && pr.entry && src.value.act && (
+              <button type="button" class="btn small ghost pclean" onClick={() => void askCleanup([pr.head], after)} title="Delete its branch here, and its worktree, after a look at exactly what goes">
+                <Broom /> {pr.worktree ? 'Remove its worktree' : 'Delete its branch'}
               </button>
             )}
             {pr.state === 'open' && pr.number && pr.sha && g.method && !pr.auto && src.value.act && (
@@ -341,6 +378,7 @@ export function PrSide({
                   p.merge === 'conflicts' && <span class="ptag conflicts">conflicts</span>
                 )}
                 {p.merge === 'behind' && <span class="ptag behind">behind</span>}
+                {p.restack && <span class="ptag behind">restack</span>}
               </span>
             </span>
             <CheckDot c={p.checks} />
@@ -402,6 +440,7 @@ export function PrStack({ entry }: { entry?: string }) {
             <span class={`pdot ${p.state}`} />
             <span class="pstk-n">{p.number ? `#${p.number}` : p.head}</span>
             {p.number ? <span class="pstk-t">{p.title}</span> : null}
+            {p.restack && <span class="ptag behind">restack</span>}
             <CheckDot c={p.checks} />
           </button>
         </Fragment>
@@ -425,6 +464,101 @@ const MergeIcon = ({ size = 16 }: { size?: number }) => (
     <path d="M6 7.2v9.6M6 7.5c0 3 3 4.5 9.8 4.5" />
   </svg>
 )
+
+/** A stack's glyph going round: rebased onto what moved. */
+const Restack = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5" />
+  </svg>
+)
+/** A broom, for what's done and can go. */
+const Broom = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14.5 3.5 10 11M7 11h7l1.5 9.5h-10zM9.5 15v5.5M12.5 15v5.5" />
+  </svg>
+)
+
+/** An action's dry run: what it would change, and the tag that runs exactly that; its refusal said in a toast. */
+async function planOf<T>(action: 'restack' | 'cleanup', input: object) {
+  try {
+    return (await src.value.act!(name.value, action, { ...input, dry: true })) as { plan: T; tag: string }
+  } catch (e) {
+    toast(e instanceof Error ? e.message : String(e))
+    return undefined
+  }
+}
+
+/** Asks before a restack, with each rebase it runs, where, and the branches that move with each; a worktree with uncommitted changes holds it. */
+async function askRestack(p: Pr, done: (moved: string[]) => void) {
+  const at = name.value
+  const x = await planOf<RestackPlan>('restack', { branch: p.head })
+  if (!x) return
+  asking.value = {
+    title: `Restack ${p.head} onto ${x.plan.onto}?`,
+    lines: x.plan.steps.map((s) => (
+      <>
+        Rebase <b>{s.branch}</b> onto <span class="mono">{s.on}</span>'s new tip
+        {s.moves.length > 0 && (
+          <>
+            , and move <b>{s.moves.join(', ')}</b> with it
+          </>
+        )}
+        , in {s.worktree ? <span class="mono">{s.worktree}</span> : 'a worktree made for it, removed after'}.
+      </>
+    )),
+    note: 'Runs git rebase --update-refs --fork-point at each step; a conflict stops it, the rebase undone. Nothing is pushed: the PRs keep their commits on GitHub until you push.',
+    ...(x.plan.dirty.length ? { blocked: `Uncommitted changes in ${x.plan.dirty.join(', ')}: commit or stash them first.` } : {}),
+    go: 'Restack',
+    run: async () => {
+      const r = (await src.value.act!(at, 'restack', { branch: p.head, tag: x.tag })) as Restacked
+      done(r.done)
+      if (r.stopped) {
+        const s = r.stopped
+        throw new Error(`${r.done.length ? `Restacked ${r.done.join(', ')}; ` : ''}${s.branch} ${s.files.length ? `conflicts with ${s.on} in ${s.files.join(', ')}` : `couldn't be rebased: ${s.error}`}, so it stays as it was.`)
+      }
+      return `Restacked ${r.done.join(', ')}: nothing pushed`
+    },
+  }
+}
+
+/** Asks before a clean up: each branch it deletes and its worktree, and each merged one it keeps, with why. */
+async function askCleanup(only: string[] | undefined, done: (moved: string[]) => void) {
+  const at = name.value
+  const x = await planOf<CleanPlan>('cleanup', only ? { only } : {})
+  if (!x) return
+  const n = x.plan.remove.length
+  asking.value = {
+    title: only ? `Delete ${only[0]}?` : 'Clean up the merged branches?',
+    lines: [
+      ...x.plan.remove.map((r) => (
+        <>
+          Delete <b>{r.branch}</b>, merged in #{r.pr}
+          {r.worktree && (
+            <>
+              , and remove its worktree <span class="mono">{r.worktree}</span>
+            </>
+          )}
+          .
+        </>
+      )),
+      ...x.plan.kept.map((k) => (
+        <span class="faint">
+          Keep {k.branch} (#{k.pr}): {k.why}.
+        </span>
+      )),
+    ],
+    note: 'Runs git worktree remove, which takes only a clean worktree, then git branch -D. Nothing is pushed: the branches on GitHub stay.',
+    ...(n ? {} : { blocked: 'Nothing to delete.' }),
+    danger: true,
+    go: n === 1 ? `Delete ${x.plan.remove[0]!.branch}` : `Delete ${n} branches`,
+    run: async () => {
+      const r = (await src.value.act!(at, 'cleanup', { ...(only && { only }), tag: x.tag })) as { removed: CleanPlan['remove']; stopped?: { branch: string; error: string } }
+      done(r.removed.map((y) => y.branch))
+      if (r.stopped) throw new Error(`${r.removed.length ? `Deleted ${r.removed.map((y) => y.branch).join(', ')}; ` : ''}${r.stopped.branch} stays: ${r.stopped.error}`)
+      return `Deleted ${r.removed.map((y) => y.branch).join(', ')}: nothing pushed`
+    },
+  }
+}
 
 /** Asks before turning on auto-merge, naming the PR and the method; what stands in its way is said too. */
 function askMerge(p: Pr, method: Method, done: () => void) {

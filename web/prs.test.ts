@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test'
+import { existsSync } from 'node:fs'
 import { io } from '../cli/io'
-import { branch, commit, git, repo, scratch } from '../test/fixture'
+import { branch, commit, git, repo, scratch, write } from '../test/fixture'
 import { deleteLink, links, saveLink } from './notes'
-import { prGraph, type Gh } from './prs'
+import { cleanup, cleanupPlan, prGraph, restack, restackPlan, type Gh } from './prs'
+
+// A restack makes commits: as a test author, unsigned and with no hooks, whatever this machine's own git config says
+Object.assign(process.env, { GIT_CONFIG_COUNT: '4', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 't', GIT_CONFIG_KEY_1: 'user.email', GIT_CONFIG_VALUE_1: 't@t', GIT_CONFIG_KEY_2: 'commit.gpgsign', GIT_CONFIG_VALUE_2: 'false', GIT_CONFIG_KEY_3: 'core.hooksPath', GIT_CONFIG_VALUE_3: '/dev/null' })
 
 /** What `gh pr list --json …` prints, for the PRs given. */
 const gh = (prs: object[]): Gh => async () => JSON.stringify(prs)
@@ -105,7 +109,7 @@ describe('prGraph: the PRs and the branches with none, as the PR atlas draws the
         }),
         pr(6, 'slow', 'main', { statusCheckRollup: [run({ name: 'build', status: 'IN_PROGRESS', conclusion: '' }), status({ context: 'deploy', state: 'PENDING' }), run({ name: 'unit' })], reviewDecision: 'APPROVED', mergeable: 'MERGEABLE', mergeStateStatus: 'BEHIND' }),
         pr(7, 'green', 'main', { statusCheckRollup: [run({ name: 'build' }), run({ name: 'flaky', conclusion: 'NEUTRAL' })], reviewDecision: 'REVIEW_REQUIRED', mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED' }),
-        pr(8, 'quiet', 'main', { statusCheckRollup: [], reviewDecision: '', mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' }),
+        pr(8, 'quiet', 'main', { statusCheckRollup: [], reviewDecision: '', mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN', headRefOid: '--output=x' }),
         pr(9, 'ready', 'main', { statusCheckRollup: null, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' }),
       ])
     })
@@ -117,7 +121,8 @@ describe('prGraph: the PRs and the branches with none, as the PR atlas draws the
       ['pr:8', undefined, undefined, undefined],
       ['pr:9', undefined, undefined, 'ready'],
     ])
-    expect([g.prs[0]!.updated, g.prs[0]!.sha]).toEqual(['2026-11-27T08:00:00Z', 'a'.repeat(40)])
+    // A head that's no commit id is left out: git commands take it
+    expect([g.prs[0]!.updated, g.prs[0]!.sha, g.prs[3]!.sha]).toEqual(['2026-11-27T08:00:00Z', 'a'.repeat(40), undefined])
   })
 
   test("conflicts before any PR, by git's merge-tree: each live branch here with the base, and with each other, with the files", async () => {
@@ -192,6 +197,161 @@ describe('prGraph: the PRs and the branches with none, as the PR atlas draws the
       ['pr:2', tip('retry'), '2026-11-27T08:00:00Z'],
       ['branch:solo', tip('solo'), date('solo')],
     ])
+  })
+})
+
+/** main ← a ← b ← c, a commit each on a file of its own; then a moves on, so b and c need a restack. */
+const stack = () => {
+  const dir = repo({ 'src/a.ts': 'a\n', 'src/b.ts': 'b\n', 'src/c.ts': 'c\n' })
+  git(dir, 'checkout', '-qb', 'a')
+  commit(dir, { 'src/a.ts': 'a1\n' }, 'a1')
+  git(dir, 'checkout', '-qb', 'b')
+  commit(dir, { 'src/b.ts': 'b1\n' }, 'b1')
+  git(dir, 'checkout', '-qb', 'c')
+  commit(dir, { 'src/c.ts': 'c1\n' }, 'c1')
+  git(dir, 'checkout', '-q', 'a')
+  commit(dir, { 'src/a.ts': 'a2\n' }, 'a2')
+  git(dir, 'checkout', '-q', 'main')
+  return dir
+}
+/** Whether a branch holds every commit of another; and a branch's commits over main, newest first. */
+const holds = (dir: string, b: string, other: string) => git(dir, 'rev-list', '--count', `${b}..${other}`).trim() === '0'
+const subjects = (dir: string, b: string) => git(dir, 'log', '--format=%s', `main..${b}`).trim().split('\n')
+
+describe('restack: a stack whose parent moved on, rebased onto its new tip with git rebase --update-refs; nothing pushed', () => {
+  test('a branch stacked on one that moved on is still on it, by its reflog, and is marked for a restack; each worktree named', async () => {
+    const dir = stack()
+    const wt = `${scratch()}/wt-c`
+    git(dir, 'worktree', 'add', '-q', wt, 'c')
+    const g = await prGraph(io, dir, gh([]))
+    expect(g.prs.map((p) => [p.id, p.base, p.parent, p.restack, p.worktree, p.files])).toEqual([
+      ['branch:a', 'main', undefined, undefined, undefined, ['src/a.ts']],
+      ['branch:b', 'a', 'branch:a', true, undefined, ['src/b.ts']],
+      ['branch:c', 'b', 'branch:b', undefined, wt, ['src/c.ts']],
+    ])
+  })
+
+  test("one worktree on the stack's top, as an agent works: one rebase there moves the branches under it too", async () => {
+    const dir = stack()
+    const wt = `${scratch()}/wt-c`
+    git(dir, 'worktree', 'add', '-q', wt, 'c')
+    const plan = await restackPlan(io, dir, await prGraph(io, dir, gh([])), 'b')
+    expect(plan).toEqual({ onto: 'a', steps: [{ branch: 'c', on: 'a', worktree: wt, moves: ['b'] }], dirty: [] })
+    const a = git(dir, 'rev-parse', 'a').trim()
+    expect(await restack(io, dir, plan)).toEqual({ done: ['c', 'b'] })
+    // Each keeps only its own commits, now on a's new tip; a stays; the worktree is on c's new tip, clean
+    expect([holds(dir, 'b', 'a'), holds(dir, 'c', 'b'), git(dir, 'rev-parse', 'a').trim(), subjects(dir, 'c')]).toEqual([true, true, a, ['c1', 'b1', 'a2', 'a1']])
+    expect([git(wt, 'rev-parse', 'HEAD'), git(wt, 'status', '--porcelain')]).toEqual([git(dir, 'rev-parse', 'c'), ''])
+    expect((await prGraph(io, dir, gh([]))).prs.some((p) => p.restack)).toBe(false)
+  })
+
+  test('each branch in a worktree of its own, as agents stack on each other: a rebase in each, from the bottom up', async () => {
+    const dir = stack()
+    const [wb, wc] = [`${scratch()}/wt-b`, `${scratch()}/wt-c`]
+    git(dir, 'worktree', 'add', '-q', wb, 'b')
+    git(dir, 'worktree', 'add', '-q', wc, 'c')
+    const plan = await restackPlan(io, dir, await prGraph(io, dir, gh([])), 'b')
+    expect(plan.steps).toEqual([
+      { branch: 'b', on: 'a', worktree: wb, moves: [] },
+      { branch: 'c', on: 'b', worktree: wc, moves: [] },
+    ])
+    expect(await restack(io, dir, plan)).toEqual({ done: ['b', 'c'] })
+    expect([holds(dir, 'b', 'a'), holds(dir, 'c', 'b'), subjects(dir, 'c'), git(wb, 'status', '--porcelain'), git(wc, 'status', '--porcelain')]).toEqual([true, true, ['c1', 'b1', 'a2', 'a1'], '', ''])
+  })
+
+  test('a stack checked out nowhere rebases in a worktree of its own, removed after; a branch pointing into what moves is named, since it moves too', async () => {
+    const dir = stack()
+    git(dir, 'branch', 'b-copy', 'b')
+    const plan = await restackPlan(io, dir, await prGraph(io, dir, gh([])), 'b')
+    expect(plan.steps).toEqual([{ branch: 'c', on: 'a', moves: ['b', 'b-copy'] }])
+    const worktrees = git(dir, 'worktree', 'list')
+    expect(await restack(io, dir, plan)).toEqual({ done: ['c', 'b', 'b-copy'] })
+    expect([holds(dir, 'c', 'a'), holds(dir, 'b-copy', 'a'), git(dir, 'worktree', 'list')]).toEqual([true, true, worktrees])
+  })
+
+  test("a parent rewritten, not only moved on: just the branch's own commits are replayed, from where it left the parent", async () => {
+    const dir = repo({ 'src/a.ts': 'a\n', 'src/b.ts': 'b\n' })
+    git(dir, 'checkout', '-qb', 'a')
+    commit(dir, { 'src/a.ts': 'a1\n' }, 'a1')
+    git(dir, 'checkout', '-qb', 'b')
+    commit(dir, { 'src/b.ts': 'b1\n' }, 'b1')
+    git(dir, 'checkout', '-q', 'a')
+    write(dir, { 'src/a.ts': 'a1, amended\n' })
+    git(dir, 'commit', '-qam', 'a1, amended', '--amend')
+    git(dir, 'checkout', '-q', 'main')
+    const g = await prGraph(io, dir, gh([]))
+    expect(g.prs.find((p) => p.id === 'branch:b')).toMatchObject({ parent: 'branch:a', restack: true, files: ['src/b.ts'] })
+    expect(await restack(io, dir, await restackPlan(io, dir, g, 'b'))).toEqual({ done: ['b'] })
+    expect(subjects(dir, 'b')).toEqual(['b1', 'a1, amended'])
+  })
+
+  test('a worktree with uncommitted changes refuses it, and nothing moves', async () => {
+    const dir = stack()
+    const wt = `${scratch()}/wt-c`
+    git(dir, 'worktree', 'add', '-q', wt, 'c')
+    write(wt, { 'src/c.ts': 'half done\n' })
+    const plan = await restackPlan(io, dir, await prGraph(io, dir, gh([])), 'b')
+    expect(plan.dirty).toEqual([wt])
+    const refs = git(dir, 'for-each-ref')
+    await expect(restack(io, dir, plan)).rejects.toThrow(`uncommitted changes in ${wt}`)
+    expect(git(dir, 'for-each-ref')).toBe(refs)
+  })
+
+  test('a conflict stops it cleanly: the rebase aborted, the branch as it was, the files named', async () => {
+    const dir = repo({ 'src/a.ts': 'a\n' })
+    git(dir, 'checkout', '-qb', 'a')
+    commit(dir, { 'src/a.ts': 'a1\n' }, 'a1')
+    git(dir, 'checkout', '-qb', 'b')
+    commit(dir, { 'src/a.ts': 'b1\n' }, 'b1')
+    git(dir, 'checkout', '-q', 'a')
+    commit(dir, { 'src/a.ts': 'a2\n' }, 'a2')
+    git(dir, 'checkout', '-q', 'main')
+    const wt = `${scratch()}/wt-b`
+    git(dir, 'worktree', 'add', '-q', wt, 'b')
+    const tip = git(dir, 'rev-parse', 'b')
+    const plan = await restackPlan(io, dir, await prGraph(io, dir, gh([])), 'b')
+    expect(await restack(io, dir, plan)).toEqual({ done: [], stopped: { branch: 'b', on: 'a', files: ['src/a.ts'] } })
+    expect([git(dir, 'rev-parse', 'b'), git(wt, 'status', '--porcelain'), existsSync(git(wt, 'rev-parse', '--git-path', 'rebase-merge').trim())]).toEqual([tip, '', false])
+  })
+
+  test('only a branch here stacked on another branch here that moved on', async () => {
+    const dir = stack()
+    const g = await prGraph(io, dir, gh([]))
+    for (const [b, status] of [['a', 404], ['nope', 404], ['c', 409]] as const) await expect(restackPlan(io, dir, g, b)).rejects.toMatchObject({ status })
+  })
+})
+
+describe('cleanup: the branches here and their worktrees whose PRs merged, deleted; nothing pushed', () => {
+  test("each merged PR's branch and its worktree, unless it holds more than merged, has uncommitted changes, is your checkout's, or an open PR still comes from it", async () => {
+    const dir = repo({ 'src/a.ts': 'a\n', '.gitignore': 'node_modules/\n' })
+    const tip = (b: string) => git(dir, 'rev-parse', b).trim()
+    for (const b of ['done', 'more', 'busy', 'mine', 'again', 'gone']) branch(dir, b, { [`src/${b}.ts`]: `${b}\n` })
+    const [wtDone, wtBusy] = [`${scratch()}/wt-done`, `${scratch()}/wt-busy`]
+    git(dir, 'worktree', 'add', '-q', wtDone, 'done')
+    git(dir, 'worktree', 'add', '-q', wtBusy, 'busy')
+    // Ignored files go with their worktree; a change not committed keeps it
+    write(wtDone, { 'node_modules/x/index.js': 'x\n' })
+    write(wtBusy, { 'src/busy.ts': 'not committed\n' })
+    const merged = (n: number, head: string, sha = tip(head)) => pr(n, head, 'main', { state: 'MERGED', headRefOid: sha })
+    const prs = [merged(1, 'done'), merged(2, 'more'), merged(3, 'busy'), merged(4, 'mine'), merged(5, 'again'), pr(6, 'again', 'main'), merged(7, 'gone', 'f'.repeat(40)), merged(8, 'elsewhere', 'e'.repeat(40))]
+    git(dir, 'checkout', '-q', 'more')
+    commit(dir, { 'src/more.ts': 'more, since\n' }, 'more since')
+    git(dir, 'checkout', '-q', 'mine')
+    const g = await prGraph(io, dir, gh(prs))
+    const plan = await cleanupPlan(io, dir, g)
+    expect(plan).toEqual({
+      remove: [{ branch: 'done', pr: 1, worktree: wtDone }],
+      kept: [
+        { branch: 'more', pr: 2, why: "it has 1 commit the merged PR doesn't" },
+        { branch: 'busy', pr: 3, why: `uncommitted changes in ${wtBusy}` },
+        { branch: 'mine', pr: 4, why: 'your own checkout is on it' },
+        { branch: 'again', pr: 5, why: 'an open PR still comes from it' },
+        { branch: 'gone', pr: 7, why: "its merged head ffffff isn't here: fetch, then clean up" },
+      ],
+    })
+    expect(await cleanupPlan(io, dir, g, ['busy', 'done'])).toEqual({ remove: plan.remove, kept: [plan.kept[1]!] })
+    expect(await cleanup(io, dir, plan)).toEqual({ removed: plan.remove })
+    expect([existsSync(wtDone), git(dir, 'branch', '--list', 'done'), git(dir, 'branch', '--list', 'more').trim(), existsSync(wtBusy)]).toEqual([false, '', 'more', true])
   })
 })
 

@@ -51,10 +51,18 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     each branch here with its tip and its newest commit's date; gh run with its arguments as a list, its refusal in its own words (web/prs.ts#gh)
 │   │   │     before any PR, each live branch here meets the base, and the ten newest each other, in git's merge-tree: what conflicts, and in which files (web/prs.ts#clash)
 │   │   │     the repo's merge method, as GitHub's own button picks it, and each PR's auto-merge once on (web/prs.ts#methodOf)
+│   │   │     a branch with no PR on the one whose tip, now or before it moved on, is the nearest under its own, as reflogs say; so a stack outlives its parent moving on
+│   │   │     one stacked on a branch here that moved on since is marked for a restack; each names its worktree (web/prs.ts#worktrees)
 │   │   ├── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
-│   │   └── /api/prs/merge .. auto-merge on for an open PR, with the method you confirmed, for the head you saw: gh pr merge --auto → web/prs.ts#merge
-│   │         a draft, one merged or closed, or a head that moved since → 409; gh's own refusal → 502, in its words
-│   │         an action is a POST of JSON only, so another site's page can't send one; each refusal says why (web/prs.ts#Refusal)
+│   │   ├── /api/prs/merge .. auto-merge on for an open PR, with the method you confirmed, for the head you saw: gh pr merge --auto → web/prs.ts#merge
+│   │   │     a draft, one merged or closed, or a head that moved since → 409; gh's own refusal → 502, in its words
+│   │   │     an action is a POST of JSON only, so another site's page can't send one; each refusal says why (web/prs.ts#Refusal)
+│   │   ├── /api/prs/restack  a stack whose parent here moved on, rebased with --update-refs at each of its worktrees, bottom up → web/prs.ts#restackPlan, web/prs.ts#restack
+│   │   │     {"dry": true} says each rebase, where, and the branches that move with it, and gives a tag; only that tag runs it, else 409 (web/prs.ts#act)
+│   │   │     a branch checked out nowhere rebases in a worktree made for it, removed after; a branch name as git takes one, never one it expands
+│   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; nothing pushed
+│   │   └── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → web/prs.ts#cleanupPlan, web/prs.ts#cleanup
+│   │         kept, with why: one an open PR still comes from, your own checkout's, one holding a commit the merged head didn't, or with uncommitted changes
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
@@ -143,6 +151,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a branch here that conflicts with the base or another branch says which, and its card lists the files
 │   │     Merge when ready on one approved on GitHub, or whose every change is marked reviewed here, with the repo's method (web/app/ui/Prs.tsx#askMerge)
 │   │     each action asks first in one confirm: exactly what will change, a spinner, then a tick or the refusal in place (web/app/ui/Prs.tsx#Confirm)
+│   │     Restack on a branch whose parent moved on; Clean up for the merged branches still here, or one merged PR's branch and worktree (web/app/ui/Prs.tsx#askRestack, web/app/ui/Prs.tsx#askCleanup)
 │   │     and the rest of the PR side's file, its imports among them (web/app/ui/Prs.tsx)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (web/app/ui/Docs.tsx)
 │   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)

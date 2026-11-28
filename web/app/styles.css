@@ -1416,6 +1416,18 @@ a.pfail:hover { text-decoration-color: var(--red); }
 @keyframes pr-out { to { opacity: 0; } }
 @keyframes pr-sink { to { transform: scale(0.96); opacity: 0; } }
 @keyframes pr-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(6px); } 50% { transform: translateX(-6px); } 75% { transform: translateX(3px); } }
+/* Restack and clean up: amber for a stack whose parent moved on, a broom for merged branches still here */
+.pheadacts { display: flex; gap: 6px; flex-wrap: wrap; }
+.prow.prestack { gap: 6px; color: var(--amber); animation: pr-rise 0.3s var(--pr-ease); }
+.prow.prestack, .prow.pauto { flex-wrap: nowrap; align-items: flex-start; }
+.prow.prestack > svg, .prow.pauto > svg { flex: none; margin-top: 2px; }
+.btn.prestack { border-color: color-mix(in srgb, var(--amber-fill) 55%, var(--border)); color: var(--amber); }
+.btn.prestack:hover { background: var(--amber-soft); border-color: var(--amber-fill); }
+.btn.prestack svg { transition: transform 0.45s var(--pr-ease); }
+.btn.prestack:hover svg { transform: rotate(180deg); }
+.btn.pclean svg { transform-origin: 50% 20%; transition: transform 0.3s var(--pr-pop); }
+.btn.pclean:hover svg { transform: rotate(-14deg); }
+.pstk .ptag { margin-left: 0; }
 /* Told when it's your turn: the bell, on like a pressed key; it swings when it tells you something, and its dot shows it's on */
 .pbell { position: relative; transition: background 0.15s, color 0.15s, transform 0.12s var(--pr-ease); }
 .pbell:active { transform: scale(0.92); }
@@ -1432,4 +1444,6 @@ a.pfail:hover { text-decoration-color: var(--red); }
   .pstk:hover, .pstk:active, .pact .btn:active { transform: none; }
   .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on, .pauto, .pask-list li, .pask-no.shake, .pdone, .pbell-i.rung, .pbell.on::after { animation: none; }
   .pstk:hover, .pstk:active, .pact .btn:active, .pbell:active { transform: none; }
+  .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on, .pauto, .pask-list li, .pask-no.shake, .pdone, .pbell-i.rung, .pbell.on::after, .prow.prestack { animation: none; }
+  .pstk:hover, .pstk:active, .pact .btn:active, .pbell:active, .btn.prestack:hover svg, .btn.pclean:hover svg { transform: none; }
 }
