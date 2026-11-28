@@ -7,15 +7,18 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │     bun web/server.ts --repo <path> serves the one around <path>
 │   ├── no build yet → the UI's packages installed and built into web/dist, once → web/server.ts#ensureBuild
 │   ├── the server → the build, and an API over git through the core → web/server.ts#serve
-│   │   ├── /api/project ... where HEAD is, the catalog, and what there is to review → web/data.ts#project
-│   │   ├── /api/review .... a commit's review kept, a branch's or a worktree's made again each time
-│   │   ├── /api/file ...... a file on one side of a review, or in the working tree → web/data.ts#file
-│   │   ├── /api/log ....... the commits that changed a path → web/data.ts#log
-│   │   ├── /api/notes ..... an entry's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
-│   │   └── /api/tour ...... the tour an agent wrote for an entry → web/notes.ts#tour
+│   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
+│   │   ├── /api/review ..... a commit's review kept, a branch's or a worktree's made again each time
+│   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
+│   │   ├── /api/log ........ the commits that changed a path → web/data.ts#log
+│   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate
+│   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
+│   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
+│   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again a minute on → web/prs.ts#prGraph
+│   │   └── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
-│     every review, the files they read and the tree docs' history; home and temp paths written as ~
+│     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks and flag answers kept in this browser → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
@@ -37,9 +40,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   └── flags → an answer for each, and the PR body that carries them and passes treefy check → web/app/ui/Review.tsx#FlagsView, cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
-│   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx#SessionDock ← see [[docs/notes]]
+│   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the chime, going on after a check → web/app/ui/Settings.tsx
-│   ├── Atlas → every tree doc around the root, lit along the paths to a change → web/app/ui/Atlas.tsx
+│   ├── Atlas → the tree docs, lit along the paths to a change, or the PRs, in the shape you pick: radial, metro, lanes or islands → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
+│   │     both drawn as one graph (web/app/ui/Graph.tsx#GraphDraw, web/app/ui/Graph.tsx#docsGraph, web/app/ui/Graph.tsx#prsGraph)
+│   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
 │   ├── Docs → the tree docs, listed as the root tree draws them, and one read whole: its tree, sections, links in, code and history → web/app/ui/Docs.tsx, web/app/ui/outline.tsx#Outline
 │   ├── Files → the files as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx
 │   │     folders first, a chain of lone folders as one, each folding; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)

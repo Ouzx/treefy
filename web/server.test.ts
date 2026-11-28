@@ -197,7 +197,7 @@ describe('notes and tours', () => {
       ...['', 'a b', 'x'.repeat(65), '../x', 7, undefined].map((session) => ({ ...NOTE, session })),
       ...['', 'x'.repeat(513), 7].map((entry) => ({ ...NOTE, entry })),
       ...['x'.repeat(20_001), 7, undefined].map((text) => ({ ...NOTE, text })),
-      ...[undefined, 'docs/job.md', [], { doc: 7 }, { node: ['send it'] }, { doc: '../x.md' }, { file: '/etc/passwd' }, { file: 'src/../../x' }, { file: '' }].map((at) => ({ ...NOTE, at })),
+      ...[undefined, 'docs/job.md', [], { doc: 7 }, { node: ['send it'] }, { doc: '../x.md' }, { file: '/etc/passwd' }, { file: 'src/../../x' }, { file: '' }, { pr: '12' }, { pr: 'pr:x' }, { pr: 7 }].map((at) => ({ ...NOTE, at })),
       ...[[0, 1], [3, 2], [1], [1, 2, 3], [1.5, 2], '1-2', ['1', '2']].map((lines) => ({ ...NOTE, at: { file: 'src/job.ts', lines } })),
       ...['yesterday', '2026-13-45T10:00:00Z', '2026-11-25', 1764064800000, undefined].map((created) => ({ ...NOTE, created })),
       { ...NOTE, resolved: 'now' },
@@ -207,8 +207,27 @@ describe('notes and tours', () => {
     for (const body of bad) expect([body, await status(body)]).toEqual([body, 400])
     expect(await json('/api/notes?session=s1')).toEqual([])
     expect(notes(`${dir}/.git/treefy`, 's1')).toEqual([])
-    // The shortest note: no anchor, no words
+    // The shortest note: no anchor, no words; a note on a PR, or on a branch with none
     expect((await post({ ...NOTE, at: {}, text: '' })).status).toBe(200)
+    expect((await post({ ...NOTE, id: 'n-pr', at: { pr: 'pr:12' } })).status).toBe(200)
+    expect((await post({ ...NOTE, id: 'n-br', at: { pr: 'branch:wt/send' } })).status).toBe(200)
+  })
+
+  test('/api/prs: the PRs gh lists and the branches with none; /api/links: the connections drawn between them, JSON only', async () => {
+    const dir = fixture()
+    const server = serve({ root: dir, port: 0, dist: `${build()}/dist`, gh: async () => JSON.stringify([{ number: 7, title: 'Send', state: 'OPEN', isDraft: false, baseRefName: 'main', headRefName: 'wt/send', createdAt: '2026-11-25T10:00:00Z', url: 'https://example.com/7', additions: 1, deletions: 1, files: [{ path: 'src/job.ts' }], body: '' }]) })
+    servers.push(server)
+    const at = (path: string, init?: RequestInit) => fetch(`http://127.0.0.1:${server.port}${path}`, init)
+    const g = await (await at('/api/prs')).json()
+    expect([g.base, g.source, g.prs.map((p: { id: string; entry?: string }) => [p.id, p.entry])]).toEqual(['main', 'github', [['pr:7', 'branch:wt/send']]])
+    expect(await (await at('/api/links')).json()).toEqual([])
+    const post = (body: string, type = 'application/json') => at('/api/links', { method: 'POST', body, headers: { 'content-type': type } })
+    expect([(await post(JSON.stringify({ from: 'pr:7', to: 'branch:x', note: 'same rules' }))).status]).toEqual([200])
+    expect((await post(JSON.stringify({ from: 'pr:7', to: 'pr:8' }), 'text/plain')).status).toBe(415)
+    for (const bad of ['{}', '{"from":"pr:7"}', '{"from":"pr:7","to":"x:1"}', '{"from":"pr:7","to":"pr:7"}', '{"from":"pr:7","to":"pr:8","more":1}', `{"from":"pr:7","to":"pr:8","note":"${'x'.repeat(501)}"}`]) expect([bad, (await post(bad)).status]).toEqual([bad, 400])
+    expect(await (await at('/api/links')).json()).toEqual([{ from: 'pr:7', to: 'branch:x', note: 'same rules' }])
+    expect((await at('/api/links?from=pr%3A7&to=branch%3Ax', { method: 'DELETE' })).status).toBe(204)
+    expect((await at('/api/links?from=pr%3A7&to=branch%3Ax', { method: 'DELETE' })).status).toBe(404)
   })
 
   test('/api/tour: the tour the store holds for an entry, else 404', async () => {

@@ -6,6 +6,7 @@ import { nodes, parse, review, type Io, type Review, type Span } from '../src'
 import { fileKey, type Commit, type Snapshot, type Tour } from './app/types'
 import { file, log, project } from './data'
 import { home, tour } from './notes'
+import { prGraph } from './prs'
 
 /** The paths the code references in spans name. */
 const named = (list: Span[]): string[] => list.flatMap((s) => ('spans' in s ? named(s.spans) : (s.kind === 'code' || s.kind === 'coderef') && s.path ? [s.path] : []))
@@ -13,7 +14,7 @@ const named = (list: Span[]): string[] => list.flatMap((s) => ('spans' in s ? na
 /** A tree's lines as spans: each node's, and its notes'. */
 const lines = (tree: string) => nodes(parse(tree)).flatMap(([, n]) => [n.spans, ...n.notes.map((x) => x.spans)])
 
-/** One repo, as a page holds it: the project, a review of each entry and its tour, the files those read, the flows and the files they name, and the flows' logs. */
+/** One repo, as a page holds it: the project, a review of each entry and its tour, the files those read, the flows and the files they name, the flows' logs, and its PRs. */
 async function gather(io: Io, root: string, commits: number): Promise<Snapshot['projects'][string]> {
   const p = await project(io, root, commits)
   const { store } = await home(io, root)
@@ -36,7 +37,8 @@ async function gather(io: Io, root: string, commits: number): Promise<Snapshot['
   // The flows as the working tree holds them, and the files their code references name, where it has them
   for (const path of new Set(p.catalog.flows.flatMap((f) => [f.path, ...lines(f.tree).flatMap(named)]))) keep(fileKey(path), await file(io, root, path))
   for (const f of p.catalog.flows) logs[f.path] = await log(io, root, f.path)
-  return { project: p, reviews, files, logs, tours }
+  // The PRs where they can be read; a page holds none rather than failing for them
+  return { project: p, reviews, files, logs, tours, prs: await prGraph(io, root).catch(() => undefined) }
 }
 
 /**

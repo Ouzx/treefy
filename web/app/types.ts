@@ -49,6 +49,8 @@ export interface Anchor {
   lines?: [number, number]
   /** A symbol in `file`, as code references name one. */
   symbol?: string
+  /** A PR, pr:<number>, or a branch with none, branch:<name>. */
+  pr?: string
 }
 
 /**
@@ -86,6 +88,46 @@ export interface Session {
 /** A session's summary from its notes, oldest first; and sessions newest first, one with no note yet before them. */
 export const summary = (id: string, list: Note[]): Session => ({ id, ...(list[0] && { started: list[0].created }), title: list[0]?.text.split('\n')[0]!.trim().slice(0, 80) ?? '', notes: list.length, open: list.filter((n) => !n.resolved).length })
 export const newestFirst = (a: Session, b: Session) => (b.started ? Date.parse(b.started) : Infinity) - (a.started ? Date.parse(a.started) : Infinity)
+
+/** A PR, or a branch here with none, as the PR atlas draws it. */
+export interface Pr {
+  /** `pr:<number>`, or `branch:<name>` for a branch with no PR. */
+  id: string
+  number?: number
+  title: string
+  state: 'open' | 'draft' | 'merged' | 'closed' | 'local'
+  base: string
+  head: string
+  /** The PR or branch it's stacked on: the one whose head is its base. */
+  parent?: string
+  author?: string
+  /** ISO 8601: opened, or the branch's first commit. */
+  created: string
+  /** ISO 8601: merged or closed. */
+  closed?: string
+  url?: string
+  additions: number
+  deletions: number
+  files: string[]
+  /** The PRs its title or body names (#n). */
+  mentions: string[]
+  /** Its review entry, when its branch is here. */
+  entry?: string
+}
+
+/** The PRs of a repo, from GitHub when `gh` can reach it, else its branches alone; and the branch they merge into. */
+export interface PrGraph {
+  base: string
+  source: 'github' | 'local'
+  prs: Pr[]
+}
+
+/** A connection you draw between two PRs (or branches), with a word on why. */
+export interface PrLink {
+  from: string
+  to: string
+  note?: string
+}
 
 /** One stop of a tour: what to look at, and the agent's words on it. */
 export interface TourStep {
@@ -127,6 +169,12 @@ export interface Source {
   deleteNote(name: string, id: string): Promise<void>
   /** The tour an agent wrote for an entry, if any. */
   tour(name: string, entry: string): Promise<Tour | undefined>
+  /** The PRs, and the branches with none; read from GitHub again when `again`. */
+  prs(name: string, again?: boolean): Promise<PrGraph>
+  /** The connections drawn between PRs. A snapshot keeps them in this browser. */
+  links(name: string): Promise<PrLink[]>
+  saveLink(name: string, link: PrLink): Promise<void>
+  deleteLink(name: string, from: string, to: string): Promise<void>
 }
 
 /** The key a snapshot stores a file's text under. */
@@ -134,5 +182,5 @@ export const fileKey = (path: string, at?: { entry: string; side: Side }) => (at
 
 /** A page's embedded data, by project name: the project, the reviews, the files and the logs it read. */
 export interface Snapshot {
-  projects: Record<string, { project: Project; reviews: Record<string, Review>; files: Record<string, string>; logs: Record<string, Commit[]>; tours?: Record<string, Tour> }>
+  projects: Record<string, { project: Project; reviews: Record<string, Review>; files: Record<string, string>; logs: Record<string, Commit[]>; tours?: Record<string, Tour>; prs?: PrGraph }>
 }

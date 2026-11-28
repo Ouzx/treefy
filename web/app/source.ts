@@ -1,4 +1,4 @@
-import { fileKey, newestFirst, summary, type Commit, type Note, type Project, type Review, type Session, type Side, type Snapshot, type Source, type Tour } from './types'
+import { fileKey, newestFirst, summary, type Commit, type Note, type PrGraph, type PrLink, type Project, type Review, type Session, type Side, type Snapshot, type Source, type Tour } from './types'
 
 const enc = encodeURIComponent
 const oldestFirst = (a: Note, b: Note) => Date.parse(a.created) - Date.parse(b.created)
@@ -32,6 +32,14 @@ export function api(): Source {
     async tour(_, entry) {
       const r = await fetch(`/api/tour?entry=${enc(entry)}`)
       return r.status === 404 ? undefined : ((await ok(r)).json() as Promise<Tour>)
+    },
+    prs: (_, again) => json<PrGraph>(`/api/prs${again ? '?again=1' : ''}`),
+    links: () => json<PrLink[]>('/api/links'),
+    async saveLink(_, link) {
+      await ok(await fetch('/api/links', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(link) }))
+    },
+    async deleteLink(_, from, to) {
+      await ok(await fetch(`/api/links?from=${enc(from)}&to=${enc(to)}`, { method: 'DELETE' }))
     },
   }
 }
@@ -85,5 +93,15 @@ export function snapshot(s: Snapshot): Source {
     },
     deleteNote: async (name, id) => keep(name, kept(name).filter((n) => n.id !== id)),
     tour: async (name, entry) => p(name).tours?.[entry],
+    prs: async (name) => p(name).prs ?? { base: p(name).project.head.branch ?? 'main', source: 'local', prs: [] },
+    links: async (name) => JSON.parse(read(`treefy:links:${name}`) ?? '[]') as PrLink[],
+    async saveLink(name, l) {
+      const all = JSON.parse(read(`treefy:links:${name}`) ?? '[]') as PrLink[]
+      write(`treefy:links:${name}`, JSON.stringify([...all.filter((x) => x.from !== l.from || x.to !== l.to), l]))
+    },
+    async deleteLink(name, from, to) {
+      const all = JSON.parse(read(`treefy:links:${name}`) ?? '[]') as PrLink[]
+      write(`treefy:links:${name}`, JSON.stringify(all.filter((x) => x.from !== from || x.to !== to)))
+    },
   }
 }

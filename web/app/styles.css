@@ -268,6 +268,74 @@ kbd {
 .a-dot.add { fill: var(--green); } .a-dot.del { fill: var(--red); } .a-dot.flag { fill: var(--amber-fill); }
 .a-pulse { fill: none; stroke: var(--amber-fill); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: pulse 2.6s ease-out infinite; }
 @keyframes pulse { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.1); opacity: 0; } }
+/* The atlases' shapes: metro lines, lanes of cards, islands and rings, for docs and PRs alike */
+.atlas-modes { position: absolute; left: 16px; top: 14px; z-index: 3; display: flex; gap: 8px; flex-wrap: wrap; }
+.atlas-modes .seg { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); }
+.atlas-wrap { --pr-open: var(--green); --pr-draft: var(--fg-3); --pr-local: var(--accent); --pr-merged: var(--purple); --pr-closed: var(--red); }
+.g-trunk { fill: none; stroke: var(--fg-3); stroke-width: 4; stroke-linecap: round; opacity: 0.5; }
+.g-line, .g-join { fill: none; stroke: var(--fg-3); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.g-line.open, .g-join.open { stroke: var(--pr-open); } .g-line.draft, .g-join.draft { stroke: var(--pr-draft); stroke-dasharray: 2 6; }
+.g-line.local, .g-join.local { stroke: var(--pr-local); } .g-line.merged, .g-join.merged { stroke: var(--pr-merged); }
+.g-line.closed, .g-join.closed { stroke: var(--pr-closed); opacity: 0.7; }
+.graph.metro .g-line.plain, .graph.metro .g-join.plain, .graph.metro .g-line.lit, .graph.metro .g-join.lit, .graph.metro .g-line.root, .graph.metro .g-line.chg, .graph.metro .g-join.chg { stroke: var(--border-2); }
+.g-lane { fill: color-mix(in srgb, var(--fg) 3%, transparent); stroke: var(--border); }
+.g-island { fill: color-mix(in srgb, var(--accent) 5%, transparent); stroke: color-mix(in srgb, var(--accent) 30%, var(--border)); stroke-dasharray: 4 6; }
+.g-ring { fill: none; stroke: var(--border); stroke-dasharray: 2 6; }
+.g-ring.core { fill: var(--surface); stroke: var(--fg-3); stroke-dasharray: none; }
+.g-label { fill: var(--fg-3); font: 600 11px var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; }
+.g-edge { fill: none; stroke: var(--border-2); stroke-width: 1.4; }
+.g-edge.tree, .g-edge.stack { stroke: var(--fg-3); stroke-width: 1.6; }
+.g-edge.mention { stroke: var(--amber-fill); stroke-dasharray: 5 5; }
+.g-edge.link { stroke: var(--accent); stroke-dasharray: 1.5 5; stroke-width: 2.2; stroke-linecap: round; }
+.g-edge.cross { stroke: var(--fg-3); stroke-dasharray: 3 5; opacity: 0.6; }
+.g-edge.dim { opacity: 0.12; }
+.g-arrowhead { fill: var(--fg-3); }
+.g-node { cursor: pointer; }
+.g-node .g-hit { fill: transparent; }
+.g-node .g-name { fill: var(--fg); font: 500 12px var(--font-sans); letter-spacing: -0.01em; }
+.g-node .g-sub { fill: var(--fg-3); font: 10.5px var(--font-mono); }
+.g-node.dim { opacity: 0.25; }
+.gm-pr { fill: var(--pr-open); stroke: var(--bg); stroke-width: 2; }
+.g-node.draft .gm-pr { fill: var(--bg); stroke: var(--pr-draft); stroke-dasharray: 2 2; }
+.g-node.local .gm-pr { fill: var(--bg); stroke: var(--pr-local); stroke-width: 2.2; }
+.g-node.merged .gm-pr { fill: var(--pr-merged); }
+.g-node.closed .gm-pr { fill: var(--bg); stroke: var(--pr-closed); stroke-width: 2; }
+.gm-ink { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.g-node.closed .gm-ink { stroke: var(--pr-closed); }
+.gm-doc { fill: var(--surface); stroke: var(--fg-3); stroke-width: 1.5; }
+.g-node.root .gm-doc { fill: var(--fg); stroke: var(--fg); }
+.g-node.chg .gm-doc { fill: var(--amber-fill); stroke: var(--amber-fill); }
+.g-node.lit .gm-doc { stroke: var(--amber-fill); stroke-width: 2; }
+.g-node.loose .gm-doc { stroke: var(--red); stroke-dasharray: 2 2; }
+.g-node.sel .gm-pr, .g-node.sel .gm-doc { stroke: var(--accent); stroke-width: 3; }
+.g-card { fill: var(--surface); stroke: var(--border-2); }
+.g-node.card:hover .g-card { stroke: var(--fg-3); }
+.g-node.card.sel .g-card { stroke: var(--accent); stroke-width: 2; }
+/* The PR atlas's side */
+.prside { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.prside .head { padding: 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--border); }
+.pstates { display: flex; flex-wrap: wrap; gap: 4px; }
+.pstate { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--fg-3); font-size: 12px; }
+.pstate.on { color: var(--fg); border-color: var(--border-2); background: var(--hover); }
+.pdot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--green); }
+.pdot.draft { background: none; border: 1.5px dashed var(--fg-3); } .pdot.local { background: none; border: 2px solid var(--accent); }
+.pdot.merged { background: var(--purple); } .pdot.closed { background: none; border: 2px solid var(--red); }
+.pstate.draft .pdot { background: none; border: 1.5px dashed var(--fg-3); } .pstate.local .pdot { background: none; border: 2px solid var(--accent); }
+.pstate.merged .pdot { background: var(--purple); } .pstate.closed .pdot { background: none; border: 2px solid var(--red); }
+.pconnect { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 16px; background: var(--accent-soft); font-size: 12.5px; }
+.pcard { padding: 14px 16px; display: grid; gap: 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.pct { display: flex; gap: 8px; align-items: baseline; }
+.pct .pdot { transform: translateY(1px); }
+.pmeta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; }
+.prow { display: flex; gap: 6px 8px; flex-wrap: wrap; align-items: center; font-size: 12.5px; }
+.plink { display: inline-flex; align-items: center; gap: 2px; }
+.pact { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
+.prside .plist { flex: 1; min-height: 0; padding: 6px 0 24px; }
+.pitem { width: 100%; display: flex; gap: 10px; align-items: flex-start; padding: 7px 16px; border: 0; background: none; text-align: left; color: var(--fg-2); font-size: 13px; }
+.pitem:hover, .pitem.on { background: var(--hover); color: var(--fg); }
+.pitem .pdot { margin-top: 5px; }
+.pitem .nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pitem .pth { display: flex; gap: 4px; align-items: center; color: var(--fg-3); font: 11px var(--font-mono); white-space: nowrap; overflow: hidden; }
 .atlas-side { border-left: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
 .atlas-side .head { padding: 16px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
 .atlas-tools { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 6px; z-index: 2; }

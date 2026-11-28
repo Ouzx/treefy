@@ -1,11 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { leads, resolveLink, type Catalog, type Review } from '../../../src'
-import { loadReview, go, project, reviews, route, patch } from '../store'
-import { model, links as linksOf, touched } from '../lib/tree'
-import { fuzzy, plural } from '../lib/util'
-import { Badge, EntryIcon } from './bits'
+import { plan, SHAPES, type Shape } from '../lib/graph'
+import { links as linksOf, model, places, touched } from '../lib/tree'
+import { fuzzy, plural, store as kept } from '../lib/util'
+import { go, loadReview, name, patch, project, reviews, route, src, toast } from '../store'
+import type { Pr, PrGraph, PrLink } from '../types'
+import { Badge, EntryIcon, Seg } from './bits'
+import { ArrowDef, docsGraph, GraphDraw, prsGraph } from './Graph'
 import { Fit, Minus, Plus, Search } from './icons'
 import { outline } from './outline'
+import { PrSide, shownStates } from './Prs'
 
 interface Dot {
   x: number
@@ -258,9 +262,73 @@ export function Atlas() {
   const [q, setQ] = useState('')
   const lit = useMemo(() => lighting(review), [review])
   const geo = useMemo(() => layout(cat, lit), [cat, lit])
+  const rows = useMemo(() => outline(cat), [cat])
+
+  // Which atlas, the docs' or the PRs', and the shape each is drawn in, kept in this browser
+  const which = r.atlas ?? 'docs'
+  const [shapes, setShapes] = useState(() => ({ docs: kept.get<Shape>('treefy:shape:docs', 'radial'), prs: kept.get<Shape>('treefy:shape:prs', 'metro') }))
+  const shape = shapes[which]
+  const pickShape = (to: Shape) => (setShapes((x) => ({ ...x, [which]: to })), kept.set(`treefy:shape:${which}`, to))
+  // The PRs, read once the PR atlas opens, and again when asked
+  const [prs, setPrs] = useState<PrGraph>()
+  const [links, setLinks] = useState<PrLink[]>([])
+  const [states, setStates] = useState(shownStates)
+  const [connecting, setConnecting] = useState<string>()
+  const loadPrs = (again = false) =>
+    void Promise.all([src.value.prs(name.value, again), src.value.links(name.value)]).then(
+      ([g, l]) => (setPrs(g), setLinks(l)),
+      (e: unknown) => toast(`The PRs weren't read: ${e instanceof Error ? e.message : String(e)}`),
+    )
+  useEffect(() => {
+    if (which === 'prs') loadPrs()
+  }, [which])
+  // Each file's flows, from the code their nodes name: where a PR's files sit
+  const flowsByFile = useMemo(() => {
+    const out = new Map<string, { path: string; title: string }[]>()
+    for (const f of cat.flows)
+      for (const [, n] of model(f.tree).byId)
+        for (const pl of places(n)) {
+          const list = out.get(pl.path) ?? []
+          if (!list.some((x) => x.path === f.path)) out.set(pl.path, [...list, { path: f.path, title: f.title }])
+        }
+    return out
+  }, [cat])
+  const flowsOf = (pr: Pr) => [...new Map(pr.files.flatMap((f) => flowsByFile.get(f) ?? []).map((x) => [x.path, x])).values()]
+  const lead = useMemo(() => new Set([...leads(geo.attach, lit.changed), ...lit.changed]), [geo, lit])
+  const graph = useMemo(
+    () =>
+      which === 'prs'
+        ? prsGraph({ base: prs?.base ?? '', source: prs?.source ?? 'local', prs: (prs?.prs ?? []).filter((x) => states.has(x.state)) }, links, (f) => flowsByFile.get(f)?.[0]?.title)
+        : docsGraph(rows, lit.changed, lead, geo.edges.filter((e) => e.cross)),
+    [which, prs, links, states, flowsByFile, rows, lit, lead, geo],
+  )
+  const sky = which === 'docs' && shape === 'radial'
+  const gp = useMemo(() => plan(shape, graph.nodes, graph.edges), [shape, graph])
+  const box = sky ? geo.box : gp.box
+  // A PR picked keeps its stack, what it names and what names it, and its links bright
+  const near = useMemo(() => {
+    if (which !== 'prs' || !r.pr) return undefined
+    const keep = new Set([r.pr])
+    for (const e of graph.edges) if (e.from === r.pr || e.to === r.pr) keep.add(e.from).add(e.to)
+    return keep
+  }, [which, r.pr, graph])
+  const pickNode = (id: string) => {
+    if (which === 'docs') return center(id)
+    if (connecting && connecting !== id)
+      return void src.value
+        .saveLink(name.value, { from: connecting, to: id })
+        .then(() => (setConnecting(undefined), loadPrs()))
+        .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+    patch({ pr: id })
+  }
+  const openNode = (id: string) => {
+    if (which === 'docs') return openDoc(id)
+    const x = prs?.prs.find((y) => y.id === id)
+    if (x?.entry) go({ view: 'review', entry: x.entry })
+    else if (x?.url) window.open(x.url, '_blank', 'noopener')
+  }
 
   const fit = () => {
-    const { box } = geo
     const k = Math.min(size.w / (box.x1 - box.x0), size.h / (box.y1 - box.y0), 1.6)
     setView({ k, x: size.w / 2 - ((box.x0 + box.x1) / 2) * k, y: size.h / 2 - ((box.y0 + box.y1) / 2) * k })
   }
@@ -272,10 +340,11 @@ export function Atlas() {
     setSize({ w: el.clientWidth, h: el.clientHeight })
     return () => ro.disconnect()
   }, [])
-  useEffect(fit, [geo, size.w, size.h])
+  useEffect(fit, [box, size.w, size.h])
 
   const center = (path: string) => {
-    const s = geo.stars.get(path)
+    const at = sky ? geo.stars.get(path) : gp.pos.get(path)
+    const s = at && !sky && shape === 'lanes' ? { x: at.x + gp.card.w / 2, y: at.y } : at
     if (!s) return
     const k = Math.max(view.k, 1)
     setView({ k, x: size.w / 2 - s.x * k, y: size.h / 2 - s.y * k })
@@ -291,7 +360,6 @@ export function Atlas() {
     if (review && lit.docs.has(path)) go({ view: 'review', entry, doc: path })
     else go({ view: 'docs', doc: path })
   }
-  const rows = useMemo(() => outline(cat), [cat])
   const shownRows = q.trim() ? rows.filter((x) => fuzzy(q, `${x.title} ${x.path}`)) : rows
   const changed = [...lit.changed]
 
@@ -321,9 +389,11 @@ export function Atlas() {
           drag.current = null
         }}
       >
-        <svg role="img" aria-label="The tree docs of this project, around the root tree">
+        <svg role="img" aria-label={which === 'prs' ? 'The PRs of this project' : 'The tree docs of this project'}>
+          <ArrowDef />
           <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
-            <Sky
+            {!sky && <GraphDraw shape={shape} plan={gp} nodes={graph.nodes} edges={graph.edges} docs={which === 'docs'} sel={which === 'prs' ? r.pr : focus} near={near} onPick={pickNode} onOpen={openNode} />}
+            {sky && <Sky
               cat={cat}
               review={review}
               focus={focus}
@@ -334,9 +404,13 @@ export function Atlas() {
                 setHover({ path, x: e.clientX - box.left, y: e.clientY - box.top })
               }}
               onOpen={openDoc}
-            />
+            />}
           </g>
         </svg>
+        <div class="atlas-modes">
+          <Seg<'docs' | 'prs'> value={which} onChange={(v) => patch({ atlas: v, pr: undefined })} options={[{ value: 'docs', label: 'Docs' }, { value: 'prs', label: 'PRs' }]} />
+          <Seg<Shape> value={shape} onChange={pickShape} options={SHAPES} />
+        </div>
         {hover && <Tip path={hover.path} x={hover.x} y={hover.y} w={size.w} cat={cat} lit={lit} review={review} />}
         <div class="atlas-tools">
           <button type="button" class="btn small" onClick={() => zoom(1.25)} aria-label="Zoom in">
@@ -349,7 +423,8 @@ export function Atlas() {
             <Fit size={14} /> Fit
           </button>
         </div>
-        <div class="legend" aria-label="Legend">
+        {!sky && <GraphLegend prs={which === 'prs'} />}
+        {sky && <div class="legend" aria-label="Legend">
           <span>
             <svg width="22" height="10" aria-hidden="true">
               <path d="M1 5h20" class="a-edge lit" />
@@ -371,8 +446,13 @@ export function Atlas() {
             </svg>
             the root can't reach it
           </span>
-        </div>
+        </div>}
       </div>
+      {which === 'prs' ? (
+        <aside class="atlas-side">
+          <PrSide g={prs} links={links} sel={r.pr} states={states} setStates={setStates} flowsOf={flowsOf} connecting={connecting} setConnecting={setConnecting} reload={loadPrs} />
+        </aside>
+      ) : (
       <aside class="atlas-side">
         <div class="head">
           <div>
@@ -438,6 +518,47 @@ export function Atlas() {
           </div>
         </div>
       </aside>
+      )}
+    </div>
+  )
+}
+
+/** What the generic shapes' markers and lines mean: a PR's state, or a doc's part in a change; then the lines. */
+function GraphLegend({ prs }: { prs: boolean }) {
+  const dot = (state: string) => (
+    <svg width="16" height="16" aria-hidden="true">
+      <g transform="translate(8 8)" class={`g-node ${prs ? 'pr' : 'doc'} ${state}`}>
+        {prs ? <circle class="gm-pr" r={6} /> : <rect class="gm-doc" x={-5} y={-5} width={10} height={10} rx={2.5} />}
+      </g>
+    </svg>
+  )
+  const line = (kind: string) => (
+    <svg width="22" height="10" aria-hidden="true">
+      <path d="M1 5h20" class={`g-edge ${kind}`} />
+    </svg>
+  )
+  return (
+    <div class="legend" aria-label="Legend">
+      {prs ? (
+        <span>
+          {dot('open')} open {dot('draft')} draft {dot('local')} branch {dot('merged')} merged {dot('closed')} closed
+        </span>
+      ) : (
+        <span>
+          {dot('root')} root {dot('chg')} changed {dot('lit')} on the way {dot('plain')} untouched
+        </span>
+      )}
+      <span>
+        {prs ? (
+          <>
+            {line('stack')} stacked {line('mention')} names {line('link')} your link
+          </>
+        ) : (
+          <>
+            {line('tree')} attached {line('cross')} cross-link
+          </>
+        )}
+      </span>
     </div>
   )
 }

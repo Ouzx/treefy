@@ -3,12 +3,16 @@ import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
-import type { Note, Side } from './app/types'
+import type { Note, PrGraph, PrLink, Side } from './app/types'
 import { file, log, project, safe } from './data'
-import { activate, active, deleteNote, home, ID, notes, saveNote, sessions, tour } from './notes'
+import { activate, active, deleteLink, deleteNote, home, ID, links, notes, saveLink, saveNote, sessions, tour } from './notes'
+import { gh as ghCli, prGraph, type Gh } from './prs'
 
 const fail = (status: number, error: string) => Response.json({ error }, { status })
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** A PR as notes and links name one: pr:<number>, or a branch with none, branch:<name>. */
+const PR = /^(pr:\d{1,9}|branch:\S{1,250})$/
 
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/
 
@@ -21,7 +25,7 @@ function flaw(x: unknown): string | undefined {
   const at = x.at
   const unknown = [
     ...Object.keys(x).filter((k) => !['id', 'session', 'entry', 'at', 'text', 'created', 'resolved', 'reply'].includes(k)),
-    ...(object(at) ? Object.keys(at).filter((k) => !['doc', 'node', 'file', 'lines', 'symbol'].includes(k)).map((k) => `at.${k}`) : []),
+    ...(object(at) ? Object.keys(at).filter((k) => !['doc', 'node', 'file', 'lines', 'symbol', 'pr'].includes(k)).map((k) => `at.${k}`) : []),
   ]
   if (unknown.length) return `a note has no ${unknown.join(', ')}`
   if (!string(x.id) || !/^[A-Za-z0-9_-]{1,64}$/.test(x.id)) return 'id is 1 to 64 letters, digits, _ or -'
@@ -34,6 +38,7 @@ function flaw(x: unknown): string | undefined {
   if (!object(at)) return 'at is an object'
   for (const k of ['doc', 'node', 'file', 'symbol']) if (at[k] !== undefined && !string(at[k])) return `at.${k} is a string`
   for (const k of ['doc', 'file']) if (at[k] !== undefined && !safe(at[k] as string)) return `at.${k} is not a path in the repo`
+  if (at.pr !== undefined && !(string(at.pr) && PR.test(at.pr))) return 'at.pr is a PR, pr:<number>, or a branch, branch:<name>'
   const l = at.lines
   if (l !== undefined && !(Array.isArray(l) && l.length === 2 && l.every(Number.isInteger) && l[0] >= 1 && l[1] >= l[0])) return 'at.lines is [first, last], from line 1'
   return undefined
@@ -55,12 +60,19 @@ export function ensureBuild(dir = import.meta.dir) {
  * Serves the UI and its API for the repo at `root`, on 127.0.0.1 only. `dev` serves the UI's source through Bun's HTML import,
  * with hot reload; else the build in `dist`, with its index.html for any path that names no file there.
  */
-export function serve({ root, port = 8733, dev = false, dist = join(import.meta.dir, 'dist') }: { root: string; port?: number; dev?: boolean; dist?: string }) {
+export function serve({ root, port = 8733, dev = false, dist = join(import.meta.dir, 'dist'), gh = ghCli }: { root: string; port?: number; dev?: boolean; dist?: string; gh?: Gh }) {
   if (!dev && !existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`bun run build\` in web/`)
 
   // The notes and tours, in the store of the outermost repo around root, where the CLI keeps them too
   let stored: Promise<string> | undefined
   const store = () => (stored ??= home(io, root).then((h) => h.store))
+
+  // The PRs, read again a minute after the last read, or when asked to
+  let prs: { at: number; graph: Promise<PrGraph> } | undefined
+  const prsNow = (again: boolean) => {
+    if (!prs || again || Date.now() - prs.at > 60_000) prs = { at: Date.now(), graph: prGraph(io, root, gh) }
+    return prs.graph
+  }
 
   // Each entry's last review: a commit's is kept; a branch's or a worktree's is made again on each /api/review, and files read the last one
   const reviews = new Map<string, Review>()
@@ -122,6 +134,27 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       }
       case 'DELETE /api/notes':
         return deleteNote(await store(), q('id')) ? new Response(null, { status: 204 }) : fail(404, `no note ${q('id')}`)
+      case 'GET /api/prs':
+        try {
+          return Response.json(await prsNow(q('again') === '1'))
+        } catch (e) {
+          prs = undefined
+          return fail(500, `the PRs weren't read: ${message(e)}`)
+        }
+      case 'GET /api/links':
+        return Response.json(links(await store()))
+      case 'POST /api/links': {
+        if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'a link is sent as application/json')
+        const body: unknown = await req.json().catch(() => undefined)
+        const end = (v: unknown) => typeof v === 'string' && PR.test(v)
+        const l = body as PrLink
+        const ok = typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).every((k) => ['from', 'to', 'note'].includes(k)) && end(l.from) && end(l.to) && l.from !== l.to && (l.note === undefined || (typeof l.note === 'string' && l.note.length <= 500))
+        if (!ok) return fail(400, 'a link is {"from", "to", "note"?}: two different PRs (pr:<n>) or branches (branch:<name>), a note of at most 500 characters')
+        saveLink(await store(), l)
+        return Response.json(l)
+      }
+      case 'DELETE /api/links':
+        return deleteLink(await store(), q('from'), q('to')) ? new Response(null, { status: 204 }) : fail(404, `no link from ${q('from')} to ${q('to')}`)
       case 'GET /api/tour': {
         const t = tour(await store(), q('entry'))
         return t ? Response.json(t) : fail(404, `no tour for ${q('entry')}`)

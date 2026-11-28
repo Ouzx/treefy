@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { blocks, catalog, idOf, label, nodes, parse, review, targetOf, type Io, type Review, type Target } from '../src'
-import { newestFirst, summary, type Anchor, type Note, type Session, type Tour, type TourStep } from './app/types'
+import { newestFirst, summary, type Anchor, type Note, type PrLink, type Session, type Tour, type TourStep } from './app/types'
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
 
@@ -102,6 +102,20 @@ export function sessions(store: string): Session[] {
   return on && !list.some((x) => x.id === on) ? [{ id: on, title: '', notes: 0, open: 0 }, ...list] : list
 }
 
+/** The connections drawn between PRs, oldest first. */
+export const links = (store: string): PrLink[] => (got(join(store, 'links.json')) ?? []) as PrLink[]
+
+/** Draws a connection: one a pair, a new word replacing the last. */
+export const saveLink = (store: string, l: PrLink) => put(join(store, 'links.json'), [...links(store).filter((x) => x.from !== l.from || x.to !== l.to), l])
+
+/** Removes a pair's connection: false when there's none. */
+export function deleteLink(store: string, from: string, to: string) {
+  const all = links(store)
+  const kept = all.filter((x) => x.from !== from || x.to !== to)
+  if (kept.length < all.length) put(join(store, 'links.json'), kept)
+  return kept.length < all.length
+}
+
 /** A tour's file: its entry encoded, so no entry leads out of the folder. */
 const tourFile = (store: string, entry: string) => join(store, 'tours', `${encodeURIComponent(entry)}.json`)
 
@@ -123,7 +137,7 @@ const codeAt = (at: Anchor) => `${at.file}${at.lines ? `:${at.lines[0]}${at.line
 
 /** A note as an agent reads it: its id, its change and place, its words indented under it. */
 const one = (n: Note) => {
-  const at = [...(n.at.doc ? [docAt(n.at)] : []), ...(n.at.file ? [codeAt(n.at)] : [])].join(', ')
+  const at = [...(n.at.doc ? [docAt(n.at)] : []), ...(n.at.file ? [codeAt(n.at)] : []), ...(n.at.pr ? [n.at.pr] : [])].join(', ')
   return [`- ${n.id}${n.entry ? ` on ${n.entry}` : ''}${at ? `, at ${at}` : ''}`, ...n.text.split('\n').map((l) => (l.trim() ? `  ${l}` : ''))].join('\n').trimEnd()
 }
 

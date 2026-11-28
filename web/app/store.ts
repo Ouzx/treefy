@@ -26,6 +26,10 @@ export interface Route {
   side?: Side
   /** Wizard: the step shown, from 0. */
   step?: number
+  /** Atlas: the docs' or the PRs'. */
+  atlas?: 'docs' | 'prs'
+  /** Atlas: the PR picked, pr:<number> or branch:<name>. */
+  pr?: string
 }
 
 export const src = signal<Source>(null as unknown as Source)

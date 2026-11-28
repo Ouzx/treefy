@@ -8,8 +8,9 @@ import { Check, CopyIcon, Message, Minus, Plus, Trash, X } from './icons'
 
 /** Where a note points, in words. */
 export function anchorWords(a?: Anchor) {
-  if (!a || (!a.doc && !a.file)) return 'The whole change'
+  if (!a || (!a.doc && !a.file && !a.pr)) return 'The whole change'
   const parts: string[] = []
+  if (a.pr) parts.push(a.pr.startsWith('pr:') ? `PR #${a.pr.slice(3)}` : `branch ${a.pr.slice(7)}`)
   if (a.doc) parts.push(a.node ? `${a.doc} › ${a.node}` : a.doc)
   if (a.file) parts.push(`${a.file}${a.lines ? (a.lines[0] === a.lines[1] ? `:${a.lines[0]}` : `:${a.lines[0]}–${a.lines[1]}`) : a.symbol ? `#${a.symbol}` : ''}`)
   return parts.join(' · ')
@@ -17,6 +18,7 @@ export function anchorWords(a?: Anchor) {
 
 /** Goes where a note points, on the change it was written on: its node in the review, its change, else its lines in Files. */
 export function goTo(a: Anchor, entry = active.value) {
+  if (a.pr) return go({ view: 'atlas', atlas: 'prs', pr: a.pr })
   const r = entry ? reviews.value.get(entry) : undefined
   if (a.doc && a.node) {
     const tree = r?.docs.find((d) => d.path === a.doc)?.tree ?? project.value?.catalog.flows.find((f) => f.path === a.doc)?.tree
@@ -37,7 +39,7 @@ const newId = () => `n${Date.now().toString(36)}${Math.random().toString(36).sli
 /** The open notes as one prompt an agent acts on: the session, each note in order with its id, change and place, and how to resolve it. */
 function asPrompt(id: string, open: Note[]) {
   const one = (n: Note, i: number) => {
-    const where = [n.entry && `on ${n.entry}`, (n.at.doc || n.at.file) && `at ${anchorWords(n.at)}`].filter(Boolean).join(', ')
+    const where = [n.entry && `on ${n.entry}`, (n.at.doc || n.at.file || n.at.pr) && `at ${anchorWords(n.at)}`].filter(Boolean).join(', ')
     const words = n.text ? n.text.split('\n').map((l) => `   ${l}`.trimEnd()) : []
     return [`${i + 1}. [${n.id}]${where ? ` ${where}` : ''}`, ...words].join('\n')
   }
@@ -196,7 +198,7 @@ function Dock() {
 
 function Item({ n }: { n: Note }) {
   const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e))
-  const placed = !!(n.at.doc || n.at.file)
+  const placed = !!(n.at.doc || n.at.file || n.at.pr)
   return (
     <div class={`dnote ${n.resolved ? 'resolved' : ''}`}>
       <div class="dnh">
