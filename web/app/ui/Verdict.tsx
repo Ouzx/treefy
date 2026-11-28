@@ -3,7 +3,7 @@ import { useEffect } from 'preact/hooks'
 import type { Review } from '../../../src'
 import { revOf, turnOf, type Seen, type Verdict } from '../lib/turns'
 import { store as kept } from '../lib/util'
-import { name, notes, sessionOpen, toast } from '../store'
+import { go, loadReview, name, notes, project, reviews, route, sessionOpen, toast } from '../store'
 import { Check, Message } from './icons'
 import { nextKind } from './Session'
 
@@ -48,6 +48,20 @@ export function useLooked(entry: string, r: Review) {
       look()
     }
   }, [entry, r])
+}
+
+/** Opens the next branch or worktree whose turn is yours, after the one open, each review read first if it wasn't; else says none is. */
+export async function nextYours() {
+  const list = (project.value?.entries ?? []).filter((e) => e.target.kind !== 'commit')
+  await Promise.all(list.map((e) => loadReview(e.id).catch(() => undefined)))
+  const at = list.findIndex((e) => e.id === route.value.entry)
+  const mine = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))].find((e) => {
+    const r = reviews.value.get(e.id)
+    return r && turnIn(e.id, r).turn === 'yours'
+  })
+  if (!mine) return toast('No other change waits on you')
+  go({ view: 'review', entry: mine.id })
+  toast(`Your turn: ${mine.label}, ${turnIn(mine.id, reviews.value.get(mine.id)!).why}`)
 }
 
 const WORDS = { yours: 'Your turn', agent: "Agent's turn", done: 'Done' }

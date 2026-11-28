@@ -22,6 +22,7 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → web/notes.ts#resolveNote
 │   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (web/app/source.ts#snapshot)
+│   │     ⇧O goes where the next open note points, in the order written, and says what it asks (web/app/ui/Session.tsx#nextNote)
 │   └── 7. copied as one prompt → then a new session, or the same one kept going → web/app/ui/Session.tsx#asPrompt
 └── 3. tours: the agent to its reviewer
     ├── 1. written as Markdown → treefy tour --write <tour.md> → web/notes.ts#tourFor

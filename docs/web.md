@@ -93,9 +93,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     r a approves it at its revision, r n asks for changes and opens the session on a must-fix; each pressed again takes it back (web/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (web/app/ui/Verdict.tsx#TurnPill)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (web/app/lib/turns.ts#revOf); when you looked, kept as you leave (web/app/ui/Verdict.tsx#useLooked)
+│   │   │     y, anywhere, opens the next branch or worktree whose turn is yours (web/app/ui/Verdict.tsx#nextYours); and the rest of its file (web/app/ui/Verdict.tsx)
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → web/app/ui/Review.tsx#MapView
 │   │   └── flags → an answer for each, and the PR body that carries them and passes treefy check → web/app/ui/Review.tsx#FlagsView, cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)
+│   │         u goes to the next flag with no answer, its box focused, and Enter in one goes on to the next (web/app/ui/Review.tsx#nextFlag)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   │   └── mentions → words picked anywhere offer to go in, quoted from where they are; a right-click on a node, a change, lines, a file, a doc or a PR adds it as a chip → web/app/ui/Mention.tsx

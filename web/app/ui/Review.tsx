@@ -139,6 +139,7 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
       if (e.key === 's') patch({ mode: 'split' })
       else if (e.key === 'm') patch({ mode: 'map' })
       else if (e.key === 'f') patch({ mode: 'flags' })
+      else if (e.key === 'u') nextFlag(review)
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
@@ -1450,6 +1451,25 @@ function ViewHelp({ id, what, steps }: { id: string; what: ComponentChildren; st
   )
 }
 
+let lastFlag = ''
+/** The next flag with no answer, after the one gone to last: shown in Flags, its answer box focused, with a glow; else a word that none is left. */
+export function nextFlag(r: Review) {
+  const open = r.flags.filter((f) => !answers.value[f.text]?.trim())
+  if (!open.length) return toast('Every flag is answered')
+  const f = open[(open.findIndex((x) => x.text === lastFlag) + 1) % open.length]!
+  lastFlag = f.text
+  patch({ mode: 'flags' })
+  setTimeout(() => {
+    const el = document.querySelector<HTMLElement>(`[data-flag="${CSS.escape(f.text)}"]`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    el.classList.remove('flash')
+    void el.offsetWidth
+    el.classList.add('flash')
+    el.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
+  }, 60)
+}
+
 /** Each flag with a place to answer it, and the PR body that carries the answers. */
 function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
   const a = answers.value
@@ -1501,7 +1521,7 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                 {review.flags
                   .filter((f) => f.kind === k)
                   .map((f) => (
-                    <div class="fitem" key={f.text}>
+                    <div class="fitem" key={f.text} data-flag={f.text}>
                       <div class="ft">
                         <span style={{ color: `var(--${KINDS[k].tone === 'blue' ? 'accent' : KINDS[k].tone})`, marginTop: '2px' }}>
                           <FlagIcon size={14} />
@@ -1519,7 +1539,14 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                       </div>
                       <div class="ans">
                         <span class="arrow">→</span>
-                        <input class="input" placeholder="Your answer: why it's fine, or what will fix it" value={a[f.text] ?? ''} onInput={(e) => setAnswer(f.text, e.currentTarget.value)} aria-label={`Answer to: ${f.text}`} />
+                        <input
+                          class="input"
+                          placeholder="Your answer: why it's fine, or what will fix it; Enter goes to the next one (u)"
+                          value={a[f.text] ?? ''}
+                          onInput={(e) => setAnswer(f.text, e.currentTarget.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && (e.currentTarget.blur(), nextFlag(review))}
+                          aria-label={`Answer to: ${f.text}`}
+                        />
                         {a[f.text]?.trim() && (
                           <span style={{ color: 'var(--green)' }}>
                             <Check size={14} />

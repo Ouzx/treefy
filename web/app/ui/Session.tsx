@@ -40,6 +40,18 @@ export const nextKind = signal<NoteKind | undefined>(undefined)
 const KIND_WORDS: Record<NoteKind, string> = { 'must-fix': 'Must-fix', question: 'Question', fyi: 'FYI' }
 const KIND_TIPS: Record<NoteKind, string> = { 'must-fix': 'It must change before you approve', question: 'It wants an answer', fyi: 'For the agent to know; nothing to do' }
 
+let lastNote = ''
+/** Goes to the next open note of the session shown, after the one gone to last, in the order written, and says what it asks. */
+export function nextNote() {
+  const open = notes.value.filter((n) => !n.resolved)
+  if (!open.length) return toast('No open note in this session')
+  const k = (open.findIndex((n) => n.id === lastNote) + 1) % open.length
+  const n = open[k]!
+  lastNote = n.id
+  if (placesOf(n).some((a) => a.doc || a.file || a.pr)) goTo(placesOf(n).find((a) => a.doc || a.file || a.pr)!, n.entry)
+  toast(`Note ${k + 1} of ${open.length}${n.kind ? `, a ${n.kind === 'fyi' ? 'FYI' : n.kind}` : ''}: ${n.text.split('\n')[0]!.slice(0, 80) || anchorWords(n.at)}`)
+}
+
 /** Where a note points: its place, then the others, those with somewhere to go. */
 const placesOf = (n: Note) => [n.at, ...(n.refs ?? [])].filter((a) => a.doc || a.file || a.pr || a.quote)
 

@@ -10,7 +10,8 @@ import { Mention } from './Mention'
 import { Palette } from './Palette'
 import { PeekKeys } from './Peek'
 import { searchCode } from './Search'
-import { SessionDock } from './Session'
+import { nextNote, SessionDock } from './Session'
+import { nextYours } from './Verdict'
 import { Overview } from './Overview'
 import { ReviewView, typing } from './Review'
 import { SettingsDialog } from './Settings'
@@ -58,6 +59,8 @@ export function Shell() {
       else if (e.key === 'Escape') (paletteOpen.value = false), (helpOpen.value = false), (settingsOpen.value = false), (sessionOpen.value = false)
       else if (e.key === ',') settingsOpen.value = !settingsOpen.value
       else if (e.key === 'N') sessionOpen.value = !sessionOpen.value
+      else if (e.key === 'O') nextNote()
+      else if (e.key === 'y' && !g) void nextYours()
       else if (e.key === '/') {
         e.preventDefault()
         paletteOpen.value = true
@@ -318,8 +321,8 @@ function ThemeButton() {
 
 function Help() {
   const groups: [string, [string, string[]][]][] = [
-    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']]]],
-    ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Add what you picked to the review session', ['c']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Hide or show whitespace-only changes', ['w']], ['The change picked old beside new, or back', ['v']], ['Approve the change, or take it back', ['r', 'a']], ['Request changes: a must-fix to write', ['r', 'n']]]],
+    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']], ['The next open note in the session', ['⇧', 'O']], ['The next change whose turn is yours', ['y']]]],
+    ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Add what you picked to the review session', ['c']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Hide or show whitespace-only changes', ['w']], ['The change picked old beside new, or back', ['v']], ['Approve the change, or take it back', ['r', 'a']], ['Request changes: a must-fix to write', ['r', 'n']], ['The next unanswered flag', ['u']]]],
     ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Add the step to the review session', ['c']]]],
     ['Code', [['Filter the files', ['t']], ['Search the code', ['⇧', '⌘', 'F']], ['Blame: who last changed each line, in Files', ['b']], ['Open VS Code at the line you’re on', ['.']], ['Where a name is defined, under its line; or ⌘ and a click', ['F12']], ['Where it’s used', ['⇧', 'F12']], ['Close the peek', ['esc']]]],
     ['The box', [['Commands, each with its key', ['>']], ['Symbols in this file, or anywhere', ['@', '#']], ['A line, or a PR by its number', [':', '123']], ['History: contents:, message:, path:', ['contents:']], ['The next or previous kind of search', ['Tab', '⇧ Tab']]]],
