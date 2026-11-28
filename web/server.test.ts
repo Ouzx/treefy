@@ -523,6 +523,62 @@ describe('live', () => {
   })
 })
 
+describe('changes in a worktree, kept or undone', () => {
+  const LONG = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n') + '\n'
+  /** A repo whose working tree changes line 3 and line 25 of a file, two hunks apart; `first` runs on it before. */
+  const edited = (first?: (dir: string) => void) => {
+    const dir = repo({ 'src/long.ts': LONG, 'src/other.ts': 'other\n' })
+    first?.(dir)
+    write(dir, { 'src/long.ts': LONG.replace('line 3\n', 'line three\n').replace('line 25\n', 'line twenty-five\n') })
+    return dir
+  }
+  const hunksOf = async (json: (path: string) => Promise<any>, dir: string) => (await json(`/api/review?entry=${encodeURIComponent(`worktree:${dir}`)}`)).files.find((f: { path: string }) => f.path === 'src/long.ts').hunks
+
+  test("POST /api/hunk undoes one hunk of a worktree's file as the review read it, the rest left alone; the same hunk applied back undoes that", async () => {
+    const dir = edited()
+    const { send, json } = start(dir)
+    const hunks = await hunksOf(json, dir)
+    expect(hunks.length).toBe(2)
+    const post = (body: unknown) => send('POST', '/api/hunk', JSON.stringify(body), { 'content-type': 'application/json' })
+    const r = await post({ entry: `worktree:${dir}`, file: 'src/long.ts', hunks, hunk: hunks[0], reverse: true })
+    expect(r.status).toBe(200)
+    const now = (await r.json()).hunks
+    expect(readFileSync(`${dir}/src/long.ts`, 'utf8')).toBe(LONG.replace('line 25\n', 'line twenty-five\n'))
+    expect(now).toEqual([hunks[1]])
+    // Undone in turn: the hunk applied again, from the file as the undo left it
+    const back = await post({ entry: `worktree:${dir}`, file: 'src/long.ts', hunks: now, hunk: hunks[0], reverse: false })
+    expect([back.status, (await back.json()).hunks]).toEqual([200, hunks])
+    expect(readFileSync(`${dir}/src/long.ts`, 'utf8')).toBe(LONG.replace('line 3\n', 'line three\n').replace('line 25\n', 'line twenty-five\n'))
+    // The last hunk of a file undone leaves it as it was, no longer changed; it applies back the same way
+    const one = await post({ entry: `worktree:${dir}`, file: 'src/long.ts', hunks, hunk: hunks[1], reverse: true })
+    const both = await post({ entry: `worktree:${dir}`, file: 'src/long.ts', hunks: (await one.json()).hunks, hunk: hunks[0], reverse: true })
+    expect([both.status, (await both.json()).hunks, readFileSync(`${dir}/src/long.ts`, 'utf8')]).toEqual([200, [], LONG])
+    expect((await post({ entry: `worktree:${dir}`, file: 'src/long.ts', hunks: [], hunk: hunks[0], reverse: false })).status).toBe(200)
+    expect(readFileSync(`${dir}/src/long.ts`, 'utf8')).toBe(LONG.replace('line 3\n', 'line three\n'))
+  })
+
+  test('POST /api/hunk refuses a file changed since the review was read, a hunk it does not hold, another kind of entry, a path out of the repo, and anything but JSON; nothing is written', async () => {
+    const dir = edited((d) => branch(d, 'wt/x', { 'src/other.ts': 'more\n' }))
+    const { send, json } = start(dir)
+    const hunks = await hunksOf(json, dir)
+    const post = (body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', '/api/hunk', typeof body === 'string' ? body : JSON.stringify(body), headers)
+    const ask = { entry: `worktree:${dir}`, file: 'src/long.ts', hunks, hunk: hunks[0], reverse: true }
+    const disk = readFileSync(`${dir}/src/long.ts`, 'utf8')
+    expect((await post(ask, { 'content-type': 'text/plain' })).status).toBe(415)
+    expect((await post(ask, { 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
+    for (const bad of ['{', '[]', { ...ask, more: 1 }, { ...ask, reverse: 'yes' }, { ...ask, hunk: { ...hunks[0], lines: 'x' } }, { ...ask, file: '../x.ts' }, { ...ask, entry: 7 }])
+      expect([bad, (await post(bad)).status]).toEqual([bad, 400])
+    expect((await post({ ...ask, entry: 'branch:wt/x' })).status).toBe(400)
+    expect((await post({ ...ask, file: 'src/other.ts' })).status).toBe(400)
+    expect((await post({ ...ask, hunk: { ...hunks[0], lines: [' nope'] } })).status).toBe(400)
+    // The file changed after the review read it: refused, the change left as it is
+    write(dir, { 'src/long.ts': `${disk}line 31\n` })
+    const late = await post(ask)
+    expect([late.status, (await late.json()).error]).toEqual([409, 'src/long.ts changed since the review was read: read it again'])
+    expect(readFileSync(`${dir}/src/long.ts`, 'utf8')).toBe(`${disk}line 31\n`)
+  })
+})
+
 describe('guards and the app', () => {
   test("refuses a request whose Host isn't this server, as a DNS rebinding attack sends it", async () => {
     const { server, get } = start(fixture())

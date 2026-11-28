@@ -1,3 +1,4 @@
+import type { Hunk } from '../../src'
 import { fileKey, newestFirst, summary, type Commit, type Note, type PrGraph, type PrLink, type Project, type Review, type Session, type Side, type Snapshot, type Source, type Tour } from './types'
 
 const enc = encodeURIComponent
@@ -80,6 +81,7 @@ export function api(): Source {
     async deleteLink(name, from, to) {
       await ok(await fetch(`/api/links?${of(name)}&from=${enc(from)}&to=${enc(to)}`, { method: 'DELETE' }))
     },
+    hunk: async (name, ask) => (await json<{ hunks: Hunk[] }>(`/api/hunk?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ask) })).hunks,
   }
 }
 

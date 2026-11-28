@@ -212,6 +212,13 @@ export function loadReview(entry: string): Promise<Review> {
   return p
 }
 
+/** Reads a review again after the app changed its files: the copy kept first, then the one built behind it. */
+export function reread(entry: string) {
+  const at = name.value
+  const put = (r: Review) => name.value === at && (reviews.value = new Map(reviews.value).set(entry, r))
+  void src.value.review(at, entry, put).then(put, () => {})
+}
+
 /**
  * Files' texts as the app reads them, by repo, change, side and path: what a commit holds is kept, the rest read again after a few
  * seconds; reads of one file share one request. What was read draws at once (`fileNow`), so a file seen before opens with no wait.

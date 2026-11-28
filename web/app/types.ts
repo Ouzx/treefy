@@ -1,4 +1,4 @@
-import type { Catalog, Review, Target } from '../../src'
+import type { Catalog, Hunk, Review, Target } from '../../src'
 
 export type { Catalog, Review, Target }
 
@@ -247,6 +247,8 @@ export interface Source {
   links(name: string): Promise<PrLink[]>
   saveLink(name: string, link: PrLink): Promise<void>
   deleteLink(name: string, from: string, to: string): Promise<void>
+  /** The server only: undoes a hunk of a worktree's file, or applies it again, while the file's hunks are as given; the file's hunks after. */
+  hunk?(name: string, ask: { entry: string; file: string; hunks: Hunk[]; hunk: Hunk; reverse: boolean }): Promise<Hunk[]>
 }
 
 /** The key a snapshot stores a file's text under. */

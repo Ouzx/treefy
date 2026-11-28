@@ -41,6 +41,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → web/prs.ts#prGraph, web/server.ts#serve
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
+│   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → web/server.ts#applyHunk
+│   │   │     git apply on just that hunk; a modified text file of a worktree only (web/server.ts#isHunk, web/server.ts#sameHunk)
 │   │   └── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
@@ -86,6 +88,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     w hides changes of whitespace alone, and a line only re-indented reads as unchanged (web/app/lib/moves.ts#spaceOnly, web/app/lib/moves.ts#respaced)
 │   │   │   │     v turns the change picked old beside new, and back; a mostly rewritten one opens so where its pane is 900 pixels wide
 │   │   │   │     (web/app/ui/Hunk.tsx#Split, web/app/ui/Hunk.tsx#sideOf, web/app/ui/Hunk.tsx#useWidth, web/app/lib/lines.ts#sideRows, web/app/lib/lines.ts#rewritten)
+│   │   │   │     on a worktree's review, an arrow beside a change's check undoes it there and tells the agent in the session; z puts it back
+│   │   │   │     (web/app/ui/Hunk.tsx#UndoHunk, web/app/ui/Hunk.tsx#revertHunk, web/app/store.ts#reread)
 │   │   │   │     and the rest of their files, their imports among them (web/app/lib/lines.ts, web/app/lib/moves.ts, web/app/lib/noise.ts, web/app/ui/Hunk.tsx, web/app/ui/Noise.tsx)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime

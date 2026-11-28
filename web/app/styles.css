@@ -1299,3 +1299,8 @@ button.mpill:hover { transform: scale(1.08); }
 .tundo:hover { background: color-mix(in srgb, var(--bg) 26%, transparent); }
 .tundo:active { transform: scale(0.94); }
 .tundo kbd { padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 20%, transparent); font-size: 11px; }
+/* R5 Undo a change in the worktree: a small round arrow beside the check that swings back on hover and turns while it works */
+.ckundo { flex: none; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1.5px solid var(--border-2); background: var(--surface); color: var(--fg-3); transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.ckundo:hover { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); background: var(--red-soft); transform: rotate(-28deg); }
+.ckundo:active { transform: rotate(-28deg) scale(0.86); }
+.ckundo.busy { color: var(--red); animation: spin 0.8s linear infinite reverse; }

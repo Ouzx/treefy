@@ -1,14 +1,16 @@
 import { signal } from '@preact/signals'
 import { Fragment, type RefObject } from 'preact'
-import { useEffect, useMemo } from 'preact/hooks'
-import type { Hunk, Review } from '../../../src'
+import { useEffect, useMemo, useState } from 'preact/hooks'
+import type { FileChange, Hunk, Review } from '../../../src'
 import { body } from '../lib/derive'
 import { paint, useTokens } from '../lib/highlight'
 import { numbered, pin, positions, rewritten, sideRows, type Ctx } from '../lib/lines'
 import { moves, type Move } from '../lib/moves'
 import { plural, splitPath } from '../lib/util'
 import { wordMarks } from '../lib/words'
-import { noteRefs, patch, sessionOpen } from '../store'
+import { span } from '../lib/marks'
+import { dropNote, name, newSessionId, noteId, noteRefs, patch, putNote, reread, sessionId, sessionOpen, src, step, toast } from '../store'
+import type { Note } from '../types'
 
 export const PICK = 'Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one'
 
@@ -206,4 +208,58 @@ export function dragLines(e: PointerEvent, file: string) {
   light(a, a)
   document.documentElement.classList.add('picking')
   knob.addEventListener('pointermove', move)
+}
+
+const why = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/**
+ * Undoes a hunk of a worktree's file (R5): the server reverses it while the file reads as the review read it, and the agent is told in
+ * the session, the hunk quoted; z applies it again and takes the note back.
+ */
+export async function revertHunk(entry: string, f: FileChange, h: Hunk) {
+  const s = src.value
+  if (!s.hunk) return
+  let after: Hunk[]
+  try {
+    after = await s.hunk(name.value, { entry, file: f.path, hunks: f.hunks, hunk: h, reverse: true })
+  } catch (e) {
+    return toast(`Not undone: ${why(e)}`)
+  }
+  reread(entry)
+  let told: Note | undefined
+  step(`Undid a change in ${splitPath(f.path).name}`, async () => {
+    await s.hunk!(name.value, { entry, file: f.path, hunks: after, hunk: h, reverse: false })
+    if (told) await dropNote(told.id)
+    reread(entry)
+  })
+  const text = ['I undid this change in the worktree, so these lines read as they did before it:', '', '```diff', ...h.lines, '```', '', 'Leave it out unless we talk it over.'].join('\n')
+  try {
+    told = await putNote({ id: noteId(), session: sessionId.value ?? (sessionId.value = newSessionId()), entry, at: { file: f.path, lines: span(h) }, kind: 'fyi', text, created: new Date().toISOString() })
+  } catch (e) {
+    toast(`Undone, but the agent wasn't told: ${why(e)}`)
+  }
+}
+
+/** Beside a worktree change's check: undo it in the worktree, a press z takes back; it turns while the server works. */
+export function UndoHunk({ onUndo }: { onUndo: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      class={`ckundo ${busy ? 'busy' : ''}`}
+      disabled={busy}
+      title="Undo this change in the worktree; the agent is told, and z puts it back"
+      aria-label="Undo this change in the worktree"
+      onClick={(e) => {
+        e.stopPropagation()
+        setBusy(true)
+        void onUndo().finally(() => setBusy(false))
+      }}
+    >
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9h11a5 5 0 0 1 0 10H9" />
+        <path d="m8 5-4 4 4 4" />
+      </svg>
+    </button>
+  )
 }

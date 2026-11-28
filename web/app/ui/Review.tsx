@@ -11,7 +11,7 @@ import { ancestors, groups, places } from '../lib/tree'
 import { wordMarks } from '../lib/words'
 import { around, numbered, positions } from '../lib/lines'
 import { respaced, type Move } from '../lib/moves'
-import { CtxRows, dragLines, flipSide, MoreLines, MovedFrom, movesIn, PICK, sideOf, Split, useWidth, type More } from './Hunk'
+import { CtxRows, dragLines, flipSide, MoreLines, MovedFrom, movesIn, PICK, revertHunk, sideOf, Split, UndoHunk, useWidth, type More } from './Hunk'
 import { flip, hidden, hides, NoiseMenu, useGenerated } from './Noise'
 import { judge, useLooked, VerdictBar, verdicts } from './Verdict'
 import { revOf } from '../lib/turns'
@@ -1088,6 +1088,7 @@ export function ChangeCard({
         }}
       >
         <CheckButton state={done ? 'done' : 'todo'} label="this change" onClick={onCheck} />
+        {h && review.target.kind === 'worktree' && f.status === 'modified' && !f.binary && src.value.hunk && route.value.entry && <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, h)} />}
         <PathIcon path={f.path} size={14} />
         <span class="fp" title={f.path}>
           <span class="dir">{dir}</span>

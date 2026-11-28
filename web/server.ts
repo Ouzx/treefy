@@ -1,11 +1,11 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { basename, isAbsolute, join } from 'node:path'
-import { parseArgs } from 'node:util'
 import { io } from '../cli/io'
-import { review, targetOf, type Review } from '../src'
+import { type Hunk, review, type Review, targetOf } from '../src'
 import { worker } from './build'
 import { blame, commitsWith, definitions, files, grep, history } from './code'
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { basename, isAbsolute, join } from 'node:path'
+import { parseArgs } from 'node:util'
 import { KINDS_OF_NOTE, type Note, type NoteKind, type PrLink, type Side } from './app/types'
 import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
@@ -55,6 +55,32 @@ function flaw(x: unknown): string | undefined {
     if (why) return why
   }
   return undefined
+}
+
+/** A hunk as a request carries it, checked whole: its numbers, what git wrote after its second @@, and its lines, each led by its mark. */
+const isHunk = (v: unknown): v is Hunk => {
+  const h = v as Record<string, unknown>
+  return (
+    typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(h).sort().join() === 'context,lines,new,newLines,old,oldLines' &&
+    ['old', 'oldLines', 'new', 'newLines'].every((k) => Number.isInteger(h[k]) && (h[k] as number) >= 0) &&
+    typeof h.context === 'string' && Array.isArray(h.lines) && h.lines.length <= 50_000 && h.lines.every((l) => typeof l === 'string' && /^[-+ \\]/.test(l))
+  )
+}
+const sameHunk = (a: Hunk, b: Hunk) => JSON.stringify([a.old, a.oldLines, a.new, a.newLines, a.context, a.lines]) === JSON.stringify([b.old, b.oldLines, b.new, b.newLines, b.context, b.lines])
+
+/**
+ * Applies one hunk to a file of a worktree, or undoes it: git apply, which checks its lines are where they should be. Throws when they
+ * aren't: --numstat says what it applied, and says nothing when it can't.
+ */
+async function applyHunk(dir: string, path: string, h: Hunk, reverse: boolean) {
+  const temp = join(tmpdir(), `treefy-${process.pid}-${Date.now().toString(36)}${Math.random().toString(36).slice(2)}.patch`)
+  writeFileSync(temp, `--- a/${path}\n+++ b/${path}\n@@ -${h.old},${h.oldLines} +${h.new},${h.newLines} @@${h.context ? ` ${h.context}` : ''}\n${h.lines.join('\n')}\n`)
+  try {
+    const out = await io.git(['-C', dir, 'apply', '--numstat', '--apply', '--whitespace=nowarn', ...(reverse ? ['-R'] : []), temp])
+    if (!out.trim()) throw new Error(`${path} no longer holds those lines as they were`)
+  } finally {
+    rmSync(temp, { force: true })
+  }
 }
 
 /** Builds the UI into `dist` when it has no build yet: installs its packages first if they're missing. The first `treefy web` does this once. */
@@ -399,6 +425,40 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         if (!ok) return fail(400, 'a link is {"from", "to", "note"?}: two different PRs (pr:<n>) or branches (branch:<name>), a note of at most 500 characters')
         saveLink(await store(), l)
         return Response.json(l)
+      }
+      case 'POST /api/hunk': {
+        // A worktree's hunk undone, or applied again: JSON only, and only while its file reads as the review read it
+        if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'a hunk is sent as application/json')
+        const body: unknown = await req.json().catch(() => undefined)
+        const b = body as { entry: unknown; file: unknown; hunks: unknown; hunk: unknown; reverse: unknown }
+        const ok =
+          typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).sort().join() === 'entry,file,hunk,hunks,reverse' &&
+          typeof b.entry === 'string' && typeof b.file === 'string' && safe(b.file) && typeof b.reverse === 'boolean' && isHunk(b.hunk) && Array.isArray(b.hunks) && b.hunks.length <= 5000 && b.hunks.every(isHunk)
+        if (!ok) return fail(400, 'send {"entry", "file", "hunks", "hunk", "reverse"}: a worktree, a path in it, its hunks as the review read them, the hunk, and whether to undo it')
+        const ask = body as { entry: string; file: string; hunks: Hunk[]; hunk: Hunk; reverse: boolean }
+        let target
+        try {
+          target = await targetOf(io, repo.top, ask.entry)
+        } catch (e) {
+          return fail(400, message(e))
+        }
+        if (target.kind !== 'worktree') return fail(400, "only a worktree's uncommitted changes are undone here")
+        const now = await review(io, repo.top, target)
+        // A file the worktree modified; or, to apply a hunk back, one it no longer changes at all
+        const f = now.files.find((x) => x.path === ask.file)
+        if (f ? f.status !== 'modified' || f.binary : ask.reverse) return fail(400, `${ask.file} is no text file the worktree modified`)
+        const hunks = f?.hunks ?? []
+        if (hunks.length !== ask.hunks.length || hunks.some((h, i) => !sameHunk(h, ask.hunks[i]!))) return fail(409, `${ask.file} changed since the review was read: read it again`)
+        if (ask.reverse && !hunks.some((h) => sameHunk(h, ask.hunk))) return fail(400, `${ask.file} holds no such hunk`)
+        // Its path in the worktree: a submodule's worktree reviews under the submodule's folder
+        const prefix = now.repos[0]?.path ? `${now.repos[0].path}/` : ''
+        try {
+          await applyHunk(target.path, ask.file.slice(prefix.length), ask.hunk, ask.reverse)
+        } catch (e) {
+          return fail(409, message(e))
+        }
+        const after = await review(io, repo.top, target)
+        return Response.json({ hunks: after.files.find((x) => x.path === ask.file)?.hunks ?? [] })
       }
       case 'DELETE /api/links':
         return deleteLink(await store(), q('from'), q('to')) ? new Response(null, { status: 204 }) : fail(404, `no link from ${q('from')} to ${q('to')}`)
