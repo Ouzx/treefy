@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
+import { svgs } from '../lib/charmed'
 import { iconFor } from '../lib/files'
-import { svgs } from '../lib/material'
 
 type P = { size?: number; class?: string }
 const svg = (d: JSX.Element, { size = 16, class: c }: P, fill = false) => (
@@ -84,8 +84,7 @@ export const ArrowLeft = (p: P) => svg(<path d="M19 12H5M11 6l-6 6 6 6" />, p)
 export const Trash = (p: P) => svg(<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />, p)
 export const Dot = (p: P) => svg(<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />, p)
 export const FoldAll = (p: P) => svg(<path d="m7 4 5 5 5-5M7 20l5-5 5 5" />, p)
-/** A path's icon from Material Icon Theme, as VS Code draws it, at the size asked; one with a twin for light themes holds both, and the theme shows one. */
-export const PathIcon = ({ path, folder, open, size = 16 }: { path: string; folder?: boolean; open?: boolean; size?: number }) => {
-  const icon = iconFor(path, { folder, open })
-  return <span class="ficon" style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svgs[icon] + (svgs[`${icon}_light`] ?? '') }} />
-}
+/** A path's icon from Charmed Icons, as VS Code draws it, at the size asked; its colors follow the theme (the --ci-* variables in styles.css). */
+export const PathIcon = ({ path, folder, open, size = 16 }: { path: string; folder?: boolean; open?: boolean; size?: number }) => (
+  <span class="ficon" style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svgs[iconFor(path, { folder, open })] }} />
+)

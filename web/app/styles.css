@@ -957,13 +957,33 @@ button.mpill:hover { transform: scale(1.08); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
-/* A path's icon from Material Icon Theme; one with a twin for light themes holds both, the twin second, and the theme shows one */
+/* A path's icon from Charmed Icons, its colors the pack's palette as variables: Charmed Light's in the light theme, Charmed's in the dark */
 .ficon { flex: none; display: inline-grid; }
 .ficon > svg { width: 100%; height: 100%; }
-.ficon > svg:first-child:not(:only-child) { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .ficon > svg:first-child { display: block; }
-  :root:not([data-theme='light']) .ficon > svg + svg { display: none; }
+/* Charmed Icons palettes: written by web/icons.ts */
+:root {
+  --ci-blue: #4565d6; --ci-blue-folder: #4d72f7; --ci-blue-folder-alt: #2961c9; --ci-dark-red: #762f35;
+  --ci-gray: #9595ac; --ci-gray-folder: #7e7e92; --ci-gray-folder-alt: #6a6a7d; --ci-green: #59b557;
+  --ci-magenta: #e8488d; --ci-orange: #ee6b41; --ci-peach: #e4c1ac; --ci-pink: #e990db;
+  --ci-purple: #8e4dff; --ci-purple-folder: #9b61ff; --ci-purple-folder-alt: #7f5ad4; --ci-red: #d1435d;
+  --ci-seafoam: #24bc91; --ci-seafoam-folder: #0cb081; --ci-seafoam-folder-alt: #068e70; --ci-teal: #3aa1e8;
+  --ci-teal-folder: #30a6f9; --ci-teal-folder-alt: #1880e0; --ci-yellow: #e3881b; --ci-yellow-folder: #ff9b20;
+  --ci-yellow-folder-alt: #e08314;
 }
-:root[data-theme='dark'] .ficon > svg:first-child { display: block; }
-:root[data-theme='dark'] .ficon > svg + svg { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ci-blue: #5d80ff; --ci-blue-folder-alt: #94baff; --ci-gray-folder-alt: #bebed1; --ci-green: #84d877;
+    --ci-magenta: #f269a4; --ci-orange: #ff845b; --ci-peach: #ffddc8; --ci-pink: #eea8e3;
+    --ci-purple: #ab7aff; --ci-purple-folder-alt: #bda1ff; --ci-red: #ff5b78; --ci-seafoam: #41c09c;
+    --ci-seafoam-folder-alt: #7fd2bb; --ci-teal: #5cbafd; --ci-teal-folder-alt: #83c2fe; --ci-yellow: #ffad4c;
+    --ci-yellow-folder-alt: #ffc076;
+  }
+}
+:root[data-theme='dark'] {
+  --ci-blue: #5d80ff; --ci-blue-folder-alt: #94baff; --ci-gray-folder-alt: #bebed1; --ci-green: #84d877;
+  --ci-magenta: #f269a4; --ci-orange: #ff845b; --ci-peach: #ffddc8; --ci-pink: #eea8e3;
+  --ci-purple: #ab7aff; --ci-purple-folder-alt: #bda1ff; --ci-red: #ff5b78; --ci-seafoam: #41c09c;
+  --ci-seafoam-folder-alt: #7fd2bb; --ci-teal: #5cbafd; --ci-teal-folder-alt: #83c2fe; --ci-yellow: #ffad4c;
+  --ci-yellow-folder-alt: #ffc076;
+}
+/* end of Charmed Icons palettes */

@@ -24,7 +24,7 @@ function rowsOf(d: Dir, closed: ReadonlySet<string>, all: boolean, depth = 0): R
 
 /**
  * Files as VS Code's explorer lists them: folders that fold, a chain of lone folders as one, folders first, a guide down each level,
- * each file and folder with its icon from Material Icon Theme as VS Code draws it, and the arrow keys walking it as they do there.
+ * each file and folder with its icon from Charmed Icons, picked as VS Code picks it, and the arrow keys walking it as they do there.
  */
 export function FileTree({
   paths,

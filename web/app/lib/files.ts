@@ -1,4 +1,4 @@
-import * as pack from './material'
+import * as pack from './charmed'
 
 // The icon pack's tables as lookups, each key to its icon
 const lookup = (table: Record<string, string>) => new Map(Object.entries(table).flatMap(([icon, keys]) => keys.split(' ').map((k) => [k, icon] as const)))
@@ -7,15 +7,15 @@ const exts = lookup(pack.fileExtensions)
 const folders = lookup(pack.folderNames)
 
 /**
- * A path's icon in Material Icon Theme, as VS Code picks it: by its name, in any case, under its folder's first (`.github/workflows`);
- * else a file by its longest extension (`d.ts` before `ts`; past a dotfile's dot is one); else the generic icon. An open folder's ends in -open.
+ * A path's icon in Charmed Icons, as VS Code picks it: by its name, in any case; else a file by its longest extension (`d.ts` before `ts`;
+ * past a dotfile's dot is one); else the generic icon. A name or an extension under its folder's first (`workflows/yml`). An open folder's ends in _open.
  */
 export function iconFor(path: string, { folder = false, open = false } = {}): string {
   const [name = '', up] = path.toLowerCase().split('/').reverse()
-  const named = (t: Map<string, string>) => (up && t.get(`${up}/${name}`)) || t.get(name)
-  if (folder) return `${named(folders) ?? pack.folder}${open ? '-open' : ''}`
-  let icon = named(names)
-  for (let i = name.indexOf('.'); !icon && i >= 0; i = name.indexOf('.', i + 1)) icon = exts.get(name.slice(i + 1))
+  const under = (t: Map<string, string>, key: string) => (up && t.get(`${up}/${key}`)) || t.get(key)
+  if (folder) return `${under(folders, name) ?? pack.folder}${open ? '_open' : ''}`
+  let icon = under(names, name)
+  for (let i = name.indexOf('.'); !icon && i >= 0; i = name.indexOf('.', i + 1)) icon = under(exts, name.slice(i + 1))
   return icon ?? pack.file
 }
 

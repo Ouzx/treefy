@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { join } from 'node:path'
+import { file, fileExtensions, fileNames, folder, folderNames, svgs } from './charmed'
 import { fileTree, iconFor, type Dir } from './files'
-import { file, fileExtensions, fileNames, folder, folderNames, svgs } from './material'
 
 /** A folder as an outline: each folder's name with a slash, its files' names, indented by depth. */
 const outline = (d: Dir, depth = 0): string[] => [
@@ -31,31 +32,35 @@ describe('fileTree: paths as folders and files, as VS Code lists them', () => {
   })
 })
 
-describe("iconFor: a path's icon in Material Icon Theme, as VS Code picks it", () => {
+describe("iconFor: a path's icon in Charmed Icons, as VS Code picks it", () => {
   test('a file by its exact name first, before its extension', () => {
-    expect(iconFor('package.json')).toBe('nodejs')
+    expect(iconFor('package.json')).toBe('node')
+    expect(iconFor('tsconfig.json')).toBe('typescript-config')
+    expect(iconFor('bun.lock')).toBe('bun-lock')
     expect(iconFor('docker-compose.yml')).toBe('docker')
     expect(iconFor('data.json')).toBe('json')
   })
 
   test('else by the longest extension that matches', () => {
     expect(iconFor('index.d.ts')).toBe('typescript-def')
-    expect(iconFor('files.test.ts')).toBe('test-ts')
+    expect(iconFor('files.test.ts')).toBe('test-blue')
+    expect(iconFor('app.test.js')).toBe('test-yellow')
     expect(iconFor('index.ts')).toBe('typescript')
+    expect(iconFor('Tree.tsx')).toBe('react-typescript')
     expect(iconFor('jquery.min.js')).toBe('javascript')
   })
 
   test('else the generic file icon', () => {
-    expect(iconFor('notes.xyz')).toBe('file')
-    expect(iconFor('notes')).toBe('file')
-    expect(iconFor('notes.')).toBe('file')
+    expect(iconFor('notes.xyz')).toBe('_file')
+    expect(iconFor('notes')).toBe('_file')
+    expect(iconFor('notes.')).toBe('_file')
   })
 
   test('a dotfile by its name, else what follows the dot is its extension', () => {
     expect(iconFor('.gitignore')).toBe('git')
-    expect(iconFor('.env.local')).toBe('tune')
-    expect(iconFor('.env')).toBe('tune')
-    expect(iconFor('.bashrc')).toBe('console')
+    expect(iconFor('.env.local')).toBe('config')
+    expect(iconFor('.env')).toBe('config')
+    expect(iconFor('.dockerignore')).toBe('docker')
   })
 
   test('names and extensions in any case', () => {
@@ -63,38 +68,41 @@ describe("iconFor: a path's icon in Material Icon Theme, as VS Code picks it", (
     expect(iconFor('Dockerfile')).toBe('docker')
     expect(iconFor('LICENSE')).toBe('license')
     expect(iconFor('MAIN.TS')).toBe('typescript')
-    expect(iconFor('SRC', { folder: true })).toBe('folder-src')
+    expect(iconFor('SRC', { folder: true })).toBe('folder_source')
   })
 
   test('a full path by its last part, and that part under its folder first', () => {
     expect(iconFor('web/app/README.md')).toBe('readme')
     expect(iconFor('src/types/index.d.ts')).toBe('typescript-def')
-    expect(iconFor('.github/workflows', { folder: true })).toBe('folder-gh-workflows')
-    expect(iconFor('ci/.github/workflows', { folder: true })).toBe('folder-gh-workflows')
-    expect(iconFor('src/workflows', { folder: true })).toBe('folder')
+    expect(iconFor('.github/workflows/ci.yml')).toBe('workflow')
+    expect(iconFor('deploy/ci.yml')).toBe('yaml')
+    expect(iconFor('.vscode/settings.json')).toBe('vscode')
+    expect(iconFor('src/settings.json')).toBe('json')
   })
 
   test('a folder by its name, closed or open; else the generic folder', () => {
-    expect(iconFor('src', { folder: true })).toBe('folder-src')
-    expect(iconFor('web/src', { folder: true, open: true })).toBe('folder-src-open')
-    expect(iconFor('.vscode', { folder: true })).toBe('folder-vscode')
-    expect(iconFor('__tests__', { folder: true })).toBe('folder-test')
-    expect(iconFor('stuff', { folder: true })).toBe('folder')
-    expect(iconFor('stuff', { folder: true, open: true })).toBe('folder-open')
+    expect(iconFor('src', { folder: true })).toBe('folder_source')
+    expect(iconFor('web/src', { folder: true, open: true })).toBe('folder_source_open')
+    expect(iconFor('.github', { folder: true })).toBe('folder_github')
+    expect(iconFor('.vscode', { folder: true })).toBe('folder_vscode')
+    expect(iconFor('__tests__', { folder: true })).toBe('folder_test')
+    expect(iconFor('stuff', { folder: true })).toBe('_folder')
+    expect(iconFor('stuff', { folder: true, open: true })).toBe('_folder_open')
   })
 
   test('an icon outside the set gives way to the next rule, then the generic icon', () => {
-    // The pack draws Vite's logo for it, and Nim's for .nim, which the set leaves out
-    expect(iconFor('vite.config.ts')).toBe('typescript')
-    expect(iconFor('main.nim')).toBe('file')
-    expect(iconFor('node_modules', { folder: true })).toBe('folder')
+    // The pack draws Vite's logo for it, Nim's for .nim and a models folder of its own, which the set leaves out
+    expect(iconFor('vite.config.ts')).toBe('config')
+    expect(iconFor('main.nim')).toBe('_file')
+    expect(iconFor('models', { folder: true })).toBe('_folder')
   })
 
-  test('every icon the tables name is drawn, an open folder too, and each twin for light themes beside its icon', () => {
+  test('every icon the tables name is drawn, an open folder too, in colors the stylesheet sets', async () => {
     const named = [file, folder, ...Object.keys(fileNames), ...Object.keys(fileExtensions), ...Object.keys(folderNames)]
-    const open = [folder, ...Object.keys(folderNames)].map((f) => `${f}-open`)
+    const open = [folder, ...Object.keys(folderNames)].map((f) => `${f}_open`)
     for (const icon of [...named, ...open]) expect(svgs[icon], icon).toStartWith('<svg')
-    for (const icon of Object.keys(svgs).filter((n) => n.endsWith('_light'))) expect(svgs[icon.slice(0, -'_light'.length)], icon).toBeDefined()
-    expect(svgs.toml_light).toBeDefined()
+    const css = await Bun.file(join(import.meta.dir, '../styles.css')).text()
+    for (const [icon, svg] of Object.entries(svgs)) for (const [, v] of svg.matchAll(/var\((--ci-[\w-]+)\)/g)) expect(css, `${icon}: ${v}`).toContain(`${v}:`)
+    expect(svgs.typescript).toContain('var(--ci-blue)')
   })
 })

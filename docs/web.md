@@ -59,12 +59,12 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (web/app/ui/Docs.tsx)
 │   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)
-│   ├── Files → the files as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx
+│   ├── Files → the files as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx, web/app/lib/files.ts
 │   │     folders first, a chain of lone folders as one, each folding; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn in blocks skipped out of sight (web/app/store.ts#readFile)
-│   │     each file and folder with its icon from Material Icon Theme, picked as VS Code picks it: by name, else by the longest extension (web/app/lib/files.ts#iconFor, web/app/ui/icons.tsx#PathIcon)
+│   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (web/app/lib/files.ts#iconFor, web/app/ui/icons.tsx#PathIcon)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
-│         the files' and folders' icons: a set common repos meet, written with the pack's license by a script from the pack (web/app/lib/material.ts, web/icons.ts)
+│         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (web/app/lib/charmed.ts, web/icons.ts)
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/lib/tree.ts#Group, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
       laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted by Shiki as it paints, a long file a screen first, and the rest of the app's helpers
@@ -104,4 +104,4 @@ An agent writes a tour with `treefy tour --write`: steps in the order to read, e
 
 ## the look
 
-The file and folder icons are Material Icon Theme's, under its MIT license, whose notice heads `web/app/lib/material.ts` and stays in the build. The script keeps the pack's tables for a set of icons common repos meet, and their SVGs; where the pack has a twin for light themes, both are drawn and the theme shows one. A path whose icon is outside the set gets the next rule's, then the generic one. To change the set or the pack's version, edit the lists in `web/icons.ts`, run `cd web && bun icons.ts`, and commit what it writes.
+The file and folder icons are Charmed Icons', under its MIT license, whose notice heads `web/app/lib/charmed.ts` and stays in the build. The script keeps the pack's tables for a set of icons common repos meet, and their SVGs once each, a path's numbers to hundredths: each color of the pack's palette is a CSS variable, which `web/app/styles.css` sets to Charmed Light's colors in the light theme and to Charmed's in the dark, by the rules the app's own colors follow. A path whose icon is outside the set gets the next rule's, then the generic one; VS Code's last rule, the language it makes of a file, has no part here. The pack isn't on npm: to change the set or the pack's version, fetch its tag into a folder of its own, edit the lists in `web/icons.ts`, run it on that folder as its head says, and commit what it writes, the module and the stylesheet's colors. It reads the pack's files as text and runs none of them.
