@@ -18,7 +18,7 @@ export function anchorWords(a?: Anchor) {
 
 /** Goes where a note points, on the change it was written on: its node in the review, its change, else its lines in Files. */
 export function goTo(a: Anchor, entry = active.value) {
-  if (a.pr) return go({ view: 'atlas', atlas: 'prs', pr: a.pr })
+  if (a.pr) return go({ view: 'prs', pr: a.pr })
   const r = entry ? reviews.value.get(entry) : undefined
   if (a.doc && a.node) {
     const tree = r?.docs.find((d) => d.path === a.doc)?.tree ?? project.value?.catalog.flows.find((f) => f.path === a.doc)?.tree

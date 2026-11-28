@@ -3,9 +3,9 @@ import type { Review } from '../../src'
 import { store as kept } from './lib/util'
 import type { Anchor, Note, Project, Session, Side, Source, Tour } from './types'
 
-export type View = 'overview' | 'review' | 'wizard' | 'atlas' | 'docs' | 'files'
+export type View = 'overview' | 'review' | 'wizard' | 'docs' | 'prs' | 'files'
 export type Mode = 'split' | 'map' | 'flags'
-const VIEWS: View[] = ['overview', 'review', 'wizard', 'atlas', 'docs', 'files']
+const VIEWS: View[] = ['overview', 'review', 'wizard', 'docs', 'prs', 'files']
 
 /** Where the app stands: the view, and what it shows. */
 export interface Route {
@@ -26,9 +26,7 @@ export interface Route {
   side?: Side
   /** Wizard: the step shown, from 0. */
   step?: number
-  /** Atlas: the docs' or the PRs'. */
-  atlas?: 'docs' | 'prs'
-  /** Atlas: the PR picked, pr:<number> or branch:<name>. */
+  /** The PRs' atlas: the PR picked, pr:<number> or branch:<name>. */
   pr?: string
 }
 
@@ -274,8 +272,10 @@ export function toHash(r: Route) {
 }
 export function fromHash(hash: string): Route | undefined {
   const m = /^#(\w+)(?:\?(.*))?$/.exec(hash)
-  if (!m || !VIEWS.includes(m[1] as View)) return undefined
-  const r: Route = { view: m[1] as View }
-  for (const [k, v] of new URLSearchParams(m[2] ?? '')) (r as unknown as Record<string, unknown>)[k] = k === 'hunk' || k === 'line' || k === 'step' ? Number(v) : v
+  // The atlas was one page of both: its links open the docs', or the PRs' when they named it
+  const view = m?.[1] === 'atlas' ? (/(^|&)atlas=prs(&|$)/.test(m[2] ?? '') ? 'prs' : 'docs') : m?.[1]
+  if (!m || !VIEWS.includes(view as View)) return undefined
+  const r: Route = { view: view as View }
+  for (const [k, v] of new URLSearchParams(m[2] ?? '')) if (k !== 'atlas') (r as unknown as Record<string, unknown>)[k] = k === 'hunk' || k === 'line' || k === 'step' ? Number(v) : v
   return r
 }

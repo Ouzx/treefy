@@ -14,47 +14,24 @@ import { DetailsToggle, FlowTree } from './Tree'
 /** A wikilink's doc as a path in the catalog. */
 export const resolveDoc = (cat: Catalog, link: string) => resolveLink(cat.flows.map((f) => f.path), link)
 
-export function Docs() {
-  const p = project.value!
-  const cat = p.catalog
-  const r = route.value
-  const rows = useMemo(() => outline(cat), [cat])
-  const path = r.doc ?? cat.root ?? cat.flows[0]?.path
+/** A tree doc read whole, in the docs atlas's side: its tree, sections, links in, code and history; read when it opens. */
+export function DocPanel({ path, node, onBack }: { path: string; node?: string; onBack: () => void }) {
+  const cat = project.value!.catalog
   const [text, setText] = useState<string | undefined | null>(null)
   const [log, setLog] = useState<Commit[]>([])
-  const [q, setQ] = useState('')
   useEffect(() => {
-    if (!path) return
     setText(null)
     src.value.file(name.value, path).then(setText, () => setText(undefined))
     src.value.log(name.value, path).then(setLog, () => setLog([]))
   }, [path])
-  const shown = q.trim() ? rows.filter((x) => fuzzy(q, `${x.title} ${x.path}`)) : rows
   return (
-    <div class="split3">
-      <aside class="side">
-        <div class="sh">
-          <div style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>Tree docs</div>
-          <div style={{ position: 'relative' }}>
-            <span style={{ position: 'absolute', left: '10px', top: '9px', color: 'var(--fg-3)' }}>
-              <Search size={15} />
-            </span>
-            <input class="input" style={{ paddingLeft: '32px' }} placeholder="Filter" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Filter the docs" />
-          </div>
-        </div>
-        <div class="body">
-          <Outline rows={shown} current={path} onOpen={(d) => go({ view: 'docs', doc: d })} />
-        </div>
-      </aside>
-      {!path ? (
-        <Empty icon={<Book />} title="No tree docs yet">
-          A tree doc is a Markdown file whose first block after its title is a tree. Start with docs/index.md.
-        </Empty>
-      ) : text === null ? (
-        <Loading text="Reading the doc…" />
-      ) : (
-        <Doc key={path} path={path} text={text} cat={cat} log={log} node={r.node} />
-      )}
+    <div class="docpanel">
+      <div class="dph">
+        <button type="button" class="btn small ghost" onClick={onBack}>
+          ← All docs
+        </button>
+      </div>
+      {text === null ? <Loading text="Reading the doc…" /> : <Doc key={path} path={path} text={text} cat={cat} log={log} node={node} />}
     </div>
   )
 }

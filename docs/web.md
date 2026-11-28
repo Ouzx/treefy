@@ -42,10 +42,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the chime, going on after a check → web/app/ui/Settings.tsx
-│   ├── Atlas → the tree docs, lit along the paths to a change, or the PRs, in the shape you pick: radial, metro, lanes or islands → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
+│   ├── Docs and PRs → two atlases, the tree docs' lit along the paths to a change, and the PRs'; each in the shape picked beside its legend → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
 │   │     both drawn as one graph (web/app/ui/Graph.tsx#GraphDraw, web/app/ui/Graph.tsx#docsGraph, web/app/ui/Graph.tsx#prsGraph)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
-│   ├── Docs → the tree docs, listed as the root tree draws them, and one read whole: its tree, sections, links in, code and history → web/app/ui/Docs.tsx, web/app/ui/outline.tsx#Outline
+│   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (web/app/ui/Docs.tsx)
+│   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)
 │   ├── Files → the files as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx
 │   │     folders first, a chain of lone folders as one, each folding; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx

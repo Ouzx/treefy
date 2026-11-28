@@ -5,7 +5,8 @@ import { links as linksOf, model, places, touched } from '../lib/tree'
 import { fuzzy, plural, store as kept } from '../lib/util'
 import { go, loadReview, name, patch, project, reviews, route, src, toast } from '../store'
 import type { Pr, PrGraph, PrLink } from '../types'
-import { Badge, EntryIcon, Seg } from './bits'
+import { Badge, EntryIcon } from './bits'
+import { DocPanel } from './Docs'
 import { ArrowDef, docsGraph, GraphDraw, prsGraph } from './Graph'
 import { Fit, Minus, Plus, Search } from './icons'
 import { outline } from './outline'
@@ -245,7 +246,8 @@ export function MiniAtlas({ cat, review }: { cat: Catalog; review?: Review }) {
 }
 
 /** The atlas page: the whole app's tree docs, panned and zoomed, lit by a change. */
-export function Atlas() {
+/** An atlas page: the tree docs' (a doc picked is read in its side), or the PRs'; drawn in the shape picked for it. */
+export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
   const p = project.value!
   const cat = p.catalog
   const r = route.value
@@ -265,7 +267,7 @@ export function Atlas() {
   const rows = useMemo(() => outline(cat), [cat])
 
   // Which atlas, the docs' or the PRs', and the shape each is drawn in, kept in this browser
-  const which = r.atlas ?? 'docs'
+  const which = kind
   const [shapes, setShapes] = useState(() => ({ docs: kept.get<Shape>('treefy:shape:docs', 'radial'), prs: kept.get<Shape>('treefy:shape:prs', 'metro') }))
   const shape = shapes[which]
   const pickShape = (to: Shape) => (setShapes((x) => ({ ...x, [which]: to })), kept.set(`treefy:shape:${which}`, to))
@@ -313,7 +315,7 @@ export function Atlas() {
     return keep
   }, [which, r.pr, graph])
   const pickNode = (id: string) => {
-    if (which === 'docs') return center(id)
+    if (which === 'docs') return (center(id), patch({ doc: id, node: undefined }))
     if (connecting && connecting !== id)
       return void src.value
         .saveLink(name.value, { from: connecting, to: id })
@@ -358,13 +360,13 @@ export function Atlas() {
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
   const openDoc = (path: string) => {
     if (review && lit.docs.has(path)) go({ view: 'review', entry, doc: path })
-    else go({ view: 'docs', doc: path })
+    else patch({ doc: path, node: undefined })
   }
   const shownRows = q.trim() ? rows.filter((x) => fuzzy(q, `${x.title} ${x.path}`)) : rows
   const changed = [...lit.changed]
 
   return (
-    <div class="atlas-wrap">
+    <div class={`atlas-wrap ${which === 'docs' && r.doc ? 'reading' : ''}`}>
       <div
         ref={stage}
         class={`atlas-stage ${drag.current?.moved ? 'dragging' : ''}`}
@@ -374,7 +376,8 @@ export function Atlas() {
           zoom(Math.exp(-e.deltaY * 0.0016), e.clientX - box.left, e.clientY - box.top)
         }}
         onPointerDown={(e) => {
-          if ((e.target as Element).closest('.a-doc')) return
+          // A press on a node or a control is theirs: only the background pans
+          if ((e.target as Element).closest('.a-doc, .atlas-float, .atlas-tools, button, input, select')) return
           ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
           drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }
         }}
@@ -407,10 +410,7 @@ export function Atlas() {
             />}
           </g>
         </svg>
-        <div class="atlas-modes">
-          <Seg<'docs' | 'prs'> value={which} onChange={(v) => patch({ atlas: v, pr: undefined })} options={[{ value: 'docs', label: 'Docs' }, { value: 'prs', label: 'PRs' }]} />
-          <Seg<Shape> value={shape} onChange={pickShape} options={SHAPES} />
-        </div>
+
         {hover && <Tip path={hover.path} x={hover.x} y={hover.y} w={size.w} cat={cat} lit={lit} review={review} />}
         <div class="atlas-tools">
           <button type="button" class="btn small" onClick={() => zoom(1.25)} aria-label="Zoom in">
@@ -423,6 +423,8 @@ export function Atlas() {
             <Fit size={14} /> Fit
           </button>
         </div>
+        <div class="atlas-float">
+        <ShapePicker value={shape} onChange={pickShape} />
         {!sky && <GraphLegend prs={which === 'prs'} />}
         {sky && <div class="legend" aria-label="Legend">
           <span>
@@ -447,8 +449,13 @@ export function Atlas() {
             the root can't reach it
           </span>
         </div>}
+        </div>
       </div>
-      {which === 'prs' ? (
+      {which === 'docs' && r.doc ? (
+        <aside class="atlas-side">
+          <DocPanel path={r.doc} node={r.node} onBack={() => patch({ doc: undefined, node: undefined })} />
+        </aside>
+      ) : which === 'prs' ? (
         <aside class="atlas-side">
           <PrSide g={prs} links={links} sel={r.pr} states={states} setStates={setStates} flowsOf={flowsOf} connecting={connecting} setConnecting={setConnecting} reload={loadPrs} />
         </aside>
@@ -497,8 +504,7 @@ export function Atlas() {
                 key={x.path}
                 class={`flowitem ${focus === x.path ? 'focus' : ''}`}
                 onMouseEnter={() => setFocus(x.path)}
-                onClick={() => center(x.path)}
-                onDblClick={() => openDoc(x.path)}
+                onClick={() => (center(x.path), patch({ doc: x.path, node: undefined }))}
                 style={{ paddingLeft: `${8 + x.depth * 14}px` }}
               >
                 <span class={`dot ${lit.changed.has(x.path) ? 'amber' : x.loose ? 'red' : ''}`} />
@@ -519,6 +525,28 @@ export function Atlas() {
         </div>
       </aside>
       )}
+    </div>
+  )
+}
+
+const SHAPE_ICONS: Record<Shape, preact.JSX.Element> = {
+  radial: <><circle cx="12" cy="12" r="2.4" /><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="3.5" r="1.6" fill="currentColor" /><circle cx="19.4" cy="16.2" r="1.6" fill="currentColor" /><circle cx="4.6" cy="16.2" r="1.6" fill="currentColor" /></>,
+  metro: <><path d="M3 8h18M8 8c3.5 0 3.5 8 7 8h6" /><circle cx="15" cy="16" r="1.6" fill="currentColor" /></>,
+  lanes: <><rect x="3" y="4.5" width="7.5" height="5.5" rx="1.6" /><rect x="13.5" y="4.5" width="7.5" height="5.5" rx="1.6" /><rect x="3" y="14" width="7.5" height="5.5" rx="1.6" /></>,
+  islands: <><circle cx="8" cy="9" r="5" /><circle cx="16.5" cy="15.5" r="4.5" /></>,
+}
+
+/** The shapes an atlas can take, as icons beside its legend. */
+function ShapePicker({ value, onChange }: { value: Shape; onChange: (s: Shape) => void }) {
+  return (
+    <div class="shapes" role="radiogroup" aria-label="The atlas's shape">
+      {SHAPES.map((s) => (
+        <button type="button" key={s.value} role="radio" aria-checked={value === s.value} class={value === s.value ? 'on' : ''} title={s.label} aria-label={s.label} onClick={() => onChange(s.value)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            {SHAPE_ICONS[s.value]}
+          </svg>
+        </button>
+      ))}
     </div>
   )
 }

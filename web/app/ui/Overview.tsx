@@ -72,7 +72,7 @@ export function Overview() {
             </div>
           </div>
           <div class="actions">
-            <button type="button" class="btn" onClick={() => go({ view: 'atlas', entry: lead?.id })}>
+            <button type="button" class="btn" onClick={() => go({ view: 'docs', entry: lead?.id })}>
               <Orbit size={15} /> Open the atlas
             </button>
             {lead && (
@@ -138,11 +138,11 @@ export function Overview() {
                 <span class="faint" style={{ fontSize: '12px' }}>
                   {latest ? `lit by ${lead?.label}` : ''}
                 </span>
-                <button type="button" class="btn ghost small" style={{ marginLeft: 'auto' }} onClick={() => go({ view: 'atlas', entry: lead?.id })}>
+                <button type="button" class="btn ghost small" style={{ marginLeft: 'auto' }} onClick={() => go({ view: 'docs', entry: lead?.id })}>
                   Open <Arrow size={14} />
                 </button>
               </div>
-              <button type="button" onClick={() => go({ view: 'atlas', entry: lead?.id })} style={{ border: 0, background: 'none', padding: '6px 8px 10px', width: '100%', cursor: 'pointer' }} aria-label="Open the atlas">
+              <button type="button" onClick={() => go({ view: 'docs', entry: lead?.id })} style={{ border: 0, background: 'none', padding: '6px 8px 10px', width: '100%', cursor: 'pointer' }} aria-label="Open the atlas">
                 <MiniAtlas cat={cat} review={latest} />
               </button>
             </div>
