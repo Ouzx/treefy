@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "node scripts/require-dev-vars.ts && vite dev",
     "build": "vite build",
-    "preview": "node scripts/require-dev-vars.ts dist/orkide_api/.dev.vars && vite preview",
+    "preview": "node scripts/require-dev-vars.ts dist/treefy_api/.dev.vars && vite preview",
     "deploy": "wrangler deploy",
     "cf-typegen": "wrangler types --strict-vars=false --env-file .dev.vars.example",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",

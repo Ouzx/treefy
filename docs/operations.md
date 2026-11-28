@@ -1,6 +1,8 @@
 # Operations
 
-Production is `https://orkide.ouzx.me`, a custom domain of the web Worker (`routes` in `apps/web/wrangler.jsonc`); its workers.dev address `https://orkide-web.ouzx.workers.dev` redirects there (`WORKERS_DEV_HOST`). The API Worker has no public address (no workers.dev, no preview URLs, ADR-035) and is reached only through the Service Binding: the browser only talks to web, and `/api/*` is forwarded. Decisions behind this setup: ADR-019 to ADR-021; the security gates in code and at the edge are in `security.md`.
+treefy is not deployed yet: no Cloudflare resource of its own exists, and each `TODO-treefy-*` value in the wrangler files is filled in when they are created for the first deploy, with the steps below (Orkide's, under treefy's names). Nothing here runs `wrangler` against the remote account until then.
+
+Production will be `https://treefy.ouzx.me`, a custom domain of the web Worker (`routes` in `apps/web/wrangler.jsonc`); its workers.dev address `https://treefy-web.ouzx.workers.dev` redirects there (`WORKERS_DEV_HOST`). The API Worker has no public address (no workers.dev, no preview URLs, ADR-035) and is reached only through the Service Binding: the browser only talks to web, and `/api/*` is forwarded. Decisions behind this setup: ADR-019 to ADR-021; the security gates in code and at the edge are in `security.md`.
 
 ## Local setup
 
@@ -14,8 +16,8 @@ Cloud sessions start from the `orkide-solutions` workspace; see its `docs/agent-
 
 ## Pending production setup
 
-1. **Analytics Engine**: enabled (done); `/api/track` returns 204.
-2. **GitHub OAuth app** (done; needed to sign in): GitHub -> Settings -> Developer settings -> OAuth Apps -> New. Homepage `https://orkide.ouzx.me`, callback `https://orkide.ouzx.me/api/auth/callback/github` (update both whenever the public origin changes). Then:
+1. **Analytics Engine**: enable it; `/api/track` returns 204.
+2. **GitHub OAuth app** (needed to sign in): GitHub -> Settings -> Developer settings -> OAuth Apps -> New. Homepage `https://treefy.ouzx.me`, callback `https://treefy.ouzx.me/api/auth/callback/github` (update both whenever the public origin changes). Then:
    ```bash
    cd apps/api
    pnpm exec wrangler secret put GITHUB_CLIENT_ID

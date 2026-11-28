@@ -20,7 +20,7 @@ import { logger } from "../../core/logger.ts";
  * | double1 | 1                 | metric value |
  * | index1  | path (sampling key)              |
  */
-export const DATASET = "orkide_events";
+export const DATASET = "treefy_events";
 
 export interface EventContext {
   readonly country: string;

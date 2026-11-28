@@ -56,7 +56,7 @@ ContactNotification.PreviewProps = {
   locale: "en",
   name: "Ada",
   senderLocale: "tr",
-  siteUrl: "https://orkide.ouzx.me",
+  siteUrl: "https://treefy.ouzx.me",
   subject: "Collaboration",
 } satisfies ContactNotificationProps;
 

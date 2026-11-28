@@ -196,7 +196,7 @@ describe("contact jobs", () => {
   it("emails the owner with a stable idempotency key", async () => {
     const sent = mockProviders();
     const messageId = await storedMessageId();
-    const batch = createMessageBatch("orkide-jobs", [
+    const batch = createMessageBatch("treefy-jobs", [
       {
         attempts: 1,
         body: { messageId, type: "contact.notify-owner" },
@@ -221,7 +221,7 @@ describe("contact jobs", () => {
   it("acknowledges permanently rejected emails instead of retrying them", async () => {
     mockProviders({ resendStatus: 422 });
     const messageId = await storedMessageId();
-    const batch = createMessageBatch("orkide-jobs", [
+    const batch = createMessageBatch("treefy-jobs", [
       {
         attempts: 1,
         body: { messageId, type: "contact.notify-owner" },

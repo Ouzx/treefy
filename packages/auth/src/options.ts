@@ -35,13 +35,13 @@ export const createAuthOptions = ({
       database: { generateId },
       useSecureCookies: baseURL.startsWith("https://"),
     },
-    appName: "Orkide",
+    appName: "treefy",
     basePath: "/api/auth",
     baseURL,
     emailAndPassword: { enabled: false },
     plugins: [
       admin({ ac, adminRoles: ["owner"], defaultRole: "viewer", roles }),
-      passkey({ origin: baseURL, rpID: hostname, rpName: "Orkide" }),
+      passkey({ origin: baseURL, rpID: hostname, rpName: "treefy" }),
     ],
     // Throttling is enforced at the edge by the Rate Limiting binding in the API Worker.
     rateLimit: { enabled: false },

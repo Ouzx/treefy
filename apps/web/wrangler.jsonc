@@ -1,6 +1,6 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "orkide-web",
+  "name": "treefy-web",
   "main": "src/worker.ts",
   "compatibility_date": "2026-09-30",
   "compatibility_flags": ["nodejs_compat"],
@@ -18,14 +18,15 @@
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "assets": { "binding": "ASSETS" },
   // The public origin (`site` in astro.config.ts). A product sets its own domain here.
-  "routes": [{ "pattern": "orkide.ouzx.me", "custom_domain": true }],
+  "routes": [{ "pattern": "treefy.ouzx.me", "custom_domain": true }],
 
+  // treefy's Turnstile widget doesn't exist yet: its site key is filled in when it is made for the first deploy.
   "vars": {
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAFLfPVF6jH6xMnSu",
+    "TURNSTILE_SITE_KEY": "TODO-treefy-turnstile-site-key",
     // This Worker's workers.dev address: its pages redirect to the public origin (src/worker.ts).
-    "WORKERS_DEV_HOST": "orkide-web.ouzx.workers.dev",
+    "WORKERS_DEV_HOST": "treefy-web.ouzx.workers.dev",
   },
 
   // `/api/*` is forwarded to the API Worker in-process: same origin, no CORS, no network hop.
-  "services": [{ "binding": "API", "service": "orkide-api" }],
+  "services": [{ "binding": "API", "service": "treefy-api" }],
 }

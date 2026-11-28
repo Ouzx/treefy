@@ -57,7 +57,7 @@ const revisions = (() => {
 })();
 
 /** Public origin. Canonical URLs, sitemaps, feeds and OpenGraph tags are built from it. */
-const site = "https://orkide.ouzx.me";
+const site = "https://treefy.ouzx.me";
 
 export default defineConfig({
   adapter: cloudflare({
