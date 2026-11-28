@@ -2,9 +2,34 @@
 
 ## Status
 
-Your third round is built and pushed on 2026-11-28: main `6404249` to `f6e2c32`, a commit per piece, each with `treefy review` showing no flags. 147 core tests, 72 web tests and 53 mod tests pass. `bun cli/treefy.ts web` opens the outermost repo around the current folder at 127.0.0.1:8733. The flows are `docs/web.md`, `docs/notes.md` and, for the hooks, `docs/change.md`. Next: whether to update your installed plugin, which the hooks and sessions need; then your pick from [the ideas](ideas.md).
+Your fourth round is built and pushed on 2026-11-28: main `d8fd6e1` to `c6fc55d`, a commit per piece, each with `treefy review` showing no flags. 148 core tests and 89 web tests pass; the mod, untouched this round, last passed its 53. `bun cli/treefy.ts web` opens the outermost repo around the current folder at 127.0.0.1:8733, with the repos you connected. The flows are `docs/web.md`, `docs/notes.md` and, for the hooks, `docs/change.md`. Next: whether to update your installed plugin, which the hooks and sessions need; then your pick from [the ideas](ideas.md) or [the ten to borrow first](borrow.md).
 
-## Your feedback of 2026-11-28
+## Your feedback of 2026-11-28, round four
+
+All ten points are done, one of them as an answer. Your words are shortened; the second column is what each became.
+
+| You said | What it became |
+| --- | --- |
+| The chimes are OK. | Kept as they are. |
+| Add my work workspace, or the repo whose PR already follows treefy; or a tool to connect a folder? | A tool. The project switcher's **Connect a folder…** takes a folder's absolute path and serves the git repo that holds it, a submodule as a repo of its own. The list is kept for you in `~/.config/treefy/repos.json`, outside any repo, so work repos never enter treefy. Your workspace and that repo are connected on this machine. Built by a side agent in its own worktree, checked and taken onto main. |
+| Replace the Docs and Atlas tabs with their own atlases, and drop the Docs page. | Docs and PRs are tabs of their own, each its own atlas; a doc opens in the docs atlas's side. |
+| I can't switch between the shapes; put them beside the legend, as floating icons. | The stage took the pointer, so the buttons never got the press; fixed. The four shapes are icon buttons floating beside the legend. |
+| The file tree shows a loading indicator: a blazing fast UI, real optimizations; the app must be almost instant. | Both ends. The app keeps each file it read and draws it at once, reads one as the pointer rests on it, reads the review ahead, draws long files in blocks the browser skips off screen, and shows a spinner only after 250 ms. The server answers a project, a review and the PRs from what it built last and builds again behind it; the app swaps in the new copy when it differs. Every repo is read ahead when the server starts. On the work workspace: the project 260 ms → 2 ms, a branch's review 250 ms → 3 ms, the PRs 7 s → at once. |
+| File and folder icons from an icon theme, all over the app; check my VS Code; an open-source pack. | Your VS Code uses Flow Icons, which isn't open source, so the app uses Material Icon Theme (MIT): the 113 icons common repos meet, picked as VS Code picks them (by name, then the longest extension), with twins for light themes. In both file trees, a file's header and each change. Built by a side agent, taken onto main. |
+| Make the review session more vibrant, with an icon on its button; connect every AI button to it, such as Ask for a tour. | Its own violet-to-blue colors in both themes, and a round button with a sparkle and the count of open notes. Ask for a tour writes a note in the session; every note button already did. |
+| Link or mention anything: a context menu and a popover on a selection that add chips to the session, as Claude's and ChatGPT's apps do; even a few lines in Files. | Words picked anywhere offer **Add to session**, quoted from where they are: lines in code, a node in a tree. A right-click on a node, a change, a line, a file, a doc or a PR adds it as a chip or copies where it is; with Shift, the browser's menu. A note can point at several places, and `treefy notes` lists each with its quote. |
+| How hard is Ctrl+click to a definition or the references, as in VS Code? Just asking. | Answered, not built. A first version is cheap: the core's symbol finder gives a definition and `git grep -w` the uses, shown in a peek under the line. Matching by name can be wrong where two things share one; exact answers need a language server behind the local server. It is N3 in [borrow](borrow.md). |
+| A line height setting, to tweak the spacing. | Settings › Line height, from 0.8× to 1.5×, live: trees, code, the files' rows and text. |
+| A side session that borrows from VS Code, GitHub Desktop and web, GitKraken and others; the first aim is effortless PR and codebase management. | [Borrow](borrow.md): 40 features in six themes, each with its source, how it would look in treefy and its size, then the ten to take first. |
+
+These are choices of this round to review; none came from you.
+
+- **A copy at once, the truth a moment later.** The server answers from its last build and builds again behind it; the app shows that copy, then the new one if it differs, about a tenth of a second later. A commit's review is built once and kept.
+- **Mentions use one attribute.** Anything with a place carries `data-at`; a selection's lines come from the code rows it covers.
+- **Connected repos live outside every repo.** The repo `treefy web` started in can't be disconnected, and a reload opens the project you were on.
+- **The icons are a generated file.** `web/icons.ts` writes `web/app/lib/material.ts` from the pack, its license at the head; the pack is a dev dependency only.
+
+## Your feedback of 2026-11-28, round three
 
 All six points are done.
 
@@ -82,10 +107,10 @@ These are choices to review; none came from you.
 ## Open
 
 - **Waiting on you:** whether to update your installed plugin. It is still v2 (`8e5c9f5`, version 0.1.0), so agents have neither the hooks nor `treefy notes` for sessions until it is updated.
-- **Waiting on you:** what to build next, from [the ideas](ideas.md).
+- **Waiting on you:** what to build next, from [the ideas](ideas.md) or [the ten to borrow first](borrow.md).
 - **Stale:** the demo page [treefy Web](demos/web.html) shows the UI from before these rounds.
-- **Not checked live:** the hooks in a real Claude Code session; the PR atlas against real GitHub PRs (it was tried with made-up ones through a stand-in `gh`); the chimes, by ear.
-- **Known limits:** two note saves within a few milliseconds can lose one; a snapshot of a submodule alone holds tours with workspace paths; the stop hook flags untracked local files, such as an editor's config, like any change.
+- **Not checked live:** the hooks in a real Claude Code session; the PR atlas's drawing of real GitHub PRs (the connected work repo's PRs were read, not looked at); the chimes, by ear.
+- **Known limits:** two note saves within a few milliseconds can lose one; a snapshot of a submodule alone holds tours with workspace paths, and so does a connected submodule's review; the stop hook flags untracked local files, such as an editor's config, like any change; a hand-broken `repos.json` stops `treefy web` with a JSON error that doesn't name the file; review marks are kept by project name, and a second repo of one name is numbered in the order connected.
 - **Proposed, not started:** a tree doc's `Up:` line links prose docs, which treefy flags as stale; a change that only edits imports is flagged as unexplained; a review compares against origin's default branch, though some repos open PRs into another one.
 
 The [hand-off](handoff.md) carries the steps, commands and gotchas for the next session.
