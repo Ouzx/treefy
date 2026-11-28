@@ -75,6 +75,8 @@ describe('sortOf: the inbox section a change sits in, why in a few words, and wh
     expect(sort({ kind: 'pr', pr: pr('pr:8', { review: 'required' }) })?.why).toBe('review required')
     expect(sort({ kind: 'pr', pr: pr('pr:8', { state: 'draft' }) })).toEqual({ section: 'writing', why: 'a draft PR', next: 'checkout' })
     expect(sort({ kind: 'pr', pr: pr('pr:8', { state: 'closed' }) })).toBeUndefined()
+    // Its branch here, with no change of its own left: its review opens
+    expect(sort({ kind: 'pr', pr: pr('pr:8', { entry: 'branch:pr:8' }) })).toEqual({ section: 'yours', why: 'no change of its own here', next: 'review' })
   })
 })
 

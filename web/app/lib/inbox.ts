@@ -75,7 +75,7 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   const fresh = c.date !== undefined && now - Date.parse(c.date) < WRITING
   if (!c.verdict && !t?.state && !looked && (c.kind === 'worktree' || c.dirty || fresh))
     return { section: 'writing', why: c.kind === 'worktree' ? 'uncommitted changes' : c.dirty ? 'uncommitted changes in its worktree' : 'committed in the last few minutes', next: look }
-  if (c.kind === 'pr') return { section: 'yours', why: c.news ? 'changed since you looked' : pr!.review === 'required' ? 'review required' : "its branch isn't here", next: look }
+  if (c.kind === 'pr') return { section: 'yours', why: c.news ? 'changed since you looked' : pr!.review === 'required' ? 'review required' : pr!.entry ? 'no change of its own here' : "its branch isn't here", next: look }
   return { section: 'yours', why: t?.why ?? (c.seen ? 'waiting on your review' : 'not reviewed yet'), next: 'review' }
 }
 
