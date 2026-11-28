@@ -42,7 +42,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   │   └── mentions → words picked anywhere offer to go in, quoted from where they are; a right-click on a node, a change, lines, a file, a doc or a PR adds it as a chip → web/app/ui/Mention.tsx
-│   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the chime, going on after a check → web/app/ui/Settings.tsx
+│   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
 │   ├── Docs and PRs → two atlases, the tree docs' lit along the paths to a change, and the PRs'; each in the shape picked beside its legend → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
 │   │     both drawn as one graph (web/app/ui/Graph.tsx#GraphDraw, web/app/ui/Graph.tsx#docsGraph, web/app/ui/Graph.tsx#prsGraph)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)

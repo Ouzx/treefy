@@ -54,6 +54,12 @@ export function SettingsDialog() {
           <Row label="Code size">
             <Seg value={String(s.code)} onChange={(v) => set({ code: Number(v) })} options={['12', '12.5', '13.5', '14.5'].map((v) => ({ value: v, label: v }))} />
           </Row>
+          <Row label="Line height" hint="The space between lines: in trees, code, the files and text.">
+            <span class="vol">
+              <input type="range" min={0.8} max={1.5} step={0.05} value={s.space} aria-label="Line height" onInput={(e) => set({ space: Number(e.currentTarget.value) })} />
+              <span class="num faint">{s.space.toFixed(2)}×</span>
+            </span>
+          </Row>
           <Row label="Wrap long lines of code">{on('wrap', 'Wrap long lines of code')}</Row>
           <h4>Review</h4>
           <Row label="Chime when you check" hint="A glass bell for a code change, a wooden knock for a node or a flow; brighter when a flow, or the whole change, is done.">
