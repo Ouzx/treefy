@@ -29,11 +29,18 @@ export interface Units {
   /** The code changes no node explains. */
   loose: string[]
   all: string[]
+  /** Each code change's file and lines, by its mark: what a mark remembers of what it marked. */
+  lines: Map<string, { file: string; lines: string[] }>
 }
 
 export function units(r: Review, views: DocView[]): Units {
   const change = new Map<string, string>()
-  for (const f of r.files) for (const i of f.hunks.length ? f.hunks.map((_, i) => i) : [-1]) change.set(hk(f.path, i), changeMark(f, i))
+  const lines = new Map<string, { file: string; lines: string[] }>()
+  for (const f of r.files)
+    for (const i of f.hunks.length ? f.hunks.map((_, i) => i) : [-1]) {
+      change.set(hk(f.path, i), changeMark(f, i))
+      if (i >= 0) lines.set(changeMark(f, i), { file: f.path, lines: f.hunks[i]!.lines })
+    }
   const node = new Map<string, string[]>()
   const doc = new Map<string, string[]>()
   for (const v of views) {
@@ -49,7 +56,7 @@ export function units(r: Review, views: DocView[]): Units {
   }
   const linked = new Set(r.links.map((l) => hk(l.file, l.hunk)))
   const loose = [...change].flatMap(([k, m]) => (linked.has(k) ? [] : [m]))
-  return { change, node, doc, loose, all: [...new Set([...change.values(), ...[...node.values()].flat()])] }
+  return { change, node, doc, loose, all: [...new Set([...change.values(), ...[...node.values()].flat()])], lines }
 }
 
 export type State = 'todo' | 'part' | 'done'

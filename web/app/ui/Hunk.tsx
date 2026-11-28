@@ -8,8 +8,10 @@ import { numbered, pin, positions, rewritten, sideRows, type Ctx } from '../lib/
 import { moves, type Move } from '../lib/moves'
 import { plural, splitPath } from '../lib/util'
 import { wordMarks } from '../lib/words'
-import { span } from '../lib/marks'
-import { dropNote, name, newSessionId, noteId, noteRefs, patch, putNote, reread, sessionId, sessionOpen, src, step, toast } from '../store'
+import { span, type Units } from '../lib/marks'
+import { lastReviewed, since, type Since } from '../lib/since'
+import { ago } from '../lib/util'
+import { dropNote, marked, name, newSessionId, noteId, noteRefs, patch, putNote, reread, sessionId, sessionOpen, src, step, toast, type Marked } from '../store'
 import type { Note } from '../types'
 
 export const PICK = 'Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one'
@@ -261,5 +263,53 @@ export function UndoHunk({ onUndo }: { onUndo: () => Promise<unknown> }) {
         <path d="m8 5-4 4 4 4" />
       </svg>
     </button>
+  )
+}
+
+const live = new WeakMap<Units, Set<string>>()
+/**
+ * The earlier version of a hunk you reviewed, when the hunk changed since (R1): of the marks in its file that mark no hunk of the change
+ * now, the one whose lines share most of its own. Undefined when there is none.
+ */
+export function priorOf(u: Units, file: string, lines: string[]): Marked | undefined {
+  let now = live.get(u)
+  if (!now) live.set(u, (now = new Set(u.change.values())))
+  const was = Object.entries(marked.value).flatMap(([k, m]) => (m.file === file && m.lines && !now.has(k) ? [m as Marked & { lines: string[] }] : []))
+  return was.length ? lastReviewed(lines, was) : undefined
+}
+
+/**
+ * A hunk as it changed since you reviewed it: the lines gone and new since then, a line around it before and after, the rest folded
+ * as you reviewed it; a line that came with the base, as a rebase brings it, in gray.
+ */
+export function SinceLines({ then, now }: { then: Marked; now: string[] }) {
+  const rows = useMemo(() => since(then.lines!, now), [then, now])
+  const near = (k: number) => rows.slice(Math.max(0, k - 1), k + 2).some((r) => r.kind !== 'same')
+  const out: (Since | number)[] = []
+  rows.forEach((r, k) => {
+    if (r.kind !== 'same' || near(k)) out.push(r)
+    else if (typeof out[out.length - 1] === 'number') (out[out.length - 1] as number)++
+    else out.push(1)
+  })
+  const moved = rows.filter((r) => r.kind !== 'same' && !r.base).length
+  return (
+    <div class="lines since">
+      <div class="sinceh">
+        Since your review {ago(then.at)}{then.rev && !then.rev.startsWith('w:') ? ` at ${then.rev.slice(0, 7)}` : ''}: {moved ? plural(moved, 'line') : 'nothing of its own'} moved
+        {rows.some((r) => r.base && r.kind !== 'same') && <span class="faint"> · gray lines came with the base</span>}
+      </div>
+      {out.map((r, k) =>
+        typeof r === 'number' ? (
+          <div key={k} class="sincefold">⋯ {plural(r, 'line')} as you reviewed {r === 1 ? 'it' : 'them'}</div>
+        ) : (
+          <div key={k} class={`cl ${r.kind === 'same' ? 'ssame' : r.base ? 'sbase' : r.kind === 'gone' ? 'sgone' : 'snew'}`}>
+            <span class="ln">{r.kind === 'gone' ? 'then' : r.kind === 'new' ? 'now' : ''}</span>
+            <span class="ln" />
+            <span class="mk">{r.line[0] === '-' ? '−' : r.line[0] === '+' ? '+' : ''}</span>
+            <span class="src">{r.line.slice(1)}</span>
+          </div>
+        ),
+      )}
+    </div>
   )
 }

@@ -41,6 +41,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → web/prs.ts#prGraph, web/server.ts#serve
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
+│   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → web/server.ts#serve
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → web/server.ts#applyHunk
 │   │   │     git apply on just that hunk; a modified text file of a worktree only (web/server.ts#isHunk, web/server.ts#sameHunk)
 │   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
@@ -95,6 +96,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
 │   │   │     each check a step that undoes instead of asking first: a toast with Undo, and z any time after (web/app/store.ts#step, web/app/store.ts#undo)
+│   │   │     each mark remembers when, at what revision, and a code change's lines, kept in this browser beside the marks
+│   │   │     (web/app/store.ts#mark, web/app/store.ts#Marked, web/app/lib/marks.ts#units)
+│   │   │     a hunk that changed since you marked it shows what moved since, lines that came with the base gray, and Whole the rest
+│   │   │     (web/app/ui/Hunk.tsx#priorOf, web/app/ui/Hunk.tsx#SinceLines, web/app/lib/since.ts#since, web/app/lib/since.ts#lastReviewed)
+│   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift (web/app/ui/Rounds.tsx#Rounds)
 │   │   ├── its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → web/app/ui/Verdict.tsx#VerdictBar, web/app/lib/turns.ts#turnOf
 │   │   │     r a approves it at its revision, r n asks for changes and opens the session on a must-fix; each pressed again takes it back (web/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (web/app/ui/Verdict.tsx#TurnPill)

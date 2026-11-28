@@ -1,4 +1,4 @@
-import type { Catalog, Hunk, Review, Target } from '../../src'
+import type { Catalog, FileChange, Hunk, Review, Target } from '../../src'
 
 export type { Catalog, Review, Target }
 
@@ -249,6 +249,8 @@ export interface Source {
   links(name: string): Promise<PrLink[]>
   saveLink(name: string, link: PrLink): Promise<void>
   deleteLink(name: string, from: string, to: string): Promise<void>
+  /** The server only: what changed in a branch's files between two of its heads, and the lines that came only with its base. */
+  interdiff?(name: string, entry: string, from: string, to: string): Promise<{ files: FileChange[]; base: string[] }>
   /** The server only: applies a note's suggestion to its worktree's file, or undoes it, while those lines read as it expects. */
   suggestion?(name: string, id: string, undo?: boolean): Promise<void>
   /** The server only: undoes a hunk of a worktree's file, or applies it again, while the file's hunks are as given; the file's hunks after. */

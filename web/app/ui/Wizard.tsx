@@ -6,11 +6,12 @@ import { stateOf, units, type Units } from '../lib/marks'
 import { render as md } from '../lib/md'
 import { ancestors } from '../lib/tree'
 import { copy, store as kept } from '../lib/util'
-import { askAgent, errors, fill, go, loadReview, loadTour, marks, name, patch, project, reviews, route, toast, tours, writeNote } from '../store'
+import { askAgent, errors, fill, go, loadReview, loadTour, marks, name, patch, project, revNow, reviews, route, toast, tours, writeNote } from '../store'
 import type { Anchor, Entry, Tour } from '../types'
 import { Empty, EntryIcon, Loading, Ring } from './bits'
 import { Alert, Arrow, ArrowLeft, Check, CopyIcon, Message, Wand } from './icons'
 import { ChangeCard, changesFor, check, docRows, NamedCode, NodeCard, short, titlesOf, typing, what, type Item } from './Review'
+import { revOf } from '../lib/turns'
 import { useWidth } from './Hunk'
 import { firstEntry } from './Shell'
 import { FlowTree, type Decor } from './Tree'
@@ -153,6 +154,8 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
   // A rewritten change opens old beside new where the step's pane is wide enough
   const main = useRef<HTMLElement>(null)
   useWidth(main)
+  // Marks made here remember this revision
+  useEffect(() => void (revNow.value = revOf(review)), [review])
   const names = useMemo(() => new Map(views.map((v) => [v.doc.path, v.m.names])), [views])
   // Where a step is, as a chapter: its flow's title, or its file
   const chapter = (a: Anchor) => (a.doc ? (titles.get(a.doc) ?? a.doc) : a.file ? (a.file.split('/').pop() ?? a.file) : 'The whole change')

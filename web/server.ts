@@ -1,5 +1,5 @@
 import { io } from '../cli/io'
-import { type Hunk, review, type Review, targetOf } from '../src'
+import { type Hunk, review, type Review, targetOf, patch } from '../src'
 import { worker } from './build'
 import { blame, commitsWith, definitions, files, grep, history } from './code'
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -446,6 +446,28 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         if (!ok) return fail(400, 'a link is {"from", "to", "note"?}: two different PRs (pr:<n>) or branches (branch:<name>), a note of at most 500 characters')
         saveLink(await store(), l)
         return Response.json(l)
+      }
+      case 'GET /api/interdiff': {
+        // What changed in a branch's files between two of its heads (R1), and the lines that came only with its base, as a rebase brings them
+        const [from, to] = [q('from'), q('to')]
+        if (![from, to].every((x) => /^[0-9a-f]{7,64}$/.test(x))) return fail(400, 'from and to are commits, by their hashes')
+        let target
+        let r: Review
+        try {
+          target = await targetOf(io, repo.top, q('entry'))
+          r = await repo.reviewOf(q('entry')).value()
+        } catch (e) {
+          return fail(400, message(e))
+        }
+        if (target.kind !== 'branch' || r.repos.length !== 1 || r.repos[0]!.path) return fail(400, "only a branch's heads in the repo's top are diffed")
+        const run = (...args: string[]) => io.git(['-C', repo.top, ...args])
+        for (const rev of [from, to]) if (!(await run('rev-parse', '-q', '--verify', `${rev}^{commit}`)).trim()) return fail(400, `no commit ${rev}`)
+        const paths = r.files.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])])
+        if (!paths.length) return Response.json({ files: [], base: [] })
+        const diff = async (a: string, b: string) => patch(await run('-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '-M', '--src-prefix=a/', '--dst-prefix=b/', a, b, '--', ...paths))
+        const [ba, bb] = await Promise.all([from, to].map(async (rev) => (await run('merge-base', rev, r.repos[0]!.base)).trim()))
+        const moved = ba && bb && ba !== bb ? (await diff(ba, bb)).flatMap((f) => f.hunks.flatMap((h) => h.lines.filter((l) => /^[-+]/.test(l)).map((l) => l.slice(1)))) : []
+        return Response.json({ files: await diff(from, to), base: [...new Set(moved)] })
       }
       case 'POST /api/hunk': {
         // A worktree's hunk undone, or applied again: JSON only, and only while its file reads as the review read it

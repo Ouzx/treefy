@@ -263,12 +263,46 @@ effect(() => {
   marks.value = new Set(kept.get<string[]>(keyOf('marks', entry), []))
   answers.value = kept.get<Record<string, string>>(keyOf('answers', entry), {})
 })
-/** Marks these reviewed, or not. */
-export function mark(keys: readonly string[], on: boolean) {
+/** Marks these reviewed, or not; each mark remembers when, at what revision, and what it marked, as `what` says. */
+export function mark(keys: readonly string[], on: boolean, what?: (key: string) => { file: string; lines: string[] } | undefined) {
   const s = new Set(marks.value)
   for (const k of keys) on ? s.add(k) : s.delete(k)
   marks.value = s
   kept.set(keyOf('marks', active.value ?? ''), [...s])
+  remember(keys, on, what)
+}
+
+/**
+ * When each mark was made, at what revision of its change (`revNow`), and for a code change the lines it marked, by mark, kept in
+ * this browser beside the marks: what a hunk that changed since compares with. A mark taken back forgets; the newest 400 are kept.
+ */
+export interface Marked {
+  rev: string
+  at: string
+  file?: string
+  lines?: string[]
+}
+export const marked = signal<Readonly<Record<string, Marked>>>({})
+/** The revision of the change on screen: a branch's head commits, or a hash of what a worktree changed. */
+export const revNow = signal('')
+let markedOf = ''
+effect(() => {
+  const at = `${name.value}\u0000${active.value ?? ''}`
+  if (at === markedOf) return
+  markedOf = at
+  marked.value = kept.get<Record<string, Marked>>(keyOf('marked', active.value ?? ''), {})
+})
+function remember(keys: readonly string[], on: boolean, what?: (key: string) => { file: string; lines: string[] } | undefined) {
+  const next: Record<string, Marked> = { ...marked.value }
+  const at = new Date().toISOString()
+  for (const k of keys) {
+    const w = what?.(k)
+    if (on) next[k] = { rev: revNow.value, at, ...(w && { file: w.file, lines: w.lines }) }
+    else delete next[k]
+  }
+  const all = Object.entries(next)
+  marked.value = all.length > 400 ? Object.fromEntries(all.sort(([, a], [, b]) => a.at.localeCompare(b.at)).slice(-400)) : next
+  kept.set(keyOf('marked', active.value ?? ''), marked.value)
 }
 export function setAnswer(flag: string, text: string) {
   answers.value = { ...answers.value, [flag]: text }

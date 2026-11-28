@@ -1,4 +1,4 @@
-import type { Hunk } from '../../src'
+import type { FileChange, Hunk } from '../../src'
 import { fileKey, newestFirst, summary, type Commit, type Note, type PrGraph, type PrLink, type Project, type Review, type Session, type Side, type Snapshot, type Source, type Tour } from './types'
 
 const enc = encodeURIComponent
@@ -81,6 +81,7 @@ export function api(): Source {
     async deleteLink(name, from, to) {
       await ok(await fetch(`/api/links?${of(name)}&from=${enc(from)}&to=${enc(to)}`, { method: 'DELETE' }))
     },
+    interdiff: (name, entry, from, to) => json<{ files: FileChange[]; base: string[] }>(`/api/interdiff?${of(name)}&entry=${enc(entry)}&from=${enc(from)}&to=${enc(to)}`),
     async suggestion(name, id, undo) {
       await ok(await fetch(`/api/suggestion?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ...(undo && { undo }) }) }))
     },

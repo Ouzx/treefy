@@ -11,13 +11,14 @@ import { ancestors, groups, places } from '../lib/tree'
 import { wordMarks } from '../lib/words'
 import { around, numbered, positions } from '../lib/lines'
 import { respaced, type Move } from '../lib/moves'
-import { CtxRows, dragLines, flipSide, MoreLines, MovedFrom, movesIn, PICK, revertHunk, sideOf, Split, UndoHunk, useWidth, type More } from './Hunk'
+import { CtxRows, dragLines, flipSide, MoreLines, MovedFrom, movesIn, PICK, priorOf, revertHunk, SinceLines, sideOf, Split, UndoHunk, useWidth, type More } from './Hunk'
 import { flip, hidden, hides, NoiseMenu, useGenerated } from './Noise'
 import { judge, useLooked, VerdictBar, verdicts } from './Verdict'
+import { Rounds } from './Rounds'
 import { revOf } from '../lib/turns'
 import { tally, type Noise } from '../lib/noise'
-import { copy, plural, splitPath, store as kept } from '../lib/util'
-import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, reviews, route, setAnswer, settings, src, step, toast, writeNote, type Mode } from '../store'
+import { ago, copy, plural, splitPath, store as kept } from '../lib/util'
+import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, revNow, reviews, route, setAnswer, settings, src, step, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
@@ -112,12 +113,12 @@ export function subtree(rows: OutlineRow[], u: Units) {
  */
 export function check(keys: readonly string[], on: boolean, u: Units, titles: ReadonlyMap<string, string>, kind: 'tree' | 'code') {
   const before = marks.value
-  mark(keys, on)
+  mark(keys, on, (k) => u.lines.get(k))
   const after = marks.value
   const all = on && u.all.length > 0 && u.all.every((k) => after.has(k)) && !u.all.every((k) => before.has(k))
   const flow = on ? [...u.doc].find(([, ks]) => ks.length && ks.some((k) => keys.includes(k)) && ks.every((k) => after.has(k)) && !ks.every((k) => before.has(k))) : undefined
   // Undone, each mark is as it was: what was marked before stays so
-  const back = () => (mark(keys.filter((k) => before.has(k)), true), mark(keys.filter((k) => !before.has(k)), false))
+  const back = () => (mark(keys.filter((k) => before.has(k)), true, (k) => u.lines.get(k)), mark(keys.filter((k) => !before.has(k)), false))
   step(all ? 'Everything in this change is reviewed' : flow ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}` : `${on ? 'Marked' : 'Unmarked'} ${plural(keys.length, kind === 'code' ? 'change' : 'mark')} reviewed`, back)
   const s = settings.value
   if (on && s.sound) chime(all ? 'all' : flow ? 'flow' : kind, s.volume)
@@ -136,6 +137,8 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
   const repo = review.repos[0]
   const id = r.entry ?? entry?.id ?? ''
   useLooked(id, review)
+  // Marks made now remember this revision
+  useEffect(() => void (revNow.value = revOf(review)), [review])
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim, :popover-open')) return
@@ -188,6 +191,7 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
               <span class="plus">+{st.added}</span> <span class="minus">−{st.removed}</span>
             </span>
             {entry?.subject && <span class="faint">{entry.subject}</span>}
+            <Rounds review={review} />
           </div>
         </div>
         <div class="tools">
@@ -1078,6 +1082,9 @@ export function ChangeCard({
   const n = notesOn(notes.value, at).length
   const more = useMore(f, i)
   const side = !!h && sideOf(it.key, h)
+  // Changed since you reviewed an earlier version of it: what moved since then first, the whole a press away
+  const prior = !done && h ? priorOf(u, f.path, h.lines) : undefined
+  const [whole, setWhole] = useState(false)
   return (
     <div class={`chg ${done ? 'done' : 'todo'} ${sel ? 'sel' : ''} ${open ? 'open' : ''}`} data-hunk={it.key} data-at={JSON.stringify(at)}>
       <div
@@ -1096,6 +1103,11 @@ export function ChangeCard({
         </span>
         <span class="where">{where(h, f)}</span>
         {status && <Badge tone={f.status === 'added' ? 'green' : f.status === 'deleted' ? 'red' : undefined}>{status}</Badge>}
+        {prior && (
+          <Badge tone="amber" title={`You reviewed an earlier version of it ${ago(prior.at)}`}>
+            changed since your review
+          </Badge>
+        )}
         <span class="spacer" />
         {h && (
           <span class="num counts">
@@ -1135,13 +1147,20 @@ export function ChangeCard({
               <Alert size={11} /> no node explains it
             </span>
           )}
+          {prior && (
+            <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
+              <Seg value={whole ? 'whole' : 'since'} onChange={(v) => setWhole(v === 'whole')} options={[{ value: 'since', label: 'Since your review' }, { value: 'whole', label: 'Whole' }]} />
+            </span>
+          )}
         </div>
       )}
       {open && h && (
         // Its lines are built as it nears the view: a change list can hold tens of thousands
         <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>
           {() =>
-            side ? (
+            prior && !whole ? (
+              <SinceLines then={prior} now={h.lines} />
+            ) : side ? (
               <Split path={f.path} h={h} more={more} moved={movesIn(review).get(it.key)} />
             ) : (
               <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />

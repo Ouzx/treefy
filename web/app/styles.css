@@ -1319,3 +1319,25 @@ button.mpill:hover { transform: scale(1.08); }
 .sugapply.busy { animation: pulse2 0.9s ease-in-out infinite; }
 @keyframes pulse2 { 50% { opacity: 0.55; } }
 .dnote pre { max-width: 100%; overflow-x: auto; }
+/* R1 Since your last review: a changed hunk shows what moved since you marked it, base-only lines gray; the rounds strip and its sheet */
+.lines.since { animation: xtra 0.2s ease-out; }
+.sinceh { padding: 6px 12px; font-size: 11.5px; color: var(--amber); background: var(--amber-soft); border-bottom: 1px solid color-mix(in srgb, var(--amber-fill) 30%, transparent); }
+.sincefold { padding: 2px 12px 2px 114px; font-size: 11.5px; color: var(--fg-3); background: var(--bg-2); }
+.cl.ssame .src { color: var(--fg-3); }
+.cl.sgone { background: var(--del-bg); }
+.cl.sgone .src { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--fg-2); }
+.cl.snew { background: var(--add-bg); box-shadow: inset 3px 0 0 var(--green); }
+.cl.sbase, .cl.sbase.add, .cl.sbase.del { background: var(--hover); }
+.cl.sbase .src, .cl.sbase .mk { color: var(--fg-3); text-decoration: none; }
+.cl.ssame .ln, .cl.sgone .ln, .cl.snew .ln, .cl.sbase .ln { font: 10px var(--font-sans); color: var(--fg-3); padding-top: 2px; }
+.sincetoggle .seg button { height: 22px; font-size: 11.5px; }
+.sincetoggle { margin-left: auto; }
+.rounds { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.round { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--fg-2); font-size: 11.5px; transition: border-color 0.12s, background 0.12s, transform 0.12s; }
+button.round:hover { border-color: var(--amber-fill); color: var(--fg); }
+button.round:active { transform: scale(0.95); }
+.round.on { border-color: var(--amber-fill); background: var(--amber-soft); color: var(--amber); }
+.round.now { border-style: dashed; cursor: default; }
+.round .rdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.7; }
+.sheet.interdiff { width: min(760px, 100%); }
+.sheet.interdiff .chg { box-shadow: none; }

@@ -586,6 +586,31 @@ describe('changes in a worktree, kept or undone', () => {
   })
 })
 
+describe('revisions of a branch', () => {
+  test("GET /api/interdiff: what changed in a branch's files between two of its heads, and the lines that came only with its base", async () => {
+    const TEN = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join('\n') + '\n'
+    const dir = repo({ 'src/a.ts': TEN, 'src/b.ts': 'b\n' })
+    git(dir, 'checkout', '-qb', 'wt/x')
+    const first = commit(dir, { 'src/a.ts': TEN.replace('line 2\n', 'line two\n') }, 'two')
+    git(dir, 'checkout', '-q', 'main')
+    commit(dir, { 'src/a.ts': TEN.replace('line 9\n', 'line nine\n') }, 'nine on main')
+    git(dir, 'checkout', '-q', 'wt/x')
+    git(dir, '-c', 'core.editor=true', 'rebase', '-q', 'main')
+    const now = commit(dir, { 'src/a.ts': TEN.replace('line 2\n', 'line two\n').replace('line 5\n', 'line five\n').replace('line 9\n', 'line nine\n') }, 'five')
+    git(dir, 'checkout', '-q', 'main')
+    const { get, json } = start(dir)
+    const d = await json(`/api/interdiff?entry=branch:wt%2Fx&from=${first}&to=${now}`)
+    expect(d.files.map((f: { path: string }) => f.path)).toEqual(['src/a.ts'])
+    const changed = d.files[0].hunks.flatMap((h: { lines: string[] }) => h.lines.filter((l: string) => /^[-+]/.test(l)))
+    expect(changed).toEqual(['-line 5', '+line five', '-line 9', '+line nine'])
+    expect(d.base).toEqual(['line 9', 'line nine'])
+    // Only commits, only a branch's, and only a branch in the repo's top
+    expect((await get(`/api/interdiff?entry=branch:wt%2Fx&from=nope&to=${now}`)).status).toBe(400)
+    expect((await get(`/api/interdiff?entry=branch:wt%2Fx&from=${'0'.repeat(40)}&to=${now}`)).status).toBe(400)
+    expect((await get(`/api/interdiff?entry=${encodeURIComponent(`worktree:${dir}`)}&from=${first}&to=${now}`)).status).toBe(400)
+  })
+})
+
 describe('suggestions applied', () => {
   const ask = (send: ReturnType<typeof start>['send'], body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) =>
     send('POST', '/api/suggestion', typeof body === 'string' ? body : JSON.stringify(body), headers)
