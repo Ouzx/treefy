@@ -175,6 +175,8 @@ export function listen() {
     const e = active.value
     if (e && reviews.value.has(e)) void src.value.review(p, e, (r) => name.value === p && (reviews.value = new Map(reviews.value).set(e, r)), true).catch(() => {})
     void loadNotes(true)
+    // And each tour read here: one the agent wrote since, as asked, shows
+    for (const t of tours.value.keys()) void loadTour(t, true)
     const wait = PASS - (Date.now() - lastPass)
     if (wait <= 0) pass()
     else queued ??= setTimeout(pass, wait)
@@ -420,8 +422,8 @@ export const notesOn = (list: Note[], at: Anchor) =>
 
 /** The tour an agent wrote for each entry, once read; null when there is none. */
 export const tours = signal<ReadonlyMap<string, Tour | null>>(new Map())
-export async function loadTour(entry: string) {
-  if (tours.value.has(entry)) return
+export async function loadTour(entry: string, again = false) {
+  if (!again && tours.value.has(entry)) return
   const at = name.value
   let t: Tour | undefined
   try {

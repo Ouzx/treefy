@@ -165,6 +165,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)
 │   │         u goes to the next flag with no answer, its box focused, and Enter in one goes on to the next (web/app/ui/Review.tsx#nextFlag)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
+│   │     read again as the server tells a change, so a tour the agent writes once asked shows (web/app/store.ts#loadTour)
 │   │     back and next at a step's top, and its bar held at the bottom of the screen
 │   │     by weight: the core first, the node whose code changed most first, then docs alone, wiring and tests, each step saying why
 │   │     (web/app/ui/Wizard.tsx#autoTour, web/app/lib/weigh.ts#weigh, web/app/lib/weigh.ts#byWeight)

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { Review } from '../../src'
-import type { Entry, Project, Source } from './types'
+import type { Entry, Project, Source, Tour } from './types'
 
 // The store sets the page's theme and sizes on the document: a stand-in for the browser's
 ;(globalThis as { document?: unknown }).document = { documentElement: { setAttribute() {}, removeAttribute() {}, style: { setProperty() {} }, classList: { toggle() {} } } }
@@ -10,6 +10,7 @@ const store = await import('./store')
 let head = 'h1'
 const asked: string[] = []
 let told = (_: string) => {}
+const written = new Map<string, Tour>()
 store.src.value = {
   snapshot: false,
   listen: (on: (p: string) => void) => void (told = on),
@@ -17,6 +18,7 @@ store.src.value = {
   review: async (_: string, entry: string) => (asked.push(entry), { target: { kind: 'branch', name: entry }, repos: [{ path: '', base: 'b0', head }], docs: [], files: [], links: [], flags: [] } as unknown as Review),
   sessions: async () => ({ sessions: [] }),
   notes: async () => [],
+  tour: async (_: string, entry: string) => written.get(entry),
 } as unknown as Source
 const entry = (id: string): Entry => ({ id, label: id, target: id.startsWith('commit:') ? { kind: 'commit', rev: id.slice(7) } : { kind: 'branch', name: id.slice(7) } }) as unknown as Entry
 
@@ -33,4 +35,14 @@ test('a change the server tells reads again every review read here, on any view:
   await Bun.sleep(0)
   expect(asked.sort()).toEqual(['branch:open', 'branch:other'])
   expect(store.reviews.value.get('branch:other')?.repos[0]?.head).toBe('h2')
+})
+
+test('a tour read here is read again as the server tells a change, so one the agent writes after you ask for it shows', async () => {
+  await store.loadTour('branch:open')
+  expect(store.tours.value.get('branch:open')).toBeNull()
+  const tour = { title: 'The change', steps: [] } as unknown as Tour
+  written.set('branch:open', tour)
+  told('repo')
+  await Bun.sleep(0)
+  expect(store.tours.value.get('branch:open')).toEqual(tour)
 })
