@@ -1,0 +1,81 @@
+---
+import { m } from "@orkide/i18n/messages";
+import type { PostSummary } from "@orkide/validators/content";
+import type { Term } from "@orkide/validators/taxonomy";
+
+import EmptyState from "@/shared/components/EmptyState.astro";
+import PageHeader from "@/shared/components/PageHeader.astro";
+import BaseLayout from "@/shared/layouts/BaseLayout.astro";
+import type { Alternates } from "@/shared/lib/i18n.ts";
+import { breadcrumbNode, graph } from "@/shared/seo/json-ld.ts";
+
+import CategoryNav from "./CategoryNav.astro";
+import IndexHead from "./IndexHead.astro";
+import Pagination from "./Pagination.astro";
+import PostEntry from "./PostEntry.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  alternates: Alternates;
+  /** Localized path of the first page of this listing. */
+  basePath: string;
+  posts: { items: PostSummary[]; nextCursor: string | null };
+  categories: readonly Term[];
+  currentCategory?: string | undefined;
+  /** The `?cursor` this page was requested with. */
+  cursor?: string | undefined;
+}
+
+const {
+  title,
+  description,
+  alternates,
+  basePath,
+  posts,
+  categories,
+  currentCategory,
+  cursor,
+} = Astro.props;
+const { locale } = Astro.locals;
+const options = { locale };
+const blogPath = alternates[locale] ?? basePath;
+const kind = m.sheet_index({}, options);
+---
+
+<BaseLayout
+  section="blog"
+  title={title}
+  description={description}
+  alternates={alternates}
+  noindex={cursor !== undefined}
+  jsonLd={graph(
+    locale,
+    breadcrumbNode([{ name: m.blog_title({}, options), path: blogPath }])
+  )}
+  sheet="G-002"
+  sheetName={kind}
+>
+  <PageHeader sheet="G-002" kind={kind} title={title} lead={description}>
+    <CategoryNav categories={categories} current={currentCategory} />
+  </PageHeader>
+  <div class="o-wrap pt-6 pb-24 md:pb-32" data-reveal>
+    {posts.items.length > 0 ? (
+      <>
+        <IndexHead />
+        <ol class="o-index">
+          {posts.items.map((post, index) => (
+            <PostEntry post={post} latest={index === 0 && !cursor} />
+          ))}
+        </ol>
+      </>
+    ) : (
+      <EmptyState message={m.blog_empty({}, options)} />
+    )}
+    <Pagination
+      basePath={basePath}
+      hasPrevious={cursor !== undefined}
+      nextCursor={posts.nextCursor}
+    />
+  </div>
+</BaseLayout>

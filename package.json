@@ -2,10 +2,50 @@
   "name": "treefy",
   "private": true,
   "type": "module",
-  "exports": "./packages/core/src/index.ts",
   "scripts": {
-    "test": "bun test",
-    "test:mod": "d=$(mktemp -d) && mkdir -p \"$d/packages/core\" && cp -r .claude-plugin hooks mod \"$d\" && cp -r packages/core/src \"$d/packages/core\" && claude plugin test \"$d\"; s=$?; rm -rf \"$d\"; exit $s",
-    "check": "tsc --noEmit"
-  }
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check": "ultracite check",
+    "fix": "ultracite fix",
+    "commit": "cz",
+    "prepare": "lefthook install",
+    "e2e:prepare": "pnpm --filter @orkide/api db:migrate:local && pnpm --filter @orkide/api db:seed:e2e",
+    "test:e2e": "pnpm --filter @orkide/web test:e2e",
+    "test:a11y": "pnpm --filter @orkide/web test:a11y",
+    "size": "pnpm --filter @orkide/web size",
+    "lighthouse": "pnpm --filter @orkide/web lighthouse",
+    "test:mod": "d=$(mktemp -d) && mkdir -p \"$d/packages/core\" && cp -r .claude-plugin hooks mod \"$d\" && cp -r packages/core/src \"$d/packages/core\" && claude plugin test \"$d\"; s=$?; rm -rf \"$d\"; exit $s"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "catalog:",
+    "@commitlint/config-conventional": "catalog:",
+    "@commitlint/config-pnpm-scopes": "catalog:",
+    "@shadcn/lint": "catalog:",
+    "@types/node": "catalog:",
+    "commitizen": "catalog:",
+    "cz-git": "catalog:",
+    "knip": "catalog:",
+    "lefthook": "catalog:",
+    "lint-staged": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-plugin-react-doctor": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "sherif": "catalog:",
+    "tailwindcss": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:",
+    "ultracite": "catalog:"
+  },
+  "config": {
+    "commitizen": {
+      "path": "cz-git"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.8.1+sha512.f64ba907507f5ceafe06c8d38e6052d0179444580ec1279ddd5bfc11cb48aa8a2644b66598e07e761da84872a9fc57d5f902b87fa49d024198d558612aabbe45"
 }

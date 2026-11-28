@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Cloudflare Worker (runtime types come from `wrangler types`; workerd tracks the latest ECMAScript)",
+  "extends": "./base.json",
+  "compilerOptions": {
+    "lib": ["esnext"],
+    "types": []
+  }
+}

@@ -2,6 +2,8 @@
 
 Interactive views for the plain-text trees Claude writes (`├──`, `└──`, `│`). The tree stays plain text that reads fine anywhere; treefy adds folding, search, the path to a line, a marker filter and colored marks on top.
 
+The repository is derived from [Orkide](https://github.com/Ouzx/orkide) (its `upstream`): treefy's parts are apps and packages of Orkide's monorepo, beside the site's Workers.
+
 ```text
 Legend: ① first fix · ② second fix
 Upload job outcome

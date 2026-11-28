@@ -1,0 +1,83 @@
+---
+import { m } from "@orkide/i18n/messages";
+import { localizeHref } from "@orkide/i18n/runtime";
+import { env } from "cloudflare:workers";
+
+import { ContactForm } from "@/modules/contact/contact-form.tsx";
+import { contactLabels } from "@/modules/contact/labels.ts";
+import PageHeader from "@/shared/components/PageHeader.astro";
+import BaseLayout from "@/shared/layouts/BaseLayout.astro";
+import { cachePage } from "@/shared/lib/cache.ts";
+import { getFlags } from "@/shared/lib/flags.ts";
+import { pageAlternates } from "@/shared/lib/i18n.ts";
+import { breadcrumbNode, graph } from "@/shared/seo/json-ld.ts";
+import { owner } from "@/shared/site.ts";
+
+const { locale } = Astro.locals;
+const options = { locale };
+const flags = await getFlags();
+const kind = m.sheet_rfi({}, options);
+cachePage(Astro);
+---
+
+<BaseLayout
+  title={m.contact_title({}, options)}
+  description={m.contact_description({}, options)}
+  alternates={pageAlternates("/contact")}
+  sheet="G-004"
+  sheetName={kind}
+  jsonLd={graph(
+    locale,
+    breadcrumbNode([
+      {
+        name: m.contact_title({}, options),
+        path: localizeHref("/contact", options),
+      },
+    ])
+  )}
+>
+  <PageHeader
+    sheet="G-004"
+    kind={kind}
+    title={m.contact_title({}, options)}
+    lead={m.contact_description({}, options)}
+  />
+  <div class="o-wrap pt-4 pb-24 md:pb-32">
+    <div class="o-rfi max-w-3xl">
+      <dl class="o-rfi-head">
+        <div>
+          <dt>{m.doc_drawing({}, options)}</dt>
+          <dd>G-004</dd>
+        </div>
+        <div>
+          <dt>{m.tb_title({}, options)}</dt>
+          <dd>{kind}</dd>
+        </div>
+        <div>
+          <dt>{m.tb_drawn({}, options)}</dt>
+          <dd>{owner.name}</dd>
+        </div>
+      </dl>
+      {flags["contact-form"] ? (
+        <ContactForm
+          client:visible
+          locale={locale}
+          siteKey={env.TURNSTILE_SITE_KEY}
+          labels={contactLabels(locale)}
+        />
+      ) : (
+        <div class="o-rfi-body">
+          <span
+            class="o-stamp o-stamp-static justify-self-start"
+            aria-hidden="true"
+          >
+            <b>{m.contact_offline({}, options)}</b>
+          </span>
+          <p role="status" class="m-0 text-ink-2">
+            {m.contact_disabled({}, options)}
+          </p>
+        </div>
+      )}
+    </div>
+  </div>
+</BaseLayout>

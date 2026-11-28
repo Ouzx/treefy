@@ -1,0 +1,34 @@
+---
+import { baseLocale } from "@orkide/i18n";
+import { m } from "@orkide/i18n/messages";
+import { localizeHref } from "@orkide/i18n/runtime";
+
+import ErrorPanel from "@/shared/components/ErrorPanel.astro";
+import BaseLayout from "@/shared/layouts/BaseLayout.astro";
+import { pageAlternates } from "@/shared/lib/i18n.ts";
+
+// Errors can surface before the i18n middleware has run; the layout reads the locale too.
+Astro.locals.locale ??= baseLocale;
+const { locale } = Astro.locals;
+const options = { locale };
+Astro.response.status = 404;
+---
+
+<BaseLayout
+  title={m.not_found_title({}, options)}
+  description={m.not_found_body({}, options)}
+  alternates={pageAlternates("/")}
+  noindex
+  sheet="X-404"
+  sheetName={m.sheet_void({}, options)}
+>
+  <ErrorPanel
+    code="404"
+    title={m.not_found_title({}, options)}
+    body={m.not_found_body({}, options)}
+    action={{
+      href: localizeHref("/", options),
+      label: m.not_found_home({}, options),
+    }}
+  />
+</BaseLayout>

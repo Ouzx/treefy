@@ -1,14 +1,7 @@
 {
+  "extends": "./packages/config/tsconfig/base.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "Preserve",
-    "moduleResolution": "bundler",
-    "strict": true,
-    "noEmit": true,
-    "verbatimModuleSyntax": true,
-    "types": []
+    "types": ["node"]
   },
-  "include": [
-    "packages/core/src"
-  ]
+  "include": ["*.ts"]
 }

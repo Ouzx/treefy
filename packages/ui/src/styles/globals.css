@@ -1,0 +1,417 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@import "./tokens.css";
+@import "./motion.css";
+@import "./kit.css";
+
+/*
+ * Orkide's skin: the Blueprint (packages/ui/DESIGN_SYSTEM.md).
+ *
+ * - The tokens are generated from `src/tokens/tokens.json` into `tokens.css` (`pnpm --filter
+ *   @orkide/ui tokens`). They become utilities such as `bg-paper`, `text-ink-2`, `font-display`,
+ *   `shadow-slip`, `text-section` and `ease-spring`.
+ * - The blue print is the default, without JavaScript too. `.light` on <html> selects the white
+ *   print; an inline pre-paint script sets it from the stored choice, so the HTML itself stays
+ *   identical for every visitor and can be shared-cached.
+ * - Fonts are provided by the app (Astro Fonts API) through `--font-archivo`, `--font-chivo-mono`
+ *   and `--font-shantell`.
+ */
+
+/* The parked shadcn components use `dark:`; the blue print is the dark one. */
+@custom-variant dark (&:where(:root:not(.light), :root:not(.light) *));
+
+@source "../../../../apps/web/src/**/*.{ts,tsx,astro}";
+@source "../**/*.{ts,tsx}";
+
+@theme inline {
+  --font-sans: var(--o-font-text);
+  --font-heading: var(--o-font-display);
+
+  /* The parked shadcn components (`src/shadcn`) use these names. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --ease-out-expo: var(--o-ease-out);
+}
+
+/* shadcn's semantic names, pointed at the skin (they follow `.light` through the `--o-*` tokens). */
+:root {
+  --radius: 0px;
+
+  --background: var(--o-paper);
+  --foreground: var(--o-ink);
+  --card: var(--o-paper);
+  --card-foreground: var(--o-ink);
+  --popover: var(--o-paper-3);
+  --popover-foreground: var(--o-ink);
+  --primary: var(--o-mark-fill);
+  --primary-foreground: var(--o-on-mark);
+  --secondary: var(--o-paper-2);
+  --secondary-foreground: var(--o-ink);
+  --muted: var(--o-paper-2);
+  --muted-foreground: var(--o-ink-2);
+  --accent: var(--o-paper-2);
+  --accent-foreground: var(--o-ink);
+  --destructive: var(--o-danger);
+  --border: var(--o-line-2);
+  --input: var(--o-line-2);
+  --ring: var(--o-focus);
+
+  --chart-1: var(--o-ink);
+  --chart-2: var(--o-mark);
+  --chart-3: var(--o-ok);
+  --chart-4: var(--o-warn);
+  --chart-5: var(--o-ink-2);
+
+  --sidebar: var(--o-paper);
+  --sidebar-foreground: var(--o-ink);
+  --sidebar-primary: var(--o-mark-fill);
+  --sidebar-primary-foreground: var(--o-on-mark);
+  --sidebar-accent: var(--o-paper-2);
+  --sidebar-accent-foreground: var(--o-ink);
+  --sidebar-border: var(--o-line-2);
+  --sidebar-ring: var(--o-focus);
+}
+
+/* Smooth cross-document navigations; disabled for visitors who prefer reduced motion. */
+@view-transition {
+  navigation: auto;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply scroll-smooth antialiased;
+    background: var(--o-paper);
+    text-rendering: optimizeLegibility;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--o-line-2) var(--o-paper);
+    scrollbar-gutter: stable;
+    scroll-padding-top: calc(
+      env(safe-area-inset-top, 0px) + var(--o-frame) + var(--o-ruler) +
+        var(--o-header) + 20px
+    );
+  }
+
+  /* The drawing sheet: an 8 px grid with a major line every 40 px, a little brighter at the top. */
+  body {
+    min-height: 100dvh;
+    padding-block: calc(
+        var(--o-frame) + var(--o-ruler) + env(safe-area-inset-top, 0px)
+      )
+      0;
+    background-color: var(--o-paper);
+    background-image:
+      radial-gradient(80% 900px at 50% 0, var(--o-exposure), transparent 70%),
+      linear-gradient(var(--o-grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--o-grid-major) 1px, transparent 1px),
+      linear-gradient(var(--o-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--o-grid) 1px, transparent 1px);
+    background-repeat: no-repeat, repeat, repeat, repeat, repeat;
+    background-size:
+      100% 1400px,
+      40px 40px,
+      40px 40px,
+      8px 8px,
+      8px 8px;
+    color: var(--o-ink);
+    font-family: var(--o-font-text);
+    line-height: var(--leading-relaxed);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: var(--o-warn);
+    color: var(--o-paper);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--o-focus);
+    outline-offset: 3px;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--o-font-mono);
+    font-feature-settings:
+      "calt" 0,
+      "liga" 0;
+    font-variant-ligatures: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    /* Page changes cross-fade instead of sliding. */
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: var(--o-reduced-crossfade) linear both o-fade !important;
+    }
+  }
+
+  /* The site's motion switch (html.calm) does what the system setting does. */
+  html.calm {
+    scroll-behavior: auto;
+  }
+
+  .calm *,
+  .calm *::before,
+  .calm *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .calm::view-transition-old(root),
+  .calm::view-transition-new(root) {
+    animation: var(--o-reduced-crossfade) linear both o-fade !important;
+  }
+}
+
+@layer components {
+  /* Long-form content rendered from Tiptap HTML: a detail sheet. */
+  .prose-orkide {
+    max-width: var(--o-measure);
+    counter-reset: o-h2;
+    color: var(--o-ink);
+    font-size: 1.0625rem;
+    line-height: var(--leading-loose);
+
+    & > * + * {
+      margin-top: 1.1em;
+    }
+
+    & > :first-child {
+      margin-top: 0;
+    }
+
+    & p,
+    & li {
+      text-wrap: pretty;
+    }
+
+    /* Sections are numbered in callout bubbles: 1, 2, 3… */
+    & h2 {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 2.2em;
+      font: var(--font-weight-extrabold) var(--text-heading) / 1.05
+        var(--o-font-display);
+      font-stretch: var(--o-stretch-condensed);
+      scroll-margin-top: calc(
+        var(--o-frame) + var(--o-ruler) + var(--o-header) + 60px
+      );
+      text-transform: uppercase;
+    }
+
+    & h2::before {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border: 1.5px solid var(--o-line);
+      border-radius: 50%;
+      content: counter(o-h2);
+      counter-increment: o-h2;
+      font: var(--font-weight-semibold) 12px / 1 var(--o-font-mono);
+      font-stretch: normal;
+    }
+
+    & h3 {
+      margin-top: 1.6em;
+      font: var(--font-weight-bold) var(--text-xl) / 1.1 var(--o-font-display);
+      font-stretch: var(--o-stretch-narrow);
+      scroll-margin-top: calc(
+        var(--o-frame) + var(--o-ruler) + var(--o-header) + 60px
+      );
+      text-transform: uppercase;
+    }
+
+    & h4 {
+      margin-top: 1.4em;
+      color: var(--o-ink-2);
+      font: var(--font-weight-semibold) var(--text-sm) / 1.3 var(--o-font-mono);
+      letter-spacing: var(--tracking-wider);
+      text-transform: uppercase;
+    }
+
+    /* Links are underlined by a dimension line, with end ticks. */
+    & a {
+      padding-bottom: 3px;
+      background-image:
+        linear-gradient(var(--o-mark), var(--o-mark)),
+        linear-gradient(var(--o-mark), var(--o-mark)),
+        linear-gradient(var(--o-mark), var(--o-mark));
+      background-repeat: no-repeat;
+      background-position:
+        0 calc(100% - 2px),
+        0 100%,
+        100% 100%;
+      background-size:
+        100% 1px,
+        1px 6px,
+        1px 6px;
+      color: inherit;
+      text-decoration: none;
+      transition: color var(--o-dur-hover);
+      box-decoration-break: clone;
+    }
+
+    & a:hover {
+      color: var(--o-mark-ink);
+    }
+
+    & strong {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    & ul {
+      padding-left: 1.3em;
+      list-style: square;
+    }
+
+    & ol {
+      padding-left: 1.6em;
+      list-style: decimal-leading-zero;
+    }
+
+    & li + li {
+      margin-top: 0.4em;
+    }
+
+    & li::marker {
+      color: var(--o-mark);
+      font-family: var(--o-font-mono);
+    }
+
+    /* A quotation reads as a redline note in the margin of the drawing. */
+    & blockquote {
+      margin-inline: 0;
+      padding: 4px 0 4px 18px;
+      border-left: 2px solid var(--o-mark);
+      color: var(--o-ink-2);
+      font: var(--font-weight-medium) var(--text-lg) / 1.5 var(--o-font-text);
+      font-style: italic;
+    }
+
+    & code:not(pre code) {
+      padding: 1px 5px;
+      border: 1px solid var(--o-line-3);
+      background: var(--o-paper-2);
+      font: var(--font-weight-medium) 0.86em var(--o-font-mono);
+    }
+
+    & pre {
+      margin-inline: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      border: 1px solid var(--o-line-2);
+      background: var(--o-paper-2);
+      color: var(--o-ink);
+      font: var(--font-weight-medium) var(--text-sm) / 1.65 var(--o-font-mono);
+      tab-size: 2;
+    }
+
+    & hr {
+      height: 4px;
+      margin-block: 3em;
+      border: 0;
+      border-block: 1px solid var(--o-line);
+    }
+
+    & img {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid var(--o-line-2);
+    }
+
+    & table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+
+    & th {
+      padding: 8px 10px;
+      border-top: 1.5px solid var(--o-line);
+      border-bottom: 1px solid var(--o-line);
+      color: var(--o-ink-2);
+      font: var(--font-weight-semibold) var(--text-3xs) / 1.2 var(--o-font-mono);
+      letter-spacing: var(--tracking-wider);
+      text-align: left;
+      text-transform: uppercase;
+    }
+
+    & td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--o-line-3);
+      vertical-align: top;
+    }
+  }
+}
+
+/* Tiptap editor: placeholder on an empty document and the selected image. */
+@layer components {
+  .tiptap p.is-editor-empty:first-child::before {
+    float: left;
+    height: 0;
+    color: var(--muted-foreground);
+    pointer-events: none;
+    content: attr(data-placeholder);
+  }
+
+  .tiptap img.ProseMirror-selectednode {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
