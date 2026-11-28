@@ -12,8 +12,6 @@ export interface GNode {
   base?: string
   /** When it began, in ms; nodes with none keep their order. */
   time?: number
-  /** When it merged or closed, in ms. */
-  end?: number
   /** The row it rides in, in lanes. */
   lane: string
   /** The island it sits on, in islands. */
@@ -65,18 +63,21 @@ export interface Ground {
   at?: string
   /** A line's stations in order; drawn through where they are (`track`). */
   stops?: string[]
-  /** How far a line runs on past its last station, to where its last branch leaves it. */
-  run?: number
-  /** A merged line's end: how far past its last station it rises, into the trunk at `ty`. */
+  /**
+   * Where a line runs level at a station's height, before or past it, as `[the station's index in stops, a station of another line,
+   * how far from it]`: out to where a line leaves it or lands on it there.
+   */
+  hold?: [number, string, number][]
+  /** A merged line's end: how far past its last station it rises, into the trunk at `ty` or onto its parent's line at `into`'s height. */
   rise?: number
+  /** The station on its parent's line a merged stacked line lands level with. */
+  into?: string
   /** An open line's end: it runs on to now, this far right. */
   now?: number
   /** A closed line's end: a bar. */
   stop?: true
-  /** The station a join leaves, the parent's; none when it leaves the trunk at `ty`. */
+  /** The station on its parent's line a join leaves level with; none when it leaves the trunk at `ty`. */
   from?: string
-  /** Where a join leaves: this far along from the station it leaves, or from its own over the trunk. */
-  dx?: number
   /** The trunk a join leaves or a line rises into. */
   ty?: number
 }
@@ -230,31 +231,45 @@ const bend = (p: Pt, q: Pt) => {
 }
 const curve = (p: Pt, q: Pt) => `M ${r1(p.x)} ${r1(p.y)} ${bend(p, q)}`
 
+/** How wide a metro join or rise bends, and how far a join comes in level to its station, clear of the names in its column. */
+const BEND = 36
+const IN = 14
+
 /**
- * A metro line or join as drawn from where its stations are now: a line through each of its stations, level between two at one
- * height and bending between two at two, then on to where its last branch leaves it, and its end: into the trunk, a bar, or on to
- * now; a join from where it leaves, its parent's station or the trunk, to its own. Nothing while a station has no place.
+ * A metro line or join as drawn from where its stations are now. A line through each of its stations, at each one's height as far
+ * as the lines leaving it or landing on it there, before or past it, and bending between two at two heights; and its end, rising
+ * into the trunk or onto its parent's line, a bar, or on to now. A join from just before its station, over the trunk or level with
+ * the station of its parent's line it leaves by, coming in level. So where a line leaves or lands keeps across from the station it
+ * belongs to and level with the line it meets, which reaches out to it, wherever either moves. Nothing while a station has no place.
  */
 export function track(g: Ground, at: (id: string) => Pt | undefined): string | undefined {
   if (g.kind === 'join') {
     const [to, from] = [at(g.at!), g.from === undefined ? undefined : at(g.from)]
     if (!to || (g.from !== undefined && !from)) return undefined
-    return curve(from ? { x: from.x + g.dx!, y: from.y } : { x: to.x + g.dx!, y: g.ty! }, to)
+    return `${curve({ x: to.x - BEND - IN, y: from ? from.y : g.ty! }, { x: to.x - IN, y: to.y })} H ${r1(to.x)}`
   }
   const pts = (g.stops ?? []).map(at)
-  if (!pts.length || pts.some((q) => !q)) return undefined
-  const [first, ...rest] = pts as Pt[]
-  let d = `M ${r1(first!.x)} ${r1(first!.y)}`
-  let p = first!
-  for (const q of rest) {
-    d += Math.abs(q.y - p.y) < 0.5 ? ` H ${r1(q.x)}` : ` ${bend(p, q)}`
-    p = q
+  const holds = (g.hold ?? []).map(([i, id, dx]) => ({ i, q: at(id), dx }))
+  const into = g.into === undefined ? undefined : at(g.into)
+  if (!pts.length || pts.some((q) => !q) || holds.some((h) => !h.q) || (g.into !== undefined && !into)) return undefined
+  // Each station's stretch at its height, from the first place on it to the last
+  const span = (i: number) => {
+    const xs = [pts[i]!.x, ...holds.filter((h) => h.i === i).map((h) => h.q!.x + h.dx)]
+    return [Math.min(...xs), Math.max(...xs)] as const
   }
-  const x = p.x + (g.run ?? 0)
-  if (g.run) d += ` H ${r1(x)}`
-  if (g.rise !== undefined) d += ` H ${r1(p.x + g.rise)} ${bend({ x: p.x + g.rise, y: p.y }, { x: p.x + g.rise + 70, y: g.ty! })}`
-  else if (g.stop) d += ' h 26 m 0 -7 v 14'
-  else if (g.now !== undefined) d += ` H ${r1(Math.max(g.now, x + 30))}`
+  let d = ''
+  let p: Pt | undefined
+  for (const [i, q] of (pts as Pt[]).entries()) {
+    const [a, b] = span(i)
+    d += !p ? `M ${r1(a)} ${r1(q.y)}` : Math.abs(q.y - p.y) < 0.5 ? ` H ${r1(a)}` : ` ${bend(p, { x: a, y: q.y })}`
+    if (b > a) d += ` H ${r1(b)}`
+    p = { x: b, y: q.y }
+  }
+  if (g.rise !== undefined) {
+    const s = { x: Math.max(p!.x, pts.at(-1)!.x + g.rise), y: p!.y }
+    d += ` H ${r1(s.x)} ${bend(s, { x: s.x + BEND, y: into ? into.y : g.ty! })}`
+  } else if (g.stop) d += ' h 26 m 0 -7 v 14'
+  else if (g.now !== undefined) d += ` H ${r1(Math.max(g.now, p!.x + 30))}`
   return d
 }
 
@@ -267,107 +282,144 @@ function shapeOf(nodes: GNode[]) {
   const order = new Map(nodes.map((n, i) => [n.id, i]))
   const before = (a: GNode, b: GNode) => (timed ? a.time! - b.time! : order.get(a.id)! - order.get(b.id)!)
   for (const list of kids.values()) list.sort(before)
-  return { kids, roots: nodes.filter((n) => !n.parent || !ids.has(n.parent)).sort(before), timed, order, before }
+  return { kids, roots: nodes.filter((n) => !n.parent || !ids.has(n.parent)).sort(before), timed, before }
 }
 
 type Laid = Pick<Plan, 'pos' | 'labels' | 'ground'>
 
+/** A metro row's height; the gutter before each column, where lines rise out of the column before it, then join the one after. */
+const LH = 58
+const GUTTER = 2 * BEND + IN
+
 /**
- * Metro: each base a trunk; each node on it starts a line of its own, in time from left to right, the latest nearest the trunk, so a
- * line coming down from it passes the later stations before they start. What hangs from a node goes on along its line, the first of
- * it, and branches off below, the rest, again the latest nearest; a branch leaves where no label sits on the line. A merged PR's line
- * rejoins its trunk past the labels in its way, a closed one stops dead, an open one runs on to now. Without bases (docs), the roots
- * start the lines. Its lines and joins are kept as the stations they pass, so they're drawn from wherever those stations are.
+ * Metro: each base a trunk, and its PRs on rows below it, in columns in time order. A column takes PRs one after another, each on
+ * the free row nearest its trunk, until it holds as many as keep the whole about a screen's shape; then the next begins, so a gap in
+ * time is a step like any other. Each PR on a trunk starts a line, what hangs from a node goes on along its line, the first of it,
+ * and the rest start lines of their own, leaving it. A line holds its row while anything is still to come on it: its stations, the
+ * lines leaving it and those landing back on it; then it ends, in the next gutter: a merged line rises into its trunk, or a stacked
+ * one onto its parent's line, a closed one stops, and an open one runs on to now, keeping its row. A row a line has left goes to the
+ * next line needing one. Lines move between rows only in the gutters, where no name is, and each column is as wide as its widest
+ * name. Without bases (docs), the roots start the lines. Its lines and joins are kept as the stations they pass, so they're drawn
+ * from wherever those stations are.
  */
 function metro(nodes: GNode[], measure: Measure): Laid {
-  const { kids, roots, timed, order } = shapeOf(nodes)
-  const t0 = timed ? Math.min(...nodes.map((n) => n.time!)) : 0
-  const t1 = timed ? Math.max(...nodes.flatMap((n) => [n.time!, n.end ?? n.time!])) : nodes.length
-  const width = Math.max(640, nodes.length * 130)
-  const X = (n: GNode) => (timed ? ((n.time! - t0) / Math.max(1, t1 - t0)) * width : order.get(n.id)! * 150)
-  const LH = 58
+  const { kids, roots, timed, before } = shapeOf(nodes)
+  const byId = new Map(nodes.map((n) => [n.id, n]))
   // A station's name sits above its line and its second line below, so the line runs between them
   const labels = new Map(nodes.map((n) => [n.id, label(n, 'start', -6, -13, 23, WIDE.metro, measure)]))
-  const pos = new Map<string, Pt>()
-  const ground: Ground[] = []
-  const onLine = new Map<number, string[]>()
-  // How far each line runs: on to where the last branch leaves it
-  const runs = new Map<number, number>()
-  const boxOf = (id: string) => shift(labels.get(id)!.box, pos.get(id)!.x, pos.get(id)!.y)
-  // The first place at or after x on a line where a branch can leave it, down through no station's label: it keeps to the line's
-  // band for its first 50 px
-  const clearOn = (line: number, x: number) => {
-    for (let moved = true; moved; ) {
-      moved = false
-      for (const b of (onLine.get(line) ?? []).map(boxOf)) if (x + 50 > b.x0 && x - 6 < b.x1) [x, moved] = [b.x1 + 6, true]
+  interface Block {
+    base?: string
+    rows: (Line | undefined)[]
+    ty?: number
+    top: number
+  }
+  interface Line {
+    ids: string[]
+    up?: Line
+    block: Block
+    row: number
+    /** Its stations and the lines leaving it still to place; the last column anything happens on it; and how it ends. */
+    left: number
+    e: number
+    end?: 'rise' | 'stop' | 'now'
+  }
+  const blocks = new Map<string | undefined, Block>()
+  const lines: Line[] = []
+  const lineOf = new Map<string, Line>()
+  const start = (n: GNode, block: Block, up?: Line) => {
+    const l: Line = { ids: [], block, row: 0, left: 0, e: 0, ...(up && { up }) }
+    lines.push(l)
+    for (let m: GNode | undefined = n; m; m = kids.get(m.id)?.[0]) {
+      l.ids.push(m.id)
+      lineOf.set(m.id, l)
+      l.left++
+      for (const c of kids.get(m.id)?.slice(1) ?? []) (l.left++, start(c, block, l))
     }
-    return x
+    const last = byId.get(l.ids.at(-1)!)!.state
+    if (timed && l.ids.some((id) => !['merged', 'closed'].includes(byId.get(id)!.state))) l.end = 'now'
+    else if (last === 'closed') l.end = 'stop'
+    else if (last === 'merged' && (up || block.base !== undefined)) l.end = 'rise'
   }
-  let next = 0
-  const place = (n: GNode, line: number, from?: Pt & { line?: number; id?: string }) => {
-    let x = Math.max(X(n), ...(onLine.get(line) ?? []).map((id) => boxOf(id).x1 + 24))
-    const y = line * LH
-    let join: Ground | undefined
-    const up = from?.line
-    // From the trunk, a little before its station; the place kept from its own station, so a drag takes it along
-    if (from && up === undefined) join = { kind: 'join', at: n.id, dx: -70, ty: from.y, state: n.state }
-    else if (from && up !== undefined) {
-      // A branch leaves its parent's line past the parent's label, and any other on its way
-      const sx = clearOn(up, Math.max(from.x, x - 90))
-      x = Math.max(x, sx + 90)
-      runs.set(up, Math.max(runs.get(up) ?? -Infinity, sx))
-      join = { kind: 'join', at: n.id, from: from.id, dx: sx - from.x, state: n.state }
-    }
-    pos.set(n.id, { x, y })
-    onLine.set(line, [...(onLine.get(line) ?? []), n.id])
-    if (join) ground.push(join)
-    const [first, ...rest] = kids.get(n.id) ?? []
-    if (first) place(first, line)
-    for (const c of rest.reverse()) place(c, next++, { x, y, line, id: n.id })
-  }
-  const bases = [...new Set(roots.map((r) => r.base).filter((b): b is string => !!b))]
-  const trunks = new Map<string, number>()
-  for (const b of bases) {
-    const ty = next++ * LH
-    trunks.set(b, ty)
-    for (const r of roots.filter((x) => x.base === b).reverse()) place(r, next++, { x: X(r) - 70, y: ty })
-  }
-  for (const r of roots.filter((x) => !x.base)) place(r, next++)
+  for (const r of roots) start(r, blocks.get(r.base) ?? blocks.set(r.base, { ...(r.base !== undefined && { base: r.base }), rows: [], top: 0 }).get(r.base)!)
 
-  // Each line from its first station on: on to now while open, back into the trunk once merged, stopped once closed; its path drawn
-  // from where its stations are (`track`), each end kept from its last station
-  const byId = new Map(nodes.map((n) => [n.id, n]))
-  const xs = [...pos.values()].map((p) => p.x)
-  const xmin = Math.min(...xs, 0)
-  const xmax = Math.max(0, ...[...pos.keys()].map((id) => boxOf(id).x1))
-  let far = xmax + 60
-  for (const [line, ids] of onLine) {
-    const on = ids.map((id) => byId.get(id)!).sort((a, b) => pos.get(a.id)!.x - pos.get(b.id)!.x)
-    const first = pos.get(on[0]!.id)!
-    const end = on[on.length - 1]!
-    const last = pos.get(end.id)!.x
-    const to = Math.max(last, runs.get(line) ?? -Infinity)
-    // A line rises into its trunk when it ends at a station on the trunk, not one stacked on another shown
-    const trunk = end.base !== undefined && !(end.parent && byId.has(end.parent)) ? trunks.get(end.base) : undefined
-    const g: Ground = { kind: 'line', stops: on.map((n) => n.id), state: end.state, at: on[0]!.id, ...(to > last && { run: to - last }) }
-    if (end.state === 'merged' && trunk !== undefined) {
-      // It rises past its own label, and past the labels on the lines between it and its trunk
-      let rx = Math.max(to + 30, boxOf(end.id).x1 + 8)
-      for (let moved = true; moved; ) {
-        moved = false
-        for (const [other, list] of onLine)
-          if (other * LH > trunk && other * LH < first.y) for (const b of list.map(boxOf)) if (rx + 76 > b.x0 && rx - 6 < b.x1) [rx, moved] = [b.x1 + 8, true]
-      }
-      Object.assign(g, { rise: rx - last, ty: trunk })
-      far = Math.max(far, rx + 100)
-    } else if (end.state === 'closed') g.stop = true
-    else if (timed) g.now = xmax + 60
-    ground.push(g)
+  // Each node in time, after what it hangs from, to a column; a line's first to a row
+  const col = new Map<string, number>()
+  const cap = Math.max(2, Math.round(Math.sqrt((nodes.length * (WIDE.metro + GUTTER)) / (1.4 * LH))))
+  let [sweep, used] = [0, 0]
+  const free = (l: Line | undefined, c: number) => !l || (l.left === 0 && l.end !== 'now' && l.e < c)
+  const done = (l: Line) => {
+    if (!l.up) return
+    // A merged stacked line lands on its parent's line in the gutter after it ends, and that line goes on past it
+    if (l.end === 'rise') l.up.e = Math.max(l.up.e, l.e + 1)
+    if (--l.up.left === 0) done(l.up)
   }
-  for (const [name, ty] of trunks) {
-    const x0 = xmin - 110
-    ground.push({ kind: 'trunk', label: fit(name, 220, 'label', measure), d: `M ${x0} ${ty} H ${far + 30}`, lx: x0, ly: ty - 10, x: x0, y: ty, w: far + 140 - xmin, h: 0 })
+  const place = (n: GNode) => {
+    // Nodes no root reaches, stacked round in a loop, have no line
+    if (col.has(n.id) || !lineOf.has(n.id)) return
+    const up = n.parent === undefined ? undefined : byId.get(n.parent)
+    if (up) place(up)
+    const l = lineOf.get(n.id)!
+    let c = Math.max(sweep, up ? col.get(up.id)! + 1 : 0)
+    if (n.id === l.ids[0]) {
+      const { rows } = l.block
+      let r = rows.findIndex((h) => free(h, c))
+      // The column full: the next one as soon as a row frees, else a new row
+      const soon = Math.min(...rows.map((h) => (h!.left === 0 && h!.end !== 'now' ? h!.e + 1 : Infinity)))
+      if (r < 0 && used >= cap && soon < Infinity) [c, r] = [Math.max(c, soon), rows.findIndex((h) => free(h, Math.max(c, soon)))]
+      if (r < 0) [r, used] = [rows.length, used + 1]
+      rows[r] = l
+      l.row = r
+      if (l.up) l.up.e = Math.max(l.up.e, c)
+    }
+    col.set(n.id, c)
+    sweep = c
+    l.e = Math.max(l.e, c)
+    if (--l.left === 0) done(l)
   }
+  for (const n of [...nodes].sort(before)) place(n)
+
+  // Each column as wide as its widest name, a gutter before it; each trunk, then its rows
+  const last = Math.max(0, ...lines.map((l) => l.e)) + 2
+  const wide = Array.from({ length: last + 1 }, () => 0)
+  for (const [id, c] of col) wide[c] = Math.max(wide[c]!, labels.get(id)!.box.x1)
+  const xs = [GUTTER]
+  for (let c = 1; c <= last; c++) xs.push(xs[c - 1]! + wide[c - 1]! + 6 + GUTTER)
+  const gutter = (c: number) => xs[c]! - GUTTER
+  let y = 0
+  for (const b of blocks.values()) {
+    if (b.base !== undefined) [b.ty, y] = [y, y + LH]
+    ;[b.top, y] = [y, y + b.rows.length * LH]
+  }
+  const pos = new Map([...col].map(([id, c]) => [id, { x: xs[c]!, y: lineOf.get(id)!.block.top + lineOf.get(id)!.row * LH }]))
+
+  // Where a line leaves l or lands on it in column c's gutter, across from a station of its own: level with l's station in column c,
+  // else its last before, whose stretch reaches out to there
+  const hold = new Map<Line, [number, string, number][]>()
+  const meet = (l: Line, c: number, id: string, dx: number) => {
+    const i = l.ids.findLastIndex((s) => col.get(s)! <= c)
+    hold.set(l, [...(hold.get(l) ?? []), [i, id, dx]])
+    return l.ids[i]!
+  }
+  const ground: Ground[] = []
+  const drawn = lines.map((l) => {
+    const [first, end] = [l.ids[0]!, l.ids.at(-1)!]
+    const [c, state] = [col.get(first)!, byId.get(first)!.state]
+    // In from the trunk or off its parent's line, in the gutter before its first station
+    if (l.up) ground.push({ kind: 'join', at: first, from: meet(l.up, c, first, -BEND - IN), state })
+    else if (l.block.ty !== undefined) ground.push({ kind: 'join', at: first, ty: l.block.ty, state })
+    const g: Ground = { kind: 'line', stops: l.ids, state: byId.get(end)!.state, at: first }
+    // Out in the gutter after it ends
+    const rise = gutter(l.e + 1) - pos.get(end)!.x
+    if (l.end === 'now') g.now = gutter(last)
+    else if (l.end === 'stop') g.stop = true
+    else if (l.end === 'rise' && l.up) Object.assign(g, { rise, into: meet(l.up, l.e + 1, end, rise + BEND) })
+    else if (l.end === 'rise') Object.assign(g, { rise, ty: l.block.ty })
+    return g
+  })
+  for (const [i, l] of lines.entries()) if (hold.has(l)) drawn[i]!.hold = hold.get(l)
+  ground.push(...drawn)
+  for (const b of blocks.values())
+    if (b.ty !== undefined) ground.push({ kind: 'trunk', label: fit(b.base!, 220, 'label', measure), d: `M -20 ${b.ty} H ${r1(gutter(last) + 30)}`, lx: -20, ly: b.ty - 10, x: -20, y: b.ty, w: gutter(last) + 50, h: 0 })
   return { pos, labels, ground }
 }
 

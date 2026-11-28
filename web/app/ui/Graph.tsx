@@ -59,7 +59,6 @@ export function prsGraph(g: PrGraph, links: PrLink[], flowOf: (file: string) => 
       state: p.state,
       ...(on(p) ? { parent: on(p) } : { base: p.base }),
       time: Date.parse(p.created) || 0,
-      ...(p.closed && { end: Date.parse(p.closed) }),
       lane: stacked ? `stack on ${byId.get(top(p.id))!.head}` : `into ${p.base}`,
       group: main ?? 'No flow',
       marks: { ...(p.checks && { checks: p.checks.state }), ...((p.merge === 'conflicts' || !!p.conflicts?.length) && { clash: true }), ...(p.restack && { restack: true }) },

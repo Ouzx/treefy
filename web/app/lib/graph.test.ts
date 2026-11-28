@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { fit, guess, hubbed, hues, LINES, plan, settled, slot, step, track, type Body, type Box, type GEdge, type GNode, type Plan, type Sim } from './graph'
+import { fit, guess, hubbed, hues, LINES, plan, settled, slot, step, track, type Body, type Box, type GEdge, type GNode, type Ground, type Plan, type Sim } from './graph'
 
 const day = (d: number) => Date.parse(`2026-11-${String(d).padStart(2, '0')}T10:00:00Z`)
 // Two PRs on main, the second with a PR stacked on it, and one more on that; and a PR into another branch
 const prs: GNode[] = [
-  { id: 'a', label: 'A', state: 'merged', base: 'main', time: day(1), end: day(3), lane: 'main', group: 'billing' },
+  { id: 'a', label: 'A', state: 'merged', base: 'main', time: day(1), lane: 'main', group: 'billing' },
   { id: 'b', label: 'B', state: 'open', base: 'main', time: day(2), lane: 'b', group: 'jobs' },
   { id: 'c', label: 'C', state: 'draft', base: 'b', parent: 'b', time: day(4), lane: 'b', group: 'jobs' },
   { id: 'd', label: 'D', state: 'open', base: 'b', parent: 'b', time: day(5), lane: 'b', group: 'jobs' },
@@ -35,7 +35,6 @@ const seven: GNode[] = titles.map((t, i) => ({
   state: i === 1 || i === 6 ? 'merged' : i === 4 ? 'closed' : 'open',
   base: 'main',
   time: day(1) + i * 3 * hour,
-  ...((i === 1 || i === 6 || i === 4) && { end: day(1) + (i * 3 + 20) * hour }),
   lane: 'into main',
   group: ['billing', 'jobs', 'auth'][i % 3]!,
 }))
@@ -46,6 +45,25 @@ const stacked: GNode[] = [
   { id: 's2', label: '#20 Export the refunds report in the same run', sub: 'someone · feat/export-refunds-report', state: 'draft', base: 'x', parent: 'p3', time: day(2) + 4 * hour, lane: 'stack', group: 'jobs' },
   { id: 'v', label: '#19 Tax rules for the new region', sub: 'someone · feat/tax-rules-region', state: 'open', base: 'release/2.0', time: day(1) + 20 * hour, lane: 'into release', group: 'billing' },
 ]
+// A hundred PRs over two months, as a busy repo has them: a branch of its own first, a third of the PRs stacked on it and merging
+// back into it; the rest into dev in bursts days apart, most merged within hours, one with nine stacked on it and one on that; a few
+// closed, two drafts, one open
+const hundred: GNode[] = Array.from({ length: 100 }, (_, k): GNode => {
+  const i = k + 1
+  const t = titles[i % titles.length]!
+  const on = i > 40 && i < 50 ? 'pr:40' : i === 50 ? 'pr:41' : i > 1 && i % 3 === 0 ? 'pr:1' : undefined
+  return {
+    id: `pr:${i}`,
+    label: i === 1 ? 'release' : `#${i} ${t}`,
+    sub: `someone · feat/${t.toLowerCase().replace(/\W+/g, '-').slice(0, 24)}`,
+    state: i === 1 ? 'local' : i === 100 ? 'open' : i > 97 ? 'draft' : i % 13 === 0 ? 'closed' : 'merged',
+    ...(on ? { parent: on } : { base: 'dev' }),
+    time: day(1) + Math.floor(i / 6) * 4 * 24 * hour + (i % 6) * hour,
+    lane: 'x',
+    group: 'x',
+    marks: {},
+  }
+})
 
 /** A node's label and marker, where the plan puts them. */
 const boxOf = (p: Plan, id: string): Box => {
@@ -91,19 +109,41 @@ function points(d: string) {
   }
   return out
 }
+/** Whether a point lies on a path, within a px and a half of it. */
+const onPath = (d: string, q: { x: number; y: number }) =>
+  points(d).some((a, i, all) => {
+    const b = all[i + 1] ?? a
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    const t = len ? Math.max(0, Math.min(1, ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / len ** 2)) : 0
+    return Math.hypot(a.x + (b.x - a.x) * t - q.x, a.y + (b.y - a.y) * t - q.y) < 1.5
+  })
+/** Each line or join drawn through a station's label or marker but its own: a line's own stations, a join's station. */
+const through = (p: Plan) =>
+  p.ground.flatMap((g) =>
+    g.kind !== 'line' && g.kind !== 'join'
+      ? []
+      : [...p.pos.keys()].flatMap((id) => {
+          if (g.stops?.includes(id) || (g.kind === 'join' && g.at === id)) return []
+          const b = boxOf(p, id)
+          return points(g.d!).some((q) => q.x > b.x0 + 1 && q.x < b.x1 - 1 && q.y > b.y0 + 1 && q.y < b.y1 - 1) ? [`${g.kind} to ${g.at} through ${id}`] : []
+        }),
+  )
+/** The metro line a station is on. */
+const lineOf = (p: Plan, id: string) => p.ground.find((g) => g.kind === 'line' && g.stops!.includes(id))!
 
 describe('plan: where each shape puts a graph', () => {
   test('metro: each base a trunk, each PR on it a line of its own in time, a stack going on along its line, a second one branching off', () => {
     const p = plan('metro', prs, edges)
     expect(p.ground.filter((x) => x.kind === 'trunk').map((x) => x.label)).toEqual(['main', 'dev'])
-    expect(at(p, 'a').x).toBeLessThan(at(p, 'b').x)
+    expect(at(p, 'a').x).toBeLessThanOrEqual(at(p, 'b').x)
     expect(at(p, 'a').y).not.toBe(at(p, 'b').y)
-    // The first PR stacked on b goes on along b's line, later; the next one branches off below
-    expect(at(p, 'c').y).toBe(at(p, 'b').y)
+    // The first PR stacked on b goes on along b's line, later; the next one branches off it onto a line of its own
+    expect(lineOf(p, 'c').stops).toEqual(['b', 'c'])
     expect(at(p, 'c').x).toBeGreaterThan(at(p, 'b').x)
-    expect(at(p, 'd').y).toBeGreaterThan(at(p, 'c').y)
+    expect(lineOf(p, 'd').stops).toEqual(['d'])
+    expect(lineOf(p, p.ground.find((g) => g.kind === 'join' && g.at === 'd')!.from!).stops).toContain('b')
     // dev's trunk lies below everything on main's
-    expect(at(p, 'e').y).toBeGreaterThan(at(p, 'd').y)
+    for (const id of ['a', 'b', 'c', 'd']) expect(at(p, 'e').y).toBeGreaterThan(at(p, id).y)
   })
 
   test('lanes: a row of cards for each lane, in time, none overlapping', () => {
@@ -193,16 +233,9 @@ describe('labels: where names go, none over another', () => {
   test('metro: stations at nearby times: no two labels overlap, and no line or join runs through a label', () => {
     const p = plan('metro', stacked, [])
     expect(clashes(p)).toEqual([])
-    const tracks = p.ground.filter((g) => g.kind === 'line' || g.kind === 'join')
-    expect(tracks.length).toBeGreaterThan(stacked.length)
-    for (const g of tracks)
-      for (const n of stacked) {
-        // A line runs between the names and second lines of the stations on it, and a join ends at its station
-        if (g.kind === 'line' ? Math.abs(at(p, n.id).y - points(g.d!)[0]!.y) < 1 : g.at === n.id) continue
-        const b = boxOf(p, n.id)
-        const hit = points(g.d!).find((q) => q.x > b.x0 + 1 && q.x < b.x1 - 1 && q.y > b.y0 + 1 && q.y < b.y1 - 1)
-        expect(hit ? `${g.kind} to ${g.at} through ${n.id}` : '').toBe('')
-      }
+    expect(p.ground.filter((g) => g.kind === 'line' || g.kind === 'join').length).toBeGreaterThan(stacked.length)
+    // A line runs between the names and second lines of the stations on it, and a join ends at its station
+    expect(through(p)).toEqual([])
   })
 
   test("lanes: a card's name and second line fit inside it", () => {
@@ -364,7 +397,6 @@ describe('metro: its lines drawn from where the stations are', () => {
   const p = plan('metro', prs, edges)
   const line = p.ground.find((g) => g.kind === 'line' && g.stops?.includes('c'))!
   const join = p.ground.find((g) => g.kind === 'join' && g.at === 'd')!
-  const near = (d: string, q: { x: number; y: number }) => points(d).some((r) => Math.hypot(r.x - q.x, r.y - q.y) < 1.5)
 
   test('as planned, each line and join is the path drawn from the planned places', () => {
     for (const g of p.ground.filter((x) => x.kind === 'line' || x.kind === 'join')) expect(track(g, (id) => p.pos.get(id))).toBe(g.d!)
@@ -377,15 +409,97 @@ describe('metro: its lines drawn from where the stations are', () => {
     moved.set('b', { x: at(p, 'b').x - 30, y: at(p, 'b').y - 20 })
     moved.set('d', { x: at(p, 'd').x + 60, y: at(p, 'd').y + 90 })
     const l = track(line, (id) => moved.get(id))!
-    expect(near(l, moved.get('b')!)).toBe(true)
-    expect(near(l, moved.get('c')!)).toBe(true)
-    // The join leaves b's station as far along as it did, and ends at d
+    expect(onPath(l, moved.get('b')!)).toBe(true)
+    expect(onPath(l, moved.get('c')!)).toBe(true)
+    // The join leaves b's line level with its station there, as far before d as it did, and ends at d
     const [was, now] = [points(join.d!), points(track(join, (id) => moved.get(id))!)]
-    expect(now[0]!.x - moved.get('b')!.x).toBeCloseTo(was[0]!.x - at(p, 'b').x)
-    expect(now[0]!.y).toBeCloseTo(moved.get('b')!.y)
-    expect(near(track(join, (id) => moved.get(id))!, moved.get('d')!)).toBe(true)
+    expect(now[0]!.x - moved.get('d')!.x).toBeCloseTo(was[0]!.x - at(p, 'd').x)
+    expect(now[0]!.y).toBeCloseTo(moved.get(join.from!)!.y)
+    expect(onPath(l, now[0]!)).toBe(true)
+    expect(onPath(track(join, (id) => moved.get(id))!, moved.get('d')!)).toBe(true)
     // A station with no place yet draws nothing
     expect(track(line, (id) => (id === 'c' ? undefined : moved.get(id)))).toBeUndefined()
+  })
+
+  test('a station moved: its line through it, its joins at it; what leaves its line or lands on it stays on it; nothing else moves', () => {
+    const p = plan('metro', hundred, [])
+    const tracks = p.ground.filter((g) => g.kind === 'line' || g.kind === 'join')
+    // Whether a path turns back on itself while it bends: a hook
+    const hooks = (d: string) => points(d).some((q, i, all) => i > 0 && q.x < all[i - 1]!.x - 0.01 && Math.abs(q.y - all[i - 1]!.y) > 0.01)
+    // The branch a third of the PRs are on, the PR with nine on it, the one going on along its line, one on its own, a draft
+    for (const id of ['pr:1', 'pr:40', 'pr:41', 'pr:7', 'pr:98'])
+      for (const [dx, dy] of [[-300, 250], [60, -40], [-60, 40]] as const) {
+        const moved = new Map(p.pos).set(id, { x: at(p, id).x + dx, y: at(p, id).y + dy })
+        const d = new Map(tracks.map((g) => [g, track(g, (k) => moved.get(k))!]))
+        for (const g of tracks) {
+          const ends = points(d.get(g)!)
+          if (![...(g.stops ?? []), g.at, g.from, g.into, ...(g.hold ?? []).map((h) => h[1])].includes(id)) expect(d.get(g)).toBe(g.d!)
+          if (g.stops?.includes(id)) expect(onPath(d.get(g)!, moved.get(id)!)).toBe(true)
+          if (g.kind === 'join') expect(Math.hypot(ends.at(-1)!.x - moved.get(g.at!)!.x, ends.at(-1)!.y - moved.get(g.at!)!.y)).toBeLessThan(0.1)
+          if (g.from !== undefined) expect(onPath(d.get(lineOf(p, g.from))!, ends[0]!)).toBe(true)
+          if (g.into !== undefined) expect(onPath(d.get(lineOf(p, g.into))!, ends.at(-1)!)).toBe(true)
+          // Moved a little, nothing hooks back
+          if (Math.abs(dx) < 100 && hooks(d.get(g)!)) expect(`${g.kind} to ${g.at} hooks as ${id} moves ${dx}, ${dy}`).toBe('')
+        }
+      }
+  })
+})
+
+describe('metro: many PRs in little space', () => {
+  const p = plan('metro', hundred, [])
+  const lines = p.ground.filter((g) => g.kind === 'line')
+  const trunk = p.ground.find((g) => g.kind === 'trunk')!
+  const rows = [...new Set(hundred.map((n) => at(p, n.id).y))]
+  /** A line's points along a row, left to right. */
+  const along = (g: Ground, y: number) => points(g.d!).filter((q) => Math.abs(q.y - y) < 0.5).map((q) => q.x)
+
+  test('a hundred PRs fit in about 3000 by 1300 px, where a line each and time to scale took 13,500 by 5,700', () => {
+    expect(p.box.x1 - p.box.x0).toBeLessThan(3000)
+    expect(p.box.y1 - p.box.y0).toBeLessThan(1300)
+  })
+
+  test('x by rank: stations left to right in time, a year apart as close as a day; no name over another, no line through one', () => {
+    const byTime = [...hundred].sort((a, b) => a.time! - b.time!)
+    byTime.slice(1).forEach((n, i) => expect(at(p, n.id).x).toBeGreaterThanOrEqual(at(p, byTime[i]!.id).x))
+    const two = (gap: number) => plan('metro', [prs[0]!, prs[1]!, { ...prs[4]!, base: 'main', time: day(1) + gap }], [])
+    const [near, far] = [two(24 * hour), two(365 * 24 * hour)]
+    expect(at(far, 'e').x - at(far, 'a').x).toBe(at(near, 'e').x - at(near, 'a').x)
+    expect(clashes(p)).toEqual([])
+    expect(through(p)).toEqual([])
+  })
+
+  test('rows reused: a line that ended gives its row to a later one, nearest the trunk first; an open line keeps its own', () => {
+    expect(rows.length).toBeLessThan(lines.length / 3)
+    for (const g of lines) {
+      const s = at(p, g.stops![0]!)
+      // Every row nearer the trunk is held where it starts: a line on it began there or before, and runs on past it
+      for (const y of rows.filter((r) => r < s.y)) expect(lines.some((o) => o !== g && along(o, y).some((x) => x <= s.x) && along(o, y).some((x) => x > s.x))).toBe(true)
+      // Past an open line's first station, nothing else on its row
+      if (g.now !== undefined) for (const n of hundred) if (!g.stops!.includes(n.id) && at(p, n.id).y === s.y) expect(at(p, n.id).x).toBeLessThan(s.x)
+    }
+  })
+
+  test("merged lines end soon, into the trunk or a stacked one into its parent's line; closed ones stop; only open ones run on", () => {
+    const cols = [...new Set(hundred.map((n) => at(p, n.id).x))]
+    for (const g of lines) {
+      const on = g.stops!.map((id) => hundred.find((n) => n.id === id)!)
+      const pts = points(g.d!)
+      const open = on.some((n) => n.state !== 'merged' && n.state !== 'closed')
+      expect(g.now !== undefined).toBe(open)
+      if (open) continue
+      // Where the last thing on it happens: its last station, a line leaving it, a line landing on it
+      const last = Math.max(
+        at(p, g.stops!.at(-1)!).x,
+        ...p.ground.filter((o) => o.kind === 'join' && g.stops!.includes(o.from!)).map((o) => points(o.d!)[0]!.x),
+        ...lines.filter((o) => g.stops!.includes(o.into!)).map((o) => points(o.d!).at(-1)!.x),
+      )
+      // It ends before the second column of stations after it
+      const end = Math.max(...pts.map((q) => q.x))
+      expect(cols.filter((x) => x > last && x < end).length).toBeLessThanOrEqual(1)
+      if (on.at(-1)!.state === 'closed') expect(g.stop).toBe(true)
+      else if (on[0]!.parent) expect(onPath(lineOf(p, on[0]!.parent).d!, pts.at(-1)!)).toBe(true)
+      else expect(pts.at(-1)!.y).toBe(trunk.y!)
+    }
   })
 })
 
