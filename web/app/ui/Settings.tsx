@@ -63,6 +63,9 @@ export function SettingsDialog() {
               <span class="num faint">{s.space.toFixed(2)}×</span>
             </span>
           </Row>
+          <Row label="Center the content" hint="Code, changes, the Wizard and trees in a column of readable width; off, they use the pane's whole width. ⇧L anywhere.">
+            {on('centered', 'Center the content')}
+          </Row>
           <Row label="Wrap long lines of code">{on('wrap', 'Wrap long lines of code')}</Row>
           <h4>Review</h4>
           <Row label="Chime when you check" hint="A glass bell for a code change, a wooden knock for a node or a flow; brighter when a flow, or the whole change, is done.">

@@ -231,6 +231,15 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
                   <Check size={12} /> done
                 </span>
               )}
+              {/* The steps at the top too, beside where you are */}
+              <span class="wtop">
+                <button type="button" class="iconbtn sm" disabled={i === 0} onClick={() => to(i - 1)} title="Previous step (←)" aria-label="Previous step">
+                  <ArrowLeft size={14} />
+                </button>
+                <button type="button" class="iconbtn sm" disabled={i === steps.length - 1} onClick={() => to(i + 1)} title="Next step (→)" aria-label="Next step">
+                  <Arrow size={14} />
+                </button>
+              </span>
             </div>
             <h2>{step.title}</h2>
             {step.text && <div class="prose" dangerouslySetInnerHTML={{ __html: md(step.text) }} />}

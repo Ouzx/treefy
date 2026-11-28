@@ -72,15 +72,15 @@ function begin(key: string, lang: string, code: string, first: number): Run {
   return run
 }
 
-// A long block's first chunk ends a screen or so past where the view opens, so that much is colored first
-const HEAD = 240
+// A long block's first chunk ends a screen past where the view opens, so what shows colors in tens of milliseconds
+const SCREEN = 80
 
 /**
  * Colors a block by the language its path names, giving `show` its colored lines as they come: a chunk at a time, `first` lines
  * first, each time with the lines before kept, so a colored line never goes plain; a block colored before, whole at once; plain
  * text where no language fits. Returns what stops the showing.
  */
-export function color(path: string, code: string, show: (toks: Tok[][]) => void, first = HEAD): () => void {
+export function color(path: string, code: string, show: (toks: Tok[][]) => void, first = SCREEN): () => void {
   const key = keyOf(path, code)
   const lang = langOf(path)
   const whole = cache.get(key)
@@ -111,7 +111,7 @@ export function useTokens(path: string, code: string, at = 0): Tok[][] {
       held.current = { key, toks: toks.length < flat.length ? toks.concat(flat.slice(toks.length)) : toks }
       drew((n) => n + 1)
     }
-    return color(path, code, show, Math.max(HEAD, at + HEAD / 2))
+    return color(path, code, show, at + SCREEN)
   }, [key])
   return held.current?.key === key ? held.current.toks : flat
 }

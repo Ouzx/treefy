@@ -1,9 +1,9 @@
 import { effect } from '@preact/signals'
 import { render } from 'preact'
-import { warm } from './lib/highlight'
+import { color, warm } from './lib/highlight'
 import { api, snapshot } from './source'
 import { store as kept } from './lib/util'
-import { fromHash, isFilling, listen, names, open, route, src, toHash } from './store'
+import { active, fromHash, isFilling, listen, loadReview, names, open, project, readFile, route, src, toHash } from './store'
 import type { Snapshot } from './types'
 import { Shell } from './ui/Shell'
 import './styles.css'
@@ -51,6 +51,20 @@ void (async () => {
   const first = names.value.includes(last) ? last : names.value[0]
   if (first) await open(first)
   listen()
-  // The grammars start once the page is idle, not when the first file opens
-  setTimeout(warm, 1200)
+  // Once the page is idle: the grammars, then the files the review changes, colored ahead in the worker; a grammar's rules turn
+  // into regular expressions as code first uses them, so real code readies them as a sample can't, and opening one of these is instant
+  setTimeout(async () => {
+    warm()
+    const entry = active.value
+    const r = entry ? await loadReview(entry).catch(() => undefined) : undefined
+    for (const f of (r?.files ?? []).filter((x) => !x.binary && x.status !== 'deleted').slice(0, 6)) {
+      const text = await readFile(f.path, { entry: entry!, side: 'head' })
+      if (text) color(f.path, text.replace(/\n$/, ''), () => {})
+    }
+    // And the first tree docs, which the Docs tab and the flows open: Markdown's grammar is the slowest to ready
+    for (const d of project.value?.catalog.flows.slice(0, 2) ?? []) {
+      const text = await readFile(d.path)
+      if (text) color(d.path, text.replace(/\n$/, ''), () => {})
+    }
+  }, 1200)
 })()

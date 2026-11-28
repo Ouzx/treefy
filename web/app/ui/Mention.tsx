@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks'
 import { copy, zoomOf } from '../lib/util'
-import { project, toast, writeNote } from '../store'
+import { go, project, route, toast, writeNote } from '../store'
 import type { Anchor } from '../types'
-import { CopyIcon, Message, Sparkles } from './icons'
+import { CopyIcon, External, Message, Sparkles } from './icons'
 import { anchorWords } from './Session'
 
 /**
@@ -28,7 +28,7 @@ export function placeOf(el: Element, range?: Range): Anchor | undefined {
 const QUIET = '.dock, .scrim, .mpop, .mmenu, input, textarea, select, [contenteditable="true"]'
 const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
 
-/** The words picked on the page, with where they are, unless they're in the session or a field. */
+/** The words picked in something with a place, with where they are, unless they're in the session or a field. */
 function picked(): { at: Anchor; rect: DOMRect } | undefined {
   const s = getSelection()
   const text = s?.toString().trim()
@@ -36,8 +36,11 @@ function picked(): { at: Anchor; rect: DOMRect } | undefined {
   const r = s.getRangeAt(0)
   const el = elOf(r.commonAncestorContainer)
   if (!el || el.closest(QUIET)) return undefined
+  // Only what has a place: code, a tree, a doc, a PR; the app's own words, labels and help, are no mention
+  const at = placeOf(el, r)
+  if (!at) return undefined
   const rects = r.getClientRects()
-  return { at: { ...placeOf(el, r), quote: text.slice(0, 20000) }, rect: rects[rects.length - 1] ?? r.getBoundingClientRect() }
+  return { at: { ...at, quote: text.slice(0, 20000) }, rect: rects[rects.length - 1] ?? r.getBoundingClientRect() }
 }
 
 /**
@@ -120,6 +123,12 @@ export function Mention() {
           {menu.quote && (
             <button type="button" onClick={done(() => writeNote({ ...menu.at, quote: menu.quote }))}>
               <Sparkles size={14} /> Add the selected words
+            </button>
+          )}
+          {menu.at.file && (
+            // The file in Files, at the line: from a change, after it; from a peek or the file itself, where it was
+            <button type="button" onClick={done(() => go({ view: 'files', file: menu.at.file, line: menu.at.lines?.[0], symbol: undefined, entry: route.value.entry, side: route.value.entry ? (route.value.side ?? 'head') : undefined }))}>
+              <External size={14} /> Open the file{menu.at.lines ? ` at line ${menu.at.lines[0]}` : ''}
             </button>
           )}
           <button type="button" onClick={done(() => void copy(menu.quote ?? place!).then((ok) => toast(ok ? 'Copied' : 'Copy failed: your browser blocked the clipboard')))}>

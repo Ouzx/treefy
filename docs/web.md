@@ -136,12 +136,13 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)
 │   │         u goes to the next flag with no answer, its box focused, and Enter in one goes on to the next (web/app/ui/Review.tsx#nextFlag)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
+│   │     back and next at a step's top, and its bar held at the bottom of the screen
 │   │     by weight: the core first, the node whose code changed most first, then docs alone, wiring and tests, each step saying why
 │   │     (web/app/ui/Wizard.tsx#autoTour, web/app/lib/weigh.ts#weigh, web/app/lib/weigh.ts#byWeight)
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
-│   │   └── mentions → words picked anywhere offer to go in, quoted from where they are; a right-click on a node, a change, lines, a file, a doc or a PR adds it as a chip → web/app/ui/Mention.tsx
-│   ├── settings → the theme, the app's size, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
-│   │     the size is CSS zoom: a place taken from the pointer is divided by it (web/app/lib/util.ts#zoomOf)
+│   │   └── mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → web/app/ui/Mention.tsx
+│   ├── settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
+│   │     the size is CSS zoom: a place taken from the pointer is divided by it (web/app/lib/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   ├── ?perf → each move's time against 100 ms, in a corner: a route change, opening a review, a file → web/app/ui/Perf.tsx#start
 │   │     from its input to the paint once the page settled: no read still out, nothing drawn still changing but code coloring in (web/app/lib/perf.ts#moves)
 │   ├── Docs and PRs → two atlases, the tree docs' lit along the paths to a change, and the PRs'; each in one of five shapes picked beside its legend → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan
@@ -175,8 +176,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     its sidebar searches the code instead, as VS Code's search view: Ctrl or Cmd+Shift+F, the query kept in the page's address (web/app/ui/Search.tsx#SearchPane)
 │   │     words as written, /regex/, path: and symbol:, a capital telling case apart (web/app/lib/box.ts#search, web/app/lib/box.ts#finder)
 │   │     in the working tree or either side of the review, its hits by file or by the nodes that name them, each opening at its line
-│   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → web/app/ui/Peek.tsx#PeekKeys
-│   │     Shift+F12, or Shift with the click, lists its uses by file, each opening in Files; Esc closes it, and the view keeps its place
+│   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → web/app/ui/Peek.tsx#PeekKeys, web/app/ui/Peek.tsx
+│   │     Shift+F12, or Shift with the click, lists its uses by file, each with two lines above and below, each line opening in Files (web/app/ui/Peek.tsx#Uses)
+│   │     Esc closes it, and the view keeps its place
 │   │     matched by name, and says so; asked from its own definition, it lists the uses (web/app/ui/Peek.tsx#Peek, web/app/ui/Peek.tsx#DefCode)
 │   ├── open where you'd edit → . opens VS Code at the line you're on, the change or the node picked; the box opens it on GitHub too → web/app/ui/where.ts#openInEditor
 │   │     the line the pointer was on in Files, a change's first changed line, a node's first code place (web/app/ui/where.ts#placeHere)
@@ -189,6 +191,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
       laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code colored by Shiki off the page's thread, and the rest of the app's helpers
       (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)
       code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens (web/app/lib/highlight.ts#useTokens, web/app/worker.ts)
+      once the page is idle, the review's changed files and the first tree docs colored ahead, readying each grammar's rules with real code (web/app/main.tsx)
       each chunk going on from the grammar's state where the last ended; each grammar read the first time a file needs it (web/app/lib/shiki.ts#highlight)
       and its package (web/package.json, web/bun.lock, web/tsconfig.json, web/bunfig.toml, web/.gitignore)
 ```

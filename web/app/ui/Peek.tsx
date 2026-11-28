@@ -3,7 +3,7 @@ import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { plural, splitPath } from '../lib/util'
-import { go, name, route, src } from '../store'
+import { fileNow, go, name, readFile, route, src } from '../store'
 import type { Def, Hit, Side } from '../types'
 import { Seg } from './bits'
 import { External, PathIcon, X } from './icons'
@@ -274,18 +274,7 @@ function Peek({ ask }: { ask: Ask }) {
                 </span>
                 <span class="pk-c">{hits.length}</span>
               </div>
-              {hits.map((h) => (
-                <button
-                  type="button"
-                  key={h.line}
-                  class={`pk-u ${h.path === ask.path && h.line === ask.line ? 'here' : ''}`}
-                  title={`Open ${h.path} at line ${h.line}`}
-                  onClick={() => go({ view: 'files', file: h.path, line: h.line, symbol: undefined, entry: ask.at?.entry, side: ask.at?.side })}
-                >
-                  <span class="ln">{h.line}</span>
-                  <span class="pk-t" dangerouslySetInnerHTML={{ __html: marked(h.text, asWord(ask.word)) }} />
-                </button>
-              ))}
+              <Uses path={path} hits={hits} ask={ask} />
             </div>
           ))}
           {got.cut && <div class="pk-more">More uses than shown here; search the code for the rest.</div>}
@@ -300,6 +289,54 @@ function Peek({ ask }: { ask: Ask }) {
 }
 
 /** A definition's lines, highlighted, each a line a further Ctrl+click or F12 reads from; and where to open it whole. */
+/**
+ * A file's uses, each with two lines above and below it, so where it stands reads at a glance; uses that close merge into one run.
+ * The lines around come from the file once it's read, the line alone till then. Each line opens there, and a right-click mentions it.
+ */
+function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
+  const [text, setText] = useState(() => fileNow(path, ask.at))
+  useEffect(() => {
+    if (text === null) void readFile(path, ask.at).then(setText, () => setText(undefined))
+  }, [path])
+  const lines = typeof text === 'string' ? text.split('\n') : undefined
+  const at = new Set(hits.map((h) => h.line))
+  // Runs of lines: each use's two above and below, merged where they touch
+  const runs: [number, number][] = []
+  for (const h of [...hits].sort((a, b) => a.line - b.line)) {
+    const [a, b] = lines ? [Math.max(1, h.line - 2), Math.min(lines.length, h.line + 2)] : [h.line, h.line]
+    const last = runs[runs.length - 1]
+    if (last && a <= last[1] + 1) last[1] = Math.max(last[1], b)
+    else runs.push([a, b])
+  }
+  const find = asWord(ask.word)
+  const open = (n: number) => go({ view: 'files', file: path, line: n, symbol: undefined, entry: ask.at?.entry, side: ask.at?.side })
+  return (
+    <>
+      {runs.map(([a, b]) => (
+        <div class="pk-run" key={a}>
+          {Array.from({ length: b - a + 1 }, (_, k) => a + k).map((n) => {
+            const hit = at.has(n)
+            const t = lines?.[n - 1] ?? hits.find((h) => h.line === n)?.text ?? ''
+            return (
+              <button
+                type="button"
+                key={n}
+                class={`pk-u ${hit ? 'hit' : 'ctx'} ${path === ask.path && n === ask.line ? 'here' : ''}`}
+                data-at={JSON.stringify({ file: path, lines: [n, n] })}
+                title={`Open ${path} at line ${n}`}
+                onClick={() => open(n)}
+              >
+                <span class="ln">{n}</span>
+                <span class="pk-t" dangerouslySetInnerHTML={{ __html: hit ? marked(t, find) : escape(t) }} />
+              </button>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
+}
+
 function DefCode({ def, ask }: { def: Def; ask: Ask }) {
   const lines = def.text.split('\n')
   const toks = useTokens(def.path, def.text)
