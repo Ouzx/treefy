@@ -5,16 +5,17 @@ import { outlineOf } from '../lib/box'
 import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
-import { fuzzy, plural } from '../lib/util'
+import { fuzzy, plural, store as kept } from '../lib/util'
 import { fileNow, go, loadReview, name, noteRefs, project, readFile, reviews, route, src, writeNote } from '../store'
 import { Badge, Empty, Loading } from './bits'
 import { Crumbs } from './Crumbs'
+import { Outline } from './FileSide'
 import { FileTree } from './FileTree'
 import { dragLines } from './Hunk'
-import { Book, Code, External, FileIcon, Search } from './icons'
+import { Book, Code, External, FileIcon, PanelRight, Search } from './icons'
 import { here, openInEditor, openOnGitHub } from './where'
 
-interface Naming {
+export interface Naming {
   doc: string
   title: string
   id: string
@@ -140,6 +141,9 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
   // A file read before draws at once; a new one shows nothing for a moment rather than a spinner, as it rarely takes one
   const [text, setText] = useState<string | undefined | null>(() => fileNow(path, at))
   const [hover, setHover] = useState<number | undefined>()
+  // What shows beside the file, kept in this browser
+  const [side, setSide] = useState<'outline' | 'none'>(() => kept.get('treefy:files-side', 'outline'))
+  useEffect(() => kept.set('treefy:files-side', side), [side])
   const body$ = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let live = true
@@ -257,6 +261,9 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
             <External size={13} /> GitHub
           </button>
         )}
+        <button type="button" class={`iconbtn sm ${side === 'outline' ? 'on' : ''}`} aria-pressed={side === 'outline'} title="The file's outline" aria-label="The file's outline" onClick={() => setSide(side === 'outline' ? 'none' : 'outline')}>
+          <PanelRight size={15} />
+        </button>
       </div>
       <div class="covtip">
         {tip?.length ? (
@@ -278,44 +285,52 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
           <span class="faint">Hover a line with a blue bar to see the nodes that cover it.</span>
         )}
       </div>
-      <div
-        class="vbody"
-        data-at={JSON.stringify({ file: path })}
-        data-entry={at?.entry}
-        data-side={at?.side}
-        ref={body$}
-        onScroll={onScroll}
-        onMouseLeave={() => setHover(undefined)}
-        onMouseOver={(e) => {
-          // A peek open under a line is its own code, not that line's
-          const n = (e.target as Element).closest('.pk-host') ? 0 : Number((e.target as Element).closest<HTMLElement>('.fl')?.dataset.line)
-          if (n && here.value?.line !== n) here.value = { path, line: n, at }
-          if (n && n !== hover && cover.byLine.has(n)) setHover(n)
-        }}
-      >
-        {tip && <style>{`.vbody .fl[data-cov="${groups.get(tip)}"] { background: var(--accent-soft); }`}</style>}
-        {stuck.length > 0 && (
-          // The first lines of the scopes the view is inside, held at its top; one pressed scrolls back to it
-          <div class="ss" aria-label="The scopes these lines are in">
-            <div class="ss-in">
-              {stuck.map((s) => (
-                <div key={`${s.path}:${s.line}`} class="ss-l" role="button" tabIndex={0} title={`Back to ${s.path}`} onClick={() => toLine(s.line)} onKeyDown={(e) => e.key === 'Enter' && toLine(s.line)}>
-                  <span class="ln">{s.line}</span>
-                  <span class="cov" />
-                  <span class="src" dangerouslySetInnerHTML={{ __html: html[s.line - 1] ?? '' }} />
-                </div>
-              ))}
+      <div class="vmain">
+        <div
+          class="vbody"
+          data-at={JSON.stringify({ file: path })}
+          data-entry={at?.entry}
+          data-side={at?.side}
+          ref={body$}
+          onScroll={onScroll}
+          onMouseLeave={() => setHover(undefined)}
+          onMouseOver={(e) => {
+            // A peek open under a line is its own code, not that line's
+            const n = (e.target as Element).closest('.pk-host') ? 0 : Number((e.target as Element).closest<HTMLElement>('.fl')?.dataset.line)
+            if (n && here.value?.line !== n) here.value = { path, line: n, at }
+            if (n && n !== hover && cover.byLine.has(n)) setHover(n)
+          }}
+        >
+          {tip && <style>{`.vbody .fl[data-cov="${groups.get(tip)}"] { background: var(--accent-soft); }`}</style>}
+          {stuck.length > 0 && (
+            // The first lines of the scopes the view is inside, held at its top; one pressed scrolls back to it
+            <div class="ss" aria-label="The scopes these lines are in">
+              <div class="ss-in">
+                {stuck.map((s) => (
+                  <div key={`${s.path}:${s.line}`} class="ss-l" role="button" tabIndex={0} title={`Back to ${s.path}`} onClick={() => toLine(s.line)} onKeyDown={(e) => e.key === 'Enter' && toLine(s.line)}>
+                    <span class="ln">{s.line}</span>
+                    <span class="cov" />
+                    <span class="src" dangerouslySetInnerHTML={{ __html: html[s.line - 1] ?? '' }} />
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-        {text === null ? (
-          <Loading text="Reading the file…" />
-        ) : text === undefined ? (
-          <Empty icon={<FileIcon />} title="Not in this snapshot">
-            {path} isn't on {at ? `the ${at.side} side of this change` : 'disk'}{src.value.snapshot ? ', or this page didn’t keep it' : ''}.
-          </Empty>
-        ) : (
-          rows
+          )}
+          {text === null ? (
+            <Loading text="Reading the file…" />
+          ) : text === undefined ? (
+            <Empty icon={<FileIcon />} title="Not in this snapshot">
+              {path} isn't on {at ? `the ${at.side} side of this change` : 'disk'}{src.value.snapshot ? ', or this page didn’t keep it' : ''}.
+            </Empty>
+          ) : (
+            rows
+          )}
+        </div>
+        {side === 'outline' && text && (
+          <aside class="vside" aria-label="Outline">
+            <div class="vside-h">Outline</div>
+            <Outline outline={outline} names={names} touched={touched} inView={around[around.length - 1]} onSymbol={(s) => go({ ...r, view: 'files', file: path, symbol: s.path, line: undefined })} onNode={(n) => go({ view: 'docs', doc: n.doc, node: n.id })} />
+          </aside>
         )}
       </div>
     </section>

@@ -99,6 +99,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (web/app/lib/files.ts#iconFor, web/app/ui/icons.tsx#PathIcon)
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (web/app/ui/Crumbs.tsx#Crumbs)
 │   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope
+│   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit (web/app/ui/FileSide.tsx#Outline)
 │   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → web/app/ui/Peek.tsx#PeekKeys
 │   │     Shift+F12, or Shift with the click, lists its uses by file, each opening in Files; Esc closes it, and the view keeps its place
 │   │     matched by name, and says so; asked from its own definition, it lists the uses (web/app/ui/Peek.tsx#Peek, web/app/ui/Peek.tsx#DefCode)
