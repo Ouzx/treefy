@@ -72,7 +72,7 @@ fn load(args: &[String]) -> Result<review::Model, String> {
                     w => word = Some(w.to_string()),
                 }
             }
-            let cli = std::env::var("TREEFY_CLI").unwrap_or_else(|_| format!("bun {}/../../cli/treefy.ts", env!("CARGO_MANIFEST_DIR")));
+            let cli = std::env::var("TREEFY_CLI").unwrap_or_else(|_| format!("bun {}/../cli/treefy.ts", env!("CARGO_MANIFEST_DIR")));
             let mut parts = cli.split_whitespace();
             let mut cmd = Command::new(parts.next().unwrap_or("treefy"));
             cmd.args(parts).arg("review").args(word).arg("--json").current_dir(&dir);

@@ -17,9 +17,9 @@ runs:
         GITHUB_CLIENT_ID=ci-placeholder
         GITHUB_CLIENT_SECRET=ci-placeholder
         VARS
-    # --force: the Vite plugin copies .dev.vars into dist/treefy_api, but a Turborepo remote-cache hit restores
+    # Not the desktop app (Rust, its own CI job). --force: the Vite plugin copies .dev.vars into dist/treefy_api, but a Turborepo remote-cache hit restores
     # dist without it (the file is not a cache input), and the preview then refuses to start.
-    - run: pnpm build --force
+    - run: pnpm exec turbo run build --force --filter='!@treefy/desktop'
       shell: bash
     - name: Migrate and seed the local database
       shell: bash

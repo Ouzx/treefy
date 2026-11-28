@@ -9,11 +9,16 @@ publish = false
 name = "treefy-desktop"
 path = "src/main.rs"
 
+[features]
+default = ["wayland"]
+wayland = ["gpui/wayland", "gpui_platform/wayland"]
+x11 = ["gpui/x11", "gpui_platform/x11"]
+
 [dependencies]
 # Zed's GPUI from its git repository at one commit (2026-11-28), not crates.io's 0.2.2; no GPUI Kit, no editor crates.
-# Wayland only: X11 needs libxkbcommon-x11, which this machine lacks.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", default-features = false, features = ["font-kit", "wayland"] }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", features = ["font-kit", "wayland"] }
+# On Linux, Wayland by default; X11 behind the x11 feature (it links libxkbcommon-x11)
+gpui = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", default-features = false, features = ["font-kit"] }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", features = ["font-kit"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Code colours, off the main thread

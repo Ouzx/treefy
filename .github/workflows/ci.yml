@@ -40,7 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup
-      - run: pnpm typecheck
+      # The desktop app is Rust: its own job below checks it
+      - run: pnpm exec turbo run typecheck --filter='!@treefy/desktop'
 
   test:
     name: Test
@@ -49,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup
-      - run: pnpm test
+      - run: pnpm exec turbo run test --filter='!@treefy/desktop'
 
   build:
     name: Build
@@ -58,7 +59,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup
-      - run: pnpm build
+      - run: pnpm exec turbo run build --filter='!@treefy/desktop'
+
+  # The desktop app (apps/desktop): GPUI on the Rust toolchain its rust-toolchain.toml pins, with the system libraries it links on
+  # Linux, Wayland and X11 both; each OS builds on its own runner when releases come.
+  desktop:
+    name: Desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev libfontconfig-dev libfreetype-dev libxcb1-dev pkg-config
+      # Installs the toolchain rust-toolchain.toml names
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop
+      - run: cargo check --release --all-targets --features x11
+      - run: cargo test --release
 
   # The e2e job below serves the production build locally (Miniflare, same Service Binding as
   # in production) against a throwaway D1 database. `ENVIRONMENT=development` switches the API's
@@ -92,5 +113,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup
-      - run: pnpm build
+      - run: pnpm exec turbo run build --filter='!@treefy/desktop'
       - run: pnpm size
