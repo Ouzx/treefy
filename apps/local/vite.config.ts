@@ -12,7 +12,7 @@ const named = {
 /**
  * The app, Preact through Oxc's JSX: its page, with the highlighter's worker beside it as worker.js, each grammar a file of its own
  * that the worker reads the first time a file needs it; or, in `page` mode, the page a snapshot inlines, one script and one
- * stylesheet. No preloads: a worker has no document to add them to.
+ * stylesheet.
  */
 export default defineConfig(({ mode }) => ({
   base: "./",
@@ -21,7 +21,13 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 2000,
     cssCodeSplit: mode !== "page",
     emptyOutDir: true,
-    modulePreload: false,
+    // The page preloads the chunks it imports; no import made later preloads anything, so the worker's code never reaches for a
+    // document it hasn't
+    modulePreload: {
+      polyfill: false,
+      resolveDependencies: (_file, deps, { hostType }) =>
+        hostType === "html" ? deps : [],
+    },
     outDir: join(import.meta.dirname, "dist", mode === "page" ? "page" : ""),
     rolldownOptions:
       mode === "page"
