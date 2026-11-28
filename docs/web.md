@@ -175,7 +175,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     each name measured and cut to fit, none over another, the core or a line it can keep off (web/app/lib/graph.ts#fit, web/app/ui/Graph.tsx#measure)
 │   │     force: a simulation that settles, then stops; a crowd still tangled pushed apart (web/app/lib/graph.ts#step, web/app/lib/graph.ts#simulate)
 │   │     nodes glide between shapes and follow the pointer; one dropped stays, in every shape, metro's lines through it (web/app/lib/graph.ts#track)
-│   │     the view glides to a pick and toward the pointer on the wheel
+│   │     the view fits the whole graph as it opens and as the data changes; it glides to a pick only as you make one, and to the wheel
+│   │     a press on the background, esc or the picked card's close lets the pick go; its controls stay in the window at any size
+│   │     with nothing to draw, it says what's missing and how to get some (web/app/ui/Atlas.tsx#AtlasEmpty)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (web/app/ui/Prs.tsx#PrSide)
 │   │     each PR's checks as one glyph, "conflicts" or "behind", and bold when it changed since you looked, which this browser keeps (web/app/ui/Prs.tsx#CheckDot, web/app/ui/Prs.tsx#isNews)
 │   │     a branch here that conflicts with the base or another branch says which, and its card lists the files
@@ -273,7 +275,9 @@ Each line has a color of its own, as on a subway map: a PR starts a line, and th
 
 Force is a live simulation: each link pulls toward its length, every pair of nodes pushes apart and out of each other's labels, a hub harder, so hubs part, and the middle pulls the rest together. It runs from where the nodes stand, cools, and stops, so a still atlas costs nothing; as it's planned, a crowd round a busy hub that cooled tangled is pushed apart, the pulls off, until no name lies over another. A dragged node stays where it's dropped, pinned, in every shape, and the next plan keeps it there, until Unpin lets every node of that shape go back. In force, its neighbors follow through their links while it's held; in metro, its line and joins are drawn through where its stations are, so a drag reshapes them. A press that doesn't move picks the node, two open it, and a press on the background pans.
 
-Hovering a node lights it, its neighbors and the lines between them, and dims the rest; a picked node keeps its ring, and the rest stay in sight, only quieter. Switching shapes moves each node from where it was to its new place, a new node pops in, a mark on a PR pops in as it comes, and picking a node glides the view to it. Zoomed far out, second lines fade, then names. With less motion asked for, every move is instant.
+The view fits the whole graph as the atlas opens and as new data changes it; it glides to a node only as you pick one, in the atlas as it is, from the side closer, never for a pick that comes with the address, back and forward, or another page. A press on the background, esc, or the close on the picked card lets the pick go, a step back and forward retrace. The shape picker, the zoom and the legend float over the stage, which is as tall as the window whatever the app's size. With no tree docs, or no PRs and no branches with commits of their own, the stage says what's missing and how to get some; with every PR in a state the side hides, it offers to show them all.
+
+Hovering a node lights it, its neighbors and the lines between them, and dims the rest; a picked node keeps its ring, and the rest stay in sight, only quieter. Switching shapes moves each node from where it was to its new place, a new node pops in, and a mark on a PR pops in as it comes. Zoomed far out, second lines fade, then names. With less motion asked for, every move is instant.
 
 ## ?perf
 

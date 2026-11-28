@@ -242,6 +242,7 @@ kbd {
 
 /* Atlas */
 .atlas-wrap { position: relative; height: calc(calc(100 * var(--vh)) - var(--top)); display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+.atlas-wrap { position: relative; height: calc(100vh / var(--size, 1) - var(--top)); display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
 .atlas-stage { position: relative; overflow: hidden; background: radial-gradient(ellipse 60% 60% at 50% 50%, var(--accent-soft), transparent 70%), var(--bg); cursor: grab; touch-action: none; }
 .atlas-stage.dragging { cursor: grabbing; }
 .atlas-stage::before {
@@ -427,19 +428,38 @@ kbd {
 .pitem .pdot { margin-top: 5px; }
 .pitem .nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pitem .pth { display: flex; gap: 4px; align-items: center; color: var(--fg-3); font: 11px var(--font-mono); white-space: nowrap; overflow: hidden; }
-.atlas-side { border-left: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
+.atlas-side { position: relative; border-left: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
 .atlas-side .head { padding: 16px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
-.atlas-tools { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 6px; z-index: 2; }
+.atlas-tools { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 6px; z-index: 3; animation: rise 0.22s var(--ease-out); }
 .atlas-unpin { animation: rise 0.2s var(--ease-out); }
 .atlas-count { display: inline-block; animation: pr-pop 0.3s var(--pr-pop); }
+/* Nothing to draw: the controls step away for the empty state */
+.atlas-tools.away, .atlas-float.away { display: none; }
 .legend { position: absolute; right: 16px; bottom: 16px; z-index: 2; display: grid; gap: 6px; font-size: 12px; color: var(--fg-2); padding: 10px 12px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: var(--radius); }
 .legend span { display: inline-flex; gap: 8px; align-items: center; }
 .legend svg { flex: none; }
 .legend .legend-hues { display: inline-flex; gap: 3px; }
 .legend-hues i { width: 9px; height: 9px; border-radius: 50%; border: 2.2px solid var(--c); }
 .legend-news { color: var(--fg); font-weight: 700; }
+/* The atlas with nothing to draw: what's missing and how to get some, over the stage */
+.atlas-empty { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 24px; pointer-events: none; }
+.atlas-empty-card { pointer-events: auto; max-width: 440px; display: grid; justify-items: center; gap: 10px; padding: 28px 28px 24px; text-align: center; font-size: 13.5px; line-height: 1.55; border: 1px solid var(--border); border-radius: var(--radius-l); background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(8px); box-shadow: var(--shadow-2); animation: rise 0.32s var(--ease-out) backwards; }
+.atlas-empty-card h3 { font-size: 15px; font-weight: 600; color: var(--fg); }
+.atlas-empty-card .ei { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-2); color: var(--fg-2); animation: atlas-bob 3.6s ease-in-out infinite; }
+.atlas-empty-card .ei svg { width: 18px; height: 18px; }
+.atlas-empty-card .btn { margin-top: 4px; transition: background 0.15s, border-color 0.15s, transform 0.12s var(--pr-ease); }
+.atlas-empty-card .btn:active { transform: scale(0.96); }
+@keyframes atlas-bob { 50% { translate: 0 -3px; } }
+/* A card's close: it turns under the pointer, gives under a press */
+.atlas-close { position: absolute; top: 9px; right: 10px; z-index: 3; }
+.pclose { margin-left: auto; flex: none; align-self: center; }
+.atlas-close, .pclose { transition: background 0.15s, color 0.15s, transform 0.12s var(--pr-ease); }
+.atlas-close svg, .pclose svg { transition: transform 0.25s var(--pr-ease); }
+.atlas-close:hover svg, .pclose:hover svg { transform: rotate(90deg); }
+.atlas-close:active, .pclose:active { transform: scale(0.88); }
 @media (prefers-reduced-motion: reduce) {
-  .gm-clash, .gm-chk, .gm-restack, .gm-chk .gm-run, .g-pin, .g-halo, .atlas-count { animation: none; }
+  .gm-clash, .gm-chk, .gm-restack, .gm-chk .gm-run, .g-pin, .g-halo, .atlas-count, .atlas-empty-card, .atlas-empty-card .ei { animation: none; }
+  .atlas-close:hover svg, .pclose:hover svg, .atlas-close:active, .pclose:active, .atlas-empty-card .btn:active { transform: none; }
 }
 .tip {
   animation: fade 0.12s ease;

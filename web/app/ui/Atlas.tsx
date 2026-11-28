@@ -3,14 +3,15 @@ import { leads, resolveLink, type Catalog, type Review } from '../../../src'
 import { hubbed, plan, SHAPES, type GNode, type Shape } from '../lib/graph'
 import { links as linksOf, model, places, touched } from '../lib/tree'
 import { fuzzy, plural, store as kept, zoomOf } from '../lib/util'
-import { go, loadReview, name, patch, project, reviews, route, src, toast } from '../store'
+import { go, helpOpen, loadReview, name, paletteOpen, patch, project, reviews, route, sessionOpen, settings, settingsOpen, src, toast } from '../store'
 import type { Pr, PrGraph, PrLink } from '../types'
 import { Badge, EntryIcon } from './bits'
 import { DocPanel } from './Docs'
 import { ArrowDef, calm, docsGraph, Glyph, GraphDraw, Marker, measure, prsGraph, remeasure, tint } from './Graph'
-import { Fit, Minus, Plus, Search } from './icons'
+import { Branch, Fit, Minus, Plus, Search, X } from './icons'
 import { outline } from './outline'
-import { isNews, PrSide, shownStates } from './Prs'
+import { isNews, PrSide, shownStates, STATES } from './Prs'
+import { typing } from './Review'
 
 interface Dot {
   x: number
@@ -278,7 +279,11 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     return keep
   }, [which, r.pr, focus, shown])
   const picked = which === 'prs' ? r.pr : r.doc
+  // A pick glides the view to it only when you just made it, in the atlas or its side: not on load, back or forward, or from elsewhere
+  const asked = useRef({ how: '', t: 0 })
+  const ask = (how: 'atlas' | 'side') => (asked.current = { how, t: performance.now() })
   const pickNode = (id: string) => {
+    ask('atlas')
     if (which === 'docs') return (setFocus(id), patch({ doc: id, node: undefined }))
     // A hub lights its PRs, the view's own pick: the PR picked lets go for it
     if (id.startsWith('hub:')) return void (setFocus(id), r.pr && patch({ pr: undefined }))
@@ -288,6 +293,11 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
         .then(() => (setConnecting(undefined), loadPrs()))
         .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
     patch({ pr: id })
+  }
+  /** Lets the pick go; a step back brings it again. */
+  const drop = () => {
+    setFocus(undefined)
+    if (which === 'prs' ? r.pr : r.doc) patch(which === 'prs' ? { pr: undefined } : { doc: undefined, node: undefined })
   }
   const openNode = (id: string) => {
     if (which === 'docs') return openDoc(id)
@@ -331,30 +341,36 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     glider.current = requestAnimationFrame(tick)
   }
   useEffect(() => () => cancelAnimationFrame(glider.current), [])
+  /** The whole graph in view; whether there was a stage to fit it to. */
   const fit = (smooth = true) => {
     const { w, h } = size.current
-    if (!w || !h) return
+    if (!w || !h) return false
     const k = Math.min(w / (box.x1 - box.x0), h / (box.y1 - box.y0), 1.6)
     glide({ k, x: w / 2 - ((box.x0 + box.x1) / 2) * k, y: h / 2 - ((box.y0 + box.y1) / 2) * k }, smooth)
+    return true
+  }
+  // Fitted once there is a graph and a stage: at once the first time, gliding when the data or the shape moves it
+  const fitted = useRef(false)
+  const empty = !graph.nodes.length
+  const refit = useRef(() => {})
+  refit.current = () => {
+    if (!empty) fitted.current = fit(fitted.current) || fitted.current
   }
   useLayoutEffect(() => {
     const el = stage.current!
     size.current = { w: el.clientWidth, h: el.clientHeight }
-    // A stage that changes size keeps what's in its middle there
+    // A stage that changes size keeps what's in its middle there; one that had no size yet fits
     const ro = new ResizeObserver(() => {
       const [w, h, s] = [el.clientWidth, el.clientHeight, size.current]
       for (const v of [cam.current, aim.current]) if (v) [v.x, v.y] = [v.x + (w - s.w) / 2, v.y + (h - s.h) / 2]
       size.current = { w, h }
-      draw()
+      if (fitted.current) draw()
+      else refit.current()
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const fitted = useRef(false)
-  useEffect(() => {
-    fit(fitted.current)
-    fitted.current = true
-  }, [box.x0, box.y0, box.x1, box.y1])
+  useEffect(() => refit.current(), [box.x0, box.y0, box.x1, box.y1, empty])
   // Each atlas its own places, written by the drawing as its nodes move
   const live = useMemo(() => new Map<string, { x: number; y: number }>(), [which])
   const center = (id: string, closer = false) => {
@@ -363,9 +379,23 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     const k = closer ? Math.max(v.k, 1) : v.k
     glide({ k, x: w / 2 - at.x * k, y: h / 2 - at.y * k })
   }
+  // A pick you made glides to it: from the atlas as it is, from the side closer; any other leaves the view alone
   useEffect(() => {
-    if (picked) center(picked)
+    const { how, t } = asked.current
+    asked.current = { how: '', t: 0 }
+    if (picked && how && performance.now() - t < 1000) center(picked, how === 'side')
   }, [picked])
+  // Esc lets the pick go, or the link being drawn, once nothing over the page takes it first
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || typing(e) || paletteOpen.value || helpOpen.value || settingsOpen.value || sessionOpen.value || document.querySelector('.scrim, :popover-open, .menu')) return
+      if (connecting) setConnecting(undefined)
+      else if (picked || focus) drop()
+    }
+    // Before the page's own keys close what Esc closes
+    document.addEventListener('keydown', esc, true)
+    return () => document.removeEventListener('keydown', esc, true)
+  })
   const zoom = (f: number, cx = size.current.w / 2, cy = size.current.h / 2) => {
     const v = aim.current ?? cam.current
     const k = Math.min(4, Math.max(0.05, v.k * f))
@@ -386,12 +416,20 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
   }
   const shownRows = q.trim() ? rows.filter((x) => fuzzy(q, `${x.title} ${x.path}`)) : rows
   const changed = [...lit.changed]
+  // Nothing to draw: no tree docs, or no PRs and no branches of their own; or every PR in a state the side hides
+  const none = which === 'docs' ? !cat.flows.length : prs?.prs.length === 0
+  const hidden = which === 'prs' && !!prs?.prs.length && empty
   // A PR that changed since you looked: its name bold, until you pick it
   const prById = useMemo(() => new Map((prs?.prs ?? []).map((x) => [x.id, x])), [prs])
   const news = prs && which === 'prs' ? (id: string) => id !== r.pr && !!prById.get(id) && isNews(prs, prById.get(id)!) : undefined
+  // A press or a key in the side is yours: the pick it makes glides there
+  const side = {
+    onPointerDownCapture: (e: PointerEvent) => e.button === 0 && ask('side'),
+    onKeyDownCapture: (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && ask('side'),
+  }
 
   return (
-    <div class={`atlas-wrap ${which === 'docs' && r.doc ? 'reading' : ''}`}>
+    <div class={`atlas-wrap ${which === 'docs' && r.doc ? 'reading' : ''}`} style={{ '--size': settings.value.size }}>
       <div
         ref={stage}
         class="atlas-stage"
@@ -415,7 +453,8 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
           draw()
         }}
         onPointerUp={(e) => {
-          if (pan.current && !pan.current.moved) setFocus(undefined)
+          // A press on the background lets the pick go, or the link being drawn
+          if (pan.current && !pan.current.moved) connecting ? setConnecting(undefined) : drop()
           pan.current = null
           e.currentTarget.classList.remove('dragging')
         }}
@@ -445,7 +484,19 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
         </svg>
 
         {which === 'docs' && <DocTip api={tip} stage={stage} cat={cat} lit={lit} review={review} />}
-        <div class="atlas-tools">
+        {none && <AtlasEmpty kind={which} g={prs} reload={() => loadPrs(true)} />}
+        {hidden && (
+          <div class="atlas-empty">
+            <div class="atlas-empty-card">
+              <h3>None in the states shown</h3>
+              <p class="muted">Every PR here is in a state the side hides. Turn one on there, or show them all.</p>
+              <button type="button" class="btn small" onClick={() => (kept.set('treefy:pr-states', STATES), setStates(new Set(STATES)))}>
+                Show every state
+              </button>
+            </div>
+          </div>
+        )}
+        <div class={`atlas-tools ${empty ? 'away' : ''}`}>
           <button type="button" class="btn small" onClick={() => zoom(1.25)} aria-label="Zoom in">
             <Plus size={14} />
           </button>
@@ -464,7 +515,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
             </button>
           )}
         </div>
-        <div class="atlas-float">
+        <div class={`atlas-float ${empty ? 'away' : ''}`}>
           <ShapePicker value={shape} onChange={pickShape} />
           {sky ? (
             <div class="legend" key="sky" aria-label="Legend">
@@ -496,15 +547,18 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
         </div>
       </div>
       {which === 'docs' && r.doc ? (
-        <aside class="atlas-side">
+        <aside class="atlas-side" {...side}>
           <DocPanel path={r.doc} node={r.node} onBack={() => patch({ doc: undefined, node: undefined })} />
+          <button type="button" class="iconbtn sm atlas-close" title="Close the doc (Esc)" aria-label="Close the doc" onClick={() => patch({ doc: undefined, node: undefined })}>
+            <X size={14} />
+          </button>
         </aside>
       ) : which === 'prs' ? (
-        <aside class="atlas-side">
+        <aside class="atlas-side" {...side}>
           <PrSide g={prs} links={links} sel={r.pr} states={states} setStates={setStates} flowsOf={flowsOf} connecting={connecting} setConnecting={setConnecting} reload={loadPrs} />
         </aside>
       ) : (
-      <aside class="atlas-side">
+      <aside class="atlas-side" {...side}>
         <div class="head">
           <div>
             <div style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>Atlas</div>
@@ -655,6 +709,46 @@ function GraphLegend({ prs, hubs }: { prs: boolean; hubs: boolean }) {
       <span>
         {line('stack', 0)} stacked {line('mention')} names {line('link')} your link
       </span>
+    </div>
+  )
+}
+
+/** What the atlas has nothing to draw for: what's missing, and how to get some. */
+function AtlasEmpty({ kind, g, reload }: { kind: 'docs' | 'prs'; g?: PrGraph; reload: () => void }) {
+  return (
+    <div class="atlas-empty">
+      {kind === 'docs' ? (
+        <div class="atlas-empty-card">
+          <div class="ei">
+            <Glyph />
+          </div>
+          <h3>No tree docs here yet</h3>
+          <p class="muted">
+            A tree doc is a Markdown file whose tree tells one flow of the code, each node naming the code it explains; <span class="mono">docs/index.md</span> is the root tree the
+            others hang from. Write one in{' '}
+            <a class="linkish" href="https://github.com/Ouzx/treefy#readme" target="_blank" rel="noreferrer noopener">
+              the treefy format
+            </a>
+            , and it shows here.
+          </p>
+        </div>
+      ) : (
+        <div class="atlas-empty-card">
+          <div class="ei">
+            <Branch size={18} />
+          </div>
+          <h3>No PRs or branches yet</h3>
+          <p class="muted">Each pull request shows here on the branch it merges into, and each branch here with commits of its own. Open a PR, or push a branch, then read again.</p>
+          {g?.source === 'local' && (
+            <p class="faint">
+              gh can't list this repo's PRs here: sign in with <span class="mono">gh auth login</span>, in a clone whose remote is on GitHub.
+            </p>
+          )}
+          <button type="button" class="btn small" onClick={reload}>
+            Read again
+          </button>
+        </div>
+      )}
     </div>
   )
 }

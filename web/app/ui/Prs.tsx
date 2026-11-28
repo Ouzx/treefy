@@ -181,6 +181,9 @@ export function PrSide({
           <div class="pct">
             <span class={`pdot ${pr.state}`} />
             <b>{pr.number ? `#${pr.number} ` : ''}{pr.title}</b>
+            <button type="button" class="iconbtn sm pclose" title="Close the card (Esc)" aria-label="Close the card" onClick={() => patch({ pr: undefined })}>
+              <X size={14} />
+            </button>
           </div>
           <div class="pmeta">
             <Badge tone={TONE[pr.state]}>{WORD[pr.state]}</Badge>
