@@ -798,7 +798,7 @@ function Section({ heading, lines, change, onClose }: { heading: string; lines: 
       </div>
       <div class="sb">
         {as === 'read' ? (
-          <div class="prose" style={{ marginTop: 0, fontSize: '14px' }} dangerouslySetInnerHTML={{ __html: md(after) }} />
+          <div class="prose" style={{ marginTop: 0, fontSize: 'var(--text-base)' }} dangerouslySetInnerHTML={{ __html: md(after) }} />
         ) : (
           <pre class="sd">
             {lines.map((l, i) => (
@@ -968,7 +968,7 @@ export function NodeCard({ v, id, has, bare }: { v: DocView; id: string; has: bo
           ))}
         </div>
       )}
-      {!bare && !has && !named.length && !s && !flags.length && <div class="faint" style={{ fontSize: '13px', padding: '4px 2px' }}>This node names no code and has no section.</div>}
+      {!bare && !has && !named.length && !s && !flags.length && <div class="faint" style={{ fontSize: 'var(--text-md)', padding: '4px 2px' }}>This node names no code and has no section.</div>}
     </div>
   )
 }
@@ -1017,11 +1017,11 @@ export function NamedCode({ place }: { place: { path: string; line?: number; sym
         </button>
       </div>
       {text === null ? (
-        <div class="faint" style={{ padding: '8px 14px', fontSize: '12.5px' }}>
+        <div class="faint" style={{ padding: '8px 14px', fontSize: 'var(--text-md)' }}>
           Reading…
         </div>
       ) : text === undefined || !range ? (
-        <div class="faint" style={{ padding: '8px 14px', fontSize: '12.5px' }}>
+        <div class="faint" style={{ padding: '8px 14px', fontSize: 'var(--text-md)' }}>
           {text === undefined ? 'This file is not there.' : `No ${place.symbol} in this file.`}
         </div>
       ) : (
@@ -1171,7 +1171,7 @@ export function ChangeCard({
             </div>
             {h && (
               // Its lines are built as it nears the view: a change list can hold tens of thousands
-              <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>
+              <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 13px))`}>
                 {() =>
                   prior && !whole ? (
                     <SinceLines then={prior} now={h.lines} />
@@ -1568,7 +1568,7 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                           <FlagIcon size={14} />
                         </span>
                         <span class="tx">
-                          {'doc' in f && <span class="mono faint" style={{ fontSize: '12px' }}>{f.doc} › </span>}
+                          {'doc' in f && <span class="mono faint" style={{ fontSize: 'var(--text-sm)' }}>{f.doc} › </span>}
                           {flagWords(f, 'doc' in f ? names.get(f.doc) : undefined)}
                         </span>
                         <button type="button" class="btn small ghost" onClick={() => jump(f)}>
@@ -1613,7 +1613,7 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
               <CopyIcon size={14} /> Copy
             </button>
           </div>
-          <div class="muted" style={{ padding: '0 16px 12px', fontSize: '12.5px' }}>
+          <div class="muted" style={{ padding: '0 16px 12px', fontSize: 'var(--text-md)' }}>
             The flows, their changed sections and the flags with your answers, as <span class="mono">treefy review --body</span> writes them. <span class="mono">treefy files</span> fills in <span class="mono">## Changed files</span>.
           </div>
           <pre>{text}</pre>

@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { chime } from '../lib/sound'
+import { CODE_SIZES } from '../lib/util'
 import { active, DEFAULTS, mark, marks, project, set, settings, settingsOpen, toast, type Settings } from '../store'
 import { Seg } from './bits'
 import { Gear, Volume } from './icons'
@@ -52,7 +53,7 @@ export function SettingsDialog() {
             {on('details', 'Every node in full')}
           </Row>
           <Row label="Code size">
-            <Seg value={String(s.code)} onChange={(v) => set({ code: Number(v) })} options={['12', '12.5', '13.5', '14.5'].map((v) => ({ value: v, label: v }))} />
+            <Seg value={String(s.code)} onChange={(v) => set({ code: Number(v) })} options={CODE_SIZES.map((v) => ({ value: String(v), label: String(v) }))} />
           </Row>
           <Row label="Size" hint="The whole app, as the browser's zoom makes it; on a large screen, 120% reads easier.">
             <Seg value={String(s.size)} onChange={(v) => set({ size: Number(v) })} options={['0.9', '1', '1.1', '1.2', '1.3', '1.4'].map((v) => ({ value: v, label: `${Math.round(Number(v) * 100)}%` }))} />

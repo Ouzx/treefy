@@ -1,6 +1,6 @@
 import { batch, computed, effect, signal } from '@preact/signals'
 import type { Review } from '../../src'
-import { store as kept } from './lib/util'
+import { codeSize, store as kept } from './lib/util'
 import type { Anchor, Note, Project, Session, Side, Source, Tour } from './types'
 
 export type View = 'overview' | 'review' | 'wizard' | 'docs' | 'prs' | 'files'
@@ -75,8 +75,9 @@ export interface Settings {
   /** Code, changes, the Wizard and trees in a column of readable width in the middle, not the pane's whole width. */
   centered: boolean
 }
-export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', details: false, sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 12.5, space: 1.3, size: 1, centered: false }
-export const settings = signal<Settings>({ ...DEFAULTS, theme: kept.get('treefy:theme', DEFAULTS.theme), ...kept.get<Partial<Settings>>('treefy:settings', {}) })
+export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', details: false, sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 13, space: 1.3, size: 1, centered: false }
+const keptSettings = kept.get<Partial<Settings>>('treefy:settings', {})
+export const settings = signal<Settings>({ ...DEFAULTS, theme: kept.get('treefy:theme', DEFAULTS.theme), ...keptSettings, code: codeSize(keptSettings.code ?? DEFAULTS.code) })
 export const set = (s: Partial<Settings>) => (settings.value = { ...settings.value, ...s })
 
 // A page that embeds the app (an artifact viewer) may set data-theme itself: only a theme this app set is cleared

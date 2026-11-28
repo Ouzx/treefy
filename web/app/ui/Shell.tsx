@@ -258,7 +258,7 @@ function Projects({ close }: { close: () => void }) {
           </button>
         ))}
       {error && (
-        <div role="alert" style={{ padding: '6px 10px', color: 'var(--red)', fontSize: '12.5px', overflowWrap: 'anywhere' }}>
+        <div role="alert" style={{ padding: '6px 10px', color: 'var(--red)', fontSize: 'var(--text-md)', overflowWrap: 'anywhere' }}>
           {error}
         </div>
       )}
@@ -286,7 +286,7 @@ function EntryMenu({ entries, current, onPick }: { entries: Entry[]; current?: E
       trigger={() => (
         <button type="button" class="switch">
           <EntryIcon entry={current} />
-          <span class="label mono" style={{ fontSize: '13px' }}>
+          <span class="label mono" style={{ fontSize: 'var(--text-md)' }}>
             {current?.label ?? 'Pick a change'}
           </span>
           <UpDown size={14} class="chev" />
@@ -310,7 +310,7 @@ function EntryMenu({ entries, current, onPick }: { entries: Entry[]; current?: E
                 >
                   <EntryIcon entry={e} />
                   <span style={{ minWidth: 0 }}>
-                    <span class="mono" style={{ fontSize: '12.5px' }}>
+                    <span class="mono" style={{ fontSize: 'var(--text-md)' }}>
                       {e.label}
                     </span>
                     {e.subject && <span class="sub">{e.subject}</span>}
