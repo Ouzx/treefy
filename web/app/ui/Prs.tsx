@@ -461,7 +461,7 @@ export function PrStack({ entry }: { entry?: string }) {
 const WAY: Record<Method, string> = { merge: 'a merge commit', squash: 'its commits squashed into one', rebase: 'its commits rebased' }
 
 /** git's merge glyph: two lines joining. */
-const MergeIcon = ({ size = 16 }: { size?: number }) => (
+export const MergeIcon = ({ size = 16 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
     <circle cx="6" cy="5" r="2.2" />
     <circle cx="6" cy="19" r="2.2" />
@@ -477,7 +477,7 @@ const Restack = ({ size = 16 }: { size?: number }) => (
   </svg>
 )
 /** A broom, for what's done and can go. */
-const Broom = () => (
+export const Broom = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M14.5 3.5 10 11M7 11h7l1.5 9.5h-10zM9.5 15v5.5M12.5 15v5.5" />
   </svg>
@@ -527,7 +527,7 @@ async function askRestack(p: Pr, done: (moved: string[]) => void) {
 }
 
 /** Asks before a clean up: each branch it deletes and its worktree, and each merged one it keeps, with why. */
-async function askCleanup(only: string[] | undefined, done: (moved: string[]) => void) {
+export async function askCleanup(only: string[] | undefined, done: (moved: string[]) => void) {
   const at = name.value
   const x = await planOf<CleanPlan>('cleanup', only ? { only } : {})
   if (!x) return
@@ -566,7 +566,7 @@ async function askCleanup(only: string[] | undefined, done: (moved: string[]) =>
 }
 
 /** Asks before checking a PR out in a worktree of its own: where, on which branch, and the one line git's exclude file gains; then opens its review. */
-async function askCheckout(p: Pr, done: (moved: string[]) => void) {
+export async function askCheckout(p: Pr, done: (moved: string[]) => void) {
   const at = name.value
   const x = await planOf<CheckoutPlan>('checkout', { number: p.number })
   if (!x) return
@@ -597,7 +597,7 @@ async function askCheckout(p: Pr, done: (moved: string[]) => void) {
 }
 
 /** Asks before turning on auto-merge, naming the PR and the method; what stands in its way is said too. */
-function askMerge(p: Pr, method: Method, done: () => void) {
+export function askMerge(p: Pr, method: Method, done: () => void) {
   asking.value = {
     title: `Merge #${p.number} when it's ready?`,
     lines: [

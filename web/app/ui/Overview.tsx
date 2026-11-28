@@ -1,15 +1,40 @@
-import { useEffect, useMemo } from 'preact/hooks'
-import { reach } from '../../../src'
-import { stats, KINDS, KIND_ORDER } from '../lib/derive'
+import { useEffect, useMemo, useState } from 'preact/hooks'
+import { reach, type Review } from '../../../src'
+import { docView, stats, KINDS, KIND_ORDER } from '../lib/derive'
+import { groupOf, rowsOf, sortOf, SECTIONS, type Row, type Section, type Sorted } from '../lib/inbox'
+import { units } from '../lib/marks'
 import { model, places } from '../lib/tree'
+import { revOf } from '../lib/turns'
 import { ago, plural } from '../lib/util'
-import { errors, go, loadReview, loading, project, reviews } from '../store'
-import type { Entry } from '../types'
+import { active, changes, errors, go, loadReview, loading, marksIn, name, notes, project, reread, reviews, src } from '../store'
+import type { Entry, Pr, PrGraph } from '../types'
 import { Badge, EntryIcon } from './bits'
 import { MiniAtlas } from './Atlas'
-import { Alert, Arrow, Book, Branch, Check, Info, Orbit } from './icons'
+import { Alert, Arrow, Book, Branch, Check, ChevronRight, Code, Info, Orbit } from './icons'
+import { askCheckout, askCleanup, askMerge, Broom, CheckDot, graph, isNews, MergeIcon, readPrs } from './Prs'
 import { firstEntry } from './Shell'
-import { TurnPill } from './Verdict'
+import { seen, TurnPill, verdicts } from './Verdict'
+
+/** Each section's name, and what sorts a change into it. */
+const SECTION: Record<Section, { title: string; about: string }> = {
+  yours: { title: 'Your turn', about: 'ready, or new since you looked' },
+  agent: { title: "The agent's turn", about: 'must-fixes open, or what keeps it from merging' },
+  merge: { title: 'Ready to merge', about: 'reviewed or approved, checks green' },
+  writing: { title: 'In progress', about: 'still being written' },
+  merged: { title: 'Merged lately', about: 'merged; a branch still here offers to clean up' },
+}
+
+/** A row of the inbox, sorted: its section, why, next action, and the date it sorts by. */
+type Sorting = Row & { sorted: Sorted; date?: string }
+
+/** Every change of a review marked reviewed here: its marks read once per review. */
+const all = new WeakMap<Review, string[]>()
+function markedAll(entry: string, r: Review) {
+  let keys = all.get(r)
+  if (!keys) all.set(r, (keys = units(r, r.docs.map((d) => docView(r, d))).all))
+  const mine = marksIn(entry)
+  return keys.length > 0 && keys.every((k) => mine.has(k))
+}
 
 export function Overview() {
   const p = project.value!
@@ -17,20 +42,22 @@ export function Overview() {
   const facts = useMemo(() => {
     let nodes = 0
     let refs = 0
-    const files = new Set<string>()
+    // Each file's flows, from the code their nodes name: where a PR whose branch isn't here sits
+    const byFile = new Map<string, string[]>()
     for (const f of cat.flows) {
       const m = model(f.tree)
       nodes += m.order.length
       for (const n of m.byId.values())
         for (const pl of places(n)) {
           refs++
-          files.add(pl.path)
+          const list = byFile.get(pl.path) ?? []
+          if (!list.includes(f.title)) byFile.set(pl.path, [...list, f.title])
         }
     }
     const reached = reach(cat.root, new Map(cat.flows.map((f) => [f.path, f.attach.map((a) => a.doc)])))
     const loose = cat.root ? cat.flows.filter((f) => !reached.has(f.path)) : []
     const overlaps = cat.flows.filter((f) => f.variants.length > 1)
-    return { nodes, refs, files: files.size, reached: reached.size, loose, overlaps }
+    return { nodes, refs, files: byFile.size, byFile, reached: reached.size, loose, overlaps }
   }, [cat])
 
   // Read each change's review in the background, a few at a time, to fill in its numbers
@@ -46,10 +73,57 @@ export function Overview() {
     }
   }, [p])
 
-  const changes = p.entries.filter((e) => e.target.kind !== 'commit')
+  // The PRs, read once a project; a change the server tells reads the reviews read here again and the PRs, so each row follows it
+  const g = graph.value?.at === name.value ? graph.value.g : undefined
+  useEffect(() => {
+    if (!g) readPrs().catch(() => {})
+  }, [g])
+  const told = changes.value
+  useEffect(() => {
+    if (!told) return
+    for (const e of p.entries) if (e.target.kind !== 'commit' && e.id !== active.peek() && reviews.peek().has(e.id)) reread(e.id)
+    readPrs().catch(() => {})
+  }, [told])
+  // A change stops being written a few minutes after its last commit: the inbox looks again every half minute
+  const [, setNow] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(t)
+  }, [])
+
+  const now = Date.now()
+  const groups = groupOf(
+    rowsOf(p.entries, g?.prs ?? []).flatMap((row): Sorting[] => {
+      const id = row.entry?.id
+      const r = id ? reviews.value.get(id) : undefined
+      const sorted = sortOf(
+        {
+          kind: row.entry ? (row.entry.target.kind as 'branch' | 'worktree') : 'pr',
+          ...(row.pr && { pr: row.pr }),
+          ...(row.entry?.date && { date: row.entry.date }),
+          ...(row.dirty && { dirty: true }),
+          ...(id && { rev: r && revOf(r), notes: notes.value.filter((n) => n.entry === id), seen: seen.value[id], verdict: verdicts.value[id], marked: !!r && markedAll(id, r) }),
+          ...(!row.entry && g && row.pr && { news: isNews(g, row.pr) }),
+        },
+        now,
+      )
+      if (!sorted) return []
+      const date = sorted.section === 'merged' ? row.pr?.closed : (row.entry?.date ?? row.pr?.updated ?? row.pr?.created)
+      return [{ ...row, sorted, ...(date && { date }) }]
+    }),
+  )
+  const flowsOf = (row: Row): string[] => {
+    const r = row.entry && reviews.value.get(row.entry.id)
+    if (r) return r.docs.map((d) => d.title)
+    if (row.entry) return cat.flows.filter((f) => f.variants.includes(row.entry!.id)).map((f) => f.title)
+    return [...new Set((row.pr?.files ?? []).flatMap((f) => facts.byFile.get(f) ?? []))]
+  }
+
   const commits = p.entries.filter((e) => e.target.kind === 'commit')
-  const lead = firstEntry(p.entries)
+  // What's next: the first change whose turn is yours, else the first branch or worktree
+  const lead = groups.find(([s]) => s === 'yours')?.[1].find((x) => x.entry)?.entry ?? firstEntry(p.entries)
   const latest = lead && reviews.value.get(lead.id)
+  const empty = SECTIONS.filter((s) => !groups.some(([x]) => x === s))
   return (
     <>
       <section class="hero">
@@ -89,17 +163,45 @@ export function Overview() {
           <Stat k="Tree docs" v={cat.flows.length} sub={cat.root ? `${facts.reached} reached` : undefined} />
           <Stat k="Nodes" v={facts.nodes} />
           <Stat k="Code references" v={facts.refs} sub={`${facts.files} files`} />
-          <Stat k="Open changes" v={changes.length} sub={commits.length ? `+ ${commits.length} commits` : undefined} />
+          <Stat k="Open changes" v={p.entries.length - commits.length} sub={commits.length ? `+ ${commits.length} commits` : undefined} />
         </div>
         <div class="grid-2">
           <div class="stack">
             <div>
               <div class="section-head">
-                <h2>Changes to review</h2>
-                <span class="aside">branches and worktrees</span>
+                <h2>What's next</h2>
+                <span class="aside ix-aside">every branch, worktree and PR, by whose move it waits on</span>
               </div>
-              <div class="card entries">
-                {changes.length ? changes.map((e) => <EntryRow key={e.id} e={e} />) : <div class="muted" style={{ padding: '18px' }}>No branch or worktree has changes of its own.</div>}
+              <div class="ix">
+                {groups.map(([s, rows]) => (
+                  <details key={s} class={`card ix-sec ${s}`} open>
+                    <summary class="ix-head">
+                      <span class="ix-dot" />
+                      <b>{SECTION[s].title}</b>
+                      <span key={rows.length} class="ix-count num">
+                        {rows.length}
+                      </span>
+                      <span class="ix-about">{SECTION[s].about}</span>
+                      <ChevronRight size={14} class="ix-chev" />
+                    </summary>
+                    <div class="ix-rows">
+                      {rows.map((row, i) => (
+                        <InboxRow key={`${s}:${row.id}`} row={row} i={i} g={g} flows={flowsOf(row)} />
+                      ))}
+                    </div>
+                  </details>
+                ))}
+                {!groups.length && <div class="card muted ix-quiet">Nothing waits on anyone: no branch, worktree or PR has work of its own.</div>}
+                {groups.length > 0 && empty.length > 0 && (
+                  <p class="ix-none">
+                    Empty now:
+                    {empty.map((s) => (
+                      <span key={s} class={`ix-gone ${s}`}>
+                        <span class="ix-dot" /> {SECTION[s].title}
+                      </span>
+                    ))}
+                  </p>
+                )}
               </div>
             </div>
             {commits.length > 0 && (
@@ -176,6 +278,122 @@ function Health({ ok, warn, title, children }: { ok: boolean; warn?: boolean; ti
   )
 }
 
+/** After an action on the PRs: the PRs read again, and the project, as the branches it moved or made are. */
+function after() {
+  readPrs(true).catch(() => {})
+  const at = name.value
+  void src.value.project(at, (x) => name.value === at && (project.value = x)).then((x) => name.value === at && (project.value = x), () => {})
+}
+
+const WORD: Record<Pr['state'], string> = { open: 'open', draft: 'draft', local: 'no PR', merged: 'merged', closed: 'closed' }
+
+/**
+ * A change in the inbox: its name, why it sits where it does, its flows, its lines and flags once its review is read, its PR's
+ * state and checks, and its next action. Pressing it opens its review, or a PR whose branch isn't here in the PR atlas.
+ */
+function InboxRow({ row, i, g, flows }: { row: Sorting; i: number; g?: PrGraph; flows: string[] }) {
+  const { entry: e, pr, sorted } = row
+  const r = e && reviews.value.get(e.id)
+  const s = r && stats(r)
+  const failed = e && errors.value.get(e.id)
+  // A merged PR opens on its card in the PR atlas, where what merged and what's left to clean up are
+  const entry = e?.id ?? (pr?.state === 'merged' ? undefined : pr?.entry)
+  const open = () => go(entry ? { view: 'review', entry } : { view: 'prs', pr: pr!.id })
+  const act = src.value.act
+  const flagged = s ? KIND_ORDER.filter((k) => s.flags[k]) : []
+  return (
+    <div class={`ix-row ${sorted.section}`} style={{ '--i': Math.min(i, 12) }}>
+      <button type="button" class="ix-main" onClick={open} title={entry ? `Open the review of ${e?.label ?? pr?.head}` : 'Open it in the PR atlas'}>
+        <span class="ix-ico">{e ? <EntryIcon entry={e} /> : pr?.state === 'merged' ? <MergeIcon size={14} /> : <Branch size={14} />}</span>
+        <span class="ix-body">
+          <span class="ix-name">
+            <span class="mono">{e?.label ?? pr?.head}</span>
+            {pr?.number && <span class="ix-num">#{pr.number}</span>}
+            {(e?.subject ?? pr?.title) && <span class="ix-subj">{e?.subject ?? pr?.title}</span>}
+          </span>
+          <span key={sorted.why} class="ix-why">
+            {sorted.why}
+          </span>
+          {flows.length > 0 && (
+            <span class="ix-flows">
+              {flows.slice(0, 3).map((f) => (
+                <span key={f} class="chip link">
+                  {f}
+                </span>
+              ))}
+              {flows.length > 3 && <span class="faint">+{flows.length - 3}</span>}
+            </span>
+          )}
+        </span>
+      </button>
+      <span class="ix-meta">
+        {s ? (
+          <>
+            <Badge>
+              <span class="plus">+{s.added}</span>
+              <span class="minus">−{s.removed}</span>
+            </Badge>
+            {flagged.length > 0 && (
+              <Badge tone={KINDS[flagged[0]!].tone} title={flagged.map((k) => `${s.flags[k]} ${k}`).join(', ')}>
+                {plural(s.flagCount, 'flag')}
+              </Badge>
+            )}
+          </>
+        ) : failed ? (
+          <Badge tone="red" title={failed}>
+            unreadable
+          </Badge>
+        ) : (
+          e && <span class="skel" style={loading.value.has(e.id) ? undefined : { opacity: 0.5 }} />
+        )}
+        {pr && (
+          <span class="ix-pr" title={`${pr.number ? `#${pr.number}` : pr.head}: ${WORD[pr.state]}`}>
+            <span class={`pdot ${pr.state}`} />
+            {WORD[pr.state]}
+            {pr.merge === 'conflicts' || pr.conflicts?.some((c) => c.with === g?.base) ? <span class="ptag conflicts">conflicts</span> : pr.merge === 'behind' ? <span class="ptag behind">behind</span> : null}
+            {pr.restack && <span class="ptag behind">restack</span>}
+            <CheckDot c={pr.checks} />
+          </span>
+        )}
+        {e?.target.kind === 'worktree' && <span class="ix-pr faint">uncommitted</span>}
+      </span>
+      <span class="ix-when">{ago(row.date)}</span>
+      <span class="ix-next">
+        <NextAction row={row} g={g} act={!!act} open={open} />
+      </span>
+    </div>
+  )
+}
+
+/** What a row offers next, as the PR side does it, each after its confirm: else its review. */
+function NextAction({ row, g, act, open }: { row: Sorting; g?: PrGraph; act: boolean; open: () => void }) {
+  const { pr, sorted } = row
+  if (sorted.next === 'merge' && act && pr && g?.method)
+    return (
+      <button type="button" class="btn small pmerge ix-go" onClick={() => askMerge(pr, g.method!, () => readPrs(true).catch(() => {}))} title="GitHub merges it once its checks and reviews allow, after a look at exactly what it does">
+        <MergeIcon size={14} /> Merge when ready
+      </button>
+    )
+  if (sorted.next === 'cleanup' && act && pr)
+    return (
+      <button type="button" class="btn small ghost pclean ix-go" onClick={() => void askCleanup([pr.head], after)} title="Delete its branch here, and its worktree, after a look at exactly what goes">
+        <Broom /> Clean up
+      </button>
+    )
+  if (sorted.next === 'checkout' && act && pr)
+    return (
+      <button type="button" class="btn small pworktree ix-go" onClick={() => void askCheckout(pr, after)} title="Check it out with gh pr checkout in a worktree of its own, then review it like a branch here">
+        <Code size={14} /> Review in a worktree
+      </button>
+    )
+  if (!sorted.next || sorted.next === 'cleanup') return null
+  return (
+    <button type="button" class="btn small ix-go" onClick={open}>
+      {sorted.next === 'checkout' ? 'Open it' : 'Review it'} <Arrow size={13} class="ix-arrow" />
+    </button>
+  )
+}
+
 function EntryRow({ e }: { e: Entry }) {
   const r = reviews.value.get(e.id)
   const s = r && stats(r)
@@ -190,7 +408,7 @@ function EntryRow({ e }: { e: Entry }) {
           <span class="name">{e.label}</span>
         </span>
         <span class="subject" style={{ display: 'block' }}>
-          {e.subject ?? (e.target.kind === 'worktree' ? 'Uncommitted changes' : '')}
+          {e.subject ?? ''}
           {e.author && <span class="faint"> · {e.author}</span>}
         </span>
       </span>

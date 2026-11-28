@@ -1466,3 +1466,78 @@ a.pfail:hover { text-decoration-color: var(--red); }
   .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on, .pauto, .pask-list li, .pask-no.shake, .pdone, .pbell-i.rung, .pbell.on::after, .prow.prestack { animation: none; }
   .pstk:hover, .pstk:active, .pact .btn:active, .pheadacts .btn:active, .pbell:active, .btn.prestack:hover svg, .btn.pclean:hover svg { transform: none; }
 }
+
+/* ── What's next, on Overview (design/borrow.md P1, P9, S2): the inbox in sections, each section's color its own ── */
+.ix { display: grid; gap: 12px; }
+.ix-sec, .ix-gone { --ix: var(--accent); --ix-soft: var(--accent-soft); }
+.ix-sec.agent, .ix-gone.agent { --ix: var(--amber); --ix-soft: var(--amber-soft); }
+.ix-sec.merge, .ix-gone.merge { --ix: var(--green); --ix-soft: var(--green-soft); }
+.ix-sec.writing, .ix-gone.writing { --ix: var(--fg-3); --ix-soft: var(--hover); }
+.ix-sec.merged, .ix-gone.merged { --ix: var(--purple); --ix-soft: var(--purple-soft); }
+/* A section rises in as it fills, folds open and shut on its header, and its count pops as it changes */
+.ix-sec { overflow: hidden; interpolate-size: allow-keywords; animation: ix-in 0.32s var(--pr-ease) both; }
+.ix-sec::details-content { block-size: 0; overflow-y: clip; transition: block-size 0.28s var(--pr-ease), content-visibility 0.28s allow-discrete; }
+.ix-sec[open]::details-content { block-size: auto; }
+.ix-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 12px 16px; list-style: none; cursor: pointer; user-select: none; font-size: 14px; transition: background 0.15s; }
+.ix-head::-webkit-details-marker { display: none; }
+.ix-head:hover { background: var(--bg-2); }
+.ix-sec[open] > .ix-head { border-bottom: 1px solid var(--border); }
+.ix-head b { font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.ix-dot { position: relative; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ix); }
+.ix-sec.yours > .ix-head .ix-dot { animation: tbeat 1.8s ease-in-out infinite; }
+.ix-sec.writing > .ix-head .ix-dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ix); animation: pulse 1.6s ease-out infinite; }
+.ix-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ix-soft); color: var(--ix); font-size: 12px; font-weight: 600; animation: pr-pop 0.4s var(--pr-pop); }
+.ix-sec.writing .ix-count { color: var(--fg-2); }
+.ix-about { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); font-size: 12.5px; }
+.ix-chev { flex: none; margin-left: auto; color: var(--fg-3); transition: transform 0.2s var(--pr-ease), color 0.15s; }
+.ix-head:hover .ix-chev { color: var(--fg); }
+.ix-sec[open] > .ix-head .ix-chev { transform: rotate(90deg); }
+/* A row: its columns line up down the section; an edge of the section's color slides in on hover; rows rise in one after another */
+.ix-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.ix-row { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; column-gap: 12px; padding-right: 14px; border-bottom: 1px solid var(--border); transition: background 0.15s; animation: ix-in 0.3s var(--pr-ease) both; animation-delay: calc(var(--i, 0) * 28ms); }
+.ix-row:last-child { border-bottom: 0; }
+.ix-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ix); transform: scaleY(0); transition: transform 0.2s var(--pr-ease); }
+.ix-row:hover { background: var(--bg-2); }
+.ix-row:hover::before, .ix-row:focus-within::before { transform: scaleY(1); }
+.ix-main { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; min-width: 0; padding: 12px 0 12px 16px; border: 0; background: none; color: inherit; text-align: left; transition: transform 0.12s var(--pr-ease); }
+.ix-main:active { transform: scale(0.992); }
+.ix-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--fg-2); transition: border-color 0.15s, color 0.15s, transform 0.25s var(--pr-pop); }
+.ix-row:hover .ix-ico { border-color: var(--ix); color: var(--ix); transform: scale(1.06); }
+.ix-body { display: grid; gap: 3px; min-width: 0; }
+.ix-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 13px; }
+.ix-name .mono { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ix-num { flex: none; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.ix-subj { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); }
+.ix-why { color: var(--ix); font-size: 12.5px; font-weight: 500; animation: ix-fade 0.25s ease-out; }
+.ix-sec.writing .ix-why { color: var(--fg-2); }
+.ix-flows { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11.5px; }
+.ix-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.ix-pr { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-2); font-size: 12px; white-space: nowrap; }
+.ix-pr .ptag { margin-left: 0; }
+.ix-pr .pchk { margin-top: 0; }
+.ix-when { color: var(--fg-3); font-size: 12px; text-align: right; white-space: nowrap; }
+.ix-next { display: flex; justify-content: flex-end; }
+.ix-go { transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.12s var(--pr-ease); }
+.ix-go:hover { transform: translateY(-1px); }
+.ix-go:active { transform: scale(0.96); }
+.ix-arrow { transition: transform 0.2s var(--pr-ease); }
+.ix-go:hover .ix-arrow { transform: translateX(2px); }
+.ix-quiet { padding: 18px; }
+/* The empty sections, folded away into one quiet line */
+.ix-none { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 4px; color: var(--fg-3); font-size: 12.5px; animation: ix-fade 0.3s ease-out; }
+.ix-gone { display: inline-flex; align-items: center; gap: 6px; }
+.ix-gone .ix-dot { opacity: 0.5; }
+@keyframes ix-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes ix-fade { from { opacity: 0; } }
+@media (max-width: 900px) {
+  .ix-rows { display: block; }
+  .ix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 14px 10px 0; }
+  .ix-main { flex: 1 0 100%; padding-bottom: 2px; }
+  .ix-meta { margin-left: 56px; justify-content: flex-start; }
+  .ix-next { margin-left: auto; }
+  .ix-about, .ix-aside { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ix-sec, .ix-row, .ix-why, .ix-count, .ix-none, .ix-sec.yours > .ix-head .ix-dot, .ix-sec.writing > .ix-head .ix-dot::after { animation: none; }
+  .ix-main:active, .ix-go:hover, .ix-go:active, .ix-row:hover .ix-ico, .ix-go:hover .ix-arrow { transform: none; }
+}
