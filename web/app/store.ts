@@ -108,15 +108,17 @@ export const fill = (r: Partial<Route>) => {
 }
 export const isFilling = () => filling
 
-/** Opens a project: forgets the last one's reviews and reads the new one. */
+/** Opens a project: forgets the last one's reviews and tours, reads the new one, and keeps its name for the next load. */
 export async function open(projectName: string) {
   batch(() => {
     name.value = projectName
     project.value = undefined
     reviews.value = new Map()
     errors.value = new Map()
+    tours.value = new Map()
     failure.value = undefined
   })
+  kept.set('treefy:project', projectName)
   try {
     project.value = await src.value.project(projectName)
     // The change you'll most likely look at is read now, so the Review tab opens on it at once
@@ -135,15 +137,17 @@ export function loadReview(entry: string): Promise<Review> {
   const key = `${name.value}\u0000${entry}`
   let p = pending.get(key)
   if (!p) {
+    const at = name.value
     loading.value = new Set(loading.value).add(entry)
     p = src.value
-      .review(name.value, entry)
+      .review(at, entry)
       .then((r) => {
-        reviews.value = new Map(reviews.value).set(entry, r)
+        // Read for a project since closed: not this one's
+        if (name.value === at) reviews.value = new Map(reviews.value).set(entry, r)
         return r
       })
       .catch((e: unknown) => {
-        errors.value = new Map(errors.value).set(entry, e instanceof Error ? e.message : String(e))
+        if (name.value === at) errors.value = new Map(errors.value).set(entry, e instanceof Error ? e.message : String(e))
         throw e
       })
       .finally(() => {
@@ -298,11 +302,12 @@ export const notesOn = (list: Note[], at: Anchor) =>
 export const tours = signal<ReadonlyMap<string, Tour | null>>(new Map())
 export async function loadTour(entry: string) {
   if (tours.value.has(entry)) return
+  const at = name.value
   let t: Tour | undefined
   try {
-    t = await src.value.tour(name.value, entry)
+    t = await src.value.tour(at, entry)
   } catch {}
-  tours.value = new Map(tours.value).set(entry, t ?? null)
+  if (name.value === at) tours.value = new Map(tours.value).set(entry, t ?? null)
 }
 
 /** A route as a page hash (`#review?entry=…&doc=…`), and back. Only the local app keeps routes in its address. */

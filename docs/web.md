@@ -25,7 +25,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
-│   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks and flag answers kept in this browser → web/app/store.ts
+│   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks, flag answers and the project open last kept in this browser; a project's reviews and tours never shown in another → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
 │   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
