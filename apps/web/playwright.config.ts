@@ -39,7 +39,7 @@ export default defineConfig({
       command: `pnpm --filter @orkide/web preview --port ${WEB_PORT} --ignore-lock`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      url: `http://localhost:${WEB_PORT}/en`,
+      url: `http://localhost:${WEB_PORT}/`,
     },
   ],
   // Each preview server is one single-threaded Miniflare process: more workers only queue

@@ -9,15 +9,15 @@
       "startServerReadyPattern": "stack ready",
       "startServerReadyTimeout": 120000,
       "url": [
-        "http://localhost:4323/en",
-        "http://localhost:4323/en/blog",
-        "http://localhost:4323/en/blog/edge-first-architecture"
+        "http://localhost:4323/",
+        "http://localhost:4323/blog",
+        "http://localhost:4323/blog/edge-first-architecture"
       ]
     },
     "assert": {
       "assertMatrix": [
         {
-          "matchingUrlPattern": ".*/en$",
+          "matchingUrlPattern": ".*:4323/$",
           "assertions": {
             "categories:accessibility": [
               "error",
@@ -46,7 +46,7 @@
           }
         },
         {
-          "matchingUrlPattern": ".*/en/blog.*",
+          "matchingUrlPattern": ".*/blog.*",
           "assertions": {
             "categories:accessibility": [
               "error",

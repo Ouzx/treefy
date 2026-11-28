@@ -42,7 +42,7 @@ export const buildFeed = async (
     feedLinks: Object.fromEntries(
       Object.entries(FEED_FORMATS).map(([key, value]) => [
         key,
-        absoluteUrl(`/${locale}/${value.file}`),
+        absoluteUrl(localizeHref(`/${value.file}`, options)),
       ])
     ),
     generator: false,

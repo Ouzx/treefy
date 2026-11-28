@@ -1,46 +1,32 @@
-import {
-  extractLocaleFromRequest,
-  extractLocaleFromUrl,
-  isExcludedByRouteStrategy,
-  localizeUrl,
-} from "@orkide/i18n/runtime";
+import { baseLocale } from "@orkide/i18n";
+import { localizeHref } from "@orkide/i18n/runtime";
 import { paraglideMiddleware } from "@orkide/i18n/server";
 import { defineMiddleware } from "astro:middleware";
 
 import { markdownAlternate } from "@/shared/lib/markdown.ts";
 
 /**
- * Locale routing (Paraglide):
- * - A page path without a locale prefix (`/`, `/blog`) redirects to the visitor's locale (cookie,
- *   then `Accept-Language`). The redirect depends on the visitor, so it is never shared-cached.
- * - A localized path (`/tr/portfolyo/x`) is de-localized (`/portfolio/x`) before routing: pages
- *   are written once, and every rendered page is a pure function of its URL — safe to cache.
+ * Routing (Paraglide), English only and unprefixed (ADR-037):
+ * - A Turkish address (`/tr`, `/tr/portfolyo/x`) moves for good to the same path in English:
+ *   Turkish stays in the messages and the content but is not served. The move depends on the URL
+ *   alone, so it may be shared-cached.
+ * - Every other page renders from its de-localized path, a pure function of its URL — safe to cache.
  *
  * Agents that ask for `text/markdown` get the Markdown alternate of a document page.
  */
-export const onRequest = defineMiddleware((context, next) => {
-  const { request } = context;
-  const url = new URL(request.url);
-
-  if (
-    !isExcludedByRouteStrategy(url.href) &&
-    extractLocaleFromUrl(url) === undefined
-  ) {
-    const target = localizeUrl(url, {
-      locale: extractLocaleFromRequest(request),
-    });
-    return new Response(null, {
-      headers: {
-        "cache-control": "private, no-store",
-        location: target.href,
-        vary: "accept-language, cookie",
-      },
-      status: 307,
-    });
-  }
-
-  return paraglideMiddleware(request, ({ request: delocalized, locale }) => {
+export const onRequest = defineMiddleware((context, next) =>
+  paraglideMiddleware(context.request, ({ request: delocalized, locale }) => {
+    if (locale !== baseLocale) {
+      const { pathname, search } = new URL(delocalized.url);
+      return new Response(null, {
+        headers: {
+          "cache-control": "public, max-age=86400",
+          location: `${localizeHref(pathname, { locale: baseLocale })}${search}`,
+        },
+        status: 301,
+      });
+    }
     context.locals.locale = locale;
     return next(markdownAlternate(delocalized) ?? delocalized);
-  });
-});
+  })
+);

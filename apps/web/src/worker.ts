@@ -68,7 +68,7 @@ app.use(
     xFrameOptions: "DENY",
   })
 );
-// `trailingSlash: "never"`: `/en/blog/` permanently redirects to `/en/blog`.
+// `trailingSlash: "never"`: `/blog/` permanently redirects to `/blog`.
 app.use(trimTrailingSlash({ alwaysRedirect: true }));
 app.use(cf());
 app.use(astro());

@@ -1,5 +1,4 @@
 import type { Locale } from "@orkide/i18n";
-import { locales } from "@orkide/i18n";
 import type { PostSummary, ProjectSummary } from "@orkide/validators/content";
 
 import { getPost, getTaxonomy, listPosts } from "@/modules/blog/blog.data.ts";
@@ -7,6 +6,7 @@ import {
   getProject,
   listProjects,
 } from "@/modules/portfolio/portfolio.data.ts";
+import { siteLocales } from "@/shared/lib/i18n.ts";
 
 /** Upper bound for one listing page (the API's maximum). */
 const PAGE_SIZE = 50;
@@ -35,7 +35,7 @@ export interface LocaleInventory {
 /** Everything published, per locale — the source for the sitemap and `llms.txt`. */
 export const inventory = (): Promise<LocaleInventory[]> =>
   Promise.all(
-    locales.map(async (locale) => {
+    siteLocales.map(async (locale) => {
       const [posts, projects, taxonomy] = await Promise.all([
         allPosts(locale),
         listProjects(locale),

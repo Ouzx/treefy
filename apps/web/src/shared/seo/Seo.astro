@@ -2,6 +2,7 @@
 import { baseLocale } from "@orkide/i18n";
 import type { Locale } from "@orkide/i18n";
 import { m } from "@orkide/i18n/messages";
+import { localizeHref } from "@orkide/i18n/runtime";
 import type { Graph } from "schema-dts";
 
 import { languageTag } from "@/shared/lib/i18n.ts";
@@ -77,7 +78,7 @@ const otherLocales = Object.keys(alternates).filter(
   rel="alternate"
   type="application/rss+xml"
   title={m.feed_title({ site: siteName }, { locale })}
-  href={`/${locale}/rss.xml`}
+  href={localizeHref("/rss.xml", { locale })}
 />
 
 <meta property="og:type" content={type} />

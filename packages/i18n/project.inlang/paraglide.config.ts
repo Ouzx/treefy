@@ -26,38 +26,38 @@ export default defineConfig({
   isServer: "typeof window === 'undefined'",
   outdir: "./src/paraglide",
   routeStrategies: unlocalized.map((match) => ({ exclude: true, match })),
-  strategy: ["url", "cookie", "preferredLanguage", "baseLocale"],
+  strategy: ["url", "baseLocale"],
   /**
-   * Every page lives under a locale prefix. Route segments are translated where a native word
-   * exists; the catch-all keeps the remaining paths identical across locales.
+   * The site serves English only, without a prefix (ADR-037). Turkish keeps its patterns so its
+   * addresses are still recognised (the middleware moves them to their English page); a pattern's
+   * Turkish entry comes first, since the English catch-all would match it too.
    */
   urlPatterns: [
-    // The locale root has no trailing slash (`/en`, not `/en/`), matching `trailingSlash: "never"`.
     {
       localized: [
-        ["en", "/en"],
         ["tr", "/tr"],
+        ["en", "/"],
       ],
       pattern: "/",
     },
     {
       localized: [
-        ["en", "/en/portfolio/:path(.*)?"],
         ["tr", "/tr/portfolyo/:path(.*)?"],
+        ["en", "/portfolio/:path(.*)?"],
       ],
       pattern: "/portfolio/:path(.*)?",
     },
     {
       localized: [
-        ["en", "/en/contact"],
         ["tr", "/tr/iletisim"],
+        ["en", "/contact"],
       ],
       pattern: "/contact",
     },
     {
       localized: [
-        ["en", "/en/:path(.*)?"],
         ["tr", "/tr/:path(.*)?"],
+        ["en", "/:path(.*)?"],
       ],
       pattern: "/:path(.*)?",
     },

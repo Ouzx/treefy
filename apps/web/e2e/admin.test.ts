@@ -17,7 +17,7 @@ test("the admin console runs without console errors or CSP violations", async ({
   page.on("pageerror", (error) => problems.push(error.message));
 
   await signInAsOwner(context);
-  await page.goto("/en/admin");
+  await page.goto("/admin");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   // On small screens the navigation lives in a sheet (a base-ui dialog): open it too.
@@ -40,18 +40,18 @@ test("the owner edits the hero, and the home page shows it", async ({
     "The content is shared by every project: one run edits it."
   );
   await signInAsOwner(context);
-  await page.goto("/en/admin/site");
+  await page.goto("/admin/site");
   await page.getByLabel("Title").fill("Edited from the admin.");
   await page.getByRole("button", { exact: true, name: "Save" }).click();
   await expect(page.getByText("Saved ·")).toBeVisible();
 
-  await page.goto("/en");
+  await page.goto("/");
   await expect(
     page.getByRole("heading", { level: 1, name: "Edited from the admin." })
   ).toBeVisible();
 
   // Back to the shipped content, so other runs see the site as it ships.
-  await page.goto("/en/admin/site");
+  await page.goto("/admin/site");
   await page
     .getByRole("button", { name: "Back to the shipped content" })
     .click();

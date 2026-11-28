@@ -1,7 +1,8 @@
 ---
-import { locales } from "@orkide/i18n";
 import { m } from "@orkide/i18n/messages";
 import type { SiteContent } from "@orkide/validators/site";
+
+import { siteLocales } from "@/shared/lib/i18n.ts";
 
 import { resting, VIEW } from "./axo.ts";
 
@@ -205,7 +206,7 @@ const leader = (balloon: (typeof drawing.balloons)[number]) => {
     </div>
     <div>
       <dt>{m.home_info_languages({}, options)}</dt>
-      <dd>{locales.map((code) => code.toUpperCase()).join(" · ")}</dd>
+      <dd>{siteLocales.map((code) => code.toUpperCase()).join(" · ")}</dd>
     </div>
     <div>
       <dt>{m.home_info_revision({}, options)}</dt>

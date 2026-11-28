@@ -1,26 +1,28 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-test("unprefixed paths redirect to a locale", async ({ request }) => {
-  const response = await request.get("/blog", { maxRedirects: 0 });
-  expect(response.status()).toBe(307);
-  expect(response.headers().location).toMatch(/\/(?:en|tr)\/blog$/u);
+test("a Turkish address moves for good to its English page", async ({
+  request,
+}) => {
+  const response = await request.get("/tr/iletisim", { maxRedirects: 0 });
+  expect(response.status()).toBe(301);
+  expect(response.headers().location).toBe("/contact");
 });
 
-test("the feed is served under its locale", async ({ request }) => {
-  const response = await request.get("/en/rss.xml");
+test("the feed is served at the root", async ({ request }) => {
+  const response = await request.get("/rss.xml");
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/rss+xml");
 });
 
 test("unknown pages answer 404 with a heading", async ({ page }) => {
-  const response = await page.goto("/en/this-page-does-not-exist");
+  const response = await page.goto("/this-page-does-not-exist");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("a seeded post renders its article", async ({ page }) => {
-  const response = await page.goto("/en/blog/edge-first-architecture");
+  const response = await page.goto("/blog/edge-first-architecture");
   expect(response?.status()).toBe(200);
   await expect(
     page.getByRole("heading", {
@@ -34,7 +36,7 @@ test("the motion switch turns motion off before the next paint", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/en");
+  await page.goto("/");
   const toggle = page.getByRole("button", { name: "Reduce motion" });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -55,7 +57,7 @@ const printSwitch = async (page: Page) => {
 };
 
 test("the print switch changes the palette and keeps it", async ({ page }) => {
-  await page.goto("/en");
+  await page.goto("/");
   const white = await printSwitch(page);
   await white.click();
   await expect(white).toBeChecked();
@@ -69,7 +71,7 @@ test("the print switch changes the palette and keeps it", async ({ page }) => {
 test("the admin sign-in page is reachable without a session", async ({
   page,
 }) => {
-  await page.goto("/en/admin");
+  await page.goto("/admin");
   await expect(
     page.getByRole("heading", { level: 1, name: "Sign in" })
   ).toBeVisible();
@@ -79,11 +81,10 @@ test("the admin sign-in page is reachable without a session", async ({
 });
 
 const consolePaths = [
-  "/en",
-  "/tr",
-  "/en/blog",
-  "/en/blog/edge-first-architecture",
-  "/en/portfolio",
+  "/",
+  "/blog",
+  "/blog/edge-first-architecture",
+  "/portfolio",
 ] as const;
 
 for (const path of consolePaths) {

@@ -30,9 +30,9 @@ const pages = [
   },
 ];
 const feeds = [
-  { href: `/${locale}/rss.xml`, label: "RSS" },
-  { href: `/${locale}/atom.xml`, label: "Atom" },
-  { href: `/${locale}/feed.json`, label: "JSON Feed" },
+  { href: localizeHref("/rss.xml", options), label: "RSS" },
+  { href: localizeHref("/atom.xml", options), label: "Atom" },
+  { href: localizeHref("/feed.json", options), label: "JSON Feed" },
 ];
 const agents = [
   { href: "/llms.txt", label: "llms.txt" },

@@ -3,18 +3,14 @@ import { m } from "@orkide/i18n/messages";
 import { localizeHref } from "@orkide/i18n/runtime";
 
 import BrandMark from "@/shared/components/BrandMark.astro";
-import type { Alternates } from "@/shared/lib/i18n.ts";
 import ThemeSwitch from "@/shared/theme/ThemeSwitch.astro";
 
-import LocaleSwitch from "./LocaleSwitch.astro";
-
 interface Props {
-  alternates: Alternates;
   /** This page's drawing number, beside the wordmark. */
   sheet: string;
 }
 
-const { alternates, sheet } = Astro.props;
+const { sheet } = Astro.props;
 const { locale } = Astro.locals;
 const options = { locale };
 
@@ -61,7 +57,6 @@ const links = [
     </nav>
 
     <div class="o-grp ml-auto hidden md:flex">
-      <LocaleSwitch alternates={alternates} />
       <ThemeSwitch />
     </div>
 
@@ -115,9 +110,6 @@ const links = [
       ))}
     </ul>
     <div class="o-wrap mt-8 flex flex-wrap items-center gap-4">
-      <div class="o-grp">
-        <LocaleSwitch alternates={alternates} />
-      </div>
       <div class="o-grp min-h-11">
         <ThemeSwitch />
       </div>

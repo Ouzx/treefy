@@ -62,7 +62,7 @@ const name = sheetName ?? seo.title;
       {m.a11y_skip_to_content({}, { locale })}
     </a>
     <SheetFrame sheet={sheet} name={name} />
-    <SiteHeader alternates={Astro.props.alternates} sheet={sheet} />
+    <SiteHeader sheet={sheet} />
     <main id="main" tabindex="-1" class="flex-1 outline-none">
       <slot />
     </main>
