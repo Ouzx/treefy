@@ -19,8 +19,8 @@ const defines = (n: string) => ({
   ),
   member: new RegExp(String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*([(<=:])`),
 })
-/** A line that only calls something. */
-const CALL = /^\s*[\w$.]+\s*\(.*\)\s*;?\s*$/
+/** A line that only calls something, as a statement or an item of a list. */
+const CALL = /^\s*[\w$.]+\s*\(.*\)\s*[;,]?\s*$/
 
 /** The line from `from` to `to` that defines `name`, outermost first: after a keyword, else after its type, else as a member, field or assignment at the start of a line, else as a heading. */
 function find(lines: string[], name: string, from: number, to: number): number | undefined {

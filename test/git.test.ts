@@ -86,6 +86,11 @@ describe('symbolLines: where a symbol is defined, to the end of its block', () =
     expect(symbolLines(t('interface Mailer {', '  void Send(string m);', '}'), 'Mailer.Send')).toEqual([2, 2])
     expect(symbolLines(t('public class Job', '{', '  public void Run()', '  {', '  }', '}'), 'Run')).toEqual([3, 5])
   })
+
+  test('a call in a list, a comma after it, is no definition either', () => {
+    expect(symbolLines(t('const [a, b] = await Promise.all([', '  catalog(io, root),', '  log(io),', '])'), 'catalog')).toBeUndefined()
+    expect(symbolLines(t('const LOOK = {', '  run: () => go(x),', '}'), 'run')).toEqual([2, 2])
+  })
 })
 
 describe('symbols: every definition a file holds, as an outline lists them', () => {
