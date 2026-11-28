@@ -573,12 +573,13 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         } catch (e) {
           return fail(400, message(e))
         }
-        // The file the path names, through a link that stays in its worktree and out of git's own folder: written in place, so its
-        // mode, and a link to it, stay
+        // The file the path names, through a link that stays in its worktree; never in git's own folder, a worktree's .git file
+        // included, named straight or through a link: written in place, so its mode, and a link to it, stay
         const named = join(place.dir, place.path)
         const file = existsSync(named) ? realpathSync(named) : named
         const tree = `${realpathSync(place.dir)}/`
-        if (file !== named && (!file.startsWith(tree) || file.slice(tree.length).split('/').includes('.git'))) return fail(400, `${n.at.file} links out of its worktree: apply it there by hand`)
+        if (file !== named && !file.startsWith(tree)) return fail(400, `${n.at.file} links out of its worktree: apply it there by hand`)
+        if ([place.path, file.startsWith(tree) ? file.slice(tree.length) : ''].some((p) => p.split('/').includes('.git'))) return fail(400, `${n.at.file} is in git's own folder: apply it there by hand`)
         const lines = (await io.read(file))?.split('\n')
         const [was, now] = b.undo ? [n.suggest.to, n.suggest.from] : [n.suggest.from, n.suggest.to]
         const at = n.at.lines[0] - 1

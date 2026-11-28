@@ -684,17 +684,24 @@ describe('suggestions applied', () => {
     expect([lstatSync(`${dir}/src/link.ts`).isSymbolicLink(), readFileSync(`${dir}/src/job.ts`, 'utf8')]).toEqual([true, JOB.replace('  return batch.length\n', '  if (!batch.length) return 0\n  return batch.length\n')])
   })
 
-  test('a link out of its worktree, or into git\'s own folder, is refused, and nothing is written there', async () => {
+  test("a link out of its worktree, or a path into git's own folder, through a link or named straight, is refused, and nothing is written there", async () => {
     const dir = repo({ 'src/job.ts': JOB })
     const away = write(scratch(), { 'job.ts': JOB })
     symlinkSync(`${away}/job.ts`, `${dir}/src/away.ts`)
     symlinkSync('../.git/config', `${dir}/src/config.ts`)
+    // A linked worktree's .git is a file: where its git folder is
+    const wt = `${scratch()}/wt-x`
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/x', wt)
     const config = readFileSync(`${dir}/.git/config`, 'utf8')
+    const pointer = readFileSync(`${wt}/.git`, 'utf8')
     const { send, post } = start(dir)
+    const hooks = { from: config.split('\n')[1]!, to: '\thooksPath = /tmp' }
     await post(suggestion('n-away', `worktree:${dir}`, { at: { file: 'src/away.ts', lines: [2, 2] } }))
-    await post(suggestion('n-git', `worktree:${dir}`, { at: { file: 'src/config.ts', lines: [2, 2] }, suggest: { from: config.split('\n')[1]!, to: '\thooksPath = /tmp' } }))
-    expect([(await ask(send, { id: 'n-away' })).status, (await ask(send, { id: 'n-git' })).status]).toEqual([400, 400])
-    expect([readFileSync(`${away}/job.ts`, 'utf8'), readFileSync(`${dir}/.git/config`, 'utf8'), lstatSync(`${dir}/src/away.ts`).isSymbolicLink()]).toEqual([JOB, config, true])
+    await post(suggestion('n-git', `worktree:${dir}`, { at: { file: 'src/config.ts', lines: [2, 2] }, suggest: hooks }))
+    await post(suggestion('n-config', `worktree:${dir}`, { at: { file: '.git/config', lines: [2, 2] }, suggest: hooks }))
+    await post(suggestion('n-pointer', `worktree:${wt}`, { at: { file: '.git', lines: [1, 1] }, suggest: { from: pointer.trimEnd(), to: `gitdir: ${away}` } }))
+    expect(await Promise.all(['n-away', 'n-git', 'n-config', 'n-pointer'].map(async (id) => (await ask(send, { id })).status))).toEqual([400, 400, 400, 400])
+    expect([readFileSync(`${away}/job.ts`, 'utf8'), readFileSync(`${dir}/.git/config`, 'utf8'), readFileSync(`${wt}/.git`, 'utf8'), lstatSync(`${dir}/src/away.ts`).isSymbolicLink()]).toEqual([JOB, config, pointer, true])
   })
 
   test("a branch's suggestion goes to the worktree that has the branch out", async () => {
