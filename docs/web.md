@@ -10,6 +10,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (web/server.ts#keep)
 │   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
+│   │     the copies kept on disk too, under the code's version, so a server started later answers at once ← see [[docs/notes]]
 │   │     each repo's project, then each review it lists and its PRs, read ahead when it starts or is connected
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → web/server.ts#serve
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
@@ -17,7 +18,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
 │   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
-│   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → web/watch.ts#watchRepo
+│   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → web/watch.ts
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
 │   │   ├── /api/log ........ the commits that changed a path → web/data.ts#log
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate

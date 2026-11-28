@@ -478,6 +478,36 @@ describe('live', () => {
     await body.cancel()
   })
 
+  test("the copies are kept on disk too, so a server started later answers at once: a commit's review for good, a branch's with a build behind it", async () => {
+    const dir = fixture()
+    const gone = git(dir, 'rev-parse', 'HEAD~').trim()
+    const first = start(dir)
+    const commitReview = await first.json(`/api/review?entry=commit:${gone}`)
+    await first.json('/api/review?entry=branch%3Awt%2Fsend')
+    // Written to disk behind the answer
+    await Bun.sleep(200)
+    first.server.stop(true)
+    const next = start(dir)
+    const again = await next.get(`/api/review?entry=commit:${gone}`)
+    expect([again.headers.get('x-treefy-kept'), await again.json()]).toEqual([null, commitReview])
+    const branch = await next.get('/api/review?entry=branch%3Awt%2Fsend')
+    const tag = branch.headers.get('x-treefy-kept')
+    expect(tag).toBeTruthy()
+    expect((await next.get(`/api/review?entry=branch%3Awt%2Fsend&after=${encodeURIComponent(tag!)}`)).status).toBe(204)
+  })
+
+  test('writing those copies is no change: a page listening hears nothing of it', async () => {
+    const dir = fixture()
+    const { get } = start(dir)
+    const events = await get('/api/events')
+    const body = events.body!
+    await Bun.sleep(300)
+    await get('/api/project')
+    await get('/api/review?entry=branch%3Awt%2Fsend')
+    expect(await heard(body, basename(dir), 1500)).toBe(false)
+    await body.cancel()
+  })
+
   test('every kept answer carries its tag; an ask after a tag builds anew when nothing is building, so a change since shows', async () => {
     const dir = fixture()
     const { get } = start(dir)

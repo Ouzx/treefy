@@ -7,6 +7,7 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   ├── sessions/active ...... the session the app shows, which treefy notes reads → web/notes.ts#active
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → web/notes.ts#tour
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → web/notes.ts#migrate
+│   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → web/server.ts#keep
 │   └── a write → whole or not at all: a temp file, renamed over the old one → web/notes.ts#putText
 ├── 2. review sessions: the person to their agent
 │   ├── 1. written in order in a window floating on every page → POST /api/notes → web/server.ts#serve, web/app/ui/Session.tsx#SessionDock

@@ -2,8 +2,8 @@ import { watch, type FSWatcher } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Io } from '../src'
 
-// In the git folder: what changes as git reads, or as objects pile up, which no review shows
-const QUIET = /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$/
+// In the git folder: what changes as git reads, as objects pile up, or as the server keeps its copies, which no review shows
+const QUIET = /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$|^treefy$|^treefy\/cache(\/|$)/
 
 /**
  * Watches a repo for what a review would show: its git folder whole (refs, HEAD, its worktrees' and submodules' own, the review

@@ -9,7 +9,7 @@ import { newestFirst, summary, type Anchor, type Note, type PrLink, type Session
 export { home } from '../src'
 
 /** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one. */
-function putText(path: string, text: string) {
+export function putText(path: string, text: string) {
   const temp = `${path}.${process.pid}.tmp`
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(temp, text)

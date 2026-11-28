@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -6,7 +6,7 @@ import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
 import type { Note, PrLink, Side } from './app/types'
 import { file, log, project as projectOf, safe } from './data'
-import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, saveLink, saveNote, sessions, tour } from './notes'
+import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
 import { watchRepo } from './watch'
 
@@ -66,6 +66,14 @@ export function ensureBuild(dir = import.meta.dir) {
   run('bun', 'run', 'build')
 }
 
+// The code that makes the copies kept on disk: a copy another version of it made is never read
+const VERSION = Bun.hash(
+  [...new Bun.Glob('{src/**/*.ts,web/*.ts}').scanSync({ cwd: join(import.meta.dir, '..') })]
+    .sort()
+    .map((f) => readFileSync(join(import.meta.dir, '..', f), 'utf8'))
+    .join('\0'),
+).toString(36)
+
 /** JSON already written out, with more headers. */
 const sendJson = (body: string, headers: Record<string, string> = {}) => new Response(body, { headers: { 'content-type': 'application/json', ...headers } })
 
@@ -73,15 +81,26 @@ const sendJson = (body: string, headers: Record<string, string> = {}) => new Res
  * What a route answers from what it built last, so it answers at once: the first ask builds it; a later one gets the copy kept, its
  * tag in x-treefy-kept, and a build starts behind it, unless the copy is younger than `fresh` ms; an ask after a tag waits for the
  * build running, else makes one, and gets 204 when it came out the same. Every answer's tag is in x-treefy-tag. A build that fails
- * drops the copy, so the next ask says so too.
+ * drops the copy, so the next ask says so too. With a `file`, each copy is written there too, and a server started later begins
+ * from it, as old as can be.
  */
-export function keep<T>(build: () => Promise<T>, fresh = 0) {
+export function keep<T>(build: () => Promise<T>, fresh = 0, file?: () => Promise<string>) {
   let last: { value: T; body: string; tag: string; at: number } | undefined
   let running: Promise<NonNullable<typeof last>> | undefined
+  let read: Promise<void> | undefined
+  const load = () =>
+    (read ??= (async () => {
+      if (!file || last) return
+      try {
+        const body = await Bun.file(await file()).text()
+        last ??= { value: JSON.parse(body) as T, body, tag: Bun.hash(body).toString(36), at: 0 }
+      } catch {}
+    })())
   const run = () =>
     (running ??= build()
       .then((value) => {
         const body = JSON.stringify(value)
+        if (file) void file().then((path) => putText(path, body)).catch(() => {})
         return (last = { value, body, tag: Bun.hash(body).toString(36), at: Date.now() })
       })
       .catch((e: unknown) => {
@@ -91,9 +110,10 @@ export function keep<T>(build: () => Promise<T>, fresh = 0) {
       .finally(() => (running = undefined)))
   return {
     /** The copy kept, else the one being built, else a new one. */
-    value: async () => (last ?? (await run())).value,
+    value: async () => (await load(), last ?? (await run())).value,
     /** The answer to an ask: after a tag, the build behind it; with again, a new build. */
     async answer(after: string, again = false): Promise<Response> {
+      await load()
       const tagged = (b: NonNullable<typeof last>, more: Record<string, string> = {}) => sendJson(b.body, { 'x-treefy-tag': b.tag, ...more })
       if (after) {
         const now = await (running ?? run())
@@ -122,14 +142,16 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     // The notes and tours, in the store of the outermost repo around it, where the CLI keeps them too
     let stored: Promise<string> | undefined
     const store = () => (stored ??= home(io, top).then((h) => h.store))
-    const project = keep(async () => ({ ...(await projectOf(io, top)), name }))
+    // The copies kept on disk: in the store, under this version of the code and this repo; other versions' go
+    const disk = (key: string) => async () => join(await cacheOf(await store()), Bun.hash(top).toString(36), `${key}.json`)
+    const project = keep(async () => ({ ...(await projectOf(io, top)), name }), 0, disk('project'))
     // The PRs, read again behind the graph kept once it is a minute old
-    const prs = keep(() => prGraph(io, top, gh), 60_000)
+    const prs = keep(() => prGraph(io, top, gh), 60_000, disk('prs'))
     // Each entry's review: a commit's made once and kept for good; files read the one kept
     const reviews = new Map<string, ReturnType<typeof keep<Review>>>()
     const reviewOf = (id: string) => {
       let r = reviews.get(id)
-      if (!r) reviews.set(id, (r = keep(async () => review(io, top, await targetOf(io, top, id)), id.startsWith('commit:') ? Infinity : 0)))
+      if (!r) reviews.set(id, (r = keep(async () => review(io, top, await targetOf(io, top, id)), id.startsWith('commit:') ? Infinity : 0, disk(`review-${Bun.hash(id).toString(36)}`))))
       return r
     }
     // Read ahead: the project, then each review it lists, one at a time, in its order; and the PRs
@@ -149,6 +171,17 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       else (unwatch?.(), (unwatch = undefined))
     }
     return { top, store, project, prs, reviewOf, ahead, watching }
+  }
+
+  // Each store's folder of copies for this version, the other versions' removed the first time
+  const cleared = new Set<string>()
+  const cacheOf = async (store: string) => {
+    const dir = join(store, 'cache')
+    if (!cleared.has(dir)) {
+      cleared.add(dir)
+      for (const v of existsSync(dir) ? readdirSync(dir) : []) if (v !== VERSION) rmSync(join(dir, v), { recursive: true, force: true })
+    }
+    return join(dir, VERSION)
   }
 
   // The pages listening for changes, each told the name of a repo that changed
