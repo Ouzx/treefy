@@ -40,6 +40,9 @@
   --scale-small: 0.98;
   --press: 0.96;
   --blur-small: 2px;
+  /* Two of these by the names the PR rules first gave them, which rules written then still take */
+  --pr-ease: var(--ease-smooth-out);
+  --pr-pop: var(--ease-bounce);
 
   --bg: #ffffff;
   --bg-2: #f6f6f8;
