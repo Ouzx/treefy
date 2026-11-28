@@ -1,6 +1,6 @@
 import { io } from '../cli/io'
 import { type Hunk, review, type Review, targetOf, patch } from '../src'
-import { worker } from './build'
+import { fresh, worker } from './build'
 import { blame, commitsWith, definitions, files, grep, history } from './code'
 import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -117,14 +117,17 @@ async function worktreeFile(top: string, entry: string, file: string, repos: str
   return { dir: at, path }
 }
 
-/** Builds the UI into `dist` when it has no build yet: installs its packages first if they're missing. The first `treefy web` does this once. */
+/**
+ * Builds the UI into `dist` when it has no build made from the code as it is: none yet, or one from before a pull changed the app.
+ * Installs its packages first if they're missing.
+ */
 export function ensureBuild(dir = import.meta.dir) {
-  if (existsSync(join(dir, 'dist', 'index.html'))) return
+  if (fresh(join(dir, 'dist'))) return
   const run = (...cmd: string[]) => {
     const done = Bun.spawnSync(cmd, { cwd: dir, stdout: 'ignore', stderr: 'pipe' })
     if (done.exitCode !== 0) throw new Error(`${cmd.join(' ')} failed in ${dir}: ${done.stderr.toString().trim()}`)
   }
-  console.error('treefy: building the web UI once…')
+  console.error(existsSync(join(dir, 'dist', 'index.html')) ? 'treefy: the web UI changed since its build: building it again…' : 'treefy: building the web UI once…')
   if (!existsSync(join(dir, 'node_modules'))) run('bun', 'install', '--frozen-lockfile')
   run('bun', 'run', 'build')
 }

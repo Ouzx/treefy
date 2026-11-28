@@ -5,7 +5,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ├── 1. treefy web [--port N] [--no-open] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, opened in the browser → cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (src/git.ts#home)
 │     bun web/server.ts --repo <path> serves the one around <path>
-│   ├── no build yet → the UI's packages installed and built into web/dist, once → web/server.ts#ensureBuild, web/build.ts#build
+│   ├── no build made from the code as it is → the UI's packages installed and built into web/dist → web/server.ts#ensureBuild, web/build.ts#build
+│   │     none yet, or one from before a pull changed the app: each build stamped with a hash of what it's made from (web/build.ts#source, web/build.ts#fresh)
 │   ├── the server → the build, and an API over git through the core; each repo its own store, reviews and PRs → web/server.ts#serve
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (web/server.ts#keep)
@@ -252,7 +253,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 
 ## treefy web [--port N] [--no-open]
 
-The first run builds the UI into `web/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. In `web/`, `bun run dev` serves the app's source with hot reload instead, and builds the worker each time a page starts it, as Bun's HTML import leaves it out.
+The first run builds the UI into `web/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. Each build is stamped with a hash of what it's made from: the app, the core's and the CLI's code it bundles, the build itself and its lockfile. So a `treefy web` started after a pull that changed any of it builds again, rather than serve the app as it was; a server already running serves what is built, so a change made while it runs needs `bun run build`. In `web/`, `bun run dev` serves the app's source with hot reload instead, and builds the worker each time a page starts it, as Bun's HTML import leaves it out.
 
 More repos join from the project switcher: Connect a folder… takes a folder's absolute path and serves the git repo whose top folder holds it, a submodule as a repo of its own, with its own branches and PRs. The repos you connect are kept for you in `repos.json`, in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, so the next `treefy web` serves them too, wherever it starts; a folder gone since is skipped. Disconnecting one takes it off the list; the repo `treefy web` started in stays.
 

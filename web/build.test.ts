@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { repo, scratch } from '../test/fixture'
-import { build } from './build'
+import { build, fresh, source } from './build'
 import { serve } from './server'
 
 /** The scripts a built page loads, by their text. */
@@ -25,6 +25,22 @@ test("the build: the page's script is the app, the highlighter a worker beside i
   expect(rest).toEqual([])
   expect(page).toMatch(SHIKI)
   expect(readdirSync(`${dist}/page`).filter((f) => f.endsWith('.js'))).toHaveLength(1)
+  // Stamped with what it was made from, so treefy web builds again once a pull changes the app
+  expect(readFileSync(`${dist}/source`, 'utf8')).toBe(source())
+})
+
+test('a build is fresh while it was made from the code as it is: one stamped from other code, or from before stamps, or none at all, is built again', () => {
+  const dist = `${scratch()}/dist`
+  expect(fresh(dist)).toBe(false)
+  mkdirSync(dist)
+  writeFileSync(`${dist}/index.html`, '<!doctype html>')
+  expect(fresh(dist)).toBe(false)
+  writeFileSync(`${dist}/source`, 'older')
+  expect(fresh(dist)).toBe(false)
+  writeFileSync(`${dist}/source`, source())
+  expect(fresh(dist)).toBe(true)
+  rmSync(`${dist}/index.html`)
+  expect(fresh(dist)).toBe(false)
 })
 
 test('the dev server, whose HTML import leaves the worker out, builds it when a page starts it, and serves the files it reads', async () => {
