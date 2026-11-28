@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { fileTree, type Dir } from '../lib/files'
-import { ChevronRight, FileIcon, FoldAll, UpDown } from './icons'
+import { ChevronRight, FoldAll, PathIcon, UpDown } from './icons'
 
 interface Row {
   dir: boolean
@@ -22,11 +22,9 @@ function rowsOf(d: Dir, closed: ReadonlySet<string>, all: boolean, depth = 0): R
   ]
 }
 
-const ext = (name: string) => /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ''
-
 /**
  * Files as VS Code's explorer lists them: folders that fold, a chain of lone folders as one, folders first, a guide down each level,
- * a file's type in its icon's color, and the arrow keys walking it as they do there.
+ * each file and folder with its icon from Material Icon Theme as VS Code draws it, and the arrow keys walking it as they do there.
  */
 export function FileTree({
   paths,
@@ -105,6 +103,7 @@ export function FileTree({
         r.dir ? (
           <button type="button" key={`d:${r.path}`} data-path={r.path} class="xr dir" style={{ '--d': r.depth }} role="treeitem" aria-level={r.depth + 1} aria-expanded={r.open} title={r.path} onClick={() => !all && flip(r.path)}>
             <ChevronRight size={14} class={`xchev ${r.open ? 'open' : ''}`} />
+            <PathIcon path={r.path} folder open={r.open} />
             <span class="xn">{r.name}</span>
           </button>
         ) : (
@@ -121,9 +120,7 @@ export function FileTree({
             title={r.path}
             onClick={() => onPick(r.path)}
           >
-            <span class="xi" data-ext={ext(r.name)}>
-              <FileIcon size={14} />
-            </span>
+            <PathIcon path={r.path} />
             <span class="xn">{r.name}</span>
             {side && <span class="xs">{side(r.path)}</span>}
           </button>

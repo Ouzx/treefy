@@ -7,7 +7,7 @@ import { fuzzy, plural, splitPath } from '../lib/util'
 import { fileNow, go, loadReview, noteRefs, project, readFile, reviews, route, src, writeNote } from '../store'
 import { Badge, Empty, Loading } from './bits'
 import { FileTree } from './FileTree'
-import { Book, Code, FileIcon, Search } from './icons'
+import { Book, Code, FileIcon, PathIcon, Search } from './icons'
 
 interface Naming {
   doc: string
@@ -189,7 +189,7 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
   return (
     <section class="viewer">
       <div class="vhead">
-        <FileIcon />
+        <PathIcon path={path} />
         <span class="fp">
           <span class="dir">{dir}</span>
           {file}

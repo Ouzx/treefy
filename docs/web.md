@@ -51,7 +51,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── Files → the files as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → web/app/ui/Files.tsx
 │   │     folders first, a chain of lone folders as one, each folding; the arrow keys walk them (web/app/ui/FileTree.tsx, web/app/lib/files.ts#fileTree)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn in blocks skipped out of sight (web/app/store.ts#readFile)
+│   │     each file and folder with its icon from Material Icon Theme, picked as VS Code picks it: by name, else by the longest extension (web/app/lib/files.ts#iconFor, web/app/ui/icons.tsx#PathIcon)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
+│         the files' and folders' icons: a set common repos meet, written with the pack's license by a script from the pack (web/app/lib/material.ts, web/icons.ts)
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/lib/tree.ts#Group, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
       laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code highlighted by Shiki as it paints, a long file a screen first, and the rest of the app's helpers
@@ -86,3 +88,7 @@ Each flow is drawn as its tree, with only the nodes the change touches and the o
 ## Wizard
 
 An agent writes a tour with `treefy tour --write`: steps in the order to read, each at a node or some lines, with what to check. The Wizard plays it a step at a time: the agent's words, the node in its flow, its section, and its changes, each step done once its marks are. Without a tour it walks every node with something to review, flow by flow, then the code no node explains.
+
+## the look
+
+The file and folder icons are Material Icon Theme's, under its MIT license, whose notice heads `web/app/lib/material.ts` and stays in the build. The script keeps the pack's tables for a set of icons common repos meet, and their SVGs; where the pack has a twin for light themes, both are drawn and the theme shows one. A path whose icon is outside the set gets the next rule's, then the generic one. To change the set or the pack's version, edit the lists in `web/icons.ts`, run `cd web && bun icons.ts`, and commit what it writes.

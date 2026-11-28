@@ -14,7 +14,7 @@ import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesO
 import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
-import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, X } from './icons'
+import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, PathIcon, X } from './icons'
 import { Outline, outline, type OutlineRow } from './outline'
 import { firstEntry } from './Shell'
 import { FileTree } from './FileTree'
@@ -931,7 +931,7 @@ export function NamedCode({ place }: { place: { path: string; line?: number; sym
   return (
     <div class="chg named-code">
       <div class="ch">
-        <FileIcon size={14} />
+        <PathIcon path={place.path} size={14} />
         <span class="fp">
           <span class="dir">{splitPath(place.path).dir}</span>
           {splitPath(place.path).name}
@@ -1027,6 +1027,7 @@ export function ChangeCard({
         }}
       >
         <CheckButton state={done ? 'done' : 'todo'} label="this change" onClick={onCheck} />
+        <PathIcon path={f.path} size={14} />
         <span class="fp" title={f.path}>
           <span class="dir">{dir}</span>
           {base}

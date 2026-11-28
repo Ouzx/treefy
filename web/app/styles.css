@@ -511,7 +511,7 @@ button.chip:hover { filter: brightness(0.95); }
 .prose th, .prose td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
 .prose blockquote { margin: 0 0 12px; padding: 2px 14px; border-left: 2px solid var(--border-2); color: var(--fg-2); }
 .ftree { font-size: 13px; }
-/* Files as VS Code's explorer lists them: chevrons, a guide down each level, a file's type in its icon's color */
+/* Files as VS Code's explorer lists them: chevrons, a guide down each level, and each row's icon (.ficon, below) */
 .xtree { --ind: 14px; padding: 0 0 24px; font-size: 13px; }
 .xbar { display: flex; justify-content: flex-end; gap: 2px; padding: 0 8px 2px; }
 .xbar .iconbtn { width: 26px; height: 26px; }
@@ -527,16 +527,6 @@ button.chip:hover { filter: brightness(0.95); }
 .xchev.open { transform: rotate(90deg); }
 .xn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .xs { margin-left: auto; padding-left: 6px; display: inline-flex; gap: 7px; align-items: center; flex: none; font-size: 11px; color: var(--fg-3); }
-.xi { flex: none; display: inline-grid; color: var(--fg-3); }
-.xi[data-ext='ts'], .xi[data-ext='tsx'], .xi[data-ext='mts'] { color: #3b82f6; }
-.xi[data-ext='js'], .xi[data-ext='jsx'], .xi[data-ext='mjs'], .xi[data-ext='cjs'] { color: #d4a72c; }
-.xi[data-ext='json'], .xi[data-ext='lock'], .xi[data-ext='toml'] { color: #c7883a; }
-.xi[data-ext='md'] { color: #4fa3d1; }
-.xi[data-ext='css'] { color: #a06fd6; }
-.xi[data-ext='html'], .xi[data-ext='svg'], .xi[data-ext='xml'] { color: #e0673a; }
-.xi[data-ext='sh'], .xi[data-ext='zsh'], .xi[data-ext='bash'] { color: #57a85a; }
-.xi[data-ext='yml'], .xi[data-ext='yaml'] { color: #d0505a; }
-.xi[data-ext='py'] { color: #3d7fc1; } .xi[data-ext='go'] { color: #1ab0c9; } .xi[data-ext='rs'] { color: #d58a5a; }
 .gst { width: 12px; text-align: center; font: 600 11px/1 var(--font-mono); color: var(--amber); }
 .gst.added { color: var(--green); } .gst.deleted { color: var(--red); }
 .viewer { min-height: 0; display: flex; flex-direction: column; }
@@ -967,3 +957,13 @@ button.mpill:hover { transform: scale(1.08); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+/* A path's icon from Material Icon Theme; one with a twin for light themes holds both, the twin second, and the theme shows one */
+.ficon { flex: none; display: inline-grid; }
+.ficon > svg { width: 100%; height: 100%; }
+.ficon > svg:first-child:not(:only-child) { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ficon > svg:first-child { display: block; }
+  :root:not([data-theme='light']) .ficon > svg + svg { display: none; }
+}
+:root[data-theme='dark'] .ficon > svg:first-child { display: block; }
+:root[data-theme='dark'] .ficon > svg + svg { display: none; }
