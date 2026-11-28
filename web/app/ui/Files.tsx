@@ -9,7 +9,8 @@ import { fileNow, go, loadReview, name, noteRefs, project, readFile, reviews, ro
 import { Badge, Empty, Loading } from './bits'
 import { FileTree } from './FileTree'
 import { dragLines } from './Hunk'
-import { Book, Code, FileIcon, PathIcon, Search } from './icons'
+import { Book, Code, External, FileIcon, PathIcon, Search } from './icons'
+import { here, openInEditor, openOnGitHub } from './where'
 
 interface Naming {
   doc: string
@@ -180,6 +181,8 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
     if (!aim || !text) return
     body$.current?.querySelector(`[data-line="${aim[0]}"]`)?.scrollIntoView({ block: aim[1] > aim[0] ? 'start' : 'center' })
   }, [aim, text])
+  // Where `.` opens the editor: the line the pointer was on last, else the one aimed at
+  useEffect(() => void (here.value = { path, line: aim?.[0] ?? 1, at }), [path, aim?.[0], at?.side])
   const { dir, name: file } = splitPath(path)
   const tip = hover !== undefined ? cover.byLine.get(hover) : undefined
   // The groups of lines one set of nodes covers, numbered: a hover lights its group by a rule, not by drawing every line again
@@ -224,9 +227,20 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
         {at && <Badge tone={at.side === 'head' ? 'green' : 'red'}>{at.side === 'head' ? 'after the change' : 'before the change'}</Badge>}
         {!at && <Badge>working tree</Badge>}
         <Badge tone="blue">named by {plural(names.length, 'node')}</Badge>
+        <span class="spacer" />
         {change && (
-          <button type="button" class="btn small" style={{ marginLeft: 'auto' }} onClick={() => go({ view: 'review', entry: r.entry, file: change.path, hunk: change.hunks.length ? 0 : -1 })}>
+          <button type="button" class="btn small" onClick={() => go({ view: 'review', entry: r.entry, file: change.path, hunk: change.hunks.length ? 0 : -1 })}>
             <Code size={14} /> Show in the review
+          </button>
+        )}
+        {!src.value.snapshot && project.value?.root && (
+          <button type="button" class="btn small ghost vact" title="Open in VS Code at the line you're on (.)" onClick={() => void openInEditor()}>
+            <External size={13} /> VS Code
+          </button>
+        )}
+        {project.value?.github && (
+          <button type="button" class="btn small ghost vact" title="Open this line on GitHub" onClick={() => void openOnGitHub()}>
+            <External size={13} /> GitHub
           </button>
         )}
       </div>
@@ -260,6 +274,7 @@ function Viewer({ path, names, line, symbol }: { path: string; names: Naming[]; 
         onMouseOver={(e) => {
           // A peek open under a line is its own code, not that line's
           const n = (e.target as Element).closest('.pk-host') ? 0 : Number((e.target as Element).closest<HTMLElement>('.fl')?.dataset.line)
+          if (n && here.value?.line !== n) here.value = { path, line: n, at }
           if (n && n !== hover && cover.byLine.has(n)) setHover(n)
         }}
       >

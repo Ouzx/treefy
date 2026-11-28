@@ -17,6 +17,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     DELETE disconnects one, never the one it started with
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
+│   │   │     its folder, its GitHub page when origin is there (web/data.ts#github), and the worktree each branch is checked out in
 │   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → web/watch.ts
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
@@ -99,6 +100,10 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → web/app/ui/Peek.tsx#PeekKeys
 │   │     Shift+F12, or Shift with the click, lists its uses by file, each opening in Files; Esc closes it, and the view keeps its place
 │   │     matched by name, and says so; asked from its own definition, it lists the uses (web/app/ui/Peek.tsx#Peek, web/app/ui/Peek.tsx#DefCode)
+│   ├── open where you'd edit → . opens VS Code at the line you're on, the change or the node picked; the box opens it on GitHub too → web/app/ui/where.ts#openInEditor
+│   │     the line the pointer was on in Files, a change's first changed line, a node's first code place (web/app/ui/where.ts#placeHere)
+│   │     in the worktree it's in, a branch's own when it's checked out in one; GitHub at the branch or commit (web/app/ui/where.ts#openOnGitHub)
+│   │     the links: vscode://file/<path>:<line> and GitHub's blob/<rev>/<path>#L<line> (web/app/lib/editor.ts#vscodeUrl, web/app/lib/editor.ts#githubUrl)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
 │         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (web/app/lib/charmed.ts, web/icons.ts)
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/lib/tree.ts#Group, web/app/ui/Tree.tsx

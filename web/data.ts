@@ -18,28 +18,43 @@ const commits = (out: string): Commit[] =>
 /** A path a request may read: relative, inside the repo, with no `..` part. */
 export const safe = (path: string) => !!path && !path.startsWith('/') && !path.includes('\0') && !path.split(/[\\/]/).includes('..')
 
+/** A remote's page on GitHub, from the URL git fetches it by (https, ssh or scp-like), without any user or password in it. */
+export function github(url: string): string | undefined {
+  const m = /^(?:https?:\/\/(?:[^@/]+@)?|ssh:\/\/(?:[^@/]+@)?|[^@/]+@)github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url.trim())
+  return m ? `https://github.com/${m[1]}/${m[2]}` : undefined
+}
+
 /** The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest commits). */
 export async function project(io: Io, root: string, recent = 20): Promise<Project> {
   const run = (...args: string[]) => io.git(['-C', root, ...args])
-  const [branch, rev, status, cat, log] = await Promise.all([
+  const [branch, rev, status, cat, log, origin, trees] = await Promise.all([
     run('symbolic-ref', '-q', '--short', 'HEAD').then((s) => s.trim() || undefined),
     run('rev-parse', 'HEAD').then((s) => s.trim()),
     run('status', '--porcelain', '--untracked-files=normal'),
     catalog(io, root),
     run('log', `-n${recent}`, FORMAT, 'HEAD'),
+    run('remote', 'get-url', 'origin').catch(() => ''),
+    run('worktree', 'list', '--porcelain').catch(() => ''),
   ])
+  // Each branch checked out in a worktree, and that worktree's folder: where its files are edited
+  const checkedOut = new Map(trees.split('\n\n').flatMap((w) => {
+    const [, path] = /^worktree (.+)$/m.exec(w) ?? []
+    const [, name] = /^branch refs\/heads\/(.+)$/m.exec(w) ?? []
+    return path && name ? [[name, path] as const] : []
+  }))
   const entries: Entry[] = []
   for (const v of cat.variants) {
     // A branch's tip, read in the first repo that has it: a workspace's task branch may live only in its submodules
     const where = join(root, v.repos[0] ?? '')
     const tip = v.target.kind === 'branch' ? commits(await io.git(['-C', where, 'log', '-n1', FORMAT, `refs/heads/${v.target.name}`]).catch(() => ''))[0] : undefined
-    entries.push({ id: v.id, target: v.target, label: v.label, subject: tip?.subject, author: tip?.author, date: tip?.date })
+    const worktree = v.target.kind === 'branch' ? checkedOut.get(v.target.name) : undefined
+    entries.push({ id: v.id, target: v.target, label: v.label, subject: tip?.subject, author: tip?.author, date: tip?.date, ...(worktree && { worktree }) })
   }
   const here = idOf({ kind: 'worktree', path: root })
   if (status.trim() && !entries.some((e) => e.id === here))
     entries.push({ id: here, target: { kind: 'worktree', path: root }, label: `${basename(root)} · uncommitted` })
   for (const c of commits(log)) entries.push({ id: idOf({ kind: 'commit', rev: c.rev }), target: { kind: 'commit', rev: c.rev }, label: `commit ${c.short}`, subject: c.subject, author: c.author, date: c.date })
-  return { name: basename(root), head: { branch, rev, dirty: !!status.trim() }, catalog: cat, entries }
+  return { name: basename(root), root, ...(github(origin) && { github: github(origin) }), head: { branch, rev, dirty: !!status.trim() }, catalog: cat, entries }
 }
 
 /**

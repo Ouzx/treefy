@@ -13,6 +13,7 @@ import { SessionDock } from './Session'
 import { Overview } from './Overview'
 import { ReviewView, typing } from './Review'
 import { SettingsDialog } from './Settings'
+import { openInEditor } from './where'
 import { Wizard } from './Wizard'
 
 const TABS: { view: View; label: string; icon: ComponentChildren }[] = [
@@ -61,6 +62,7 @@ export function Shell() {
         g = true
         setTimeout(() => (g = false), 900)
       } else if (e.key === 't') cycleTheme()
+      else if (e.key === '.') void openInEditor()
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)

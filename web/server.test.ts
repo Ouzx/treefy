@@ -689,4 +689,20 @@ describe('getting around the code', () => {
       expect([bad, await status(bad)]).toEqual([bad, 400])
     expect(await status('/api/grep?pattern=x&entry=branch:nope&side=head')).toBe(404)
   })
+
+  test("/api/project: the repo's folder, to open a file in an editor, and its GitHub page when origin is on GitHub, never with a password", async () => {
+    const dir = calls()
+    git(dir, 'remote', 'add', 'origin', 'git@github.com:someone/sample.git')
+    const wt = `${scratch()}/wt-mail`
+    git(dir, 'worktree', 'add', '-q', wt, 'wt/mail')
+    const p = await start(dir).json('/api/project')
+    expect([p.root, p.github]).toEqual([dir, 'https://github.com/someone/sample'])
+    // A branch checked out in a worktree is edited there
+    expect(p.entries.find((e: { id: string }) => e.id === 'branch:wt/mail').worktree).toBe(wt)
+    expect((await start(fixture()).json('/api/project')).github).toBeUndefined()
+    const { github } = await import('./data')
+    expect(['https://github.com/someone/sample.git', 'https://someone:secret@github.com/someone/sample', 'ssh://git@github.com/someone/sample.git', 'git@github.com:someone/sample', 'https://gitlab.com/someone/sample.git', 'https://github.com/someone', ''].map(github)).toEqual([
+      'https://github.com/someone/sample', 'https://github.com/someone/sample', 'https://github.com/someone/sample', 'https://github.com/someone/sample', undefined, undefined, undefined,
+    ])
+  })
 })

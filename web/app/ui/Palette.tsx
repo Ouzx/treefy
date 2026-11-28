@@ -6,8 +6,9 @@ import { fuzzy, plural, store as kept } from '../lib/util'
 import { cycleTheme, go, helpOpen, name, paletteOpen, patch, project, readFile, reviews, route, settingsOpen, src, writeNote, type Route, type View } from '../store'
 import type { Def, Pr } from '../types'
 import { EntryIcon, Keys } from './bits'
-import { Book, Branch, Code, Columns, Command, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
+import { Book, Branch, Code, Columns, Command, External, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
 import { firstEntry } from './Shell'
+import { openInEditor, openOnGitHub } from './where'
 
 interface Item {
   group: string
@@ -101,6 +102,8 @@ export function Palette() {
     act('Settings', <Gear />, () => (settingsOpen.value = true), [','])
     act('Write in the review session', <Message />, () => writeNote(), ['⇧', 'N'])
     act('Keyboard shortcuts', <Keyboard />, () => (helpOpen.value = true), ['?'])
+    if (!src.value.snapshot) act('Open in VS Code, at the line you are on', <External />, () => void openInEditor(), ['.'])
+    if (p.github) act('Open on GitHub', <External />, () => void openOnGitHub())
     if (r.view === 'review') {
       act('Show the flags and the PR body', <Command />, () => patch({ mode: 'flags' }), ['f'])
       act('Show the coverage map', <Command />, () => patch({ mode: 'map' }), ['m'])

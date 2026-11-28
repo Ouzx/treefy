@@ -1155,3 +1155,7 @@ button.mpill:hover { transform: scale(1.08); }
 .sym-k.t { color: var(--teal); background: var(--teal-soft); }
 .sym-k.h { color: var(--fg-2); background: var(--hover); }
 @media (max-width: 640px) { .box-tab { display: none; } .box-scopes { overflow-x: auto; scrollbar-width: none; } }
+/* Open where you'd edit: VS Code at the line, or GitHub; each button nudges its arrow on hover */
+.vact svg { transition: transform 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+.vact:hover svg { transform: translate(1.5px, -1.5px); }
+.vact:active { transform: scale(0.97); }

@@ -23,12 +23,17 @@ export interface Entry {
   subject?: string
   author?: string
   date?: string
+  /** A branch checked out in a worktree: that worktree's folder, where its files are edited. */
+  worktree?: string
 }
 
 /** A repo as the UI opens it: where HEAD is, its tree docs and variants, and what there is to review. */
 export interface Project {
   /** The repo folder's name. */
   name: string
+  /** Its absolute path, where an editor opens its files; and its page on GitHub, when origin is there. */
+  root?: string
+  github?: string
   head: { branch?: string; rev: string; dirty: boolean }
   catalog: Catalog
   /** The variants first (branches, worktrees with changes), then the newest commits on HEAD. */
