@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, utimesSync } from 'node:fs'
 import { basename } from 'node:path'
 import { io } from '../cli/io'
 import { branch, commit, git, repo, scratch, write } from '../test/fixture'
@@ -351,6 +351,22 @@ describe('restack: a stack whose parent moved on, rebased onto its new tip with 
     const refs = git(dir, 'for-each-ref')
     await expect(restack(io, dir, plan)).rejects.toThrow(`uncommitted changes in ${wt}`)
     expect(git(dir, 'for-each-ref')).toBe(refs)
+  })
+
+  test("planning a restack or a clean up reads each worktree without writing its index, so an agent's commit there never meets git's lock", async () => {
+    const dir = stack()
+    branch(dir, 'done', { 'src/done.ts': 'done\n' })
+    const [wtC, wtDone] = [`${scratch()}/wt-c`, `${scratch()}/wt-done`]
+    git(dir, 'worktree', 'add', '-q', wtC, 'c')
+    git(dir, 'worktree', 'add', '-q', wtDone, 'done')
+    // Touched, not changed: a plain git status would write the new times into the index, under index.lock
+    for (const f of [`${wtC}/src/c.ts`, `${wtDone}/src/done.ts`]) utimesSync(f, new Date(), new Date(Date.now() + 5000))
+    const index = (d: string) => statSync(git(d, 'rev-parse', '--path-format=absolute', '--git-path', 'index').trim()).mtimeMs
+    const before = [index(wtC), index(wtDone)]
+    const g = await prGraph(io, dir, gh([pr(1, 'done', 'main', { state: 'MERGED', headRefOid: git(dir, 'rev-parse', 'done').trim() })]))
+    expect((await restackPlan(io, dir, g, 'b')).steps.map((s) => s.worktree)).toEqual([wtC])
+    expect((await cleanupPlan(io, dir, g)).remove).toEqual([{ branch: 'done', pr: 1, worktree: wtDone }])
+    expect([index(wtC), index(wtDone)]).toEqual(before)
   })
 
   test('a conflict stops it cleanly: the rebase aborted, the branch as it was, the files named', async () => {

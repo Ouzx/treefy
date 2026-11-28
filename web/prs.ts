@@ -364,7 +364,7 @@ export async function restackPlan(io: Io, root: string, g: PrGraph, branch: stri
     steps.push({ branch: p.head, on, from, ...(out.has(p.head) && { worktree: shown(root, out.get(p.head)!) }), moves })
   }
   const dirty: string[] = []
-  for (const s of steps) if (s.worktree && (await io.git(['-C', full(root, s.worktree), 'status', '--porcelain'])).trim()) dirty.push(s.worktree)
+  for (const s of steps) if (s.worktree && (await io.git(['-C', full(root, s.worktree), '--no-optional-locks', 'status', '--porcelain'])).trim()) dirty.push(s.worktree)
   return { onto: under.head, steps, dirty }
 }
 
@@ -426,7 +426,7 @@ export async function cleanupPlan(io: Io, root: string, g: PrGraph, only?: strin
     else if (!p.sha) keep("GitHub didn't say which head it merged")
     else if (past < 0) keep(`its merged head ${p.sha.slice(0, 6)} isn't here: fetch, then clean up`)
     else if (past > 0) keep(`it has ${past === 1 ? '1 commit' : `${past} commits`} the merged PR doesn't`)
-    else if (at && (await io.git(['-C', at, 'status', '--porcelain'])).trim()) keep(`uncommitted changes in ${shown(root, at)}`)
+    else if (at && (await io.git(['-C', at, '--no-optional-locks', 'status', '--porcelain'])).trim()) keep(`uncommitted changes in ${shown(root, at)}`)
     else plan.remove.push({ branch: p.head, pr: p.number, ...(at && { worktree: shown(root, at) }) })
   }
   return plan

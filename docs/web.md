@@ -20,6 +20,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
 │   │   │     its folder, its GitHub page when origin is there (web/data.ts#github), and the worktree each branch is checked out in
+│   │   │     git status read without writing the index, so an agent's add or commit there never meets git's lock
 │   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
 │   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (src/review.ts#targetOf)
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → web/watch.ts
@@ -71,6 +72,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     each replays every commit it holds past where it met the one below, the newest of them that one's tip held, so none of its own is dropped
 │   │   │     a branch checked out nowhere rebases in a worktree made for it, removed after; a branch name as git takes one, never one it expands
 │   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; nothing pushed
+│   │   │     each worktree read without writing its index, for this and for clean up, so an agent's commit there never meets git's lock
 │   │   ├── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → web/prs.ts#cleanupPlan, web/prs.ts#cleanup
 │   │   │     never a branch other PRs merge into: a release PR's dev, a back-merge's main; its rules above it (web/prs.ts)
 │   │   │     kept, with why: one an open PR still comes from, your own checkout's, one holding a commit the merged head didn't, or with uncommitted changes

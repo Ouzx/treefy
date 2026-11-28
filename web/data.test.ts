@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { statSync, utimesSync } from 'node:fs'
 import { basename, relative } from 'node:path'
 import { io } from '../cli/io'
 import { review, targetOf } from '../src'
@@ -11,6 +12,18 @@ const DOC = t('# Uploads', '', '```text', 'Upload job (src/job.ts)', '└── 
 const rev = (dir: string, ref = 'HEAD') => git(dir, 'rev-parse', ref).trim()
 
 describe('project', () => {
+  test("reading it writes nothing to the index, so an agent's git add or commit there never meets git's lock", async () => {
+    const dir = repo({ 'src/job.ts': JOB, 'docs/job.md': DOC })
+    git(dir, 'submodule', 'add', '-q', repo({ 'lib.ts': 'export const a = 1\n' }), 'lib')
+    git(dir, 'commit', '-qm', 'lib')
+    // Touched, not changed: a plain git status would write the new times into the index, under index.lock
+    for (const f of ['src/job.ts', 'lib/lib.ts']) utimesSync(`${dir}/${f}`, new Date(), new Date(Date.now() + 5000))
+    const index = (d: string) => statSync(git(d, 'rev-parse', '--path-format=absolute', '--git-path', 'index').trim()).mtimeMs
+    const before = [index(dir), index(`${dir}/lib`)]
+    await project(io, dir)
+    expect([index(dir), index(`${dir}/lib`)]).toEqual(before)
+  })
+
   test('lists the variants (branches, then worktrees with changes), then the newest commits on HEAD', async () => {
     const dir = repo({ 'src/job.ts': JOB, 'docs/job.md': DOC })
     const first = rev(dir)

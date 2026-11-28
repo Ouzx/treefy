@@ -31,7 +31,8 @@ export async function project(io: Io, root: string, recent = 20): Promise<Projec
   const [branch, rev, status, cat, log, origin, trees] = await Promise.all([
     run('symbolic-ref', '-q', '--short', 'HEAD').then((s) => s.trim() || undefined),
     run('rev-parse', 'HEAD').then((s) => s.trim()),
-    run('status', '--porcelain', '--untracked-files=normal'),
+    // Read without writing the index, which would take git's lock from an agent's add or commit there
+    run('--no-optional-locks', 'status', '--porcelain', '--untracked-files=normal'),
     catalog(io, root),
     run('log', `-n${recent}`, FORMAT, 'HEAD'),
     run('remote', 'get-url', 'origin').catch(() => ''),
