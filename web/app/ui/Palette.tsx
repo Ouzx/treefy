@@ -10,6 +10,7 @@ import { Kind } from './Crumbs'
 import { blameOn } from './Files'
 import { Book, Branch, Code, Columns, Command, External, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
 import { firstEntry } from './Shell'
+import { searchCode } from './Search'
 import { openInEditor, openOnGitHub } from './where'
 
 interface Item {
@@ -106,6 +107,7 @@ export function Palette() {
     act('Keyboard shortcuts', <Keyboard />, () => (helpOpen.value = true), ['?'])
     if (!src.value.snapshot) act('Open in VS Code, at the line you are on', <External />, () => void openInEditor(), ['.'])
     if (p.github) act('Open on GitHub', <External />, () => void openOnGitHub())
+    if (src.value.grep) act('Search the code: words, /regex/, path:, symbol:', <Search />, searchCode, ['⇧', '⌘', 'F'])
     if (r.view === 'files' && src.value.blame) act('Blame: who last changed each line', <History />, () => (blameOn.value = !blameOn.value), ['b'])
     if (r.view === 'review') {
       act('Show the flags and the PR body', <Command />, () => patch({ mode: 'flags' }), ['f'])

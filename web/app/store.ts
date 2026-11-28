@@ -23,6 +23,8 @@ export interface Route {
   line?: number
   /** Files: a symbol to show, by the core's symbolLines. */
   symbol?: string
+  /** Files: a code search and its query, its sidebar searching instead of listing files. */
+  find?: string
   side?: Side
   /** Wizard: the step shown, from 0. */
   step?: number

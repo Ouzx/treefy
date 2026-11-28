@@ -55,6 +55,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most (web/app/lib/box.ts#remember)
 │   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (web/app/lib/box.ts#outlineOf, src/symbols.ts#symbols)
+│   │     its commands reach into the views it opens, imports and all (web/app/ui/Palette.tsx)
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
 │   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (web/app/ui/Review.tsx)
@@ -110,6 +111,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a commit opens its review, with its flows; a step goes to the blame before it, the file as the commit before left it
 │   │     its history beside it: the commits of the lines picked, else of the symbol aimed at, else of the file (web/app/ui/FileSide.tsx#CodeHistory)
 │   │     a node in Docs shows the commits that changed the symbols and lines it names, each opening its review
+│   │     its sidebar searches the code instead, as VS Code's search view: Ctrl or Cmd+Shift+F, the query kept in the page's address (web/app/ui/Search.tsx#SearchPane)
+│   │     words as written, /regex/, path: and symbol:, a capital telling case apart (web/app/lib/box.ts#search, web/app/lib/box.ts#finder)
+│   │     in the working tree or either side of the review, its hits by file or by the nodes that name them, each opening at its line
 │   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → web/app/ui/Peek.tsx#PeekKeys
 │   │     Shift+F12, or Shift with the click, lists its uses by file, each opening in Files; Esc closes it, and the view keeps its place
 │   │     matched by name, and says so; asked from its own definition, it lists the uses (web/app/ui/Peek.tsx#Peek, web/app/ui/Peek.tsx#DefCode)

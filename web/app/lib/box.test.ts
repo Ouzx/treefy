@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { cycle, outlineOf, read, remember, type Recent } from './box'
+import { cycle, finder, outlineOf, read, remember, search, type Recent } from './box'
 
 describe('the box reads a query by its prefix', () => {
   test('> commands, @ symbols in the open file, # symbols anywhere, : a line, ? the prefixes, a number a PR, else everything', () => {
@@ -32,6 +32,24 @@ describe('the box reads a query by its prefix', () => {
     for (let i = 0; i < 10; i++) list = remember(list, at(`f${i}`))
     expect(list.map((r) => r.label)).toEqual(['f9', 'f8', 'f7', 'f6', 'f5', 'f4', 'f3', 'f2'])
     expect(remember([{ group: 'Commands', label: 'a' }], at('a'))).toHaveLength(2)
+  })
+})
+
+describe('code search reads a query as GitHub does', () => {
+  test('words as written, /a regex/, path: and symbol:, in any case unless it holds a capital', () => {
+    expect(search('retry once')).toEqual({ pattern: 'retry once', regex: false, case: false, paths: [] })
+    expect(search('path:src/ path:*.ts  Retry')).toEqual({ pattern: 'Retry', regex: false, case: true, paths: ['src/', '*.ts'] })
+    expect(search('/re(try|do)+/ path:web/')).toEqual({ pattern: 're(try|do)+', regex: true, case: false, paths: ['web/'] })
+    expect(search('symbol:sendBatch')).toEqual({ symbol: 'sendBatch', regex: false, case: false, paths: [] })
+    expect(search('path:src/')).toEqual({ regex: false, case: false, paths: ['src/'] })
+    expect(search('  ')).toEqual({ regex: false, case: false, paths: [] })
+  })
+
+  test('what it finds, to mark in a line: the words or the regex, as JavaScript reads them; nothing for a regex it cannot read', () => {
+    expect('a Retry or retry'.replace(finder({ pattern: 'retry', regex: false, case: false, paths: [] })!, '[$&]')).toBe('a [Retry] or [retry]')
+    expect('a.b axb'.replace(finder({ pattern: 'a.b', regex: false, case: true, paths: [] })!, '[$&]')).toBe('[a.b] axb')
+    expect('a.b axb'.replace(finder({ pattern: 'a.b', regex: true, case: true, paths: [] })!, '[$&]')).toBe('[a.b] [axb]')
+    expect(finder({ pattern: '(', regex: true, case: true, paths: [] })).toBeUndefined()
   })
 })
 

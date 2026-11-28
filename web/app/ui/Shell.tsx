@@ -9,6 +9,7 @@ import { Alert, Branch, Code, Columns, Command, Gear, Keyboard, Logo, Monitor, M
 import { Mention } from './Mention'
 import { Palette } from './Palette'
 import { PeekKeys } from './Peek'
+import { searchCode } from './Search'
 import { SessionDock } from './Session'
 import { Overview } from './Overview'
 import { ReviewView, typing } from './Review'
@@ -37,6 +38,12 @@ export function Shell() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         paletteOpen.value = !paletteOpen.value
+        return
+      }
+      // Search the code, as VS Code's Ctrl or Cmd+Shift+F: Files' search, its box picked
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        searchCode()
         return
       }
       // Back and forward, as the browser's own Alt+arrows and the mouse's side buttons go, where the app keeps its place in the address

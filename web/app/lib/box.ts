@@ -42,6 +42,35 @@ export interface Recent {
 /** The recents with one more: the newest first, each once, at most `max`. */
 export const remember = (list: Recent[], r: Recent, max = 8) => [r, ...list.filter((x) => x.group !== r.group || x.label !== r.label || x.hint !== r.hint)].slice(0, max)
 
+/** A code search, as GitHub's syntax writes it: the words to find as written, or a /regex/; path: for where; symbol: for a definition. */
+export interface Search {
+  pattern?: string
+  regex: boolean
+  /** Upper and lower case told apart: when the pattern holds a capital, as VS Code's smart case. */
+  case: boolean
+  paths: string[]
+  symbol?: string
+}
+
+export function search(q: string): Search {
+  const paths: string[] = []
+  let symbol: string | undefined
+  const rest = q.replace(/(?:^|\s)(path|symbol):(\S+)/g, (_, key: string, v: string) => ((key === 'path' ? paths.push(v) : (symbol = v)), ' ')).trim()
+  const re = /^\/(.+)\/$/.exec(rest)
+  const pattern = re ? re[1]! : rest
+  return { ...(pattern && !symbol && { pattern }), ...(symbol && { symbol }), regex: !!re, case: /\p{Lu}/u.test(pattern), paths }
+}
+
+/** What a search finds, to mark in a line: its words, or its regex as JavaScript reads it; undefined when it can't read it. */
+export function finder(s: Search): RegExp | undefined {
+  if (!s.pattern) return undefined
+  try {
+    return new RegExp(s.regex ? s.pattern : s.pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), s.case ? 'gu' : 'giu')
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * A file's outline, as the box's `@` and the outline beside a file list it: a Markdown file's headings, each running to the next
  * one of its level or above, none inside a fence; any other file's definitions, as the core finds them.

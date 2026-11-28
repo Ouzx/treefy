@@ -6,7 +6,7 @@ import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
-import { fileNow, go, loadReview, name, noteRefs, project, readFile, reviews, route, src, writeNote } from '../store'
+import { fileNow, go, loadReview, name, noteRefs, patch, project, readFile, reviews, route, src, writeNote } from '../store'
 import type { Blame } from '../types'
 import { Avatar, Badge, Empty, Loading, Seg } from './bits'
 import { Crumbs } from './Crumbs'
@@ -15,6 +15,7 @@ import { FileTree } from './FileTree'
 import { dragLines } from './Hunk'
 import { Book, Code, External, FileIcon, History, PanelRight, Search } from './icons'
 import { typing } from './Review'
+import { SearchPane } from './Search'
 import { here, openInEditor, openOnGitHub } from './where'
 
 export interface Naming {
@@ -84,48 +85,64 @@ export function Files() {
   return (
     <div class="split2">
       <aside class="side">
-        <div class="sh">
-          <div style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>Files</div>
-          <div class="muted" style={{ fontSize: '12.5px' }}>
-            {repoFiles
-              ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.length.toLocaleString()}` : ''}; the ones no tree doc names are shaded${review ? ', and a dot marks what this change touches' : ''}.`
-              : `The files tree docs name${review ? ', and the ones this change touches' : ''}.`}
-          </div>
-          <div style={{ position: 'relative' }}>
-            <span style={{ position: 'absolute', left: '10px', top: '9px', color: 'var(--fg-3)' }}>
-              <Search size={15} />
-            </span>
-            <input class="input files-filter" style={{ paddingLeft: '32px' }} placeholder="Filter" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Filter the files" />
-          </div>
-        </div>
-        <div
-          class="body"
-          onPointerOver={(e) => {
-            const f = (e.target as Element).closest<HTMLElement>('.xr.file')?.dataset.path
-            if (f) void readFile(f, changed.has(f) && r.entry ? { entry: r.entry, side: r.side ?? 'head' } : undefined)
-          }}
-        >
-          <FileTree
-            key={repoFiles ? 'repo' : 'named'}
-            paths={list}
-            current={path}
-            all={!!q.trim()}
-            folded={!!repoFiles}
-            shown={known}
-            rowClass={(f) => (repoFiles && !named.has(f) ? 'unnamed' : '')}
-            onPick={open}
-            side={(f) => (
-              <>
-                {changed.has(f) && <span class="dot green" title="Changed in this review" />}
-                {named.has(f) && (
-                  <span class="n" title={`Named by ${plural(named.get(f)!.length, 'node')}`}>
-                    {named.get(f)!.length}
-                  </span>
-                )}
-              </>
-            )}
+        {/* The sidebar lists the files, or searches the code, as VS Code's explorer and search views */}
+        <div class="sx-mode">
+          <Seg
+            value={r.find === undefined ? 'files' : 'search'}
+            onChange={(v) => patch({ find: v === 'search' ? (r.find ?? '') : undefined })}
+            options={[
+              { value: 'files', label: <><Code size={13} /> Files</> },
+              { value: 'search', label: <><Search size={13} /> Search</> },
+            ]}
           />
         </div>
+        {r.find !== undefined ? (
+          <SearchPane named={named} />
+        ) : (
+          <>
+            <div class="sh">
+              <div class="muted" style={{ fontSize: '12.5px' }}>
+                {repoFiles
+                  ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.length.toLocaleString()}` : ''}; the ones no tree doc names are shaded${review ? ', and a dot marks what this change touches' : ''}.`
+                  : `The files tree docs name${review ? ', and the ones this change touches' : ''}.`}
+              </div>
+              <div style={{ position: 'relative' }}>
+                <span style={{ position: 'absolute', left: '10px', top: '9px', color: 'var(--fg-3)' }}>
+                  <Search size={15} />
+                </span>
+                <input class="input files-filter" style={{ paddingLeft: '32px' }} placeholder="Filter" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Filter the files" />
+              </div>
+            </div>
+            <div
+              class="body"
+              onPointerOver={(e) => {
+                const f = (e.target as Element).closest<HTMLElement>('.xr.file')?.dataset.path
+                if (f) void readFile(f, changed.has(f) && r.entry ? { entry: r.entry, side: r.side ?? 'head' } : undefined)
+              }}
+            >
+              <FileTree
+                key={repoFiles ? 'repo' : 'named'}
+                paths={list}
+                current={path}
+                all={!!q.trim()}
+                folded={!!repoFiles}
+                shown={known}
+                rowClass={(f) => (repoFiles && !named.has(f) ? 'unnamed' : '')}
+                onPick={open}
+                side={(f) => (
+                  <>
+                    {changed.has(f) && <span class="dot green" title="Changed in this review" />}
+                    {named.has(f) && (
+                      <span class="n" title={`Named by ${plural(named.get(f)!.length, 'node')}`}>
+                        {named.get(f)!.length}
+                      </span>
+                    )}
+                  </>
+                )}
+              />
+            </div>
+          </>
+        )}
       </aside>
       {path ? (
         <Viewer key={`${path}|${r.entry ?? ''}|${r.side ?? ''}`} path={path} names={named.get(path) ?? []} line={r.line} symbol={r.symbol} files={all} onFile={open} />
