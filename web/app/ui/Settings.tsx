@@ -64,6 +64,12 @@ export function SettingsDialog() {
               <span class="num faint">{s.space.toFixed(2)}×</span>
             </span>
           </Row>
+          <Row label="Tree indent" hint="How far each level of a tree steps in: flows, the root tree and the file trees.">
+            <span class="vol">
+              <input type="range" min={1} max={2} step={0.05} value={s.indent} aria-label="Tree indent" onInput={(e) => set({ indent: Number(e.currentTarget.value) })} />
+              <span class="num faint">{s.indent.toFixed(2)}×</span>
+            </span>
+          </Row>
           <Row label="Center the content" hint="Code, changes, the Wizard and trees in a column of readable width; off, they use the pane's whole width. ⇧L anywhere.">
             {on('centered', 'Center the content')}
           </Row>

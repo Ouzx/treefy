@@ -664,7 +664,7 @@ button.chip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 
 .prose blockquote { margin: 0 0 12px; padding: 2px 16px; border-left: 2px solid var(--border-2); color: var(--fg-2); }
 .ftree { font-size: var(--text-md); }
 /* Files as VS Code's explorer lists them: chevrons, a guide down each level, and each row's icon (.ficon, below) */
-.xtree { --ind: 16px; padding: 0 0 24px; font-size: var(--text-base); }
+.xtree { --ind: calc(16px * var(--indent, 1)); padding: 0 0 24px; font-size: var(--text-base); }
 .xbar { display: flex; justify-content: flex-end; gap: 2px; padding: 0 8px 2px; }
 .xbar .iconbtn { width: 28px; height: 28px; }
 .xr { position: relative; width: 100%; height: calc(28px * var(--space, 1)); display: flex; align-items: center; gap: 8px; padding: 0 12px 0 calc(8px + var(--d) * var(--ind)); border: 0; background: none; color: var(--fg-2); text-align: left; font: inherit; white-space: nowrap; }
@@ -790,8 +790,8 @@ button.chip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 
 .linkish:hover { text-decoration-color: var(--accent); }
 
 /* Trees: a block a node with its notes, the levels' lines, a dot a node */
-.ftree { --gut: 20px; --tw: 18px; --tl: 8px; --lh: calc(26px * var(--space, 1)); --my: calc(13px * var(--space, 1)); --guide: var(--border-2); font: var(--text-base)/var(--lh) var(--font-sans); padding: 8px 0 calc(36 * var(--vh)); }
-.ftree.dense { --gut: 8px; --tw: 16px; --lh: calc(28px * var(--space, 1)); --my: calc(14px * var(--space, 1)); font-size: var(--text-md); padding: 0; }
+.ftree { --gut: 20px; --tw: calc(18px * var(--indent, 1)); --tl: 8px; --lh: calc(26px * var(--space, 1)); --my: calc(13px * var(--space, 1)); --guide: var(--border-2); font: var(--text-base)/var(--lh) var(--font-sans); padding: 8px 0 calc(36 * var(--vh)); }
+.ftree.dense { --gut: 8px; --tw: calc(16px * var(--indent, 1)); --lh: calc(28px * var(--space, 1)); --my: calc(14px * var(--space, 1)); font-size: var(--text-md); padding: 0; }
 .ftree.classic { font-family: var(--font-mono); font-size: var(--text-md); --lh: calc(24px * var(--space, 1)); --my: calc(12px * var(--space, 1)); }
 .grp { position: relative; }
 .grp.gap { padding-top: 8px; --my: calc(var(--lh) / 2 + 8px); }
@@ -897,8 +897,8 @@ button.chip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 
 .modern .s-sep { color: var(--fg-3); margin: 0 8px; }
 .modern .desc { color: var(--fg-2); }
 /* Modern trees breathe: a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full */
-.ftree.modern { --lh: calc(30px * var(--space, 1)); --my: calc(15px * var(--space, 1)); --tw: 20px; }
-.ftree.modern.dense { --lh: calc(28px * var(--space, 1)); --my: calc(14px * var(--space, 1)); --tw: 16px; }
+.ftree.modern { --lh: calc(30px * var(--space, 1)); --my: calc(15px * var(--space, 1)); --tw: calc(20px * var(--indent, 1)); }
+.ftree.modern.dense { --lh: calc(28px * var(--space, 1)); --my: calc(14px * var(--space, 1)); --tw: calc(16px * var(--indent, 1)); }
 .grp.short > .gl .gt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grp.short > .gl .desc, .grp.short > .gl .desc .s-outcome { color: var(--fg-3); }
 .grp.full > .gl .gt { line-height: calc(21px * var(--space, 1)); padding-top: calc(var(--my) - 10.5px * var(--space, 1)); }

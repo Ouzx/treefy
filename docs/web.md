@@ -178,7 +178,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     (web/app/ui/Wizard.tsx#autoTour, web/app/lib/weigh.ts#weigh, web/app/lib/weigh.ts#byWeight)
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   │   └── mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → web/app/ui/Mention.tsx
-│   ├── settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
+│   ├── settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check → web/app/ui/Settings.tsx
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (web/app/lib/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   │     the code's size in whole pixels, 12 to 15; one kept from before on a half pixel reads as the one above it (web/app/lib/util.ts#codeSize)
 │   ├── ?perf → each move's time against 100 ms, in a corner: a route change, opening a review, a file → web/app/ui/Perf.tsx#start
