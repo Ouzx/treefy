@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { Entry, Note, Pr } from '../types'
-import { groupOf, LATELY, rowsOf, sortOf, WRITING, type Change } from './inbox'
+import type { Entry, Lane, Note, Pr } from '../types'
+import { groupOf, laneEntry, LATELY, rowsOf, sortOf, WRITING, type Change } from './inbox'
 
 const NOW = Date.parse('2026-11-28T12:00:00.000Z')
 const before = (ms: number) => new Date(NOW - ms).toISOString()
@@ -120,5 +120,16 @@ describe('groupOf: the sections in order, the empty ones left out, each newest f
       ['writing', ['w', 'c']],
       ['merged', ['m']],
     ])
+  })
+})
+
+describe('laneEntry: the change a lane of where work stands opens, and whose section it shows', () => {
+  const lane = (more: Partial<Lane> = {}): Lane => ({ name: 'feat-b', tip: { rev: 'c1', short: 'c1', subject: 'b', author: 'a', date: before(HOUR) }, fork: 'c0', at: 0, ahead: 2, behind: 0, ...more })
+  const dirty = new Set(['/repo/worktrees/wt-b'])
+  test("its branch's, ahead of the base; its worktree's when only uncommitted changes there show it, as a fresh agent's worktree has", () => {
+    expect(laneEntry(lane(), dirty)).toBe('branch:feat-b')
+    expect(laneEntry(lane({ worktree: '/repo/worktrees/wt-b' }), dirty)).toBe('branch:feat-b')
+    expect(laneEntry(lane({ ahead: 0, worktree: '/repo/worktrees/wt-b' }), dirty)).toBe('worktree:/repo/worktrees/wt-b')
+    expect(laneEntry(lane({ ahead: 0, worktree: '/repo/worktrees/wt-c' }), dirty)).toBe('branch:feat-b')
   })
 })

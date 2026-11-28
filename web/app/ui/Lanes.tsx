@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import type { Section, Sorted } from '../lib/inbox'
+import { laneEntry, type Section, type Sorted } from '../lib/inbox'
 import { pointer } from '../lib/intent'
 import { plural } from '../lib/util'
 import { go, loadReview } from '../store'
@@ -53,7 +53,7 @@ export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: Re
   })
   const width = Math.ceil(Math.max(bx(0) + (wip ? STEP * 1.6 : 0), ...ends) + PAD + 8)
   const height = (order.length + 1) * ROW
-  const open = (x: Lane) => go({ view: 'review', entry: `branch:${x.name}` })
+  const open = (x: Lane) => go({ view: 'review', entry: laneEntry(x, dirty) })
   return (
     <details class="card ix-sec lg" open>
       <summary class="ix-head">
@@ -82,7 +82,7 @@ export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: Re
             const y = p.row * ROW + ROW / 2
             const tip = p.xs[p.xs.length - 1] ?? p.x0
             const mine = !!x.worktree && dirty.has(x.worktree)
-            const s = sorted.get(`branch:${x.name}`)?.section
+            const s = sorted.get(laneEntry(x, dirty))?.section
             return (
               <g key={x.name} class={`lg-lane ${s ?? ''} ${hot ? (hot === x.name ? 'hot' : 'dim') : ''}`}>
                 <path class="lg-line" pathLength={1} d={`M ${p.x0} ${p.y0} V ${y - R} Q ${p.x0} ${y} ${p.x0 + R} ${y} H ${mine ? tip + STEP * 1.6 : Math.max(tip, p.x0 + R)}`} />
@@ -109,14 +109,14 @@ export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: Re
             </span>
           </div>
           {order.map((x) => {
-            const s = sorted.get(`branch:${x.name}`)
+            const s = sorted.get(laneEntry(x, dirty))
             return (
               <button
                 key={x.name}
                 type="button"
                 class={`lg-row ${hot === x.name ? 'hot' : ''}`}
                 onClick={() => open(x)}
-                onPointerEnter={() => (setHot(x.name), pointer.rest(() => void loadReview(`branch:${x.name}`).catch(() => {})))}
+                onPointerEnter={() => (setHot(x.name), pointer.rest(() => void loadReview(laneEntry(x, dirty)).catch(() => {})))}
                 onPointerLeave={() => (setHot((h) => (h === x.name ? undefined : h)), pointer.leave())}
                 onFocus={() => setHot(x.name)}
                 onBlur={() => setHot((h) => (h === x.name ? undefined : h))}

@@ -1,4 +1,4 @@
-import type { Entry, Note, Pr } from '../types'
+import type { Entry, Lane, Note, Pr } from '../types'
 import { turnOf, type Seen, type Verdict } from './turns'
 
 /** The inbox's sections, in Overview's order: your turn, the agent's, ready to merge, in progress, merged lately. */
@@ -85,6 +85,12 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   if (c.kind === 'pr') return { section: 'yours', why: c.news ? 'changed since you looked' : pr!.review === 'required' ? 'review required' : pr!.entry ? 'no change of its own here' : "its branch isn't here", next: look }
   return { section: 'yours', why: t?.why ?? (c.seen ? 'waiting on your review' : 'not reviewed yet'), next: 'review' }
 }
+
+/**
+ * The change a lane of where work stands opens, and whose section it shows: its branch's; its worktree's when only uncommitted changes
+ * there show it, as a fresh agent's worktree has, since its branch has none of its own to review.
+ */
+export const laneEntry = (l: Lane, dirty: ReadonlySet<string>) => (l.ahead === 0 && l.worktree && dirty.has(l.worktree) ? `worktree:${l.worktree}` : `branch:${l.name}`)
 
 /** A row of the inbox: a branch or worktree here, with its branch's PR; or a PR with no row here, by its own id. */
 export interface Row {

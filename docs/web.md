@@ -111,11 +111,13 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     and the PRs, as often (web/app/ui/Overview.tsx#Overview)
 │   │   │     Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (web/app/ui/Prs.tsx#askMerge, web/app/ui/Prs.tsx#askCleanup, web/app/ui/Prs.tsx#askCheckout)
 │   │   │     no Clean up offered for a branch other PRs merge into (web/app/lib/inbox.ts#Change)
+│   │   │     and the rest of its file, its imports among them (web/app/lib/inbox.ts)
 │   │   │     a change the server tells reads the rows' reviews and the PRs again (web/app/store.ts#reread, web/app/ui/Prs.tsx#readPrs)
 │   │   ├── where work stands → the base and a lane for each branch ahead of it, or with uncommitted changes, git log --graph on its side → web/app/ui/Lanes.tsx#LaneGraph
 │   │   │     each leaving the base where they part, or the tip of the branch it was built on; how far ahead and behind beside its name
 │   │   │     its tip in its inbox section's color, the section beside it with why; a dashed ring that turns for its uncommitted changes
 │   │   │     the lane under the pointer lit and the rest dimmed; pressed, it opens its review; read again as the server tells a change
+│   │   │     a lane there for uncommitted changes alone stands for its worktree: its section, its review read ahead and opened (web/app/lib/inbox.ts#laneEntry)
 │   │   │     and the rest of its file, its imports among them (web/app/ui/Lanes.tsx)
 │   │   └── read ahead on intent → a row the pointer rests on 65 ms has its review read, as instant.page waits, so pressing it opens at once; leaving first cancels it → web/app/lib/intent.ts#intent
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (web/app/lib/intent.ts#pointer, web/app/lib/intent.ts#REST)
