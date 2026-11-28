@@ -28,6 +28,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     at most 50 hits a file and 1,000 in all, a long line cut around its match, and whether there were more; a bad pattern → 400
 │   │   ├── /api/defs ....... where a name is defined: the lines git grep -w turns up that the core's finder reads as one → web/code.ts#definitions
 │   │   │     the file asked from first, then its neighbors; at most 10, read from 20 files, each its first 120 lines (src/symbols.ts#symbolLines)
+│   │   ├── /api/blame ...... who last changed each line, by git blame -w -M -C, the commits .git-blame-ignore-revs names skipped → web/code.ts#blame
+│   │   │     in the working tree, a submodule's file in its own repo, on a side of a review, or at a commit: the blame before a change (web/code.ts#repoOf)
+│   │   │     each commit with what it says, who and when, and the commit before it; at most 20,000 lines
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
@@ -100,6 +103,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (web/app/ui/Crumbs.tsx#Crumbs)
 │   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope
 │   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit (web/app/ui/FileSide.tsx#Outline)
+│   │     b: who last changed each line, a run of one commit's lines under its subject, warmer the newer (web/app/ui/Files.tsx#blameOn)
+│   │     a commit opens its review, with its flows; a step goes to the blame before it, the file as the commit before left it
 │   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → web/app/ui/Peek.tsx#PeekKeys
 │   │     Shift+F12, or Shift with the click, lists its uses by file, each opening in Files; Esc closes it, and the view keeps its place
 │   │     matched by name, and says so; asked from its own definition, it lists the uses (web/app/ui/Peek.tsx#Peek, web/app/ui/Peek.tsx#DefCode)

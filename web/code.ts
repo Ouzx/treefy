@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { symbolLines, type Io, type Review } from '../src'
-import type { Def, Grep, Hit, Side } from './app/types'
+import type { Blame, Def, Grep, Hit, Side } from './app/types'
 import { file } from './data'
 
 /** A side of a review, as the routes that read code take it; none is the working tree. */
@@ -99,4 +100,54 @@ export async function definitions(io: Io, root: string, name: string, from = '',
     defs.push({ path, lines: span, text: lines.slice(0, cap.lines).join('\n'), cut: lines.length > cap.lines })
   }
   return { defs, cut: read < near.length }
+}
+
+/**
+ * The repo a path is in: its folder, the prefix of its paths, and the commit to read (none: the working tree). A review's repo at
+ * the side asked, a worktree's head as its working tree; else the initialized submodule that holds the path, else the top repo.
+ */
+async function repoOf(io: Io, root: string, path: string, at?: At): Promise<{ dir: string; prefix: string; rev?: string }> {
+  if (at) {
+    const { review, side } = at
+    const r = [...review.repos].sort((a, b) => b.path.length - a.path.length).find((x) => x.path === '' || path.startsWith(`${x.path}/`))
+    if (!r) throw new Error(`no repo of this review holds ${path}`)
+    const rev = side === 'base' ? r.base : r.head
+    return { dir: review.target.kind === 'worktree' ? review.target.path : join(root, r.path), prefix: r.path ? `${r.path}/` : '', rev: rev || undefined }
+  }
+  const subs = (await io.git(['-C', root, 'submodule', 'status', '--recursive']).catch(() => '')).split('\n').flatMap((l) => /^[ +U][0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(l)?.slice(1, 2) ?? [])
+  const sub = subs.filter((s) => path.startsWith(`${s}/`)).sort((a, b) => b.length - a.length)[0]
+  return { dir: sub ? join(root, sub) : root, prefix: sub ? `${sub}/` : '' }
+}
+
+/**
+ * Who last changed each line of a file, by `git blame -w -M -C`: whitespace, moves and copies aside, and the commits the repo's
+ * `.git-blame-ignore-revs` names skipped. In the working tree, on a side of a review, or at a commit: the blame before a change
+ * is the file at the commit before it, as its `previous` names it. Each line's commit, its line there and its text; at most `cap`.
+ */
+export async function blame(io: Io, root: string, path: string, at?: At | { rev: string }, cap = 20_000): Promise<Blame> {
+  const { dir, prefix, rev } = at && 'rev' in at ? { ...(await repoOf(io, root, path)), rev: at.rev } : await repoOf(io, root, path, at)
+  const skip = join(dir, '.git-blame-ignore-revs')
+  const out = await io.git(['-C', dir, 'blame', '--porcelain', '-w', '-M', '-C', ...(existsSync(skip) ? ['--ignore-revs-file', skip] : []), ...(rev ? [rev] : []), '--', path.slice(prefix.length)])
+  const b: Blame = { lines: [], commits: {}, cut: false }
+  let now: { rev: string; from: number } | undefined
+  for (const l of out.split('\n')) {
+    const head = /^([0-9a-f]{40}) (\d+) \d+/.exec(l)
+    if (head) {
+      now = { rev: head[1]!, from: Number(head[2]) }
+      b.commits[now.rev] ??= { short: now.rev.slice(0, 7), subject: '', author: '', date: '' }
+    } else if (l.startsWith('\t') && now) {
+      if (b.lines.length >= cap) b.cut = true
+      else b.lines.push({ ...now, text: l.slice(1) })
+    } else if (now) {
+      // A commit's details, the first time it shows: its author and time, its summary, and the commit and path before it
+      const c = b.commits[now.rev]!
+      const at = l.indexOf(' ')
+      const [key, value] = [l.slice(0, at), l.slice(at + 1)]
+      if (key === 'author') c.author = value
+      else if (key === 'author-time') c.date = new Date(Number(value) * 1000).toISOString()
+      else if (key === 'summary') c.subject = /^0+$/.test(now.rev) ? 'Not committed yet' : value
+      else if (key === 'previous') c.previous = { rev: value.slice(0, value.indexOf(' ')), path: `${prefix}${value.slice(value.indexOf(' ') + 1)}` }
+    }
+  }
+  return b
 }

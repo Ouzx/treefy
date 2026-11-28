@@ -62,6 +62,14 @@ export interface Hit {
   text: string
 }
 
+/** Who last changed each line of a file, as git blame reads it: each line's commit, its line there, and its text. */
+export interface Blame {
+  lines: { rev: string; from: number; text: string }[]
+  /** Each commit once: what it says, who wrote it and when, and the commit and path before it, where the blame before it starts. */
+  commits: Record<string, { short: string; subject: string; author: string; date: string; previous?: { rev: string; path: string } }>
+  cut: boolean
+}
+
 /** Where a name is defined: its file, its first and last line, and their text, cut to its first lines when long. */
 export interface Def {
   path: string
@@ -211,6 +219,8 @@ export interface Source {
   grep?(name: string, q: Grep, at?: { entry: string; side: Side }): Promise<{ hits: Hit[]; cut: boolean }>
   /** The server only: where a name of code is defined, the file it's asked from and its neighbors first. */
   definitions?(name: string, symbol: string, from?: string, at?: { entry: string; side: Side }): Promise<{ defs: Def[]; cut: boolean }>
+  /** The server only: who last changed each line of a file, in the working tree, on a side of a review, or at a commit. */
+  blame?(name: string, path: string, at?: { entry: string; side: Side } | { rev: string }): Promise<Blame>
   /** Every review session, and the active one: what the app shows and `treefy notes` reads. A snapshot keeps them in this browser. */
   sessions(name: string): Promise<{ active: string | null; sessions: Session[] }>
   /** Makes a session the active one, a new one before its first note too. */

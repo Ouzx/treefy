@@ -7,6 +7,7 @@ import { cycleTheme, go, helpOpen, name, paletteOpen, patch, project, readFile, 
 import type { Def, Pr } from '../types'
 import { EntryIcon, Keys } from './bits'
 import { Kind } from './Crumbs'
+import { blameOn } from './Files'
 import { Book, Branch, Code, Columns, Command, External, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
 import { firstEntry } from './Shell'
 import { openInEditor, openOnGitHub } from './where'
@@ -105,6 +106,7 @@ export function Palette() {
     act('Keyboard shortcuts', <Keyboard />, () => (helpOpen.value = true), ['?'])
     if (!src.value.snapshot) act('Open in VS Code, at the line you are on', <External />, () => void openInEditor(), ['.'])
     if (p.github) act('Open on GitHub', <External />, () => void openOnGitHub())
+    if (r.view === 'files' && src.value.blame) act('Blame: who last changed each line', <History />, () => (blameOn.value = !blameOn.value), ['b'])
     if (r.view === 'review') {
       act('Show the flags and the PR body', <Command />, () => patch({ mode: 'flags' }), ['f'])
       act('Show the coverage map', <Command />, () => patch({ mode: 'map' }), ['m'])

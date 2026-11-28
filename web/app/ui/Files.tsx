@@ -5,14 +5,16 @@ import { outlineOf } from '../lib/box'
 import { body } from '../lib/derive'
 import { escape, paint, useTokens } from '../lib/highlight'
 import { model, places } from '../lib/tree'
-import { fuzzy, plural, store as kept } from '../lib/util'
+import { ago, fuzzy, plural, store as kept } from '../lib/util'
 import { fileNow, go, loadReview, name, noteRefs, project, readFile, reviews, route, src, writeNote } from '../store'
-import { Badge, Empty, Loading } from './bits'
+import type { Blame } from '../types'
+import { Avatar, Badge, Empty, Loading } from './bits'
 import { Crumbs } from './Crumbs'
 import { Outline } from './FileSide'
 import { FileTree } from './FileTree'
 import { dragLines } from './Hunk'
-import { Book, Code, External, FileIcon, PanelRight, Search } from './icons'
+import { Book, Code, External, FileIcon, History, PanelRight, Search } from './icons'
+import { typing } from './Review'
 import { here, openInEditor, openOnGitHub } from './where'
 
 export interface Naming {
@@ -23,6 +25,9 @@ export interface Naming {
   symbol?: string
   line?: number
 }
+
+/** Whether Files shows who last changed each line: `b` flips it, for every file, until the page reloads. */
+export const blameOn = signal(false)
 
 /** The repo's files as the server last listed them, by project: shown at once, and read again each time Files opens. */
 const repoFiles = signal<{ name: string; files: string[]; cut: boolean } | undefined>(undefined)
@@ -153,11 +158,40 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
       live = false
     }
   }, [path, at?.entry, at?.side])
-  const lines = useMemo(() => (text ?? '').replace(/\n$/, '').split('\n'), [text])
+  // Blame: who last changed each line, `b` flips it for every file. A step goes to the blame before a change: the file as the
+  // commit before it left it, which the blame itself holds, its line there aimed at
+  const [blamed, setBlamed] = useState<Blame | string>()
+  const [steps, setSteps] = useState<{ rev: string; path: string; from: number; before: string }[]>([])
+  const step = blameOn.value ? steps[steps.length - 1] : undefined
+  useEffect(() => {
+    if (!blameOn.value) return setSteps((s) => (s.length ? [] : s))
+    if (!src.value.blame) return setBlamed('Blame needs the local server: treefy web.')
+    let live = true
+    setBlamed(undefined)
+    src.value.blame(name.value, step?.path ?? path, step ? { rev: step.rev } : at).then(
+      (b) => live && setBlamed(b),
+      (e: unknown) => live && setBlamed(e instanceof Error ? e.message : String(e)),
+    )
+    return () => {
+      live = false
+    }
+  }, [blameOn.value, path, at?.entry, at?.side, step?.rev, step?.path])
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.key !== 'b' || typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.scrim, :popover-open')) return
+      blameOn.value = !blameOn.value
+    }
+    document.addEventListener('keydown', keys)
+    return () => document.removeEventListener('keydown', keys)
+  }, [])
+  const bl = blameOn.value && typeof blamed === 'object' ? blamed : undefined
+  // What the view shows: the file, else, a step back, the file before the change, null while it's read
+  const shown = step ? (bl ? bl.lines.map((l) => l.text).join('\n') : null) : text
+  const lines = useMemo(() => (shown ?? '').replace(/\n$/, '').split('\n'), [shown])
   const cover = useMemo(() => {
     const byLine = new Map<number, Naming[]>()
     const whole: Naming[] = []
-    if (!text) return { byLine, whole }
+    if (!text || step) return { byLine, whole }
     for (const n of names) {
       const span = n.symbol ? symbolLines(text, n.symbol) : n.line ? ([n.line, n.line] as [number, number]) : undefined
       if (!span) {
@@ -167,10 +201,10 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
       for (let i = span[0]; i <= span[1]; i++) byLine.set(i, [...(byLine.get(i) ?? []), n])
     }
     return { byLine, whole }
-  }, [text, names])
+  }, [text, names, step])
   const touched = useMemo(() => {
     const set = new Set<number>()
-    if (!change || at?.side === 'base') return set
+    if (!change || at?.side === 'base' || step) return set
     for (const h of change.hunks) {
       let n = h.new
       for (const l of body(h.lines)) {
@@ -179,20 +213,20 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
       }
     }
     return set
-  }, [change, at?.side])
-  // The lines to show: a symbol's, else one line
-  const aim = useMemo((): [number, number] | undefined => (symbol && text ? symbolLines(text, symbol) : line ? [line, line] : undefined), [symbol, line, text])
-  const toks = useTokens(path, (text ?? '').replace(/\n$/, ''), aim?.[0])
+  }, [change, at?.side, step])
+  // The lines to show: a symbol's, else one line; a step back, the line the change started from
+  const aim = useMemo((): [number, number] | undefined => (step ? [step.from, step.from] : symbol && text ? symbolLines(text, symbol) : line ? [line, line] : undefined), [symbol, line, text, step])
+  const toks = useTokens(step?.path ?? path, (shown ?? '').replace(/\n$/, ''), aim?.[0])
   // Hovering a line renders the file again: its lines' HTML is kept until its tokens change
   const html = useMemo(() => toks.map((l) => paint(l)), [toks])
   useLayoutEffect(() => {
-    if (!aim || !text) return
+    if (!aim || !shown) return
     body$.current?.querySelector(`[data-line="${aim[0]}"]`)?.scrollIntoView({ block: aim[1] > aim[0] ? 'start' : 'center' })
-  }, [aim, text])
+  }, [aim, shown])
   // Where `.` opens the editor: the line the pointer was on last, else the one aimed at
   useEffect(() => void (here.value = { path, line: aim?.[0] ?? 1, at }), [path, aim?.[0], at?.side])
   // The file's outline, and the line at the top of the view: the symbols around it are the breadcrumbs, the ones begun above it stick
-  const outline = useMemo(() => (text ? outlineOf(path, text) : []), [path, text])
+  const outline = useMemo(() => (shown ? outlineOf(step?.path ?? path, shown) : []), [path, shown])
   const [top, setTop] = useState(1)
   const frame = useRef(0)
   const onScroll = () => {
@@ -213,9 +247,22 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
     for (const c of cover.byLine.values()) if (!out.has(c)) out.set(c, out.size)
     return out
   }, [cover])
-  // The lines, built once a file, in blocks of a hundred the browser skips while they're out of sight; a line number, pressed or
-  // dragged over, refers to those lines in the review session
+  // A line number, pressed or dragged over, refers to those lines in the review session
   const pick = (e: PointerEvent) => dragLines(e, path)
+  // A blamed line's commit opens its review, with its flows; what isn't committed yet, the working tree's
+  const openCommit = (rev: string) => {
+    const here = project.value?.root && `worktree:${project.value.root}`
+    if (!/^0+$/.test(rev)) go({ view: 'review', entry: `commit:${rev}` })
+    else if (here && project.value!.entries.some((e) => e.id === here)) go({ view: 'review', entry: here })
+  }
+  // Each commit's age among the file's, newest 100%: its line in the gutter warms with it
+  const ages = useMemo(() => {
+    const t = Object.values(bl?.commits ?? {}).map((c) => Date.parse(c.date) || Date.now())
+    const [lo, hi] = [Math.min(...t), Math.max(...t)]
+    return new Map(Object.entries(bl?.commits ?? {}).map(([rev, c]) => [rev, `${hi > lo ? Math.round((((Date.parse(c.date) || hi) - lo) / (hi - lo)) * 100) : 100}%`]))
+  }, [bl])
+  const [run, setRun] = useState<string>()
+  // The lines, built once a file, in blocks of a hundred the browser skips while they're out of sight
   const rows = useMemo(() => {
     const out = []
     for (let from = 0; from < lines.length; from += 100)
@@ -224,8 +271,29 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
           {lines.slice(from, from + 100).map((l, j) => {
             const n = from + j + 1
             const c = cover.byLine.get(n)
+            const b = bl?.lines[n - 1]
+            const who = b && bl!.commits[b.rev]
+            const first = b && bl!.lines[n - 2]?.rev !== b.rev
             return (
-              <div key={n} data-line={n} data-cov={c ? groups.get(c) : undefined} class={`fl ${c ? 'covered' : ''} ${touched.has(n) ? 'changed' : ''} ${aim && n >= aim[0] && n <= aim[1] ? 'target' : ''}`}>
+              <div key={n} data-line={n} data-cov={c ? groups.get(c) : undefined} data-rev={b?.rev} class={`fl ${bl ? 'blamed' : ''} ${c ? 'covered' : ''} ${touched.has(n) ? 'changed' : ''} ${aim && n >= aim[0] && n <= aim[1] ? 'target' : ''}`}>
+                {bl && (
+                  <span class={`bl ${first ? 'first' : ''}`} style={b && { '--age': ages.get(b.rev) }} data-rev={b?.rev}>
+                    {first && who && (
+                      <>
+                        <button type="button" class="bl-c" title={`${who.subject}\n${who.author}, ${ago(who.date)}: open its review`} onClick={() => openCommit(b.rev)}>
+                          <Avatar name={who.author || '?'} />
+                          <span class="bl-s">{who.subject}</span>
+                        </button>
+                        <span class="bl-t">{ago(who.date)}</span>
+                        {who.previous && (
+                          <button type="button" class="bl-up" title={`The blame before ${who.short}`} aria-label={`The blame before ${who.short}`} onClick={() => setSteps((s) => [...s, { rev: who.previous!.rev, path: who.previous!.path, from: b.from, before: who.short }])}>
+                            <History size={12} />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </span>
+                )}
                 <span class="ln" title="Add this line to the review session, or drag for more; shift-click to take the lines up to it" onPointerDown={pick}>
                   {n}
                 </span>
@@ -237,7 +305,7 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
         </div>,
       )
     return out
-  }, [lines, html, cover, groups, touched, aim, path])
+  }, [lines, html, cover, groups, touched, aim, path, bl, ages])
   return (
     <section class="viewer">
       <div class="vhead">
@@ -261,12 +329,33 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
             <External size={13} /> GitHub
           </button>
         )}
+        <button type="button" class="btn small ghost" aria-pressed={blameOn.value} title="Who last changed each line (b)" onClick={() => (blameOn.value = !blameOn.value)}>
+          <History size={13} /> Blame
+        </button>
         <button type="button" class={`iconbtn sm ${side === 'outline' ? 'on' : ''}`} aria-pressed={side === 'outline'} title="The file's outline" aria-label="The file's outline" onClick={() => setSide(side === 'outline' ? 'none' : 'outline')}>
           <PanelRight size={15} />
         </button>
       </div>
-      <div class="covtip">
-        {tip?.length ? (
+      <div class={`covtip ${step ? 'bl-past' : ''}`}>
+        {step ? (
+          <>
+            <History size={13} />
+            <span>
+              The blame before <b class="mono">{step.before}</b>: <span class="mono">{step.path}</span> as <span class="mono">{step.rev.slice(0, 7)}</span> left it
+            </span>
+            <span class="spacer" />
+            {steps.length > 1 && (
+              <button type="button" class="btn small ghost" onClick={() => setSteps(steps.slice(0, -1))}>
+                Back a step
+              </button>
+            )}
+            <button type="button" class="btn small" onClick={() => setSteps([])}>
+              Back to now
+            </button>
+          </>
+        ) : typeof blamed === 'string' && blameOn.value ? (
+          <span class="faint">{blamed}</span>
+        ) : tip?.length ? (
           tip.map((n) => (
             <button type="button" key={`${n.doc}#${n.id}`} class="chip link" onClick={() => go({ view: 'docs', doc: n.doc, node: n.id })} title={n.title}>
               <Book size={11} /> {n.node}
@@ -299,9 +388,13 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
             const n = (e.target as Element).closest('.pk-host') ? 0 : Number((e.target as Element).closest<HTMLElement>('.fl')?.dataset.line)
             if (n && here.value?.line !== n) here.value = { path, line: n, at }
             if (n && n !== hover && cover.byLine.has(n)) setHover(n)
+            // Over the blame, the lines of the same commit around it light together
+            const rev = (e.target as Element).closest<HTMLElement>('.bl')?.dataset.rev
+            if (rev !== run) setRun(rev)
           }}
         >
           {tip && <style>{`.vbody .fl[data-cov="${groups.get(tip)}"] { background: var(--accent-soft); }`}</style>}
+          {run && <style>{`.vbody .fl[data-rev="${run}"] > .bl { background: var(--hover); color: var(--fg-2); }`}</style>}
           {stuck.length > 0 && (
             // The first lines of the scopes the view is inside, held at its top; one pressed scrolls back to it
             <div class="ss" aria-label="The scopes these lines are in">
@@ -316,9 +409,9 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
               </div>
             </div>
           )}
-          {text === null ? (
-            <Loading text="Reading the file…" />
-          ) : text === undefined ? (
+          {shown === null ? (
+            <Loading text={step ? 'Reading the blame before…' : 'Reading the file…'} />
+          ) : shown === undefined ? (
             <Empty icon={<FileIcon />} title="Not in this snapshot">
               {path} isn't on {at ? `the ${at.side} side of this change` : 'disk'}{src.value.snapshot ? ', or this page didn’t keep it' : ''}.
             </Empty>
@@ -326,7 +419,7 @@ function Viewer({ path, names, line, symbol, files, onFile }: { path: string; na
             rows
           )}
         </div>
-        {side === 'outline' && text && (
+        {side === 'outline' && shown && (
           <aside class="vside" aria-label="Outline">
             <div class="vside-h">Outline</div>
             <Outline outline={outline} names={names} touched={touched} inView={around[around.length - 1]} onSymbol={(s) => go({ ...r, view: 'files', file: path, symbol: s.path, line: undefined })} onNode={(n) => go({ view: 'docs', doc: n.doc, node: n.id })} />

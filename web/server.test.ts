@@ -705,4 +705,49 @@ describe('getting around the code', () => {
       'https://github.com/someone/sample', 'https://github.com/someone/sample', 'https://github.com/someone/sample', 'https://github.com/someone/sample', undefined, undefined, undefined,
     ])
   })
+
+  /** A file three commits wrote: the base, a change to its second line, and a change of the third's indent alone. */
+  const blamed = () => {
+    const dir = repo({ 'src/job.ts': t('one', 'two', 'three', '') })
+    const second = commit(dir, { 'src/job.ts': t('one', 'TWO', 'three', '') }, 'second')
+    commit(dir, { 'src/job.ts': t('one', 'TWO', '  three', '') }, 'spaces')
+    return { dir, base: git(dir, 'rev-parse', 'HEAD~2').trim(), second }
+  }
+  const who = (b: { lines: { rev: string; from: number; text: string }[] }, revs: Record<string, string>) => b.lines.map((l) => `${revs[l.rev] ?? l.rev.slice(0, 7)}:${l.from}:${l.text}`)
+
+  test('/api/blame: each line by the commit that last changed it, whitespace and moves aside, each commit with the one before it', async () => {
+    const { dir, base, second } = blamed()
+    const { json } = start(dir)
+    const revs = { [base]: 'base', [second]: 'second' }
+    const b = await json('/api/blame?path=src/job.ts')
+    expect([who(b, revs), b.cut]).toEqual([['base:1:one', 'second:2:TWO', 'base:3:  three'], false])
+    expect(b.commits[second]).toEqual({ short: second.slice(0, 7), subject: 'second', author: 't', date: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), previous: { rev: base, path: 'src/job.ts' } })
+    expect(b.commits[base].previous).toBeUndefined()
+    // The blame before a change: the file at the commit before it, by its lines then
+    expect(who(await json(`/api/blame?path=src/job.ts&rev=${base}`), revs)).toEqual(['base:1:one', 'base:2:two', 'base:3:three'])
+    // What isn't committed yet
+    write(dir, { 'src/job.ts': t('ONE', 'TWO', '  three', '') })
+    const now = await json('/api/blame?path=src/job.ts')
+    expect([now.lines[0].rev, now.commits[now.lines[0].rev].subject]).toEqual(['0'.repeat(40), 'Not committed yet'])
+  })
+
+  test("/api/blame: the commits .git-blame-ignore-revs names are skipped; a review's side, and a submodule's file, are blamed where they are", async () => {
+    const { dir, base, second } = blamed()
+    write(dir, { '.git-blame-ignore-revs': `${second}\n` })
+    expect(who(await start(dir).json('/api/blame?path=src/job.ts'), { [base]: 'base' })).toEqual(['base:1:one', 'base:2:TWO', 'base:3:  three'])
+    const f = fixture()
+    const { json } = start(f)
+    expect((await json('/api/blame?path=src/job.ts&entry=branch:wt/send&side=head')).lines.map((l: { text: string }) => l.text)).toEqual(SEND.trimEnd().split('\n'))
+    const w = workspace()
+    expect((await start(w).json('/api/blame?path=lib/lib.ts')).lines.map((l: { text: string }) => l.text)).toEqual(['export const load = () => 1'])
+    const { blame, io } = await code()
+    expect(await blame(io, dir, 'src/job.ts', undefined, 2)).toMatchObject({ lines: [{ text: 'one' }, { text: 'TWO' }], cut: true })
+  })
+
+  test('/api/blame refuses a bad request: 400 for a path missing or unsafe, a rev that is no commit id, a side missing; 404 for a file not there', async () => {
+    const { get } = start(blamed().dir)
+    for (const bad of ['/api/blame', '/api/blame?path=..%2Fx', '/api/blame?path=src/job.ts&rev=HEAD', '/api/blame?path=src/job.ts&rev=--all', '/api/blame?path=src/job.ts&entry=commit:abc'])
+      expect([bad, (await get(bad)).status]).toEqual([bad, 400])
+    expect((await get('/api/blame?path=src/none.ts')).status).toBe(404)
+  })
 })

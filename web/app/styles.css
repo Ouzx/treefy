@@ -1199,3 +1199,17 @@ button.mpill:hover { transform: scale(1.08); }
 .ol-nodes .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1180px) { .vside { width: 220px; } }
 @media (max-width: 900px) { .vside { display: none; } }
+/* Blame: who last changed each line, its commit's age warming the gutter's edge; a run of one commit's lines lights together */
+.fl.blamed { grid-template-columns: 236px 56px 4px max-content; }
+.bl { position: sticky; left: 0; z-index: 1; display: flex; gap: 6px; align-items: center; min-width: 0; padding: 0 6px 0 10px; overflow: hidden; background: var(--bg-2); border-right: 1px solid var(--border); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--amber-fill) var(--age, 0%), var(--border)); font: 11.5px var(--font-sans); color: var(--fg-3); white-space: nowrap; transition: background 0.12s, color 0.12s; animation: bl-in 0.22s ease both; }
+.bl.first { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--amber-fill) var(--age, 0%), var(--border)), inset 0 1px 0 var(--border); }
+@keyframes bl-in { from { opacity: 0; transform: translateX(-8px); } }
+.bl-c { display: inline-flex; gap: 6px; align-items: center; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.bl-c .avatar { width: 15px; height: 15px; font-size: 9px; flex: none; }
+.bl-s { overflow: hidden; text-overflow: ellipsis; }
+.bl-c:hover .bl-s { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.bl-t { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
+.bl-up { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--fg-3); opacity: 0; transition: opacity 0.12s, background 0.12s, color 0.12s, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+.fl:hover .bl-up, .bl-up:focus-visible { opacity: 1; }
+.bl-up:hover { background: var(--active); color: var(--fg); transform: rotate(-35deg); }
+.covtip.bl-past { background: color-mix(in srgb, var(--amber-soft) 70%, var(--bg)); color: var(--fg); animation: fade 0.15s ease; }
