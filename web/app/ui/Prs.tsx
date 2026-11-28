@@ -171,6 +171,28 @@ export function PrSide({
               )}
             </div>
           )}
+          {pr.conflicts?.map((c) => {
+            const other = g.prs.find((p) => p.head === c.with && p.tip && p.id !== pr.id)
+            return (
+              <div class="prow pclash" key={c.with}>
+                <span class="faint">Conflicts with</span>
+                {other ? (
+                  <button type="button" class="linkish" onClick={() => pick(other.id)}>
+                    {c.with}
+                  </button>
+                ) : (
+                  <span class="mono">{c.with}</span>
+                )}
+                <span class="faint">in</span>
+                {c.files.slice(0, 6).map((f) => (
+                  <span key={f} class="chip mono">
+                    {f}
+                  </span>
+                ))}
+                {c.files.length > 6 && <span class="faint">and {c.files.length - 6} more</span>}
+              </div>
+            )
+          })}
           <div class="pmeta faint">
             {pr.author && <span>{pr.author}</span>}
             <span>opened {ago(pr.created)}</span>
@@ -271,7 +293,14 @@ export function PrSide({
               <span class="pth">
                 {p.parent ? <Branch size={11} /> : null} {p.head}
                 {p.author ? ` · ${p.author}` : ''}
-                {(p.merge === 'conflicts' || p.merge === 'behind') && <span class={`ptag ${p.merge}`}>{p.merge}</span>}
+                {p.conflicts ? (
+                  <span class="ptag conflicts" title={p.conflicts.map((c) => `${c.with}: ${c.files.join(', ')}`).join('\n')}>
+                    {p.conflicts.length > 1 ? `${p.conflicts.length} conflicts` : `conflicts with ${p.conflicts[0]!.with}`}
+                  </span>
+                ) : (
+                  p.merge === 'conflicts' && <span class="ptag conflicts">conflicts</span>
+                )}
+                {p.merge === 'behind' && <span class="ptag behind">behind</span>}
               </span>
             </span>
             <CheckDot c={p.checks} />

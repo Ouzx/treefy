@@ -179,5 +179,43 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
     const under = prs.filter((q) => q !== p && q.head === p.base && !from(q, p)).sort((a, b) => Number(live(b)) - Number(live(a)))[0]
     if (under) p.parent = under.id
   }
+
+  // Conflicts before any PR: each live branch here with the base, and the newest with each other, so two agents colliding shows early
+  const mine = prs.filter((p) => p.tip && live(p))
+  const meet = (p: Pr, other: string, files: string[]) => {
+    if (files.length) (p.conflicts ??= []).push({ with: other, files })
+  }
+  const onBase = (await io.git(['-C', root, 'rev-parse', '--verify', '-q', `${ref}^{commit}`])).trim()
+  if (onBase) for (const p of mine) meet(p, base, await clash(io, root, onBase, p.tip!))
+  const newest = new Set([...mine].sort((a, b) => Date.parse(tips.get(b.head)!.date) - Date.parse(tips.get(a.head)!.date)).slice(0, PAIRED))
+  const paired = mine.filter((p) => newest.has(p))
+  for (const [i, a] of paired.entries())
+    for (const b of paired.slice(i + 1)) {
+      const files = await clash(io, root, a.tip!, b.tip!)
+      meet(a, b.head, files)
+      meet(b, a.head, files)
+    }
   return { base, source: raw === undefined ? 'local' : 'github', prs }
+}
+
+/** How many of the newest live branches here are checked against each other: 10 make 45 pairs. */
+const PAIRED = 10
+
+/**
+ * What git's merge-tree finds conflicting between two commits, kept by their ids, since the answer never changes; none when git
+ * can't merge them at all (no history in common).
+ */
+const clashes = new Map<string, string[]>()
+async function clash(io: Io, root: string, a: string, b: string) {
+  const key = [a, b].sort().join(' ')
+  let files = clashes.get(key)
+  if (!files) {
+    // The tree a merge would write, then the files that conflict; nothing checked out, no ref moved
+    const out = await io.git(['-C', root, 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', a, b]).catch(() => undefined)
+    if (out === undefined) return []
+    files = out.split('\0').slice(1).filter(Boolean)
+    if (clashes.size >= 5000) clashes.delete(clashes.keys().next().value!)
+    clashes.set(key, files)
+  }
+  return files
 }

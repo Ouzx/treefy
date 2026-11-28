@@ -120,6 +120,45 @@ describe('prGraph: the PRs and the branches with none, as the PR atlas draws the
     expect([g.prs[0]!.updated, g.prs[0]!.sha]).toEqual(['2026-11-27T08:00:00Z', 'a'.repeat(40)])
   })
 
+  test("conflicts before any PR, by git's merge-tree: each live branch here with the base, and with each other, with the files", async () => {
+    const dir = repo({ 'src/pay.ts': 'pay\n', 'src/job.ts': 'job\n', 'src/mail.ts': 'mail\n' })
+    branch(dir, 'wt/refunds', { 'src/pay.ts': 'refunds\n' })
+    branch(dir, 'wt/receipts', { 'src/pay.ts': 'receipts\n', 'src/mail.ts': 'receipts\n' })
+    branch(dir, 'wt/jobs', { 'src/job.ts': 'jobs\n' })
+    branch(dir, 'wt/mail', { 'src/mail.ts': 'mail, once\n' })
+    branch(dir, 'old', { 'src/pay.ts': 'old\n' })
+    commit(dir, { 'src/job.ts': 'main moves on\n' }, 'main moves on')
+    const before = git(dir, 'for-each-ref')
+    const g = await prGraph(io, dir, gh([pr(3, 'wt/refunds', 'main'), pr(4, 'old', 'main', { state: 'MERGED' })]))
+    expect(g.prs.map((p) => [p.id, p.conflicts])).toEqual([
+      ['pr:3', [{ with: 'wt/receipts', files: ['src/pay.ts'] }]],
+      ['pr:4', undefined],
+      ['branch:wt/jobs', [{ with: 'main', files: ['src/job.ts'] }]],
+      ['branch:wt/mail', [{ with: 'wt/receipts', files: ['src/mail.ts'] }]],
+      ['branch:wt/receipts', [{ with: 'wt/refunds', files: ['src/pay.ts'] }, { with: 'wt/mail', files: ['src/mail.ts'] }]],
+    ])
+    // Nothing checked out, no ref moved
+    expect([git(dir, 'for-each-ref'), git(dir, 'status', '--porcelain')]).toEqual([before, ''])
+  })
+
+  test('only the ten newest live branches here are paired, so the cost stays bounded; each still meets the base', async () => {
+    const dir = repo({ 'src/pay.ts': 'pay\n' })
+    const at = process.env.GIT_COMMITTER_DATE
+    try {
+      // wt/b0 is the oldest; it and wt/b1 change one line differently
+      for (let i = 0; i < 11; i++) {
+        process.env.GIT_COMMITTER_DATE = `2026-11-${10 + i}T10:00:00Z`
+        branch(dir, `wt/b${i}`, i < 2 ? { 'src/pay.ts': `pay ${i}\n` } : { [`src/b${i}.ts`]: `${i}\n` })
+      }
+    } finally {
+      if (at === undefined) delete process.env.GIT_COMMITTER_DATE
+      else process.env.GIT_COMMITTER_DATE = at
+    }
+    const g = await prGraph(io, dir, gh([]))
+    const of = (id: string) => g.prs.find((p) => p.id === id)!.conflicts
+    expect([of('branch:wt/b0'), of('branch:wt/b1')]).toEqual([undefined, undefined])
+  })
+
   test("each branch here names its tip and its newest commit's date, so the app can tell what's new", async () => {
     const dir = repo({ 'src/job.ts': 'job\n' })
     branch(dir, 'retry', { 'src/job.ts': 'retry\n' })

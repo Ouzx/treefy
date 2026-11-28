@@ -1375,5 +1375,11 @@ button.round:active { transform: scale(0.95); }
 .pfail { display: inline-flex; align-items: center; gap: 3px; color: var(--red); }
 a.pfail { color: var(--red); text-decoration-color: color-mix(in srgb, var(--red) 35%, transparent); transition: text-decoration-color 0.15s; }
 a.pfail:hover { text-decoration-color: var(--red); }
+/* Conflicts before the PR: the files, in red, sliding in */
+.pclash { animation: pr-rise 0.3s var(--pr-ease); }
+.pclash .chip { background: var(--red-soft); color: var(--red); font: 11px/18px var(--font-mono); }
+@keyframes pr-rise { from { transform: translateY(4px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .pchk, .ptag, .pchk.pending::after { animation: none; }
+  .pchk, .ptag, .pchk.pending::after, .pclash { animation: none; }
+}

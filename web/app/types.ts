@@ -176,6 +176,8 @@ export interface Pr {
   review?: 'approved' | 'changes' | 'required'
   /** What GitHub says of merging it: it conflicts with its base, its branch is behind the base, something else blocks it, or it's ready. */
   merge?: 'conflicts' | 'behind' | 'blocked' | 'ready'
+  /** What its branch here conflicts with, as git's merge-tree finds before any PR: the base, or another branch here, and the files. */
+  conflicts?: { with: string; files: string[] }[]
 }
 
 /** A PR's checks on GitHub: failing when one fails, else pending while one runs, else passing; how many of each; the failing ones with their runs. */
