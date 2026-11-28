@@ -66,6 +66,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     a branch checked out nowhere rebases in a worktree made for it, removed after; a branch name as git takes one, never one it expands
 │   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; nothing pushed
 │   │   ├── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → web/prs.ts#cleanupPlan, web/prs.ts#cleanup
+│   │   │     never a branch other PRs merge into: a release PR's dev, a back-merge's main; its rules above it (web/prs.ts)
 │   │   │     kept, with why: one an open PR still comes from, your own checkout's, one holding a commit the merged head didn't, or with uncommitted changes
 │   │   └── /api/prs/checkout an open PR whose branch isn't here, checked out by gh pr checkout in worktrees/wt-<repo>-pr-<n>, after a dry run → web/prs.ts#checkoutPlan, web/prs.ts#checkout
 │   │         that folder ignored there through the repo's own .git/info/exclude when git doesn't ignore it yet; then its branch is here, reviewed as any other
@@ -96,7 +97,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
 │   │   │     in progress: with no verdict and nothing looked at as it is, a draft, uncommitted changes or a commit in the last five minutes (web/app/lib/inbox.ts#WRITING)
 │   │   │     each branch and worktree here with its PR, then each PR with none (web/app/lib/inbox.ts#rowsOf); the empty sections folded into a line (web/app/lib/inbox.ts#groupOf)
+│   │   │     a change the server tells reads its rows' reviews again, a pass at most every three seconds, so an agent writing fast isn't a rebuild a second (web/app/ui/Overview.tsx#Overview)
 │   │   │     Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (web/app/ui/Prs.tsx#askMerge, web/app/ui/Prs.tsx#askCleanup, web/app/ui/Prs.tsx#askCheckout)
+│   │   │     no Clean up offered for a branch other PRs merge into (web/app/lib/inbox.ts#Change)
 │   │   │     a change the server tells reads the rows' reviews and the PRs again (web/app/store.ts#reread, web/app/ui/Prs.tsx#readPrs)
 │   │   ├── where work stands → the base and a lane for each branch ahead of it, or with uncommitted changes, git log --graph on its side → web/app/ui/Lanes.tsx#LaneGraph
 │   │   │     each leaving the base where they part, or the tip of the branch it was built on; how far ahead and behind beside its name

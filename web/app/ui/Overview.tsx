@@ -41,6 +41,11 @@ function markedAll(entry: string, r: Review) {
   return keys.length > 0 && keys.every((k) => mine.has(k))
 }
 
+// The inbox's last pass over the reviews it reads, and the one waiting its turn
+const PASS = 3000
+let lastPass = 0
+let queued: ReturnType<typeof setTimeout> | undefined
+
 export function Overview() {
   const p = project.value!
   const cat = p.catalog
@@ -86,8 +91,17 @@ export function Overview() {
   const told = changes.value
   useEffect(() => {
     if (!told) return
-    for (const e of p.entries) if (e.target.kind !== 'commit' && e.id !== active.peek() && reviews.peek().has(e.id)) reread(e.id)
-    readPrs().catch(() => {})
+    // At most a pass every few seconds: an agent writing fast tells a change a second, and each pass has the server build again
+    // every branch's and worktree's review read here
+    const pass = () => {
+      lastPass = Date.now()
+      queued = undefined
+      for (const e of project.peek()?.entries ?? []) if (e.target.kind !== 'commit' && e.id !== active.peek() && reviews.peek().has(e.id)) reread(e.id)
+      readPrs().catch(() => {})
+    }
+    const wait = PASS - (Date.now() - lastPass)
+    if (wait <= 0) pass()
+    else queued ??= setTimeout(pass, wait)
   }, [told])
   // Where the work stands: read with the page, and again as the server tells a change
   const [lanes, setLanes] = useState<Lanes>()
@@ -116,6 +130,7 @@ export function Overview() {
           ...(row.dirty && { dirty: true }),
           ...(id && { rev: r && revOf(r), notes: notes.value.filter((n) => n.entry === id), seen: seen.value[id], verdict: verdicts.value[id], marked: !!r && markedAll(id, r) }),
           ...(!row.entry && g && row.pr && { news: isNews(g, row.pr) }),
+          ...(g && row.pr && (row.pr.head === g.base || g.prs.some((q) => q.base === row.pr!.head)) && { into: true }),
         },
         now,
       )

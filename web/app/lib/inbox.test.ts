@@ -62,6 +62,8 @@ describe('sortOf: the inbox section a change sits in, why in a few words, and wh
     const merged = pr('pr:3', { state: 'merged', closed: before(10 * 24 * HOUR), entry: 'branch:pr:3', tip: 'c1', sha: 'c1' })
     expect(sort({ kind: 'pr', pr: merged })).toEqual({ section: 'merged', why: 'merged; its branch is still here', next: 'cleanup' })
     expect(sort({ kind: 'pr', pr: { ...merged, worktree: 'worktrees/x' } })).toEqual({ section: 'merged', why: 'merged; its branch and worktree are still here', next: 'cleanup' })
+    // A branch other PRs merge into (a release PR from dev, a back-merge from main) is never offered for clean-up
+    expect(sort({ kind: 'pr', pr: merged, into: true })).toEqual({ section: 'merged', why: 'merged; other PRs merge into its branch, which stays' })
     const gone = { ...merged, entry: undefined, tip: undefined }
     expect(sort({ kind: 'pr', pr: { ...gone, closed: before(LATELY - HOUR) } })).toEqual({ section: 'merged', why: 'merged' })
     expect(sort({ kind: 'pr', pr: gone })).toBeUndefined()

@@ -337,7 +337,7 @@ describe('cleanup: the branches here and their worktrees whose PRs merged, delet
   test("each merged PR's branch and its worktree, unless it holds more than merged, has uncommitted changes, is your checkout's, or an open PR still comes from it", async () => {
     const dir = repo({ 'src/a.ts': 'a\n', '.gitignore': 'node_modules/\n' })
     const tip = (b: string) => git(dir, 'rev-parse', b).trim()
-    for (const b of ['done', 'more', 'busy', 'mine', 'again', 'gone']) branch(dir, b, { [`src/${b}.ts`]: `${b}\n` })
+    for (const b of ['done', 'more', 'busy', 'mine', 'again', 'gone', 'release']) branch(dir, b, { [`src/${b}.ts`]: `${b}\n` })
     const [wtDone, wtBusy] = [`${scratch()}/wt-done`, `${scratch()}/wt-busy`]
     git(dir, 'worktree', 'add', '-q', wtDone, 'done')
     git(dir, 'worktree', 'add', '-q', wtBusy, 'busy')
@@ -345,7 +345,7 @@ describe('cleanup: the branches here and their worktrees whose PRs merged, delet
     write(wtDone, { 'node_modules/x/index.js': 'x\n' })
     write(wtBusy, { 'src/busy.ts': 'not committed\n' })
     const merged = (n: number, head: string, sha = tip(head)) => pr(n, head, 'main', { state: 'MERGED', headRefOid: sha })
-    const prs = [merged(1, 'done'), merged(2, 'more'), merged(3, 'busy'), merged(4, 'mine'), merged(5, 'again'), pr(6, 'again', 'main'), merged(7, 'gone', 'f'.repeat(40)), merged(8, 'elsewhere', 'e'.repeat(40))]
+    const prs = [merged(1, 'done'), merged(2, 'more'), merged(3, 'busy'), merged(4, 'mine'), merged(5, 'again'), pr(6, 'again', 'main'), merged(7, 'gone', 'f'.repeat(40)), merged(8, 'elsewhere', 'e'.repeat(40)), merged(9, 'release'), pr(10, 'feature', 'release', { state: 'MERGED' })]
     git(dir, 'checkout', '-q', 'more')
     commit(dir, { 'src/more.ts': 'more, since\n' }, 'more since')
     git(dir, 'checkout', '-q', 'mine')
@@ -359,6 +359,7 @@ describe('cleanup: the branches here and their worktrees whose PRs merged, delet
         { branch: 'mine', pr: 4, why: 'your own checkout is on it' },
         { branch: 'again', pr: 5, why: 'an open PR still comes from it' },
         { branch: 'gone', pr: 7, why: "its merged head ffffff isn't here: fetch, then clean up" },
+        { branch: 'release', pr: 9, why: 'other PRs merge into it' },
       ],
     })
     expect(await cleanupPlan(io, dir, g, ['busy', 'done'])).toEqual({ remove: plan.remove, kept: [plan.kept[1]!] })

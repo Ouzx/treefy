@@ -29,6 +29,8 @@ export interface Change {
   marked?: boolean
   /** A PR whose branch isn't here changed since you looked (isNews). */
   news?: boolean
+  /** Other PRs merge into its branch (the base, a dev or main): never one to clean up. */
+  into?: boolean
 }
 
 export interface Sorted {
@@ -51,6 +53,7 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   const p = c.pr
   const look: Next = c.kind === 'pr' && !p?.entry ? 'checkout' : 'review'
   if (p?.state === 'merged' && (c.kind === 'pr' || !p.sha || p.tip === p.sha)) {
+    if (p.entry && c.into) return { section: 'merged', why: 'merged; other PRs merge into its branch, which stays' }
     if (p.entry) return { section: 'merged', why: p.worktree ? 'merged; its branch and worktree are still here' : 'merged; its branch is still here', next: 'cleanup' }
     return p.closed && now - Date.parse(p.closed) < LATELY ? { section: 'merged', why: 'merged' } : undefined
   }

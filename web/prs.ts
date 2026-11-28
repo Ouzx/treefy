@@ -374,8 +374,9 @@ export async function restack(io: Io, root: string, plan: RestackPlan): Promise<
 }
 
 /**
- * The branches here whose PRs merged, each with its worktree, to delete; or `only` those. One is kept when an open PR still comes
- * from it, your own checkout is on it, it holds a commit the merged PR didn't, or its worktree has uncommitted changes.
+ * The branches here whose PRs merged, each with its worktree, to delete; or `only` those. One is kept when other PRs merge into it
+ * (a release PR from dev, a back-merge from main), an open PR still comes from it, your own checkout is on it, it holds a commit the
+ * merged PR didn't, or its worktree has uncommitted changes.
  */
 export async function cleanupPlan(io: Io, root: string, g: PrGraph, only?: string[]): Promise<CleanPlan> {
   const out = await worktrees(io, root)
@@ -383,6 +384,7 @@ export async function cleanupPlan(io: Io, root: string, g: PrGraph, only?: strin
   const mine = (await io.git(['-C', root, 'symbolic-ref', '-q', '--short', 'HEAD'])).trim()
   const plan: CleanPlan = { remove: [], kept: [] }
   const seen = new Set<string>()
+  const into = new Set(g.prs.map((q) => q.base))
   for (const p of g.prs) {
     const tip = tips.get(p.head)
     if (p.state !== 'merged' || !p.number || !tip || p.head === g.base || seen.has(p.head) || (only && !only.includes(p.head))) continue
@@ -391,7 +393,8 @@ export async function cleanupPlan(io: Io, root: string, g: PrGraph, only?: strin
     // How many commits the branch here holds past the head GitHub merged; none known when that head isn't here
     const past = p.sha ? await io.git(['-C', root, 'rev-list', '--count', `${p.sha}..${tip}`]).then(Number, () => -1) : -1
     const at = out.get(p.head)
-    if (g.prs.some((q) => q.head === p.head && (q.state === 'open' || q.state === 'draft'))) keep('an open PR still comes from it')
+    if (into.has(p.head)) keep('other PRs merge into it')
+    else if (g.prs.some((q) => q.head === p.head && (q.state === 'open' || q.state === 'draft'))) keep('an open PR still comes from it')
     else if (p.head === mine) keep('your own checkout is on it')
     else if (!p.sha) keep("GitHub didn't say which head it merged")
     else if (past < 0) keep(`its merged head ${p.sha.slice(0, 6)} isn't here: fetch, then clean up`)
