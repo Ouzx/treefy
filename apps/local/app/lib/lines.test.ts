@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test'
-import type { Hunk } from '../../../../packages/core/src'
+import { describe, expect, test } from 'vitest'
+import type { Hunk } from '@treefy/core'
 import { around, numbered, pin, positions, rewritten, sideRows } from './lines'
 
 const hunk = (old: number, oldLines: number, n: number, newLines: number): Hunk => ({ old, oldLines, new: n, newLines, context: '', lines: [] })

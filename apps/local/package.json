@@ -1,21 +1,29 @@
 {
-  "name": "treefy-web",
+  "name": "@treefy/local",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./*": "./*.ts",
+    "./app/*": "./app/*.ts"
+  },
   "scripts": {
     "dev": "bun --hot server.ts --dev",
-    "build": "bun ./build.ts",
-    "check": "tsc --noEmit -p .",
-    "test": "bun test"
+    "build": "node build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@preact/signals": "^2.11.4",
-    "marked": "^18.3.0",
-    "preact": "^11.2.0",
-    "shiki": "^4.6.0"
+    "@preact/signals": "catalog:",
+    "@treefy/core": "workspace:*",
+    "marked": "catalog:",
+    "preact": "catalog:",
+    "shiki": "catalog:",
+    "vite": "catalog:"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

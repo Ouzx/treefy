@@ -1,4 +1,4 @@
-import { textOf, type FileChange, type Hunk, type Review } from '../../../../packages/core/src'
+import { textOf, type FileChange, type Hunk, type Review } from '@treefy/core'
 import { hk, type DocView } from './derive'
 
 /** A short hash of a text (FNV-1a), for marks that last only while what they mark stays the same. */

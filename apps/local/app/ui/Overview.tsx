@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import { reach, type Review } from '../../../../packages/core/src'
+import { reach, type Review } from '@treefy/core'
 import { docView, stats, KINDS, KIND_ORDER } from '../lib/derive'
 import { groupOf, rowsOf, sortOf, SECTIONS, type Row, type Section, type Sorted } from '../lib/inbox'
 import { pointer } from '../lib/intent'

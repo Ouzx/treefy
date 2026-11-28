@@ -1,4 +1,4 @@
-import { symbols, type Definition } from '../../../../packages/core/src'
+import { symbols, type Definition } from '@treefy/core'
 import type { Route } from '../store'
 
 /** What the box searches, by the prefix its query starts with. */

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { diffWords, wordMarks } from './words'
 
 describe('diffWords: the words two versions of a line differ by', () => {

@@ -1,4 +1,4 @@
-import type { FileChange, Hunk } from '../../../packages/core/src'
+import type { FileChange, Hunk } from '@treefy/core'
 import { fileKey, newestFirst, summary, type Commit, type Lanes, type Note, type PrGraph, type PrLink, type Project, type Review, type Session, type Side, type Snapshot, type Source, type Tour } from './types'
 
 const enc = encodeURIComponent

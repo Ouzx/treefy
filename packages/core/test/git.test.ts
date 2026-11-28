@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { patch, symbolLines, symbols } from '../src'
 import { commit, git, repo, t } from './fixture'
 

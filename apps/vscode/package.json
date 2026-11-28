@@ -1,7 +1,7 @@
 {
-  "name": "treefy",
+  "name": "@treefy/vscode",
   "displayName": "treefy",
-  "description": "Renders the plain-text trees Claude writes (├── └── │) as interactive views in the Markdown preview, and colors them in the editor.",
+  "description": "Renders the plain-text trees Claude writes (\u251c\u2500\u2500 \u2514\u2500\u2500 \u2502) as interactive views in the Markdown preview, and colors them in the editor.",
   "version": "0.1.0",
   "publisher": "treefy",
   "private": true,
@@ -33,15 +33,21 @@
     ]
   },
   "scripts": {
-    "build": "bun build src/extension.ts --outdir dist --target node --format cjs && bun build src/preview.ts --outdir dist --target browser --format iife",
-    "vscode:prepublish": "bun run build",
-    "check": "tsc --noEmit",
-    "test": "bun test"
+    "build": "vite build && vite build --mode preview",
+    "vscode:prepublish": "pnpm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "@happy-dom/global-registrator": "^21.0.4",
-    "happy-dom": "^21.0.4",
-    "vscode-oniguruma": "^2.0.1",
-    "vscode-textmate": "^9.3.2"
+    "@happy-dom/global-registrator": "catalog:",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vscode-oniguruma": "catalog:",
+    "vscode-textmate": "catalog:"
+  },
+  "dependencies": {
+    "@treefy/core": "workspace:*"
   }
 }

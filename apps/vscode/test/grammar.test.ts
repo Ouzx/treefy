@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { OnigScanner, OnigString, loadWASM } from 'vscode-oniguruma'
 import { INITIAL, Registry, parseRawGrammar } from 'vscode-textmate'

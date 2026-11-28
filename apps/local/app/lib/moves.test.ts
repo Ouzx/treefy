@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test'
-import type { FileChange } from '../../../../packages/core/src'
+import { describe, expect, test } from 'vitest'
+import type { FileChange } from '@treefy/core'
 import { hk } from './derive'
 import { moves, respaced, spaceOnly } from './moves'
 

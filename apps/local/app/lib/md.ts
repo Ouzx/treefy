@@ -1,5 +1,5 @@
 import { Marked, type Token, type Tokens } from 'marked'
-import { isTree } from '../../../../packages/core/src'
+import { isTree } from '@treefy/core'
 import { escape } from './highlight'
 
 /** Hrefs a section may link to: the web, mail, or a place on this page. Anything else (javascript:, data:) is dropped. */

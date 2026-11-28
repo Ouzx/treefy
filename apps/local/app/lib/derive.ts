@@ -1,4 +1,4 @@
-import type { DocChange, Flag, Link, Review, SectionChange } from '../../../../packages/core/src'
+import type { DocChange, Flag, Link, Review, SectionChange } from '@treefy/core'
 import { model, touched, type TreeModel } from './tree'
 
 export type FlagKind = Flag['kind']

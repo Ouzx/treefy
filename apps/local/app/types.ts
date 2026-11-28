@@ -1,4 +1,4 @@
-import type { Catalog, FileChange, Hunk, Review, Target } from '../../../packages/core/src'
+import type { Catalog, FileChange, Hunk, Review, Target } from '@treefy/core'
 
 export type { Catalog, Review, Target }
 

@@ -1,7 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { body as prBody, quiet, unanswered } from '../../../cli/body'
-import { docDiff, leads, nodes, parse, symbolLines, treeDoc, type Catalog, type DocChange, type FileChange, type Flag, type Hunk, type Link, type Review } from '../../../../packages/core/src'
+import { docDiff, leads, nodes, parse, symbolLines, treeDoc, type Catalog, type DocChange, type FileChange, type Flag, type Hunk, type Link, type Review } from '@treefy/core'
 import { body, docView, flagWords, hk, KINDS, KIND_ORDER, stats, type DocView } from '../lib/derive'
 import { paint, useTokens } from '../lib/highlight'
 import { count, shareOf, span, stateOf, units, where, type Units } from '../lib/marks'
@@ -1003,7 +1003,7 @@ export function NamedCode({ place }: { place: { path: string; line?: number; sym
   }, [place.path])
   const lines = text?.split('\n') ?? []
   const range = text == null ? undefined : place.symbol ? symbolLines(text, place.symbol) : place.line ? [Math.max(1, place.line - 3), Math.min(lines.length, place.line + 14)] : [1, Math.min(lines.length, 24)]
-  const [a, b] = range ?? [1, 0]
+  const [a, b] = (range ?? [1, 0]) as [number, number]
   const cap = Math.min(b, a + 59)
   const toks = useTokens(place.path, lines.slice(a - 1, cap).join('\n'))
   return (

@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals'
 import { Fragment, type RefObject } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import type { FileChange, Hunk, Review } from '../../../../packages/core/src'
+import type { FileChange, Hunk, Review } from '@treefy/core'
 import { body } from '../lib/derive'
 import { paint, useTokens } from '../lib/highlight'
 import { numbered, pin, positions, rewritten, sideRows, type Ctx } from '../lib/lines'

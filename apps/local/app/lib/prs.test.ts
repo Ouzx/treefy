@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import type { Note, Pr, PrGraph } from '../types'
 import { answered, headOf, stackOf, turns } from './prs'
 

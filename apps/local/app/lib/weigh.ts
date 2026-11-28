@@ -1,4 +1,4 @@
-import { isTest } from '../../../../packages/core/src'
+import { isTest } from '@treefy/core'
 import { respaced } from './moves'
 import { plural } from './util'
 

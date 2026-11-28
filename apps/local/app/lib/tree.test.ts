@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test'
-import { parse, type Span } from '../../../../packages/core/src'
+import { describe, expect, test } from 'vitest'
+import { parse, type Span } from '@treefy/core'
 import { parts } from './tree'
 
 const node = (line: string) => parse(`root\n└── ${line}`).roots[0]!.children[0]!.spans

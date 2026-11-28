@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test'
-import type { Review } from '../../../packages/core/src'
+import { expect, test } from 'vitest'
+import { setTimeout as sleep } from 'node:timers/promises'
+import type { Review } from '@treefy/core'
 import type { Entry, Project, Source, Tour } from './types'
 
 // The store sets the page's theme and sizes on the document: a stand-in for the browser's
@@ -32,7 +33,7 @@ test('a change the server tells reads again every review read here, on any view:
   // An agent commits on the branch not open: its review is read again, a commit's never
   head = 'h2'
   told('repo')
-  await Bun.sleep(0)
+  await sleep(0)
   expect(asked.sort()).toEqual(['branch:open', 'branch:other'])
   expect(store.reviews.value.get('branch:other')?.repos[0]?.head).toBe('h2')
 })
@@ -43,6 +44,6 @@ test('a tour read here is read again as the server tells a change, so one the ag
   const tour = { title: 'The change', steps: [] } as unknown as Tour
   written.set('branch:open', tour)
   told('repo')
-  await Bun.sleep(0)
+  await sleep(0)
   expect(store.tours.value.get('branch:open')).toEqual(tour)
 })

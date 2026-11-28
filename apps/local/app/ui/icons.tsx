@@ -86,5 +86,5 @@ export const Dot = (p: P) => svg(<circle cx="12" cy="12" r="4" fill="currentColo
 export const FoldAll = (p: P) => svg(<path d="m7 4 5 5 5-5M7 20l5-5 5 5" />, p)
 /** A path's icon from Charmed Icons, as VS Code draws it, at the size asked; its colors follow the theme (the --ci-* variables in styles.css). */
 export const PathIcon = ({ path, folder, open, size = 16 }: { path: string; folder?: boolean; open?: boolean; size?: number }) => (
-  <span class="ficon" style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svgs[iconFor(path, { folder, open })] }} />
+  <span class="ficon" style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svgs[iconFor(path, { folder, open })] ?? '' }} />
 )

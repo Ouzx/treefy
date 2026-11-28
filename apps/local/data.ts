@@ -1,5 +1,5 @@
 import { basename, join } from 'node:path'
-import { catalog, idOf, type Io, type Review } from '../../packages/core/src'
+import { catalog, idOf, type Io, type Review } from '@treefy/core'
 import type { Commit, Entry, Project, Side } from './app/types'
 import { emojify } from './emoji'
 

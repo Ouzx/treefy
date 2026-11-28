@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import type { FileChange, Review } from '../../../../packages/core/src'
+import type { FileChange, Review } from '@treefy/core'
 import { body } from '../lib/derive'
 import { ago, plural } from '../lib/util'
 import { marked, name, revNow, route, src } from '../store'

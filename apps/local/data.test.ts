@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { statSync, utimesSync } from 'node:fs'
 import { basename, relative } from 'node:path'
-import { io } from '../cli/io'
-import { review, targetOf } from '../../packages/core/src'
-import { branch, commit, git, repo, scratch, t, write } from '../../packages/core/test/fixture'
+import { io } from './io'
+import { review, targetOf } from '@treefy/core'
+import { branch, commit, git, repo, scratch, t, write } from '@treefy/core/test/fixture'
 import { file, log, project, safe } from './data'
 
 const JOB = t('export function send(batch: string[]) {', '  return batch.length', '}', '')

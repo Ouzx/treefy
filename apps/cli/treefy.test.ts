@@ -1,21 +1,21 @@
-import { afterAll, describe, expect, test } from 'bun:test'
-import { execFileSync } from 'node:child_process'
+import { afterAll, describe, expect, test } from 'vitest'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { symlinkSync } from 'node:fs'
-import * as fx from '../../packages/core/test/fixture'
-import type { Note } from '../local/app/types'
-import { activate, notes, saveNote, tour } from '../local/notes'
-import { io } from './io'
-import { t } from '../../packages/core/test/shape'
+import * as fx from '@treefy/core/test/fixture'
+import type { Note } from '@treefy/local/app/types'
+import { activate, notes, saveNote, tour } from '@treefy/local/notes'
+import { io } from '@treefy/local/io'
+import { t } from '@treefy/core/test/shape'
 
-const samples = `${import.meta.dir}/../../packages/core/test/samples`
+const samples = `${import.meta.dirname}/../../packages/core/test/samples`
 
 /** Runs the CLI in a folder; gives back what it prints, errors included. */
 const treefy = (args: string[], cwd?: string) => {
-  const run = Bun.spawnSync([process.execPath, `${import.meta.dir}/treefy.ts`, ...args], { cwd })
+  const run = spawnSync("bun", [`${import.meta.dirname}/treefy.ts`, ...args], { cwd, encoding: "utf8" })
   return run.stdout.toString() + run.stderr.toString()
 }
 
@@ -253,8 +253,8 @@ describe('treefy review', () => {
     const body = `${fx.scratch()}/body.md`
     const check = (...flags: string[]) => {
       writeFileSync(body, t('Sends only full batches.', '', '## Flags', '', ...flags, '', '## Changed files', ''))
-      const run = Bun.spawnSync([process.execPath, `${import.meta.dir}/treefy.ts`, 'check', body], { cwd: dir })
-      return [run.exitCode, run.stdout.toString() + run.stderr.toString()]
+      const run = spawnSync("bun", [`${import.meta.dirname}/treefy.ts`, 'check', body], { cwd: dir, encoding: "utf8" })
+      return [run.status, run.stdout.toString() + run.stderr.toString()]
     }
     expect(check('- src/more.ts: 1 hunk no node explains → a fixture, not code', '- src/other.ts: 1 hunk no node explains →')).toEqual([
       1,
@@ -308,10 +308,10 @@ describe('treefy review', () => {
   test('a word names a branch even where a folder has its name; a path to a worktree starts with . or /', () => {
     const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
     fx.branch(dir, 'docs', { 'src/job.ts': SEND })
-    expect(treefy(['review', 'docs'], dir)).toStartWith('Review of the branch docs,')
+    expect(treefy(['review', 'docs'], dir)).toMatch(/^Review of the branch docs,/)
     fx.git(dir, 'worktree', 'add', '-q', '-b', 'wt/x', `${dir}/wt-x`, 'main')
     fx.write(`${dir}/wt-x`, { 'src/job.ts': SEND })
-    expect(treefy(['review', './wt-x'], dir)).toStartWith(`Review of the uncommitted changes in ${dir}/wt-x,`)
+    expect(treefy(['review', './wt-x'], dir).split('\n')[0]).toMatch(`Review of the uncommitted changes in ${dir}/wt-x,`)
   })
 })
 
@@ -323,8 +323,8 @@ describe('treefy notes and treefy tour', () => {
 
   /** Runs the CLI in a folder: its exit code, and what it prints, errors included. */
   const run = (args: string[], cwd: string) => {
-    const done = Bun.spawnSync([process.execPath, `${import.meta.dir}/treefy.ts`, ...args], { cwd })
-    return [done.exitCode, done.stdout.toString() + done.stderr.toString()] as const
+    const done = spawnSync("bun", [`${import.meta.dirname}/treefy.ts`, ...args], { cwd, encoding: "utf8" })
+    return [done.status, done.stdout.toString() + done.stderr.toString()] as const
   }
 
   /**

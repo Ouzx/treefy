@@ -1,6 +1,6 @@
 import { Fragment } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
-import type { Definition } from '../../../../packages/core/src'
+import type { Definition } from '@treefy/core'
 import { Menu } from './bits'
 import { ChevronRight, PathIcon } from './icons'
 

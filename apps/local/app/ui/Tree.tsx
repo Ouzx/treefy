@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
-import { textOf, type Span, type Tree } from '../../../../packages/core/src'
+import { textOf, type Span, type Tree } from '@treefy/core'
 import type { State } from '../lib/marks'
 import { groups, parts, type Group } from '../lib/tree'
 import { set, settings } from '../store'

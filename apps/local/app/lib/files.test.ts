@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { file, fileExtensions, fileNames, folder, folderNames, svgs } from './charmed'
 import { fileTree, iconFor, type Dir } from './files'
@@ -100,8 +101,8 @@ describe("iconFor: a path's icon in Charmed Icons, as VS Code picks it", () => {
   test('every icon the tables name is drawn, an open folder too, in colors the stylesheet sets', async () => {
     const named = [file, folder, ...Object.keys(fileNames), ...Object.keys(fileExtensions), ...Object.keys(folderNames)]
     const open = [folder, ...Object.keys(folderNames)].map((f) => `${f}_open`)
-    for (const icon of [...named, ...open]) expect(svgs[icon], icon).toStartWith('<svg')
-    const css = await Bun.file(join(import.meta.dir, '../styles.css')).text()
+    for (const icon of [...named, ...open]) expect(svgs[icon], icon).toMatch(/^<svg/)
+    const css = readFileSync(join(import.meta.dirname, '../styles.css'), 'utf8')
     for (const [icon, svg] of Object.entries(svgs)) for (const [, v] of svg.matchAll(/var\((--ci-[\w-]+)\)/g)) expect(css, `${icon}: ${v}`).toContain(`${v}:`)
     expect(svgs.typescript).toContain('var(--ci-blue)')
   })

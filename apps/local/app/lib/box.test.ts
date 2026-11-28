@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { cycle, finder, historyOf, outlineOf, read, remember, search, type Recent } from './box'
 
 describe('the box reads a query by its prefix', () => {

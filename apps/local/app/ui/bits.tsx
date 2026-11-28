@@ -1,6 +1,6 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import type { Span } from '../../../../packages/core/src'
+import type { Span } from '@treefy/core'
 import type { Entry } from '../types'
 import { hue } from '../lib/util'
 import { Branch, Commit, Worktree } from './icons'

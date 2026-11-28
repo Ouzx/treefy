@@ -1,7 +1,9 @@
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
-import type { Io } from '../../packages/core/src'
+import type { Io } from '@treefy/core'
 import type { CheckoutPlan, Checks, CleanPlan, Method, Pr, PrGraph, Restacked, RestackPlan, RestackStep } from './app/types'
 import { emojify } from './emoji'
 
@@ -11,12 +13,10 @@ import { emojify } from './emoji'
  */
 export type Gh = (args: string[], cwd: string) => Promise<string>
 
-export const gh: Gh = async (args, cwd) => {
-  const p = Bun.spawn(['gh', ...args], { cwd, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
-  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])
-  if ((await p.exited) !== 0) throw new Error(err.trim() || `gh ${args.slice(0, 2).join(' ')} failed`)
-  return out
-}
+export const gh: Gh = (args, cwd) =>
+  new Promise((resolve, reject) =>
+    execFile('gh', args, { cwd, encoding: 'utf8', maxBuffer: Infinity }, (e, out, err) => (e ? reject(new Error(err.trim() || `gh ${args.slice(0, 2).join(' ')} failed`)) : resolve(out))),
+  )
 
 /** A check as gh lists it: a check run (its status, then its conclusion) or a commit status (its state). */
 interface GhCheck {
@@ -291,11 +291,10 @@ async function clash(io: Io, root: string, a: string, b: string) {
 
 /** Why an action on the PRs is refused, with the HTTP status that says so. */
 export class Refusal extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  readonly status: number
+  constructor(status: number, message: string) {
     super(message)
+    this.status = status
   }
 }
 
@@ -509,7 +508,7 @@ async function actNow(io: Io, run: Gh, root: string, g: PrGraph, action: string,
     if (!Number.isInteger(input.number) || (input.number as number) < 1) throw new Refusal(400, 'number is a PR number')
     plan = await checkoutPlan(io, root, g, input.number as number)
   }
-  const tag = Bun.hash(JSON.stringify(plan)).toString(36)
+  const tag = createHash('sha256').update(JSON.stringify(plan)).digest('base64url').slice(0, 16)
   if (input.dry === true) return { plan, tag }
   if (input.tag !== tag) throw new Refusal(409, 'what it would change has changed since you looked: look again')
   if (action === 'restack') return restack(io, root, plan as RestackPlan)

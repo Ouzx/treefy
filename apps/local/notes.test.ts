@@ -1,7 +1,7 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { io } from '../cli/io'
-import { commit, git, repo, scratch, write } from '../../packages/core/test/fixture'
+import { io } from './io'
+import { commit, git, repo, scratch, write } from '@treefy/core/test/fixture'
 import type { Note, Tour } from './app/types'
 import { activate, active, deleteNote, home, notes, resolveNote, saveNote, saveTour, sessions, tour } from './notes'
 

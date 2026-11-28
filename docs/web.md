@@ -5,7 +5,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ├── 1. treefy web [--port N] [--no-open] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, opened in the browser → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
 │     bun apps/local/server.ts --repo <path> serves the one around <path>
-│   ├── no build made from the code as it is → the UI's packages installed and built into apps/local/dist → apps/local/server.ts#ensureBuild, apps/local/build.ts#build
+│   ├── no build made from the code as it is → the UI's packages installed by pnpm, then built by Vite into apps/local/dist → apps/local/server.ts#ensureBuild, apps/local/build.ts#build
 │   │     none yet, or one from before a pull changed the app: each build stamped with a hash of what it's made from (apps/local/build.ts#source, apps/local/build.ts#fresh)
 │   ├── the server → the build, and an API over git through the core; each repo its own store, reviews and PRs → apps/local/server.ts#serve
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
@@ -251,18 +251,18 @@ The web UI: review a change by its flows in a browser, from a local server or a 
       code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens (apps/local/app/lib/highlight.ts#useTokens, apps/local/app/worker.ts)
       once the page is idle, the review's changed files and the first tree docs colored ahead, readying each grammar's rules with real code (apps/local/app/main.tsx)
       each chunk going on from the grammar's state where the last ended; each grammar read the first time a file needs it (apps/local/app/lib/shiki.ts#highlight)
-      and its package (apps/local/package.json, apps/local/bun.lock, apps/local/tsconfig.json, apps/local/bunfig.toml, apps/local/.gitignore)
+      and its package: the app built by Vite, Preact through Oxc's JSX, its tests on Node (apps/local/package.json, apps/local/vite.config.ts, apps/local/vitest.config.ts, apps/local/tsconfig.json, apps/local/.gitignore)
 ```
 
 ## treefy web [--port N] [--no-open]
 
-The first run builds the UI into `apps/local/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. Each build is stamped with a hash of what it's made from: the app, the core's and the CLI's code it bundles, the build itself and its lockfile. So a `treefy web` started after a pull that changed any of it builds again, rather than serve the app as it was; a server already running serves what is built, so a change made while it runs needs `bun run build`. In `apps/local/`, `bun run dev` serves the app's source with hot reload instead, and builds the worker each time a page starts it, as Bun's HTML import leaves it out.
+The first run builds the UI into `apps/local/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. Each build is stamped with a hash of what it's made from: the app, the core's code it bundles, the build and its Vite config, and the workspace's lockfile. So a `treefy web` started after a pull that changed any of it builds again, rather than serve the app as it was; a server already running serves what is built, so a change made while it runs needs `pnpm build` in `apps/local/`. A plain clone, as the plugin's, has no packages: the first run installs this app's and the core's with pnpm. In `apps/local/`, `pnpm dev` serves the app's source through Vite with hot reload instead, the worker's too, from its source.
 
 More repos join from the project switcher: Connect a folder… takes a folder's absolute path, or one picked in the system's folder dialog (Browse…, which the local server opens: zenity or kdialog on Linux, the Finder's on macOS), and serves the git repo whose top folder holds it, a submodule as a repo of its own, with its own branches and PRs. It takes a GitHub link too: `gh` clones that repo once into `$XDG_DATA_HOME/treefy/repos/<owner>/<name>`, else `~/.local/share/treefy/repos/…`, and it is connected as any folder; the request waits for the clone, which a big repo takes minutes for. The repos you connect are kept for you in `repos.json`, in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, so the next `treefy web` serves them too, wherever it starts; a folder gone since is skipped. Disconnecting one takes it off the list; the repo `treefy web` started in stays.
 
 ## a snapshot page
 
-Build the UI (`cd web && bun run build`), then `bun apps/local/snapshot.ts --out page.html <repo>...`. The page holds each repo's reviews (its branches and worktrees, and twelve commits by default: `--commits N`), the files they read, and the tree docs' history. It runs wherever a browser does, a claude.ai artifact included, and reads nothing more. So it colors code on the page's own thread, a chunk of lines a task: with no server, it has no worker or grammar file to load.
+Build the UI (`pnpm build` in `apps/local/`), then `bun apps/local/snapshot.ts --out page.html <repo>...`. The page holds each repo's reviews (its branches and worktrees, and twelve commits by default: `--commits N`), the files they read, and the tree docs' history. It runs wherever a browser does, a claude.ai artifact included, and reads nothing more. So it colors code on the page's own thread, a chunk of lines a task: with no server, it has no worker or grammar file to load.
 
 ## the app reads through one Source
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { color, EXT, langOf, paint, type Tok } from './highlight'
 import { highlight } from './shiki'
 
@@ -52,20 +52,22 @@ describe('highlight: code colored as a block, a chunk of lines at a time, off th
   })
 
   test("the worker answers a block a chunk at a time, then says it's done; one it can't color with no chunk", async () => {
-    const worker = new Worker(new URL('../worker.ts', import.meta.url).href)
-    const ask = (data: { id: number; lang: string; code: string; first?: number }) =>
-      new Promise((done) => {
-        const got: unknown[] = []
-        worker.onmessage = (e) => (got.push(e.data), e.data.done && done(got))
-        worker.postMessage(data)
-      })
+    // Its module in a worker's scope, as the page starts it: what it posts, and the handler it sets
+    const got: unknown[] = []
+    const scope = globalThis as unknown as { onmessage: ((e: { data: unknown }) => Promise<void>) | null; postMessage: (m: unknown) => void }
+    Object.assign(scope, { onmessage: null, postMessage: (m: unknown) => got.push(m) })
+    await import('../worker')
+    const ask = async (data: { id: number; lang: string; code: string; first?: number }) => {
+      got.length = 0
+      await scope.onmessage!({ data })
+      return [...got]
+    }
     expect(await ask({ id: 1, lang: 'typescript', code: 'const a = 1\nconst b = 2', first: 1 })).toEqual([
       { id: 1, toks: (await chunks('typescript', 'const a = 1'))[0] },
       { id: 1, toks: (await chunks('typescript', 'const b = 2'))[0] },
       { id: 1, done: true },
     ])
     expect(await ask({ id: 2, lang: 'nothing', code: 'a' })).toEqual([{ id: 2, done: true }])
-    worker.terminate()
   })
 })
 

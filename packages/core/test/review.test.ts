@@ -1,9 +1,8 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
-import { io } from '../../../apps/cli/io'
+import { existsSync, mkdirSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { catalog, docsNaming, idOf, review, targetOf, type Io, type Review } from '../src'
-import { branch, commit, git, repo, scratch, t, write } from './fixture'
+import { branch, commit, git, io, repo, scratch, t, write } from './fixture'
 
 const JOB = t(
   'export function pick(slots: number[]) {',
@@ -191,7 +190,6 @@ describe('flags: what a machine can tell before anyone reads', () => {
     write(b, { 'docs/job.md': doc(...NODES).replace('Upload job', 'Upload work') })
     utimesSync(`${b}/src/job.ts`, new Date(), new Date(Date.now() + 5000))
     const index = git(b, 'rev-parse', '--path-format=absolute', '--git-path', 'index').trim()
-    const before = statSync(index).mtimeMs
     // A submodule's index too: diff-index asks each submodule whether it is dirty
     const lib = repo({ 'lib.ts': 'export const a = 1\n' })
     git(b, 'submodule', 'add', '-q', lib, 'lib')

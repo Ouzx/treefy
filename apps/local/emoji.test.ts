@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, test } from 'vitest'
 import { emojify } from './emoji'
 
 test("emojify: GitHub's :shortcodes: as their emoji, anything else as written", () => {

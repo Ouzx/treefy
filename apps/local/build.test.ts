@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test'
+import { expect, test } from 'vitest'
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { repo, scratch } from '../../packages/core/test/fixture'
+import { repo, scratch } from '@treefy/core/test/fixture'
 import { build, fresh, source } from './build'
 import { serve } from './server'
 
@@ -43,17 +43,17 @@ test('a build is fresh while it was made from the code as it is: one stamped fro
   expect(fresh(dist)).toBe(false)
 })
 
-test('the dev server, whose HTML import leaves the worker out, builds it when a page starts it, and serves the files it reads', async () => {
+test("the dev server: Vite serves the page and the highlighter's worker from their source, and the API stays the server's", async () => {
   process.env.XDG_CONFIG_HOME = scratch()
-  const server = serve({ root: repo({ 'a.ts': 'a\n' }), port: 0, dev: true, warm: false })
+  const server = await serve({ root: repo({ 'a.ts': 'a\n' }), port: 0, dev: true, warm: false })
   try {
     const get = (path: string) => fetch(`http://127.0.0.1:${server.port}${path}`)
-    const started = await get('/worker.js')
-    expect([started.status, started.headers.get('content-type')]).toEqual([200, 'text/javascript;charset=utf-8'])
-    // A grammar it reads the first time a file needs it
-    const grammar = /import\(\s*"\.\/([\w-]+\.js)"\s*\)/.exec(await started.text())![1]
-    expect(await (await get(`/${grammar}`)).text()).toContain('displayName')
-    expect((await get('/elsewhere.js')).status).toBe(404)
+    const page = await get('/')
+    expect([page.status, await page.text()]).toEqual([200, expect.stringContaining('/@vite/client')])
+    const worker = await get('/worker.ts')
+    expect([worker.status, worker.headers.get('content-type')]).toEqual([200, 'text/javascript'])
+    expect(await worker.text()).toContain('postMessage')
+    expect(await (await get('/api/projects')).json()).toHaveLength(1)
   } finally {
     server.stop(true)
   }

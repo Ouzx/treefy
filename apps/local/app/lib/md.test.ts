@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, test } from 'vitest'
 import { parts, render } from './md'
 
 test("a code span's HTML shows as text, as written", () => {

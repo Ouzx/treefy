@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { intent, REST } from './intent'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))

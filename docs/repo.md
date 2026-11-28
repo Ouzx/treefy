@@ -1,0 +1,28 @@
+# The repo
+
+```text
+The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its apps and packages beside the site's Workers (./pnpm-workspace.yaml)
+├── 1. installed → pnpm install: one lock for every package, each outside version from the catalog, the packages linked by workspace:* → ./pnpm-lock.yaml
+├── 2. treefy's parts → in apps/ and packages/; the mod, the hooks and the skills at the root, the plugin's source being the repo ← see [[docs/reply]]
+│   ├── the core → parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic: git and files come in through its Io → packages/core/package.json
+│   │     the code in its own types, no Node's (packages/core/tsconfig.json); its tests on Node, with an Io of their own (packages/core/test/tsconfig.json)
+│   │     each test file's fixture repos removed after it (packages/core/test/clean.ts)
+│   ├── the CLI → the treefy command, run by Bun: bun apps/cli/treefy.ts → apps/cli/package.json
+│   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
+│   ├── the local web app → the server over git and gh, and the Preact app it serves ← see [[docs/web]]
+│   │     Git and the files on disk, as the server and the CLI reach them (apps/local/io.ts)
+│   └── the extension → trees in VS Code's Markdown preview, colored in the editor (apps/vscode/src/extension.ts, apps/vscode/src/preview.ts)
+│         built by Vite: the extension as CommonJS for the extension host, the preview a plain script (apps/vscode/vite.config.ts)
+│         and its package (apps/vscode/package.json, apps/vscode/tsconfig.json, apps/vscode/.vscodeignore)
+└── 3. tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
+      the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod
+      pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
+```
+
+## the CLI
+
+Bun stays the runtime of the CLI and the local server: `bun apps/cli/treefy.ts`, and `bun --hot` in dev. It is not their test runner, and the code calls none of its APIs, so the tests run them on Node through Vitest, and the CLI's own tests start it in Bun.
+
+## treefy's parts
+
+The plugin installs from the repo itself (`.claude-plugin/marketplace.json`'s source is `./`), so `mod/`, `hooks/`, `skills/` and `.claude-plugin/` stay at the root. The mod imports the core by its relative path (`packages/core/src`), as Claude Code loads it with no packages installed; `pnpm test:mod` copies those four folders and the core's source to a temporary folder and runs `claude plugin test` there.

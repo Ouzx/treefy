@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { symbolLines, type Io, type Review } from '../../packages/core/src'
+import { symbolLines, type Io, type Review } from '@treefy/core'
 import type { Blame, Commit, Def, Grep, Hit, Side } from './app/types'
 import { commits, file, FORMAT } from './data'
 import { emojify } from './emoji'

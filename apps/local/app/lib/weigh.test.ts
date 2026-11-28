@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { byWeight, weigh } from './weigh'
 
 const c = (path: string, ...lines: string[]) => ({ path, lines })

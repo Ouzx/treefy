@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { symbolLines } from '../../../../packages/core/src'
+import { symbolLines } from '@treefy/core'
 import { finder, search } from '../lib/box'
 import { plural, splitPath } from '../lib/util'
 import { fill, go, name, readFile, reviews, route, src } from '../store'
@@ -74,7 +74,7 @@ export function SearchPane({ named }: { named: ReadonlyMap<string, Naming[]> }) 
       const span = (n: Naming) => (n.symbol ? (text === undefined ? undefined : symbolLines(text, n.symbol)) : n.line ? [n.line, n.line] : [1, Infinity])
       const over = (named.get(h.path) ?? []).filter((n) => {
         const x = span(n)
-        return x && h.line >= x[0] && h.line <= x[1]
+        return x && h.line >= x[0]! && h.line <= x[1]!
       })
       for (const n of over.length ? over : [undefined]) {
         const key = n ? `${n.doc}#${n.id}` : ''

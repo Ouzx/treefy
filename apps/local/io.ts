@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
-import type { Io } from '../../packages/core/src'
+import type { Io } from '@treefy/core'
 
 /** Git and the files on disk, as the review reaches them from a shell. Git's exit 1 is its "no" (no match, no merge base), not a failure. */
 export const io: Io = {

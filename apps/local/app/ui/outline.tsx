@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { reach, type Catalog } from '../../../../packages/core/src'
+import { reach, type Catalog } from '@treefy/core'
 import { railsOf } from '../lib/tree'
 import { settings } from '../store'
 import { Guides } from './Tree'

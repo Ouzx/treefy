@@ -1,8 +1,13 @@
-import { io } from '../cli/io'
-import { type Hunk, review, type Review, targetOf, patch } from '../../packages/core/src'
-import { fresh, worker } from './build'
+import { io } from './io'
+import { type Hunk, review, type Review, targetOf, patch } from '@treefy/core'
+import { build, fresh, sources } from './build'
 import { blame, commitsWith, definitions, files, grep, history } from './code'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { execFile, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -10,10 +15,12 @@ import { KINDS_OF_NOTE, type Note, type NoteKind, type PrLink, type Side } from 
 import { commitsOf, file, log, project as projectOf, safe } from './data'
 import { lanes as lanesOf } from './lanes'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, noteById, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
-import { act, type Gh, gh as ghCli, merge, prGraph, Refusal } from './prs'
+import { act, type Gh, gh as ghCli, prGraph, Refusal } from './prs'
 import { watchRepo } from './watch'
 
 const fail = (status: number, error: string) => Response.json({ error }, { status })
+/** A short name for some text, as a tag or a folder's name. */
+const hashOf = (text: string) => createHash('sha256').update(text).digest('base64url').slice(0, 16)
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** A PR as notes and links name one: pr:<number>, or a branch with none, branch:<name>. */
@@ -119,26 +126,20 @@ async function worktreeFile(top: string, entry: string, file: string, repos: str
 
 /**
  * Builds the UI into `dist` when it has no build made from the code as it is: none yet, or one from before a pull changed the app.
- * Installs its packages first if they're missing.
+ * Installs its packages first if they're missing, as in a plain clone (the plugin's): this app's and the core's alone, by pnpm.
  */
-export function ensureBuild(dir = import.meta.dir) {
+export async function ensureBuild(dir = import.meta.dirname) {
   if (fresh(join(dir, 'dist'))) return
-  const run = (...cmd: string[]) => {
-    const done = Bun.spawnSync(cmd, { cwd: dir, stdout: 'ignore', stderr: 'pipe' })
-    if (done.exitCode !== 0) throw new Error(`${cmd.join(' ')} failed in ${dir}: ${done.stderr.toString().trim()}`)
-  }
   console.error(existsSync(join(dir, 'dist', 'index.html')) ? 'treefy: the web UI changed since its build: building it again…' : 'treefy: building the web UI once…')
-  if (!existsSync(join(dir, 'node_modules'))) run('bun', 'install', '--frozen-lockfile')
-  run('bun', 'run', 'build')
+  if (!existsSync(join(dir, 'node_modules', 'vite'))) {
+    const args = ['install', '--frozen-lockfile', '--filter', '@treefy/local...']
+    await new Promise<void>((done, failed) => execFile('pnpm', args, { cwd: dir }, (e, _, text) => (e ? failed(new Error(`pnpm ${args.join(' ')} failed in ${dir}: ${text.trim() || e.message}`)) : done())))
+  }
+  await build(join(dir, 'dist'))
 }
 
 // The code that makes the copies kept on disk: a copy another version of it made is never read
-const VERSION = Bun.hash(
-  [...new Bun.Glob('{packages/core/src/**/*.ts,apps/local/*.ts}').scanSync({ cwd: join(import.meta.dir, '..', '..') })]
-    .sort()
-    .map((f) => readFileSync(join(import.meta.dir, '..', '..', f), 'utf8'))
-    .join('\0'),
-).toString(36)
+const VERSION = hashOf(sources(['packages/core/src', ...readdirSync(import.meta.dirname).filter((f) => f.endsWith('.ts')).map((f) => `apps/local/${f}`)]))
 
 /** JSON already written out, with more headers. */
 const sendJson = (body: string, headers: Record<string, string> = {}) => new Response(body, { headers: { 'content-type': 'application/json', ...headers } })
@@ -160,8 +161,8 @@ export function keep<T>(build: () => Promise<T>, fresh = 0, file?: () => Promise
     (read ??= (async () => {
       if (!file || last) return
       try {
-        const body = await Bun.file(await file()).text()
-        last ??= { value: JSON.parse(body) as T, body, tag: Bun.hash(body).toString(36), at: 0 }
+        const body = await readFile(await file(), 'utf8')
+        last ??= { value: JSON.parse(body) as T, body, tag: hashOf(body), at: 0 }
       } catch {}
     })())
   const run = () =>
@@ -169,7 +170,7 @@ export function keep<T>(build: () => Promise<T>, fresh = 0, file?: () => Promise
       .then((value) => {
         const body = JSON.stringify(value)
         if (file) void file().then((path) => putText(path, body)).catch(() => {})
-        return (last = { value, body, tag: Bun.hash(body).toString(36), at: Date.now() })
+        return (last = { value, body, tag: hashOf(body), at: Date.now() })
       })
       .catch((e: unknown) => {
         last = undefined
@@ -199,23 +200,60 @@ export function keep<T>(build: () => Promise<T>, fresh = 0, file?: () => Promise
   }
 }
 
+/** Runs a program, its exit code and what it printed; undefined when there is no such program. */
+const ran = (cmd: string, args: string[]) =>
+  new Promise<{ code: number | null; out: string } | undefined>((done) => {
+    const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'] })
+    let out = ''
+    p.stdout.on('data', (c: Buffer) => (out += c))
+    p.on('error', () => done(undefined))
+    p.on('close', (code) => done({ code, out }))
+  })
+
 /** The OS's own folder dialog, which the local server opens: the folder picked, else undefined when it was closed. */
 async function pickFolder(): Promise<string | undefined> {
-  const asks = process.platform === 'darwin' ? ['osascript', '-e', 'POSIX path of (choose folder with prompt "Connect a folder to treefy")'] : Bun.which('zenity') ? ['zenity', '--file-selection', '--directory', '--title=Connect a folder to treefy'] : Bun.which('kdialog') ? ['kdialog', '--getexistingdirectory', homedir()] : undefined
-  if (!asks || !Bun.which(asks[0]!)) throw new Error('no folder dialog here')
-  const p = Bun.spawn(asks, { stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' })
-  const out = (await new Response(p.stdout).text()).trim()
-  return (await p.exited) === 0 && out ? out.replace(/(.)\/$/, '$1') : undefined
+  const title = 'Connect a folder to treefy'
+  const asks: [string, string[]][] =
+    process.platform === 'darwin'
+      ? [['osascript', ['-e', `POSIX path of (choose folder with prompt "${title}")`]]]
+      : [['zenity', ['--file-selection', '--directory', `--title=${title}`]], ['kdialog', ['--getexistingdirectory', homedir()]]]
+  for (const [cmd, args] of asks) {
+    const r = await ran(cmd, args)
+    if (!r) continue
+    const out = r.out.trim()
+    return r.code === 0 && out ? out.replace(/(.)\/$/, '$1') : undefined
+  }
+  throw new Error('no folder dialog here')
 }
+
+/** A request as fetch makes it, from one node's server took: its headers, and its body read whole (a local app's are small). */
+async function requestOf(req: IncomingMessage, url: URL, gone: AbortSignal): Promise<Request> {
+  const headers = new Headers()
+  for (const [k, v] of Object.entries(req.headers)) for (const x of [v ?? []].flat()) headers.append(k, x)
+  const chunks: Buffer[] = []
+  if (req.method !== 'GET' && req.method !== 'HEAD') for await (const c of req) chunks.push(c as Buffer)
+  return new Request(url, { method: req.method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined, signal: gone })
+}
+
+/** Writes a fetch Response to node's: its status and headers, then its body as it comes, until the page goes. */
+async function send(res: ServerResponse, r: Response) {
+  res.writeHead(r.status, Object.fromEntries(r.headers))
+  const reader = r.body?.getReader()
+  res.on('close', () => void reader?.cancel().catch(() => {}))
+  for (let part = await reader?.read(); part && !part.done && !res.destroyed; part = await reader!.read()) res.write(part.value)
+  res.end()
+}
+
+const TYPES: Record<string, string> = { html: 'text/html;charset=utf-8', js: 'text/javascript;charset=utf-8', css: 'text/css;charset=utf-8', json: 'application/json;charset=utf-8', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', txt: 'text/plain;charset=utf-8' }
 
 /**
  * Serves the UI and its API on 127.0.0.1 only, for the repo at `root` and the ones connected to it, which a list kept for the user
  * outside any repo holds for the next time. Each repo's project, reviews and PRs are read ahead, unless `warm` is false. `dev`
- * serves the UI's source through Bun's HTML import, with hot reload; else the build in `dist`, with its index.html for any path that
+ * serves the UI's source through Vite, with hot reload; else the build in `dist`, with its index.html for any path that
  * names no file there.
  */
-export function serve({ root, port = 8733, dev = false, dist = join(import.meta.dir, 'dist'), gh = ghCli, pick = pickFolder, warm = true }: { root: string; port?: number; dev?: boolean; dist?: string; gh?: Gh; pick?: () => Promise<string | undefined>; warm?: boolean }) {
-  if (!dev && !existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`bun run build\` in apps/local/`)
+export async function serve({ root, port = 8733, dev = false, dist = join(import.meta.dirname, 'dist'), gh = ghCli, pick = pickFolder, warm = true }: { root: string; port?: number; dev?: boolean; dist?: string; gh?: Gh; pick?: () => Promise<string | undefined>; warm?: boolean }) {
+  if (!dev && !existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`)
 
   /** A repo it serves, by its top folder and the name it's served under, with its own store, project, reviews and PRs, each kept. */
   const repoAt = (top: string, name: string) => {
@@ -223,7 +261,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     let stored: Promise<string> | undefined
     const store = () => (stored ??= home(io, top).then((h) => h.store))
     // The copies kept on disk: in the store, under this version of the code and this repo; other versions' go
-    const disk = (key: string) => async () => join(await cacheOf(await store()), Bun.hash(top).toString(36), `${key}.json`)
+    const disk = (key: string) => async () => join(await cacheOf(await store()), hashOf(top), `${key}.json`)
     const project = keep(async () => ({ ...(await projectOf(io, top)), name }), 0, disk('project'))
     // The PRs, read again behind the graph kept once it is a minute old
     const prs = keep(() => prGraph(io, top, gh), 60_000, disk('prs'))
@@ -233,7 +271,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     const reviews = new Map<string, ReturnType<typeof keep<Review>>>()
     const reviewOf = (id: string) => {
       let r = reviews.get(id)
-      if (!r) reviews.set(id, (r = keep(async () => review(io, top, await targetOf(io, top, id)), id.startsWith('commit:') ? Infinity : 0, disk(`review-${Bun.hash(id).toString(36)}`))))
+      if (!r) reviews.set(id, (r = keep(async () => review(io, top, await targetOf(io, top, id)), id.startsWith('commit:') ? Infinity : 0, disk(`review-${hashOf(id)}`))))
       return r
     }
     // Read ahead: the project, then each review it lists, one at a time, in its order; and the PRs
@@ -293,7 +331,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
   // A folder the list names that is gone is skipped, not fatal
   for (const top of listed()) if (existsSync(top)) add(top)
 
-  async function api(req: Request, url: URL, server: { timeout(req: Request, seconds: number): void }): Promise<Response> {
+  async function api(req: Request, url: URL): Promise<Response> {
     const q = (key: string) => url.searchParams.get(key) ?? ''
     switch (`${req.method} ${url.pathname}`) {
       case 'GET /api/projects':
@@ -333,7 +371,6 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         if (!isAbsolute(at)) return fail(400, `${folder} is not an absolute path or a GitHub link`)
         if (slug && !existsSync(join(at, '.git'))) {
           // A big repo takes minutes: this request waits for it
-          server.timeout(req, 0)
           const fresh = !existsSync(at)
           mkdirSync(dirname(at), { recursive: true })
           try {
@@ -354,7 +391,6 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       case 'POST /api/pick': {
         if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'asked as application/json')
         // The dialog stays open as long as you take
-        server.timeout(req, 0)
         const picked = await pick().catch(() => null)
         return picked === null ? fail(501, 'no folder dialog here: type its path') : Response.json({ path: picked ?? null })
       }
@@ -634,14 +670,6 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     return fail(404, `no ${req.method} ${url.pathname}`)
   }
 
-  // Bun's HTML import bundles the page, not the highlighter's worker: built here each time a page starts it, its files kept to read
-  let built = new Map<string, Blob>()
-  async function devFile(pathname: string) {
-    if (pathname === '/worker.js') built = new Map((await Bun.build(worker)).outputs.map((o) => [o.path.slice(1), o]))
-    const asked = built.get(pathname)
-    return asked ? new Response(asked) : fail(404, `no ${pathname}`)
-  }
-
   /** A file of the build, else its index.html; a path that would leave the build is refused. */
   async function page(pathname: string) {
     let path: string
@@ -651,32 +679,47 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       return fail(400, 'not a path')
     }
     if (path && !safe(path)) return fail(400, 'not a path in the build')
-    const asked = Bun.file(join(dist, path))
-    return new Response(path && (await asked.exists()) ? asked : Bun.file(join(dist, 'index.html')))
+    const named = path ? await readFile(join(dist, path)).catch(() => undefined) : undefined
+    const [body, ext] = named ? [named, path.slice(path.lastIndexOf('.') + 1)] : [await readFile(join(dist, 'index.html')), 'html']
+    return new Response(body, { headers: { 'content-type': TYPES[ext] ?? 'application/octet-stream' } })
   }
 
-  return Bun.serve({
-    hostname: '127.0.0.1',
-    port,
-    development: dev && { hmr: true },
-    // Bun bundles the UI's source when it's asked for, and serves it and its assets itself, before fetch
-    ...(dev && { routes: { '/': require('./app/index.html') } }),
-    async fetch(req, server) {
+  // In dev, Vite serves the UI's source, with hot reload, the highlighter's worker too (vite.config.ts)
+  const vite = dev ? await (await import('vite')).createServer({ configFile: join(import.meta.dirname, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'spa' }) : undefined
+  let at = port
+  const server = createServer(async (req, res) => {
+    const gone = new AbortController()
+    res.on('close', () => gone.abort())
+    try {
       // DNS rebinding: a page of another site whose name now leads here still sends that name
-      const host = req.headers.get('host')
-      if (host !== `127.0.0.1:${server.port}` && host !== `localhost:${server.port}`) return fail(403, `not this server: ${host}`)
+      const host = req.headers.host
+      if (host !== `127.0.0.1:${at}` && host !== `localhost:${at}`) return await send(res, fail(403, `not this server: ${host}`))
       // Another site's page may not even send a blind request here; browsers say where a request comes from
-      const site = req.headers.get('sec-fetch-site')
-      if (site && site !== 'same-origin' && site !== 'none') return fail(403, 'not from this page')
-      const url = new URL(req.url)
-      try {
-        if (url.pathname.startsWith('/api/')) return await api(req, url, server)
-        return dev ? await devFile(url.pathname) : await page(url.pathname)
-      } catch (e) {
-        return fail(500, message(e))
-      }
-    },
+      const site = req.headers['sec-fetch-site']
+      if (site && site !== 'same-origin' && site !== 'none') return await send(res, fail(403, 'not from this page'))
+      const url = new URL(req.url ?? '/', `http://${host}`)
+      if (url.pathname.startsWith('/api/')) return await send(res, await api(await requestOf(req, url, gone.signal), url))
+      if (vite) return vite.middlewares(req, res)
+      return await send(res, await page(url.pathname))
+    } catch (e) {
+      if (!res.headersSent) await send(res, fail(500, message(e)))
+      else res.end()
+    }
   })
+  await new Promise<void>((done, failed) => (server.once('error', failed), server.listen(port, '127.0.0.1', done)))
+  at = (server.address() as AddressInfo).port
+  return {
+    hostname: '127.0.0.1',
+    port: at,
+    url: `http://127.0.0.1:${at}/`,
+    /** Stops it; forced, it drops the connections still open, as the pages' event streams. */
+    stop(force = false) {
+      if (force) server.closeAllConnections()
+      server.close()
+      void vite?.close()
+      for (const r of repos.values()) r.watching(false)
+    },
+  }
 }
 
 // bun apps/local/server.ts [--port N] [--dev] [--repo <path>]: serves the outermost repo around <path>, or around here, as treefy web does
@@ -684,8 +727,8 @@ if (import.meta.main) {
   try {
     const { values } = parseArgs({ args: process.argv.slice(2), options: { port: { type: 'string' }, dev: { type: 'boolean' }, repo: { type: 'string' } } })
     const { root } = await home(io, values.repo ?? '.')
-    if (!values.dev) ensureBuild()
-    console.log(`${serve({ root, port: values.port === undefined ? undefined : Number(values.port), dev: values.dev }).url}`)
+    if (!values.dev) await ensureBuild()
+    console.log((await serve({ root, port: values.port === undefined ? undefined : Number(values.port), dev: values.dev })).url)
   } catch (e) {
     console.error(`treefy: ${message(e)}`)
     process.exit(1)

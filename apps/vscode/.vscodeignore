@@ -1,6 +1,6 @@
 src/**
 test/**
 node_modules/**
-bun.lock
+vite.config.ts
 tsconfig.json
 .gitignore

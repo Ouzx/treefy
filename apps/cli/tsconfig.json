@@ -1,0 +1,13 @@
+{
+  "extends": "../../packages/config/tsconfig/base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // Bun reads these too: the CLI runs from a plain clone (the plugin's), with no node_modules to link the packages
+    "paths": {
+      "@treefy/core": ["../../packages/core/src/index.ts"],
+      "@treefy/core/*": ["../../packages/core/*"],
+      "@treefy/local/*": ["../local/*"]
+    }
+  },
+  "include": ["*.ts"]
+}

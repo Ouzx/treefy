@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { blocks, catalog, diff, docsNaming, idOf, isTree, label, nodes, parse, review, targetOf, tidy, type Review } from '../../packages/core/src'
-import { active, home, listing, named, notes, resolveNote, saveTour, sessionList, sessions, tour, tourFor, tourText } from '../local/notes'
+import { blocks, catalog, diff, docsNaming, idOf, isTree, label, nodes, parse, review, targetOf, tidy, type Review } from '@treefy/core'
+import { active, home, listing, named, notes, resolveNote, saveTour, sessionList, sessions, tour, tourFor, tourText } from '@treefy/local/notes'
 import { body, flagged, flows, header, quiet, unanswered } from './body'
-import { io } from './io'
+import { io } from '@treefy/local/io'
 
 const [command, ...args] = process.argv.slice(2)
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: Infinity })
@@ -137,10 +137,10 @@ try {
     if (open.length) throw new Error(`${args[0]} leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open.map((f) => `- ${quiet(f.text)}`).join('\n')}`)
   } else if (command === 'web') {
     const { values } = parseArgs({ args, options: { port: { type: 'string' }, 'no-open': { type: 'boolean' } } })
-    const { ensureBuild, serve } = await import('../local/server')
-    ensureBuild()
+    const { ensureBuild, serve } = await import('@treefy/local/server')
+    await ensureBuild()
     // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share
-    const url = `${serve({ root: (await home(io, '.')).root, port: values.port === undefined ? undefined : Number(values.port) }).url}`
+    const { url } = await serve({ root: (await home(io, '.')).root, port: values.port === undefined ? undefined : Number(values.port) })
     process.stdout.write(`${url}\n`)
     if (!values['no-open']) browse(url)
   } else if (command === 'notes') {

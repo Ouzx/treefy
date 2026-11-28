@@ -5,8 +5,9 @@
  * folder of its own and pass that folder. The script reads the pack's files as text and runs none of them. Run it by hand after
  * changing the set or the pack's version, then commit what it writes:
  *   mkdir /tmp/charmed && curl -sL https://github.com/littensy/charmed-icons/archive/refs/tags/v0.10.0.tar.gz | tar xz -C /tmp/charmed
- *   cd apps/local && bun icons.ts /tmp/charmed/charmed-icons-0.10.0
+ *   cd apps/local && node icons.ts /tmp/charmed/charmed-icons-0.10.0
  */
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 // The icons common code repos meet, by the pack's names; each folder's, folder_<name>, brings its open one, folder_<name>_open
@@ -21,7 +22,7 @@ const fail = (why: string): never => {
   throw new Error(`charmed icons: ${why}`)
 }
 const pack = process.argv[2] ?? fail('pass the folder of a copy of the pack, as the head of apps/local/icons.ts says')
-const read = (path: string) => Bun.file(join(pack, path)).text()
+const read = (path: string) => readFile(join(pack, path), 'utf8')
 const { name, version } = JSON.parse(await read('package.json'))
 if (name !== 'charmed-icons' || !/^\d+\.\d+\.\d+$/.test(version)) fail(`${pack} holds ${name} ${version}, not a release of charmed-icons`)
 const license = (await read('LICENSE.md')).trim()
@@ -86,9 +87,9 @@ const used = [...colors.values()].filter((c) => Object.values(svgs).some((s) => 
 const dark = used.filter((c) => light[c] && light[c] !== base[c])
 const rule = (sel: string, list: string[], pick: (c: string) => string, pad = '') =>
   `${pad}${sel} {${list.map((c, i) => `${i % 4 ? ' ' : `\n${pad}  `}${cssVar(c)}: ${pick(c).toLowerCase()};`).join('')}\n${pad}}`
-const css = join(import.meta.dir, 'app/styles.css')
+const css = join(import.meta.dirname, 'app/styles.css')
 const [start, end] = ['/* Charmed Icons palettes: written by apps/local/icons.ts */\n', '/* end of Charmed Icons palettes */']
-const sheet = await Bun.file(css).text()
+const sheet = await readFile(css, 'utf8')
 const at = sheet.indexOf(start)
 if (at < 0 || sheet.indexOf(end, at) < 0) fail(`no markers for the palettes in ${css}`)
 const palettes = [
@@ -96,11 +97,11 @@ const palettes = [
   `@media (prefers-color-scheme: dark) {\n${rule(":root:not([data-theme='light'])", dark, (c) => base[c]!, '  ')}\n}`,
   rule(":root[data-theme='dark']", dark, (c) => base[c]!),
 ].join('\n')
-await Bun.write(css, sheet.slice(0, at + start.length) + palettes + '\n' + sheet.slice(sheet.indexOf(end, at)))
+await writeFile(css, sheet.slice(0, at + start.length) + palettes + '\n' + sheet.slice(sheet.indexOf(end, at)))
 
 const json = (x: unknown) => JSON.stringify(x, null, 2)
-await Bun.write(
-  join(import.meta.dir, 'app/lib/charmed.ts'),
+await writeFile(
+  join(import.meta.dirname, 'app/lib/charmed.ts'),
   `/*!
  * Icons from Charmed Icons ${version} (https://github.com/littensy/charmed-icons), under its license:
  *

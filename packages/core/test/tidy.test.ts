@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { parse, tidy, type Tree } from '../src'
 import { t } from './shape'
 
-const samples = `${import.meta.dir}/samples`
+const samples = `${import.meta.dirname}/samples`
 
 /** The tree with each leader's dots left out: re-padding them is all Tidy may change in a line. */
 const words = (tree: Tree) => JSON.parse(JSON.stringify(tree, (_, v) => (v?.kind === 'leader' ? { kind: 'leader' } : v)))

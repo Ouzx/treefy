@@ -32,7 +32,7 @@ function colorer(): Colorer {
         .then((s) => s.highlight(lang, code, each, first))
         .catch(() => false)
         .finally(done)
-  const worker = new Worker('/worker.js', { type: 'module' })
+  const worker = new Worker(import.meta.env.DEV ? '/worker.ts' : '/worker.js', { type: 'module' })
   const asked = new Map<number, { each: (toks: Tok[][]) => void; done: () => void }>()
   let ids = 0
   worker.onmessage = ({ data }: MessageEvent<{ id: number; toks?: Tok[][]; done?: true }>) => {

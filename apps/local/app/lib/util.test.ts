@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { CODE_SIZES, codeSize } from './util'
 
 describe('codeSize: the code size a kept setting reads as, on the type scale', () => {

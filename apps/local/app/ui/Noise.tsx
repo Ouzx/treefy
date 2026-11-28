@@ -1,6 +1,6 @@
 import { effect, signal } from '@preact/signals'
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import type { FileChange, Review } from '../../../../packages/core/src'
+import type { FileChange, Review } from '@treefy/core'
 import { generated, NOISE, noiseOf, type Noise } from '../lib/noise'
 import { plural, store as kept } from '../lib/util'
 import { readFile, shown } from '../store'

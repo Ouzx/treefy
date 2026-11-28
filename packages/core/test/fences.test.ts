@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { blocks, isTree, parse } from '../src'
 import { shapes, t } from './shape'
 

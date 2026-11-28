@@ -1,4 +1,4 @@
-import { isTest, type FileChange, type Hunk } from '../../../../packages/core/src'
+import { isTest, type FileChange, type Hunk } from '@treefy/core'
 import { spaceOnly } from './moves'
 
 /** What a review can hide as noise: the changes you reviewed, tests, files a tool made, deleted files, and changes of whitespace alone. */

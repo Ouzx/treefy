@@ -1,5 +1,6 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { expect, test } from 'bun:test'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 GlobalRegistrator.register()
@@ -256,7 +257,7 @@ test('copy: the block source as plain text', async () => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (s: string) => void copied.push(s) } })
   const block = draw(sample('flow.diff.md').replace(/^```diff\n|```\n$/g, ''), 'diff')
   button(block, 'Copy').click()
-  await Bun.sleep(0)
+  await sleep(0)
   expect(copied).toEqual([sample('flow.diff.md').replace(/^```diff\n|```\n$/g, '')])
   expect(block.querySelector('.tf-copy')!.textContent).toBe('Copied')
 })

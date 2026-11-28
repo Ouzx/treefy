@@ -1,4 +1,4 @@
-import type { Review } from '../../../../packages/core/src'
+import type { Review } from '@treefy/core'
 import type { Note } from '../types'
 import { hash } from './marks'
 import { plural } from './util'

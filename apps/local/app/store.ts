@@ -1,5 +1,5 @@
 import { batch, computed, effect, signal } from '@preact/signals'
-import type { Review } from '../../../packages/core/src'
+import type { Review } from '@treefy/core'
 import { codeSize, store as kept } from './lib/util'
 import type { Anchor, Note, Project, Session, Side, Source, Tour } from './types'
 

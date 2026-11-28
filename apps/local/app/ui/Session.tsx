@@ -32,7 +32,7 @@ export function goTo(a: Anchor, entry = active.value) {
     const i = f.hunks.findIndex((h) => !a.lines || (h.new <= a.lines[1] && h.new + Math.max(h.newLines, 1) - 1 >= a.lines[0]))
     return go({ view: 'review', mode: 'split', entry, file: a.file, hunk: i >= 0 ? i : f.hunks.length ? 0 : -1 })
   }
-  go({ view: 'review', mode: 'split', entry, doc: a.doc })
+  return go({ view: 'review', mode: 'split', entry, doc: a.doc })
 }
 
 /** What the next note asks of the agent, picked in the composer, or by asking for changes: a must-fix, a question, an FYI, or nothing said. */

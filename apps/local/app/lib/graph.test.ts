@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { fit, guess, hubbed, hues, LINES, plan, settled, slot, step, track, type Body, type Box, type GEdge, type GNode, type Ground, type Plan, type Sim } from './graph'
 
 const day = (d: number) => Date.parse(`2026-11-${String(d).padStart(2, '0')}T10:00:00Z`)

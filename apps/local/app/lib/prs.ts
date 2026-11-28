@@ -1,4 +1,4 @@
-import type { Review } from '../../../../packages/core/src'
+import type { Review } from '@treefy/core'
 import type { Note, Pr, PrGraph } from '../types'
 
 const live = (p: Pr) => p.state !== 'merged' && p.state !== 'closed'

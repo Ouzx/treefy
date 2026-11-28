@@ -1,4 +1,4 @@
-import { isTree } from '../../../packages/core/src'
+import { isTree } from '@treefy/core'
 
 type Token = { info: string; content: string }
 type Renderer = { renderAttrs(token: Token): string }

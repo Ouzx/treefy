@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import type { Definition } from '../../../../packages/core/src'
+import type { Definition } from '@treefy/core'
 import { ago, plural } from '../lib/util'
 import { go, name, src } from '../store'
 import type { Commit, Side } from '../types'

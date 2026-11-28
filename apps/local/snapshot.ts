@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { io } from '../cli/io'
-import { nodes, parse, review, type Io, type Review, type Span } from '../../packages/core/src'
+import { io } from './io'
+import { nodes, parse, review, type Io, type Review, type Span } from '@treefy/core'
 import { fileKey, type Commit, type Snapshot, type Tour } from './app/types'
 import { file, log, project } from './data'
 import { home, tour } from './notes'
@@ -55,36 +55,29 @@ function json(data: Snapshot, roots: string[]) {
     .replace(/\uFFFD/g, '\\ufffd')
 }
 
-/** The build's page with its own scripts and stylesheets inlined, and the data in a script before the app's. */
+/**
+ * The build's page with its own scripts and stylesheets inlined, and the data in a script before the app's. The page is the one Vite
+ * writes (vite.config.ts), so its tags are read as Vite writes them: a script with a src and nothing in it, a stylesheet's link.
+ */
 function page(dist: string, data: string) {
   const local = (url: string) => !/^([a-z][a-z\d+.-]*:|\/\/)/i.test(url)
   const read = (url: string) => readFileSync(join(dist, url), 'utf8')
-  let first = `<script>window.TREEFY_SNAPSHOT = ${data}</script>`
-  return new HTMLRewriter()
-    .on('script', {
-      element(el) {
-        if (first) {
-          el.before(first, { html: true })
-          first = ''
-        }
-        const src = el.getAttribute('src')
-        if (!src || !local(src)) return
-        el.removeAttribute('src')
-        el.setInnerContent(read(src).replace(/<(\/script|!--)/gi, '\\x3C$1'), { html: true })
-      },
-    })
-    .on('link[rel="stylesheet"][href]', {
-      element(el) {
-        const href = el.getAttribute('href')!
-        if (local(href)) el.replace(`<style>${read(href).replace(/<\/style/gi, '<\\/style')}</style>`, { html: true })
-      },
-    })
-    .transform(readFileSync(join(dist, 'index.html'), 'utf8'))
+  const html = readFileSync(join(dist, 'index.html'), 'utf8')
+  // Stylesheets first, so no text a script holds is read as a tag
+  const styled = html.replace(/<link\b[^>]*>/gi, (tag) => {
+    const href = /\shref="([^"]*)"/.exec(tag)?.[1]
+    return /\srel="stylesheet"/.test(tag) && href && local(href) ? `<style>${read(href).replace(/<\/style/gi, '<\\/style')}</style>` : tag
+  })
+  const first = styled.search(/<script\b/i)
+  return (first < 0 ? styled : `${styled.slice(0, first)}<script>window.TREEFY_SNAPSHOT = ${data}</script>${styled.slice(first)}`).replace(
+    /<script\b([^>]*?)\s+src="([^"]*)"([^>]*)><\/script>/gi,
+    (tag, before: string, src: string, after: string) => (local(src) ? `<script${before}${after}>${read(src).replace(/<(\/script|!--)/gi, '\\x3C$1')}</script>` : tag),
+  )
 }
 
 /** One page that holds the built app, its page that keeps all in one script, and a snapshot of each repo, with its newest `commits` commits: it opens with no server. */
-export async function snapshot(io: Io, roots: string[], { commits = 12, dist = join(import.meta.dir, 'dist', 'page') } = {}) {
-  if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`bun run build\` in apps/local/`)
+export async function snapshot(io: Io, roots: string[], { commits = 12, dist = join(import.meta.dirname, 'dist', 'page') } = {}) {
+  if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`)
   const data: Snapshot = { projects: {} }
   for (const root of roots) {
     const name = basename(root)

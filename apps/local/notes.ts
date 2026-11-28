@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { blocks, catalog, idOf, label, nodes, parse, review, targetOf, type Io, type Review, type Target } from '../../packages/core/src'
+import { blocks, catalog, idOf, label, nodes, parse, review, targetOf, type Io, type Review, type Target } from '@treefy/core'
 import { newestFirst, summary, type Anchor, type Note, type PrLink, type Session, type Tour, type TourStep } from './app/types'
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
 
 // The store's home is the core's, so the mod finds it too
-export { home } from '../../packages/core/src'
+export { home } from '@treefy/core'
 
 /** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one. */
 export function putText(path: string, text: string) {

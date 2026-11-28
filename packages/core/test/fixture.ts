@@ -1,13 +1,15 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { readFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import type { Io } from '../src'
 
 /** Files to write, by path; null deletes one. */
 export type Files = Record<string, string | null>
 
 const made: string[] = []
-/** Removes every folder the tests made; test/clean.ts runs it once, after all test files (this module loads once for all of them). */
+/** Removes every folder the tests made; test/clean.ts, each package's Vitest setup, runs it after each test file. */
 export const clean = () => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
 }
@@ -61,3 +63,12 @@ export const branch = (dir: string, name: string, files: Files) => {
 
 /** Joins lines, so a file reads top to bottom in a test. */
 export const t = (...lines: string[]) => lines.join('\n')
+
+/** Git and the files on disk for the core's tests, as the local app's Io reaches them (apps/local/io.ts), which the core can't import. */
+export const io: Io = {
+  git: (args) =>
+    new Promise((resolve, reject) =>
+      execFile('git', args, { encoding: 'utf8', maxBuffer: Infinity }, (err, out, text) => (err && err.code !== 1 ? reject(new Error(text.trim() || err.message)) : resolve(out))),
+    ),
+  read: async (path) => ((await stat(path).catch(() => undefined))?.isFile() ? readFile(path, 'utf8').catch(() => undefined) : undefined),
+}

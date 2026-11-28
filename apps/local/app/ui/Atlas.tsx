@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { leads, resolveLink, type Catalog, type Review } from '../../../../packages/core/src'
+import { leads, resolveLink, type Catalog, type Review } from '@treefy/core'
 import { hubbed, plan, SHAPES, type GNode, type Shape } from '../lib/graph'
 import { links as linksOf, model, places, touched } from '../lib/tree'
 import { fuzzy, plural, store as kept, zoomOf } from '../lib/util'
@@ -292,7 +292,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
         .saveLink(name.value, { from: connecting, to: id })
         .then(() => (setConnecting(undefined), loadPrs()))
         .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
-    patch({ pr: id })
+    return patch({ pr: id })
   }
   /** Lets the pick go; a step back brings it again. */
   const drop = () => {

@@ -1,4 +1,4 @@
-import type { Io } from '../../packages/core/src'
+import type { Io } from '@treefy/core'
 import type { Lane, Lanes } from './app/types'
 import { commits, FORMAT } from './data'
 import { baseOf, worktrees } from './prs'

@@ -1,6 +1,6 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { Io } from '../../packages/core/src'
+import type { Io } from '@treefy/core'
 
 // In the git folder: what changes as git reads, as objects pile up, or as the server keeps its copies, which no review shows
 const QUIET = /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$|^treefy$|^treefy\/cache(\/|$)/

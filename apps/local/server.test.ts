@@ -1,8 +1,11 @@
-import { afterAll, describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'vitest'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs'
+import { request } from 'node:http'
 import { basename } from 'node:path'
-import { io } from '../cli/io'
-import { branch, commit, git, repo, scratch, t, write } from '../../packages/core/test/fixture'
+import { Readable } from 'node:stream'
+import { io } from './io'
+import { branch, commit, git, repo, scratch, t, write } from '@treefy/core/test/fixture'
 import type { Lane, Lanes, Note, Tour } from './app/types'
 import { lanes } from './lanes'
 import { notes, saveTour } from './notes'
@@ -25,19 +28,30 @@ afterAll(() => {
   for (const s of servers) s.stop(true)
 })
 
+/** Asks the server as a browser would, through node's http, so every header goes as given: fetch sets Host itself. */
+const ask = (url: string, method: string, body?: string, headers: Record<string, string> = {}) =>
+  new Promise<Response>((done, failed) => {
+    const req = request(url, { headers, method }, (res) => {
+      const empty = res.statusCode === 204 || method === 'HEAD'
+      done(new Response(empty ? null : (Readable.toWeb(res) as ReadableStream), { headers: res.headers as Record<string, string>, status: res.statusCode }))
+    })
+    req.on('error', failed)
+    req.end(body)
+  })
+
 /**
  * Serves a repo, keeping its list of connected repos in `config`, a scratch folder, never the user's, and reading nothing ahead
  * unless `warm`, so each test sees only what it asks for. `get` asks it for a path as a
  * browser on 127.0.0.1 would, unless headers say otherwise, and `send` with another method; a repo's route names the repo it started
  * with, unless the path names a project itself.
  */
-const start = (root: string, { config = scratch(), data = scratch(), gh, pick, warm = false }: { config?: string; data?: string; gh?: Gh; pick?: () => Promise<string | undefined>; warm?: boolean } = {}) => {
+const start = async (root: string, { config = scratch(), data = scratch(), gh, pick, warm = false }: { config?: string; data?: string; gh?: Gh; pick?: () => Promise<string | undefined>; warm?: boolean } = {}) => {
   process.env.XDG_CONFIG_HOME = config
   process.env.XDG_DATA_HOME = data
-  const server = serve({ root, port: 0, dist: `${build()}/dist`, gh, pick, warm })
+  const server = await serve({ root, port: 0, dist: `${build()}/dist`, gh, pick, warm })
   servers.push(server)
   const named = (path: string) => (!path.startsWith('/api/') || path.startsWith('/api/projects') || path.includes('project=') ? path : `${path}${path.includes('?') ? '&' : '?'}project=${encodeURIComponent(basename(root))}`)
-  const send = (method: string, path: string, body?: string, headers?: Record<string, string>) => fetch(`http://127.0.0.1:${server.port}${named(path)}`, { method, body, headers })
+  const send = (method: string, path: string, body?: string, headers?: Record<string, string>) => ask(`http://127.0.0.1:${server.port}${named(path)}`, method, body, headers)
   const get = (path: string, headers?: Record<string, string>) => send('GET', path, undefined, headers)
   /** Posts a note as the app does: JSON, unless headers say otherwise. */
   const post = (body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', '/api/notes', typeof body === 'string' ? body : JSON.stringify(body), headers)
@@ -70,7 +84,7 @@ const other = (dir = scratch()) => {
 describe('API', () => {
   test('/api/projects and /api/project: the repo it started with', async () => {
     const dir = fixture()
-    const { json } = start(dir)
+    const { json } = await start(dir)
     expect(await json('/api/projects')).toEqual([basename(dir)])
     const p = await json('/api/project')
     expect(p.name).toBe(basename(dir))
@@ -79,7 +93,7 @@ describe('API', () => {
 
   test("/api/review: a branch's or a worktree's answers at once from the one kept, its tag in x-treefy-kept; after=<tag> waits for the one made behind it, 204 when nothing changed", async () => {
     const dir = fixture()
-    const { get } = start(dir)
+    const { get } = await start(dir)
     const ask = (entry: string, after?: string | null) => get(`/api/review?entry=${encodeURIComponent(entry)}${after ? `&after=${encodeURIComponent(after)}` : ''}`)
     const files = async (r: Response) => ((await r.json()) as { files: { path: string }[] }).files.map((f) => f.path)
     // The first ask makes it, and says nothing more will follow
@@ -107,7 +121,7 @@ describe('API', () => {
 
   test('/api/project: kept the same way; a repo that can no longer be read says so on the ask after, and on the next', async () => {
     const dir = fixture()
-    const { get } = start(dir)
+    const { get } = await start(dir)
     const rev = async (r: Response) => ((await r.json()) as { head: { rev: string } }).head.rev
     const first = await rev(await get('/api/project'))
     const next = commit(dir, { 'README.md': 'more\n' }, 'more')
@@ -125,7 +139,7 @@ describe('API', () => {
   test("/api/review: a commit's is kept", async () => {
     const dir = repo({ 'src/job.ts': JOB })
     const gone = commit(dir, { 'src/job.ts': SEND }, 'gone')
-    const { get, json } = start(dir)
+    const { get, json } = await start(dir)
     const first = await json(`/api/review?entry=commit:${gone}`)
     expect(first.files.map((f: { path: string }) => f.path)).toEqual(['src/job.ts'])
     // The commit is gone from the repo; the review made before is still there
@@ -139,7 +153,7 @@ describe('API', () => {
 
   test('/api/file: the working tree, or one side of a review, as text', async () => {
     const dir = fixture()
-    const { get } = start(dir)
+    const { get } = await start(dir)
     const read = async (query: string) => {
       const r = await get(`/api/file?${query}`)
       return [r.status, r.headers.get('content-type'), await r.text()]
@@ -149,24 +163,24 @@ describe('API', () => {
     expect(await read('path=src/job.ts&entry=branch:wt/send&side=base')).toEqual([200, TEXT, JOB])
     expect(await read('path=src/job.ts&entry=branch:wt/send&side=head')).toEqual([200, TEXT, SEND])
     expect(await read(`path=src/job.ts&entry=${encodeURIComponent(`worktree:${dir}`)}&side=head`)).toEqual([200, TEXT, 'on disk\n'])
-    expect(await read('path=README.md&entry=branch:wt/send&side=head')).toEqual([404, 'application/json;charset=utf-8', '{"error":"no file README.md"}'])
+    expect(await read('path=README.md&entry=branch:wt/send&side=head')).toEqual([404, 'application/json', '{"error":"no file README.md"}'])
     expect((await get('/api/file?path=src/none.ts')).status).toBe(404)
   })
 
   test('/api/log: the commits that changed a path', async () => {
     const dir = fixture()
-    const { json } = start(dir)
+    const { json } = await start(dir)
     expect((await json('/api/log?path=src/job.ts')).map((c: { subject: string }) => c.subject)).toEqual(['base'])
     expect((await json('/api/log?path=README.md')).map((c: { subject: string }) => c.subject)).toEqual(['readme'])
   })
 
   test('bad requests: 400 for a missing or unsafe parameter, 404 for what is not there', async () => {
     const dir = fixture()
-    const { get } = start(dir)
+    const { get } = await start(dir)
     const status = async (path: string) => {
       const r = await get(path)
       const body = await r.json()
-      expect(body.error).toBeString()
+      expect(body.error).toBeTypeOf('string')
       return r.status
     }
     expect(await status('/api/review')).toBe(400)
@@ -194,7 +208,7 @@ describe('projects', () => {
   test('/api/projects: the repo it started with, then each one connected; every other route names its repo, which keeps its own store, reviews and PRs', async () => {
     const [a, b] = [fixture(), other()]
     const gh: Gh = async (_, cwd) => JSON.stringify([{ ...PR, number: cwd === a ? 7 : 8 }])
-    const { get, send, json, connect } = start(a, { gh })
+    const { get, send, json, connect } = await start(a, { gh })
     const [na, nb] = [basename(a), basename(b)]
     expect(await json('/api/projects')).toEqual([na])
     const r = await connect({ path: b })
@@ -224,7 +238,7 @@ describe('projects', () => {
     git(`${top}/lib`, 'checkout', '-qb', 'wt/load')
     commit(`${top}/lib`, { 'lib.ts': 'export const load = () => 2\n' }, 'load')
     git(`${top}/lib`, 'checkout', '-q', 'main')
-    const { json, connect } = start(a)
+    const { json, connect } = await start(a)
     const name = async (path: string) => (await (await connect({ path })).json()).name
     expect(await name(`${top}/lib/src`)).toBe('lib')
     expect(await name(`${top}/lib`)).toBe('lib')
@@ -239,7 +253,7 @@ describe('projects', () => {
   test("POST /api/projects takes a folder's absolute path as JSON: anything else, a folder in no repo, or another site's request is refused, and nothing is connected", async () => {
     const [a, b, none] = [fixture(), other(), scratch()]
     const config = scratch()
-    const { json, connect } = start(a, { config })
+    const { json, connect } = await start(a, { config })
     const refused = async (body: unknown, headers?: Record<string, string>) => {
       const r = await connect(body, headers)
       return [r.status, (await r.json()).error]
@@ -260,7 +274,7 @@ describe('projects', () => {
   test('DELETE /api/projects?name= disconnects a repo connected, never the one it started with', async () => {
     const [a, b] = [fixture(), other()]
     const config = scratch()
-    const { get, send, json, connect } = start(a, { config })
+    const { get, send, json, connect } = await start(a, { config })
     const nb = (await (await connect({ path: b })).json()).name
     expect((await send('DELETE', `/api/projects?name=${basename(a)}`)).status).toBe(400)
     expect((await send('DELETE', '/api/projects?name=nope')).status).toBe(404)
@@ -276,14 +290,14 @@ describe('projects', () => {
   test('the list is kept outside any repo, written whole to $XDG_CONFIG_HOME/treefy/repos.json; the next server serves it, a folder gone skipped', async () => {
     const [a, b, c] = [fixture(), other(), other()]
     const config = scratch()
-    const first = start(a, { config })
+    const first = await start(a, { config })
     for (const path of [b, c, a, b]) expect((await first.connect({ path })).status).toBe(200)
     // The one it started with isn't listed: it's served wherever treefy web starts
     expect(JSON.parse(readFileSync(`${config}/treefy/repos.json`, 'utf8'))).toEqual([b, c])
     expect(readdirSync(`${config}/treefy`)).toEqual(['repos.json'])
     rmSync(c, { recursive: true, force: true })
-    expect(await start(a, { config }).json('/api/projects')).toEqual([basename(a), basename(b)])
-    expect(await start(b, { config }).json('/api/projects')).toEqual([basename(b)])
+    expect(await (await start(a, { config })).json('/api/projects')).toEqual([basename(a), basename(b)])
+    expect(await (await start(b, { config })).json('/api/projects')).toEqual([basename(b)])
     expect(JSON.parse(readFileSync(`${config}/treefy/repos.json`, 'utf8'))).toEqual([b, c])
   })
 
@@ -299,7 +313,7 @@ describe('projects', () => {
       }
       return ''
     }
-    const { json, connect } = start(a, { data, gh })
+    const { json, connect } = await start(a, { data, gh })
     const name = async (path: string) => {
       const r = await connect({ path })
       const j = await r.json()
@@ -324,7 +338,7 @@ describe('projects', () => {
       if (a instanceof Error) throw a
       return a
     }
-    const { send } = start(fixture(), { pick })
+    const { send } = await start(fixture(), { pick })
     const ask = (headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', '/api/pick', '{}', headers)
     expect((await ask({})).status).toBe(415)
     expect(await (await ask()).json()).toEqual({ path: '/home/you/shop' })
@@ -340,7 +354,7 @@ describe('projects', () => {
     mkdirSync(b)
     repo({ 'src/job.ts': JOB }, a)
     other(b)
-    const { json, connect } = start(a)
+    const { json, connect } = await start(a)
     expect(await (await connect({ path: b })).json()).toEqual({ name: 'app-2' })
     expect(await json('/api/projects')).toEqual(['app', 'app-2'])
     const p = await json('/api/project?project=app-2')
@@ -351,7 +365,7 @@ describe('projects', () => {
 describe('notes and tours', () => {
   test("/api/notes: GET lists a session's notes oldest first, POST creates or replaces one by id, DELETE removes one", async () => {
     const dir = fixture()
-    const { post, send, json } = start(dir)
+    const { post, send, json } = await start(dir)
     const list = (session: string) => json(`/api/notes?session=${session}`)
     expect(await list('s1')).toEqual([])
     // Later than NOTE, though its date's text sorts first; a note may name no change, and point at nothing
@@ -379,7 +393,7 @@ describe('notes and tours', () => {
 
   test('/api/sessions: every review session with its counts, and the active one; PUT /api/sessions/active points the agent at another', async () => {
     const dir = fixture()
-    const { post, send, json } = start(dir)
+    const { post, send, json } = await start(dir)
     expect(await json('/api/sessions')).toEqual({ active: null, sessions: [] })
     await post(NOTE)
     await post({ ...NOTE, id: 'n-2', session: 's2', created: '2026-11-25T11:00:00.000Z', text: 'Why 50?' })
@@ -402,10 +416,10 @@ describe('notes and tours', () => {
 
   test('POST /api/notes takes only a note as JSON: anything else is refused and nothing is saved', async () => {
     const dir = fixture()
-    const { post, json } = start(dir)
+    const { post, json } = await start(dir)
     const status = async (body: unknown, headers?: Record<string, string>) => {
       const r = await post(body, headers)
-      expect((await r.json()).error).toBeString()
+      expect((await r.json()).error).toBeTypeOf('string')
       return r.status
     }
     expect(await status(NOTE, { 'content-type': 'text/plain' })).toBe(415)
@@ -453,7 +467,7 @@ describe('notes and tours', () => {
   })
 
   test('/api/prs: the PRs gh lists and the branches with none; /api/links: the connections drawn between them, JSON only', async () => {
-    const { send, json } = start(fixture(), { gh: async () => JSON.stringify([PR]) })
+    const { send, json } = await start(fixture(), { gh: async () => JSON.stringify([PR]) })
     const g = await json('/api/prs')
     expect([g.base, g.source, g.prs.map((p: { id: string; entry?: string }) => [p.id, p.entry])]).toEqual(['main', 'github', [['pr:7', 'branch:wt/send']]])
     expect(await json('/api/links')).toEqual([])
@@ -468,8 +482,8 @@ describe('notes and tours', () => {
 
   test('/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1', async () => {
     let reads = 0
-    const { get } = start(fixture(), { gh: async (args) => (args[1] === 'list' && reads++, JSON.stringify([PR])), warm: true })
-    for (let i = 0; i < 100 && !reads; i++) await Bun.sleep(20)
+    const { get } = await start(fixture(), { gh: async (args) => (args[1] === 'list' && reads++, JSON.stringify([PR])), warm: true })
+    for (let i = 0; i < 100 && !reads; i++) await sleep(20)
     expect(reads).toBe(1)
     // Under a minute old: the graph kept, with nothing read behind it
     const young = await get('/api/prs')
@@ -489,7 +503,7 @@ describe('notes and tours', () => {
 
   test('/api/tour: the tour the store holds for an entry, else 404', async () => {
     const dir = fixture()
-    const { get, json } = start(dir)
+    const { get, json } = await start(dir)
     const tour: Tour = { entry: 'branch:wt/send', title: 'Send only full batches', intro: 'Why.', steps: [{ title: 'send it', at: { doc: 'docs/job.md', node: 'send it' }, text: 'Check the guard.' }], written: '2026-11-25T10:00:00.000Z' }
     const none = await get('/api/tour?entry=branch%3Awt%2Fsend')
     expect([none.status, (await none.json()).error]).toEqual([404, 'no tour for branch:wt/send'])
@@ -499,7 +513,7 @@ describe('notes and tours', () => {
   })
 
   test('other methods on the API are refused', async () => {
-    const { send } = start(fixture())
+    const { send } = await start(fixture())
     expect((await send('POST', '/api/project')).status).toBe(404)
     expect((await send('PUT', '/api/notes', JSON.stringify(NOTE), { 'content-type': 'application/json' })).status).toBe(404)
     expect((await send('DELETE', '/api/tour?entry=x')).status).toBe(404)
@@ -515,7 +529,7 @@ describe('live', () => {
     const end = Date.now() + ms
     try {
       while (Date.now() < end) {
-        const next = await Promise.race([reader.read(), Bun.sleep(end - Date.now()).then(() => undefined)])
+        const next = await Promise.race([reader.read(), sleep(end - Date.now()).then(() => undefined)])
         if (!next || next.done) return false
         got += text.decode(next.value)
         if (got.split('\n').some((l) => l.startsWith('data:') && (JSON.parse(l.slice(5)) as { project: string }).project === project)) return true
@@ -528,12 +542,12 @@ describe('live', () => {
 
   test('/api/events tells a page when git or a tracked file changes in a repo it serves: a file written, a commit', async () => {
     const dir = fixture()
-    const { get } = start(dir)
+    const { get } = await start(dir)
     const events = await get('/api/events')
     expect([events.status, events.headers.get('content-type')]).toEqual([200, 'text/event-stream'])
     const body = events.body!
     // The watches are set as the first page listens
-    await Bun.sleep(300)
+    await sleep(300)
     write(dir, { 'src/job.ts': 'written again\n' })
     expect(await heard(body, basename(dir))).toBe(true)
     commit(dir, { 'README.md': 'a commit\n' }, 'a commit')
@@ -544,13 +558,13 @@ describe('live', () => {
   test("the copies are kept on disk too, so a server started later answers at once: a commit's review for good, a branch's with a build behind it", async () => {
     const dir = fixture()
     const gone = git(dir, 'rev-parse', 'HEAD~').trim()
-    const first = start(dir)
+    const first = await start(dir)
     const commitReview = await first.json(`/api/review?entry=commit:${gone}`)
     await first.json('/api/review?entry=branch%3Awt%2Fsend')
     // Written to disk behind the answer
-    await Bun.sleep(200)
+    await sleep(200)
     first.server.stop(true)
-    const next = start(dir)
+    const next = await start(dir)
     const again = await next.get(`/api/review?entry=commit:${gone}`)
     expect([again.headers.get('x-treefy-kept'), await again.json()]).toEqual([null, commitReview])
     const branch = await next.get('/api/review?entry=branch%3Awt%2Fsend')
@@ -561,10 +575,10 @@ describe('live', () => {
 
   test('writing those copies is no change: a page listening hears nothing of it', async () => {
     const dir = fixture()
-    const { get } = start(dir)
+    const { get } = await start(dir)
     const events = await get('/api/events')
     const body = events.body!
-    await Bun.sleep(300)
+    await sleep(300)
     await get('/api/project')
     await get('/api/review?entry=branch%3Awt%2Fsend')
     expect(await heard(body, basename(dir), 1500)).toBe(false)
@@ -573,7 +587,7 @@ describe('live', () => {
 
   test('every kept answer carries its tag; an ask after a tag builds anew when nothing is building, so a change since shows', async () => {
     const dir = fixture()
-    const { get } = start(dir)
+    const { get } = await start(dir)
     const first = await get('/api/project')
     const tag = first.headers.get('x-treefy-tag')
     expect(tag).toBeTruthy()
@@ -596,7 +610,7 @@ describe('changes in a worktree, kept or undone', () => {
 
   test("POST /api/hunk undoes one hunk of a worktree's file as the review read it, the rest left alone; the same hunk applied back undoes that", async () => {
     const dir = edited()
-    const { send, json } = start(dir)
+    const { send, json } = await start(dir)
     const hunks = await hunksOf(json, dir)
     expect(hunks.length).toBe(2)
     const post = (body: unknown) => send('POST', '/api/hunk', JSON.stringify(body), { 'content-type': 'application/json' })
@@ -619,7 +633,7 @@ describe('changes in a worktree, kept or undone', () => {
 
   test('POST /api/hunk refuses a file changed since the review was read, a hunk it does not hold, another kind of entry, a path out of the repo, and anything but JSON; nothing is written', async () => {
     const dir = edited((d) => branch(d, 'wt/x', { 'src/other.ts': 'more\n' }))
-    const { send, json } = start(dir)
+    const { send, json } = await start(dir)
     const hunks = await hunksOf(json, dir)
     const post = (body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', '/api/hunk', typeof body === 'string' ? body : JSON.stringify(body), headers)
     const ask = { entry: `worktree:${dir}`, file: 'src/long.ts', hunks, hunk: hunks[0], reverse: true }
@@ -653,7 +667,7 @@ describe('revisions of a branch', () => {
     git(`${top}/lib`, 'checkout', '-qb', 'wt/load')
     commit(`${top}/lib`, { 'lib.ts': 'export const load = () => 2\n' }, 'load')
     commit(`${top}/lib`, { 'lib.ts': 'export const load = () => 3\n' }, 'load more')
-    const { get } = start(top)
+    const { get } = await start(top)
     const r = await get('/api/picks?entry=branch:wt%2Fload')
     expect([r.status, ((await r.json()) as { commits: unknown[] }).commits]).toEqual([200, []])
   })
@@ -663,7 +677,7 @@ describe('revisions of a branch', () => {
     git(dir, 'checkout', '-qb', 'wt/x')
     const revs = [commit(dir, { 'a.ts': 'a\n' }, 'one'), commit(dir, { 'b.ts': 'b\n' }, 'two'), commit(dir, { 'c.ts': 'c\n' }, 'three')]
     git(dir, 'checkout', '-q', 'main')
-    const { get, json } = start(dir)
+    const { get, json } = await start(dir)
     const got = await json('/api/picks?entry=branch:wt%2Fx')
     expect([got.base, got.commits.map((c: { rev: string; subject: string }) => [c.rev, c.subject])]).toEqual([git(dir, 'rev-parse', 'main').trim(), revs.map((r, i) => [r, ['one', 'two', 'three'][i]])])
     expect((await get(`/api/picks?entry=${encodeURIComponent(`commit:${revs[1]}`)}`)).status).toBe(400)
@@ -680,7 +694,7 @@ describe('revisions of a branch', () => {
     git(dir, '-c', 'core.editor=true', 'rebase', '-q', 'main')
     const now = commit(dir, { 'src/a.ts': TEN.replace('line 2\n', 'line two\n').replace('line 5\n', 'line five\n').replace('line 9\n', 'line nine\n') }, 'five')
     git(dir, 'checkout', '-q', 'main')
-    const { get, json } = start(dir)
+    const { get, json } = await start(dir)
     const d = await json(`/api/interdiff?entry=branch:wt%2Fx&from=${first}&to=${now}`)
     expect(d.files.map((f: { path: string }) => f.path)).toEqual(['src/a.ts'])
     const changed = d.files[0].hunks.flatMap((h: { lines: string[] }) => h.lines.filter((l: string) => /^[-+]/.test(l)))
@@ -694,7 +708,7 @@ describe('revisions of a branch', () => {
 })
 
 describe('suggestions applied', () => {
-  const ask = (send: ReturnType<typeof start>['send'], body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) =>
+  const ask = (send: Awaited<ReturnType<typeof start>>['send'], body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) =>
     send('POST', '/api/suggestion', typeof body === 'string' ? body : JSON.stringify(body), headers)
   const suggestion = (id: string, entry: string, more: Partial<Note> = {}): Note => ({
     ...NOTE,
@@ -708,7 +722,7 @@ describe('suggestions applied', () => {
   test("POST /api/suggestion applies a note's suggestion to its worktree's file, and undo takes it back; each only while the lines read as it expects", async () => {
     const dir = repo({ 'src/job.ts': JOB })
     write(dir, { 'src/other.ts': 'more\n' })
-    const { send, post } = start(dir)
+    const { send, post } = await start(dir)
     await post(suggestion('n-sug', `worktree:${dir}`))
     const r = await ask(send, { id: 'n-sug' })
     expect([r.status, readFileSync(`${dir}/src/job.ts`, 'utf8')]).toEqual([200, JOB.replace('  return batch.length\n', '  if (!batch.length) return 0\n  return batch.length\n')])
@@ -724,7 +738,7 @@ describe('suggestions applied', () => {
     const dir = repo({ 'src/job.ts': JOB, 'run.sh': '#!/bin/sh\necho hi\n' })
     chmodSync(`${dir}/run.sh`, 0o755)
     symlinkSync('job.ts', `${dir}/src/link.ts`)
-    const { send, post } = start(dir)
+    const { send, post } = await start(dir)
     await post(suggestion('n-mode', `worktree:${dir}`, { at: { file: 'run.sh', lines: [2, 2] }, suggest: { from: 'echo hi', to: 'echo hello' } }))
     await post(suggestion('n-link', `worktree:${dir}`, { at: { file: 'src/link.ts', lines: [2, 2] } }))
     expect([(await ask(send, { id: 'n-mode' })).status, readFileSync(`${dir}/run.sh`, 'utf8'), statSync(`${dir}/run.sh`).mode & 0o777]).toEqual([200, '#!/bin/sh\necho hello\n', 0o755])
@@ -742,7 +756,7 @@ describe('suggestions applied', () => {
     git(dir, 'worktree', 'add', '-q', '-b', 'wt/x', wt)
     const config = readFileSync(`${dir}/.git/config`, 'utf8')
     const pointer = readFileSync(`${wt}/.git`, 'utf8')
-    const { send, post } = start(dir)
+    const { send, post } = await start(dir)
     const hooks = { from: config.split('\n')[1]!, to: '\thooksPath = /tmp' }
     await post(suggestion('n-away', `worktree:${dir}`, { at: { file: 'src/away.ts', lines: [2, 2] } }))
     await post(suggestion('n-git', `worktree:${dir}`, { at: { file: 'src/config.ts', lines: [2, 2] }, suggest: hooks }))
@@ -757,7 +771,7 @@ describe('suggestions applied', () => {
     const wt = `${scratch()}/wt-send`
     git(dir, 'worktree', 'add', '-q', '-b', 'wt/send', wt)
     commit(wt, { 'README.md': 'send\n' }, 'send')
-    const { send, post } = start(dir)
+    const { send, post } = await start(dir)
     await post(suggestion('n-br', 'branch:wt/send'))
     expect((await ask(send, { id: 'n-br' })).status).toBe(200)
     expect([readFileSync(`${wt}/src/job.ts`, 'utf8'), readFileSync(`${dir}/src/job.ts`, 'utf8')]).toEqual([JOB.replace('  return batch.length\n', '  if (!batch.length) return 0\n  return batch.length\n'), JOB])
@@ -767,7 +781,7 @@ describe('suggestions applied', () => {
     const dir = repo({ 'src/job.ts': JOB })
     const rev = commit(dir, { 'README.md': 'x\n' }, 'readme')
     branch(dir, 'wt/away', { 'README.md': 'away\n' })
-    const { send, post } = start(dir)
+    const { send, post } = await start(dir)
     await post({ ...NOTE, id: 'n-plain', entry: `worktree:${dir}` })
     await post(suggestion('n-commit', `commit:${rev}`))
     await post(suggestion('n-away', 'branch:wt/away'))
@@ -800,12 +814,12 @@ describe('acting on PRs', () => {
     }
     return { gh, asked }
   }
-  const action = (send: ReturnType<typeof start>['send'], path: string, body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', path, typeof body === 'string' ? body : JSON.stringify(body), headers)
+  const action = (send: Awaited<ReturnType<typeof start>>['send'], path: string, body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) => send('POST', path, typeof body === 'string' ? body : JSON.stringify(body), headers)
 
   test('POST /api/prs/merge turns on auto-merge with the method you confirmed, for the head you saw: gh pr merge --auto, and nothing more', async () => {
     const dir = fixture()
     const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], () => '✓ Pull request #7 will be automatically merged via squash when all requirements are met\n')
-    const { send, json } = start(dir, { gh })
+    const { send, json } = await start(dir, { gh })
     expect((await json('/api/prs')).method).toBe('squash')
     const r = await action(send, '/api/prs/merge', { number: 7, method: 'squash', sha: SHA })
     expect([r.status, await r.json()]).toEqual([200, { said: '✓ Pull request #7 will be automatically merged via squash when all requirements are met' }])
@@ -816,7 +830,7 @@ describe('acting on PRs', () => {
     const dir = fixture()
     const prs = [{ ...PR, headRefOid: SHA }, { ...PR, number: 8, isDraft: true, headRefOid: SHA }, { ...PR, number: 9, state: 'MERGED', headRefOid: SHA }]
     const { gh, asked } = stand(prs, () => new Error('GraphQL: Pull request Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'))
-    const { send } = start(dir, { gh })
+    const { send } = await start(dir, { gh })
     const status = async (body: unknown, headers?: Record<string, string>) => (await action(send, '/api/prs/merge', body, headers)).status
     const ok = { number: 7, method: 'squash', sha: SHA }
     expect(await status(ok, { 'content-type': 'text/plain' })).toBe(415)
@@ -844,7 +858,7 @@ describe('acting on PRs', () => {
     git(dir, 'checkout', '-q', 'a')
     commit(dir, { 'src/a.ts': 'a2\n' }, 'a2')
     git(dir, 'checkout', '-q', 'main')
-    const { send } = start(dir, { gh: stand([]).gh })
+    const { send } = await start(dir, { gh: stand([]).gh })
     const dry = async () => (await action(send, '/api/prs/restack', { branch: 'b', dry: true })).json()
     const first = await dry()
     expect(first.plan).toEqual({ onto: 'a', steps: [{ branch: 'b', on: 'a', from: git(dir, 'rev-parse', 'b~1').trim(), moves: [] }], dirty: [] })
@@ -860,7 +874,7 @@ describe('acting on PRs', () => {
 
   test('POST /api/prs/restack and /api/prs/cleanup refuse anything but their input as JSON, a branch name git would expand or refuse, and another site', async () => {
     const dir = fixture()
-    const { send } = start(dir, { gh: stand([]).gh })
+    const { send } = await start(dir, { gh: stand([]).gh })
     const status = async (path: string, body: unknown, headers?: Record<string, string>) => (await action(send, path, body, headers)).status
     expect(await status('/api/prs/restack', { branch: 'wt/send', dry: true }, { 'content-type': 'text/plain' })).toBe(415)
     for (const bad of ['{', '[]', { dry: true }, { branch: 'wt/send' }, { branch: 'wt/send', dry: false, tag: 'x' }, { branch: 'wt/send', dry: true, more: 1 }, ...['@{-1}', '-x', 'a..b', 'a b', '', 7, 'x'.repeat(251)].map((branch) => ({ branch, dry: true }))])
@@ -881,7 +895,7 @@ describe('acting on PRs', () => {
     branch(dir, 'done', { 'src/done.ts': 'done\n' })
     const wt = `${scratch()}/wt-done`
     git(dir, 'worktree', 'add', '-q', wt, 'done')
-    const { send } = start(dir, { gh: stand([{ ...PR, number: 3, headRefName: 'done', state: 'MERGED', headRefOid: git(dir, 'rev-parse', 'done').trim() }]).gh })
+    const { send } = await start(dir, { gh: stand([{ ...PR, number: 3, headRefName: 'done', state: 'MERGED', headRefOid: git(dir, 'rev-parse', 'done').trim() }]).gh })
     const dry = await (await action(send, '/api/prs/cleanup', { dry: true })).json()
     expect(dry.plan).toEqual({ remove: [{ branch: 'done', pr: 3, worktree: wt }], kept: [] })
     const r = await action(send, '/api/prs/cleanup', { tag: dry.tag })
@@ -912,7 +926,7 @@ describe('where work stands', () => {
     git(dir, 'checkout', '-q', 'main')
     const wt = `${scratch()}/wt-b`
     git(dir, 'worktree', 'add', '-q', wt, 'b')
-    const { get, json } = start(dir)
+    const { get, json } = await start(dir)
     const l = (await json('/api/lanes')) as Lanes
     expect([l.base, l.commits.map((c) => c.rev), l.more]).toEqual(['main', [main, base], 0])
     const by = Object.fromEntries(l.lanes.map((x) => [x.name, x]))
@@ -946,7 +960,7 @@ describe('where work stands', () => {
 
 describe('guards and the app', () => {
   test("refuses a request whose Host isn't this server, as a DNS rebinding attack sends it", async () => {
-    const { server, get } = start(fixture())
+    const { server, get } = await start(fixture())
     expect((await get('/api/projects', { Host: 'evil.example' })).status).toBe(403)
     expect((await get('/api/projects', { Host: `evil.example:${server.port}` })).status).toBe(403)
     expect((await get('/api/projects', { Host: '127.0.0.1:1' })).status).toBe(403)
@@ -956,7 +970,7 @@ describe('guards and the app', () => {
   })
 
   test("refuses another site's page, even a blind request: browsers say where it comes from", async () => {
-    const { get } = start(fixture())
+    const { get } = await start(fixture())
     expect((await get('/api/project', { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
     expect((await get('/api/project', { 'Sec-Fetch-Site': 'same-site' })).status).toBe(403)
     expect((await get('/', { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
@@ -966,7 +980,7 @@ describe('guards and the app', () => {
 
   test("refuses another site's note, sent or deleted, and a rebinding Host's: nothing is written", async () => {
     const dir = fixture()
-    const { server, get, post, send } = start(dir)
+    const { server, get, post, send } = await start(dir)
     const json = { 'content-type': 'application/json' }
     expect((await post(NOTE, { ...json, 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
     expect((await post(NOTE, { ...json, 'Sec-Fetch-Site': 'same-site' })).status).toBe(403)
@@ -980,12 +994,12 @@ describe('guards and the app', () => {
     expect(notes(`${dir}/.git/treefy`, 's1')).toEqual([NOTE])
   })
 
-  test('listens on 127.0.0.1 only', () => {
-    expect(start(fixture()).server.hostname).toBe('127.0.0.1')
+  test('listens on 127.0.0.1 only', async () => {
+    expect((await start(fixture())).server.hostname).toBe('127.0.0.1')
   })
 
   test('serves the build, and its index.html for any other path', async () => {
-    const { get } = start(fixture())
+    const { get } = await start(fixture())
     const page = async (path: string) => {
       const r = await get(path)
       return [r.status, r.headers.get('content-type')?.split(';')[0], await r.text()]
@@ -999,15 +1013,15 @@ describe('guards and the app', () => {
   })
 
   test('no static path leaves the build', async () => {
-    const { get } = start(fixture())
+    const { get } = await start(fixture())
     for (const path of ['/..%2Fsecret.txt', '/..%5Csecret.txt', '/%2e%2e/secret.txt', '/../secret.txt', '/x/%2E%2E%2F%2E%2E%2Fsecret.txt']) {
       expect(await (await get(path)).text()).not.toContain('TOP SECRET')
     }
     expect((await get('/..%2Fsecret.txt')).status).toBe(400)
   })
 
-  test('without a build, it says how to make one', () => {
-    expect(() => serve({ root: fixture(), port: 0, dist: scratch() })).toThrow(/no build in .*: run `bun run build` in apps\/local\//)
+  test('without a build, it says how to make one', async () => {
+    await expect(serve({ root: fixture(), port: 0, dist: scratch() })).rejects.toThrow(/no build in .*: run `pnpm build` in apps\/local\//)
   })
 })
 
@@ -1020,11 +1034,11 @@ describe('getting around the code', () => {
     write(dir, { 'loose.ts': 'loose\n' })
     return dir
   }
-  const code = async () => ({ ...(await import('./code')), ...(await import('../cli/io')) })
+  const code = async () => ({ ...(await import('./code')), ...(await import('./io')) })
 
   test("/api/files: every file the repo tracks, its submodules' too, the untracked ones not; cut at a cap, saying so", async () => {
     const dir = workspace()
-    const { json } = start(dir)
+    const { json } = await start(dir)
     expect(await json('/api/files')).toEqual({ files: ['.gitmodules', 'README.md', 'docs/job.md', 'lib/lib.ts', 'src/job.ts'], cut: false })
     const { files, io } = await code()
     expect(await files(io, dir, 2)).toEqual({ files: ['.gitmodules', 'README.md'], cut: true })
@@ -1046,7 +1060,7 @@ describe('getting around the code', () => {
 
   test('/api/defs: where a name is defined, by the core\'s finder over the files git grep -w turns up; the file asked from first, then its neighbors', async () => {
     const dir = calls()
-    const { json } = start(dir)
+    const { json } = await start(dir)
     const mail = await json('/api/defs?name=mail&from=src/job.ts')
     expect(mail).toEqual({ defs: [{ path: 'src/mail.ts', lines: [1, 3], text: MAILER.trimEnd(), cut: false }, { path: 'lib/mail.ts', lines: [1, 1], text: 'export const mail = (to: string) => to', cut: false }], cut: false })
     // A call is no definition; a doc's heading is one, by name, after the code asked from
@@ -1060,7 +1074,7 @@ describe('getting around the code', () => {
 
   test('/api/defs: a long definition is cut to its first lines, and more files than it reads say so', async () => {
     const dir = repo({ 'src/long.ts': t('export function long() {', ...Array.from({ length: 200 }, (_, i) => `  const x${i} = ${i}`), '}', ''), ...Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`src/m${i}.ts`, `export const m = ${i}\n`])) })
-    const { json } = start(dir)
+    const { json } = await start(dir)
     const long = (await json('/api/defs?name=long')).defs[0]
     expect([long.lines, long.text.split('\n').length, long.cut]).toEqual([[1, 202], 120, true])
     const many = await json('/api/defs?name=m')
@@ -1069,7 +1083,7 @@ describe('getting around the code', () => {
 
   test('/api/grep: the lines that hold a pattern, as words, in any case unless asked, or as a regular expression; in the paths asked', async () => {
     const dir = calls()
-    const { json } = start(dir)
+    const { json } = await start(dir)
     expect(at((await json('/api/grep?pattern=mail&word=1&case=1')).hits)).toEqual(['docs/send.md:3', 'lib/mail.ts:1', 'src/job.ts:1', 'src/job.ts:3', 'src/mail.ts:1'])
     expect((await json('/api/grep?pattern=mail&word=1&case=1')).hits[3]).toEqual({ path: 'src/job.ts', line: 3, text: '  return mail(batch.join())' })
     expect(at((await json('/api/grep?pattern=MAIL&word=1')).hits)).toHaveLength(5)
@@ -1088,7 +1102,7 @@ describe('getting around the code', () => {
 
   test("/api/grep: a submodule's files are searched; hits are cut per file and in all, saying so", async () => {
     const dir = workspace()
-    const { json } = start(dir)
+    const { json } = await start(dir)
     expect(at((await json('/api/grep?pattern=load&word=1')).hits)).toEqual(['lib/lib.ts:1'])
     const { grep, io } = await code()
     const many = repo({ 'a.ts': 'x\nx\nx\n', 'b.ts': 'x\n', 'c.ts': 'x\n' })
@@ -1103,10 +1117,10 @@ describe('getting around the code', () => {
   })
 
   test('/api/grep and /api/defs refuse a bad request: 400 for a missing or bad pattern or name, an unsafe path or a side missing', async () => {
-    const { get } = start(calls())
+    const { get } = await start(calls())
     const status = async (path: string) => {
       const r = await get(path)
-      expect((await r.json()).error).toBeString()
+      expect((await r.json()).error).toBeTypeOf('string')
       return r.status
     }
     for (const bad of ['/api/grep', '/api/grep?pattern=', `/api/grep?pattern=${'x'.repeat(501)}`, '/api/grep?pattern=(&regex=1', '/api/grep?pattern=x&path=..%2Fx', '/api/grep?pattern=x&path=%2Fetc', `/api/grep?pattern=x&path=${encodeURIComponent(':(top)x')}`, '/api/grep?pattern=x&entry=branch:wt/mail', '/api/defs', '/api/defs?name=a%20b', '/api/defs?name=--all', '/api/defs?name=a.b', '/api/defs?name=x&from=..%2Fx', '/api/defs?name=x&entry=branch:wt/mail&side=middle'])
@@ -1119,11 +1133,11 @@ describe('getting around the code', () => {
     git(dir, 'remote', 'add', 'origin', 'git@github.com:someone/sample.git')
     const wt = `${scratch()}/wt-mail`
     git(dir, 'worktree', 'add', '-q', wt, 'wt/mail')
-    const p = await start(dir).json('/api/project')
+    const p = await (await start(dir)).json('/api/project')
     expect([p.root, p.github]).toEqual([dir, 'https://github.com/someone/sample'])
     // A branch checked out in a worktree is edited there
     expect(p.entries.find((e: { id: string }) => e.id === 'branch:wt/mail').worktree).toBe(wt)
-    expect((await start(fixture()).json('/api/project')).github).toBeUndefined()
+    expect((await (await start(fixture())).json('/api/project')).github).toBeUndefined()
     const { github } = await import('./data')
     expect(['https://github.com/someone/sample.git', 'https://someone:secret@github.com/someone/sample', 'ssh://git@github.com/someone/sample.git', 'git@github.com:someone/sample', 'https://gitlab.com/someone/sample.git', 'https://github.com/someone', ''].map(github)).toEqual([
       'https://github.com/someone/sample', 'https://github.com/someone/sample', 'https://github.com/someone/sample', 'https://github.com/someone/sample', undefined, undefined, undefined,
@@ -1141,7 +1155,7 @@ describe('getting around the code', () => {
 
   test('/api/blame: each line by the commit that last changed it, whitespace and moves aside, each commit with the one before it', async () => {
     const { dir, base, second } = blamed()
-    const { json } = start(dir)
+    const { json } = await start(dir)
     const revs = { [base]: 'base', [second]: 'second' }
     const b = await json('/api/blame?path=src/job.ts')
     expect([who(b, revs), b.cut]).toEqual([['base:1:one', 'second:2:TWO', 'base:3:  three'], false])
@@ -1158,18 +1172,18 @@ describe('getting around the code', () => {
   test("/api/blame: the commits .git-blame-ignore-revs names are skipped; a review's side, and a submodule's file, are blamed where they are", async () => {
     const { dir, base, second } = blamed()
     write(dir, { '.git-blame-ignore-revs': `${second}\n` })
-    expect(who(await start(dir).json('/api/blame?path=src/job.ts'), { [base]: 'base' })).toEqual(['base:1:one', 'base:2:TWO', 'base:3:  three'])
+    expect(who(await (await start(dir)).json('/api/blame?path=src/job.ts'), { [base]: 'base' })).toEqual(['base:1:one', 'base:2:TWO', 'base:3:  three'])
     const f = fixture()
-    const { json } = start(f)
+    const { json } = await start(f)
     expect((await json('/api/blame?path=src/job.ts&entry=branch:wt/send&side=head')).lines.map((l: { text: string }) => l.text)).toEqual(SEND.trimEnd().split('\n'))
     const w = workspace()
-    expect((await start(w).json('/api/blame?path=lib/lib.ts')).lines.map((l: { text: string }) => l.text)).toEqual(['export const load = () => 1'])
+    expect((await (await start(w)).json('/api/blame?path=lib/lib.ts')).lines.map((l: { text: string }) => l.text)).toEqual(['export const load = () => 1'])
     const { blame, io } = await code()
     expect(await blame(io, dir, 'src/job.ts', undefined, 2)).toMatchObject({ lines: [{ text: 'one' }, { text: 'TWO' }], cut: true })
   })
 
   test('/api/blame refuses a bad request: 400 for a path missing or unsafe, a rev that is no commit id, a side missing; 404 for a file not there', async () => {
-    const { get } = start(blamed().dir)
+    const { get } = await start(blamed().dir)
     for (const bad of ['/api/blame', '/api/blame?path=..%2Fx', '/api/blame?path=src/job.ts&rev=HEAD', '/api/blame?path=src/job.ts&rev=--all', '/api/blame?path=src/job.ts&entry=commit:abc'])
       expect([bad, (await get(bad)).status]).toEqual([bad, 400])
     expect((await get('/api/blame?path=src/none.ts')).status).toBe(404)
@@ -1188,7 +1202,7 @@ describe('getting around the code', () => {
   test("/api/history: the commits that changed some lines, by git log -L, followed as they move; or a symbol's, its lines as the core finds them", async () => {
     const dir = lived()
     branch(dir, 'wt/send', { 'src/job.ts': t('// jobs', 'export function send() {', '  return 100', '}', '', 'export function mail() {', '  return 20', '}', '') })
-    const { json } = start(dir)
+    const { json } = await start(dir)
     expect(subjects(await json('/api/history?path=src/job.ts&symbol=send'))).toEqual(['send changes', 'base'])
     expect(await json('/api/history?path=src/job.ts&symbol=mail')).toMatchObject({ lines: [6, 8], cut: false })
     expect(subjects(await json('/api/history?path=src/job.ts&symbol=mail'))).toEqual(['mail changes', 'base'])
@@ -1200,7 +1214,7 @@ describe('getting around the code', () => {
   })
 
   test('/api/history refuses a bad request: 400 for a path, lines or symbol amiss; 404 for a symbol not there; lines past the end read to it', async () => {
-    const { get, json } = start(lived())
+    const { get, json } = await start(lived())
     for (const bad of ['/api/history?path=src/job.ts', '/api/history?path=..%2Fx&lines=1,1', '/api/history?path=src/job.ts&lines=0,1', '/api/history?path=src/job.ts&lines=3,2', '/api/history?path=src/job.ts&lines=1', '/api/history?path=src/job.ts&symbol=a%20b', '/api/history?path=src/none.ts&lines=1,1'])
       expect([bad, (await get(bad)).status]).toEqual([bad, 400])
     expect((await get('/api/history?path=src/job.ts&symbol=nope')).status).toBe(404)
@@ -1218,7 +1232,7 @@ describe('getting around the code', () => {
 
   test('/api/commits: history search, by git log -G for what the lines added or removed held, --grep for the message, in the paths asked', async () => {
     const dir = searched()
-    const { json } = start(dir)
+    const { json } = await start(dir)
     expect(subjects(await json('/api/commits?contents=retryOnce'))).toEqual(['drop the Retry', 'doc it', 'add a retry'])
     expect(subjects(await json('/api/commits?contents=retryOnce&path=src/'))).toEqual(['drop the Retry', 'add a retry'])
     // As written, not as a regular expression
@@ -1230,7 +1244,7 @@ describe('getting around the code', () => {
   })
 
   test('/api/commits refuses a bad request: 400 for nothing to look for, too long a word, or an unsafe path', async () => {
-    const { get } = start(searched())
+    const { get } = await start(searched())
     for (const bad of ['/api/commits', '/api/commits?path=src/', `/api/commits?contents=${'x'.repeat(501)}`, '/api/commits?contents=x&path=..%2Fx', `/api/commits?contents=x&path=${encodeURIComponent(':(top)x')}`])
       expect([bad, (await get(bad)).status]).toEqual([bad, 400])
   })

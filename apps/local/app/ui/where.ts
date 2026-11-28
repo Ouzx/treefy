@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals'
-import { symbolLines } from '../../../../packages/core/src'
+import { symbolLines } from '@treefy/core'
 import { body } from '../lib/derive'
 import { githubUrl, vscodeUrl } from '../lib/editor'
 import { model, places } from '../lib/tree'

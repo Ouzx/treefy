@@ -1,6 +1,6 @@
 import { effect, signal } from '@preact/signals'
 import { useEffect } from 'preact/hooks'
-import type { Review } from '../../../../packages/core/src'
+import type { Review } from '@treefy/core'
 import { revOf, turnOf, type Seen, type Verdict } from '../lib/turns'
 import { store as kept } from '../lib/util'
 import { go, loadReview, name, notes, project, reviews, route, sessionOpen, toast } from '../store'

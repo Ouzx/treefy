@@ -1,7 +1,7 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, expect, test } from 'vitest'
 import { basename } from 'node:path'
-import { git, scratch, write } from '../../packages/core/test/fixture'
-import { huge } from '../../packages/core/test/huge'
+import { git, scratch, write } from '@treefy/core/test/fixture'
+import { huge } from '@treefy/core/test/huge'
 import { serve } from './server'
 
 const servers: { stop(force?: boolean): unknown }[] = []
@@ -19,7 +19,7 @@ test(`speed budget: on a huge repo, the project, its big branch's review and a f
   const root = huge()
   expect(git(root, 'diff', '--shortstat', 'main', 'wt/huge')).toContain('301 files changed, 3300 insertions(+), 3300 deletions(-)')
   process.env.XDG_CONFIG_HOME = scratch()
-  const server = serve({ root, port: 0, dist: `${write(scratch(), { 'dist/index.html': '<!doctype html>' })}/dist`, gh: async () => '[]' })
+  const server = await serve({ root, port: 0, dist: `${write(scratch(), { 'dist/index.html': '<!doctype html>' })}/dist`, gh: async () => '[]' })
   servers.push(server)
   const ask = async (path: string) => {
     const from = performance.now()

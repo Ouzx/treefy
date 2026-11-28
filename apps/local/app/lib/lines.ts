@@ -1,4 +1,4 @@
-import type { Hunk } from '../../../../packages/core/src'
+import type { Hunk } from '@treefy/core'
 import type { Anchor } from '../types'
 import { respaced } from './moves'
 

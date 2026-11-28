@@ -1,4 +1,4 @@
-import type { Hunk, Review } from '../../packages/core/src'
+import type { Hunk, Review } from '@treefy/core'
 
 // No Node imports: the web UI imports this too
 

@@ -1,4 +1,4 @@
-import { changed, count, hits as spots, lines, markers, matches, parse, textOf, type Diff, type Node, type Span } from '../../../packages/core/src'
+import { changed, count, hits as spots, lines, markers, matches, parse, textOf, type Diff, type Node, type Span } from '@treefy/core'
 
 /** Marker badges take the editor theme's chart colors, in turn. */
 const COLORS = ['blue', 'purple', 'green', 'orange', 'red', 'yellow']

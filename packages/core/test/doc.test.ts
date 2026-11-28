@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, test } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
 import { attached, docDiff, label, leads, nodes, parse, reach, resolveLink, rootDoc, rootOf, treeDoc } from '../src'
 import { spans } from '../src/spans'
 import { t } from './shape'
@@ -106,16 +106,17 @@ describe('docDiff: the tree diff, and each section added, removed or changed, ti
 })
 
 test("treefy's own flows are tree docs: every section names a node, and every code reference names a file", () => {
-  const dir = `${import.meta.dir}/../../../docs`
-  const files = readdirSync(dir).filter((f) => f.endsWith('.md'))
-  expect(files.length).toBeGreaterThan(0)
+  const dir = `${import.meta.dirname}/../../../docs`
+  // The root tree and the docs it attaches; Orkide's docs beside them (decisions.md, operations.md, …) are prose
+  const files = ['index.md', ...[...readFileSync(`${dir}/index.md`, 'utf8').matchAll(/\[\[docs\/([\w-]+)\]\]/g)].map((m) => `${m[1]}.md`)]
+  expect(files.length).toBeGreaterThan(1)
   for (const file of files) {
     const doc = treeDoc(readFileSync(`${dir}/${file}`, 'utf8'))
     expect({ file, doc: !!doc }).toEqual({ file, doc: true })
     const labels = nodes(parse(doc!.tree)).map(([, n]) => label(n))
     for (const s of doc!.sections) expect({ file, heading: s.heading, named: s.heading === '' || labels.includes(s.heading) }).toEqual({ file, heading: s.heading, named: true })
     const paths = [...readFileSync(`${dir}/${file}`, 'utf8').matchAll(/`?([\w./-]+\.[a-z]+)[#:][\w.$]+`?/g)].map((m) => m[1]!)
-    for (const path of paths) expect({ file, path, exists: existsSync(`${import.meta.dir}/../../../${path}`) }).toEqual({ file, path, exists: true })
+    for (const path of paths) expect({ file, path, exists: existsSync(`${import.meta.dirname}/../../../${path}`) }).toEqual({ file, path, exists: true })
   }
 })
 

@@ -1,4 +1,4 @@
-import { label, nodes, parse, textOf, type Diff, type Node, type Span, type Tree } from '../../../../packages/core/src'
+import { label, nodes, parse, textOf, type Diff, type Node, type Span, type Tree } from '@treefy/core'
 
 /** A node with its id (root index, then child indexes joined by dots), its depth and its children. */
 export interface Item {

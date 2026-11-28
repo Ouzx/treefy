@@ -33,7 +33,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 │   ├── each worktree with uncommitted changes
 │   └── every flow, with its tree, what it attaches and the variants that change it; and the root
 └── 8. treefy review prints it → apps/cli/treefy.ts#text
-      `--json` adds the catalog; the CLI passes git and the files on disk (apps/cli/io.ts), the mod its own
+      `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts), the mod its own
 ```
 
 ## what to review

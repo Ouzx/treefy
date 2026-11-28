@@ -1,5 +1,5 @@
-import { afterAll } from 'bun:test'
+import { afterAll } from 'vitest'
 import { clean } from './fixture'
 
-// Preloaded (bunfig.toml), so it runs once after every test file
+// Each package's Vitest setup file: the fixture repos a test file made are removed after it
 afterAll(clean)

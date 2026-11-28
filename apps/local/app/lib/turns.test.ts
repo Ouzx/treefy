@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test'
-import type { Review } from '../../../../packages/core/src'
+import { describe, expect, test } from 'vitest'
+import type { Review } from '@treefy/core'
 import type { Note } from '../types'
 import { revOf, turnOf } from './turns'
 

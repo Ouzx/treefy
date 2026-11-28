@@ -1,7 +1,7 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { basename } from 'node:path'
-import { io } from '../cli/io'
-import { branch, commit, git, repo, scratch, t, write } from '../../packages/core/test/fixture'
+import { io } from './io'
+import { branch, commit, git, repo, scratch, t, write } from '@treefy/core/test/fixture'
 import { snapshot as source } from './app/source'
 import { fileKey, type Note, type Snapshot, type Tour } from './app/types'
 import { saveTour } from './notes'
@@ -157,6 +157,6 @@ describe('snapshot', () => {
   })
 
   test('without a build, it says how to make one', async () => {
-    await expect(snapshot(io, [repo({ 'a.ts': 'a\n' })], { dist: scratch() })).rejects.toThrow(/no build in .*: run `bun run build` in apps\/local\//)
+    await expect(snapshot(io, [repo({ 'a.ts': 'a\n' })], { dist: scratch() })).rejects.toThrow(/no build in .*: run `pnpm build` in apps\/local\//)
   })
 })

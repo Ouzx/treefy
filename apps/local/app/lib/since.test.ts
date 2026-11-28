@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { lastReviewed, since } from './since'
 
 describe('since: what changed in a hunk since you reviewed it', () => {

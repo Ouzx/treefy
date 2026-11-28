@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { diff, isTree, parse, tidy, type Node, type Tree } from '../src'
 import { shapes, t } from './shape'
 
-const sample = (name: string) => readFileSync(`${import.meta.dir}/samples/${name}`, 'utf8')
+const sample = (name: string) => readFileSync(`${import.meta.dirname}/samples/${name}`, 'utf8')
 const words = (tree: Tree) => JSON.parse(JSON.stringify(tree, (_, v) => (v?.kind === 'leader' ? { kind: 'leader' } : v)))
 
 /** The tree after the change: removed lines dropped, marks cleared. */

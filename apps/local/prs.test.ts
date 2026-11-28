@@ -1,8 +1,8 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import { existsSync, readFileSync, statSync, utimesSync } from 'node:fs'
 import { basename } from 'node:path'
-import { io } from '../cli/io'
-import { branch, commit, git, repo, scratch, write } from '../../packages/core/test/fixture'
+import { io } from './io'
+import { branch, commit, git, repo, scratch, write } from '@treefy/core/test/fixture'
 import { deleteLink, links, saveLink } from './notes'
 import { act, cleanup, cleanupPlan, prGraph, restack, restackPlan, type Gh } from './prs'
 

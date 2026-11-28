@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'vitest'
 import type { Entry, Lane, Note, Pr } from '../types'
 import { groupOf, laneEntry, LATELY, rowsOf, sortOf, WRITING, type Change } from './inbox'
 

@@ -1,4 +1,4 @@
-import type { FileChange } from '../../../../packages/core/src'
+import type { FileChange } from '@treefy/core'
 import { body, hk } from './derive'
 import { diffWords, type Range } from './words'
 
