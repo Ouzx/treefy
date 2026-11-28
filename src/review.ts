@@ -758,7 +758,15 @@ export async function targetOf(io: Io, root: string, word?: string): Promise<Tar
   }
   const [kind, rest] = word.includes(':') ? [word.slice(0, word.indexOf(':')), word.slice(word.indexOf(':') + 1)] : ['', word]
   if (kind === 'branch') return { kind, name: rest }
-  if (kind === 'worktree') return { kind, path: (await io.git(['-C', rest, 'rev-parse', '--show-toplevel'])).trim() }
+  if (kind === 'worktree') {
+    // Only a worktree of this repo or a submodule, one that shares its git folder: a review runs git there, and another repo's own
+    // config (a folder a change commits, or one an agent made) can run a command as git reads it
+    const path = (await io.git(['-C', rest, 'rev-parse', '--show-toplevel'])).trim()
+    const common = (d: string) => io.git(['-C', d, 'rev-parse', '--path-format=absolute', '--git-common-dir']).then((x) => x.trim(), () => '')
+    const ours = await Promise.all([root, ...(await submodules(io, root)).map(([d]) => d)].map(common))
+    if (!ours.includes(await common(path))) throw new Error(`${rest} is no worktree of this repo or its submodules`)
+    return { kind, path }
+  }
   if (kind === 'commit') return rest.includes('..') ? { kind, rev: rest.slice(rest.indexOf('..') + 2), from: rest.slice(0, rest.indexOf('..')) } : { kind, rev: rest }
   for (const dir of [root, ...(await submodules(io, root)).map(([d]) => d)]) {
     if ((await io.git(['-C', dir, 'rev-parse', '-q', '--verify', `refs/heads/${word}`])).trim()) return { kind: 'branch', name: word }

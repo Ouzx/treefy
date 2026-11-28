@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
 import { io } from '../cli/io'
 import { catalog, docsNaming, idOf, review, targetOf, type Io, type Review } from '../src'
 import { branch, commit, git, repo, scratch, t, write } from './fixture'
@@ -307,6 +307,20 @@ describe('targets: a branch, a worktree, a commit', () => {
     expect(await targetOf(io, dir, 'commits')).toEqual({ kind: 'branch', name: 'commits' })
     expect((await targetOf(io, dir, 'branch2')).kind).toBe('worktree')
     expect(await targetOf(io, dir, 'commit:commits')).toEqual({ kind: 'commit', rev: 'commits' })
+  })
+
+  test("worktree: names only a worktree of this repo or a submodule: another repo's folder, whose config would run a command as git reads it, is refused", async () => {
+    dir = base()
+    const ran = `${scratch()}/ran`
+    // Another repo inside this one, as a folder a change commits, and one beside it, as an agent could make
+    mkdirSync(`${dir}/vendor/other`, { recursive: true })
+    for (const other of [repo({ 'a.ts': 'one\n' }, `${dir}/vendor/other`), repo({ 'a.ts': 'one\n' })]) {
+      git(other, 'config', 'core.fsmonitor', `touch ${ran}; false`)
+      write(other, { 'a.ts': 'two\n' })
+      await expect(targetOf(io, dir, `worktree:${other}`)).rejects.toThrow(`${other} is no worktree of this repo or its submodules`)
+    }
+    expect(existsSync(ran)).toBe(false)
+    expect(await targetOf(io, dir, `worktree:${dir}/docs`)).toEqual({ kind: 'worktree', path: dir })
   })
 
   test('a branch and a tag of one name, and git set to color everything or show submodule diffs inline, read the same', async () => {

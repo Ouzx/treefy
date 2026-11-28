@@ -583,9 +583,11 @@ describe('changes in a worktree, kept or undone', () => {
     expect((await post({ ...ask, entry: 'branch:wt/x' })).status).toBe(400)
     expect((await post({ ...ask, file: 'src/other.ts' })).status).toBe(400)
     expect((await post({ ...ask, hunk: { ...hunks[0], lines: [' nope'] } })).status).toBe(400)
-    // A worktree of another repo on the machine is no worktree of this one: nothing outside the workspace is written
+    // A worktree of another repo on the machine is no worktree of this one: not read, and nothing outside the workspace is written
     const away = edited()
-    expect((await post({ ...ask, entry: `worktree:${away}`, hunks: await hunksOf(async (path) => (await send('GET', path.replace(encodeURIComponent(`worktree:${dir}`), encodeURIComponent(`worktree:${away}`)))).json(), dir) })).status).toBe(400)
+    const there = await send('GET', `/api/review?entry=${encodeURIComponent(`worktree:${away}`)}`)
+    expect([there.status, (await there.json()).error]).toEqual([404, `${away} is no worktree of this repo or its submodules`])
+    expect((await post({ ...ask, entry: `worktree:${away}` })).status).toBe(400)
     expect(readFileSync(`${away}/src/long.ts`, 'utf8')).toContain('line three')
     // The file changed after the review read it: refused, the change left as it is
     write(dir, { 'src/long.ts': `${disk}line 31\n` })

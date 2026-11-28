@@ -5,6 +5,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 ├── 1. what to review → src/review.ts#targetOf
 │   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it
 │   ├── a worktree ... its uncommitted changes, untracked files included, read without writing its index
+│   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
 │   ├── a commit ..... against its parent; the first commit against nothing
 │   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (src/review.ts#idOf, src/review.ts#parts)
 │   └── no word → the current branch when it has commits of its own, else the uncommitted changes here
@@ -37,7 +38,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 
 ## what to review
 
-A word names the target: `branch:`, `worktree:` or `commit:` and its name; else a branch here or in a submodule, a worktree by its folder or the end of it, or a commit, in that order.
+A word names the target: `branch:`, `worktree:` or `commit:` and its name; else a branch here or in a submodule, a worktree by its folder or the end of it, or a commit, in that order. A `worktree:` folder must be a worktree of this repo or one of its submodules, one that shares its git folder: the review runs git there, and a folder of another repo (one a change commits, or one an agent made) has its own config, whose `core.fsmonitor` would run as git reads its status.
 
 ## a branch
 

@@ -21,6 +21,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
 │   │   │     its folder, its GitHub page when origin is there (web/data.ts#github), and the worktree each branch is checked out in
 │   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
+│   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (src/review.ts#targetOf)
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → web/watch.ts
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
 │   │   ├── /api/log ........ the commits that changed a path → web/data.ts#log
