@@ -2,7 +2,42 @@
 
 ## Status
 
-Your fourth round is built and pushed on 2026-11-28: main `d8fd6e1` to `c6fc55d`, a commit per piece, each with `treefy review` showing no flags. 148 core tests and 89 web tests pass; the mod, untouched this round, last passed its 53. `bun cli/treefy.ts web` opens the outermost repo around the current folder at 127.0.0.1:8733, with the repos you connected. The flows are `docs/web.md`, `docs/notes.md` and, for the hooks, `docs/change.md`. Next: whether to update your installed plugin, which the hooks and sessions need; then your pick from [the ideas](ideas.md) or [the ten to borrow first](borrow.md).
+Your seventh round is built and pushed on 2026-11-28: main up to `f0db1c7`, each commit with `treefy review` showing no flags but worktree overlaps. 155 core tests and 244 web tests pass. The extension and the mod are untouched since round four, as you asked. Three things are in motion: the review session is fixing its seven findings, the design branch waits on your word, and [the future plan](future.md) holds nine decisions for you.
+
+## Your feedback of 2026-11-28, round seven
+
+| You said | What it became |
+| --- | --- |
+| Fix all of the review's findings. | The review session that found them is fixing them, test first, a commit each. They go onto main when it reports. |
+| The session's round button covers the Wizard's bar; blur the bar's background. | The bar ends clear of the button and is see-through with a 16 px blur. |
+| A file's header should stay on top while I scroll it, and a press should fold it to the header. | Every change's header is held under the pane's header while its lines scroll. A press folds any change to that line, and the card comes back into view. |
+| The shortcuts overflow and don't scroll. | Dialogs fit the window and their list scrolls inside. |
+| The half check doesn't fill enough; a hovered or picked node loses contrast. | A partly reviewed check is a pie, filled as far as it is reviewed, growing as marks land. Hover and the pick tint a node's rows under its words, not over them. On a diff's green, a node's outcome and notes take the text's own color. |
+| The toast's shortcut looks bad. | Undo is an outlined button in the toast's own ink, and its key a chip of the same. |
+| Render emoji like GitHub. | `:lipstick:` and the rest of GitHub's names show as emoji in every subject and PR title, read where the server reads them. |
+| A hand-off doc, and the docs updated. | [The hand-off](handoff.md) is rewritten for rounds five to seven, and this page has them. |
+
+## Your feedback of 2026-11-28, rounds five and six
+
+| You said | What it became |
+| --- | --- |
+| Labels overlap in the radial and metro shapes; let me move the atlas like Obsidian's graph. | A force shape, nodes dragged and pinned in every shape, hover and glides, and no name over another. Metro lines bend with a dropped node. |
+| Overview to Review lags; the PR atlas crashed on a repo. | A change's lines are built as they near the view. A base that goes round no longer recurses. |
+| 1.30 line height, the tabs in the order Overview, Review, Wizard, PRs, Files, Docs, clearer checks and icons. | All three, and the icons are Charmed Icons, Charmed Light in the light theme. |
+| Motion everywhere, from checkboxes up. | Controls press, checks draw in, pills slide, folds ease, and overlays open from their anchors. Reduced motion is respected. |
+| Build all of borrow. | All 40 features, each in its own commit, from live updates to restacking (`705926e` to `d5367a1`). Definitions and uses are matched by name; a language server is parked. |
+| A big file isn't highlighted, and coloring takes a second. | Code is colored in a worker, a chunk at a time. Once the page is idle, the worker is warmed with the review's own files, so a file opens colored. |
+| 120% zoom feels better on my screen. | A size setting, 90% to 140%, as CSS zoom, with viewport units that follow it. |
+| Show something when there are no PRs or docs. | Empty states say so, and say when the filters hide everything. |
+| Color the branches; connect each PR to the branch it targets. | Each line has its color, and a PR hangs from its base branch as a hub. |
+| More lines around a use in the peek; a right-click to open it, in the review's diff too. | Two lines of context around each use. A right-click on any code line opens its file at that line. |
+| The atlas's controls disappear, and a focused node can't be let go. | It fits the whole graph and keeps its controls in the window. The background, Esc or a close button lets the node go. |
+| A setting and a key to center the content. | Settings › Center the content, ⇧L, off by default, shared by the file and tree views. |
+| The composer looks slate; dense and low contrast overall. | The design session's branch: tokens, a type scale, the composer and one set of motion. It waits on your word. |
+| A full review of the code, in a session. | 7 findings to fix and 11 notes. The fixes are under way. |
+| Diff colors cut off when I scroll sideways, in the Wizard and the review. | The rows stretch to the longest line. |
+| Research Zed; plan treefy under Orkide, with a landing page, the mod and extension, and a Rust desktop app as the main one. | [future.md](future.md): a desktop app built as Zed is, one core, a page to try it, and how it ships. Nine decisions are yours. |
+| No mention popover on the app's own words. | Only on content: code, trees, docs and PRs. |
 
 ## Your feedback of 2026-11-28, round four
 
@@ -106,8 +141,9 @@ These are choices to review; none came from you.
 
 ## Open
 
-- **Waiting on you:** whether to update your installed plugin. It is still v2 (`8e5c9f5`, version 0.1.0), so agents have neither the hooks nor `treefy notes` for sessions until it is updated.
-- **Waiting on you:** what to build next, from [the ideas](ideas.md) or [the ten to borrow first](borrow.md).
+- **Waiting on you:** whether to merge the design branch, and the nine decisions in [the future plan](future.md).
+- **In progress:** the review session's seven fixes, taken onto main when it reports.
+- **Parked until you say:** the installed plugin, still v2 (`8e5c9f5`), so agents lack the hooks and `treefy notes` for sessions; the VS Code extension; a language server.
 - **Stale:** the demo page [treefy Web](demos/web.html) shows the UI from before these rounds.
 - **Not checked live:** the hooks in a real Claude Code session; the PR atlas's drawing of real GitHub PRs (the connected work repo's PRs were read, not looked at); the chimes, by ear.
 - **Known limits:** two note saves within a few milliseconds can lose one; a snapshot of a submodule alone holds tours with workspace paths, and so does a connected submodule's review; the stop hook flags untracked local files, such as an editor's config, like any change; a hand-broken `repos.json` stops `treefy web` with a JSON error that doesn't name the file; review marks are kept by project name, and a second repo of one name is numbered in the order connected.
