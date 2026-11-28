@@ -1,4 +1,4 @@
-import type { Pr } from '../types'
+import type { Note, Pr, PrGraph } from '../types'
 
 const live = (p: Pr) => p.state !== 'merged' && p.state !== 'closed'
 
@@ -19,3 +19,27 @@ export function stackOf(prs: Pr[], entry: string): Pr[] | undefined {
   }
   return chain.length > 1 ? chain : undefined
 }
+
+/** Something that's yours to look at now: an agent's branch with new commits, or a PR whose checks started failing. */
+export interface Turn {
+  kind: 'commits' | 'checks'
+  pr: Pr
+}
+
+/**
+ * What changed between two reads of the PRs that's yours to look at: a branch here with new commits, or new, but not the base nor
+ * the one your own checkout is on (`mine`); a PR whose branch is here and whose checks started failing. A branch that became a PR
+ * is the same branch.
+ */
+export function turns(before: PrGraph, after: PrGraph, mine?: string): Turn[] {
+  const out: Turn[] = []
+  for (const p of after.prs) {
+    const was = before.prs.find((q) => q.head === p.head && (q.id === p.id || q.tip))
+    if (p.tip && p.head !== after.base && p.head !== mine && was?.tip !== p.tip) out.push({ kind: 'commits', pr: p })
+    if (p.entry && p.checks?.state === 'fail' && before.prs.find((q) => q.id === p.id)?.checks?.state !== 'fail') out.push({ kind: 'checks', pr: p })
+  }
+  return out
+}
+
+/** The notes your agent answered since the last read: one that gained a reply, or was resolved. */
+export const answered = (before: Note[], after: Note[]) => after.filter((n) => (n.reply || n.resolved) && before.some((b) => b.id === n.id && !b.reply && !b.resolved))

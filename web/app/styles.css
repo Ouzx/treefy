@@ -1416,6 +1416,13 @@ a.pfail:hover { text-decoration-color: var(--red); }
 @keyframes pr-out { to { opacity: 0; } }
 @keyframes pr-sink { to { transform: scale(0.96); opacity: 0; } }
 @keyframes pr-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(6px); } 50% { transform: translateX(-6px); } 75% { transform: translateX(3px); } }
+/* Told when it's your turn: the bell, on like a pressed key; it swings when it tells you something, and its dot shows it's on */
+.pbell { position: relative; transition: background 0.15s, color 0.15s, transform 0.12s var(--pr-ease); }
+.pbell:active { transform: scale(0.92); }
+.pbell-i { display: inline-grid; transform-origin: 50% 15%; }
+.pbell-i.rung { animation: pr-ring 0.9s var(--pr-ease); }
+.pbell.on::after { content: ''; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-fill); box-shadow: 0 0 0 2px var(--bg); animation: pr-pop 0.4s var(--pr-pop); }
+@keyframes pr-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-14deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
 @media (prefers-reduced-motion: reduce) {
   .pchk, .ptag, .pchk.pending::after { animation: none; }
   .pchk, .ptag, .pchk.pending::after, .pclash { animation: none; }
@@ -1423,4 +1430,6 @@ a.pfail:hover { text-decoration-color: var(--red); }
   .pstk:hover, .pstk:active { transform: none; }
   .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on, .pauto, .pask-list li, .pask-no.shake, .pdone { animation: none; }
   .pstk:hover, .pstk:active, .pact .btn:active { transform: none; }
+  .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on, .pauto, .pask-list li, .pask-no.shake, .pdone, .pbell-i.rung, .pbell.on::after { animation: none; }
+  .pstk:hover, .pstk:active, .pact .btn:active, .pbell:active { transform: none; }
 }

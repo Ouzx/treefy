@@ -1,11 +1,12 @@
-import { signal } from '@preact/signals'
+import { effect, signal } from '@preact/signals'
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { docView } from '../lib/derive'
 import { units } from '../lib/marks'
-import { stackOf } from '../lib/prs'
+import { answered, stackOf, turns } from '../lib/prs'
+import { chime } from '../lib/sound'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
-import { go, loadReview, marksIn, name, patch, reviews, src, toast, writeNote } from '../store'
+import { go, loadNotes, loadReview, marksIn, name, notes, patch, project, reviews, sessionOpen, settings, src, toast, writeNote } from '../store'
 import type { Checks, Method, Pr, PrGraph, PrLink } from '../types'
 import { Badge } from './bits'
 import { Branch, Check, ChevronRight, Code, External, Link, Message, Search, X } from './icons'
@@ -90,6 +91,11 @@ export function PrSide({
   useEffect(() => {
     if (g && pr && isNews(g, pr)) (look(g, pr), seen((n) => n + 1))
   }, [g, pr])
+  // The watch for your turn read something newer than the atlas holds: the atlas reads again
+  const watched = graph.value?.at === name.value ? graph.value.g : undefined
+  useEffect(() => {
+    if (watched && g && JSON.stringify(watched) !== JSON.stringify(g)) reload()
+  }, [watched])
   // Reviewed: approved on GitHub, or every change of its branch marked here, which needs its review read
   useEffect(() => {
     if (pr?.entry) loadReview(pr.entry).catch(() => {})
@@ -527,5 +533,104 @@ export function Confirm() {
         </div>
       </div>
     </div>
+  )
+}
+
+/** Whether to tell you when it's your turn, kept in this browser; and how many times it told you, so the bell rings each time. */
+const turnsOn = signal(kept.get('treefy:turns', false))
+const rang = signal(0)
+
+/** Tells you, at once for all that's new: a chime, and a notification when you're away from the tab, else a toast; pressing one opens it. */
+function tell(news: { title: string; body: string; open: () => void }[]) {
+  if (!news.length) return
+  const s = settings.value
+  if (s.sound) chime('turn', s.volume)
+  rang.value++
+  const away = document.hidden || !document.hasFocus()
+  for (const x of news) {
+    if (away && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      const n = new Notification(x.title, { body: x.body, tag: `${x.title}\n${x.body}` })
+      n.onclick = () => (window.focus(), x.open(), n.close())
+    } else toast(`${x.title}: ${x.body}`)
+  }
+}
+
+// Each read of the PRs against the one before, per project: an agent's branch with new commits, a check that started failing
+let before: { at: string; g: PrGraph } | undefined
+effect(() => {
+  const now = graph.value
+  if (!now) return
+  const was = before?.at === now.at ? before.g : undefined
+  before = now
+  if (!was || !turnsOn.peek()) return
+  tell(
+    turns(was, now.g, project.peek()?.head.branch).map((t) => {
+      const what = t.pr.number ? `#${t.pr.number} ${t.pr.title}` : t.pr.title
+      return t.kind === 'commits'
+        ? { title: `New commits on ${t.pr.head}`, body: what, open: () => openPr(t.pr) }
+        : { title: `Checks failing on ${t.pr.number ? `#${t.pr.number}` : t.pr.head}`, body: t.pr.checks!.failing.map((f) => f.name).join(', ') || what, open: () => go({ view: 'prs', pr: t.pr.id }) }
+    }),
+  )
+})
+
+/** The session's notes read again: the ones your agent answered since are news. */
+async function readAnswers() {
+  const at = name.value
+  const was = notes.value
+  await loadNotes(true)
+  if (name.value !== at) return
+  tell(answered(was, notes.value).map((n) => ({ title: 'Your agent answered a note', body: (n.reply || n.text).split('\n')[0]!.slice(0, 140), open: () => (sessionOpen.value = true) })))
+}
+
+const Bell = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </svg>
+)
+
+/**
+ * Told when it's your turn: while the tab is open, the PRs and the session's notes are read every 20 seconds, and an agent's new
+ * commits, a check that starts failing or an answer to a note chime and notify. The browser is asked to allow notifications only on
+ * a press of the bell, never on load.
+ */
+export function TurnBell() {
+  const on = turnsOn.value
+  useEffect(() => {
+    if (!on || src.value.snapshot) return
+    const tick = () => {
+      readPrs().catch(() => {})
+      void readAnswers()
+    }
+    tick()
+    const t = setInterval(tick, 20_000)
+    return () => clearInterval(t)
+  }, [on, name.value])
+  if (src.value.snapshot) return null
+  const flip = async () => {
+    const next = !on
+    if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission().catch(() => {})
+    turnsOn.value = next
+    kept.set('treefy:turns', next)
+    if (!next) return toast("I won't tell you when it's your turn")
+    // What's news counts from the next read on, not from whatever was read before the bell was on
+    before = undefined
+    // The sound you'll hear; and a press lets the page play it from now on
+    if (settings.value.sound) chime('turn', settings.value.volume)
+    toast(typeof Notification !== 'undefined' && Notification.permission === 'granted' ? "I'll tell you when it's your turn" : "I'll chime and say so here when it's your turn: this browser blocks notifications for the page")
+  }
+  return (
+    <button
+      type="button"
+      class={`iconbtn pbell ${on ? 'on' : ''}`}
+      aria-pressed={on}
+      aria-label="Tell me when it's my turn"
+      title={on ? "Telling you when it's your turn: an agent's new commits, a failing check, an answer to a note. Press to stop." : "Tell me when it's my turn: an agent's new commits, a failing check, an answer to a note"}
+      onClick={() => void flip()}
+    >
+      <span key={rang.value} class={`pbell-i ${rang.value ? 'rung' : ''}`}>
+        <Bell />
+      </span>
+    </button>
   )
 }

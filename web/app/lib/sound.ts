@@ -19,6 +19,8 @@ const SOUNDS = {
   tree: { partials: WOOD, notes: [587.33, 880], gap: 0.09, dur: 1.1 },
   flow: { partials: GLASS, notes: [1046.5, 1318.51, 1567.98, 2093], gap: 0.085, dur: 1.1 },
   all: { partials: GLASS, notes: [783.99, 1046.5, 1318.51, 1567.98, 2093, 2637.02], gap: 0.085, dur: 1.8 },
+  // Your turn: a doorbell's two notes, falling
+  turn: { partials: GLASS, notes: [1318.51, 1046.5], gap: 0.16, dur: 1.4 },
 }
 
 /**

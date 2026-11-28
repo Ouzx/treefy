@@ -74,6 +74,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (web/app/lib/box.ts#historyOf)
 │   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (web/app/lib/box.ts#outlineOf, src/symbols.ts#symbols)
 │   │     its commands reach into the views it opens, imports and all (web/app/ui/Palette.tsx)
+│   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and notify (web/app/ui/Prs.tsx#TurnBell)
+│   │     what's news between two reads (web/app/lib/prs.ts#turns, web/app/lib/prs.ts#answered); its own two falling notes (web/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
 │   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (web/app/ui/Review.tsx)

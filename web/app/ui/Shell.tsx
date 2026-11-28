@@ -15,7 +15,7 @@ import { searchCode } from './Search'
 import { nextNote, SessionDock } from './Session'
 import { nextYours } from './Verdict'
 import { Overview } from './Overview'
-import { Confirm } from './Prs'
+import { Confirm, TurnBell } from './Prs'
 import { ReviewView, typing } from './Review'
 import { SettingsDialog } from './Settings'
 import { openInEditor } from './where'
@@ -119,6 +119,7 @@ export function Shell() {
             <span class="lbl">Search flows, nodes, files…</span>
             <Keys keys={['⌘', 'K']} />
           </button>
+          <TurnBell />
           <ThemeButton />
           <button type="button" class="iconbtn" onClick={() => (settingsOpen.value = true)} aria-label="Settings" title="Settings (,)">
             <Gear />
