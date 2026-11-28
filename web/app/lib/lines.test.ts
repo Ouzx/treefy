@@ -1,5 +1,31 @@
 import { describe, expect, test } from 'bun:test'
-import { pin, positions } from './lines'
+import type { Hunk } from '../../../src'
+import { around, pin, positions } from './lines'
+
+const hunk = (old: number, oldLines: number, n: number, newLines: number): Hunk => ({ old, oldLines, new: n, newLines, context: '', lines: [] })
+const file = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`)
+
+describe('around: the unchanged lines to show around a hunk', () => {
+  test('up to `up` lines above it and `down` below, each with its line after the change and before it, and how many more there are', () => {
+    const got = around([hunk(8, 4, 10, 5)], 0, file(40), 3, 20)
+    expect(got.above).toEqual([7, 8, 9].map((n) => ({ old: n - 2, new: n, text: `line ${n}` })))
+    expect(got.below.map((x) => [x.new, x.old])).toEqual(Array.from({ length: 20 }, (_, k) => [15 + k, 15 + k - 3]))
+    expect([got.up, got.down]).toEqual([6, 6])
+  })
+
+  test('never into the hunks before and after it, nor past either end of the file', () => {
+    const hs = [hunk(1, 4, 1, 5), hunk(10, 5, 11, 5), hunk(30, 3, 31, 3)]
+    const got = around(hs, 1, file(40), 20, 20)
+    expect(got.above.map((x) => x.new)).toEqual([6, 7, 8, 9, 10])
+    expect(got.below.map((x) => x.new)).toEqual(Array.from({ length: 15 }, (_, k) => 16 + k))
+    expect([got.up, got.down]).toEqual([0, 0])
+    expect(around(hs, 2, file(40), 0, 20).below.map((x) => x.new)).toEqual(Array.from({ length: 7 }, (_, k) => 34 + k))
+  })
+
+  test('none asked, none shown', () => {
+    expect(around([hunk(5, 1, 5, 1)], 0, file(9), 0, 0)).toEqual({ above: [], below: [], up: 4, down: 4 })
+  })
+})
 
 describe('positions: where each line of a hunk sits after the change', () => {
   test('a line on both sides or added is its own line; a removed one is the line it was removed before', () => {

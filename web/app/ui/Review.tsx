@@ -9,10 +9,10 @@ import { render as md } from '../lib/md'
 import { chime } from '../lib/sound'
 import { ancestors, groups, places } from '../lib/tree'
 import { wordMarks } from '../lib/words'
-import { positions } from '../lib/lines'
-import { dragLines } from './Hunk'
+import { around, positions, type Ctx } from '../lib/lines'
+import { CtxRows, dragLines, MoreLines } from './Hunk'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
-import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
+import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
@@ -1019,6 +1019,7 @@ export function ChangeCard({
   const status = f.from ? `renamed from ${f.from}` : f.binary ? 'binary' : f.status !== 'modified' ? f.status : ''
   const at = { file: f.path, lines: span(h) }
   const n = notesOn(notes.value, at).length
+  const more = useMore(f, i)
   return (
     <div class={`chg ${done ? 'done' : 'todo'} ${sel ? 'sel' : ''} ${open ? 'open' : ''}`} data-hunk={it.key} data-at={JSON.stringify(at)}>
       <div
@@ -1046,6 +1047,15 @@ export function ChangeCard({
           <Message size={13} />
           {n ? <span>{n}</span> : null}
         </button>
+        <button
+          type="button"
+          class="cm"
+          title="Open the whole file in Files, at this change"
+          aria-label="Open the whole file"
+          onClick={(e) => (e.stopPropagation(), go({ view: 'files', file: f.path, line: h ? Math.max(1, f.status === 'deleted' ? h.old : h.new) : undefined, entry: route.value.entry, side: f.status === 'deleted' ? 'base' : 'head' }))}
+        >
+          <External size={13} />
+        </button>
       </div>
       {open && (
         <div class="cx">
@@ -1065,7 +1075,7 @@ export function ChangeCard({
       )}
       {open && h && (
         // Its lines are built as it nears the view: a change list can hold tens of thousands
-        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>{() => <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} />}</Near>
+        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>{() => <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} />}</Near>
       )}
     </div>
   )
@@ -1074,7 +1084,7 @@ export function ChangeCard({
 const PICK = 'Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one'
 
 /** A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked. */
-function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' | '-'; first: number; last: number } }) {
+function Lines({ path, h, focus, more }: { path: string; h: Hunk; focus?: { side: '+' | '-'; first: number; last: number }; more?: More }) {
   const lines = body(h.lines)
   const before = useTokens(path, lines.filter((l) => l[0] !== '+').map((l) => l.slice(1)).join('\n'))
   const after = useTokens(path, lines.filter((l) => l[0] !== '-').map((l) => l.slice(1)).join('\n'))
@@ -1087,6 +1097,8 @@ function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' 
   let a = 0
   return (
     <div class="lines">
+      {more && <MoreLines dir="up" left={more.up} onMore={() => more.grow(20, 0)} />}
+      {more?.above && <CtxRows path={path} rows={more.above} pick={pick} />}
       {lines.map((l, i) => {
         const mark = l[0]
         const oldN = mark === '+' ? '' : o++
@@ -1108,8 +1120,43 @@ function Lines({ path, h, focus }: { path: string; h: Hunk; focus?: { side: '+' 
           </div>
         )
       })}
+      {more?.below && <CtxRows path={path} rows={more.below} pick={pick} />}
+      {more && <MoreLines dir="down" left={more.down} onMore={() => more.grow(0, 20)} />}
     </div>
   )
+}
+
+/** More of a hunk's file around it: the lines shown above and below, how many are left each way (unknown before the file is read), and a press for more. */
+interface More {
+  above?: Ctx[]
+  below?: Ctx[]
+  up?: number
+  down?: number
+  grow: (up: number, down: number) => void
+}
+
+/** The lines around a hunk of a file the change modified, read from its side after the change when first asked for: twenty more a press. */
+function useMore(f: FileChange, i: number): More | undefined {
+  const h = f.hunks[i]
+  const [ask, setAsk] = useState<[number, number]>([0, 0])
+  const [text, setText] = useState<string[] | null | undefined>()
+  if (!h || f.binary || (f.status !== 'modified' && f.status !== 'renamed') || text === null) return undefined
+  const grow = (up: number, down: number) => {
+    setAsk(([a, b]) => [a + up, b + down])
+    const entry = route.value.entry
+    if (text === undefined)
+      void readFile(f.path, entry ? { entry, side: 'head' } : undefined).then((t) => {
+        if (t === undefined) toast(`${f.path} can't be read here`)
+        setText(t === undefined ? null : t.replace(/\n$/, '').split('\n'))
+      })
+  }
+  if (!text) {
+    // Before the file is read: what's left above is known, and below up to the next hunk
+    const prev = f.hunks[i - 1]
+    const next = f.hunks[i + 1]
+    return { up: h.new - (prev ? prev.new + prev.newLines : 1), down: next ? next.new - h.new - h.newLines : undefined, grow }
+  }
+  return { ...around(f.hunks, i, text, ask[0], ask[1]), grow }
 }
 
 /** The changed files, by folder: each one's lines, how much of it is reviewed, and whether some of it no node explains. */

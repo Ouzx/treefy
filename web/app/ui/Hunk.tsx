@@ -1,5 +1,40 @@
-import { pin } from '../lib/lines'
+import { paint, useTokens } from '../lib/highlight'
+import { pin, type Ctx } from '../lib/lines'
+import { plural } from '../lib/util'
 import { noteRefs, sessionOpen } from '../store'
+
+/** A row that shows more of what the change left alone above or below a hunk, twenty lines a press; gone once there's none left. */
+export function MoreLines({ dir, left, onMore }: { dir: 'up' | 'down'; left?: number; onMore: () => void }) {
+  if (left === 0) return null
+  return (
+    <button type="button" class={`cmore ${dir}`} onClick={onMore} title={`Show the file's lines ${dir === 'up' ? 'above' : 'below'} this change`}>
+      <span class="cma">{dir === 'up' ? '↑' : '↓'}</span>
+      {left === undefined || left > 20 ? '20 more lines' : plural(left, 'more line')}
+      {left !== undefined && left > 20 && <span class="faint">of {left}</span>}
+    </button>
+  )
+}
+
+/** Lines the change left alone, shown around a hunk: numbered on both sides, highlighted as one block, each line pickable as the hunk's are. */
+export function CtxRows({ path, rows, pick }: { path: string; rows: Ctx[]; pick: (e: PointerEvent) => void }) {
+  const toks = useTokens(path, rows.map((r) => r.text).join('\n'))
+  return (
+    <>
+      {rows.map((r, k) => (
+        <div key={r.new} class="cl xtra" data-line={r.new} data-pos={r.new}>
+          <span class="ln" onPointerDown={pick}>
+            {r.old}
+          </span>
+          <span class="ln" onPointerDown={pick}>
+            {r.new}
+          </span>
+          <span class="mk" />
+          <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks[k] ?? [{ text: r.text }]) }} />
+        </div>
+      ))}
+    </>
+  )
+}
 
 /**
  * A press on a line number picks lines for the review session: dragging over more takes them all, lit as it goes, and letting go

@@ -997,3 +997,15 @@ button.mpill:hover { transform: scale(1.08); }
 .cl.lpick .ln, .fl.lpick .ln { background: none; color: var(--accent); }
 .cl.lpinned, .fl.lpinned { animation: lpinned 0.7s ease-out; }
 @keyframes lpinned { from { background: var(--accent-soft-2); box-shadow: inset 3px 0 0 var(--accent-fill); } }
+/* R7 More of the file around a change: a quiet row each way, its arrow nudging on hover; the lines it brings fade in */
+.cmore { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 100%; height: 26px; padding: 0 0 0 30px; border: 0; border-block: 1px dashed var(--border); background: var(--bg-2); color: var(--fg-3); font: 500 11.5px var(--font-sans); text-align: left; transition: background 0.15s, color 0.15s; }
+.cmore.up { border-top: 0; }
+.cmore.down { border-bottom: 0; }
+.cmore:hover { background: var(--accent-soft); color: var(--accent); }
+.cmore .cma { display: inline-block; width: 12px; text-align: center; transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.cmore.up:hover .cma { transform: translateY(-2px); }
+.cmore.down:hover .cma { transform: translateY(2px); }
+.cmore:active .cma { transform: scale(0.8); }
+.cl.xtra { background: color-mix(in srgb, var(--bg-2) 60%, transparent); animation: xtra 0.22s ease-out; }
+.cl.xtra .src { color: var(--fg-2); }
+@keyframes xtra { from { opacity: 0; } }

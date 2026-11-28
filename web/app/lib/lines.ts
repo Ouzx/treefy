@@ -1,4 +1,29 @@
+import type { Hunk } from '../../../src'
 import type { Anchor } from '../types'
+
+/** A line the change left alone: its number after the change and before it, and its text. */
+export interface Ctx {
+  old: number
+  new: number
+  text: string
+}
+
+/**
+ * The unchanged lines to show around hunk `i` of a file's hunks, `up` above it and `down` below, never into the hunks beside it nor
+ * past the file's ends, from the file's lines after the change; and how many more there are above and below.
+ */
+export function around(hunks: readonly Hunk[], i: number, file: readonly string[], up: number, down: number) {
+  const h = hunks[i]!
+  const prev = hunks[i - 1]
+  const next = hunks[i + 1]
+  const top = prev ? prev.new + prev.newLines : 1
+  const bottom = next ? next.new - 1 : file.length
+  const last = h.new + h.newLines - 1
+  const from = Math.max(top, h.new - up)
+  const to = Math.min(bottom, last + down)
+  const lines = (a: number, b: number, shift: number): Ctx[] => Array.from({ length: Math.max(0, b - a + 1) }, (_, k) => ({ old: a + k - shift, new: a + k, text: file[a + k - 1] ?? '' }))
+  return { above: lines(from, h.new - 1, h.new - h.old), below: lines(last + 1, to, h.new + h.newLines - h.old - h.oldLines), up: from - top, down: Math.max(0, bottom - to) }
+}
 
 /** Where each line of a hunk's body sits after the change: its own line, or for a removed one, the line it was removed before. */
 export function positions(lines: readonly string[], start: number): number[] {
