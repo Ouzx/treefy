@@ -84,6 +84,8 @@ export function ReviewView() {
 
 /** The last key the review saw, to read r then a letter as one verb, but not the r of g r. */
 let last = { key: '', at: 0, after: false }
+/** A change picked by a press on its own header: it is in view already, so picking it moves nothing. */
+let quietPick = false
 
 export const what = (r: Review) => (r.target.kind === 'branch' ? `the branch ${r.target.name}` : r.target.kind === 'worktree' ? `the uncommitted changes in ${r.target.path}` : `the commit ${r.target.rev}`)
 
@@ -359,7 +361,8 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
     if (chgRef.current) chgRef.current.scrollTop = 0
   }, [scope, selNode, path, picked])
   useLayoutEffect(() => {
-    if (selChange) chgRef.current?.querySelector(`[data-hunk="${CSS.escape(selChange)}"]`)?.scrollIntoView({ block: 'nearest' })
+    if (quietPick) quietPick = false
+    else if (selChange) chgRef.current?.querySelector(`[data-hunk="${CSS.escape(selChange)}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [selChange])
 
   const openDoc = (doc: string) => {
@@ -1105,11 +1108,9 @@ export function ChangeCard({
       <div
         class="ch"
         title={open ? 'Fold it to this line' : 'Unfold it'}
-        onClick={(e) => {
-          // Folded from its header held at the top: the card's top comes back into view first, then it eases shut there
-          const head = e.currentTarget as HTMLElement
-          const card = head.parentElement!
-          if (open && card.getBoundingClientRect().top < head.getBoundingClientRect().top) card.scrollIntoView({ block: 'start' })
+        onClick={() => {
+          // A press folds it where it is, as a check does: the view stays where you scrolled it
+          if (!sel) quietPick = true
           onPick()
           setOpen(!open)
         }}

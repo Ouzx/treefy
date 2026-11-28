@@ -134,7 +134,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     its progress with a check for all of it (web/app/ui/Review.tsx#DocState), and a legend of the dots, checks and colors (web/app/ui/Tree.tsx#Legend)
 │   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → web/app/ui/Review.tsx#ChangesPane
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (web/app/ui/Review.tsx#ChangeCard, web/app/ui/Review.tsx#short, web/app/ui/Review.tsx#removedIn)
-│   │   │   │     its header held at the top as its lines scroll by; a press on it folds it to that line, or back
+│   │   │   │     its header held at the top as its lines scroll by; a press on it folds it to that line, or back, where it is, as a check does
 │   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (web/app/ui/Review.tsx#Lines, web/app/lib/words.ts#wordMarks)
 │   │   │   │     its lines built only as it nears the view, a box of their height till then, so a list of thousands opens at once (web/app/ui/bits.tsx#Near)
 │   │   │   │     line numbers pressed or dragged over put those lines in the review session, in Files too; shift stretches the last ones
