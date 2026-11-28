@@ -1513,6 +1513,9 @@ a.pfail:hover { text-decoration-color: var(--red); }
 .ix-flows { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11.5px; }
 .ix-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .ix-pr { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-2); font-size: 12px; white-space: nowrap; }
+/* S2 Read ahead on intent: a row's skeleton brightens as its review is read, its numbers fade in once it's there */
+.ix-meta .skel { transition: opacity 0.2s; }
+.ix-meta > .badge { animation: ix-fade 0.25s ease-out; }
 .ix-pr .ptag { margin-left: 0; }
 .ix-pr .pchk { margin-top: 0; }
 .ix-when { color: var(--fg-3); font-size: 12px; text-align: right; white-space: nowrap; }
@@ -1589,7 +1592,7 @@ button.lg-row:active .lg-label { transform: scale(0.99); }
   .ix-sec.lg { --lg-label: 190px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ix-sec, .ix-row, .ix-why, .ix-count, .ix-none, .ix-sec.yours > .ix-head .ix-dot, .ix-sec.writing > .ix-head .ix-dot::after { animation: none; }
+  .ix-sec, .ix-row, .ix-why, .ix-count, .ix-none, .ix-meta > .badge, .ix-sec.yours > .ix-head .ix-dot, .ix-sec.writing > .ix-head .ix-dot::after { animation: none; }
   .ix-main:active, .ix-go:hover, .ix-go:active, .ix-row:hover .ix-ico, .ix-go:hover .ix-arrow { transform: none; }
   .lg-line, .lg-lane .lg-dot, .lg-tip, .lg-wip, .lg-fork, .ix-tag { animation: none; }
   button.lg-row:active .lg-label { transform: none; }

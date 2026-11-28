@@ -98,10 +98,14 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     each branch and worktree here with its PR, then each PR with none (web/app/lib/inbox.ts#rowsOf); the empty sections folded into a line (web/app/lib/inbox.ts#groupOf)
 │   │   │     Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (web/app/ui/Prs.tsx#askMerge, web/app/ui/Prs.tsx#askCleanup, web/app/ui/Prs.tsx#askCheckout)
 │   │   │     a change the server tells reads the rows' reviews and the PRs again (web/app/store.ts#reread, web/app/ui/Prs.tsx#readPrs)
-│   │   └── where work stands → the base and a lane for each branch ahead of it, or with uncommitted changes, git log --graph on its side → web/app/ui/Lanes.tsx#LaneGraph
-│   │         each leaving the base where they part, or the tip of the branch it was built on; how far ahead and behind beside its name
-│   │         its tip in its inbox section's color, the section beside it with why; a dashed ring that turns for its uncommitted changes
-│   │         the lane under the pointer lit and the rest dimmed; pressed, it opens its review; read again as the server tells a change
+│   │   ├── where work stands → the base and a lane for each branch ahead of it, or with uncommitted changes, git log --graph on its side → web/app/ui/Lanes.tsx#LaneGraph
+│   │   │     each leaving the base where they part, or the tip of the branch it was built on; how far ahead and behind beside its name
+│   │   │     its tip in its inbox section's color, the section beside it with why; a dashed ring that turns for its uncommitted changes
+│   │   │     the lane under the pointer lit and the rest dimmed; pressed, it opens its review; read again as the server tells a change
+│   │   │     and the rest of its file, its imports among them (web/app/ui/Lanes.tsx)
+│   │   └── read ahead on intent → a row the pointer rests on 65 ms has its review read, as instant.page waits, so pressing it opens at once; leaving first cancels it → web/app/lib/intent.ts#intent
+│   │         one pointer for the page: resting on another row waits its time again, for that one only (web/app/lib/intent.ts#pointer, web/app/lib/intent.ts#REST)
+│   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (web/app/store.ts#loadReview)
 │   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (web/app/ui/Review.tsx)
 │   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; Shift+J and Shift+K open the one above or below (web/app/ui/Prs.tsx#PrStack, web/app/lib/prs.ts#stackOf)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { reach, type Review } from '../../../src'
 import { docView, stats, KINDS, KIND_ORDER } from '../lib/derive'
 import { groupOf, rowsOf, sortOf, SECTIONS, type Row, type Section, type Sorted } from '../lib/inbox'
+import { pointer } from '../lib/intent'
 import { units } from '../lib/marks'
 import { model, places } from '../lib/tree'
 import { revOf } from '../lib/turns'
@@ -27,6 +28,9 @@ const SECTION: Record<Section, { title: string; about: string }> = {
 
 /** A row of the inbox, sorted: its section, why, next action, and the date it sorts by. */
 type Sorting = Row & { sorted: Sorted; date?: string }
+
+/** A row's review read ahead once the pointer rests on it (S2), so pressing it opens on what's loaded. */
+const ahead = (entry?: string) => (entry ? { onPointerEnter: () => pointer.rest(() => void loadReview(entry).catch(() => {})), onPointerLeave: () => pointer.leave() } : {})
 
 /** Every change of a review marked reviewed here: its marks read once per review. */
 const all = new WeakMap<Review, string[]>()
@@ -318,7 +322,7 @@ function InboxRow({ row, i, g, flows }: { row: Sorting; i: number; g?: PrGraph; 
   const act = src.value.act
   const flagged = s ? KIND_ORDER.filter((k) => s.flags[k]) : []
   return (
-    <div class={`ix-row ${sorted.section}`} style={{ '--i': Math.min(i, 12) }}>
+    <div class={`ix-row ${sorted.section}`} style={{ '--i': Math.min(i, 12) }} {...ahead(entry)}>
       <button type="button" class="ix-main" onClick={open} title={entry ? `Open the review of ${e?.label ?? pr?.head}` : 'Open it in the PR atlas'}>
         <span class="ix-ico">{e ? <EntryIcon entry={e} /> : pr?.state === 'merged' ? <MergeIcon size={14} /> : <Branch size={14} />}</span>
         <span class="ix-body">
@@ -415,7 +419,7 @@ function EntryRow({ e }: { e: Entry }) {
   const s = r && stats(r)
   const failed = errors.value.get(e.id)
   return (
-    <button type="button" class="entry" onClick={() => go({ view: 'review', entry: e.id })}>
+    <button type="button" class="entry" onClick={() => go({ view: 'review', entry: e.id })} {...ahead(e.id)}>
       <span class="ico">
         <EntryIcon entry={e} />
       </span>

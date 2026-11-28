@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks'
 import type { Section, Sorted } from '../lib/inbox'
+import { pointer } from '../lib/intent'
 import { plural } from '../lib/util'
-import { go } from '../store'
+import { go, loadReview } from '../store'
 import type { Lane, Lanes } from '../types'
 import { ChevronRight } from './icons'
 
@@ -18,8 +19,8 @@ const TAG: Record<Section, string> = { yours: 'Your turn', agent: "Agent's turn"
  * Where the work stands, as `git log --graph` draws it turned on its side: the base's newest commits, and under it a lane for each
  * branch ahead of it, or with uncommitted changes in its worktree, leaving it where they part, or leaving the tip of the branch it
  * was built on. Each tip in its inbox section's color, the section beside its name, saying whose turn it is and why; a dashed ring
- * that turns is its uncommitted changes, the base's own checkout's too (`wip`). A lane lights under the pointer, and opens its review
- * when pressed.
+ * that turns is its uncommitted changes, the base's own checkout's too (`wip`). A lane lights under the pointer, its review read
+ * ahead once the pointer rests there, and opens it when pressed.
  */
 export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: ReadonlySet<string>; sorted: ReadonlyMap<string, Sorted>; wip?: boolean }) {
   const [hot, setHot] = useState<string>()
@@ -115,8 +116,8 @@ export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: Re
                 type="button"
                 class={`lg-row ${hot === x.name ? 'hot' : ''}`}
                 onClick={() => open(x)}
-                onPointerEnter={() => setHot(x.name)}
-                onPointerLeave={() => setHot((h) => (h === x.name ? undefined : h))}
+                onPointerEnter={() => (setHot(x.name), pointer.rest(() => void loadReview(`branch:${x.name}`).catch(() => {})))}
+                onPointerLeave={() => (setHot((h) => (h === x.name ? undefined : h)), pointer.leave())}
                 onFocus={() => setHot(x.name)}
                 onBlur={() => setHot((h) => (h === x.name ? undefined : h))}
                 title={`Open the review of ${x.name}: ${x.tip.short} ${x.tip.subject}${x.worktree && dirty.has(x.worktree) ? ', and uncommitted changes in its worktree' : ''}`}
