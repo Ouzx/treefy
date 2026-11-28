@@ -1394,8 +1394,8 @@ a.pfail:hover { text-decoration-color: var(--red); }
 /* Merge when ready: purple, as merged PRs are; once on, a line says how GitHub will merge it */
 .btn.pmerge:not([disabled]) { border-color: color-mix(in srgb, var(--purple) 40%, var(--border)); color: var(--purple); }
 .btn.pmerge:not([disabled]):hover { background: var(--purple-soft); border-color: var(--purple); }
-.pact .btn:not([disabled]):active { transform: scale(0.97); }
-.pact .btn { transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.12s var(--pr-ease); }
+.pact .btn:not([disabled]):active, .pheadacts .btn:active { transform: scale(0.97); }
+.pact .btn, .pheadacts .btn { transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.12s var(--pr-ease); }
 .pauto { gap: 6px; color: var(--purple); animation: pr-rise 0.3s var(--pr-ease); }
 /* The confirm every action on the PRs goes through: what will change, line by line; a spinner while it runs, then a tick; a refusal shakes in place */
 .pask { width: min(560px, 100%); }
@@ -1448,5 +1448,5 @@ a.pfail:hover { text-decoration-color: var(--red); }
   .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on, .pauto, .pask-list li, .pask-no.shake, .pdone, .pbell-i.rung, .pbell.on::after { animation: none; }
   .pstk:hover, .pstk:active, .pact .btn:active, .pbell:active { transform: none; }
   .pchk, .ptag, .pchk.pending::after, .pclash, .pstk.on, .pauto, .pask-list li, .pask-no.shake, .pdone, .pbell-i.rung, .pbell.on::after, .prow.prestack { animation: none; }
-  .pstk:hover, .pstk:active, .pact .btn:active, .pbell:active, .btn.prestack:hover svg, .btn.pclean:hover svg { transform: none; }
+  .pstk:hover, .pstk:active, .pact .btn:active, .pheadacts .btn:active, .pbell:active, .btn.prestack:hover svg, .btn.pclean:hover svg { transform: none; }
 }
