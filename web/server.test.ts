@@ -774,6 +774,9 @@ describe('acting on PRs', () => {
     for (const bad of [{ only: 'wt/send', dry: true }, { only: ['@{-1}'], dry: true }, { only: Array(101).fill('wt/send'), dry: true }, { dry: true, branch: 'wt/send' }, {}])
       expect([bad, await status('/api/prs/cleanup', bad)]).toEqual([bad, 400])
     expect(await status('/api/prs/cleanup', { dry: true }, { 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).toBe(403)
+    expect(await status('/api/prs/checkout', { number: 7, dry: true }, { 'content-type': 'text/plain' })).toBe(415)
+    for (const bad of [{ number: 'x', dry: true }, { number: 7 }, { number: 7, dry: true, path: '/tmp/x' }]) expect([bad, await status('/api/prs/checkout', bad)]).toEqual([bad, 400])
+    expect(await status('/api/prs/checkout', { number: 70, dry: true })).toBe(404)
     expect(await status('/api/prs/nope', { dry: true })).toBe(404)
   })
 

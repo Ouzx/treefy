@@ -61,8 +61,10 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     {"dry": true} says each rebase, where, and the branches that move with it, and gives a tag; only that tag runs it, else 409 (web/prs.ts#act)
 │   │   │     a branch checked out nowhere rebases in a worktree made for it, removed after; a branch name as git takes one, never one it expands
 │   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; nothing pushed
-│   │   └── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → web/prs.ts#cleanupPlan, web/prs.ts#cleanup
-│   │         kept, with why: one an open PR still comes from, your own checkout's, one holding a commit the merged head didn't, or with uncommitted changes
+│   │   ├── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → web/prs.ts#cleanupPlan, web/prs.ts#cleanup
+│   │   │     kept, with why: one an open PR still comes from, your own checkout's, one holding a commit the merged head didn't, or with uncommitted changes
+│   │   └── /api/prs/checkout an open PR whose branch isn't here, checked out by gh pr checkout in worktrees/wt-<repo>-pr-<n>, after a dry run → web/prs.ts#checkoutPlan, web/prs.ts#checkout
+│   │         that folder ignored there through the repo's own .git/info/exclude when git doesn't ignore it yet; then its branch is here, reviewed as any other
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
@@ -152,6 +154,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     Merge when ready on one approved on GitHub, or whose every change is marked reviewed here, with the repo's method (web/app/ui/Prs.tsx#askMerge)
 │   │     each action asks first in one confirm: exactly what will change, a spinner, then a tick or the refusal in place (web/app/ui/Prs.tsx#Confirm)
 │   │     Restack on a branch whose parent moved on; Clean up for the merged branches still here, or one merged PR's branch and worktree (web/app/ui/Prs.tsx#askRestack, web/app/ui/Prs.tsx#askCleanup)
+│   │     Review in a worktree on an open PR whose branch isn't here, which opens its review; once it merges, its card offers to remove it (web/app/ui/Prs.tsx#askCheckout)
 │   │     and the rest of the PR side's file, its imports among them (web/app/ui/Prs.tsx)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (web/app/ui/Docs.tsx)
 │   │     docs listed as the root tree draws them, which the review's root tree shares (web/app/ui/outline.tsx#Outline)

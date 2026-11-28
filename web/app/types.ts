@@ -214,6 +214,14 @@ export interface CleanPlan {
   kept: { branch: string; pr: number; why: string }[]
 }
 
+/** Where a PR whose branch isn't here is checked out: its branch, its worktree's folder from the repo's, and whether git needs telling to ignore worktrees/. */
+export interface CheckoutPlan {
+  number: number
+  branch: string
+  path: string
+  ignore: boolean
+}
+
 /** A PR's checks on GitHub: failing when one fails, else pending while one runs, else passing; how many of each; the failing ones with their runs. */
 export interface Checks {
   state: 'pass' | 'fail' | 'pending'

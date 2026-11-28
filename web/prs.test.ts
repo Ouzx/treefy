@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 import { io } from '../cli/io'
 import { branch, commit, git, repo, scratch, write } from '../test/fixture'
 import { deleteLink, links, saveLink } from './notes'
-import { cleanup, cleanupPlan, prGraph, restack, restackPlan, type Gh } from './prs'
+import { act, cleanup, cleanupPlan, prGraph, restack, restackPlan, type Gh } from './prs'
 
 // A restack makes commits: as a test author, unsigned and with no hooks, whatever this machine's own git config says
 Object.assign(process.env, { GIT_CONFIG_COUNT: '4', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 't', GIT_CONFIG_KEY_1: 'user.email', GIT_CONFIG_VALUE_1: 't@t', GIT_CONFIG_KEY_2: 'commit.gpgsign', GIT_CONFIG_VALUE_2: 'false', GIT_CONFIG_KEY_3: 'core.hooksPath', GIT_CONFIG_VALUE_3: '/dev/null' })
@@ -352,6 +353,40 @@ describe('cleanup: the branches here and their worktrees whose PRs merged, delet
     expect(await cleanupPlan(io, dir, g, ['busy', 'done'])).toEqual({ remove: plan.remove, kept: [plan.kept[1]!] })
     expect(await cleanup(io, dir, plan)).toEqual({ removed: plan.remove })
     expect([existsSync(wtDone), git(dir, 'branch', '--list', 'done'), git(dir, 'branch', '--list', 'more').trim(), existsSync(wtBusy)]).toEqual([false, '', 'more', true])
+  })
+})
+
+describe("checkout: a PR whose branch isn't here, in a worktree of its own", () => {
+  test('gh pr checkout into worktrees/wt-<repo>-pr-<n>, which git ignores there; then its branch is here, reviewed as any other', async () => {
+    const dir = repo({ 'src/a.ts': 'a\n' })
+    // The PR's commits as GitHub holds them: here only as a hidden ref, as gh's fetch would bring them
+    git(dir, 'checkout', '-q', '--detach')
+    commit(dir, { 'src/cloud.ts': 'eu\n' }, 'pick the region')
+    git(dir, 'update-ref', 'refs/pr/5', 'HEAD')
+    git(dir, 'checkout', '-q', 'main')
+    const asked: string[][] = []
+    const run: Gh = async (args, cwd) => {
+      if (args[1] === 'list') return JSON.stringify([pr(5, 'wt/cloud', 'main'), pr(6, 'wt/done', 'main', { state: 'MERGED' }), pr(7, 'wt/send', 'main')])
+      if (args[0] === 'repo') return '{}'
+      asked.push(args)
+      git(cwd, 'worktree', 'add', '-q', '-b', 'wt/cloud', args[4]!, 'refs/pr/5')
+      return ''
+    }
+    branch(dir, 'wt/send', { 'src/a.ts': 'send\n' })
+    const g = await prGraph(io, dir, run)
+    const path = `worktrees/wt-${basename(dir)}-pr-5`
+    const dry = (await act(io, run, dir, g, 'checkout', { number: 5, dry: true })) as { plan: object; tag: string }
+    expect(dry.plan).toEqual({ number: 5, branch: 'wt/cloud', path, ignore: true })
+    expect(asked).toEqual([])
+    expect(await act(io, run, dir, g, 'checkout', { number: 5, tag: dry.tag })).toEqual({ entry: 'branch:wt/cloud', path })
+    expect(asked).toEqual([['pr', 'checkout', '5', '--worktree', `${dir}/${path}`]])
+    // Ignored there, through the repo's own exclude file: its folder stays clean
+    expect([git(dir, 'status', '--porcelain'), readFileSync(`${dir}/.git/info/exclude`, 'utf8').split('\n').includes('/worktrees/')]).toEqual(['', true])
+    const after = await prGraph(io, dir, run)
+    expect(after.prs.find((p) => p.id === 'pr:5')).toMatchObject({ entry: 'branch:wt/cloud', worktree: path })
+    // Refused: one whose branch is here now, one merged, one whose branch was here all along, a number that's no PR
+    for (const [number, status] of [[5, 409], [6, 409], [7, 409], [8, 404]] as const) await expect(act(io, run, dir, after, 'checkout', { number, dry: true })).rejects.toMatchObject({ status })
+    for (const bad of [{ number: '5', dry: true }, { number: 5.5, dry: true }, { number: 5 }, { number: 5, dry: true, path: '/tmp' }]) await expect(act(io, run, dir, after, 'checkout', bad)).rejects.toMatchObject({ status: 400 })
   })
 })
 

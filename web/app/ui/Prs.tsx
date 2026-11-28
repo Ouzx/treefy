@@ -7,7 +7,7 @@ import { answered, stackOf, turns } from '../lib/prs'
 import { chime } from '../lib/sound'
 import { ago, fuzzy, plural, store as kept } from '../lib/util'
 import { go, loadNotes, loadReview, marksIn, name, notes, patch, project, reviews, sessionOpen, settings, src, toast, writeNote } from '../store'
-import type { Checks, CleanPlan, Method, Pr, PrGraph, PrLink, Restacked, RestackPlan } from '../types'
+import type { CheckoutPlan, Checks, CleanPlan, Method, Pr, PrGraph, PrLink, Restacked, RestackPlan } from '../types'
 import { Badge } from './bits'
 import { Branch, Check, ChevronRight, Code, External, Link, Message, Search, X } from './icons'
 import { typing } from './Review'
@@ -184,8 +184,8 @@ export function PrSide({
           </div>
           <div class="pmeta">
             <Badge tone={TONE[pr.state]}>{WORD[pr.state]}</Badge>
-            {pr.review && <Badge tone={REVIEW[pr.review][1]}>{REVIEW[pr.review][0]}</Badge>}
-            {pr.merge && <Badge tone={MERGE[pr.merge][1]}>{MERGE[pr.merge][0]}</Badge>}
+            {pr.review && (pr.state === 'open' || pr.state === 'draft') && <Badge tone={REVIEW[pr.review][1]}>{REVIEW[pr.review][0]}</Badge>}
+            {pr.merge && (pr.state === 'open' || pr.state === 'draft') && <Badge tone={MERGE[pr.merge][1]}>{MERGE[pr.merge][0]}</Badge>}
             <span class="mono">
               {pr.base} ← {pr.head}
             </span>
@@ -321,6 +321,11 @@ export function PrSide({
             {pr.entry && (
               <button type="button" class="btn small" onClick={() => go({ view: 'review', entry: pr.entry })}>
                 <Code size={14} /> Review it
+              </button>
+            )}
+            {!pr.entry && pr.number && (pr.state === 'open' || pr.state === 'draft') && src.value.act && (
+              <button type="button" class="btn small pworktree" onClick={() => void askCheckout(pr, after)} title="Check it out with gh pr checkout in a worktree of its own, then review it like a branch here">
+                <Code size={14} /> Review in a worktree
               </button>
             )}
             {pr.restack && src.value.act && (
@@ -479,7 +484,7 @@ const Broom = () => (
 )
 
 /** An action's dry run: what it would change, and the tag that runs exactly that; its refusal said in a toast. */
-async function planOf<T>(action: 'restack' | 'cleanup', input: object) {
+async function planOf<T>(action: 'restack' | 'cleanup' | 'checkout', input: object) {
   try {
     return (await src.value.act!(name.value, action, { ...input, dry: true })) as { plan: T; tag: string }
   } catch (e) {
@@ -556,6 +561,37 @@ async function askCleanup(only: string[] | undefined, done: (moved: string[]) =>
       done(r.removed.map((y) => y.branch))
       if (r.stopped) throw new Error(`${r.removed.length ? `Deleted ${r.removed.map((y) => y.branch).join(', ')}; ` : ''}${r.stopped.branch} stays: ${r.stopped.error}`)
       return `Deleted ${r.removed.map((y) => y.branch).join(', ')}: nothing pushed`
+    },
+  }
+}
+
+/** Asks before checking a PR out in a worktree of its own: where, on which branch, and the one line git's exclude file gains; then opens its review. */
+async function askCheckout(p: Pr, done: (moved: string[]) => void) {
+  const at = name.value
+  const x = await planOf<CheckoutPlan>('checkout', { number: p.number })
+  if (!x) return
+  asking.value = {
+    title: `Review #${p.number} in a worktree?`,
+    lines: [
+      <>
+        Check out <b>#{p.number} {p.title}</b>
+        {p.author ? `, by ${p.author},` : ''} on its branch <span class="mono">{x.plan.branch}</span>, into a new worktree <span class="mono">{x.plan.path}</span>.
+      </>,
+      ...(x.plan.ignore
+        ? [
+            <>
+              Add <span class="mono">/worktrees/</span> to the repo's own <span class="mono">.git/info/exclude</span>, so git ignores that folder there; nothing tracked changes.
+            </>,
+          ]
+        : []),
+    ],
+    note: `Runs gh pr checkout ${p.number} --worktree ${x.plan.path}. Once it merges, its card offers to remove it.`,
+    go: 'Check out and review',
+    run: async () => {
+      const r = (await src.value.act!(at, 'checkout', { number: p.number, tag: x.tag })) as { entry: string; path: string }
+      done([])
+      go({ view: 'review', entry: r.entry })
+      return `Checked out #${p.number} in ${r.path}`
     },
   }
 }

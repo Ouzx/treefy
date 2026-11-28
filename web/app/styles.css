@@ -1428,6 +1428,9 @@ a.pfail:hover { text-decoration-color: var(--red); }
 .btn.pclean svg { transform-origin: 50% 20%; transition: transform 0.3s var(--pr-pop); }
 .btn.pclean:hover svg { transform: rotate(-14deg); }
 .pstk .ptag { margin-left: 0; }
+/* A PR in a worktree: blue, as branches here are */
+.btn.pworktree { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); color: var(--accent); }
+.btn.pworktree:hover { background: var(--accent-soft); border-color: var(--accent); }
 /* Told when it's your turn: the bell, on like a pressed key; it swings when it tells you something, and its dot shows it's on */
 .pbell { position: relative; transition: background 0.15s, color 0.15s, transform 0.12s var(--pr-ease); }
 .pbell:active { transform: scale(0.92); }

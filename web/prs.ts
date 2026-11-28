@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import type { Io } from '../src'
-import type { Checks, CleanPlan, Method, Pr, PrGraph, Restacked, RestackPlan, RestackStep } from './app/types'
+import type { CheckoutPlan, Checks, CleanPlan, Method, Pr, PrGraph, Restacked, RestackPlan, RestackStep } from './app/types'
 
 /**
  * Runs the GitHub CLI in a folder, its arguments as a list, never through a shell: what it prints. It rejects with what gh said when it
@@ -417,27 +417,60 @@ export async function cleanup(io: Io, root: string, plan: CleanPlan) {
 }
 
 /**
- * An action on the PRs as a request sends it, its input checked whole. A restack or a clean up runs in two asks: {"dry": true} says
- * what it would change and gives a tag, then {"tag": …} runs it only while it would change exactly that.
+ * Where an open PR whose branch isn't here would be checked out: worktrees/wt-<repo>-pr-<n> in the repo's folder, on its branch;
+ * and whether git there would need telling to ignore worktrees/.
+ */
+export async function checkoutPlan(io: Io, root: string, g: PrGraph, number: number): Promise<CheckoutPlan> {
+  const p = g.prs.find((q) => q.number === number)
+  if (!p) throw new Refusal(404, `no PR #${number}`)
+  if (p.state !== 'open' && p.state !== 'draft') throw new Refusal(409, `#${number} is ${p.state}: only an open PR is checked out`)
+  if (p.entry) throw new Refusal(409, `#${number}'s branch ${p.head} is here already: review it`)
+  const path = `worktrees/wt-${basename(root)}-pr-${number}`
+  if (existsSync(join(root, path))) throw new Refusal(409, `${path} is there already`)
+  return { number, branch: p.head, path, ignore: !(await io.git(['-C', root, 'check-ignore', path])).trim() }
+}
+
+/** Checks a PR out as its plan says: worktrees/ ignored through the repo's own exclude file, then gh pr checkout into the worktree. */
+export async function checkout(io: Io, run: Gh, root: string, plan: CheckoutPlan) {
+  const at = join(root, plan.path)
+  mkdirSync(dirname(at), { recursive: true })
+  if (plan.ignore) {
+    const file = join(resolve(root, (await io.git(['-C', root, 'rev-parse', '--git-common-dir'])).trim()), 'info', 'exclude')
+    mkdirSync(dirname(file), { recursive: true })
+    const text = existsSync(file) ? readFileSync(file, 'utf8') : ''
+    appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}/worktrees/\n`)
+  }
+  await run(['pr', 'checkout', String(plan.number), '--worktree', at], root).catch((e: unknown) => Promise.reject(new Refusal(502, said(e))))
+  const branch = (await io.git(['-C', at, 'symbolic-ref', '-q', '--short', 'HEAD'])).trim() || plan.branch
+  return { entry: `branch:${branch}`, path: plan.path }
+}
+
+/**
+ * An action on the PRs as a request sends it, its input checked whole. A restack, a clean up and a checkout run in two asks:
+ * {"dry": true} says what it would change and gives a tag, then {"tag": …} runs it only while it would change exactly that.
  */
 export async function act(io: Io, run: Gh, root: string, g: PrGraph, action: string, input: unknown): Promise<object> {
   if (action === 'merge') return { said: await merge(run, root, g, input) }
-  if (action !== 'restack' && action !== 'cleanup') throw new Refusal(404, `no action ${action}`)
-  const fields = action === 'restack' ? ['branch', 'dry', 'tag'] : ['only', 'dry', 'tag']
+  const fields = { restack: ['branch', 'dry', 'tag'], cleanup: ['only', 'dry', 'tag'], checkout: ['number', 'dry', 'tag'] }[action]
+  if (!fields) throw new Refusal(404, `no action ${action}`)
   if (!object(input) || Object.keys(input).some((k) => !fields.includes(k)) || (input.dry !== true && (input.dry !== undefined || typeof input.tag !== 'string')))
-    throw new Refusal(400, `send {${action === 'restack' ? '"branch": <its name>, ' : '"only"?: [<branch names>], '}"dry": true} to see what it would change, then the same with "tag": <its tag> to do it`)
-  let plan: RestackPlan | CleanPlan
+    throw new Refusal(400, `send {${{ restack: '"branch": <its name>, ', cleanup: '"only"?: [<branch names>], ', checkout: '"number": <the PR>, ' }[action]}"dry": true} to see what it would change, then the same with "tag": <its tag> to do it`)
+  let plan: RestackPlan | CleanPlan | CheckoutPlan
   if (action === 'restack') {
     const branch = await branchName(io, root, input.branch)
     if (!branch) throw new Refusal(400, 'branch is a branch name, as git takes one')
     plan = await restackPlan(io, root, g, branch)
-  } else {
+  } else if (action === 'cleanup') {
     const only = input.only === undefined ? undefined : Array.isArray(input.only) && input.only.length <= 100 ? await Promise.all(input.only.map((b) => branchName(io, root, b))) : [undefined]
     if (only?.some((b) => !b)) throw new Refusal(400, 'only is a list of at most 100 branch names, as git takes them')
     plan = await cleanupPlan(io, root, g, only as string[] | undefined)
+  } else {
+    if (!Number.isInteger(input.number) || (input.number as number) < 1) throw new Refusal(400, 'number is a PR number')
+    plan = await checkoutPlan(io, root, g, input.number as number)
   }
   const tag = Bun.hash(JSON.stringify(plan)).toString(36)
   if (input.dry === true) return { plan, tag }
   if (input.tag !== tag) throw new Refusal(409, 'what it would change has changed since you looked: look again')
-  return action === 'restack' ? restack(io, root, plan as RestackPlan) : cleanup(io, root, plan as CleanPlan)
+  if (action === 'restack') return restack(io, root, plan as RestackPlan)
+  return action === 'cleanup' ? cleanup(io, root, plan as CleanPlan) : checkout(io, run, root, plan as CheckoutPlan)
 }

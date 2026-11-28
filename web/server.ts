@@ -449,7 +449,8 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         }
       case 'POST /api/prs/merge':
       case 'POST /api/prs/restack':
-      case 'POST /api/prs/cleanup': {
+      case 'POST /api/prs/cleanup':
+      case 'POST /api/prs/checkout': {
         // JSON only, as a note is: another site's page can't send that without asking first; a refusal says why, gh's in its words
         if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'an action is sent as application/json')
         const body: unknown = await req.json().catch(() => undefined)
