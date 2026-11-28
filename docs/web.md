@@ -41,7 +41,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → web/prs.ts#prGraph, web/server.ts#serve
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
-│   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from → web/data.ts#commitsOf
+│   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → web/data.ts#commitsOf
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → web/server.ts#serve
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → web/server.ts#applyHunk
 │   │   │     git apply on just that hunk; a modified text file of a worktree only (web/server.ts#isHunk, web/server.ts#sameHunk)

@@ -594,6 +594,18 @@ describe('changes in a worktree, kept or undone', () => {
 })
 
 describe('revisions of a branch', () => {
+  test('GET /api/picks: a branch outside the repo\'s top, as one in a submodule, has nothing to pick, and says so plainly', async () => {
+    const top = repo({ 'README.md': 'top\n' })
+    git(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', repo({ 'lib.ts': 'export const load = () => 1\n' }), 'lib')
+    git(top, 'commit', '-qm', 'add lib')
+    git(`${top}/lib`, 'checkout', '-qb', 'wt/load')
+    commit(`${top}/lib`, { 'lib.ts': 'export const load = () => 2\n' }, 'load')
+    commit(`${top}/lib`, { 'lib.ts': 'export const load = () => 3\n' }, 'load more')
+    const { get } = start(top)
+    const r = await get('/api/picks?entry=branch:wt%2Fload')
+    expect([r.status, ((await r.json()) as { commits: unknown[] }).commits]).toEqual([200, []])
+  })
+
   test("GET /api/picks: a branch's own commits since its base, oldest first, and its base; for a branch alone", async () => {
     const dir = repo({ 'src/job.ts': JOB })
     git(dir, 'checkout', '-qb', 'wt/x')

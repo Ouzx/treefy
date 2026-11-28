@@ -481,7 +481,8 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         } catch (e) {
           return fail(400, message(e))
         }
-        if (r.repos.length !== 1 || r.repos[0]!.path) return fail(400, "only a branch in the repo's top has commits to pick")
+        // A branch outside the repo's top, or across its submodules, has none to pick: the picker stays hidden
+        if (r.repos.length !== 1 || r.repos[0]!.path) return Response.json({ base: '', commits: [] })
         return Response.json({ base: r.repos[0]!.base, commits: await commitsOf(io, repo.top, r.repos[0]!.base, r.repos[0]!.head) })
       }
       case 'GET /api/interdiff': {
