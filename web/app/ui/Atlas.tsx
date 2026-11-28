@@ -3,7 +3,7 @@ import { leads, resolveLink, type Catalog, type Review } from '../../../src'
 import { hubbed, plan, SHAPES, type GNode, type Shape } from '../lib/graph'
 import { links as linksOf, model, places, touched } from '../lib/tree'
 import { fuzzy, plural, store as kept, zoomOf } from '../lib/util'
-import { go, helpOpen, loadReview, name, paletteOpen, patch, project, reviews, route, sessionOpen, settings, settingsOpen, src, toast } from '../store'
+import { go, helpOpen, loadReview, name, paletteOpen, patch, project, reviews, route, sessionOpen, settingsOpen, src, toast } from '../store'
 import type { Pr, PrGraph, PrLink } from '../types'
 import { Badge, EntryIcon } from './bits'
 import { DocPanel } from './Docs'
@@ -429,7 +429,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
   }
 
   return (
-    <div class={`atlas-wrap ${which === 'docs' && r.doc ? 'reading' : ''}`} style={{ '--size': settings.value.size }}>
+    <div class={`atlas-wrap ${which === 'docs' && r.doc ? 'reading' : ''}`}>
       <div
         ref={stage}
         class="atlas-stage"

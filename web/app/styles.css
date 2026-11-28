@@ -242,7 +242,6 @@ kbd {
 
 /* Atlas */
 .atlas-wrap { position: relative; height: calc(calc(100 * var(--vh)) - var(--top)); display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
-.atlas-wrap { position: relative; height: calc(100vh / var(--size, 1) - var(--top)); display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
 .atlas-stage { position: relative; overflow: hidden; background: radial-gradient(ellipse 60% 60% at 50% 50%, var(--accent-soft), transparent 70%), var(--bg); cursor: grab; touch-action: none; }
 .atlas-stage.dragging { cursor: grabbing; }
 .atlas-stage::before {
