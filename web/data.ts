@@ -1,18 +1,19 @@
 import { basename, join } from 'node:path'
 import { catalog, idOf, type Io, type Review } from '../src'
 import type { Commit, Entry, Project, Side } from './app/types'
+import { emojify } from './emoji'
 
 const SEP = '\x1f'
 export const FORMAT = `--format=${['%H', '%h', '%s', '%an', '%aI'].join(SEP)}`
 
-/** Commits as `git log` prints them in FORMAT, one a line. */
+/** Commits as `git log` prints them in FORMAT, one a line; a subject's :shortcodes: as their emoji. */
 export const commits = (out: string): Commit[] =>
   out
     .split('\n')
     .filter(Boolean)
     .map((line) => {
       const [rev = '', short = '', subject = '', author = '', date = ''] = line.split(SEP)
-      return { rev, short, subject, author, date }
+      return { rev, short, subject: emojify(subject), author, date }
     })
 
 /** A path a request may read: relative, inside the repo, with no `..` part. */

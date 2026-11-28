@@ -12,6 +12,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
 │   │     the copies kept on disk too, under the code's version, so a server started later answers at once ← see [[docs/notes]]
 │   │     each repo's project, then each review it lists and its PRs, read ahead when it starts or is connected
+│   │     a commit's subject and a PR's title as GitHub shows them, their :shortcodes: as emoji (web/emoji.ts#emojify, web/emojis.json, web/lanes.ts, web/code.ts)
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → web/server.ts#serve
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
 │   │   │     DELETE disconnects one, never the one it started with

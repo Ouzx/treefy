@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { symbolLines, type Io, type Review } from '../src'
 import type { Blame, Commit, Def, Grep, Hit, Side } from './app/types'
 import { commits, file, FORMAT } from './data'
+import { emojify } from './emoji'
 
 /** A side of a review, as the routes that read code take it; none is the working tree. */
 type At = { review: Review; side: Side } | undefined
@@ -145,7 +146,7 @@ export async function blame(io: Io, root: string, path: string, at?: At | { rev:
       const [key, value] = [l.slice(0, at), l.slice(at + 1)]
       if (key === 'author') c.author = value
       else if (key === 'author-time') c.date = new Date(Number(value) * 1000).toISOString()
-      else if (key === 'summary') c.subject = /^0+$/.test(now.rev) ? 'Not committed yet' : value
+      else if (key === 'summary') c.subject = /^0+$/.test(now.rev) ? 'Not committed yet' : emojify(value)
       else if (key === 'previous') c.previous = { rev: value.slice(0, value.indexOf(' ')), path: `${prefix}${value.slice(value.indexOf(' ') + 1)}` }
     }
   }

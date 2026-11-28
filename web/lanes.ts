@@ -2,6 +2,7 @@ import type { Io } from '../src'
 import type { Lane, Lanes } from './app/types'
 import { commits, FORMAT } from './data'
 import { baseOf, worktrees } from './prs'
+import { emojify } from './emoji'
 
 /**
  * Where the work stands, as `git log --graph` would draw it: the base's newest commits along its first parents, and each branch here
@@ -32,7 +33,7 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     const own = chain.findIndex((c, i) => i > 0 && at.has(c))
     list.push({
       name: name!,
-      tip: { rev: rev!, short: short!, subject: subject!, author: author!, date: date! },
+      tip: { rev: rev!, short: short!, subject: emojify(subject!), author: author!, date: date! },
       fork,
       at: line.findIndex((c) => c.rev === fork),
       ahead,

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import type { Io } from '../src'
 import type { CheckoutPlan, Checks, CleanPlan, Method, Pr, PrGraph, Restacked, RestackPlan, RestackStep } from './app/types'
+import { emojify } from './emoji'
 
 /**
  * Runs the GitHub CLI in a folder, its arguments as a list, never through a shell: what it prints. It rejects with what gh said when it
@@ -125,7 +126,7 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
       return {
         id: `pr:${p.number}`,
         number: p.number,
-        title: p.title,
+        title: emojify(p.title),
         state: p.state === 'MERGED' ? 'merged' : p.state === 'CLOSED' ? 'closed' : p.isDraft ? 'draft' : 'open',
         base: p.baseRefName,
         head: p.headRefName,
@@ -174,7 +175,7 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
       const stat = (await io.git(['-C', root, 'diff', '--numstat', `${since}...${b}`])).split('\n').filter(Boolean).map((l) => l.split('\t'))
       prs.push({
         id: `branch:${b}`,
-        title: subject.trim(),
+        title: emojify(subject.trim()),
         state: 'local',
         base: on === ref ? base : on,
         head: b,
