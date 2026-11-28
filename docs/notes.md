@@ -23,12 +23,12 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (web/notes.ts#sessionList)
 │   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → web/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
-│   │     the note resolved; z takes both back → POST /api/suggestion (web/server.ts#worktreeFile, web/notes.ts#noteById, web/app/ui/Session.tsx#Suggested)
+│   │     the note resolved; Ctrl or ⌘+Z takes both back → POST /api/suggestion (web/server.ts#worktreeFile, web/notes.ts#noteById, web/app/ui/Session.tsx#Suggested)
 │   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (web/server.ts#serve)
 │   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (web/app/source.ts#snapshot)
 │   │     ⇧O goes where the next open note points, in the order written, and says what it asks (web/app/ui/Session.tsx#nextNote)
-│   │     resolved or deleted in the app, z brings it back as it was (web/app/ui/Session.tsx#Item, web/app/store.ts#step)
+│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (web/app/ui/Session.tsx#Item, web/app/store.ts#step)
 │   └── 7. copied as one prompt → then a new session, or the same one kept going → web/app/ui/Session.tsx#asPrompt
 └── 3. tours: the agent to its reviewer
     ├── 1. written as Markdown → treefy tour --write <tour.md> → web/notes.ts#tourFor

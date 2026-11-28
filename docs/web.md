@@ -151,12 +151,12 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     w hides changes of whitespace alone, and a line only re-indented reads as unchanged (web/app/lib/moves.ts#spaceOnly, web/app/lib/moves.ts#respaced)
 │   │   │   │     v turns the change picked old beside new, and back; a mostly rewritten one opens so where its pane is 900 pixels wide
 │   │   │   │     (web/app/ui/Hunk.tsx#Split, web/app/ui/Hunk.tsx#sideOf, web/app/ui/Hunk.tsx#useWidth, web/app/lib/lines.ts#sideRows, web/app/lib/lines.ts#rewritten)
-│   │   │   │     on a worktree's review, an arrow beside a change's check undoes it there and tells the agent in the session; z puts it back
+│   │   │   │     on a worktree's review, an arrow beside a change's check undoes it there and tells the agent in the session; Ctrl or ⌘+Z puts it back
 │   │   │   │     (web/app/ui/Hunk.tsx#UndoHunk, web/app/ui/Hunk.tsx#revertHunk, web/app/store.ts#reread)
 │   │   │   │     and the rest of their files, their imports among them (web/app/lib/lines.ts, web/app/lib/moves.ts, web/app/lib/noise.ts, web/app/ui/Hunk.tsx, web/app/ui/Noise.tsx)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
-│   │   │     each check a step that undoes instead of asking first: a toast with Undo, and z any time after (web/app/store.ts#step, web/app/store.ts#undo)
+│   │   │     each check a step that undoes instead of asking first, quietly: Ctrl or ⌘+Z takes it back (web/app/store.ts#step, web/app/store.ts#undo)
 │   │   │     each mark remembers when, at what revision, and a code change's lines, kept in this browser beside the marks
 │   │   │     (web/app/store.ts#mark, web/app/store.ts#Marked, web/app/lib/marks.ts#units)
 │   │   │     a hunk that changed since you marked it shows what moved since, lines that came with the base gray, and Whole the rest
@@ -241,7 +241,6 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │         (web/app/ui/bits.tsx#useSlide, web/app/ui/bits.tsx#useFold)
 │         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (web/app/lib/charmed.ts, web/icons.ts)
 │         the Wizard's bar see-through and blurred, clear of the session's button; a dialog fits the window, its list scrolling inside
-│         a step's toast with Undo as an outlined button in the toast's own ink, its key a chip of the same
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/lib/tree.ts#Group, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
       its check empty, a pie filled as far as its changes are reviewed, or done (web/app/ui/Tree.tsx#CheckButton, web/app/lib/marks.ts#shareOf)

@@ -1,7 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { model, places } from '../lib/tree'
 import { fuzzy, plural } from '../lib/util'
-import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, paletteOpen, patch, project, reviews, route, type Route, sessionOpen, set, settings, settingsOpen, src, stepShown, toasts, undo, type View, writeNote } from '../store'
+import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, paletteOpen, patch, project, reviews, route, type Route, sessionOpen, set, settings, settingsOpen, src, toasts, undo, type View, writeNote } from '../store'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
@@ -59,6 +59,12 @@ export function Shell() {
         else history.forward()
         return
       }
+      // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back; in a field it stays the field's own
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !typing(e)) {
+        e.preventDefault()
+        void undo()
+        return
+      }
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === '?') helpOpen.value = !helpOpen.value
       else if (e.key === 'Escape') (paletteOpen.value = false), (helpOpen.value = false), (settingsOpen.value = false), (sessionOpen.value = false)
@@ -66,7 +72,6 @@ export function Shell() {
       else if (e.key === 'N') sessionOpen.value = !sessionOpen.value
       else if (e.key === 'L') set({ centered: !settings.value.centered })
       else if (e.key === 'O') nextNote()
-      else if (e.key === 'z') void undo()
       else if (e.key === 'y' && !g) void nextYours()
       else if (e.key === '/') {
         e.preventDefault()
@@ -171,14 +176,6 @@ export function Shell() {
             {t.text}
           </div>
         ))}
-        {stepShown.value && (
-          <div key={`step${stepShown.value.id}`} class="toast tstep">
-            {stepShown.value.text}
-            <button type="button" class="tundo" onClick={() => void undo()} title="Take it back (z)">
-              Undo <kbd>z</kbd>
-            </button>
-          </div>
-        )}
       </div>
     </div>
   )
@@ -362,7 +359,7 @@ function ThemeButton() {
 
 function Help() {
   const groups: [string, [string, string[]][]][] = [
-    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Center the content, or let it fill the pane', ['⇧', 'L']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']], ['The next open note in the session', ['⇧', 'O']], ['The next change whose turn is yours', ['y']], ['Undo the last mark, resolve, delete or git action', ['z']]]],
+    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Center the content, or let it fill the pane', ['⇧', 'L']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']], ['The next open note in the session', ['⇧', 'O']], ['The next change whose turn is yours', ['y']], ['Undo the last mark, resolve, delete or git action', ['⌘', 'Z']]]],
     ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Add what you picked to the review session', ['c']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Hide or show whitespace-only changes', ['w']], ['The change picked old beside new, or back', ['v']], ['Approve the change, or take it back', ['r', 'a']], ['Request changes: a must-fix to write', ['r', 'n']], ['The next unanswered flag', ['u']]]],
     ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Add the step to the review session', ['c']]]],
     ['Code', [['Filter the files', ['t']], ['Search the code', ['⇧', '⌘', 'F']], ['Blame: who last changed each line, in Files', ['b']], ['Open VS Code at the line you’re on', ['.']], ['Where a name is defined, under its line; or ⌘ and a click', ['F12']], ['Where it’s used', ['⇧', 'F12']], ['Close the peek', ['esc']]]],

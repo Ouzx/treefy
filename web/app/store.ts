@@ -114,27 +114,19 @@ export interface Step {
   text: string
   undo: () => unknown
 }
-/** The steps taken, newest last, twenty at most; the newest shows a while as a toast with Undo, and z takes it back. */
+/** The steps taken, newest last, twenty at most; Ctrl or ⌘+Z takes the newest back. */
 export const steps = signal<Step[]>([])
-export const stepShown = signal<Step | undefined>(undefined)
-let stepTimer: ReturnType<typeof setTimeout> | undefined
-/** Takes a step that can be undone, instead of asking first: says so in a toast with Undo, kept for z after it goes. */
+/** Takes a step that can be undone, instead of asking first, quietly. */
 export function step(text: string, undo: () => unknown) {
-  const s = { id: ++next, text, undo }
-  steps.value = [...steps.value.slice(-19), s]
-  stepShown.value = s
-  clearTimeout(stepTimer)
-  stepTimer = setTimeout(() => stepShown.value?.id === s.id && (stepShown.value = undefined), 6000)
+  steps.value = [...steps.value.slice(-19), { id: ++next, text, undo }]
 }
-/** Takes back the newest step, and says whether it could. */
+/** Takes back the newest step; only a step that can't be undone says so. */
 export async function undo() {
   const s = steps.value[steps.value.length - 1]
-  if (!s) return toast('Nothing to undo')
+  if (!s) return
   steps.value = steps.value.slice(0, -1)
-  if (stepShown.value?.id === s.id) stepShown.value = undefined
   try {
     await s.undo()
-    toast(`Undone: ${s.text}`)
   } catch (e) {
     toast(`Not undone: ${e instanceof Error ? e.message : String(e)}`)
   }

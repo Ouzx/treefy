@@ -244,7 +244,7 @@ export async function revertHunk(entry: string, f: FileChange, h: Hunk) {
   }
 }
 
-/** Beside a worktree change's check: undo it in the worktree, a press z takes back; it turns while the server works. */
+/** Beside a worktree change's check: undo it in the worktree, a press ⌘Z takes back; it turns while the server works. */
 export function UndoHunk({ onUndo }: { onUndo: () => Promise<unknown> }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -252,7 +252,7 @@ export function UndoHunk({ onUndo }: { onUndo: () => Promise<unknown> }) {
       type="button"
       class={`ckundo ${busy ? 'busy' : ''}`}
       disabled={busy}
-      title="Undo this change in the worktree; the agent is told, and z puts it back"
+      title="Undo this change in the worktree; the agent is told, and ⌘Z puts it back"
       aria-label="Undo this change in the worktree"
       onClick={(e) => {
         e.stopPropagation()

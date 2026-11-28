@@ -136,7 +136,7 @@ code, kbd, pre, .mono { font-family: var(--font-mono); }
 /* Motion: each control eases its color, edge and shadow, gives a little under a press and springs back; a row darkens instead.
    Transform and opacity move; the code's rows only change color. Reduced motion stills it all (the end of this sheet) */
 button, a, summary, input, textarea, select { transition: color var(--duration-quick) var(--ease-smooth-out), background-color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), box-shadow var(--duration-quick) var(--ease-smooth-out), opacity var(--duration-quick) var(--ease-smooth-out), transform var(--duration-fast) var(--ease-spring); }
-:where(.btn, .iconbtn, button.chip, .tab, .seg button, .switch, .search, .brand, button.round, .pstate, .cm, .cbtn, .tundo, .pk-tab, .bc-i, .box-scopes button, .dockt, .mpop button, .vbtn, button.anchor):not([disabled]):active { transform: scale(var(--press)); transition-duration: var(--duration-micro); }
+:where(.btn, .iconbtn, button.chip, .tab, .seg button, .switch, .search, .brand, button.round, .pstate, .cm, .cbtn, .pk-tab, .bc-i, .box-scopes button, .dockt, .mpop button, .vbtn, button.anchor):not([disabled]):active { transform: scale(var(--press)); transition-duration: var(--duration-micro); }
 :where(.xr, .pitem, .wi, .flowitem, .menu .mi, .entry, .rail .li, .dockmenu button, .mmenu button, .hx-c, .ol-b, .sx-gh, .sx-h, .pk-u, .palette .pi):active { background-color: var(--active); }
 h1, h2, h3 { margin: 0; text-wrap: balance; }
 p { margin: 0; }
@@ -1481,13 +1481,6 @@ button.mpill:active { transform: scale(var(--press)); transition-duration: var(-
 .fitem.flash { animation: flash 1.1s ease-out; }
 @keyframes flash { from { background: var(--accent-soft-2); box-shadow: inset 3px 0 0 var(--accent-fill); } }
 /* K3 Undo instead of confirm: a step's toast carries Undo, and a thin line runs out with the time it stays */
-.toast.tstep { position: relative; overflow: hidden; padding-right: 8px; }
-.toast.tstep::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--bg) 55%, transparent); transform-origin: left; animation: tstep 6s linear forwards; }
-@keyframes tstep { to { transform: scaleX(0); } }
-.tundo { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px 0 12px; border: 1px solid color-mix(in srgb, var(--bg) 28%, transparent); border-radius: var(--radius-s); background: transparent; color: var(--bg); font: 600 var(--text-md) var(--font-sans); transition: background var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), transform var(--duration-quick) var(--ease-smooth-out); }
-.tundo:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); border-color: color-mix(in srgb, var(--bg) 45%, transparent); }
-.tundo:active { transform: scale(0.94); }
-.tundo kbd { min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--radius-xs); border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent); background: transparent; color: inherit; font: 600 var(--text-xs) var(--font-mono); }
 /* R5 Undo a change in the worktree: a small round arrow beside the check that swings back on hover and turns while it works */
 .ckundo { flex: none; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1.5px solid var(--border-2); background: var(--surface); color: var(--fg-3); transition: color var(--duration-quick) var(--ease-smooth-out), border-color var(--duration-quick) var(--ease-smooth-out), background var(--duration-quick) var(--ease-smooth-out), transform var(--duration-fast) var(--ease-spring); }
 .ckundo:hover { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); background: var(--red-soft); transform: rotate(-28deg); }

@@ -289,14 +289,14 @@ function Item({ n }: { n: Note }) {
           <button
             type="button"
             class="iconbtn sm"
-            title="Mark it resolved yourself (z takes it back)"
+            title="Mark it resolved yourself (⌘Z takes it back)"
             aria-label="Mark resolved"
             onClick={() => void putNote({ ...n, resolved: new Date().toISOString() }).then(() => step('Note resolved', () => putNote(n)), fail)}
           >
             <Check size={14} />
           </button>
         )}
-        <button type="button" class="iconbtn sm" title="Delete (z brings it back)" aria-label="Delete the note" onClick={() => void dropNote(n.id).then(() => step('Note deleted', () => putNote(n)), fail)}>
+        <button type="button" class="iconbtn sm" title="Delete (⌘Z brings it back)" aria-label="Delete the note" onClick={() => void dropNote(n.id).then(() => step('Note deleted', () => putNote(n)), fail)}>
           <Trash size={14} />
         </button>
       </div>
@@ -313,7 +313,7 @@ function Item({ n }: { n: Note }) {
   )
 }
 
-/** A note's suggested fix, as a diff; while it's open, a press applies it to its worktree, resolving the note, and z takes both back. */
+/** A note's suggested fix, as a diff; while it's open, a press applies it to its worktree, resolving the note, and ⌘Z takes both back. */
 function Suggested({ n }: { n: Note }) {
   const [busy, setBusy] = useState(false)
   const s = src.value
@@ -349,7 +349,7 @@ function Suggested({ n }: { n: Note }) {
         ))}
       </pre>
       {!n.resolved && s.suggestion && n.entry && (
-        <button type="button" class={`btn small sugapply ${busy ? 'busy' : ''}`} disabled={busy} onClick={() => void apply()} title="Write it into the worktree's file, if those lines still read as they did; z takes it back">
+        <button type="button" class={`btn small sugapply ${busy ? 'busy' : ''}`} disabled={busy} onClick={() => void apply()} title="Write it into the worktree's file, if those lines still read as they did; ⌘Z takes it back">
           <Check size={13} /> Apply to the worktree
         </button>
       )}

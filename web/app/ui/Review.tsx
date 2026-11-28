@@ -115,7 +115,7 @@ export function subtree(rows: OutlineRow[], u: Units) {
 }
 
 /**
- * Marks these reviewed or not, a step z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
+ * Marks these reviewed or not, a step ⌘Z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
  * finishes a flow or the whole change.
  */
 export function check(keys: readonly string[], on: boolean, u: Units, titles: ReadonlyMap<string, string>, kind: 'tree' | 'code') {
