@@ -249,6 +249,8 @@ export interface Source {
   links(name: string): Promise<PrLink[]>
   saveLink(name: string, link: PrLink): Promise<void>
   deleteLink(name: string, from: string, to: string): Promise<void>
+  /** The server only: a branch's own commits since its base, oldest first, and its base, to pick from. */
+  picks?(name: string, entry: string): Promise<{ base: string; commits: Commit[] }>
   /** The server only: what changed in a branch's files between two of its heads, and the lines that came only with its base. */
   interdiff?(name: string, entry: string, from: string, to: string): Promise<{ files: FileChange[]; base: string[] }>
   /** The server only: applies a note's suggestion to its worktree's file, or undoes it, while those lines read as it expects. */

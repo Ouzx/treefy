@@ -15,10 +15,11 @@ import { CtxRows, dragLines, flipSide, MoreLines, MovedFrom, movesIn, PICK, prio
 import { flip, hidden, hides, NoiseMenu, useGenerated } from './Noise'
 import { judge, useLooked, VerdictBar, verdicts } from './Verdict'
 import { Rounds } from './Rounds'
+import { Commits, pickerOpen } from './Commits'
 import { revOf } from '../lib/turns'
 import { tally, type Noise } from '../lib/noise'
 import { ago, copy, plural, splitPath, store as kept } from '../lib/util'
-import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, revNow, reviews, route, setAnswer, settings, src, step, toast, writeNote, type Mode } from '../store'
+import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, revNow, reviews, route, setAnswer, settings, shown, src, step, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
 import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits'
 import { resolveDoc } from './Docs'
@@ -56,17 +57,20 @@ export function ReviewView() {
   useEffect(() => {
     if (!r.entry && id) fill({ entry: id })
   }, [r.entry, id])
+  // The commits of a branch picked (R2): their own review, the branch's beside it for its verdict
+  const view = r.commits ? `commit:${r.commits}` : id
   useEffect(() => {
     if (id) loadReview(id).catch(() => {})
-  }, [id])
+    if (view && view !== id) loadReview(view).catch(() => {})
+  }, [id, view])
   if (!id)
     return (
       <Empty icon={<Columns />} title="Nothing to review">
         This repo has no branch, worktree or commit to review yet.
       </Empty>
     )
-  const review = reviews.value.get(id)
-  const err = errors.value.get(id)
+  const review = reviews.value.get(view!)
+  const err = errors.value.get(view!)
   if (!review && err)
     return (
       <Empty icon={<Alert />} title="This change can't be read">
@@ -74,7 +78,7 @@ export function ReviewView() {
       </Empty>
     )
   if (!review) return <Loading text="Reading the change…" />
-  return <Workspace key={id} review={review} entry={p.entries.find((e) => e.id === id)} />
+  return <Workspace key={view} review={review} full={reviews.value.get(id)} entry={p.entries.find((e) => e.id === id)} />
 }
 
 /** The last key the review saw, to read r then a letter as one verb, but not the r of g r. */
@@ -127,7 +131,7 @@ export function check(keys: readonly string[], on: boolean, u: Units, titles: Re
 /** Each doc's title, from the catalog and the review. */
 export const titlesOf = (cat: Catalog, r: Review) => new Map([...cat.flows.map((f) => [f.path, f.title] as const), ...r.docs.map((d) => [d.path, d.title] as const), [LOOSE, 'Code no node explains']])
 
-function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
+function Workspace({ review, full, entry }: { review: Review; full?: Review; entry?: Entry }) {
   const r = route.value
   const views = useMemo(() => review.docs.map((d) => docView(review, d)), [review])
   const u = useMemo(() => units(review, views), [review, views])
@@ -136,7 +140,9 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
   const done = count(u.all, marks.value)
   const repo = review.repos[0]
   const id = r.entry ?? entry?.id ?? ''
-  useLooked(id, review)
+  // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
+  const whole = r.commits ? full : review
+  useLooked(id, whole)
   // Marks made now remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review])
   useEffect(() => {
@@ -146,6 +152,7 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
       else if (e.key === 'm') patch({ mode: 'map' })
       else if (e.key === 'f') patch({ mode: 'flags' })
       else if (e.key === 'u') nextFlag(review)
+      else if (e.key === 'C' && entry?.target.kind === 'branch') pickerOpen.value = !pickerOpen.value
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
@@ -164,12 +171,13 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
       e.stopImmediatePropagation()
       last = { key: '', at: 0, after: false }
       const v = verdicts.value[id]
-      if (e.key === 'a') judge(id, review, v?.kind === 'approved' && v.rev === revOf(review) ? undefined : 'approved')
-      else judge(id, review, v?.kind === 'changes' ? undefined : 'changes')
+      if (!whole) return
+      if (e.key === 'a') judge(id, whole, v?.kind === 'approved' && v.rev === revOf(whole) ? undefined : 'approved')
+      else judge(id, whole, v?.kind === 'changes' ? undefined : 'changes')
     }
     document.addEventListener('keydown', verbs, true)
     return () => document.removeEventListener('keydown', verbs, true)
-  }, [id, review])
+  }, [id, whole])
   return (
     <div class="review">
       <div class="rhead">
@@ -178,6 +186,7 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
             <EntryIcon entry={entry} size={16} />
             <span class="mono">{entry?.label ?? what(review)}</span>
             {review.target.kind === 'worktree' && <Badge tone="amber">uncommitted</Badge>}
+            {entry?.target.kind === 'branch' && <Commits entry={id} />}
           </div>
           <div class="l2">
             {repo && (
@@ -195,7 +204,7 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
           </div>
         </div>
         <div class="tools">
-          {id && <VerdictBar entry={id} r={review} />}
+          {id && whole && <VerdictBar entry={id} r={whole} />}
           <span class="progress" title="What you marked reviewed: each code change, and each doc change no code backs">
             <Ring done={done} total={u.all.length} />
             <span class="num">
@@ -1128,7 +1137,7 @@ export function ChangeCard({
           class="cm"
           title="Open the whole file in Files, at this change"
           aria-label="Open the whole file"
-          onClick={(e) => (e.stopPropagation(), go({ view: 'files', file: f.path, line: h ? Math.max(1, f.status === 'deleted' ? h.old : h.new) : undefined, entry: route.value.entry, side: f.status === 'deleted' ? 'base' : 'head' }))}
+          onClick={(e) => (e.stopPropagation(), go({ view: 'files', file: f.path, line: h ? Math.max(1, f.status === 'deleted' ? h.old : h.new) : undefined, entry: shown.value, side: f.status === 'deleted' ? 'base' : 'head' }))}
         >
           <External size={13} />
         </button>
@@ -1228,7 +1237,7 @@ function useMore(f: FileChange, i: number): More | undefined {
   if (!h || f.binary || (f.status !== 'modified' && f.status !== 'renamed') || text === null) return undefined
   const grow = (up: number, down: number) => {
     setAsk(([a, b]) => [a + up, b + down])
-    const entry = route.value.entry
+    const entry = shown.value
     if (text === undefined)
       void readFile(f.path, entry ? { entry, side: 'head' } : undefined).then((t) => {
         if (t === undefined) toast(`${f.path} can't be read here`)

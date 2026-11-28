@@ -35,8 +35,9 @@ export function judge(entry: string, r: Review, kind: Verdict['kind'] | undefine
 }
 
 /** Remembers that you looked at a change now, at its revision: what changes after this is new to you. Done as you leave it. */
-export function useLooked(entry: string, r: Review) {
+export function useLooked(entry: string, r: Review | undefined) {
   useEffect(() => {
+    if (!r) return
     const look = () => {
       seen.value = { ...seen.value, [entry]: { rev: revOf(r), at: new Date().toISOString() } }
       keep('seen-at', seen.value)

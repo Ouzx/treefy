@@ -587,6 +587,17 @@ describe('changes in a worktree, kept or undone', () => {
 })
 
 describe('revisions of a branch', () => {
+  test("GET /api/picks: a branch's own commits since its base, oldest first, and its base; for a branch alone", async () => {
+    const dir = repo({ 'src/job.ts': JOB })
+    git(dir, 'checkout', '-qb', 'wt/x')
+    const revs = [commit(dir, { 'a.ts': 'a\n' }, 'one'), commit(dir, { 'b.ts': 'b\n' }, 'two'), commit(dir, { 'c.ts': 'c\n' }, 'three')]
+    git(dir, 'checkout', '-q', 'main')
+    const { get, json } = start(dir)
+    const got = await json('/api/picks?entry=branch:wt%2Fx')
+    expect([got.base, got.commits.map((c: { rev: string; subject: string }) => [c.rev, c.subject])]).toEqual([git(dir, 'rev-parse', 'main').trim(), revs.map((r, i) => [r, ['one', 'two', 'three'][i]])])
+    expect((await get(`/api/picks?entry=${encodeURIComponent(`commit:${revs[1]}`)}`)).status).toBe(400)
+  })
+
   test("GET /api/interdiff: what changed in a branch's files between two of its heads, and the lines that came only with its base", async () => {
     const TEN = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join('\n') + '\n'
     const dir = repo({ 'src/a.ts': TEN, 'src/b.ts': 'b\n' })

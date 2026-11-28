@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { FileChange, Review } from '../../../src'
 import { generated, NOISE, noiseOf, type Noise } from '../lib/noise'
 import { plural, store as kept } from '../lib/util'
-import { readFile, route } from '../store'
+import { readFile, shown } from '../store'
 import { Menu } from './bits'
 import { Check } from './icons'
 
@@ -16,7 +16,7 @@ export function useGenerated(r: Review) {
   const [attrs, setAttrs] = useState<[string, string][]>([])
   useEffect(() => {
     let live = true
-    const entry = route.value.entry
+    const entry = shown.value
     const dirs = [...new Set(['', ...r.repos.map((x) => x.path)])]
     void Promise.all(dirs.map(async (dir): Promise<[string, string][]> => {
       const text = await readFile(dir ? `${dir}/.gitattributes` : '.gitattributes', entry ? { entry, side: 'head' } : undefined)

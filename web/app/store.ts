@@ -30,6 +30,8 @@ export interface Route {
   step?: number
   /** The PRs' atlas: the PR picked, pr:<number> or branch:<name>. */
   pr?: string
+  /** Review: the branch's commits shown, one (<rev>) or a range (<from>..<to>); all of them when left out. */
+  commits?: string
 }
 
 export const src = signal<Source>(null as unknown as Source)
@@ -243,6 +245,9 @@ export function fileNow(path: string, at?: { entry: string; side: Side }): strin
   const hit = texts.get(textKey(path, at))
   return hit?.done ? hit.got : null
 }
+
+/** The change a review shows: the entry's, or the commits of it picked (a commit, or a range of them), whose files the review reads. */
+export const shown = computed(() => (route.value.commits ? `commit:${route.value.commits}` : route.value.entry))
 
 /** The entry being worked on: the one picked, else the first branch or worktree, else the newest commit. */
 export const active = computed(() => {

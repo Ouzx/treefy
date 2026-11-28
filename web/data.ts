@@ -75,6 +75,11 @@ export async function file(io: Io, root: string, path: string, at?: { review: Re
   return io.git(['-C', dir, 'show', `${rev}:${inner}`]).catch(() => undefined)
 }
 
+/** A branch's own commits from its base to its head, oldest first, along its first parents: each one's parent is the one before. */
+export async function commitsOf(io: Io, root: string, base: string, head: string): Promise<Commit[]> {
+  return commits(await io.git(['-C', root, 'log', '--first-parent', '--reverse', FORMAT, `${base}..${head}`]))
+}
+
 /** The commits that changed a path in the top repo, newest first, following renames. */
 export async function log(io: Io, root: string, path: string, n = 30): Promise<Commit[]> {
   if (!safe(path)) return []

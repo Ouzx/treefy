@@ -7,7 +7,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { KINDS_OF_NOTE, type Note, type NoteKind, type PrLink, type Side } from './app/types'
-import { file, log, project as projectOf, safe } from './data'
+import { commitsOf, file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, noteById, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
 import { watchRepo } from './watch'
@@ -446,6 +446,18 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         if (!ok) return fail(400, 'a link is {"from", "to", "note"?}: two different PRs (pr:<n>) or branches (branch:<name>), a note of at most 500 characters')
         saveLink(await store(), l)
         return Response.json(l)
+      }
+      case 'GET /api/picks': {
+        // A branch's own commits, to pick one or a range of them (R2): in the repo's top only
+        let r: Review
+        try {
+          if ((await targetOf(io, repo.top, q('entry'))).kind !== 'branch') return fail(400, 'only a branch has commits to pick')
+          r = await repo.reviewOf(q('entry')).value()
+        } catch (e) {
+          return fail(400, message(e))
+        }
+        if (r.repos.length !== 1 || r.repos[0]!.path) return fail(400, "only a branch in the repo's top has commits to pick")
+        return Response.json({ base: r.repos[0]!.base, commits: await commitsOf(io, repo.top, r.repos[0]!.base, r.repos[0]!.head) })
       }
       case 'GET /api/interdiff': {
         // What changed in a branch's files between two of its heads (R1), and the lines that came only with its base, as a rebase brings them

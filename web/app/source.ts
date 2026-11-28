@@ -81,6 +81,7 @@ export function api(): Source {
     async deleteLink(name, from, to) {
       await ok(await fetch(`/api/links?${of(name)}&from=${enc(from)}&to=${enc(to)}`, { method: 'DELETE' }))
     },
+    picks: (name, entry) => json<{ base: string; commits: Commit[] }>(`/api/picks?${of(name)}&entry=${enc(entry)}`),
     interdiff: (name, entry, from, to) => json<{ files: FileChange[]; base: string[] }>(`/api/interdiff?${of(name)}&entry=${enc(entry)}&from=${enc(from)}&to=${enc(to)}`),
     async suggestion(name, id, undo) {
       await ok(await fetch(`/api/suggestion?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ...(undo && { undo }) }) }))

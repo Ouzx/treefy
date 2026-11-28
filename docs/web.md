@@ -41,6 +41,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → web/prs.ts#prGraph, web/server.ts#serve
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
+│   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from → web/data.ts#commitsOf
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → web/server.ts#serve
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → web/server.ts#applyHunk
 │   │   │     git apply on just that hunk; a modified text file of a worktree only (web/server.ts#isHunk, web/server.ts#sameHunk)
@@ -106,6 +107,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (web/app/ui/Verdict.tsx#TurnPill)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (web/app/lib/turns.ts#revOf); when you looked, kept as you leave (web/app/ui/Verdict.tsx#useLooked)
 │   │   │     y, anywhere, opens the next branch or worktree whose turn is yours (web/app/ui/Verdict.tsx#nextYours); and the rest of its file (web/app/ui/Verdict.tsx)
+│   │   ├── its commits → a branch's, all, one, or a range with shift, picked by ⇧C; the flows and flags of those, the marks, verdict and turn the branch's → web/app/ui/Commits.tsx#Commits
+│   │   │     (web/app/lib/commits.ts#picked, web/app/lib/commits.ts#pickOf); the files read at the commits picked (web/app/store.ts#shown)
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → web/app/ui/Review.tsx#MapView
 │   │   └── flags → an answer for each, and the PR body that carries them and passes treefy check → web/app/ui/Review.tsx#FlagsView, cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)

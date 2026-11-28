@@ -1341,3 +1341,13 @@ button.round:active { transform: scale(0.95); }
 .round .rdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.7; }
 .sheet.interdiff { width: min(760px, 100%); }
 .sheet.interdiff .chg { box-shadow: none; }
+/* R2 Pick the commits: a switch beside the branch's name, its list a menu, the commits picked checked */
+.commits { position: relative; display: inline-flex; }
+.cbtn { gap: 6px; height: 24px; padding: 0 8px; font-size: 12px; color: var(--fg-2); }
+.cbtn.on { color: var(--accent); background: var(--accent-soft); }
+.cmenu { top: calc(100% + 6px); left: 0; width: min(440px, 90vw); max-width: none; }
+.cmenu .mi { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.cpick .cnum { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--hover); font: 600 10.5px var(--font-sans); color: var(--fg-2); transition: background 0.12s, color 0.12s; }
+.cpick.on .cnum { background: var(--accent-fill); color: #fff; }
+.cpick .csub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpick:active { transform: scale(0.99); }
