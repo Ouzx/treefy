@@ -29,9 +29,12 @@ export function useGenerated(r: Review) {
   return useMemo(() => generated(attrs), [attrs])
 }
 
-/** Whether a file is hidden as noise, `done` saying whether all of it is reviewed. */
-export const hides = (f: FileChange, done: boolean, gen: (path: string) => boolean, hide = hidden.value) =>
-  hide.some((k) => (k === 'reviewed' ? done : noiseOf(f, gen).includes(k)))
+/** Whether a file, or a hunk of it, is hidden as noise, `done` saying whether all of it is reviewed. */
+export const hides = (f: FileChange, done: boolean, gen: (path: string) => boolean, hunk?: number, hide = hidden.value) =>
+  hide.some((k) => (k === 'reviewed' ? done : noiseOf(f, gen, hunk).includes(k)))
+
+/** Hides one kind of noise, or shows it again. */
+export const flip = (k: Noise) => (hidden.value = hidden.value.includes(k) ? hidden.value.filter((x) => x !== k) : [...hidden.value, k])
 
 const Funnel = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -42,7 +45,6 @@ const Funnel = () => (
 /** The filter a panel's header shows: what it hides, how many of each its list holds, and how many it hides now. */
 export function NoiseMenu({ counts, off, what }: { counts: Record<Noise, number>; off: number; what: string }) {
   const hide = hidden.value
-  const flip = (k: Noise) => (hidden.value = hide.includes(k) ? hide.filter((x) => x !== k) : [...hide, k])
   return (
     <Menu
       label={`Hide ${what}: reviewed, tests, generated, deleted`}

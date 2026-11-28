@@ -452,7 +452,7 @@ const mark = (s: string, hits: number[]) => {
 function Help() {
   const groups: [string, [string, string[]][]][] = [
     ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Switch theme', ['t']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']]]],
-    ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Add what you picked to the review session', ['c']], ['Next or previous flow', [']', '[']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']]]],
+    ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Add what you picked to the review session', ['c']], ['Next or previous flow', [']', '[']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Hide or show whitespace-only changes', ['w']]]],
     ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Add the step to the review session', ['c']]]],
   ]
   return (

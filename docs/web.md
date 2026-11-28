@@ -54,8 +54,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     ↑ and ↓ at its edges show twenty more of the lines around it, read from its file after the change; its whole file opens in Files
 │   │   │   │     (web/app/ui/Review.tsx#useMore, web/app/lib/lines.ts#around, web/app/ui/Hunk.tsx#MoreLines, web/app/ui/Hunk.tsx#CtxRows)
 │   │   │   │     a funnel hides the noise, here and in the files: reviewed, tests, generated (lockfiles, linguist-generated) and deleted, with a count
-│   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser (web/app/ui/Noise.tsx#NoiseMenu, web/app/ui/Noise.tsx#hides)
+│   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser (web/app/ui/Noise.tsx#NoiseMenu, web/app/ui/Noise.tsx#hides, web/app/lib/noise.ts#NOISE)
 │   │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (web/app/ui/Noise.tsx#useGenerated, web/app/lib/noise.ts#generated, web/app/lib/noise.ts#tally)
+│   │   │   │     a block lines another hunk lost reads as moved, in violet, saying from where, only its edits marked, as git's --color-moved pairs them
+│   │   │   │     (web/app/lib/moves.ts#moves, web/app/ui/Hunk.tsx#movesIn, web/app/ui/Hunk.tsx#MovedFrom, web/app/lib/lines.ts#numbered)
+│   │   │   │     w hides changes of whitespace alone, and a line only re-indented reads as unchanged (web/app/lib/moves.ts#spaceOnly, web/app/lib/moves.ts#respaced)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → web/app/ui/Review.tsx#MapView

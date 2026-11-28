@@ -25,6 +25,20 @@ export function around(hunks: readonly Hunk[], i: number, file: readonly string[
   return { above: lines(from, h.new - 1, h.new - h.old), below: lines(last + 1, to, h.new + h.newLines - h.old - h.oldLines), up: from - top, down: Math.max(0, bottom - to) }
 }
 
+/** A line of a hunk: its number before the change and after it, and its place among each side's lines, as each side is highlighted. */
+export interface Row {
+  old?: number
+  new?: number
+  before?: number
+  after?: number
+}
+
+/** Each line of a hunk's body numbered: a removed line only before the change, an added one only after it, the rest on both sides. */
+export function numbered(lines: readonly string[], old: number, start: number): Row[] {
+  let [o, n, b, a] = [old, start, 0, 0]
+  return lines.map((l) => (l[0] === '-' ? { old: o++, before: b++ } : l[0] === '+' ? { new: n++, after: a++ } : { old: o++, new: n++, before: b++, after: a++ }))
+}
+
 /** Where each line of a hunk's body sits after the change: its own line, or for a removed one, the line it was removed before. */
 export function positions(lines: readonly string[], start: number): number[] {
   let n = start

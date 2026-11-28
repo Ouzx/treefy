@@ -9,9 +9,10 @@ import { render as md } from '../lib/md'
 import { chime } from '../lib/sound'
 import { ancestors, groups, places } from '../lib/tree'
 import { wordMarks } from '../lib/words'
-import { around, positions, type Ctx } from '../lib/lines'
-import { CtxRows, dragLines, MoreLines } from './Hunk'
-import { hidden, hides, NoiseMenu, useGenerated } from './Noise'
+import { around, numbered, positions, type Ctx } from '../lib/lines'
+import { respaced, type Move } from '../lib/moves'
+import { CtxRows, dragLines, MoreLines, MovedFrom, movesIn } from './Hunk'
+import { flip, hidden, hides, NoiseMenu, useGenerated } from './Noise'
 import { tally, type Noise } from '../lib/noise'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
@@ -292,7 +293,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
   const listed = useMemo(() => (stray ? changesFor('file', review, cur, undefined, r.file) : baseItems), [stray, baseItems, review, cur, r.file])
   // What the filter hides, apart from the change picked: n, p and the check for all walk only what's left
   const gen = useGenerated(review)
-  const noisy = (it: Item) => hides(it.f, m.has(u.change.get(it.key) ?? ''), gen)
+  const noisy = (it: Item) => hides(it.f, m.has(u.change.get(it.key) ?? ''), gen, it.i)
   const items = listed.filter((it) => it.key === selChange || !noisy(it))
   const selItem = items.find((x) => x.key === selChange)
 
@@ -409,6 +410,10 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
         else if (selNode !== undefined) checkNode(selNode)
       } else if (e.key === 'o' && selNode !== undefined) setOpened((o) => toggle(o, selNode))
       else if (e.key === 'c') comment()
+      else if (e.key === 'w') {
+        flip('space')
+        toast(hidden.value.includes('space') ? 'Whitespace-only changes hidden (w)' : 'Whitespace changes shown (w)')
+      }
       else if (e.key === ']' || e.key === '[') {
         const list = order.length ? order : rows.map((x) => x.path)
         const i = list.indexOf(path ?? '')
@@ -518,7 +523,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
           u={u}
           scope={scope}
           items={items}
-          noise={{ counts: tally(listed.map((it) => [it.f, m.has(u.change.get(it.key) ?? '')]), gen), off: listed.length - items.length }}
+          noise={{ counts: tally(listed.map((it) => [it.f, m.has(u.change.get(it.key) ?? ''), it.i]), gen), off: listed.length - items.length }}
           node={selNode}
           file={picked ?? r.file}
           sel={selChange}
@@ -1093,7 +1098,7 @@ export function ChangeCard({
       )}
       {open && h && (
         // Its lines are built as it nears the view: a change list can hold tens of thousands
-        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>{() => <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} />}</Near>
+        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>{() => <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />}</Near>
       )}
     </div>
   )
@@ -1102,40 +1107,45 @@ export function ChangeCard({
 const PICK = 'Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one'
 
 /** A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked. */
-function Lines({ path, h, focus, more }: { path: string; h: Hunk; focus?: { side: '+' | '-'; first: number; last: number }; more?: More }) {
+function Lines({ path, h, focus, more, moved }: { path: string; h: Hunk; focus?: { side: '+' | '-'; first: number; last: number }; more?: More; moved?: Map<number, Move> }) {
   const lines = body(h.lines)
   const before = useTokens(path, lines.filter((l) => l[0] !== '+').map((l) => l.slice(1)).join('\n'))
   const after = useTokens(path, lines.filter((l) => l[0] !== '-').map((l) => l.slice(1)).join('\n'))
   const words = useMemo(() => wordMarks(lines), [h])
   const pos = useMemo(() => positions(lines, h.new), [h])
+  const rows = useMemo(() => numbered(lines, h.old, h.new), [h])
+  // With whitespace hidden (w), a removed line and the added one that is it but for spaces read as one unchanged line
+  const ws = hidden.value.includes('space')
+  const same = useMemo(() => (ws ? respaced(lines) : new Map<number, number>()), [h, ws])
+  const gone = new Set(same.values())
   const pick = (e: PointerEvent) => dragLines(e, path)
-  let o = h.old
-  let n = h.new
-  let b = 0
-  let a = 0
   return (
     <div class="lines">
       {more && <MoreLines dir="up" left={more.up} onMore={() => more.grow(20, 0)} />}
       {more?.above && <CtxRows path={path} rows={more.above} pick={pick} />}
       {lines.map((l, i) => {
-        const mark = l[0]
-        const oldN = mark === '+' ? '' : o++
-        const newN = mark === '-' ? '' : n++
-        const toks = mark === '-' ? before[b++] : after[a++]
-        if (mark === ' ') b++
-        const at = focus && (focus.side === '+' ? newN : oldN)
-        const hit = typeof at === 'number' && at >= focus!.first && at <= focus!.last
+        if (gone.has(i)) return null
+        const r = rows[i]!
+        const mark = same.has(i) ? ' ' : l[0]
+        const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old
+        const toks = l[0] === '-' ? before[r.before!] : after[r.after!]
+        const mv = moved?.get(i)
+        const at = focus && (focus.side === '+' ? r.new : oldN)
+        const hit = at !== undefined && at >= focus!.first && at <= focus!.last
         return (
-          <div key={i} class={`cl ${mark === '+' ? 'add' : mark === '-' ? 'del' : ''} ${hit ? 'hl' : ''}`} data-line={newN === '' ? undefined : newN} data-pos={pos[i]}>
-            <span class="ln" onPointerDown={pick} title={PICK}>
-              {oldN}
-            </span>
-            <span class="ln" onPointerDown={pick} title={PICK}>
-              {newN}
-            </span>
-            <span class="mk">{mark === ' ' ? '' : mark === '-' ? '−' : '+'}</span>
-            <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks ?? [{ text: l.slice(1) }], words.get(i)) }} />
-          </div>
+          <Fragment key={i}>
+            {mv?.head && <MovedFrom m={mv} />}
+            <div class={`cl ${mark === '+' ? 'add' : mark === '-' ? 'del' : ''} ${same.has(i) ? 'wsq' : ''} ${mv ? 'mv' : ''} ${hit ? 'hl' : ''}`} data-line={r.new} data-pos={pos[i]}>
+              <span class="ln" onPointerDown={pick} title={PICK}>
+                {oldN}
+              </span>
+              <span class="ln" onPointerDown={pick} title={PICK}>
+                {r.new}
+              </span>
+              <span class="mk">{mark === ' ' ? '' : mark === '-' ? '−' : '+'}</span>
+              <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks ?? [{ text: l.slice(1) }], mv ? mv.words : same.has(i) ? undefined : words.get(i)) }} />
+            </div>
+          </Fragment>
         )
       })}
       {more?.below && <CtxRows path={path} rows={more.below} pick={pick} />}

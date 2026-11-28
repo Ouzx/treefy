@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Hunk } from '../../../src'
-import { around, pin, positions } from './lines'
+import { around, numbered, pin, positions } from './lines'
 
 const hunk = (old: number, oldLines: number, n: number, newLines: number): Hunk => ({ old, oldLines, new: n, newLines, context: '', lines: [] })
 const file = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`)
@@ -24,6 +24,18 @@ describe('around: the unchanged lines to show around a hunk', () => {
 
   test('none asked, none shown', () => {
     expect(around([hunk(5, 1, 5, 1)], 0, file(9), 0, 0)).toEqual({ above: [], below: [], up: 4, down: 4 })
+  })
+})
+
+describe('numbered: each line of a hunk with its numbers and its place in each side', () => {
+  test('a line before the change has an old number, one after it a new one; each side counts its own lines', () => {
+    expect(numbered([' a', '-b', '+B', '+C', ' d'], 10, 20)).toEqual([
+      { old: 10, new: 20, before: 0, after: 0 },
+      { old: 11, before: 1 },
+      { new: 21, after: 1 },
+      { new: 22, after: 2 },
+      { old: 12, new: 23, before: 2, after: 3 },
+    ])
   })
 })
 

@@ -1,12 +1,14 @@
 import { isTest, type FileChange } from '../../../src'
+import { spaceOnly } from './moves'
 
-/** What a review can hide as noise: the changes you reviewed, tests, files a tool made, and deleted files. */
-export type Noise = 'reviewed' | 'tests' | 'generated' | 'deleted'
+/** What a review can hide as noise: the changes you reviewed, tests, files a tool made, deleted files, and changes of whitespace alone. */
+export type Noise = 'reviewed' | 'tests' | 'generated' | 'deleted' | 'space'
 export const NOISE: { kind: Noise; label: string }[] = [
   { kind: 'reviewed', label: 'Reviewed' },
   { kind: 'tests', label: 'Tests' },
   { kind: 'generated', label: 'Generated' },
   { kind: 'deleted', label: 'Deleted' },
+  { kind: 'space', label: 'Whitespace only (w)' },
 ]
 
 /** Lockfiles, by name, at any depth. */
@@ -56,16 +58,17 @@ export function generated(attributes: [dir: string, text: string][]) {
   }
 }
 
-/** How many of a list are each kind of noise: each change or file, and whether it's all reviewed. */
-export function tally(list: [FileChange, boolean][], gen: (path: string) => boolean): Record<Noise, number> {
-  const out: Record<Noise, number> = { reviewed: 0, tests: 0, generated: 0, deleted: 0 }
-  for (const [f, done] of list) for (const k of [...(done ? (['reviewed'] as const) : []), ...noiseOf(f, gen)]) out[k]++
+/** How many of a list are each kind of noise: each file, or a hunk of it, and whether it's all reviewed. */
+export function tally(list: [FileChange, boolean, number?][], gen: (path: string) => boolean): Record<Noise, number> {
+  const out: Record<Noise, number> = { reviewed: 0, tests: 0, generated: 0, deleted: 0, space: 0 }
+  for (const [f, done, hunk] of list) for (const k of [...(done ? (['reviewed'] as const) : []), ...noiseOf(f, gen, hunk)]) out[k]++
   return out
 }
 
-/** The noise a changed file is, apart from being reviewed: a test, generated, deleted. */
-export const noiseOf = (f: FileChange, gen: (path: string) => boolean): Noise[] => [
+/** The noise a changed file, or a hunk of it, is apart from being reviewed: a test, generated, deleted, whitespace alone. */
+export const noiseOf = (f: FileChange, gen: (path: string) => boolean, hunk?: number): Noise[] => [
   ...(isTest(f.path) ? (['tests'] as const) : []),
   ...(gen(f.path) ? (['generated'] as const) : []),
   ...(f.status === 'deleted' ? (['deleted'] as const) : []),
+  ...((hunk === undefined ? f.hunks.length > 0 && f.hunks.every((h) => spaceOnly(h.lines)) : hunk >= 0 && spaceOnly(f.hunks[hunk]!.lines)) ? (['space'] as const) : []),
 ]

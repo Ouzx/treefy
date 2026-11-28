@@ -1021,3 +1021,16 @@ button.mpill:hover { transform: scale(1.08); }
 .nrow.on .nck { background: var(--accent-fill); border-color: var(--accent-fill); }
 .nrow:active .nck { transform: scale(0.85); }
 .nfoot { padding: 8px 10px 4px; font-size: 12px; border-top: 1px solid var(--border); margin-top: 4px; }
+/* R9 Moves and whitespace: a moved block in violet, only its edits marked, a line over it saying from where; whitespace alone faded */
+.cl.mv { background: var(--purple-soft); }
+.cl.mv .ln { background: color-mix(in srgb, var(--purple) 16%, transparent); color: var(--fg-2); }
+.cl.mv .mk { color: var(--purple); }
+.cl.mv .wd { background: color-mix(in srgb, var(--purple) 30%, transparent); border-radius: 2px; }
+.mvl { display: flex; align-items: center; gap: 6px; padding: 3px 12px 3px 106px; font-size: 11.5px; color: var(--purple); background: color-mix(in srgb, var(--purple) 6%, transparent); border-top: 1px solid color-mix(in srgb, var(--purple) 22%, transparent); animation: xtra 0.22s ease-out; }
+.mvl .linkish { color: var(--purple); text-decoration-color: color-mix(in srgb, var(--purple) 40%, transparent); font-size: 11.5px; }
+.mvl .linkish:hover { text-decoration-color: var(--purple); }
+.mvl .mva { display: inline-block; transition: transform 0.18s; }
+.mvl:hover .mva { transform: translateX(2px); }
+.mvl .faint { margin-left: auto; }
+.cl.wsq .src { color: var(--fg-3); }
+.cl.wsq .mk::after { content: '·'; color: var(--fg-3); }

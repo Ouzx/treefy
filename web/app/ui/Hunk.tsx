@@ -1,7 +1,31 @@
+import type { Review } from '../../../src'
 import { paint, useTokens } from '../lib/highlight'
 import { pin, type Ctx } from '../lib/lines'
-import { plural } from '../lib/util'
-import { noteRefs, sessionOpen } from '../store'
+import { moves, type Move } from '../lib/moves'
+import { plural, splitPath } from '../lib/util'
+import { noteRefs, patch, sessionOpen } from '../store'
+
+const moved = new WeakMap<Review, ReturnType<typeof moves>>()
+/** The blocks a review moved, found once a review. */
+export function movesIn(r: Review) {
+  let m = moved.get(r)
+  if (!m) moved.set(r, (m = moves(r.files)))
+  return m
+}
+
+/** Above a block a change moved: where it came from or went, its lines there, a press away. */
+export function MovedFrom({ m }: { m: Move }) {
+  return (
+    <div class={`mvl ${m.dir === '+' ? 'in' : 'out'}`}>
+      <span class="mva">{m.dir === '+' ? '↳' : '↱'}</span>
+      {m.dir === '+' ? 'moved from' : 'moved to'}
+      <button type="button" class="linkish mono" title={`Show it: ${m.file}`} onClick={() => patch({ mode: 'split', file: m.file, hunk: m.hunk })}>
+        {splitPath(m.file).name} {m.first === m.last ? m.first : `${m.first}–${m.last}`}
+      </button>
+      {m.dir === '+' && <span class="faint">only what changed on the way is marked</span>}
+    </div>
+  )
+}
 
 /** A row that shows more of what the change left alone above or below a hunk, twenty lines a press; gone once there's none left. */
 export function MoreLines({ dir, left, onMore }: { dir: 'up' | 'down'; left?: number; onMore: () => void }) {
