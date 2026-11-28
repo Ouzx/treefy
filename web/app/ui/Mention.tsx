@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { copy } from '../lib/util'
+import { copy, zoomOf } from '../lib/util'
 import { project, toast, writeNote } from '../store'
 import type { Anchor } from '../types'
 import { CopyIcon, Message, Sparkles } from './icons'
@@ -52,7 +52,8 @@ export function Mention() {
     const look = () =>
       setTimeout(() => {
         const p = project.value && picked()
-        setPop(p && { x: Math.min(p.rect.right, innerWidth - 170), y: p.rect.bottom + 40 > innerHeight ? p.rect.top - 40 : p.rect.bottom + 6, at: p.at })
+        const z = zoomOf()
+        setPop(p && { x: Math.min(p.rect.right, innerWidth - 170 * z) / z, y: (p.rect.bottom + 40 * z > innerHeight ? p.rect.top - 40 * z : p.rect.bottom + 6 * z) / z, at: p.at })
       })
     const up = (e: Event) => !(e.target as Element).closest?.('.mpop, .mmenu') && look()
     const gone = () => getSelection()?.isCollapsed && setPop(undefined)
@@ -71,7 +72,8 @@ export function Mention() {
       e.preventDefault()
       setPop(undefined)
       const quote = on ? s!.toString().trim().slice(0, 20000) : undefined
-      setMenu({ x: Math.min(e.clientX, innerWidth - 300), y: Math.min(e.clientY, innerHeight - 170), at, ...(quote && { quote }) })
+      const z = zoomOf()
+      setMenu({ x: Math.min(e.clientX, innerWidth - 300 * z) / z, y: Math.min(e.clientY, innerHeight - 170 * z) / z, at, ...(quote && { quote }) })
     }
     document.addEventListener('pointerup', up)
     document.addEventListener('keyup', up)

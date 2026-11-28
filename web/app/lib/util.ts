@@ -62,6 +62,12 @@ export function hue(name: string) {
 }
 
 /** Copies text; resolves whether the clipboard took it. */
+/**
+ * How much the app is zoomed (the Size setting, CSS zoom on the page): pointer positions and bounding boxes are in screen pixels,
+ * while a length the app sets is in its own, so a place taken from the pointer is divided by it.
+ */
+export const zoomOf = () => Number(getComputedStyle(document.documentElement).zoom) || 1
+
 export async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text)

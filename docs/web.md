@@ -140,7 +140,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     (web/app/ui/Wizard.tsx#autoTour, web/app/lib/weigh.ts#weigh, web/app/lib/weigh.ts#byWeight)
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → web/app/ui/Session.tsx ← see [[docs/notes]]
 │   │   └── mentions → words picked anywhere offer to go in, quoted from where they are; a right-click on a node, a change, lines, a file, a doc or a PR adds it as a chip → web/app/ui/Mention.tsx
-│   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
+│   ├── settings → the theme, the app's size, the trees' style and detail, the code's size and wrap, the space between lines, the chime, going on after a check → web/app/ui/Settings.tsx
+│   │     the size is CSS zoom: a place taken from the pointer is divided by it (web/app/lib/util.ts#zoomOf)
 │   ├── ?perf → each move's time against 100 ms, in a corner: a route change, opening a review, a file → web/app/ui/Perf.tsx#start
 │   │     from its input to the paint once the page settled: no read still out, nothing drawn still changing but code coloring in (web/app/lib/perf.ts#moves)
 │   ├── Docs and PRs → two atlases, the tree docs' lit along the paths to a change, and the PRs'; each in one of five shapes picked beside its legend → web/app/ui/Atlas.tsx, web/app/lib/graph.ts#plan

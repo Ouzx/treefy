@@ -70,8 +70,10 @@ export interface Settings {
   code: number
   /** The space between lines, a multiple of the usual: trees, code, the files' rows and text. */
   space: number
+  /** The whole app's size, as the browser's zoom would make it: 1 is 100%. */
+  size: number
 }
-export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', details: false, sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 12.5, space: 1.3 }
+export const DEFAULTS: Settings = { theme: 'system', tree: 'modern', details: false, sound: true, volume: 0.6, advance: true, fold: true, files: false, sections: false, wrap: false, code: 12.5, space: 1.3, size: 1 }
 export const settings = signal<Settings>({ ...DEFAULTS, theme: kept.get('treefy:theme', DEFAULTS.theme), ...kept.get<Partial<Settings>>('treefy:settings', {}) })
 export const set = (s: Partial<Settings>) => (settings.value = { ...settings.value, ...s })
 
@@ -86,6 +88,7 @@ effect(() => {
   ours = s.theme !== 'system'
   root.style.setProperty('--code-size', `${s.code}px`)
   root.style.setProperty('--space', String(s.space))
+  root.style.zoom = s.size === 1 ? '' : String(s.size)
   root.classList.toggle('wrap-code', s.wrap)
 })
 export const cycleTheme = () => set({ theme: settings.value.theme === 'system' ? 'light' : settings.value.theme === 'light' ? 'dark' : 'system' })

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { leads, resolveLink, type Catalog, type Review } from '../../../src'
 import { plan, SHAPES, type Shape } from '../lib/graph'
 import { links as linksOf, model, places, touched } from '../lib/tree'
-import { fuzzy, plural, store as kept } from '../lib/util'
+import { fuzzy, plural, store as kept, zoomOf } from '../lib/util'
 import { go, loadReview, name, patch, project, reviews, route, src, toast } from '../store'
 import type { Pr, PrGraph, PrLink } from '../types'
 import { Badge, EntryIcon } from './bits'
@@ -362,11 +362,12 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
     const k = Math.min(4, Math.max(0.05, v.k * f))
     glide({ k, x: cx - ((cx - v.x) / v.k) * k, y: cy - ((cy - v.y) / v.k) * k })
   }
+  // A pointer's screen pixels, as the stage's own: the app's zoom divided out
   const toWorld = (x: number, y: number) => {
-    const [b, c] = [stage.current!.getBoundingClientRect(), cam.current]
-    return { x: (x - b.left - c.x) / c.k, y: (y - b.top - c.y) / c.k }
+    const [b, c, z] = [stage.current!.getBoundingClientRect(), cam.current, zoomOf()]
+    return { x: ((x - b.left) / z - c.x) / c.k, y: ((y - b.top) / z - c.y) / c.k }
   }
-  const pan = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
+  const pan = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean; z: number } | null>(null)
   // The nodes dropped in the force shape, and a press to let them all go
   const [pins, setPins] = useState(0)
   const [unpin, setUnpin] = useState(0)
@@ -385,21 +386,21 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
         class="atlas-stage"
         onWheel={(e) => {
           e.preventDefault()
-          const b = stage.current!.getBoundingClientRect()
-          zoom(Math.exp(-e.deltaY * 0.0016), e.clientX - b.left, e.clientY - b.top)
+          const [b, z] = [stage.current!.getBoundingClientRect(), zoomOf()]
+          zoom(Math.exp(-e.deltaY * 0.0016), (e.clientX - b.left) / z, (e.clientY - b.top) / z)
         }}
         onPointerDown={(e) => {
           // A press on a node or a control is theirs: only the background pans
           if ((e.target as Element).closest('.a-doc, .atlas-float, .atlas-tools, button, input, select')) return
           ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-          pan.current = { x: e.clientX, y: e.clientY, vx: cam.current.x, vy: cam.current.y, moved: false }
+          pan.current = { x: e.clientX, y: e.clientY, vx: cam.current.x, vy: cam.current.y, moved: false, z: zoomOf() }
         }}
         onPointerMove={(e) => {
           const d = pan.current
           if (!d) return
           if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) (d.moved = true), e.currentTarget.classList.add('dragging')
           aim.current = undefined
-          cam.current = { ...cam.current, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y }
+          cam.current = { ...cam.current, x: d.vx + (e.clientX - d.x) / d.z, y: d.vy + (e.clientY - d.y) / d.z }
           draw()
         }}
         onPointerUp={(e) => {
@@ -628,8 +629,8 @@ function GraphLegend({ prs }: { prs: boolean }) {
 function DocTip({ api, stage, ...rest }: { api: { current?: (path?: string, e?: PointerEvent) => void }; stage: { current: HTMLDivElement | null }; cat: Catalog; lit: ReturnType<typeof lighting>; review?: Review }) {
   const [at, setAt] = useState<{ path: string; x: number; y: number }>()
   api.current = (path, e) => {
-    const b = stage.current?.getBoundingClientRect()
-    setAt(path && e && b ? { path, x: e.clientX - b.left, y: e.clientY - b.top } : undefined)
+    const [b, z] = [stage.current?.getBoundingClientRect(), zoomOf()]
+    setAt(path && e && b ? { path, x: (e.clientX - b.left) / z, y: (e.clientY - b.top) / z } : undefined)
   }
   return at ? <Tip {...at} w={stage.current?.clientWidth ?? 0} {...rest} /> : null
 }

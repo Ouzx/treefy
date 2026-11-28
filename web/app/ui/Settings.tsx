@@ -54,6 +54,9 @@ export function SettingsDialog() {
           <Row label="Code size">
             <Seg value={String(s.code)} onChange={(v) => set({ code: Number(v) })} options={['12', '12.5', '13.5', '14.5'].map((v) => ({ value: v, label: v }))} />
           </Row>
+          <Row label="Size" hint="The whole app, as the browser's zoom makes it; on a large screen, 120% reads easier.">
+            <Seg value={String(s.size)} onChange={(v) => set({ size: Number(v) })} options={['0.9', '1', '1.1', '1.2', '1.3', '1.4'].map((v) => ({ value: v, label: `${Math.round(Number(v) * 100)}%` }))} />
+          </Row>
           <Row label="Line height" hint="The space between lines: in trees, code, the files and text.">
             <span class="vol">
               <input type="range" min={0.8} max={1.5} step={0.05} value={s.space} aria-label="Line height" onInput={(e) => set({ space: Number(e.currentTarget.value) })} />
