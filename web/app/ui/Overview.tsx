@@ -160,16 +160,16 @@ export function Overview() {
             <div class="sub">
               <span>
                 <Branch size={15} />
-                <span class="mono" style={{ fontSize: '13px' }}>
+                <span class="mono" style={{ fontSize: 'var(--text-md)' }}>
                   {p.head.branch ?? 'detached'}
                 </span>
-                <span class="mono faint" style={{ fontSize: '12.5px' }}>
+                <span class="mono faint" style={{ fontSize: 'var(--text-md)' }}>
                   {p.head.rev.slice(0, 7)}
                 </span>
                 {p.head.dirty && <Badge tone="amber">uncommitted changes</Badge>}
               </span>
               <span>
-                <Book size={15} /> root {cat.root ? <span class="mono" style={{ fontSize: '13px' }}>{cat.root}</span> : <Badge tone="amber">none</Badge>}
+                <Book size={15} /> root {cat.root ? <span class="mono" style={{ fontSize: 'var(--text-md)' }}>{cat.root}</span> : <Badge tone="amber">none</Badge>}
               </span>
             </div>
           </div>
@@ -273,14 +273,14 @@ export function Overview() {
             <div class="card" style={{ overflow: 'hidden' }}>
               <div class="card-pad" style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '0' }}>
                 <h3>Atlas</h3>
-                <span class="faint" style={{ fontSize: '12px' }}>
+                <span class="faint" style={{ fontSize: 'var(--text-sm)' }}>
                   {latest ? `lit by ${lead?.label}` : ''}
                 </span>
                 <button type="button" class="btn ghost small" style={{ marginLeft: 'auto' }} onClick={() => go({ view: 'docs', entry: lead?.id })}>
                   Open <Arrow size={14} />
                 </button>
               </div>
-              <button type="button" onClick={() => go({ view: 'docs', entry: lead?.id })} style={{ border: 0, background: 'none', padding: '6px 8px 10px', width: '100%', cursor: 'pointer' }} aria-label="Open the atlas">
+              <button type="button" onClick={() => go({ view: 'docs', entry: lead?.id })} style={{ border: 0, background: 'none', padding: '8px 8px 12px', width: '100%', cursor: 'pointer' }} aria-label="Open the atlas">
                 <MiniAtlas cat={cat} review={latest} />
               </button>
             </div>

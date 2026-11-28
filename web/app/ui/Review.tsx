@@ -654,7 +654,7 @@ function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: Outlin
         }}
       />
       {u.loose.length > 0 && (
-        <div class="ftree modern dense" style={{ marginTop: '10px' }}>
+        <div class="ftree modern dense" style={{ marginTop: '12px' }}>
           <div class={`grp one press loosedoc ${path === LOOSE ? 'sel' : ''} ${loose === 'done' ? 'done' : ''}`} style={{ '--d': 0 }} role="button" tabIndex={0} onClick={() => onOpen(LOOSE)} onKeyDown={(e) => e.key === 'Enter' && onOpen(LOOSE)}>
             <div class="gl">
               <span class="gt">Code no node explains</span>
@@ -752,7 +752,7 @@ function FlowPane({
         }}
       />
       {v.loose.length > 0 && (
-        <div style={{ padding: '0 14px 18px' }}>
+        <div style={{ padding: '0 16px 20px' }}>
           {v.loose.map((s) => (
             <Section key={s.heading} heading={s.heading || '(under the tree)'} lines={s.lines} change={s.change} />
           ))}
@@ -1018,11 +1018,11 @@ export function NamedCode({ place }: { place: { path: string; line?: number; sym
         </button>
       </div>
       {text === null ? (
-        <div class="faint" style={{ padding: '8px 14px', fontSize: 'var(--text-md)' }}>
+        <div class="faint" style={{ padding: '8px 16px', fontSize: 'var(--text-md)' }}>
           Reading…
         </div>
       ) : text === undefined || !range ? (
-        <div class="faint" style={{ padding: '8px 14px', fontSize: 'var(--text-md)' }}>
+        <div class="faint" style={{ padding: '8px 16px', fontSize: 'var(--text-md)' }}>
           {text === undefined ? 'This file is not there.' : `No ${place.symbol} in this file.`}
         </div>
       ) : (

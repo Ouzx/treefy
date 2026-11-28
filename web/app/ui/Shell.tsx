@@ -236,7 +236,7 @@ function Projects({ close }: { close: () => void }) {
       {s.connect &&
         (adding ? (
           <form
-            style={{ display: 'flex', gap: '6px', padding: '6px 4px 2px' }}
+            style={{ display: 'flex', gap: '8px', padding: '8px 4px 2px' }}
             onSubmit={(e) => {
               e.preventDefault()
               run(async () => {
@@ -258,7 +258,7 @@ function Projects({ close }: { close: () => void }) {
           </button>
         ))}
       {error && (
-        <div role="alert" style={{ padding: '6px 10px', color: 'var(--red)', fontSize: 'var(--text-md)', overflowWrap: 'anywhere' }}>
+        <div role="alert" style={{ padding: '8px 12px', color: 'var(--red)', fontSize: 'var(--text-md)', overflowWrap: 'anywhere' }}>
           {error}
         </div>
       )}

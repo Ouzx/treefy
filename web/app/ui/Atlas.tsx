@@ -562,11 +562,11 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
         <div class="head">
           <div>
             <div style={{ fontWeight: 600, letterSpacing: '-0.02em' }}>Atlas</div>
-            <div class="muted" style={{ fontSize: '13px' }}>
+            <div class="muted" style={{ fontSize: 'var(--text-md)' }}>
               {plural(cat.flows.length, 'tree doc')} around {cat.root ? <span class="mono">{cat.root}</span> : 'no root tree'}
             </div>
           </div>
-          <label class="muted" style={{ fontSize: '12px', display: 'grid', gap: '6px' }}>
+          <label class="muted" style={{ fontSize: 'var(--text-sm)', display: 'grid', gap: '8px' }}>
             Light up a change
             <select class="input" value={entry ?? ''} onChange={(e) => patch({ entry: e.currentTarget.value || undefined })}>
               <option value="">No change</option>
@@ -579,7 +579,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
             </select>
           </label>
           {review && (
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <Badge tone="amber">{plural(changed.length, 'flow')} changed</Badge>
               {review.flags.length ? <Badge tone="red">{plural(review.flags.length, 'flag')}</Badge> : <Badge tone="green">no flags</Badge>}
               <button type="button" class="btn small" onClick={() => go({ view: 'review', entry })}>
@@ -615,7 +615,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
                     {x.path}
                   </span>
                 </span>
-                <span class="faint num" style={{ fontSize: '12px' }}>
+                <span class="faint num" style={{ fontSize: 'var(--text-sm)' }}>
                   {geo.stars.get(x.path)?.nodes ?? 0}
                 </span>
               </button>
@@ -782,7 +782,7 @@ function Tip({ path, x, y, w, cat, lit, review }: { path: string; x: number; y: 
         {tones.del ? <Badge tone="red">−{tones.del}</Badge> : null}
         {tones.flag ? <Badge tone="amber">{plural(tones.flag, 'flag')}</Badge> : null}
       </div>
-      <div class="faint" style={{ marginTop: '8px', fontSize: '12px' }}>
+      <div class="faint" style={{ marginTop: '8px', fontSize: 'var(--text-sm)' }}>
         {review && l ? 'Press to read it, twice to review this flow' : 'Press to read it'}
       </div>
     </div>
