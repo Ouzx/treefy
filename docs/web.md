@@ -84,6 +84,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     a block lines another hunk lost reads as moved, in violet, saying from where, only its edits marked, as git's --color-moved pairs them
 │   │   │   │     (web/app/lib/moves.ts#moves, web/app/ui/Hunk.tsx#movesIn, web/app/ui/Hunk.tsx#MovedFrom, web/app/lib/lines.ts#numbered)
 │   │   │   │     w hides changes of whitespace alone, and a line only re-indented reads as unchanged (web/app/lib/moves.ts#spaceOnly, web/app/lib/moves.ts#respaced)
+│   │   │   │     v turns the change picked old beside new, and back; a mostly rewritten one opens so where its pane is 900 pixels wide
+│   │   │   │     (web/app/ui/Hunk.tsx#Split, web/app/ui/Hunk.tsx#sideOf, web/app/ui/Hunk.tsx#useWidth, web/app/lib/lines.ts#sideRows, web/app/lib/lines.ts#rewritten)
+│   │   │   │     and the rest of their files, their imports among them (web/app/lib/lines.ts, web/app/lib/moves.ts, web/app/lib/noise.ts, web/app/ui/Hunk.tsx, web/app/ui/Noise.tsx)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → web/app/ui/Review.tsx#MapView

@@ -1255,3 +1255,13 @@ button.mpill:hover { transform: scale(1.08); }
 .sx-h .ln { color: var(--fg-3); text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }
 .sx-t { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .sx-t mark { background: var(--amber-soft); color: var(--fg); border-radius: 3px; box-shadow: 0 0 0 1px var(--amber-soft); }
+/* R8 Side by side: old on the left, new on the right, long lines wrapped; a side with nothing hatched; the switch eases in */
+.lines.split { overflow-x: hidden; animation: xtra 0.2s ease-out; }
+.sbs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cl.half { grid-template-columns: 46px 22px minmax(0, 1fr); min-width: 0; }
+.cl.half .src { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 12px; }
+.sbs > .cl.half + .cl.half { border-left: 1px solid var(--border); }
+.cl.half.none { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--border) 55%, transparent) 6px 7px); }
+.sidebtn { transition: color 0.12s, background 0.12s, transform 0.15s; }
+.sidebtn.on { color: var(--accent); background: var(--accent-soft); }
+.sidebtn:active { transform: scale(0.88); }

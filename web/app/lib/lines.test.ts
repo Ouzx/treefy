@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Hunk } from '../../../src'
-import { around, numbered, pin, positions } from './lines'
+import { around, numbered, pin, positions, rewritten, sideRows } from './lines'
 
 const hunk = (old: number, oldLines: number, n: number, newLines: number): Hunk => ({ old, oldLines, new: n, newLines, context: '', lines: [] })
 const file = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`)
@@ -68,5 +68,19 @@ describe('pin: the places the next note points at, after lines of a file are pic
   test('shift with no lines of that file picked last starts a place, as does a place that quotes words', () => {
     expect(pin([{ file: 'src/b.ts', lines: [4, 4] }], 'src/a.ts', 7, 7, true)).toEqual([{ file: 'src/b.ts', lines: [4, 4] }, { file: 'src/a.ts', lines: [7, 7] }])
     expect(pin([{ file: 'src/a.ts', lines: [4, 4], quote: 'x' }], 'src/a.ts', 7, 7, true)).toEqual([{ file: 'src/a.ts', lines: [4, 4], quote: 'x' }, { file: 'src/a.ts', lines: [7, 7] }])
+  })
+})
+
+describe('side by side: a hunk old beside new', () => {
+  test('sideRows: a line both sides hold sits on both; a run of removed lines beside the added run after it, line by line, the rest alone', () => {
+    expect(sideRows([' a', '-b', '-c', '+B', ' d', '+e', '-f'])).toEqual([[0, 0], [1, 3], [2, undefined], [4, 4], [undefined, 5], [6, undefined]])
+  })
+
+  test('rewritten: three lines or more gone and three or more come, half the hunk or more', () => {
+    expect(rewritten([' a', '-b', '-c', '-d', '+B', '+C', '+D', ' e'])).toBe(true)
+    expect(rewritten([' a', ' b', ' c', '-d', '-e', '-f', '+D', '+E', '+F', ' g', ' h', ' i', ' j', ' k'])).toBe(false)
+    expect(rewritten(['-a', '-b', '+A', '+B'])).toBe(false)
+    expect(rewritten(['+a', '+b', '+c', '+d'])).toBe(false)
+    expect(rewritten(['-a()', '-b()', '-c()', '+  a()', '+  b()', '+  c()'])).toBe(false)
   })
 })

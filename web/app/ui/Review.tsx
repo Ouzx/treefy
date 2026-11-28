@@ -9,9 +9,9 @@ import { render as md } from '../lib/md'
 import { chime } from '../lib/sound'
 import { ancestors, groups, places } from '../lib/tree'
 import { wordMarks } from '../lib/words'
-import { around, numbered, positions, type Ctx } from '../lib/lines'
+import { around, numbered, positions } from '../lib/lines'
 import { respaced, type Move } from '../lib/moves'
-import { CtxRows, dragLines, MoreLines, MovedFrom, movesIn } from './Hunk'
+import { CtxRows, dragLines, flipSide, MoreLines, MovedFrom, movesIn, PICK, sideOf, Split, useWidth, type More } from './Hunk'
 import { flip, hidden, hides, NoiseMenu, useGenerated } from './Noise'
 import { tally, type Noise } from '../lib/noise'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
@@ -282,6 +282,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
   const flowRef = useRef<HTMLElement>(null)
   const chgRef = useRef<HTMLElement>(null)
   const panes = useRef<HTMLDivElement>(null)
+  useWidth(chgRef)
 
   const selNode = r.node !== undefined && cur?.m.byId.has(r.node) ? r.node : undefined
   const selChange = r.file !== undefined && r.hunk !== undefined ? hk(r.file, r.hunk) : undefined
@@ -410,6 +411,7 @@ function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Uni
         else if (selNode !== undefined) checkNode(selNode)
       } else if (e.key === 'o' && selNode !== undefined) setOpened((o) => toggle(o, selNode))
       else if (e.key === 'c') comment()
+      else if (e.key === 'v' && selItem && selItem.i >= 0) flipSide(selItem.key, selItem.f.hunks[selItem.i]!)
       else if (e.key === 'w') {
         flip('space')
         toast(hidden.value.includes('space') ? 'Whitespace-only changes hidden (w)' : 'Whitespace changes shown (w)')
@@ -1043,6 +1045,7 @@ export function ChangeCard({
   const at = { file: f.path, lines: span(h) }
   const n = notesOn(notes.value, at).length
   const more = useMore(f, i)
+  const side = !!h && sideOf(it.key, h)
   return (
     <div class={`chg ${done ? 'done' : 'todo'} ${sel ? 'sel' : ''} ${open ? 'open' : ''}`} data-hunk={it.key} data-at={JSON.stringify(at)}>
       <div
@@ -1070,6 +1073,11 @@ export function ChangeCard({
           <Message size={13} />
           {n ? <span>{n}</span> : null}
         </button>
+        {h && h.oldLines > 0 && h.newLines > 0 && (
+          <button type="button" class={`cm sidebtn ${side ? 'on' : ''}`} aria-pressed={side} title={side ? 'One column (v)' : 'Old beside new (v)'} aria-label={side ? 'Show it in one column' : 'Show it old beside new'} onClick={(e) => (e.stopPropagation(), flipSide(it.key, h))}>
+            <Columns size={13} />
+          </button>
+        )}
         <button
           type="button"
           class="cm"
@@ -1098,13 +1106,19 @@ export function ChangeCard({
       )}
       {open && h && (
         // Its lines are built as it nears the view: a change list can hold tens of thousands
-        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>{() => <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />}</Near>
+        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>
+          {() =>
+            side ? (
+              <Split path={f.path} h={h} more={more} moved={movesIn(review).get(it.key)} />
+            ) : (
+              <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />
+            )
+          }
+        </Near>
       )}
     </div>
   )
 }
-
-const PICK = 'Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one'
 
 /** A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked. */
 function Lines({ path, h, focus, more, moved }: { path: string; h: Hunk; focus?: { side: '+' | '-'; first: number; last: number }; more?: More; moved?: Map<number, Move> }) {
@@ -1152,15 +1166,6 @@ function Lines({ path, h, focus, more, moved }: { path: string; h: Hunk; focus?:
       {more && <MoreLines dir="down" left={more.down} onMore={() => more.grow(0, 20)} />}
     </div>
   )
-}
-
-/** More of a hunk's file around it: the lines shown above and below, how many are left each way (unknown before the file is read), and a press for more. */
-interface More {
-  above?: Ctx[]
-  below?: Ctx[]
-  up?: number
-  down?: number
-  grow: (up: number, down: number) => void
 }
 
 /** The lines around a hunk of a file the change modified, read from its side after the change when first asked for: twenty more a press. */

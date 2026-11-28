@@ -1,5 +1,6 @@
 import type { Hunk } from '../../../src'
 import type { Anchor } from '../types'
+import { respaced } from './moves'
 
 /** A line the change left alone: its number after the change and before it, and its text. */
 export interface Ctx {
@@ -37,6 +38,37 @@ export interface Row {
 export function numbered(lines: readonly string[], old: number, start: number): Row[] {
   let [o, n, b, a] = [old, start, 0, 0]
   return lines.map((l) => (l[0] === '-' ? { old: o++, before: b++ } : l[0] === '+' ? { new: n++, after: a++ } : { old: o++, new: n++, before: b++, after: a++ }))
+}
+
+/**
+ * A hunk's body old beside new, as rows of a line's place on the left and on the right: a line both sides hold on both, a run of
+ * removed lines beside the run of added lines right after it, line by line, and what's left over alone.
+ */
+export function sideRows(lines: readonly string[]): [number | undefined, number | undefined][] {
+  const out: [number | undefined, number | undefined][] = []
+  for (let i = 0; i < lines.length; ) {
+    if (lines[i]![0] === ' ') out.push([i, i++])
+    else if (lines[i]![0] === '+') out.push([undefined, i++])
+    else {
+      let j = i
+      while (j < lines.length && lines[j]![0] === '-') j++
+      let k = j
+      while (k < lines.length && lines[k]![0] === '+') k++
+      for (let n = 0; n < Math.max(j - i, k - j); n++) out.push([i + n < j ? i + n : undefined, j + n < k ? j + n : undefined])
+      i = k
+    }
+  }
+  return out
+}
+
+/**
+ * Whether a hunk is mostly rewritten, so it reads better old beside new: three lines or more gone and three or more come, half the
+ * hunk or more, a line only re-indented not counted.
+ */
+export function rewritten(lines: readonly string[]) {
+  const gone = lines.filter((l) => l[0] === '-').length
+  const come = lines.filter((l) => l[0] === '+').length
+  return gone >= 3 && come >= 3 && (gone + come - 2 * respaced(lines).size) * 2 >= lines.length
 }
 
 /** Where each line of a hunk's body sits after the change: its own line, or for a removed one, the line it was removed before. */

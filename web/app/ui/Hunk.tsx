@@ -1,9 +1,33 @@
-import type { Review } from '../../../src'
+import { signal } from '@preact/signals'
+import { Fragment, type RefObject } from 'preact'
+import { useEffect, useMemo } from 'preact/hooks'
+import type { Hunk, Review } from '../../../src'
+import { body } from '../lib/derive'
 import { paint, useTokens } from '../lib/highlight'
-import { pin, type Ctx } from '../lib/lines'
+import { numbered, pin, positions, rewritten, sideRows, type Ctx } from '../lib/lines'
 import { moves, type Move } from '../lib/moves'
 import { plural, splitPath } from '../lib/util'
+import { wordMarks } from '../lib/words'
 import { noteRefs, patch, sessionOpen } from '../store'
+
+export const PICK = 'Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one'
+
+/** How wide the pane the changes are listed in is: a rewritten hunk opens old beside new where it's wide enough. */
+export const paneWidth = signal(0)
+export function useWidth(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const look = new ResizeObserver(() => (paneWidth.value = el.clientWidth))
+    look.observe(el)
+    return () => look.disconnect()
+  }, [])
+}
+
+/** The changes turned old beside new, or back, by hand (v), by key; the rest are side by side when rewritten in a wide pane. */
+export const sides = signal<ReadonlyMap<string, boolean>>(new Map())
+export const sideOf = (key: string, h: Hunk) => sides.value.get(key) ?? (paneWidth.value >= 900 && rewritten(body(h.lines)))
+export const flipSide = (key: string, h: Hunk) => (sides.value = new Map(sides.value).set(key, !sideOf(key, h)))
 
 const moved = new WeakMap<Review, ReturnType<typeof moves>>()
 /** The blocks a review moved, found once a review. */
@@ -39,9 +63,28 @@ export function MoreLines({ dir, left, onMore }: { dir: 'up' | 'down'; left?: nu
   )
 }
 
-/** Lines the change left alone, shown around a hunk: numbered on both sides, highlighted as one block, each line pickable as the hunk's are. */
-export function CtxRows({ path, rows, pick }: { path: string; rows: Ctx[]; pick: (e: PointerEvent) => void }) {
+/** Lines the change left alone, shown around a hunk: numbered on both sides, highlighted as one block, each line pickable as the hunk's are; side by side, on both. */
+export function CtxRows({ path, rows, pick, split }: { path: string; rows: Ctx[]; pick: (e: PointerEvent) => void; split?: boolean }) {
   const toks = useTokens(path, rows.map((r) => r.text).join('\n'))
+  const src = (r: Ctx, k: number) => <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks[k] ?? [{ text: r.text }]) }} />
+  if (split)
+    return (
+      <>
+        {rows.map((r, k) => (
+          <div key={r.new} class="sbs">
+            {[r.old, r.new].map((n, side) => (
+              <div key={side} class="cl half xtra" data-pos={r.new} data-line={side ? r.new : undefined}>
+                <span class="ln" onPointerDown={pick}>
+                  {n}
+                </span>
+                <span class="mk" />
+                {src(r, k)}
+              </div>
+            ))}
+          </div>
+        ))}
+      </>
+    )
   return (
     <>
       {rows.map((r, k) => (
@@ -53,10 +96,70 @@ export function CtxRows({ path, rows, pick }: { path: string; rows: Ctx[]; pick:
             {r.new}
           </span>
           <span class="mk" />
-          <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks[k] ?? [{ text: r.text }]) }} />
+          {src(r, k)}
         </div>
       ))}
     </>
+  )
+}
+
+/** More of a hunk's file around it: the lines shown above and below, how many are left each way (unknown before the file is read), and a press for more. */
+export interface More {
+  above?: Ctx[]
+  below?: Ctx[]
+  up?: number
+  down?: number
+  grow: (up: number, down: number) => void
+}
+
+/**
+ * A hunk old beside new: the lines before the change on the left, after it on the right, each removed run beside the added run after
+ * it, words marked as in one column, moved lines in violet; more of the file around it the same way.
+ */
+export function Split({ path, h, more, moved }: { path: string; h: Hunk; more?: More; moved?: Map<number, Move> }) {
+  const lines = body(h.lines)
+  const before = useTokens(path, lines.filter((l) => l[0] !== '+').map((l) => l.slice(1)).join('\n'))
+  const after = useTokens(path, lines.filter((l) => l[0] !== '-').map((l) => l.slice(1)).join('\n'))
+  const words = useMemo(() => wordMarks(lines), [h])
+  const nums = useMemo(() => numbered(lines, h.old, h.new), [h])
+  const pos = useMemo(() => positions(lines, h.new), [h])
+  const rows = useMemo(() => sideRows(lines), [h])
+  const pick = (e: PointerEvent) => dragLines(e, path)
+  const half = (i: number | undefined, side: '-' | '+') => {
+    if (i === undefined) return <div class="cl half none" />
+    const l = lines[i]!
+    const r = nums[i]!
+    const toks = side === '-' ? before[r.before!] : after[r.after!]
+    const mv = moved?.get(i)
+    return (
+      <div class={`cl half ${l[0] === '-' ? 'del' : l[0] === '+' ? 'add' : ''} ${mv ? 'mv' : ''}`} data-pos={pos[i]} data-line={side === '+' ? r.new : undefined}>
+        <span class="ln" onPointerDown={pick} title={PICK}>
+          {side === '-' ? r.old : r.new}
+        </span>
+        <span class="mk">{l[0] === '-' ? '−' : l[0] === '+' ? '+' : ''}</span>
+        <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks ?? [{ text: l.slice(1) }], mv ? mv.words : words.get(i)) }} />
+      </div>
+    )
+  }
+  return (
+    <div class="lines split">
+      {more && <MoreLines dir="up" left={more.up} onMore={() => more.grow(20, 0)} />}
+      {more?.above && <CtxRows path={path} rows={more.above} pick={pick} split />}
+      {rows.map(([a, b], k) => {
+        const head = [moved?.get(a ?? -1), moved?.get(b ?? -1)].find((m) => m?.head)
+        return (
+          <Fragment key={k}>
+            {head && <MovedFrom m={head} />}
+            <div class="sbs">
+              {half(a, '-')}
+              {half(b, '+')}
+            </div>
+          </Fragment>
+        )
+      })}
+      {more?.below && <CtxRows path={path} rows={more.below} pick={pick} split />}
+      {more && <MoreLines dir="down" left={more.down} onMore={() => more.grow(0, 20)} />}
+    </div>
   )
 }
 
