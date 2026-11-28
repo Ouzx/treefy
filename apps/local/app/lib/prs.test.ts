@@ -1,0 +1,165 @@
+import { describe, expect, test } from "vitest";
+
+import type { Note, Pr, PrGraph } from "../types";
+import { answered, headOf, stackOf, turns } from "./prs";
+
+const pr = (id: string, more: Partial<Pr> = {}): Pr => ({
+  id,
+  title: id,
+  state: "open",
+  base: "main",
+  head: id,
+  created: "2026-11-20T10:00:00Z",
+  additions: 1,
+  deletions: 0,
+  files: [],
+  mentions: [],
+  entry: `branch:${id}`,
+  ...more,
+});
+
+describe("stackOf: the stack a branch here sits in, from the bottom up", () => {
+  // main ← a ← b ← c, and d also on b, opened later; e alone
+  const prs = [
+    pr("a"),
+    pr("b", { base: "a", parent: "a" }),
+    pr("c", { base: "b", parent: "b", created: "2026-11-21T10:00:00Z" }),
+    pr("d", { base: "b", parent: "b", created: "2026-11-22T10:00:00Z" }),
+    pr("e"),
+  ];
+  const ids = (entry: string) => stackOf(prs, entry)?.map((p) => p.id);
+
+  test("the ones under it, it, then up the one stacked on it, the first opened when two are", () => {
+    expect(ids("branch:a")).toEqual(["a", "b", "c"]);
+    expect(ids("branch:b")).toEqual(["a", "b", "c"]);
+    expect(ids("branch:c")).toEqual(["a", "b", "c"]);
+    expect(ids("branch:d")).toEqual(["a", "b", "d"]);
+  });
+
+  test("none for a branch alone, or one the graph has no PR or branch for", () => {
+    expect(ids("branch:e")).toBeUndefined();
+    expect(ids("branch:nope")).toBeUndefined();
+    expect(ids("worktree:/x")).toBeUndefined();
+  });
+
+  test("one still open goes on before one merged or closed", () => {
+    const list = [
+      pr("a"),
+      pr("b", { base: "a", parent: "a", state: "closed" }),
+      pr("c", { base: "a", parent: "a", created: "2026-11-23T10:00:00Z" }),
+    ];
+    expect(stackOf(list, "branch:a")?.map((p) => p.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("turns: what changed between two reads of the PRs that's yours to look at", () => {
+  const g = (...prs: Pr[]): PrGraph => ({
+    base: "main",
+    source: "github",
+    prs,
+  });
+  const fail = {
+    state: "fail" as const,
+    pass: 0,
+    fail: 1,
+    pending: 0,
+    failing: [{ name: "lint" }],
+  };
+  const pass = {
+    state: "pass" as const,
+    pass: 1,
+    fail: 0,
+    pending: 0,
+    failing: [],
+  };
+  const what = (before: PrGraph, after: PrGraph, mine?: string) =>
+    turns(before, after, mine).map((t) => [t.kind, t.pr.id]);
+
+  test("an agent's branch with new commits, a new branch among them; not the base's, nor the branch your own checkout is on", () => {
+    const before = g(
+      pr("a", { tip: "1" }),
+      pr("mine", { tip: "1" }),
+      pr("main", { tip: "1" }),
+      pr("pr:7", { head: "b", tip: "1", entry: "branch:b" })
+    );
+    const after = g(
+      pr("a", { tip: "2" }),
+      pr("mine", { tip: "2" }),
+      pr("main", { tip: "2" }),
+      pr("pr:7", { head: "b", tip: "1", entry: "branch:b" }),
+      pr("c", { tip: "1" })
+    );
+    expect(what(before, after, "mine")).toEqual([
+      ["commits", "a"],
+      ["commits", "c"],
+    ]);
+  });
+
+  test("a branch that became a PR keeps its commits as they were: no news", () => {
+    expect(
+      what(
+        g(pr("branch:x", { head: "x", tip: "1" })),
+        g(pr("pr:9", { head: "x", tip: "1", entry: "branch:x" }))
+      )
+    ).toEqual([]);
+  });
+
+  test("a check that starts failing on a PR whose branch is here; not one failing already, nor one that isn't here", () => {
+    const before = g(
+      pr("pr:1", { head: "a", tip: "1", checks: pass }),
+      pr("pr:2", { head: "b", tip: "1", checks: fail }),
+      pr("pr:3", { head: "c", entry: undefined, checks: pass })
+    );
+    const after = g(
+      pr("pr:1", { head: "a", tip: "1", checks: fail }),
+      pr("pr:2", { head: "b", tip: "1", checks: fail }),
+      pr("pr:3", { head: "c", entry: undefined, checks: fail })
+    );
+    expect(what(before, after)).toEqual([["checks", "pr:1"]]);
+  });
+});
+
+describe("answered: the notes your agent answered since the last read", () => {
+  const note = (id: string, more: Partial<Note> = {}): Note => ({
+    id,
+    session: "s1",
+    at: {},
+    text: "Why?",
+    created: "2026-11-28T10:00:00Z",
+    ...more,
+  });
+
+  test("a note that gained a reply, or was resolved; not one answered already, nor a new one", () => {
+    const before = [
+      note("a"),
+      note("b"),
+      note("c", { reply: "Done.", resolved: "2026-11-28T11:00:00Z" }),
+      note("d"),
+    ];
+    const after = [
+      note("a", { reply: "Because.", resolved: "2026-11-28T11:00:00Z" }),
+      note("b", { resolved: "2026-11-28T11:00:00Z" }),
+      note("c", { reply: "Done.", resolved: "2026-11-28T11:00:00Z" }),
+      note("d"),
+      note("e", { reply: "Hi" }),
+    ];
+    expect(answered(before, after).map((n) => n.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("headOf: the head a review read in its own repo, which marks and an approval here are for", () => {
+  test("the repo's own, not a submodule's; none for a working tree's or no review", () => {
+    expect(
+      headOf({
+        repos: [
+          { path: "lib/sub", base: "s0", head: "s1" },
+          { path: "", base: "h0", head: "h1" },
+        ],
+      })
+    ).toBe("h1");
+    expect([
+      headOf({ repos: [{ path: "", base: "h0", head: "" }] }),
+      headOf(undefined),
+    ]).toEqual([undefined, undefined]);
+  });
+});

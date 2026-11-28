@@ -3,7 +3,7 @@
 ```text
 The review pane: a change's flows beside its code, each side following the other (mod/register.tsx, mod/pane.tsx)
 ├── 1. /treefy-review [branch | worktree | commit] → mod/pane.tsx#open
-│     the change read as `treefy review` reads it (src/review.ts#review), and what else there is to review (src/review.ts#catalog)
+│     the change read as `treefy review` reads it (packages/core/src/review.ts#review), and what else there is to review (packages/core/src/review.ts#catalog)
 │   ├── a word that names nothing → the pane and the command say so
 │   └── git's output cut short, or git ended by a signal → the review fails whole, never shown in part → mod/pane.tsx#ioOf
 ├── 2. the pane, drawn from its state → mod/pane.tsx#draw
@@ -35,7 +35,7 @@ Each column draws only the rows its window shows, from a first row of its own ke
 
 ## wide, 120 columns or more
 
-The root tree is the catalog's root: `index.md`, else `docs/index.md`, else the top of the biggest attach tree. A node whose own text links to a tree doc opens that tree in place under it; it starts open when it leads to a change (src/links.ts#leads). A tree already open higher up the same path stays a plain link, so loops end. `±` marks every line on a path to a change, across links, and the trees the root can't reach follow it.
+The root tree is the catalog's root: `index.md`, else `docs/index.md`, else the top of the biggest attach tree. A node whose own text links to a tree doc opens that tree in place under it; it starts open when it leads to a change (packages/core/src/links.ts#leads). A tree already open higher up the same path stays a plain link, so loops end. `±` marks every line on a path to a change, across links, and the trees the root can't reach follow it.
 
 ## scroll a side, and the other follows to the matching part
 

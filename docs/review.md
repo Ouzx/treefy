@@ -1,39 +1,39 @@
 # Reviewing a change
 
 ```text
-Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (src/review.ts)
-├── 1. what to review → src/review.ts#targetOf
+Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (packages/core/src/review.ts)
+├── 1. what to review → packages/core/src/review.ts#targetOf
 │   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it
 │   ├── a worktree ... its uncommitted changes, untracked files included, read without writing its index
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
 │   ├── a commit ..... against its parent; the first commit against nothing
-│   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (src/review.ts#idOf, src/review.ts#parts)
+│   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (packages/core/src/review.ts#idOf, packages/core/src/review.ts#parts)
 │   └── no word → the current branch when it has commits of its own, else the uncommitted changes here
-├── 2. the base → src/review.ts#baseOf
+├── 2. the base → packages/core/src/review.ts#baseOf
 │   └── the newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
-├── 3. the changes, file by file → src/git.ts
-├── 4. the tree docs → src/review.ts#load
-│   ├── changed → both versions, their tree and section diffs → src/doc.ts#docDiff
+├── 3. the changes, file by file → packages/core/src/git.ts
+├── 4. the tree docs → packages/core/src/review.ts#load
+│   ├── changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
 │   ├── unchanged → kept when a node explains a hunk
-│   └── the workspace before and after → its root, what it reaches and what each node attaches → src/review.ts#shelve
-│         the other repos' docs as their working trees hold them, so links across repos resolve (src/review.ts#around)
-├── 5. links: each hunk to the nodes that explain it → src/review.ts#linksOf
-│   ├── by symbol ... a hunk inside the symbol a node or its section names → src/symbols.ts
+│   └── the workspace before and after → its root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
+│         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review.ts#around)
+├── 5. links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
+│   ├── by symbol ... a hunk inside the symbol a node or its section names → packages/core/src/symbols.ts
 │   │     added lines against the nodes after the change, removed lines against the nodes before it
 │   └── by path ..... else the nodes that name its whole file, or a line in it
 ├── 6. flags: what a machine can tell before anyone reads
-│   ├── a change no node explains → src/review.ts#unexplained
-│   ├── a node change with no code behind it → src/review.ts#unbacked
-│   ├── a stale reference → src/review.ts#stale
-│   ├── a section that names no node → src/review.ts#orphans
-│   ├── a tree doc the root can't reach → src/review.ts#unreachable (the root: src/links.ts#rootDoc)
-│   └── two worktrees changing one tree doc → src/review.ts#overlaps
-├── 7. what there is to review here → src/review.ts#catalog
+│   ├── a change no node explains → packages/core/src/review.ts#unexplained
+│   ├── a node change with no code behind it → packages/core/src/review.ts#unbacked
+│   ├── a stale reference → packages/core/src/review.ts#stale
+│   ├── a section that names no node → packages/core/src/review.ts#orphans
+│   ├── a tree doc the root can't reach → packages/core/src/review.ts#unreachable (the root: packages/core/src/links.ts#rootDoc)
+│   └── two worktrees changing one tree doc → packages/core/src/review.ts#overlaps
+├── 7. what there is to review here → packages/core/src/review.ts#catalog
 │   ├── each branch with changes, across the repo and its submodules
 │   ├── each worktree with uncommitted changes
 │   └── every flow, with its tree, what it attaches and the variants that change it; and the root
-└── 8. treefy review prints it → cli/treefy.ts#text
-      `--json` adds the catalog; the CLI passes git and the files on disk (cli/io.ts), the mod its own
+└── 8. treefy review prints it → apps/cli/treefy.ts#text
+      `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts), the mod its own
 ```
 
 ## what to review

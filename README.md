@@ -2,6 +2,8 @@
 
 Interactive views for the plain-text trees Claude writes (`├──`, `└──`, `│`). The tree stays plain text that reads fine anywhere; treefy adds folding, search, the path to a line, a marker filter and colored marks on top.
 
+The repository is derived from [Orkide](https://github.com/Ouzx/orkide) (its `upstream`): treefy's parts are apps and packages of Orkide's monorepo, beside the site's Workers.
+
 ```text
 Legend: ① first fix · ② second fix
 Upload job outcome
@@ -13,13 +15,13 @@ Upload job outcome
           (spare → placeholder; real → requeued)
 ```
 
-One dependency-free TypeScript core (`src/`, to the spec in [FORMAT.md](FORMAT.md)) serves every part:
+One dependency-free TypeScript core (`packages/core/src/`, to the spec in [FORMAT.md](FORMAT.md)) serves every part:
 
 | Part | What it does | Where |
 | --- | --- | --- |
 | Claude Code mod | Draws each tree in Claude's replies as an interactive view, in the terminal, the desktop app, the VS Code panel and the mobile app | `.claude-plugin/`, `hooks/`, `mod/` |
-| Skill and CLI | Teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and builds each pull request's body from them: the flows it changes with their changes marked, every flag answered, and its changed files | `skills/treefy/`, `cli/` |
-| VS Code extension | Renders trees in the Markdown preview and colors them in the editor | `vscode/` |
+| Skill and CLI | Teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and builds each pull request's body from them: the flows it changes with their changes marked, every flag answered, and its changed files | `skills/treefy/`, `apps/cli/` |
+| VS Code extension | Renders trees in the Markdown preview and colors them in the editor | `apps/vscode/` |
 
 The plan, the decisions and the status are in [design/](design/README.md).
 
@@ -37,21 +39,21 @@ While the repository is private, installing needs read access to it on GitHub an
 
 To try it for one session without installing: `claude --plugin-dir /path/to/treefy`.
 
-The skill's commands need [Bun](https://bun.sh), and its PR step the GitHub CLI (`gh`).
+The skill's commands need [Bun](https://bun.sh), which runs the CLI from the plugin's copy with nothing to install, and its PR step the GitHub CLI (`gh`).
 
 ## Use the CLI
 
 ```bash
-bun cli/treefy.ts diff before.md after.md
-bun cli/treefy.ts diff "$(git merge-base origin/main HEAD):docs/flow.md" docs/flow.md
-bun cli/treefy.ts files origin/main https://github.com/OWNER/REPO/pull/7/files
-bun cli/treefy.ts docs src/upload.ts
-bun cli/treefy.ts review wt/topic
-bun cli/treefy.ts review --body > body.md
-bun cli/treefy.ts check body.md
-bun cli/treefy.ts notes
-bun cli/treefy.ts notes --resolve <id> --reply "Made the size a setting."
-bun cli/treefy.ts tour --write tour.md
+bun apps/cli/treefy.ts diff before.md after.md
+bun apps/cli/treefy.ts diff "$(git merge-base origin/main HEAD):docs/flow.md" docs/flow.md
+bun apps/cli/treefy.ts files origin/main https://github.com/OWNER/REPO/pull/7/files
+bun apps/cli/treefy.ts docs src/upload.ts
+bun apps/cli/treefy.ts review wt/topic
+bun apps/cli/treefy.ts review --body > body.md
+bun apps/cli/treefy.ts check body.md
+bun apps/cli/treefy.ts notes
+bun apps/cli/treefy.ts notes --resolve <id> --reply "Made the size a setting."
+bun apps/cli/treefy.ts tour --write tour.md
 ```
 
 `docs` lists the tree docs whose nodes name the given files, each with those nodes and the references that name them (on a node's line, its notes or its section); with no files, every tree doc with its title.
@@ -84,7 +86,7 @@ Scrolling one side moves the other to the matching part, as VS Code's Markdown p
 ## Review in the browser
 
 ```bash
-bun cli/treefy.ts web
+bun apps/cli/treefy.ts web
 ```
 
 The outermost repo around the current folder opens at `http://127.0.0.1:8733`: in a submodule, or a worktree of one, its workspace. More repos join from the project switcher: **Connect a folder…** takes a folder's absolute path and opens the git repo that holds it, a submodule as a repo of its own, with its own branches and PRs. The repos you connect are kept for you in `~/.config/treefy/repos.json` (`$XDG_CONFIG_HOME/treefy/repos.json` when that is set), so the next `treefy web` serves them too, wherever it starts; disconnect one with its ×. The repo `treefy web` started in always stays.
@@ -98,35 +100,43 @@ The outermost repo around the current folder opens at `http://127.0.0.1:8733`: i
 | Docs | A tree doc read whole: its tree, its sections, what links to it, the code it names, its history. |
 | Files | A file with each line under the nodes whose symbol holds it. |
 
-The first run installs the UI's packages and builds it into `web/dist`. `⌘K` searches everything, `?` lists the keys, and `,` opens the settings. From any page, the **review session** floating at the bottom right keeps your notes, questions and references for your agent in the order you write them: press `c` on a node or a change, a note button, a line number in Files, or write straight in. The session you have open is the one your agent reads with `treefy notes`, so you never pass it an id; its answers show beside yours. Copy the open notes as one prompt, then start a new session or keep going. To share a review without a server, build a snapshot page: one HTML file holding the app and the repo's reviews (`cd web && bun run build`, then `bun web/snapshot.ts --out page.html <repo>`). The flow is in [docs/web.md](docs/web.md).
+The first run installs the UI's packages with [pnpm](https://pnpm.io) where they're missing, and builds it into `apps/local/dist` with Vite. `⌘K` searches everything, `?` lists the keys, and `,` opens the settings. From any page, the **review session** floating at the bottom right keeps your notes, questions and references for your agent in the order you write them: press `c` on a node or a change, a note button, a line number in Files, or write straight in. The session you have open is the one your agent reads with `treefy notes`, so you never pass it an id; its answers show beside yours. Copy the open notes as one prompt, then start a new session or keep going. To share a review without a server, build a snapshot page: one HTML file holding the app and the repo's reviews (`cd apps/local && bun run build`, then `bun apps/local/snapshot.ts --out page.html <repo>`). The flow is in [docs/web.md](docs/web.md).
 
 ## Install the VS Code extension
 
 ```bash
-cd vscode
-bun run build
+cd apps/vscode
+pnpm build
 ```
 
-Then in VS Code run **Developer: Install Extension from Location...** and pick the `vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
+Then in VS Code run **Developer: Install Extension from Location...** and pick the `apps/vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
 
-Or package it and install the `.vsix`:
+Or package it and install the `.vsix`. Its workspace package is named `@treefy/vscode`, and `vsce` takes only a plain name, so package a copy of the built extension whose manifest names it `treefy`, with no scripts or packages to run:
 
 ```bash
-cd vscode
-bunx @vscode/vsce package --no-dependencies --skip-license
-code --install-extension treefy-0.1.0.vsix
+cd apps/vscode
+pnpm build
+d=$(mktemp -d) && cp -r README.md preview.css syntaxes dist "$d"
+node -e 'const p = require("./package.json"); p.name = "treefy"; for (const k of ["scripts", "dependencies", "devDependencies"]) delete p[k]; require("fs").writeFileSync(process.argv[1] + "/package.json", JSON.stringify(p, null, 2))' "$d"
+(cd "$d" && pnpm dlx @vscode/vsce package --skip-license) && code --install-extension "$d/treefy-0.1.0.vsix"
 ```
 
 ## Develop
 
 ```bash
-bun test
-bun run test:mod
-cd web && bun install && bun test
-cd vscode && bun install && bun test
+pnpm install
+pnpm check
+pnpm typecheck
+pnpm test
+pnpm test:mod
+pnpm build
 ```
 
-`bun test` runs the core's and the CLI's tests; `bun run test:mod` runs the mod's with `claude plugin test` on every surface; the web UI's and the extension's tests need their own packages. Agents working here start from [AGENTS.md](AGENTS.md).
+The repository is an [Orkide](https://github.com/Ouzx/orkide) monorepo: pnpm workspaces, turbo, Vitest and Ultracite. `pnpm test` runs every package's tests, treefy's and the site's; `pnpm test:mod` runs the mod's with `claude plugin test` on every surface. Bun runs the CLI and the local server, and isn't the test runner. Agents working here start from [CLAUDE.md](CLAUDE.md).
+
+## License
+
+MIT, in [LICENSE](LICENSE). If treefy helps your work, [CITATION.cff](CITATION.cff) says how to cite it; that is a request, not a condition.
 
 ## Limits
 

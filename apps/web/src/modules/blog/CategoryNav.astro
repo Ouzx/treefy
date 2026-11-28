@@ -1,0 +1,41 @@
+---
+import { m } from "@orkide/i18n/messages";
+import { localizeHref } from "@orkide/i18n/runtime";
+import type { Term } from "@orkide/validators/taxonomy";
+
+interface Props {
+  categories: readonly Term[];
+  /** Slug of the selected category, if any. */
+  current?: string | undefined;
+}
+
+const { categories, current } = Astro.props;
+const { locale } = Astro.locals;
+---
+
+{categories.length > 0 && (
+  <nav aria-label={m.blog_categories({}, { locale })} class="mt-6">
+    <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+      <li>
+        <a
+          href={localizeHref("/blog", { locale })}
+          aria-current={current ? undefined : "page"}
+          class="o-chip"
+        >
+          {m.blog_all({}, { locale })}
+        </a>
+      </li>
+      {categories.map((category) => (
+        <li>
+          <a
+            href={localizeHref(`/blog/category/${category.slug}`, { locale })}
+            aria-current={category.slug === current ? "page" : undefined}
+            class="o-chip"
+          >
+            {category.name}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)}

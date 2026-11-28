@@ -1,5 +1,0 @@
-[test]
-# The VS Code extension, the mod and the web UI run their own tests: cd vscode && bun test, bun run test:mod, and cd web && bun test
-pathIgnorePatterns = ["vscode/**", "mod/**", "web/**"]
-# The fixture repos the tests make are removed once, after all files
-preload = ["./test/clean.ts"]

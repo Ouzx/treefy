@@ -2,7 +2,7 @@
 
 ```text
 Changing code: the tree docs that cover it are read first and change with it, so they stay the app's docs (skills/treefy/SKILL.md)
-├── 1. read the docs first → the tree docs and nodes that name the files to touch, submodules included → src/review.ts#docsNaming
+├── 1. read the docs first → the tree docs and nodes that name the files to touch, submodules included → packages/core/src/review.ts#docsNaming
 │   ├── no files named → every tree doc, with its title
 │   └── the plugin hands them over → at the agent's first edit of a file, its nodes, else a nudge to name it in its flow → mod/guard.ts#handOver
 ├── 2. change them with the code → each node, section and reference the change makes wrong, in the same change

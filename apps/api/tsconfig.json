@@ -1,0 +1,12 @@
+{
+  "extends": "@orkide/config/tsconfig/worker.json",
+  "compilerOptions": {
+    "types": [
+      "./worker-configuration.d.ts",
+      "vite/client",
+      "@cloudflare/vitest-plugin/types"
+    ],
+    "jsx": "react-jsx"
+  },
+  "include": ["src", "test", "*.ts", "worker-configuration.d.ts"]
+}

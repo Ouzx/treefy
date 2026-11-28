@@ -1,0 +1,169 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, test } from "vitest";
+
+import {
+  file,
+  fileExtensions,
+  fileNames,
+  folder,
+  folderNames,
+  svgs,
+} from "./charmed";
+import { fileTree, iconFor } from "./files";
+import type { Dir } from "./files";
+
+/** A folder as an outline: each folder's name with a slash, its files' names, indented by depth. */
+const outline = (d: Dir, depth = 0): string[] => [
+  ...d.dirs.flatMap((x) => [
+    `${"  ".repeat(depth)}${x.name}/`,
+    ...outline(x, depth + 1),
+  ]),
+  ...d.files.map(
+    (f) => `${"  ".repeat(depth)}${f.slice(f.lastIndexOf("/") + 1)}`
+  ),
+];
+
+describe("fileTree: paths as folders and files, as VS Code lists them", () => {
+  test("folders hold their files and folders; files keep their whole path", () => {
+    const t = fileTree(["src/a.ts", "src/b/c.ts", "README.md"]);
+    expect(outline(t)).toEqual([
+      "src/",
+      "  b/",
+      "    c.ts",
+      "  a.ts",
+      "README.md",
+    ]);
+    expect(t.dirs[0]!.dirs[0]!.files).toEqual(["src/b/c.ts"]);
+    expect(t.dirs[0]!.dirs[0]!.path).toBe("src/b");
+  });
+
+  test("a folder whose only child is a folder shows as one, its names joined", () => {
+    const t = fileTree([
+      "web/app/ui/Tree.tsx",
+      "web/app/ui/Review.tsx",
+      "web/app/lib/tree.ts",
+    ]);
+    expect(outline(t)).toEqual([
+      "web/app/",
+      "  lib/",
+      "    tree.ts",
+      "  ui/",
+      "    Review.tsx",
+      "    Tree.tsx",
+    ]);
+    expect(t.dirs[0]!.path).toBe("web/app");
+  });
+
+  test("folders before files, each by name, case aside and numbers as numbers", () => {
+    expect(
+      outline(fileTree(["b.ts", "a.ts", "z/x.ts", "A/y.ts", "f10.ts", "f9.ts"]))
+    ).toEqual([
+      "A/",
+      "  y.ts",
+      "z/",
+      "  x.ts",
+      "a.ts",
+      "b.ts",
+      "f9.ts",
+      "f10.ts",
+    ]);
+  });
+
+  test("no paths, no folders", () => {
+    expect(fileTree([])).toEqual({ name: "", path: "", dirs: [], files: [] });
+  });
+});
+
+describe("iconFor: a path's icon in Charmed Icons, as VS Code picks it", () => {
+  test("a file by its exact name first, before its extension", () => {
+    expect(iconFor("package.json")).toBe("node");
+    expect(iconFor("tsconfig.json")).toBe("typescript-config");
+    expect(iconFor("bun.lock")).toBe("bun-lock");
+    expect(iconFor("docker-compose.yml")).toBe("docker");
+    expect(iconFor("data.json")).toBe("json");
+  });
+
+  test("else by the longest extension that matches", () => {
+    expect(iconFor("index.d.ts")).toBe("typescript-def");
+    expect(iconFor("files.test.ts")).toBe("test-blue");
+    expect(iconFor("app.test.js")).toBe("test-yellow");
+    expect(iconFor("index.ts")).toBe("typescript");
+    expect(iconFor("Tree.tsx")).toBe("react-typescript");
+    expect(iconFor("jquery.min.js")).toBe("javascript");
+  });
+
+  test("else the generic file icon", () => {
+    expect(iconFor("notes.xyz")).toBe("_file");
+    expect(iconFor("notes")).toBe("_file");
+    expect(iconFor("notes.")).toBe("_file");
+  });
+
+  test("a dotfile by its name, else what follows the dot is its extension", () => {
+    expect(iconFor(".gitignore")).toBe("git");
+    expect(iconFor(".env.local")).toBe("config");
+    expect(iconFor(".env")).toBe("config");
+    expect(iconFor(".dockerignore")).toBe("docker");
+  });
+
+  test("names and extensions in any case", () => {
+    expect(iconFor("README.md")).toBe("readme");
+    expect(iconFor("Dockerfile")).toBe("docker");
+    expect(iconFor("LICENSE")).toBe("license");
+    expect(iconFor("MAIN.TS")).toBe("typescript");
+    expect(iconFor("SRC", { folder: true })).toBe("folder_source");
+  });
+
+  test("a full path by its last part, and that part under its folder first", () => {
+    expect(iconFor("web/app/README.md")).toBe("readme");
+    expect(iconFor("src/types/index.d.ts")).toBe("typescript-def");
+    expect(iconFor(".github/workflows/ci.yml")).toBe("workflow");
+    expect(iconFor("deploy/ci.yml")).toBe("yaml");
+    expect(iconFor(".vscode/settings.json")).toBe("vscode");
+    expect(iconFor("src/settings.json")).toBe("json");
+  });
+
+  test("a folder by its name, closed or open; else the generic folder", () => {
+    expect(iconFor("src", { folder: true })).toBe("folder_source");
+    expect(iconFor("web/src", { folder: true, open: true })).toBe(
+      "folder_source_open"
+    );
+    expect(iconFor(".github", { folder: true })).toBe("folder_github");
+    expect(iconFor(".vscode", { folder: true })).toBe("folder_vscode");
+    expect(iconFor("__tests__", { folder: true })).toBe("folder_test");
+    expect(iconFor("stuff", { folder: true })).toBe("_folder");
+    expect(iconFor("stuff", { folder: true, open: true })).toBe("_folder_open");
+  });
+
+  test("an icon outside the set gives way to the next rule, then the generic icon", () => {
+    // The pack draws Vite's logo for it, Nim's for .nim and a models folder of its own, which the set leaves out
+    expect(iconFor("vite.config.ts")).toBe("config");
+    expect(iconFor("main.nim")).toBe("_file");
+    expect(iconFor("models", { folder: true })).toBe("_folder");
+  });
+
+  test("every icon the tables name is drawn, an open folder too, in colors the stylesheet sets", async () => {
+    const named = [
+      file,
+      folder,
+      ...Object.keys(fileNames),
+      ...Object.keys(fileExtensions),
+      ...Object.keys(folderNames),
+    ];
+    const open = [folder, ...Object.keys(folderNames)].map((f) => `${f}_open`);
+    for (const icon of [...named, ...open]) {
+      expect(svgs[icon], icon).toMatch(/^<svg/);
+    }
+    const css = readFileSync(
+      join(import.meta.dirname, "../styles.css"),
+      "utf-8"
+    );
+    for (const [icon, svg] of Object.entries(svgs)) {
+      for (const [, v] of svg.matchAll(/var\((--ci-[\w-]+)\)/g)) {
+        expect(css, `${icon}: ${v}`).toContain(`${v}:`);
+      }
+    }
+    expect(svgs.typescript).toContain("var(--ci-blue)");
+  });
+});

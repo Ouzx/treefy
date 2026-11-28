@@ -1,6 +1,6 @@
 # The treefy format
 
-A tree is plain text drawn with box characters. treefy reads its structure from the columns and its meaning from a few inline marks, and never changes a word. This is the spec the core in `src/` implements; every rule has a test in `test/`.
+A tree is plain text drawn with box characters. treefy reads its structure from the columns and its meaning from a few inline marks, and never changes a word. This is the spec the core in `packages/core/src/` implements; every rule has a test in `packages/core/test/`.
 
 ```text
 Legend: ① first fix · ② second fix
@@ -184,4 +184,4 @@ DocDiff ... tree (a diff fence), sections
 
 `diff` is `+` or `-` on a line of a diff tree, and absent on an unchanged line or a plain tree.
 
-Every viewer computes the same things the same way, from `src/view.ts`: `count` (how many lines a closed line holds), `markers` (on a line and its notes), `matches` (search: a line and its notes, code without backticks, any case) and `changed` (a line inside a node was added or removed).
+Every viewer computes the same things the same way, from `packages/core/src/view.ts`: `count` (how many lines a closed line holds), `markers` (on a line and its notes), `matches` (search: a line and its notes, code without backticks, any case) and `changed` (a line inside a node was added or removed).

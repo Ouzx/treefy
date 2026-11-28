@@ -1,0 +1,224 @@
+---
+import { m } from "@orkide/i18n/messages";
+import type { SiteContent } from "@orkide/validators/site";
+
+import { siteLocales } from "@/shared/lib/i18n.ts";
+
+import { resting, VIEW } from "./axo.ts";
+
+interface Props {
+  /** The cover's words: the admin's saved section, else the shipped one. */
+  content: SiteContent["hero"];
+  /** Where "read the source" leads (the derive section's repository). */
+  sourceUrl: string;
+}
+
+const { content, sourceUrl } = Astro.props;
+const { locale } = Astro.locals;
+const options = { locale };
+const drawing = resting();
+const plotted = import.meta.env.PUBLIC_REVISIONS[0]?.date ?? "—";
+const leader = (balloon: (typeof drawing.balloons)[number]) => {
+  const dx = balloon.bx - balloon.x;
+  const dy = balloon.by - balloon.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const end = (value: number, delta: number) =>
+    (value - (delta / length) * 11.5).toFixed(1);
+  return `M${balloon.x.toFixed(1)} ${balloon.y.toFixed(1)}L${end(balloon.bx, dx)} ${end(balloon.by, dy)}`;
+};
+---
+
+<!--
+  The cover sheet. At rest it is complete: the drawing below is a static SVG, plotted in by CSS
+  and readable without JavaScript. `axo-motion.ts` makes it turn when dragged, spread apart as the
+  page scrolls, and shows a request travelling through it.
+-->
+<section
+  class="o-wrap o-hero"
+  aria-labelledby="hero-title"
+  data-section-title={`G-001 · ${m.sheet_cover({}, options)}`}
+>
+  <div class="o-hero-text">
+    <p class="o-kicker">
+      <b>G-001</b>
+      <span>
+        {m.sheet_cover({}, options)} · {content.eyebrow}
+      </span>
+    </p>
+    <h1 id="hero-title" class="o-h1">
+      {content.title}
+    </h1>
+    <p class="o-lead mt-5.5 max-w-[33em]">{content.lead}</p>
+    <div class="o-ctas">
+      <a href="#derive" class="o-btn o-btn-primary" data-magnet>
+        {content.deriveCta}
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M2 8 H 13 M 9 4 L 13 8 L 9 12"
+            fill="none"
+            stroke="currentColor"
+          ></path>
+        </svg>
+      </a>
+      <a
+        href={sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="o-btn"
+        data-magnet
+      >
+        {content.sourceCta}
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M4 12 L 12 4 M 6 4 H 12 V 10"
+            fill="none"
+            stroke="currentColor"
+          ></path>
+        </svg>
+      </a>
+    </div>
+  </div>
+
+  <div class="o-hero-aside">
+    <table class="o-bom">
+      <caption>{m.home_parts({}, options)}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{m.home_parts_item({}, options)}</th>
+          <th scope="col">{m.home_parts_part({}, options)}</th>
+          <th scope="col">{m.home_parts_qty({}, options)}</th>
+          <th scope="col">{m.home_parts_does({}, options)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {content.parts.map((part, index) => (
+          <tr data-part={index + 1}>
+            <td>
+              <span class="o-bom-n">{index + 1}</span>
+            </td>
+            <td>{part.name}</td>
+            <td>{part.qty}</td>
+            <td>{part.text}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <figure class="o-hero-draw" aria-labelledby="axo-caption">
+    <div class="o-vp" data-axo>
+      <svg
+        class="o-axo"
+        viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
+        role="img"
+        aria-label={m.home_drawing_label({}, options)}
+      >
+        <g data-parts>
+          {drawing.parts.map((part) => (
+            <g data-part={part.id} data-key={part.key}>
+              {part.fills.map((fill) => (
+                <path data-fill={fill.top ? "top" : "side"} d={fill.d} />
+              ))}
+              <path data-edge d={part.edges} pathLength="1" />
+              {part.deco && <path data-deco d={part.deco} />}
+              {part.hatch && <path data-hatch d={part.hatch} />}
+              {part.pixel && <path data-pixel d={part.pixel} />}
+              {part.label && (
+                <text data-label transform={part.label.transform}>
+                  {part.label.text}
+                </text>
+              )}
+            </g>
+          ))}
+        </g>
+        <path data-hidden d={drawing.hidden}></path>
+        <path data-explode d={drawing.explode}></path>
+        <path data-path d={drawing.route}></path>
+        <rect
+          data-packet
+          width="8"
+          height="8"
+          x="-4"
+          y="-4"
+          visibility="hidden"
+        ></rect>
+        <g data-balloons>
+          {drawing.balloons.map((balloon) => (
+            <g data-balloon={balloon.id}>
+              <path data-leader d={leader(balloon)} />
+              <circle
+                data-anchor
+                cx={balloon.x.toFixed(1)}
+                cy={balloon.y.toFixed(1)}
+                r="2.2"
+              />
+              <circle
+                data-bubble
+                cx={balloon.bx.toFixed(1)}
+                cy={balloon.by.toFixed(1)}
+                r="11.5"
+              />
+              <text x={balloon.bx.toFixed(1)} y={balloon.by.toFixed(1)}>
+                {balloon.id}
+              </text>
+            </g>
+          ))}
+        </g>
+      </svg>
+      <div class="o-vp-label" aria-hidden="true">
+        <b>{m.home_view({}, options)}</b>
+        {m.home_view_kind({}, options)}
+      </div>
+      <p class="o-vp-note" aria-hidden="true">
+        <span class="o-hand">{m.home_drag({}, options)}</span>
+        <svg viewBox="0 0 46 34">
+          <path
+            pathLength="1"
+            d="M6 3 C 22 1, 41 9, 37 27 M 31 21 L 37 28 L 43 21"
+          ></path>
+        </svg>
+      </p>
+      <div class="o-vp-scale" aria-hidden="true">
+        <span class="o-vp-bar">
+          <i></i>
+          <i></i>
+          <i></i>
+          <i></i>
+          <i></i>
+          <i></i>
+        </span>
+        <span>0 · 1 · 2 · 3 m</span>
+      </div>
+      <div class="o-vp-tip" aria-hidden="true" data-axo-tip></div>
+    </div>
+    <figcaption class="o-vp-cap" id="axo-caption">
+      <span>{m.home_figure({}, options)}</span>
+      <span aria-hidden="true">
+        {m.home_scroll({}, options)} · <span data-axo-gap>Δ 30</span>
+      </span>
+    </figcaption>
+  </figure>
+
+  <dl class="o-info">
+    <div>
+      <dt>{m.home_info_stack({}, options)}</dt>
+      <dd>Astro · Hono · D1 · R2</dd>
+    </div>
+    <div>
+      <dt>{m.home_info_languages({}, options)}</dt>
+      <dd>{siteLocales.map((code) => code.toUpperCase()).join(" · ")}</dd>
+    </div>
+    <div>
+      <dt>{m.home_info_revision({}, options)}</dt>
+      <dd>{import.meta.env.PUBLIC_BUILD}</dd>
+    </div>
+    <div>
+      <dt>{m.home_info_plotted({}, options)}</dt>
+      <dd data-plot-time>{plotted}</dd>
+    </div>
+  </dl>
+</section>
+
+<script>
+  import "./axo-motion.ts";
+</script>

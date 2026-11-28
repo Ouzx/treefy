@@ -1,0 +1,98 @@
+---
+import { m } from "@orkide/i18n/messages";
+import type { SiteContent } from "@orkide/validators/site";
+
+import SectionHead from "@/shared/components/SectionHead.astro";
+
+interface Props {
+  /** The section's words: the admin's saved section, else the shipped one. */
+  content: SiteContent["derive"];
+}
+
+const { content } = Astro.props;
+const { locale } = Astro.locals;
+const options = { locale };
+const tag = m.home_assembly({}, options);
+---
+
+<!-- How to start a product from the template: assembly steps, each with its command. -->
+<section
+  id="derive"
+  aria-labelledby="derive-title"
+  class="o-wrap o-sec"
+  data-reveal
+  data-section-title={`§5 · ${tag}`}
+>
+  <SectionHead
+    number={5}
+    tag={tag}
+    kicker={content.kicker}
+    id="derive-title"
+    title={content.title}
+  />
+  <p class="o-lead o-rise">{content.lead}</p>
+  <ol class="o-steps" data-steps={content.steps.length}>
+    {content.steps.map((step, index) => (
+      <li class="o-step">
+        <span class="o-step-n" aria-hidden="true">
+          {index + 1}
+        </span>
+        <h3>{step.title}</h3>
+        <p>{step.text}</p>
+        <div class="o-cmd">
+          <code>{step.command}</code>
+          <button
+            type="button"
+            class="o-copy"
+            data-copy
+            data-copied={m.copied({}, options)}
+            hidden
+          >
+            {m.copy({}, options)}
+          </button>
+        </div>
+      </li>
+    ))}
+  </ol>
+  <div class="mt-7 flex justify-end">
+    <a
+      href={content.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="o-btn"
+      data-magnet
+    >
+      {content.cta}
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M4 12 L 12 4 M 6 4 H 12 V 10"
+          fill="none"
+          stroke="currentColor"
+        ></path>
+      </svg>
+    </a>
+  </div>
+</section>
+
+<script>
+  // Copy buttons appear only where the clipboard works; the command is selectable text either way.
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-copy]"
+  )) {
+    const code = button.parentElement?.querySelector("code");
+    if (!(code && navigator.clipboard)) {
+      continue;
+    }
+    button.hidden = false;
+    const label = button.textContent;
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(code.textContent ?? "");
+      button.textContent = button.dataset.copied ?? label;
+      button.dataset.done = "";
+      setTimeout(() => {
+        button.textContent = label;
+        delete button.dataset.done;
+      }, 1600);
+    });
+  }
+</script>

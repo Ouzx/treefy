@@ -1,0 +1,55 @@
+---
+import { m } from "@orkide/i18n/messages";
+import { localizeHref } from "@orkide/i18n/runtime";
+
+import { listProjects } from "@/modules/portfolio/portfolio.data.ts";
+import ProjectCard from "@/modules/portfolio/ProjectCard.astro";
+import EmptyState from "@/shared/components/EmptyState.astro";
+import PageHeader from "@/shared/components/PageHeader.astro";
+import BaseLayout from "@/shared/layouts/BaseLayout.astro";
+import { cachePage } from "@/shared/lib/cache.ts";
+import { pageAlternates } from "@/shared/lib/i18n.ts";
+import { breadcrumbNode, graph } from "@/shared/seo/json-ld.ts";
+
+const { locale } = Astro.locals;
+const options = { locale };
+const projects = await listProjects(locale);
+const kind = m.sheet_plates({}, options);
+cachePage(Astro, "projects");
+---
+
+<BaseLayout
+  section="portfolio"
+  title={m.portfolio_title({}, options)}
+  description={m.portfolio_description({}, options)}
+  alternates={pageAlternates("/portfolio")}
+  jsonLd={graph(
+    locale,
+    breadcrumbNode([
+      {
+        name: m.portfolio_title({}, options),
+        path: localizeHref("/portfolio", options),
+      },
+    ])
+  )}
+  sheet="G-003"
+  sheetName={kind}
+>
+  <PageHeader
+    sheet="G-003"
+    kind={kind}
+    title={m.portfolio_title({}, options)}
+    lead={m.portfolio_description({}, options)}
+  />
+  <div class="o-wrap pt-4 pb-24 md:pb-32" data-reveal>
+    {projects.length > 0 ? (
+      <div class="o-plates mt-0">
+        {projects.map((project) => (
+          <ProjectCard project={project} />
+        ))}
+      </div>
+    ) : (
+      <EmptyState message={m.portfolio_empty({}, options)} />
+    )}
+  </div>
+</BaseLayout>

@@ -1,43 +1,43 @@
 # Notes and tours
 
 ```text
-Notes and tours: the person's review sessions for their agent, and the agent's walk through a change for them, kept where the server and the CLI meet (web/notes.ts)
-├── 1. the store → the outermost repo around a folder, a folder in its git folder → src/git.ts#home
-│   ├── sessions/<id>.json ... a review session: its notes, oldest first → web/notes.ts#notes
-│   ├── sessions/active ...... the session the app shows, which treefy notes reads → web/notes.ts#active
-│   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → web/notes.ts#tour
-│   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → web/notes.ts#migrate
-│   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → web/server.ts#keep
-│   └── a write → whole or not at all: a temp file, renamed over the old one → web/notes.ts#putText
+Notes and tours: the person's review sessions for their agent, and the agent's walk through a change for them, kept where the server and the CLI meet (apps/local/notes.ts)
+├── 1. the store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
+│   ├── sessions/<id>.json ... a review session: its notes, oldest first → apps/local/notes.ts#notes
+│   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/notes.ts#active
+│   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/notes.ts#tour
+│   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/notes.ts#migrate
+│   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/server.ts#keep
+│   └── a write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
 ├── 2. review sessions: the person to their agent
-│   ├── 1. written in order in a window floating on every page → POST /api/notes → web/server.ts#serve, web/app/ui/Session.tsx#SessionDock
+│   ├── 1. written in order in a window floating on every page → POST /api/notes → apps/local/server.ts#serve, apps/local/app/ui/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
-│   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, or an FYI (web/app/ui/Session.tsx#nextKind, web/app/types.ts#NoteKind)
-│   │     on lines, Suggest… edits them as they should read, and the note carries the fix: the lines as they read, and as edited (web/app/ui/Session.tsx#Dock)
-│   │   └── not a note → 400, nothing saved → web/server.ts#flaw
+│   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, or an FYI (apps/local/app/ui/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
+│   │     on lines, Suggest… edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/ui/Session.tsx#Dock)
+│   │   └── not a note → 400, nothing saved → apps/local/server.ts#flaw
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
 │   │         a suggestion not on lines of a file; not sent as JSON → 415
-│   ├── 2. saved by id in its session: a new one added, a known one replaced whole → web/notes.ts#saveNote
-│   ├── 3. the session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → web/notes.ts#activate
-│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → web/notes.ts#listing, web/notes.ts#one
-│   │     --session names another, --all every one, --json as JSON, --sessions lists them (web/notes.ts#sessionList)
-│   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → web/notes.ts#resolveNote
+│   ├── 2. saved by id in its session: a new one added, a known one replaced whole → apps/local/notes.ts#saveNote
+│   ├── 3. the session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/notes.ts#activate
+│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/notes.ts#listing, apps/local/notes.ts#one
+│   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/notes.ts#sessionList)
+│   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
-│   │     the note resolved; Ctrl or ⌘+Z takes both back → POST /api/suggestion (web/server.ts#worktreeFile, web/notes.ts#noteById, web/app/ui/Session.tsx#Suggested)
-│   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (web/server.ts#serve)
+│   │     the note resolved; Ctrl or ⌘+Z takes both back → POST /api/suggestion (apps/local/server.ts#worktreeFile, apps/local/notes.ts#noteById, apps/local/app/ui/Session.tsx#Suggested)
+│   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/server.ts#serve)
 │   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
-│   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (web/app/source.ts#snapshot)
-│   │     ⇧O goes where the next open note points, in the order written, and says what it asks (web/app/ui/Session.tsx#nextNote)
-│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (web/app/ui/Session.tsx#Item, web/app/store.ts#step)
-│   └── 7. copied as one prompt → then a new session, or the same one kept going → web/app/ui/Session.tsx#asPrompt
+│   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
+│   │     ⇧O goes where the next open note points, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
+│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
+│   └── 7. copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
 └── 3. tours: the agent to its reviewer
-    ├── 1. written as Markdown → treefy tour --write <tour.md> → web/notes.ts#tourFor
+    ├── 1. written as Markdown → treefy tour --write <tour.md> → apps/local/notes.ts#tourFor
     │   ├── each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
     │   └── any problem → every one listed, nothing saved
-    ├── 2. saved under its entry → web/notes.ts#saveTour
-    ├── 3. treefy tour → printed back, each path from the root, to edit and write again → web/notes.ts#tourText
-    └── 4. the Wizard plays it → GET /api/tour, or the tours a snapshot page holds → web/snapshot.ts
-          read again as the server tells a change: one written while the Wizard is open shows in it (web/app/store.ts#listen)
+    ├── 2. saved under its entry → apps/local/notes.ts#saveTour
+    ├── 3. treefy tour → printed back, each path from the root, to edit and write again → apps/local/notes.ts#tourText
+    └── 4. the Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
+          read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
 ```
 
 ## the store

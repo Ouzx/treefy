@@ -1,0 +1,87 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "treefy-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  // Run next to D1 rather than next to the visitor: most requests make several sequential queries.
+  "placement": { "mode": "smart" },
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": true },
+    "traces": { "enabled": true },
+  },
+  "upload_source_maps": true,
+  // Tiered, request-collapsing cache in front of the Worker. Responses opt in via Cache-Control.
+  "cache": { "enabled": true },
+
+  // Production values. Local development overrides them through `.dev.vars`. treefy's Cloudflare resources
+  // don't exist yet: each `TODO-treefy-*` value is filled in when they are created for the first deploy.
+  "vars": {
+    "ENVIRONMENT": "production",
+    "LOG_LEVEL": "info",
+    "BETTER_AUTH_URL": "https://treefy.ouzx.me",
+    "ADMIN_EMAILS": "oguzhankandakoglu@gmail.com",
+    "CONTACT_INBOX_EMAIL": "oguzhankandakoglu@gmail.com",
+    "EMAIL_FROM": "treefy <onboarding@resend.dev>",
+    "TURNSTILE_SITE_KEY": "TODO-treefy-turnstile-site-key",
+    "CLOUDFLARE_ACCOUNT_ID": "55e0c641ab2a26144df0acd1b4ce3371",
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "treefy",
+      "database_id": "TODO-treefy-d1-database-id",
+      // Drizzle v1 writes one folder per migration.
+      "migrations_dir": "../../packages/db/migrations",
+      "migrations_pattern": "../../packages/db/migrations/*/migration.sql",
+    },
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "treefy-media" }],
+  "images": { "binding": "IMAGES" },
+  "analytics_engine_datasets": [
+    { "binding": "ANALYTICS", "dataset": "treefy_events" },
+  ],
+  "flagship": [{ "binding": "FLAGS", "app_id": "TODO-treefy-flagship-app-id" }],
+  "ratelimits": [
+    // General API traffic, keyed by client IP. Namespaces are the account's: Orkide has 1001 and 1002,
+    // AbanTCon 2001 and 2002, ouzx.me 3001 and 3002.
+    {
+      "name": "RATE_LIMIT_API",
+      "namespace_id": "4001",
+      "simple": { "limit": 120, "period": 60 },
+    },
+    // Abuse-prone endpoints (sign-in, contact form, uploads).
+    {
+      "name": "RATE_LIMIT_STRICT",
+      "namespace_id": "4002",
+      "simple": { "limit": 10, "period": 60 },
+    },
+  ],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "treefy-jobs" }],
+    "consumers": [
+      {
+        "queue": "treefy-jobs",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "retry_delay": 30,
+        "dead_letter_queue": "treefy-jobs-dlq",
+      },
+    ],
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE_VISITORS", "class_name": "LiveVisitors" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveVisitors"] }],
+  "triggers": {
+    // One trigger (the Workers Free plan allows five per account): every five minutes it publishes
+    // posts and projects whose `scheduledAt` has passed, and at 00:15 UTC it also rolls yesterday's
+    // Analytics Engine events into `daily_stat` (`src/scheduled.ts`).
+    "crons": ["*/5 * * * *"],
+  },
+}

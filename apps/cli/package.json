@@ -1,0 +1,22 @@
+{
+  "name": "@treefy/cli",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "treefy": "./treefy.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@treefy/core": "workspace:*",
+    "@treefy/local": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

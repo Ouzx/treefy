@@ -1,0 +1,15 @@
+{
+  "extends": "../../packages/config/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["node", "vite/client"],
+    // Bun reads these too: the CLI imports the notes store from a plain clone (the plugin's), with no node_modules to link the core
+    "paths": {
+      "@treefy/core": ["../../packages/core/src/index.ts"],
+      "@treefy/core/*": ["../../packages/core/*"]
+    }
+  },
+  "include": ["app", "*.ts"]
+}

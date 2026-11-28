@@ -59,7 +59,7 @@ Marks change how a line looks, never its words. A line reads `[step] [label ... 
 | `#42`, `90210` | references and long numbers |
 | `[[docs/retry]]`, `[[docs/retry#send it]]` | a link to another tree doc by its path from the repo root, `.md` left out, or to one node in it by its label (see Tree docs) |
 
-To show how a tree changed, don't mark lines by hand: write both versions to scratch files and run `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" diff before.txt after.txt`, which marks exactly the lines that changed.
+To show how a tree changed, don't mark lines by hand: write both versions to scratch files and run `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" diff before.txt after.txt`, which marks exactly the lines that changed.
 
 ## Tree docs
 
@@ -87,9 +87,9 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 
 When you change code:
 
-1. Before: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc. The plugin's hooks hand you the same nodes at your first edit of each file, or ask you to name a file no node names in its flow.
+1. Before: `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc. The plugin's hooks hand you the same nodes at your first edit of each file, or ask you to name a file no node names in its flow.
 2. In the same change, update the nodes, sections and references it makes wrong. A process you touch that has no tree doc gets one, drafted from the code (and from its old doc, which the tree doc replaces). A typo or a version bump touches no process.
-3. After: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
+3. After: `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
    - a change no node explains → point the node that explains it at the code, or add that node
    - a node change with no code behind it → point the node at its code
    - a stale reference → point it at what is there now
@@ -105,11 +105,11 @@ When you change code:
 Every PR you open carries the flows it changes, so a reviewer sees the change on GitHub with no extension: each tree doc's tree as a `diff` block, added lines green and removed lines red, with the sections that changed; the flags, each with your answer; and the changed files as a tree, each linked to its hunk. The steps take `main` as the branch the PR merges into. The review compares against where the branch left `main`, so run `git fetch origin main` first.
 
 1. Commit the change and its tree docs, and review it (above) until its flags are only ones to answer.
-2. Write the body in a scratch file outside the repo: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" review --body > /path/to/body.md` writes `## Flow` (each tree doc the change touches or that explains its code, its changes marked), `## Flags` and `## Changed files`. Leave the flows as printed. Above them, add what changed and why in a few sentences. Answer each flag on its line: `- <flag> → <answer>`. Lines that close the body, such as an attribution line, go at the end.
+2. Write the body in a scratch file outside the repo: `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" review --body > /path/to/body.md` writes `## Flow` (each tree doc the change touches or that explains its code, its changes marked), `## Flags` and `## Changed files`. Leave the flows as printed. Above them, add what changed and why in a few sentences. Answer each flag on its line: `- <flag> → <answer>`. Lines that close the body, such as an attribution line, go at the end.
 3. Check that every flag is answered, open the PR, put the changed files, linked into its diff, under `## Changed files`, and update the body, in one shell call:
 
    ```bash
-   t="${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" body=/path/to/body.md
+   t="${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" body=/path/to/body.md
    bun "$t" check "$body" &&
    url=$(gh pr create --base main --title "<title>" --body-file "$body") &&
    bun "$t" files origin/main "$url/files" "$body" &&
@@ -124,8 +124,8 @@ Updating a PR you opened: rebuild the body the same way, keep the answers that s
 
 In `treefy web` the person reviews in a session: notes, questions and references for you, in the order they wrote them, each on a node of a tree doc, a change, lines of a file, a flag, or on nothing. The session open on their screen is the one `treefy notes` reads, so they never pass you an id. Sessions and the tours you write are kept in the outermost repo, so they reach you in a submodule or a worktree of one.
 
-- When you start or continue work, and whenever the person says they reviewed, run `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" notes`: the open notes of the session they have open, oldest first, with where each points (`--session <id>` reads one they name; its file is `.git/treefy/sessions/<id>.json`). Act on each in order, then resolve it with what you did, which they read beside their note: `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" notes --resolve <id> --reply "<what you did>"`.
-- When a change is ready for review, after you open its PR, write a tour in a scratch file and save it with `bun "${CLAUDE_PLUGIN_ROOT}/cli/treefy.ts" tour --write /path/to/tour.md`. Walk the reviewer through the change in flow order, one step per node or change worth reading: why it is there, and what to check.
+- When you start or continue work, and whenever the person says they reviewed, run `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" notes`: the open notes of the session they have open, oldest first, with where each points (`--session <id>` reads one they name; its file is `.git/treefy/sessions/<id>.json`). Act on each in order, then resolve it with what you did, which they read beside their note: `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" notes --resolve <id> --reply "<what you did>"`.
+- When a change is ready for review, after you open its PR, write a tour in a scratch file and save it with `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" tour --write /path/to/tour.md`. Walk the reviewer through the change in flow order, one step per node or change worth reading: why it is there, and what to check.
 
 ````markdown
 # Send only full batches

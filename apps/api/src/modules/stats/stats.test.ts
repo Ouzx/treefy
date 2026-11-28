@@ -1,0 +1,251 @@
+import {
+  createExecutionContext,
+  createScheduledController,
+} from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  getJson,
+  jsonRequest,
+  request,
+  signInAs,
+} from "../../../test/helpers.ts";
+import { CRON, scheduled } from "../../scheduled.ts";
+import { rollup } from "./stats.service.ts";
+
+/** A fresh SQL API response per call: a Response body can only be read once. */
+const analyticsResponse = () =>
+  Promise.resolve(
+    Response.json({ data: [{ path: "/en", views: "42", visitors: "17" }] })
+  );
+
+const vitalsResponse = () =>
+  Promise.resolve(
+    Response.json({ data: [{ name: "LCP", p75: "1800.5", samples: "9" }] })
+  );
+
+const deniedResponse = () =>
+  Promise.resolve(new Response("denied", { status: 403 }));
+
+const runCron = async (cron: string, at: Date) => {
+  const controller = createScheduledController({
+    cron,
+    scheduledTime: at.getTime(),
+  });
+  await scheduled(controller, env, createExecutionContext());
+};
+
+describe("tracking beacon", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("records page views from real browsers and ignores bots", async () => {
+    const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
+    const event = {
+      locale: "en",
+      path: "/en/blog",
+      referrer: "https://news.ycombinator.com/item?id=1",
+      type: "pageview",
+    };
+
+    const human = await jsonRequest("/api/track", "POST", event, {
+      "user-agent": "Mozilla/5.0 Firefox/140.0",
+    });
+    const bot = await jsonRequest("/api/track", "POST", event, {
+      "user-agent": "Googlebot/2.1",
+    });
+
+    expect([human.status, bot.status]).toStrictEqual([204, 204]);
+    expect(write).toHaveBeenCalledOnce();
+    expect(write.mock.calls[0]?.[0]?.blobs?.slice(0, 4)).toStrictEqual([
+      "pageview",
+      "/en/blog",
+      "en",
+      "news.ycombinator.com",
+    ]);
+  });
+});
+
+describe("daily rollup", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("is idempotent and feeds the dashboard overview", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(analyticsResponse);
+    const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+    await rollup(day);
+    await rollup(day);
+    const { cookie } = await signInAs("viewer");
+    const overview = await request("/api/admin/stats?days=7", {
+      headers: { cookie },
+    });
+
+    await expect(overview.json()).resolves.toMatchObject({
+      topPaths: [{ path: "/en", views: 42 }],
+      totals: { views: 42, visitors: 17 },
+    });
+  });
+});
+
+describe("the cron", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("rolls up yesterday on the 00:15 UTC tick only", async () => {
+    const upstream = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(analyticsResponse);
+
+    await runCron(CRON, new Date("2026-03-02T00:10:00Z"));
+    expect(upstream).not.toHaveBeenCalled();
+
+    await runCron(CRON, new Date("2026-03-02T00:15:00Z"));
+    const { results } = await env.DB.prepare(
+      "SELECT views FROM daily_stat WHERE day = ?"
+    )
+      .bind("2026-03-01")
+      .all<{ views: number }>();
+
+    expect(upstream).toHaveBeenCalledOnce();
+    expect(results).toStrictEqual([{ views: 42 }]);
+  });
+});
+
+describe("daily rollup at scale", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("stores days with more paths than D1 binds in one statement", async () => {
+    // D1 allows 100 bound parameters per statement; each row binds four.
+    const data = Array.from({ length: 60 }, (_, index) => ({
+      path: `/en/blog/post-${index}`,
+      views: "1",
+      visitors: "1",
+    }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ data }));
+    const day = new Date(Date.now() - 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+
+    await expect(rollup(day)).resolves.toBe(60);
+    const { results } = await env.DB.prepare(
+      "SELECT count(*) AS rows FROM daily_stat WHERE day = ?"
+    )
+      .bind(day)
+      .all<{ rows: number }>();
+
+    expect(results[0]?.rows).toBe(60);
+  });
+});
+
+describe("web vitals without or with analytics credentials", () => {
+  const configuredToken = env.ANALYTICS_API_TOKEN;
+
+  afterEach(() => {
+    env.ANALYTICS_API_TOKEN = configuredToken;
+    vi.restoreAllMocks();
+  });
+
+  it("returns an empty list, without calling upstream, when not configured", async () => {
+    env.ANALYTICS_API_TOKEN = "";
+    const upstream = vi.spyOn(globalThis, "fetch");
+    const { cookie } = await signInAs("viewer");
+
+    const response = await request("/api/admin/stats/vitals?days=30", {
+      headers: { cookie },
+    });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toStrictEqual([]);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("skips the daily rollup cleanly when not configured", async () => {
+    env.ANALYTICS_API_TOKEN = "  ";
+    const upstream = vi.spyOn(globalThis, "fetch");
+
+    await expect(rollup("2026-01-01")).resolves.toBe(0);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("serves p75 values when configured", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(vitalsResponse);
+    const { cookie } = await signInAs("viewer");
+
+    const response = await request("/api/admin/stats/vitals?days=30", {
+      headers: { cookie },
+    });
+
+    await expect(response.json()).resolves.toStrictEqual([
+      { name: "LCP", p75: 1800.5, samples: 9 },
+    ]);
+  });
+
+  it("surfaces a real upstream failure as a problem response", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(deniedResponse);
+    const { cookie } = await signInAs("viewer");
+
+    const response = await request("/api/admin/stats/vitals?days=30", {
+      headers: { cookie },
+    });
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "upstream_unavailable",
+    });
+  });
+});
+
+describe("scheduled publishing", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("publishes posts whose schedule has passed", async () => {
+    const { cookie } = await signInAs("owner");
+    const scheduledAt = new Date(Date.now() + 60_000);
+    await jsonRequest(
+      "/api/admin/posts",
+      "POST",
+      {
+        scheduledAt: scheduledAt.toISOString(),
+        status: "scheduled",
+        translations: [
+          {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Soon", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+            locale: "en",
+            slug: "from-the-future",
+            summary: "S",
+            title: "From the future",
+          },
+        ],
+      },
+      { cookie }
+    );
+
+    const before = await getJson<{ items: unknown[] }>("/api/posts?locale=en");
+    await runCron(CRON, new Date(scheduledAt.getTime() + 1000));
+    const after = await getJson<{
+      items: { slug: string; publishedAt: string }[];
+    }>("/api/posts?locale=en");
+
+    expect(before.items).toHaveLength(0);
+    expect(after.items).toMatchObject([
+      { publishedAt: scheduledAt.toISOString(), slug: "from-the-future" },
+    ]);
+  });
+});

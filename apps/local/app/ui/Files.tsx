@@ -1,0 +1,1000 @@
+import { signal } from "@preact/signals";
+import { symbolLines } from "@treefy/core";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+import { outlineOf } from "../lib/box";
+import { body } from "../lib/derive";
+import { escape, paint, useTokens } from "../lib/highlight";
+import { parts } from "../lib/md";
+import { model, places } from "../lib/tree";
+import { ago, fuzzy, plural, store as kept } from "../lib/util";
+import {
+  fileNow,
+  go,
+  loadReview,
+  name,
+  patch,
+  project,
+  readFile,
+  reviews,
+  route,
+  src,
+} from "../store";
+import type { Blame } from "../types";
+import { Avatar, Badge, Empty, Loading, Seg } from "./bits";
+import { Crumbs } from "./Crumbs";
+import { resolveDoc } from "./Docs";
+import { CodeHistory, Outline } from "./FileSide";
+import { FileTree } from "./FileTree";
+import { dragLines } from "./Hunk";
+import {
+  Book,
+  Code,
+  External,
+  FileIcon,
+  History,
+  PanelRight,
+  Search,
+} from "./icons";
+import { typing } from "./Review";
+import { SearchPane } from "./Search";
+import { FlowTree } from "./Tree";
+import { here, openInEditor, openOnGitHub } from "./where";
+
+export interface Naming {
+  doc: string;
+  title: string;
+  id: string;
+  node: string;
+  symbol?: string;
+  line?: number;
+}
+
+/** `t`, as GitHub's: Files' filter, picked, the sidebar listing files. */
+export function filterFiles() {
+  const r = route.value;
+  if (r.view !== "files") {
+    go({ view: "files", entry: r.entry });
+  } else if (r.find !== undefined) {
+    patch({ find: undefined });
+  }
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLInputElement>(".files-filter")?.select()
+  );
+}
+
+/** Whether Files shows who last changed each line: `b` flips it, for every file, until the page reloads. */
+export const blameOn = signal(false);
+
+/** The repo's files as the server last listed them, by project: shown at once, and read again each time Files opens. */
+const repoFiles = signal<
+  { name: string; files: string[]; cut: boolean } | undefined
+>(undefined);
+function useRepoFiles() {
+  const at = name.value;
+  useEffect(() => {
+    src.value
+      .files?.(at)
+      .then((l) => name.value === at && (repoFiles.value = { name: at, ...l }))
+      .catch(() => {});
+  }, [at]);
+  return repoFiles.value?.name === at ? repoFiles.value : undefined;
+}
+
+export function Files() {
+  const p = project.value!;
+  const r = route.value;
+  const review = r.entry ? reviews.value.get(r.entry) : undefined;
+  useEffect(() => {
+    if (r.entry) {
+      loadReview(r.entry).catch(() => {});
+    }
+  }, [r.entry]);
+  const named = useMemo(() => {
+    const map = new Map<string, Naming[]>();
+    for (const f of p.catalog.flows) {
+      const m = model(f.tree);
+      for (const [id, n] of m.byId) {
+        for (const pl of places(n)) {
+          const list = map.get(pl.path) ?? [];
+          list.push({
+            doc: f.path,
+            title: f.title,
+            id,
+            node: m.names.get(id) ?? id,
+            symbol: pl.symbol,
+            line: pl.line,
+          });
+          map.set(pl.path, list);
+        }
+      }
+    }
+    return map;
+  }, [p]);
+  const changed = new Set(review?.files.map((f) => f.path) ?? []);
+  const known = useMemo(
+    () => [...new Set([...named.keys(), ...changed])].sort(),
+    [named, review]
+  );
+  // The whole repo, once the server lists it; a snapshot holds only the files named and changed
+  const repoFiles = useRepoFiles();
+  const all = useMemo(
+    () =>
+      repoFiles ? [...new Set([...repoFiles.files, ...known])].sort() : known,
+    [repoFiles, known]
+  );
+  const [q, setQ] = useState("");
+  // Filtering a whole repo keeps the best matches, a few hundred, in the tree's order
+  const list = useMemo(() => {
+    const s = q.trim();
+    if (!s) {
+      return all;
+    }
+    const hits = all.flatMap((x) => {
+      const m = fuzzy(s, x);
+      return m ? [{ x, score: m.score }] : [];
+    });
+    return hits.length > 400
+      ? hits
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 400)
+          .map((h) => h.x)
+      : hits.map((h) => h.x);
+  }, [q, all]);
+  const path = r.file ?? known[0] ?? all[0];
+  // A file opens on the side of the review it's in, else in the working tree
+  const open = (f: string) =>
+    go({
+      ...r,
+      view: "files",
+      file: f,
+      line: undefined,
+      symbol: undefined,
+      side: changed.has(f) ? (r.side ?? "head") : undefined,
+    });
+  return (
+    <div class="split2">
+      <aside class="side">
+        {/* The sidebar lists the files, or searches the code, as VS Code's explorer and search views */}
+        <div class="sx-mode">
+          <Seg
+            value={r.find === undefined ? "files" : "search"}
+            onChange={(v) =>
+              patch({ find: v === "search" ? (r.find ?? "") : undefined })
+            }
+            options={[
+              {
+                value: "files",
+                label: (
+                  <>
+                    <Code size={13} /> Files
+                  </>
+                ),
+              },
+              {
+                value: "search",
+                label: (
+                  <>
+                    <Search size={13} /> Search
+                  </>
+                ),
+              },
+            ]}
+          />
+        </div>
+        {r.find === undefined ? (
+          <>
+            <div class="sh">
+              <div class="muted" style={{ fontSize: "var(--text-md)" }}>
+                {repoFiles
+                  ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.length.toLocaleString()}` : ""}; the ones no tree doc names are shaded${review ? ", and a dot marks what this change touches" : ""}.`
+                  : `The files tree docs name${review ? ", and the ones this change touches" : ""}.`}
+              </div>
+              <div style={{ position: "relative" }}>
+                <span
+                  style={{
+                    position: "absolute",
+                    left: "10px",
+                    top: "9px",
+                    color: "var(--fg-3)",
+                  }}
+                >
+                  <Search size={15} />
+                </span>
+                <input
+                  class="input files-filter"
+                  style={{ paddingLeft: "32px" }}
+                  placeholder="Filter"
+                  value={q}
+                  onInput={(e) => setQ(e.currentTarget.value)}
+                  aria-label="Filter the files"
+                />
+              </div>
+            </div>
+            <div
+              class="body"
+              onPointerOver={(e) => {
+                const f = (e.target as Element).closest<HTMLElement>(".xr.file")
+                  ?.dataset.path;
+                if (f) {
+                  void readFile(
+                    f,
+                    changed.has(f) && r.entry
+                      ? { entry: r.entry, side: r.side ?? "head" }
+                      : undefined
+                  );
+                }
+              }}
+            >
+              <FileTree
+                key={repoFiles ? "repo" : "named"}
+                paths={list}
+                current={path}
+                all={!!q.trim()}
+                folded={!!repoFiles}
+                shown={known}
+                rowClass={(f) => (repoFiles && !named.has(f) ? "unnamed" : "")}
+                onPick={open}
+                side={(f) => (
+                  <>
+                    {changed.has(f) && (
+                      <span class="dot green" title="Changed in this review" />
+                    )}
+                    {named.has(f) && (
+                      <span
+                        class="n"
+                        title={`Named by ${plural(named.get(f)!.length, "node")}`}
+                      >
+                        {named.get(f)!.length}
+                      </span>
+                    )}
+                  </>
+                )}
+              />
+            </div>
+          </>
+        ) : (
+          <SearchPane named={named} />
+        )}
+      </aside>
+      {path ? (
+        <Viewer
+          key={`${path}|${r.entry ?? ""}|${r.side ?? ""}`}
+          path={path}
+          names={named.get(path) ?? []}
+          line={r.line}
+          symbol={r.symbol}
+          files={all}
+          onFile={open}
+        />
+      ) : (
+        <Empty icon={<FileIcon />} title="No files to show">
+          No tree doc names a file yet. Code references look like
+          src/job.ts#retry.
+        </Empty>
+      )}
+    </div>
+  );
+}
+
+function Viewer({
+  path,
+  names,
+  line,
+  symbol,
+  files,
+  onFile,
+}: {
+  path: string;
+  names: Naming[];
+  line?: number;
+  symbol?: string;
+  files: readonly string[];
+  onFile: (path: string) => void;
+}) {
+  const r = route.value;
+  const review = r.entry ? reviews.value.get(r.entry) : undefined;
+  const change = review?.files.find((f) => f.path === path || f.from === path);
+  const at =
+    r.entry && r.side && change ? { entry: r.entry, side: r.side } : undefined;
+  // A file read before draws at once; a new one shows nothing for a moment rather than a spinner, as it rarely takes one
+  const [text, setText] = useState<string | undefined | null>(() =>
+    fileNow(path, at)
+  );
+  const [hover, setHover] = useState<number | undefined>();
+  // What shows beside the file, its outline or its history, kept in this browser
+  const [panel, setPanel] = useState<{
+    open: boolean;
+    tab: "outline" | "history";
+  }>(() => kept.get("treefy:files-panel", { open: true, tab: "outline" }));
+  useEffect(() => kept.set("treefy:files-panel", panel), [panel]);
+  const body$ = useRef<HTMLDivElement>(null);
+  // The lines picked in the view, by a selection over them: what its history tells of. A selection that ends at a line's very start leaves that line out
+  const [picked, setPicked] = useState<[number, number]>();
+  useEffect(() => {
+    const pick = () => {
+      const s = getSelection();
+      if (!s || s.isCollapsed || !s.rangeCount) {
+        return;
+      }
+      const r = s.getRangeAt(0);
+      const row = (n: Node) =>
+        (n instanceof Element ? n : n.parentElement)?.closest<HTMLElement>(
+          ".fl"
+        );
+      const [a, b] = [row(r.startContainer), row(r.endContainer)];
+      if (!a || !b || !body$.current?.contains(a) || a.closest(".pk-host")) {
+        return;
+      }
+      const [x, y] = [
+        Number(a.dataset.line),
+        Number(b.dataset.line) - (r.endOffset === 0 && b !== a ? 1 : 0),
+      ];
+      setPicked((p) =>
+        p?.[0] === Math.min(x, y) && p[1] === Math.max(x, y)
+          ? p
+          : [Math.min(x, y), Math.max(x, y)]
+      );
+    };
+    document.addEventListener("selectionchange", pick);
+    return () => document.removeEventListener("selectionchange", pick);
+  }, []);
+  useEffect(() => {
+    let live = true;
+    setText(fileNow(path, at));
+    void readFile(path, at).then((t) => live && setText(t));
+    return () => {
+      live = false;
+    };
+  }, [path, at?.entry, at?.side]);
+  // Blame: who last changed each line, `b` flips it for every file. A step goes to the blame before a change: the file as the
+  // commit before it left it, which the blame itself holds, its line there aimed at
+  const [blamed, setBlamed] = useState<Blame | string>();
+  const [steps, setSteps] = useState<
+    { rev: string; path: string; from: number; before: string }[]
+  >([]);
+  const step = blameOn.value ? steps.at(-1) : undefined;
+  useEffect(() => {
+    if (!blameOn.value) {
+      return setSteps((s) => (s.length ? [] : s));
+    }
+    if (!src.value.blame) {
+      return setBlamed("Blame needs the local server: treefy web.");
+    }
+    let live = true;
+    setBlamed(undefined);
+    src.value
+      .blame(name.value, step?.path ?? path, step ? { rev: step.rev } : at)
+      .then(
+        (b) => live && setBlamed(b),
+        (e: unknown) =>
+          live && setBlamed(e instanceof Error ? e.message : String(e))
+      );
+    return () => {
+      live = false;
+    };
+  }, [blameOn.value, path, at?.entry, at?.side, step?.rev, step?.path]);
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (
+        e.key !== "b" ||
+        typing(e) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        document.querySelector(".scrim, :popover-open")
+      ) {
+        return;
+      }
+      blameOn.value = !blameOn.value;
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, []);
+  const bl = blameOn.value && typeof blamed === "object" ? blamed : undefined;
+  // What the view shows: the file, else, a step back, the file before the change, null while it's read
+  const shown = step
+    ? bl
+      ? bl.lines.map((l) => l.text).join("\n")
+      : null
+    : text;
+  const lines = useMemo(
+    () => (shown ?? "").replace(/\n$/, "").split("\n"),
+    [shown]
+  );
+  const cover = useMemo(() => {
+    const byLine = new Map<number, Naming[]>();
+    const whole: Naming[] = [];
+    if (!text || step) {
+      return { byLine, whole };
+    }
+    for (const n of names) {
+      const span = n.symbol
+        ? symbolLines(text, n.symbol)
+        : n.line
+          ? ([n.line, n.line] as [number, number])
+          : undefined;
+      if (!span) {
+        whole.push(n);
+        continue;
+      }
+      for (let i = span[0]; i <= span[1]; i++) {
+        byLine.set(i, [...(byLine.get(i) ?? []), n]);
+      }
+    }
+    return { byLine, whole };
+  }, [text, names, step]);
+  const touched = useMemo(() => {
+    const set = new Set<number>();
+    if (!change || at?.side === "base" || step) {
+      return set;
+    }
+    for (const h of change.hunks) {
+      let n = h.new;
+      for (const l of body(h.lines)) {
+        if (l[0] === "+") {
+          set.add(n);
+        }
+        if (l[0] !== "-") {
+          n++;
+        }
+      }
+    }
+    return set;
+  }, [change, at?.side, step]);
+  // The lines to show: a symbol's, else one line; a step back, the line the change started from
+  const aim = useMemo(
+    (): [number, number] | undefined =>
+      step
+        ? [step.from, step.from]
+        : symbol && text
+          ? symbolLines(text, symbol)
+          : line
+            ? [line, line]
+            : undefined,
+    [symbol, line, text, step]
+  );
+  const toks = useTokens(
+    step?.path ?? path,
+    (shown ?? "").replace(/\n$/, ""),
+    aim?.[0]
+  );
+  // Hovering a line renders the file again: its lines' HTML is kept until its tokens change
+  const html = useMemo(() => toks.map((l) => paint(l)), [toks]);
+  // A Markdown file reads as it renders, its trees drawn as trees; Source, a line or symbol aimed at, or the blame shows its lines
+  const [view, setView] = useState<"preview" | "source">();
+  useEffect(() => setView(undefined), [path]);
+  const isMd = /\.(md|markdown)$/i.test(path);
+  const prose =
+    isMd &&
+    !blameOn.value &&
+    !step &&
+    (view ?? (line || symbol ? "source" : "preview")) === "preview";
+  const mdParts = useMemo(
+    () => (prose && shown ? parts(shown) : []),
+    [prose, shown]
+  );
+  // In the prose, a wikilink opens its doc and a code reference its file
+  const onProse = (e: MouseEvent) => {
+    const t = e.target as HTMLElement;
+    const wiki = t.closest<HTMLElement>("[data-doc]");
+    const cat = project.value?.catalog;
+    if (wiki && cat) {
+      const to = resolveDoc(cat, wiki.dataset.doc!);
+      if (to) {
+        go({ view: "docs", doc: to });
+      }
+      return;
+    }
+    const ref = t.closest<HTMLElement>("[data-path]");
+    if (ref) {
+      go({
+        view: "files",
+        file: ref.dataset.path!,
+        line: ref.dataset.line ? Number(ref.dataset.line) : undefined,
+        symbol: ref.dataset.symbol,
+      });
+    }
+  };
+  useLayoutEffect(() => {
+    if (!aim || !shown) {
+      return;
+    }
+    body$.current
+      ?.querySelector(`[data-line="${aim[0]}"]`)
+      ?.scrollIntoView({ block: aim[1] > aim[0] ? "start" : "center" });
+  }, [aim, shown]);
+  // Where `.` opens the editor: the line the pointer was on last, else the one aimed at
+  useEffect(
+    () => void (here.value = { path, line: aim?.[0] ?? 1, at }),
+    [path, aim?.[0], at?.side]
+  );
+  // The file's outline, and the line at the top of the view: the symbols around it are the breadcrumbs, the ones begun above it stick
+  const outline = useMemo(
+    () => (shown ? outlineOf(step?.path ?? path, shown) : []),
+    [path, shown]
+  );
+  const [top, setTop] = useState(1);
+  const frame = useRef(0);
+  const onScroll = () => {
+    frame.current ||= requestAnimationFrame(() => {
+      frame.current = 0;
+      const box = body$.current?.getBoundingClientRect();
+      const row =
+        box &&
+        document
+          .elementsFromPoint(box.left + 70, box.top + 2)
+          .find((e) => e.classList.contains("fl"));
+      setTop(Number((row as HTMLElement | undefined)?.dataset.line) || 1);
+    });
+  };
+  const around = useMemo(
+    () => outline.filter((s) => s.line <= top && top <= s.end),
+    [outline, top]
+  );
+  const stuck = around.filter((s) => s.line < top).slice(-4);
+  const toLine = (n: number) =>
+    body$.current
+      ?.querySelector(`.fl[data-line="${n}"]`)
+      ?.scrollIntoView({ block: "start" });
+  const tip = hover === undefined ? undefined : cover.byLine.get(hover);
+  // The groups of lines one set of nodes covers, numbered: a hover lights its group by a rule, not by drawing every line again
+  const groups = useMemo(() => {
+    const out = new Map<Naming[], number>();
+    for (const c of cover.byLine.values()) {
+      if (!out.has(c)) {
+        out.set(c, out.size);
+      }
+    }
+    return out;
+  }, [cover]);
+  // A line number, pressed or dragged over, refers to those lines in the review session
+  const pick = (e: PointerEvent) => dragLines(e, path);
+  // A blamed line's commit opens its review, with its flows; what isn't committed yet, the working tree's
+  const openCommit = (rev: string) => {
+    const here = project.value?.root && `worktree:${project.value.root}`;
+    if (!/^0+$/.test(rev)) {
+      go({ view: "review", entry: `commit:${rev}` });
+    } else if (here && project.value!.entries.some((e) => e.id === here)) {
+      go({ view: "review", entry: here });
+    }
+  };
+  // Each commit's age among the file's, newest 100%: its line in the gutter warms with it
+  const ages = useMemo(() => {
+    const t = Object.values(bl?.commits ?? {}).map(
+      (c) => Date.parse(c.date) || Date.now()
+    );
+    const [lo, hi] = [Math.min(...t), Math.max(...t)];
+    return new Map(
+      Object.entries(bl?.commits ?? {}).map(([rev, c]) => [
+        rev,
+        `${hi > lo ? Math.round((((Date.parse(c.date) || hi) - lo) / (hi - lo)) * 100) : 100}%`,
+      ])
+    );
+  }, [bl]);
+  const [run, setRun] = useState<string>();
+  // The lines, built once a file, in blocks of a hundred the browser skips while they're out of sight
+  const rows = useMemo(() => {
+    const out = [];
+    for (let from = 0; from < lines.length; from += 100) {
+      out.push(
+        <div class="fchunk" key={from}>
+          {lines.slice(from, from + 100).map((l, j) => {
+            const n = from + j + 1;
+            const c = cover.byLine.get(n);
+            const b = bl?.lines[n - 1];
+            const who = b && bl!.commits[b.rev];
+            const first = b && bl!.lines[n - 2]?.rev !== b.rev;
+            return (
+              <div
+                key={n}
+                data-line={n}
+                data-cov={c ? groups.get(c) : undefined}
+                data-rev={b?.rev}
+                class={`fl ${bl ? "blamed" : ""} ${c ? "covered" : ""} ${touched.has(n) ? "changed" : ""} ${aim && n >= aim[0] && n <= aim[1] ? "target" : ""}`}
+              >
+                {bl && (
+                  <span
+                    class={`bl ${first ? "first" : ""}`}
+                    style={b && { "--age": ages.get(b.rev) }}
+                    data-rev={b?.rev}
+                  >
+                    {first && who && (
+                      <>
+                        <button
+                          type="button"
+                          class="bl-c"
+                          title={`${who.subject}\n${who.author}, ${ago(who.date)}: open its review`}
+                          onClick={() => openCommit(b.rev)}
+                        >
+                          <Avatar name={who.author || "?"} />
+                          <span class="bl-s">{who.subject}</span>
+                        </button>
+                        <span class="bl-t">{ago(who.date)}</span>
+                        {who.previous && (
+                          <button
+                            type="button"
+                            class="bl-up"
+                            title={`The blame before ${who.short}`}
+                            aria-label={`The blame before ${who.short}`}
+                            onClick={() =>
+                              setSteps((s) => [
+                                ...s,
+                                {
+                                  rev: who.previous!.rev,
+                                  path: who.previous!.path,
+                                  from: b.from,
+                                  before: who.short,
+                                },
+                              ])
+                            }
+                          >
+                            <History size={12} />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </span>
+                )}
+                <span
+                  class="ln"
+                  title="Add this line to the review session, or drag for more; shift-click to take the lines up to it"
+                  onPointerDown={pick}
+                >
+                  {n}
+                </span>
+                <span class="cov" />
+                <span
+                  class="src"
+                  dangerouslySetInnerHTML={{
+                    __html: html[from + j] ?? escape(l),
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+    return out;
+  }, [lines, html, cover, groups, touched, aim, path, bl, ages]);
+  return (
+    <section class="viewer">
+      <div class="vhead">
+        <Crumbs
+          path={path}
+          files={files}
+          outline={outline}
+          around={around}
+          onFile={onFile}
+          onSymbol={(s) =>
+            go({
+              ...r,
+              view: "files",
+              file: path,
+              symbol: s.path,
+              line: undefined,
+            })
+          }
+        />
+        {at && (
+          <Badge tone={at.side === "head" ? "green" : "red"}>
+            {at.side === "head" ? "after the change" : "before the change"}
+          </Badge>
+        )}
+        {!at && <Badge>working tree</Badge>}
+        <Badge tone="blue">named by {plural(names.length, "node")}</Badge>
+        <span class="spacer" />
+        {change && (
+          <button
+            type="button"
+            class="btn small"
+            onClick={() =>
+              go({
+                view: "review",
+                entry: r.entry,
+                file: change.path,
+                hunk: change.hunks.length ? 0 : -1,
+              })
+            }
+          >
+            <Code size={14} /> Show in the review
+          </button>
+        )}
+        {!src.value.snapshot && project.value?.root && (
+          <button
+            type="button"
+            class="btn small ghost vact"
+            title="Open in VS Code at the line you're on (.)"
+            onClick={() => void openInEditor()}
+          >
+            <External size={13} /> VS Code
+          </button>
+        )}
+        {project.value?.github && (
+          <button
+            type="button"
+            class="btn small ghost vact"
+            title="Open this line on GitHub"
+            onClick={() => void openOnGitHub()}
+          >
+            <External size={13} /> GitHub
+          </button>
+        )}
+        {isMd && (
+          <Seg
+            value={prose ? "preview" : "source"}
+            onChange={(v) => {
+              setView(v);
+              if (v === "preview") {
+                blameOn.value = false;
+              }
+            }}
+            options={[
+              { value: "preview", label: "Preview" },
+              { value: "source", label: "Source" },
+            ]}
+          />
+        )}
+        <button
+          type="button"
+          class="btn small ghost"
+          aria-pressed={blameOn.value}
+          title="Who last changed each line (b)"
+          onClick={() => (blameOn.value = !blameOn.value)}
+        >
+          <History size={13} /> Blame
+        </button>
+        <button
+          type="button"
+          class={`iconbtn sm ${panel.open ? "on" : ""}`}
+          aria-pressed={panel.open}
+          title="The file's outline and history"
+          aria-label="The file's outline and history"
+          onClick={() => setPanel({ ...panel, open: !panel.open })}
+        >
+          <PanelRight size={15} />
+        </button>
+      </div>
+      <div class={`covtip ${step ? "bl-past" : ""}`}>
+        {step ? (
+          <>
+            <History size={13} />
+            <span>
+              The blame before <b class="mono">{step.before}</b>:{" "}
+              <span class="mono">{step.path}</span> as{" "}
+              <span class="mono">{step.rev.slice(0, 7)}</span> left it
+            </span>
+            <span class="spacer" />
+            {steps.length > 1 && (
+              <button
+                type="button"
+                class="btn small ghost"
+                onClick={() => setSteps(steps.slice(0, -1))}
+              >
+                Back a step
+              </button>
+            )}
+            <button
+              type="button"
+              class="btn small"
+              onClick={() => setSteps([])}
+            >
+              Back to now
+            </button>
+          </>
+        ) : typeof blamed === "string" && blameOn.value ? (
+          <span class="faint">{blamed}</span>
+        ) : tip?.length ? (
+          tip.map((n) => (
+            <button
+              type="button"
+              key={`${n.doc}#${n.id}`}
+              class="chip link"
+              onClick={() => go({ view: "docs", doc: n.doc, node: n.id })}
+              title={n.title}
+            >
+              <Book size={11} /> {n.node}
+            </button>
+          ))
+        ) : cover.whole.length ? (
+          <>
+            <span>The whole file:</span>
+            {cover.whole.map((n) => (
+              <button
+                type="button"
+                key={`${n.doc}#${n.id}`}
+                class="chip"
+                onClick={() => go({ view: "docs", doc: n.doc, node: n.id })}
+              >
+                {n.node}
+              </button>
+            ))}
+          </>
+        ) : (
+          <span class="faint">
+            Hover a line with a blue bar to see the nodes that cover it.
+          </span>
+        )}
+      </div>
+      <div class="vmain">
+        <div
+          class="vbody"
+          data-at={JSON.stringify({ file: path })}
+          data-entry={at?.entry}
+          data-side={at?.side}
+          ref={body$}
+          onScroll={onScroll}
+          onMouseLeave={() => setHover(undefined)}
+          onMouseOver={(e) => {
+            // A peek open under a line is its own code, not that line's
+            const n = (e.target as Element).closest(".pk-host")
+              ? 0
+              : Number(
+                  (e.target as Element).closest<HTMLElement>(".fl")?.dataset
+                    .line
+                );
+            if (n && here.value?.line !== n) {
+              here.value = { path, line: n, at };
+            }
+            if (n && n !== hover && cover.byLine.has(n)) {
+              setHover(n);
+            }
+            // Over the blame, the lines of the same commit around it light together
+            const rev = (e.target as Element).closest<HTMLElement>(".bl")
+              ?.dataset.rev;
+            if (rev !== run) {
+              setRun(rev);
+            }
+          }}
+        >
+          {tip && (
+            <style>{`.vbody .fl[data-cov="${groups.get(tip)}"] { background: var(--accent-soft); }`}</style>
+          )}
+          {run && (
+            <style>{`.vbody .fl[data-rev="${run}"] > .bl { background: var(--hover); color: var(--fg-2); }`}</style>
+          )}
+          {stuck.length > 0 && (
+            // The first lines of the scopes the view is inside, held at its top; one pressed scrolls back to it
+            <div class="ss" aria-label="The scopes these lines are in">
+              <div class="ss-in">
+                {stuck.map((s) => (
+                  <div
+                    key={`${s.path}:${s.line}`}
+                    class="ss-l"
+                    role="button"
+                    tabIndex={0}
+                    title={`Back to ${s.path}`}
+                    onClick={() => toLine(s.line)}
+                    onKeyDown={(e) => e.key === "Enter" && toLine(s.line)}
+                  >
+                    <span class="ln">{s.line}</span>
+                    <span class="cov" />
+                    <span
+                      class="src"
+                      dangerouslySetInnerHTML={{
+                        __html: html[s.line - 1] ?? "",
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {shown === null ? (
+            <Loading
+              text={step ? "Reading the blame before…" : "Reading the file…"}
+            />
+          ) : shown === undefined ? (
+            <Empty icon={<FileIcon />} title="Not in this snapshot">
+              {path} isn't on{" "}
+              {at ? `the ${at.side} side of this change` : "disk"}
+              {src.value.snapshot ? ", or this page didn’t keep it" : ""}.
+            </Empty>
+          ) : prose ? (
+            <div
+              class="article prose mdv"
+              onClick={onProse as unknown as (e: Event) => void}
+            >
+              {mdParts.map((p, i) =>
+                "tree" in p ? (
+                  <div class="treecard" key={i}>
+                    <FlowTree
+                      tree={model(p.tree).tree}
+                      onRef={(pl) =>
+                        go({
+                          view: "files",
+                          file: pl.path,
+                          line: pl.line,
+                          symbol: pl.symbol,
+                        })
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div key={i} dangerouslySetInnerHTML={{ __html: p.html }} />
+                )
+              )}
+            </div>
+          ) : (
+            rows
+          )}
+        </div>
+        {panel.open && shown && (
+          <aside
+            class="vside"
+            aria-label={panel.tab === "outline" ? "Outline" : "History"}
+          >
+            <div class="vside-h">
+              <Seg
+                value={panel.tab}
+                onChange={(tab) => setPanel({ ...panel, tab })}
+                options={[
+                  { value: "outline", label: "Outline" },
+                  { value: "history", label: "History" },
+                ]}
+              />
+            </div>
+            {panel.tab === "outline" ? (
+              <Outline
+                outline={outline}
+                names={names}
+                touched={touched}
+                inView={around.at(-1)}
+                onSymbol={(s) =>
+                  go({
+                    ...r,
+                    view: "files",
+                    file: path,
+                    symbol: s.path,
+                    line: undefined,
+                  })
+                }
+                onNode={(n) => go({ view: "docs", doc: n.doc, node: n.id })}
+              />
+            ) : (
+              <>
+                <div class="hx-of">
+                  {picked ? (
+                    `Lines ${picked[0]}–${picked[1]}`
+                  ) : symbol ? (
+                    <span class="mono">{symbol}</span>
+                  ) : (
+                    "The whole file"
+                  )}
+                  {picked ? (
+                    <button
+                      type="button"
+                      class="linkish"
+                      onClick={() => setPicked(undefined)}
+                    >
+                      the whole file
+                    </button>
+                  ) : (
+                    <span class="faint">· select lines for theirs</span>
+                  )}
+                </div>
+                <CodeHistory
+                  asks={[
+                    picked
+                      ? { path, lines: picked }
+                      : symbol
+                        ? { path, symbol }
+                        : { path },
+                  ]}
+                  at={at}
+                />
+              </>
+            )}
+          </aside>
+        )}
+      </div>
+    </section>
+  );
+}

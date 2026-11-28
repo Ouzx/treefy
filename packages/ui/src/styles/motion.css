@@ -1,0 +1,113 @@
+/*
+ * Page-level motion of the skin. Component keyframes live next to their components in kit.css;
+ * timing lives in the tokens (`--o-dur-*`, `--o-ease-*`, `--o-stagger-*`), and scripts read the
+ * same values from `motion/motion.ts`. Visitors who reduce motion (system setting or `html.calm`)
+ * get the resting state: the global rules in globals.css stop every animation.
+ */
+
+/* Page changes: the old sheet slides out of the drawer, the new one slides in. */
+@keyframes o-sheet-out {
+  to {
+    opacity: 0;
+    transform: translateX(-5%);
+  }
+}
+
+@keyframes o-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(7%);
+  }
+}
+
+/* Going back (in history, or up to a parent sheet) slides the other way. */
+@keyframes o-sheet-out-back {
+  to {
+    opacity: 0;
+    transform: translateX(5%);
+  }
+}
+
+@keyframes o-sheet-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-7%);
+  }
+}
+
+/* A change of print: the new print is exposed behind the lamp, left to right. */
+@keyframes o-expose {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Reduced motion: page changes only cross-fade. */
+@keyframes o-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The sheet's border and status line stay put while pages change. */
+.o-frame {
+  view-transition-name: o-frame;
+}
+
+.o-status {
+  view-transition-name: o-status;
+}
+
+::view-transition-old(root) {
+  animation: var(--o-dur-sheet-out) var(--o-ease-in-out) both o-sheet-out;
+}
+
+::view-transition-new(root) {
+  animation: var(--o-dur-sheet-in) var(--o-ease-out) both o-sheet-in;
+}
+
+/* The `back` type is added by the head script (shared/theme/theme-script.ts). */
+:root:active-view-transition-type(back)::view-transition-old(root) {
+  animation-name: o-sheet-out-back;
+}
+
+:root:active-view-transition-type(back)::view-transition-new(root) {
+  animation-name: o-sheet-in-back;
+}
+
+/* An opened list item's sheet number and title glide into the new sheet's header. */
+::view-transition-group(o-morph-no),
+::view-transition-group(o-morph-title) {
+  animation-duration: var(--o-dur-sheet-in);
+  animation-timing-function: var(--o-ease-out);
+}
+
+/* Text scales with the group's height and keeps its proportions, anchored at the left. */
+::view-transition-old(o-morph-title),
+::view-transition-new(o-morph-title) {
+  width: auto;
+  height: 100%;
+}
+
+/* During a print change everything is exposed at once, so the frame joins the page. */
+.o-exposing .o-frame,
+.o-exposing .o-status {
+  view-transition-name: none;
+}
+
+.o-exposing::view-transition-old(root) {
+  animation: none;
+}
+
+.o-exposing::view-transition-new(root) {
+  animation: var(--o-dur-lamp) var(--o-ease-lamp) both o-expose;
+}
+
+.o-exposing::view-transition-group(o-lamp) {
+  animation-duration: var(--o-dur-lamp);
+  animation-timing-function: var(--o-ease-lamp);
+}
