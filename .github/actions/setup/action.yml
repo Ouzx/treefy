@@ -1,5 +1,5 @@
 name: Setup
-description: Install Node, pnpm and the workspace dependencies.
+description: Install Node, pnpm, Bun and the workspace dependencies.
 runs:
   using: composite
   steps:
@@ -9,5 +9,9 @@ runs:
       with:
         node-version-file: .node-version
         cache: pnpm
+    # Bun runs treefy's CLI and local server; the CLI's tests start it.
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.4.4
     - run: pnpm install --frozen-lockfile
       shell: bash
