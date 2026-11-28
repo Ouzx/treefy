@@ -9,6 +9,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── the server → the build, and an API over git through the core; each repo its own store, reviews and PRs → web/server.ts#serve
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (web/server.ts#keep)
+│   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
 │   │     each repo's project, then each review it lists and its PRs, read ahead when it starts or is connected
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → web/server.ts#serve
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
@@ -16,6 +17,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
 │   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
+│   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → web/watch.ts#watchRepo
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
 │   │   ├── /api/log ........ the commits that changed a path → web/data.ts#log
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate
@@ -29,6 +31,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs (web/app/source.ts#api)
+│     a change the server tells has the project, the review on screen and the notes asked for again (web/app/store.ts#listen)
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks, flag answers and the project open last kept in this browser; a project's reviews and tours never shown in another → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
 │   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one

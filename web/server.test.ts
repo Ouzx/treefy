@@ -443,6 +443,53 @@ describe('notes and tours', () => {
   })
 })
 
+describe('live', () => {
+  /** Reads a server's /api/events until a message names `project`, or gives up after `ms`. */
+  const heard = async (body: ReadableStream<Uint8Array>, project: string, ms = 4000) => {
+    const reader = body.getReader()
+    const text = new TextDecoder()
+    let got = ''
+    const end = Date.now() + ms
+    try {
+      while (Date.now() < end) {
+        const next = await Promise.race([reader.read(), Bun.sleep(end - Date.now()).then(() => undefined)])
+        if (!next || next.done) return false
+        got += text.decode(next.value)
+        if (got.split('\n').some((l) => l.startsWith('data:') && (JSON.parse(l.slice(5)) as { project: string }).project === project)) return true
+      }
+      return false
+    } finally {
+      reader.releaseLock()
+    }
+  }
+
+  test('/api/events tells a page when git or a tracked file changes in a repo it serves: a file written, a commit', async () => {
+    const dir = fixture()
+    const { get } = start(dir)
+    const events = await get('/api/events')
+    expect([events.status, events.headers.get('content-type')]).toEqual([200, 'text/event-stream'])
+    const body = events.body!
+    // The watches are set as the first page listens
+    await Bun.sleep(300)
+    write(dir, { 'src/job.ts': 'written again\n' })
+    expect(await heard(body, basename(dir))).toBe(true)
+    commit(dir, { 'README.md': 'a commit\n' }, 'a commit')
+    expect(await heard(body, basename(dir))).toBe(true)
+    await body.cancel()
+  })
+
+  test('every kept answer carries its tag; an ask after a tag builds anew when nothing is building, so a change since shows', async () => {
+    const dir = fixture()
+    const { get } = start(dir)
+    const first = await get('/api/project')
+    const tag = first.headers.get('x-treefy-tag')
+    expect(tag).toBeTruthy()
+    const rev = commit(dir, { 'README.md': 'later\n' }, 'later')
+    const again = await get(`/api/project?after=${encodeURIComponent(tag!)}`)
+    expect([again.status, ((await again.json()) as { head: { rev: string } }).head.rev, again.headers.get('x-treefy-tag') !== tag]).toEqual([200, rev, true])
+  })
+})
+
 describe('guards and the app', () => {
   test("refuses a request whose Host isn't this server, as a DNS rebinding attack sends it", async () => {
     const { server, get } = start(fixture())

@@ -161,9 +161,14 @@ export interface Source {
   connect?(path: string): Promise<string>
   /** The server only: disconnects a repo, never the one it started with. */
   disconnect?(name: string): Promise<void>
-  /** A project, and a review: the server answers from what it built last, at once, and gives `fresh` the new one when it differs. */
-  project(name: string, fresh?: (p: Project) => void): Promise<Project>
-  review(name: string, entry: string, fresh?: (r: Review) => void): Promise<Review>
+  /**
+   * A project, and a review: the server answers from what it built last, at once, and gives `fresh` the new one when it differs;
+   * `again`, as after a change, gives `fresh` whatever is newer than the copy the page holds.
+   */
+  project(name: string, fresh?: (p: Project) => void, again?: boolean): Promise<Project>
+  review(name: string, entry: string, fresh?: (r: Review) => void, again?: boolean): Promise<Review>
+  /** The server only: calls `on` with a repo's name each time git or a tracked file changes in it. */
+  listen?(on: (project: string) => void): void
   /** A file's text on one side of a review, or as the working tree holds it when `at` is left out; undefined when there is none. */
   file(name: string, path: string, at?: { entry: string; side: Side }): Promise<string | undefined>
   /** The commits that changed a path, newest first. */

@@ -108,6 +108,22 @@ export const fill = (r: Partial<Route>) => {
 }
 export const isFilling = () => filling
 
+/**
+ * A change on disk or in git, as the server tells it: the project, the review on screen and the notes are asked for again, and what
+ * changed replaces them. `changes` counts them, for whatever else on screen wants to follow.
+ */
+export const changes = signal(0)
+export function listen() {
+  src.value.listen?.((p) => {
+    if (p !== name.value) return
+    changes.value++
+    void src.value.project(p, (x) => name.value === p && (project.value = x), true).catch(() => {})
+    const e = active.value
+    if (e && reviews.value.has(e)) void src.value.review(p, e, (r) => name.value === p && (reviews.value = new Map(reviews.value).set(e, r)), true).catch(() => {})
+    void loadNotes(true)
+  })
+}
+
 /** Opens a project: forgets the last one's reviews and tours, reads the new one, and keeps its name for the next load. */
 export async function open(projectName: string) {
   batch(() => {

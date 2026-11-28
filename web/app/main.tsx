@@ -3,7 +3,7 @@ import { render } from 'preact'
 import { warm } from './lib/highlight'
 import { api, snapshot } from './source'
 import { store as kept } from './lib/util'
-import { fromHash, isFilling, names, open, route, src, toHash } from './store'
+import { fromHash, isFilling, listen, names, open, route, src, toHash } from './store'
 import type { Snapshot } from './types'
 import { Shell } from './ui/Shell'
 import './styles.css'
@@ -48,6 +48,7 @@ void (async () => {
   const last = kept.get<string>('treefy:project', '')
   const first = names.value.includes(last) ? last : names.value[0]
   if (first) await open(first)
+  listen()
   // The grammars start once the page is idle, not when the first file opens
   setTimeout(warm, 1200)
 })()

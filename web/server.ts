@@ -8,6 +8,7 @@ import type { Note, PrLink, Side } from './app/types'
 import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
+import { watchRepo } from './watch'
 
 const fail = (status: number, error: string) => Response.json({ error }, { status })
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -70,8 +71,9 @@ const sendJson = (body: string, headers: Record<string, string> = {}) => new Res
 
 /**
  * What a route answers from what it built last, so it answers at once: the first ask builds it; a later one gets the copy kept, its
- * tag in x-treefy-kept, and a build starts behind it, unless the copy is younger than `fresh` ms; an ask after that tag waits for
- * the build and gets 204 when it came out the same. A build that fails drops the copy, so the next ask says so too.
+ * tag in x-treefy-kept, and a build starts behind it, unless the copy is younger than `fresh` ms; an ask after a tag waits for the
+ * build running, else makes one, and gets 204 when it came out the same. Every answer's tag is in x-treefy-tag. A build that fails
+ * drops the copy, so the next ask says so too.
  */
 export function keep<T>(build: () => Promise<T>, fresh = 0) {
   let last: { value: T; body: string; tag: string; at: number } | undefined
@@ -92,15 +94,16 @@ export function keep<T>(build: () => Promise<T>, fresh = 0) {
     value: async () => (last ?? (await run())).value,
     /** The answer to an ask: after a tag, the build behind it; with again, a new build. */
     async answer(after: string, again = false): Promise<Response> {
+      const tagged = (b: NonNullable<typeof last>, more: Record<string, string> = {}) => sendJson(b.body, { 'x-treefy-tag': b.tag, ...more })
       if (after) {
-        const now = running ? await running : (last ?? (await run()))
-        return now.tag === after ? new Response(null, { status: 204 }) : sendJson(now.body)
+        const now = await (running ?? run())
+        return now.tag === after ? new Response(null, { status: 204, headers: { 'x-treefy-tag': now.tag } }) : tagged(now)
       }
-      if (!last || again) return sendJson((await run()).body)
-      if (!running && Date.now() - last.at < fresh) return sendJson(last.body)
+      if (!last || again) return tagged(await run())
+      if (!running && Date.now() - last.at < fresh) return tagged(last)
       const kept = last
       void run().catch(() => {})
-      return sendJson(kept.body, { 'x-treefy-kept': kept.tag })
+      return tagged(kept, { 'x-treefy-kept': kept.tag })
     },
   }
 }
@@ -139,7 +142,19 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         .catch(() => {})
       void prs.value().catch(() => {})
     }
-    return { top, store, project, prs, reviewOf, ahead }
+    // Watched while a page listens: a change on disk or in git is told to every page, which asks again for what it shows
+    let unwatch: (() => void) | undefined
+    const watching = (on: boolean) => {
+      if (on) unwatch ??= watchRepo(io, top, () => tell(name))
+      else (unwatch?.(), (unwatch = undefined))
+    }
+    return { top, store, project, prs, reviewOf, ahead, watching }
+  }
+
+  // The pages listening for changes, each told the name of a repo that changed
+  const listeners = new Set<(project: string) => void>()
+  const tell = (project: string) => {
+    for (const l of listeners) l(project)
   }
 
   // The repos, by name: the one it started with first, then the ones connected, which the list keeps for the user
@@ -155,6 +170,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     const repo = repoAt(top, name)
     repos.set(name, repo)
     if (warm) repo.ahead()
+    if (listeners.size) repo.watching(true)
     return name
   }
   const started = add(root)
@@ -166,6 +182,28 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     switch (`${req.method} ${url.pathname}`) {
       case 'GET /api/projects':
         return Response.json([...repos.keys()])
+      case 'GET /api/events': {
+        // A stream of the repos that changed, one message each; a comment every few seconds keeps it open
+        const line = new TextEncoder()
+        let done: (() => void) | undefined
+        const stream = new ReadableStream<Uint8Array>({
+          start(c) {
+            const send = (project: string) => c.enqueue(line.encode(`data: ${JSON.stringify({ project })}\n\n`))
+            const beat = setInterval(() => c.enqueue(line.encode(':\n\n')), 8000)
+            listeners.add(send)
+            for (const r of repos.values()) r.watching(true)
+            c.enqueue(line.encode(':\n\n'))
+            done = () => {
+              clearInterval(beat)
+              listeners.delete(send)
+              if (!listeners.size) for (const r of repos.values()) r.watching(false)
+            }
+            req.signal.addEventListener('abort', () => done?.())
+          },
+          cancel: () => done?.(),
+        })
+        return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } })
+      }
       case 'POST /api/projects': {
         // JSON only, as a note is: another site's page can't send that without asking first
         if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'a folder is sent as application/json')
