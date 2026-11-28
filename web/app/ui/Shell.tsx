@@ -4,7 +4,7 @@ import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, se
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
 import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
-import { Files } from './Files'
+import { Files, filterFiles } from './Files'
 import { Alert, Branch, Code, Columns, Command, Gear, Keyboard, Logo, Monitor, Moon, Orbit, Plus, Pulse, Search, Sun, UpDown, Wand, X } from './icons'
 import { Mention } from './Mention'
 import { Palette } from './Palette'
@@ -68,8 +68,11 @@ export function Shell() {
       } else if (e.key === 'g') {
         g = true
         setTimeout(() => (g = false), 900)
-      } else if (e.key === 't') cycleTheme()
-      else if (e.key === '.') void openInEditor()
+      } else if (e.key === 't') {
+        // GitHub's letter: filter the files; the theme is a command in the box
+        e.preventDefault()
+        filterFiles()
+      } else if (e.key === '.') void openInEditor()
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
@@ -307,7 +310,7 @@ function ThemeButton() {
   const t = settings.value.theme
   const next = t === 'system' ? 'light' : t === 'light' ? 'dark' : 'system'
   return (
-    <button type="button" class="iconbtn" onClick={cycleTheme} aria-label={`Theme: ${t}. Switch to ${next}`} title={`Theme: ${t} (t)`}>
+    <button type="button" class="iconbtn" onClick={cycleTheme} aria-label={`Theme: ${t}. Switch to ${next}`} title={`Theme: ${t}`}>
       {t === 'system' ? <Monitor /> : t === 'light' ? <Sun /> : <Moon />}
     </button>
   )
@@ -315,9 +318,11 @@ function ThemeButton() {
 
 function Help() {
   const groups: [string, [string, string[]][]][] = [
-    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Switch theme', ['t']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']]]],
+    ['Anywhere', [['Command menu', ['⌘', 'K']], ['Search', ['/']], ['Shortcuts', ['?']], ['Settings', [',']], ['Open or fold the review session', ['⇧', 'N']], ['Go to Overview, Review, Wizard, Docs, PRs, Files', ['g', 'o r w d p f']], ['Back or forward, as the mouse’s side buttons', ['Alt', '←', '→']]]],
     ['Review', [['Next or previous node to review', ['j', 'k']], ['Next or previous change', ['n', 'p']], ['Mark what you picked reviewed', ['x']], ['Open or close its section and flags', ['o']], ['Add what you picked to the review session', ['c']], ['Next or previous flow', [']', '[']], ['Back to the whole flow', ['esc']], ['Flows, map, flags', ['s', 'm', 'f']], ['Hide or show whitespace-only changes', ['w']]]],
     ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Add the step to the review session', ['c']]]],
+    ['Code', [['Filter the files', ['t']], ['Search the code', ['⇧', '⌘', 'F']], ['Blame: who last changed each line, in Files', ['b']], ['Open VS Code at the line you’re on', ['.']], ['Where a name is defined, under its line; or ⌘ and a click', ['F12']], ['Where it’s used', ['⇧', 'F12']], ['Close the peek', ['esc']]]],
+    ['The box', [['Commands, each with its key', ['>']], ['Symbols in this file, or anywhere', ['@', '#']], ['A line, or a PR by its number', [':', '123']], ['History: contents:, message:, path:', ['contents:']], ['The next or previous kind of search', ['Tab', '⇧ Tab']]]],
   ]
   return (
     <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && (helpOpen.value = false)}>

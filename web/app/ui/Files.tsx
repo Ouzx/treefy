@@ -27,6 +27,14 @@ export interface Naming {
   line?: number
 }
 
+/** `t`, as GitHub's: Files' filter, picked, the sidebar listing files. */
+export function filterFiles() {
+  const r = route.value
+  if (r.view !== 'files') go({ view: 'files', entry: r.entry })
+  else if (r.find !== undefined) patch({ find: undefined })
+  requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.files-filter')?.select())
+}
+
 /** Whether Files shows who last changed each line: `b` flips it, for every file, until the page reloads. */
 export const blameOn = signal(false)
 

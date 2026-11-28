@@ -52,6 +52,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks, flag answers and the project open last kept in this browser; a project's reviews and tours never shown in another → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
 │   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one
+│   │     GitHub's letters: t filters the files, . opens VS Code, b blames in Files; the theme turns from its button or the box (web/app/ui/Files.tsx#filterFiles)
 │   ├── the box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → web/app/ui/Palette.tsx#Palette
 │   │     > commands, each with its key; @ the open file's symbols; # symbols anywhere; : a line; a number a PR; ? the prefixes; Tab cycles them (web/app/lib/box.ts#read, web/app/lib/box.ts#cycle)
 │   │     the scopes in Tab's order, each with its prefix (web/app/lib/box.ts#Scope, web/app/lib/box.ts#SCOPES)

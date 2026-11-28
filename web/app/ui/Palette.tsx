@@ -7,7 +7,7 @@ import { cycleTheme, go, helpOpen, name, paletteOpen, patch, project, readFile, 
 import type { Commit, Def, Pr } from '../types'
 import { EntryIcon, Keys } from './bits'
 import { Kind } from './Crumbs'
-import { blameOn } from './Files'
+import { blameOn, filterFiles } from './Files'
 import { Book, Branch, Code, Columns, Command, Commit as CommitIcon, External, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
 import { firstEntry } from './Shell'
 import { searchCode } from './Search'
@@ -102,7 +102,8 @@ export function Palette() {
     const cur = r.entry && reviewsNow.get(r.entry)
     if (cur) for (const f of cur.files) file(f.path, 'changed', { view: 'files', file: f.path, entry: r.entry, side: 'head' })
     const act = (label: string, icon: ComponentChildren, run: () => void, keys?: string[]) => out.push({ group: 'Commands', label, icon, keys, run })
-    act('Switch theme', <Monitor />, cycleTheme, ['t'])
+    act('Switch theme: system, light or dark', <Monitor />, cycleTheme)
+    act('Filter the files', <Code />, filterFiles, ['t'])
     act('Settings', <Gear />, () => (settingsOpen.value = true), [','])
     act('Write in the review session', <Message />, () => writeNote(), ['⇧', 'N'])
     act('Keyboard shortcuts', <Keyboard />, () => (helpOpen.value = true), ['?'])
