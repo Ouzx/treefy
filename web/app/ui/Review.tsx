@@ -1,4 +1,4 @@
-import { Fragment } from 'preact'
+import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { body as prBody, quiet, unanswered } from '../../../cli/body'
 import { docDiff, leads, nodes, parse, symbolLines, treeDoc, type Catalog, type DocChange, type FileChange, type Flag, type Hunk, type Link, type Review } from '../../../src'
@@ -1210,8 +1210,17 @@ function MapView({ review, views, u }: { review: Review; views: DocView[]; u: Un
   const allLoose = [...looseBy.values()].some((l) => l.length)
   return (
     <div class="map">
+      <ViewHelp
+        id="map"
+        what={<>Which part of each flow explains which changed file. Rows are the nodes of the flows this change touches, with the nodes above them; columns are the changed files; a number counts the changes that node explains in that file.</>}
+        steps={[
+          <>Read down a file's column: the flows its changes belong to. A file under many nodes is doing many things.</>,
+          <>Read along a node's row: the code that part of the flow touches.</>,
+          <>The last row is code no node explains: each wants a node, or an answer in Flags.</>,
+          <>Press a number to review those changes; it turns green as you check them.</>,
+        ]}
+      />
       <div class="map-intro">
-        <span>Each flow, drawn as its tree, against the files this change touches. A number is how many changes that node explains in that file; press it to review them.</span>
         <span class="legend2">
           <span class="mpill symbol">2</span> by symbol <span class="mpill path">1</span> by path <span class="mpill done">1</span> reviewed <span class="mpill warn">1</span> no node
         </span>
@@ -1323,6 +1332,22 @@ function MapView({ review, views, u }: { review: Review; views: DocView[]; u: Un
   )
 }
 
+/** What a view is for and how to use it, in a block that folds away and stays folded in this browser. */
+function ViewHelp({ id, what, steps }: { id: string; what: ComponentChildren; steps: ComponentChildren[] }) {
+  const key = `treefy:help:${id}`
+  return (
+    <details class="vhelp" open={kept.get(key, true)} onToggle={(e) => kept.set(key, (e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>What this is, and how to use it</summary>
+      <p>{what}</p>
+      <ol>
+        {steps.map((step, i) => (
+          <li key={i}>{step}</li>
+        ))}
+      </ol>
+    </details>
+  )
+}
+
 /** Each flag with a place to answer it, and the PR body that carries the answers. */
 function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
   const a = answers.value
@@ -1341,6 +1366,21 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
         : patch({ mode: 'split', doc: f.doc, node: undefined, file: undefined, hunk: undefined })
   return (
     <div class="flags">
+      <ViewHelp
+        id="flags"
+        what={
+          <>
+            Flags are the questions treefy asks so nothing in a change slips past its flows: code no node explains, a node changed with nothing behind it, a reference to code that is gone, a doc the root tree can't reach, another worktree on the same doc.
+          </>
+        }
+        steps={[
+          <>Read each flag; Show takes you to it in Flows.</>,
+          <>Fix it, in the tree doc or the code (your agent can), or answer it in a line: why it's fine, or what will fix it.</>,
+          <>
+            Copy the PR body: it carries the flows and your answers. <span class="mono">treefy check</span> passes it once every flag is answered.
+          </>,
+        ]}
+      />
       <div class="flags-in">
         <div>
           {review.flags.length === 0 && (

@@ -33,8 +33,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (web/app/ui/Review.tsx#Lines, web/app/lib/words.ts#wordMarks)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
-│   │   ├── map → each flow as its tree against the changed files, a count of changes a cell → web/app/ui/Review.tsx#MapView
+│   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → web/app/ui/Review.tsx#MapView
 │   │   └── flags → an answer for each, and the PR body that carries them and passes treefy check → web/app/ui/Review.tsx#FlagsView, cli/body.ts#unanswered
+│   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → web/app/ui/Wizard.tsx
 │   ├── notes → a note for your agent on a node, a change or the whole change, from any page; its answer once resolved → web/app/ui/Notes.tsx#NotesDrawer ← see [[docs/notes]]
 │   ├── settings → the theme, the trees' style and detail, the code's size and wrap, the chime, going on after a check → web/app/ui/Settings.tsx

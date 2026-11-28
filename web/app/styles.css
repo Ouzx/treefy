@@ -372,6 +372,10 @@ button.chip:hover { filter: brightness(0.95); }
 
 /* Map */
 .map { padding: 20px max(16px, env(safe-area-inset-right, 0px)) 60px max(16px, env(safe-area-inset-left, 0px)); overflow: auto; height: 100%; }
+.vhelp { max-width: 1100px; margin: 0 auto 16px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); color: var(--fg-2); font-size: 13px; line-height: 1.55; }
+.vhelp summary { cursor: pointer; color: var(--fg); font-weight: 500; }
+.vhelp p { margin: 8px 0 4px; }
+.vhelp ol { margin: 4px 0 2px; padding-left: 20px; display: grid; gap: 2px; }
 .map-intro { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; color: var(--fg-2); font-size: 13px; }
 
 /* Flags */
