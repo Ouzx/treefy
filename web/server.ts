@@ -2,7 +2,7 @@ import { io } from '../cli/io'
 import { type Hunk, review, type Review, targetOf, patch } from '../src'
 import { worker } from './build'
 import { blame, commitsWith, definitions, files, grep, history } from './code'
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -573,14 +573,19 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         } catch (e) {
           return fail(400, message(e))
         }
-        const file = join(place.dir, place.path)
+        // The file the path names, through a link that stays in its worktree and out of git's own folder: written in place, so its
+        // mode, and a link to it, stay
+        const named = join(place.dir, place.path)
+        const file = existsSync(named) ? realpathSync(named) : named
+        const tree = `${realpathSync(place.dir)}/`
+        if (file !== named && (!file.startsWith(tree) || file.slice(tree.length).split('/').includes('.git'))) return fail(400, `${n.at.file} links out of its worktree: apply it there by hand`)
         const lines = (await io.read(file))?.split('\n')
         const [was, now] = b.undo ? [n.suggest.to, n.suggest.from] : [n.suggest.from, n.suggest.to]
         const at = n.at.lines[0] - 1
         const count = was.split('\n').length
         if (!lines || lines.slice(at, at + count).join('\n') !== was) return fail(409, `${n.at.file}:${n.at.lines[0]} no longer reads as the suggestion ${b.undo ? 'left it' : 'expects'}: suggest again on the lines as they are`)
         lines.splice(at, count, ...now.split('\n'))
-        putText(file, lines.join('\n'))
+        writeFileSync(file, lines.join('\n'))
         return Response.json({ file: n.at.file })
       }
       case 'DELETE /api/links':

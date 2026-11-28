@@ -24,6 +24,7 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → web/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
 │   │     the note resolved; z takes both back → POST /api/suggestion (web/server.ts#worktreeFile, web/notes.ts#noteById, web/app/ui/Session.tsx#Suggested)
+│   │     written in place, its mode kept; through a link, into the file it names in its worktree, out of git's own folder, the link kept; else 400 (web/server.ts#serve)
 │   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (web/app/source.ts#snapshot)
 │   │     ⇧O goes where the next open note points, in the order written, and says what it asks (web/app/ui/Session.tsx#nextNote)

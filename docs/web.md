@@ -52,6 +52,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     git apply on just that hunk; a modified text file of a worktree only (web/server.ts#isHunk, web/server.ts#sameHunk)
 │   │   │     it and /api/suggestion write in this workspace alone, a worktree of another repo refused (web/server.ts#inside)
 │   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
+│   │   │     written in place, its mode and any link to it kept; a link out of its worktree, or into git's own folder, refused (web/server.ts#serve)
 │   │   │     each with its checks rolled up, its reviews' decision and what GitHub says of merging it; a failing check's run linked when it's a web page (web/prs.ts#checksOf)
 │   │   │     each branch here with its tip and its newest commit's date; gh run with its arguments as a list, its refusal in its own words (web/prs.ts#gh)
 │   │   │     before any PR, each live branch here meets the base, and the ten newest each other, in git's merge-tree: what conflicts, and in which files (web/prs.ts#clash)
