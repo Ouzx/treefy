@@ -72,13 +72,19 @@ export function FileTree({
   useLayoutEffect(() => {
     if (current) box.current?.querySelector(`[data-path="${CSS.escape(current)}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [current, tree])
-  const flip = (path: string) =>
+  // The folder opened last: what it holds grows in under it, a beat apart
+  const grew = useRef<string | undefined>(undefined)
+  const flip = (path: string) => {
+    grew.current = isOpen(path) ? undefined : path
     setFlipped((c) => {
       const n = new Set(c)
       if (!n.delete(path)) n.add(path)
       return n
     })
-  const foldAll = (open: boolean) => setFlipped(new Set(open === !!folded ? dirs : []))
+  }
+  const foldAll = (open: boolean) => ((grew.current = undefined), setFlipped(new Set(open === !!folded ? dirs : [])))
+  let k = 0
+  const grows = rows.map((r) => (grew.current && r.path.startsWith(`${grew.current}/`) ? k++ : undefined))
   // Up and down walk the rows; right opens a folder, then goes into it; left closes it, then goes up to the folder above
   const keys = (e: KeyboardEvent) => {
     const list = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-path]')]
@@ -112,9 +118,9 @@ export function FileTree({
           </button>
         </div>
       )}
-      {rows.map((r) =>
+      {rows.map((r, j) =>
         r.dir ? (
-          <button type="button" key={`d:${r.path}`} data-path={r.path} class="xr dir" style={{ '--d': r.depth }} role="treeitem" aria-level={r.depth + 1} aria-expanded={r.open} title={r.path} onClick={() => !all && flip(r.path)}>
+          <button type="button" key={`d:${r.path}`} data-path={r.path} class={`xr dir ${grows[j] === undefined ? '' : 'grow'}`} style={{ '--d': r.depth, '--i': grows[j] }} role="treeitem" aria-level={r.depth + 1} aria-expanded={r.open} title={r.path} onClick={() => !all && flip(r.path)}>
             <ChevronRight size={14} class={`xchev ${r.open ? 'open' : ''}`} />
             <PathIcon path={r.path} folder open={r.open} />
             <span class="xn">{r.name}</span>
@@ -125,8 +131,8 @@ export function FileTree({
             key={r.path}
             data-path={r.path}
             data-at={JSON.stringify({ file: r.path })}
-            class={`xr file ${r.path === current ? 'on' : ''} ${rowClass?.(r.path) ?? ''}`}
-            style={{ '--d': r.depth }}
+            class={`xr file ${r.path === current ? 'on' : ''} ${grows[j] === undefined ? '' : 'grow'} ${rowClass?.(r.path) ?? ''}`}
+            style={{ '--d': r.depth, '--i': grows[j] }}
             role="treeitem"
             aria-level={r.depth + 1}
             aria-selected={r.path === current}

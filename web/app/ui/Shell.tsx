@@ -5,7 +5,7 @@ import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, pa
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
-import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
+import { Avatar, Empty, EntryIcon, Keys, Loading, Menu, useSlide } from './bits'
 import { Files, filterFiles } from './Files'
 import { Alert, Branch, Code, Columns, Command, Gear, Keyboard, Logo, Monitor, Moon, Orbit, Plus, Pulse, Search, Sun, UpDown, Wand, X } from './icons'
 import { Mention } from './Mention'
@@ -36,6 +36,8 @@ export const firstEntry = (entries: Entry[]) => entries.find((e) => e.target.kin
 export function Shell() {
   const p = project.value
   const r = route.value
+  // The tab underline slides to the view open
+  const tabs = useSlide<HTMLElement>(r.view, '[aria-current="page"]')
   useEffect(() => {
     let g = false
     const keys = (e: KeyboardEvent) => {
@@ -129,7 +131,7 @@ export function Shell() {
             <Keyboard />
           </button>
         </div>
-        <nav class="tabs" aria-label="Views">
+        <nav class="tabs" aria-label="Views" ref={tabs}>
           {TABS.map((t) => (
             <button
               type="button"

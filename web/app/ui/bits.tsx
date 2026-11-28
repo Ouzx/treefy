@@ -62,10 +62,57 @@ export const Loading = ({ text }: { text: string }) => (
   </div>
 )
 
-/** A segmented control. */
+/**
+ * A pill that slides to the picked one of a row's or a list's items, as segmented controls, the tabs and the Wizard's steps draw it:
+ * the place and size of the item `selector` finds, set on the box as --x, --y, --w and --h, again as the items resize.
+ * The box eases them from the frame after its first place on (data-slid), so a page never opens with a slide.
+ */
+export function useSlide<T extends HTMLElement>(picked: unknown, selector: string) {
+  const box = useRef<T>(null)
+  useLayoutEffect(() => {
+    const b = box.current
+    if (!b) return
+    const place = () => {
+      const on = b.querySelector<HTMLElement>(selector)
+      b.style.setProperty('--x', `${on?.offsetLeft ?? 0}px`)
+      b.style.setProperty('--y', `${on?.offsetTop ?? 0}px`)
+      b.style.setProperty('--w', `${on?.offsetWidth ?? 0}px`)
+      b.style.setProperty('--h', `${on?.offsetHeight ?? 0}px`)
+    }
+    place()
+    const seen = new ResizeObserver(place)
+    for (const item of b.children) seen.observe(item)
+    const f = requestAnimationFrame(() => b.setAttribute('data-slid', ''))
+    return () => (seen.disconnect(), cancelAnimationFrame(f))
+  }, [picked])
+  return box
+}
+
+/**
+ * A fold's body, eased shut and open: drawn while `open`, and for the time it takes to fold away after;
+ * `folding` while it does, `unfolding` once it opens again, and neither until it first moves, so a long list opens still.
+ */
+export function useFold(open: boolean, ms = 350) {
+  const [shown, setShown] = useState(open)
+  const was = useRef(open)
+  const moved = useRef(false)
+  if (was.current !== open) {
+    was.current = open
+    moved.current = true
+  }
+  useEffect(() => {
+    if (open) return void setShown(true)
+    const t = setTimeout(() => setShown(false), ms)
+    return () => clearTimeout(t)
+  }, [open])
+  return { shown: open || shown, state: moved.current ? (open ? 'unfolding' : 'folding') : '' }
+}
+
+/** A segmented control, its pill sliding to the option picked. */
 export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: ComponentChildren }[]; onChange: (v: T) => void }) {
+  const box = useSlide<HTMLDivElement>(value, '[aria-pressed="true"]')
   return (
-    <div class="seg" role="group">
+    <div class="seg" role="group" ref={box}>
       {options.map((o) => (
         <button type="button" key={o.value} aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}
@@ -109,7 +156,7 @@ export function Menu({ trigger, children, align = 'left', label }: { trigger: (o
         {trigger(open)}
       </span>
       {open && (
-        <div class="menu" style={align === 'right' ? { right: 0, top: 'calc(100% + 6px)' } : { left: 0, top: 'calc(100% + 6px)' }}>
+        <div class="menu" data-align={align} style={align === 'right' ? { right: 0, top: 'calc(100% + 6px)' } : { left: 0, top: 'calc(100% + 6px)' }}>
           {children(() => setOpen(false))}
         </div>
       )}

@@ -21,7 +21,7 @@ import { tally, type Noise } from '../lib/noise'
 import { ago, copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marked, marks, name, notes, notesOn, patch, project, readFile, revNow, reviews, route, setAnswer, settings, shown, src, step, toast, writeNote, type Mode } from '../store'
 import type { Entry } from '../types'
-import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits'
+import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans, useFold } from './bits'
 import { resolveDoc } from './Docs'
 import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, PathIcon, X } from './icons'
 import { Outline, outline, type OutlineRow } from './outline'
@@ -1068,6 +1068,8 @@ export function ChangeCard({
   const done = marks.value.has(u.change.get(it.key) ?? '')
   const fold = settings.value.fold
   const [open, setOpen] = useState(!(done && fold))
+  // Reviewed, its body eases shut; opened again, it eases open
+  const drawn = useFold(open)
   useEffect(() => {
     if (done && fold) setOpen(false)
     if (!done) setOpen(true)
@@ -1145,40 +1147,44 @@ export function ChangeCard({
           <External size={13} />
         </button>
       </div>
-      {open && (
-        <div class="cx">
-          {h?.context && <span class="ctx mono">{h.context}</span>}
-          {explains.map((l) => (
-            <button type="button" key={`${l.doc}#${l.node}`} class="chip link" title={`${l.by === 'symbol' ? 'By symbol' : 'By path'}: ${l.ref}`} onClick={(e) => (e.stopPropagation(), onNode(l.doc, l.node))}>
-              → {l.doc !== cur?.doc.path ? `${short(titles.get(l.doc) ?? l.doc)} › ` : ''}
-              {short(names.get(l.doc)?.get(l.node) ?? l.node)}
-            </button>
-          ))}
-          {!explains.length && (
-            <span class="chip flag">
-              <Alert size={11} /> no node explains it
-            </span>
-          )}
-          {prior && (
-            <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
-              <Seg value={whole ? 'whole' : 'since'} onChange={(v) => setWhole(v === 'whole')} options={[{ value: 'since', label: 'Since your review' }, { value: 'whole', label: 'Whole' }]} />
-            </span>
-          )}
+      {drawn.shown && (
+        <div class={`cbody ${drawn.state}`}>
+          <div>
+            <div class="cx">
+              {h?.context && <span class="ctx mono">{h.context}</span>}
+              {explains.map((l) => (
+                <button type="button" key={`${l.doc}#${l.node}`} class="chip link" title={`${l.by === 'symbol' ? 'By symbol' : 'By path'}: ${l.ref}`} onClick={(e) => (e.stopPropagation(), onNode(l.doc, l.node))}>
+                  → {l.doc !== cur?.doc.path ? `${short(titles.get(l.doc) ?? l.doc)} › ` : ''}
+                  {short(names.get(l.doc)?.get(l.node) ?? l.node)}
+                </button>
+              ))}
+              {!explains.length && (
+                <span class="chip flag">
+                  <Alert size={11} /> no node explains it
+                </span>
+              )}
+              {prior && (
+                <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
+                  <Seg value={whole ? 'whole' : 'since'} onChange={(v) => setWhole(v === 'whole')} options={[{ value: 'since', label: 'Since your review' }, { value: 'whole', label: 'Whole' }]} />
+                </span>
+              )}
+            </div>
+            {h && (
+              // Its lines are built as it nears the view: a change list can hold tens of thousands
+              <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>
+                {() =>
+                  prior && !whole ? (
+                    <SinceLines then={prior} now={h.lines} />
+                  ) : side ? (
+                    <Split path={f.path} h={h} more={more} moved={movesIn(review).get(it.key)} />
+                  ) : (
+                    <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />
+                  )
+                }
+              </Near>
+            )}
+          </div>
         </div>
-      )}
-      {open && h && (
-        // Its lines are built as it nears the view: a change list can hold tens of thousands
-        <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 12.5px))`}>
-          {() =>
-            prior && !whole ? (
-              <SinceLines then={prior} now={h.lines} />
-            ) : side ? (
-              <Split path={f.path} h={h} more={more} moved={movesIn(review).get(it.key)} />
-            ) : (
-              <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />
-            )
-          }
-        </Near>
       )}
     </div>
   )
