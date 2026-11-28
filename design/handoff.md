@@ -78,7 +78,7 @@ treefy main
     └── the UI built again when its code changed since its build → web/build.ts#fresh
 ```
 
-Round eight, in [web-ui.md](web-ui.md): a change folds from its header without moving the view; a tree indent setting; Markdown rendered in Files, its trees drawn as trees; Connect takes a folder from the system's dialog or a GitHub link, cloned once by `gh`; metro reworked (columns in time, rows reused, what meets a dragged station follows it). Bun's repo served once as the heavy sample, its Zig-to-Rust port PR of about a million lines drawn in 1.7 s, then was removed on the user's word: it has no tree docs. The preview's samples are to be hyper-sync and ouzx-me.
+Round eight, in [web-ui.md](web-ui.md): a change folds from its header without moving the view; a tree indent setting; Markdown rendered in Files, its trees drawn as trees; Connect takes a folder from the system's dialog or a GitHub link, cloned once by `gh`; metro reworked (columns in time, rows reused on both sides of a trunk, what meets a dragged station follows it). Bun's repo served once as the heavy sample, its Zig-to-Rust port PR of about a million lines drawn in 1.7 s, then was removed on the user's word: it has no tree docs. The preview's samples are to be hyper-sync and ouzx-me.
 
 - Checks (round seven): 156 core, 266 web and 54 mod tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
 - Round seven was tried in the desktop app's browser pane, at 1440×900 and at 1200×750 (the user's 120% on a 2K screen):
