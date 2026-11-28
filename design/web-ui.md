@@ -2,7 +2,21 @@
 
 ## Status
 
-Your seventh round is built and pushed on 2026-11-28: main up to `1ccd9ee`, each commit with `treefy review` showing no flags but worktree overlaps. 156 core, 266 web and 54 mod tests pass. The design system is merged, and both full reviews' seven fixes each are in; the second's mod fix (the stop hook) with your yes. The extension and the mod are untouched since round four, as you asked. [The future plan](future.md) holds nine decisions for you.
+Your eighth round is built and pushed on 2026-11-28, each commit with `treefy review` showing no flags but worktree overlaps: 156 core and 274 web tests pass. The extension and the mod are untouched since round four, but for the stop hook's fix, as you asked. [The plan](plan.md) holds your decisions of this round and the six still open.
+
+## Your feedback of 2026-11-28, round eight
+
+| You said | What it became |
+| --- | --- |
+| A file dialog to add folders; a GitHub link should connect too. | **Browse…** opens your system's own folder dialog, which the local server runs (zenity or kdialog on Linux, the chooser on macOS). A GitHub link is cloned once by `gh` into `~/.local/share/treefy/repos/<owner>/<name>`, then connected as any folder. |
+| Folding a file from its header scrolls the view; nothing should move my scroll. | A press on the header folds the change where it is, as a check does. Checked on a 900 px change folded from its held header: the scroll didn't move. |
+| What's this "moved to" thing? | Answered: moved code, paired as git's `--color-moved` pairs it. Those removed lines were added again at the file and lines named, and a press goes there. A block splits when its parts landed in two places. |
+| Indent the tree a bit more, and make it a setting. | Each level steps in 1.25× as far by default. **Settings › Tree indent** goes from 1× to 2×, for flows, the root tree and the file trees. |
+| A moved PR's connections don't follow it in the atlas; fit many PRs in less space. | Both, by a side agent in its own worktree, test first, taken onto main. Dragging a parent tore its joins off its line: each kept its start from the parent's station, though it left the line further on. Now where a line leaves another or lands on it keeps across from its own station and level with the other line there, so a dragged PR takes its line, its joins, its line's end and its edges along, and nothing else moves. Metro lays the PRs in columns in time, each on the free row nearest its trunk, a row taken again once its line ends; lines change rows only in the gutters, where no name is, and only an open line runs on to now. A repo of 100 PRs went from 13,579 × 5,497 px to 2,993 × 1,207: it fits at 29% at 1200×750, against 8%. |
+| Render Markdown files in the Files view? | They open rendered, as GitHub shows them, their trees drawn as trees. **Source** shows the lines, and a line aimed at, the blame or a search opens on them. |
+| Add Bun's repo to see the app under load, and its Zig-to-Rust port PR. | Cloned to `~/Projects/bun` and connected. The port is PR #30412, fetched as `pr/30412`: 2,188 files and about a million lines over 5,512 commits. The server reads it ahead, so its 45 MB review answers at once; the page draws it in 1.7 s, with 114 MB of heap. |
+| The decisions, and what I'm still unsure of. | In [the plan](plan.md): plain GPUI (GPUI Kit is Longbridge's), the preview ported into an Orkide project, GitHub releases only, free for good, telemetry later, and the Orkide project first, once you say. Still open: the license, the new project's shape, the domain, the site's languages, the preview's budget and starting agents. |
+| A prompt for the landing page's designer, after ouzx.me's last design prompt, before any agent starts. | Drafted beside the workspace's other briefs, in `worktrees/.prototypes/treefy-landing/prompt.md`; no agent started. |
 
 ## Your feedback of 2026-11-28, round seven
 

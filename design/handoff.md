@@ -4,7 +4,7 @@ Nov 28, 2026
 
 ## Goal
 
-Pick up treefy where the web UI's seventh round ended: main, pushed on 2026-11-28, its last code commit `1ccd9ee`. Since then treefy moved into the orkide-solutions workspace, its code unchanged. Done means two things:
+Pick up treefy where the web UI's eighth round ended, on main, pushed on 2026-11-28. Before it, treefy moved into the orkide-solutions workspace, its code unchanged. Done means two things:
 
 - the user has settled the open decisions in [the plan](plan.md) (the research behind each is in [future.md](future.md));
 - what they pick next is built, checked and pushed.
@@ -78,7 +78,9 @@ treefy main
     └── the UI built again when its code changed since its build → web/build.ts#fresh
 ```
 
-- Checks: 156 core, 266 web and 54 mod tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
+Round eight, in [web-ui.md](web-ui.md): a change folds from its header without moving the view; a tree indent setting; Markdown rendered in Files, its trees drawn as trees; Connect takes a folder from the system's dialog or a GitHub link, cloned once by `gh`; metro reworked (columns in time, rows reused, what meets a dragged station follows it). Bun's repo is cloned to `~/Projects/bun` and connected as the heavy sample, its Zig-to-Rust port, PR #30412, as the branch `pr/30412`: about a million lines, drawn in 1.7 s.
+
+- Checks (round seven): 156 core, 266 web and 54 mod tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
 - Round seven was tried in the desktop app's browser pane, at 1440×900 and at 1200×750 (the user's 120% on a 2K screen):
   - a change's header held under the pane's header, and folding from there scrolls the card back into view;
   - the shortcuts dialog scrolls to its last row;
@@ -101,7 +103,9 @@ All finished. The first five are archived; treefy-review-2 keeps its worktree un
 
 ## Remaining work
 
-1. **The plan's decisions.** These are in [the plan](plan.md), the research behind each in [future.md](future.md): license and going public, GPUI or Tauri for the desktop app, one Rust core, the site as a second workspace project (the move itself is done), the domain, Windows signing, the preview's budget, telemetry, and when agents start.
+1. **The plan's decisions.** Most are made, in [the plan](plan.md). Six are still open: the license, the new project's shape, the domain, the site's languages, the preview's budget and starting agents.
+   - Then the next step: a project derived from Orkide, with the site, the preview and the desktop app as its apps and today's treefy moved in. Not before the user says.
+   - The landing page's designer prompt is drafted in the workspace, `worktrees/.prototypes/treefy-landing/prompt.md`. One Opus 5.5 max agent runs it once the user has read it and the project exists.
 2. **The reviews' notes**, if the user wants them: sixteen from the second (a parent moved forward with `reset --hard origin/x` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error), and eleven from the first, among them:
    - `z` undoing in whatever repo is open;
    - a disconnected repo's watcher never stopping;
@@ -124,8 +128,8 @@ All finished. The first five are archived; treefy-review-2 keeps its worktree un
 Run from `~/Projects/orkide-solutions/treefy`. Each part keeps its own tests, so the root run skips `web/`, `mod/` and `vscode/`.
 
 ```bash
-bun test                                  # core and CLI: 155
-(cd web && bun test)                      # server, notes, snapshot, the app's helpers: 266
+bun test                                  # core and CLI: 156
+(cd web && bun test)                      # server, notes, snapshot, the app's helpers: 274
 bun run test:mod                          # the mod, through claude plugin test: 54
 bunx tsc --noEmit && (cd web && bunx tsc --noEmit -p .)
 (cd web && bun run build)                 # the server serves web/dist, so rebuild after UI changes
