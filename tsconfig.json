@@ -8,5 +8,7 @@
     "verbatimModuleSyntax": true,
     "types": []
   },
-  "include": ["src"]
+  "include": [
+    "packages/core/src"
+  ]
 }

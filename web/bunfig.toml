@@ -1,3 +1,0 @@
-[test]
-# The fixture repos the tests make are removed once, after all files
-preload = ["../test/clean.ts"]

@@ -1,6 +1,6 @@
 import { expect, test, type Mounted } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { parse, tidy } from '../src'
+import { parse, tidy } from '../packages/core/src'
 
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 type Surface = (typeof SURFACES)[number]

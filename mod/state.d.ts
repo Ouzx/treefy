@@ -26,7 +26,7 @@ export type View = {
 export type PaneData = {
   /** The repo's top folder. */
   root?: string
-  /** What there is to review here, and every flow: a `Catalog` of the core (src/review.ts), as JSON. */
+  /** What there is to review here, and every flow: a `Catalog` of the core (packages/core/src/review.ts), as JSON. */
   catalog?: unknown
   /** The change shown: a `Review` of the core, as JSON. */
   review?: unknown

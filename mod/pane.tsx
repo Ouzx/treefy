@@ -23,7 +23,7 @@ import {
   type Review,
   type Span,
   type Target,
-} from '../src'
+} from '../packages/core/src'
 import type { PaneData as Stored, PaneView } from './state'
 import { CHANGE, item, layout, lead, runs, type Item, type Look, type Run } from './view'
 

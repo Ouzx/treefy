@@ -3,8 +3,8 @@
 ```text
 A tree in a reply: each tree block Claude writes draws as a view the reader folds and searches (mod/register.tsx#register)
 ├── 1. find the trees → mod/register.tsx#parts
-│   ├── cut the reply as CommonMark cuts it → src/fences.ts#blocks
-│   ├── a closed fence that holds a tree → a part of its own → src/parse.ts#isTree
+│   ├── cut the reply as CommonMark cuts it → packages/core/src/fences.ts#blocks
+│   ├── a closed fence that holds a tree → a part of its own → packages/core/src/parse.ts#isTree
 │   └── no tree → the engine draws the reply as it came
 ├── 2. draw each tree for its surface
 │   ├── terminal main screen → the text view, unfolded → mod/view.tsx#source

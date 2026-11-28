@@ -2,10 +2,10 @@
   "name": "treefy",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": "./packages/core/src/index.ts",
   "scripts": {
     "test": "bun test",
-    "test:mod": "d=$(mktemp -d) && cp -r .claude-plugin hooks mod src \"$d\" && claude plugin test \"$d\"; s=$?; rm -rf \"$d\"; exit $s",
+    "test:mod": "d=$(mktemp -d) && mkdir -p \"$d/packages/core\" && cp -r .claude-plugin hooks mod \"$d\" && cp -r packages/core/src \"$d/packages/core\" && claude plugin test \"$d\"; s=$?; rm -rf \"$d\"; exit $s",
     "check": "tsc --noEmit"
   }
 }

@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement, RenderSurface } from 'claude-code'
-import { blocks, isTree } from '../src'
+import { blocks, isTree } from '../packages/core/src'
 import { asks, handOver } from './guard'
 import { draw, open, PANE, scroll } from './pane'
 import { source, START, view } from './view'

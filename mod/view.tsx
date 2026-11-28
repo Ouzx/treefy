@@ -1,5 +1,5 @@
 import type { ClientElements, ClientKeyEvent, RenderElement, TextProps } from 'claude-code'
-import { changed, count, hits as spots, lines, markers, matches, parse, tidy, type Diff, type Node, type Span } from '../src'
+import { changed, count, hits as spots, lines, markers, matches, parse, tidy, type Diff, type Node, type Span } from '../packages/core/src'
 import type { View } from './state'
 
 export const START: View = { depth: 2, flip: [], q: '', hit: -1, shut: [] }
