@@ -1469,11 +1469,11 @@ a.pfail:hover { text-decoration-color: var(--red); }
 
 /* ── What's next, on Overview (design/borrow.md P1, P9, S2): the inbox in sections, each section's color its own ── */
 .ix { display: grid; gap: 12px; }
-.ix-sec, .ix-gone { --ix: var(--accent); --ix-soft: var(--accent-soft); }
-.ix-sec.agent, .ix-gone.agent { --ix: var(--amber); --ix-soft: var(--amber-soft); }
-.ix-sec.merge, .ix-gone.merge { --ix: var(--green); --ix-soft: var(--green-soft); }
-.ix-sec.writing, .ix-gone.writing { --ix: var(--fg-3); --ix-soft: var(--hover); }
-.ix-sec.merged, .ix-gone.merged { --ix: var(--purple); --ix-soft: var(--purple-soft); }
+.ix-sec, .ix-gone, .ix-tag { --ix: var(--accent); --ix-soft: var(--accent-soft); }
+.ix-sec.agent, .ix-gone.agent, .ix-tag.agent { --ix: var(--amber); --ix-soft: var(--amber-soft); }
+.ix-sec.merge, .ix-gone.merge, .ix-tag.merge { --ix: var(--green); --ix-soft: var(--green-soft); }
+.ix-sec.writing, .ix-gone.writing, .ix-tag.writing { --ix: var(--fg-3); --ix-soft: var(--hover); }
+.ix-sec.merged, .ix-gone.merged, .ix-tag.merged { --ix: var(--purple); --ix-soft: var(--purple-soft); }
 /* A section rises in as it fills, folds open and shut on its header, and its count pops as it changes */
 .ix-sec { overflow: hidden; interpolate-size: allow-keywords; animation: ix-in 0.32s var(--pr-ease) both; }
 .ix-sec::details-content { block-size: 0; overflow-y: clip; transition: block-size 0.28s var(--pr-ease), content-visibility 0.28s allow-discrete; }
@@ -1537,7 +1537,60 @@ a.pfail:hover { text-decoration-color: var(--red); }
   .ix-next { margin-left: auto; }
   .ix-about, .ix-aside { display: none; }
 }
+/* P9 Where work stands: git's graph on its side, the base on top and a lane for each branch under it; each lane draws itself in, its
+   commits pop on after it, its tip in its inbox section's color; the lane under the pointer lights and the rest dim */
+.ix-sec.lg { --ix: var(--fg-2); --ix-soft: var(--hover); --lg-label: 270px; }
+/* A lane's section as a tag, popping as it changes */
+.ix-tag { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 19px; padding: 0 7px; border-radius: 999px; background: var(--ix-soft); color: var(--ix); font-size: 11px; font-weight: 500; white-space: nowrap; animation: pr-pop 0.4s var(--pr-pop); }
+.ix-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ix-tag.writing { color: var(--fg-2); }
+.lg-body { position: relative; overflow-x: auto; overflow-y: hidden; }
+.lg-svg { position: absolute; top: 0; left: var(--lg-label); overflow: visible; pointer-events: none; }
+.lg-rows { display: grid; width: calc(var(--lg-label) + var(--lg-w)); min-width: 100%; }
+.lg-row { display: flex; align-items: center; height: 44px; padding: 0 12px 0 16px; border: 0; border-bottom: 1px dashed var(--border); background: none; color: inherit; text-align: left; transition: background 0.15s; }
+.lg-row:last-child { border-bottom: 0; }
+button.lg-row:hover, .lg-row.hot { background: var(--bg-2); }
+button.lg-row:active .lg-label { transform: scale(0.99); }
+.lg-label { display: grid; gap: 1px; flex: none; width: calc(var(--lg-label) - 28px); min-width: 0; transition: transform 0.12s var(--pr-ease); }
+.lg-l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.5px var(--font-mono); }
+.lg-row.base .lg-name { font-weight: 600; }
+.lg-on { color: var(--fg-3); }
+.lg-facts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.lg-up { color: var(--green); }
+.lg-down { color: var(--amber); }
+.lg-quiet { padding: 10px 16px 12px; border-top: 1px solid var(--border); color: var(--fg-3); font-size: 12.5px; }
+.lg-base { fill: none; stroke: var(--fg-3); stroke-width: 2; stroke-linecap: round; }
+.lg-older { fill: none; stroke: var(--fg-3); stroke-width: 2; stroke-dasharray: 1 4; stroke-linecap: round; }
+.lg-dot { fill: var(--surface); stroke: var(--fg-3); stroke-width: 1.5; }
+.lg-dot.base.tip { fill: var(--fg); stroke: var(--surface); stroke-width: 2; }
+.lg-dot.base { pointer-events: auto; transition: r 0.15s var(--pr-pop); }
+.lg-dot.base:hover { r: 5; }
+.lg-wip.base { --lg: var(--fg-3); }
+.lg-lane { --lg: var(--accent-fill); transition: opacity 0.2s; }
+.lg-lane.agent { --lg: var(--amber-fill); }
+.lg-lane.merge { --lg: var(--green); }
+.lg-lane.writing { --lg: var(--fg-3); }
+.lg-lane.merged { --lg: var(--purple); }
+.lg-lane.dim { opacity: 0.32; }
+.lg-line { fill: none; stroke: var(--border-2); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1; animation: lg-draw 0.6s var(--pr-ease) both; transition: stroke 0.15s, stroke-width 0.15s; }
+.lg-lane.hot .lg-line { stroke: var(--lg); stroke-width: 2.5; }
+.lg-lane .lg-dot, .lg-tip, .lg-wip, .lg-fork { transform-box: fill-box; transform-origin: center; }
+.lg-lane .lg-dot { stroke: var(--lg); animation: lg-pop 0.35s var(--pr-pop) both; animation-delay: calc(0.3s + var(--k, 0) * 40ms); }
+.lg-fork { fill: none; stroke: var(--lg); stroke-width: 1.5; opacity: 0.55; animation: lg-pop 0.35s var(--pr-pop) 0.2s both; }
+.lg-lane.hot .lg-fork { opacity: 1; }
+.lg-tip { fill: var(--lg); stroke: var(--surface); stroke-width: 2; animation: lg-pop 0.4s var(--pr-pop) 0.45s both; transition: r 0.2s var(--pr-pop); }
+.lg-lane.hot .lg-tip { r: 7; }
+.lg-wip { fill: none; stroke: var(--lg); stroke-width: 1.5; stroke-dasharray: 2.4 2.4; animation: lg-pop 0.4s var(--pr-pop) 0.5s both, lg-turn 8s linear 0.9s infinite; }
+@keyframes lg-draw { from { stroke-dashoffset: 1; } }
+@keyframes lg-pop { from { transform: scale(0); } }
+@keyframes lg-turn { to { transform: rotate(360deg); } }
+@media (max-width: 900px) {
+  .ix-sec.lg { --lg-label: 190px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ix-sec, .ix-row, .ix-why, .ix-count, .ix-none, .ix-sec.yours > .ix-head .ix-dot, .ix-sec.writing > .ix-head .ix-dot::after { animation: none; }
   .ix-main:active, .ix-go:hover, .ix-go:active, .ix-row:hover .ix-ico, .ix-go:hover .ix-arrow { transform: none; }
+  .lg-line, .lg-lane .lg-dot, .lg-tip, .lg-wip, .lg-fork, .ix-tag { animation: none; }
+  button.lg-row:active .lg-label { transform: none; }
 }

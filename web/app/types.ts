@@ -247,6 +247,34 @@ export interface PrLink {
   note?: string
 }
 
+/** Where the work stands, as git's graph draws it: the base's newest commits, and each branch here against it. */
+export interface Lanes {
+  /** The branch PRs merge into, as the PRs read it. */
+  base: string
+  /** The base's newest commits along its first parents, newest first. */
+  commits: Commit[]
+  /** Each branch but the base, the newest commit first, a few dozen at most; `more` says how many were left out. */
+  lanes: Lane[]
+  more: number
+}
+
+/** A branch as the lanes draw it: where it left the base, how far ahead and behind it is, what it was built on, where it's checked out. */
+export interface Lane {
+  name: string
+  tip: Commit
+  /** The newest commit it shares with the base, and its place in the base's commits; -1 when further back, or off its first parents. */
+  fork: string
+  at: number
+  /** Its commits the base doesn't have, and the base's it doesn't. */
+  ahead: number
+  behind: number
+  /** The branch whose tip is the nearest commit under its own, along its first parents, and how many of its commits are above it. */
+  on?: string
+  own?: number
+  /** The worktree it's checked out in. */
+  worktree?: string
+}
+
 /** One stop of a tour: what to look at, and the agent's words on it. */
 export interface TourStep {
   title: string
@@ -312,6 +340,8 @@ export interface Source {
   tour(name: string, entry: string): Promise<Tour | undefined>
   /** The PRs, and the branches with none; read from GitHub again when `again`, else kept, as a project is. */
   prs(name: string, again?: boolean, fresh?: (g: PrGraph) => void): Promise<PrGraph>
+  /** The server only: where the work stands, each branch against the base; kept, as a project is. */
+  lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>
   /** The server only: an action on the PRs, its input as JSON; what it did, else it rejects with why it was refused. */
   act?(name: string, action: 'merge' | 'restack' | 'cleanup' | 'checkout', input: object): Promise<unknown>
   /** The connections drawn between PRs. A snapshot keeps them in this browser. */

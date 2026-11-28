@@ -89,7 +89,7 @@ const REVIEW: Record<string, Pr['review']> = { APPROVED: 'approved', CHANGES_REQ
 const MERGE: Record<string, Pr['merge']> = { DIRTY: 'conflicts', BEHIND: 'behind', BLOCKED: 'blocked', CLEAN: 'ready', HAS_HOOKS: 'ready', UNSTABLE: 'ready' }
 
 /** The branch PRs merge into: origin's default, else main or master, else the one checked out. */
-async function baseOf(io: Io, root: string, heads: string[]) {
+export async function baseOf(io: Io, root: string, heads: string[]) {
   const origin = await io.git(['-C', root, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD']).catch(() => '')
   if (origin.trim()) return origin.trim().replace(/^origin\//, '')
   return heads.find((h) => h === 'main') ?? heads.find((h) => h === 'master') ?? (await io.git(['-C', root, 'symbolic-ref', '-q', '--short', 'HEAD'])).trim()
@@ -231,7 +231,7 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
 }
 
 /** Each worktree's folder, by the branch checked out in it. */
-async function worktrees(io: Io, root: string) {
+export async function worktrees(io: Io, root: string) {
   const out = new Map<string, string>()
   let at = ''
   for (const line of (await io.git(['-C', root, 'worktree', 'list', '--porcelain'])).split('\n')) {

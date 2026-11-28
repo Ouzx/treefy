@@ -1,5 +1,5 @@
 import type { FileChange, Hunk } from '../../src'
-import { fileKey, newestFirst, summary, type Commit, type Note, type PrGraph, type PrLink, type Project, type Review, type Session, type Side, type Snapshot, type Source, type Tour } from './types'
+import { fileKey, newestFirst, summary, type Commit, type Lanes, type Note, type PrGraph, type PrLink, type Project, type Review, type Session, type Side, type Snapshot, type Source, type Tour } from './types'
 
 const enc = encodeURIComponent
 const oldestFirst = (a: Note, b: Note) => Date.parse(a.created) - Date.parse(b.created)
@@ -74,6 +74,7 @@ export function api(): Source {
       return r.status === 404 ? undefined : ((await ok(r)).json() as Promise<Tour>)
     },
     prs: (name, again, fresh) => kept<PrGraph>(`/api/prs?${of(name)}${again ? '&again=1' : ''}`, fresh),
+    lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
     act: (name, action, input) => json(`/api/prs/${action}?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }),
     links: (name) => json<PrLink[]>(`/api/links?${of(name)}`),
     async saveLink(name, link) {

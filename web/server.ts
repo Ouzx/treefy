@@ -8,6 +8,7 @@ import { basename, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { KINDS_OF_NOTE, type Note, type NoteKind, type PrLink, type Side } from './app/types'
 import { commitsOf, file, log, project as projectOf, safe } from './data'
+import { lanes as lanesOf } from './lanes'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, noteById, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { act, type Gh, gh as ghCli, merge, prGraph, Refusal } from './prs'
 import { watchRepo } from './watch'
@@ -209,6 +210,8 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     const project = keep(async () => ({ ...(await projectOf(io, top)), name }), 0, disk('project'))
     // The PRs, read again behind the graph kept once it is a minute old
     const prs = keep(() => prGraph(io, top, gh), 60_000, disk('prs'))
+    // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
+    const lanes = keep(() => lanesOf(io, top), 0, disk('lanes'))
     // Each entry's review: a commit's made once and kept for good; files read the one kept
     const reviews = new Map<string, ReturnType<typeof keep<Review>>>()
     const reviewOf = (id: string) => {
@@ -225,6 +228,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         })
         .catch(() => {})
       void prs.value().catch(() => {})
+      void lanes.value().catch(() => {})
     }
     // Watched while a page listens: a change on disk or in git is told to every page, which asks again for what it shows
     let unwatch: (() => void) | undefined
@@ -232,7 +236,7 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       if (on) unwatch ??= watchRepo(io, top, () => tell(name))
       else (unwatch?.(), (unwatch = undefined))
     }
-    return { top, store, project, prs, reviewOf, ahead, watching }
+    return { top, store, project, prs, lanes, reviewOf, ahead, watching }
   }
 
   // Each store's folder of copies for this version, the other versions' removed the first time
@@ -446,6 +450,12 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
           return await repo.prs.answer(q('after'), q('again') === '1')
         } catch (e) {
           return fail(500, `the PRs weren't read: ${message(e)}`)
+        }
+      case 'GET /api/lanes':
+        try {
+          return await repo.lanes.answer(q('after'))
+        } catch (e) {
+          return fail(500, `the branches weren't read: ${message(e)}`)
         }
       case 'POST /api/prs/merge':
       case 'POST /api/prs/restack':

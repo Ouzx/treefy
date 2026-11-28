@@ -7,10 +7,11 @@ import { model, places } from '../lib/tree'
 import { revOf } from '../lib/turns'
 import { ago, plural } from '../lib/util'
 import { active, changes, errors, go, loadReview, loading, marksIn, name, notes, project, reread, reviews, src } from '../store'
-import type { Entry, Pr, PrGraph } from '../types'
+import type { Entry, Lanes, Pr, PrGraph } from '../types'
 import { Badge, EntryIcon } from './bits'
 import { MiniAtlas } from './Atlas'
 import { Alert, Arrow, Book, Branch, Check, ChevronRight, Code, Info, Orbit } from './icons'
+import { LaneGraph } from './Lanes'
 import { askCheckout, askCleanup, askMerge, Broom, CheckDot, graph, isNews, MergeIcon, readPrs } from './Prs'
 import { firstEntry } from './Shell'
 import { seen, TurnPill, verdicts } from './Verdict'
@@ -84,6 +85,13 @@ export function Overview() {
     for (const e of p.entries) if (e.target.kind !== 'commit' && e.id !== active.peek() && reviews.peek().has(e.id)) reread(e.id)
     readPrs().catch(() => {})
   }, [told])
+  // Where the work stands: read with the page, and again as the server tells a change
+  const [lanes, setLanes] = useState<Lanes>()
+  useEffect(() => {
+    const at = name.value
+    const put = (l: Lanes) => name.value === at && setLanes(l)
+    src.value.lanes?.(at, put).then(put, () => {})
+  }, [name.value, told])
   // A change stops being written a few minutes after its last commit: the inbox looks again every half minute
   const [, setNow] = useState(0)
   useEffect(() => {
@@ -204,6 +212,14 @@ export function Overview() {
                 )}
               </div>
             </div>
+            {lanes && (
+              <LaneGraph
+                data={lanes}
+                dirty={new Set(p.entries.flatMap((e) => (e.target.kind === 'worktree' ? [e.target.path] : [])))}
+                sorted={new Map(groups.flatMap(([, rows]) => rows.map((x) => [x.id, x.sorted])))}
+                wip={p.head.dirty && p.head.branch === lanes.base}
+              />
+            )}
             {commits.length > 0 && (
               <div>
                 <div class="section-head">

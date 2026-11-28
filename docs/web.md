@@ -41,6 +41,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → web/prs.ts#prGraph, web/server.ts#serve
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
+│   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → web/lanes.ts#lanes, web/server.ts#serve
+│   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
+│   │   │     the base as the PRs read it (web/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → web/data.ts#commitsOf, web/server.ts#serve
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → web/server.ts#serve
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → web/server.ts#applyHunk
@@ -88,13 +91,17 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and notify (web/app/ui/Prs.tsx#TurnBell)
 │   │     what's news between two reads (web/app/lib/prs.ts#turns, web/app/lib/prs.ts#answered); its own two falling notes (web/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's health, a small atlas → web/app/ui/Overview.tsx
-│   │   └── the inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → web/app/lib/inbox.ts#sortOf
-│   │         yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
-│   │         ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
-│   │         in progress: with no verdict and nothing looked at as it is, a draft, uncommitted changes or a commit in the last five minutes (web/app/lib/inbox.ts#WRITING)
-│   │         each branch and worktree here with its PR, then each PR with none (web/app/lib/inbox.ts#rowsOf); the empty sections folded into a line (web/app/lib/inbox.ts#groupOf)
-│   │         Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (web/app/ui/Prs.tsx#askMerge, web/app/ui/Prs.tsx#askCleanup, web/app/ui/Prs.tsx#askCheckout)
-│   │         a change the server tells reads the rows' reviews and the PRs again (web/app/store.ts#reread, web/app/ui/Prs.tsx#readPrs)
+│   │   ├── the inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → web/app/lib/inbox.ts#sortOf
+│   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
+│   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
+│   │   │     in progress: with no verdict and nothing looked at as it is, a draft, uncommitted changes or a commit in the last five minutes (web/app/lib/inbox.ts#WRITING)
+│   │   │     each branch and worktree here with its PR, then each PR with none (web/app/lib/inbox.ts#rowsOf); the empty sections folded into a line (web/app/lib/inbox.ts#groupOf)
+│   │   │     Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (web/app/ui/Prs.tsx#askMerge, web/app/ui/Prs.tsx#askCleanup, web/app/ui/Prs.tsx#askCheckout)
+│   │   │     a change the server tells reads the rows' reviews and the PRs again (web/app/store.ts#reread, web/app/ui/Prs.tsx#readPrs)
+│   │   └── where work stands → the base and a lane for each branch ahead of it, or with uncommitted changes, git log --graph on its side → web/app/ui/Lanes.tsx#LaneGraph
+│   │         each leaving the base where they part, or the tip of the branch it was built on; how far ahead and behind beside its name
+│   │         its tip in its inbox section's color, the section beside it with why; a dashed ring that turns for its uncommitted changes
+│   │         the lane under the pointer lit and the rest dimmed; pressed, it opens its review; read again as the server tells a change
 │   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (web/app/ui/Review.tsx)
 │   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; Shift+J and Shift+K open the one above or below (web/app/ui/Prs.tsx#PrStack, web/app/lib/prs.ts#stackOf)
@@ -224,6 +231,10 @@ A Source has five reads (the projects, a project, a review, a file and a log), a
 ## the inbox
 
 Each change sits in one section, the first rule that fits deciding. Merged lately: a merged PR whose branch is still here, and hasn't moved past what merged, offers Clean up; one whose branch is gone stays a week. The agent's turn: a must-fix open or changes requested, as the review's turn says, or GitHub's changes requested for a PR not reviewed here. In progress: a draft not looked at as it is. Ready to merge: approved here or on GitHub, or every change marked reviewed, with no must-fix open; failing checks, or a conflict with its base, send it back to the agent. In progress again: no verdict, nothing looked at as it is, and uncommitted changes or a commit in the last five minutes. Your turn: the rest, ready or new since you looked. A PR whose branch isn't here goes by what GitHub says of it, and Review in a worktree checks it out.
+
+## where work stands
+
+Each lane is a branch here, from `/api/lanes`: git's merge-base with the base is where it left it, `rev-list --left-right --count` how far ahead and behind it is, and its first parents back to the base say what it was built on, the nearest of them that is another branch's tip. A branch whose parent moved on since no longer holds that tip, so it leaves the base itself, as a restack would set right. Only the base's newest commits along its first parents are drawn, and a lane that left it further back starts at a break on the left. The thirty branches with the newest commits are read, each in three git calls, and the copy kept answers at once.
 
 ## flows
 
