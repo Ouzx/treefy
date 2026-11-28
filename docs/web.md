@@ -59,7 +59,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     before any PR, each live branch here meets the base, and the ten newest each other, in git's merge-tree: what conflicts, and in which files (web/prs.ts#clash)
 │   │   │     the repo's merge method, as GitHub's own button picks it, and each PR's auto-merge once on (web/prs.ts#methodOf)
 │   │   │     a branch with no PR on the one whose tip, now or before it moved on, is the nearest under its own, as reflogs say; so a stack outlives its parent moving on
-│   │   │     not the commit it was made from or reset to, nor one it left by a reset; reset below where it was made, it's the bottom of the one it was cut from (web/prs.ts#held)
+│   │   │     not the commit it was made from or reset to, nor one it left by a reset, on it or by git branch -f, switch -C or update-ref; reset below where it was made, it's the bottom of the one it was cut from (web/prs.ts#held)
 │   │   │     one stacked on a branch here that moved on since is marked for a restack; each names its worktree (web/prs.ts#worktrees)
 │   │   ├── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   │   ├── /api/prs/merge .. auto-merge on for an open PR, with the method you confirmed, for the head you saw: gh pr merge --auto → web/prs.ts#merge

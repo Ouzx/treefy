@@ -317,13 +317,20 @@ describe('restack: a stack whose parent moved on, rebased onto its new tip with 
     expect(Object.fromEntries(g.prs.map((p) => [p.head, [p.parent, p.restack]]))).toEqual({ feat: [undefined, undefined], 'feat-ui': ['branch:feat', true] })
   })
 
-  test('a commit moved off its branch to a new one, by git branch then a reset, stays on the new one through a restack', async () => {
+  // Each way git moves a branch back: a reset on it, or from another branch git branch -f, switch -C, or update-ref
+  const BACK: [string, (dir: string) => void][] = [
+    ['a reset', (dir) => (git(dir, 'checkout', '-q', 'a'), git(dir, 'reset', '-q', '--hard', 'HEAD~1'))],
+    ['git branch -f', (dir) => (git(dir, 'branch', '-f', 'a', 'a~1'), git(dir, 'checkout', '-q', 'a'))],
+    ['git switch -C', (dir) => git(dir, 'switch', '-q', '-C', 'a', 'a~1')],
+    ['git update-ref', (dir) => (git(dir, 'update-ref', 'refs/heads/a', 'a~1'), git(dir, 'checkout', '-q', 'a'))],
+  ]
+  test.each(BACK)('a commit moved off its branch to a new one, by git branch then %s, stays on the new one through a restack', async (_, back) => {
     const dir = repo({ 'src/a.ts': 'a\n', 'src/b.ts': 'b\n' })
     git(dir, 'checkout', '-qb', 'a')
     commit(dir, { 'src/a.ts': 'a1\n' }, 'a1')
     commit(dir, { 'src/b.ts': 'b1\n' }, 'b1, made on a by mistake')
-    git(dir, 'branch', 'b')
-    git(dir, 'reset', '-q', '--hard', 'HEAD~1')
+    git(dir, 'checkout', '-qb', 'b')
+    back(dir)
     commit(dir, { 'src/a.ts': 'a2\n' }, 'a2')
     git(dir, 'checkout', '-q', 'b')
     commit(dir, { 'src/c.ts': 'c\n' }, 'b2')

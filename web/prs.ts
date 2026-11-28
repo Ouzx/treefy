@@ -235,12 +235,13 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
 
 /**
  * The commits a branch's tip held, as its reflog says: where its own commits took it; not the commit it was made from, nor one it was
- * reset to, nor one it left by a reset, which it dropped rather than rewrote. Reset below the commit it was made from, it was cut from
+ * reset to, nor one it left by a reset, which it dropped rather than rewrote: a reset on it, or git branch -f, switch -C or update-ref. Reset below the commit it was made from, it was cut from
  * that branch as its bottom: the commit it was cut at is held too, and is its floor.
  */
 async function held(io: Io, root: string, branch: string) {
   const log = (await io.git(['-C', root, 'reflog', 'show', '--format=%H%x00%gs', '-n', '30', `refs/heads/${branch}`]).catch(() => '')).split('\n').filter(Boolean).map((l) => l.split('\0') as [string, string])
-  const reset = (i: number) => !!log[i]?.[1].startsWith('reset: moving to')
+  // Moved back, not by its own commits: git reset on it; git branch -f, switch -C or checkout -B from elsewhere; update-ref, which says nothing
+  const reset = (i: number) => !!log[i] && /^(reset: moving to |branch: Reset to |$)/.test(log[i][1])
   const made = log.find(([, s]) => s.startsWith('branch: Created from'))?.[0]
   const commits = log.flatMap(([c, s], i) => (s.startsWith('branch: Created from') || reset(i) || reset(i - 1) ? [] : [c]))
   let floor: string | undefined
