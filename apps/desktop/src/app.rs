@@ -1137,6 +1137,10 @@ impl TreefyApp {
                 .ok();
                 self.next_bench(cx);
             }
+            "box" => {
+                self.flip_box(cx);
+                self.next_bench(cx)
+            }
             "quit" => cx.quit(),
             _ => self.next_bench(cx),
         }
