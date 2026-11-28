@@ -4,9 +4,9 @@ import { basename, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
-import type { Note, PrLink, Side } from './app/types'
 import { worker } from './build'
 import { blame, commitsWith, definitions, files, grep, history } from './code'
+import { KINDS_OF_NOTE, type Note, type NoteKind, type PrLink, type Side } from './app/types'
 import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
@@ -39,7 +39,7 @@ function flaw(x: unknown): string | undefined {
     if (l !== undefined && !(Array.isArray(l) && l.length === 2 && l.every(Number.isInteger) && l[0] >= 1 && l[1] >= l[0])) return `${name}.lines is [first, last], from line 1`
     return undefined
   }
-  const unknown = Object.keys(x).filter((k) => !['id', 'session', 'entry', 'at', 'refs', 'text', 'created', 'resolved', 'reply'].includes(k))
+  const unknown = Object.keys(x).filter((k) => !['id', 'session', 'entry', 'at', 'refs', 'text', 'created', 'resolved', 'reply', 'kind'].includes(k))
   if (unknown.length) return `a note has no ${unknown.join(', ')}`
   if (!string(x.id) || !/^[A-Za-z0-9_-]{1,64}$/.test(x.id)) return 'id is 1 to 64 letters, digits, _ or -'
   if (!string(x.session) || !ID.test(x.session)) return 'session is 1 to 64 letters, digits, _ or -'
@@ -49,6 +49,7 @@ function flaw(x: unknown): string | undefined {
   if (x.resolved !== undefined && !date(x.resolved)) return 'resolved is an ISO 8601 date and time'
   if (x.reply !== undefined && !string(x.reply, 20_000)) return 'reply is at most 20000 characters'
   if (x.refs !== undefined && !(Array.isArray(x.refs) && x.refs.length <= 20)) return 'refs is a list of at most 20 places'
+  if (x.kind !== undefined && !KINDS_OF_NOTE.includes(x.kind as NoteKind)) return `kind is ${KINDS_OF_NOTE.join(', ')}`
   for (const [at, name] of [[x.at, 'at'], ...((x.refs as unknown[] | undefined) ?? []).map((r, i) => [r, `refs.${i}`])] as [unknown, string][]) {
     const why = place(at, name)
     if (why) return why

@@ -1265,3 +1265,26 @@ button.mpill:hover { transform: scale(1.08); }
 .sidebtn { transition: color 0.12s, background 0.12s, transform 0.15s; }
 .sidebtn.on { color: var(--accent); background: var(--accent-soft); }
 .sidebtn:active { transform: scale(0.88); }
+/* R3 Dispositions and whose turn: a pill per change (your turn in blue, the agent's in amber, changes requested in red, approved in green) that pops when it changes; a note's kind as a tag */
+.verdict { display: inline-flex; align-items: center; gap: 6px; }
+.turn { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--accent-soft); color: var(--accent); animation: nhid 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.turn .tdot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.turn.yours .tdot { animation: tbeat 1.8s ease-in-out infinite; }
+@keyframes tbeat { 50% { transform: scale(0.55); opacity: 0.55; } }
+.turn .twhy { color: var(--fg-2); font-weight: 400; }
+.turn.agent { background: var(--amber-soft); color: var(--amber); }
+.turn.changes { background: var(--red-soft); color: var(--red); }
+.turn.approved, .turn.done { background: var(--green-soft); color: var(--green); }
+.turn.small { height: 20px; padding: 0 8px; font-size: 11.5px; }
+.vbtn { transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.12s; }
+.vbtn:active { transform: scale(0.95); }
+.vbtn.ok.on { background: var(--green); border-color: var(--green); color: #fff; }
+.vbtn.ask.on { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 40%, transparent); color: var(--red); }
+.nkinds { display: flex; gap: 4px; }
+.nkind { height: 22px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--fg-2); font: 500 11.5px var(--font-sans); transition: background 0.12s, color 0.12s, border-color 0.12s, transform 0.12s; }
+.nkind:hover { border-color: var(--border-2); color: var(--fg); }
+.nkind:active { transform: scale(0.94); }
+.nkind.on.must-fix { background: var(--red-soft); border-color: transparent; color: var(--red); }
+.nkind.on.question { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.nkind.on.fyi { background: var(--hover); border-color: transparent; color: var(--fg-2); }
+.nkind.tag { height: 18px; padding: 0 7px; font-size: 10.5px; cursor: default; }

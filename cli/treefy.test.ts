@@ -395,6 +395,16 @@ describe('treefy notes and treefy tour', () => {
     ))
   })
 
+  test("a note's disposition follows its id: a must-fix, a question or an FYI", () => {
+    const { wt, store } = workspace()
+    saveNote(store, note('n-must', 's1', 1, { kind: 'must-fix', at: { file: 'lib/src/job.ts', lines: [2, 2] }, text: 'Keep the guard.' }))
+    saveNote(store, note('n-fyi', 's1', 2, { kind: 'fyi', entry: undefined }))
+    activate(store, 's1')
+    const out = run(['notes'], wt)[1]
+    expect(out).toContain('\n- n-must (must-fix) on branch:wt/send, at lib/src/job.ts:2\n  Keep the guard.\n')
+    expect(out).toContain('\n- n-fyi (FYI)\n  n-fyi.\n')
+  })
+
   test('treefy notes --resolve marks a note resolved now, with the reply; it no longer shows as open', () => {
     const { wt, store } = workspace()
     saveNote(store, note('n-1', 's1', 1))

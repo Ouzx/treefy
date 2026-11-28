@@ -13,6 +13,8 @@ import { around, numbered, positions } from '../lib/lines'
 import { respaced, type Move } from '../lib/moves'
 import { CtxRows, dragLines, flipSide, MoreLines, MovedFrom, movesIn, PICK, sideOf, Split, useWidth, type More } from './Hunk'
 import { flip, hidden, hides, NoiseMenu, useGenerated } from './Noise'
+import { judge, useLooked, VerdictBar, verdicts } from './Verdict'
+import { revOf } from '../lib/turns'
 import { tally, type Noise } from '../lib/noise'
 import { copy, plural, splitPath, store as kept } from '../lib/util'
 import { answers, errors, fill, go, loadReview, mark, marks, name, notes, notesOn, patch, project, readFile, reviews, route, setAnswer, settings, src, toast, writeNote, type Mode } from '../store'
@@ -74,6 +76,9 @@ export function ReviewView() {
   return <Workspace key={id} review={review} entry={p.entries.find((e) => e.id === id)} />
 }
 
+/** The last key the review saw, to read r then a letter as one verb, but not the r of g r. */
+let last = { key: '', at: 0, after: false }
+
 export const what = (r: Review) => (r.target.kind === 'branch' ? `the branch ${r.target.name}` : r.target.kind === 'worktree' ? `the uncommitted changes in ${r.target.path}` : `the commit ${r.target.rev}`)
 
 /** Whether a key press belongs to a field, not to the page's shortcuts. */
@@ -126,6 +131,8 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
   const st = useMemo(() => stats(review), [review])
   const done = count(u.all, marks.value)
   const repo = review.repos[0]
+  const id = r.entry ?? entry?.id ?? ''
+  useLooked(id, review)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim, :popover-open')) return
@@ -136,6 +143,26 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
   })
+  // r then a letter says what you make of the change: a approves it, n asks for changes; each pressed again takes it back
+  useEffect(() => {
+    const verbs = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim, :popover-open')) return
+      const now = Date.now()
+      const afterG = last.key === 'g' && now - last.at < 900
+      const armed = last.key === 'r' && !last.after && now - last.at < 1200
+      last = { key: e.key, at: now, after: afterG }
+      if (!armed || (e.key !== 'a' && e.key !== 'n')) return
+      // The letter is the verb's, not the page's: n is no next change here
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      last = { key: '', at: 0, after: false }
+      const v = verdicts.value[id]
+      if (e.key === 'a') judge(id, review, v?.kind === 'approved' && v.rev === revOf(review) ? undefined : 'approved')
+      else judge(id, review, v?.kind === 'changes' ? undefined : 'changes')
+    }
+    document.addEventListener('keydown', verbs, true)
+    return () => document.removeEventListener('keydown', verbs, true)
+  }, [id, review])
   return (
     <div class="review">
       <div class="rhead">
@@ -160,6 +187,7 @@ function Workspace({ review, entry }: { review: Review; entry?: Entry }) {
           </div>
         </div>
         <div class="tools">
+          {id && <VerdictBar entry={id} r={review} />}
           <span class="progress" title="What you marked reviewed: each code change, and each doc change no code backs">
             <Ring done={done} total={u.all.length} />
             <span class="num">

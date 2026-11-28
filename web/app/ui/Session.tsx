@@ -1,9 +1,10 @@
+import { signal } from '@preact/signals'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { render as md } from '../lib/md'
 import { model } from '../lib/tree'
 import { ago, copy, plural } from '../lib/util'
 import { active, dropNote, go, loadNotes, newSessionId, noteId, noteRefs, notes, openSession, project, putNote, reviews, route, sessionId, sessionList, sessionOpen, src, toast } from '../store'
-import type { Anchor, Note } from '../types'
+import type { Anchor, Note, NoteKind } from '../types'
 import { Check, CopyIcon, Message, Minus, Plus, Sparkles, Trash, X } from './icons'
 
 /** Where a note points, in words. */
@@ -34,6 +35,11 @@ export function goTo(a: Anchor, entry = active.value) {
   go({ view: 'review', mode: 'split', entry, doc: a.doc })
 }
 
+/** What the next note asks of the agent, picked in the composer, or by asking for changes: a must-fix, a question, an FYI, or nothing said. */
+export const nextKind = signal<NoteKind | undefined>(undefined)
+const KIND_WORDS: Record<NoteKind, string> = { 'must-fix': 'Must-fix', question: 'Question', fyi: 'FYI' }
+const KIND_TIPS: Record<NoteKind, string> = { 'must-fix': 'It must change before you approve', question: 'It wants an answer', fyi: 'For the agent to know; nothing to do' }
+
 /** Where a note points: its place, then the others, those with somewhere to go. */
 const placesOf = (n: Note) => [n.at, ...(n.refs ?? [])].filter((a) => a.doc || a.file || a.pr || a.quote)
 
@@ -44,7 +50,7 @@ function asPrompt(id: string, open: Note[]) {
     const where = [n.entry && `on ${n.entry}`, places.length > 0 && `at ${places.map((a) => anchorWords(a)).join('; ')}`].filter(Boolean).join(', ')
     const quotes = placesOf(n).flatMap((a) => (a.quote ? a.quote.split('\n').map((l) => `   > ${l}`.trimEnd()) : []))
     const words = n.text ? n.text.split('\n').map((l) => `   ${l}`.trimEnd()) : []
-    return [`${i + 1}. [${n.id}]${where ? ` ${where}` : ''}`, ...quotes, ...words].join('\n')
+    return [`${i + 1}. [${n.id}]${n.kind ? ` (${n.kind === 'fyi' ? 'FYI' : n.kind})` : ''}${where ? ` ${where}` : ''}`, ...quotes, ...words].join('\n')
   }
   return `My review notes from treefy web, session ${id}: ${plural(open.length, 'open note')}. Act on each, in order; when one is done, resolve it with what you did: treefy notes --resolve <id> --reply "<what you did>"\n\n${open.map(one).join('\n\n')}\n`
 }
@@ -93,9 +99,11 @@ function Dock() {
       const entry = route.value.entry
       // Written before the sessions were read: the note starts one
       const session = id ?? (sessionId.value = newSessionId())
-      await putNote({ id: noteId(), session, ...(entry && { entry }), at: refs[0] ?? {}, ...(refs.length > 1 && { refs: refs.slice(1) }), text: text.trim(), created: new Date().toISOString() })
+      const kind = nextKind.value
+      await putNote({ id: noteId(), session, ...(entry && { entry }), at: refs[0] ?? {}, ...(refs.length > 1 && { refs: refs.slice(1) }), text: text.trim(), created: new Date().toISOString(), ...(kind && { kind }) })
       setText('')
       noteRefs.value = []
+      nextKind.value = undefined
     } catch (err) {
       toast(`The note wasn't saved: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
@@ -169,6 +177,13 @@ function Dock() {
             ))}
           </div>
         )}
+        <div class="nkinds" role="group" aria-label="What the note asks of the agent">
+          {(['must-fix', 'question', 'fyi'] as const).map((k) => (
+            <button type="button" key={k} class={`nkind ${k} ${nextKind.value === k ? 'on' : ''}`} aria-pressed={nextKind.value === k} title={KIND_TIPS[k]} onClick={() => (nextKind.value = nextKind.value === k ? undefined : k)}>
+              {KIND_WORDS[k]}
+            </button>
+          ))}
+        </div>
         <textarea
           ref={box}
           class="input"
@@ -219,6 +234,11 @@ function Item({ n }: { n: Note }) {
           </span>
         ) : (
           <span class="faint">To your agent</span>
+        )}
+        {n.kind && (
+          <span class={`nkind ${n.kind} on tag`} title={KIND_TIPS[n.kind]}>
+            {KIND_WORDS[n.kind]}
+          </span>
         )}
         <span class="faint">{ago(n.created)}</span>
         <span class="spacer" />

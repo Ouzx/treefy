@@ -9,6 +9,7 @@ import { Badge, EntryIcon } from './bits'
 import { MiniAtlas } from './Atlas'
 import { Alert, Arrow, Book, Branch, Check, Info, Orbit } from './icons'
 import { firstEntry } from './Shell'
+import { TurnPill } from './Verdict'
 
 export function Overview() {
   const p = project.value!
@@ -196,6 +197,7 @@ function EntryRow({ e }: { e: Entry }) {
       <span class="meta">
         {s ? (
           <>
+            <TurnPill entry={e.id} r={r!} small />
             {s.flows > 0 && <Badge tone="blue">{plural(s.flows, 'flow')}</Badge>}
             <Badge>
               <span class="plus">+{s.added}</span>

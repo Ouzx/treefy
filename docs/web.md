@@ -89,6 +89,10 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     and the rest of their files, their imports among them (web/app/lib/lines.ts, web/app/lib/moves.ts, web/app/lib/noise.ts, web/app/ui/Hunk.tsx, web/app/ui/Noise.tsx)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → web/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → web/app/lib/marks.ts#units, web/app/ui/Review.tsx#check, web/app/lib/sound.ts#chime
+│   │   ├── its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → web/app/ui/Verdict.tsx#VerdictBar, web/app/lib/turns.ts#turnOf
+│   │   │     r a approves it at its revision, r n asks for changes and opens the session on a must-fix; each pressed again takes it back (web/app/ui/Verdict.tsx#judge)
+│   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (web/app/ui/Verdict.tsx#TurnPill)
+│   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (web/app/lib/turns.ts#revOf); when you looked, kept as you leave (web/app/ui/Verdict.tsx#useLooked)
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → web/app/ui/Review.tsx#MapView
 │   │   └── flags → an answer for each, and the PR body that carries them and passes treefy check → web/app/ui/Review.tsx#FlagsView, cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (web/app/ui/Review.tsx#ViewHelp)

@@ -117,7 +117,12 @@ export interface Note {
   resolved?: string
   /** The agent's answer when it resolved the note. */
   reply?: string
+  /** What it asks of the agent: a must-fix keeps the change from approval while it's open; a question wants an answer; an FYI, nothing. */
+  kind?: NoteKind
 }
+
+export type NoteKind = 'must-fix' | 'question' | 'fyi'
+export const KINDS_OF_NOTE: NoteKind[] = ['must-fix', 'question', 'fyi']
 
 /** A review session as lists show it: when it began, its first note's first line, how many notes it has and how many are open. */
 export interface Session {

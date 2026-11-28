@@ -377,6 +377,7 @@ describe('notes and tours', () => {
       { ...NOTE, refs: [{ file: '../x' }] },
       { ...NOTE, refs: [{ color: 'red' }] },
       { ...NOTE, refs: Array.from({ length: 21 }, () => ({ file: 'src/job.ts' })) },
+      ...['urgent', '', 7, null].map((kind) => ({ ...NOTE, kind })),
     ]
     for (const body of bad) expect([body, await status(body)]).toEqual([body, 400])
     expect(await json('/api/notes?session=s1')).toEqual([])
@@ -387,6 +388,8 @@ describe('notes and tours', () => {
     // More places than one, each with the words picked there
     expect((await post({ ...NOTE, id: 'n-refs', at: { file: 'src/job.ts', lines: [1, 2], quote: 'export function send' }, refs: [{ doc: 'docs/job.md', node: 'send it' }, { pr: 'pr:7', quote: 'the PR' }] })).status).toBe(200)
     expect((await post({ ...NOTE, id: 'n-br', at: { pr: 'branch:wt/send' } })).status).toBe(200)
+    // A disposition: a must-fix, a question or an FYI
+    for (const kind of ['must-fix', 'question', 'fyi']) expect((await post({ ...NOTE, id: `n-${kind}`, kind })).status).toBe(200)
   })
 
   test('/api/prs: the PRs gh lists and the branches with none; /api/links: the connections drawn between them, JSON only', async () => {
