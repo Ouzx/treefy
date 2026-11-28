@@ -147,7 +147,10 @@ function git(argv: readonly string[], s: Shop): [number, string] {
           `${ROOT}\n${dir === ROOT ? "" : `${dir.slice(ROOT.length + 1)}/`}\n`,
         ];
       }
-      if (rest.includes("--git-common-dir")) {
+      if (
+        rest.includes("--git-common-dir") ||
+        rest.includes("--absolute-git-dir")
+      ) {
         return [0, `${ROOT}/.git\n`];
       }
       if (rest.includes("--show-superproject-working-tree")) {

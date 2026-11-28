@@ -352,7 +352,10 @@ function git(argv: readonly string[]): [number, string] {
       if (rest.includes("--show-toplevel")) {
         return [0, `${ROOT}\n`];
       }
-      if (rest.includes("--git-common-dir")) {
+      if (
+        rest.includes("--git-common-dir") ||
+        rest.includes("--absolute-git-dir")
+      ) {
         return [0, `${ROOT}/.git\n`];
       }
       const r = last === "HEAD" ? "c0" : rev(last.replace(/\^\{commit\}$/, ""));

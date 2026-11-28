@@ -2,7 +2,7 @@
 
 treefy is a PR and codebase review toolset for agentic development: a repo's flows kept as tree docs (plain-text trees, `├──` `└──` `│`) beside the code they explain, a review that reads a change by those flows and flags what doesn't match, and the tools around it. What it is and how people use it is in [README.md](README.md), the tree format in [FORMAT.md](FORMAT.md), where it is going in [the plan](design/plan.md), and the decisions and status in [design/](design/README.md). To continue earlier work, start from the hand-off, [design/handoff.md](design/handoff.md).
 
-The repository (`Ouzx/treefy`, private) is derived from **Orkide** (ADR-036): Orkide's monorepo with treefy's history merged in, Orkide the `upstream` remote with push disabled. treefy lives in the workspace `orkide-solutions` as its submodule `treefy`, and keeps its git folder in its checkout (absorbed into the workspace's `.git/modules/`, treefy's overlap check would flag every change). Commit and push here first; the workspace's root records the new pointer only when the user asks.
+The repository (`Ouzx/treefy`, private) is derived from **Orkide** (ADR-036): Orkide's monorepo with treefy's history merged in, Orkide the `upstream` remote with push disabled. treefy lives in the workspace `orkide-solutions` as its submodule `treefy`, and keeps its git folder in its checkout. Commit and push here first; the workspace's root records the new pointer only when the user asks.
 
 ## Map
 

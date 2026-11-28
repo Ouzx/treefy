@@ -956,10 +956,14 @@ async function overlaps(
             .catch(() => "")
         ).trim()
       : "";
+  // A submodule whose git folder is absorbed lists that folder as its checkout: the repo's own git folder is no other worktree
+  const own = (
+    await io.git(["-C", p.dir, "rev-parse", "--absolute-git-dir"])
+  ).trim();
   const flags: Flag[] = [];
   for (const w of await worktrees(io, p.dir)) {
     const both = await shared(w.head);
-    if (w.path === mine || (both && both === p.head)) {
+    if (w.path === mine || w.path === own || (both && both === p.head)) {
       continue;
     }
     // Under ours (our branch is stacked on theirs): their commits are ours, only what they haven't committed is theirs
