@@ -378,6 +378,11 @@ describe('notes and tours', () => {
       { ...NOTE, refs: [{ color: 'red' }] },
       { ...NOTE, refs: Array.from({ length: 21 }, () => ({ file: 'src/job.ts' })) },
       ...['urgent', '', 7, null].map((kind) => ({ ...NOTE, kind })),
+      { ...NOTE, suggest: { from: 'a', to: 'b' }, at: { file: 'src/job.ts' } },
+      { ...NOTE, suggest: { from: 'a' }, at: { file: 'src/job.ts', lines: [1, 1] } },
+      { ...NOTE, suggest: { from: 'a', to: 'b', more: 1 }, at: { file: 'src/job.ts', lines: [1, 1] } },
+      { ...NOTE, suggest: { from: 'a', to: 'x'.repeat(20_001) }, at: { file: 'src/job.ts', lines: [1, 1] } },
+      { ...NOTE, suggest: 'b', at: { file: 'src/job.ts', lines: [1, 1] } },
     ]
     for (const body of bad) expect([body, await status(body)]).toEqual([body, 400])
     expect(await json('/api/notes?session=s1')).toEqual([])
@@ -390,6 +395,8 @@ describe('notes and tours', () => {
     expect((await post({ ...NOTE, id: 'n-br', at: { pr: 'branch:wt/send' } })).status).toBe(200)
     // A disposition: a must-fix, a question or an FYI
     for (const kind of ['must-fix', 'question', 'fyi']) expect((await post({ ...NOTE, id: `n-${kind}`, kind })).status).toBe(200)
+    // A suggestion: the lines it names as they read, and as they should
+    expect((await post({ ...NOTE, id: 'n-sug', at: { file: 'src/job.ts', lines: [2, 2] }, suggest: { from: '  return batch.length', to: '  return batch.length > 0' } })).status).toBe(200)
   })
 
   test('/api/prs: the PRs gh lists and the branches with none; /api/links: the connections drawn between them, JSON only', async () => {
@@ -576,6 +583,62 @@ describe('changes in a worktree, kept or undone', () => {
     const late = await post(ask)
     expect([late.status, (await late.json()).error]).toEqual([409, 'src/long.ts changed since the review was read: read it again'])
     expect(readFileSync(`${dir}/src/long.ts`, 'utf8')).toBe(`${disk}line 31\n`)
+  })
+})
+
+describe('suggestions applied', () => {
+  const ask = (send: ReturnType<typeof start>['send'], body: unknown, headers: Record<string, string> = { 'content-type': 'application/json' }) =>
+    send('POST', '/api/suggestion', typeof body === 'string' ? body : JSON.stringify(body), headers)
+  const suggestion = (id: string, entry: string, more: Partial<Note> = {}): Note => ({
+    ...NOTE,
+    id,
+    entry,
+    at: { file: 'src/job.ts', lines: [2, 2] },
+    suggest: { from: '  return batch.length', to: '  if (!batch.length) return 0\n  return batch.length' },
+    ...more,
+  })
+
+  test("POST /api/suggestion applies a note's suggestion to its worktree's file, and undo takes it back; each only while the lines read as it expects", async () => {
+    const dir = repo({ 'src/job.ts': JOB })
+    write(dir, { 'src/other.ts': 'more\n' })
+    const { send, post } = start(dir)
+    await post(suggestion('n-sug', `worktree:${dir}`))
+    const r = await ask(send, { id: 'n-sug' })
+    expect([r.status, readFileSync(`${dir}/src/job.ts`, 'utf8')]).toEqual([200, JOB.replace('  return batch.length\n', '  if (!batch.length) return 0\n  return batch.length\n')])
+    // Applied: line 2 no longer reads as it did, so it isn't applied twice
+    expect((await ask(send, { id: 'n-sug' })).status).toBe(409)
+    expect((await ask(send, { id: 'n-sug', undo: true })).status).toBe(200)
+    expect(readFileSync(`${dir}/src/job.ts`, 'utf8')).toBe(JOB)
+    expect((await ask(send, { id: 'n-sug', undo: true })).status).toBe(409)
+    expect(readFileSync(`${dir}/src/job.ts`, 'utf8')).toBe(JOB)
+  })
+
+  test("a branch's suggestion goes to the worktree that has the branch out", async () => {
+    const dir = repo({ 'src/job.ts': JOB })
+    const wt = `${scratch()}/wt-send`
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt/send', wt)
+    commit(wt, { 'README.md': 'send\n' }, 'send')
+    const { send, post } = start(dir)
+    await post(suggestion('n-br', 'branch:wt/send'))
+    expect((await ask(send, { id: 'n-br' })).status).toBe(200)
+    expect([readFileSync(`${wt}/src/job.ts`, 'utf8'), readFileSync(`${dir}/src/job.ts`, 'utf8')]).toEqual([JOB.replace('  return batch.length\n', '  if (!batch.length) return 0\n  return batch.length\n'), JOB])
+  })
+
+  test('refused: a note with no suggestion, one not there, a commit, a branch no worktree has out, and anything but JSON; nothing is written', async () => {
+    const dir = repo({ 'src/job.ts': JOB })
+    const rev = commit(dir, { 'README.md': 'x\n' }, 'readme')
+    branch(dir, 'wt/away', { 'README.md': 'away\n' })
+    const { send, post } = start(dir)
+    await post({ ...NOTE, id: 'n-plain', entry: `worktree:${dir}` })
+    await post(suggestion('n-commit', `commit:${rev}`))
+    await post(suggestion('n-away', 'branch:wt/away'))
+    await post(suggestion('n-ok', `worktree:${dir}`))
+    expect((await ask(send, { id: 'n-ok' }, { 'content-type': 'text/plain' })).status).toBe(415)
+    expect((await ask(send, { id: 'n-ok' }, { 'content-type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
+    for (const bad of ['{', '[]', { id: 7 }, { id: 'n-ok', more: 1 }, { id: 'n-ok', undo: 'yes' }]) expect([bad, (await ask(send, bad)).status]).toEqual([bad, 400])
+    expect((await ask(send, { id: 'nope' })).status).toBe(404)
+    for (const id of ['n-plain', 'n-commit', 'n-away']) expect([id, (await ask(send, { id })).status]).toEqual([id, 400])
+    expect(readFileSync(`${dir}/src/job.ts`, 'utf8')).toBe(JOB)
   })
 })
 

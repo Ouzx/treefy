@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { render as md } from '../lib/md'
 import { model } from '../lib/tree'
 import { ago, copy, plural } from '../lib/util'
-import { active, dropNote, go, loadNotes, newSessionId, noteId, noteRefs, notes, openSession, project, putNote, reviews, route, sessionId, sessionList, sessionOpen, src, step, toast } from '../store'
+import { active, dropNote, go, loadNotes, name, newSessionId, noteId, noteRefs, notes, openSession, project, putNote, readFile, reread, reviews, route, sessionId, sessionList, sessionOpen, src, step, toast } from '../store'
 import type { Anchor, Note, NoteKind } from '../types'
 import { Check, CopyIcon, Message, Minus, Plus, Sparkles, Trash, X } from './icons'
 
@@ -95,6 +95,19 @@ function Dock() {
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(0)
   const [menu, setMenu] = useState(false)
+  // A suggested fix for the lines the first chip names: how they read, and as edited here
+  const [fix, setFix] = useState<{ for: string; from: string; to: string } | undefined>()
+  const lines = refs[0]?.file && refs[0].lines && !refs[0].doc ? refs[0] : undefined
+  const forKey = lines ? `${lines.file}:${lines.lines!.join('-')}` : ''
+  useEffect(() => setFix((f) => (f?.for === forKey ? f : undefined)), [forKey])
+  const suggest = async () => {
+    if (!lines) return
+    const entry = route.value.entry
+    const text = await readFile(lines.file!, entry ? { entry, side: 'head' } : undefined)
+    if (text === undefined) return toast(`${lines.file} can't be read here`)
+    const from = text.split('\n').slice(lines.lines![0] - 1, lines.lines![1]).join('\n')
+    setFix({ for: forKey, from, to: from })
+  }
   const box = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => box.current?.focus(), [refs.length])
@@ -112,10 +125,12 @@ function Dock() {
       // Written before the sessions were read: the note starts one
       const session = id ?? (sessionId.value = newSessionId())
       const kind = nextKind.value
-      await putNote({ id: noteId(), session, ...(entry && { entry }), at: refs[0] ?? {}, ...(refs.length > 1 && { refs: refs.slice(1) }), text: text.trim(), created: new Date().toISOString(), ...(kind && { kind }) })
+      const suggest = fix && fix.to !== fix.from ? { from: fix.from, to: fix.to } : undefined
+      await putNote({ id: noteId(), session, ...(entry && { entry }), at: refs[0] ?? {}, ...(refs.length > 1 && { refs: refs.slice(1) }), text: text.trim(), created: new Date().toISOString(), ...(kind && { kind }), ...(suggest && { suggest }) })
       setText('')
       noteRefs.value = []
       nextKind.value = undefined
+      setFix(undefined)
     } catch (err) {
       toast(`The note wasn't saved: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
@@ -189,12 +204,28 @@ function Dock() {
             ))}
           </div>
         )}
+        {fix && (
+          <div class="sugg">
+            <div class="sugh">
+              <span>Suggest the fix: edit {anchorWords(lines)} as they should read</span>
+              <button type="button" onClick={() => setFix(undefined)} aria-label="Drop the suggestion" title="Drop the suggestion">
+                <X size={11} />
+              </button>
+            </div>
+            <textarea class="input mono sugt" spellcheck={false} rows={Math.min(12, fix.to.split('\n').length + 1)} value={fix.to} onInput={(e) => setFix({ ...fix, to: e.currentTarget.value })} aria-label="The lines as they should read" />
+          </div>
+        )}
         <div class="nkinds" role="group" aria-label="What the note asks of the agent">
           {(['must-fix', 'question', 'fyi'] as const).map((k) => (
             <button type="button" key={k} class={`nkind ${k} ${nextKind.value === k ? 'on' : ''}`} aria-pressed={nextKind.value === k} title={KIND_TIPS[k]} onClick={() => (nextKind.value = nextKind.value === k ? undefined : k)}>
               {KIND_WORDS[k]}
             </button>
           ))}
+          {lines && !fix && !src.value.snapshot && (
+            <button type="button" class="nkind sugb" onClick={() => void suggest()} title="Edit those lines as they should read: the note carries the fix, which one press applies">
+              Suggest…
+            </button>
+          )}
         </div>
         <textarea
           ref={box}
@@ -271,11 +302,56 @@ function Item({ n }: { n: Note }) {
       </div>
       {places.map((a, i) => a.quote && <pre key={i} class="dquote">{a.quote}</pre>)}
       {n.text && <div class="prose small" dangerouslySetInnerHTML={{ __html: md(n.text) }} />}
+      {n.suggest && <Suggested n={n} />}
       {n.reply && (
         <div class="reply">
           <span class="who">Agent{n.resolved ? ` · ${ago(n.resolved)}` : ''}</span>
           <div class="prose small" dangerouslySetInnerHTML={{ __html: md(n.reply) }} />
         </div>
+      )}
+    </div>
+  )
+}
+
+/** A note's suggested fix, as a diff; while it's open, a press applies it to its worktree, resolving the note, and z takes both back. */
+function Suggested({ n }: { n: Note }) {
+  const [busy, setBusy] = useState(false)
+  const s = src.value
+  const apply = async () => {
+    setBusy(true)
+    try {
+      await s.suggestion!(name.value, n.id)
+      await putNote({ ...n, resolved: new Date().toISOString(), reply: 'Applied in the worktree from treefy web.' })
+      if (n.entry) reread(n.entry)
+      step(`Suggestion applied to ${n.at.file}`, async () => {
+        await s.suggestion!(name.value, n.id, true)
+        await putNote(n)
+        if (n.entry) reread(n.entry)
+      })
+    } catch (e) {
+      toast(`Not applied: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div class="sugd">
+      <pre class="sd">
+        {n.suggest!.from.split('\n').map((l, i) => (
+          <span key={`-${i}`} class="l del">
+            −{l}
+          </span>
+        ))}
+        {n.suggest!.to.split('\n').map((l, i) => (
+          <span key={`+${i}`} class="l add">
+            +{l}
+          </span>
+        ))}
+      </pre>
+      {!n.resolved && s.suggestion && n.entry && (
+        <button type="button" class={`btn small sugapply ${busy ? 'busy' : ''}`} disabled={busy} onClick={() => void apply()} title="Write it into the worktree's file, if those lines still read as they did; z takes it back">
+          <Check size={13} /> Apply to the worktree
+        </button>
       )}
     </div>
   )

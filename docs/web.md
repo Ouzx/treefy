@@ -43,6 +43,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → web/server.ts#applyHunk
 │   │   │     git apply on just that hunk; a modified text file of a worktree only (web/server.ts#isHunk, web/server.ts#sameHunk)
+│   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
 │   │   └── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts

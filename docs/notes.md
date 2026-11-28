@@ -13,13 +13,17 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   ├── 1. written in order in a window floating on every page → POST /api/notes → web/server.ts#serve, web/app/ui/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
 │   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, or an FYI (web/app/ui/Session.tsx#nextKind, web/app/types.ts#NoteKind)
+│   │     on lines, Suggest… edits them as they should read, and the note carries the fix: the lines as they read, and as edited (web/app/ui/Session.tsx#Dock)
 │   │   └── not a note → 400, nothing saved → web/server.ts#flaw
-│   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know; not sent as JSON → 415
+│   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
+│   │         a suggestion not on lines of a file; not sent as JSON → 415
 │   ├── 2. saved by id in its session: a new one added, a known one replaced whole → web/notes.ts#saveNote
 │   ├── 3. the session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → web/notes.ts#activate
-│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places and the words quoted, and the session's file → web/notes.ts#listing, web/notes.ts#one
+│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → web/notes.ts#listing, web/notes.ts#one
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (web/notes.ts#sessionList)
 │   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → web/notes.ts#resolveNote
+│   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
+│   │     the note resolved; z takes both back → POST /api/suggestion (web/server.ts#worktreeFile, web/notes.ts#noteById, web/app/ui/Session.tsx#Suggested)
 │   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (web/app/source.ts#snapshot)
 │   │     ⇧O goes where the next open note points, in the order written, and says what it asks (web/app/ui/Session.tsx#nextNote)

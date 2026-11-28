@@ -1304,3 +1304,18 @@ button.mpill:hover { transform: scale(1.08); }
 .ckundo:hover { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); background: var(--red-soft); transform: rotate(-28deg); }
 .ckundo:active { transform: rotate(-28deg) scale(0.86); }
 .ckundo.busy { color: var(--red); animation: spin 0.8s linear infinite reverse; }
+/* R4 Suggest the fix: an editor for the lines in the composer, the fix as a diff in the note, and Apply that pulses while it writes */
+.sugg { display: grid; gap: 4px; padding: 6px; border: 1px solid color-mix(in srgb, var(--rs-a) 35%, var(--border)); border-radius: 10px; background: var(--surface); animation: xtra 0.2s ease-out; }
+.sugh { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--rs-ink); }
+.sugh span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugh button { display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 50%; background: none; color: inherit; }
+.sugh button:hover { background: var(--rs-soft); }
+.sugt { font: 12px/1.5 var(--font-mono); white-space: pre; overflow-x: auto; min-height: 40px; tab-size: 2; }
+.nkind.sugb { margin-left: auto; border-style: dashed; }
+.nkind.sugb:hover { border-color: var(--rs-a); color: var(--rs-ink); }
+.sugd { display: grid; gap: 6px; }
+.sugd pre.sd { margin: 0; font: 11.5px/18px var(--font-mono); white-space: pre-wrap; word-break: break-word; }
+.sugapply { justify-self: start; }
+.sugapply.busy { animation: pulse2 0.9s ease-in-out infinite; }
+@keyframes pulse2 { 50% { opacity: 0.55; } }
+.dnote pre { max-width: 100%; overflow-x: auto; }

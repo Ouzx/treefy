@@ -81,6 +81,9 @@ export function api(): Source {
     async deleteLink(name, from, to) {
       await ok(await fetch(`/api/links?${of(name)}&from=${enc(from)}&to=${enc(to)}`, { method: 'DELETE' }))
     },
+    async suggestion(name, id, undo) {
+      await ok(await fetch(`/api/suggestion?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ...(undo && { undo }) }) }))
+    },
     hunk: async (name, ask) => (await json<{ hunks: Hunk[] }>(`/api/hunk?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ask) })).hunks,
   }
 }

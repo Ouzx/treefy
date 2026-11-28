@@ -64,12 +64,17 @@ export function deleteNote(store: string, id: string) {
   return false
 }
 
-/** Marks a note resolved now, in whichever session holds it, with the agent's reply. */
-export function resolveNote(store: string, id: string, reply?: string) {
+/** A note by its id, in whichever session holds it. */
+export function noteById(store: string, id: string) {
   migrate(store)
-  const note = ids(store)
+  return ids(store)
     .flatMap((s) => notes(store, s))
     .find((n) => n.id === id)
+}
+
+/** Marks a note resolved now, in whichever session holds it, with the agent's reply. */
+export function resolveNote(store: string, id: string, reply?: string) {
+  const note = noteById(store, id)
   if (!note) throw new Error(`no note ${id}`)
   return saveNote(store, { ...note, resolved: new Date().toISOString(), ...(reply !== undefined && { reply }) })
 }
@@ -135,13 +140,14 @@ const docAt = (at: Anchor) => `${at.doc}${at.node ? ` › ${at.node}` : ''}`
 /** A code anchor as code references write it: `file:a-b` (`file:a` for one line), `file#symbol`, or the file. */
 const codeAt = (at: Anchor) => `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ''}` : at.symbol ? `#${at.symbol}` : ''}`
 
-/** A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI), its change and place, its words indented under it. */
+/** A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI), its change and place, its words indented under it, and a suggestion as a diff. */
 const one = (n: Note) => {
   const places = [n.at, ...(n.refs ?? [])]
   const at = places.flatMap((a) => [...(a.doc ? [docAt(a)] : []), ...(a.file ? [codeAt(a)] : []), ...(a.pr ? [a.pr] : [])]).join(', ')
   const quotes = places.flatMap((a) => (a.quote ? a.quote.split('\n').map((l) => `  > ${l}`.trimEnd()) : []))
   const kind = n.kind ? ` (${n.kind === 'fyi' ? 'FYI' : n.kind})` : ''
-  return [`- ${n.id}${kind}${n.entry ? ` on ${n.entry}` : ''}${at ? `, at ${at}` : ''}`, ...quotes, ...n.text.split('\n').map((l) => (l.trim() ? `  ${l}` : ''))].join('\n').trimEnd()
+  const fix = n.suggest ? [`  Suggested for ${codeAt(n.at)}:`, '  ```diff', ...n.suggest.from.split('\n').map((l) => `  -${l}`), ...n.suggest.to.split('\n').map((l) => `  +${l}`), '  ```'] : []
+  return [`- ${n.id}${kind}${n.entry ? ` on ${n.entry}` : ''}${at ? `, at ${at}` : ''}`, ...quotes, ...n.text.split('\n').map((l) => (l.trim() ? `  ${l}` : '')), ...fix].join('\n').trimEnd()
 }
 
 /** Sessions' open notes as Markdown an agent reads: each session, whether it's the one open in the app, its counts and file; its notes; then how to resolve one. */

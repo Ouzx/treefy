@@ -8,7 +8,7 @@ import { basename, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { KINDS_OF_NOTE, type Note, type NoteKind, type PrLink, type Side } from './app/types'
 import { file, log, project as projectOf, safe } from './data'
-import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
+import { activate, active, deleteLink, deleteNote, got, home, ID, links, noteById, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
 import { watchRepo } from './watch'
 
@@ -39,7 +39,7 @@ function flaw(x: unknown): string | undefined {
     if (l !== undefined && !(Array.isArray(l) && l.length === 2 && l.every(Number.isInteger) && l[0] >= 1 && l[1] >= l[0])) return `${name}.lines is [first, last], from line 1`
     return undefined
   }
-  const unknown = Object.keys(x).filter((k) => !['id', 'session', 'entry', 'at', 'refs', 'text', 'created', 'resolved', 'reply', 'kind'].includes(k))
+  const unknown = Object.keys(x).filter((k) => !['id', 'session', 'entry', 'at', 'refs', 'text', 'created', 'resolved', 'reply', 'kind', 'suggest'].includes(k))
   if (unknown.length) return `a note has no ${unknown.join(', ')}`
   if (!string(x.id) || !/^[A-Za-z0-9_-]{1,64}$/.test(x.id)) return 'id is 1 to 64 letters, digits, _ or -'
   if (!string(x.session) || !ID.test(x.session)) return 'session is 1 to 64 letters, digits, _ or -'
@@ -50,6 +50,9 @@ function flaw(x: unknown): string | undefined {
   if (x.reply !== undefined && !string(x.reply, 20_000)) return 'reply is at most 20000 characters'
   if (x.refs !== undefined && !(Array.isArray(x.refs) && x.refs.length <= 20)) return 'refs is a list of at most 20 places'
   if (x.kind !== undefined && !KINDS_OF_NOTE.includes(x.kind as NoteKind)) return `kind is ${KINDS_OF_NOTE.join(', ')}`
+  const sg = x.suggest as Record<string, unknown> | undefined
+  if (sg !== undefined && !(object(sg) && Object.keys(sg).sort().join() === 'from,to' && string(sg.from, 20_000) && string(sg.to, 20_000))) return 'suggest is {"from", "to"}: the lines as they read and as they should, each at most 20000 characters'
+  if (sg !== undefined && !(object(x.at) && x.at.file && x.at.lines)) return 'a suggestion is for lines of a file: at.file and at.lines'
   for (const [at, name] of [[x.at, 'at'], ...((x.refs as unknown[] | undefined) ?? []).map((r, i) => [r, `refs.${i}`])] as [unknown, string][]) {
     const why = place(at, name)
     if (why) return why
@@ -81,6 +84,24 @@ async function applyHunk(dir: string, path: string, h: Hunk, reverse: boolean) {
   } finally {
     rmSync(temp, { force: true })
   }
+}
+
+/**
+ * The worktree a change's file is edited in, and the file's path there: a worktree's own folder; for a branch, the worktree that has it
+ * out, in the repo (the top one or a submodule, by `repos`, the review's) that holds the file. A commit has none.
+ */
+async function worktreeFile(top: string, entry: string, file: string, repos: string[]): Promise<{ dir: string; path: string }> {
+  const target = await targetOf(io, top, entry)
+  if (target.kind === 'commit') throw new Error("a commit's suggestion is the agent's to apply")
+  const repo = repos.filter((p) => !p || file.startsWith(`${p}/`)).sort((a, b) => b.length - a.length)[0]
+  if (repo === undefined) throw new Error(`${file} is in no repo of ${entry}`)
+  const path = repo ? file.slice(repo.length + 1) : file
+  if (target.kind === 'worktree') return { dir: target.path, path }
+  const out = await io.git(['-C', repo ? join(top, repo) : top, 'worktree', 'list', '--porcelain'])
+  const dir = out.split('\n\n').find((w) => /^branch refs\/heads\/(.+)$/m.exec(w)?.[1] === target.name)
+  const at = dir && /^worktree (.+)$/m.exec(dir)?.[1]
+  if (!at) throw new Error(`no worktree has ${target.name} out: apply it there by hand`)
+  return { dir: at, path }
 }
 
 /** Builds the UI into `dist` when it has no build yet: installs its packages first if they're missing. The first `treefy web` does this once. */
@@ -459,6 +480,32 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         }
         const after = await review(io, repo.top, target)
         return Response.json({ hunks: after.files.find((x) => x.path === ask.file)?.hunks ?? [] })
+      }
+      case 'POST /api/suggestion': {
+        // A note's suggestion applied to its worktree's file, or undone: JSON only, and only while those lines read as it expects
+        if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return fail(415, 'a suggestion is sent as application/json')
+        const body: unknown = await req.json().catch(() => undefined)
+        const b = body as { id: unknown; undo?: unknown }
+        const ok = typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).every((k) => k === 'id' || k === 'undo') && typeof b.id === 'string' && (b.undo === undefined || typeof b.undo === 'boolean')
+        if (!ok) return fail(400, 'send {"id": "<note>", "undo"?: true}')
+        const n = noteById(await store(), b.id as string)
+        if (!n) return fail(404, `no note ${b.id}`)
+        if (!n.suggest || !n.at.file || !n.at.lines || !n.entry) return fail(400, `the note ${n.id} suggests no lines of a change`)
+        let place: { dir: string; path: string }
+        try {
+          place = await worktreeFile(repo.top, n.entry, n.at.file, (await repo.reviewOf(n.entry).value()).repos.map((x) => x.path))
+        } catch (e) {
+          return fail(400, message(e))
+        }
+        const file = join(place.dir, place.path)
+        const lines = (await io.read(file))?.split('\n')
+        const [was, now] = b.undo ? [n.suggest.to, n.suggest.from] : [n.suggest.from, n.suggest.to]
+        const at = n.at.lines[0] - 1
+        const count = was.split('\n').length
+        if (!lines || lines.slice(at, at + count).join('\n') !== was) return fail(409, `${n.at.file}:${n.at.lines[0]} no longer reads as the suggestion ${b.undo ? 'left it' : 'expects'}: suggest again on the lines as they are`)
+        lines.splice(at, count, ...now.split('\n'))
+        putText(file, lines.join('\n'))
+        return Response.json({ file: n.at.file })
       }
       case 'DELETE /api/links':
         return deleteLink(await store(), q('from'), q('to')) ? new Response(null, { status: 204 }) : fail(404, `no link from ${q('from')} to ${q('to')}`)

@@ -405,6 +405,23 @@ describe('treefy notes and treefy tour', () => {
     expect(out).toContain('\n- n-fyi (FYI)\n  n-fyi.\n')
   })
 
+  test("a note's suggestion is printed as a diff of the lines it names", () => {
+    const { wt, store } = workspace()
+    saveNote(store, note('n-sug', 's1', 1, { at: { file: 'lib/src/job.ts', lines: [2, 2] }, text: 'Guard it.', suggest: { from: '  return batch.length', to: '  if (!batch.length) return 0\n  return batch.length' } }))
+    activate(store, 's1')
+    expect(run(['notes'], wt)[1]).toContain(t(
+      '- n-sug on branch:wt/send, at lib/src/job.ts:2',
+      '  Guard it.',
+      '  Suggested for lib/src/job.ts:2:',
+      '  ```diff',
+      '  -  return batch.length',
+      '  +  if (!batch.length) return 0',
+      '  +  return batch.length',
+      '  ```',
+      '',
+    ))
+  })
+
   test('treefy notes --resolve marks a note resolved now, with the reply; it no longer shows as open', () => {
     const { wt, store } = workspace()
     saveNote(store, note('n-1', 's1', 1))
