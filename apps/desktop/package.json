@@ -1,0 +1,10 @@
+{
+  "name": "@treefy/desktop",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release",
+    "dev": "cargo run --release --",
+    "test": "cargo test --release",
+    "typecheck": "cargo check --release"
+  }
+}

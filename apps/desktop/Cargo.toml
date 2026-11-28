@@ -1,0 +1,37 @@
+[package]
+name = "treefy-desktop"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "treefy-desktop"
+path = "src/main.rs"
+
+[dependencies]
+# Zed's GPUI from its git repository at one commit (2026-11-28), not crates.io's 0.2.2; no GPUI Kit, no editor crates.
+# Wayland only: X11 needs libxkbcommon-x11, which this machine lacks.
+gpui = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", default-features = false, features = ["font-kit", "wayland"] }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", features = ["font-kit", "wayland"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Code colours, off the main thread
+tree-sitter = "0.27"
+tree-sitter-highlight = "0.27"
+tree-sitter-javascript = "0.25"
+tree-sitter-typescript = "0.23"
+# The system's reduced-motion setting, from the desktop portal GPUI already talks to
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "settings"] }
+pollster = "0.4"
+# GPUI's own log, with the time since launch, when TREEFY_LOG is set
+log = "0.4"
+
+[patch.crates-io]
+# As Zed patches them: GPUI's Linux event loop, and the waker fix it relies on
+calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
+async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 16
