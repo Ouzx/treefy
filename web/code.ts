@@ -165,3 +165,16 @@ export async function history(io: Io, root: string, path: string, what: { lines:
   const all = commits(await io.git(['-C', dir, 'log', `-L${lines[0]},${lines[1]}:${inner}`, '--no-patch', FORMAT, `-n${cap + 1}`, rev]))
   return { commits: all.slice(0, cap), lines, cut: all.length > cap }
 }
+
+/** Words as git's extended regular expressions read them literally. */
+const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * History search, as Sublime Merge's: the commits whose added or removed lines hold some words (`git log -G`), whose message holds
+ * some (`--grep`, in any case), or both, in the paths asked; the words as written. Newest first, at most `cap`; `cut` when more.
+ */
+export async function commitsWith(io: Io, root: string, q: { contents?: string; message?: string; paths?: string[] }, cap = 50): Promise<{ commits: Commit[]; cut: boolean }> {
+  const by = [...(q.contents ? [`-G${literal(q.contents)}`] : []), ...(q.message ? ['-E', '-i', `--grep=${literal(q.message)}`] : [])]
+  const all = commits(await io.git(['-C', root, 'log', ...by, FORMAT, `-n${cap + 1}`, 'HEAD', '--', ...(q.paths ?? [])]))
+  return { commits: all.slice(0, cap), cut: all.length > cap }
+}

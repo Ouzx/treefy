@@ -782,4 +782,32 @@ describe('getting around the code', () => {
     expect((await get('/api/history?path=src/job.ts&symbol=nope')).status).toBe(404)
     expect(subjects(await json('/api/history?path=src/job.ts&lines=1,999'))).toEqual(['top', 'mail changes', 'send changes', 'base'])
   })
+
+  /** A retry added, written about, then dropped. */
+  const searched = () => {
+    const dir = repo({ 'src/job.ts': 'export function send() {}\n', 'docs/a.md': 'x\n' })
+    commit(dir, { 'src/job.ts': 'export function send() { retryOnce() }\n' }, 'add a retry')
+    commit(dir, { 'docs/a.md': 'retryOnce is gone\n' }, 'doc it')
+    commit(dir, { 'src/job.ts': 'export function send() {}\n' }, 'drop the Retry')
+    return dir
+  }
+
+  test('/api/commits: history search, by git log -G for what the lines added or removed held, --grep for the message, in the paths asked', async () => {
+    const dir = searched()
+    const { json } = start(dir)
+    expect(subjects(await json('/api/commits?contents=retryOnce'))).toEqual(['drop the Retry', 'doc it', 'add a retry'])
+    expect(subjects(await json('/api/commits?contents=retryOnce&path=src/'))).toEqual(['drop the Retry', 'add a retry'])
+    // As written, not as a regular expression
+    expect(subjects(await json(`/api/commits?contents=${encodeURIComponent('retryOnce()')}`))).toEqual(['drop the Retry', 'add a retry'])
+    expect(subjects(await json('/api/commits?message=retry'))).toEqual(['drop the Retry', 'add a retry'])
+    expect(subjects(await json('/api/commits?message=retry&contents=retryOnce&path=docs/'))).toEqual([])
+    const { commitsWith, io } = await code()
+    expect(await commitsWith(io, dir, { contents: 'retryOnce' }, 2)).toMatchObject({ commits: [{ subject: 'drop the Retry' }, { subject: 'doc it' }], cut: true })
+  })
+
+  test('/api/commits refuses a bad request: 400 for nothing to look for, too long a word, or an unsafe path', async () => {
+    const { get } = start(searched())
+    for (const bad of ['/api/commits', '/api/commits?path=src/', `/api/commits?contents=${'x'.repeat(501)}`, '/api/commits?contents=x&path=..%2Fx', `/api/commits?contents=x&path=${encodeURIComponent(':(top)x')}`])
+      expect([bad, (await get(bad)).status]).toEqual([bad, 400])
+  })
 })

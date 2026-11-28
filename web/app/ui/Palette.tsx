@@ -1,14 +1,14 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { cycle, outlineOf, read, remember, SCOPES, type Recent, type Scope } from '../lib/box'
+import { cycle, historyOf, outlineOf, read, remember, SCOPES, type Recent, type Scope } from '../lib/box'
 import { model, places } from '../lib/tree'
-import { fuzzy, plural, store as kept } from '../lib/util'
+import { ago, fuzzy, plural, store as kept } from '../lib/util'
 import { cycleTheme, go, helpOpen, name, paletteOpen, patch, project, readFile, reviews, route, settingsOpen, src, writeNote, type Route, type View } from '../store'
-import type { Def, Pr } from '../types'
+import type { Commit, Def, Pr } from '../types'
 import { EntryIcon, Keys } from './bits'
 import { Kind } from './Crumbs'
 import { blameOn } from './Files'
-import { Book, Branch, Code, Columns, Command, External, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
+import { Book, Branch, Code, Columns, Command, Commit as CommitIcon, External, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
 import { firstEntry } from './Shell'
 import { searchCode } from './Search'
 import { openInEditor, openOnGitHub } from './where'
@@ -46,6 +46,7 @@ const ASK: Record<Scope, string> = {
   file: 'Go to a symbol in this file…',
   symbols: 'Go to a symbol: the ones tree docs name, or where a whole name is defined…',
   line: 'Go to a line in this file…',
+  history: 'The commits whose added or removed lines held it: contents:word  path:src/  message:word…',
   pr: 'A PR by its number…',
   help: 'The prefixes, each its own search…',
 }
@@ -156,6 +157,17 @@ export function Palette() {
     if (scope === 'pr' && !prs) void src.value.prs(name.value).then((g) => setPrs(g.prs), () => setPrs([]))
   }, [scope])
 
+  // History search: the commits whose lines or message held it, asked a moment after the typing stops
+  const [found, setFound] = useState<{ q: string; commits: Commit[]; cut: boolean } | { q: string; why: string }>()
+  useEffect(() => {
+    const h = historyOf(q)
+    if (scope !== 'history' || (!h.contents && !h.message)) return
+    const ask = src.value.commits
+    if (!ask) return setFound({ q, why: 'History search needs the local server: treefy web.' })
+    const t = setTimeout(() => void ask(name.value, h).then((c) => setFound({ q, ...c }), (e: unknown) => setFound({ q, why: e instanceof Error ? e.message : String(e) })), 300)
+    return () => clearTimeout(t)
+  }, [scope, q])
+
   const shown = useMemo((): { i: Item; hits: number[] }[] => {
     const match = (pool: Item[], max = 60) =>
       pool
@@ -167,7 +179,7 @@ export function Palette() {
     const plain = (pool: Item[]) => pool.map((i) => ({ i, hits: [] as number[] }))
     if (scope === 'help')
       return plain([
-        ...SCOPES.filter((s) => s.prefix).map((s): Item => ({ group: 'Prefixes', label: `${s.prefix}  ${s.label}`, hint: s.scope === 'file' ? 'symbols of the file open' : s.scope === 'symbols' ? 'symbols in the whole repo' : s.scope === 'line' ? 'a line of the file open' : 'each with its key', icon: <Search />, run: () => setQ(s.prefix) })),
+        ...SCOPES.filter((s) => s.prefix).map((s): Item => ({ group: 'Prefixes', label: `${s.prefix}  ${s.label}`, hint: s.scope === 'file' ? 'symbols of the file open' : s.scope === 'symbols' ? 'symbols in the whole repo' : s.scope === 'line' ? 'a line of the file open' : s.scope === 'history' ? 'with path: and message:, commits by what they changed' : 'each with its key', icon: <Search />, run: () => setQ(s.prefix) })),
         { group: 'Prefixes', label: '123  A PR', hint: 'its number', icon: <Branch />, run: () => setQ('') },
       ])
     if (scope === 'commands') return match(items.filter((i) => i.group === 'Commands'), 100)
@@ -180,6 +192,7 @@ export function Palette() {
       const n = Number(text)
       return open && Number.isInteger(n) && n > 0 ? plain([{ group: 'Line', label: `Line ${n}`, hint: open.path, icon: <FileIcon />, route: { view: 'files', file: open.path, line: n, symbol: undefined, entry: open.at?.entry, side: open.at?.side }, path: open.path }]) : []
     }
+    if (scope === 'history') return found?.q === q && 'commits' in found ? plain(found.commits.map((c): Item => ({ group: 'Commits', label: c.subject, hint: `${c.short} · ${c.author} · ${ago(c.date)}`, icon: <CommitIcon />, route: { view: 'review', entry: `commit:${c.rev}` } }))) : []
     if (scope === 'pr') {
       const list = (prs ?? []).filter((x) => x.number !== undefined && String(x.number).startsWith(text)).sort((a, b) => a.number! - b.number!)
       const pr = (number: number, title: string, x?: Pr): Item => ({ group: 'PRs', label: `#${number} ${title}`, hint: x?.state, icon: <Branch />, route: { view: 'prs', pr: `pr:${number}` } })
@@ -189,7 +202,7 @@ export function Palette() {
     // Nothing typed: your recent places and commands, then where to go and what to run, then the changes and flows
     const back = recents.flatMap((x): Item[] => (x.route ? [{ ...x, group: 'Recent', icon: x.path ? <PathIcon path={x.path} /> : <History />, kept: x }] : items.filter((i) => i.group === 'Commands' && i.label === x.label).map((i) => ({ ...i, group: 'Recent', kept: x }))))
     return plain([...back, ...['Go to', 'Commands', 'Changes', 'Flows'].flatMap((g) => items.filter((i) => i.group === g))])
-  }, [scope, text, items, named, outline, defs, prs, recents, open])
+  }, [scope, q, text, items, named, outline, defs, prs, recents, open, found])
 
   const pick = (i: Item) => {
     if (i.group === 'Prefixes') return i.run?.()
@@ -217,8 +230,17 @@ export function Palette() {
     else if (e.key === 'Tab') (e.preventDefault(), setQ(cycle(q, e.shiftKey)))
     else if (e.key === 'Escape') close()
   }
+  const asked = historyOf(q)
   const empty =
-    scope === 'file' && !open ? 'Open a file in Files, or pick a change, to go to its symbols.' : scope === 'line' && !open ? 'Open a file in Files first: then :42 goes to its line 42.' : scope === 'file' && !outline ? 'Reading the file…' : scope === 'symbols' && !text ? 'Type a name: the symbols tree docs name match as you type, and a whole name is looked up in the code.' : `Nothing matches “${text || q}”.`
+    scope === 'history'
+      ? !asked.contents && !asked.message
+        ? 'Type contents:word, with path:src/ or message:word: the commits whose added or removed lines held it.'
+        : found?.q !== q
+          ? 'Searching the history…'
+          : 'why' in found
+            ? found.why
+            : 'No commit matches that.'
+      : scope === 'file' && !open ? 'Open a file in Files, or pick a change, to go to its symbols.' : scope === 'line' && !open ? 'Open a file in Files first: then :42 goes to its line 42.' : scope === 'file' && !outline ? 'Reading the file…' : scope === 'symbols' && !text ? 'Type a name: the symbols tree docs name match as you type, and a whole name is looked up in the code.' : `Nothing matches “${text || q}”.`
   let last = ''
   return (
     <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>

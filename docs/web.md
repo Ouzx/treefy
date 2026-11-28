@@ -34,6 +34,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/history .... the commits that changed some lines, by git log -L, followed as they move; or a symbol's lines → web/code.ts#history
 │   │   │     a symbol's lines as the core finds them where the log starts: a side of a review, else HEAD; at most 50, newest first
 │   │   │     each commit read as /api/log reads them (web/data.ts#commits, web/data.ts#FORMAT)
+│   │   ├── /api/commits .... history search: the commits whose added or removed lines held some words, by git log -G → web/code.ts#commitsWith
+│   │   │     or whose message did, by --grep in any case; in some paths; the words as written, newest first, at most 50
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
@@ -52,8 +54,10 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one
 │   ├── the box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → web/app/ui/Palette.tsx#Palette
 │   │     > commands, each with its key; @ the open file's symbols; # symbols anywhere; : a line; a number a PR; ? the prefixes; Tab cycles them (web/app/lib/box.ts#read, web/app/lib/box.ts#cycle)
+│   │     the scopes in Tab's order, each with its prefix (web/app/lib/box.ts#Scope, web/app/lib/box.ts#SCOPES)
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most (web/app/lib/box.ts#remember)
+│   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (web/app/lib/box.ts#historyOf)
 │   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (web/app/lib/box.ts#outlineOf, src/symbols.ts#symbols)
 │   │     its commands reach into the views it opens, imports and all (web/app/ui/Palette.tsx)
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
@@ -148,7 +152,7 @@ A Source has five reads (the projects, a project, a review, a file and a log), a
 
 ## the box
 
-⌘K, or `/`, opens one box for everything, on the places and commands you opened from it last. A prefix narrows it, as VS Code's Quick Open does: `>` lists the commands, each with its key, so the box teaches the keys; `@` the symbols of the file open in Files or of the change picked, and `:` a line of it; `#` symbols anywhere: the ones tree docs name match as you type, and a whole name is looked up where the code defines it; a number opens that PR in the PRs atlas; `?` lists the prefixes. Tab moves to the next prefix and Shift+Tab back, keeping what you typed.
+⌘K, or `/`, opens one box for everything, on the places and commands you opened from it last. A prefix narrows it, as VS Code's Quick Open does: `>` lists the commands, each with its key, so the box teaches the keys; `@` the symbols of the file open in Files or of the change picked, and `:` a line of it; `#` symbols anywhere: the ones tree docs name match as you type, and a whole name is looked up where the code defines it; a number opens that PR in the PRs atlas; `?` lists the prefixes. `contents:retryOnce path:src/` searches the history, as Sublime Merge does: the commits whose added or removed lines held the words, `message:` for the ones whose message did, each opening its review. Tab moves to the next prefix and Shift+Tab back, keeping what you typed.
 
 ## flows
 

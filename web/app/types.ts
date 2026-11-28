@@ -221,6 +221,8 @@ export interface Source {
   definitions?(name: string, symbol: string, from?: string, at?: { entry: string; side: Side }): Promise<{ defs: Def[]; cut: boolean }>
   /** The server only: who last changed each line of a file, in the working tree, on a side of a review, or at a commit. */
   blame?(name: string, path: string, at?: { entry: string; side: Side } | { rev: string }): Promise<Blame>
+  /** The server only: history search, the commits whose added or removed lines, or message, hold some words, in some paths. */
+  commits?(name: string, q: { contents?: string; message?: string; paths?: string[] }): Promise<{ commits: Commit[]; cut: boolean }>
   /** The server only: the commits that changed some lines of a file, or a symbol's, newest first; undefined when there's no such symbol. */
   history?(name: string, path: string, what: { lines: [number, number] } | { symbol: string }, at?: { entry: string; side: Side }): Promise<{ commits: Commit[]; lines: [number, number]; cut: boolean } | undefined>
   /** Every review session, and the active one: what the app shows and `treefy notes` reads. A snapshot keeps them in this browser. */

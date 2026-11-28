@@ -6,7 +6,7 @@ import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
 import type { Note, PrLink, Side } from './app/types'
 import { worker } from './build'
-import { blame, definitions, files, grep, history } from './code'
+import { blame, commitsWith, definitions, files, grep, history } from './code'
 import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, putText, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
@@ -294,13 +294,15 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
       }
       case 'GET /api/log':
         return Response.json(await log(io, repo.top, path))
-      // Getting around the code: every file; in the working tree or on a side of a review, a search, a name's definitions, a blame
+      // Getting around the code: every file; in the working tree or on a side of a review, a search, a name's definitions, a blame,
+      // the history of some lines; and the history searched
       case 'GET /api/files':
         return Response.json(await files(io, repo.top))
       case 'GET /api/grep':
       case 'GET /api/defs':
       case 'GET /api/blame':
-      case 'GET /api/history': {
+      case 'GET /api/history':
+      case 'GET /api/commits': {
         const [entry, side] = [q('entry'), q('side')]
         if (entry && side !== 'base' && side !== 'head') return fail(400, 'side is base or head')
         let at: { review: Review; side: Side } | undefined
@@ -308,6 +310,16 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
           at = entry ? { review: await repo.reviewOf(entry).value(), side: side as Side } : undefined
         } catch (e) {
           return fail(404, message(e))
+        }
+        // A path is the repo's, with none of git's magic: `src/`, `*.ts`
+        const paths = url.searchParams.getAll('path')
+        const bad = paths.find((p) => !safe(p) || p.startsWith(':'))
+        if (url.pathname === '/api/commits') {
+          const [contents, words] = [q('contents'), q('message')]
+          if (!contents && !words) return fail(400, 'contents or message is required')
+          if (contents.length > 500 || words.length > 500) return fail(400, 'contents and message are at most 500 characters')
+          if (bad !== undefined || paths.length > 20) return fail(400, bad === undefined ? 'at most 20 paths' : `not a path in the repo: ${bad}`)
+          return Response.json(await commitsWith(io, repo.top, { contents, message: words, paths }))
         }
         if (url.pathname === '/api/history') {
           // Some lines, first,last; else a symbol, as a code reference names one
@@ -340,9 +352,6 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         }
         const pattern = q('pattern')
         if (!pattern || pattern.length > 500) return fail(400, 'pattern is 1 to 500 characters')
-        // A path is the repo's, with none of git's magic: `src/`, `*.ts`
-        const paths = url.searchParams.getAll('path')
-        const bad = paths.find((p) => !safe(p) || p.startsWith(':'))
         if (bad !== undefined || paths.length > 20) return fail(400, bad === undefined ? 'at most 20 paths' : `not a path in the repo: ${bad}`)
         try {
           return Response.json(await grep(io, repo.top, { pattern, word: q('word') === '1', regex: q('regex') === '1', case: q('case') === '1', paths }, at))

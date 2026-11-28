@@ -54,6 +54,7 @@ export function api(): Source {
       json(`/api/grep?${of(name)}&pattern=${enc(q.pattern)}${q.word ? '&word=1' : ''}${q.regex ? '&regex=1' : ''}${q.case ? '&case=1' : ''}${(q.paths ?? []).map((p) => `&path=${enc(p)}`).join('')}${side(at)}`),
     definitions: (name, symbol, from, at) => json(`/api/defs?${of(name)}&name=${enc(symbol)}${from ? `&from=${enc(from)}` : ''}${side(at)}`),
     blame: (name, path, at) => json(`/api/blame?${of(name)}&path=${enc(path)}${at && 'rev' in at ? `&rev=${at.rev}` : side(at)}`),
+    commits: (name, q) => json(`/api/commits?${of(name)}${q.contents ? `&contents=${enc(q.contents)}` : ''}${q.message ? `&message=${enc(q.message)}` : ''}${(q.paths ?? []).map((p) => `&path=${enc(p)}`).join('')}`),
     async history(name, path, what, at) {
       const r = await fetch(`/api/history?${of(name)}&path=${enc(path)}${'lines' in what ? `&lines=${what.lines.join(',')}` : `&symbol=${enc(what.symbol)}`}${side(at)}`)
       return r.status === 404 ? undefined : (await ok(r)).json()

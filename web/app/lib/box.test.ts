@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { cycle, finder, outlineOf, read, remember, search, type Recent } from './box'
+import { cycle, finder, historyOf, outlineOf, read, remember, search, type Recent } from './box'
 
 describe('the box reads a query by its prefix', () => {
   test('> commands, @ symbols in the open file, # symbols anywhere, : a line, ? the prefixes, a number a PR, else everything', () => {
@@ -16,9 +16,16 @@ describe('the box reads a query by its prefix', () => {
     expect(read('12a')).toEqual({ scope: 'all', text: '12a' })
   })
 
+  test('history search: contents:, message: and path:, as Sublime Merge writes them, each running to the next', () => {
+    expect(read('contents:retryOnce path:src/')).toEqual({ scope: 'history', text: 'retryOnce path:src/' })
+    expect(read('path:src/ message:fix')).toEqual({ scope: 'history', text: 'path:src/ message:fix' })
+    expect(historyOf('contents:retry once path:src/ web/ message:Fix the send')).toEqual({ contents: 'retry once', message: 'Fix the send', paths: ['src/', 'web/'] })
+    expect(historyOf('path:src/')).toEqual({ paths: ['src/'] })
+  })
+
   test('Tab cycles the scope and Shift+Tab goes back, keeping what was typed', () => {
-    expect(['run', '>run', '@run', '#run', ':run'].map((q) => cycle(q))).toEqual(['>run', '@run', '#run', ':run', 'run'])
-    expect(cycle('run', true)).toBe(':run')
+    expect(['run', '>run', '@run', '#run', ':run', 'contents:run'].map((q) => cycle(q))).toEqual(['>run', '@run', '#run', ':run', 'contents:run', 'run'])
+    expect(cycle('run', true)).toBe('contents:run')
     expect(cycle('>', true)).toBe('')
     expect(cycle('42')).toBe('>42')
     expect(cycle('?')).toBe('>')

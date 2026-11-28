@@ -2,7 +2,7 @@ import { symbols, type Definition } from '../../../src'
 import type { Route } from '../store'
 
 /** What the box searches, by the prefix its query starts with. */
-export type Scope = 'all' | 'commands' | 'file' | 'symbols' | 'line' | 'pr' | 'help'
+export type Scope = 'all' | 'commands' | 'file' | 'symbols' | 'line' | 'history' | 'pr' | 'help'
 
 /** The scopes Tab cycles, in its order, each with its prefix. */
 export const SCOPES: { scope: Scope; prefix: string; label: string }[] = [
@@ -11,15 +11,33 @@ export const SCOPES: { scope: Scope; prefix: string; label: string }[] = [
   { scope: 'file', prefix: '@', label: 'In this file' },
   { scope: 'symbols', prefix: '#', label: 'Symbols' },
   { scope: 'line', prefix: ':', label: 'Line' },
+  { scope: 'history', prefix: 'contents:', label: 'History' },
 ]
 
-/** A query read by its prefix: `>` commands, `@` symbols in the open file, `#` symbols anywhere, `:` a line, `?` the prefixes, a number a PR. */
+/**
+ * A query read by its prefix: `>` commands, `@` symbols in the open file, `#` symbols anywhere, `:` a line, `?` the prefixes, a
+ * number a PR; `contents:` or `message:` anywhere in it, a history search.
+ */
 export function read(q: string): { scope: Scope; text: string } {
   const s = q.trim()
   const at = SCOPES.find((x) => x.prefix && s.startsWith(x.prefix))
   if (at) return { scope: at.scope, text: s.slice(at.prefix.length).trim() }
+  if (/(^|\s)(contents|message):/.test(s)) return { scope: 'history', text: s }
   if (s.startsWith('?')) return { scope: 'help', text: '' }
   return { scope: /^\d+$/.test(s) ? 'pr' : 'all', text: s }
+}
+
+/** A history search, as Sublime Merge writes it: `contents:` what lines added or removed held, `message:`, `path:`; each runs to the next. */
+export function historyOf(q: string): { contents?: string; message?: string; paths: string[] } {
+  const out: { contents?: string; message?: string; paths: string[] } = { paths: [] }
+  const parts = q.split(/(?:^|\s+)(contents|message|path):/)
+  for (let i = 1; i < parts.length; i += 2) {
+    const value = parts[i + 1]!.trim()
+    if (!value) continue
+    if (parts[i] === 'path') out.paths.push(...value.split(/\s+/))
+    else out[parts[i] as 'contents' | 'message'] = value
+  }
+  return out
 }
 
 /** The query with the next scope's prefix in place of its own, or the one before: what was typed stays. */
