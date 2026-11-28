@@ -73,6 +73,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
 │   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (web/app/ui/Review.tsx)
+│   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; Shift+J and Shift+K open the one above or below (web/app/ui/Prs.tsx#PrStack, web/app/lib/prs.ts#stackOf)
 │   │   ├── flows → four panels, the flow driving the changes; the line between the flow and the changes drags → web/app/ui/Review.tsx#Panels
 │   │   │   ├── the root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is → web/app/ui/Review.tsx#RootPane
 │   │   │   │     in the root tree's order, each with what it attaches (web/app/ui/Review.tsx#docRows, web/app/ui/Review.tsx#subtree), then the code no node explains (web/app/ui/Review.tsx#LOOSE)

@@ -337,6 +337,7 @@ function Help() {
     ['Wizard', [['Next or previous step', ['→', '←']], ['Mark the step reviewed and go on', ['x']], ['Add the step to the review session', ['c']]]],
     ['Code', [['Filter the files', ['t']], ['Search the code', ['⇧', '⌘', 'F']], ['Blame: who last changed each line, in Files', ['b']], ['Open VS Code at the line you’re on', ['.']], ['Where a name is defined, under its line; or ⌘ and a click', ['F12']], ['Where it’s used', ['⇧', 'F12']], ['Close the peek', ['esc']]]],
     ['The box', [['Commands, each with its key', ['>']], ['Symbols in this file, or anywhere', ['@', '#']], ['A line, or a PR by its number', [':', '123']], ['History: contents:, message:, path:', ['contents:']], ['The next or previous kind of search', ['Tab', '⇧ Tab']]]],
+    ['A stacked review', [['Open the branch above or below it in the stack', ['⇧', 'J', 'K']]]],
   ]
   return (
     <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && (helpOpen.value = false)}>

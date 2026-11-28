@@ -25,6 +25,7 @@ import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans } from './bits
 import { resolveDoc } from './Docs'
 import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, PathIcon, X } from './icons'
 import { Outline, outline, type OutlineRow } from './outline'
+import { PrStack } from './Prs'
 import { firstEntry } from './Shell'
 import { FileTree } from './FileTree'
 import { CheckButton, DetailsToggle, FlowTree, Legend, TreeLine, type Decor } from './Tree'
@@ -180,6 +181,7 @@ function Workspace({ review, full, entry }: { review: Review; full?: Review; ent
   }, [id, whole])
   return (
     <div class="review">
+      <PrStack entry={entry?.id} />
       <div class="rhead">
         <div class="rtitle">
           <div class="l1">

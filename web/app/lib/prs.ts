@@ -1,0 +1,21 @@
+import type { Pr } from '../types'
+
+const live = (p: Pr) => p.state !== 'merged' && p.state !== 'closed'
+
+/**
+ * The stack a review's branch sits in, from the bottom up: the PRs it's stacked on, it, then the one stacked on it and so on up, one
+ * still open before one merged or closed, else the first opened. None when it's alone, or no PR or branch has that entry.
+ */
+export function stackOf(prs: Pr[], entry: string): Pr[] | undefined {
+  const me = prs.find((p) => p.entry === entry)
+  if (!me) return undefined
+  const byId = new Map(prs.map((p) => [p.id, p]))
+  const chain = [me]
+  for (let p = byId.get(me.parent ?? ''); p && !chain.includes(p); p = byId.get(p.parent ?? '')) chain.unshift(p)
+  for (let p: Pr | undefined = me; p; ) {
+    const at: Pr = p
+    p = prs.filter((q) => q.parent === at.id && !chain.includes(q)).sort((a, b) => Number(live(b)) - Number(live(a)) || Date.parse(a.created) - Date.parse(b.created))[0]
+    if (p) chain.push(p)
+  }
+  return chain.length > 1 ? chain : undefined
+}
