@@ -514,7 +514,7 @@ async function askRestack(p: Pr, done: (moved: string[]) => void) {
         , in {s.worktree ? <span class="mono">{s.worktree}</span> : 'a worktree made for it, removed after'}.
       </>
     )),
-    note: 'Runs git rebase --update-refs --fork-point at each step; a conflict stops it, the rebase undone. Nothing is pushed: the PRs keep their commits on GitHub until you push.',
+    note: 'Runs git rebase --update-refs at each step, replaying every commit the branch holds past where it met the one below; a conflict stops it, the rebase undone. Nothing is pushed: the PRs keep their commits on GitHub until you push.',
     ...(x.plan.dirty.length ? { blocked: `Uncommitted changes in ${x.plan.dirty.join(', ')}: commit or stash them first.` } : {}),
     go: 'Restack',
     run: async () => {

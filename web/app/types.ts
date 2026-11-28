@@ -189,10 +189,11 @@ export interface Pr {
 /** How GitHub merges a PR: a merge commit, one squashed commit, or its commits rebased. */
 export type Method = 'merge' | 'squash' | 'rebase'
 
-/** A step of a restack: `branch` rebased onto `on`'s new tip, in its worktree, else in one made for it, carrying `moves` with it. */
+/** A step of a restack: `branch`'s commits past `from`, where it met `on`, rebased onto `on`'s new tip, in its worktree, else in one made for it, carrying `moves` with it. */
 export interface RestackStep {
   branch: string
   on: string
+  from: string
   worktree?: string
   moves: string[]
 }

@@ -56,6 +56,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     before any PR, each live branch here meets the base, and the ten newest each other, in git's merge-tree: what conflicts, and in which files (web/prs.ts#clash)
 │   │   │     the repo's merge method, as GitHub's own button picks it, and each PR's auto-merge once on (web/prs.ts#methodOf)
 │   │   │     a branch with no PR on the one whose tip, now or before it moved on, is the nearest under its own, as reflogs say; so a stack outlives its parent moving on
+│   │   │     not the commit it was made from or reset to, nor one it left by a reset; reset below where it was made, it's the bottom of the one it was cut from (web/prs.ts#held)
 │   │   │     one stacked on a branch here that moved on since is marked for a restack; each names its worktree (web/prs.ts#worktrees)
 │   │   ├── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   │   ├── /api/prs/merge .. auto-merge on for an open PR, with the method you confirmed, for the head you saw: gh pr merge --auto → web/prs.ts#merge
@@ -64,6 +65,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     one repo's actions run one at a time, so two at once can't undo each other's rebase (web/prs.ts#act)
 │   │   ├── /api/prs/restack  a stack whose parent here moved on, rebased with --update-refs at each of its worktrees, bottom up → web/prs.ts#restackPlan, web/prs.ts#restack
 │   │   │     {"dry": true} says each rebase, where, and the branches that move with it, and gives a tag; only that tag runs it, else 409 (web/prs.ts#actNow)
+│   │   │     each replays every commit it holds past where it met the one below, the newest of them that one's tip held, so none of its own is dropped
 │   │   │     a branch checked out nowhere rebases in a worktree made for it, removed after; a branch name as git takes one, never one it expands
 │   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; nothing pushed
 │   │   ├── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → web/prs.ts#cleanupPlan, web/prs.ts#cleanup

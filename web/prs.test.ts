@@ -237,7 +237,7 @@ describe('restack: a stack whose parent moved on, rebased onto its new tip with 
     const wt = `${scratch()}/wt-c`
     git(dir, 'worktree', 'add', '-q', wt, 'c')
     const plan = await restackPlan(io, dir, await prGraph(io, dir, gh([])), 'b')
-    expect(plan).toEqual({ onto: 'a', steps: [{ branch: 'c', on: 'a', worktree: wt, moves: ['b'] }], dirty: [] })
+    expect(plan).toEqual({ onto: 'a', steps: [{ branch: 'c', on: 'a', from: git(dir, 'rev-parse', 'b~1').trim(), worktree: wt, moves: ['b'] }], dirty: [] })
     const a = git(dir, 'rev-parse', 'a').trim()
     expect(await restack(io, dir, plan)).toEqual({ done: ['c', 'b'] })
     // Each keeps only its own commits, now on a's new tip; a stays; the worktree is on c's new tip, clean
@@ -253,8 +253,8 @@ describe('restack: a stack whose parent moved on, rebased onto its new tip with 
     git(dir, 'worktree', 'add', '-q', wc, 'c')
     const plan = await restackPlan(io, dir, await prGraph(io, dir, gh([])), 'b')
     expect(plan.steps).toEqual([
-      { branch: 'b', on: 'a', worktree: wb, moves: [] },
-      { branch: 'c', on: 'b', worktree: wc, moves: [] },
+      { branch: 'b', on: 'a', from: git(dir, 'rev-parse', 'b~1').trim(), worktree: wb, moves: [] },
+      { branch: 'c', on: 'b', from: git(dir, 'rev-parse', 'b').trim(), worktree: wc, moves: [] },
     ])
     expect(await restack(io, dir, plan)).toEqual({ done: ['b', 'c'] })
     expect([holds(dir, 'b', 'a'), holds(dir, 'c', 'b'), subjects(dir, 'c'), git(wb, 'status', '--porcelain'), git(wc, 'status', '--porcelain')]).toEqual([true, true, ['c1', 'b1', 'a2', 'a1'], '', ''])
@@ -264,7 +264,7 @@ describe('restack: a stack whose parent moved on, rebased onto its new tip with 
     const dir = stack()
     git(dir, 'branch', 'b-copy', 'b')
     const plan = await restackPlan(io, dir, await prGraph(io, dir, gh([])), 'b')
-    expect(plan.steps).toEqual([{ branch: 'c', on: 'a', moves: ['b', 'b-copy'] }])
+    expect(plan.steps).toEqual([{ branch: 'c', on: 'a', from: git(dir, 'rev-parse', 'b~1').trim(), moves: ['b', 'b-copy'] }])
     const worktrees = git(dir, 'worktree', 'list')
     expect(await restack(io, dir, plan)).toEqual({ done: ['c', 'b', 'b-copy'] })
     expect([holds(dir, 'c', 'a'), holds(dir, 'b-copy', 'a'), git(dir, 'worktree', 'list')]).toEqual([true, true, worktrees])
@@ -284,6 +284,54 @@ describe('restack: a stack whose parent moved on, rebased onto its new tip with 
     expect(g.prs.find((p) => p.id === 'branch:b')).toMatchObject({ parent: 'branch:a', restack: true, files: ['src/b.ts'] })
     expect(await restack(io, dir, await restackPlan(io, dir, g, 'b'))).toEqual({ done: ['b'] })
     expect(subjects(dir, 'b')).toEqual(['b1', 'a1, amended'])
+  })
+
+  test('a branch split the usual way, made at the top and reset below it, is the bottom whatever the names; the top restacks onto it with all its commits', async () => {
+    for (const bottom of ['base-fix', 'part1']) {
+      const dir = repo({ 'src/a.ts': 'a\n' })
+      git(dir, 'checkout', '-qb', 'feat')
+      for (const n of [1, 2, 3, 4]) commit(dir, { [`src/c${n}.ts`]: `c${n}\n` }, `c${n}`)
+      git(dir, 'checkout', '-qb', bottom)
+      git(dir, 'reset', '-q', '--hard', 'HEAD~2')
+      commit(dir, { 'src/fix.ts': 'fix\n' }, 'fix')
+      git(dir, 'checkout', '-q', 'main')
+      const g = await prGraph(io, dir, gh([]))
+      expect(Object.fromEntries(g.prs.map((p) => [p.head, [p.parent, p.restack]]))).toEqual({ [bottom]: [undefined, undefined], feat: [`branch:${bottom}`, true] })
+      expect(await restack(io, dir, await restackPlan(io, dir, g, 'feat'))).toEqual({ done: ['feat'] })
+      expect(subjects(dir, 'feat')).toEqual(['c4', 'c3', 'fix', 'c2', 'c1'])
+    }
+  })
+
+  test('a commit undone by a reset back to where its branch was made, then made again, leaves the branch on its parent', async () => {
+    const dir = repo({ 'src/a.ts': 'a\n', 'src/b.ts': 'b\n' })
+    git(dir, 'checkout', '-qb', 'feat')
+    commit(dir, { 'src/a.ts': 'a1\n' }, 'a1')
+    git(dir, 'checkout', '-qb', 'feat-ui')
+    commit(dir, { 'src/b.ts': 'b1\n' }, 'b1')
+    git(dir, 'reset', '-q', '--soft', 'HEAD~1')
+    git(dir, 'commit', '-qm', 'b1, again')
+    git(dir, 'checkout', '-q', 'feat')
+    commit(dir, { 'src/a.ts': 'a2\n' }, 'a2')
+    git(dir, 'checkout', '-q', 'main')
+    const g = await prGraph(io, dir, gh([]))
+    expect(Object.fromEntries(g.prs.map((p) => [p.head, [p.parent, p.restack]]))).toEqual({ feat: [undefined, undefined], 'feat-ui': ['branch:feat', true] })
+  })
+
+  test('a commit moved off its branch to a new one, by git branch then a reset, stays on the new one through a restack', async () => {
+    const dir = repo({ 'src/a.ts': 'a\n', 'src/b.ts': 'b\n' })
+    git(dir, 'checkout', '-qb', 'a')
+    commit(dir, { 'src/a.ts': 'a1\n' }, 'a1')
+    commit(dir, { 'src/b.ts': 'b1\n' }, 'b1, made on a by mistake')
+    git(dir, 'branch', 'b')
+    git(dir, 'reset', '-q', '--hard', 'HEAD~1')
+    commit(dir, { 'src/a.ts': 'a2\n' }, 'a2')
+    git(dir, 'checkout', '-q', 'b')
+    commit(dir, { 'src/c.ts': 'c\n' }, 'b2')
+    git(dir, 'checkout', '-q', 'main')
+    const g = await prGraph(io, dir, gh([]))
+    expect(g.prs.find((p) => p.head === 'b')).toMatchObject({ parent: 'branch:a', restack: true })
+    expect(await restack(io, dir, await restackPlan(io, dir, g, 'b'))).toEqual({ done: ['b'] })
+    expect(subjects(dir, 'b')).toEqual(['b2', 'b1, made on a by mistake', 'a2', 'a1'])
   })
 
   test('a worktree with uncommitted changes refuses it, and nothing moves', async () => {

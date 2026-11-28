@@ -150,12 +150,13 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
     })
 
   // A branch here that no PR comes from: on the branch whose tip, now or before it moved on, is the nearest commit under its own,
-  // else on the base; each branch's reflog says where its tip was since it was made, not the commit it was made from
+  // else on the base; one cut from another as its bottom is on none from where it was cut down
   const was = new Map<string, string[]>()
+  const floors = new Map<string, string>()
   for (const h of heads.filter((x) => x !== base)) {
-    const log = (await io.git(['-C', root, 'reflog', 'show', '--format=%H%x00%gs', '-n', '30', `refs/heads/${h}`]).catch(() => '')).split('\n')
-    const past = log.flatMap((l) => (l && !l.split('\0')[1]?.startsWith('branch: Created from') ? [l.split('\0')[0]!] : []))
-    for (const c of new Set([tips.get(h)!.tip, ...past])) was.set(c, [...(was.get(c) ?? []), h])
+    const { commits, floor } = await held(io, root, h)
+    if (floor) floors.set(h, floor)
+    for (const c of new Set([tips.get(h)!.tip, ...commits])) was.set(c, [...(was.get(c) ?? []), h])
   }
   const fromPr = new Set(prs.map((p) => p.head))
   for (const b of heads.filter((h) => h !== base && !fromPr.has(h)).sort()) {
@@ -163,7 +164,8 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
     try {
       const own = (await io.git(['-C', root, 'rev-list', '--first-parent', `${ref}..${b}`])).split('\n').filter(Boolean)
       if (!own.length) continue
-      const at = own.slice(1).find((c) => was.get(c)?.some((h) => h !== b))
+      const floor = floors.has(b) ? own.indexOf(floors.get(b)!) : -1
+      const at = own.slice(1, floor < 0 ? undefined : floor).find((c) => was.get(c)?.some((h) => h !== b))
       // The one whose tip is still there before one that moved on
       const on = at ? (was.get(at)!.find((h) => h !== b && tips.get(h)!.tip === at) ?? was.get(at)!.find((h) => h !== b)!) : ref
       const since = at ?? ref
@@ -229,6 +231,25 @@ export async function prGraph(io: Io, root: string, run: Gh = gh): Promise<PrGra
     }
   const method = raw === undefined ? undefined : await methodOf(run, root)
   return { base, source: raw === undefined ? 'local' : 'github', prs, ...(method && { method }) }
+}
+
+/**
+ * The commits a branch's tip held, as its reflog says: where its own commits took it; not the commit it was made from, nor one it was
+ * reset to, nor one it left by a reset, which it dropped rather than rewrote. Reset below the commit it was made from, it was cut from
+ * that branch as its bottom: the commit it was cut at is held too, and is its floor.
+ */
+async function held(io: Io, root: string, branch: string) {
+  const log = (await io.git(['-C', root, 'reflog', 'show', '--format=%H%x00%gs', '-n', '30', `refs/heads/${branch}`]).catch(() => '')).split('\n').filter(Boolean).map((l) => l.split('\0') as [string, string])
+  const reset = (i: number) => !!log[i]?.[1].startsWith('reset: moving to')
+  const made = log.find(([, s]) => s.startsWith('branch: Created from'))?.[0]
+  const commits = log.flatMap(([c, s], i) => (s.startsWith('branch: Created from') || reset(i) || reset(i - 1) ? [] : [c]))
+  let floor: string | undefined
+  for (const [i, [c]] of log.entries())
+    if (made && c !== made && reset(i) && (await io.git(['-C', root, 'merge-base', c, made]).catch(() => '')).trim() === c) {
+      floor = c
+      break
+    }
+  return { commits: floor ? [...commits, floor] : commits, floor }
 }
 
 /** Each worktree's folder, by the branch checked out in it. */
@@ -332,10 +353,14 @@ export async function restackPlan(io: Io, root: string, g: PrGraph, branch: stri
         on = q.head
         break
       }
-    const from = (await io.git(['-C', root, 'merge-base', '--fork-point', on, p.head])).trim() || on
+    // Where it met that one: the newest of its commits that one's tip held, as the graph reads reflogs, else where they part; so a
+    // commit that one was made from or dropped stays this one's, as git's --fork-point wouldn't keep it
+    const parted = (await io.git(['-C', root, 'merge-base', on, p.head])).trim() || on
+    const theirs = new Set((await held(io, root, on)).commits)
+    const from = (await io.git(['-C', root, 'rev-list', '--first-parent', `${parted}..${p.head}`])).split('\n').find((c) => theirs.has(c)) ?? parted
     const moving = new Set((await io.git(['-C', root, 'rev-list', `${from}..${p.head}`])).split('\n').filter(Boolean))
     const moves = refs.filter(([tip, name]) => name !== p.head && moving.has(tip!) && !out.has(name!)).map(([, name]) => name!)
-    steps.push({ branch: p.head, on, ...(out.has(p.head) && { worktree: shown(root, out.get(p.head)!) }), moves })
+    steps.push({ branch: p.head, on, from, ...(out.has(p.head) && { worktree: shown(root, out.get(p.head)!) }), moves })
   }
   const dirty: string[] = []
   for (const s of steps) if (s.worktree && (await io.git(['-C', full(root, s.worktree), 'status', '--porcelain'])).trim()) dirty.push(s.worktree)
@@ -354,7 +379,7 @@ export async function restack(io: Io, root: string, plan: RestackPlan): Promise<
     const at = box ? join(box, 'tree') : full(root, s.worktree!)
     try {
       if (box) await io.git(['-C', root, 'worktree', 'add', '--quiet', at, s.branch])
-      const failed = await io.git(['-C', at, 'rebase', '--quiet', '--update-refs', '--fork-point', s.on]).then(() => '', said)
+      const failed = await io.git(['-C', at, 'rebase', '--quiet', '--update-refs', '--onto', s.on, s.from]).then(() => '', said)
       const going = await Promise.all(['rebase-merge', 'rebase-apply'].map(async (d) => existsSync(resolve(at, (await io.git(['-C', at, 'rev-parse', '--git-path', d])).trim()))))
       if (going.some(Boolean)) {
         const files = (await io.git(['-C', at, 'diff', '--name-only', '--diff-filter=U'])).split('\n').filter(Boolean)
