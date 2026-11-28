@@ -21,13 +21,14 @@ afterAll(() => {
 })
 
 /**
- * Serves a repo, keeping its list of connected repos in `config`, a scratch folder, never the user's. `get` asks it for a path as a
+ * Serves a repo, keeping its list of connected repos in `config`, a scratch folder, never the user's, and reading nothing ahead
+ * unless `warm`, so each test sees only what it asks for. `get` asks it for a path as a
  * browser on 127.0.0.1 would, unless headers say otherwise, and `send` with another method; a repo's route names the repo it started
  * with, unless the path names a project itself.
  */
-const start = (root: string, { config = scratch(), gh }: { config?: string; gh?: Gh } = {}) => {
+const start = (root: string, { config = scratch(), gh, warm = false }: { config?: string; gh?: Gh; warm?: boolean } = {}) => {
   process.env.XDG_CONFIG_HOME = config
-  const server = serve({ root, port: 0, dist: `${build()}/dist`, gh })
+  const server = serve({ root, port: 0, dist: `${build()}/dist`, gh, warm })
   servers.push(server)
   const named = (path: string) => (!path.startsWith('/api/') || path.startsWith('/api/projects') || path.includes('project=') ? path : `${path}${path.includes('?') ? '&' : '?'}project=${encodeURIComponent(basename(root))}`)
   const send = (method: string, path: string, body?: string, headers?: Record<string, string>) => fetch(`http://127.0.0.1:${server.port}${named(path)}`, { method, body, headers })
@@ -70,18 +71,49 @@ describe('API', () => {
     expect(p.entries.map((e: { id: string }) => e.id)).toEqual(['branch:wt/send', `worktree:${dir}`, `commit:${git(dir, 'rev-parse', 'HEAD').trim()}`, `commit:${git(dir, 'rev-parse', 'HEAD~').trim()}`])
   })
 
-  test("/api/review: a branch's and a worktree's are made on each request", async () => {
+  test("/api/review: a branch's or a worktree's answers at once from the one kept, its tag in x-treefy-kept; after=<tag> waits for the one made behind it, 204 when nothing changed", async () => {
     const dir = fixture()
-    const { json } = start(dir)
-    const files = async (entry: string) => (await json(`/api/review?entry=${encodeURIComponent(entry)}`)).files.map((f: { path: string }) => f.path)
-    expect(await files('branch:wt/send')).toEqual(['src/job.ts'])
-    expect(await files(`worktree:${dir}`)).toEqual(['src/job.ts'])
+    const { get } = start(dir)
+    const ask = (entry: string, after?: string | null) => get(`/api/review?entry=${encodeURIComponent(entry)}${after ? `&after=${encodeURIComponent(after)}` : ''}`)
+    const files = async (r: Response) => ((await r.json()) as { files: { path: string }[] }).files.map((f) => f.path)
+    // The first ask makes it, and says nothing more will follow
+    const first = await ask('branch:wt/send')
+    expect([first.headers.get('x-treefy-kept'), await files(first)]).toEqual([null, ['src/job.ts']])
+    // The next gets the one kept, and the one made behind it came out the same
+    const same = await ask('branch:wt/send')
+    expect(await files(same)).toEqual(['src/job.ts'])
+    expect((await ask('branch:wt/send', same.headers.get('x-treefy-kept'))).status).toBe(204)
+    // After a commit on the branch: the one kept first, then the new one
     const other = `${scratch()}/wt-send`
     git(dir, 'worktree', 'add', '-q', other, 'wt/send')
     commit(other, { 'src/more.ts': 'more\n' }, 'more')
-    expect(await files('branch:wt/send')).toEqual(['src/job.ts', 'src/more.ts'])
+    const stale = await ask('branch:wt/send')
+    expect(await files(stale)).toEqual(['src/job.ts'])
+    const fresh = await ask('branch:wt/send', stale.headers.get('x-treefy-kept'))
+    expect([fresh.status, await files(fresh)]).toEqual([200, ['src/job.ts', 'src/more.ts']])
+    // A worktree's the same way, after a file written
+    expect(await files(await ask(`worktree:${dir}`))).toEqual(['src/job.ts'])
     write(dir, { 'src/other.ts': 'other\n' })
-    expect(await files(`worktree:${dir}`)).toEqual(['src/job.ts', 'src/other.ts'])
+    const kept = await ask(`worktree:${dir}`)
+    expect(await files(kept)).toEqual(['src/job.ts'])
+    expect(await files(await ask(`worktree:${dir}`, kept.headers.get('x-treefy-kept')))).toEqual(['src/job.ts', 'src/other.ts'])
+  })
+
+  test('/api/project: kept the same way; a repo that can no longer be read says so on the ask after, and on the next', async () => {
+    const dir = fixture()
+    const { get } = start(dir)
+    const rev = async (r: Response) => ((await r.json()) as { head: { rev: string } }).head.rev
+    const first = await rev(await get('/api/project'))
+    const next = commit(dir, { 'README.md': 'more\n' }, 'more')
+    const kept = await get('/api/project')
+    expect(await rev(kept)).toBe(first)
+    const fresh = await get(`/api/project?after=${encodeURIComponent(kept.headers.get('x-treefy-kept')!)}`)
+    expect([fresh.status, await rev(fresh)]).toEqual([200, next])
+    rmSync(dir, { recursive: true, force: true })
+    const gone = await get('/api/project')
+    expect([gone.status, await rev(gone)]).toEqual([200, next])
+    expect((await get(`/api/project?after=${encodeURIComponent(gone.headers.get('x-treefy-kept')!)}`)).status).toBe(500)
+    expect((await get('/api/project')).status).toBe(500)
   })
 
   test("/api/review: a commit's is kept", async () => {
@@ -369,6 +401,27 @@ describe('notes and tours', () => {
     expect(await json('/api/links')).toEqual([{ from: 'pr:7', to: 'branch:x', note: 'same rules' }])
     expect((await send('DELETE', '/api/links?from=pr%3A7&to=branch%3Ax')).status).toBe(204)
     expect((await send('DELETE', '/api/links?from=pr%3A7&to=branch%3Ax')).status).toBe(404)
+  })
+
+  test('/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1', async () => {
+    let reads = 0
+    const { get } = start(fixture(), { gh: async () => (reads++, JSON.stringify([PR])), warm: true })
+    for (let i = 0; i < 100 && !reads; i++) await Bun.sleep(20)
+    expect(reads).toBe(1)
+    // Under a minute old: the graph kept, with nothing read behind it
+    const young = await get('/api/prs')
+    expect([young.status, young.headers.get('x-treefy-kept'), reads]).toEqual([200, null, 1])
+    const now = Date.now
+    Date.now = () => now() + 61_000
+    try {
+      const old = await get('/api/prs')
+      expect((await get(`/api/prs?after=${encodeURIComponent(old.headers.get('x-treefy-kept')!)}`)).status).toBe(204)
+      expect(reads).toBe(2)
+    } finally {
+      Date.now = now
+    }
+    expect((await get('/api/prs?again=1')).status).toBe(200)
+    expect(reads).toBe(3)
   })
 
   test('/api/tour: the tour the store holds for an entry, else 404', async () => {

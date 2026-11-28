@@ -11,6 +11,16 @@ export function api(): Source {
   }
   const json = async <T>(url: string, init?: RequestInit): Promise<T> => (await ok(await fetch(url, init))).json() as Promise<T>
   const of = (name: string) => `project=${enc(name)}`
+  /** What the server keeps: its copy at once; when it was a kept one, the one built behind it goes to `fresh`, unless it's the same. */
+  const kept = async <T>(url: string, fresh?: (v: T) => void): Promise<T> => {
+    const r = await ok(await fetch(url))
+    const tag = r.headers.get('x-treefy-kept')
+    if (tag && fresh)
+      void fetch(`${url}&after=${enc(tag)}`)
+        .then(async (n) => n.status === 200 && fresh((await n.json()) as T))
+        .catch(() => {})
+    return r.json() as Promise<T>
+  }
   return {
     snapshot: false,
     projects: () => json<string[]>('/api/projects'),
@@ -18,8 +28,8 @@ export function api(): Source {
     async disconnect(name) {
       await ok(await fetch(`/api/projects?name=${enc(name)}`, { method: 'DELETE' }))
     },
-    project: (name) => json<Project>(`/api/project?${of(name)}`),
-    review: (name, entry) => json<Review>(`/api/review?${of(name)}&entry=${enc(entry)}`),
+    project: (name, fresh) => kept<Project>(`/api/project?${of(name)}`, fresh),
+    review: (name, entry, fresh) => kept<Review>(`/api/review?${of(name)}&entry=${enc(entry)}`, fresh),
     async file(name, path, at) {
       const r = await fetch(`/api/file?${of(name)}&path=${enc(path)}${at ? `&entry=${enc(at.entry)}&side=${at.side}` : ''}`)
       return r.ok ? r.text() : undefined
@@ -38,7 +48,7 @@ export function api(): Source {
       const r = await fetch(`/api/tour?${of(name)}&entry=${enc(entry)}`)
       return r.status === 404 ? undefined : ((await ok(r)).json() as Promise<Tour>)
     },
-    prs: (name, again) => json<PrGraph>(`/api/prs?${of(name)}${again ? '&again=1' : ''}`),
+    prs: (name, again, fresh) => kept<PrGraph>(`/api/prs?${of(name)}${again ? '&again=1' : ''}`, fresh),
     links: (name) => json<PrLink[]>(`/api/links?${of(name)}`),
     async saveLink(name, link) {
       await ok(await fetch(`/api/links?${of(name)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(link) }))

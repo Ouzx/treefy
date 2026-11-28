@@ -161,8 +161,9 @@ export interface Source {
   connect?(path: string): Promise<string>
   /** The server only: disconnects a repo, never the one it started with. */
   disconnect?(name: string): Promise<void>
-  project(name: string): Promise<Project>
-  review(name: string, entry: string): Promise<Review>
+  /** A project, and a review: the server answers from what it built last, at once, and gives `fresh` the new one when it differs. */
+  project(name: string, fresh?: (p: Project) => void): Promise<Project>
+  review(name: string, entry: string, fresh?: (r: Review) => void): Promise<Review>
   /** A file's text on one side of a review, or as the working tree holds it when `at` is left out; undefined when there is none. */
   file(name: string, path: string, at?: { entry: string; side: Side }): Promise<string | undefined>
   /** The commits that changed a path, newest first. */
@@ -178,8 +179,8 @@ export interface Source {
   deleteNote(name: string, id: string): Promise<void>
   /** The tour an agent wrote for an entry, if any. */
   tour(name: string, entry: string): Promise<Tour | undefined>
-  /** The PRs, and the branches with none; read from GitHub again when `again`. */
-  prs(name: string, again?: boolean): Promise<PrGraph>
+  /** The PRs, and the branches with none; read from GitHub again when `again`, else kept, as a project is. */
+  prs(name: string, again?: boolean, fresh?: (g: PrGraph) => void): Promise<PrGraph>
   /** The connections drawn between PRs. A snapshot keeps them in this browser. */
   links(name: string): Promise<PrLink[]>
   saveLink(name: string, link: PrLink): Promise<void>

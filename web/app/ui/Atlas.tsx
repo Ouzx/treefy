@@ -278,7 +278,7 @@ export function Atlas({ kind }: { kind: 'docs' | 'prs' }) {
   const [states, setStates] = useState(shownStates)
   const [connecting, setConnecting] = useState<string>()
   const loadPrs = (again = false) =>
-    void Promise.all([src.value.prs(name.value, again), src.value.links(name.value)]).then(
+    void Promise.all([src.value.prs(name.value, again, setPrs), src.value.links(name.value)]).then(
       ([g, l]) => (setPrs(g), setLinks(l)),
       (e: unknown) => toast(`The PRs weren't read: ${e instanceof Error ? e.message : String(e)}`),
     )

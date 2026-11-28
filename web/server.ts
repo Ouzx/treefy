@@ -4,8 +4,8 @@ import { basename, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { io } from '../cli/io'
 import { review, targetOf, type Review } from '../src'
-import type { Note, PrGraph, PrLink, Side } from './app/types'
-import { file, log, project, safe } from './data'
+import type { Note, PrLink, Side } from './app/types'
+import { file, log, project as projectOf, safe } from './data'
 import { activate, active, deleteLink, deleteNote, got, home, ID, links, notes, put, saveLink, saveNote, sessions, tour } from './notes'
 import { gh as ghCli, prGraph, type Gh } from './prs'
 
@@ -65,41 +65,81 @@ export function ensureBuild(dir = import.meta.dir) {
   run('bun', 'run', 'build')
 }
 
+/** JSON already written out, with more headers. */
+const sendJson = (body: string, headers: Record<string, string> = {}) => new Response(body, { headers: { 'content-type': 'application/json', ...headers } })
+
+/**
+ * What a route answers from what it built last, so it answers at once: the first ask builds it; a later one gets the copy kept, its
+ * tag in x-treefy-kept, and a build starts behind it, unless the copy is younger than `fresh` ms; an ask after that tag waits for
+ * the build and gets 204 when it came out the same. A build that fails drops the copy, so the next ask says so too.
+ */
+export function keep<T>(build: () => Promise<T>, fresh = 0) {
+  let last: { value: T; body: string; tag: string; at: number } | undefined
+  let running: Promise<NonNullable<typeof last>> | undefined
+  const run = () =>
+    (running ??= build()
+      .then((value) => {
+        const body = JSON.stringify(value)
+        return (last = { value, body, tag: Bun.hash(body).toString(36), at: Date.now() })
+      })
+      .catch((e: unknown) => {
+        last = undefined
+        throw e
+      })
+      .finally(() => (running = undefined)))
+  return {
+    /** The copy kept, else the one being built, else a new one. */
+    value: async () => (last ?? (await run())).value,
+    /** The answer to an ask: after a tag, the build behind it; with again, a new build. */
+    async answer(after: string, again = false): Promise<Response> {
+      if (after) {
+        const now = running ? await running : (last ?? (await run()))
+        return now.tag === after ? new Response(null, { status: 204 }) : sendJson(now.body)
+      }
+      if (!last || again) return sendJson((await run()).body)
+      if (!running && Date.now() - last.at < fresh) return sendJson(last.body)
+      const kept = last
+      void run().catch(() => {})
+      return sendJson(kept.body, { 'x-treefy-kept': kept.tag })
+    },
+  }
+}
+
 /**
  * Serves the UI and its API on 127.0.0.1 only, for the repo at `root` and the ones connected to it, which a list kept for the user
- * outside any repo holds for the next time. `dev` serves the UI's source through Bun's HTML import, with hot reload; else the build
- * in `dist`, with its index.html for any path that names no file there.
+ * outside any repo holds for the next time. Each repo's project, reviews and PRs are read ahead, unless `warm` is false. `dev`
+ * serves the UI's source through Bun's HTML import, with hot reload; else the build in `dist`, with its index.html for any path that
+ * names no file there.
  */
-export function serve({ root, port = 8733, dev = false, dist = join(import.meta.dir, 'dist'), gh = ghCli }: { root: string; port?: number; dev?: boolean; dist?: string; gh?: Gh }) {
+export function serve({ root, port = 8733, dev = false, dist = join(import.meta.dir, 'dist'), gh = ghCli, warm = true }: { root: string; port?: number; dev?: boolean; dist?: string; gh?: Gh; warm?: boolean }) {
   if (!dev && !existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}: run \`bun run build\` in web/`)
 
-  /** A repo it serves, by its top folder, with its own store, reviews and PRs. */
-  const repoAt = (top: string) => {
+  /** A repo it serves, by its top folder and the name it's served under, with its own store, project, reviews and PRs, each kept. */
+  const repoAt = (top: string, name: string) => {
     // The notes and tours, in the store of the outermost repo around it, where the CLI keeps them too
     let stored: Promise<string> | undefined
     const store = () => (stored ??= home(io, top).then((h) => h.store))
-
-    // The PRs, read again a minute after the last read, or when asked to
-    let prs: { at: number; graph: Promise<PrGraph> } | undefined
-    const prsNow = (again: boolean) => {
-      if (!prs || again || Date.now() - prs.at > 60_000) prs = { at: Date.now(), graph: prGraph(io, top, gh) }
-      return prs.graph
+    const project = keep(async () => ({ ...(await projectOf(io, top)), name }))
+    // The PRs, read again behind the graph kept once it is a minute old
+    const prs = keep(() => prGraph(io, top, gh), 60_000)
+    // Each entry's review: a commit's made once and kept for good; files read the one kept
+    const reviews = new Map<string, ReturnType<typeof keep<Review>>>()
+    const reviewOf = (id: string) => {
+      let r = reviews.get(id)
+      if (!r) reviews.set(id, (r = keep(async () => review(io, top, await targetOf(io, top, id)), id.startsWith('commit:') ? Infinity : 0)))
+      return r
     }
-
-    // Each entry's last review: a commit's is kept; a branch's or a worktree's is made again on each /api/review, and files read the last one
-    const reviews = new Map<string, Review>()
-    const reviewed = async (id: string, again: boolean): Promise<Review | Response> => {
-      const last = reviews.get(id)
-      if (last && (!again || last.target.kind === 'commit')) return last
-      try {
-        const r = await review(io, top, await targetOf(io, top, id))
-        reviews.set(id, r)
-        return r
-      } catch (e) {
-        return fail(404, message(e))
-      }
+    // Read ahead: the project, then each review it lists, one at a time, in its order; and the PRs
+    const ahead = () => {
+      void project
+        .value()
+        .then(async (p) => {
+          for (const e of p.entries) await reviewOf(e.id).value().catch(() => {})
+        })
+        .catch(() => {})
+      void prs.value().catch(() => {})
     }
-    return { top, store, prsNow, forget: () => (prs = undefined), reviewed }
+    return { top, store, project, prs, reviewOf, ahead }
   }
 
   // The repos, by name: the one it started with first, then the ones connected, which the list keeps for the user
@@ -112,7 +152,9 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     if (known) return known[0]
     let name = basename(top)
     for (let i = 2; repos.has(name); i++) name = `${basename(top)}-${i}`
-    repos.set(name, repoAt(top))
+    const repo = repoAt(top, name)
+    repos.set(name, repo)
+    if (warm) repo.ahead()
     return name
   }
   const started = add(root)
@@ -151,22 +193,29 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
     // Every other route is one repo's, by its name
     const repo = repos.get(q('project'))
     if (!repo) return q('project') ? fail(404, `no project ${q('project')}`) : fail(400, 'project is required')
-    const { store, prsNow, forget, reviewed } = repo
+    const { store } = repo
     const path = q('path')
     if ((url.pathname === '/api/file' || url.pathname === '/api/log') && !safe(path)) return fail(400, `not a path in the repo: ${path}`)
     switch (`${req.method} ${url.pathname}`) {
       case 'GET /api/project':
-        return Response.json({ ...(await project(io, repo.top)), name: q('project') })
+        return repo.project.answer(q('after'))
       case 'GET /api/review': {
         if (!q('entry')) return fail(400, 'entry is required')
-        const r = await reviewed(q('entry'), true)
-        return r instanceof Response ? r : Response.json(r)
+        try {
+          return await repo.reviewOf(q('entry')).answer(q('after'))
+        } catch (e) {
+          return fail(404, message(e))
+        }
       }
       case 'GET /api/file': {
         const [entry, side] = [q('entry'), q('side')]
         if (entry && side !== 'base' && side !== 'head') return fail(400, 'side is base or head')
-        const r = entry ? await reviewed(entry, false) : undefined
-        if (r instanceof Response) return r
+        let r: Review | undefined
+        try {
+          r = entry ? await repo.reviewOf(entry).value() : undefined
+        } catch (e) {
+          return fail(404, message(e))
+        }
         const text = await file(io, repo.top, path, r && { review: r, side: side as Side })
         return text === undefined ? fail(404, `no file ${path}`) : new Response(text, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
       }
@@ -196,9 +245,8 @@ export function serve({ root, port = 8733, dev = false, dist = join(import.meta.
         return deleteNote(await store(), q('id')) ? new Response(null, { status: 204 }) : fail(404, `no note ${q('id')}`)
       case 'GET /api/prs':
         try {
-          return Response.json(await prsNow(q('again') === '1'))
+          return await repo.prs.answer(q('after'), q('again') === '1')
         } catch (e) {
-          forget()
           return fail(500, `the PRs weren't read: ${message(e)}`)
         }
       case 'GET /api/links':

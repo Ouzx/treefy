@@ -8,23 +8,26 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── no build yet → the UI's packages installed and built into web/dist, once → web/server.ts#ensureBuild
 │   ├── the server → the build, and an API over git through the core; each repo its own store, reviews and PRs → web/server.ts#serve
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
+│   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (web/server.ts#keep)
+│   │     each repo's project, then each review it lists and its PRs, read ahead when it starts or is connected
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → web/server.ts#serve
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
 │   │   │     DELETE disconnects one, never the one it started with
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → web/data.ts#project
-│   │   ├── /api/review ..... a commit's review kept, a branch's or a worktree's made again each time
+│   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → web/data.ts#file
 │   │   ├── /api/log ........ the commits that changed a path → web/data.ts#log
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → web/notes.ts#activate
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → web/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → web/notes.ts#tour
-│   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again a minute on → web/prs.ts#prGraph
+│   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → web/prs.ts#prGraph, web/server.ts#serve
 │   │   └── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → web/notes.ts#saveLink
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (web/data.ts#safe)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → web/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → web/app/source.ts, web/app/types.ts
+│     a copy the server kept shows at once, and the one built behind it replaces it when it differs (web/app/source.ts#api)
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks, flag answers and the project open last kept in this browser; a project's reviews and tours never shown in another → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
 │   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one

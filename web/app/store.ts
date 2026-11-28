@@ -120,7 +120,8 @@ export async function open(projectName: string) {
   })
   kept.set('treefy:project', projectName)
   try {
-    project.value = await src.value.project(projectName)
+    // The server answers from what it built last; a newer one, when there is, replaces it a moment later
+    project.value = await src.value.project(projectName, (p) => name.value === projectName && (project.value = p))
     // The change you'll most likely look at is read now, so the Review tab opens on it at once
     const first = active.value
     if (first) setTimeout(() => void loadReview(first).catch(() => {}), 0)
@@ -140,7 +141,7 @@ export function loadReview(entry: string): Promise<Review> {
     const at = name.value
     loading.value = new Set(loading.value).add(entry)
     p = src.value
-      .review(at, entry)
+      .review(at, entry, (r) => name.value === at && (reviews.value = new Map(reviews.value).set(entry, r)))
       .then((r) => {
         // Read for a project since closed: not this one's
         if (name.value === at) reviews.value = new Map(reviews.value).set(entry, r)
