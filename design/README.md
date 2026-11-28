@@ -7,6 +7,7 @@ The design: why treefy is built the way it is, version by version
 ├── the web UI → each feedback round and what it became → design/web-ui.md
 ├── ideas → a brainstorm of what treefy could become, nothing decided → design/ideas.md
 ├── borrow → what treefy can take from the tools people manage code in, each with its source → design/borrow.md
+├── future → after the web UI: a desktop app built as Zed is, one core, a page to try treefy, and how it ships → design/future.md
 ├── the hand-off → where the work stands, for the next session → design/handoff.md
 └── demos → pages that run in a browser, with no server
     ├── treefy Web → the web UI on treefy and a made-up shop, before the four panels → design/demos/web.html
