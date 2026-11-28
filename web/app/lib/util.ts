@@ -58,7 +58,8 @@ export const store = {
 export function hue(name: string) {
   let h = 0
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return `hsl(${h % 360} 62% 48%)`
+  // One lightness for every hue, so its white initial reads at 4.5:1 or more on any of them
+  return `oklch(53% 0.14 ${h % 360})`
 }
 
 /** Copies text; resolves whether the clipboard took it. */
