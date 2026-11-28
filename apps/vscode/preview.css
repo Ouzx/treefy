@@ -12,135 +12,398 @@
 
 /* the bar above the tree */
 .tf-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 10px;
-  border-bottom: 1px solid var(--tf-line); color: var(--tf-muted); font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--tf-line);
+  color: var(--tf-muted);
+  font-size: 12px;
 }
 .tf-bar button {
-  font: inherit; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground);
-  border: 1px solid transparent; border-radius: 4px; padding: 1px 8px; cursor: pointer;
+  font: inherit;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 1px 8px;
+  cursor: pointer;
 }
-.tf-bar button:hover { background: var(--vscode-button-secondaryHoverBackground); }
-.tf-bar button[aria-pressed="true"] { border-color: var(--tf-accent); }
-.tf-levels { display: inline-flex; align-items: center; gap: 4px; }
+.tf-bar button:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+.tf-bar button[aria-pressed="true"] {
+  border-color: var(--tf-accent);
+}
+.tf-levels {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .tf-find {
-  width: 14em; padding: 2px 6px; border-radius: 4px; font: inherit;
-  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  width: 14em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, transparent);
 }
-.tf-find::placeholder { color: var(--vscode-input-placeholderForeground); }
-.tf mark { color: inherit; background: var(--vscode-editor-findMatchHighlightBackground); border-radius: 2px; }
-.tf-dim { opacity: .4; }
-.tf-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.tf-bar .tf-chip {
-  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 2px; border-radius: 999px;
-  border: 1px solid var(--tf-line); background: none; color: var(--vscode-foreground);
+.tf-find::placeholder {
+  color: var(--vscode-input-placeholderForeground);
 }
-.tf-bar .tf-chip[aria-pressed="true"] { border-color: var(--tf-accent); background: color-mix(in srgb, var(--tf-accent) 12%, transparent); }
-.tf-chip .tf-marker { margin: 0; }
-.tf-name:empty { display: none; }
-.tf-n { color: var(--tf-muted); font-family: var(--tf-mono); font-size: 11px; }
-.tf :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.tf mark {
+  color: inherit;
+  background: var(--vscode-editor-findMatchHighlightBackground);
+  border-radius: 2px;
+}
+.tf-dim {
+  opacity: 0.4;
+}
+.tf-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tf-bar .tf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px 1px 2px;
+  border-radius: 999px;
+  border: 1px solid var(--tf-line);
+  background: none;
+  color: var(--vscode-foreground);
+}
+.tf-bar .tf-chip[aria-pressed="true"] {
+  border-color: var(--tf-accent);
+  background: color-mix(in srgb, var(--tf-accent) 12%, transparent);
+}
+.tf-chip .tf-marker {
+  margin: 0;
+}
+.tf-name:empty {
+  display: none;
+}
+.tf-n {
+  color: var(--tf-muted);
+  font-family: var(--tf-mono);
+  font-size: 11px;
+}
+.tf :focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
 
 /* the path from the root to the selected line */
 .tf-path {
-  display: flex; flex-wrap: wrap; align-items: center; min-height: 26px; padding: 2px 6px;
-  border-bottom: 1px solid var(--tf-line); color: var(--tf-muted); font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--tf-line);
+  color: var(--tf-muted);
+  font-size: 12px;
 }
-.tf-path:empty::before { content: "Click a line to see its path"; padding-left: 6px; opacity: .8; }
+.tf-path:empty::before {
+  content: "Click a line to see its path";
+  padding-left: 6px;
+  opacity: 0.8;
+}
 .tf-path button {
-  max-width: 24em; padding: 1px 6px; border: 0; border-radius: 4px; background: none; cursor: pointer;
-  font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 24em;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.tf-path button + button::before { content: "›"; margin-right: 8px; }
-.tf-path button:hover { background: var(--vscode-list-hoverBackground); }
-.tf-path button:last-child { color: var(--vscode-foreground); font-weight: 500; }
+.tf-path button + button::before {
+  content: "›";
+  margin-right: 8px;
+}
+.tf-path button:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.tf-path button:last-child {
+  color: var(--vscode-foreground);
+  font-weight: 500;
+}
 
 /* the tree: rails drawn as borders, so they fade back */
-.tf-tree { --pad: 2px; --lh: 22px; --elbow: calc(var(--pad) + var(--lh) / 2); padding: 8px 10px; line-height: var(--lh); outline: none; }
-.tf-node { position: relative; --gap: 0px; }
-.tf-tree > .tf-node + .tf-node { margin-top: 10px; }
-.tf-gap { padding-top: 8px; --gap: 8px; }
-.tf-kids { position: relative; padding-left: 22px; }
-.tf-kids > .tf-node::before { content: ""; position: absolute; left: -13px; top: 0; bottom: 0; border-left: 1px solid var(--tf-rail); }
-.tf-kids > .tf-node::after { content: ""; position: absolute; left: -13px; width: 11px; top: calc(var(--elbow) + var(--gap)); border-top: 1px solid var(--tf-rail); }
+.tf-tree {
+  --pad: 2px;
+  --lh: 22px;
+  --elbow: calc(var(--pad) + var(--lh) / 2);
+  padding: 8px 10px;
+  line-height: var(--lh);
+  outline: none;
+}
+.tf-node {
+  position: relative;
+  --gap: 0px;
+}
+.tf-tree > .tf-node + .tf-node {
+  margin-top: 10px;
+}
+.tf-gap {
+  padding-top: 8px;
+  --gap: 8px;
+}
+.tf-kids {
+  position: relative;
+  padding-left: 22px;
+}
+.tf-kids > .tf-node::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--tf-rail);
+}
+.tf-kids > .tf-node::after {
+  content: "";
+  position: absolute;
+  left: -13px;
+  width: 11px;
+  top: calc(var(--elbow) + var(--gap));
+  border-top: 1px solid var(--tf-rail);
+}
 .tf-kids > .tf-node:last-child::before {
-  bottom: auto; width: 11px; height: calc(var(--elbow) + var(--gap) + 1px);
-  border-bottom: 1px solid var(--tf-rail); border-bottom-left-radius: 7px;
+  bottom: auto;
+  width: 11px;
+  height: calc(var(--elbow) + var(--gap) + 1px);
+  border-bottom: 1px solid var(--tf-rail);
+  border-bottom-left-radius: 7px;
 }
-.tf-kids > .tf-node:last-child::after { display: none; }
-.tf-bare > .tf-kids { padding-left: 0; }
-.tf-bare > .tf-kids > .tf-node::before, .tf-bare > .tf-kids > .tf-node::after { display: none; }
+.tf-kids > .tf-node:last-child::after {
+  display: none;
+}
+.tf-bare > .tf-kids {
+  padding-left: 0;
+}
+.tf-bare > .tf-kids > .tf-node::before,
+.tf-bare > .tf-kids > .tf-node::after {
+  display: none;
+}
 
-.tf-row { display: flex; align-items: flex-start; gap: 6px; padding: var(--pad) 8px var(--pad) 0; border-radius: 4px; cursor: pointer; }
-.tf-row:hover { background: var(--vscode-list-hoverBackground); }
-.tf-row.tf-sel { background: var(--vscode-list-inactiveSelectionBackground); }
-.tf-caret { flex: none; width: 18px; height: var(--lh); display: grid; place-items: center; color: var(--tf-muted); }
-.tf-caret::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--tf-rail); }
+.tf-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--pad) 8px var(--pad) 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tf-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.tf-row.tf-sel {
+  background: var(--vscode-list-inactiveSelectionBackground);
+}
+.tf-caret {
+  flex: none;
+  width: 18px;
+  height: var(--lh);
+  display: grid;
+  place-items: center;
+  color: var(--tf-muted);
+}
+.tf-caret::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--tf-rail);
+}
 .tf-fold::before {
-  width: 6px; height: 6px; margin-top: -3px; border-radius: 0; background: none;
-  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: 45deg;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 0;
+  background: none;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: 45deg;
 }
-[aria-expanded="false"] > .tf-fold::before { rotate: -45deg; margin: 0 0 0 -3px; }
-.tf-row:hover .tf-fold { color: var(--tf-accent); }
+[aria-expanded="false"] > .tf-fold::before {
+  rotate: -45deg;
+  margin: 0 0 0 -3px;
+}
+.tf-row:hover .tf-fold {
+  color: var(--tf-accent);
+}
 .tf-count {
-  flex: none; align-self: center; padding: 0 6px; border-radius: 8px; font: 11px/16px var(--tf-mono);
-  background: var(--vscode-badge-background); color: var(--vscode-badge-foreground);
+  flex: none;
+  align-self: center;
+  padding: 0 6px;
+  border-radius: 8px;
+  font: 11px/16px var(--tf-mono);
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
 }
-.tf-txt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.tf-d0 > .tf-row .tf-txt { font-weight: 600; }
-.tf-notes { padding: 0 0 2px 24px; color: var(--tf-muted); font-size: .93em; line-height: 20px; }
+.tf-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tf-d0 > .tf-row .tf-txt {
+  font-weight: 600;
+}
+.tf-notes {
+  padding: 0 0 2px 24px;
+  color: var(--tf-muted);
+  font-size: 0.93em;
+  line-height: 20px;
+}
 
 /* marks: the same colors in the tree and the text view */
-.tf-step, .tf-arrow, .tf-alt { color: var(--tf-accent); font-weight: 600; }
-.tf-outcome { color: var(--vscode-terminal-ansiCyan); }
-.tf-xref { color: var(--vscode-charts-orange); font-style: italic; }
-.tf-aside { color: var(--tf-muted); }
-.tf-quote { color: var(--vscode-debugTokenExpression-string); }
-.tf-ref { color: var(--vscode-debugTokenExpression-number); font-family: var(--tf-mono); }
-.tf-label { font-family: var(--tf-mono); }
-.tf-leader, .tf-rails { color: var(--tf-rail); }
-.tf code, .tf-coderef { font-family: var(--tf-mono); color: var(--vscode-textPreformat-foreground); }
-.tf-marker { color: var(--tf-marker); font-weight: 600; }
-.tf-link { text-decoration: none; }
-.tf-link:hover > * { text-decoration: underline; }
+.tf-step,
+.tf-arrow,
+.tf-alt {
+  color: var(--tf-accent);
+  font-weight: 600;
+}
+.tf-outcome {
+  color: var(--vscode-terminal-ansiCyan);
+}
+.tf-xref {
+  color: var(--vscode-charts-orange);
+  font-style: italic;
+}
+.tf-aside {
+  color: var(--tf-muted);
+}
+.tf-quote {
+  color: var(--vscode-debugTokenExpression-string);
+}
+.tf-ref {
+  color: var(--vscode-debugTokenExpression-number);
+  font-family: var(--tf-mono);
+}
+.tf-label {
+  font-family: var(--tf-mono);
+}
+.tf-leader,
+.tf-rails {
+  color: var(--tf-rail);
+}
+.tf code,
+.tf-coderef {
+  font-family: var(--tf-mono);
+  color: var(--vscode-textPreformat-foreground);
+}
+.tf-marker {
+  color: var(--tf-marker);
+  font-weight: 600;
+}
+.tf-link {
+  text-decoration: none;
+}
+.tf-link:hover > * {
+  text-decoration: underline;
+}
 
 /* shapes in the tree: step chips, lined-up leaders, code chips, marker badges */
 .tf-row .tf-step {
-  flex: none; display: grid; place-items: center; min-width: 20px; height: 20px; margin-top: 1px; padding: 0 4px;
-  font: 600 11px/1 var(--tf-mono); border-radius: 6px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0 4px;
+  font: 600 11px/1 var(--tf-mono);
+  border-radius: 6px;
   background: color-mix(in srgb, var(--tf-accent) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--tf-accent) 35%, transparent);
 }
-.tf-tree .tf-label { display: inline-block; font-size: .92em; }
-.tf-tree .tf-ref { font-size: .92em; }
+.tf-tree .tf-label {
+  display: inline-block;
+  font-size: 0.92em;
+}
+.tf-tree .tf-ref {
+  font-size: 0.92em;
+}
 .tf-tree .tf-leader {
-  display: inline-block; width: 2em; height: 0; overflow: hidden; margin: 0 .5em;
-  border-bottom: 1px dotted var(--tf-rail); vertical-align: .3em;
+  display: inline-block;
+  width: 2em;
+  height: 0;
+  overflow: hidden;
+  margin: 0 0.5em;
+  border-bottom: 1px dotted var(--tf-rail);
+  vertical-align: 0.3em;
 }
-.tf-tree code, .tf-tree .tf-coderef {
-  font-size: .9em; padding: 1px 5px; border-radius: 4px; background: var(--vscode-textPreformat-background);
+.tf-tree code,
+.tf-tree .tf-coderef {
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--vscode-textPreformat-background);
 }
-.tf-tree .tf-marker, .tf-chip .tf-marker {
-  display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; margin-right: 3px;
-  border-radius: 9px; background: var(--tf-marker); color: var(--vscode-editor-background);
-  font: 600 10.5px/1 var(--tf-mono); vertical-align: 1px;
+.tf-tree .tf-marker,
+.tf-chip .tf-marker {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  margin-right: 3px;
+  border-radius: 9px;
+  background: var(--tf-marker);
+  color: var(--vscode-editor-background);
+  font: 600 10.5px/1 var(--tf-mono);
+  vertical-align: 1px;
 }
 
 /* changes in a diff tree */
-.tf-add { color: var(--vscode-gitDecoration-addedResourceForeground); background: var(--vscode-diffEditor-insertedLineBackground); }
+.tf-add {
+  color: var(--vscode-gitDecoration-addedResourceForeground);
+  background: var(--vscode-diffEditor-insertedLineBackground);
+}
 .tf-del {
-  color: var(--vscode-gitDecoration-deletedResourceForeground); background: var(--vscode-diffEditor-removedLineBackground);
+  color: var(--vscode-gitDecoration-deletedResourceForeground);
+  background: var(--vscode-diffEditor-removedLineBackground);
   text-decoration: line-through;
 }
-.tf-count.tf-changed { background: var(--vscode-gitDecoration-modifiedResourceForeground); color: var(--vscode-editor-background); }
+.tf-count.tf-changed {
+  background: var(--vscode-gitDecoration-modifiedResourceForeground);
+  color: var(--vscode-editor-background);
+}
 
 /* the text view: the source as written, no folding (.tf first, to win over the preview's own pre styles) */
 .tf .tf-text {
-  display: none; margin: 0; padding: 10px 12px; border: 0; border-radius: 0; background: none;
-  font: 12.5px/1.4 var(--tf-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  display: none;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: 12.5px/1.4 var(--tf-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-.tf-raw .tf-text { display: block; }
-.tf-raw :is(.tf-tree, .tf-path, .tf-find, .tf-levels, .tf-chips) { display: none; }
-.tf-text :is(.tf-add, .tf-del) { display: inline-block; min-width: 100%; }
-.tf-root-line { font-weight: 600; }
-.tf-note-line { color: var(--tf-muted); }
+.tf-raw .tf-text {
+  display: block;
+}
+.tf-raw :is(.tf-tree, .tf-path, .tf-find, .tf-levels, .tf-chips) {
+  display: none;
+}
+.tf-text :is(.tf-add, .tf-del) {
+  display: inline-block;
+  min-width: 100%;
+}
+.tf-root-line {
+  font-weight: 600;
+}
+.tf-note-line {
+  color: var(--tf-muted);
+}

@@ -1,53 +1,79 @@
-import * as pack from './charmed'
+import * as pack from "./charmed";
 
 // The icon pack's tables as lookups, each key to its icon
-const lookup = (table: Record<string, string>) => new Map(Object.entries(table).flatMap(([icon, keys]) => keys.split(' ').map((k) => [k, icon] as const)))
-const names = lookup(pack.fileNames)
-const exts = lookup(pack.fileExtensions)
-const folders = lookup(pack.folderNames)
+const lookup = (table: Record<string, string>) =>
+  new Map(
+    Object.entries(table).flatMap(([icon, keys]) =>
+      keys.split(" ").map((k) => [k, icon] as const)
+    )
+  );
+const names = lookup(pack.fileNames);
+const exts = lookup(pack.fileExtensions);
+const folders = lookup(pack.folderNames);
 
 /**
  * A path's icon in Charmed Icons, as VS Code picks it: by its name, in any case; else a file by its longest extension (`d.ts` before `ts`;
  * past a dotfile's dot is one); else the generic icon. A name or an extension under its folder's first (`workflows/yml`). An open folder's ends in _open.
  */
-export function iconFor(path: string, { folder = false, open = false } = {}): string {
-  const [name = '', up] = path.toLowerCase().split('/').reverse()
-  const under = (t: Map<string, string>, key: string) => (up && t.get(`${up}/${key}`)) || t.get(key)
-  if (folder) return `${under(folders, name) ?? pack.folder}${open ? '_open' : ''}`
-  let icon = under(names, name)
-  for (let i = name.indexOf('.'); !icon && i >= 0; i = name.indexOf('.', i + 1)) icon = under(exts, name.slice(i + 1))
-  return icon ?? pack.file
+export function iconFor(
+  path: string,
+  { folder = false, open = false } = {}
+): string {
+  const [name = "", up] = path.toLowerCase().split("/").reverse();
+  const under = (t: Map<string, string>, key: string) =>
+    (up && t.get(`${up}/${key}`)) || t.get(key);
+  if (folder) {
+    return `${under(folders, name) ?? pack.folder}${open ? "_open" : ""}`;
+  }
+  let icon = under(names, name);
+  for (
+    let i = name.indexOf(".");
+    !icon && i >= 0;
+    i = name.indexOf(".", i + 1)
+  ) {
+    icon = under(exts, name.slice(i + 1));
+  }
+  return icon ?? pack.file;
 }
 
 /** A folder: its name as shown, its path, then its folders and its files (whole paths). */
 export interface Dir {
-  name: string
-  path: string
-  dirs: Dir[]
-  files: string[]
+  name: string;
+  path: string;
+  dirs: Dir[];
+  files: string[];
 }
 
-const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
-const base = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+const byName = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
 /** Paths as folders and files, as VS Code lists them: folders first, then files, each by name; a folder whose only child is a folder shows as one, `a/b`. */
 export function fileTree(paths: readonly string[]): Dir {
-  const root: Dir = { name: '', path: '', dirs: [], files: [] }
+  const root: Dir = { name: "", path: "", dirs: [], files: [] };
   for (const p of paths) {
-    let at = root
-    const parts = p.split('/')
+    let at = root;
+    const parts = p.split("/");
     for (const part of parts.slice(0, -1)) {
-      const path = at.path ? `${at.path}/${part}` : part
-      let next = at.dirs.find((d) => d.path === path)
-      if (!next) at.dirs.push((next = { name: part, path, dirs: [], files: [] }))
-      at = next
+      const path = at.path ? `${at.path}/${part}` : part;
+      let next = at.dirs.find((d) => d.path === path);
+      if (!next) {
+        at.dirs.push((next = { name: part, path, dirs: [], files: [] }));
+      }
+      at = next;
     }
-    at.files.push(p)
+    at.files.push(p);
   }
   const tidy = (d: Dir): Dir => {
-    let x = d
-    while (x !== root && !x.files.length && x.dirs.length === 1) x = { ...x.dirs[0]!, name: `${x.name}/${x.dirs[0]!.name}` }
-    return { ...x, dirs: x.dirs.map(tidy).sort((a, b) => byName(a.name, b.name)), files: [...x.files].sort((a, b) => byName(base(a), base(b))) }
-  }
-  return tidy(root)
+    let x = d;
+    while (x !== root && !x.files.length && x.dirs.length === 1) {
+      x = { ...x.dirs[0]!, name: `${x.name}/${x.dirs[0]!.name}` };
+    }
+    return {
+      ...x,
+      dirs: x.dirs.map(tidy).sort((a, b) => byName(a.name, b.name)),
+      files: [...x.files].sort((a, b) => byName(base(a), base(b))),
+    };
+  };
+  return tidy(root);
 }

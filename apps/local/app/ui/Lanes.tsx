@@ -1,19 +1,27 @@
-import { useState } from 'preact/hooks'
-import { laneEntry, type Section, type Sorted } from '../lib/inbox'
-import { pointer } from '../lib/intent'
-import { plural } from '../lib/util'
-import { go, loadReview } from '../store'
-import type { Lane, Lanes } from '../types'
-import { ChevronRight } from './icons'
+import { useState } from "preact/hooks";
+
+import { laneEntry } from "../lib/inbox";
+import type { Section, Sorted } from "../lib/inbox";
+import { pointer } from "../lib/intent";
+import { plural } from "../lib/util";
+import { go, loadReview } from "../store";
+import type { Lane, Lanes } from "../types";
+import { ChevronRight } from "./icons";
 
 /** A row's height, the room between two commits, the edge's, and the most commits a lane draws. */
-const ROW = 44
-const STEP = 18
-const PAD = 16
-const MOST = 8
-const R = 8
+const ROW = 44;
+const STEP = 18;
+const PAD = 16;
+const MOST = 8;
+const R = 8;
 /** Each inbox section as a lane's tag says it. */
-const TAG: Record<Section, string> = { yours: 'Your turn', agent: "Agent's turn", merge: 'Ready to merge', writing: 'In progress', merged: 'Merged' }
+const TAG: Record<Section, string> = {
+  yours: "Your turn",
+  agent: "Agent's turn",
+  merge: "Ready to merge",
+  writing: "In progress",
+  merged: "Merged",
+};
 
 /**
  * Where the work stands, as `git log --graph` draws it turned on its side: the base's newest commits, and under it a lane for each
@@ -22,38 +30,72 @@ const TAG: Record<Section, string> = { yours: 'Your turn', agent: "Agent's turn"
  * that turns is its uncommitted changes, the base's own checkout's too (`wip`). A lane lights under the pointer, its review read
  * ahead once the pointer rests there, and opens it when pressed.
  */
-export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: ReadonlySet<string>; sorted: ReadonlyMap<string, Sorted>; wip?: boolean }) {
-  const [hot, setHot] = useState<string>()
-  const shown = data.lanes.filter((x) => x.ahead > 0 || (x.worktree && dirty.has(x.worktree)))
-  const names = new Set(shown.map((x) => x.name))
-  const parent = (x: Lane) => (x.on && names.has(x.on) ? x.on : undefined)
+export function LaneGraph({
+  data,
+  dirty,
+  sorted,
+  wip,
+}: {
+  data: Lanes;
+  dirty: ReadonlySet<string>;
+  sorted: ReadonlyMap<string, Sorted>;
+  wip?: boolean;
+}) {
+  const [hot, setHot] = useState<string>();
+  const shown = data.lanes.filter(
+    (x) => x.ahead > 0 || (x.worktree && dirty.has(x.worktree))
+  );
+  const names = new Set(shown.map((x) => x.name));
+  const parent = (x: Lane) => (x.on && names.has(x.on) ? x.on : undefined);
   // Each lane after the one it was built on, the newest first
-  const order: Lane[] = []
+  const order: Lane[] = [];
   const walk = (on?: string) => {
-    for (const x of shown.filter((y) => parent(y) === on).sort((a, b) => Date.parse(b.tip.date) - Date.parse(a.tip.date)))
-      if (!order.includes(x)) (order.push(x), walk(x.name))
-  }
-  walk(undefined)
-  const roots = order.filter((x) => !parent(x))
+    for (const x of shown
+      .filter((y) => parent(y) === on)
+      .sort((a, b) => Date.parse(b.tip.date) - Date.parse(a.tip.date))) {
+      if (!order.includes(x)) {
+        (order.push(x), walk(x.name));
+      }
+    }
+  };
+  walk(undefined);
+  const roots = order.filter((x) => !parent(x));
   // The base's commits back to the oldest place a lane leaves it; a break at its left when one leaves it further back
-  const older = roots.some((x) => x.at < 0)
-  const span = Math.min(data.commits.length, older ? data.commits.length : Math.max(0, ...roots.map((x) => x.at)) + 1) || 1
-  const left = PAD + (older ? STEP * 1.5 : 0)
-  const bx = (i: number) => left + (span - 1 - i) * STEP
-  const pos = new Map<string, { row: number; x0: number; y0: number; xs: number[] }>()
+  const older = roots.some((x) => x.at < 0);
+  const span =
+    Math.min(
+      data.commits.length,
+      older ? data.commits.length : Math.max(0, ...roots.map((x) => x.at)) + 1
+    ) || 1;
+  const left = PAD + (older ? STEP * 1.5 : 0);
+  const bx = (i: number) => left + (span - 1 - i) * STEP;
+  const pos = new Map<
+    string,
+    { row: number; x0: number; y0: number; xs: number[] }
+  >();
   order.forEach((x, k) => {
-    const up = parent(x) ? pos.get(parent(x)!) : undefined
-    const x0 = up ? (up.xs[up.xs.length - 1] ?? up.x0) : x.at >= 0 ? bx(x.at) : PAD
-    const n = Math.min(up ? (x.own ?? 0) : x.ahead, MOST)
-    pos.set(x.name, { row: k + 1, x0, y0: up ? up.row * ROW + ROW / 2 : ROW / 2, xs: Array.from({ length: n }, (_, i) => x0 + R + STEP * (i + 0.6)) })
-  })
+    const up = parent(x) ? pos.get(parent(x)!) : undefined;
+    const x0 = up ? (up.xs.at(-1) ?? up.x0) : x.at >= 0 ? bx(x.at) : PAD;
+    const n = Math.min(up ? (x.own ?? 0) : x.ahead, MOST);
+    pos.set(x.name, {
+      row: k + 1,
+      x0,
+      y0: up ? up.row * ROW + ROW / 2 : ROW / 2,
+      xs: Array.from({ length: n }, (_, i) => x0 + R + STEP * (i + 0.6)),
+    });
+  });
   const ends = order.map((x) => {
-    const p = pos.get(x.name)!
-    return (p.xs[p.xs.length - 1] ?? p.x0) + (x.worktree && dirty.has(x.worktree) ? STEP * 1.6 : 0)
-  })
-  const width = Math.ceil(Math.max(bx(0) + (wip ? STEP * 1.6 : 0), ...ends) + PAD + 8)
-  const height = (order.length + 1) * ROW
-  const open = (x: Lane) => go({ view: 'review', entry: laneEntry(x, dirty) })
+    const p = pos.get(x.name)!;
+    return (
+      (p.xs.at(-1) ?? p.x0) +
+      (x.worktree && dirty.has(x.worktree) ? STEP * 1.6 : 0)
+    );
+  });
+  const width = Math.ceil(
+    Math.max(bx(0) + (wip ? STEP * 1.6 : 0), ...ends) + PAD + 8
+  );
+  const height = (order.length + 1) * ROW;
+  const open = (x: Lane) => go({ view: "review", entry: laneEntry(x, dirty) });
   return (
     <details class="card ix-sec lg" open>
       <summary class="ix-head">
@@ -63,37 +105,83 @@ export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: Re
           {order.length}
         </span>
         <span class="ix-about">
-          each branch against <span class="mono">{data.base}</span>: where it left it, how far ahead and behind
+          each branch against <span class="mono">{data.base}</span>: where it
+          left it, how far ahead and behind
         </span>
         <ChevronRight size={14} class="ix-chev" />
       </summary>
-      <div class="lg-body scroll" style={{ '--lg-w': `${width}px` }}>
-        <svg class="lg-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-          {older && <path class="lg-older" d={`M ${PAD - 6} ${ROW / 2} H ${bx(span - 1)}`} />}
-          <path class="lg-base" d={`M ${bx(span - 1)} ${ROW / 2} H ${bx(0) + (wip ? STEP * 1.6 : 0)}`} />
+      <div class="lg-body scroll" style={{ "--lg-w": `${width}px` }}>
+        <svg
+          class="lg-svg"
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          aria-hidden="true"
+        >
+          {older && (
+            <path
+              class="lg-older"
+              d={`M ${PAD - 6} ${ROW / 2} H ${bx(span - 1)}`}
+            />
+          )}
+          <path
+            class="lg-base"
+            d={`M ${bx(span - 1)} ${ROW / 2} H ${bx(0) + (wip ? STEP * 1.6 : 0)}`}
+          />
           {data.commits.slice(0, span).map((c, i) => (
-            <circle key={c.rev} class={`lg-dot base ${i ? '' : 'tip'}`} cx={bx(i)} cy={ROW / 2} r={i ? 3 : 5}>
+            <circle
+              key={c.rev}
+              class={`lg-dot base ${i ? "" : "tip"}`}
+              cx={bx(i)}
+              cy={ROW / 2}
+              r={i ? 3 : 5}
+            >
               <title>{`${c.short} ${c.subject}`}</title>
             </circle>
           ))}
-          {wip && <circle class="lg-wip base" cx={bx(0) + STEP * 1.6} cy={ROW / 2} r={4.5} />}
+          {wip && (
+            <circle
+              class="lg-wip base"
+              cx={bx(0) + STEP * 1.6}
+              cy={ROW / 2}
+              r={4.5}
+            />
+          )}
           {order.map((x) => {
-            const p = pos.get(x.name)!
-            const y = p.row * ROW + ROW / 2
-            const tip = p.xs[p.xs.length - 1] ?? p.x0
-            const mine = !!x.worktree && dirty.has(x.worktree)
-            const s = sorted.get(laneEntry(x, dirty))?.section
+            const p = pos.get(x.name)!;
+            const y = p.row * ROW + ROW / 2;
+            const tip = p.xs.at(-1) ?? p.x0;
+            const mine = !!x.worktree && dirty.has(x.worktree);
+            const s = sorted.get(laneEntry(x, dirty))?.section;
             return (
-              <g key={x.name} class={`lg-lane ${s ?? ''} ${hot ? (hot === x.name ? 'hot' : 'dim') : ''}`}>
-                <path class="lg-line" pathLength={1} d={`M ${p.x0} ${p.y0} V ${y - R} Q ${p.x0} ${y} ${p.x0 + R} ${y} H ${mine ? tip + STEP * 1.6 : Math.max(tip, p.x0 + R)}`} />
+              <g
+                key={x.name}
+                class={`lg-lane ${s ?? ""} ${hot ? (hot === x.name ? "hot" : "dim") : ""}`}
+              >
+                <path
+                  class="lg-line"
+                  pathLength={1}
+                  d={`M ${p.x0} ${p.y0} V ${y - R} Q ${p.x0} ${y} ${p.x0 + R} ${y} H ${mine ? tip + STEP * 1.6 : Math.max(tip, p.x0 + R)}`}
+                />
                 <circle class="lg-fork" cx={p.x0} cy={p.y0} r={8} />
                 {p.xs.slice(0, -1).map((cx, i) => (
-                  <circle key={i} class="lg-dot" cx={cx} cy={y} r={3} style={{ '--k': i }} />
+                  <circle
+                    key={i}
+                    class="lg-dot"
+                    cx={cx}
+                    cy={y}
+                    r={3}
+                    style={{ "--k": i }}
+                  />
                 ))}
-                {p.xs.length > 0 && <circle key={s} class="lg-tip" cx={tip} cy={y} r={5.5} />}
-                {mine && <circle class="lg-wip" cx={tip + STEP * 1.6} cy={y} r={4.5} />}
+                {p.xs.length > 0 && (
+                  <circle key={s} class="lg-tip" cx={tip} cy={y} r={5.5} />
+                )}
+                {mine && (
+                  <circle class="lg-wip" cx={tip + STEP * 1.6} cy={y} r={4.5} />
+                )}
               </g>
-            )
+            );
           })}
         </svg>
         <div class="lg-rows">
@@ -103,24 +191,32 @@ export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: Re
                 <span class="lg-name">{data.base}</span>
               </span>
               <span class="lg-facts">
-                the base, its last {plural(span, 'commit')}
-                {wip ? ', and uncommitted changes' : ''}
+                the base, its last {plural(span, "commit")}
+                {wip ? ", and uncommitted changes" : ""}
               </span>
             </span>
           </div>
           {order.map((x) => {
-            const s = sorted.get(laneEntry(x, dirty))
+            const s = sorted.get(laneEntry(x, dirty));
             return (
               <button
                 key={x.name}
                 type="button"
-                class={`lg-row ${hot === x.name ? 'hot' : ''}`}
+                class={`lg-row ${hot === x.name ? "hot" : ""}`}
                 onClick={() => open(x)}
-                onPointerEnter={() => (setHot(x.name), pointer.rest(() => void loadReview(laneEntry(x, dirty)).catch(() => {})))}
-                onPointerLeave={() => (setHot((h) => (h === x.name ? undefined : h)), pointer.leave())}
+                onPointerEnter={() => (
+                  setHot(x.name),
+                  pointer.rest(
+                    () => void loadReview(laneEntry(x, dirty)).catch(() => {})
+                  )
+                )}
+                onPointerLeave={() => (
+                  setHot((h) => (h === x.name ? undefined : h)),
+                  pointer.leave()
+                )}
                 onFocus={() => setHot(x.name)}
                 onBlur={() => setHot((h) => (h === x.name ? undefined : h))}
-                title={`Open the review of ${x.name}: ${x.tip.short} ${x.tip.subject}${x.worktree && dirty.has(x.worktree) ? ', and uncommitted changes in its worktree' : ''}`}
+                title={`Open the review of ${x.name}: ${x.tip.short} ${x.tip.subject}${x.worktree && dirty.has(x.worktree) ? ", and uncommitted changes in its worktree" : ""}`}
               >
                 <span class="lg-label">
                   <span class="lg-l1">
@@ -129,23 +225,40 @@ export function LaneGraph({ data, dirty, sorted, wip }: { data: Lanes; dirty: Re
                       {x.name}
                     </span>
                     {s && (
-                      <span key={s.section} class={`ix-tag ${s.section}`} title={s.why}>
+                      <span
+                        key={s.section}
+                        class={`ix-tag ${s.section}`}
+                        title={s.why}
+                      >
                         {TAG[s.section]}
                       </span>
                     )}
                   </span>
                   <span class="lg-facts">
-                    <span class="lg-up">{x.ahead} ahead</span> · <span class={x.behind ? 'lg-down' : ''}>{x.behind} behind</span>
-                    {parent(x) ? ` · on ${parent(x)}` : x.at < 0 && x.behind ? ` · left ${data.base} further back` : ''}
+                    <span class="lg-up">{x.ahead} ahead</span> ·{" "}
+                    <span class={x.behind ? "lg-down" : ""}>
+                      {x.behind} behind
+                    </span>
+                    {parent(x)
+                      ? ` · on ${parent(x)}`
+                      : x.at < 0 && x.behind
+                        ? ` · left ${data.base} further back`
+                        : ""}
                   </span>
                 </span>
               </button>
-            )
+            );
           })}
         </div>
       </div>
-      {!order.length && <p class="lg-quiet">No branch here is ahead of {data.base}.</p>}
-      {data.more > 0 && <p class="lg-quiet">{plural(data.more, 'branch', 'branches')} with older commits left out.</p>}
+      {!order.length && (
+        <p class="lg-quiet">No branch here is ahead of {data.base}.</p>
+      )}
+      {data.more > 0 && (
+        <p class="lg-quiet">
+          {plural(data.more, "branch", "branches")} with older commits left out.
+        </p>
+      )}
     </details>
-  )
+  );
 }

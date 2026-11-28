@@ -1,70 +1,104 @@
-import { effect } from '@preact/signals'
-import { render } from 'preact'
-import { color, warm } from './lib/highlight'
-import { api, snapshot } from './source'
-import { store as kept } from './lib/util'
-import { active, fromHash, isFilling, listen, loadReview, names, open, project, readFile, route, src, toHash } from './store'
-import type { Snapshot } from './types'
-import { Shell } from './ui/Shell'
-import './styles.css'
+import { effect } from "@preact/signals";
+import { render } from "preact";
+
+import { color, warm } from "./lib/highlight";
+import { store as kept } from "./lib/util";
+import { api, snapshot } from "./source";
+import {
+  active,
+  fromHash,
+  isFilling,
+  listen,
+  loadReview,
+  names,
+  open,
+  project,
+  readFile,
+  route,
+  src,
+  toHash,
+} from "./store";
+import type { Snapshot } from "./types";
+import { Shell } from "./ui/Shell";
+
+import "./styles.css";
 
 declare global {
   interface Window {
-    TREEFY_SNAPSHOT?: Snapshot
+    TREEFY_SNAPSHOT?: Snapshot;
   }
 }
 
-const data = window.TREEFY_SNAPSHOT
-src.value = data ? snapshot(data) : api()
+const data = window.TREEFY_SNAPSHOT;
+src.value = data ? snapshot(data) : api();
 
 // The local app keeps its place in the address, each move a step of the browser's history; a snapshot page (an artifact) keeps it in memory
 if (!data) {
-  const start = fromHash(location.hash)
-  if (start) route.value = start
-  let first = true
-  effect(() => {
-    const h = toHash(route.value)
-    if (h !== location.hash) history[first || isFilling() ? 'replaceState' : 'pushState'](null, '', h)
-    first = false
-  })
-  const back = () => {
-    const r = fromHash(location.hash)
-    if (r && toHash(r) !== toHash(route.value)) route.value = r
+  const start = fromHash(location.hash);
+  if (start) {
+    route.value = start;
   }
-  addEventListener('popstate', back)
-  addEventListener('hashchange', back)
+  let first = true;
+  effect(() => {
+    const h = toHash(route.value);
+    if (h !== location.hash) {
+      history[first || isFilling() ? "replaceState" : "pushState"](null, "", h);
+    }
+    first = false;
+  });
+  const back = () => {
+    const r = fromHash(location.hash);
+    if (r && toHash(r) !== toHash(route.value)) {
+      route.value = r;
+    }
+  };
+  addEventListener("popstate", back);
+  addEventListener("hashchange", back);
 }
 
 void (async () => {
   try {
-    names.value = await src.value.projects()
+    names.value = await src.value.projects();
   } catch (e) {
-    names.value = []
-    document.getElementById('app')!.textContent = `treefy couldn't reach its server: ${e instanceof Error ? e.message : String(e)}`
-    return
+    names.value = [];
+    document.getElementById("app")!.textContent =
+      `treefy couldn't reach its server: ${e instanceof Error ? e.message : String(e)}`;
+    return;
   }
-  render(<Shell />, document.getElementById('app')!)
+  render(<Shell />, document.getElementById("app")!);
   // ?perf: each move's time against 100 ms, in a corner
-  if (new URLSearchParams(location.search).has('perf')) void import('./ui/Perf').then((perf) => perf.start())
+  if (new URLSearchParams(location.search).has("perf")) {
+    void import("./ui/Perf").then((perf) => perf.start());
+  }
   // The project open before this load, while the server still serves it; else the one it started with
-  const last = kept.get<string>('treefy:project', '')
-  const first = names.value.includes(last) ? last : names.value[0]
-  if (first) await open(first)
-  listen()
+  const last = kept.get<string>("treefy:project", "");
+  const first = names.value.includes(last) ? last : names.value[0];
+  if (first) {
+    await open(first);
+  }
+  listen();
   // Once the page is idle: the grammars, then the files the review changes, colored ahead in the worker; a grammar's rules turn
   // into regular expressions as code first uses them, so real code readies them as a sample can't, and opening one of these is instant
   setTimeout(async () => {
-    warm()
-    const entry = active.value
-    const r = entry ? await loadReview(entry).catch(() => undefined) : undefined
-    for (const f of (r?.files ?? []).filter((x) => !x.binary && x.status !== 'deleted').slice(0, 6)) {
-      const text = await readFile(f.path, { entry: entry!, side: 'head' })
-      if (text) color(f.path, text.replace(/\n$/, ''), () => {})
+    warm();
+    const entry = active.value;
+    const r = entry
+      ? await loadReview(entry).catch(() => undefined)
+      : undefined;
+    for (const f of (r?.files ?? [])
+      .filter((x) => !x.binary && x.status !== "deleted")
+      .slice(0, 6)) {
+      const text = await readFile(f.path, { entry: entry!, side: "head" });
+      if (text) {
+        color(f.path, text.replace(/\n$/, ""), () => {});
+      }
     }
     // And the first tree docs, which the Docs tab and the flows open: Markdown's grammar is the slowest to ready
     for (const d of project.value?.catalog.flows.slice(0, 2) ?? []) {
-      const text = await readFile(d.path)
-      if (text) color(d.path, text.replace(/\n$/, ''), () => {})
+      const text = await readFile(d.path);
+      if (text) {
+        color(d.path, text.replace(/\n$/, ""), () => {});
+      }
     }
-  }, 1200)
-})()
+  }, 1200);
+})();

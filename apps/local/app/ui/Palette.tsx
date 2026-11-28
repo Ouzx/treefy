@@ -1,62 +1,130 @@
-import type { ComponentChildren } from 'preact'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { cycle, historyOf, outlineOf, read, remember, SCOPES, type Recent, type Scope } from '../lib/box'
-import { model, places } from '../lib/tree'
-import { ago, fuzzy, plural, store as kept } from '../lib/util'
-import { cycleTheme, go, helpOpen, name, paletteOpen, patch, project, readFile, reviews, route, settingsOpen, src, writeNote, type Route, type View } from '../store'
-import type { Commit, Def, Pr } from '../types'
-import { EntryIcon, Keys } from './bits'
-import { Kind } from './Crumbs'
-import { blameOn, filterFiles } from './Files'
-import { Book, Branch, Code, Columns, Command, Commit as CommitIcon, External, FileIcon, Gear, History, Keyboard, Message, Monitor, Orbit, PathIcon, Pulse, Search, Tree, Wand } from './icons'
-import { firstEntry } from './Shell'
-import { searchCode } from './Search'
-import { openInEditor, openOnGitHub } from './where'
+import type { ComponentChildren } from "preact";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+import {
+  cycle,
+  historyOf,
+  outlineOf,
+  read,
+  remember,
+  SCOPES,
+} from "../lib/box";
+import type { Recent, Scope } from "../lib/box";
+import { model, places } from "../lib/tree";
+import { ago, fuzzy, plural, store as kept } from "../lib/util";
+import {
+  cycleTheme,
+  go,
+  helpOpen,
+  name,
+  paletteOpen,
+  patch,
+  project,
+  readFile,
+  reviews,
+  route,
+  settingsOpen,
+  src,
+  writeNote,
+} from "../store";
+import type { Route, View } from "../store";
+import type { Commit, Def, Pr } from "../types";
+import { EntryIcon, Keys } from "./bits";
+import { Kind } from "./Crumbs";
+import { blameOn, filterFiles } from "./Files";
+import {
+  Book,
+  Branch,
+  Code,
+  Columns,
+  Command,
+  Commit as CommitIcon,
+  External,
+  FileIcon,
+  Gear,
+  History,
+  Keyboard,
+  Message,
+  Monitor,
+  Orbit,
+  PathIcon,
+  Pulse,
+  Search,
+  Tree,
+  Wand,
+} from "./icons";
+import { searchCode } from "./Search";
+import { firstEntry } from "./Shell";
+import { openInEditor, openOnGitHub } from "./where";
 
 interface Item {
-  group: string
-  label: string
-  hint?: string
+  group: string;
+  label: string;
+  hint?: string;
   /** A command's keys. */
-  keys?: string[]
-  icon: ComponentChildren
+  keys?: string[];
+  icon: ComponentChildren;
   /** Where a place goes: kept among the recents. */
-  route?: Route
+  route?: Route;
   /** What a command does. */
-  run?: () => void
+  run?: () => void;
   /** The file a place opens. */
-  path?: string
+  path?: string;
   /** A recent one, as it was kept. */
-  kept?: Recent
+  kept?: Recent;
 }
 
 const VIEWS: [View, string, ComponentChildren, string][] = [
-  ['overview', 'Overview', <Pulse />, 'o'],
-  ['review', 'Review', <Columns />, 'r'],
-  ['wizard', 'Wizard', <Wand />, 'w'],
-  ['prs', 'PRs', <Branch />, 'p'],
-  ['files', 'Files', <Code />, 'f'],
-  ['docs', 'Docs', <Orbit />, 'd'],
-]
+  ["overview", "Overview", <Pulse />, "o"],
+  ["review", "Review", <Columns />, "r"],
+  ["wizard", "Wizard", <Wand />, "w"],
+  ["prs", "PRs", <Branch />, "p"],
+  ["files", "Files", <Code />, "f"],
+  ["docs", "Docs", <Orbit />, "d"],
+];
 
 /** What each scope's query asks for, said in the box while it's empty. */
 const ASK: Record<Scope, string> = {
-  all: 'Search changes, flows, nodes, files…  > commands  @ in this file  # symbols  : line',
-  commands: 'Run a command…',
-  file: 'Go to a symbol in this file…',
-  symbols: 'Go to a symbol: the ones tree docs name, or where a whole name is defined…',
-  line: 'Go to a line in this file…',
-  history: 'The commits whose added or removed lines held it: contents:word  path:src/  message:word…',
-  pr: 'A PR by its number…',
-  help: 'The prefixes, each its own search…',
-}
+  all: "Search changes, flows, nodes, files…  > commands  @ in this file  # symbols  : line",
+  commands: "Run a command…",
+  file: "Go to a symbol in this file…",
+  symbols:
+    "Go to a symbol: the ones tree docs name, or where a whole name is defined…",
+  line: "Go to a line in this file…",
+  history:
+    "The commits whose added or removed lines held it: contents:word  path:src/  message:word…",
+  pr: "A PR by its number…",
+  help: "The prefixes, each its own search…",
+};
 
 /** The file open where the box was opened (Files, or a change picked in a review), and the side of a review it's read on. */
-function openFile(r: Route): { path: string; at?: { entry: string; side: 'base' | 'head' } } | undefined {
-  if ((r.view !== 'files' && r.view !== 'review') || !r.file) return undefined
-  const changed = r.entry && reviews.value.get(r.entry)?.files.some((f) => f.path === r.file)
-  if (r.view === 'review') return { path: r.file, at: r.entry && changed ? { entry: r.entry, side: 'head' } : undefined }
-  return { path: r.file, at: r.entry && r.side && changed ? { entry: r.entry, side: r.side } : undefined }
+function openFile(
+  r: Route
+): { path: string; at?: { entry: string; side: "base" | "head" } } | undefined {
+  if ((r.view !== "files" && r.view !== "review") || !r.file) {
+    return undefined;
+  }
+  const changed =
+    r.entry && reviews.value.get(r.entry)?.files.some((f) => f.path === r.file);
+  if (r.view === "review") {
+    return {
+      path: r.file,
+      at: r.entry && changed ? { entry: r.entry, side: "head" } : undefined,
+    };
+  }
+  return {
+    path: r.file,
+    at:
+      r.entry && r.side && changed
+        ? { entry: r.entry, side: r.side }
+        : undefined,
+  };
 }
 
 /**
@@ -64,253 +132,617 @@ function openFile(r: Route): { path: string; at?: { entry: string; side: 'base' 
  * of the open file, `#` to a symbol anywhere, `:` to a line, a number to a PR, and `?` lists the prefixes. Tab cycles the scope.
  */
 export function Palette() {
-  const [q, setQ] = useState('')
-  const [at, setAt] = useState(0)
-  const input = useRef<HTMLInputElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  const bar = useRef<HTMLDivElement>(null)
-  const p = project.value
-  const r = route.value
-  const reviewsNow = reviews.value
-  const { scope, text } = read(q)
-  const recentKey = `treefy:recent:${name.value}`
-  const [recents, setRecents] = useState<Recent[]>(() => kept.get(recentKey, []))
-  const close = () => (paletteOpen.value = false)
-  const open = useMemo(() => openFile(r), [r, reviewsNow])
+  const [q, setQ] = useState("");
+  const [at, setAt] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const p = project.value;
+  const r = route.value;
+  const reviewsNow = reviews.value;
+  const { scope, text } = read(q);
+  const recentKey = `treefy:recent:${name.value}`;
+  const [recents, setRecents] = useState<Recent[]>(() =>
+    kept.get(recentKey, [])
+  );
+  const close = () => (paletteOpen.value = false);
+  const open = useMemo(() => openFile(r), [r, reviewsNow]);
 
   // Everything a word can find: the views, the changes, the flows and their nodes, the files they name, the commands
   const items = useMemo<Item[]>(() => {
-    if (!p) return []
-    const out: Item[] = []
-    for (const [view, label, icon, key] of VIEWS) out.push({ group: 'Go to', label, icon, keys: ['g', key], route: { view, entry: r.entry ?? (view === 'review' || view === 'wizard' ? firstEntry(p.entries)?.id : undefined) } })
-    for (const e of p.entries) out.push({ group: 'Changes', label: e.label, hint: e.subject, icon: <EntryIcon entry={e} />, route: { view: 'review', entry: e.id } })
-    const seen = new Set<string>()
-    const file = (path: string, hint?: string, route: Route = { view: 'files', file: path }) => {
-      if (seen.has(path)) return
-      seen.add(path)
-      out.push({ group: 'Files', label: path, hint, icon: <PathIcon path={path} />, route, path })
+    if (!p) {
+      return [];
     }
+    const out: Item[] = [];
+    for (const [view, label, icon, key] of VIEWS) {
+      out.push({
+        group: "Go to",
+        label,
+        icon,
+        keys: ["g", key],
+        route: {
+          view,
+          entry:
+            r.entry ??
+            (view === "review" || view === "wizard"
+              ? firstEntry(p.entries)?.id
+              : undefined),
+        },
+      });
+    }
+    for (const e of p.entries) {
+      out.push({
+        group: "Changes",
+        label: e.label,
+        hint: e.subject,
+        icon: <EntryIcon entry={e} />,
+        route: { view: "review", entry: e.id },
+      });
+    }
+    const seen = new Set<string>();
+    const file = (
+      path: string,
+      hint?: string,
+      route: Route = { view: "files", file: path }
+    ) => {
+      if (seen.has(path)) {
+        return;
+      }
+      seen.add(path);
+      out.push({
+        group: "Files",
+        label: path,
+        hint,
+        icon: <PathIcon path={path} />,
+        route,
+        path,
+      });
+    };
     for (const f of p.catalog.flows) {
-      out.push({ group: 'Flows', label: f.title, hint: f.path, icon: <Book />, route: { view: 'docs', doc: f.path } })
-      const m = model(f.tree)
+      out.push({
+        group: "Flows",
+        label: f.title,
+        hint: f.path,
+        icon: <Book />,
+        route: { view: "docs", doc: f.path },
+      });
+      const m = model(f.tree);
       for (const [id, n] of m.byId) {
-        const nm = m.names.get(id)
-        if (nm) out.push({ group: 'Nodes', label: nm, hint: f.title, icon: <Tree />, route: { view: 'docs', doc: f.path, node: id } })
-        for (const pl of places(n)) file(pl.path)
+        const nm = m.names.get(id);
+        if (nm) {
+          out.push({
+            group: "Nodes",
+            label: nm,
+            hint: f.title,
+            icon: <Tree />,
+            route: { view: "docs", doc: f.path, node: id },
+          });
+        }
+        for (const pl of places(n)) {
+          file(pl.path);
+        }
       }
     }
-    const cur = r.entry && reviewsNow.get(r.entry)
-    if (cur) for (const f of cur.files) file(f.path, 'changed', { view: 'files', file: f.path, entry: r.entry, side: 'head' })
-    const act = (label: string, icon: ComponentChildren, run: () => void, keys?: string[]) => out.push({ group: 'Commands', label, icon, keys, run })
-    act('Switch theme: system, light or dark', <Monitor />, cycleTheme)
-    act('Filter the files', <Code />, filterFiles, ['t'])
-    act('Settings', <Gear />, () => (settingsOpen.value = true), [','])
-    act('Write in the review session', <Message />, () => writeNote(), ['⇧', 'N'])
-    act('Keyboard shortcuts', <Keyboard />, () => (helpOpen.value = true), ['?'])
-    if (!src.value.snapshot) act('Open in VS Code, at the line you are on', <External />, () => void openInEditor(), ['.'])
-    if (p.github) act('Open on GitHub', <External />, () => void openOnGitHub())
-    if (src.value.grep) act('Search the code: words, /regex/, path:, symbol:', <Search />, searchCode, ['⇧', '⌘', 'F'])
-    if (r.view === 'files' && src.value.blame) act('Blame: who last changed each line', <History />, () => (blameOn.value = !blameOn.value), ['b'])
-    if (r.view === 'review') {
-      act('Show the flags and the PR body', <Command />, () => patch({ mode: 'flags' }), ['f'])
-      act('Show the coverage map', <Command />, () => patch({ mode: 'map' }), ['m'])
-      act('Show flows beside code', <Command />, () => patch({ mode: 'split' }), ['s'])
+    const cur = r.entry && reviewsNow.get(r.entry);
+    if (cur) {
+      for (const f of cur.files) {
+        file(f.path, "changed", {
+          view: "files",
+          file: f.path,
+          entry: r.entry,
+          side: "head",
+        });
+      }
     }
-    return out
-  }, [p, reviewsNow, r.entry, r.view])
+    const act = (
+      label: string,
+      icon: ComponentChildren,
+      run: () => void,
+      keys?: string[]
+    ) => out.push({ group: "Commands", label, icon, keys, run });
+    act("Switch theme: system, light or dark", <Monitor />, cycleTheme);
+    act("Filter the files", <Code />, filterFiles, ["t"]);
+    act("Settings", <Gear />, () => (settingsOpen.value = true), [","]);
+    act("Write in the review session", <Message />, () => writeNote(), [
+      "⇧",
+      "N",
+    ]);
+    act("Keyboard shortcuts", <Keyboard />, () => (helpOpen.value = true), [
+      "?",
+    ]);
+    if (!src.value.snapshot) {
+      act(
+        "Open in VS Code, at the line you are on",
+        <External />,
+        () => void openInEditor(),
+        ["."]
+      );
+    }
+    if (p.github) {
+      act("Open on GitHub", <External />, () => void openOnGitHub());
+    }
+    if (src.value.grep) {
+      act(
+        "Search the code: words, /regex/, path:, symbol:",
+        <Search />,
+        searchCode,
+        ["⇧", "⌘", "F"]
+      );
+    }
+    if (r.view === "files" && src.value.blame) {
+      act(
+        "Blame: who last changed each line",
+        <History />,
+        () => (blameOn.value = !blameOn.value),
+        ["b"]
+      );
+    }
+    if (r.view === "review") {
+      act(
+        "Show the flags and the PR body",
+        <Command />,
+        () => patch({ mode: "flags" }),
+        ["f"]
+      );
+      act("Show the coverage map", <Command />, () => patch({ mode: "map" }), [
+        "m",
+      ]);
+      act(
+        "Show flows beside code",
+        <Command />,
+        () => patch({ mode: "split" }),
+        ["s"]
+      );
+    }
+    return out;
+  }, [p, reviewsNow, r.entry, r.view]);
 
   // The symbols tree docs name, for #
   const named = useMemo<Item[]>(() => {
-    const out = new Map<string, Item>()
-    for (const f of p?.catalog.flows ?? [])
-      for (const n of model(f.tree).byId.values())
-        for (const pl of places(n)) if (pl.symbol) out.set(`${pl.path}#${pl.symbol}`, { group: 'Symbols tree docs name', label: pl.symbol, hint: pl.path, icon: <Code />, route: { view: 'files', file: pl.path, symbol: pl.symbol }, path: pl.path })
-    return [...out.values()]
-  }, [p])
+    const out = new Map<string, Item>();
+    for (const f of p?.catalog.flows ?? []) {
+      for (const n of model(f.tree).byId.values()) {
+        for (const pl of places(n)) {
+          if (pl.symbol) {
+            out.set(`${pl.path}#${pl.symbol}`, {
+              group: "Symbols tree docs name",
+              label: pl.symbol,
+              hint: pl.path,
+              icon: <Code />,
+              route: { view: "files", file: pl.path, symbol: pl.symbol },
+              path: pl.path,
+            });
+          }
+        }
+      }
+    }
+    return [...out.values()];
+  }, [p]);
 
   // The open file's outline, for @; read when asked
-  const [outline, setOutline] = useState<Item[] | undefined>()
+  const [outline, setOutline] = useState<Item[] | undefined>();
   useEffect(() => {
-    if (scope !== 'file' || !open || outline) return
-    let live = true
-    void readFile(open.path, open.at).then((t) => {
-      if (!live) return
-      const to = (s: { path: string; line: number }): Route => ({ view: 'files', file: open.path, symbol: s.path, line: undefined, entry: open.at?.entry, side: open.at?.side })
-      setOutline((t ? outlineOf(open.path, t) : []).map((s) => ({ group: open.path, label: s.path, hint: `line ${s.line}`, icon: <Kind kind={s.kind} />, route: to(s), path: open.path })))
-    })
-    return () => {
-      live = false
+    if (scope !== "file" || !open || outline) {
+      return;
     }
-  }, [scope, open?.path])
+    let live = true;
+    void readFile(open.path, open.at).then((t) => {
+      if (!live) {
+        return;
+      }
+      const to = (s: { path: string; line: number }): Route => ({
+        view: "files",
+        file: open.path,
+        symbol: s.path,
+        line: undefined,
+        entry: open.at?.entry,
+        side: open.at?.side,
+      });
+      setOutline(
+        (t ? outlineOf(open.path, t) : []).map((s) => ({
+          group: open.path,
+          label: s.path,
+          hint: `line ${s.line}`,
+          icon: <Kind kind={s.kind} />,
+          route: to(s),
+          path: open.path,
+        }))
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [scope, open?.path]);
 
   // Where a whole name is defined, for #, asked of the server a moment after the typing stops
-  const [defs, setDefs] = useState<{ word: string; defs: Def[] }>()
+  const [defs, setDefs] = useState<{ word: string; defs: Def[] }>();
   useEffect(() => {
-    if (scope !== 'symbols' || !/^[A-Za-z_$][\w$]+$/.test(text) || !src.value.definitions || defs?.word === text) return
-    const word = text
-    const t = setTimeout(() => void src.value.definitions!(name.value, word).then((d) => setDefs({ word, defs: d.defs }), () => setDefs({ word, defs: [] })), 220)
-    return () => clearTimeout(t)
-  }, [scope, text])
+    if (
+      scope !== "symbols" ||
+      !/^[A-Za-z_$][\w$]+$/.test(text) ||
+      !src.value.definitions ||
+      defs?.word === text
+    ) {
+      return;
+    }
+    const word = text;
+    const t = setTimeout(
+      () =>
+        void src.value.definitions!(name.value, word).then(
+          (d) => setDefs({ word, defs: d.defs }),
+          () => setDefs({ word, defs: [] })
+        ),
+      220
+    );
+    return () => clearTimeout(t);
+  }, [scope, text]);
 
   // The PRs, for a number
-  const [prs, setPrs] = useState<Pr[]>()
+  const [prs, setPrs] = useState<Pr[]>();
   useEffect(() => {
-    if (scope === 'pr' && !prs) void src.value.prs(name.value).then((g) => setPrs(g.prs), () => setPrs([]))
-  }, [scope])
+    if (scope === "pr" && !prs) {
+      void src.value.prs(name.value).then(
+        (g) => setPrs(g.prs),
+        () => setPrs([])
+      );
+    }
+  }, [scope]);
 
   // History search: the commits whose lines or message held it, asked a moment after the typing stops
-  const [found, setFound] = useState<{ q: string; commits: Commit[]; cut: boolean } | { q: string; why: string }>()
+  const [found, setFound] = useState<
+    { q: string; commits: Commit[]; cut: boolean } | { q: string; why: string }
+  >();
   useEffect(() => {
-    const h = historyOf(q)
-    if (scope !== 'history' || (!h.contents && !h.message)) return
-    const ask = src.value.commits
-    if (!ask) return setFound({ q, why: 'History search needs the local server: treefy web.' })
-    const t = setTimeout(() => void ask(name.value, h).then((c) => setFound({ q, ...c }), (e: unknown) => setFound({ q, why: e instanceof Error ? e.message : String(e) })), 300)
-    return () => clearTimeout(t)
-  }, [scope, q])
+    const h = historyOf(q);
+    if (scope !== "history" || (!h.contents && !h.message)) {
+      return;
+    }
+    const ask = src.value.commits;
+    if (!ask) {
+      return setFound({
+        q,
+        why: "History search needs the local server: treefy web.",
+      });
+    }
+    const t = setTimeout(
+      () =>
+        void ask(name.value, h).then(
+          (c) => setFound({ q, ...c }),
+          (e: unknown) =>
+            setFound({ q, why: e instanceof Error ? e.message : String(e) })
+        ),
+      300
+    );
+    return () => clearTimeout(t);
+  }, [scope, q]);
 
   const shown = useMemo((): { i: Item; hits: number[] }[] => {
     const match = (pool: Item[], max = 60) =>
       pool
         .map((i) => ({ i, m: fuzzy(text, i.label) }))
-        .filter((x): x is { i: Item; m: { score: number; hits: number[] } } => !!x.m)
+        .filter(
+          (x): x is { i: Item; m: { score: number; hits: number[] } } => !!x.m
+        )
         .sort((a, b) => b.m.score - a.m.score)
         .slice(0, max)
-        .map((x) => ({ i: x.i, hits: x.m.hits }))
-    const plain = (pool: Item[]) => pool.map((i) => ({ i, hits: [] as number[] }))
-    if (scope === 'help')
+        .map((x) => ({ i: x.i, hits: x.m.hits }));
+    const plain = (pool: Item[]) =>
+      pool.map((i) => ({ i, hits: [] as number[] }));
+    if (scope === "help") {
       return plain([
-        ...SCOPES.filter((s) => s.prefix).map((s): Item => ({ group: 'Prefixes', label: `${s.prefix}  ${s.label}`, hint: s.scope === 'file' ? 'symbols of the file open' : s.scope === 'symbols' ? 'symbols in the whole repo' : s.scope === 'line' ? 'a line of the file open' : s.scope === 'history' ? 'with path: and message:, commits by what they changed' : 'each with its key', icon: <Search />, run: () => setQ(s.prefix) })),
-        { group: 'Prefixes', label: '123  A PR', hint: 'its number', icon: <Branch />, run: () => setQ('') },
-      ])
-    if (scope === 'commands') return match(items.filter((i) => i.group === 'Commands'), 100)
-    if (scope === 'file') return outline ? match(outline, 200) : []
-    if (scope === 'symbols') {
-      const exact = defs?.word === text ? defs.defs.map((d): Item => ({ group: 'Defined in the code, by name', label: text, hint: `${d.path}:${d.lines[0]}`, icon: <Code />, route: { view: 'files', file: d.path, symbol: text, line: undefined }, path: d.path })) : []
-      return [...match(named), ...plain(exact)]
+        ...SCOPES.filter((s) => s.prefix).map((s): Item => ({
+          group: "Prefixes",
+          label: `${s.prefix}  ${s.label}`,
+          hint:
+            s.scope === "file"
+              ? "symbols of the file open"
+              : s.scope === "symbols"
+                ? "symbols in the whole repo"
+                : s.scope === "line"
+                  ? "a line of the file open"
+                  : s.scope === "history"
+                    ? "with path: and message:, commits by what they changed"
+                    : "each with its key",
+          icon: <Search />,
+          run: () => setQ(s.prefix),
+        })),
+        {
+          group: "Prefixes",
+          label: "123  A PR",
+          hint: "its number",
+          icon: <Branch />,
+          run: () => setQ(""),
+        },
+      ]);
     }
-    if (scope === 'line') {
-      const n = Number(text)
-      return open && Number.isInteger(n) && n > 0 ? plain([{ group: 'Line', label: `Line ${n}`, hint: open.path, icon: <FileIcon />, route: { view: 'files', file: open.path, line: n, symbol: undefined, entry: open.at?.entry, side: open.at?.side }, path: open.path }]) : []
+    if (scope === "commands") {
+      return match(
+        items.filter((i) => i.group === "Commands"),
+        100
+      );
     }
-    if (scope === 'history') return found?.q === q && 'commits' in found ? plain(found.commits.map((c): Item => ({ group: 'Commits', label: c.subject, hint: `${c.short} · ${c.author} · ${ago(c.date)}`, icon: <CommitIcon />, route: { view: 'review', entry: `commit:${c.rev}` } }))) : []
-    if (scope === 'pr') {
-      const list = (prs ?? []).filter((x) => x.number !== undefined && String(x.number).startsWith(text)).sort((a, b) => a.number! - b.number!)
-      const pr = (number: number, title: string, x?: Pr): Item => ({ group: 'PRs', label: `#${number} ${title}`, hint: x?.state, icon: <Branch />, route: { view: 'prs', pr: `pr:${number}` } })
-      return plain(list.length ? list.slice(0, 40).map((x) => pr(x.number!, x.title, x)) : [pr(Number(text), prs ? 'is not in the list' : '')])
+    if (scope === "file") {
+      return outline ? match(outline, 200) : [];
     }
-    if (text) return match([...items, ...named])
+    if (scope === "symbols") {
+      const exact =
+        defs?.word === text
+          ? defs.defs.map((d): Item => ({
+              group: "Defined in the code, by name",
+              label: text,
+              hint: `${d.path}:${d.lines[0]}`,
+              icon: <Code />,
+              route: {
+                view: "files",
+                file: d.path,
+                symbol: text,
+                line: undefined,
+              },
+              path: d.path,
+            }))
+          : [];
+      return [...match(named), ...plain(exact)];
+    }
+    if (scope === "line") {
+      const n = Number(text);
+      return open && Number.isInteger(n) && n > 0
+        ? plain([
+            {
+              group: "Line",
+              label: `Line ${n}`,
+              hint: open.path,
+              icon: <FileIcon />,
+              route: {
+                view: "files",
+                file: open.path,
+                line: n,
+                symbol: undefined,
+                entry: open.at?.entry,
+                side: open.at?.side,
+              },
+              path: open.path,
+            },
+          ])
+        : [];
+    }
+    if (scope === "history") {
+      return found?.q === q && "commits" in found
+        ? plain(
+            found.commits.map((c): Item => ({
+              group: "Commits",
+              label: c.subject,
+              hint: `${c.short} · ${c.author} · ${ago(c.date)}`,
+              icon: <CommitIcon />,
+              route: { view: "review", entry: `commit:${c.rev}` },
+            }))
+          )
+        : [];
+    }
+    if (scope === "pr") {
+      const list = (prs ?? [])
+        .filter(
+          (x) => x.number !== undefined && String(x.number).startsWith(text)
+        )
+        .sort((a, b) => a.number! - b.number!);
+      const pr = (number: number, title: string, x?: Pr): Item => ({
+        group: "PRs",
+        label: `#${number} ${title}`,
+        hint: x?.state,
+        icon: <Branch />,
+        route: { view: "prs", pr: `pr:${number}` },
+      });
+      return plain(
+        list.length
+          ? list.slice(0, 40).map((x) => pr(x.number!, x.title, x))
+          : [pr(Number(text), prs ? "is not in the list" : "")]
+      );
+    }
+    if (text) {
+      return match([...items, ...named]);
+    }
     // Nothing typed: your recent places and commands, then where to go and what to run, then the changes and flows
-    const back = recents.flatMap((x): Item[] => (x.route ? [{ ...x, group: 'Recent', icon: x.path ? <PathIcon path={x.path} /> : <History />, kept: x }] : items.filter((i) => i.group === 'Commands' && i.label === x.label).map((i) => ({ ...i, group: 'Recent', kept: x }))))
-    return plain([...back, ...['Go to', 'Commands', 'Changes', 'Flows'].flatMap((g) => items.filter((i) => i.group === g))])
-  }, [scope, q, text, items, named, outline, defs, prs, recents, open, found])
+    const back = recents.flatMap((x): Item[] =>
+      x.route
+        ? [
+            {
+              ...x,
+              group: "Recent",
+              icon: x.path ? <PathIcon path={x.path} /> : <History />,
+              kept: x,
+            },
+          ]
+        : items
+            .filter((i) => i.group === "Commands" && i.label === x.label)
+            .map((i) => ({ ...i, group: "Recent", kept: x }))
+    );
+    return plain([
+      ...back,
+      ...["Go to", "Commands", "Changes", "Flows"].flatMap((g) =>
+        items.filter((i) => i.group === g)
+      ),
+    ]);
+  }, [scope, q, text, items, named, outline, defs, prs, recents, open, found]);
 
   const pick = (i: Item) => {
-    if (i.group === 'Prefixes') return i.run?.()
-    const next = remember(recents, i.kept ?? (i.route ? { group: i.group, label: i.label, hint: i.hint, route: i.route, path: i.path } : { group: 'Commands', label: i.label }))
-    setRecents(next)
-    kept.set(recentKey, next)
-    close()
-    if (i.route) go(i.route)
-    else i.run?.()
-  }
+    if (i.group === "Prefixes") {
+      return i.run?.();
+    }
+    const next = remember(
+      recents,
+      i.kept ??
+        (i.route
+          ? {
+              group: i.group,
+              label: i.label,
+              hint: i.hint,
+              route: i.route,
+              path: i.path,
+            }
+          : { group: "Commands", label: i.label })
+    );
+    setRecents(next);
+    kept.set(recentKey, next);
+    close();
+    if (i.route) {
+      go(i.route);
+    } else {
+      i.run?.();
+    }
+  };
 
-  useEffect(() => input.current?.focus(), [])
-  useEffect(() => setAt(0), [q])
-  useEffect(() => list.current?.querySelector('.pi.on')?.scrollIntoView({ block: 'nearest' }), [at])
+  useEffect(() => input.current?.focus(), []);
+  useEffect(() => setAt(0), [q]);
+  useEffect(
+    () =>
+      list.current
+        ?.querySelector(".pi.on")
+        ?.scrollIntoView({ block: "nearest" }),
+    [at]
+  );
   // The scope's pill slides to the scope picked
   useLayoutEffect(() => {
-    const on = bar.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (on) bar.current!.style.setProperty('--x', `${on.offsetLeft}px`), bar.current!.style.setProperty('--w', `${on.offsetWidth}px`)
-  }, [scope])
+    const on = bar.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on) {
+      (bar.current!.style.setProperty("--x", `${on.offsetLeft}px`),
+        bar.current!.style.setProperty("--w", `${on.offsetWidth}px`));
+    }
+  }, [scope]);
 
   const keys = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowDown') (e.preventDefault(), setAt(Math.min(at + 1, shown.length - 1)))
-    else if (e.key === 'ArrowUp') (e.preventDefault(), setAt(Math.max(at - 1, 0)))
-    else if (e.key === 'Enter') (e.preventDefault(), shown[at] && pick(shown[at]!.i))
-    else if (e.key === 'Tab') (e.preventDefault(), setQ(cycle(q, e.shiftKey)))
-    else if (e.key === 'Escape') close()
-  }
-  const asked = historyOf(q)
+    if (e.key === "ArrowDown") {
+      (e.preventDefault(), setAt(Math.min(at + 1, shown.length - 1)));
+    } else if (e.key === "ArrowUp") {
+      (e.preventDefault(), setAt(Math.max(at - 1, 0)));
+    } else if (e.key === "Enter") {
+      (e.preventDefault(), shown[at] && pick(shown[at]!.i));
+    } else if (e.key === "Tab") {
+      (e.preventDefault(), setQ(cycle(q, e.shiftKey)));
+    } else if (e.key === "Escape") {
+      close();
+    }
+  };
+  const asked = historyOf(q);
   const empty =
-    scope === 'history'
+    scope === "history"
       ? !asked.contents && !asked.message
-        ? 'Type contents:word, with path:src/ or message:word: the commits whose added or removed lines held it.'
-        : found?.q !== q
-          ? 'Searching the history…'
-          : 'why' in found
+        ? "Type contents:word, with path:src/ or message:word: the commits whose added or removed lines held it."
+        : found?.q === q
+          ? "why" in found
             ? found.why
-            : 'No commit matches that.'
-      : scope === 'file' && !open ? 'Open a file in Files, or pick a change, to go to its symbols.' : scope === 'line' && !open ? 'Open a file in Files first: then :42 goes to its line 42.' : scope === 'file' && !outline ? 'Reading the file…' : scope === 'symbols' && !text ? 'Type a name: the symbols tree docs name match as you type, and a whole name is looked up in the code.' : `Nothing matches “${text || q}”.`
-  let last = ''
+            : "No commit matches that."
+          : "Searching the history…"
+      : scope === "file" && !open
+        ? "Open a file in Files, or pick a change, to go to its symbols."
+        : scope === "line" && !open
+          ? "Open a file in Files first: then :42 goes to its line 42."
+          : scope === "file" && !outline
+            ? "Reading the file…"
+            : scope === "symbols" && !text
+              ? "Type a name: the symbols tree docs name match as you type, and a whole name is looked up in the code."
+              : `Nothing matches “${text || q}”.`;
+  let last = "";
   return (
-    <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div
+      class="scrim"
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    >
       <div class="palette" role="dialog" aria-label="Command menu">
         <div class="pin">
           <Search size={18} />
-          <input ref={input} value={q} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={keys} placeholder={ASK[scope]} aria-label="Search" />
+          <input
+            ref={input}
+            value={q}
+            onInput={(e) => setQ(e.currentTarget.value)}
+            onKeyDown={keys}
+            placeholder={ASK[scope]}
+            aria-label="Search"
+          />
           <kbd>esc</kbd>
         </div>
-        <div class="box-scopes" ref={bar} role="group" aria-label="What to search">
+        <div
+          class="box-scopes"
+          ref={bar}
+          role="group"
+          aria-label="What to search"
+        >
           {SCOPES.map((s) => (
-            <button type="button" key={s.scope} aria-pressed={scope === s.scope} onClick={() => (setQ(s.prefix + text), input.current?.focus())}>
+            <button
+              type="button"
+              key={s.scope}
+              aria-pressed={scope === s.scope}
+              onClick={() => (setQ(s.prefix + text), input.current?.focus())}
+            >
               {s.prefix && <kbd>{s.prefix}</kbd>}
               {s.label}
             </button>
           ))}
           <span class="box-tab faint">
-            <Keys keys={['Tab']} /> next
+            <Keys keys={["Tab"]} /> next
           </span>
         </div>
         <div class="plist" ref={list} role="listbox">
           {shown.length === 0 && <div class="empty">{empty}</div>}
           {shown.map(({ i, hits }, n) => {
-            const head = i.group !== last ? i.group : ''
-            last = i.group
+            const head = i.group === last ? "" : i.group;
+            last = i.group;
             return (
-              <div key={`${i.group}:${i.label}:${i.hint ?? ''}:${n}`}>
+              <div key={`${i.group}:${i.label}:${i.hint ?? ""}:${n}`}>
                 {head && <div class="pg">{head}</div>}
-                <div class={`pi ${n === at ? 'on' : ''}`} role="option" aria-selected={n === at} onMouseMove={() => n !== at && setAt(n)} onClick={() => pick(i)}>
+                <div
+                  class={`pi ${n === at ? "on" : ""}`}
+                  role="option"
+                  aria-selected={n === at}
+                  onMouseMove={() => n !== at && setAt(n)}
+                  onClick={() => pick(i)}
+                >
                   <span class="pic">{i.icon}</span>
                   <span class="pl">{mark(i.label, hits)}</span>
                   {i.hint && <span class="ph">{i.hint}</span>}
                   {i.keys && <Keys keys={i.keys} />}
                 </div>
               </div>
-            )
+            );
           })}
         </div>
         <div class="pf">
           <span>
-            <Keys keys={['↑', '↓']} /> move
+            <Keys keys={["↑", "↓"]} /> move
           </span>
           <span>
-            <Keys keys={['↵']} /> open
+            <Keys keys={["↵"]} /> open
           </span>
           <span>
-            <Keys keys={['?']} /> prefixes
+            <Keys keys={["?"]} /> prefixes
           </span>
-          <span style={{ marginLeft: 'auto' }}>{plural(shown.length, 'result')}</span>
+          <span style={{ marginLeft: "auto" }}>
+            {plural(shown.length, "result")}
+          </span>
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 const mark = (s: string, hits: number[]) => {
-  if (!hits.length) return s
-  const set = new Set(hits)
-  const out: ComponentChildren[] = []
-  let run = ''
-  let on = false
-  for (let i = 0; i <= s.length; i++) {
-    const h = set.has(i)
-    if (i === s.length || h !== on) {
-      if (run) out.push(on ? <mark key={i}>{run}</mark> : run)
-      run = ''
-      on = h
-    }
-    if (i < s.length) run += s[i]
+  if (!hits.length) {
+    return s;
   }
-  return out
-}
+  const set = new Set(hits);
+  const out: ComponentChildren[] = [];
+  let run = "";
+  let on = false;
+  for (let i = 0; i <= s.length; i++) {
+    const h = set.has(i);
+    if (i === s.length || h !== on) {
+      if (run) {
+        out.push(on ? <mark key={i}>{run}</mark> : run);
+      }
+      run = "";
+      on = h;
+    }
+    if (i < s.length) {
+      run += s[i];
+    }
+  }
+  return out;
+};

@@ -1,186 +1,431 @@
-import { Fragment, type ComponentChildren } from 'preact'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { body as prBody, quiet, unanswered } from '../../../cli/body'
-import { docDiff, leads, nodes, parse, symbolLines, treeDoc, type Catalog, type DocChange, type FileChange, type Flag, type Hunk, type Link, type Review } from '@treefy/core'
-import { body, docView, flagWords, hk, KINDS, KIND_ORDER, stats, type DocView } from '../lib/derive'
-import { paint, useTokens } from '../lib/highlight'
-import { count, shareOf, span, stateOf, units, where, type Units } from '../lib/marks'
-import { render as md } from '../lib/md'
-import { chime } from '../lib/sound'
-import { ancestors, groups, places } from '../lib/tree'
-import { wordMarks } from '../lib/words'
-import { around, numbered, positions } from '../lib/lines'
-import { respaced, type Move } from '../lib/moves'
-import { CtxRows, dragLines, flipSide, MoreLines, MovedFrom, movesIn, PICK, priorOf, revertHunk, SinceLines, sideOf, Split, UndoHunk, useWidth, type More } from './Hunk'
-import { flip, hidden, hides, NoiseMenu, useGenerated } from './Noise'
-import { judge, useLooked, VerdictBar, verdicts } from './Verdict'
-import { Rounds } from './Rounds'
-import { Commits, pickerOpen } from './Commits'
-import { revOf } from '../lib/turns'
-import { tally, type Noise } from '../lib/noise'
-import { ago, copy, plural, splitPath, store as kept } from '../lib/util'
-import { answers, errors, fill, go, loadReview, mark, marked, marks, name, notes, notesOn, patch, project, readFile, revNow, reviews, route, setAnswer, settings, shown, src, step, toast, writeNote, type Mode } from '../store'
-import type { Entry } from '../types'
-import { Badge, Empty, EntryIcon, Loading, Near, Ring, Seg, Spans, useFold } from './bits'
-import { resolveDoc } from './Docs'
-import { Alert, Book, Check, Columns, CopyIcon, External, FileIcon, Flag as FlagIcon, Grid, Message, PanelLeft, PanelRight, PathIcon, X } from './icons'
-import { Outline, outline, type OutlineRow } from './outline'
-import { PrStack } from './Prs'
-import { firstEntry } from './Shell'
-import { FileTree } from './FileTree'
-import { CheckButton, DetailsToggle, FlowTree, Legend, TreeLine, type Decor } from './Tree'
+import {
+  docDiff,
+  leads,
+  nodes,
+  parse,
+  symbolLines,
+  treeDoc,
+} from "@treefy/core";
+import type {
+  Catalog,
+  DocChange,
+  FileChange,
+  Flag,
+  Hunk,
+  Link,
+  Review,
+} from "@treefy/core";
+import { Fragment } from "preact";
+import type { ComponentChildren } from "preact";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 
-const gone = new WeakMap<Review, Set<string>>()
+import { body as prBody, quiet, unanswered } from "../../../cli/body";
+import {
+  body,
+  docView,
+  flagWords,
+  hk,
+  KINDS,
+  KIND_ORDER,
+  stats,
+} from "../lib/derive";
+import type { DocView } from "../lib/derive";
+import { paint, useTokens } from "../lib/highlight";
+import { around, numbered, positions } from "../lib/lines";
+import { count, shareOf, span, stateOf, units, where } from "../lib/marks";
+import type { Units } from "../lib/marks";
+import { render as md } from "../lib/md";
+import { respaced } from "../lib/moves";
+import type { Move } from "../lib/moves";
+import { tally } from "../lib/noise";
+import type { Noise } from "../lib/noise";
+import { chime } from "../lib/sound";
+import { ancestors, groups, places } from "../lib/tree";
+import { revOf } from "../lib/turns";
+import { ago, copy, plural, splitPath, store as kept } from "../lib/util";
+import { wordMarks } from "../lib/words";
+import {
+  answers,
+  errors,
+  fill,
+  go,
+  loadReview,
+  mark,
+  marked,
+  marks,
+  name,
+  notes,
+  notesOn,
+  patch,
+  project,
+  readFile,
+  revNow,
+  reviews,
+  route,
+  setAnswer,
+  settings,
+  shown,
+  src,
+  step,
+  toast,
+  writeNote,
+} from "../store";
+import type { Mode } from "../store";
+import type { Entry } from "../types";
+import {
+  Badge,
+  Empty,
+  EntryIcon,
+  Loading,
+  Near,
+  Ring,
+  Seg,
+  Spans,
+  useFold,
+} from "./bits";
+import { Commits, pickerOpen } from "./Commits";
+import { resolveDoc } from "./Docs";
+import { FileTree } from "./FileTree";
+import {
+  CtxRows,
+  dragLines,
+  flipSide,
+  MoreLines,
+  MovedFrom,
+  movesIn,
+  PICK,
+  priorOf,
+  revertHunk,
+  SinceLines,
+  sideOf,
+  Split,
+  UndoHunk,
+  useWidth,
+} from "./Hunk";
+import type { More } from "./Hunk";
+import {
+  Alert,
+  Book,
+  Check,
+  Columns,
+  CopyIcon,
+  External,
+  FileIcon,
+  Flag as FlagIcon,
+  Grid,
+  Message,
+  PanelLeft,
+  PanelRight,
+  PathIcon,
+  X,
+} from "./icons";
+import { flip, hidden, hides, NoiseMenu, useGenerated } from "./Noise";
+import { Outline, outline } from "./outline";
+import type { OutlineRow } from "./outline";
+import { PrStack } from "./Prs";
+import { Rounds } from "./Rounds";
+import { firstEntry } from "./Shell";
+import { CheckButton, DetailsToggle, FlowTree, Legend, TreeLine } from "./Tree";
+import type { Decor } from "./Tree";
+import { judge, useLooked, VerdictBar, verdicts } from "./Verdict";
+
+const gone = new WeakMap<Review, Set<string>>();
 /** The nodes a review's diff trees hold only before the change, as `doc#id`. */
 function removedIn(r: Review) {
-  let out = gone.get(r)
+  let out = gone.get(r);
   if (!out) {
-    out = new Set(r.docs.flatMap((d) => nodes(parse(d.tree)).flatMap(([id, n]) => (n.diff === '-' ? [`${d.path}#${id}`] : []))))
-    gone.set(r, out)
+    out = new Set(
+      r.docs.flatMap((d) =>
+        nodes(parse(d.tree)).flatMap(([id, n]) =>
+          n.diff === "-" ? [`${d.path}#${id}`] : []
+        )
+      )
+    );
+    gone.set(r, out);
   }
-  return out
+  return out;
 }
 
 /** A node's name short enough for a chip or a title: a root's sentence is cut at its colon, anything else at 60 characters. */
 export function short(name: string) {
-  if (name.length <= 60) return name
-  const i = name.indexOf(': ')
-  return i > 0 && i <= 60 ? name.slice(0, i) : `${name.slice(0, 57).trimEnd()}…`
+  if (name.length <= 60) {
+    return name;
+  }
+  const i = name.indexOf(": ");
+  return i > 0 && i <= 60
+    ? name.slice(0, i)
+    : `${name.slice(0, 57).trimEnd()}…`;
 }
 
 /** The place the code no node explains is listed, as if it were a doc. */
-export const LOOSE = '∅'
+export const LOOSE = "∅";
 
 export function ReviewView() {
-  const p = project.value!
-  const r = route.value
-  const id = r.entry ?? firstEntry(p.entries)?.id
+  const p = project.value!;
+  const r = route.value;
+  const id = r.entry ?? firstEntry(p.entries)?.id;
   useEffect(() => {
-    if (!r.entry && id) fill({ entry: id })
-  }, [r.entry, id])
+    if (!r.entry && id) {
+      fill({ entry: id });
+    }
+  }, [r.entry, id]);
   // The commits of a branch picked (R2): their own review, the branch's beside it for its verdict
-  const view = r.commits ? `commit:${r.commits}` : id
+  const view = r.commits ? `commit:${r.commits}` : id;
   useEffect(() => {
-    if (id) loadReview(id).catch(() => {})
-    if (view && view !== id) loadReview(view).catch(() => {})
-  }, [id, view])
-  if (!id)
+    if (id) {
+      loadReview(id).catch(() => {});
+    }
+    if (view && view !== id) {
+      loadReview(view).catch(() => {});
+    }
+  }, [id, view]);
+  if (!id) {
     return (
       <Empty icon={<Columns />} title="Nothing to review">
         This repo has no branch, worktree or commit to review yet.
       </Empty>
-    )
-  const review = reviews.value.get(view!)
-  const err = errors.value.get(view!)
-  if (!review && err)
+    );
+  }
+  const review = reviews.value.get(view!);
+  const err = errors.value.get(view!);
+  if (!review && err) {
     return (
       <Empty icon={<Alert />} title="This change can't be read">
         {err}
       </Empty>
-    )
-  if (!review) return <Loading text="Reading the change…" />
-  return <Workspace key={view} review={review} full={reviews.value.get(id)} entry={p.entries.find((e) => e.id === id)} />
+    );
+  }
+  if (!review) {
+    return <Loading text="Reading the change…" />;
+  }
+  return (
+    <Workspace
+      key={view}
+      review={review}
+      full={reviews.value.get(id)}
+      entry={p.entries.find((e) => e.id === id)}
+    />
+  );
 }
 
 /** The last key the review saw, to read r then a letter as one verb, but not the r of g r. */
-let last = { key: '', at: 0, after: false }
+let last = { key: "", at: 0, after: false };
 /** A change picked by a press on its own header: it is in view already, so picking it moves nothing. */
-let quietPick = false
+let quietPick = false;
 
-export const what = (r: Review) => (r.target.kind === 'branch' ? `the branch ${r.target.name}` : r.target.kind === 'worktree' ? `the uncommitted changes in ${r.target.path}` : `the commit ${r.target.rev}`)
+export const what = (r: Review) =>
+  r.target.kind === "branch"
+    ? `the branch ${r.target.name}`
+    : r.target.kind === "worktree"
+      ? `the uncommitted changes in ${r.target.path}`
+      : `the commit ${r.target.rev}`;
 
 /** Whether a key press belongs to a field, not to the page's shortcuts. */
 export const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  return !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
-}
+  const t = e.target as HTMLElement | null;
+  return (
+    !!t &&
+    (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))
+  );
+};
 
 /** Every tree doc as the root tree attaches them, then the ones only the review has (a doc the change deletes). */
 export function docRows(cat: Catalog, r: Review): OutlineRow[] {
-  const rows = outline(cat)
-  const have = new Set(rows.map((x) => x.path))
-  for (const d of r.docs) if (!have.has(d.path)) rows.push({ path: d.path, title: d.title, rails: '', depth: 0, loose: false })
-  return rows
+  const rows = outline(cat);
+  const have = new Set(rows.map((x) => x.path));
+  for (const d of r.docs) {
+    if (!have.has(d.path)) {
+      rows.push({
+        path: d.path,
+        title: d.title,
+        rails: "",
+        depth: 0,
+        loose: false,
+      });
+    }
+  }
+  return rows;
 }
 
 /** Each doc's marks with those of the docs it attaches under it, so a tree is reviewed when everything below it is. */
 export function subtree(rows: OutlineRow[], u: Units) {
-  const out = new Map<string, string[]>()
+  const out = new Map<string, string[]>();
   rows.forEach((row, i) => {
-    const keys = new Set(u.doc.get(row.path) ?? [])
-    for (let j = i + 1; j < rows.length && rows[j]!.depth > row.depth; j++) for (const k of u.doc.get(rows[j]!.path) ?? []) keys.add(k)
-    out.set(row.path, [...keys])
-  })
-  return out
+    const keys = new Set(u.doc.get(row.path) ?? []);
+    for (let j = i + 1; j < rows.length && rows[j]!.depth > row.depth; j++) {
+      for (const k of u.doc.get(rows[j]!.path) ?? []) {
+        keys.add(k);
+      }
+    }
+    out.set(row.path, [...keys]);
+  });
+  return out;
 }
 
 /**
  * Marks these reviewed or not, a step ⌘Z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
  * finishes a flow or the whole change.
  */
-export function check(keys: readonly string[], on: boolean, u: Units, titles: ReadonlyMap<string, string>, kind: 'tree' | 'code') {
-  const before = marks.value
-  mark(keys, on, (k) => u.lines.get(k))
-  const after = marks.value
-  const all = on && u.all.length > 0 && u.all.every((k) => after.has(k)) && !u.all.every((k) => before.has(k))
-  const flow = on ? [...u.doc].find(([, ks]) => ks.length && ks.some((k) => keys.includes(k)) && ks.every((k) => after.has(k)) && !ks.every((k) => before.has(k))) : undefined
+export function check(
+  keys: readonly string[],
+  on: boolean,
+  u: Units,
+  titles: ReadonlyMap<string, string>,
+  kind: "tree" | "code"
+) {
+  const before = marks.value;
+  mark(keys, on, (k) => u.lines.get(k));
+  const after = marks.value;
+  const all =
+    on &&
+    u.all.length > 0 &&
+    u.all.every((k) => after.has(k)) &&
+    !u.all.every((k) => before.has(k));
+  const flow = on
+    ? [...u.doc].find(
+        ([, ks]) =>
+          ks.length &&
+          ks.some((k) => keys.includes(k)) &&
+          ks.every((k) => after.has(k)) &&
+          !ks.every((k) => before.has(k))
+      )
+    : undefined;
   // Undone, each mark is as it was: what was marked before stays so
-  const back = () => (mark(keys.filter((k) => before.has(k)), true, (k) => u.lines.get(k)), mark(keys.filter((k) => !before.has(k)), false))
-  step(all ? 'Everything in this change is reviewed' : flow ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}` : `${on ? 'Marked' : 'Unmarked'} ${plural(keys.length, kind === 'code' ? 'change' : 'mark')} reviewed`, back)
-  const s = settings.value
-  if (on && s.sound) chime(all ? 'all' : flow ? 'flow' : kind, s.volume)
+  const back = () => (
+    mark(
+      keys.filter((k) => before.has(k)),
+      true,
+      (k) => u.lines.get(k)
+    ),
+    mark(
+      keys.filter((k) => !before.has(k)),
+      false
+    )
+  );
+  step(
+    all
+      ? "Everything in this change is reviewed"
+      : flow
+        ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}`
+        : `${on ? "Marked" : "Unmarked"} ${plural(keys.length, kind === "code" ? "change" : "mark")} reviewed`,
+    back
+  );
+  const s = settings.value;
+  if (on && s.sound) {
+    chime(all ? "all" : flow ? "flow" : kind, s.volume);
+  }
 }
 
 /** Each doc's title, from the catalog and the review. */
-export const titlesOf = (cat: Catalog, r: Review) => new Map([...cat.flows.map((f) => [f.path, f.title] as const), ...r.docs.map((d) => [d.path, d.title] as const), [LOOSE, 'Code no node explains']])
+export const titlesOf = (cat: Catalog, r: Review) =>
+  new Map([
+    ...cat.flows.map((f) => [f.path, f.title] as const),
+    ...r.docs.map((d) => [d.path, d.title] as const),
+    [LOOSE, "Code no node explains"],
+  ]);
 
-function Workspace({ review, full, entry }: { review: Review; full?: Review; entry?: Entry }) {
-  const r = route.value
-  const views = useMemo(() => review.docs.map((d) => docView(review, d)), [review])
-  const u = useMemo(() => units(review, views), [review, views])
-  const mode: Mode = r.mode ?? 'split'
-  const st = useMemo(() => stats(review), [review])
-  const done = count(u.all, marks.value)
-  const repo = review.repos[0]
-  const id = r.entry ?? entry?.id ?? ''
+function Workspace({
+  review,
+  full,
+  entry,
+}: {
+  review: Review;
+  full?: Review;
+  entry?: Entry;
+}) {
+  const r = route.value;
+  const views = useMemo(
+    () => review.docs.map((d) => docView(review, d)),
+    [review]
+  );
+  const u = useMemo(() => units(review, views), [review, views]);
+  const mode: Mode = r.mode ?? "split";
+  const st = useMemo(() => stats(review), [review]);
+  const done = count(u.all, marks.value);
+  const repo = review.repos[0];
+  const id = r.entry ?? entry?.id ?? "";
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
-  const whole = r.commits ? full : review
-  useLooked(id, whole)
+  const whole = r.commits ? full : review;
+  useLooked(id, whole);
   // Marks made now remember this revision: the branch's, whatever commits of it are picked
-  useEffect(() => void (revNow.value = revOf(whole ?? review)), [whole, review])
+  useEffect(
+    () => void (revNow.value = revOf(whole ?? review)),
+    [whole, review]
+  );
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim, :popover-open')) return
-      if (e.key === 's') patch({ mode: 'split' })
-      else if (e.key === 'm') patch({ mode: 'map' })
-      else if (e.key === 'f') patch({ mode: 'flags' })
-      else if (e.key === 'u') nextFlag(review)
-      else if (e.key === 'C' && entry?.target.kind === 'branch') pickerOpen.value = !pickerOpen.value
-    }
-    document.addEventListener('keydown', keys)
-    return () => document.removeEventListener('keydown', keys)
-  })
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        typing(e) ||
+        document.querySelector(".scrim, :popover-open")
+      ) {
+        return;
+      }
+      if (e.key === "s") {
+        patch({ mode: "split" });
+      } else if (e.key === "m") {
+        patch({ mode: "map" });
+      } else if (e.key === "f") {
+        patch({ mode: "flags" });
+      } else if (e.key === "u") {
+        nextFlag(review);
+      } else if (e.key === "C" && entry?.target.kind === "branch") {
+        pickerOpen.value = !pickerOpen.value;
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
   // r then a letter says what you make of the change: a approves it, n asks for changes; each pressed again takes it back
   useEffect(() => {
     const verbs = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('.scrim, :popover-open')) return
-      const now = Date.now()
-      const afterG = last.key === 'g' && now - last.at < 900
-      const armed = last.key === 'r' && !last.after && now - last.at < 1200
-      last = { key: e.key, at: now, after: afterG }
-      if (!armed || (e.key !== 'a' && e.key !== 'n')) return
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        typing(e) ||
+        document.querySelector(".scrim, :popover-open")
+      ) {
+        return;
+      }
+      const now = Date.now();
+      const afterG = last.key === "g" && now - last.at < 900;
+      const armed = last.key === "r" && !last.after && now - last.at < 1200;
+      last = { key: e.key, at: now, after: afterG };
+      if (!armed || (e.key !== "a" && e.key !== "n")) {
+        return;
+      }
       // The letter is the verb's, not the page's: n is no next change here
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      last = { key: '', at: 0, after: false }
-      const v = verdicts.value[id]
-      if (!whole) return
-      if (e.key === 'a') judge(id, whole, v?.kind === 'approved' && v.rev === revOf(whole) ? undefined : 'approved')
-      else judge(id, whole, v?.kind === 'changes' ? undefined : 'changes')
-    }
-    document.addEventListener('keydown', verbs, true)
-    return () => document.removeEventListener('keydown', verbs, true)
-  }, [id, whole])
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      last = { key: "", at: 0, after: false };
+      const v = verdicts.value[id];
+      if (!whole) {
+        return;
+      }
+      if (e.key === "a") {
+        judge(
+          id,
+          whole,
+          v?.kind === "approved" && v.rev === revOf(whole)
+            ? undefined
+            : "approved"
+        );
+      } else {
+        judge(id, whole, v?.kind === "changes" ? undefined : "changes");
+      }
+    };
+    document.addEventListener("keydown", verbs, true);
+    return () => document.removeEventListener("keydown", verbs, true);
+  }, [id, whole]);
   return (
     <div class="review">
       <PrStack entry={entry?.id} />
@@ -189,19 +434,25 @@ function Workspace({ review, full, entry }: { review: Review; full?: Review; ent
           <div class="l1">
             <EntryIcon entry={entry} size={16} />
             <span class="mono">{entry?.label ?? what(review)}</span>
-            {review.target.kind === 'worktree' && <Badge tone="amber">uncommitted</Badge>}
-            {entry?.target.kind === 'branch' && <Commits entry={id} />}
+            {review.target.kind === "worktree" && (
+              <Badge tone="amber">uncommitted</Badge>
+            )}
+            {entry?.target.kind === "branch" && <Commits entry={id} />}
           </div>
           <div class="l2">
             {repo && (
               <span>
-                <span class="sha">{repo.base.slice(0, 7)}</span> → <span class="sha">{repo.head ? repo.head.slice(0, 7) : 'working tree'}</span>
+                <span class="sha">{repo.base.slice(0, 7)}</span> →{" "}
+                <span class="sha">
+                  {repo.head ? repo.head.slice(0, 7) : "working tree"}
+                </span>
               </span>
             )}
-            <span>{plural(st.flows, 'flow')} changed</span>
-            <span>{plural(st.files, 'file')}</span>
+            <span>{plural(st.flows, "flow")} changed</span>
+            <span>{plural(st.files, "file")}</span>
             <span>
-              <span class="plus">+{st.added}</span> <span class="minus">−{st.removed}</span>
+              <span class="plus">+{st.added}</span>{" "}
+              <span class="minus">−{st.removed}</span>
             </span>
             {entry?.subject && <span class="faint">{entry.subject}</span>}
             <Rounds review={review} />
@@ -209,7 +460,10 @@ function Workspace({ review, full, entry }: { review: Review; full?: Review; ent
         </div>
         <div class="tools">
           {id && whole && <VerdictBar entry={id} r={whole} />}
-          <span class="progress" title="What you marked reviewed: each code change, and each doc change no code backs">
+          <span
+            class="progress"
+            title="What you marked reviewed: each code change, and each doc change no code backs"
+          >
             <Ring done={done} total={u.all.length} />
             <span class="num">
               {done}/{u.all.length} reviewed
@@ -219,417 +473,829 @@ function Workspace({ review, full, entry }: { review: Review; full?: Review; ent
             value={mode}
             onChange={(m) => patch({ mode: m })}
             options={[
-              { value: 'split', label: <><Columns size={14} /> Flows</> },
-              { value: 'map', label: <><Grid size={14} /> Map</> },
-              { value: 'flags', label: <><FlagIcon size={14} /> Flags {review.flags.length ? <Badge tone="amber">{review.flags.length}</Badge> : null}</> },
+              {
+                value: "split",
+                label: (
+                  <>
+                    <Columns size={14} /> Flows
+                  </>
+                ),
+              },
+              {
+                value: "map",
+                label: (
+                  <>
+                    <Grid size={14} /> Map
+                  </>
+                ),
+              },
+              {
+                value: "flags",
+                label: (
+                  <>
+                    <FlagIcon size={14} /> Flags{" "}
+                    {review.flags.length ? (
+                      <Badge tone="amber">{review.flags.length}</Badge>
+                    ) : null}
+                  </>
+                ),
+              },
             ]}
           />
         </div>
       </div>
-      {mode === 'map' ? <MapView review={review} views={views} u={u} /> : mode === 'flags' ? <FlagsView review={review} views={views} /> : <Panels review={review} views={views} u={u} />}
+      {mode === "map" ? (
+        <MapView review={review} views={views} u={u} />
+      ) : mode === "flags" ? (
+        <FlagsView review={review} views={views} />
+      ) : (
+        <Panels review={review} views={views} u={u} />
+      )}
     </div>
-  )
+  );
 }
 
 /** A change as the changes panel lists it: its file, its hunk's index (-1 for a file with none) and its key. */
 export interface Item {
-  f: FileChange
-  i: number
-  key: string
+  f: FileChange;
+  i: number;
+  key: string;
 }
-type Scope = 'node' | 'flow' | 'file' | 'all' | 'loose'
+type Scope = "node" | "flow" | "file" | "all" | "loose";
 
 /** The changes a scope lists: a node's (else the ones under it), a flow's in its nodes' order, a file's, the loose ones, or all. */
-export function changesFor(scope: Scope, r: Review, cur: DocView | undefined, node: string | undefined, file: string | undefined): Item[] {
-  const byPath = new Map(r.files.map((f) => [f.path, f]))
-  const every = (f: FileChange): Item[] => (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).map((i) => ({ f, i, key: hk(f.path, i) }))
+export function changesFor(
+  scope: Scope,
+  r: Review,
+  cur: DocView | undefined,
+  node: string | undefined,
+  file: string | undefined
+): Item[] {
+  const byPath = new Map(r.files.map((f) => [f.path, f]));
+  const every = (f: FileChange): Item[] =>
+    (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).map((i) => ({
+      f,
+      i,
+      key: hk(f.path, i),
+    }));
   const fromLinks = (list: Link[]) => {
-    const order = new Map(cur?.m.order.map((id, k) => [id, k]))
-    const seen = new Set<string>()
-    const out: Item[] = []
-    for (const l of [...list].sort((a, b) => (order.get(a.node) ?? 0) - (order.get(b.node) ?? 0))) {
-      const key = hk(l.file, l.hunk)
-      const f = byPath.get(l.file)
-      if (f && !seen.has(key)) (seen.add(key), out.push({ f, i: l.hunk, key }))
+    const order = new Map(cur?.m.order.map((id, k) => [id, k]));
+    const seen = new Set<string>();
+    const out: Item[] = [];
+    for (const l of [...list].sort(
+      (a, b) => (order.get(a.node) ?? 0) - (order.get(b.node) ?? 0)
+    )) {
+      const key = hk(l.file, l.hunk);
+      const f = byPath.get(l.file);
+      if (f && !seen.has(key)) {
+        (seen.add(key), out.push({ f, i: l.hunk, key }));
+      }
     }
-    return out
+    return out;
+  };
+  if (scope === "node" && cur && node !== undefined) {
+    const own = cur.links.filter((l) => l.node === node);
+    return fromLinks(
+      own.length ? own : cur.links.filter((l) => l.node.startsWith(`${node}.`))
+    );
   }
-  if (scope === 'node' && cur && node !== undefined) {
-    const own = cur.links.filter((l) => l.node === node)
-    return fromLinks(own.length ? own : cur.links.filter((l) => l.node.startsWith(`${node}.`)))
+  if (scope === "flow") {
+    return cur ? fromLinks(cur.links) : [];
   }
-  if (scope === 'flow') return cur ? fromLinks(cur.links) : []
-  if (scope === 'file') return file && byPath.has(file) ? every(byPath.get(file)!) : []
-  if (scope === 'loose') {
-    const linked = new Set(r.links.map((l) => hk(l.file, l.hunk)))
-    return r.files.flatMap(every).filter((x) => !linked.has(x.key))
+  if (scope === "file") {
+    return file && byPath.has(file) ? every(byPath.get(file)!) : [];
   }
-  return r.files.flatMap(every)
+  if (scope === "loose") {
+    const linked = new Set(r.links.map((l) => hk(l.file, l.hunk)));
+    return r.files.flatMap(every).filter((x) => !linked.has(x.key));
+  }
+  return r.files.flatMap(every);
 }
 
 /** A doc the change leaves alone, as the flow panel reads it: its tree from the catalog, its sections once its text is read. */
-function useOther(path: string | undefined, views: DocView[], review: Review): DocView | undefined {
-  const p = project.value!
-  const flow = !path || path === LOOSE || views.some((v) => v.doc.path === path) ? undefined : p.catalog.flows.find((f) => f.path === path)
-  const [text, setText] = useState<string | undefined>()
+function useOther(
+  path: string | undefined,
+  views: DocView[],
+  review: Review
+): DocView | undefined {
+  const p = project.value!;
+  const flow =
+    !path || path === LOOSE || views.some((v) => v.doc.path === path)
+      ? undefined
+      : p.catalog.flows.find((f) => f.path === path);
+  const [text, setText] = useState<string | undefined>();
   useEffect(() => {
-    setText(undefined)
-    if (flow) src.value.file(name.value, flow.path).then(setText, () => {})
-  }, [flow?.path])
+    setText(undefined);
+    if (flow) {
+      src.value.file(name.value, flow.path).then(setText, () => {});
+    }
+  }, [flow?.path]);
   return useMemo(() => {
-    if (!flow) return undefined
-    const td = text ? treeDoc(text) : undefined
-    const d: DocChange = { path: flow.path, title: flow.title, status: 'unchanged', attach: flow.attach, ...(td ? docDiff(td, td) : { tree: flow.tree, sections: [] }) }
-    return docView(review, d)
-  }, [flow, text, review])
+    if (!flow) {
+      return undefined;
+    }
+    const td = text ? treeDoc(text) : undefined;
+    const d: DocChange = {
+      path: flow.path,
+      title: flow.title,
+      status: "unchanged",
+      attach: flow.attach,
+      ...(td ? docDiff(td, td) : { tree: flow.tree, sections: [] }),
+    };
+    return docView(review, d);
+  }, [flow, text, review]);
 }
 
 const toggle = (set: ReadonlySet<string>, id: string) => {
-  const s = new Set(set)
-  if (s.has(id)) s.delete(id)
-  else s.add(id)
-  return s
-}
+  const s = new Set(set);
+  if (s.has(id)) {
+    s.delete(id);
+  } else {
+    s.add(id);
+  }
+  return s;
+};
 
 /** The four panels: the root tree, the flow, the changes for what is picked in it, and the files (off until asked for). */
-function Panels({ review, views, u }: { review: Review; views: DocView[]; u: Units }) {
-  const r = route.value
-  const p = project.value!
-  const s = settings.value
-  const m = marks.value
-  const rows = useMemo(() => docRows(p.catalog, review), [p, review])
-  const sub = useMemo(() => subtree(rows, u), [rows, u])
-  const titles = useMemo(() => titlesOf(p.catalog, review), [p, review])
+function Panels({
+  review,
+  views,
+  u,
+}: {
+  review: Review;
+  views: DocView[];
+  u: Units;
+}) {
+  const r = route.value;
+  const p = project.value!;
+  const s = settings.value;
+  const m = marks.value;
+  const rows = useMemo(() => docRows(p.catalog, review), [p, review]);
+  const sub = useMemo(() => subtree(rows, u), [rows, u]);
+  const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   // The docs with something to review, in the root tree's order: where [ and ] and the next unreviewed thing go
-  const order = useMemo(() => rows.map((x) => x.path).filter((x) => u.doc.get(x)?.length), [rows, u])
-  const start = order.find((x) => stateOf(u.doc.get(x), m) !== 'done') ?? order[0] ?? views.find((v) => v.doc.status !== 'unchanged')?.doc.path ?? (u.loose.length ? LOOSE : (views[0]?.doc.path ?? p.catalog.root))
-  const path = r.doc ?? start
+  const order = useMemo(
+    () => rows.map((x) => x.path).filter((x) => u.doc.get(x)?.length),
+    [rows, u]
+  );
+  const start =
+    order.find((x) => stateOf(u.doc.get(x), m) !== "done") ??
+    order[0] ??
+    views.find((v) => v.doc.status !== "unchanged")?.doc.path ??
+    (u.loose.length ? LOOSE : (views[0]?.doc.path ?? p.catalog.root));
+  const path = r.doc ?? start;
   // The flow it opens on stays put: a check that finishes it doesn't move the page to the next one
   useEffect(() => {
-    if (!r.doc && start) fill({ doc: start })
-  }, [r.doc, start])
-  const other = useOther(path, views, review)
-  const cur = path === LOOSE ? undefined : (views.find((v) => v.doc.path === path) ?? other)
+    if (!r.doc && start) {
+      fill({ doc: start });
+    }
+  }, [r.doc, start]);
+  const other = useOther(path, views, review);
+  const cur =
+    path === LOOSE
+      ? undefined
+      : (views.find((v) => v.doc.path === path) ?? other);
 
-  const [showRoot, setShowRoot] = useState(() => kept.get('treefy:root', true))
-  const [showFiles, setShowFiles] = useState(s.files)
-  const [wide, setWide] = useState(false)
-  const [picked, setPicked] = useState<string | undefined>()
+  const [showRoot, setShowRoot] = useState(() => kept.get("treefy:root", true));
+  const [showFiles, setShowFiles] = useState(s.files);
+  const [wide, setWide] = useState(false);
+  const [picked, setPicked] = useState<string | undefined>();
   // Going back or forward to a place without the file picked lets go of it
   useEffect(() => {
-    if (picked !== undefined && r.file !== picked) setPicked(undefined)
-  }, [r.file])
-  const [mobile, setMobile] = useState<'root' | 'flow' | 'changes'>('flow')
-  const [flowFr, setFlowFr] = useState(() => kept.get('treefy:flow-fr', 0.85))
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+    if (picked !== undefined && r.file !== picked) {
+      setPicked(undefined);
+    }
+  }, [r.file]);
+  const [mobile, setMobile] = useState<"root" | "flow" | "changes">("flow");
+  const [flowFr, setFlowFr] = useState(() => kept.get("treefy:flow-fr", 0.85));
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    setClosed(new Set())
-    setOpened(new Set(s.sections && cur ? [...cur.sections].filter(([, x]) => x.change).map(([id]) => id) : []))
-  }, [cur?.doc.path])
-  const lastPick = useRef<'node' | 'change'>('node')
-  const flowRef = useRef<HTMLElement>(null)
-  const chgRef = useRef<HTMLElement>(null)
-  const panes = useRef<HTMLDivElement>(null)
-  useWidth(chgRef)
+    setClosed(new Set());
+    setOpened(
+      new Set(
+        s.sections && cur
+          ? [...cur.sections].filter(([, x]) => x.change).map(([id]) => id)
+          : []
+      )
+    );
+  }, [cur?.doc.path]);
+  const lastPick = useRef<"node" | "change">("node");
+  const flowRef = useRef<HTMLElement>(null);
+  const chgRef = useRef<HTMLElement>(null);
+  const panes = useRef<HTMLDivElement>(null);
+  useWidth(chgRef);
 
-  const selNode = r.node !== undefined && cur?.m.byId.has(r.node) ? r.node : undefined
-  const selChange = r.file !== undefined && r.hunk !== undefined ? hk(r.file, r.hunk) : undefined
+  const selNode =
+    r.node !== undefined && cur?.m.byId.has(r.node) ? r.node : undefined;
+  const selChange =
+    r.file !== undefined && r.hunk !== undefined
+      ? hk(r.file, r.hunk)
+      : undefined;
   // The scope follows what was picked; a change picked elsewhere (a flag, the map, a link) that the scope doesn't hold shows with its file
-  const base: Scope = path === LOOSE ? 'loose' : wide ? 'all' : picked ? 'file' : selNode !== undefined ? 'node' : 'flow'
-  const baseItems = useMemo(() => changesFor(base, review, cur, selNode, picked), [base, review, cur, selNode, picked])
-  const stray = selChange !== undefined && (base === 'node' || base === 'flow') && !baseItems.some((x) => x.key === selChange)
-  const scope: Scope = stray ? 'file' : base
-  const listed = useMemo(() => (stray ? changesFor('file', review, cur, undefined, r.file) : baseItems), [stray, baseItems, review, cur, r.file])
+  const base: Scope =
+    path === LOOSE
+      ? "loose"
+      : wide
+        ? "all"
+        : picked
+          ? "file"
+          : selNode === undefined
+            ? "flow"
+            : "node";
+  const baseItems = useMemo(
+    () => changesFor(base, review, cur, selNode, picked),
+    [base, review, cur, selNode, picked]
+  );
+  const stray =
+    selChange !== undefined &&
+    (base === "node" || base === "flow") &&
+    !baseItems.some((x) => x.key === selChange);
+  const scope: Scope = stray ? "file" : base;
+  const listed = useMemo(
+    () =>
+      stray ? changesFor("file", review, cur, undefined, r.file) : baseItems,
+    [stray, baseItems, review, cur, r.file]
+  );
   // What the filter hides, apart from the change picked: n, p and the check for all walk only what's left
-  const gen = useGenerated(review)
-  const noisy = (it: Item) => hides(it.f, m.has(u.change.get(it.key) ?? ''), gen, it.i)
-  const items = listed.filter((it) => it.key === selChange || !noisy(it))
-  const selItem = items.find((x) => x.key === selChange)
+  const gen = useGenerated(review);
+  const noisy = (it: Item) =>
+    hides(it.f, m.has(u.change.get(it.key) ?? ""), gen, it.i);
+  const items = listed.filter((it) => it.key === selChange || !noisy(it));
+  const selItem = items.find((x) => x.key === selChange);
 
   const linked = useMemo(() => {
-    if (!cur) return new Set<string>()
-    if (selChange) return new Set(cur.links.filter((l) => hk(l.file, l.hunk) === selChange).map((l) => l.node))
-    if (scope === 'file') return new Set(cur.links.filter((l) => l.file === (picked ?? r.file)).map((l) => l.node))
-    return new Set<string>()
-  }, [cur, selChange, scope, picked, r.file])
+    if (!cur) {
+      return new Set<string>();
+    }
+    if (selChange) {
+      return new Set(
+        cur.links
+          .filter((l) => hk(l.file, l.hunk) === selChange)
+          .map((l) => l.node)
+      );
+    }
+    if (scope === "file") {
+      return new Set(
+        cur.links
+          .filter((l) => l.file === (picked ?? r.file))
+          .map((l) => l.node)
+      );
+    }
+    return new Set<string>();
+  }, [cur, selChange, scope, picked, r.file]);
 
   useLayoutEffect(() => {
-    if (selNode !== undefined) flowRef.current?.querySelector(`[data-node="${CSS.escape(selNode)}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [selNode, path])
+    if (selNode !== undefined) {
+      flowRef.current
+        ?.querySelector(`[data-node="${CSS.escape(selNode)}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [selNode, path]);
   useLayoutEffect(() => {
-    if (chgRef.current) chgRef.current.scrollTop = 0
-  }, [scope, selNode, path, picked])
+    if (chgRef.current) {
+      chgRef.current.scrollTop = 0;
+    }
+  }, [scope, selNode, path, picked]);
   useLayoutEffect(() => {
-    if (quietPick) quietPick = false
-    else if (selChange) chgRef.current?.querySelector(`[data-hunk="${CSS.escape(selChange)}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [selChange])
+    if (quietPick) {
+      quietPick = false;
+    } else if (selChange) {
+      chgRef.current
+        ?.querySelector(`[data-hunk="${CSS.escape(selChange)}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [selChange]);
 
   const openDoc = (doc: string) => {
-    setPicked(undefined)
-    setWide(false)
-    patch({ doc, node: undefined, file: undefined, hunk: undefined })
-    setMobile('flow')
-  }
+    setPicked(undefined);
+    setWide(false);
+    patch({ doc, node: undefined, file: undefined, hunk: undefined });
+    setMobile("flow");
+  };
   const pressNode = (id: string) => {
-    lastPick.current = 'node'
-    if (selNode === id && cur && (cur.sections.has(id) || cur.flags.has(id))) setOpened((o) => toggle(o, id))
+    lastPick.current = "node";
+    if (selNode === id && cur && (cur.sections.has(id) || cur.flags.has(id))) {
+      setOpened((o) => toggle(o, id));
+    }
     setClosed((c) => {
-      const up = ancestors(id).filter((a) => c.has(a))
-      if (!up.length) return c
-      const n = new Set(c)
-      for (const a of up) n.delete(a)
-      return n
-    })
-    setPicked(undefined)
-    setWide(false)
-    patch({ doc: path, node: id, file: undefined, hunk: undefined })
-    setMobile('changes')
-  }
+      const up = ancestors(id).filter((a) => c.has(a));
+      if (!up.length) {
+        return c;
+      }
+      const n = new Set(c);
+      for (const a of up) {
+        n.delete(a);
+      }
+      return n;
+    });
+    setPicked(undefined);
+    setWide(false);
+    patch({ doc: path, node: id, file: undefined, hunk: undefined });
+    setMobile("changes");
+  };
   const pickChange = (it: Item) => {
-    lastPick.current = 'change'
-    patch({ file: it.f.path, hunk: it.i })
-  }
+    lastPick.current = "change";
+    patch({ file: it.f.path, hunk: it.i });
+  };
   const pickFile = (file: string) => {
-    lastPick.current = 'change'
-    const it = changesFor('file', review, cur, undefined, file)[0]
-    setPicked(file)
-    setWide(false)
-    patch({ node: undefined, file: it?.f.path, hunk: it?.i })
-    setMobile('changes')
-  }
+    lastPick.current = "change";
+    const it = changesFor("file", review, cur, undefined, file)[0];
+    setPicked(file);
+    setWide(false);
+    patch({ node: undefined, file: it?.f.path, hunk: it?.i });
+    setMobile("changes");
+  };
   // The next node of this flow with something left to review, else the next flow's first
   const advanceFrom = (id: string | undefined) => {
-    if (!cur) return
-    const left = (doc: string, ids: string[]) => ids.find((x) => stateOf(u.node.get(`${doc}#${x}`), marks.value) === 'todo' || stateOf(u.node.get(`${doc}#${x}`), marks.value) === 'part')
-    const ids = cur.m.order
-    const at = id === undefined ? -1 : ids.indexOf(id)
-    const here = left(cur.doc.path, [...ids.slice(at + 1), ...ids.slice(0, Math.max(0, at))])
-    if (here !== undefined) return pressNode(here)
-    const i = order.indexOf(cur.doc.path)
-    for (const doc of [...order.slice(i + 1), ...order.slice(0, Math.max(0, i))]) {
-      const v = views.find((x) => x.doc.path === doc)
-      const next = v && left(doc, v.m.order)
+    if (!cur) {
+      return;
+    }
+    const left = (doc: string, ids: string[]) =>
+      ids.find(
+        (x) =>
+          stateOf(u.node.get(`${doc}#${x}`), marks.value) === "todo" ||
+          stateOf(u.node.get(`${doc}#${x}`), marks.value) === "part"
+      );
+    const ids = cur.m.order;
+    const at = id === undefined ? -1 : ids.indexOf(id);
+    const here = left(cur.doc.path, [
+      ...ids.slice(at + 1),
+      ...ids.slice(0, Math.max(0, at)),
+    ]);
+    if (here !== undefined) {
+      return pressNode(here);
+    }
+    const i = order.indexOf(cur.doc.path);
+    for (const doc of [
+      ...order.slice(i + 1),
+      ...order.slice(0, Math.max(0, i)),
+    ]) {
+      const v = views.find((x) => x.doc.path === doc);
+      const next = v && left(doc, v.m.order);
       if (next !== undefined) {
-        setPicked(undefined)
-        patch({ doc, node: next, file: undefined, hunk: undefined })
-        return
+        setPicked(undefined);
+        patch({ doc, node: next, file: undefined, hunk: undefined });
+        return;
       }
     }
-  }
+  };
   const checkNode = (id: string) => {
-    if (!cur) return
-    const keys = u.node.get(`${cur.doc.path}#${id}`)
-    if (!keys) return
-    const on = stateOf(keys, marks.value) !== 'done'
-    check(keys, on, u, titles, 'tree')
-    if (on && s.advance) advanceFrom(id)
-  }
+    if (!cur) {
+      return;
+    }
+    const keys = u.node.get(`${cur.doc.path}#${id}`);
+    if (!keys) {
+      return;
+    }
+    const on = stateOf(keys, marks.value) !== "done";
+    check(keys, on, u, titles, "tree");
+    if (on && s.advance) {
+      advanceFrom(id);
+    }
+  };
   const checkChange = (it: Item) => {
-    const key = u.change.get(it.key)
-    if (!key) return
-    const on = !marks.value.has(key)
-    check([key], on, u, titles, 'code')
-    if (!on || !s.advance) return
-    const i = items.indexOf(it)
-    const next = [...items.slice(i + 1), ...items.slice(0, i)].find((x) => !marks.value.has(u.change.get(x.key) ?? ''))
-    if (next) pickChange(next)
-    else if (scope === 'node') advanceFrom(selNode)
-  }
+    const key = u.change.get(it.key);
+    if (!key) {
+      return;
+    }
+    const on = !marks.value.has(key);
+    check([key], on, u, titles, "code");
+    if (!on || !s.advance) {
+      return;
+    }
+    const i = items.indexOf(it);
+    const next = [...items.slice(i + 1), ...items.slice(0, i)].find(
+      (x) => !marks.value.has(u.change.get(x.key) ?? "")
+    );
+    if (next) {
+      pickChange(next);
+    } else if (scope === "node") {
+      advanceFrom(selNode);
+    }
+  };
   const comment = () => {
-    const h = selItem && selItem.i >= 0 ? selItem.f.hunks[selItem.i] : undefined
-    if (lastPick.current === 'change' && selItem) writeNote({ file: selItem.f.path, lines: span(h) })
-    else if (cur && selNode !== undefined) writeNote({ doc: cur.doc.path, node: cur.m.names.get(selNode) ?? selNode })
-    else writeNote(cur ? { doc: cur.doc.path } : undefined)
-  }
+    const h =
+      selItem && selItem.i >= 0 ? selItem.f.hunks[selItem.i] : undefined;
+    if (lastPick.current === "change" && selItem) {
+      writeNote({ file: selItem.f.path, lines: span(h) });
+    } else if (cur && selNode !== undefined) {
+      writeNote({
+        doc: cur.doc.path,
+        node: cur.m.names.get(selNode) ?? selNode,
+      });
+    } else {
+      writeNote(cur ? { doc: cur.doc.path } : undefined);
+    }
+  };
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.scrim, :popover-open')) return
-      const walk = cur ? cur.m.order.filter((id) => u.node.has(`${cur.doc.path}#${id}`)) : []
-      const nodes = walk.length ? walk : (cur?.m.order ?? [])
-      if (e.key === 'j' || e.key === 'k') {
-        const i = nodes.indexOf(selNode ?? '')
-        const next = nodes[i < 0 ? 0 : (i + (e.key === 'j' ? 1 : nodes.length - 1)) % nodes.length]
-        if (next !== undefined) pressNode(next)
-      } else if (e.key === 'n' || e.key === 'p') {
-        const i = items.findIndex((x) => x.key === selChange)
-        const next = items[i < 0 ? 0 : (i + (e.key === 'n' ? 1 : items.length - 1)) % items.length]
-        if (next) pickChange(next)
-      } else if (e.key === 'x') {
-        if (lastPick.current === 'change' && selItem) checkChange(selItem)
-        else if (selNode !== undefined) checkNode(selNode)
-      } else if (e.key === 'o' && selNode !== undefined) setOpened((o) => toggle(o, selNode))
-      else if (e.key === 'c') comment()
-      else if (e.key === 'v' && selItem && selItem.i >= 0) flipSide(selItem.key, selItem.f.hunks[selItem.i]!)
-      else if (e.key === 'w') {
-        flip('space')
-        toast(hidden.value.includes('space') ? 'Whitespace-only changes hidden (w)' : 'Whitespace changes shown (w)')
+      if (
+        typing(e) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        document.querySelector(".scrim, :popover-open")
+      ) {
+        return;
       }
-      else if (e.key === ']' || e.key === '[') {
-        const list = order.length ? order : rows.map((x) => x.path)
-        const i = list.indexOf(path ?? '')
-        const next = list[i < 0 ? 0 : (i + (e.key === ']' ? 1 : list.length - 1)) % list.length]
-        if (next) openDoc(next)
-      } else if (e.key === 'Escape') {
-        setPicked(undefined)
-        setWide(false)
-        patch({ node: undefined, file: undefined, hunk: undefined })
-      } else return
-      e.preventDefault()
-    }
-    document.addEventListener('keydown', keys)
-    return () => document.removeEventListener('keydown', keys)
-  })
+      const walk = cur
+        ? cur.m.order.filter((id) => u.node.has(`${cur.doc.path}#${id}`))
+        : [];
+      const nodes = walk.length ? walk : (cur?.m.order ?? []);
+      if (e.key === "j" || e.key === "k") {
+        const i = nodes.indexOf(selNode ?? "");
+        const next =
+          nodes[
+            i === -1
+              ? 0
+              : (i + (e.key === "j" ? 1 : nodes.length - 1)) % nodes.length
+          ];
+        if (next !== undefined) {
+          pressNode(next);
+        }
+      } else if (e.key === "n" || e.key === "p") {
+        const i = items.findIndex((x) => x.key === selChange);
+        const next =
+          items[
+            i === -1
+              ? 0
+              : (i + (e.key === "n" ? 1 : items.length - 1)) % items.length
+          ];
+        if (next) {
+          pickChange(next);
+        }
+      } else if (e.key === "x") {
+        if (lastPick.current === "change" && selItem) {
+          checkChange(selItem);
+        } else if (selNode !== undefined) {
+          checkNode(selNode);
+        }
+      } else if (e.key === "o" && selNode !== undefined) {
+        setOpened((o) => toggle(o, selNode));
+      } else if (e.key === "c") {
+        comment();
+      } else if (e.key === "v" && selItem && selItem.i >= 0) {
+        flipSide(selItem.key, selItem.f.hunks[selItem.i]!);
+      } else if (e.key === "w") {
+        flip("space");
+        toast(
+          hidden.value.includes("space")
+            ? "Whitespace-only changes hidden (w)"
+            : "Whitespace changes shown (w)"
+        );
+      } else if (e.key === "]" || e.key === "[") {
+        const list = order.length ? order : rows.map((x) => x.path);
+        const i = list.indexOf(path ?? "");
+        const next =
+          list[
+            i === -1
+              ? 0
+              : (i + (e.key === "]" ? 1 : list.length - 1)) % list.length
+          ];
+        if (next) {
+          openDoc(next);
+        }
+      } else if (e.key === "Escape") {
+        setPicked(undefined);
+        setWide(false);
+        patch({ node: undefined, file: undefined, hunk: undefined });
+      } else {
+        return;
+      }
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
 
   // A drag moves the panels' CSS width alone, so nothing renders again until it ends; the page selects no text meanwhile
   const drag = (e: PointerEvent) => {
-    const el = panes.current
-    const flow = flowRef.current
-    const bar = e.currentTarget as HTMLElement
-    if (!el || !flow) return
-    e.preventDefault()
-    bar.setPointerCapture(e.pointerId)
-    const left = flow.getBoundingClientRect().left
-    const right = chgRef.current?.getBoundingClientRect().right ?? el.getBoundingClientRect().right
-    let fr = flowFr
+    const el = panes.current;
+    const flow = flowRef.current;
+    const bar = e.currentTarget as HTMLElement;
+    if (!el || !flow) {
+      return;
+    }
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    const left = flow.getBoundingClientRect().left;
+    const right =
+      chgRef.current?.getBoundingClientRect().right ??
+      el.getBoundingClientRect().right;
+    let fr = flowFr;
     const move = (mv: PointerEvent) => {
-      const a = mv.clientX - left
-      const b = right - mv.clientX
-      if (a > 220 && b > 280) el.style.setProperty('--flow', `${(fr = Math.min(3, Math.max(0.3, a / b)))}fr`)
-    }
+      const a = mv.clientX - left;
+      const b = right - mv.clientX;
+      if (a > 220 && b > 280) {
+        el.style.setProperty(
+          "--flow",
+          `${(fr = Math.min(3, Math.max(0.3, a / b)))}fr`
+        );
+      }
+    };
     const up = () => {
-      bar.removeEventListener('pointermove', move)
-      bar.removeEventListener('lostpointercapture', up)
-      document.documentElement.classList.remove('resizing')
-      setFlowFr(fr)
-      kept.set('treefy:flow-fr', fr)
-    }
-    document.documentElement.classList.add('resizing')
-    bar.addEventListener('pointermove', move)
-    bar.addEventListener('lostpointercapture', up)
-  }
-  const flipRoot = () => (setShowRoot(!showRoot), kept.set('treefy:root', !showRoot))
+      bar.removeEventListener("pointermove", move);
+      bar.removeEventListener("lostpointercapture", up);
+      document.documentElement.classList.remove("resizing");
+      setFlowFr(fr);
+      kept.set("treefy:flow-fr", fr);
+    };
+    document.documentElement.classList.add("resizing");
+    bar.addEventListener("pointermove", move);
+    bar.addEventListener("lostpointercapture", up);
+  };
+  const flipRoot = () => (
+    setShowRoot(!showRoot),
+    kept.set("treefy:root", !showRoot)
+  );
 
   return (
     <div class="panesbox">
-    <div class="mbar">
-      <Seg value={mobile} onChange={setMobile} options={[{ value: 'root', label: 'Root tree' }, { value: 'flow', label: 'Flow' }, { value: 'changes', label: 'Changes' }]} />
-    </div>
-    <div ref={panes} class={`panes4 ${showRoot ? '' : 'noroot'} ${showFiles ? 'withfiles' : ''}`} style={{ '--flow': `${flowFr}fr` }} data-mobile={mobile}>
-      <aside class="pane rootpane" aria-label="The root tree">
-        <RootPane rows={rows} review={review} u={u} sub={sub} titles={titles} path={path} onOpen={openDoc} />
-      </aside>
-      <section class="pane flowpane" ref={flowRef} aria-label="The flow">
-        <div class="phead">
-          <button type="button" class="iconbtn" onClick={flipRoot} aria-label={showRoot ? 'Hide the root tree' : 'Show the root tree'} title="Root tree">
-            <PanelLeft />
-          </button>
-          <div class="pt">
-            <div class="t">{titles.get(path ?? '') ?? path ?? 'No flow'}</div>
-            <div class="p">{path === LOOSE ? 'code changes no tree doc names' : `${cur?.doc.path ?? ''}${cur?.doc.from ? ` (from ${cur.doc.from})` : ''}`}</div>
-          </div>
-          <div class="r">
-            <DetailsToggle />
-            <Legend />
-            {cur && <DocState v={cur} u={u} titles={titles} inReview={views.includes(cur)} />}
-            {cur && (
-              <button type="button" class="btn small ghost" onClick={() => go({ view: 'docs', doc: cur.doc.path })} title="Read the whole doc">
-                <External size={14} />
-              </button>
-            )}
-          </div>
-        </div>
-        {path === LOOSE ? (
-          <div class="loosehelp">
-            <p>
-              No node in any tree doc names this code, by symbol or by path. Each change here wants a node that explains it, or an answer in <button type="button" class="linkish" onClick={() => patch({ mode: 'flags' })}>Flags</button>.
-            </p>
-          </div>
-        ) : cur ? (
-          <>
-            {cur.docFlags.map((f) => (
-              <div class="callout" key={f.text}>
-                <span class="ic">
-                  <FlagIcon size={15} />
-                </span>
-                <span>
-                  <b>{KINDS[f.kind].title}.</b> {flagWords(f)}
-                </span>
-              </div>
-            ))}
-            <FlowPane v={cur} u={u} sel={selNode} linked={linked} closed={closed} opened={opened} setClosed={setClosed} setOpened={setOpened} onPress={pressNode} onCheck={checkNode} onOpenDoc={openDoc} />
-          </>
-        ) : (
-          <Empty icon={<Book />} title="No flow explains this change">
-            The code changed, but no tree doc names it. The flags say what a reviewer should ask about.
-          </Empty>
-        )}
-      </section>
-      <div class="splitter" onPointerDown={drag} role="separator" aria-orientation="vertical" aria-label="Resize the panels" />
-      <section class="pane chgpane" ref={chgRef} aria-label="The changes">
-        <ChangesPane
-          review={review}
-          views={views}
-          cur={cur}
-          u={u}
-          scope={scope}
-          items={items}
-          noise={{ counts: tally(listed.map((it) => [it.f, m.has(u.change.get(it.key) ?? ''), it.i]), gen), off: listed.length - items.length }}
-          node={selNode}
-          file={picked ?? r.file}
-          sel={selChange}
-          wide={wide}
-          titles={titles}
-          onWide={(w) => (setWide(w), w && setPicked(undefined))}
-          onBack={() => (setPicked(undefined), patch({ file: undefined, hunk: undefined }))}
-          onPick={pickChange}
-          onCheck={checkChange}
-          onNode={(doc, id) => (doc === path ? pressNode(id) : (setPicked(undefined), patch({ doc, node: id })))}
-          showFiles={showFiles}
-          onFiles={() => setShowFiles(!showFiles)}
+      <div class="mbar">
+        <Seg
+          value={mobile}
+          onChange={setMobile}
+          options={[
+            { value: "root", label: "Root tree" },
+            { value: "flow", label: "Flow" },
+            { value: "changes", label: "Changes" },
+          ]}
         />
-      </section>
-      {showFiles && (
-        <aside class="pane filespane" aria-label="Changed files">
-          <FilesPane review={review} u={u} gen={gen} current={picked ?? r.file} onPick={pickFile} onClose={() => setShowFiles(false)} />
+      </div>
+      <div
+        ref={panes}
+        class={`panes4 ${showRoot ? "" : "noroot"} ${showFiles ? "withfiles" : ""}`}
+        style={{ "--flow": `${flowFr}fr` }}
+        data-mobile={mobile}
+      >
+        <aside class="pane rootpane" aria-label="The root tree">
+          <RootPane
+            rows={rows}
+            review={review}
+            u={u}
+            sub={sub}
+            titles={titles}
+            path={path}
+            onOpen={openDoc}
+          />
         </aside>
-      )}
+        <section class="pane flowpane" ref={flowRef} aria-label="The flow">
+          <div class="phead">
+            <button
+              type="button"
+              class="iconbtn"
+              onClick={flipRoot}
+              aria-label={
+                showRoot ? "Hide the root tree" : "Show the root tree"
+              }
+              title="Root tree"
+            >
+              <PanelLeft />
+            </button>
+            <div class="pt">
+              <div class="t">{titles.get(path ?? "") ?? path ?? "No flow"}</div>
+              <div class="p">
+                {path === LOOSE
+                  ? "code changes no tree doc names"
+                  : `${cur?.doc.path ?? ""}${cur?.doc.from ? ` (from ${cur.doc.from})` : ""}`}
+              </div>
+            </div>
+            <div class="r">
+              <DetailsToggle />
+              <Legend />
+              {cur && (
+                <DocState
+                  v={cur}
+                  u={u}
+                  titles={titles}
+                  inReview={views.includes(cur)}
+                />
+              )}
+              {cur && (
+                <button
+                  type="button"
+                  class="btn small ghost"
+                  onClick={() => go({ view: "docs", doc: cur.doc.path })}
+                  title="Read the whole doc"
+                >
+                  <External size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+          {path === LOOSE ? (
+            <div class="loosehelp">
+              <p>
+                No node in any tree doc names this code, by symbol or by path.
+                Each change here wants a node that explains it, or an answer in{" "}
+                <button
+                  type="button"
+                  class="linkish"
+                  onClick={() => patch({ mode: "flags" })}
+                >
+                  Flags
+                </button>
+                .
+              </p>
+            </div>
+          ) : cur ? (
+            <>
+              {cur.docFlags.map((f) => (
+                <div class="callout" key={f.text}>
+                  <span class="ic">
+                    <FlagIcon size={15} />
+                  </span>
+                  <span>
+                    <b>{KINDS[f.kind].title}.</b> {flagWords(f)}
+                  </span>
+                </div>
+              ))}
+              <FlowPane
+                v={cur}
+                u={u}
+                sel={selNode}
+                linked={linked}
+                closed={closed}
+                opened={opened}
+                setClosed={setClosed}
+                setOpened={setOpened}
+                onPress={pressNode}
+                onCheck={checkNode}
+                onOpenDoc={openDoc}
+              />
+            </>
+          ) : (
+            <Empty icon={<Book />} title="No flow explains this change">
+              The code changed, but no tree doc names it. The flags say what a
+              reviewer should ask about.
+            </Empty>
+          )}
+        </section>
+        <div
+          class="splitter"
+          onPointerDown={drag}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize the panels"
+        />
+        <section class="pane chgpane" ref={chgRef} aria-label="The changes">
+          <ChangesPane
+            review={review}
+            views={views}
+            cur={cur}
+            u={u}
+            scope={scope}
+            items={items}
+            noise={{
+              counts: tally(
+                listed.map((it) => [
+                  it.f,
+                  m.has(u.change.get(it.key) ?? ""),
+                  it.i,
+                ]),
+                gen
+              ),
+              off: listed.length - items.length,
+            }}
+            node={selNode}
+            file={picked ?? r.file}
+            sel={selChange}
+            wide={wide}
+            titles={titles}
+            onWide={(w) => (setWide(w), w && setPicked(undefined))}
+            onBack={() => (
+              setPicked(undefined),
+              patch({ file: undefined, hunk: undefined })
+            )}
+            onPick={pickChange}
+            onCheck={checkChange}
+            onNode={(doc, id) =>
+              doc === path
+                ? pressNode(id)
+                : (setPicked(undefined), patch({ doc, node: id }))
+            }
+            showFiles={showFiles}
+            onFiles={() => setShowFiles(!showFiles)}
+          />
+        </section>
+        {showFiles && (
+          <aside class="pane filespane" aria-label="Changed files">
+            <FilesPane
+              review={review}
+              u={u}
+              gen={gen}
+              current={picked ?? r.file}
+              onPick={pickFile}
+              onClose={() => setShowFiles(false)}
+            />
+          </aside>
+        )}
+      </div>
     </div>
-    </div>
-  )
+  );
 }
 
 /** A doc's own progress, with a check that marks all of it. */
-function DocState({ v, u, titles, inReview }: { v: DocView; u: Units; titles: ReadonlyMap<string, string>; inReview: boolean }) {
-  const keys = u.doc.get(v.doc.path) ?? []
-  const st = stateOf(keys, marks.value)
-  if (!inReview) return <Badge>not in this change</Badge>
+function DocState({
+  v,
+  u,
+  titles,
+  inReview,
+}: {
+  v: DocView;
+  u: Units;
+  titles: ReadonlyMap<string, string>;
+  inReview: boolean;
+}) {
+  const keys = u.doc.get(v.doc.path) ?? [];
+  const st = stateOf(keys, marks.value);
+  if (!inReview) {
+    return <Badge>not in this change</Badge>;
+  }
   return (
     <>
-      <Badge tone={v.doc.status === 'added' ? 'green' : v.doc.status === 'deleted' ? 'red' : v.doc.status === 'unchanged' ? 'blue' : 'amber'} title={v.doc.status === 'unchanged' ? 'Its text is the same; its nodes explain changed code' : undefined}>
-        {v.doc.status === 'unchanged' ? 'explains' : v.doc.status}
+      <Badge
+        tone={
+          v.doc.status === "added"
+            ? "green"
+            : v.doc.status === "deleted"
+              ? "red"
+              : v.doc.status === "unchanged"
+                ? "blue"
+                : "amber"
+        }
+        title={
+          v.doc.status === "unchanged"
+            ? "Its text is the same; its nodes explain changed code"
+            : undefined
+        }
+      >
+        {v.doc.status === "unchanged" ? "explains" : v.doc.status}
       </Badge>
       {st && (
         <span class="docstate">
           <span class="num">
             {count(keys, marks.value)}/{keys.length}
           </span>
-          <CheckButton state={st} share={shareOf(keys, marks.value)} label="this whole flow" onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />
+          <CheckButton
+            state={st}
+            share={shareOf(keys, marks.value)}
+            label="this whole flow"
+            onClick={() => check(keys, st !== "done", u, titles, "tree")}
+          />
         </span>
       )}
     </>
-  )
+  );
 }
 
 /** The root tree: every tree doc, the ones the change touches lit, each one's review state, all of it under it included. */
-function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: OutlineRow[]; review: Review; u: Units; sub: Map<string, string[]>; titles: ReadonlyMap<string, string>; path?: string; onOpen: (path: string) => void }) {
-  const p = project.value!
-  const m = marks.value
-  const changed = useMemo(() => new Set(review.docs.filter((d) => d.status !== 'unchanged').map((d) => d.path)), [review])
-  const explains = useMemo(() => new Set(review.docs.filter((d) => d.status === 'unchanged').map((d) => d.path)), [review])
-  const lit = useMemo(() => leads(new Map(p.catalog.flows.map((f) => [f.path, f.attach.map((a) => a.doc)])), new Set([...changed, ...explains])), [p, changed, explains])
-  const loose = stateOf(u.loose, m)
+function RootPane({
+  rows,
+  review,
+  u,
+  sub,
+  titles,
+  path,
+  onOpen,
+}: {
+  rows: OutlineRow[];
+  review: Review;
+  u: Units;
+  sub: Map<string, string[]>;
+  titles: ReadonlyMap<string, string>;
+  path?: string;
+  onOpen: (path: string) => void;
+}) {
+  const p = project.value!;
+  const m = marks.value;
+  const changed = useMemo(
+    () =>
+      new Set(
+        review.docs.filter((d) => d.status !== "unchanged").map((d) => d.path)
+      ),
+    [review]
+  );
+  const explains = useMemo(
+    () =>
+      new Set(
+        review.docs.filter((d) => d.status === "unchanged").map((d) => d.path)
+      ),
+    [review]
+  );
+  const lit = useMemo(
+    () =>
+      leads(
+        new Map(
+          p.catalog.flows.map((f) => [f.path, f.attach.map((a) => a.doc)])
+        ),
+        new Set([...changed, ...explains])
+      ),
+    [p, changed, explains]
+  );
+  const loose = stateOf(u.loose, m);
   return (
     <div class="rtree">
       <div class="psec">
@@ -639,47 +1305,83 @@ function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: Outlin
         rows={rows}
         current={path}
         onOpen={onOpen}
-        kind={(row) => (changed.has(row.path) ? 'chg' : explains.has(row.path) ? 'code' : lit.has(row.path) ? 'lit' : '')}
-        done={(row) => stateOf(sub.get(row.path) ?? [], m) === 'done'}
+        kind={(row) =>
+          changed.has(row.path)
+            ? "chg"
+            : explains.has(row.path)
+              ? "code"
+              : lit.has(row.path)
+                ? "lit"
+                : ""
+        }
+        done={(row) => stateOf(sub.get(row.path) ?? [], m) === "done"}
         side={(row) => {
-          const keys = sub.get(row.path) ?? []
-          const st = stateOf(keys, m)
+          const keys = sub.get(row.path) ?? [];
+          const st = stateOf(keys, m);
           return (
             <>
-              {keys.length > 0 && st !== 'done' && (
+              {keys.length > 0 && st !== "done" && (
                 <span class="rn num">
                   {count(keys, m)}/{keys.length}
                 </span>
               )}
-              {st && <CheckButton size={16} state={st} share={shareOf(keys, m)} label={`everything in ${row.title}`} onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />}
+              {st && (
+                <CheckButton
+                  size={16}
+                  state={st}
+                  share={shareOf(keys, m)}
+                  label={`everything in ${row.title}`}
+                  onClick={() => check(keys, st !== "done", u, titles, "tree")}
+                />
+              )}
             </>
-          )
+          );
         }}
       />
       {u.loose.length > 0 && (
-        <div class="ftree modern dense" style={{ marginTop: '12px' }}>
-          <div class={`grp one press loosedoc ${path === LOOSE ? 'sel' : ''} ${loose === 'done' ? 'done' : ''}`} style={{ '--d': 0 }} role="button" tabIndex={0} onClick={() => onOpen(LOOSE)} onKeyDown={(e) => e.key === 'Enter' && onOpen(LOOSE)}>
+        <div class="ftree modern dense" style={{ marginTop: "12px" }}>
+          <div
+            class={`grp one press loosedoc ${path === LOOSE ? "sel" : ""} ${loose === "done" ? "done" : ""}`}
+            style={{ "--d": 0 }}
+            role="button"
+            tabIndex={0}
+            onClick={() => onOpen(LOOSE)}
+            onKeyDown={(e) => e.key === "Enter" && onOpen(LOOSE)}
+          >
             <div class="gl">
               <span class="gt">Code no node explains</span>
               <span class="gside">
-                {loose !== 'done' && (
+                {loose !== "done" && (
                   <span class="rn num">
                     {count(u.loose, m)}/{u.loose.length}
                   </span>
                 )}
-                {loose && <CheckButton size={16} state={loose} share={shareOf(u.loose, m)} label="the code no node explains" onClick={() => check(u.loose, loose !== 'done', u, titles, 'code')} />}
+                {loose && (
+                  <CheckButton
+                    size={16}
+                    state={loose}
+                    share={shareOf(u.loose, m)}
+                    label="the code no node explains"
+                    onClick={() =>
+                      check(u.loose, loose !== "done", u, titles, "code")
+                    }
+                  />
+                )}
               </span>
             </div>
             <span class="guides">
-              <span class={`tm ${loose === 'done' ? 'done' : 'warn'}`} style={{ '--k': 0 }}>
-                {loose === 'done' && <Check size={9} />}
+              <span
+                class={`tm ${loose === "done" ? "done" : "warn"}`}
+                style={{ "--k": 0 }}
+              >
+                {loose === "done" && <Check size={9} />}
               </span>
             </span>
           </div>
         </div>
       )}
     </div>
-  )
+  );
 }
 
 /** The flow: the doc's tree as blocks, each node's review state, its chips, and what opens under it. */
@@ -696,29 +1398,31 @@ function FlowPane({
   onCheck,
   onOpenDoc,
 }: {
-  v: DocView
-  u: Units
-  sel?: string
-  linked: ReadonlySet<string>
-  closed: ReadonlySet<string>
-  opened: ReadonlySet<string>
-  setClosed: (f: (c: ReadonlySet<string>) => ReadonlySet<string>) => void
-  setOpened: (f: (c: ReadonlySet<string>) => ReadonlySet<string>) => void
-  onPress: (id: string) => void
-  onCheck: (id: string) => void
-  onOpenDoc: (doc: string) => void
+  v: DocView;
+  u: Units;
+  sel?: string;
+  linked: ReadonlySet<string>;
+  closed: ReadonlySet<string>;
+  opened: ReadonlySet<string>;
+  setClosed: (f: (c: ReadonlySet<string>) => ReadonlySet<string>) => void;
+  setOpened: (f: (c: ReadonlySet<string>) => ReadonlySet<string>) => void;
+  onPress: (id: string) => void;
+  onCheck: (id: string) => void;
+  onOpenDoc: (doc: string) => void;
 }) {
-  const p = project.value!
-  const m = marks.value
-  const open = notes.value
-  const changed = useMemo(() => new Set(v.changed), [v])
+  const p = project.value!;
+  const m = marks.value;
+  const open = notes.value;
+  const changed = useMemo(() => new Set(v.changed), [v]);
   const codes = useMemo(() => {
-    const out = new Map<string, Set<string>>()
-    for (const l of v.links) out.set(l.node, (out.get(l.node) ?? new Set()).add(hk(l.file, l.hunk)))
-    return out
-  }, [v])
+    const out = new Map<string, Set<string>>();
+    for (const l of v.links) {
+      out.set(l.node, (out.get(l.node) ?? new Set()).add(hk(l.file, l.hunk)));
+    }
+    return out;
+  }, [v]);
   const decor = (id: string): Decor => {
-    const sec = v.sections.get(id)
+    const sec = v.sections.get(id);
     return {
       state: stateOf(u.node.get(`${v.doc.path}#${id}`), m),
       share: shareOf(u.node.get(`${v.doc.path}#${id}`), m),
@@ -727,11 +1431,21 @@ function FlowPane({
       open: opened.has(id),
       flags: v.flags.get(id)?.length,
       codes: codes.get(id)?.size,
-      notes: notesOn(open, { doc: v.doc.path, node: v.m.names.get(id) ?? id }).length,
-      hidden: closed.has(id) ? v.m.order.filter((x) => x.startsWith(`${id}.`)).length : 0,
-    }
-  }
-  const under = (id: string) => (opened.has(id) ? <Attachments v={v} id={id} onClose={() => setOpened((o) => toggle(o, id))} /> : undefined)
+      notes: notesOn(open, { doc: v.doc.path, node: v.m.names.get(id) ?? id })
+        .length,
+      hidden: closed.has(id)
+        ? v.m.order.filter((x) => x.startsWith(`${id}.`)).length
+        : 0,
+    };
+  };
+  const under = (id: string) =>
+    opened.has(id) ? (
+      <Attachments
+        v={v}
+        id={id}
+        onClose={() => setOpened((o) => toggle(o, id))}
+      />
+    ) : undefined;
   return (
     <>
       <FlowTree
@@ -746,29 +1460,56 @@ function FlowPane({
         onFold={(id) => setClosed((c) => toggle(c, id))}
         onCheck={onCheck}
         onOpen={(id) => setOpened((o) => toggle(o, id))}
-        onComment={(id) => writeNote({ doc: v.doc.path, node: v.m.names.get(id) ?? id })}
-        onRef={(pl) => go({ view: 'files', file: pl.path, line: pl.line, symbol: pl.symbol, entry: route.value.entry, side: 'head' })}
+        onComment={(id) =>
+          writeNote({ doc: v.doc.path, node: v.m.names.get(id) ?? id })
+        }
+        onRef={(pl) =>
+          go({
+            view: "files",
+            file: pl.path,
+            line: pl.line,
+            symbol: pl.symbol,
+            entry: route.value.entry,
+            side: "head",
+          })
+        }
         onWiki={(l) => {
-          const to = resolveDoc(p.catalog, l.doc)
-          if (to) onOpenDoc(to)
-          else toast(`No tree doc named ${l.doc}`)
+          const to = resolveDoc(p.catalog, l.doc);
+          if (to) {
+            onOpenDoc(to);
+          } else {
+            toast(`No tree doc named ${l.doc}`);
+          }
         }}
       />
       {v.loose.length > 0 && (
-        <div style={{ padding: '0 16px 20px' }}>
+        <div style={{ padding: "0 16px 20px" }}>
           {v.loose.map((s) => (
-            <Section key={s.heading} heading={s.heading || '(under the tree)'} lines={s.lines} change={s.change} />
+            <Section
+              key={s.heading}
+              heading={s.heading || "(under the tree)"}
+              lines={s.lines}
+              change={s.change}
+            />
           ))}
         </div>
       )}
     </>
-  )
+  );
 }
 
 /** What hangs under a node when it opens: its flags and its section. */
-function Attachments({ v, id, onClose }: { v: DocView; id: string; onClose?: () => void }) {
-  const s = v.sections.get(id)
-  const flags = v.flags.get(id) ?? []
+function Attachments({
+  v,
+  id,
+  onClose,
+}: {
+  v: DocView;
+  id: string;
+  onClose?: () => void;
+}) {
+  const s = v.sections.get(id);
+  const flags = v.flags.get(id) ?? [];
   return (
     <div class="attach">
       {flags.map((f) => (
@@ -779,42 +1520,90 @@ function Attachments({ v, id, onClose }: { v: DocView; id: string; onClose?: () 
           </span>
         </div>
       ))}
-      {s && <Section heading={s.heading} lines={s.lines} change={s.change} onClose={onClose} />}
+      {s && (
+        <Section
+          heading={s.heading}
+          lines={s.lines}
+          change={s.change}
+          onClose={onClose}
+        />
+      )}
     </div>
-  )
+  );
 }
 
-function Section({ heading, lines, change, onClose }: { heading: string; lines: string[]; change?: string; onClose?: () => void }) {
+function Section({
+  heading,
+  lines,
+  change,
+  onClose,
+}: {
+  heading: string;
+  lines: string[];
+  change?: string;
+  onClose?: () => void;
+}) {
   // A section added whole reads better as text; a changed or removed one as its diff
-  const [as, setAs] = useState<'diff' | 'read'>(change === '~' || change === '-' ? 'diff' : 'read')
-  const after = lines.filter((l) => l[0] !== '-').map((l) => l.slice(1)).join('\n')
+  const [as, setAs] = useState<"diff" | "read">(
+    change === "~" || change === "-" ? "diff" : "read"
+  );
+  const after = lines
+    .filter((l) => l[0] !== "-")
+    .map((l) => l.slice(1))
+    .join("\n");
   return (
     <div class="section" onClick={(e) => e.stopPropagation()}>
       <div class="sh">
         <span>§ {heading}</span>
-        {change && <Badge tone={change === '+' ? 'green' : change === '-' ? 'red' : 'amber'}>{change === '+' ? 'added' : change === '-' ? 'removed' : 'changed'}</Badge>}
-        <Seg value={as} onChange={setAs} options={[{ value: 'read', label: 'Read' }, { value: 'diff', label: 'Diff' }]} />
+        {change && (
+          <Badge
+            tone={change === "+" ? "green" : change === "-" ? "red" : "amber"}
+          >
+            {change === "+" ? "added" : change === "-" ? "removed" : "changed"}
+          </Badge>
+        )}
+        <Seg
+          value={as}
+          onChange={setAs}
+          options={[
+            { value: "read", label: "Read" },
+            { value: "diff", label: "Diff" },
+          ]}
+        />
         {onClose && (
-          <button type="button" class="iconbtn" style={{ width: '24px', height: '24px' }} onClick={onClose} aria-label="Close the section">
+          <button
+            type="button"
+            class="iconbtn"
+            style={{ width: "24px", height: "24px" }}
+            onClick={onClose}
+            aria-label="Close the section"
+          >
             <X size={14} />
           </button>
         )}
       </div>
       <div class="sb">
-        {as === 'read' ? (
-          <div class="prose" style={{ marginTop: 0, fontSize: 'var(--text-base)' }} dangerouslySetInnerHTML={{ __html: md(after) }} />
+        {as === "read" ? (
+          <div
+            class="prose"
+            style={{ marginTop: 0, fontSize: "var(--text-base)" }}
+            dangerouslySetInnerHTML={{ __html: md(after) }}
+          />
         ) : (
           <pre class="sd">
             {lines.map((l, i) => (
-              <span key={i} class={`l ${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}`}>
-                {l.slice(1) || ' '}
+              <span
+                key={i}
+                class={`l ${l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""}`}
+              >
+                {l.slice(1) || " "}
               </span>
             ))}
           </pre>
         )}
       </div>
     </div>
-  )
+  );
 }
 
 /** The changes for what is picked: a node's, a flow's, a file's, the loose ones, or all; each with its check. */
@@ -839,108 +1628,205 @@ function ChangesPane({
   onFiles,
   noise,
 }: {
-  review: Review
-  views: DocView[]
-  cur?: DocView
-  u: Units
-  scope: Scope
-  items: Item[]
+  review: Review;
+  views: DocView[];
+  cur?: DocView;
+  u: Units;
+  scope: Scope;
+  items: Item[];
   /** The noise in the list before the filter, by kind, and how many changes it hides. */
-  noise: { counts: Record<Noise, number>; off: number }
-  node?: string
-  file?: string
-  sel?: string
-  wide: boolean
-  titles: ReadonlyMap<string, string>
-  onWide: (w: boolean) => void
-  onBack: () => void
-  onPick: (it: Item) => void
-  onCheck: (it: Item) => void
-  onNode: (doc: string, id: string) => void
-  showFiles: boolean
-  onFiles: () => void
+  noise: { counts: Record<Noise, number>; off: number };
+  node?: string;
+  file?: string;
+  sel?: string;
+  wide: boolean;
+  titles: ReadonlyMap<string, string>;
+  onWide: (w: boolean) => void;
+  onBack: () => void;
+  onPick: (it: Item) => void;
+  onCheck: (it: Item) => void;
+  onNode: (doc: string, id: string) => void;
+  showFiles: boolean;
+  onFiles: () => void;
 }) {
-  const m = marks.value
-  const keys = items.flatMap((x) => u.change.get(x.key) ?? [])
-  const done = count(keys, m)
-  const label = node !== undefined ? short(cur?.m.names.get(node) ?? node) : undefined
-  const title = scope === 'node' ? label : scope === 'flow' ? (cur?.doc.title ?? 'This flow') : scope === 'file' ? file : scope === 'loose' ? 'Code no node explains' : 'All changes'
-  const names = useMemo(() => new Map(views.map((v) => [v.doc.path, v.m.names])), [views])
-  const st = stateOf(keys, m)
+  const m = marks.value;
+  const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
+  const done = count(keys, m);
+  const label =
+    node === undefined ? undefined : short(cur?.m.names.get(node) ?? node);
+  const title =
+    scope === "node"
+      ? label
+      : scope === "flow"
+        ? (cur?.doc.title ?? "This flow")
+        : scope === "file"
+          ? file
+          : scope === "loose"
+            ? "Code no node explains"
+            : "All changes";
+  const names = useMemo(
+    () => new Map(views.map((v) => [v.doc.path, v.m.names])),
+    [views]
+  );
+  const st = stateOf(keys, m);
   return (
     <>
       <div class="phead">
         <div class="pt">
           <div class="t" title={title}>
-            {scope === 'file' ? <span class="mono">{title}</span> : title}
+            {scope === "file" ? <span class="mono">{title}</span> : title}
           </div>
           <div class="p">
-            {scope === 'node' ? 'what this node explains' : scope === 'flow' ? 'everything this flow explains, in its order' : scope === 'file' ? 'every change in this file' : scope === 'loose' ? 'changes no tree doc names' : 'every change, by file'}
+            {scope === "node"
+              ? "what this node explains"
+              : scope === "flow"
+                ? "everything this flow explains, in its order"
+                : scope === "file"
+                  ? "every change in this file"
+                  : scope === "loose"
+                    ? "changes no tree doc names"
+                    : "every change, by file"}
             {items.length > 0 && ` · ${done}/${items.length} reviewed`}
           </div>
         </div>
         <div class="r">
-          {scope === 'file' && !wide && (
-            <button type="button" class="btn small ghost" onClick={onBack} title="Back to what the flow picked (esc)">
+          {scope === "file" && !wide && (
+            <button
+              type="button"
+              class="btn small ghost"
+              onClick={onBack}
+              title="Back to what the flow picked (esc)"
+            >
               Back
             </button>
           )}
-          {scope !== 'loose' && <Seg value={wide ? 'all' : 'sel'} onChange={(v) => onWide(v === 'all')} options={[{ value: 'sel', label: 'Picked' }, { value: 'all', label: 'All' }]} />}
-          {st && st !== 'done' && items.length > 1 && (
-            <button type="button" class="btn small ghost" title="Mark every change listed here reviewed" onClick={() => check(keys, true, u, titles, 'code')}>
+          {scope !== "loose" && (
+            <Seg
+              value={wide ? "all" : "sel"}
+              onChange={(v) => onWide(v === "all")}
+              options={[
+                { value: "sel", label: "Picked" },
+                { value: "all", label: "All" },
+              ]}
+            />
+          )}
+          {st && st !== "done" && items.length > 1 && (
+            <button
+              type="button"
+              class="btn small ghost"
+              title="Mark every change listed here reviewed"
+              onClick={() => check(keys, true, u, titles, "code")}
+            >
               <Check size={13} /> All
             </button>
           )}
           <NoiseMenu counts={noise.counts} off={noise.off} what="changes" />
-          <button type="button" class={`iconbtn ${showFiles ? 'on' : ''}`} onClick={onFiles} aria-label={showFiles ? 'Hide the files' : 'Show the files'} title="Changed files">
+          <button
+            type="button"
+            class={`iconbtn ${showFiles ? "on" : ""}`}
+            onClick={onFiles}
+            aria-label={showFiles ? "Hide the files" : "Show the files"}
+            title="Changed files"
+          >
             <PanelRight />
           </button>
         </div>
       </div>
-      {scope === 'node' && cur && node !== undefined && <NodeCard v={cur} id={node} has={items.length > 0} />}
+      {scope === "node" && cur && node !== undefined && (
+        <NodeCard v={cur} id={node} has={items.length > 0} />
+      )}
       {items.length ? (
         <div class="chglist">
           {items.map((it) => (
-            <ChangeCard key={it.key} it={it} review={review} u={u} names={names} titles={titles} cur={cur} sel={sel === it.key} onPick={() => onPick(it)} onCheck={() => onCheck(it)} onNode={onNode} />
+            <ChangeCard
+              key={it.key}
+              it={it}
+              review={review}
+              u={u}
+              names={names}
+              titles={titles}
+              cur={cur}
+              sel={sel === it.key}
+              onPick={() => onPick(it)}
+              onCheck={() => onCheck(it)}
+              onNode={onNode}
+            />
           ))}
         </div>
       ) : noise.off ? (
-        <Empty icon={<Check size={20} />} title={`${plural(noise.off, 'change')} hidden`}>
-          The filter hides everything listed here.{' '}
-          <button type="button" class="linkish" onClick={() => (hidden.value = [])}>
+        <Empty
+          icon={<Check size={20} />}
+          title={`${plural(noise.off, "change")} hidden`}
+        >
+          The filter hides everything listed here.{" "}
+          <button
+            type="button"
+            class="linkish"
+            onClick={() => (hidden.value = [])}
+          >
             Show everything
           </button>
         </Empty>
-      ) : scope === 'node' ? null : (
-        <Empty icon={<FileIcon />} title={review.files.length ? 'No code changes here' : 'No code changed'}>
-          {scope === 'flow' && cur
+      ) : scope === "node" ? null : (
+        <Empty
+          icon={<FileIcon />}
+          title={
+            review.files.length ? "No code changes here" : "No code changed"
+          }
+        >
+          {scope === "flow" && cur
             ? cur.changed.length
-              ? 'This flow changed in its doc only. Pick a node to read its section.'
-              : 'No node of this flow explains a change. Pick a node to see the code it names.'
+              ? "This flow changed in its doc only. Pick a node to read its section."
+              : "No node of this flow explains a change. Pick a node to see the code it names."
             : review.files.length
-              ? 'Nothing to list for this pick.'
-              : 'This change only touches tree docs.'}
+              ? "Nothing to list for this pick."
+              : "This change only touches tree docs."}
         </Empty>
       )}
     </>
-  )
+  );
 }
 
 /** The node picked: where it sits, its flags and section, and the code it names when no change backs it. */
-export function NodeCard({ v, id, has, bare }: { v: DocView; id: string; has: boolean; bare?: boolean }) {
-  const n = v.m.byId.get(id)
-  const s = v.sections.get(id)
-  const flags = v.flags.get(id) ?? []
-  const crumbs = ancestors(id).map((a) => v.m.names.get(a) ?? a)
+export function NodeCard({
+  v,
+  id,
+  has,
+  bare,
+}: {
+  v: DocView;
+  id: string;
+  has: boolean;
+  bare?: boolean;
+}) {
+  const n = v.m.byId.get(id);
+  const s = v.sections.get(id);
+  const flags = v.flags.get(id) ?? [];
+  const crumbs = ancestors(id).map((a) => v.m.names.get(a) ?? a);
   const named = useMemo(() => {
-    const seen = new Map<string, { path: string; line?: number; symbol?: string }>()
-    for (const pl of n ? places(n) : []) seen.set(`${pl.path}#${pl.symbol ?? pl.line ?? ''}`, pl)
-    return [...seen.values()]
-  }, [n])
-  if (!n) return null
+    const seen = new Map<
+      string,
+      { path: string; line?: number; symbol?: string }
+    >();
+    for (const pl of n ? places(n) : []) {
+      seen.set(`${pl.path}#${pl.symbol ?? pl.line ?? ""}`, pl);
+    }
+    return [...seen.values()];
+  }, [n]);
+  if (!n) {
+    return null;
+  }
   return (
-    <div class="nodecard" data-at={JSON.stringify({ doc: v.doc.path, node: v.m.names.get(id) ?? id })}>
-      {!bare && crumbs.length > 0 && <div class="crumbs">{crumbs.join(' › ')} ›</div>}
+    <div
+      class="nodecard"
+      data-at={JSON.stringify({
+        doc: v.doc.path,
+        node: v.m.names.get(id) ?? id,
+      })}
+    >
+      {!bare && crumbs.length > 0 && (
+        <div class="crumbs">{crumbs.join(" › ")} ›</div>
+      )}
       {!bare && (
         <div class="nt">
           <Spans spans={n.spans} />
@@ -949,7 +1835,10 @@ export function NodeCard({ v, id, has, bare }: { v: DocView; id: string; has: bo
       {!bare && n.notes.length > 0 && (
         <div class="nn">
           {n.notes.map((x, i) => (
-            <div key={i} class={x.diff === '+' ? 'add' : x.diff === '-' ? 'del' : ''}>
+            <div
+              key={i}
+              class={x.diff === "+" ? "add" : x.diff === "-" ? "del" : ""}
+            >
               <Spans spans={x.spans} />
             </div>
           ))}
@@ -963,49 +1852,91 @@ export function NodeCard({ v, id, has, bare }: { v: DocView; id: string; has: bo
           </span>
         </div>
       ))}
-      {s && <Section key={`${v.doc.path}#${id}`} heading={s.heading} lines={s.lines} change={s.change} />}
+      {s && (
+        <Section
+          key={`${v.doc.path}#${id}`}
+          heading={s.heading}
+          lines={s.lines}
+          change={s.change}
+        />
+      )}
       {!has && named.length > 0 && (
         <div class="named">
-          <div class="nh">The code it names{v.doc.status === 'unchanged' && !v.links.length ? '' : ', unchanged here'}</div>
+          <div class="nh">
+            The code it names
+            {v.doc.status === "unchanged" && !v.links.length
+              ? ""
+              : ", unchanged here"}
+          </div>
           {named.map((pl) => (
-            <NamedCode key={`${pl.path}#${pl.symbol ?? pl.line ?? ''}`} place={pl} />
+            <NamedCode
+              key={`${pl.path}#${pl.symbol ?? pl.line ?? ""}`}
+              place={pl}
+            />
           ))}
         </div>
       )}
-      {!bare && !has && !named.length && !s && !flags.length && <div class="faint" style={{ fontSize: 'var(--text-md)', padding: '4px 2px' }}>This node names no code and has no section.</div>}
+      {!bare && !has && !named.length && !s && !flags.length && (
+        <div
+          class="faint"
+          style={{ fontSize: "var(--text-md)", padding: "4px 2px" }}
+        >
+          This node names no code and has no section.
+        </div>
+      )}
     </div>
-  )
+  );
 }
 
-const texts = new Map<string, Promise<string | undefined>>()
+const texts = new Map<string, Promise<string | undefined>>();
 /** A file as the change leaves it, else as the working tree holds it; read once. */
 function readHead(path: string) {
-  const entry = route.value.entry ?? ''
-  const key = `${name.value}|${entry}|${path}`
-  let t = texts.get(key)
+  const entry = route.value.entry ?? "";
+  const key = `${name.value}|${entry}|${path}`;
+  let t = texts.get(key);
   if (!t) {
-    t = (entry ? src.value.file(name.value, path, { entry, side: 'head' }) : Promise.resolve(undefined)).then((x) => x ?? src.value.file(name.value, path)).catch(() => undefined)
-    texts.set(key, t)
+    t = (
+      entry
+        ? src.value.file(name.value, path, { entry, side: "head" })
+        : Promise.resolve(undefined)
+    )
+      .then((x) => x ?? src.value.file(name.value, path))
+      .catch(() => undefined);
+    texts.set(key, t);
   }
-  return t
+  return t;
 }
 
 /** The lines a code reference names: its symbol's, a few around its line, or the file's start. */
-export function NamedCode({ place }: { place: { path: string; line?: number; symbol?: string } }) {
-  const [text, setText] = useState<string | undefined | null>(null)
+export function NamedCode({
+  place,
+}: {
+  place: { path: string; line?: number; symbol?: string };
+}) {
+  const [text, setText] = useState<string | undefined | null>(null);
   useEffect(() => {
-    let live = true
-    setText(null)
-    void readHead(place.path).then((t) => live && setText(t))
+    let live = true;
+    setText(null);
+    void readHead(place.path).then((t) => live && setText(t));
     return () => {
-      live = false
-    }
-  }, [place.path])
-  const lines = text?.split('\n') ?? []
-  const range = text == null ? undefined : place.symbol ? symbolLines(text, place.symbol) : place.line ? [Math.max(1, place.line - 3), Math.min(lines.length, place.line + 14)] : [1, Math.min(lines.length, 24)]
-  const [a, b] = (range ?? [1, 0]) as [number, number]
-  const cap = Math.min(b, a + 59)
-  const toks = useTokens(place.path, lines.slice(a - 1, cap).join('\n'))
+      live = false;
+    };
+  }, [place.path]);
+  const lines = text?.split("\n") ?? [];
+  const range =
+    text == null
+      ? undefined
+      : place.symbol
+        ? symbolLines(text, place.symbol)
+        : place.line
+          ? [
+              Math.max(1, place.line - 3),
+              Math.min(lines.length, place.line + 14),
+            ]
+          : [1, Math.min(lines.length, 24)];
+  const [a, b] = (range ?? [1, 0]) as [number, number];
+  const cap = Math.min(b, a + 59);
+  const toks = useTokens(place.path, lines.slice(a - 1, cap).join("\n"));
   return (
     <div class="chg named-code">
       <div class="ch">
@@ -1014,33 +1945,67 @@ export function NamedCode({ place }: { place: { path: string; line?: number; sym
           <span class="dir">{splitPath(place.path).dir}</span>
           {splitPath(place.path).name}
         </span>
-        <span class="where">{place.symbol ? `#${place.symbol}` : place.line ? `line ${place.line}` : ''}</span>
+        <span class="where">
+          {place.symbol
+            ? `#${place.symbol}`
+            : place.line
+              ? `line ${place.line}`
+              : ""}
+        </span>
         <span class="spacer" />
-        <button type="button" class="iconbtn" style={{ width: '24px', height: '24px' }} title="Open the whole file" onClick={() => go({ view: 'files', file: place.path, line: place.line, symbol: place.symbol, entry: route.value.entry, side: 'head' })}>
+        <button
+          type="button"
+          class="iconbtn"
+          style={{ width: "24px", height: "24px" }}
+          title="Open the whole file"
+          onClick={() =>
+            go({
+              view: "files",
+              file: place.path,
+              line: place.line,
+              symbol: place.symbol,
+              entry: route.value.entry,
+              side: "head",
+            })
+          }
+        >
           <External size={13} />
         </button>
       </div>
       {text === null ? (
-        <div class="faint" style={{ padding: '8px 16px', fontSize: 'var(--text-md)' }}>
+        <div
+          class="faint"
+          style={{ padding: "8px 16px", fontSize: "var(--text-md)" }}
+        >
           Reading…
         </div>
       ) : text === undefined || !range ? (
-        <div class="faint" style={{ padding: '8px 16px', fontSize: 'var(--text-md)' }}>
-          {text === undefined ? 'This file is not there.' : `No ${place.symbol} in this file.`}
+        <div
+          class="faint"
+          style={{ padding: "8px 16px", fontSize: "var(--text-md)" }}
+        >
+          {text === undefined
+            ? "This file is not there."
+            : `No ${place.symbol} in this file.`}
         </div>
       ) : (
         <div class="lines">
           {lines.slice(a - 1, cap).map((l, i) => (
             <div key={i} class="cl one">
               <span class="ln">{a + i}</span>
-              <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks[i] ?? [{ text: l }]) }} />
+              <span
+                class="src"
+                dangerouslySetInnerHTML={{
+                  __html: paint(toks[i] ?? [{ text: l }]),
+                }}
+              />
             </div>
           ))}
-          {cap < b && <div class="more">{plural(b - cap, 'more line')}</div>}
+          {cap < b && <div class="more">{plural(b - cap, "more line")}</div>}
         </div>
       )}
     </div>
-  )
+  );
 }
 
 /** One code change: its file and lines, the nodes that explain it, its check; folded to its header once reviewed. */
@@ -1056,76 +2021,129 @@ export function ChangeCard({
   onCheck,
   onNode,
 }: {
-  it: Item
-  review: Review
-  u: Units
-  names: Map<string, Map<string, string>>
-  titles: ReadonlyMap<string, string>
-  cur?: DocView
-  sel: boolean
-  onPick: () => void
-  onCheck: () => void
-  onNode: (doc: string, id: string) => void
+  it: Item;
+  review: Review;
+  u: Units;
+  names: Map<string, Map<string, string>>;
+  titles: ReadonlyMap<string, string>;
+  cur?: DocView;
+  sel: boolean;
+  onPick: () => void;
+  onCheck: () => void;
+  onNode: (doc: string, id: string) => void;
 }) {
-  const { f, i } = it
-  const h = i >= 0 ? f.hunks[i] : undefined
-  const done = marks.value.has(u.change.get(it.key) ?? '')
-  const fold = settings.value.fold
-  const [open, setOpen] = useState(!(done && fold))
+  const { f, i } = it;
+  const h = i >= 0 ? f.hunks[i] : undefined;
+  const done = marks.value.has(u.change.get(it.key) ?? "");
+  const fold = settings.value.fold;
+  const [open, setOpen] = useState(!(done && fold));
   // Reviewed, its body eases shut; opened again, it eases open
-  const drawn = useFold(open)
+  const drawn = useFold(open);
   useEffect(() => {
-    if (done && fold) setOpen(false)
-    if (!done) setOpen(true)
-  }, [done, fold])
-  // The nodes that explain it, once a name: a node reworded is in the diff tree twice, its old line and its new one, and the new one wins
-  const removed = removedIn(review)
-  const explains = useMemo(() => {
-    const seen = new Map<string, Link>()
-    for (const l of review.links) {
-      if (l.file !== f.path || l.hunk !== i) continue
-      const key = `${l.doc}#${names.get(l.doc)?.get(l.node) ?? l.node}`
-      const prev = seen.get(key)
-      if (!prev || (removed.has(`${prev.doc}#${prev.node}`) && !removed.has(`${l.doc}#${l.node}`))) seen.set(key, l)
+    if (done && fold) {
+      setOpen(false);
     }
-    return [...seen.values()]
-  }, [review, f, i, names])
-  const lines = h ? body(h.lines) : []
-  const add = lines.filter((l) => l[0] === '+').length
-  const del = lines.filter((l) => l[0] === '-').length
-  const { dir, name: base } = splitPath(f.path)
-  const status = f.from ? `renamed from ${f.from}` : f.binary ? 'binary' : f.status !== 'modified' ? f.status : ''
-  const at = { file: f.path, lines: span(h) }
-  const n = notesOn(notes.value, at).length
-  const more = useMore(f, i)
-  const side = !!h && sideOf(it.key, h)
+    if (!done) {
+      setOpen(true);
+    }
+  }, [done, fold]);
+  // The nodes that explain it, once a name: a node reworded is in the diff tree twice, its old line and its new one, and the new one wins
+  const removed = removedIn(review);
+  const explains = useMemo(() => {
+    const seen = new Map<string, Link>();
+    for (const l of review.links) {
+      if (l.file !== f.path || l.hunk !== i) {
+        continue;
+      }
+      const key = `${l.doc}#${names.get(l.doc)?.get(l.node) ?? l.node}`;
+      const prev = seen.get(key);
+      if (
+        !prev ||
+        (removed.has(`${prev.doc}#${prev.node}`) &&
+          !removed.has(`${l.doc}#${l.node}`))
+      ) {
+        seen.set(key, l);
+      }
+    }
+    return [...seen.values()];
+  }, [review, f, i, names]);
+  const lines = h ? body(h.lines) : [];
+  const add = lines.filter((l) => l[0] === "+").length;
+  const del = lines.filter((l) => l[0] === "-").length;
+  const { dir, name: base } = splitPath(f.path);
+  const status = f.from
+    ? `renamed from ${f.from}`
+    : f.binary
+      ? "binary"
+      : f.status === "modified"
+        ? ""
+        : f.status;
+  const at = { file: f.path, lines: span(h) };
+  const n = notesOn(notes.value, at).length;
+  const more = useMore(f, i);
+  const side = !!h && sideOf(it.key, h);
   // Changed since you reviewed an earlier version of it: what moved since then first, the whole a press away
-  const remembered = marked.value
-  const prior = useMemo(() => (!done && h ? priorOf(u, f.path, h.lines) : undefined), [done, h, u, remembered])
-  const [whole, setWhole] = useState(false)
+  const remembered = marked.value;
+  const prior = useMemo(
+    () => (!done && h ? priorOf(u, f.path, h.lines) : undefined),
+    [done, h, u, remembered]
+  );
+  const [whole, setWhole] = useState(false);
   return (
-    <div class={`chg ${done ? 'done' : 'todo'} ${sel ? 'sel' : ''} ${open ? 'open' : ''}`} data-hunk={it.key} data-at={JSON.stringify(at)}>
+    <div
+      class={`chg ${done ? "done" : "todo"} ${sel ? "sel" : ""} ${open ? "open" : ""}`}
+      data-hunk={it.key}
+      data-at={JSON.stringify(at)}
+    >
       <div
         class="ch"
-        title={open ? 'Fold it to this line' : 'Unfold it'}
+        title={open ? "Fold it to this line" : "Unfold it"}
         onClick={() => {
           // A press folds it where it is, as a check does: the view stays where you scrolled it
-          if (!sel) quietPick = true
-          onPick()
-          setOpen(!open)
+          if (!sel) {
+            quietPick = true;
+          }
+          onPick();
+          setOpen(!open);
         }}
       >
-        <CheckButton state={done ? 'done' : 'todo'} label="this change" onClick={onCheck} />
-        {h && review.target.kind === 'worktree' && f.status === 'modified' && !f.binary && src.value.hunk && route.value.entry && <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, h)} />}
+        <CheckButton
+          state={done ? "done" : "todo"}
+          label="this change"
+          onClick={onCheck}
+        />
+        {h &&
+          review.target.kind === "worktree" &&
+          f.status === "modified" &&
+          !f.binary &&
+          src.value.hunk &&
+          route.value.entry && (
+            <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, h)} />
+          )}
         <PathIcon path={f.path} size={14} />
         <span class="fp" title={f.path}>
           <span class="dir">{dir}</span>
           {base}
         </span>
         <span class="where">{where(h, f)}</span>
-        {status && <Badge tone={f.status === 'added' ? 'green' : f.status === 'deleted' ? 'red' : undefined}>{status}</Badge>}
+        {status && (
+          <Badge
+            tone={
+              f.status === "added"
+                ? "green"
+                : f.status === "deleted"
+                  ? "red"
+                  : undefined
+            }
+          >
+            {status}
+          </Badge>
+        )}
         {prior && (
-          <Badge tone="amber" title={`You reviewed an earlier version of it ${ago(prior.at)}`}>
+          <Badge
+            tone="amber"
+            title={`You reviewed an earlier version of it ${ago(prior.at)}`}
+          >
             changed since your review
           </Badge>
         )}
@@ -1135,12 +2153,27 @@ export function ChangeCard({
             <span class="plus">+{add}</span> <span class="minus">−{del}</span>
           </span>
         )}
-        <button type="button" class={`cm ${n ? 'has' : ''}`} title="Add this change to the review session (c)" aria-label="Add this change to the review session" onClick={(e) => (e.stopPropagation(), writeNote(at))}>
+        <button
+          type="button"
+          class={`cm ${n ? "has" : ""}`}
+          title="Add this change to the review session (c)"
+          aria-label="Add this change to the review session"
+          onClick={(e) => (e.stopPropagation(), writeNote(at))}
+        >
           <Message size={13} />
           {n ? <span>{n}</span> : null}
         </button>
         {h && h.oldLines > 0 && h.newLines > 0 && (
-          <button type="button" class={`cm sidebtn ${side ? 'on' : ''}`} aria-pressed={side} title={side ? 'One column (v)' : 'Old beside new (v)'} aria-label={side ? 'Show it in one column' : 'Show it old beside new'} onClick={(e) => (e.stopPropagation(), flipSide(it.key, h))}>
+          <button
+            type="button"
+            class={`cm sidebtn ${side ? "on" : ""}`}
+            aria-pressed={side}
+            title={side ? "One column (v)" : "Old beside new (v)"}
+            aria-label={
+              side ? "Show it in one column" : "Show it old beside new"
+            }
+            onClick={(e) => (e.stopPropagation(), flipSide(it.key, h))}
+          >
             <Columns size={13} />
           </button>
         )}
@@ -1149,7 +2182,18 @@ export function ChangeCard({
           class="cm"
           title="Open the whole file in Files, at this change"
           aria-label="Open the whole file"
-          onClick={(e) => (e.stopPropagation(), go({ view: 'files', file: f.path, line: h ? Math.max(1, f.status === 'deleted' ? h.old : h.new) : undefined, entry: shown.value, side: f.status === 'deleted' ? 'base' : 'head' }))}
+          onClick={(e) => (
+            e.stopPropagation(),
+            go({
+              view: "files",
+              file: f.path,
+              line: h
+                ? Math.max(1, f.status === "deleted" ? h.old : h.new)
+                : undefined,
+              entry: shown.value,
+              side: f.status === "deleted" ? "base" : "head",
+            })
+          )}
         >
           <External size={13} />
         </button>
@@ -1160,8 +2204,17 @@ export function ChangeCard({
             <div class="cx">
               {h?.context && <span class="ctx mono">{h.context}</span>}
               {explains.map((l) => (
-                <button type="button" key={`${l.doc}#${l.node}`} class="chip link" title={`${l.by === 'symbol' ? 'By symbol' : 'By path'}: ${l.ref}`} onClick={(e) => (e.stopPropagation(), onNode(l.doc, l.node))}>
-                  → {l.doc !== cur?.doc.path ? `${short(titles.get(l.doc) ?? l.doc)} › ` : ''}
+                <button
+                  type="button"
+                  key={`${l.doc}#${l.node}`}
+                  class="chip link"
+                  title={`${l.by === "symbol" ? "By symbol" : "By path"}: ${l.ref}`}
+                  onClick={(e) => (e.stopPropagation(), onNode(l.doc, l.node))}
+                >
+                  →{" "}
+                  {l.doc === cur?.doc.path
+                    ? ""
+                    : `${short(titles.get(l.doc) ?? l.doc)} › `}
                   {short(names.get(l.doc)?.get(l.node) ?? l.node)}
                 </button>
               ))}
@@ -1172,20 +2225,43 @@ export function ChangeCard({
               )}
               {prior && (
                 <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
-                  <Seg value={whole ? 'whole' : 'since'} onChange={(v) => setWhole(v === 'whole')} options={[{ value: 'since', label: 'Since your review' }, { value: 'whole', label: 'Whole' }]} />
+                  <Seg
+                    value={whole ? "whole" : "since"}
+                    onChange={(v) => setWhole(v === "whole")}
+                    options={[
+                      { value: "since", label: "Since your review" },
+                      { value: "whole", label: "Whole" },
+                    ]}
+                  />
                 </span>
               )}
             </div>
             {h && (
               // Its lines are built as it nears the view: a change list can hold tens of thousands
-              <Near height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 13px))`}>
+              <Near
+                height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 13px))`}
+              >
                 {() =>
                   prior && !whole ? (
                     <SinceLines then={prior} now={h.lines} />
                   ) : side ? (
-                    <Split path={f.path} h={h} more={more} moved={movesIn(review).get(it.key)} />
+                    <Split
+                      path={f.path}
+                      h={h}
+                      more={more}
+                      moved={movesIn(review).get(it.key)}
+                    />
                   ) : (
-                    <Lines path={f.path} h={h} focus={explains.find((l) => l.lines && l.doc === cur?.doc.path)?.lines} more={more} moved={movesIn(review).get(it.key)} />
+                    <Lines
+                      path={f.path}
+                      h={h}
+                      focus={
+                        explains.find((l) => l.lines && l.doc === cur?.doc.path)
+                          ?.lines
+                      }
+                      more={more}
+                      moved={movesIn(review).get(it.key)}
+                    />
                   )
                 }
               </Near>
@@ -1194,101 +2270,214 @@ export function ChangeCard({
         </div>
       )}
     </div>
-  )
+  );
 }
 
 /** A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked. */
-function Lines({ path, h, focus, more, moved }: { path: string; h: Hunk; focus?: { side: '+' | '-'; first: number; last: number }; more?: More; moved?: Map<number, Move> }) {
-  const lines = body(h.lines)
-  const before = useTokens(path, lines.filter((l) => l[0] !== '+').map((l) => l.slice(1)).join('\n'))
-  const after = useTokens(path, lines.filter((l) => l[0] !== '-').map((l) => l.slice(1)).join('\n'))
-  const words = useMemo(() => wordMarks(lines), [h])
-  const pos = useMemo(() => positions(lines, h.new), [h])
-  const rows = useMemo(() => numbered(lines, h.old, h.new), [h])
+function Lines({
+  path,
+  h,
+  focus,
+  more,
+  moved,
+}: {
+  path: string;
+  h: Hunk;
+  focus?: { side: "+" | "-"; first: number; last: number };
+  more?: More;
+  moved?: Map<number, Move>;
+}) {
+  const lines = body(h.lines);
+  const before = useTokens(
+    path,
+    lines
+      .filter((l) => l[0] !== "+")
+      .map((l) => l.slice(1))
+      .join("\n")
+  );
+  const after = useTokens(
+    path,
+    lines
+      .filter((l) => l[0] !== "-")
+      .map((l) => l.slice(1))
+      .join("\n")
+  );
+  const words = useMemo(() => wordMarks(lines), [h]);
+  const pos = useMemo(() => positions(lines, h.new), [h]);
+  const rows = useMemo(() => numbered(lines, h.old, h.new), [h]);
   // With whitespace hidden (w), a removed line and the added one that is it but for spaces read as one unchanged line
-  const ws = hidden.value.includes('space')
-  const same = useMemo(() => (ws ? respaced(lines) : new Map<number, number>()), [h, ws])
-  const gone = new Set(same.values())
-  const pick = (e: PointerEvent) => dragLines(e, path)
+  const ws = hidden.value.includes("space");
+  const same = useMemo(
+    () => (ws ? respaced(lines) : new Map<number, number>()),
+    [h, ws]
+  );
+  const gone = new Set(same.values());
+  const pick = (e: PointerEvent) => dragLines(e, path);
   return (
     <div class="lines">
-      {more && <MoreLines dir="up" left={more.up} onMore={() => more.grow(20, 0)} />}
+      {more && (
+        <MoreLines dir="up" left={more.up} onMore={() => more.grow(20, 0)} />
+      )}
       {more?.above && <CtxRows path={path} rows={more.above} pick={pick} />}
       {lines.map((l, i) => {
-        if (gone.has(i)) return null
-        const r = rows[i]!
-        const mark = same.has(i) ? ' ' : l[0]
-        const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old
-        const toks = l[0] === '-' ? before[r.before!] : after[r.after!]
-        const mv = moved?.get(i)
-        const at = focus && (focus.side === '+' ? r.new : oldN)
-        const hit = at !== undefined && at >= focus!.first && at <= focus!.last
+        if (gone.has(i)) {
+          return null;
+        }
+        const r = rows[i]!;
+        const mark = same.has(i) ? " " : l[0];
+        const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old;
+        const toks = l[0] === "-" ? before[r.before!] : after[r.after!];
+        const mv = moved?.get(i);
+        const at = focus && (focus.side === "+" ? r.new : oldN);
+        const hit = at !== undefined && at >= focus!.first && at <= focus!.last;
         return (
           <Fragment key={i}>
             {mv?.head && <MovedFrom m={mv} />}
-            <div class={`cl ${mark === '+' ? 'add' : mark === '-' ? 'del' : ''} ${same.has(i) ? 'wsq' : ''} ${mv ? 'mv' : ''} ${hit ? 'hl' : ''}`} data-line={r.new} data-pos={pos[i]}>
+            <div
+              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${mv ? "mv" : ""} ${hit ? "hl" : ""}`}
+              data-line={r.new}
+              data-pos={pos[i]}
+            >
               <span class="ln" onPointerDown={pick} title={PICK}>
                 {oldN}
               </span>
               <span class="ln" onPointerDown={pick} title={PICK}>
                 {r.new}
               </span>
-              <span class="mk">{mark === ' ' ? '' : mark === '-' ? '−' : '+'}</span>
-              <span class="src" dangerouslySetInnerHTML={{ __html: paint(toks ?? [{ text: l.slice(1) }], mv ? mv.words : same.has(i) ? undefined : words.get(i)) }} />
+              <span class="mk">
+                {mark === " " ? "" : mark === "-" ? "−" : "+"}
+              </span>
+              <span
+                class="src"
+                dangerouslySetInnerHTML={{
+                  __html: paint(
+                    toks ?? [{ text: l.slice(1) }],
+                    mv ? mv.words : same.has(i) ? undefined : words.get(i)
+                  ),
+                }}
+              />
             </div>
           </Fragment>
-        )
+        );
       })}
       {more?.below && <CtxRows path={path} rows={more.below} pick={pick} />}
-      {more && <MoreLines dir="down" left={more.down} onMore={() => more.grow(0, 20)} />}
+      {more && (
+        <MoreLines
+          dir="down"
+          left={more.down}
+          onMore={() => more.grow(0, 20)}
+        />
+      )}
     </div>
-  )
+  );
 }
 
 /** The lines around a hunk of a file the change modified, read from its side after the change when first asked for: twenty more a press. */
 function useMore(f: FileChange, i: number): More | undefined {
-  const h = f.hunks[i]
-  const [ask, setAsk] = useState<[number, number]>([0, 0])
-  const [text, setText] = useState<string[] | null | undefined>()
-  if (!h || f.binary || (f.status !== 'modified' && f.status !== 'renamed') || text === null) return undefined
-  const grow = (up: number, down: number) => {
-    setAsk(([a, b]) => [a + up, b + down])
-    const entry = shown.value
-    if (text === undefined)
-      void readFile(f.path, entry ? { entry, side: 'head' } : undefined).then((t) => {
-        if (t === undefined) toast(`${f.path} can't be read here`)
-        setText(t === undefined ? null : t.replace(/\n$/, '').split('\n'))
-      })
+  const h = f.hunks[i];
+  const [ask, setAsk] = useState<[number, number]>([0, 0]);
+  const [text, setText] = useState<string[] | null | undefined>();
+  if (
+    !h ||
+    f.binary ||
+    (f.status !== "modified" && f.status !== "renamed") ||
+    text === null
+  ) {
+    return undefined;
   }
+  const grow = (up: number, down: number) => {
+    setAsk(([a, b]) => [a + up, b + down]);
+    const entry = shown.value;
+    if (text === undefined) {
+      void readFile(f.path, entry ? { entry, side: "head" } : undefined).then(
+        (t) => {
+          if (t === undefined) {
+            toast(`${f.path} can't be read here`);
+          }
+          setText(t === undefined ? null : t.replace(/\n$/, "").split("\n"));
+        }
+      );
+    }
+  };
   if (!text) {
     // Before the file is read: what's left above is known, and below up to the next hunk
-    const prev = f.hunks[i - 1]
-    const next = f.hunks[i + 1]
-    return { up: h.new - (prev ? prev.new + prev.newLines : 1), down: next ? next.new - h.new - h.newLines : undefined, grow }
+    const prev = f.hunks[i - 1];
+    const next = f.hunks[i + 1];
+    return {
+      up: h.new - (prev ? prev.new + prev.newLines : 1),
+      down: next ? next.new - h.new - h.newLines : undefined,
+      grow,
+    };
   }
-  return { ...around(f.hunks, i, text, ask[0], ask[1]), grow }
+  return { ...around(f.hunks, i, text, ask[0], ask[1]), grow };
 }
 
 /** The changed files, by folder: each one's lines, how much of it is reviewed, and whether some of it no node explains. */
-function FilesPane({ review, u, gen, current, onPick, onClose }: { review: Review; u: Units; gen: (path: string) => boolean; current?: string; onPick: (path: string) => void; onClose: () => void }) {
-  const m = marks.value
-  const loose = useMemo(() => new Set(review.flags.flatMap((f) => (f.kind === 'unexplained' ? [f.file] : []))), [review])
-  const byPath = useMemo(() => new Map(review.files.map((f) => [f.path, f])), [review])
-  const stateIn = (f: FileChange) => stateOf((f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap((i) => u.change.get(hk(f.path, i)) ?? []), m)
+function FilesPane({
+  review,
+  u,
+  gen,
+  current,
+  onPick,
+  onClose,
+}: {
+  review: Review;
+  u: Units;
+  gen: (path: string) => boolean;
+  current?: string;
+  onPick: (path: string) => void;
+  onClose: () => void;
+}) {
+  const m = marks.value;
+  const loose = useMemo(
+    () =>
+      new Set(
+        review.flags.flatMap((f) => (f.kind === "unexplained" ? [f.file] : []))
+      ),
+    [review]
+  );
+  const byPath = useMemo(
+    () => new Map(review.files.map((f) => [f.path, f])),
+    [review]
+  );
+  const stateIn = (f: FileChange) =>
+    stateOf(
+      (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap(
+        (i) => u.change.get(hk(f.path, i)) ?? []
+      ),
+      m
+    );
   // The filter hides files as it hides changes, all of a file reviewed for it to hide as reviewed; the file shown stays
-  const all = review.files.map((f): [FileChange, boolean] => [f, stateIn(f) === 'done'])
-  const shown = all.filter(([f, done]) => f.path === current || !hides(f, done, gen))
-  const paths = useMemo(() => shown.map(([f]) => f.path), [shown.map(([f]) => f.path).join('\0')])
+  const all = review.files.map((f): [FileChange, boolean] => [
+    f,
+    stateIn(f) === "done",
+  ]);
+  const shown = all.filter(
+    ([f, done]) => f.path === current || !hides(f, done, gen)
+  );
+  const paths = useMemo(
+    () => shown.map(([f]) => f.path),
+    [shown.map(([f]) => f.path).join("\0")]
+  );
   return (
     <>
       <div class="phead">
         <div class="pt">
           <div class="t">Files</div>
-          <div class="p">{plural(review.files.length, 'changed file')}</div>
+          <div class="p">{plural(review.files.length, "changed file")}</div>
         </div>
         <div class="r">
-          <NoiseMenu counts={tally(all, gen)} off={all.length - shown.length} what="files" />
-          <button type="button" class="iconbtn" onClick={onClose} aria-label="Hide the files">
+          <NoiseMenu
+            counts={tally(all, gen)}
+            off={all.length - shown.length}
+            what="files"
+          />
+          <button
+            type="button"
+            class="iconbtn"
+            onClick={onClose}
+            aria-label="Hide the files"
+          >
             <X size={15} />
           </button>
         </div>
@@ -1297,83 +2486,154 @@ function FilesPane({ review, u, gen, current, onPick, onClose }: { review: Revie
         paths={paths}
         current={current}
         onPick={onPick}
-        rowClass={(path) => (stateIn(byPath.get(path)!) === 'done' ? 'done' : '')}
+        rowClass={(path) =>
+          stateIn(byPath.get(path)!) === "done" ? "done" : ""
+        }
         side={(path) => {
-          const f = byPath.get(path)!
-          const st = stateIn(f)
-          const lines = f.hunks.flatMap((h) => h.lines)
+          const f = byPath.get(path)!;
+          const st = stateIn(f);
+          const lines = f.hunks.flatMap((h) => h.lines);
           return (
             <>
-              {loose.has(f.path) && <span class="dot amber" title="Some of it no node explains" />}
+              {loose.has(f.path) && (
+                <span class="dot amber" title="Some of it no node explains" />
+              )}
               <span class="num cnt">
-                <span class="plus">+{lines.filter((l) => l[0] === '+').length}</span> <span class="minus">−{lines.filter((l) => l[0] === '-').length}</span>
+                <span class="plus">
+                  +{lines.filter((l) => l[0] === "+").length}
+                </span>{" "}
+                <span class="minus">
+                  −{lines.filter((l) => l[0] === "-").length}
+                </span>
               </span>
-              <span class={`gst ${f.status}`} title={f.from ? `renamed from ${f.from}` : f.status}>
-                {f.from ? 'R' : f.status === 'added' ? 'A' : f.status === 'deleted' ? 'D' : 'M'}
+              <span
+                class={`gst ${f.status}`}
+                title={f.from ? `renamed from ${f.from}` : f.status}
+              >
+                {f.from
+                  ? "R"
+                  : f.status === "added"
+                    ? "A"
+                    : f.status === "deleted"
+                      ? "D"
+                      : "M"}
               </span>
-              <span class={`fst ${st ?? ''}`} title={st === 'done' ? 'Reviewed' : st === 'part' ? 'Partly reviewed' : 'Not reviewed'}>
-                {st === 'done' ? <Check size={10} /> : null}
+              <span
+                class={`fst ${st ?? ""}`}
+                title={
+                  st === "done"
+                    ? "Reviewed"
+                    : st === "part"
+                      ? "Partly reviewed"
+                      : "Not reviewed"
+                }
+              >
+                {st === "done" ? <Check size={10} /> : null}
               </span>
             </>
-          )
+          );
         }}
       />
     </>
-  )
+  );
 }
 
 /**
  * The map: each flow drawn as its tree, only the nodes the change touches and the ones above them, against the changed files.
  * A cell counts the changes a node explains in a file; it turns green once they are reviewed.
  */
-function MapView({ review, views, u }: { review: Review; views: DocView[]; u: Units }) {
-  const p = project.value!
-  const m = marks.value
-  const rows = useMemo(() => docRows(p.catalog, review), [p, review])
+function MapView({
+  review,
+  views,
+  u,
+}: {
+  review: Review;
+  views: DocView[];
+  u: Units;
+}) {
+  const p = project.value!;
+  const m = marks.value;
+  const rows = useMemo(() => docRows(p.catalog, review), [p, review]);
   const shown = useMemo(() => {
-    const rank = new Map(rows.map((x, i) => [x.path, i]))
-    return [...views].sort((a, b) => (rank.get(a.doc.path) ?? 1e9) - (rank.get(b.doc.path) ?? 1e9)).filter((v) => v.changed.length || v.links.length)
-  }, [views, rows])
-  const files = review.files
+    const rank = new Map(rows.map((x, i) => [x.path, i]));
+    return [...views]
+      .sort(
+        (a, b) => (rank.get(a.doc.path) ?? 1e9) - (rank.get(b.doc.path) ?? 1e9)
+      )
+      .filter((v) => v.changed.length || v.links.length);
+  }, [views, rows]);
+  const files = review.files;
   const cells = useMemo(() => {
-    const out = new Map<string, { hunks: Set<number>; symbol: boolean }>()
+    const out = new Map<string, { hunks: Set<number>; symbol: boolean }>();
     for (const l of review.links) {
-      const k = `${l.doc}#${l.node}|${l.file}`
-      const c = out.get(k) ?? { hunks: new Set(), symbol: false }
-      c.hunks.add(l.hunk)
-      if (l.by === 'symbol') c.symbol = true
-      out.set(k, c)
+      const k = `${l.doc}#${l.node}|${l.file}`;
+      const c = out.get(k) ?? { hunks: new Set(), symbol: false };
+      c.hunks.add(l.hunk);
+      if (l.by === "symbol") {
+        c.symbol = true;
+      }
+      out.set(k, c);
     }
-    return out
-  }, [review])
+    return out;
+  }, [review]);
   const looseBy = useMemo(() => {
-    const linked = new Set(review.links.map((l) => hk(l.file, l.hunk)))
-    return new Map(files.map((f) => [f.path, (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).filter((i) => !linked.has(hk(f.path, i)))]))
-  }, [review, files])
-  const marked = (file: string, hunks: Iterable<number>) => [...hunks].every((i) => m.has(u.change.get(hk(file, i)) ?? ''))
-  if (!files.length || !shown.length)
+    const linked = new Set(review.links.map((l) => hk(l.file, l.hunk)));
+    return new Map(
+      files.map((f) => [
+        f.path,
+        (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).filter(
+          (i) => !linked.has(hk(f.path, i))
+        ),
+      ])
+    );
+  }, [review, files]);
+  const marked = (file: string, hunks: Iterable<number>) =>
+    [...hunks].every((i) => m.has(u.change.get(hk(file, i)) ?? ""));
+  if (!files.length || !shown.length) {
     return (
       <Empty icon={<Grid />} title="Nothing to map">
-        The map puts each flow's nodes against the files they explain. This change has {files.length ? 'no flow nodes' : 'no code'} to map.
+        The map puts each flow's nodes against the files they explain. This
+        change has {files.length ? "no flow nodes" : "no code"} to map.
       </Empty>
-    )
-  const pick = (doc: string, node?: string, file?: string, hunk?: number) => patch({ mode: 'split', doc, node, file, hunk })
-  const allLoose = [...looseBy.values()].some((l) => l.length)
+    );
+  }
+  const pick = (doc: string, node?: string, file?: string, hunk?: number) =>
+    patch({ mode: "split", doc, node, file, hunk });
+  const allLoose = [...looseBy.values()].some((l) => l.length);
   return (
     <div class="map">
       <ViewHelp
         id="map"
-        what={<>Which part of each flow explains which changed file. Rows are the nodes of the flows this change touches, with the nodes above them; columns are the changed files; a number counts the changes that node explains in that file.</>}
+        what={
+          <>
+            Which part of each flow explains which changed file. Rows are the
+            nodes of the flows this change touches, with the nodes above them;
+            columns are the changed files; a number counts the changes that node
+            explains in that file.
+          </>
+        }
         steps={[
-          <>Read down a file's column: the flows its changes belong to. A file under many nodes is doing many things.</>,
+          <>
+            Read down a file's column: the flows its changes belong to. A file
+            under many nodes is doing many things.
+          </>,
           <>Read along a node's row: the code that part of the flow touches.</>,
-          <>The last row is code no node explains: each wants a node, or an answer in Flags.</>,
-          <>Press a number to review those changes; it turns green as you check them.</>,
+          <>
+            The last row is code no node explains: each wants a node, or an
+            answer in Flags.
+          </>,
+          <>
+            Press a number to review those changes; it turns green as you check
+            them.
+          </>,
         ]}
       />
       <div class="map-intro">
         <span class="legend2">
-          <span class="mpill symbol">2</span> by symbol <span class="mpill path">1</span> by path <span class="mpill done">1</span> reviewed <span class="mpill warn">1</span> no node
+          <span class="mpill symbol">2</span> by symbol{" "}
+          <span class="mpill path">1</span> by path{" "}
+          <span class="mpill done">1</span> reviewed{" "}
+          <span class="mpill warn">1</span> no node
         </span>
       </div>
       <div class="mapwrap">
@@ -1381,24 +2641,32 @@ function MapView({ review, views, u }: { review: Review; views: DocView[]; u: Un
           <thead>
             <tr>
               <th class="corner">
-                {plural(shown.length, 'flow')} · {plural(files.length, 'file')}
+                {plural(shown.length, "flow")} · {plural(files.length, "file")}
               </th>
               {files.map((f) => {
-                const { dir, name: base } = splitPath(f.path)
+                const { dir, name: base } = splitPath(f.path);
                 return (
                   <th key={f.path} class="fcol" title={f.path}>
-                    <span class="d">{dir.split('/').slice(-3, -1).join('/') || ' '}</span>
+                    <span class="d">
+                      {dir.split("/").slice(-3, -1).join("/") || " "}
+                    </span>
                     <span class="n">{base}</span>
                   </th>
-                )
+                );
               })}
             </tr>
           </thead>
           <tbody>
             {shown.map((v) => {
-              const rel = new Set(v.m.order.filter((id) => v.changed.includes(id) || v.links.some((l) => l.node === id)))
-              const keep = (id: string) => [...rel].some((x) => x === id || x.startsWith(`${id}.`))
-              const keys = u.doc.get(v.doc.path) ?? []
+              const rel = new Set(
+                v.m.order.filter(
+                  (id) =>
+                    v.changed.includes(id) || v.links.some((l) => l.node === id)
+                )
+              );
+              const keep = (id: string) =>
+                [...rel].some((x) => x === id || x.startsWith(`${id}.`));
+              const keys = u.doc.get(v.doc.path) ?? [];
               return (
                 <Fragment key={v.doc.path}>
                   <tr class="mdoc">
@@ -1415,50 +2683,107 @@ function MapView({ review, views, u }: { review: Review; views: DocView[]; u: Un
                     </th>
                   </tr>
                   {groups(v.m.tree, new Set(), keep).map((g) => {
-                    const st = stateOf(u.node.get(`${v.doc.path}#${g.id}`), m)
-                    const unbacked = v.flags.get(g.id)?.some((f) => f.kind === 'unbacked')
+                    const st = stateOf(u.node.get(`${v.doc.path}#${g.id}`), m);
+                    const unbacked = v.flags
+                      .get(g.id)
+                      ?.some((f) => f.kind === "unbacked");
                     return (
-                      <tr key={g.id} class={`mrow2 ${rel.has(g.id) ? '' : 'anc'}`}>
+                      <tr
+                        key={g.id}
+                        class={`mrow2 ${rel.has(g.id) ? "" : "anc"}`}
+                      >
                         <th class="ftree modern dense">
-                          <TreeLine g={g} d={{ state: st === 'done' ? 'done' : undefined, changed: v.changed.includes(g.id), codes: v.links.some((l) => l.node === g.id) ? 1 : 0 }} onPress={() => pick(v.doc.path, g.id)} />
-                          {unbacked && <span class="dot amber" title="Changed with no code behind it" />}
+                          <TreeLine
+                            g={g}
+                            d={{
+                              state: st === "done" ? "done" : undefined,
+                              changed: v.changed.includes(g.id),
+                              codes: v.links.some((l) => l.node === g.id)
+                                ? 1
+                                : 0,
+                            }}
+                            onPress={() => pick(v.doc.path, g.id)}
+                          />
+                          {unbacked && (
+                            <span
+                              class="dot amber"
+                              title="Changed with no code behind it"
+                            />
+                          )}
                         </th>
                         {files.map((f) => {
-                          const c = cells.get(`${v.doc.path}#${g.id}|${f.path}`)
+                          const c = cells.get(
+                            `${v.doc.path}#${g.id}|${f.path}`
+                          );
                           return (
                             <td key={f.path}>
                               {c && (
-                                <button type="button" class={`mpill ${marked(f.path, c.hunks) ? 'done' : c.symbol ? 'symbol' : 'path'}`} title={`${v.m.names.get(g.id)} · ${f.path}`} onClick={() => pick(v.doc.path, g.id, f.path, [...c.hunks][0])}>
+                                <button
+                                  type="button"
+                                  class={`mpill ${marked(f.path, c.hunks) ? "done" : c.symbol ? "symbol" : "path"}`}
+                                  title={`${v.m.names.get(g.id)} · ${f.path}`}
+                                  onClick={() =>
+                                    pick(
+                                      v.doc.path,
+                                      g.id,
+                                      f.path,
+                                      [...c.hunks][0]
+                                    )
+                                  }
+                                >
                                   {c.hunks.size}
                                 </button>
                               )}
                             </td>
-                          )
+                          );
                         })}
                       </tr>
-                    )
+                    );
                   })}
                 </Fragment>
-              )
+              );
             })}
             {allLoose && (
               <tr class="mloose2">
                 <th>
-                  <button type="button" onClick={() => patch({ mode: 'split', doc: LOOSE, node: undefined, file: undefined, hunk: undefined })}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        mode: "split",
+                        doc: LOOSE,
+                        node: undefined,
+                        file: undefined,
+                        hunk: undefined,
+                      })
+                    }
+                  >
                     <Alert size={13} /> Code no node explains
                   </button>
                 </th>
                 {files.map((f) => {
-                  const l = looseBy.get(f.path) ?? []
+                  const l = looseBy.get(f.path) ?? [];
                   return (
                     <td key={f.path}>
                       {l.length > 0 && (
-                        <button type="button" class={`mpill ${marked(f.path, l) ? 'done' : 'warn'}`} onClick={() => patch({ mode: 'split', doc: LOOSE, node: undefined, file: f.path, hunk: l[0] })}>
+                        <button
+                          type="button"
+                          class={`mpill ${marked(f.path, l) ? "done" : "warn"}`}
+                          onClick={() =>
+                            patch({
+                              mode: "split",
+                              doc: LOOSE,
+                              node: undefined,
+                              file: f.path,
+                              hunk: l[0],
+                            })
+                          }
+                        >
                           {l.length}
                         </button>
                       )}
                     </td>
-                  )
+                  );
                 })}
               </tr>
             )}
@@ -1467,27 +2792,46 @@ function MapView({ review, views, u }: { review: Review; views: DocView[]; u: Un
             <tr>
               <th>Reviewed</th>
               {files.map((f) => {
-                const keys = (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap((i) => u.change.get(hk(f.path, i)) ?? [])
-                const k = count(keys, m)
+                const keys = (
+                  f.hunks.length ? f.hunks.map((_, i) => i) : [-1]
+                ).flatMap((i) => u.change.get(hk(f.path, i)) ?? []);
+                const k = count(keys, m);
                 return (
-                  <td key={f.path} class={`num ${k === keys.length ? 'ok' : ''}`}>
+                  <td
+                    key={f.path}
+                    class={`num ${k === keys.length ? "ok" : ""}`}
+                  >
                     {k}/{keys.length}
                   </td>
-                )
+                );
               })}
             </tr>
           </tfoot>
         </table>
       </div>
     </div>
-  )
+  );
 }
 
 /** What a view is for and how to use it, in a block that folds away and stays folded in this browser. */
-function ViewHelp({ id, what, steps }: { id: string; what: ComponentChildren; steps: ComponentChildren[] }) {
-  const key = `treefy:help:${id}`
+function ViewHelp({
+  id,
+  what,
+  steps,
+}: {
+  id: string;
+  what: ComponentChildren;
+  steps: ComponentChildren[];
+}) {
+  const key = `treefy:help:${id}`;
   return (
-    <details class="vhelp" open={kept.get(key, true)} onToggle={(e) => kept.set(key, (e.currentTarget as HTMLDetailsElement).open)}>
+    <details
+      class="vhelp"
+      open={kept.get(key, true)}
+      onToggle={(e) =>
+        kept.set(key, (e.currentTarget as HTMLDetailsElement).open)
+      }
+    >
       <summary>What this is, and how to use it</summary>
       <p>{what}</p>
       <ol>
@@ -1496,58 +2840,98 @@ function ViewHelp({ id, what, steps }: { id: string; what: ComponentChildren; st
         ))}
       </ol>
     </details>
-  )
+  );
 }
 
-let lastFlag = ''
+let lastFlag = "";
 /** The next flag with no answer, after the one gone to last: shown in Flags, its answer box focused, with a glow; else a word that none is left. */
 export function nextFlag(r: Review) {
-  const open = r.flags.filter((f) => !answers.value[f.text]?.trim())
-  if (!open.length) return toast('Every flag is answered')
-  const f = open[(open.findIndex((x) => x.text === lastFlag) + 1) % open.length]!
-  lastFlag = f.text
-  patch({ mode: 'flags' })
+  const open = r.flags.filter((f) => !answers.value[f.text]?.trim());
+  if (!open.length) {
+    return toast("Every flag is answered");
+  }
+  const f =
+    open[(open.findIndex((x) => x.text === lastFlag) + 1) % open.length]!;
+  lastFlag = f.text;
+  patch({ mode: "flags" });
   setTimeout(() => {
-    const el = document.querySelector<HTMLElement>(`[data-flag="${CSS.escape(f.text)}"]`)
-    if (!el) return
-    el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-    el.classList.remove('flash')
-    void el.offsetWidth
-    el.classList.add('flash')
-    el.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
-  }, 60)
+    const el = document.querySelector<HTMLElement>(
+      `[data-flag="${CSS.escape(f.text)}"]`
+    );
+    if (!el) {
+      return;
+    }
+    el.scrollIntoView({
+      block: "center",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+    el.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  }, 60);
 }
 
 /** Each flag with a place to answer it, and the PR body that carries the answers. */
 function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
-  const a = answers.value
-  const names = new Map(views.map((v) => [v.doc.path, v.m.names]))
+  const a = answers.value;
+  const names = new Map(views.map((v) => [v.doc.path, v.m.names]));
   const text = useMemo(() => {
-    const lines = prBody(review).split('\n')
-    const by = new Map(review.flags.map((f) => [`- ${quiet(f.text)}`, a[f.text]?.trim()]))
-    return lines.map((l) => (by.get(l) ? `${l} → ${by.get(l)}` : l)).join('\n')
-  }, [review, a])
-  const open = unanswered(review, text)
+    const lines = prBody(review).split("\n");
+    const by = new Map(
+      review.flags.map((f) => [`- ${quiet(f.text)}`, a[f.text]?.trim()])
+    );
+    return lines.map((l) => (by.get(l) ? `${l} → ${by.get(l)}` : l)).join("\n");
+  }, [review, a]);
+  const open = unanswered(review, text);
   const jump = (f: Flag) =>
-    'node' in f
-      ? patch({ mode: 'split', doc: f.doc, node: f.node, file: undefined, hunk: undefined })
-      : 'file' in f
-        ? patch({ mode: 'split', doc: LOOSE, file: f.file, hunk: f.hunks[0] ?? -1, node: undefined })
-        : patch({ mode: 'split', doc: f.doc, node: undefined, file: undefined, hunk: undefined })
+    "node" in f
+      ? patch({
+          mode: "split",
+          doc: f.doc,
+          node: f.node,
+          file: undefined,
+          hunk: undefined,
+        })
+      : "file" in f
+        ? patch({
+            mode: "split",
+            doc: LOOSE,
+            file: f.file,
+            hunk: f.hunks[0] ?? -1,
+            node: undefined,
+          })
+        : patch({
+            mode: "split",
+            doc: f.doc,
+            node: undefined,
+            file: undefined,
+            hunk: undefined,
+          });
   return (
     <div class="flags">
       <ViewHelp
         id="flags"
         what={
           <>
-            Flags are the questions treefy asks so nothing in a change slips past its flows: code no node explains, a node changed with nothing behind it, a reference to code that is gone, a doc the root tree can't reach, another worktree on the same doc.
+            Flags are the questions treefy asks so nothing in a change slips
+            past its flows: code no node explains, a node changed with nothing
+            behind it, a reference to code that is gone, a doc the root tree
+            can't reach, another worktree on the same doc.
           </>
         }
         steps={[
           <>Read each flag; Show takes you to it in Flows.</>,
-          <>Fix it, in the tree doc or the code (your agent can), or answer it in a line: why it's fine, or what will fix it.</>,
           <>
-            Copy the PR body: it carries the flows and your answers. <span class="mono">treefy check</span> passes it once every flag is answered.
+            Fix it, in the tree doc or the code (your agent can), or answer it
+            in a line: why it's fine, or what will fix it.
+          </>,
+          <>
+            Copy the PR body: it carries the flows and your answers.{" "}
+            <span class="mono">treefy check</span> passes it once every flag is
+            answered.
           </>,
         ]}
       />
@@ -1555,78 +2939,147 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
         <div>
           {review.flags.length === 0 && (
             <Empty icon={<Check size={20} />} title="No flags">
-              Every code change has a node that explains it, and every changed node has code behind it.
+              Every code change has a node that explains it, and every changed
+              node has code behind it.
             </Empty>
           )}
-          {KIND_ORDER.filter((k) => review.flags.some((f) => f.kind === k)).map((k) => (
-            <div class="fgroup" key={k}>
-              <div class="gh">
-                <h3>{k}</h3>
-                <Badge tone={KINDS[k].tone}>{review.flags.filter((f) => f.kind === k).length}</Badge>
-                <p>{KINDS[k].about}</p>
-              </div>
-              <div class="card">
-                {review.flags
-                  .filter((f) => f.kind === k)
-                  .map((f) => (
-                    <div class="fitem" key={f.text} data-flag={f.text}>
-                      <div class="ft">
-                        <span style={{ color: `var(--${KINDS[k].tone === 'blue' ? 'accent' : KINDS[k].tone})`, marginTop: '2px' }}>
-                          <FlagIcon size={14} />
-                        </span>
-                        <span class="tx">
-                          {'doc' in f && <span class="mono faint" style={{ fontSize: 'var(--text-sm)' }}>{f.doc} › </span>}
-                          {flagWords(f, 'doc' in f ? names.get(f.doc) : undefined)}
-                        </span>
-                        <button type="button" class="btn small ghost" onClick={() => jump(f)}>
-                          Show
-                        </button>
-                        <button type="button" class="iconbtn sm" title="Add it to the review session" aria-label="Add the flag to the review session" onClick={() => writeNote('node' in f ? { doc: f.doc, node: names.get(f.doc)?.get(f.node) ?? f.node } : 'file' in f ? { file: f.file } : { doc: f.doc })}>
-                          <Message size={14} />
-                        </button>
-                      </div>
-                      <div class="ans">
-                        <span class="arrow">→</span>
-                        <input
-                          class="input"
-                          placeholder="Your answer: why it's fine, or what will fix it; Enter goes to the next one (u)"
-                          value={a[f.text] ?? ''}
-                          onInput={(e) => setAnswer(f.text, e.currentTarget.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && !e.isComposing && (e.currentTarget.blur(), nextFlag(review))}
-                          aria-label={`Answer to: ${f.text}`}
-                        />
-                        {a[f.text]?.trim() && (
-                          <span style={{ color: 'var(--green)' }}>
-                            <Check size={14} />
+          {KIND_ORDER.filter((k) => review.flags.some((f) => f.kind === k)).map(
+            (k) => (
+              <div class="fgroup" key={k}>
+                <div class="gh">
+                  <h3>{k}</h3>
+                  <Badge tone={KINDS[k].tone}>
+                    {review.flags.filter((f) => f.kind === k).length}
+                  </Badge>
+                  <p>{KINDS[k].about}</p>
+                </div>
+                <div class="card">
+                  {review.flags
+                    .filter((f) => f.kind === k)
+                    .map((f) => (
+                      <div class="fitem" key={f.text} data-flag={f.text}>
+                        <div class="ft">
+                          <span
+                            style={{
+                              color: `var(--${KINDS[k].tone === "blue" ? "accent" : KINDS[k].tone})`,
+                              marginTop: "2px",
+                            }}
+                          >
+                            <FlagIcon size={14} />
                           </span>
-                        )}
+                          <span class="tx">
+                            {"doc" in f && (
+                              <span
+                                class="mono faint"
+                                style={{ fontSize: "var(--text-sm)" }}
+                              >
+                                {f.doc} ›{" "}
+                              </span>
+                            )}
+                            {flagWords(
+                              f,
+                              "doc" in f ? names.get(f.doc) : undefined
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            class="btn small ghost"
+                            onClick={() => jump(f)}
+                          >
+                            Show
+                          </button>
+                          <button
+                            type="button"
+                            class="iconbtn sm"
+                            title="Add it to the review session"
+                            aria-label="Add the flag to the review session"
+                            onClick={() =>
+                              writeNote(
+                                "node" in f
+                                  ? {
+                                      doc: f.doc,
+                                      node:
+                                        names.get(f.doc)?.get(f.node) ?? f.node,
+                                    }
+                                  : "file" in f
+                                    ? { file: f.file }
+                                    : { doc: f.doc }
+                              )
+                            }
+                          >
+                            <Message size={14} />
+                          </button>
+                        </div>
+                        <div class="ans">
+                          <span class="arrow">→</span>
+                          <input
+                            class="input"
+                            placeholder="Your answer: why it's fine, or what will fix it; Enter goes to the next one (u)"
+                            value={a[f.text] ?? ""}
+                            onInput={(e) =>
+                              setAnswer(f.text, e.currentTarget.value)
+                            }
+                            onKeyDown={(e) =>
+                              e.key === "Enter" &&
+                              !e.isComposing &&
+                              (e.currentTarget.blur(), nextFlag(review))
+                            }
+                            aria-label={`Answer to: ${f.text}`}
+                          />
+                          {a[f.text]?.trim() && (
+                            <span style={{ color: "var(--green)" }}>
+                              <Check size={14} />
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          )}
         </div>
         <div class="card pr">
           <div class="ph">
             <h3>PR body</h3>
-            {open.length ? <Badge tone="amber">{plural(open.length, 'flag')} unanswered</Badge> : <Badge tone="green"><Check size={11} /> passes treefy check</Badge>}
+            {open.length ? (
+              <Badge tone="amber">
+                {plural(open.length, "flag")} unanswered
+              </Badge>
+            ) : (
+              <Badge tone="green">
+                <Check size={11} /> passes treefy check
+              </Badge>
+            )}
             <button
               type="button"
               class="btn small"
-              style={{ marginLeft: 'auto' }}
-              onClick={() => void copy(text).then((ok) => toast(ok ? 'PR body copied' : 'Copy failed: your browser blocked the clipboard'))}
+              style={{ marginLeft: "auto" }}
+              onClick={() =>
+                void copy(text).then((ok) =>
+                  toast(
+                    ok
+                      ? "PR body copied"
+                      : "Copy failed: your browser blocked the clipboard"
+                  )
+                )
+              }
             >
               <CopyIcon size={14} /> Copy
             </button>
           </div>
-          <div class="muted" style={{ padding: '0 16px 12px', fontSize: 'var(--text-md)' }}>
-            The flows, their changed sections and the flags with your answers, as <span class="mono">treefy review --body</span> writes them. <span class="mono">treefy files</span> fills in <span class="mono">## Changed files</span>.
+          <div
+            class="muted"
+            style={{ padding: "0 16px 12px", fontSize: "var(--text-md)" }}
+          >
+            The flows, their changed sections and the flags with your answers,
+            as <span class="mono">treefy review --body</span> writes them.{" "}
+            <span class="mono">treefy files</span> fills in{" "}
+            <span class="mono">## Changed files</span>.
           </div>
           <pre>{text}</pre>
         </div>
       </div>
     </div>
-  )
+  );
 }
-

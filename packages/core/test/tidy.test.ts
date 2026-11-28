@@ -1,47 +1,73 @@
-import { describe, expect, test } from 'vitest'
-import { readdirSync, readFileSync } from 'node:fs'
-import { parse, tidy, type Tree } from '../src'
-import { t } from './shape'
+import { readdirSync, readFileSync } from "node:fs";
 
-const samples = `${import.meta.dirname}/samples`
+import { describe, expect, test } from "vitest";
+
+import { parse, tidy } from "../src";
+import type { Tree } from "../src";
+import { t } from "./shape";
+
+const samples = `${import.meta.dirname}/samples`;
 
 /** The tree with each leader's dots left out: re-padding them is all Tidy may change in a line. */
-const words = (tree: Tree) => JSON.parse(JSON.stringify(tree, (_, v) => (v?.kind === 'leader' ? { kind: 'leader' } : v)))
+const words = (tree: Tree) =>
+  JSON.parse(
+    JSON.stringify(tree, (_, v) =>
+      v?.kind === "leader" ? { kind: "leader" } : v
+    )
+  );
 
-test('Tidy writes the canonical form', () => {
+test("Tidy writes the canonical form", () => {
   const messy = t(
-    '```text', 'Legend: ① first, ② later', 'Root', '   about the root', '│', '├──  1. fast ... DONE', '│        a note of fast',
-    '│   └── child', '└── 2. a_longer_label ...... log line only', '\t└── grandchild', '          its note', '```', '', '', 'Second', '└──',
-  )
-  expect(tidy(parse(messy))).toBe(t(
-    'Legend: ① first · ② later',
-    'Root',
-    '│     about the root',
-    '│',
-    '├── 1. fast ............. DONE',
-    '│     a note of fast',
-    '│   └── child',
-    '└── 2. a_longer_label ... log line only',
-    '    └── grandchild',
-    '          its note',
-    '',
-    'Second',
-    '└──',
-    '',
-  ))
-})
+    "```text",
+    "Legend: ① first, ② later",
+    "Root",
+    "   about the root",
+    "│",
+    "├──  1. fast ... DONE",
+    "│        a note of fast",
+    "│   └── child",
+    "└── 2. a_longer_label ...... log line only",
+    "\t└── grandchild",
+    "          its note",
+    "```",
+    "",
+    "",
+    "Second",
+    "└──"
+  );
+  expect(tidy(parse(messy))).toBe(
+    t(
+      "Legend: ① first · ② later",
+      "Root",
+      "│     about the root",
+      "│",
+      "├── 1. fast ............. DONE",
+      "│     a note of fast",
+      "│   └── child",
+      "└── 2. a_longer_label ... log line only",
+      "    └── grandchild",
+      "          its note",
+      "",
+      "Second",
+      "└──",
+      ""
+    )
+  );
+});
 
-test('a bare root writes no line of its own', () => {
-  expect(tidy(parse(t('   a note', '├── a', '└── b')))).toBe(t('│     a note', '├── a', '└── b', ''))
-})
+test("a bare root writes no line of its own", () => {
+  expect(tidy(parse(t("   a note", "├── a", "└── b")))).toBe(
+    t("│     a note", "├── a", "└── b", "")
+  );
+});
 
-describe('gate: parse → Tidy → parse is stable on every sample tree', () => {
-  for (const file of readdirSync(samples).filter((f) => f.endsWith('.txt'))) {
+describe("gate: parse → Tidy → parse is stable on every sample tree", () => {
+  for (const file of readdirSync(samples).filter((f) => f.endsWith(".txt"))) {
     test(file, () => {
-      const first = parse(readFileSync(`${samples}/${file}`, 'utf8'))
-      const tidied = tidy(first)
-      expect(words(parse(tidied))).toEqual(words(first))
-      expect(tidy(parse(tidied))).toBe(tidied)
-    })
+      const first = parse(readFileSync(`${samples}/${file}`, "utf-8"));
+      const tidied = tidy(first);
+      expect(words(parse(tidied))).toEqual(words(first));
+      expect(tidy(parse(tidied))).toBe(tidied);
+    });
   }
-})
+});

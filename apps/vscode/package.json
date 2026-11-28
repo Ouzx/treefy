@@ -1,19 +1,33 @@
 {
   "name": "@treefy/vscode",
   "displayName": "treefy",
-  "description": "Renders the plain-text trees Claude writes (\u251c\u2500\u2500 \u2514\u2500\u2500 \u2502) as interactive views in the Markdown preview, and colors them in the editor.",
   "version": "0.1.0",
-  "publisher": "treefy",
   "private": true,
-  "repository": "https://github.com/Ouzx/treefy",
-  "engines": {
-    "vscode": "^1.70.0"
-  },
+  "description": "Renders the plain-text trees Claude writes (├── └── │) as interactive views in the Markdown preview, and colors them in the editor.",
   "categories": [
     "Visualization"
   ],
-  "activationEvents": [],
+  "repository": "https://github.com/Ouzx/treefy",
+  "publisher": "treefy",
   "main": "./dist/extension.js",
+  "scripts": {
+    "build": "vite build && vite build --mode preview",
+    "vscode:prepublish": "pnpm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@treefy/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "catalog:",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vscode-oniguruma": "catalog:",
+    "vscode-textmate": "catalog:"
+  },
   "contributes": {
     "markdown.markdownItPlugins": true,
     "markdown.previewScripts": [
@@ -32,22 +46,8 @@
       }
     ]
   },
-  "scripts": {
-    "build": "vite build && vite build --mode preview",
-    "vscode:prepublish": "pnpm run build",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
-  },
-  "devDependencies": {
-    "@happy-dom/global-registrator": "catalog:",
-    "happy-dom": "catalog:",
-    "typescript": "catalog:",
-    "vite": "catalog:",
-    "vitest": "catalog:",
-    "vscode-oniguruma": "catalog:",
-    "vscode-textmate": "catalog:"
-  },
-  "dependencies": {
-    "@treefy/core": "workspace:*"
+  "activationEvents": [],
+  "engines": {
+    "vscode": "^1.70.0"
   }
 }

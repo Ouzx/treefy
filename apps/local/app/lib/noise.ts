@@ -1,38 +1,48 @@
-import { isTest, type FileChange, type Hunk } from '@treefy/core'
-import { spaceOnly } from './moves'
+import { isTest } from "@treefy/core";
+import type { FileChange, Hunk } from "@treefy/core";
+
+import { spaceOnly } from "./moves";
 
 /** What a review can hide as noise: the changes you reviewed, tests, files a tool made, deleted files, and changes of whitespace alone. */
-export type Noise = 'reviewed' | 'tests' | 'generated' | 'deleted' | 'space'
+export type Noise = "reviewed" | "tests" | "generated" | "deleted" | "space";
 export const NOISE: { kind: Noise; label: string }[] = [
-  { kind: 'reviewed', label: 'Reviewed' },
-  { kind: 'tests', label: 'Tests' },
-  { kind: 'generated', label: 'Generated' },
-  { kind: 'deleted', label: 'Deleted' },
-  { kind: 'space', label: 'Whitespace only (w)' },
-]
+  { kind: "reviewed", label: "Reviewed" },
+  { kind: "tests", label: "Tests" },
+  { kind: "generated", label: "Generated" },
+  { kind: "deleted", label: "Deleted" },
+  { kind: "space", label: "Whitespace only (w)" },
+];
 
 /** Lockfiles, by name, at any depth. */
-const LOCK = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|Gemfile\.lock|composer\.lock|poetry\.lock|Pipfile\.lock|uv\.lock|go\.sum|flake\.lock|mix\.lock|Podfile\.lock|pubspec\.lock|packages\.lock\.json)$/
+const LOCK =
+  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|Gemfile\.lock|composer\.lock|poetry\.lock|Pipfile\.lock|uv\.lock|go\.sum|flake\.lock|mix\.lock|Podfile\.lock|pubspec\.lock|packages\.lock\.json)$/;
 
 /** A .gitattributes pattern as git reads it: a name at any depth when it has no slash, else a path from the file's folder; ** spans folders. */
 function glob(pattern: string) {
-  const deep = !pattern.includes('/')
-  const p = pattern.replace(/^\//, '')
-  let re = ''
+  const deep = !pattern.includes("/");
+  const p = pattern.replace(/^\//, "");
+  let re = "";
   for (let i = 0; i < p.length; i++) {
-    const c = p[i]!
-    if (c === '*' && p[i + 1] === '*') {
-      re += p[i + 2] === '/' ? '(?:.*/)?' : '.*'
-      i += p[i + 2] === '/' ? 2 : 1
-    } else if (c === '*') re += '[^/]*'
-    else if (c === '?') re += '[^/]'
-    else if (c === '[' && p.indexOf(']', i + 2) > 0) {
-      const j = p.indexOf(']', i + 2)
-      re += `[${p.slice(i + 1, j).replace(/^!/, '^').replace(/\\/g, '\\\\')}]`
-      i = j
-    } else re += c.replace(/[.+^${}()|\\\]]/g, '\\$&')
+    const c = p[i]!;
+    if (c === "*" && p[i + 1] === "*") {
+      re += p[i + 2] === "/" ? "(?:.*/)?" : ".*";
+      i += p[i + 2] === "/" ? 2 : 1;
+    } else if (c === "*") {
+      re += "[^/]*";
+    } else if (c === "?") {
+      re += "[^/]";
+    } else if (c === "[" && p.indexOf("]", i + 2) > 0) {
+      const j = p.indexOf("]", i + 2);
+      re += `[${p
+        .slice(i + 1, j)
+        .replace(/^!/, "^")
+        .replaceAll("\\", "\\\\")}]`;
+      i = j;
+    } else {
+      re += c.replaceAll(/[.+^${}()|\\\]]/g, "\\$&");
+    }
   }
-  return new RegExp(`^${deep ? '(?:.*/)?' : ''}${re}$`)
+  return new RegExp(`^${deep ? "(?:.*/)?" : ""}${re}$`);
 }
 
 /**
@@ -43,36 +53,81 @@ export function generated(attributes: [dir: string, text: string][]) {
   const rules = [...attributes]
     .sort(([a], [b]) => a.length - b.length)
     .flatMap(([dir, text]) =>
-      text.split('\n').flatMap((line) => {
-        const [pattern, ...attrs] = line.trim().split(/\s+/)
-        const attr = attrs.findLast((a) => /^[-!]?linguist-generated(=|$)/.test(a))
-        if (!pattern || pattern.startsWith('#') || !attr) return []
-        return [{ dir: dir ? `${dir}/` : '', re: glob(pattern), on: attr === 'linguist-generated' || attr === 'linguist-generated=true' }]
-      }),
-    )
+      text.split("\n").flatMap((line) => {
+        const [pattern, ...attrs] = line.trim().split(/\s+/);
+        const attr = attrs.findLast((a) =>
+          /^[-!]?linguist-generated(=|$)/.test(a)
+        );
+        if (!pattern || pattern.startsWith("#") || !attr) {
+          return [];
+        }
+        return [
+          {
+            dir: dir ? `${dir}/` : "",
+            re: glob(pattern),
+            on:
+              attr === "linguist-generated" ||
+              attr === "linguist-generated=true",
+          },
+        ];
+      })
+    );
   return (path: string) => {
-    if (LOCK.test(path)) return true
-    let on = false
-    for (const r of rules) if (path.startsWith(r.dir) && r.re.test(path.slice(r.dir.length))) on = r.on
-    return on
-  }
+    if (LOCK.test(path)) {
+      return true;
+    }
+    let on = false;
+    for (const r of rules) {
+      if (path.startsWith(r.dir) && r.re.test(path.slice(r.dir.length))) {
+        on = r.on;
+      }
+    }
+    return on;
+  };
 }
 
 /** How many of a list are each kind of noise: each file, or a hunk of it, and whether it's all reviewed. */
-export function tally(list: [FileChange, boolean, number?][], gen: (path: string) => boolean): Record<Noise, number> {
-  const out: Record<Noise, number> = { reviewed: 0, tests: 0, generated: 0, deleted: 0, space: 0 }
-  for (const [f, done, hunk] of list) for (const k of [...(done ? (['reviewed'] as const) : []), ...noiseOf(f, gen, hunk)]) out[k]++
-  return out
+export function tally(
+  list: [FileChange, boolean, number?][],
+  gen: (path: string) => boolean
+): Record<Noise, number> {
+  const out: Record<Noise, number> = {
+    reviewed: 0,
+    tests: 0,
+    generated: 0,
+    deleted: 0,
+    space: 0,
+  };
+  for (const [f, done, hunk] of list) {
+    for (const k of [
+      ...(done ? (["reviewed"] as const) : []),
+      ...noiseOf(f, gen, hunk),
+    ]) {
+      out[k]++;
+    }
+  }
+  return out;
 }
 
 /** Whether a hunk only moves whitespace, worked out once a hunk: the panels ask on every render. */
-const spaced = new WeakMap<Hunk, boolean>()
-const space = (h: Hunk) => spaced.get(h) ?? (spaced.set(h, spaceOnly(h.lines)), spaced.get(h)!)
+const spaced = new WeakMap<Hunk, boolean>();
+const space = (h: Hunk) =>
+  spaced.get(h) ?? (spaced.set(h, spaceOnly(h.lines)), spaced.get(h)!);
 
 /** The noise a changed file, or a hunk of it, is apart from being reviewed: a test, generated, deleted, whitespace alone. */
-export const noiseOf = (f: FileChange, gen: (path: string) => boolean, hunk?: number): Noise[] => [
-  ...(isTest(f.path) ? (['tests'] as const) : []),
-  ...(gen(f.path) ? (['generated'] as const) : []),
-  ...(f.status === 'deleted' ? (['deleted'] as const) : []),
-  ...((hunk === undefined ? f.hunks.length > 0 && f.hunks.every(space) : hunk >= 0 && space(f.hunks[hunk]!)) ? (['space'] as const) : []),
-]
+export const noiseOf = (
+  f: FileChange,
+  gen: (path: string) => boolean,
+  hunk?: number
+): Noise[] => [
+  ...(isTest(f.path) ? (["tests"] as const) : []),
+  ...(gen(f.path) ? (["generated"] as const) : []),
+  ...(f.status === "deleted" ? (["deleted"] as const) : []),
+  ...((
+    hunk === undefined
+      ? f.hunks.length > 0 && f.hunks.every(space)
+      : hunk >= 0 && space(f.hunks[hunk]!)
+  )
+    ? (["space"] as const)
+    : []),
+];

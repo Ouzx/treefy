@@ -2,7 +2,11 @@
   "scopeName": "markdown.treefy.injection",
   "comment": "Colors tree lines inside Markdown fences: a line that starts with rails (│, ├──, └──), and the legend. In a diff fence the diff colors keep added and removed lines.",
   "injectionSelector": "markup.fenced_code.block.markdown",
-  "patterns": [{ "include": "#legend" }, { "include": "#node" }, { "include": "#note" }],
+  "patterns": [
+    { "include": "#legend" },
+    { "include": "#node" },
+    { "include": "#note" }
+  ],
   "repository": {
     "legend": {
       "begin": "^[-+ ]?(Legend:)(?=\\s*[①-⑳])",
@@ -12,13 +16,17 @@
     },
     "node": {
       "begin": "^([ │]*[├└]──) ?",
-      "beginCaptures": { "1": { "name": "punctuation.definition.tree.treefy" } },
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tree.treefy" }
+      },
       "end": "$",
       "patterns": [{ "include": "#head" }, { "include": "#line" }]
     },
     "note": {
       "begin": "^([ │]*│[ │]*)",
-      "beginCaptures": { "1": { "name": "punctuation.definition.tree.treefy" } },
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tree.treefy" }
+      },
       "end": "$",
       "patterns": [{ "include": "#line" }]
     },
@@ -28,7 +36,10 @@
           "match": "\\G(?:(\\d+\\.)\\s+)?([^←]*?\\S)(\\s+\\.{3,}\\s+)",
           "captures": {
             "1": { "name": "constant.numeric.step.treefy" },
-            "2": { "name": "variable.other.label.treefy", "patterns": [{ "include": "#mark" }] },
+            "2": {
+              "name": "variable.other.label.treefy",
+              "patterns": [{ "include": "#mark" }]
+            },
             "3": { "name": "punctuation.separator.leader.treefy" }
           }
         },
@@ -69,8 +80,14 @@
           "name": "markup.underline.link.treefy"
         },
         { "match": "[①-⑳]", "name": "entity.name.tag.marker.treefy" },
-        { "match": "#\\d+\\b|\\b\\d{4,}\\b", "name": "constant.numeric.ref.treefy" },
-        { "match": "(?<=\\s)│(?=\\s)", "name": "keyword.control.alternative.treefy" },
+        {
+          "match": "#\\d+\\b|\\b\\d{4,}\\b",
+          "name": "constant.numeric.ref.treefy"
+        },
+        {
+          "match": "(?<=\\s)│(?=\\s)",
+          "name": "keyword.control.alternative.treefy"
+        },
         { "match": "[→←]", "name": "keyword.control.arrow.treefy" }
       ]
     },

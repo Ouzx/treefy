@@ -1,199 +1,374 @@
-import { Fragment } from 'preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import type { Review } from '@treefy/core'
-import { docView, hk, type DocView } from '../lib/derive'
-import { stateOf, units, type Units } from '../lib/marks'
-import { render as md } from '../lib/md'
-import { ancestors } from '../lib/tree'
-import { store as kept } from '../lib/util'
-import { askAgent, errors, fill, go, loadReview, loadTour, marks, name, patch, project, revNow, reviews, route, toast, tours, writeNote } from '../store'
-import type { Anchor, Entry, Tour } from '../types'
-import { Empty, EntryIcon, Loading, Ring, useSlide } from './bits'
-import { Alert, Arrow, ArrowLeft, Check, Message, Wand } from './icons'
-import { ChangeCard, changesFor, check, docRows, NamedCode, NodeCard, short, titlesOf, typing, what, type Item } from './Review'
-import { revOf } from '../lib/turns'
-import { byWeight, weigh, type Weight } from '../lib/weigh'
-import { useWidth } from './Hunk'
-import { firstEntry } from './Shell'
-import { FlowTree, type Decor } from './Tree'
+import type { Review } from "@treefy/core";
+import { Fragment } from "preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+
+import { docView, hk } from "../lib/derive";
+import type { DocView } from "../lib/derive";
+import { stateOf, units } from "../lib/marks";
+import type { Units } from "../lib/marks";
+import { render as md } from "../lib/md";
+import { ancestors } from "../lib/tree";
+import { revOf } from "../lib/turns";
+import { store as kept } from "../lib/util";
+import { byWeight, weigh } from "../lib/weigh";
+import type { Weight } from "../lib/weigh";
+import {
+  askAgent,
+  errors,
+  fill,
+  go,
+  loadReview,
+  loadTour,
+  marks,
+  name,
+  patch,
+  project,
+  revNow,
+  reviews,
+  route,
+  toast,
+  tours,
+  writeNote,
+} from "../store";
+import type { Anchor, Entry, Tour } from "../types";
+import { Empty, EntryIcon, Loading, Ring, useSlide } from "./bits";
+import { useWidth } from "./Hunk";
+import { Alert, Arrow, ArrowLeft, Check, Message, Wand } from "./icons";
+import {
+  ChangeCard,
+  changesFor,
+  check,
+  docRows,
+  NamedCode,
+  NodeCard,
+  short,
+  titlesOf,
+  typing,
+  what,
+} from "./Review";
+import type { Item } from "./Review";
+import { firstEntry } from "./Shell";
+import { FlowTree } from "./Tree";
+import type { Decor } from "./Tree";
 
 /** One stop of a walk through a change: the words for it, the node it is about, the changes to read, and the marks that review it. */
 interface Step {
-  title: string
-  text: string
-  at: Anchor
-  v?: DocView
-  node?: string
-  items: Item[]
-  keys: string[]
+  title: string;
+  text: string;
+  at: Anchor;
+  v?: DocView;
+  node?: string;
+  items: Item[];
+  keys: string[];
   /** Code the step names that the change leaves alone. */
-  place?: { path: string; line?: number; symbol?: string }
+  place?: { path: string; line?: number; symbol?: string };
   /** The chapter it reads under, when it's not its flow's: in a walk by weight, the core, docs alone, wiring or tests. */
-  group?: string
+  group?: string;
 }
 
 /** A tour's steps against the review: each one's node and changes, found by the node's label and the file's lines. */
 function fromTour(t: Tour, r: Review, views: DocView[], u: Units): Step[] {
   return t.steps.map((s) => {
-    const v = s.at.doc ? views.find((x) => x.doc.path === s.at.doc) : undefined
-    const node = v && s.at.node !== undefined ? [...v.m.names].find(([, n]) => n === s.at.node)?.[0] : undefined
-    let items: Item[] = []
-    if (v && node !== undefined) items = changesFor('node', r, v, node, undefined)
-    else if (s.at.file) {
-      const [a, b] = s.at.lines ?? [0, Number.POSITIVE_INFINITY]
-      items = changesFor('file', r, undefined, undefined, s.at.file).filter((x) => {
-        const h = x.i >= 0 ? x.f.hunks[x.i] : undefined
-        return !h || (h.new <= b && h.new + Math.max(h.newLines, 1) - 1 >= a)
-      })
+    const v = s.at.doc ? views.find((x) => x.doc.path === s.at.doc) : undefined;
+    const node =
+      v && s.at.node !== undefined
+        ? [...v.m.names].find(([, n]) => n === s.at.node)?.[0]
+        : undefined;
+    let items: Item[] = [];
+    if (v && node !== undefined) {
+      items = changesFor("node", r, v, node, undefined);
+    } else if (s.at.file) {
+      const [a, b] = s.at.lines ?? [0, Number.POSITIVE_INFINITY];
+      items = changesFor("file", r, undefined, undefined, s.at.file).filter(
+        (x) => {
+          const h = x.i >= 0 ? x.f.hunks[x.i] : undefined;
+          return !h || (h.new <= b && h.new + Math.max(h.newLines, 1) - 1 >= a);
+        }
+      );
     }
-    const keys = v && node !== undefined ? (u.node.get(`${v.doc.path}#${node}`) ?? []) : items.flatMap((x) => u.change.get(x.key) ?? [])
-    const place = s.at.file && !items.length ? { path: s.at.file, line: s.at.lines?.[0], symbol: s.at.symbol } : undefined
-    return { title: s.title, text: s.text, at: s.at, v, node, items, keys, place }
-  })
+    const keys =
+      v && node !== undefined
+        ? (u.node.get(`${v.doc.path}#${node}`) ?? [])
+        : items.flatMap((x) => u.change.get(x.key) ?? []);
+    const place =
+      s.at.file && !items.length
+        ? { path: s.at.file, line: s.at.lines?.[0], symbol: s.at.symbol }
+        : undefined;
+    return {
+      title: s.title,
+      text: s.text,
+      at: s.at,
+      v,
+      node,
+      items,
+      keys,
+      place,
+    };
+  });
 }
 
-const GROUPS: Record<Weight, string> = { core: 'The core, most changed first', doc: 'Docs alone', wiring: 'Wiring and whitespace', tests: 'Tests' }
+const GROUPS: Record<Weight, string> = {
+  core: "The core, most changed first",
+  doc: "Docs alone",
+  wiring: "Wiring and whitespace",
+  tests: "Tests",
+};
 /** The hunks a step's changes hold, each with its file's path. */
-const hunksOf = (items: Item[]) => items.flatMap((x) => (x.i >= 0 ? [{ path: x.f.path, lines: x.f.hunks[x.i]!.lines }] : []))
+const hunksOf = (items: Item[]) =>
+  items.flatMap((x) =>
+    x.i >= 0 ? [{ path: x.f.path, lines: x.f.hunks[x.i]!.lines }] : []
+  );
 
 /**
  * With no tour written (R11): every node with something to review, and the code no node explains by file, walked by weight: the core
  * first, the step whose code changed most first among it, then nodes changed in their docs alone, wiring and tests; each step says
  * why it sits where it does. Ties keep the flows' order, as the root tree draws them.
  */
-function autoTour(r: Review, views: DocView[], u: Units, rank: Map<string, number>): Step[] {
-  const out: (Step & { kind: Weight; weight: number })[] = []
-  for (const v of [...views].sort((a, b) => (rank.get(a.doc.path) ?? 1e9) - (rank.get(b.doc.path) ?? 1e9)))
+function autoTour(
+  r: Review,
+  views: DocView[],
+  u: Units,
+  rank: Map<string, number>
+): Step[] {
+  const out: (Step & { kind: Weight; weight: number })[] = [];
+  for (const v of [...views].sort(
+    (a, b) => (rank.get(a.doc.path) ?? 1e9) - (rank.get(b.doc.path) ?? 1e9)
+  )) {
     for (const id of v.m.order) {
-      const keys = u.node.get(`${v.doc.path}#${id}`)
-      if (!keys) continue
-      const label = v.m.names.get(id) ?? id
-      const items = changesFor('node', r, v, id, undefined)
-      const w = weigh(hunksOf(items), !items.length)
-      out.push({ title: short(label), text: w.why, at: { doc: v.doc.path, node: label }, v, node: id, items, keys, group: GROUPS[w.kind], ...w })
+      const keys = u.node.get(`${v.doc.path}#${id}`);
+      if (!keys) {
+        continue;
+      }
+      const label = v.m.names.get(id) ?? id;
+      const items = changesFor("node", r, v, id, undefined);
+      const w = weigh(hunksOf(items), !items.length);
+      out.push({
+        title: short(label),
+        text: w.why,
+        at: { doc: v.doc.path, node: label },
+        v,
+        node: id,
+        items,
+        keys,
+        group: GROUPS[w.kind],
+        ...w,
+      });
     }
-  for (const [path, items] of Map.groupBy(changesFor('loose', r, undefined, undefined, undefined), (x) => x.f.path)) {
-    const w = weigh(hunksOf(items), false)
+  }
+  for (const [path, items] of Map.groupBy(
+    changesFor("loose", r, undefined, undefined, undefined),
+    (x) => x.f.path
+  )) {
+    const w = weigh(hunksOf(items), false);
     out.push({
-      title: `${path.split('/').pop()}: code no node explains`,
+      title: `${path.split("/").pop()}: code no node explains`,
       text: `${w.why} No tree doc names this code: decide whether a node should, or answer its flag in the review.`,
       at: { file: path },
       items,
       keys: items.flatMap((x) => u.change.get(x.key) ?? []),
-      group: GROUPS[w.kind === 'doc' ? 'wiring' : w.kind],
+      group: GROUPS[w.kind === "doc" ? "wiring" : w.kind],
       ...w,
-    })
+    });
   }
-  return out.sort(byWeight)
+  return out.sort(byWeight);
 }
 
-const ASK = 'Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: one step per node or change worth reading, in flow order, each saying why it is there and what to check.'
+const ASK =
+  "Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: one step per node or change worth reading, in flow order, each saying why it is there and what to check.";
 
 export function Wizard() {
-  const p = project.value!
-  const r = route.value
-  const id = r.entry ?? firstEntry(p.entries)?.id
+  const p = project.value!;
+  const r = route.value;
+  const id = r.entry ?? firstEntry(p.entries)?.id;
   useEffect(() => {
-    if (!r.entry && id) fill({ entry: id })
-  }, [r.entry, id])
+    if (!r.entry && id) {
+      fill({ entry: id });
+    }
+  }, [r.entry, id]);
   useEffect(() => {
-    if (!id) return
-    loadReview(id).catch(() => {})
-    void loadTour(id)
-  }, [id])
-  if (!id)
+    if (!id) {
+      return;
+    }
+    loadReview(id).catch(() => {});
+    void loadTour(id);
+  }, [id]);
+  if (!id) {
     return (
       <Empty icon={<Wand />} title="Nothing to walk through">
         This repo has no branch, worktree or commit to review yet.
       </Empty>
-    )
-  const review = reviews.value.get(id)
-  const err = errors.value.get(id)
-  const tour = tours.value.get(id)
-  if (!review && err)
+    );
+  }
+  const review = reviews.value.get(id);
+  const err = errors.value.get(id);
+  const tour = tours.value.get(id);
+  if (!review && err) {
     return (
       <Empty icon={<Alert />} title="This change can't be read">
         {err}
       </Empty>
-    )
-  if (!review || tour === undefined) return <Loading text="Reading the tour…" />
-  return <Walk key={id} id={id} review={review} tour={tour} entry={p.entries.find((e) => e.id === id)} />
+    );
+  }
+  if (!review || tour === undefined) {
+    return <Loading text="Reading the tour…" />;
+  }
+  return (
+    <Walk
+      key={id}
+      id={id}
+      review={review}
+      tour={tour}
+      entry={p.entries.find((e) => e.id === id)}
+    />
+  );
 }
 
 /** The tour, a step at a time: the steps down the side, the step's words, its node in its flow, and the changes to review. */
-function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: Tour | null; entry?: Entry }) {
-  const p = project.value!
-  const m = marks.value
-  const views = useMemo(() => review.docs.map((d) => docView(review, d)), [review])
-  const u = useMemo(() => units(review, views), [review, views])
-  const titles = useMemo(() => titlesOf(p.catalog, review), [p, review])
-  const rank = useMemo(() => new Map(docRows(p.catalog, review).map((x, i) => [x.path, i])), [p, review])
-  const steps = useMemo(() => (tour ? fromTour(tour, review, views, u) : autoTour(review, views, u, rank)), [tour, review, views, u, rank])
-  const seenKey = `treefy:seen:${name.value}:${id}`
-  const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set(kept.get<number[]>(seenKey, [])))
-  const i = Math.max(0, Math.min(steps.length - 1, route.value.step ?? 0))
-  const step = steps[i]
+function Walk({
+  id,
+  review,
+  tour,
+  entry,
+}: {
+  id: string;
+  review: Review;
+  tour: Tour | null;
+  entry?: Entry;
+}) {
+  const p = project.value!;
+  const m = marks.value;
+  const views = useMemo(
+    () => review.docs.map((d) => docView(review, d)),
+    [review]
+  );
+  const u = useMemo(() => units(review, views), [review, views]);
+  const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
+  const rank = useMemo(
+    () => new Map(docRows(p.catalog, review).map((x, i) => [x.path, i])),
+    [p, review]
+  );
+  const steps = useMemo(
+    () =>
+      tour
+        ? fromTour(tour, review, views, u)
+        : autoTour(review, views, u, rank),
+    [tour, review, views, u, rank]
+  );
+  const seenKey = `treefy:seen:${name.value}:${id}`;
+  const [seen, setSeen] = useState<ReadonlySet<number>>(
+    () => new Set(kept.get<number[]>(seenKey, []))
+  );
+  const i = Math.max(0, Math.min(steps.length - 1, route.value.step ?? 0));
+  const step = steps[i];
   const doneAt = (k: number) => {
-    const s = steps[k]!
-    return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(k)
-  }
-  const done = steps.filter((_, k) => doneAt(k)).length
-  const to = (k: number) => patch({ step: Math.max(0, Math.min(steps.length - 1, k)) })
+    const s = steps[k]!;
+    return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(k);
+  };
+  const done = steps.filter((_, k) => doneAt(k)).length;
+  const to = (k: number) =>
+    patch({ step: Math.max(0, Math.min(steps.length - 1, k)) });
   const see = (k: number) =>
     setSeen((s) => {
-      const n = new Set(s).add(k)
-      kept.set(seenKey, [...n])
-      return n
-    })
+      const n = new Set(s).add(k);
+      kept.set(seenKey, [...n]);
+      return n;
+    });
   const next = () => {
-    if (step && !step.keys.length) see(i)
-    if (i < steps.length - 1) to(i + 1)
-  }
+    if (step && !step.keys.length) {
+      see(i);
+    }
+    if (i < steps.length - 1) {
+      to(i + 1);
+    }
+  };
   const finish = () => {
-    if (!step) return
-    if (step.keys.length && !step.keys.every((x) => marks.value.has(x))) check(step.keys, true, u, titles, step.v ? 'tree' : 'code')
-    next()
-  }
+    if (!step) {
+      return;
+    }
+    if (step.keys.length && !step.keys.every((x) => marks.value.has(x))) {
+      check(step.keys, true, u, titles, step.v ? "tree" : "code");
+    }
+    next();
+  };
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('.scrim')) return
-      if (e.key === 'ArrowRight' || e.key === 'l') next()
-      else if (e.key === 'ArrowLeft' || e.key === 'h') to(i - 1)
-      else if (e.key === 'x') finish()
-      else if (e.key === 'c' && step) writeNote(step.at)
-      else return
-      e.preventDefault()
-    }
-    document.addEventListener('keydown', keys)
-    return () => document.removeEventListener('keydown', keys)
-  })
-  useEffect(() => document.querySelector('.wmain')?.scrollTo({ top: 0 }), [i])
+      if (
+        typing(e) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        document.querySelector(".scrim")
+      ) {
+        return;
+      }
+      if (e.key === "ArrowRight" || e.key === "l") {
+        next();
+      } else if (e.key === "ArrowLeft" || e.key === "h") {
+        to(i - 1);
+      } else if (e.key === "x") {
+        finish();
+      } else if (e.key === "c" && step) {
+        writeNote(step.at);
+      } else {
+        return;
+      }
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
+  useEffect(() => document.querySelector(".wmain")?.scrollTo({ top: 0 }), [i]);
   // A rewritten change opens old beside new where the step's pane is wide enough
-  const main = useRef<HTMLElement>(null)
-  useWidth(main)
+  const main = useRef<HTMLElement>(null);
+  useWidth(main);
   // The step open lit by a pill that slides from the one before, placed again when the steps change
-  const list = useSlide<HTMLOListElement>(steps[i], '.wi.on')
+  const list = useSlide<HTMLOListElement>(steps[i], ".wi.on");
   // Marks made here remember this revision
-  useEffect(() => void (revNow.value = revOf(review)), [review])
-  const names = useMemo(() => new Map(views.map((v) => [v.doc.path, v.m.names])), [views])
+  useEffect(() => void (revNow.value = revOf(review)), [review]);
+  const names = useMemo(
+    () => new Map(views.map((v) => [v.doc.path, v.m.names])),
+    [views]
+  );
   // Where a step is, as a chapter: its flow's title, or its file
-  const chapter = (s: Step) => s.group ?? (s.at.doc ? (titles.get(s.at.doc) ?? s.at.doc) : s.at.file ? (s.at.file.split('/').pop() ?? s.at.file) : 'The whole change')
-  const ask = () => void askAgent(ASK).catch((e: unknown) => toast(`The ask wasn't saved: ${e instanceof Error ? e.message : String(e)}`))
+  const chapter = (s: Step) =>
+    s.group ??
+    (s.at.doc
+      ? (titles.get(s.at.doc) ?? s.at.doc)
+      : s.at.file
+        ? (s.at.file.split("/").pop() ?? s.at.file)
+        : "The whole change");
+  const ask = () =>
+    void askAgent(ASK).catch((e: unknown) =>
+      toast(
+        `The ask wasn't saved: ${e instanceof Error ? e.message : String(e)}`
+      )
+    );
   return (
     <div class="wizard">
       <aside class="wside">
         <div class="whead">
           <div class="wk">
-            <Wand size={14} /> {tour ? 'A tour from your agent' : 'A walk through the changed nodes'}
+            <Wand size={14} />{" "}
+            {tour
+              ? "A tour from your agent"
+              : "A walk through the changed nodes"}
           </div>
           <h1>{tour?.title ?? entry?.label ?? what(review)}</h1>
           <div class="wfor">
-            <EntryIcon entry={entry} size={13} /> <span class="mono">{entry?.label ?? what(review)}</span>
+            <EntryIcon entry={entry} size={13} />{" "}
+            <span class="mono">{entry?.label ?? what(review)}</span>
           </div>
-          {tour?.intro && <div class="prose small" dangerouslySetInnerHTML={{ __html: md(tour.intro) }} />}
+          {tour?.intro && (
+            <div
+              class="prose small"
+              dangerouslySetInnerHTML={{ __html: md(tour.intro) }}
+            />
+          )}
           {!tour && (
             <div class="wnone">
-              No agent wrote a tour for this change yet, so this one walks every node with something to review by weight: the core first, the most changed first, then docs alone, wiring and tests.
+              No agent wrote a tour for this change yet, so this one walks every
+              node with something to review by weight: the core first, the most
+              changed first, then docs alone, wiring and tests.
               <button type="button" class="btn small" onClick={ask}>
                 <Message size={13} /> Ask for a tour
               </button>
@@ -208,18 +383,27 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
         </div>
         <ol class="wlist" ref={list}>
           {steps.map((s, k) => {
-            const head = chapter(s)
+            const head = chapter(s);
             return (
               <Fragment key={k}>
-                {head !== (k ? chapter(steps[k - 1]!) : '') && <li class="wgrp">{head}</li>}
+                {head !== (k ? chapter(steps[k - 1]!) : "") && (
+                  <li class="wgrp">{head}</li>
+                )}
                 <li>
-                  <button type="button" class={`wi ${k === i ? 'on' : ''} ${doneAt(k) ? 'done' : ''}`} onClick={() => to(k)} aria-current={k === i ? 'step' : undefined}>
-                    <span class="wn">{doneAt(k) ? <Check size={11} /> : k + 1}</span>
+                  <button
+                    type="button"
+                    class={`wi ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
+                    onClick={() => to(k)}
+                    aria-current={k === i ? "step" : undefined}
+                  >
+                    <span class="wn">
+                      {doneAt(k) ? <Check size={11} /> : k + 1}
+                    </span>
                     <span class="wt">{s.title}</span>
                   </button>
                 </li>
               </Fragment>
-            )
+            );
           })}
         </ol>
       </aside>
@@ -235,19 +419,65 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
               )}
               {/* The steps at the top too, beside where you are */}
               <span class="wtop">
-                <button type="button" class="iconbtn sm" disabled={i === 0} onClick={() => to(i - 1)} title="Previous step (←)" aria-label="Previous step">
+                <button
+                  type="button"
+                  class="iconbtn sm"
+                  disabled={i === 0}
+                  onClick={() => to(i - 1)}
+                  title="Previous step (←)"
+                  aria-label="Previous step"
+                >
                   <ArrowLeft size={14} />
                 </button>
-                <button type="button" class="iconbtn sm" disabled={i === steps.length - 1} onClick={() => to(i + 1)} title="Next step (→)" aria-label="Next step">
+                <button
+                  type="button"
+                  class="iconbtn sm"
+                  disabled={i === steps.length - 1}
+                  onClick={() => to(i + 1)}
+                  title="Next step (→)"
+                  aria-label="Next step"
+                >
                   <Arrow size={14} />
                 </button>
               </span>
             </div>
             <h2>{step.title}</h2>
-            {step.text && <div class="prose" dangerouslySetInnerHTML={{ __html: md(step.text) }} />}
-            {step.at.doc && step.node === undefined && step.at.node && <div class="callout">This step names {step.at.node} in {step.at.doc}, which this change doesn't have.</div>}
-            {step.v && step.node !== undefined && <Context v={step.v} id={step.node} u={u} onOpen={(n) => go({ view: 'review', mode: 'split', entry: id, doc: step.v!.doc.path, node: n })} />}
-            {step.v && step.node !== undefined && <NodeCard v={step.v} id={step.node} has={step.items.length > 0} bare />}
+            {step.text && (
+              <div
+                class="prose"
+                dangerouslySetInnerHTML={{ __html: md(step.text) }}
+              />
+            )}
+            {step.at.doc && step.node === undefined && step.at.node && (
+              <div class="callout">
+                This step names {step.at.node} in {step.at.doc}, which this
+                change doesn't have.
+              </div>
+            )}
+            {step.v && step.node !== undefined && (
+              <Context
+                v={step.v}
+                id={step.node}
+                u={u}
+                onOpen={(n) =>
+                  go({
+                    view: "review",
+                    mode: "split",
+                    entry: id,
+                    doc: step.v!.doc.path,
+                    node: n,
+                  })
+                }
+              />
+            )}
+            {step.v && step.node !== undefined && (
+              <NodeCard
+                v={step.v}
+                id={step.node}
+                has={step.items.length > 0}
+                bare
+              />
+            )}
             {step.items.length > 0 && (
               <div class="chglist">
                 {step.items.map((it) => (
@@ -262,10 +492,20 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
                     sel={false}
                     onPick={() => {}}
                     onCheck={() => {
-                      const key = u.change.get(it.key)
-                      if (key) check([key], !marks.value.has(key), u, titles, 'code')
+                      const key = u.change.get(it.key);
+                      if (key) {
+                        check([key], !marks.value.has(key), u, titles, "code");
+                      }
                     }}
-                    onNode={(doc, n) => go({ view: 'review', mode: 'split', entry: id, doc, node: n })}
+                    onNode={(doc, n) =>
+                      go({
+                        view: "review",
+                        mode: "split",
+                        entry: id,
+                        doc,
+                        node: n,
+                      })
+                    }
                   />
                 ))}
               </div>
@@ -279,20 +519,45 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
         )}
         {step && (
           <div class="wnav">
-            <button type="button" class="btn" disabled={i === 0} onClick={() => to(i - 1)}>
+            <button
+              type="button"
+              class="btn"
+              disabled={i === 0}
+              onClick={() => to(i - 1)}
+            >
               <ArrowLeft size={15} /> Back
             </button>
-            <button type="button" class="btn ghost" onClick={() => writeNote(step.at)} title="Add this step to the review session (c)">
+            <button
+              type="button"
+              class="btn ghost"
+              onClick={() => writeNote(step.at)}
+              title="Add this step to the review session (c)"
+            >
               <Message size={15} /> Note
             </button>
             <span class="spacer" />
             {i < steps.length - 1 && (
-              <button type="button" class="btn ghost" onClick={next} title="Next step (→)">
+              <button
+                type="button"
+                class="btn ghost"
+                onClick={next}
+                title="Next step (→)"
+              >
                 Skip
               </button>
             )}
-            <button type="button" class="btn primary" onClick={finish} title="Mark it reviewed and go on (x)">
-              <Check size={14} /> {step.keys.length ? (doneAt(i) ? 'Reviewed' : 'Mark reviewed') : 'Read'}
+            <button
+              type="button"
+              class="btn primary"
+              onClick={finish}
+              title="Mark it reviewed and go on (x)"
+            >
+              <Check size={14} />{" "}
+              {step.keys.length
+                ? doneAt(i)
+                  ? "Reviewed"
+                  : "Mark reviewed"
+                : "Read"}
               {i < steps.length - 1 ? (
                 <>
                   , next <Arrow size={14} />
@@ -303,30 +568,58 @@ function Walk({ id, review, tour, entry }: { id: string; review: Review; tour: T
         )}
       </main>
     </div>
-  )
+  );
 }
 
 /** The node in its flow: the nodes above it and its children, as the flow draws them. */
-function Context({ v, id, u, onOpen }: { v: DocView; id: string; u: Units; onOpen: (id: string) => void }) {
-  const m = marks.value
+function Context({
+  v,
+  id,
+  u,
+  onOpen,
+}: {
+  v: DocView;
+  id: string;
+  u: Units;
+  onOpen: (id: string) => void;
+}) {
+  const m = marks.value;
   const keep = useMemo(() => {
-    const ids = new Set([...ancestors(id), id])
-    for (const x of v.m.order) if (x.startsWith(`${id}.`) && !x.slice(id.length + 1).includes('.')) ids.add(x)
-    return ids
-  }, [v, id])
+    const ids = new Set([...ancestors(id), id]);
+    for (const x of v.m.order) {
+      if (x.startsWith(`${id}.`) && !x.slice(id.length + 1).includes(".")) {
+        ids.add(x);
+      }
+    }
+    return ids;
+  }, [v, id]);
   const codes = useMemo(() => {
-    const out = new Map<string, Set<string>>()
-    for (const l of v.links) out.set(l.node, (out.get(l.node) ?? new Set()).add(hk(l.file, l.hunk)))
-    return out
-  }, [v])
-  const decor = (x: string): Decor => ({ state: stateOf(u.node.get(`${v.doc.path}#${x}`), m), changed: v.changed.includes(x), codes: codes.get(x)?.size })
+    const out = new Map<string, Set<string>>();
+    for (const l of v.links) {
+      out.set(l.node, (out.get(l.node) ?? new Set()).add(hk(l.file, l.hunk)));
+    }
+    return out;
+  }, [v]);
+  const decor = (x: string): Decor => ({
+    state: stateOf(u.node.get(`${v.doc.path}#${x}`), m),
+    changed: v.changed.includes(x),
+    codes: codes.get(x)?.size,
+  });
   return (
     <div class="wctx">
       <div class="wch">
         <span>{v.doc.title}</span>
         <span class="mono faint">{v.doc.path}</span>
       </div>
-      <FlowTree tree={v.m.tree} doc={v.doc.path} keep={(x) => keep.has(x)} sel={id} decor={decor} onPress={onOpen} dense />
+      <FlowTree
+        tree={v.m.tree}
+        doc={v.doc.path}
+        keep={(x) => keep.has(x)}
+        sel={id}
+        decor={decor}
+        onPress={onOpen}
+        dense
+      />
     </div>
-  )
+  );
 }

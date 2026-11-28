@@ -1,29 +1,49 @@
-import type { ComponentChildren } from 'preact'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { fileTree, type Dir } from '../lib/files'
-import { ChevronRight, FoldAll, PathIcon, UpDown } from './icons'
+import type { ComponentChildren } from "preact";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+import { fileTree } from "../lib/files";
+import type { Dir } from "../lib/files";
+import { ChevronRight, FoldAll, PathIcon, UpDown } from "./icons";
 
 interface Row {
-  dir: boolean
-  path: string
-  name: string
-  depth: number
-  open?: boolean
+  dir: boolean;
+  path: string;
+  name: string;
+  depth: number;
+  open?: boolean;
 }
 
 /** The rows a tree shows: each folder, then what it holds while it is open; then the files. */
 function rowsOf(d: Dir, isOpen: (path: string) => boolean, depth = 0): Row[] {
   return [
     ...d.dirs.flatMap((x) => {
-      const open = isOpen(x.path)
-      return [{ dir: true, path: x.path, name: x.name, depth, open }, ...(open ? rowsOf(x, isOpen, depth + 1) : [])]
+      const open = isOpen(x.path);
+      return [
+        { dir: true, path: x.path, name: x.name, depth, open },
+        ...(open ? rowsOf(x, isOpen, depth + 1) : []),
+      ];
     }),
-    ...d.files.map((f) => ({ dir: false, path: f, name: f.slice(f.lastIndexOf('/') + 1), depth })),
-  ]
+    ...d.files.map((f) => ({
+      dir: false,
+      path: f,
+      name: f.slice(f.lastIndexOf("/") + 1),
+      depth,
+    })),
+  ];
 }
 
 /** The folders a path is in, outermost first. */
-const foldersOf = (path: string) => path.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))
+const foldersOf = (path: string) =>
+  path
+    .split("/")
+    .slice(0, -1)
+    .map((_, i, parts) => parts.slice(0, i + 1).join("/"));
 
 /**
  * Files as VS Code's explorer lists them: folders that fold, a chain of lone folders as one, folders first, a guide down each level,
@@ -39,89 +59,157 @@ export function FileTree({
   folded,
   shown = [],
 }: {
-  paths: readonly string[]
-  current?: string
-  onPick: (path: string) => void
+  paths: readonly string[];
+  current?: string;
+  onPick: (path: string) => void;
   /** What a file's row shows at its end. */
-  side?: (path: string) => ComponentChildren
-  rowClass?: (path: string) => string
+  side?: (path: string) => ComponentChildren;
+  rowClass?: (path: string) => string;
   /** Every folder open, as while filtering. */
-  all?: boolean
+  all?: boolean;
   /** Folders start closed, as in a whole repo, but the ones that hold `shown`. */
-  folded?: boolean
-  shown?: readonly string[]
+  folded?: boolean;
+  shown?: readonly string[];
 }) {
-  const tree = useMemo(() => fileTree(paths), [paths])
+  const tree = useMemo(() => fileTree(paths), [paths]);
   const dirs = useMemo(() => {
-    const out: string[] = []
-    const walk = (d: Dir) => d.dirs.forEach((x) => (out.push(x.path), walk(x)))
-    walk(tree)
-    return out
-  }, [tree])
+    const out: string[] = [];
+    const walk = (d: Dir) => d.dirs.forEach((x) => (out.push(x.path), walk(x)));
+    walk(tree);
+    return out;
+  }, [tree]);
   // The folders flipped from how they start: closed ones when they start open, open ones when folded
-  const [flipped, setFlipped] = useState<ReadonlySet<string>>(() => new Set(folded ? [...shown, ...(current ? [current] : [])].flatMap(foldersOf) : []))
-  const isOpen = (path: string) => !!all || flipped.has(path) === !!folded
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        folded
+          ? [...shown, ...(current ? [current] : [])].flatMap(foldersOf)
+          : []
+      )
+  );
+  const isOpen = (path: string) => !!all || flipped.has(path) === !!folded;
   // The file shown stays in sight: the folders it is in open
   useEffect(() => {
-    if (!current) return
-    const up = foldersOf(current)
-    setFlipped((c) => (up.every((d) => c.has(d) === !!folded) ? c : new Set(folded ? [...c, ...up] : [...c].filter((d) => !up.includes(d)))))
-  }, [current])
-  const rows = rowsOf(tree, isOpen)
-  const box = useRef<HTMLDivElement>(null)
+    if (!current) {
+      return;
+    }
+    const up = foldersOf(current);
+    setFlipped((c) =>
+      up.every((d) => c.has(d) === !!folded)
+        ? c
+        : new Set(
+            folded ? [...c, ...up] : [...c].filter((d) => !up.includes(d))
+          )
+    );
+  }, [current]);
+  const rows = rowsOf(tree, isOpen);
+  const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (current) box.current?.querySelector(`[data-path="${CSS.escape(current)}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [current, tree])
+    if (current) {
+      box.current
+        ?.querySelector(`[data-path="${CSS.escape(current)}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [current, tree]);
   // The folder opened last: what it holds grows in under it, a beat apart
-  const grew = useRef<string | undefined>(undefined)
+  const grew = useRef<string | undefined>(undefined);
   const flip = (path: string) => {
-    grew.current = isOpen(path) ? undefined : path
+    grew.current = isOpen(path) ? undefined : path;
     setFlipped((c) => {
-      const n = new Set(c)
-      if (!n.delete(path)) n.add(path)
-      return n
-    })
-  }
-  const foldAll = (open: boolean) => ((grew.current = undefined), setFlipped(new Set(open === !!folded ? dirs : [])))
-  let k = 0
-  const grows = rows.map((r) => (grew.current && r.path.startsWith(`${grew.current}/`) ? k++ : undefined))
+      const n = new Set(c);
+      if (!n.delete(path)) {
+        n.add(path);
+      }
+      return n;
+    });
+  };
+  const foldAll = (open: boolean) => (
+    (grew.current = undefined),
+    setFlipped(new Set(open === !!folded ? dirs : []))
+  );
+  let k = 0;
+  const grows = rows.map((r) =>
+    grew.current && r.path.startsWith(`${grew.current}/`) ? k++ : undefined
+  );
   // Up and down walk the rows; right opens a folder, then goes into it; left closes it, then goes up to the folder above
   const keys = (e: KeyboardEvent) => {
-    const list = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-path]')]
-    const i = list.indexOf(document.activeElement as HTMLElement)
-    const row = rows[i]
-    if (i < 0 || !row) return
-    const to = (k: number) => list[Math.max(0, Math.min(list.length - 1, k))]?.focus()
-    if (e.key === 'ArrowDown') to(i + 1)
-    else if (e.key === 'ArrowUp') to(i - 1)
-    else if (e.key === 'Home') to(0)
-    else if (e.key === 'End') to(list.length - 1)
-    else if (e.key === 'ArrowRight' && row.dir) row.open ? to(i + 1) : flip(row.path)
-    else if (e.key === 'ArrowLeft') {
-      if (row.dir && row.open && !all) flip(row.path)
-      else {
-        const up = rows.findLastIndex((r, k) => k < i && r.dir && r.depth === row.depth - 1)
-        if (up >= 0) to(up)
+    const list = [
+      ...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
+        "[data-path]"
+      ),
+    ];
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    const row = rows[i];
+    if (i === -1 || !row) {
+      return;
+    }
+    const to = (k: number) =>
+      list[Math.max(0, Math.min(list.length - 1, k))]?.focus();
+    if (e.key === "ArrowDown") {
+      to(i + 1);
+    } else if (e.key === "ArrowUp") {
+      to(i - 1);
+    } else if (e.key === "Home") {
+      to(0);
+    } else if (e.key === "End") {
+      to(list.length - 1);
+    } else if (e.key === "ArrowRight" && row.dir) {
+      row.open ? to(i + 1) : flip(row.path);
+    } else if (e.key === "ArrowLeft") {
+      if (row.dir && row.open && !all) {
+        flip(row.path);
+      } else {
+        const up = rows.findLastIndex(
+          (r, k) => k < i && r.dir && r.depth === row.depth - 1
+        );
+        if (up !== -1) {
+          to(up);
+        }
       }
-    } else return
-    e.preventDefault()
-  }
+    } else {
+      return;
+    }
+    e.preventDefault();
+  };
   return (
     <div class="xtree" role="tree" ref={box} onKeyDown={keys}>
       {dirs.length > 0 && !all && (
         <div class="xbar">
-          <button type="button" class="iconbtn" title="Fold every folder" aria-label="Fold every folder" onClick={() => foldAll(false)}>
+          <button
+            type="button"
+            class="iconbtn"
+            title="Fold every folder"
+            aria-label="Fold every folder"
+            onClick={() => foldAll(false)}
+          >
             <FoldAll size={14} />
           </button>
-          <button type="button" class="iconbtn" title="Unfold every folder" aria-label="Unfold every folder" onClick={() => foldAll(true)}>
+          <button
+            type="button"
+            class="iconbtn"
+            title="Unfold every folder"
+            aria-label="Unfold every folder"
+            onClick={() => foldAll(true)}
+          >
             <UpDown size={14} />
           </button>
         </div>
       )}
       {rows.map((r, j) =>
         r.dir ? (
-          <button type="button" key={`d:${r.path}`} data-path={r.path} class={`xr dir ${grows[j] === undefined ? '' : 'grow'}`} style={{ '--d': r.depth, '--i': grows[j] }} role="treeitem" aria-level={r.depth + 1} aria-expanded={r.open} title={r.path} onClick={() => !all && flip(r.path)}>
-            <ChevronRight size={14} class={`xchev ${r.open ? 'open' : ''}`} />
+          <button
+            type="button"
+            key={`d:${r.path}`}
+            data-path={r.path}
+            class={`xr dir ${grows[j] === undefined ? "" : "grow"}`}
+            style={{ "--d": r.depth, "--i": grows[j] }}
+            role="treeitem"
+            aria-level={r.depth + 1}
+            aria-expanded={r.open}
+            title={r.path}
+            onClick={() => !all && flip(r.path)}
+          >
+            <ChevronRight size={14} class={`xchev ${r.open ? "open" : ""}`} />
             <PathIcon path={r.path} folder open={r.open} />
             <span class="xn">{r.name}</span>
           </button>
@@ -131,8 +219,8 @@ export function FileTree({
             key={r.path}
             data-path={r.path}
             data-at={JSON.stringify({ file: r.path })}
-            class={`xr file ${r.path === current ? 'on' : ''} ${grows[j] === undefined ? '' : 'grow'} ${rowClass?.(r.path) ?? ''}`}
-            style={{ '--d': r.depth, '--i': grows[j] }}
+            class={`xr file ${r.path === current ? "on" : ""} ${grows[j] === undefined ? "" : "grow"} ${rowClass?.(r.path) ?? ""}`}
+            style={{ "--d": r.depth, "--i": grows[j] }}
             role="treeitem"
             aria-level={r.depth + 1}
             aria-selected={r.path === current}
@@ -143,8 +231,8 @@ export function FileTree({
             <span class="xn">{r.name}</span>
             {side && <span class="xs">{side(r.path)}</span>}
           </button>
-        ),
+        )
       )}
     </div>
-  )
+  );
 }

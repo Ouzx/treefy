@@ -1,31 +1,55 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { symbolLines, type Io, type Review } from '@treefy/core'
-import type { Blame, Commit, Def, Grep, Hit, Side } from './app/types'
-import { commits, file, FORMAT } from './data'
-import { emojify } from './emoji'
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+import { symbolLines } from "@treefy/core";
+import type { Io, Review } from "@treefy/core";
+
+import type { Blame, Commit, Def, Grep, Hit, Side } from "./app/types";
+import { commits, file, FORMAT } from "./data";
+import { emojify } from "./emoji";
 
 /** A side of a review, as the routes that read code take it; none is the working tree. */
-type At = { review: Review; side: Side } | undefined
+type At = { review: Review; side: Side } | undefined;
 
 /** Every file the repo tracks, its submodules' too, as `git ls-files` lists them; at most `cap`, and whether there were more. */
-export async function files(io: Io, root: string, cap = 50_000): Promise<{ files: string[]; cut: boolean }> {
-  const all = (await io.git(['-C', root, 'ls-files', '-z', '--recurse-submodules'])).split('\0').filter(Boolean)
-  return { files: all.slice(0, cap), cut: all.length > cap }
+export async function files(
+  io: Io,
+  root: string,
+  cap = 50_000
+): Promise<{ files: string[]; cut: boolean }> {
+  const all = (
+    await io.git(["-C", root, "ls-files", "-z", "--recurse-submodules"])
+  )
+    .split("\0")
+    .filter(Boolean);
+  return { files: all.slice(0, cap), cut: all.length > cap };
 }
 
 /**
  * Where code is read: the working tree's tracked files, its submodules' too; or each repo of a review at the side asked, a
  * worktree's head as its working tree, the files git doesn't track yet included. Each with the prefix of its paths in the repo.
  */
-function where(root: string, at: At): { dir: string; prefix: string; rev?: string; args: string[] }[] {
-  if (!at) return [{ dir: root, prefix: '', args: ['--recurse-submodules'] }]
-  const { review, side } = at
+function where(
+  root: string,
+  at: At
+): { dir: string; prefix: string; rev?: string; args: string[] }[] {
+  if (!at) {
+    return [{ dir: root, prefix: "", args: ["--recurse-submodules"] }];
+  }
+  const { review, side } = at;
   return review.repos.map((r) => {
-    const rev = side === 'base' ? r.base : r.head
-    const dir = review.target.kind === 'worktree' ? review.target.path : join(root, r.path)
-    return { dir, prefix: r.path ? `${r.path}/` : '', rev: rev || undefined, args: rev ? [] : ['--untracked'] }
-  })
+    const rev = side === "base" ? r.base : r.head;
+    const dir =
+      review.target.kind === "worktree"
+        ? review.target.path
+        : join(root, r.path);
+    return {
+      dir,
+      prefix: r.path ? `${r.path}/` : "",
+      rev: rev || undefined,
+      args: rev ? [] : ["--untracked"],
+    };
+  });
 }
 
 /**
@@ -33,51 +57,97 @@ function where(root: string, at: At): { dir: string; prefix: string; rev?: strin
  * whole words if asked, as a fixed string or a POSIX extended regular expression. At most `perFile` hits a file and `hits` in all,
  * each line cut at `text` characters; `cut` when there were more.
  */
-export async function grep(io: Io, root: string, q: Grep, at?: At, caps: { hits?: number; perFile?: number; text?: number } = {}): Promise<{ hits: Hit[]; cut: boolean }> {
-  const cap = { hits: 1000, perFile: 50, text: 400, ...caps }
-  const hits: Hit[] = []
-  let cut = false
+export async function grep(
+  io: Io,
+  root: string,
+  q: Grep,
+  at?: At,
+  caps: { hits?: number; perFile?: number; text?: number } = {}
+): Promise<{ hits: Hit[]; cut: boolean }> {
+  const cap = { hits: 1000, perFile: 50, text: 400, ...caps };
+  const hits: Hit[] = [];
+  let cut = false;
   // A long line is cut around its first match, as JavaScript reads the pattern; the start when it reads it otherwise
-  let first: RegExp | undefined
+  let first: RegExp | undefined;
   try {
-    first = new RegExp(q.regex ? q.pattern : q.pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), q.case ? 'u' : 'iu')
+    first = new RegExp(
+      q.regex ? q.pattern : q.pattern.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      q.case ? "u" : "iu"
+    );
   } catch {}
   const excerpt = (text: string) => {
-    if (text.length <= cap.text) return text
-    const from = Math.max(0, Math.min((first ? text.search(first) : 0) - 80, text.length - cap.text))
-    return `${from ? '…' : ''}${text.slice(from, from + cap.text)}${from + cap.text < text.length ? '…' : ''}`
-  }
+    if (text.length <= cap.text) {
+      return text;
+    }
+    const from = Math.max(
+      0,
+      Math.min((first ? text.search(first) : 0) - 80, text.length - cap.text)
+    );
+    return `${from ? "…" : ""}${text.slice(from, from + cap.text)}${from + cap.text < text.length ? "…" : ""}`;
+  };
   for (const { dir, prefix, rev, args } of where(root, at)) {
     // A submodule's paths are its own: a path asked in it loses its prefix, a pattern of names (`*.ts`) holds anywhere
-    const paths = (q.paths ?? []).flatMap((p) => (p.startsWith(prefix) ? [p.slice(prefix.length) || '.'] : !p.includes('/') ? [p] : []))
-    if (q.paths?.length && !paths.length) continue
-    const flags = [q.regex ? '-E' : '-F', ...(q.word ? ['-w'] : []), ...(q.case ? [] : ['-i'])]
-    const out = await io.git(['-C', dir, 'grep', '-z', '-n', '-I', '--no-color', `--max-count=${cap.perFile + 1}`, ...flags, ...args, '-e', q.pattern, ...(rev ? [rev] : []), '--', ...paths])
-    const per = new Map<string, number>()
-    for (const record of out.split('\n')) {
+    const paths = (q.paths ?? []).flatMap((p) =>
+      p.startsWith(prefix)
+        ? [p.slice(prefix.length) || "."]
+        : p.includes("/")
+          ? []
+          : [p]
+    );
+    if (q.paths?.length && !paths.length) {
+      continue;
+    }
+    const flags = [
+      q.regex ? "-E" : "-F",
+      ...(q.word ? ["-w"] : []),
+      ...(q.case ? [] : ["-i"]),
+    ];
+    const out = await io.git([
+      "-C",
+      dir,
+      "grep",
+      "-z",
+      "-n",
+      "-I",
+      "--no-color",
+      `--max-count=${cap.perFile + 1}`,
+      ...flags,
+      ...args,
+      "-e",
+      q.pattern,
+      ...(rev ? [rev] : []),
+      "--",
+      ...paths,
+    ]);
+    const per = new Map<string, number>();
+    for (const record of out.split("\n")) {
       // path NUL line NUL text; a commit's paths come as <rev>:<path>
-      const [name = '', line = '', ...rest] = record.split('\0')
-      if (!line) continue
-      const path = `${prefix}${rev && name.startsWith(`${rev}:`) ? name.slice(rev.length + 1) : name}`
-      const n = (per.get(path) ?? 0) + 1
-      per.set(path, n)
-      if (n > cap.perFile || hits.length >= cap.hits) {
-        cut = true
-        continue
+      const [name = "", line = "", ...rest] = record.split("\0");
+      if (!line) {
+        continue;
       }
-      hits.push({ path, line: Number(line), text: excerpt(rest.join('\0')) })
+      const path = `${prefix}${rev && name.startsWith(`${rev}:`) ? name.slice(rev.length + 1) : name}`;
+      const n = (per.get(path) ?? 0) + 1;
+      per.set(path, n);
+      if (n > cap.perFile || hits.length >= cap.hits) {
+        cut = true;
+        continue;
+      }
+      hits.push({ path, line: Number(line), text: excerpt(rest.join("\0")) });
     }
   }
-  return { hits, cut }
+  return { hits, cut };
 }
 
 /** The folders two paths share, from the top. */
 const shared = (a: string, b: string) => {
-  const [x, y] = [a.split('/').slice(0, -1), b.split('/').slice(0, -1)]
-  let i = 0
-  while (i < x.length && x[i] === y[i]) i++
-  return i
-}
+  const [x, y] = [a.split("/").slice(0, -1), b.split("/").slice(0, -1)];
+  let i = 0;
+  while (i < x.length && x[i] === y[i]) {
+    i++;
+  }
+  return i;
+};
 
 /**
  * Where a name is defined, the cheap way: the files `git grep -w` turns up whose line defines it as the core's finder reads a
@@ -85,39 +155,97 @@ const shared = (a: string, b: string) => {
  * `symbolLines`, as `[first, last]` and its first `lines` lines. At most `defs` definitions from `reads` files; `cut` when more
  * files held one.
  */
-export async function definitions(io: Io, root: string, name: string, from = '', at?: At, cap = { defs: 10, reads: 20, lines: 120 }): Promise<{ defs: Def[]; cut: boolean }> {
-  const { hits } = await grep(io, root, { pattern: name, word: true, case: true }, at, { hits: 5000, perFile: 50, text: 2000 })
-  const found = [...new Set(hits.filter((h) => symbolLines(h.text, name)).map((h) => h.path))]
-  const near = found.map((path, i) => ({ path, i, score: path === from ? Infinity : shared(path, from) })).sort((a, b) => b.score - a.score || a.i - b.i)
-  const defs: Def[] = []
-  let read = 0
+export async function definitions(
+  io: Io,
+  root: string,
+  name: string,
+  from = "",
+  at?: At,
+  cap = { defs: 10, reads: 20, lines: 120 }
+): Promise<{ defs: Def[]; cut: boolean }> {
+  const { hits } = await grep(
+    io,
+    root,
+    { pattern: name, word: true, case: true },
+    at,
+    { hits: 5000, perFile: 50, text: 2000 }
+  );
+  const found = [
+    ...new Set(
+      hits.filter((h) => symbolLines(h.text, name)).map((h) => h.path)
+    ),
+  ];
+  const near = found
+    .map((path, i) => ({
+      path,
+      i,
+      score: path === from ? Infinity : shared(path, from),
+    }))
+    .sort((a, b) => b.score - a.score || a.i - b.i);
+  const defs: Def[] = [];
+  let read = 0;
   for (const { path } of near) {
-    if (defs.length >= cap.defs || read >= cap.reads) break
-    read++
-    const text = await file(io, root, path, at)
-    const span = text === undefined ? undefined : symbolLines(text, name)
-    if (!span) continue
-    const lines = text!.split('\n').slice(span[0] - 1, span[1])
-    defs.push({ path, lines: span, text: lines.slice(0, cap.lines).join('\n'), cut: lines.length > cap.lines })
+    if (defs.length >= cap.defs || read >= cap.reads) {
+      break;
+    }
+    read++;
+    const text = await file(io, root, path, at);
+    const span = text === undefined ? undefined : symbolLines(text, name);
+    if (!span) {
+      continue;
+    }
+    const lines = text!.split("\n").slice(span[0] - 1, span[1]);
+    defs.push({
+      path,
+      lines: span,
+      text: lines.slice(0, cap.lines).join("\n"),
+      cut: lines.length > cap.lines,
+    });
   }
-  return { defs, cut: read < near.length }
+  return { defs, cut: read < near.length };
 }
 
 /**
  * The repo a path is in: its folder, the prefix of its paths, and the commit to read (none: the working tree). A review's repo at
  * the side asked, a worktree's head as its working tree; else the initialized submodule that holds the path, else the top repo.
  */
-async function repoOf(io: Io, root: string, path: string, at?: At): Promise<{ dir: string; prefix: string; rev?: string }> {
+async function repoOf(
+  io: Io,
+  root: string,
+  path: string,
+  at?: At
+): Promise<{ dir: string; prefix: string; rev?: string }> {
   if (at) {
-    const { review, side } = at
-    const r = [...review.repos].sort((a, b) => b.path.length - a.path.length).find((x) => x.path === '' || path.startsWith(`${x.path}/`))
-    if (!r) throw new Error(`no repo of this review holds ${path}`)
-    const rev = side === 'base' ? r.base : r.head
-    return { dir: review.target.kind === 'worktree' ? review.target.path : join(root, r.path), prefix: r.path ? `${r.path}/` : '', rev: rev || undefined }
+    const { review, side } = at;
+    const r = [...review.repos]
+      .sort((a, b) => b.path.length - a.path.length)
+      .find((x) => x.path === "" || path.startsWith(`${x.path}/`));
+    if (!r) {
+      throw new Error(`no repo of this review holds ${path}`);
+    }
+    const rev = side === "base" ? r.base : r.head;
+    return {
+      dir:
+        review.target.kind === "worktree"
+          ? review.target.path
+          : join(root, r.path),
+      prefix: r.path ? `${r.path}/` : "",
+      rev: rev || undefined,
+    };
   }
-  const subs = (await io.git(['-C', root, 'submodule', 'status', '--recursive']).catch(() => '')).split('\n').flatMap((l) => /^[ +U][0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(l)?.slice(1, 2) ?? [])
-  const sub = subs.filter((s) => path.startsWith(`${s}/`)).sort((a, b) => b.length - a.length)[0]
-  return { dir: sub ? join(root, sub) : root, prefix: sub ? `${sub}/` : '' }
+  const subs = (
+    await io
+      .git(["-C", root, "submodule", "status", "--recursive"])
+      .catch(() => "")
+  )
+    .split("\n")
+    .flatMap(
+      (l) => /^[ +U][0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(l)?.slice(1, 2) ?? []
+    );
+  const sub = subs
+    .filter((s) => path.startsWith(`${s}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  return { dir: sub ? join(root, sub) : root, prefix: sub ? `${sub}/` : "" };
 }
 
 /**
@@ -125,32 +253,69 @@ async function repoOf(io: Io, root: string, path: string, at?: At): Promise<{ di
  * `.git-blame-ignore-revs` names skipped. In the working tree, on a side of a review, or at a commit: the blame before a change
  * is the file at the commit before it, as its `previous` names it. Each line's commit, its line there and its text; at most `cap`.
  */
-export async function blame(io: Io, root: string, path: string, at?: At | { rev: string }, cap = 20_000): Promise<Blame> {
-  const { dir, prefix, rev } = at && 'rev' in at ? { ...(await repoOf(io, root, path)), rev: at.rev } : await repoOf(io, root, path, at)
-  const skip = join(dir, '.git-blame-ignore-revs')
-  const out = await io.git(['-C', dir, 'blame', '--porcelain', '-w', '-M', '-C', ...(existsSync(skip) ? ['--ignore-revs-file', skip] : []), ...(rev ? [rev] : []), '--', path.slice(prefix.length)])
-  const b: Blame = { lines: [], commits: {}, cut: false }
-  let now: { rev: string; from: number } | undefined
-  for (const l of out.split('\n')) {
-    const head = /^([0-9a-f]{40}) (\d+) \d+/.exec(l)
+export async function blame(
+  io: Io,
+  root: string,
+  path: string,
+  at?: At | { rev: string },
+  cap = 20_000
+): Promise<Blame> {
+  const { dir, prefix, rev } =
+    at && "rev" in at
+      ? { ...(await repoOf(io, root, path)), rev: at.rev }
+      : await repoOf(io, root, path, at);
+  const skip = join(dir, ".git-blame-ignore-revs");
+  const out = await io.git([
+    "-C",
+    dir,
+    "blame",
+    "--porcelain",
+    "-w",
+    "-M",
+    "-C",
+    ...(existsSync(skip) ? ["--ignore-revs-file", skip] : []),
+    ...(rev ? [rev] : []),
+    "--",
+    path.slice(prefix.length),
+  ]);
+  const b: Blame = { lines: [], commits: {}, cut: false };
+  let now: { rev: string; from: number } | undefined;
+  for (const l of out.split("\n")) {
+    const head = /^([0-9a-f]{40}) (\d+) \d+/.exec(l);
     if (head) {
-      now = { rev: head[1]!, from: Number(head[2]) }
-      b.commits[now.rev] ??= { short: now.rev.slice(0, 7), subject: '', author: '', date: '' }
-    } else if (l.startsWith('\t') && now) {
-      if (b.lines.length >= cap) b.cut = true
-      else b.lines.push({ ...now, text: l.slice(1) })
+      now = { rev: head[1]!, from: Number(head[2]) };
+      b.commits[now.rev] ??= {
+        short: now.rev.slice(0, 7),
+        subject: "",
+        author: "",
+        date: "",
+      };
+    } else if (l.startsWith("\t") && now) {
+      if (b.lines.length >= cap) {
+        b.cut = true;
+      } else {
+        b.lines.push({ ...now, text: l.slice(1) });
+      }
     } else if (now) {
       // A commit's details, the first time it shows: its author and time, its summary, and the commit and path before it
-      const c = b.commits[now.rev]!
-      const at = l.indexOf(' ')
-      const [key, value] = [l.slice(0, at), l.slice(at + 1)]
-      if (key === 'author') c.author = value
-      else if (key === 'author-time') c.date = new Date(Number(value) * 1000).toISOString()
-      else if (key === 'summary') c.subject = /^0+$/.test(now.rev) ? 'Not committed yet' : emojify(value)
-      else if (key === 'previous') c.previous = { rev: value.slice(0, value.indexOf(' ')), path: `${prefix}${value.slice(value.indexOf(' ') + 1)}` }
+      const c = b.commits[now.rev]!;
+      const at = l.indexOf(" ");
+      const [key, value] = [l.slice(0, at), l.slice(at + 1)];
+      if (key === "author") {
+        c.author = value;
+      } else if (key === "author-time") {
+        c.date = new Date(Number(value) * 1000).toISOString();
+      } else if (key === "summary") {
+        c.subject = /^0+$/.test(now.rev) ? "Not committed yet" : emojify(value);
+      } else if (key === "previous") {
+        c.previous = {
+          rev: value.slice(0, value.indexOf(" ")),
+          path: `${prefix}${value.slice(value.indexOf(" ") + 1)}`,
+        };
+      }
     }
   }
-  return b
+  return b;
 }
 
 /**
@@ -158,24 +323,74 @@ export async function blame(io: Io, root: string, path: string, at?: At | { rev:
  * given, or a symbol's as the core finds it in the file where the log starts, a side of a review or else HEAD; undefined when the
  * file there has no such symbol. At most `cap`; `cut` when there were more.
  */
-export async function history(io: Io, root: string, path: string, what: { lines: [number, number] } | { symbol: string }, at?: At, cap = 50): Promise<{ commits: Commit[]; lines: [number, number]; cut: boolean } | undefined> {
-  const { dir, prefix, rev = 'HEAD' } = await repoOf(io, root, path, at)
-  const inner = path.slice(prefix.length)
-  const lines = 'lines' in what ? what.lines : symbolLines((await io.git(['-C', dir, 'show', `${rev}:${inner}`]).catch(() => '')) ?? '', what.symbol)
-  if (!lines) return undefined
-  const all = commits(await io.git(['-C', dir, 'log', `-L${lines[0]},${lines[1]}:${inner}`, '--no-patch', FORMAT, `-n${cap + 1}`, rev]))
-  return { commits: all.slice(0, cap), lines, cut: all.length > cap }
+export async function history(
+  io: Io,
+  root: string,
+  path: string,
+  what: { lines: [number, number] } | { symbol: string },
+  at?: At,
+  cap = 50
+): Promise<
+  { commits: Commit[]; lines: [number, number]; cut: boolean } | undefined
+> {
+  const { dir, prefix, rev = "HEAD" } = await repoOf(io, root, path, at);
+  const inner = path.slice(prefix.length);
+  const lines =
+    "lines" in what
+      ? what.lines
+      : symbolLines(
+          (await io
+            .git(["-C", dir, "show", `${rev}:${inner}`])
+            .catch(() => "")) ?? "",
+          what.symbol
+        );
+  if (!lines) {
+    return undefined;
+  }
+  const all = commits(
+    await io.git([
+      "-C",
+      dir,
+      "log",
+      `-L${lines[0]},${lines[1]}:${inner}`,
+      "--no-patch",
+      FORMAT,
+      `-n${cap + 1}`,
+      rev,
+    ])
+  );
+  return { commits: all.slice(0, cap), lines, cut: all.length > cap };
 }
 
 /** Words as git's extended regular expressions read them literally. */
-const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const literal = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * History search, as Sublime Merge's: the commits whose added or removed lines hold some words (`git log -G`), whose message holds
  * some (`--grep`, in any case), or both, in the paths asked; the words as written. Newest first, at most `cap`; `cut` when more.
  */
-export async function commitsWith(io: Io, root: string, q: { contents?: string; message?: string; paths?: string[] }, cap = 50): Promise<{ commits: Commit[]; cut: boolean }> {
-  const by = [...(q.contents ? [`-G${literal(q.contents)}`] : []), ...(q.message ? ['-E', '-i', `--grep=${literal(q.message)}`] : [])]
-  const all = commits(await io.git(['-C', root, 'log', ...by, FORMAT, `-n${cap + 1}`, 'HEAD', '--', ...(q.paths ?? [])]))
-  return { commits: all.slice(0, cap), cut: all.length > cap }
+export async function commitsWith(
+  io: Io,
+  root: string,
+  q: { contents?: string; message?: string; paths?: string[] },
+  cap = 50
+): Promise<{ commits: Commit[]; cut: boolean }> {
+  const by = [
+    ...(q.contents ? [`-G${literal(q.contents)}`] : []),
+    ...(q.message ? ["-E", "-i", `--grep=${literal(q.message)}`] : []),
+  ];
+  const all = commits(
+    await io.git([
+      "-C",
+      root,
+      "log",
+      ...by,
+      FORMAT,
+      `-n${cap + 1}`,
+      "HEAD",
+      "--",
+      ...(q.paths ?? []),
+    ])
+  );
+  return { commits: all.slice(0, cap), cut: all.length > cap };
 }

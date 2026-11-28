@@ -1,8 +1,13 @@
-import { join } from 'node:path'
-import { defineConfig } from 'vite'
+import { join } from "node:path";
 
-const app = join(import.meta.dirname, 'app')
-const named = { assetFileNames: '[name]-[hash][extname]', chunkFileNames: '[name]-[hash].js', entryFileNames: '[name]-[hash].js' }
+import { defineConfig } from "vite";
+
+const app = join(import.meta.dirname, "app");
+const named = {
+  assetFileNames: "[name]-[hash][extname]",
+  chunkFileNames: "[name]-[hash].js",
+  entryFileNames: "[name]-[hash].js",
+};
 
 /**
  * The app, Preact through Oxc's JSX: its page, with the highlighter's worker beside it as worker.js, each grammar a file of its own
@@ -10,22 +15,29 @@ const named = { assetFileNames: '[name]-[hash][extname]', chunkFileNames: '[name
  * stylesheet. No preloads: a worker has no document to add them to.
  */
 export default defineConfig(({ mode }) => ({
-  base: './',
+  base: "./",
   build: {
     // A snapshot's page holds every grammar
     chunkSizeWarningLimit: 2000,
-    cssCodeSplit: mode !== 'page',
+    cssCodeSplit: mode !== "page",
     emptyOutDir: true,
     modulePreload: false,
-    outDir: join(import.meta.dirname, 'dist', mode === 'page' ? 'page' : ''),
+    outDir: join(import.meta.dirname, "dist", mode === "page" ? "page" : ""),
     rolldownOptions:
-      mode === 'page'
+      mode === "page"
         ? { output: { ...named, codeSplitting: false } }
         : {
-            input: { index: join(app, 'index.html'), worker: join(app, 'worker.ts') },
-            output: { ...named, entryFileNames: (chunk) => (chunk.name === 'worker' ? 'worker.js' : named.entryFileNames) },
+            input: {
+              index: join(app, "index.html"),
+              worker: join(app, "worker.ts"),
+            },
+            output: {
+              ...named,
+              entryFileNames: (chunk) =>
+                chunk.name === "worker" ? "worker.js" : named.entryFileNames,
+            },
           },
   },
-  oxc: { jsx: { importSource: 'preact', runtime: 'automatic' } },
+  oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
   root: app,
-}))
+}));

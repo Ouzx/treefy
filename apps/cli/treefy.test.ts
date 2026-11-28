@@ -1,521 +1,1087 @@
-import { afterAll, describe, expect, test } from 'vitest'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { symlinkSync } from 'node:fs'
-import * as fx from '@treefy/core/test/fixture'
-import type { Note } from '@treefy/local/app/types'
-import { activate, notes, saveNote, tour } from '@treefy/local/notes'
-import { io } from '@treefy/local/io'
-import { t } from '@treefy/core/test/shape'
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
-const samples = `${import.meta.dirname}/../../packages/core/test/samples`
+import * as fx from "@treefy/core/test/fixture";
+import { t } from "@treefy/core/test/shape";
+import type { Note } from "@treefy/local/app/types";
+import { io } from "@treefy/local/io";
+import { activate, notes, saveNote, tour } from "@treefy/local/notes";
+import { afterAll, describe, expect, test } from "vitest";
+
+const samples = `${import.meta.dirname}/../../packages/core/test/samples`;
 
 /** Runs the CLI in a folder; gives back what it prints, errors included. */
 const treefy = (args: string[], cwd?: string) => {
-  const run = spawnSync("bun", [`${import.meta.dirname}/treefy.ts`, ...args], { cwd, encoding: "utf8" })
-  return run.stdout.toString() + run.stderr.toString()
-}
+  const run = spawnSync("bun", [`${import.meta.dirname}/treefy.ts`, ...args], {
+    cwd,
+    encoding: "utf-8",
+  });
+  return run.stdout.toString() + run.stderr.toString();
+};
 
 /** Writes files into a folder; null deletes one. */
 const write = (dir: string, files: Record<string, string | null>) => {
   for (const [name, text] of Object.entries(files)) {
-    if (text === null) rmSync(join(dir, name))
-    else {
-      mkdirSync(dirname(join(dir, name)), { recursive: true })
-      writeFileSync(join(dir, name), text)
+    if (text === null) {
+      rmSync(join(dir, name));
+    } else {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), text);
     }
   }
-  return dir
-}
+  return dir;
+};
 
-const made: string[] = []
-afterAll(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }) })
+const made: string[] = [];
+
+afterAll(() => {
+  for (const dir of made) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 const scratch = (files: Record<string, string>) => {
-  const dir = mkdtempSync(join(tmpdir(), 'treefy-'))
-  made.push(dir)
-  return write(dir, files)
-}
+  const dir = mkdtempSync(join(tmpdir(), "treefy-"));
+  made.push(dir);
+  return write(dir, files);
+};
 
 /** A Git repo: main commits `base`, and the checked-out feature branch commits `head` on top. */
-const repo = (base: Record<string, string>, head: Record<string, string | null>) => {
-  const dir = scratch(base)
-  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir })
-  git('init', '-qb', 'main')
-  git('add', '-A')
-  git('commit', '-qm', 'base')
-  git('checkout', '-qb', 'feature')
-  write(dir, head)
-  git('add', '-A')
-  git('commit', '-qm', 'head')
-  return dir
-}
+const repo = (
+  base: Record<string, string>,
+  head: Record<string, string | null>
+) => {
+  const dir = scratch(base);
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@t", ...args],
+      { cwd: dir }
+    );
+  git("init", "-qb", "main");
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  git("checkout", "-qb", "feature");
+  write(dir, head);
+  git("add", "-A");
+  git("commit", "-qm", "head");
+  return dir;
+};
 
-test('treefy diff marks the lines that changed between two versions of a flow', () => {
-  expect(treefy(['diff', `${samples}/flow.before.txt`, `${samples}/flow.txt`])).toBe(readFileSync(`${samples}/flow.diff.md`, 'utf8'))
-})
+test("treefy diff marks the lines that changed between two versions of a flow", () => {
+  expect(
+    treefy(["diff", `${samples}/flow.before.txt`, `${samples}/flow.txt`])
+  ).toBe(readFileSync(`${samples}/flow.diff.md`, "utf-8"));
+});
 
-test('in Markdown docs, treefy diff compares the trees that changed, one diff block each', () => {
+test("in Markdown docs, treefy diff compares the trees that changed, one diff block each", () => {
   const dir = scratch({
-    'before.md': t(
-      '# Backups', '', 'How a backup runs.', '',
-      '```text', 'Upload job', '├── 1. success → mark files copied', '└── 2. failed → alert', '```', '',
-      '```ts', 'const retries = 3', '```', '',
-      '```text', 'Nightly run', '└── retry while W is open', '```', '',
+    "before.md": t(
+      "# Backups",
+      "",
+      "How a backup runs.",
+      "",
+      "```text",
+      "Upload job",
+      "├── 1. success → mark files copied",
+      "└── 2. failed → alert",
+      "```",
+      "",
+      "```ts",
+      "const retries = 3",
+      "```",
+      "",
+      "```text",
+      "Nightly run",
+      "└── retry while W is open",
+      "```",
+      ""
     ),
-    'after.md': t(
-      '# Backups', '', 'How a backup runs, and what a failure sends.', '',
-      '```text', 'Upload job', '├── 1. success → mark files copied', '└── 2. failed → alert', '    └── nothing sent → slots handed back', '```', '',
-      '```text', 'Restore check', '└── a stale volume → back up now', '```', '',
-      '```ts', 'const retries = 5', '```', '',
-      '```text', 'Nightly run', '└── retry while W is open', '```', '',
+    "after.md": t(
+      "# Backups",
+      "",
+      "How a backup runs, and what a failure sends.",
+      "",
+      "```text",
+      "Upload job",
+      "├── 1. success → mark files copied",
+      "└── 2. failed → alert",
+      "    └── nothing sent → slots handed back",
+      "```",
+      "",
+      "```text",
+      "Restore check",
+      "└── a stale volume → back up now",
+      "```",
+      "",
+      "```ts",
+      "const retries = 5",
+      "```",
+      "",
+      "```text",
+      "Nightly run",
+      "└── retry while W is open",
+      "```",
+      ""
     ),
-  })
-  expect(treefy(['diff', `${dir}/before.md`, `${dir}/after.md`])).toBe(t(
-    '```diff', ' Upload job', ' ├── 1. success → mark files copied', ' └── 2. failed → alert', '+    └── nothing sent → slots handed back', '```', '',
-    '```diff', '+Restore check', '+└── a stale volume → back up now', '```', '',
-  ))
-  expect(treefy(['diff', `${dir}/after.md`, `${dir}/after.md`])).toBe('')
-})
+  });
+  expect(treefy(["diff", `${dir}/before.md`, `${dir}/after.md`])).toBe(
+    t(
+      "```diff",
+      " Upload job",
+      " ├── 1. success → mark files copied",
+      " └── 2. failed → alert",
+      "+    └── nothing sent → slots handed back",
+      "```",
+      "",
+      "```diff",
+      "+Restore check",
+      "+└── a stale volume → back up now",
+      "```",
+      ""
+    )
+  );
+  expect(treefy(["diff", `${dir}/after.md`, `${dir}/after.md`])).toBe("");
+});
 
 test("treefy diff reads a doc's base version from Git as <rev>:<path>", () => {
   const dir = repo(
-    { 'docs/flow.md': t('# Flow', '', '```text', 'Upload job', '└── 2. failed → alert', '```', '') },
-    { 'docs/flow.md': t('# Flow', '', '```text', 'Upload job', '└── 2. failed → alert', '    └── nothing sent → slots handed back', '```', '') },
-  )
-  expect(treefy(['diff', 'main:docs/flow.md', 'docs/flow.md'], dir)).toBe(t(
-    '```diff', ' Upload job', ' └── 2. failed → alert', '+    └── nothing sent → slots handed back', '```', '',
-  ))
-})
-
-test('treefy files lists the changed files as a tree with lines added and removed, each linked to its first hunk', () => {
-  const ten = Array.from({ length: 10 }, (_, i) => `line ${i + 1}\n`).join('')
-  const dir = repo(
-    { 'README.md': 'treefy\n', 'src/job.ts': ten, 'src/old.ts': 'a\nb\n' },
     {
-      'README.md': 'treefy\nPlain-text trees.\n',
-      'src/job.ts': ten.replace('line 3', 'line three').replace('line 9', 'line nine'),
-      'src/old.ts': null,
-      'cli/treefy.ts': 'one\ntwo\nthree\n',
-      'docs/how it works.md': 'a doc\n',
-      'docs/logo.png': '\0PNG',
+      "docs/flow.md": t(
+        "# Flow",
+        "",
+        "```text",
+        "Upload job",
+        "└── 2. failed → alert",
+        "```",
+        ""
+      ),
     },
-  )
+    {
+      "docs/flow.md": t(
+        "# Flow",
+        "",
+        "```text",
+        "Upload job",
+        "└── 2. failed → alert",
+        "    └── nothing sent → slots handed back",
+        "```",
+        ""
+      ),
+    }
+  );
+  expect(treefy(["diff", "main:docs/flow.md", "docs/flow.md"], dir)).toBe(
+    t(
+      "```diff",
+      " Upload job",
+      " └── 2. failed → alert",
+      "+    └── nothing sent → slots handed back",
+      "```",
+      ""
+    )
+  );
+});
+
+test("treefy files lists the changed files as a tree with lines added and removed, each linked to its first hunk", () => {
+  const ten = Array.from({ length: 10 }, (_, i) => `line ${i + 1}\n`).join("");
+  const dir = repo(
+    { "README.md": "treefy\n", "src/job.ts": ten, "src/old.ts": "a\nb\n" },
+    {
+      "README.md": "treefy\nPlain-text trees.\n",
+      "src/job.ts": ten
+        .replace("line 3", "line three")
+        .replace("line 9", "line nine"),
+      "src/old.ts": null,
+      "cli/treefy.ts": "one\ntwo\nthree\n",
+      "docs/how it works.md": "a doc\n",
+      "docs/logo.png": "\0PNG",
+    }
+  );
   // GitHub anchors a file's diff at diff-<sha256 of its path>, and a line at R<new line> or L<old line>
-  const link = (path: string, line = '') => `<a href="https://github.com/o/r/pull/1/files#diff-${createHash('sha256').update(path).digest('hex')}${line}">`
-  expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files'], dir)).toBe(t(
-    '<pre>',
-    'Changed files ... +7 −4',
-    `├── ${link('README.md', 'R2')}README.md</a> ... +1 −0`,
-    '├── cli',
-    `│   └── ${link('cli/treefy.ts', 'R1')}treefy.ts</a> ... +3 −0`,
-    '├── docs',
-    `│   ├── ${link('docs/how it works.md', 'R1')}how it works.md</a> ... +1 −0`,
-    `│   └── ${link('docs/logo.png')}logo.png</a> .......... binary`,
-    '└── src',
-    `    ├── ${link('src/job.ts', 'R3')}job.ts</a> ... +2 −2`,
-    `    └── ${link('src/old.ts', 'L1')}old.ts</a> ... +0 −2`,
-    '</pre>',
-    '',
-  ))
-})
+  const link = (path: string, line = "") =>
+    `<a href="https://github.com/o/r/pull/1/files#diff-${createHash("sha256").update(path).digest("hex")}${line}">`;
+  expect(
+    treefy(["files", "main", "https://github.com/o/r/pull/1/files"], dir)
+  ).toBe(
+    t(
+      "<pre>",
+      "Changed files ... +7 −4",
+      `├── ${link("README.md", "R2")}README.md</a> ... +1 −0`,
+      "├── cli",
+      `│   └── ${link("cli/treefy.ts", "R1")}treefy.ts</a> ... +3 −0`,
+      "├── docs",
+      `│   ├── ${link("docs/how it works.md", "R1")}how it works.md</a> ... +1 −0`,
+      `│   └── ${link("docs/logo.png")}logo.png</a> .......... binary`,
+      "└── src",
+      `    ├── ${link("src/job.ts", "R3")}job.ts</a> ... +2 −2`,
+      `    └── ${link("src/old.ts", "L1")}old.ts</a> ... +0 −2`,
+      "</pre>",
+      ""
+    )
+  );
+});
 
 test('given a PR body, treefy files writes the tree under its "## Changed files" heading, above the closing lines', () => {
-  const dir = repo({ 'job.ts': 'a\n' }, { 'job.ts': 'b\n' })
-  const body = `${scratch({ 'body.md': t('Summary.', '', '## Changed files', '', 'Closes #12', '') })}/body.md`
-  expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files', body], dir)).toBe('')
-  const link = `<a href="https://github.com/o/r/pull/1/files#diff-${createHash('sha256').update('job.ts').digest('hex')}R1">`
-  expect(readFileSync(body, 'utf8')).toBe(t(
-    'Summary.', '', '## Changed files', '', '<pre>', 'Changed files ... +1 −1', `└── ${link}job.ts</a> ... +1 −1`, '</pre>', '', 'Closes #12', '',
-  ))
-  writeFileSync(body, 'Summary.\n')
-  expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files', body], dir)).toContain(`${body} has no "## Changed files" heading`)
-})
+  const dir = repo({ "job.ts": "a\n" }, { "job.ts": "b\n" });
+  const body = `${scratch({ "body.md": t("Summary.", "", "## Changed files", "", "Closes #12", "") })}/body.md`;
+  expect(
+    treefy(["files", "main", "https://github.com/o/r/pull/1/files", body], dir)
+  ).toBe("");
+  const link = `<a href="https://github.com/o/r/pull/1/files#diff-${createHash("sha256").update("job.ts").digest("hex")}R1">`;
+  expect(readFileSync(body, "utf-8")).toBe(
+    t(
+      "Summary.",
+      "",
+      "## Changed files",
+      "",
+      "<pre>",
+      "Changed files ... +1 −1",
+      `└── ${link}job.ts</a> ... +1 −1`,
+      "</pre>",
+      "",
+      "Closes #12",
+      ""
+    )
+  );
+  writeFileSync(body, "Summary.\n");
+  expect(
+    treefy(["files", "main", "https://github.com/o/r/pull/1/files", body], dir)
+  ).toContain(`${body} has no "## Changed files" heading`);
+});
 
-test('treefy files links a file whose name holds $& or a quote, and escapes the link', () => {
-  const dir = repo({ 'x$&y".ts': 'a\n' }, { 'x$&y".ts': 'b\n' })
-  const anchor = `diff-${createHash('sha256').update('x$&y".ts').digest('hex')}R1`
-  expect(treefy(['files', 'main', 'https://github.com/o/r/pull/1/files?w="1"&x'], dir)).toContain(
-    `└── <a href="https://github.com/o/r/pull/1/files?w=&quot;1&quot;&amp;x#${anchor}">x$&amp;y&quot;.ts</a> ... +1 −1`,
-  )
-})
+test("treefy files links a file whose name holds $& or a quote, and escapes the link", () => {
+  const dir = repo({ 'x$&y".ts': "a\n" }, { 'x$&y".ts': "b\n" });
+  const anchor = `diff-${createHash("sha256").update('x$&y".ts').digest("hex")}R1`;
+  expect(
+    treefy(
+      ["files", "main", 'https://github.com/o/r/pull/1/files?w="1"&x'],
+      dir
+    )
+  ).toContain(
+    `└── <a href="https://github.com/o/r/pull/1/files?w=&quot;1&quot;&amp;x#${anchor}">x$&amp;y&quot;.ts</a> ... +1 −1`
+  );
+});
 
-test('treefy diff pairs changed trees by their root line, and leaves out examples in longer fences', () => {
-  const upload = ['```text', 'Upload job', '└── 2. failed → alert']
-  const example = (leaf: string) => ['````markdown', '```text', 'Example', `└── ${leaf}`, '```', '````']
-  const nightly = ['```text', 'Nightly run', '└── retry while W is open', '```']
+test("treefy diff pairs changed trees by their root line, and leaves out examples in longer fences", () => {
+  const upload = ["```text", "Upload job", "└── 2. failed → alert"];
+  const example = (leaf: string) => [
+    "````markdown",
+    "```text",
+    "Example",
+    `└── ${leaf}`,
+    "```",
+    "````",
+  ];
+  const nightly = [
+    "```text",
+    "Nightly run",
+    "└── retry while W is open",
+    "```",
+  ];
   const dir = scratch({
-    'before.md': t(...upload, '```', '', ...example('one'), '', ...nightly, ''),
-    'after.md': t('```text', 'Restore check', '└── a stale volume → back up now', '```', '', ...upload, '    └── nothing sent → slots handed back', '```', '', ...example('two'), '', ...nightly, ''),
-  })
-  expect(treefy(['diff', `${dir}/before.md`, `${dir}/after.md`])).toBe(t(
-    '```diff', '+Restore check', '+└── a stale volume → back up now', '```', '',
-    '```diff', ' Upload job', ' └── 2. failed → alert', '+    └── nothing sent → slots handed back', '```', '',
-  ))
-})
-
-test('treefy diff reads CRLF docs, and trees in fences indented under a list item', () => {
-  const doc = (...leaf: string[]) =>
-    t('1. The flow:', '   ```text', '   Legend: ① first', '   Upload job', '   └── 2. failed → alert', ...leaf, '   ```', '').replace(/\n/g, '\r\n')
-  const dir = scratch({ 'before.md': doc(), 'after.md': doc('       └── nothing sent') })
-  expect(treefy(['diff', `${dir}/before.md`, `${dir}/after.md`])).toBe(t(
-    '```diff', ' Legend: ① first', ' Upload job', ' └── 2. failed → alert', '+    └── nothing sent', '```', '',
-  ))
-  expect(treefy(['diff', `${dir}/after.md`, `${dir}/after.md`])).toBe('')
-})
-
-test('treefy docs lists the tree docs here; given files, the ones whose nodes name them, with those nodes', () => {
-  const dir = fx.repo({
-    'src/job.ts': 'export function send(batch: string[]) {\n  return batch.length\n}\n',
-    'src/retry.ts': 'export const again = 3\n',
-    'docs/job.md': t(
-      '# Uploads', '',
-      '```text', 'Upload job (src/job.ts)', '├── pick the batch', '│     the oldest first, by src/job.ts:2', '└── send it → job.ts#send', '```', '',
-      '## send it', '', 'A failure retries by `../src/retry.ts#again`.', '',
+    "before.md": t(...upload, "```", "", ...example("one"), "", ...nightly, ""),
+    "after.md": t(
+      "```text",
+      "Restore check",
+      "└── a stale volume → back up now",
+      "```",
+      "",
+      ...upload,
+      "    └── nothing sent → slots handed back",
+      "```",
+      "",
+      ...example("two"),
+      "",
+      ...nightly,
+      ""
     ),
-    'docs/notes.md': t('# Notes', '', 'Words come first, so this is no tree doc.', '', '```text', 'Upload job', '└── send it → src/job.ts#send', '```', ''),
-    'docs/restore.md': t('# Restores', '', '```text', 'Restore check', '└── a stale volume → back up now (/src/retry.ts)', '```', ''),
-  })
-  expect(treefy(['docs'], dir)).toBe(t('docs/job.md: Uploads', 'docs/restore.md: Restores', ''))
-  expect(treefy(['docs', 'src/job.ts'], dir)).toBe(t('docs/job.md: Uploads', '- Upload job (src/job.ts)', '- pick the batch (src/job.ts:2)', '- send it (job.ts#send)', ''))
+  });
+  expect(treefy(["diff", `${dir}/before.md`, `${dir}/after.md`])).toBe(
+    t(
+      "```diff",
+      "+Restore check",
+      "+└── a stale volume → back up now",
+      "```",
+      "",
+      "```diff",
+      " Upload job",
+      " └── 2. failed → alert",
+      "+    └── nothing sent → slots handed back",
+      "```",
+      ""
+    )
+  );
+});
+
+test("treefy diff reads CRLF docs, and trees in fences indented under a list item", () => {
+  const doc = (...leaf: string[]) =>
+    t(
+      "1. The flow:",
+      "   ```text",
+      "   Legend: ① first",
+      "   Upload job",
+      "   └── 2. failed → alert",
+      ...leaf,
+      "   ```",
+      ""
+    ).replaceAll("\n", "\r\n");
+  const dir = scratch({
+    "before.md": doc(),
+    "after.md": doc("       └── nothing sent"),
+  });
+  expect(treefy(["diff", `${dir}/before.md`, `${dir}/after.md`])).toBe(
+    t(
+      "```diff",
+      " Legend: ① first",
+      " Upload job",
+      " └── 2. failed → alert",
+      "+    └── nothing sent",
+      "```",
+      ""
+    )
+  );
+  expect(treefy(["diff", `${dir}/after.md`, `${dir}/after.md`])).toBe("");
+});
+
+test("treefy docs lists the tree docs here; given files, the ones whose nodes name them, with those nodes", () => {
+  const dir = fx.repo({
+    "src/job.ts":
+      "export function send(batch: string[]) {\n  return batch.length\n}\n",
+    "src/retry.ts": "export const again = 3\n",
+    "docs/job.md": t(
+      "# Uploads",
+      "",
+      "```text",
+      "Upload job (src/job.ts)",
+      "├── pick the batch",
+      "│     the oldest first, by src/job.ts:2",
+      "└── send it → job.ts#send",
+      "```",
+      "",
+      "## send it",
+      "",
+      "A failure retries by `../src/retry.ts#again`.",
+      ""
+    ),
+    "docs/notes.md": t(
+      "# Notes",
+      "",
+      "Words come first, so this is no tree doc.",
+      "",
+      "```text",
+      "Upload job",
+      "└── send it → src/job.ts#send",
+      "```",
+      ""
+    ),
+    "docs/restore.md": t(
+      "# Restores",
+      "",
+      "```text",
+      "Restore check",
+      "└── a stale volume → back up now (/src/retry.ts)",
+      "```",
+      ""
+    ),
+  });
+  expect(treefy(["docs"], dir)).toBe(
+    t("docs/job.md: Uploads", "docs/restore.md: Restores", "")
+  );
+  expect(treefy(["docs", "src/job.ts"], dir)).toBe(
+    t(
+      "docs/job.md: Uploads",
+      "- Upload job (src/job.ts)",
+      "- pick the batch (src/job.ts:2)",
+      "- send it (job.ts#send)",
+      ""
+    )
+  );
   // Paths from the folder it runs in; a reference names a file from the repo's top, the doc's folder, or as the one file whose path ends with it
-  expect(treefy(['docs', 'retry.ts'], `${dir}/src`)).toBe(t(
-    'docs/job.md: Uploads', '- send it (../src/retry.ts#again)', 'docs/restore.md: Restores', '- a stale volume (/src/retry.ts)', '',
-  ))
-  expect(treefy(['docs', 'src/other.ts'], dir)).toBe('')
-})
+  expect(treefy(["docs", "retry.ts"], `${dir}/src`)).toBe(
+    t(
+      "docs/job.md: Uploads",
+      "- send it (../src/retry.ts#again)",
+      "docs/restore.md: Restores",
+      "- a stale volume (/src/retry.ts)",
+      ""
+    )
+  );
+  expect(treefy(["docs", "src/other.ts"], dir)).toBe("");
+});
 
-describe('treefy review', () => {
-  const job = 'export function send(batch: string[]) {\n  return batch.length\n}\n'
-  const doc = (tail = '') => `# Uploads\n\n\`\`\`text\nUpload job (src/job.ts)\n└── send it → src/job.ts#send\n\`\`\`\n${tail}`
-  const SEND = job.replace('batch.length', 'batch.length > 0')
+describe("treefy review", () => {
+  const job =
+    "export function send(batch: string[]) {\n  return batch.length\n}\n";
+  const doc = (tail = "") =>
+    `# Uploads\n\n\`\`\`text\nUpload job (src/job.ts)\n└── send it → src/job.ts#send\n\`\`\`\n${tail}`;
+  const SEND = job.replace("batch.length", "batch.length > 0");
 
-  test('prints the flows a branch changes, their sections, the flags and the code with its links', () => {
-    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
-    fx.branch(dir, 'wt/send', { 'src/job.ts': SEND, 'src/other.ts': 'x\n', 'docs/job.md': doc('\n## send it\n\nOne upload.\n') })
-    expect(treefy(['review', 'wt/send'], dir)).toBe(t(
-      `Review of the branch wt/send, since ${fx.git(dir, 'rev-parse', '--short', 'main').trim()}`,
-      '',
-      '## docs/job.md: Uploads (modified)',
-      '',
-      '```diff', ' Upload job (src/job.ts)', ' └── send it → src/job.ts#send', '```',
-      '',
-      '#### send it (added)',
-      '',
-      '```diff', '+One upload.', '```',
-      '',
-      '## Flags',
-      '',
-      '- src/other.ts: 1 hunk no node explains',
-      '',
-      '## Code',
-      '',
-      '- src/job.ts (modified)',
-      '  - @@ -1,3 +1,3 @@ → docs/job.md › send it (src/job.ts#send)',
-      '- src/other.ts (added)',
-      '  - @@ -0,0 +1 @@',
-      '',
-    ))
-  })
+  test("prints the flows a branch changes, their sections, the flags and the code with its links", () => {
+    const dir = fx.repo({ "src/job.ts": job, "docs/job.md": doc() });
+    fx.branch(dir, "wt/send", {
+      "src/job.ts": SEND,
+      "src/other.ts": "x\n",
+      "docs/job.md": doc("\n## send it\n\nOne upload.\n"),
+    });
+    expect(treefy(["review", "wt/send"], dir)).toBe(
+      t(
+        `Review of the branch wt/send, since ${fx.git(dir, "rev-parse", "--short", "main").trim()}`,
+        "",
+        "## docs/job.md: Uploads (modified)",
+        "",
+        "```diff",
+        " Upload job (src/job.ts)",
+        " └── send it → src/job.ts#send",
+        "```",
+        "",
+        "#### send it (added)",
+        "",
+        "```diff",
+        "+One upload.",
+        "```",
+        "",
+        "## Flags",
+        "",
+        "- src/other.ts: 1 hunk no node explains",
+        "",
+        "## Code",
+        "",
+        "- src/job.ts (modified)",
+        "  - @@ -1,3 +1,3 @@ → docs/job.md › send it (src/job.ts#send)",
+        "- src/other.ts (added)",
+        "  - @@ -0,0 +1 @@",
+        ""
+      )
+    );
+  });
 
-  test('--body prints a PR body: the flows under ## Flow, the flags to answer, and the heading treefy files writes under', () => {
-    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc(), 'README.md': 'treefy\n' })
-    fx.branch(dir, 'wt/send', { 'src/job.ts': SEND, 'src/other.ts': 'x\n', 'docs/job.md': doc('\n## send it\n\nOne upload.\n') })
-    expect(treefy(['review', 'wt/send', '--body'], dir)).toBe(t(
-      '## Flow',
-      '',
-      '### docs/job.md: Uploads (modified)',
-      '',
-      '```diff', ' Upload job (src/job.ts)', ' └── send it → src/job.ts#send', '```',
-      '',
-      '#### send it (added)',
-      '',
-      '```diff', '+One upload.', '```',
-      '',
-      '## Flags',
-      '',
-      '- src/other.ts: 1 hunk no node explains',
-      '',
-      '## Changed files',
-      '',
-    ))
+  test("--body prints a PR body: the flows under ## Flow, the flags to answer, and the heading treefy files writes under", () => {
+    const dir = fx.repo({
+      "src/job.ts": job,
+      "docs/job.md": doc(),
+      "README.md": "treefy\n",
+    });
+    fx.branch(dir, "wt/send", {
+      "src/job.ts": SEND,
+      "src/other.ts": "x\n",
+      "docs/job.md": doc("\n## send it\n\nOne upload.\n"),
+    });
+    expect(treefy(["review", "wt/send", "--body"], dir)).toBe(
+      t(
+        "## Flow",
+        "",
+        "### docs/job.md: Uploads (modified)",
+        "",
+        "```diff",
+        " Upload job (src/job.ts)",
+        " └── send it → src/job.ts#send",
+        "```",
+        "",
+        "#### send it (added)",
+        "",
+        "```diff",
+        "+One upload.",
+        "```",
+        "",
+        "## Flags",
+        "",
+        "- src/other.ts: 1 hunk no node explains",
+        "",
+        "## Changed files",
+        ""
+      )
+    );
     // A change that touches no flow has no ## Flow
-    fx.branch(dir, 'typo', { 'README.md': 'treefy, fixed\n' })
-    expect(treefy(['review', 'typo', '--body'], dir)).toBe(t('## Flags', '', 'None.', '', '## Changed files', ''))
-  })
+    fx.branch(dir, "typo", { "README.md": "treefy, fixed\n" });
+    expect(treefy(["review", "typo", "--body"], dir)).toBe(
+      t("## Flags", "", "None.", "", "## Changed files", "")
+    );
+  });
 
-  test('treefy check passes a PR body that answers every flag of the branch here, and fails naming each one it leaves unanswered', () => {
-    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
-    fx.branch(dir, 'wt/send', { 'src/job.ts': SEND, 'src/more.ts': 'y\n', 'src/other.ts': 'x\n' })
-    fx.git(dir, 'checkout', '-q', 'wt/send')
-    const body = `${fx.scratch()}/body.md`
+  test("treefy check passes a PR body that answers every flag of the branch here, and fails naming each one it leaves unanswered", () => {
+    const dir = fx.repo({ "src/job.ts": job, "docs/job.md": doc() });
+    fx.branch(dir, "wt/send", {
+      "src/job.ts": SEND,
+      "src/more.ts": "y\n",
+      "src/other.ts": "x\n",
+    });
+    fx.git(dir, "checkout", "-q", "wt/send");
+    const body = `${fx.scratch()}/body.md`;
     const check = (...flags: string[]) => {
-      writeFileSync(body, t('Sends only full batches.', '', '## Flags', '', ...flags, '', '## Changed files', ''))
-      const run = spawnSync("bun", [`${import.meta.dirname}/treefy.ts`, 'check', body], { cwd: dir, encoding: "utf8" })
-      return [run.status, run.stdout.toString() + run.stderr.toString()]
-    }
-    expect(check('- src/more.ts: 1 hunk no node explains → a fixture, not code', '- src/other.ts: 1 hunk no node explains →')).toEqual([
+      writeFileSync(
+        body,
+        t(
+          "Sends only full batches.",
+          "",
+          "## Flags",
+          "",
+          ...flags,
+          "",
+          "## Changed files",
+          ""
+        )
+      );
+      const run = spawnSync(
+        "bun",
+        [`${import.meta.dirname}/treefy.ts`, "check", body],
+        { cwd: dir, encoding: "utf-8" }
+      );
+      return [run.status, run.stdout.toString() + run.stderr.toString()];
+    };
+    expect(
+      check(
+        "- src/more.ts: 1 hunk no node explains → a fixture, not code",
+        "- src/other.ts: 1 hunk no node explains →"
+      )
+    ).toEqual([
       1,
-      t(`treefy: ${body} leaves these flags unanswered; answer each as "- <flag> → <answer>":`, '- src/other.ts: 1 hunk no node explains', ''),
-    ])
-    expect(check('- src/more.ts: 1 hunk no node explains → a fixture, not code', '- src/other.ts: 1 hunk no node explains → one too')).toEqual([0, ''])
-  })
+      t(
+        `treefy: ${body} leaves these flags unanswered; answer each as "- <flag> → <answer>":`,
+        "- src/other.ts: 1 hunk no node explains",
+        ""
+      ),
+    ]);
+    expect(
+      check(
+        "- src/more.ts: 1 hunk no node explains → a fixture, not code",
+        "- src/other.ts: 1 hunk no node explains → one too"
+      )
+    ).toEqual([0, ""]);
+  });
 
   test("a changed section's diff block is fenced longer than the fences inside it, so they can't close it", () => {
-    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc('\n## send it\n\n```ts\nsend([])\n```\n') })
-    fx.branch(dir, 'wt/send', { 'docs/job.md': doc('\n## send it\n\n```ts\nsend([])\n```\n\nOne upload.\n') })
-    expect(treefy(['review', 'wt/send'], dir)).toContain(t('#### send it (changed)', '', '````diff', ' ```ts', ' send([])', ' ```', '+', '+One upload.', '````', ''))
-  })
+    const dir = fx.repo({
+      "src/job.ts": job,
+      "docs/job.md": doc("\n## send it\n\n```ts\nsend([])\n```\n"),
+    });
+    fx.branch(dir, "wt/send", {
+      "docs/job.md": doc(
+        "\n## send it\n\n```ts\nsend([])\n```\n\nOne upload.\n"
+      ),
+    });
+    expect(treefy(["review", "wt/send"], dir)).toContain(
+      t(
+        "#### send it (changed)",
+        "",
+        "````diff",
+        " ```ts",
+        " send([])",
+        " ```",
+        "+",
+        "+One upload.",
+        "````",
+        ""
+      )
+    );
+  });
 
-  test('--json prints the review, and what else there is to review here', () => {
-    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
-    fx.write(dir, { 'src/job.ts': SEND })
-    const out = JSON.parse(treefy(['review', '--json'], dir))
-    expect(out.target).toEqual({ kind: 'worktree', path: dir })
-    expect(out.links).toEqual([{ file: 'src/job.ts', hunk: 0, doc: 'docs/job.md', node: '0.0', ref: 'src/job.ts#send', by: 'symbol', lines: { side: '+', first: 1, last: 3 } }])
-    expect(out.root).toBe('docs/job.md')
-    expect(out.flows.map(({ tree: _, ...f }: { tree: string }) => f)).toEqual([{ path: 'docs/job.md', title: 'Uploads', attach: [], variants: [] }])
-  })
+  test("--json prints the review, and what else there is to review here", () => {
+    const dir = fx.repo({ "src/job.ts": job, "docs/job.md": doc() });
+    fx.write(dir, { "src/job.ts": SEND });
+    const out = JSON.parse(treefy(["review", "--json"], dir));
+    expect(out.target).toEqual({ kind: "worktree", path: dir });
+    expect(out.links).toEqual([
+      {
+        file: "src/job.ts",
+        hunk: 0,
+        doc: "docs/job.md",
+        node: "0.0",
+        ref: "src/job.ts#send",
+        by: "symbol",
+        lines: { side: "+", first: 1, last: 3 },
+      },
+    ]);
+    expect(out.root).toBe("docs/job.md");
+    expect(out.flows.map(({ tree: _, ...f }: { tree: string }) => f)).toEqual([
+      { path: "docs/job.md", title: "Uploads", attach: [], variants: [] },
+    ]);
+  });
 
   test("a PR body mentions no one: an @ outside code is written @<!-- -->, and check asks for the line as the body holds it", () => {
-    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
-    fx.branch(dir, 'wt/at', { 'docs/job.md': doc().replace('# Uploads', '# Uploads for @alice, with `@backoff`').replace('└── send it', '└── send it, @bob') })
-    const body = treefy(['review', '--body', 'wt/at'], dir)
-    const flag = '- docs/job.md › send it, @<!-- -->bob: changed, with no code change behind it'
-    expect(body).toContain('### docs/job.md: Uploads for @<!-- -->alice, with `@backoff` (modified)')
-    expect(body).toContain(flag)
-    expect(body.split('\n').filter((l) => !/^[ +-]/.test(l) && /@(?!<!-- -->)/.test(l.replace(/`[^`]*`/g, '')))).toEqual([])
-    const file = `${fx.scratch()}/body.md`
-    writeFileSync(file, body)
-    fx.git(dir, 'checkout', '-q', 'wt/at')
-    expect(treefy(['check', file], dir)).toContain(`\n${flag}`)
-    writeFileSync(file, body.replace(flag, `${flag} → only words`))
-    expect(treefy(['check', file], dir)).toBe('')
-  })
+    const dir = fx.repo({ "src/job.ts": job, "docs/job.md": doc() });
+    fx.branch(dir, "wt/at", {
+      "docs/job.md": doc()
+        .replace("# Uploads", "# Uploads for @alice, with `@backoff`")
+        .replace("└── send it", "└── send it, @bob"),
+    });
+    const body = treefy(["review", "--body", "wt/at"], dir);
+    const flag =
+      "- docs/job.md › send it, @<!-- -->bob: changed, with no code change behind it";
+    expect(body).toContain(
+      "### docs/job.md: Uploads for @<!-- -->alice, with `@backoff` (modified)"
+    );
+    expect(body).toContain(flag);
+    expect(
+      body
+        .split("\n")
+        .filter(
+          (l) =>
+            !/^[ +-]/.test(l) &&
+            /@(?!<!-- -->)/.test(l.replaceAll(/`[^`]*`/g, ""))
+        )
+    ).toEqual([]);
+    const file = `${fx.scratch()}/body.md`;
+    writeFileSync(file, body);
+    fx.git(dir, "checkout", "-q", "wt/at");
+    expect(treefy(["check", file], dir)).toContain(`\n${flag}`);
+    writeFileSync(file, body.replace(flag, `${flag} → only words`));
+    expect(treefy(["check", file], dir)).toBe("");
+  });
 
-  test('the CLI reads only regular files: a link to a device reads as no file', async () => {
-    const dir = fx.scratch()
-    symlinkSync('/dev/zero', `${dir}/zero.ts`)
-    expect(await io.read(`${dir}/zero.ts`)).toBeUndefined()
-  })
+  test("the CLI reads only regular files: a link to a device reads as no file", async () => {
+    const dir = fx.scratch();
+    symlinkSync("/dev/zero", `${dir}/zero.ts`);
+    expect(await io.read(`${dir}/zero.ts`)).toBeUndefined();
+  });
 
-  test('a name that is no branch, worktree or commit is an error', () => {
-    expect(treefy(['review', 'nope'], fx.repo({ 'a.ts': 'a\n' }))).toContain('no branch, worktree or commit named nope')
-  })
+  test("a name that is no branch, worktree or commit is an error", () => {
+    expect(treefy(["review", "nope"], fx.repo({ "a.ts": "a\n" }))).toContain(
+      "no branch, worktree or commit named nope"
+    );
+  });
 
-  test('a word names a branch even where a folder has its name; a path to a worktree starts with . or /', () => {
-    const dir = fx.repo({ 'src/job.ts': job, 'docs/job.md': doc() })
-    fx.branch(dir, 'docs', { 'src/job.ts': SEND })
-    expect(treefy(['review', 'docs'], dir)).toMatch(/^Review of the branch docs,/)
-    fx.git(dir, 'worktree', 'add', '-q', '-b', 'wt/x', `${dir}/wt-x`, 'main')
-    fx.write(`${dir}/wt-x`, { 'src/job.ts': SEND })
-    expect(treefy(['review', './wt-x'], dir).split('\n')[0]).toMatch(`Review of the uncommitted changes in ${dir}/wt-x,`)
-  })
-})
+  test("a word names a branch even where a folder has its name; a path to a worktree starts with . or /", () => {
+    const dir = fx.repo({ "src/job.ts": job, "docs/job.md": doc() });
+    fx.branch(dir, "docs", { "src/job.ts": SEND });
+    expect(treefy(["review", "docs"], dir)).toMatch(
+      /^Review of the branch docs,/
+    );
+    fx.git(dir, "worktree", "add", "-q", "-b", "wt/x", `${dir}/wt-x`, "main");
+    fx.write(`${dir}/wt-x`, { "src/job.ts": SEND });
+    expect(treefy(["review", "./wt-x"], dir).split("\n")[0]).toMatch(
+      `Review of the uncommitted changes in ${dir}/wt-x,`
+    );
+  });
+});
 
-describe('treefy notes and treefy tour', () => {
-  const JOB = 'export function send(batch: string[]) {\n  return batch.length\n}\n'
-  const SEND = JOB.replace('batch.length', 'batch.length > 0')
-  const DOC = t('# Uploads', '', '```text', 'Upload job (src/job.ts)', '└── send it → src/job.ts#send', '```', '')
-  const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
+describe("treefy notes and treefy tour", () => {
+  const JOB =
+    "export function send(batch: string[]) {\n  return batch.length\n}\n";
+  const SEND = JOB.replace("batch.length", "batch.length > 0");
+  const DOC = t(
+    "# Uploads",
+    "",
+    "```text",
+    "Upload job (src/job.ts)",
+    "└── send it → src/job.ts#send",
+    "```",
+    ""
+  );
+  const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
   /** Runs the CLI in a folder: its exit code, and what it prints, errors included. */
   const run = (args: string[], cwd: string) => {
-    const done = spawnSync("bun", [`${import.meta.dirname}/treefy.ts`, ...args], { cwd, encoding: "utf8" })
-    return [done.status, done.stdout.toString() + done.stderr.toString()] as const
-  }
+    const done = spawnSync(
+      "bun",
+      [`${import.meta.dirname}/treefy.ts`, ...args],
+      { cwd, encoding: "utf-8" }
+    );
+    return [
+      done.status,
+      done.stdout.toString() + done.stderr.toString(),
+    ] as const;
+  };
 
   /**
    * A workspace with a map of its own and a lib submodule; lib has a worktree under worktrees/ on wt/send, which commits a change.
    * The agent works in that worktree; the notes and tours are kept in the workspace's store.
    */
   const workspace = () => {
-    const lib = fx.repo({ 'src/job.ts': JOB, 'scripts/job.ts': 'send([])\n', 'docs/job.md': DOC, 'docs/index.md': t('# Lib', '', '```text', 'Lib', '└── jobs → [[docs/job]]', '```', '') })
-    const ws = fx.repo({ '.gitignore': 'worktrees/\n', 'docs/index.md': t('# Workspace', '', '```text', 'Workspace', '└── uploads → [[lib/docs/job]]', '```', '') })
-    fx.git(ws, 'submodule', 'add', '-q', lib, 'lib')
-    fx.commit(ws, {}, 'add lib')
-    const wt = `${ws}/worktrees/wt-lib-send`
-    fx.git(`${ws}/lib`, 'worktree', 'add', '-q', '-b', 'wt/send', wt)
-    fx.commit(wt, { 'src/job.ts': SEND }, 'send only a full batch')
-    return { ws, wt, store: `${ws}/.git/treefy` }
-  }
+    const lib = fx.repo({
+      "src/job.ts": JOB,
+      "scripts/job.ts": "send([])\n",
+      "docs/job.md": DOC,
+      "docs/index.md": t(
+        "# Lib",
+        "",
+        "```text",
+        "Lib",
+        "└── jobs → [[docs/job]]",
+        "```",
+        ""
+      ),
+    });
+    const ws = fx.repo({
+      ".gitignore": "worktrees/\n",
+      "docs/index.md": t(
+        "# Workspace",
+        "",
+        "```text",
+        "Workspace",
+        "└── uploads → [[lib/docs/job]]",
+        "```",
+        ""
+      ),
+    });
+    fx.git(ws, "submodule", "add", "-q", lib, "lib");
+    fx.commit(ws, {}, "add lib");
+    const wt = `${ws}/worktrees/wt-lib-send`;
+    fx.git(`${ws}/lib`, "worktree", "add", "-q", "-b", "wt/send", wt);
+    fx.commit(wt, { "src/job.ts": SEND }, "send only a full batch");
+    return { ws, wt, store: `${ws}/.git/treefy` };
+  };
 
-  const note = (id: string, session: string, minute: number, more: Partial<Note> = {}): Note => ({ id, session, entry: 'branch:wt/send', at: {}, text: `${id}.`, created: `2026-11-25T10:${String(minute).padStart(2, '0')}:00.000Z`, ...more })
+  const note = (
+    id: string,
+    session: string,
+    minute: number,
+    more: Partial<Note> = {}
+  ): Note => ({
+    id,
+    session,
+    entry: "branch:wt/send",
+    at: {},
+    text: `${id}.`,
+    created: `2026-11-25T10:${String(minute).padStart(2, "0")}:00.000Z`,
+    ...more,
+  });
 
-  test('treefy notes prints the open notes of the review session open in treefy web; --session names another, --all every one, --json as JSON, --sessions lists them', () => {
-    const { ws, wt, store } = workspace()
-    expect(run(['notes'], wt)).toEqual([0, 'No review session yet: leave notes in treefy web.\n'])
-    const branch = note('n-branch', 's1', 1, { at: { doc: 'lib/docs/job.md', node: 'send it', file: 'lib/src/job.ts', lines: [1, 3] }, text: 'Send only full batches.\n\nAnd say so in the log.\n' })
-    const tree = note('n-tree', 's1', 2, { entry: `worktree:${wt}`, at: { file: 'lib/src/job.ts', symbol: 'send' } })
-    const done = note('n-done', 's1', 3, { resolved: '2026-11-25T11:00:00.000Z', reply: 'Done.' })
+  test("treefy notes prints the open notes of the review session open in treefy web; --session names another, --all every one, --json as JSON, --sessions lists them", () => {
+    const { ws, wt, store } = workspace();
+    expect(run(["notes"], wt)).toEqual([
+      0,
+      "No review session yet: leave notes in treefy web.\n",
+    ]);
+    const branch = note("n-branch", "s1", 1, {
+      at: {
+        doc: "lib/docs/job.md",
+        node: "send it",
+        file: "lib/src/job.ts",
+        lines: [1, 3],
+      },
+      text: "Send only full batches.\n\nAnd say so in the log.\n",
+    });
+    const tree = note("n-tree", "s1", 2, {
+      entry: `worktree:${wt}`,
+      at: { file: "lib/src/job.ts", symbol: "send" },
+    });
+    const done = note("n-done", "s1", 3, {
+      resolved: "2026-11-25T11:00:00.000Z",
+      reply: "Done.",
+    });
     // A question with no change and no place: written straight into the session
-    const free = note('n-free', 's1', 4, { entry: undefined, text: 'Why a batch of 50?' })
-    const old = note('n-old', 's0', 0, { at: { doc: 'docs/index.md' } })
-    for (const n of [branch, tree, done, free, old]) saveNote(store, n)
-    activate(store, 's1')
+    const free = note("n-free", "s1", 4, {
+      entry: undefined,
+      text: "Why a batch of 50?",
+    });
+    const old = note("n-old", "s0", 0, { at: { doc: "docs/index.md" } });
+    for (const n of [branch, tree, done, free, old]) {
+      saveNote(store, n);
+    }
+    activate(store, "s1");
 
-    const how = `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`
-    expect(run(['notes'], wt)).toEqual([0, t(
-      `Review session s1, open in treefy web: 3 open of 4 (${store}/sessions/s1.json)`,
-      '',
-      '- n-branch on branch:wt/send, at lib/docs/job.md › send it, lib/src/job.ts:1-3',
-      '  Send only full batches.',
-      '',
-      '  And say so in the log.',
-      '',
-      `- n-tree on worktree:${wt}, at lib/src/job.ts#send`,
-      '  n-tree.',
-      '',
-      '- n-free',
-      '  Why a batch of 50?',
-      '',
-      how,
-      '',
-    )])
-    expect(run(['notes', '--session', 's0'], ws)).toEqual([0, t(`Review session s0: 1 open of 1 (${store}/sessions/s0.json)`, '', '- n-old on branch:wt/send, at docs/index.md', '  n-old.', '', how, '')])
+    const how = `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`;
+    expect(run(["notes"], wt)).toEqual([
+      0,
+      t(
+        `Review session s1, open in treefy web: 3 open of 4 (${store}/sessions/s1.json)`,
+        "",
+        "- n-branch on branch:wt/send, at lib/docs/job.md › send it, lib/src/job.ts:1-3",
+        "  Send only full batches.",
+        "",
+        "  And say so in the log.",
+        "",
+        `- n-tree on worktree:${wt}, at lib/src/job.ts#send`,
+        "  n-tree.",
+        "",
+        "- n-free",
+        "  Why a batch of 50?",
+        "",
+        how,
+        ""
+      ),
+    ]);
+    expect(run(["notes", "--session", "s0"], ws)).toEqual([
+      0,
+      t(
+        `Review session s0: 1 open of 1 (${store}/sessions/s0.json)`,
+        "",
+        "- n-old on branch:wt/send, at docs/index.md",
+        "  n-old.",
+        "",
+        how,
+        ""
+      ),
+    ]);
     // Newest session first, each one's notes oldest first
-    expect(JSON.parse(run(['notes', '--all', '--json'], ws)[1]).map((n: Note) => n.id)).toEqual(['n-branch', 'n-tree', 'n-free', 'n-old'])
-    expect(JSON.parse(run(['notes', '--json'], wt)[1])).toEqual(JSON.parse(JSON.stringify([branch, tree, free])))
-    expect(run(['notes', '--sessions'], ws)).toEqual([0, t('- s1, open in treefy web: 3 open of 4. Send only full batches.', '- s0: 1 open of 1. n-old.', '')])
-    expect(run(['notes', 'main'], ws)).toEqual([1, 'treefy: too many words: main\n'])
-  })
+    expect(
+      JSON.parse(run(["notes", "--all", "--json"], ws)[1]).map(
+        (n: Note) => n.id
+      )
+    ).toEqual(["n-branch", "n-tree", "n-free", "n-old"]);
+    expect(JSON.parse(run(["notes", "--json"], wt)[1])).toEqual(
+      JSON.parse(JSON.stringify([branch, tree, free]))
+    );
+    expect(run(["notes", "--sessions"], ws)).toEqual([
+      0,
+      t(
+        "- s1, open in treefy web: 3 open of 4. Send only full batches.",
+        "- s0: 1 open of 1. n-old.",
+        ""
+      ),
+    ]);
+    expect(run(["notes", "main"], ws)).toEqual([
+      1,
+      "treefy: too many words: main\n",
+    ]);
+  });
 
-  test('a note on several places lists each, and the words picked there quoted under it', () => {
-    const { wt, store } = workspace()
-    saveNote(store, note('n-many', 's1', 1, { at: { file: 'lib/src/job.ts', lines: [1, 2], quote: 'export function send(batch: string[]) {\n  return batch.length' }, refs: [{ doc: 'lib/docs/job.md', node: 'send it' }, { pr: 'pr:7' }], text: 'Is this the same rule?' }))
-    activate(store, 's1')
-    expect(run(['notes'], wt)[1]).toContain(t(
-      '- n-many on branch:wt/send, at lib/src/job.ts:1-2, lib/docs/job.md › send it, pr:7',
-      '  > export function send(batch: string[]) {',
-      '  >   return batch.length',
-      '  Is this the same rule?',
-      '',
-    ))
-  })
+  test("a note on several places lists each, and the words picked there quoted under it", () => {
+    const { wt, store } = workspace();
+    saveNote(
+      store,
+      note("n-many", "s1", 1, {
+        at: {
+          file: "lib/src/job.ts",
+          lines: [1, 2],
+          quote:
+            "export function send(batch: string[]) {\n  return batch.length",
+        },
+        refs: [{ doc: "lib/docs/job.md", node: "send it" }, { pr: "pr:7" }],
+        text: "Is this the same rule?",
+      })
+    );
+    activate(store, "s1");
+    expect(run(["notes"], wt)[1]).toContain(
+      t(
+        "- n-many on branch:wt/send, at lib/src/job.ts:1-2, lib/docs/job.md › send it, pr:7",
+        "  > export function send(batch: string[]) {",
+        "  >   return batch.length",
+        "  Is this the same rule?",
+        ""
+      )
+    );
+  });
 
   test("a note's disposition follows its id: a must-fix, a question or an FYI", () => {
-    const { wt, store } = workspace()
-    saveNote(store, note('n-must', 's1', 1, { kind: 'must-fix', at: { file: 'lib/src/job.ts', lines: [2, 2] }, text: 'Keep the guard.' }))
-    saveNote(store, note('n-fyi', 's1', 2, { kind: 'fyi', entry: undefined }))
-    activate(store, 's1')
-    const out = run(['notes'], wt)[1]
-    expect(out).toContain('\n- n-must (must-fix) on branch:wt/send, at lib/src/job.ts:2\n  Keep the guard.\n')
-    expect(out).toContain('\n- n-fyi (FYI)\n  n-fyi.\n')
-  })
+    const { wt, store } = workspace();
+    saveNote(
+      store,
+      note("n-must", "s1", 1, {
+        kind: "must-fix",
+        at: { file: "lib/src/job.ts", lines: [2, 2] },
+        text: "Keep the guard.",
+      })
+    );
+    saveNote(store, note("n-fyi", "s1", 2, { kind: "fyi", entry: undefined }));
+    activate(store, "s1");
+    const out = run(["notes"], wt)[1];
+    expect(out).toContain(
+      "\n- n-must (must-fix) on branch:wt/send, at lib/src/job.ts:2\n  Keep the guard.\n"
+    );
+    expect(out).toContain("\n- n-fyi (FYI)\n  n-fyi.\n");
+  });
 
   test("a note's suggestion is printed as a diff of the lines it names", () => {
-    const { wt, store } = workspace()
-    saveNote(store, note('n-sug', 's1', 1, { at: { file: 'lib/src/job.ts', lines: [2, 2] }, text: 'Guard it.', suggest: { from: '  return batch.length', to: '  if (!batch.length) return 0\n  return batch.length' } }))
-    activate(store, 's1')
-    expect(run(['notes'], wt)[1]).toContain(t(
-      '- n-sug on branch:wt/send, at lib/src/job.ts:2',
-      '  Guard it.',
-      '  Suggested for lib/src/job.ts:2:',
-      '  ```diff',
-      '  -  return batch.length',
-      '  +  if (!batch.length) return 0',
-      '  +  return batch.length',
-      '  ```',
-      '',
-    ))
-  })
+    const { wt, store } = workspace();
+    saveNote(
+      store,
+      note("n-sug", "s1", 1, {
+        at: { file: "lib/src/job.ts", lines: [2, 2] },
+        text: "Guard it.",
+        suggest: {
+          from: "  return batch.length",
+          to: "  if (!batch.length) return 0\n  return batch.length",
+        },
+      })
+    );
+    activate(store, "s1");
+    expect(run(["notes"], wt)[1]).toContain(
+      t(
+        "- n-sug on branch:wt/send, at lib/src/job.ts:2",
+        "  Guard it.",
+        "  Suggested for lib/src/job.ts:2:",
+        "  ```diff",
+        "  -  return batch.length",
+        "  +  if (!batch.length) return 0",
+        "  +  return batch.length",
+        "  ```",
+        ""
+      )
+    );
+  });
 
-  test('treefy notes --resolve marks a note resolved now, with the reply; it no longer shows as open', () => {
-    const { wt, store } = workspace()
-    saveNote(store, note('n-1', 's1', 1))
-    saveNote(store, note('n-2', 's1', 2))
-    expect(run(['notes', '--resolve', 'n-1', '--reply', 'Made the size a setting.'], wt)).toEqual([0, ''])
-    const [resolved] = notes(store, 's1')
-    expect(resolved).toEqual({ ...note('n-1', 's1', 1), resolved: expect.stringMatching(ISO), reply: 'Made the size a setting.' })
-    expect(run(['notes'], wt)[1]).toContain('\n- n-2 on branch:wt/send\n')
-    expect(run(['notes'], wt)[1]).not.toContain('n-1')
-    expect(run(['notes', '--resolve', 'nope'], wt)).toEqual([1, 'treefy: no note nope\n'])
+  test("treefy notes --resolve marks a note resolved now, with the reply; it no longer shows as open", () => {
+    const { wt, store } = workspace();
+    saveNote(store, note("n-1", "s1", 1));
+    saveNote(store, note("n-2", "s1", 2));
+    expect(
+      run(
+        ["notes", "--resolve", "n-1", "--reply", "Made the size a setting."],
+        wt
+      )
+    ).toEqual([0, ""]);
+    const [resolved] = notes(store, "s1");
+    expect(resolved).toEqual({
+      ...note("n-1", "s1", 1),
+      resolved: expect.stringMatching(ISO),
+      reply: "Made the size a setting.",
+    });
+    expect(run(["notes"], wt)[1]).toContain("\n- n-2 on branch:wt/send\n");
+    expect(run(["notes"], wt)[1]).not.toContain("n-1");
+    expect(run(["notes", "--resolve", "nope"], wt)).toEqual([
+      1,
+      "treefy: no note nope\n",
+    ]);
     // A reply left unquoted would be cut short: the words past it are refused
-    expect(run(['notes', '--resolve', 'n-2', '--reply', 'made', 'it'], wt)).toEqual([1, 'treefy: too many words: it\n'])
-    expect(notes(store, 's1')[1]!.resolved).toBeUndefined()
-  })
+    expect(
+      run(["notes", "--resolve", "n-2", "--reply", "made", "it"], wt)
+    ).toEqual([1, "treefy: too many words: it\n"]);
+    expect(notes(store, "s1")[1]!.resolved).toBeUndefined();
+  });
 
   const TOUR = t(
-    '# Send only full batches',
-    '',
+    "# Send only full batches",
+    "",
     "The job sent empty batches; now it doesn't.",
-    '',
+    "",
     "## The job's flow",
-    'at: docs/job.md › send it',
-    'code: src/job.ts#send',
-    '',
-    '`send` returns early on an empty batch:',
-    '',
-    '```markdown',
-    '## not a step: a fence holds it',
-    '```',
-    '',
-    '## Where it hangs',
-    'at: docs/index.md › uploads',
-    '',
+    "at: docs/job.md › send it",
+    "code: src/job.ts#send",
+    "",
+    "`send` returns early on an empty batch:",
+    "",
+    "```markdown",
+    "## not a step: a fence holds it",
+    "```",
+    "",
+    "## Where it hangs",
+    "at: docs/index.md › uploads",
+    "",
     "The workspace's map: a path from the workspace's top is its own, before lib's that ends with it.",
-    '',
-    '## A line to check',
-    'code: src/job.ts:2',
-    '',
-    'The guard.',
-    '',
-  )
+    "",
+    "## A line to check",
+    "code: src/job.ts:2",
+    "",
+    "The guard.",
+    ""
+  );
 
-  test('treefy tour --write checks the tour against the review and saves it; treefy tour prints it back, to edit and write again', () => {
-    const { ws, wt, store } = workspace()
-    expect(run(['tour'], wt)).toEqual([1, 'treefy: no tour for branch:wt/send: write one with treefy tour --write <tour.md>\n'])
-    const file = `${fx.scratch()}/tour.md`
-    writeFileSync(file, TOUR)
-    expect(run(['tour', '--write', file], wt)).toEqual([0, ''])
-    const saved = tour(store, 'branch:wt/send')
+  test("treefy tour --write checks the tour against the review and saves it; treefy tour prints it back, to edit and write again", () => {
+    const { ws, wt, store } = workspace();
+    expect(run(["tour"], wt)).toEqual([
+      1,
+      "treefy: no tour for branch:wt/send: write one with treefy tour --write <tour.md>\n",
+    ]);
+    const file = `${fx.scratch()}/tour.md`;
+    writeFileSync(file, TOUR);
+    expect(run(["tour", "--write", file], wt)).toEqual([0, ""]);
+    const saved = tour(store, "branch:wt/send");
     expect(saved).toEqual({
-      entry: 'branch:wt/send',
-      title: 'Send only full batches',
+      entry: "branch:wt/send",
+      title: "Send only full batches",
       intro: "The job sent empty batches; now it doesn't.",
       steps: [
-        { title: "The job's flow", at: { doc: 'lib/docs/job.md', node: 'send it', file: 'lib/src/job.ts', symbol: 'send' }, text: t('`send` returns early on an empty batch:', '', '```markdown', '## not a step: a fence holds it', '```') },
-        { title: 'Where it hangs', at: { doc: 'docs/index.md', node: 'uploads' }, text: "The workspace's map: a path from the workspace's top is its own, before lib's that ends with it." },
-        { title: 'A line to check', at: { file: 'lib/src/job.ts', lines: [2, 2] }, text: 'The guard.' },
+        {
+          title: "The job's flow",
+          at: {
+            doc: "lib/docs/job.md",
+            node: "send it",
+            file: "lib/src/job.ts",
+            symbol: "send",
+          },
+          text: t(
+            "`send` returns early on an empty batch:",
+            "",
+            "```markdown",
+            "## not a step: a fence holds it",
+            "```"
+          ),
+        },
+        {
+          title: "Where it hangs",
+          at: { doc: "docs/index.md", node: "uploads" },
+          text: "The workspace's map: a path from the workspace's top is its own, before lib's that ends with it.",
+        },
+        {
+          title: "A line to check",
+          at: { file: "lib/src/job.ts", lines: [2, 2] },
+          text: "The guard.",
+        },
       ],
       written: expect.stringMatching(ISO),
-    })
+    });
 
     // Printed with each path from the workspace's top, which reads back the same, here or at the top, where a word names the branch
-    const printed = run(['tour'], wt)
-    expect(printed).toEqual([0, TOUR.replace('docs/job.md ›', 'lib/docs/job.md ›').replaceAll('code: src/', 'code: lib/src/')])
-    writeFileSync(file, printed[1])
-    expect(run(['tour', 'wt/send', '--write', file], ws)).toEqual([0, ''])
-    expect({ ...tour(store, 'branch:wt/send'), written: '' }).toEqual({ ...saved!, written: '' })
-  })
+    const printed = run(["tour"], wt);
+    expect(printed).toEqual([
+      0,
+      TOUR.replace("docs/job.md ›", "lib/docs/job.md ›").replaceAll(
+        "code: src/",
+        "code: lib/src/"
+      ),
+    ]);
+    writeFileSync(file, printed[1]);
+    expect(run(["tour", "wt/send", "--write", file], ws)).toEqual([0, ""]);
+    expect({ ...tour(store, "branch:wt/send"), written: "" }).toEqual({
+      ...saved!,
+      written: "",
+    });
+  });
 
-  test('treefy tour --write lists every problem and saves nothing: no title, an unknown doc, node or path, an ambiguous path', () => {
-    const { wt, store } = workspace()
-    const file = `${fx.scratch()}/tour.md`
-    writeFileSync(file, t(
-      'Words before the title.', '', '# Broken', '',
-      '## Unknown doc', 'at: docs/nope.md › send it', '',
-      '## Unknown node', 'at: docs/job.md › nope', '',
-      '## Unknown path', 'code: src/nope.ts', '',
-      '## Ambiguous path', 'code: job.ts', '',
-      '## Two places', 'at: docs/job.md › send it', 'at: docs/job.md › send it', '',
-      '## Lines backwards', 'code: src/job.ts:3-1', '',
-    ))
-    expect(run(['tour', '--write', file], wt)).toEqual([1, t(
-      "treefy: the tour has problems, so it isn't saved:",
-      '- it starts with no "# <title>" line',
-      '- step 1 (Unknown doc): at: no tree doc docs/nope.md in the review or the catalog',
-      '- step 2 (Unknown node): at: no node "nope" in lib/docs/job.md',
-      '- step 3 (Unknown path): code: no file src/nope.ts in the review or at its head',
-      '- step 4 (Ambiguous path): code: job.ts could be lib/scripts/job.ts or lib/src/job.ts',
-      '- step 5 (Two places): two at: lines',
-      '- step 6 (Lines backwards): code: lines run first-last from 1, not 3-1',
-      '',
-    )])
-    expect(tour(store, 'branch:wt/send')).toBeUndefined()
-    writeFileSync(file, 'No steps at all.\n')
-    expect(run(['tour', '--write', file], wt)[1]).toBe(t("treefy: the tour has problems, so it isn't saved:", '- it starts with no "# <title>" line', '- it has no steps: each starts with a "## <title>" line', ''))
-  })
-})
+  test("treefy tour --write lists every problem and saves nothing: no title, an unknown doc, node or path, an ambiguous path", () => {
+    const { wt, store } = workspace();
+    const file = `${fx.scratch()}/tour.md`;
+    writeFileSync(
+      file,
+      t(
+        "Words before the title.",
+        "",
+        "# Broken",
+        "",
+        "## Unknown doc",
+        "at: docs/nope.md › send it",
+        "",
+        "## Unknown node",
+        "at: docs/job.md › nope",
+        "",
+        "## Unknown path",
+        "code: src/nope.ts",
+        "",
+        "## Ambiguous path",
+        "code: job.ts",
+        "",
+        "## Two places",
+        "at: docs/job.md › send it",
+        "at: docs/job.md › send it",
+        "",
+        "## Lines backwards",
+        "code: src/job.ts:3-1",
+        ""
+      )
+    );
+    expect(run(["tour", "--write", file], wt)).toEqual([
+      1,
+      t(
+        "treefy: the tour has problems, so it isn't saved:",
+        '- it starts with no "# <title>" line',
+        "- step 1 (Unknown doc): at: no tree doc docs/nope.md in the review or the catalog",
+        '- step 2 (Unknown node): at: no node "nope" in lib/docs/job.md',
+        "- step 3 (Unknown path): code: no file src/nope.ts in the review or at its head",
+        "- step 4 (Ambiguous path): code: job.ts could be lib/scripts/job.ts or lib/src/job.ts",
+        "- step 5 (Two places): two at: lines",
+        "- step 6 (Lines backwards): code: lines run first-last from 1, not 3-1",
+        ""
+      ),
+    ]);
+    expect(tour(store, "branch:wt/send")).toBeUndefined();
+    writeFileSync(file, "No steps at all.\n");
+    expect(run(["tour", "--write", file], wt)[1]).toBe(
+      t(
+        "treefy: the tour has problems, so it isn't saved:",
+        '- it starts with no "# <title>" line',
+        '- it has no steps: each starts with a "## <title>" line',
+        ""
+      )
+    );
+  });
+});
