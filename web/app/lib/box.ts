@@ -1,0 +1,60 @@
+import { symbols, type Definition } from '../../../src'
+import type { Route } from '../store'
+
+/** What the box searches, by the prefix its query starts with. */
+export type Scope = 'all' | 'commands' | 'file' | 'symbols' | 'line' | 'pr' | 'help'
+
+/** The scopes Tab cycles, in its order, each with its prefix. */
+export const SCOPES: { scope: Scope; prefix: string; label: string }[] = [
+  { scope: 'all', prefix: '', label: 'Everything' },
+  { scope: 'commands', prefix: '>', label: 'Commands' },
+  { scope: 'file', prefix: '@', label: 'In this file' },
+  { scope: 'symbols', prefix: '#', label: 'Symbols' },
+  { scope: 'line', prefix: ':', label: 'Line' },
+]
+
+/** A query read by its prefix: `>` commands, `@` symbols in the open file, `#` symbols anywhere, `:` a line, `?` the prefixes, a number a PR. */
+export function read(q: string): { scope: Scope; text: string } {
+  const s = q.trim()
+  const at = SCOPES.find((x) => x.prefix && s.startsWith(x.prefix))
+  if (at) return { scope: at.scope, text: s.slice(at.prefix.length).trim() }
+  if (s.startsWith('?')) return { scope: 'help', text: '' }
+  return { scope: /^\d+$/.test(s) ? 'pr' : 'all', text: s }
+}
+
+/** The query with the next scope's prefix in place of its own, or the one before: what was typed stays. */
+export function cycle(q: string, back = false) {
+  const { scope, text } = read(q)
+  const i = Math.max(0, SCOPES.findIndex((x) => x.scope === scope))
+  return SCOPES[(i + (back ? SCOPES.length - 1 : 1)) % SCOPES.length]!.prefix + text
+}
+
+/** A place or a command the box opened, kept for next time: a place by its route, a command by its label. */
+export interface Recent {
+  group: string
+  label: string
+  hint?: string
+  route?: Route
+  /** The file a place opens, for its icon. */
+  path?: string
+}
+
+/** The recents with one more: the newest first, each once, at most `max`. */
+export const remember = (list: Recent[], r: Recent, max = 8) => [r, ...list.filter((x) => x.group !== r.group || x.label !== r.label || x.hint !== r.hint)].slice(0, max)
+
+/**
+ * A file's outline, as the box's `@` and the outline beside a file list it: a Markdown file's headings, each running to the next
+ * one of its level or above, none inside a fence; any other file's definitions, as the core finds them.
+ */
+export function outlineOf(path: string, text: string): Definition[] {
+  if (!/\.(md|markdown|mdx)$/i.test(path)) return symbols(text)
+  const lines = text.split('\n')
+  const heads: (Definition & { level: number })[] = []
+  let fence = false
+  lines.forEach((l, i) => {
+    if (/^\s{0,3}(```|~~~)/.test(l)) fence = !fence
+    const m = fence ? null : /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(l)
+    if (m) heads.push({ name: m[2]!, path: m[2]!, kind: 'heading', line: i + 1, end: lines.length, depth: m[1]!.length - 1, level: m[1]!.length })
+  })
+  return heads.map(({ level, ...h }, i) => ({ ...h, end: (heads.slice(i + 1).find((x) => x.level <= level)?.line ?? lines.length + 1) - 1 }))
+}

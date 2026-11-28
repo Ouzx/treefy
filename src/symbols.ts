@@ -6,17 +6,26 @@ const KEYWORD = String.raw`(?:function\*?|def|fn|fun|func|class|interface|type|e
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const indent = (line: string) => line.length - line.trimStart().length
 
+/**
+ * How a line defines a name, the name given as a pattern: after a keyword (the keyword caught first); after its type, in C-like
+ * languages, `public int send(`; or as a member, field or assignment at the start of a line (what follows the name caught).
+ * A line that starts with a statement word is a call, and so is JavaScript's `void open(n)`: a bare `void` defines its name only
+ * with typed parameters or a block on its line.
+ */
+const defines = (n: string) => ({
+  keyword: new RegExp(String.raw`^\s*${MOD}(${KEYWORD})\s+(?:\([^)]*\)\s*)?\*?${n}(?![\w$])`),
+  typed: new RegExp(
+    String.raw`^\s*(?!void\s+[\w$]+\s*\((?!\s*[\w$.<>[\]]+\s+[\w$]+)(?!.*\{\s*$))${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`,
+  ),
+  member: new RegExp(String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*([(<=:])`),
+})
+/** A line that only calls something. */
+const CALL = /^\s*[\w$.]+\s*\(.*\)\s*;?\s*$/
+
 /** The line from `from` to `to` that defines `name`, outermost first: after a keyword, else after its type, else as a member, field or assignment at the start of a line, else as a heading. */
 function find(lines: string[], name: string, from: number, to: number): number | undefined {
   const n = escape(name)
-  const keyword = new RegExp(String.raw`^\s*${MOD}${KEYWORD}\s+(?:\([^)]*\)\s*)?\*?${n}(?![\w$])`)
-  // After its type, in C-like languages: `public int send(`; a line that starts with a statement word is a call, and so is
-  // JavaScript's `void open(n)`: a bare `void` defines its name only with typed parameters or a block on its line
-  const typed = new RegExp(
-    String.raw`^\s*(?!void\s+${n}\s*\((?!\s*[\w$.<>[\]]+\s+[\w$]+)(?!.*\{\s*$))${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`,
-  )
-  const member = new RegExp(String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*[(<=:]`)
-  const call = /^\s*[\w$.]+\s*\(.*\)\s*;?\s*$/
+  const { keyword, typed, member } = defines(n)
   const heading = new RegExp(String.raw`^#{1,6}\s+${n}\s*#*\s*$`)
   // The outermost match: a local of the same name inside an earlier block doesn't hide a definition
   const at = (test: (l: string) => boolean) => {
@@ -24,7 +33,7 @@ function find(lines: string[], name: string, from: number, to: number): number |
     for (let i = from; i < to; i++) if (test(lines[i]!) && (best === undefined || indent(lines[i]!) < indent(lines[best]!))) best = i
     return best
   }
-  return at((l) => keyword.test(l)) ?? at((l) => typed.test(l)) ?? at((l) => member.test(l) && !call.test(l)) ?? at((l) => heading.test(l))
+  return at((l) => keyword.test(l)) ?? at((l) => typed.test(l)) ?? at((l) => member.test(l) && !CALL.test(l)) ?? at((l) => heading.test(l))
 }
 
 /** The last line of the block a definition opens: lines indented deeper, and at its own indent closers or a lone `{`. */
@@ -53,4 +62,48 @@ export function symbolLines(text: string, symbol: string): [number, number] | un
     ;[from, to] = [at + 1, end(lines, at) + 1]
   }
   return [at! + 1, end(lines, at!) + 1]
+}
+
+/** A definition a file holds, as an outline lists it. */
+export interface Definition {
+  name: string
+  /** Its names from the outermost, as a code reference writes it: `run`, `Job.run`. */
+  path: string
+  /** Its keyword (`function`, `class`, `def`…), else `method` or `field`. */
+  kind: string
+  /** Its first and last line, from 1. */
+  line: number
+  end: number
+  /** How many definitions it is inside. */
+  depth: number
+}
+
+const ANY = defines('([A-Za-z_$][\\w$]*)')
+/** Keywords whose block holds members: a class and its kin. */
+const CONTAINER = /^(?:class|interface|struct|enum|trait|impl|module|namespace|object|record)$/
+
+/**
+ * Every definition a file holds, in order, as the rules `symbolLines` finds them by: at the top, what opens on a keyword or after
+ * its type, and an assignment at a line's start; inside a class and its kin, its members too. A function's body is not read: its
+ * locals aren't the file's. Each one's path finds it again with `symbolLines`.
+ */
+export function symbols(text: string): Definition[] {
+  const lines = text.split('\n')
+  const out: Definition[] = []
+  const walk = (from: number, to: number, up: string[]) => {
+    for (let i = from; i < to; i++) {
+      const l = lines[i]!
+      const k = ANY.keyword.exec(l)
+      const t = k ? undefined : ANY.typed.exec(l)
+      const m = k || t ? undefined : up.length ? (CALL.test(l) ? undefined : ANY.member.exec(l)) : /^([A-Za-z_$][\w$]*)\s*(=)(?!=)/.exec(l)
+      const name = k?.[2] ?? t?.[1] ?? m?.[1]
+      if (!name) continue
+      const last = end(lines, i)
+      out.push({ name, path: [...up, name].join('.'), kind: k ? k[1]!.replace('*', '') : t || m![2] === '(' || m![2] === '<' ? 'method' : 'field', line: i + 1, end: last + 1, depth: up.length })
+      if (k && CONTAINER.test(k[1]!)) walk(i + 1, last + 1, [...up, name])
+      i = last
+    }
+  }
+  walk(0, lines.length, [])
+  return out
 }

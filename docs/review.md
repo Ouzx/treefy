@@ -44,7 +44,7 @@ A branch name reviews as one group in the repo and every submodule that has a br
 
 ## by symbol
 
-A definition opens on its keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const` and the like), after its type (`public int send(`), or on its name at the start of a line, and its block runs while the lines below it are indented deeper, closers at its own indent included. A bare `void` before a name is JavaScript's operator on a call (`void open(n)`) unless typed parameters or a block follow it on its line. `Job.run` finds `run` inside `Job`. A heuristic across languages: a node that names a symbol it can't find is a stale reference.
+A definition opens on its keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const` and the like), after its type (`public int send(`), or on its name at the start of a line, and its block runs while the lines below it are indented deeper, closers at its own indent included. A bare `void` before a name is JavaScript's operator on a call (`void open(n)`) unless typed parameters or a block follow it on its line. The same rules list a file's definitions for an outline: what opens on a keyword or after its type at the top, a class's members inside it, never a function's locals. `Job.run` finds `run` inside `Job`. A heuristic across languages: a node that names a symbol it can't find is a stale reference.
 
 ## a change no node explains
 

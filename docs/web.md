@@ -43,6 +43,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks, flag answers and the project open last kept in this browser; a project's reviews and tours never shown in another → web/app/store.ts
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → web/app/ui/Shell.tsx
 │   │     the project switcher connects a folder's repo by its absolute path, the reason shown in place when refused, and disconnects one
+│   ├── the box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → web/app/ui/Palette.tsx#Palette
+│   │     > commands, each with its key; @ the open file's symbols; # symbols anywhere; : a line; a number a PR; ? the prefixes; Tab cycles them (web/app/lib/box.ts#read, web/app/lib/box.ts#cycle)
+│   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
+│   │     your recents kept in this browser, a project's own, the newest first, eight at most (web/app/lib/box.ts#remember)
+│   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (web/app/lib/box.ts#outlineOf, src/symbols.ts#symbols)
 │   ├── Overview → each change with its numbers and flags, the repo's health, a small atlas → web/app/ui/Overview.tsx
 │   ├── Review → the change, its progress, and three ways to read it → web/app/ui/Review.tsx#ReviewView, web/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (web/app/ui/Review.tsx)
@@ -118,6 +123,10 @@ Build the UI (`cd web && bun run build`), then `bun web/snapshot.ts --out page.h
 ## the app reads through one Source
 
 A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, each naming its repo, and connects a folder's repo or disconnects one; a snapshot answers from what it holds, its notes kept in the browser. The server alone also reads the code through git: every file the repo tracks, the lines that hold a pattern, and where a name is defined. A snapshot can't, so its Files lists the files named and changed, as before, and a peek says it needs the server. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
+
+## the box
+
+⌘K, or `/`, opens one box for everything, on the places and commands you opened from it last. A prefix narrows it, as VS Code's Quick Open does: `>` lists the commands, each with its key, so the box teaches the keys; `@` the symbols of the file open in Files or of the change picked, and `:` a line of it; `#` symbols anywhere: the ones tree docs name match as you type, and a whole name is looked up where the code defines it; a number opens that PR in the PRs atlas; `?` lists the prefixes. Tab moves to the next prefix and Shift+Tab back, keeping what you typed.
 
 ## flows
 

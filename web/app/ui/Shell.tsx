@@ -1,14 +1,13 @@
 import { Fragment, type ComponentChildren } from 'preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { fuzzy, plural } from '../lib/util'
-import { model, places } from '../lib/tree'
-import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, sessionOpen, paletteOpen, patch, project, reviews, route, settings, settingsOpen, src, toasts, writeNote, type Route, type View } from '../store'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { active, cycleTheme, failure, go, helpOpen, name, names, notes, open, sessionOpen, paletteOpen, patch, project, route, settings, settingsOpen, src, toasts, type View } from '../store'
 import type { Entry } from '../types'
 import { Atlas } from './Atlas'
 import { Avatar, Empty, EntryIcon, Keys, Loading, Menu } from './bits'
 import { Files } from './Files'
-import { Alert, Book, Branch, Code, Columns, Command, FileIcon, Gear, Keyboard, Logo, Message, Monitor, Moon, Orbit, Plus, Pulse, Search, Sun, Tree, UpDown, Wand, X } from './icons'
+import { Alert, Branch, Code, Columns, Command, Gear, Keyboard, Logo, Monitor, Moon, Orbit, Plus, Pulse, Search, Sun, UpDown, Wand, X } from './icons'
 import { Mention } from './Mention'
+import { Palette } from './Palette'
 import { PeekKeys } from './Peek'
 import { SessionDock } from './Session'
 import { Overview } from './Overview'
@@ -303,152 +302,6 @@ function ThemeButton() {
       {t === 'system' ? <Monitor /> : t === 'light' ? <Sun /> : <Moon />}
     </button>
   )
-}
-
-interface Item {
-  group: string
-  label: string
-  hint?: string
-  icon: ComponentChildren
-  run: () => void
-}
-
-/** ⌘K: every place worth going and every command, fuzzy matched. */
-function Palette() {
-  const [q, setQ] = useState('')
-  const [at, setAt] = useState(0)
-  const input = useRef<HTMLInputElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  const p = project.value
-  const reviewsNow = reviews.value
-  const items = useMemo<Item[]>(() => {
-    if (!p) return []
-    const out: Item[] = []
-    const close = () => (paletteOpen.value = false)
-    const to = (r: Route) => () => (close(), go(r))
-    const views: [View, string, ComponentChildren][] = [
-      ['overview', 'Overview', <Pulse />],
-      ['review', 'Review', <Columns />],
-      ['wizard', 'Wizard', <Wand />],
-      ['prs', 'PRs', <Branch />],
-      ['files', 'Files', <Code />],
-      ['docs', 'Docs', <Orbit />],
-    ]
-    for (const [view, label, icon] of views) out.push({ group: 'Go to', label, icon, run: to({ view, entry: route.value.entry ?? (view === 'review' || view === 'wizard' ? firstEntry(p.entries)?.id : undefined) }) })
-    for (const e of p.entries) out.push({ group: 'Changes', label: e.label, hint: e.subject, icon: <EntryIcon entry={e} />, run: to({ view: 'review', entry: e.id }) })
-    const seenFiles = new Set<string>()
-    for (const f of p.catalog.flows) {
-      out.push({ group: 'Flows', label: f.title, hint: f.path, icon: <Book />, run: to({ view: 'docs', doc: f.path }) })
-      const m = model(f.tree)
-      for (const [id, n] of m.byId) {
-        const nm = m.names.get(id)
-        if (nm) out.push({ group: 'Nodes', label: nm, hint: f.title, icon: <Tree />, run: to({ view: 'docs', doc: f.path, node: id }) })
-        for (const pl of places(n))
-          if (!seenFiles.has(pl.path)) {
-            seenFiles.add(pl.path)
-            out.push({ group: 'Files', label: pl.path, icon: <FileIcon />, run: to({ view: 'files', file: pl.path }) })
-          }
-      }
-    }
-    const cur = route.value.entry && reviewsNow.get(route.value.entry)
-    if (cur)
-      for (const f of cur.files)
-        if (!seenFiles.has(f.path)) {
-          seenFiles.add(f.path)
-          out.push({ group: 'Files', label: f.path, hint: 'changed', icon: <FileIcon />, run: to({ view: 'files', file: f.path, entry: route.value.entry, side: 'head' }) })
-        }
-    const act = (label: string, icon: ComponentChildren, run: () => void, hint?: string) => out.push({ group: 'Commands', label, icon, hint, run: () => (close(), run()) })
-    act('Switch theme', <Monitor />, cycleTheme, 't')
-    act('Settings', <Gear />, () => (settingsOpen.value = true), ',')
-    act('Write in the review session', <Message />, () => writeNote(), 'N')
-    act('Keyboard shortcuts', <Keyboard />, () => (helpOpen.value = true), '?')
-    if (route.value.view === 'review') {
-      act('Show the flags and the PR body', <Command />, () => patch({ mode: 'flags' }), 'f')
-      act('Show the coverage map', <Command />, () => patch({ mode: 'map' }), 'm')
-      act('Show flows beside code', <Command />, () => patch({ mode: 'split' }), 's')
-    }
-    return out
-  }, [p, reviewsNow])
-
-  const shown = useMemo(() => {
-    if (!q.trim()) {
-      const order = ['Go to', 'Changes', 'Flows', 'Commands']
-      return items.filter((i) => order.includes(i.group)).map((i) => ({ i, hits: [] as number[] }))
-    }
-    return items
-      .map((i) => ({ i, m: fuzzy(q.trim(), i.label) }))
-      .filter((x): x is { i: Item; m: { score: number; hits: number[] } } => !!x.m)
-      .sort((a, b) => b.m.score - a.m.score)
-      .slice(0, 60)
-      .map((x) => ({ i: x.i, hits: x.m.hits }))
-  }, [q, items])
-
-  useEffect(() => input.current?.focus(), [])
-  useEffect(() => setAt(0), [q])
-  useEffect(() => list.current?.querySelector('.pi.on')?.scrollIntoView({ block: 'nearest' }), [at])
-
-  const keys = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowDown') (e.preventDefault(), setAt(Math.min(at + 1, shown.length - 1)))
-    else if (e.key === 'ArrowUp') (e.preventDefault(), setAt(Math.max(at - 1, 0)))
-    else if (e.key === 'Enter') (e.preventDefault(), shown[at]?.i.run())
-    else if (e.key === 'Escape') paletteOpen.value = false
-  }
-  let last = ''
-  return (
-    <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && (paletteOpen.value = false)}>
-      <div class="palette" role="dialog" aria-label="Command menu">
-        <div class="pin">
-          <Search size={18} />
-          <input ref={input} value={q} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={keys} placeholder="Search changes, flows, nodes, files, commands…" aria-label="Search" />
-          <kbd>esc</kbd>
-        </div>
-        <div class="plist" ref={list} role="listbox">
-          {shown.length === 0 && <div class="empty">Nothing matches “{q}”.</div>}
-          {shown.map(({ i, hits }, n) => {
-            const head = i.group !== last ? i.group : ''
-            last = i.group
-            return (
-              <div key={`${i.group}:${i.label}:${i.hint ?? ''}:${n}`}>
-                {head && <div class="pg">{head}</div>}
-                <div class={`pi ${n === at ? 'on' : ''}`} role="option" aria-selected={n === at} onMouseMove={() => n !== at && setAt(n)} onClick={() => i.run()}>
-                  <span class="pic">{i.icon}</span>
-                  <span class="pl">{mark(i.label, hits)}</span>
-                  {i.hint && <span class="ph">{i.hint}</span>}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-        <div class="pf">
-          <span>
-            <Keys keys={['↑', '↓']} /> move
-          </span>
-          <span>
-            <Keys keys={['↵']} /> open
-          </span>
-          <span style={{ marginLeft: 'auto' }}>{plural(shown.length, 'result')}</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const mark = (s: string, hits: number[]) => {
-  if (!hits.length) return s
-  const set = new Set(hits)
-  const out: ComponentChildren[] = []
-  let run = ''
-  let on = false
-  for (let i = 0; i <= s.length; i++) {
-    const h = set.has(i)
-    if (i === s.length || h !== on) {
-      if (run) out.push(on ? <mark key={i}>{run}</mark> : run)
-      run = ''
-      on = h
-    }
-    if (i < s.length) run += s[i]
-  }
-  return out
 }
 
 function Help() {

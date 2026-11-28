@@ -1133,3 +1133,25 @@ button.mpill:hover { transform: scale(1.08); }
 /* A peek hangs inside a line of code: that line's colors and gutters stay out of it */
 .pk-host .ln { background: none !important; cursor: auto; }
 .pk-host .pk-l .src { padding: 0 20px 0 0; }
+/* The box: its scopes as a row the active one's pill slides along, Tab cycling them; each command with its keys */
+.box-scopes { position: relative; display: flex; gap: 2px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
+.box-scopes::before { content: ''; position: absolute; top: 6px; bottom: 6px; left: 0; width: var(--w, 0); transform: translateX(var(--x, 0)); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-2), 0 0 0 1px var(--border); transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15), width 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.box-scopes button { position: relative; display: inline-flex; gap: 6px; align-items: center; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--fg-3); font-size: 12.5px; white-space: nowrap; transition: color 0.15s, transform 0.1s; }
+.box-scopes button:hover { color: var(--fg); }
+.box-scopes button:active { transform: scale(0.96); }
+.box-scopes button[aria-pressed='true'] { color: var(--fg); }
+.box-scopes button kbd { height: 17px; min-width: 17px; font-size: 11px; transition: background 0.15s, color 0.15s; }
+.box-scopes button[aria-pressed='true'] kbd { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.box-tab { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
+.palette .pi .kbds { flex: none; opacity: 0.75; transition: opacity 0.12s; }
+.palette .pi.on .kbds { opacity: 1; }
+.palette .pi { transition: background 0.1s; }
+.palette .pi.on .pic { color: var(--fg); }
+/* A symbol's kind, as an outline marks it: a class, a function, a value, a type, a heading */
+.sym-k { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font: 700 10px/1 var(--font-mono); color: var(--fg-2); background: var(--hover); }
+.sym-k.c { color: var(--amber); background: var(--amber-soft); }
+.sym-k.f { color: var(--purple); background: var(--purple-soft); }
+.sym-k.v { color: var(--accent); background: var(--accent-soft); }
+.sym-k.t { color: var(--teal); background: var(--teal-soft); }
+.sym-k.h { color: var(--fg-2); background: var(--hover); }
+@media (max-width: 640px) { .box-tab { display: none; } .box-scopes { overflow-x: auto; scrollbar-width: none; } }

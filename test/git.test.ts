@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { patch, symbolLines } from '../src'
+import { patch, symbolLines, symbols } from '../src'
 import { commit, git, repo, t } from './fixture'
 
 describe('patch reads git diff output, file by file', () => {
@@ -85,5 +85,27 @@ describe('symbolLines: where a symbol is defined, to the end of its block', () =
     expect(symbolLines(t('class Job {', '  void run() {', '    go();', '  }', '}'), 'Job.run')).toEqual([2, 4])
     expect(symbolLines(t('interface Mailer {', '  void Send(string m);', '}'), 'Mailer.Send')).toEqual([2, 2])
     expect(symbolLines(t('public class Job', '{', '  public void Run()', '  {', '  }', '}'), 'Run')).toEqual([3, 5])
+  })
+})
+
+describe('symbols: every definition a file holds, as an outline lists them', () => {
+  const short = (text: string) => symbols(text).map((s) => `${s.path}:${s.line}-${s.end}:${s.kind}`)
+
+  test("TypeScript: the top level's definitions, a class's members by their path; a function's locals and calls are not the file's", () => {
+    const ts = t(
+      'import x from "y"', '', 'export async function review(', '  io: Io,', '): Promise<R> {', '  const local = 1', '  return go(local)', '}', '',
+      'export const LOOK = {', '  step: 1,', '}', 'class Job {', '  name: string', '  run(a) {', '    go(a)', '  }', '  stop = () => 0', '  static get size() {', '    return 1', '  }', '}',
+      'void main()', 'export default function* walk() {}', 'interface Shape {', '  area(): number', '}', 'type Id = string',
+    )
+    expect(short(ts)).toEqual(['review:3-8:function', 'LOOK:10-12:const', 'Job:13-22:class', 'Job.name:14-14:field', 'Job.run:15-17:method', 'Job.stop:18-18:field', 'Job.size:19-21:method', 'walk:24-24:function', 'Shape:25-27:interface', 'Shape.area:26-26:method', 'Id:28-28:type'])
+    // Each one's path finds it again
+    for (const s of symbols(ts)) expect([s.path, symbolLines(ts, s.path)]).toEqual([s.path, [s.line, s.end]])
+  })
+
+  test('Python, Java, Go and Rust: methods inside classes and impls, a definition after its type, assignments at the top', () => {
+    expect(short(t('class Repo:', '    def diff(self, a):', '        return a', '', '    def log(self):', '        pass', 'LIMIT = 3', 'if LIMIT == 3:', '    pass'))).toEqual(['Repo:1-6:class', 'Repo.diff:2-3:def', 'Repo.log:5-6:def', 'LIMIT:7-7:field'])
+    expect(short(t('public class Mailer {', '  void run() {', '    send(message,', '      recipients);', '  }', '', '  public int send(String m) {', '    return 1;', '  }', '}'))).toEqual(['Mailer:1-10:class', 'Mailer.run:2-5:method', 'Mailer.send:7-9:method'])
+    expect(short(t('func (r *Repo) Diff(a int) int {', '\treturn a', '}', 'type Repo struct {', '\tname string', '}'))).toEqual(['Diff:1-3:func', 'Repo:4-6:type'])
+    expect(short(t('impl Repo {', '    pub fn diff(&self) -> i32 {', '        1', '    }', '}'))).toEqual(['Repo:1-5:impl', 'Repo.diff:2-4:fn'])
   })
 })
