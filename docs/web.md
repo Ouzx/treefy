@@ -121,6 +121,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   │     its progress with a check for all of it (web/app/ui/Review.tsx#DocState), and a legend of the dots, checks and colors (web/app/ui/Tree.tsx#Legend)
 │   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → web/app/ui/Review.tsx#ChangesPane
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (web/app/ui/Review.tsx#ChangeCard, web/app/ui/Review.tsx#short, web/app/ui/Review.tsx#removedIn)
+│   │   │   │     its header held at the top as its lines scroll by; a press on it folds it to that line, or back
 │   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (web/app/ui/Review.tsx#Lines, web/app/lib/words.ts#wordMarks)
 │   │   │   │     its lines built only as it nears the view, a box of their height till then, so a list of thousands opens at once (web/app/ui/bits.tsx#Near)
 │   │   │   │     line numbers pressed or dragged over put those lines in the review session, in Files too; shift stretches the last ones
@@ -214,8 +215,12 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     the links: vscode://file/<path>:<line> and GitHub's blob/<rev>/<path>#L<line> (web/app/lib/editor.ts#vscodeUrl, web/app/lib/editor.ts#githubUrl)
 │   └── the look → Geist, black and white with one blue, light and a soft dark → web/app/styles.css, web/app/ui/icons.tsx, web/app/ui/bits.tsx
 │         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (web/app/lib/charmed.ts, web/icons.ts)
+│         the Wizard's bar see-through and blurred, clear of the session's button; a dialog fits the window, its list scrolling inside
+│         a step's toast with Undo as an outlined button in the toast's own ink, its key a chip of the same
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → web/app/lib/tree.ts#groups, web/app/lib/tree.ts#Group, web/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (web/app/lib/tree.ts#parts)
+      its check empty, a pie filled as far as its changes are reviewed, or done (web/app/ui/Tree.tsx#CheckButton, web/app/lib/marks.ts#shareOf)
+      hover and the pick tint its rows under the words, a bar at its left on top; on a diff's green, the words in the text's own color
       laid out as Tidy draws them (web/app/lib/tree.ts#layout); sections as safe Markdown, code colored by Shiki off the page's thread, and the rest of the app's helpers
       (web/app/lib/derive.ts, web/app/lib/highlight.ts, web/app/lib/md.ts, web/app/lib/util.ts, web/app/env.d.ts)
       code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens (web/app/lib/highlight.ts#useTokens, web/app/worker.ts)

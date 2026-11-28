@@ -10,6 +10,8 @@ import { Check, Flag, Info, Message } from './icons'
 export interface Decor {
   /** How far it is reviewed; undefined when there is nothing of it to review. */
   state?: State
+  /** How much of it is reviewed, 0 to 1: how far a partly reviewed check fills. */
+  share?: number
   /** Its line, notes or section changed. */
   changed?: boolean
   /** Its section, and whether its words changed. */
@@ -246,18 +248,19 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
           {d.notes ? <span>{d.notes}</span> : null}
         </button>
       )}
-      {d.state && p.onCheck ? <CheckButton state={d.state} onClick={() => p.onCheck!(g.id)} label="its changes" /> : null}
+      {d.state && p.onCheck ? <CheckButton state={d.state} share={d.share} onClick={() => p.onCheck!(g.id)} label="its changes" /> : null}
     </span>
   )
 }
 
 /** A round check: empty, half (some of it reviewed) or full. */
-export function CheckButton({ state, onClick, label, size = 18 }: { state: State; onClick: () => void; label: string; size?: number }) {
+/** A round check: empty, filled as far as it is reviewed (share, 0 to 1), or done. */
+export function CheckButton({ state, onClick, label, size = 18, share }: { state: State; onClick: () => void; label: string; size?: number; share?: number }) {
   return (
     <button
       type="button"
       class={`ck ${state}`}
-      style={{ width: `${size}px`, height: `${size}px` }}
+      style={{ width: `${size}px`, height: `${size}px`, '--p': share }}
       aria-pressed={state === 'done' ? true : state === 'part' ? 'mixed' : false}
       aria-label={state === 'done' ? `Reviewed: mark ${label} not reviewed` : `Mark ${label} reviewed`}
       title={state === 'done' ? 'Reviewed (x to undo)' : state === 'part' ? 'Partly reviewed: mark the rest (x)' : 'Mark reviewed (x)'}

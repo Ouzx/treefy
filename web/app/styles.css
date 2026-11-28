@@ -670,10 +670,10 @@ button.chip:hover { filter: brightness(0.95); }
 .palette .pf { display: flex; gap: 14px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--fg-3); background: var(--bg-2); }
 .palette .pf span { display: inline-flex; gap: 6px; align-items: center; }
 .palette .empty { padding: 28px; text-align: center; color: var(--fg-3); font-size: 14px; }
-.modal { width: min(720px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); box-shadow: var(--shadow-3); overflow: hidden; animation: rise 0.16s ease; }
+.modal { width: min(720px, 100%); max-height: calc(100 * var(--vh) - 12 * var(--vh) - 16px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); box-shadow: var(--shadow-3); overflow: hidden; animation: rise 0.16s ease; }
 .modal .mh { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
 .modal .mh h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
-.modal .mb { padding: 8px 20px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; }
+.modal .mb { padding: 8px 20px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; align-content: start; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .modal .mb h4 { grid-column: 1 / -1; margin: 14px 0 4px; font-size: 12px; font-weight: 500; color: var(--fg-3); }
 .krow { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
 .sheet { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); z-index: 90; background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-3); display: flex; flex-direction: column; animation: slide 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); }
@@ -706,7 +706,7 @@ button.chip:hover { filter: brightness(0.95); }
 .rootpane { grid-column: 1; border-right: 1px solid var(--border); background: var(--bg-2); }
 .flowpane { grid-column: 2; }
 .panes4 > .splitter { grid-column: 3; }
-.chgpane { grid-column: 4; background: var(--bg-2); }
+.chgpane { grid-column: 4; background: var(--bg-2); --stick: 55px; }
 .filespane { grid-column: 5; border-left: 1px solid var(--border); background: var(--bg-2); }
 .panes4.noroot > .rootpane { display: none; }
 .phead {
@@ -758,10 +758,16 @@ button.chip:hover { filter: brightness(0.95); }
 .del > .gm { color: var(--red); }
 .del > .gt { color: var(--fg-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--red) 50%, transparent); }
 .grp.press { cursor: pointer; }
-.grp::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2; transition: background 0.12s; }
-.grp.press:hover::after { background: color-mix(in srgb, var(--fg) 3.5%, transparent); }
-.grp.linked::after { background: color-mix(in srgb, var(--accent) 5%, transparent); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent); }
-.grp.sel::after, .grp.sel.press:hover::after { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+/* Hover and the pick tint each row under its words (an inset shadow paints over the row's own diff color, under its text); the bar on the left is drawn on top */
+.grp::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2; transition: box-shadow 0.12s; }
+.grp > .gl, .grp > .gn, .grp > .gx { transition: box-shadow 0.12s; }
+.grp.press:hover > :is(.gl, .gn, .gx) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--fg) 4%, transparent); }
+.grp.linked > :is(.gl, .gn, .gx) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 5%, transparent); }
+.grp.linked::after { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent); }
+.grp.sel > :is(.gl, .gn, .gx), .grp.sel.press:hover > :is(.gl, .gn, .gx) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 9%, transparent); }
+.grp.sel::after { box-shadow: inset 3px 0 0 var(--accent); }
+/* On a diff's green, its words in the text's own color: the outcome's teal and the notes' grey blur into it */
+.gl.add .desc, .gl.add .s-outcome, .gn.add { color: var(--fg); }
 .grp.done > .gl .gt { color: var(--fg-2); }
 .guides { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .gv, .gd { position: absolute; width: 1px; background: var(--guide); left: calc(var(--gut) + var(--k) * var(--tw) + var(--tl)); }
@@ -815,9 +821,11 @@ button.chip:hover { filter: brightness(0.95); }
 .grp:hover .cm, .grp.sel .cm, .cm.has, .chg .cm, .cm:focus-visible { opacity: 1; }
 .cm:hover { background: var(--hover); color: var(--fg); }
 .cm.has { color: var(--accent); }
-.ck { flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--fg-3); background: var(--surface); color: transparent; padding: 0; transition: background 0.15s, border-color 0.15s, transform 0.12s; }
+.ck { flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--fg-3); background: var(--surface); color: transparent; padding: 0; transition: background 0.15s, border-color 0.15s, transform 0.12s, --p 0.35s cubic-bezier(0.3, 1, 0.4, 1); }
 .ck:hover { border-color: var(--green); color: color-mix(in srgb, var(--green) 60%, transparent); }
-.ck.part { border-color: var(--green); background: linear-gradient(90deg, var(--green) 50%, var(--surface) 50%); }
+/* Partly reviewed: a pie filled as far as it is, at least a sliver, that grows as marks land */
+@property --p { syntax: '<number>'; inherits: false; initial-value: 0.5; }
+.ck.part { border-color: var(--green); background: conic-gradient(var(--green) calc(min(max(var(--p), 0.12), 0.88) * 1turn), color-mix(in srgb, var(--green) 14%, var(--surface)) 0); transition: background 0.15s, border-color 0.15s, transform 0.12s, --p 0.35s cubic-bezier(0.3, 1, 0.4, 1); }
 .ck.done { background: var(--green); border-color: var(--green); color: #fff; }
 .ck:active { transform: scale(0.86); }
 .modern .s-step { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-right: 7px; border-radius: 6px; background: var(--hover); color: var(--fg-2); font: 600 11px/18px var(--font-sans); vertical-align: 1px; }
@@ -847,19 +855,19 @@ button.chip:hover { filter: brightness(0.95); }
 .chglist { display: grid; gap: 10px; padding: 12px 12px calc(40 * var(--vh)); }
 /* Settings › Center the content (⇧L): code, changes, the Wizard and trees in a column of readable width; off, the pane's whole width */
 .centered .wcard { width: min(920px, 100%); }
-.centered .wnav { padding-inline: max(16px, calc((100% - 920px) / 2 + 28px)); }
+.centered .wnav { padding-left: max(16px, calc((100% - 920px) / 2 + 28px)); padding-right: max(96px, calc((100% - 920px) / 2 + 28px)); }
 .centered .chglist { width: min(1040px, 100%); margin-inline: auto; }
 .centered .fchunk { max-width: 1080px; margin-inline: auto; }
 .centered .ftree:not(.dense) { max-width: 880px; margin-inline: auto; }
 .chglist > .chg { content-visibility: auto; contain-intrinsic-size: auto 260px; }
-.chg { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; box-shadow: var(--shadow-1); scroll-margin: 64px 0 12px; transition: border-color 0.15s, box-shadow 0.15s; }
+.chg { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: clip; box-shadow: var(--shadow-1); scroll-margin: 64px 0 12px; transition: border-color 0.15s, box-shadow 0.15s; }
 .chg.todo { box-shadow: inset 3px 0 0 var(--accent-fill), var(--shadow-1); }
 .chg.sel { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); box-shadow: 0 0 0 3px var(--accent-soft), inset 3px 0 0 var(--accent-fill); }
 .chg.done.sel { box-shadow: 0 0 0 3px var(--green-soft); border-color: color-mix(in srgb, var(--green) 45%, var(--border)); }
 .chg.done .ch { background: color-mix(in srgb, var(--green) 7%, var(--bg-2)); }
 .chg.done .fp { color: var(--fg-2); }
 .chg.done .lines { opacity: 0.6; }
-.ch { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; background: var(--bg-2); border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; min-width: 0; }
+.ch { position: sticky; top: var(--stick, 0px); z-index: 3; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; background: var(--bg-2); border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; min-width: 0; }
 .chg:not(.open) > .ch { border-bottom: 0; }
 .ch .fp { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .ch .fp .dir { color: var(--fg-3); }
@@ -1032,7 +1040,8 @@ button.mpill:hover { transform: scale(1.08); }
 .wch .mono { font-size: 11.5px; font-weight: 400; }
 .wctx .ftree { padding: 4px 0; --gut: 10px; }
 .wcard > .nodecard, .wcard > .chglist { margin: 0; padding: 0; }
-.wnav { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 12px 28px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+/* The bar keeps clear of the review session's round button at the bottom right */
+.wnav { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; align-items: center; padding: 12px 96px 12px 28px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 66%, transparent); backdrop-filter: blur(16px) saturate(1.6); -webkit-backdrop-filter: blur(16px) saturate(1.6); }
 
 @media (max-width: 1180px) {
   .panes4 { --root-w: 210px; }
@@ -1381,10 +1390,10 @@ button.mpill:hover { transform: scale(1.08); }
 .toast.tstep { position: relative; overflow: hidden; padding-right: 8px; }
 .toast.tstep::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--bg) 55%, transparent); transform-origin: left; animation: tstep 6s linear forwards; }
 @keyframes tstep { to { transform: scaleX(0); } }
-.tundo { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px 0 10px; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--bg) 16%, transparent); color: var(--bg); font: 600 12.5px var(--font-sans); transition: background 0.12s, transform 0.12s; }
-.tundo:hover { background: color-mix(in srgb, var(--bg) 26%, transparent); }
+.tundo { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 5px 0 10px; border: 1px solid color-mix(in srgb, var(--bg) 28%, transparent); border-radius: 7px; background: transparent; color: var(--bg); font: 600 13px var(--font-sans); transition: background 0.12s, border-color 0.12s, transform 0.12s; }
+.tundo:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); border-color: color-mix(in srgb, var(--bg) 45%, transparent); }
 .tundo:active { transform: scale(0.94); }
-.tundo kbd { padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 20%, transparent); font-size: 11px; }
+.tundo kbd { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent); background: transparent; color: inherit; font: 600 11px var(--font-mono); }
 /* R5 Undo a change in the worktree: a small round arrow beside the check that swings back on hover and turns while it works */
 .ckundo { flex: none; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1.5px solid var(--border-2); background: var(--surface); color: var(--fg-3); transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .ckundo:hover { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); background: var(--red-soft); transform: rotate(-28deg); }

@@ -67,6 +67,9 @@ export const stateOf = (keys: readonly string[] | undefined, marks: ReadonlySet<
 
 export const count = (keys: readonly string[], marks: ReadonlySet<string>) => keys.reduce((n, k) => n + (marks.has(k) ? 1 : 0), 0)
 
+/** How much of a list marks cover, 0 to 1. */
+export const shareOf = (keys: readonly string[] | undefined, marks: ReadonlySet<string>) => (keys?.length ? count(keys, marks) / keys.length : 0)
+
 /** Where a hunk is, in words: the lines it holds after the change, or the ones it removed. */
 export function where(h: Hunk | undefined, f: FileChange) {
   if (!h) return f.binary ? 'Binary file' : f.status === 'renamed' ? 'Renamed, no lines changed' : 'No lines'

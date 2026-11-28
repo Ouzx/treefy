@@ -4,7 +4,7 @@ import { body as prBody, quiet, unanswered } from '../../../cli/body'
 import { docDiff, leads, nodes, parse, symbolLines, treeDoc, type Catalog, type DocChange, type FileChange, type Flag, type Hunk, type Link, type Review } from '../../../src'
 import { body, docView, flagWords, hk, KINDS, KIND_ORDER, stats, type DocView } from '../lib/derive'
 import { paint, useTokens } from '../lib/highlight'
-import { count, span, stateOf, units, where, type Units } from '../lib/marks'
+import { count, shareOf, span, stateOf, units, where, type Units } from '../lib/marks'
 import { render as md } from '../lib/md'
 import { chime } from '../lib/sound'
 import { ancestors, groups, places } from '../lib/tree'
@@ -612,7 +612,7 @@ function DocState({ v, u, titles, inReview }: { v: DocView; u: Units; titles: Re
           <span class="num">
             {count(keys, marks.value)}/{keys.length}
           </span>
-          <CheckButton state={st} label="this whole flow" onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />
+          <CheckButton state={st} share={shareOf(keys, marks.value)} label="this whole flow" onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />
         </span>
       )}
     </>
@@ -648,7 +648,7 @@ function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: Outlin
                   {count(keys, m)}/{keys.length}
                 </span>
               )}
-              {st && <CheckButton size={16} state={st} label={`everything in ${row.title}`} onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />}
+              {st && <CheckButton size={16} state={st} share={shareOf(keys, m)} label={`everything in ${row.title}`} onClick={() => check(keys, st !== 'done', u, titles, 'tree')} />}
             </>
           )
         }}
@@ -664,7 +664,7 @@ function RootPane({ rows, review, u, sub, titles, path, onOpen }: { rows: Outlin
                     {count(u.loose, m)}/{u.loose.length}
                   </span>
                 )}
-                {loose && <CheckButton size={16} state={loose} label="the code no node explains" onClick={() => check(u.loose, loose !== 'done', u, titles, 'code')} />}
+                {loose && <CheckButton size={16} state={loose} share={shareOf(u.loose, m)} label="the code no node explains" onClick={() => check(u.loose, loose !== 'done', u, titles, 'code')} />}
               </span>
             </div>
             <span class="guides">
@@ -718,6 +718,7 @@ function FlowPane({
     const sec = v.sections.get(id)
     return {
       state: stateOf(u.node.get(`${v.doc.path}#${id}`), m),
+      share: shareOf(u.node.get(`${v.doc.path}#${id}`), m),
       changed: changed.has(id),
       section: sec && { changed: !!sec.change },
       open: opened.has(id),
@@ -1101,9 +1102,13 @@ export function ChangeCard({
     <div class={`chg ${done ? 'done' : 'todo'} ${sel ? 'sel' : ''} ${open ? 'open' : ''}`} data-hunk={it.key} data-at={JSON.stringify(at)}>
       <div
         class="ch"
-        onClick={() => {
+        title={open ? 'Fold it to this line' : 'Unfold it'}
+        onClick={(e) => {
           onPick()
-          if (done) setOpen(!open)
+          setOpen(!open)
+          // Folded from its header held at the top: the card comes back into view, not left far above
+          const card = (e.currentTarget as HTMLElement).parentElement!
+          if (open) setTimeout(() => card.scrollIntoView({ block: 'nearest' }))
         }}
       >
         <CheckButton state={done ? 'done' : 'todo'} label="this change" onClick={onCheck} />
