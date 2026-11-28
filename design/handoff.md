@@ -30,7 +30,7 @@ Everything is committed and pushed; the working tree is clean.
 ```text
 treefy main
 ├── e1ddf0a notes and tours: the store, the API, the CLI
-│   ├── store → .git/treefy in the outermost repo around a folder → web/notes.ts#home
+│   ├── store → .git/treefy in the outermost repo around a folder → src/git.ts#home
 │   ├── server → GET, POST, DELETE /api/notes and GET /api/tour → web/server.ts
 │   └── CLI → treefy notes [--all | --json], --resolve <id> --reply <text>, treefy tour [--write <file>]
 ├── 3fb05f8 the web UI round

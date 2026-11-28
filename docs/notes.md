@@ -2,7 +2,7 @@
 
 ```text
 Notes and tours: the person's notes to their agent on a change, and the agent's walk through it for them, kept where the server and the CLI meet (web/notes.ts)
-├── 1. the store → the outermost repo around a folder, a folder in its git folder → web/notes.ts#home
+├── 1. the store → the outermost repo around a folder, a folder in its git folder → src/git.ts#home
 │   ├── notes.json ...... every note, oldest first → web/notes.ts#notes
 │   ├── tours/<entry> ... one tour each, the entry's id encoded as the file's name → web/notes.ts#tour
 │   └── a write → whole or not at all: a temp file, renamed over the old one → web/notes.ts#put

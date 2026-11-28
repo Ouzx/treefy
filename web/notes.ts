@@ -5,19 +5,8 @@ import type { Anchor, Note, Tour, TourStep } from './app/types'
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
 
-/**
- * Where notes and tours are kept for a folder: the outermost repo around it, so the server at a workspace's top and an agent in a
- * submodule, or in a worktree of one, meet. Anchors' paths start at its root; the store is a folder in its git folder.
- */
-export async function home(io: Io, dir: string): Promise<{ root: string; store: string }> {
-  const common = (await io.git(['-C', dir, 'rev-parse', '--path-format=absolute', '--git-common-dir'])).trim()
-  // A submodule's git folder is in its superproject's .git/modules/: the first one there is the outermost
-  const at = common.indexOf('/.git/modules/')
-  const [root, git] = at < 0 ? [dirname(common), common] : [common.slice(0, at), common.slice(0, at + '/.git'.length)]
-  // A submodule that keeps its git folder in its checkout, as adding an existing clone leaves it: its superproject's home
-  const up = (await io.git(['-C', root, 'rev-parse', '--show-superproject-working-tree'])).trim()
-  return up ? home(io, up) : { root, store: join(git, 'treefy') }
-}
+// The store's home is the core's, so the mod finds it too
+export { home } from '../src'
 
 /** Writes JSON whole or not at all: a temp file in the same folder, renamed over the old one. */
 function put(path: string, data: unknown) {

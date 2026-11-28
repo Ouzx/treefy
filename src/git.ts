@@ -1,3 +1,18 @@
+/**
+ * Where notes and tours are kept for a folder: the outermost repo around it, so the server at a workspace's top and an agent in a
+ * submodule, or in a worktree of one, meet. Anchors' paths start at its root; the store is a folder in its git folder.
+ */
+export async function home(io: Io, dir: string): Promise<{ root: string; store: string }> {
+  const common = (await io.git(['-C', dir, 'rev-parse', '--path-format=absolute', '--git-common-dir'])).trim()
+  // A submodule's git folder is in its superproject's .git/modules/: the first one there is the outermost
+  const at = common.indexOf('/.git/modules/')
+  // git writes this path with forward slashes everywhere, so the core needs no path module
+  const [root, git] = at < 0 ? [common.slice(0, common.lastIndexOf('/')), common] : [common.slice(0, at), common.slice(0, at + '/.git'.length)]
+  // A submodule that keeps its git folder in its checkout, as adding an existing clone leaves it: its superproject's home
+  const up = (await io.git(['-C', root, 'rev-parse', '--show-superproject-working-tree'])).trim()
+  return up ? home(io, up) : { root, store: `${git}/treefy` }
+}
+
 /** How a review reaches a repository. The CLI and the mod each pass their own; tests run it on fixture repos. */
 export interface Io {
   /** Runs git with these arguments; resolves what it prints when git exits 0 or 1 (its "no": no match, no merge base), and rejects otherwise. */

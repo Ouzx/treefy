@@ -1,7 +1,7 @@
 export { blocks, type Block } from './fences'
 export { diff, merge, type Step } from './diff'
 export { docDiff, label, treeDoc, type DocDiff, type Section, type SectionChange, type TreeDoc } from './doc'
-export { patch, type FileChange, type Hunk, type Io, type Status } from './git'
+export { home, patch, type FileChange, type Hunk, type Io, type Status } from './git'
 export { attached, leads, reach, resolveLink, rootDoc, rootOf, wikilinks, type Wikilink } from './links'
 export { isTree, lines, parse, type Diff, type Gap, type Line, type Node, type Note, type Tree } from './parse'
 export { catalog, docsNaming, idOf, review, targetOf, type Attach, type Naming, type Catalog, type DocChange, type Flag, type Flow, type Link, type Repo, type Review, type Target, type Variant } from './review'

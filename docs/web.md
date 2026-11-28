@@ -3,7 +3,7 @@
 ```text
 The web UI: review a change by its flows in a browser, from a local server or a snapshot page (web/app/main.tsx, web/app/index.html)
 ├── 1. treefy web [--port N] [--no-open] → the outermost repo around here on 127.0.0.1:8733, opened in the browser → cli/treefy.ts
-│     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (web/notes.ts#home)
+│     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (src/git.ts#home)
 │     bun web/server.ts --repo <path> serves the one around <path>
 │   ├── no build yet → the UI's packages installed and built into web/dist, once → web/server.ts#ensureBuild
 │   ├── the server → the build, and an API over git through the core → web/server.ts#serve
