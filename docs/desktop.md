@@ -95,6 +95,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │         every card rows of one virtual list, built only near the view, so thousands open at once (apps/desktop/src/views/changes.rs#Row, apps/desktop/src/views/changes.rs#Part)
 │   │         a card's header held at the top while its lines scroll, drawn again over the list; a press folds it there, easing shut (apps/desktop/src/views/changes.rs#Fold)
 │   │         each side of a hunk coloured whole off the main thread, the words a changed line differs by marked (apps/desktop/src/views/words.rs#word_marks)
+│   │         lines wider than the card scroll sideways, by the wheel or a thumb under them (apps/desktop/src/views/changes.rs#hbar)
 │   │         line numbers pressed or dragged over put those lines in the review session; shift stretches the last (apps/desktop/src/views/lines.rs#pin)
 │   │         ↑ and ↓ show twenty more lines of its file; old beside new on v, a rewritten one so at 900 pixels (apps/desktop/src/views/lines.rs#around, apps/desktop/src/views/lines.rs#side_rows)
 │   │         a funnel hides reviewed, tests, generated and deleted, kept as a setting (apps/desktop/src/views/noise.rs#Generated, apps/desktop/src/views/noise.rs#tally)

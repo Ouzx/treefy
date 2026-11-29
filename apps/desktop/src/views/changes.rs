@@ -406,6 +406,8 @@ pub struct ChangesPane {
     hover_more: Option<(usize, bool)>,
     /// The scrollbar's thumb while dragged: where in it the press was.
     thumb: Option<f32>,
+    /// A card's sideways thumb held: the card, where the pointer pressed it, and the offset then
+    hthumb: Option<(usize, f32, f32)>,
     view_h: f32,
     prefix: Vec<f32>,
     advance: f32,
@@ -492,6 +494,7 @@ impl ChangesPane {
             centered: false,
             hover_more: None,
             thumb: None,
+            hthumb: None,
             view_h: 0.,
             prefix: vec![],
             advance: 7.8,
@@ -1488,9 +1491,8 @@ impl ChangesPane {
         if dx == 0. || (dx.abs() < dy.abs() && !e.modifiers.shift) {
             return;
         }
-        let c = &self.cards[k];
-        let max = (c.cols as f32 * self.advance + uf(24.) - self.src_width()).max(0.);
-        let x = self.xoff.entry(c.key.clone()).or_insert(0.);
+        let max = self.reach(k, cx);
+        let x = self.xoff.entry(self.cards[k].key.clone()).or_insert(0.);
         let to = (*x - dx).clamp(0., max);
         if to != *x {
             *x = to;
@@ -1811,16 +1813,86 @@ impl ChangesPane {
         if matches!(part, Part::Line(_) | Part::Side(_)) && self.cards[k].c.hunk.is_some() {
             self.want(k, cx);
         }
-        match part {
-            Part::Head => self.head(k, false, cx),
+        let row = match part {
+            Part::Head => return self.head(k, false, cx),
             Part::Cx => self.cx_row(k, last, cx),
-            Part::SinceHead => self.since_head(k),
-            Part::Since(i) => self.since_row(k, i, last),
+            Part::SinceHead => return self.since_head(k),
+            Part::Since(i) => return self.since_row(k, i, last),
             Part::More(up) => self.more_row(k, up, last, cx),
             Part::Ctx(above, i) => self.ctx_row(k, above, i, last, cx),
             Part::Line(i) => self.line(k, i, last, cx),
-            Part::Side(i) => self.side_row(k, i, last, cx),
-            Part::Fold => self.folding(k, window, cx),
+            Part::Side(i) => return self.side_row(k, i, last, cx),
+            Part::Fold => return self.folding(k, window, cx),
+        };
+        self.hbar(k, last, row, cx)
+    }
+
+    /// How far a card's lines reach past its view sideways, when they're not wrapped.
+    fn reach(&self, k: usize, cx: &App) -> f32 {
+        let c = &self.cards[k];
+        if theme::prefs(cx).wrap || c.side {
+            return 0.;
+        }
+        (c.cols as f32 * self.advance + uf(24.) - self.src_width()).max(0.)
+    }
+
+    /// Under a card's last line, when its lines reach past the view: a thin thumb to drag them sideways, as the web's block scrolls.
+    fn hbar(&self, k: usize, last: bool, row: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+        let max = if last { self.reach(k, cx) } else { 0. };
+        if max <= 0. {
+            return row;
+        }
+        let t = self.t;
+        let view = self.src_width();
+        let x = self.xoff.get(&self.cards[k].key).copied().unwrap_or(0.);
+        let thumb = (view * view / (view + max)).max(uf(32.));
+        let at = x / max * (view - thumb);
+        let held = self.hthumb.is_some_and(|h| h.0 == k);
+        div()
+            .relative()
+            .child(row)
+            .child(
+                div()
+                    .id(ElementId::NamedInteger("hbar".into(), k as u64))
+                    .absolute()
+                    .bottom(px(1.))
+                    .left(u(46. + 46. + 22.))
+                    .w(px(view))
+                    .h(u(8.))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
+                            cx.stop_propagation();
+                            this.hthumb = Some((k, f32::from(e.position.x), x));
+                            cx.notify();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .bottom(px(1.))
+                            .left(px(at))
+                            .w(px(thumb))
+                            .h(u(5.))
+                            .rounded(u(3.))
+                            .bg(theme::fade(t.fg3, if held { 0.6 } else { 0.3 }))
+                            .hover(|s| s.bg(theme::fade(t.fg3, 0.6))),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Drags a card's lines sideways by its thumb.
+    fn drag_hthumb(&mut self, to: f32, cx: &mut Context<Self>) {
+        let Some((k, from, x0)) = self.hthumb else { return };
+        let Some(key) = self.cards.get(k).map(|c| c.key.clone()) else { return };
+        let max = self.reach(k, cx);
+        let view = self.src_width();
+        let thumb = (view * view / (view + max)).max(uf(32.));
+        let x = (x0 + (to - from) * max / (view - thumb).max(1.)).clamp(0., max);
+        if self.xoff.get(&key).copied().unwrap_or(0.) != x {
+            self.xoff.insert(key, x);
+            cx.notify();
         }
     }
 
@@ -3344,6 +3416,7 @@ impl Render for ChangesPane {
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.thumb = None;
+                    this.hthumb = None;
                     this.drag_end(cx)
                 }),
             )
@@ -3351,6 +3424,7 @@ impl Render for ChangesPane {
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     this.thumb = None;
+                    this.hthumb = None;
                     this.drag_end(cx)
                 }),
             )
@@ -3358,6 +3432,9 @@ impl Render for ChangesPane {
                 if this.thumb.is_some() {
                     let at = f32::from(e.position.y - this.list.viewport_bounds().top());
                     this.drag_thumb(at, cx);
+                }
+                if this.hthumb.is_some() {
+                    this.drag_hthumb(f32::from(e.position.x), cx);
                 }
                 if this.hover.is_some() {
                     this.hover = None;
