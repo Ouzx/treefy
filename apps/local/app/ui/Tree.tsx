@@ -179,7 +179,7 @@ function Block({
 }
 
 /**
- * A node's words, modern: its step as a badge, then its name; on one line, what it says follows a dot, quieter, and its code is left
+ * A node's words, modern: its step or option as a badge, then its name; on one line, what it says follows a dot, quieter, and its code is left
  * for when it opens; in full, what it says is a line of its own and its code a row of chips under it.
  */
 function Words({
@@ -193,9 +193,11 @@ function Words({
 }) {
   const fix = (list: Span[]) =>
     list.flatMap((s, j): Span[] =>
-      s.kind === "step"
+      s.kind === "step" || s.kind === "option"
         ? [{ ...s, text: s.text.replace(/\.$/, "") }]
-        : s.kind === "text" && !s.text.trim() && list[j - 1]?.kind === "step"
+        : s.kind === "text" &&
+            !s.text.trim() &&
+            (list[j - 1]?.kind === "step" || list[j - 1]?.kind === "option")
           ? []
           : [s]
     );

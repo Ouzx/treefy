@@ -2399,7 +2399,8 @@ button.chip:hover {
 }
 
 /* Spans */
-.s-step {
+.s-step,
+.s-option {
   font-weight: 600;
 }
 .s-leader,
@@ -4178,6 +4179,48 @@ button.chip:hover {
 .btn[aria-pressed="true"] {
   background: var(--active);
   color: var(--fg);
+}
+/* An option's letter, A to H: a step's badge tinted in the letter's hue, none of them the diff's green, red or amber */
+.modern .s-option {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  border-radius: var(--radius-s);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--o) 45%, transparent);
+  background: color-mix(in srgb, var(--o) 16%, transparent);
+  color: var(--o);
+  font: 700 var(--text-sm)/20px var(--font-sans);
+  vertical-align: 1px;
+}
+.s-option {
+  --o: #4f86e0;
+}
+.s-option[data-o="B"] {
+  --o: #9b6bd6;
+}
+.s-option[data-o="C"] {
+  --o: #22998c;
+}
+.s-option[data-o="D"] {
+  --o: #d0608f;
+}
+.s-option[data-o="E"] {
+  --o: #2b9fc9;
+}
+.s-option[data-o="F"] {
+  --o: #b55fc0;
+}
+.s-option[data-o="G"] {
+  --o: #6b7bd6;
+}
+.s-option[data-o="H"] {
+  --o: #7b8798;
+}
+.grp.sel > .gl .s-option {
+  background: var(--o);
+  color: #fff;
 }
 .modern .s-coderef,
 .modern .s-code {

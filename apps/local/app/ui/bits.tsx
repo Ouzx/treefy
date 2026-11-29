@@ -348,8 +348,13 @@ export function Spans({
             </span>
           );
         }
+        // An option's letter names its hue (styles.css, .s-option)
         return (
-          <span key={i} class={`s-${s.kind}`}>
+          <span
+            key={i}
+            class={`s-${s.kind}`}
+            data-o={s.kind === "option" ? s.text[0] : undefined}
+          >
             {s.text}
           </span>
         );
