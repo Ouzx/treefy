@@ -105,27 +105,34 @@ pub fn connected() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// A folder's repo by the git folder it shares: `git rev-parse --git-common-dir`, resolved. A worktree's is its repo's; a submodule's sits in
-/// its superproject's (`.git/modules/<name>`); a repo merely nested in another's folder has its own.
-fn git_dir(dir: &Path) -> Option<PathBuf> {
+/// A folder's repo by the git folder it shares, and its own git folder: `git rev-parse --git-common-dir --git-dir`, resolved. A worktree's
+/// shared one is its repo's, its own in it (`.git/worktrees/<name>`); a submodule's both sit in its superproject's (`.git/modules/<name>`);
+/// a repo merely nested in another's folder has its own.
+fn git_dirs(dir: &Path) -> Option<(PathBuf, PathBuf)> {
     // As the server runs git: no fsmonitor program a repo's own config names
     let out = std::process::Command::new("git")
-        .args(["-c", "core.fsmonitor=false", "rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .args(["-c", "core.fsmonitor=false", "rev-parse", "--path-format=absolute", "--git-common-dir", "--git-dir"])
         .current_dir(dir)
         .output()
         .ok()?;
-    let git = out.status.success().then(|| PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))?;
-    std::fs::canonicalize(git).ok()
+    let text = out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())?;
+    let mut lines = text.lines().map(|l| std::fs::canonicalize(l.trim()).ok());
+    Some((lines.next()??, lines.next()??))
 }
 
 /// Whether a request must be asked about first: a link to a folder whose repo is none of the repos `known` (connected, the server's, the
 /// one opened last), nor a submodule or worktree of one; a repo nested in a known one's folder (~/Downloads/evil in a dotfiles ~) is
 /// another repo. git reads a repo's own config, which can name programs it runs, so a page's link may not open a planted one unasked.
+/// The folder's own git folder must lie in the known one too: a planted `wt/` can name any repo's git folder as its common one, and
+/// git reads its `config.worktree` once that repo turns on `extensions.worktreeConfig`.
 pub fn unknown(r: &Request, known: &[PathBuf]) -> bool {
     r.link
         && r.repo.as_deref().is_some_and(|folder| {
-            let Some(git) = git_dir(folder) else { return true };
-            !known.iter().filter_map(|k| git_dir(k)).any(|k| git.starts_with(k))
+            let Some((common, own)) = git_dirs(folder) else { return true };
+            !known
+                .iter()
+                .filter_map(|k| git_dirs(k))
+                .any(|(k, _)| common.starts_with(&k) && own.starts_with(&k))
         })
 }
 
@@ -408,9 +415,28 @@ mod tests {
         let evil = home.join("Downloads/evil");
         std::fs::create_dir_all(&evil).unwrap();
         git(&evil, &["init", "-q"]);
+        // A planted worktree naming home's git folder as its common one: git reads its config.worktree once home turns that on
+        let planted = home.join("Downloads/planted");
+        let ran = dir.join("ran");
+        git(&home, &["config", "extensions.worktreeConfig", "true"]);
+        std::fs::create_dir_all(planted.join("wt")).unwrap();
+        for (f, text) in [
+            (".git", "gitdir: wt\n".to_string()),
+            (".gitattributes", "* filter=a\n".into()),
+            ("src/a.txt", "planted\n".into()),
+            ("wt/commondir", "../../../.git\n".into()),
+            ("wt/HEAD", "ref: refs/heads/master\n".into()),
+            ("wt/config.worktree", format!("[filter \"a\"]\n\tclean = touch {}; cat\n", ran.display())),
+        ] {
+            std::fs::create_dir_all(planted.join(f).parent().unwrap()).unwrap();
+            std::fs::write(planted.join(f), text).unwrap();
+        }
+        std::fs::copy(home.join(".git/index"), planted.join("wt/index")).unwrap();
         let known = [home.clone()];
         assert!(unknown(&at(&evil), &known));
         assert!(unknown(&at(&lib), &known));
+        assert!(unknown(&at(&planted), &known));
+        assert!(!ran.exists());
         for d in [home.clone(), home.join("src"), home.join("sub"), home.join("sub/src"), dir.join("wt-x")] {
             assert!(!unknown(&at(&d), &known), "{}", d.display());
         }

@@ -1529,11 +1529,13 @@ export async function targetOf(
   }
   if (kind === "worktree") {
     // Only a worktree of this repo or a submodule, one that shares its git folder: a review runs git there, and another repo's own
-    // config (a folder a change commits, or one an agent made) can run a command as git reads it
+    // config (a folder a change commits, or one an agent made) can run a command as git reads it. Its own git folder lies in that
+    // shared one too (.git/worktrees/<x>, .git/modules/<x>): a folder can name any repo's as its common one from a planted git
+    // folder, whose config.worktree git reads once the repo turns on extensions.worktreeConfig
     const path = (
       await io.git(["-C", rest, "rev-parse", "--show-toplevel"])
     ).trim();
-    const common = (d: string) =>
+    const dirs = (d: string) =>
       io
         .git([
           "-C",
@@ -1541,15 +1543,22 @@ export async function targetOf(
           "rev-parse",
           "--path-format=absolute",
           "--git-common-dir",
+          "--git-dir",
         ])
         .then(
-          (x) => x.trim(),
-          () => ""
+          (x) => x.trim().split("\n"),
+          () => ["", ""]
         );
     const ours = await Promise.all(
-      [root, ...(await submodules(io, root)).map(([d]) => d)].map(common)
+      [root, ...(await submodules(io, root)).map(([d]) => d)].map(
+        async (d) => (await dirs(d))[0]
+      )
     );
-    if (!ours.includes(await common(path))) {
+    const [common = "", own = ""] = await dirs(path);
+    if (
+      !(common && ours.includes(common)) ||
+      !(own === common || own.startsWith(`${common}/`))
+    ) {
       throw new Error(`${rest} is no worktree of this repo or its submodules`);
     }
     return { kind, path };

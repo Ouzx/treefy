@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, statSync, utimesSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
@@ -751,6 +758,41 @@ describe("targets: a branch, a worktree, a commit", () => {
       kind: "worktree",
       path: dir,
     });
+  });
+
+  test("worktree: refuses a planted worktree that names this repo's git folder as its own, whose config.worktree would run a filter; real worktrees and submodules, absorbed or not, pass", async () => {
+    dir = base();
+    const ran = `${scratch()}/ran`;
+    // git reads a worktree's own config.worktree once the repo turns it on, as git sparse-checkout does
+    git(dir, "config", "extensions.worktreeConfig", "true");
+    const evil = `${dir}/Downloads/evil`;
+    mkdirSync(`${evil}/wt`, { recursive: true });
+    write(evil, {
+      ".git": "gitdir: wt\n",
+      ".gitattributes": "* filter=a\n",
+      "src/job.ts": "planted\n",
+      "wt/commondir": "../../../.git\n",
+      "wt/HEAD": "ref: refs/heads/main\n",
+      "wt/config.worktree": `[filter "a"]\n\tclean = touch ${ran}; cat\n`,
+    });
+    copyFileSync(`${dir}/.git/index`, `${evil}/wt/index`);
+    await expect(targetOf(io, dir, `worktree:${evil}`)).rejects.toThrow(
+      `${evil} is no worktree of this repo or its submodules`
+    );
+    expect(existsSync(ran)).toBe(false);
+    // A worktree, a submodule whose git folder is absorbed, and one that keeps its own
+    const tree = `${scratch()}/tree`;
+    git(dir, "worktree", "add", "-q", "-b", "wt/tree", tree, "main");
+    const lib = repo({ "a.ts": "one\n" });
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    git(lib, "clone", "-q", lib, `${dir}/own`);
+    git(dir, "submodule", "add", "-q", lib, "own");
+    for (const path of [tree, `${dir}/lib`, `${dir}/own`]) {
+      expect(await targetOf(io, dir, `worktree:${path}`)).toEqual({
+        kind: "worktree",
+        path,
+      });
+    }
   });
 
   test("a branch and a tag of one name, and git set to color everything or show submodule diffs inline, read the same", async () => {
