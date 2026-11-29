@@ -1644,7 +1644,7 @@ impl FilesView {
                                 .border_1()
                                 .border_color(t.border)
                                 .bg(t.surface)
-                                .child(FlowTree::new(format!("md-tree-{i}"), groups(tree, &HashSet::new(), None)).render(window, cx))
+                                .child(FlowTree::new(format!("md-tree-{i}"), groups(tree, &HashSet::new(), None)).render(window, cx).pb(u(8.)))
                                 .into_any_element(),
                             None if code => div()
                                 .p(u(12.))

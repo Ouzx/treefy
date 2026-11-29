@@ -1,10 +1,11 @@
 //! The Docs view, as the web app's docs atlas (apps/local/app/ui/Atlas.tsx#Atlas with kind "docs"): the tree docs as one graph on the
 //! stage (views/atlas.rs), stars in radial and force, a dot for each node of each doc's tree, lit along the paths to a change; beside it
 //! the side: how many docs around which root, Light up a change, the change's flows and flags, Find a flow, and every doc as the root
-//! tree draws them. A doc picked is read in the side, widened for it: a slot for the doc reader (its title and path, until it's built).
+//! tree draws them. A doc picked is read whole in the side, widened for it (views/docpanel.rs).
 //! What needs the core's parser (each doc's nodes, links and code, a review's part in each doc) comes from the server's /api/atlas.
 
 use super::atlas::{AtlasFacts, Stage, StageEvent, glyph_svg};
+use super::docpanel::DocPanel;
 use super::graph::{self, OutlineRow, Tone};
 use super::prs::{badge, empty_card, field, fuzzy, words};
 use crate::api::{enc, of};
@@ -266,6 +267,8 @@ pub struct DocsView {
     want_focus: bool,
     built: Option<usize>,
     tour: Option<Task<()>>,
+    /// The doc picked, read whole in the side
+    panel: Option<Entity<DocPanel>>,
     tasks: Vec<Task<()>>,
     _subs: Vec<Subscription>,
 }
@@ -298,6 +301,7 @@ impl DocsView {
             want_focus: true,
             built: None,
             tour: None,
+            panel: None,
             tasks: vec![],
             _subs: subs,
         };
@@ -466,15 +470,17 @@ impl DocsView {
         cx.propagate();
     }
 
-    /// A doc picked, read in the side: its title and path, a way back to every doc. The doc reader takes this place.
-    fn reader(&self, path: &str, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let title = self
-            .ws
-            .read(cx)
-            .project
-            .as_ref()
-            .and_then(|p| p.catalog.flows.iter().find(|f| f.path == path).map(|f| f.title.clone()))
-            .unwrap_or_else(|| path.to_string());
+    /// A doc picked, read whole in the side (DocPanel), under a way back to every doc and a close.
+    fn reader(&mut self, path: &str, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        if self.panel.as_ref().is_none_or(|p| p.read(cx).path != path) {
+            let (ws, path, node) = (self.ws.clone(), path.to_string(), self.ws.read(cx).route.node.clone());
+            self.panel = Some(cx.new(|cx| DocPanel::new(ws, path, node, cx)));
+        }
+        let facts = self.facts.as_ref().map(|f| f.3.clone()).unwrap_or_default();
+        let panel = self.panel.clone();
+        if let Some(p) = &panel {
+            p.update(cx, |p, _| p.facts = facts);
+        }
         let ws = self.ws.clone();
         let ws2 = self.ws.clone();
         let back = move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
@@ -502,23 +508,7 @@ impl DocsView {
                     .bg(theme::mix(t.bg, t.surface, 0.92))
                     .child(btn("docs-back", Kind::Ghost).small().child("← All docs").click(back)),
             )
-            .child(
-                div()
-                    .px(u(24.))
-                    .pt(u(20.))
-                    .pb(u(28.))
-                    .flex()
-                    .flex_col()
-                    .gap(u(4.))
-                    .child(div().text_size(u(theme::XXL)).font_weight(FontWeight::SEMIBOLD).child(title))
-                    .child(
-                        div()
-                            .font_family(theme::MONO)
-                            .text_size(u(SM))
-                            .text_color(t.fg3)
-                            .child(path.to_string()),
-                    ),
-            )
+            .children(panel)
             .child(
                 div().absolute().top(u(9.)).right(u(10.)).child(
                     btn("docs-close", Kind::Icon)

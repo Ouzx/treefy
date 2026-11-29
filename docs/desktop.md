@@ -132,7 +132,9 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     the sidebar searching the code, as the box reads a query; a peek on ⌘/Ctrl+click or F12, its uses with ⇧ (apps/desktop/src/views/files.rs#query_of, apps/desktop/src/views/files.rs#peek)
 │   └── Docs → the tree docs on the stage, stars in radial and force, lit along the paths to a change; Light up a change, Find a flow → apps/desktop/src/views/docs.rs#DocsView
 │         every doc as the root tree draws them, each a star as big as its tree (apps/desktop/src/views/docs.rs#outline, apps/desktop/src/views/docs.rs#layout)
-│         a doc picked read in the side, widened for it; a slot for the doc reader (apps/desktop/src/views/docs.rs#DocsView)
+│         a doc picked read whole in the side, widened for it: where it hangs, its tree with folds, its sections lit as they're read (apps/desktop/src/views/docpanel.rs#DocPanel)
+│         on this page, the docs that link here, the code it names, the node in view in the code, its history (apps/desktop/src/views/docpanel.rs#backlinks)
+│         read by the server as the core reads it, so its tree and sections are the web app's (apps/desktop/src/views/docpanel.rs#crumbs)
 │         what takes the core's parser from the server (apps/local/atlas.ts#atlasFacts)
 │         the views, one module each (apps/desktop/src/views/mod.rs)
 └── 5. the look → the web app's tokens in both themes, Geist, one set of motion, the app's size through every length → apps/desktop/src/theme.rs

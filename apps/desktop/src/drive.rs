@@ -6,7 +6,7 @@
 //!     type:<text>    types a query into it, the box's answer read          box answered <ms>
 //!     session        opens the review session                               session opened <ms>
 //!     write:<text>   writes a note in its composer and sends it            note saved <ms> (the server's copy back)
-//!     fold (the session), kind:<must-fix|question|fyi>, sessions (its menu), entry:<id>, pin:<file>:<a>-<b>, suggest, fix:<text>, apply, undo, toast:<text>, mention:<file>:<line>[:<words>], route:<view>[:<file>[:<line>]], projects, connect:<folder or link>, settings, help, esc, key:<keystroke>, pause:<ms>, quit
+//!     fold (the session), kind:<must-fix|question|fyi>, sessions (its menu), entry:<id>, pin:<file>:<a>-<b>, suggest, fix:<text>, apply, undo, toast:<text>, mention:<file>:<line>[:<words>], route:<view>[:<file or doc>[:<line or node>]], projects, connect:<folder or link>, settings, help, esc, key:<keystroke>, pause:<ms>, quit
 
 use crate::shell::Root;
 use crate::store::Workspace;
@@ -120,21 +120,24 @@ fn run(step: &str, root: &Entity<Root>, window: &mut Window, cx: &mut App) -> Op
             None
         }
         "route" => {
-            // route:files:<path>[:<line>]
+            // route:files:<path>[:<line>], route:docs:<doc>[:<node id>]
             let mut parts = arg.splitn(3, ':');
             let view = parts.next().unwrap_or("");
             let file = parts.next().map(str::to_string);
-            let line = parts.next().and_then(|l| l.parse().ok());
+            let rest = parts.next().map(str::to_string);
             let view = crate::store::View::ALL
                 .into_iter()
                 .find(|v| v.label().eq_ignore_ascii_case(view))
                 .unwrap_or_default();
+            let docs = view == crate::store::View::Docs;
             ws.update(cx, |w, cx| {
                 w.go(
                     crate::store::Route {
                         view,
-                        file,
-                        line,
+                        line: rest.as_deref().filter(|_| !docs).and_then(|l| l.parse().ok()),
+                        node: rest.filter(|_| docs),
+                        doc: file.clone().filter(|_| docs),
+                        file: file.filter(|_| !docs),
                         ..Default::default()
                     },
                     cx,

@@ -9,7 +9,7 @@ mod commits;
 pub mod derive;
 pub mod filespane;
 mod flags;
-mod flowpane;
+pub mod flowpane;
 mod map;
 pub mod md;
 mod rootpane;

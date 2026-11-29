@@ -4,6 +4,7 @@ pub mod atlas;
 pub mod bell;
 pub mod changes;
 pub mod connect;
+pub mod docpanel;
 pub mod docs;
 pub mod files;
 pub mod graph;
