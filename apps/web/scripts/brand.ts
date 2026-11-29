@@ -38,7 +38,7 @@ const mark = (color: string) =>
 const favicon = (size: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}">
   <rect width="24" height="24" rx="6" fill="${ink}"/>
-  <g transform="translate(1.2 0.6) scale(0.9)">${mark(paper)}</g>
+  <g transform="translate(2.4 1.2) scale(0.9)">${mark(paper)}</g>
 </svg>
 `;
 
@@ -130,7 +130,7 @@ await shoot(
   page(
     1024,
     1024,
-    `<div style="width:1024px; height:1024px; background:${ink}; display:grid; place-items:center"><svg viewBox="0 0 24 24" width="640" height="640">${mark(paper)}</svg></div>`
+    `<div style="width:1024px; height:1024px; background:${ink}; display:grid; place-items:center"><svg viewBox="-1.3 0 24 24" width="640" height="640">${mark(paper)}</svg></div>`
   ),
   1024,
   1024
@@ -144,7 +144,7 @@ await shoot(
     <div class="brand" style="position:absolute; left:72px; top:72px; font-size:34px"><svg viewBox="0 0 24 24" width="44" height="44">${mark(ink)}</svg>treefy</div>
     <div style="position:absolute; left:72px; top:190px; width:470px; font-size:54px; line-height:1.06; font-weight:600; letter-spacing:-0.045em">Review what your agents change, flow by flow.</div>
     <div style="position:absolute; left:72px; bottom:72px; font-size:21px; color:${muted}">Free and open source</div>
-    <div class="pane" style="left:600px; top:96px; width:540px; height:438px">
+    <div class="pane" style="left:600px; top:120px; width:540px; height:384px">
       <div class="head"><b>Uploads</b><span>docs/upload.md</span></div>
       <div style="position:relative">${tree()}</div>
     </div>`
