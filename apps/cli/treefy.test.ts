@@ -77,6 +77,14 @@ const repo = (
   return dir;
 };
 
+test("treefy --version prints the CLI's version, the one its package.json holds", () => {
+  const { version } = JSON.parse(
+    readFileSync(`${import.meta.dirname}/package.json`, "utf-8")
+  );
+  expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(treefy(["--version"])).toBe(`${version}\n`);
+});
+
 test("treefy diff marks the lines that changed between two versions of a flow", () => {
   expect(
     treefy(["diff", `${samples}/flow.before.txt`, `${samples}/flow.txt`])

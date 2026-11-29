@@ -1,6 +1,6 @@
 {
   "name": "@treefy/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "bin": {
     "treefy": "./treefy.ts"
@@ -10,6 +10,7 @@
     "./*": "./*.ts"
   },
   "scripts": {
+    "build:bin": "bun build-bin.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
