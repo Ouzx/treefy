@@ -66,6 +66,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │   │     read again as the server tells a change, a pass at most every three seconds, as the store reads them (apps/desktop/src/store.rs#on_event)
 │   │   ├── where work stands → git log --graph on its side, a lane each, lit under the pointer, opened pressed → apps/desktop/src/views/lanes.rs#LaneGraph
 │   │   │     laid out as the web app lays it out (apps/desktop/src/views/lanes.rs#layout); drawn on a canvas, still with less motion
+│   │   │     lanes wider than the card scroll sideways, a thumb under them showing where and dragging them (apps/desktop/src/views/lanes.rs#LaneGraph)
 │   │   │     a lane for uncommitted changes alone stands for its worktree (apps/desktop/src/views/inbox.rs#lane_entry)
 │   │   └── read ahead on intent → a row the pointer rests on 65 ms has its review read; leaving first cancels it → apps/desktop/src/views/inbox.rs#rest
 │   │         one pointer for the app (apps/desktop/src/views/inbox.rs#Intent, apps/desktop/src/views/inbox.rs#leave)

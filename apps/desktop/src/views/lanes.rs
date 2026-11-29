@@ -203,6 +203,9 @@ pub struct LaneGraph {
     lit: HashMap<String, Tween>,
     dim: HashMap<String, Tween>,
     turn: Option<Task<()>>,
+    /// The lanes scrolled sideways, and their thumb held: where the pointer pressed it, and the offset then
+    scroll: gpui::ScrollHandle,
+    held: Option<(f32, f32)>,
 }
 
 impl LaneGraph {
@@ -218,7 +221,60 @@ impl LaneGraph {
             lit: HashMap::new(),
             dim: HashMap::new(),
             turn: None,
+            scroll: gpui::ScrollHandle::new(),
+            held: None,
         }
+    }
+
+    /// Under lanes wider than the card: a thin thumb that shows how far they're scrolled and drags them sideways.
+    fn thumb(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let max = f32::from(self.scroll.max_offset().x);
+        let view = f32::from(self.scroll.bounds().size.width);
+        if max <= 0. || view <= 0. {
+            return None;
+        }
+        let w = (view * view / (view + max)).max(32.);
+        let at = (-f32::from(self.scroll.offset().x)).clamp(0., max) / max * (view - w);
+        Some(
+            div()
+                .id("lg-thumb")
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .h(u(8.))
+                .on_mouse_down(
+                    gpui::MouseButton::Left,
+                    cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.held = Some((f32::from(e.position.x), -f32::from(this.scroll.offset().x)));
+                        cx.notify();
+                    }),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .bottom(px(1.))
+                        .left(px(at))
+                        .w(px(w))
+                        .h(u(5.))
+                        .rounded(u(3.))
+                        .bg(theme::fade(t.fg3, if self.held.is_some() { 0.6 } else { 0.3 }))
+                        .hover(|s| s.bg(theme::fade(t.fg3, 0.6))),
+                )
+                .into_any_element(),
+        )
+    }
+
+    fn drag(&mut self, to: f32, cx: &mut Context<Self>) {
+        let Some((from, x0)) = self.held else { return };
+        let max = f32::from(self.scroll.max_offset().x);
+        let view = f32::from(self.scroll.bounds().size.width);
+        let w = (view * view / (view + max)).max(32.);
+        let x = (x0 + (to - from) * max / (view - w).max(1.)).clamp(0., max);
+        let y = self.scroll.offset().y;
+        self.scroll.set_offset(point(px(-x), y));
+        cx.notify();
     }
 
     /// Lights a lane under the pointer and dims the rest, or none.
@@ -716,17 +772,35 @@ impl Render for LaneGraph {
             ))
             .when(open, |d| {
                 d.child(
-                    div().id("lg-body").overflow_x_scroll().child(
-                        div()
-                            .relative()
-                            .min_w_full()
-                            .w(u(LABEL + l.width))
-                            .flex()
-                            .flex_col()
-                            .children(rows)
-                            .child(graph)
-                            .children(dots),
-                    ),
+                    div()
+                        .relative()
+                        .on_mouse_move(cx.listener(|this, e: &gpui::MouseMoveEvent, _, cx| {
+                            if this.held.is_some() {
+                                this.drag(f32::from(e.position.x), cx)
+                            }
+                        }))
+                        .on_mouse_up(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| {
+                            this.held = None;
+                            cx.notify()
+                        }))
+                        .on_mouse_up_out(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| {
+                            this.held = None;
+                            cx.notify()
+                        }))
+                        .child(
+                            div().id("lg-body").overflow_x_scroll().track_scroll(&self.scroll).child(
+                                div()
+                                    .relative()
+                                    .min_w_full()
+                                    .w(u(LABEL + l.width))
+                                    .flex()
+                                    .flex_col()
+                                    .children(rows)
+                                    .child(graph)
+                                    .children(dots),
+                            ),
+                        )
+                        .children(self.thumb(&t, cx)),
                 )
                 .when(names.is_empty(), |d| {
                     d.child(quiet(format!("No branch here is ahead of {}.", data.base)))
