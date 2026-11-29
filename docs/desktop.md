@@ -20,6 +20,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │     the CLI: TREEFY_CLI, else treefy-cli beside the app's executable, else Bun and this repo's apps/cli/treefy.ts (apps/desktop/src/api.rs#cli)
 │     ready once it prints its address, with the run's key, which goes with every ask (apps/desktop/src/api.rs#ready, apps/desktop/src/api.rs#address, apps/desktop/src/api.rs#ask, apps/desktop/src/api.rs#send, apps/desktop/src/api.rs#events, apps/desktop/src/api.rs#reads_the_servers_address_and_its_key_from_the_line_it_prints)
 │     gone with the app on every OS, a crash too: it ends when its stdin closes, which the app holds; a quit stops it, as Linux's death signal does (apps/desktop/src/api.rs#spawn, apps/desktop/src/api.rs#stop, apps/desktop/src/api.rs, apps/desktop/src/main.rs#main, apps/desktop/src/e2e.rs#the_sidecar_ends_once_the_apps_end_of_its_stdin_closes_as_it_does_however_the_app_ends)
+│     a panic on the main thread ends the app where it happened, before GPUI unwinds: unwound, GPUI drops its Wayland connection before the windows, whose swapchains then segfault in libwayland and hide the panic (apps/desktop/src/main.rs#main)
 │     what it keeps answered at once, the build behind it asked for with after=<tag> (apps/desktop/src/api.rs#kept, apps/desktop/src/api.rs#after)
 │     its events, a stream read on a thread of its own, to each window on that repo (apps/desktop/src/store.rs#listen)
 │     the JSON as the web app reads it (apps/desktop/src/types.rs)
@@ -193,6 +194,8 @@ GPUI tries every GPU it finds on Linux, each Vulkan driver and GL, and on a lapt
 ## the sidecar
 
 The app draws its own UI and asks the local server for everything else, as the web app does: one server for the app, serving every repo its windows show, a later window's repo joining it as Connect a folder… does. Nothing about the data is ported: the review, the PRs, the lanes, notes and tours are the server's, so the desktop app and the web app never disagree.
+
+A panic ends the app where it happens, as Zed's panic hook does, so GPUI never unwinds: unwound, its app drops the platform, and with it the Wayland connection, before the windows, and each window's swapchain is then destroyed on a closed display. Zed never unwinds, so upstream GPUI may never order that teardown; on a GPUI upgrade the hook stays. Nothing waits to be written when it ends: the settings and your review are written as they change, and the sidecar ends with its stdin.
 
 ## the stage
 

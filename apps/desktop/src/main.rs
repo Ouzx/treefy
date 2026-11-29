@@ -65,6 +65,17 @@ struct Picked(Option<String>);
 impl gpui::Global for Picked {}
 
 fn main() {
+    // A panic on the main thread ends the app where it happened, as Zed's does. Unwound, it drops GPUI's app with its windows
+    // open: the platform, and so the Wayland connection, goes first, and each window's swapchain is then freed on a closed
+    // display, a segfault in libwayland that hides the panic. Nothing waits to be written (the settings and your review are
+    // written as they change), and the sidecar ends with its stdin
+    let report = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        report(info);
+        if std::thread::current().name() == Some("main") {
+            std::process::abort();
+        }
+    }));
     // The GPU first, while nothing else runs: it sets the environment GPUI's drivers read
     let settings = Settings::load();
     let picked = gpu::prefer(&settings.gpu, settings.adapter.as_deref());
