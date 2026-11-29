@@ -1,160 +1,196 @@
-//! Code colours by tree-sitter, computed on the background executor: each side of a file's hunks highlighted whole, as the web app does.
+//! Code colours as the web app draws them (apps/local/app/lib/highlight.ts): the same languages by the same extensions, TextMate
+//! grammars (bat's set, through two-face, where Shiki uses VS Code's), and Shiki's own GitHub themes, light and dark default, read from
+//! the JSON assets.ts writes. Always run on the background executor: a block is coloured whole, a line at a time, so a grammar's state
+//! runs on from the line before, as Shiki's does.
 
-use crate::review::FileM;
+use gpui::{FontStyle, FontWeight, HighlightStyle, Hsla, Rgba};
+use std::ops::Range;
+use std::str::FromStr;
 use std::sync::OnceLock;
-use tree_sitter_highlight::{HighlightConfiguration, HighlightEvent, Highlighter};
+use syntect::highlighting::{
+    Color, FontStyle as Fs, HighlightIterator, HighlightState, Highlighter, ScopeSelectors, Style, StyleModifier, Theme, ThemeItem,
+    ThemeSettings,
+};
+use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
 
-/// The captures read, in the order of Theme::syntax's colours (a capture takes its longest matching name).
-const NAMES: [&str; 14] = [
-    "comment",
-    "keyword",
-    "string",
-    "number",
-    "constant",
-    "function",
-    "type",
-    "property",
-    "variable.builtin",
-    "punctuation",
-    "operator",
-    "constructor",
-    "constant.builtin",
-    "embedded",
-];
-const CLASS: [u8; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 6, 8, 9];
+/// A line's coloured spans: byte ranges in the line and their style.
+pub type Spans = Vec<(Range<usize>, HighlightStyle)>;
 
-/// A line's coloured spans: start and end bytes in its code, and the colour's index.
-pub type Spans = Vec<(u16, u16, u8)>;
-/// A file's colours: for each hunk, each line's spans.
-pub type FileHl = Vec<Vec<Spans>>;
+/// A line this long or longer stays plain: minified code or data, which would hold up its block (as the web app's LONGEST).
+const LONGEST: usize = 2000;
 
-fn config(tsx: bool) -> Option<&'static HighlightConfiguration> {
-    static TS: OnceLock<Option<HighlightConfiguration>> = OnceLock::new();
-    static TSX: OnceLock<Option<HighlightConfiguration>> = OnceLock::new();
-    let make = move || {
-        let lang = if tsx {
-            tree_sitter_typescript::LANGUAGE_TSX
-        } else {
-            tree_sitter_typescript::LANGUAGE_TYPESCRIPT
+/// The language a path's extension names, as the web app's EXT, in an extension the grammar set knows.
+pub fn lang_of(path: &str) -> Option<&'static str> {
+    let ext = path.rsplit_once('.')?.1.to_lowercase();
+    Some(match ext.as_str() {
+        "ts" | "mts" | "cts" => "ts",
+        "tsx" => "tsx",
+        "js" | "mjs" | "cjs" | "jsx" => "js",
+        "json" => "json",
+        "md" => "md",
+        "sh" | "bash" | "zsh" => "sh",
+        "css" => "css",
+        "html" => "html",
+        "xml" | "svg" => "xml",
+        "yml" | "yaml" => "yaml",
+        "toml" => "toml",
+        "rs" => "rs",
+        "py" => "py",
+        "go" => "go",
+        "cs" => "cs",
+        _ => return None,
+    })
+}
+
+fn syntaxes() -> &'static SyntaxSet {
+    static S: OnceLock<SyntaxSet> = OnceLock::new();
+    S.get_or_init(two_face::syntax::extra_newlines)
+}
+
+fn hex(s: &str) -> Option<Color> {
+    let s = s.strip_prefix('#')?;
+    let v = u32::from_str_radix(s, 16).ok()?;
+    Some(match s.len() {
+        6 => Color {
+            r: (v >> 16) as u8,
+            g: (v >> 8) as u8,
+            b: v as u8,
+            a: 255,
+        },
+        8 => Color {
+            r: (v >> 24) as u8,
+            g: (v >> 16) as u8,
+            b: (v >> 8) as u8,
+            a: v as u8,
+        },
+        _ => return None,
+    })
+}
+
+/// A VS Code theme (as Shiki ships them) as syntect's: each tokenColors rule's scopes and foreground and font style.
+fn theme_of(json: &str) -> Theme {
+    let v: serde_json::Value = serde_json::from_str(json).expect("a theme's JSON");
+    let fg = v["colors"]["editor.foreground"].as_str().and_then(hex);
+    let mut scopes = vec![];
+    for rule in v["tokenColors"].as_array().into_iter().flatten() {
+        let sel = match &rule["scope"] {
+            serde_json::Value::String(s) => s.clone(),
+            serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", "),
+            _ => continue,
         };
-        // TypeScript's highlights add to JavaScript's, as its own tree-sitter.json lists them
-        let mut q = format!(
-            "{}\n{}",
-            tree_sitter_javascript::HIGHLIGHT_QUERY,
-            tree_sitter_typescript::HIGHLIGHTS_QUERY
-        );
-        if tsx {
-            q.push('\n');
-            q.push_str(tree_sitter_javascript::JSX_HIGHLIGHT_QUERY);
-        }
-        let mut c = HighlightConfiguration::new(lang.into(), "typescript", &q, "", "").ok()?;
-        c.configure(&NAMES);
-        Some(c)
-    };
-    if tsx {
-        TSX.get_or_init(make).as_ref()
-    } else {
-        TS.get_or_init(make).as_ref()
+        let Ok(scope) = ScopeSelectors::from_str(&sel) else { continue };
+        let s = &rule["settings"];
+        let style = s["fontStyle"].as_str().unwrap_or("");
+        let mut font = Fs::empty();
+        font.set(Fs::BOLD, style.contains("bold"));
+        font.set(Fs::ITALIC, style.contains("italic"));
+        font.set(Fs::UNDERLINE, style.contains("underline"));
+        let font_style = (!style.is_empty()).then_some(font);
+        scopes.push(ThemeItem {
+            scope,
+            style: StyleModifier {
+                foreground: s["foreground"].as_str().and_then(hex),
+                background: None,
+                font_style,
+            },
+        });
+    }
+    Theme {
+        name: v["name"].as_str().map(str::to_string),
+        author: None,
+        settings: ThemeSettings {
+            foreground: fg,
+            ..Default::default()
+        },
+        scopes,
     }
 }
 
-/// The file's colours, or None for a language it doesn't know.
-pub fn file(f: &FileM) -> Option<FileHl> {
-    let ext = f.path.rsplit('.').next().unwrap_or("");
-    let config = match ext {
-        "ts" | "mts" | "cts" | "js" | "mjs" | "cjs" => config(false)?,
-        "tsx" | "jsx" => config(true)?,
-        _ => return None,
-    };
-    let mut out: FileHl = f.hunks.iter().map(|h| vec![Spans::new(); h.lines.len()]).collect();
-    // Each side: the lines it holds, each with where it goes back to (hunk, line)
-    for side in [b'+', b'-'] {
-        let mut text = String::new();
-        let mut starts = vec![];
-        let mut back = vec![];
-        for (h, hunk) in f.hunks.iter().enumerate() {
-            for (l, line) in hunk.lines.iter().enumerate() {
-                if line.kind == side || line.kind == b' ' {
-                    starts.push(text.len());
-                    back.push((h, l, line.kind == b' ' && side == b'-'));
-                    text.push_str(&line.text);
-                    text.push('\n');
-                }
-            }
+fn theme(dark: bool) -> &'static Theme {
+    static L: OnceLock<Theme> = OnceLock::new();
+    static D: OnceLock<Theme> = OnceLock::new();
+    if dark {
+        D.get_or_init(|| theme_of(include_str!("../assets/themes/github-dark-default.json")))
+    } else {
+        L.get_or_init(|| theme_of(include_str!("../assets/themes/github-light-default.json")))
+    }
+}
+
+fn syntax(lang: &str) -> Option<&'static SyntaxReference> {
+    syntaxes().find_syntax_by_extension(lang)
+}
+
+fn style(s: Style) -> HighlightStyle {
+    let c = s.foreground;
+    HighlightStyle {
+        color: Some(Hsla::from(Rgba {
+            r: c.r as f32 / 255.,
+            g: c.g as f32 / 255.,
+            b: c.b as f32 / 255.,
+            a: c.a as f32 / 255.,
+        })),
+        font_weight: s.font_style.contains(Fs::BOLD).then_some(FontWeight::BOLD),
+        font_style: s.font_style.contains(Fs::ITALIC).then_some(FontStyle::Italic),
+        ..Default::default()
+    }
+}
+
+/// Colours a block of code by the language its path names, a line at a time, each line's grammar state going on from the last: each
+/// line's spans, or None where no language fits.
+pub fn lines<'a>(path: &str, lines: impl IntoIterator<Item = &'a str>, dark: bool) -> Option<Vec<Spans>> {
+    let syntax = syntax(lang_of(path)?)?;
+    let highlighter = Highlighter::new(theme(dark));
+    let mut parse = ParseState::new(syntax);
+    let mut state = HighlightState::new(&highlighter, ScopeStack::new());
+    let mut out = vec![];
+    for line in lines {
+        if line.len() >= LONGEST {
+            out.push(vec![]);
+            continue;
         }
-        starts.push(text.len());
-        let mut hl = Highlighter::new();
-        let Ok(events) = hl.highlight(config, text.as_bytes(), None, None, |_| None) else {
+        // The grammars read a line with its newline
+        let text = format!("{line}\n");
+        let Ok(ops) = parse.parse_line(&text, syntaxes()) else {
+            out.push(vec![]);
             continue;
         };
-        let mut stack: Vec<u8> = vec![];
-        let mut row = 0;
-        for ev in events {
-            match ev {
-                Ok(HighlightEvent::HighlightStart(h)) => stack.push(CLASS[h.0]),
-                Ok(HighlightEvent::HighlightEnd) => {
-                    stack.pop();
-                }
-                Ok(HighlightEvent::Source { start, end }) => {
-                    let Some(&class) = stack.last() else { continue };
-                    while row + 2 < starts.len() && starts[row + 1] <= start {
-                        row += 1;
-                    }
-                    // A span may run over lines (a comment, a template string): cut it at each
-                    let mut r = row;
-                    while r + 1 < starts.len() && starts[r] < end {
-                        let (s, e) = (start.max(starts[r]) - starts[r], end.min(starts[r + 1] - 1) - starts[r]);
-                        let (h, l, skip) = back[r];
-                        if e > s && !skip {
-                            out[h][l].push((s as u16, e as u16, class));
-                        }
-                        r += 1;
-                    }
-                }
-                Err(_) => break,
+        let mut at = 0;
+        let mut spans = Spans::new();
+        for (s, piece) in HighlightIterator::new(&mut state, &ops, &text, &highlighter) {
+            let end = (at + piece.len()).min(line.len());
+            if end > at {
+                spans.push((at..end, style(s)));
             }
+            at += piece.len();
         }
+        out.push(spans);
     }
     Some(out)
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::review::{FileM, HunkM, Line};
+    use super::*;
 
-    fn line(kind: u8, text: &str) -> Line {
-        Line {
-            kind,
-            old: 0,
-            new: 0,
-            text: text.to_string().into(),
+    #[test]
+    fn colours_the_languages_the_web_app_colours_and_no_other() {
+        for p in [
+            "a.ts", "a.tsx", "a.js", "a.json", "a.md", "a.sh", "a.css", "a.html", "a.xml", "a.yml", "a.toml", "a.rs", "a.py", "a.go",
+            "a.cs",
+        ] {
+            assert!(syntax(lang_of(p).unwrap()).is_some(), "{p} has a grammar");
         }
+        assert!(lines("a.txt", ["x"], false).is_none());
     }
 
     #[test]
-    fn colours_each_side_and_context_from_the_side_after() {
-        let lines = vec![line(b' ', "const a = 'x'"), line(b'-', "// gone"), line(b'+', "let b = 1")];
-        let f = FileM {
-            path: "src/a.ts".into(),
-            hunks: vec![HunkM {
-                head: "".into(),
-                lines,
-                nodes: vec![],
-            }],
-            adds: 1,
-            dels: 1,
-        };
-        let hl = super::file(&f).unwrap();
-        assert!(hl[0][0].contains(&(0, 5, 1)), "const is a keyword: {:?}", hl[0][0]);
-        assert!(hl[0][0].contains(&(10, 13, 2)), "'x' is a string: {:?}", hl[0][0]);
-        assert_eq!(hl[0][1], [(0, 7, 0)]);
-        assert!(hl[0][2].contains(&(8, 9, 3)), "1 is a number: {:?}", hl[0][2]);
-        let md = FileM {
-            path: "README.md".into(),
-            hunks: vec![],
-            adds: 0,
-            dels: 0,
-        };
-        assert!(super::file(&md).is_none());
+    fn a_keyword_takes_githubs_colour_and_state_runs_on_between_lines() {
+        let l = lines("a.ts", ["const a = `x", "y`"], false).unwrap();
+        let keyword = l[0].iter().find(|(r, _)| *r == (0..5)).unwrap().1.color.unwrap();
+        let k = Rgba::from(keyword);
+        assert_eq!(((k.r * 255.).round(), (k.g * 255.).round(), (k.b * 255.).round()), (207., 34., 46.));
+        // The template string goes on to the second line
+        let string = l[0].last().unwrap().1.color;
+        assert_eq!(l[1][0].1.color, string);
     }
 }

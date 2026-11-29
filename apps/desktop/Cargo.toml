@@ -21,16 +21,23 @@ gpui = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", features = ["font-kit"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Code colours, off the main thread
-tree-sitter = "0.27"
-tree-sitter-highlight = "0.27"
-tree-sitter-javascript = "0.25"
-tree-sitter-typescript = "0.23"
+# Code colours, off the main thread: TextMate grammars, as Shiki's (bat's set), in Shiki's GitHub themes
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+# The local server's API, over loopback
+ureq = { version = "3", default-features = false, features = ["json"] }
+futures = "0.3"
+unicode-segmentation = "1"
+# GPUI's own log, with the time since launch, when TREEFY_LOG is set
+log = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
 # The system's reduced-motion setting, from the desktop portal GPUI already talks to
 ashpd = { version = "0.13", default-features = false, features = ["async-io", "settings"] }
 pollster = "0.4"
-# GPUI's own log, with the time since launch, when TREEFY_LOG is set
-log = "0.4"
 
 [patch.crates-io]
 # As Zed patches them: GPUI's Linux event loop, and the waker fix it relies on

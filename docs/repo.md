@@ -12,6 +12,9 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
 │   ├── the local web app → the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │   │     Git and the files on disk, as the server and the CLI reach them (apps/local/io.ts)
+│   ├── the desktop app → Rust on GPUI, the local server its sidecar; its scripts run cargo, a CI job of its own ← see [[docs/desktop]]
+│   │     its crate and toolchain, as Zed pins it (apps/desktop/Cargo.toml, apps/desktop/Cargo.lock, apps/desktop/rust-toolchain.toml, apps/desktop/rustfmt.toml)
+│   │     its package for turbo, and what git leaves out, its build (apps/desktop/package.json, apps/desktop/turbo.json, apps/desktop/.gitignore)
 │   └── the extension → trees in VS Code's Markdown preview, colored in the editor (apps/vscode/src/extension.ts, apps/vscode/src/preview.ts)
 │         built by Vite: the extension as CommonJS for the extension host, the preview a plain script (apps/vscode/vite.config.ts)
 │         its look and its grammar (apps/vscode/preview.css, apps/vscode/syntaxes/treefy.tmLanguage.json)
@@ -20,6 +23,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
       the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
       the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod
       pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
+      on CI, the desktop app in a job of its own, on its toolchain with the libraries GPUI links; the other jobs leave it out (./.github/workflows/ci.yml, ./.github/actions/local-stack/action.yml)
       linted and formatted by Ultracite on Orkide's rules, some off for treefy's folders, each with its reason (./oxlint.config.ts)
       treefy's Markdown left as written: Oxfmt's printer breaks its tables and its fences in fences (./oxfmt.config.ts)
 ```

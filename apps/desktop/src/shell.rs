@@ -1,0 +1,660 @@
+//! A window: the web app's shell (apps/local/app/ui/Shell.tsx). The top bar holds treefy's mark, the project switcher (each repo the
+//! server serves, Connect a folder…, disconnect), the change switcher (each branch, worktree and recent commit), the box's search
+//! field, the theme, the settings and the keys; the tabs below it (Overview, Review, Wizard, PRs, Files, Docs), the pill under the one
+//! open sliding to the one picked; then the view. The keys reach every view: ⌘/Ctrl+K and / the box, ? the keys, , the settings, N the
+//! review session, ⇧L centered, Alt+←/→ back and forward, ⌘/Ctrl+Z undo, Esc closes, g then o/r/w/p/f/d a view, y the next of yours.
+
+use crate::store::{Route, View, Workspace};
+use crate::theme::{self, BASE, GLIDE, LG, MD, RADIUS_S, SM, Theme, u};
+use crate::ui::{self, Kind, btn, icon};
+use crate::views;
+use gpui::{
+    AnimationExt, AnyElement, App, AppContext, Bounds, Context, ElementId, Entity, FocusHandle, Focusable, FontWeight, InteractiveElement,
+    IntoElement, KeyBinding, ParentElement, Pixels, Render, SharedString, SpringAnimation, StatefulInteractiveElement, Styled, Window,
+    actions, anchored, deferred, div, point, prelude::FluentBuilder, px,
+};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+actions!(
+    treefy,
+    [
+        Palette, Help, Settings, Session, Back, Forward, Undo, Dismiss, Centered, SearchCode, NextYours, NextNote, GoOverview, GoReview,
+        GoWizard, GoPrs, GoFiles, GoDocs
+    ]
+);
+
+/// The app's keys, as the web app's (Shell.tsx#keys): in any context but a text field's for the letters.
+pub fn bind_keys(cx: &mut App) {
+    let not_typing = Some("Root && !TextInput");
+    cx.bind_keys([
+        KeyBinding::new(m!("k"), Palette, None),
+        KeyBinding::new("/", Palette, not_typing),
+        KeyBinding::new(m!("shift-f"), SearchCode, None),
+        KeyBinding::new("?", Help, not_typing),
+        KeyBinding::new("shift-/", Help, not_typing),
+        KeyBinding::new(",", Settings, not_typing),
+        KeyBinding::new("shift-n", Session, not_typing),
+        KeyBinding::new("shift-l", Centered, not_typing),
+        KeyBinding::new("shift-o", NextNote, not_typing),
+        KeyBinding::new("y", NextYours, not_typing),
+        KeyBinding::new("alt-left", Back, not_typing),
+        KeyBinding::new("alt-right", Forward, not_typing),
+        KeyBinding::new(m!("z"), Undo, not_typing),
+        KeyBinding::new("escape", Dismiss, None),
+        KeyBinding::new("g o", GoOverview, not_typing),
+        KeyBinding::new("g r", GoReview, not_typing),
+        KeyBinding::new("g w", GoWizard, not_typing),
+        KeyBinding::new("g p", GoPrs, not_typing),
+        KeyBinding::new("g f", GoFiles, not_typing),
+        KeyBinding::new("g d", GoDocs, not_typing),
+    ]);
+}
+
+/// Each view of a window, made the first time it opens.
+#[derive(Default)]
+struct Views {
+    overview: Option<Entity<views::overview::OverviewView>>,
+    review: Option<Entity<views::review::ReviewView>>,
+    wizard: Option<Entity<views::wizard::WizardView>>,
+    prs: Option<Entity<views::prs::PrsView>>,
+    files: Option<Entity<views::files::FilesView>>,
+    docs: Option<Entity<views::docs::DocsView>>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Menu {
+    Projects,
+    Changes,
+}
+
+pub struct Root {
+    pub ws: Entity<Workspace>,
+    views: Views,
+    focus: FocusHandle,
+    menu: Option<Menu>,
+    /// Where each tab was drawn last, for the pill under the open one
+    tabs: Rc<RefCell<Vec<Bounds<Pixels>>>>,
+}
+
+impl Focusable for Root {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Root {
+    pub fn new(ws: Entity<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        cx.observe(&ws, |_, _, cx| cx.notify()).detach();
+        cx.observe_window_appearance(window, |_, _, cx| cx.notify()).detach();
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        Root {
+            ws,
+            views: Views::default(),
+            focus,
+            menu: None,
+            tabs: Rc::default(),
+        }
+    }
+
+    fn view(&mut self, view: View, cx: &mut Context<Self>) -> AnyElement {
+        let ws = self.ws.clone();
+        macro_rules! made {
+            ($slot:ident, $ty:ty) => {
+                self.views
+                    .$slot
+                    .get_or_insert_with(|| cx.new(|cx| <$ty>::new(ws, cx)))
+                    .clone()
+                    .into_any_element()
+            };
+        }
+        match view {
+            View::Overview => made!(overview, views::overview::OverviewView),
+            View::Review => made!(review, views::review::ReviewView),
+            View::Wizard => made!(wizard, views::wizard::WizardView),
+            View::Prs => made!(prs, views::prs::PrsView),
+            View::Files => made!(files, views::files::FilesView),
+            View::Docs => made!(docs, views::docs::DocsView),
+        }
+    }
+
+    fn go_view(&mut self, view: View, cx: &mut Context<Self>) {
+        self.ws.update(cx, |w, cx| {
+            let entry = w.route.entry.clone();
+            w.go(
+                Route {
+                    view,
+                    entry,
+                    ..Default::default()
+                },
+                cx,
+            )
+        });
+    }
+
+    fn top(&mut self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = *t;
+        let ws = self.ws.read(cx);
+        let name = ws.name.clone();
+        let entry = ws.active().and_then(|e| ws.entry(&e).map(|x| x.label.clone()));
+        let menu = self.menu;
+        let entity = cx.entity();
+        let e1 = entity.clone();
+        let e2 = entity.clone();
+        let e3 = entity.clone();
+        let e4 = entity.clone();
+        let ws1 = self.ws.clone();
+        let theme_icon = match theme::prefs(cx).theme.as_str() {
+            "light" => "sun",
+            "dark" => "moon",
+            _ => "monitor",
+        };
+        div()
+            .h(u(56.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(u(8.))
+            .px(u(16.))
+            .child(
+                btn("brand", Kind::Ghost)
+                    .with(move |d| {
+                        d.px(u(4.))
+                            .gap(u(8.))
+                            .text_color(t.fg)
+                            .text_size(u(LG))
+                            .font_weight(FontWeight::SEMIBOLD)
+                    })
+                    .child(icon("logo", 24., t.fg))
+                    .child("treefy")
+                    .click(move |_, _, cx| e1.update(cx, |r, cx| r.go_view(View::Overview, cx))),
+            )
+            .child(div().text_color(t.border2).text_size(u(20.)).child("/"))
+            .child(
+                btn("switch-project", Kind::Ghost)
+                    .on(menu == Some(Menu::Projects))
+                    .with(|d| d.max_w(u(280.)).font_weight(FontWeight::MEDIUM))
+                    .when(!name.is_empty(), |b| b.child(ui::avatar(&name, 20.)))
+                    .child(div().truncate().child(if name.is_empty() {
+                        SharedString::from("…")
+                    } else {
+                        name.clone().into()
+                    }))
+                    .child(icon("up-down", 14., t.fg3))
+                    .click(move |_, _, cx| e2.update(cx, |r, cx| r.toggle(Menu::Projects, cx))),
+            )
+            .child(div().text_color(t.border2).text_size(u(20.)).child("/"))
+            .child(
+                btn("switch-change", Kind::Ghost)
+                    .on(menu == Some(Menu::Changes))
+                    .with(|d| d.max_w(u(320.)).font_family(theme::MONO).text_size(u(MD)))
+                    .child(icon("branch", 16., t.fg3))
+                    .child(div().truncate().child(entry.unwrap_or_else(|| "no change".into())))
+                    .child(icon("up-down", 14., t.fg3))
+                    .click(move |_, _, cx| e3.update(cx, |r, cx| r.toggle(Menu::Changes, cx))),
+            )
+            .child(div().flex_1())
+            .child(
+                btn("search", Kind::Plain)
+                    .with(|d| d.min_w(u(240.)).justify_start().font_weight(FontWeight::NORMAL))
+                    .child(icon("search", 16., t.fg3))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(t.fg3)
+                            .text_size(u(MD))
+                            .child("Search flows, nodes, files…"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap(u(4.))
+                            .child(ui::kbd(if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" }, &t))
+                            .child(ui::kbd("K", &t)),
+                    )
+                    .click(move |_, _, cx| {
+                        ws1.update(cx, |w, cx| {
+                            w.palette = !w.palette;
+                            cx.notify()
+                        })
+                    }),
+            )
+            .child(
+                btn("theme", Kind::Icon)
+                    .tip("Theme: system, light or dark")
+                    .child(icon(theme_icon, 18., t.fg2))
+                    .click(|_, _, cx| {
+                        theme::set(cx, |s| {
+                            s.theme = match s.theme.as_str() {
+                                "system" => "light",
+                                "light" => "dark",
+                                _ => "system",
+                            }
+                            .into()
+                        })
+                    }),
+            )
+            .child(
+                btn("settings", Kind::Icon)
+                    .tip("Settings (,)")
+                    .child(icon("gear", 18., t.fg2))
+                    .click(move |_, _, cx| {
+                        e4.update(cx, |r, cx| {
+                            r.ws.update(cx, |w, cx| {
+                                w.settings = !w.settings;
+                                cx.notify()
+                            })
+                        })
+                    }),
+            )
+            .child(
+                btn("keys", Kind::Icon)
+                    .tip("Keyboard shortcuts (?)")
+                    .child(icon("keyboard", 18., t.fg2))
+                    .click(move |_, _, cx| {
+                        entity.update(cx, |r, cx| {
+                            r.ws.update(cx, |w, cx| {
+                                w.help = !w.help;
+                                cx.notify()
+                            })
+                        })
+                    }),
+            )
+    }
+
+    fn toggle(&mut self, m: Menu, cx: &mut Context<Self>) {
+        self.menu = if self.menu == Some(m) { None } else { Some(m) };
+        cx.notify();
+    }
+
+    fn tabs(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let ws = self.ws.read(cx);
+        let open = ws.route.view;
+        let changes = ws.project.as_ref().map_or(0, |p| p.catalog.variants.len());
+        let at = View::ALL.iter().position(|v| *v == open).unwrap_or(0);
+        let drawn = self.tabs.borrow().get(at).copied();
+        let base = self.tabs.borrow().first().map(|b| b.origin.x);
+        let cell = self.tabs.clone();
+        let fg = t.fg;
+        div()
+            .relative()
+            .h(u(44.))
+            .flex_none()
+            .flex()
+            .items_stretch()
+            .gap(px(2.))
+            .px(u(12.))
+            .on_children_prepainted(move |bounds, window, _| {
+                // The pill follows the tabs as drawn: a change of their places draws again
+                let tabs: Vec<_> = bounds.into_iter().take(View::ALL.len()).collect();
+                if *cell.borrow() != tabs {
+                    *cell.borrow_mut() = tabs;
+                    window.refresh();
+                }
+            })
+            .children(View::ALL.iter().map(|&v| {
+                let on = v == open;
+                let e = cx.entity();
+                let glyph = match v {
+                    View::Overview => "pulse",
+                    View::Review => "columns",
+                    View::Wizard => "sparkles",
+                    View::Prs => "branch",
+                    View::Files => "code",
+                    View::Docs => "book",
+                };
+                div().flex().items_center().child(
+                    btn(ElementId::Name(format!("tab-{}", v.label()).into()), Kind::Ghost)
+                        .on(false)
+                        .with(move |d| d.h(u(32.)).when(on, |d| d.text_color(fg)))
+                        .child(icon(glyph, 16., if on { t.fg } else { t.fg3 }))
+                        .child(v.label())
+                        .when(v == View::Review && changes > 0, |b| b.child(ui::count(changes, t)))
+                        .click(move |_, _, cx| e.update(cx, |r, cx| r.go_view(v, cx))),
+                )
+            }))
+            .when_some(drawn.zip(base), |d, (b, x0)| {
+                let left = b.origin.x - x0 + u(12.) + u(12.);
+                let w = (b.size.width - u(24.)).max(px(0.));
+                d.child(div().absolute().bottom(px(0.)).h(px(2.)).rounded(px(2.)).bg(fg).with_spring(
+                    "tab-pill",
+                    SpringAnimation::new(GLIDE).to(gpui::AnimationPhase(1.)),
+                    move |el, _| el.left(left).w(w),
+                ))
+            })
+    }
+
+    fn menus(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let menu = self.menu?;
+        let ws = self.ws.read(cx);
+        let entity = cx.entity();
+        let rows: Vec<AnyElement> = match menu {
+            Menu::Projects => {
+                let mut rows: Vec<AnyElement> = ws
+                    .names
+                    .iter()
+                    .enumerate()
+                    .map(|(i, n)| {
+                        let (e, n2, n3) = (entity.clone(), n.clone(), n.clone());
+                        let e2 = entity.clone();
+                        btn(ElementId::NamedInteger("project".into(), i as u64), Kind::Row)
+                            .on(*n == ws.name)
+                            .with(|d| d.w_full())
+                            .child(ui::avatar(n, 20.))
+                            .child(div().flex_1().truncate().child(n.clone()))
+                            .when(i > 0, |b| {
+                                b.child(
+                                    btn(ElementId::NamedInteger("disconnect".into(), i as u64), Kind::Icon)
+                                        .tip("Disconnect")
+                                        .with(|d| d.size(u(24.)))
+                                        .child(icon("x", 14., t.fg3))
+                                        .click(move |_, _, cx| {
+                                            cx.stop_propagation();
+                                            let n = n3.clone();
+                                            e2.update(cx, |r, cx| r.ws.update(cx, |w, cx| w.disconnect(n, cx)))
+                                        }),
+                                )
+                            })
+                            .click(move |_, _, cx| {
+                                let n = n2.clone();
+                                e.update(cx, |r, cx| {
+                                    r.menu = None;
+                                    r.ws.update(cx, |w, cx| {
+                                        w.go(Route::default(), cx);
+                                        w.open(n, cx)
+                                    })
+                                })
+                            })
+                            .into_any_element()
+                    })
+                    .collect();
+                let e = entity.clone();
+                rows.push(div().h(px(1.)).my(u(4.)).bg(t.border).into_any_element());
+                rows.push(
+                    btn("connect", Kind::Row)
+                        .with(|d| d.w_full())
+                        .child(icon("plus", 16., t.fg2))
+                        .child("Connect a folder…")
+                        .click(move |_, window, cx| {
+                            e.update(cx, |r, _| r.menu = None);
+                            let pick = cx.prompt_for_paths(gpui::PathPromptOptions {
+                                files: false,
+                                directories: true,
+                                multiple: false,
+                                prompt: Some("Connect a folder to treefy".into()),
+                            });
+                            let e = e.clone();
+                            window
+                                .spawn(cx, async move |cx| {
+                                    if let Ok(Ok(Some(mut paths))) = pick.await
+                                        && let Some(p) = paths.pop()
+                                    {
+                                        let _ =
+                                            e.update(cx, |r, cx| r.ws.update(cx, |w, cx| w.connect(p.to_string_lossy().into_owned(), cx)));
+                                    }
+                                })
+                                .detach();
+                        })
+                        .into_any_element(),
+                );
+                rows
+            }
+            Menu::Changes => ws
+                .project
+                .iter()
+                .flat_map(|p| p.entries.iter())
+                .enumerate()
+                .map(|(i, en)| {
+                    let (e, id) = (entity.clone(), en.id.clone());
+                    let glyph = match en.target {
+                        crate::types::Target::Branch { .. } => "branch",
+                        crate::types::Target::Worktree { .. } => "worktree",
+                        crate::types::Target::Commit { .. } => "commit",
+                    };
+                    btn(ElementId::NamedInteger("entry".into(), i as u64), Kind::Row)
+                        .on(ws.active().as_deref() == Some(&en.id))
+                        .with(|d| d.w_full().h(u(40.)))
+                        .child(icon(glyph, 16., t.fg3))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .child(div().truncate().font_family(theme::MONO).text_size(u(MD)).child(en.label.clone()))
+                                .when_some(en.subject.clone(), |d, s| {
+                                    d.child(div().truncate().text_size(u(SM)).text_color(t.fg3).child(s))
+                                }),
+                        )
+                        .click(move |_, _, cx| {
+                            let id = id.clone();
+                            e.update(cx, |r, cx| {
+                                r.menu = None;
+                                r.ws.update(cx, |w, cx| {
+                                    let view = w.route.view;
+                                    w.go(
+                                        Route {
+                                            view,
+                                            entry: Some(id),
+                                            ..Default::default()
+                                        },
+                                        cx,
+                                    )
+                                })
+                            })
+                        })
+                        .into_any_element()
+                })
+                .collect(),
+        };
+        let x = if menu == Menu::Projects { 150. } else { 330. };
+        let e = entity.clone();
+        Some(
+            deferred(
+                anchored()
+                    .position(point(u(x), u(52.)))
+                    .snap_to_window_with_margin(u(8.))
+                    .child(ui::opening(
+                        ElementId::Name(format!("menu-{}", x as u32).into()),
+                        ui::panel(t)
+                            .id("menu")
+                            .occlude()
+                            .on_mouse_down_out(move |_, _, cx| {
+                                e.update(cx, |r, cx| {
+                                    r.menu = None;
+                                    cx.notify()
+                                })
+                            })
+                            .w(u(360.))
+                            .max_h(u(520.))
+                            .overflow_y_scroll()
+                            .p(u(4.))
+                            .flex()
+                            .flex_col()
+                            .children(rows),
+                    )),
+            )
+            .with_priority(1)
+            .into_any_element(),
+        )
+    }
+
+    fn toasts(&self, t: &Theme, cx: &Context<Self>) -> impl IntoElement {
+        let toasts = self.ws.read(cx).toasts.clone();
+        div()
+            .absolute()
+            .bottom(u(24.))
+            .left_0()
+            .right_0()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(u(8.))
+            .children(toasts.into_iter().map(|(id, text)| {
+                ui::opening(
+                    ElementId::NamedInteger("toast".into(), id),
+                    div()
+                        .px(u(16.))
+                        .py(u(8.))
+                        .rounded(u(RADIUS_S + 2.))
+                        .bg(if t.dark { t.active } else { t.fg })
+                        .text_color(if t.dark { t.fg } else { t.bg })
+                        .text_size(u(MD))
+                        .child(text),
+                )
+            }))
+    }
+
+    fn help(&self, t: &Theme) -> impl IntoElement {
+        let ws = self.ws.clone();
+        let close = move |_: &mut Window, cx: &mut App| {
+            ws.update(cx, |w, cx| {
+                w.help = false;
+                cx.notify()
+            })
+        };
+        let mod_ = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" };
+        let keys: Vec<(String, &str)> = vec![
+            (format!("{mod_} K, /"), "The box: places, commands, symbols"),
+            (format!("{mod_} ⇧ F"), "Search the code"),
+            ("g o · r · w · p · f · d".into(), "Overview, Review, Wizard, PRs, Files, Docs"),
+            ("Alt ← →".into(), "Back and forward"),
+            (format!("{mod_} Z"), "Take the last step back"),
+            ("y".into(), "The next change whose turn is yours"),
+            ("⇧ N".into(), "The review session"),
+            ("⇧ O".into(), "The next open note"),
+            ("⇧ L".into(), "Centered, or filling the pane"),
+            (",".into(), "Settings"),
+            ("?".into(), "These keys"),
+            ("Esc".into(), "Close"),
+        ];
+        let rows = div().flex().flex_col().gap(u(6.)).children(keys.into_iter().map(|(k, what)| {
+            div()
+                .flex()
+                .items_center()
+                .gap(u(12.))
+                .child(
+                    div()
+                        .w(u(170.))
+                        .flex()
+                        .gap(u(4.))
+                        .children(k.split(' ').filter(|x| !x.is_empty()).map(|x| ui::kbd(x.to_string(), t))),
+                )
+                .child(div().text_color(t.fg2).text_size(u(MD)).child(what))
+        }));
+        let ws2 = self.ws.clone();
+        ui::dialog(
+            "help",
+            "Keyboard shortcuts",
+            rows,
+            btn("help-close", Kind::Plain).child("Close").click(move |_, _, cx| {
+                ws2.update(cx, |w, cx| {
+                    w.help = false;
+                    cx.notify()
+                })
+            }),
+            t,
+            close,
+        )
+    }
+}
+
+impl Render for Root {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::current(window, cx);
+        let (view, failure, help) = {
+            let ws = self.ws.read(cx);
+            (ws.route.view, ws.failure.clone(), ws.help)
+        };
+        let body = match failure {
+            Some(f) => div()
+                .flex_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(t.fg2)
+                .child(f)
+                .into_any_element(),
+            None => self.view(view, cx),
+        };
+        let top = self.top(&t, cx).into_any_element();
+        let tabs = self.tabs(&t, cx).into_any_element();
+        let menus = self.menus(&t, cx);
+        let toasts = self.toasts(&t, cx).into_any_element();
+        let help = help.then(|| self.help(&t).into_any_element());
+        let ws = self.ws.clone();
+        let w1 = ws.clone();
+        let w2 = ws.clone();
+        let w3 = ws.clone();
+        let w4 = ws.clone();
+        div()
+            .id("root")
+            .key_context("Root")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|r, _: &Palette, _, cx| {
+                r.ws.update(cx, |w, cx| {
+                    w.palette = !w.palette;
+                    cx.notify()
+                })
+            }))
+            .on_action(cx.listener(|r, _: &Help, _, cx| {
+                r.ws.update(cx, |w, cx| {
+                    w.help = !w.help;
+                    cx.notify()
+                })
+            }))
+            .on_action(cx.listener(|r, _: &Settings, _, cx| {
+                r.ws.update(cx, |w, cx| {
+                    w.settings = !w.settings;
+                    cx.notify()
+                })
+            }))
+            .on_action(cx.listener(|r, _: &Session, _, cx| {
+                r.ws.update(cx, |w, cx| {
+                    w.session_open = !w.session_open;
+                    cx.notify()
+                })
+            }))
+            .on_action(move |_: &Back, _, cx| w1.update(cx, |w, cx| w.back(cx)))
+            .on_action(move |_: &Forward, _, cx| w2.update(cx, |w, cx| w.forward(cx)))
+            .on_action(move |_: &Undo, _, cx| w3.update(cx, |w, cx| w.undo(cx)))
+            .on_action(cx.listener(|r, _: &Dismiss, _, cx| {
+                r.menu = None;
+                r.ws.update(cx, |w, cx| {
+                    w.palette = false;
+                    w.help = false;
+                    w.settings = false;
+                    w.session_open = false;
+                    cx.notify()
+                });
+                cx.notify()
+            }))
+            .on_action(|_: &Centered, _, cx| theme::set(cx, |s| s.centered = !s.centered))
+            .on_action(cx.listener(|r, _: &GoOverview, _, cx| r.go_view(View::Overview, cx)))
+            .on_action(cx.listener(|r, _: &GoReview, _, cx| r.go_view(View::Review, cx)))
+            .on_action(cx.listener(|r, _: &GoWizard, _, cx| r.go_view(View::Wizard, cx)))
+            .on_action(cx.listener(|r, _: &GoPrs, _, cx| r.go_view(View::Prs, cx)))
+            .on_action(cx.listener(|r, _: &GoFiles, _, cx| r.go_view(View::Files, cx)))
+            .on_action(cx.listener(|r, _: &GoDocs, _, cx| r.go_view(View::Docs, cx)))
+            .on_mouse_down(gpui::MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| {
+                w4.update(cx, |w, cx| w.back(cx))
+            })
+            .on_mouse_down(gpui::MouseButton::Navigate(gpui::NavigationDirection::Forward), move |_, _, cx| {
+                ws.update(cx, |w, cx| w.forward(cx))
+            })
+            .size_full()
+            .relative()
+            .flex()
+            .flex_col()
+            .bg(t.bg)
+            .text_color(t.fg)
+            .font_family(theme::SANS)
+            .text_size(u(BASE))
+            .child(div().flex_none().border_b_1().border_color(t.border).child(top).child(tabs))
+            .child(div().flex_1().min_h_0().flex().child(body))
+            .children(menus)
+            .child(toasts)
+            .children(help)
+    }
+}

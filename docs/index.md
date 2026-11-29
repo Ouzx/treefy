@@ -9,6 +9,7 @@ treefy: the plain-text trees Claude writes, read, drawn in replies, and used to 
 ├── reviewing a change → [[docs/review]]
 ├── the review pane → [[docs/pane]]
 ├── the web UI → [[docs/web]]
+├── the desktop app → [[docs/desktop]]
 ├── notes and tours → [[docs/notes]]
 ├── the repo, its parts and their tooling → [[docs/repo]]
 └── the design, and why it is so → [[design/README]]
