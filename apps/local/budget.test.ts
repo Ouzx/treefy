@@ -72,7 +72,7 @@ test(`speed budget: on a huge repo, the project, its big branch's review and a f
   const middle = Object.fromEntries(
     Object.entries(took).map(([what, ms]) => [
       what,
-      Math.round(ms.toSorted((a, b) => a - b)[ms.length >> 1]),
+      Math.round(ms.toSorted((a, b) => a - b)[ms.length >> 1] ?? Infinity),
     ])
   );
   console.log("warm reads, the middle of ten, in ms:", middle);
