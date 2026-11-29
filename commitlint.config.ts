@@ -1,8 +1,8 @@
 import pnpmScopes from "@commitlint/config-pnpm-scopes";
 import { defineConfig } from "cz-git";
 
-/** Scopes that do not map to a workspace package. */
-const repoScopes = ["agents", "ci", "deps", "docs", "release", "repo"];
+/** Scopes that do not map to a workspace package; the mod lives at the root, as Claude Code loads it from there. */
+const repoScopes = ["agents", "ci", "deps", "docs", "mod", "release", "repo"];
 
 const workspaceScopes = await pnpmScopes.utils.getProjects({});
 const scopes = [...new Set([...workspaceScopes, ...repoScopes])]

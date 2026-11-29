@@ -21,8 +21,9 @@ const authEnvSchema = z.object({
     ),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
-  GITHUB_CLIENT_ID: z.string().min(1),
-  GITHUB_CLIENT_SECRET: z.string().min(1),
+  /** Both, or no GitHub sign-in: a site whose OAuth app isn't made yet still serves everything else. */
+  GITHUB_CLIENT_ID: z.string().min(1).optional(),
+  GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
 });
 
 const authEnv = authEnvSchema.parse(env);
@@ -35,10 +36,13 @@ const OWNER: Role = "owner";
 export const auth = betterAuth({
   ...createAuthOptions({
     baseURL: authEnv.BETTER_AUTH_URL,
-    github: {
-      clientId: authEnv.GITHUB_CLIENT_ID,
-      clientSecret: authEnv.GITHUB_CLIENT_SECRET,
-    },
+    github:
+      authEnv.GITHUB_CLIENT_ID && authEnv.GITHUB_CLIENT_SECRET
+        ? {
+            clientId: authEnv.GITHUB_CLIENT_ID,
+            clientSecret: authEnv.GITHUB_CLIENT_SECRET,
+          }
+        : undefined,
     secret: authEnv.BETTER_AUTH_SECRET,
   }),
   database: drizzleAdapter(db, { provider: "sqlite", schema }),

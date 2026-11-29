@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { asVisitor, forwardToApi } from "./forward.ts";
+import { asApi, asVisitor, forwardToApi } from "./forward.ts";
 
 describe(forwardToApi, () => {
   it("keeps the client IP on the forwarded request", async () => {
@@ -43,5 +43,20 @@ describe(asVisitor, () => {
     expect(
       asVisitor(new Request("https://orkide.dev/en/blog/x"))
     ).toBeUndefined();
+  });
+});
+
+describe(asApi, () => {
+  it("sends a download link to the API's route, query and headers kept", () => {
+    const visit = new Request("https://treefy.ouzx.me/install.sh?from=readme", {
+      headers: { "user-agent": "curl/8.9.1" },
+    });
+
+    const forwarded = asApi(visit, "/dl/install");
+
+    expect(forwarded.url).toBe(
+      "https://treefy.ouzx.me/api/dl/install?from=readme"
+    );
+    expect(forwarded.headers.get("user-agent")).toBe("curl/8.9.1");
   });
 });

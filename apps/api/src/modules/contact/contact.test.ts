@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { jsonRequest, signInAs } from "../../../test/helpers.ts";
 import { queue } from "../../queue.ts";
+import { submit } from "./contact.service.ts";
 
 const submission = {
   body: "I would like to talk about an edge-first project.",
@@ -15,7 +16,7 @@ const submission = {
   locale: "tr",
   name: "Ada",
   turnstileToken: "token",
-};
+} as const;
 
 /** Routes outbound calls to fakes for Turnstile and Resend; everything else is unexpected. */
 const mockProviders = ({
@@ -53,140 +54,9 @@ const mockProviders = ({
   return sent;
 };
 
-describe("contact submissions", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("stores the message and returns immediately", async () => {
-    mockProviders();
-
-    const response = await jsonRequest("/api/contact", "POST", submission);
-    const { cookie } = await signInAs("owner");
-    const inbox = await jsonRequest("/api/admin/messages", "GET", undefined, {
-      cookie,
-    });
-
-    expect(response.status).toBe(202);
-    await expect(inbox.json()).resolves.toMatchObject([
-      { locale: "tr", name: "Ada", status: "new" },
-    ]);
-  });
-
-  it("rejects submissions that fail human verification", async () => {
-    mockProviders({ human: false });
-
-    const response = await jsonRequest("/api/contact", "POST", submission);
-
-    expect(response.status).toBe(403);
-  });
-
-  it("accepts tokens of Cloudflare's test keys, which report example.com", async () => {
-    mockProviders({ hostname: "example.com" });
-
-    const response = await jsonRequest("/api/contact", "POST", submission);
-
-    expect(response.status).toBe(202);
-  });
-
-  describe("with a production Turnstile secret", () => {
-    const testSecret = env.TURNSTILE_SECRET_KEY;
-
-    afterEach(() => {
-      env.TURNSTILE_SECRET_KEY = testSecret;
-    });
-
-    it.each([
-      ["this site", "localhost", 202],
-      ["another site", "evil.example", 403],
-    ])("answers a token solved on %s with %i", async (_, hostname, status) => {
-      env.TURNSTILE_SECRET_KEY = "0x4AAAAAAAproductionSecretForTests";
-      mockProviders({ hostname });
-
-      const response = await jsonRequest("/api/contact", "POST", submission);
-
-      expect(response.status).toBe(status);
-    });
-  });
-
-  it("validates input with field-level issues", async () => {
-    mockProviders();
-
-    const response = await jsonRequest("/api/contact", "POST", {
-      ...submission,
-      body: "hi",
-      email: "nope",
-    });
-    const problem = await response.json<{ issues: { path: string[] }[] }>();
-
-    expect(response.status).toBe(422);
-    expect(problem.issues.map((issue) => issue.path[0])).toStrictEqual(
-      expect.arrayContaining(["body", "email"])
-    );
-  });
-
-  it("answers 429 with Retry-After once the strict limit is hit", async () => {
-    mockProviders();
-    vi.spyOn(env.RATE_LIMIT_STRICT, "limit").mockResolvedValue({
-      success: false,
-    });
-
-    const response = await jsonRequest("/api/contact", "POST", submission, {
-      "cf-connecting-ip": "203.0.113.7",
-    });
-
-    expect(response.status).toBe(429);
-    expect(response.headers.get("retry-after")).toBe("60");
-    expect(response.headers.get("content-type")).toContain(
-      "application/problem+json"
-    );
-  });
-
-  it("throttles before it validates the body", async () => {
-    vi.spyOn(env.RATE_LIMIT_STRICT, "limit").mockResolvedValue({
-      success: false,
-    });
-
-    const response = await jsonRequest(
-      "/api/contact",
-      "POST",
-      {},
-      {
-        "cf-connecting-ip": "203.0.113.7",
-      }
-    );
-
-    expect(response.status).toBe(429);
-  });
-
-  it("does not throttle internal calls that carry no client IP", async () => {
-    mockProviders();
-    const limit = vi.spyOn(env.RATE_LIMIT_STRICT, "limit");
-
-    const response = await jsonRequest("/api/contact", "POST", submission);
-
-    expect(response.status).toBe(202);
-    expect(limit).not.toHaveBeenCalled();
-  });
-
-  it("honours the contact-form kill switch with a 503 problem", async () => {
-    mockProviders();
-    vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(false);
-
-    const response = await jsonRequest("/api/contact", "POST", submission);
-
-    expect(response.status).toBe(503);
-    await expect(response.json()).resolves.toMatchObject({
-      code: "feature_disabled",
-    });
-  });
-});
-
-const storedMessageId = async () => {
-  const response = await jsonRequest("/api/contact", "POST", submission);
-  const { id } = await response.json<{ id: string }>();
-  return id;
-};
+/** A message as the site's form once stored it: the form is gone with the contact page, its service and jobs stay. */
+const storedMessageId = () =>
+  submit(submission, { ip: undefined, userAgent: undefined });
 
 describe("contact jobs", () => {
   afterEach(() => {

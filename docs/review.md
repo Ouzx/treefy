@@ -58,7 +58,7 @@ A node is backed by a link to it or to a node below it. A node with no code refe
 
 ## two worktrees changing one tree doc
 
-Another worktree's changes are its branch's commits since its base and what it hasn't committed, read without writing its index. A worktree whose head holds the reviewed head (its own branch, or one stacked on it) is not another, and one git can't read is left out.
+Another worktree's changes are its branch's commits since its base and what it hasn't committed, read without writing its index. A worktree whose head holds the reviewed head (its own branch, or one stacked on it) is not another, and one git can't read is left out. Nor is the repo's own git folder: git lists a submodule whose git folder is absorbed into its superproject's (`.git/modules/<name>`) by that folder, not by its checkout.
 
 ## a stale reference
 

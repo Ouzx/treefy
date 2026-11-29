@@ -28,9 +28,15 @@ const referrer = (): string | undefined => {
 const reportVital = ({ name, rating, value }: Metric): void =>
   send({ name, path, rating, type: "vital", value });
 
+/** A click that matters, by its name: the link to the repo, a copied command. Downloads are counted by the API itself. */
+export const trackClick = (
+  name: "repo" | "copy_command",
+  detail?: string
+): void => send({ detail, name, path, type: "event" });
+
 /**
- * Cookie-less analytics: one page view plus Core Web Vitals field data per page load. The API
- * derives a daily-rotating anonymous visitor hash; nothing is stored in the browser.
+ * Cookie-less analytics: one page view plus Core Web Vitals field data per page load, and the clicks that matter (an element's
+ * `data-event` and `data-detail`). The API derives a daily-rotating anonymous visitor hash; nothing is stored in the browser.
  */
 export const startBeacon = (locale: string): void => {
   // The page view carries the server-rendered locale; the API rejects anything unknown.
@@ -40,4 +46,12 @@ export const startBeacon = (locale: string): void => {
   onINP(reportVital);
   onLCP(reportVital);
   onTTFB(reportVital);
+  document.addEventListener("click", (event) => {
+    const link = (event.target as Element | null)?.closest<HTMLElement>(
+      "[data-event='repo']"
+    );
+    if (link) {
+      trackClick("repo", link.dataset.detail);
+    }
+  });
 };

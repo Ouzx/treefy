@@ -19,7 +19,7 @@ import { parseArgs } from "node:util";
 import { review, targetOf, patch } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
-import { outlineOf } from "./app/lib/box";
+import { outlineOf } from "./app/lib/outline";
 import { model, places } from "./app/lib/tree";
 import { applied, KINDS_OF_NOTE, merged } from "./app/types";
 import type {
@@ -30,6 +30,7 @@ import type {
   Reviewed,
   Side,
 } from "./app/types";
+import { asset, built, embedded } from "./assets";
 import { build, fresh, sources } from "./build";
 import { blame, commitsWith, definitions, files, grep, history } from "./code";
 import { commitsOf, file, log, project as projectOf, safe } from "./data";
@@ -441,7 +442,8 @@ async function worktreeFile(
  * Installs its packages first if they're missing, as in a plain clone (the plugin's): this app's and the core's alone, by pnpm.
  */
 export async function ensureBuild(dir = import.meta.dirname) {
-  if (fresh(join(dir, "dist"))) {
+  // A binary carries its build
+  if (embedded.files || fresh(join(dir, "dist"))) {
     return;
   }
   console.error(
@@ -471,15 +473,18 @@ export async function ensureBuild(dir = import.meta.dirname) {
   await build(join(dir, "dist"));
 }
 
-// The code that makes the copies kept on disk: a copy another version of it made is never read
-const VERSION = hashOf(
-  sources([
-    "packages/core/src",
-    ...readdirSync(import.meta.dirname)
-      .filter((f) => f.endsWith(".ts"))
-      .map((f) => `apps/local/${f}`),
-  ])
-);
+// The code that makes the copies kept on disk: a copy another version of it made is never read. A binary has no source to read, so
+// it carries its own name for it.
+const VERSION =
+  embedded.build ??
+  hashOf(
+    sources([
+      "packages/core/src",
+      ...readdirSync(import.meta.dirname)
+        .filter((f) => f.endsWith(".ts"))
+        .map((f) => `apps/local/${f}`),
+    ])
+  );
 
 /** JSON already written out, with more headers. */
 const sendJson = (body: string, headers: Record<string, string> = {}) =>
@@ -693,7 +698,7 @@ export async function serve({
   warm?: boolean;
   ui?: boolean;
 }) {
-  if (ui && !dev && !existsSync(join(dist, "index.html"))) {
+  if (ui && !dev && !built(dist)) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
   }
 
@@ -1705,13 +1710,16 @@ export async function serve({
       return fail(400, "not a path in the build");
     }
     const named = path
-      ? await readFile(join(dist, path)).catch(() => undefined)
+      ? await asset(dist, path).catch(() => undefined)
       : undefined;
     const [body, ext] = named
       ? [named, path.slice(path.lastIndexOf(".") + 1)]
-      : [await readFile(join(dist, "index.html")), "html"];
+      : [await asset(dist, "index.html"), "html"];
     return new Response(body, {
-      headers: { "content-type": TYPES[ext] ?? "application/octet-stream" },
+      headers: {
+        "content-type": TYPES[ext] ?? "application/octet-stream",
+        "content-security-policy": "frame-ancestors 'self' vscode-webview:",
+      },
     });
   }
 
@@ -1735,12 +1743,18 @@ export async function serve({
       if (host !== `127.0.0.1:${at}` && host !== `localhost:${at}`) {
         return await send(res, fail(403, `not this server: ${host}`));
       }
-      // Another site's page may not even send a blind request here; browsers say where a request comes from
+      // Another site's page may not even send a blind request here; browsers say where a request comes from. A frame of
+      // another site's may load the built app, which the pages' frame-ancestors lets only VS Code's webviews draw: never the
+      // API, nor Vite's pages in dev, which carry no frame-ancestors
+      const url = new URL(req.url ?? "/", `http://${host}`);
       const site = req.headers["sec-fetch-site"];
-      if (site && site !== "same-origin" && site !== "none") {
+      const framed =
+        !vite &&
+        req.headers["sec-fetch-dest"] === "iframe" &&
+        !url.pathname.startsWith("/api/");
+      if (site && site !== "same-origin" && site !== "none" && !framed) {
         return await send(res, fail(403, "not from this page"));
       }
-      const url = new URL(req.url ?? "/", `http://${host}`);
       if (url.pathname.startsWith("/api/")) {
         return await send(
           res,

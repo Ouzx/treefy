@@ -6,6 +6,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
 │     --no-ui serves the API alone, nothing built: the desktop app's sidecar, which draws its own UI (apps/local/server.ts#serve)
 │     bun apps/local/server.ts --repo <path> serves the one around <path>
+│     in a compiled binary the build is carried inside it, and nothing is built or installed ← see [[docs/release]]
 │   ├── no build made from the code as it is → the UI's packages installed by pnpm, then built by Vite into apps/local/dist → apps/local/server.ts#ensureBuild, apps/local/build.ts#build
 │   │     none yet, or one from before a pull changed the app: each build stamped with a hash of what it's made from (apps/local/build.ts#source, apps/local/build.ts#fresh)
 │   ├── the server → the build, and an API over git through the core; each repo its own store, reviews and PRs → apps/local/server.ts#serve
@@ -94,6 +95,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   └── /api/prs/checkout an open PR whose branch isn't here, checked out by gh pr checkout in worktrees/wt-<repo>-pr-<n>, after a dry run → apps/local/prs.ts#checkoutPlan, apps/local/prs.ts#checkout
 │   │         that folder ignored there through the repo's own .git/info/exclude when git doesn't ignore it yet; then its branch is here, reviewed as any other
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (apps/local/data.ts#safe)
+│         but a frame of another site's, which loads the built pages alone, never Vite's in dev: their frame-ancestors lets only VS Code's webviews draw them (apps/local/server.ts#serve)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
 │     the build's page that holds all in one script, its code colored on the page's own thread: no server to load a worker or a grammar from
@@ -289,17 +291,17 @@ Your review of each entry is the same in every app that shows the repo: this one
     "": {
       "entries": {
         "branch:wt/send": {
-          "marks": ["c:src/job.ts:1x3k9qa", "n:docs/job.md#send it:0p2v7c"],
+          "marks": ["c:packages/core/src/review.ts:1x3k9qa", "n:docs/review.md#a change:0p2v7c"],
           "marked": {
-            "c:src/job.ts:1x3k9qa": {
+            "c:packages/core/src/review.ts:1x3k9qa": {
               "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b",
               "at": "2026-11-25T10:00:00.000Z",
-              "file": "src/job.ts",
+              "file": "packages/core/src/review.ts",
               "lines": [" export function send(batch: string[]) {", "-  return batch.length", "+  return batch.length > 0", " }"]
             },
-            "n:docs/job.md#send it:0p2v7c": { "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b", "at": "2026-11-25T10:01:00.000Z" }
+            "n:docs/review.md#a change:0p2v7c": { "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b", "at": "2026-11-25T10:01:00.000Z" }
           },
-          "answers": { "src/job.ts changes code no node explains": "a helper; its node comes with the next change" },
+          "answers": { "packages/core/src/review.ts changes code no node explains": "a helper; its node comes with the next change" },
           "verdict": { "kind": "approved", "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b", "at": "2026-11-25T10:05:00.000Z" },
           "seen": { "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b", "at": "2026-11-25T10:06:00.000Z" }
         }

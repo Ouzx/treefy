@@ -13,6 +13,17 @@ export const siteUrl = new URL(import.meta.env.SITE);
 export const absoluteUrl = (path: string): string =>
   new URL(path, siteUrl).href;
 
+/** treefy itself: its repository, its releases, and the lines that install it. */
+export const project = {
+  citation: "https://github.com/Ouzx/treefy/blob/main/CITATION.cff",
+  /** The CLI's install line: the site's `/install.sh` is counted, then redirects to the script on the latest release. */
+  install: `curl -fsSL ${absoluteUrl("/install.sh")} | sh`,
+  /** The Claude Code mod and skill, from the repository as its marketplace. */
+  plugin: "/plugin install treefy --marketplace Ouzx/treefy",
+  releases: "https://github.com/Ouzx/treefy/releases/latest",
+  repo: "https://github.com/Ouzx/treefy",
+} as const;
+
 /**
  * The same path and query on the public origin. The path is set, not resolved, so a path such as
  * `//evil.example` stays a path on this site instead of becoming another host.

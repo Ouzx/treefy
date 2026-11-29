@@ -2,6 +2,7 @@
 
 ```text
 Notes and tours: the person's review sessions for their agent, and the agent's walk through a change for them, kept where the server and the CLI meet (apps/local/notes.ts)
+│     what every part reads of them, the mod's and the extension's tools too, in the core (packages/core/src/notes.ts)
 ├── 1. the store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
 │   ├── sessions/<id>.json ... a review session: its notes, oldest first → apps/local/notes.ts#notes
 │   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/notes.ts#active
@@ -19,7 +20,7 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   │         a suggestion not on lines of a file; not sent as JSON → 415
 │   ├── 2. saved by id in its session: a new one added, a known one replaced whole → apps/local/notes.ts#saveNote
 │   ├── 3. the session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/notes.ts#activate
-│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/notes.ts#listing, apps/local/notes.ts#one
+│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/notes.ts#listing, packages/core/src/notes.ts#noteText
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/notes.ts#sessionList)
 │   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
@@ -31,11 +32,11 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
 │   └── 7. copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
 └── 3. tours: the agent to its reviewer
-    ├── 1. written as Markdown → treefy tour --write <tour.md> → apps/local/notes.ts#tourFor
+    ├── 1. written as Markdown → treefy tour --write <tour.md> → packages/core/src/notes.ts#tourFor
     │   ├── each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
     │   └── any problem → every one listed, nothing saved
     ├── 2. saved under its entry → apps/local/notes.ts#saveTour
-    ├── 3. treefy tour → printed back, each path from the root, to edit and write again → apps/local/notes.ts#tourText
+    ├── 3. treefy tour → printed back, each path from the root, to edit and write again → packages/core/src/notes.ts#tourText
     └── 4. the Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
           read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
 ```

@@ -1,0 +1,190 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import FileIcon from "@/shared/components/FileIcon.astro";
+import Tree from "@/shared/tree/Tree.astro";
+
+import Code from "./Code.astro";
+import { flowCode } from "./samples.ts";
+
+/*
+ * A flow beside the code it explains, as the app's Review shows them: pick a node and the lines of the symbols it names light and
+ * come into view; pick a line and the nodes that explain it light.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const picked = 3;
+---
+
+<div class="pane flow-demo" data-flow-demo>
+  <div class="fd-side">
+    <div class="pane-h">
+      <FileIcon path="docs/upload.md" />
+      <div class="title">
+        <b>{m.flow_doc_title({}, options)}</b>
+        <span>docs/upload.md</span>
+      </div>
+    </div>
+    <Tree
+      src={m.flow_tree({}, options)}
+      label={m.flow_tree_label({}, options)}
+      press
+      sel={picked}
+      wrap
+    />
+    <p class="fd-hint">{m.flow_hint({}, options)}</p>
+  </div>
+  <div
+    class="fd-code"
+    tabindex="0"
+    role="region"
+    aria-label={m.flow_code_label({}, options)}
+  >
+    {flowCode.map((file) => (
+      <div class="fd-file">
+        <div class="fd-fh">
+          <FileIcon path={file.path} />
+          <span class="mono">{file.path}</span>
+        </div>
+        <Code lines={file.lines} lit={picked} />
+      </div>
+    ))}
+  </div>
+</div>
+
+<style is:global>
+  .flow-demo {
+    display: grid;
+  }
+  .fd-side {
+    min-width: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .fd-side .ftree {
+    padding: 8px 0 4px;
+  }
+  .fd-hint {
+    padding: 4px 16px 16px;
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  .fd-code {
+    position: relative;
+    min-width: 0;
+    max-height: 420px;
+    overflow: auto;
+    background: var(--surface);
+    scrollbar-width: thin;
+    scroll-behavior: smooth;
+  }
+  .fd-code:focus-visible {
+    outline-offset: -2px;
+  }
+  .fd-file + .fd-file {
+    border-top: 1px solid var(--border);
+  }
+  .fd-fh {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-2);
+    font-size: var(--text-md);
+  }
+  .fd-code .lines {
+    overflow: visible;
+    padding: 4px 0;
+  }
+  .fd-code .cl {
+    cursor: pointer;
+  }
+  .fd-code .cl:hover:not(.hl) {
+    background-color: color-mix(in srgb, var(--fg) 3%, transparent);
+  }
+  @media (min-width: 900px) {
+    .flow-demo {
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    }
+    .fd-side {
+      border-bottom: 0;
+      border-right: 1px solid var(--border);
+    }
+    .fd-code {
+      max-height: none;
+      height: 100%;
+      min-height: 380px;
+    }
+  }
+</style>
+
+<script>
+  // Picking a node lights the code it names, and brings it into view; picking a line lights the nodes that explain it.
+  const nodesOf = (line: HTMLElement) =>
+    new Set((line.dataset.nodes ?? "").split(" "));
+
+  const link = (demo: HTMLElement) => {
+    const code = demo.querySelector<HTMLElement>(".fd-code");
+    const rows = [...demo.querySelectorAll<HTMLElement>(".grp[data-node]")];
+    const lines = [...demo.querySelectorAll<HTMLElement>(".cl[data-nodes]")];
+    const pick = (id: string, scroll: boolean) => {
+      for (const row of rows) {
+        const on = row.dataset.node === id;
+        row.classList.toggle("sel", on);
+        row.setAttribute("aria-selected", String(on));
+        row.classList.remove("linked");
+      }
+      let first: HTMLElement | undefined;
+      for (const line of lines) {
+        const lit = nodesOf(line).has(id);
+        line.classList.toggle("hl", lit);
+        first ??= lit ? line : undefined;
+      }
+      if (scroll && code && first) {
+        const head = first
+          .closest(".fd-file")
+          ?.querySelector<HTMLElement>(".fd-fh");
+        code.scrollTo({
+          top: Math.max(0, first.offsetTop - (head?.offsetHeight ?? 0) - 24),
+        });
+      }
+    };
+    demo.addEventListener("click", (event) => {
+      const target = event.target as Element;
+      const picked = target.closest<HTMLElement>(".grp[data-node]");
+      const line = target.closest<HTMLElement>(".cl[data-nodes]");
+      if (picked) {
+        pick(picked.dataset.node ?? "", true);
+      } else if (line?.dataset.nodes) {
+        // The deepest node that explains the line is picked; the ones above it light as linked.
+        const ids = nodesOf(line);
+        const deepest = [...ids].at(-1) ?? "";
+        pick(deepest, false);
+        for (const row of rows) {
+          const id = row.dataset.node ?? "";
+          row.classList.toggle("linked", id !== deepest && ids.has(id));
+        }
+      }
+    });
+    demo.addEventListener("keydown", (event) => {
+      const row = (event.target as Element).closest<HTMLElement>(
+        ".grp[data-node]"
+      );
+      if (row && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        pick(row.dataset.node ?? "", true);
+      }
+    });
+  };
+
+  for (const demo of document.querySelectorAll<HTMLElement>(
+    "[data-flow-demo]"
+  )) {
+    link(demo);
+  }
+</script>

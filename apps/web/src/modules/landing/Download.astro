@@ -1,0 +1,284 @@
+---
+import { m } from "@orkide/i18n/messages";
+import { downloads } from "@orkide/validators/stats";
+
+import CopyLine from "@/shared/components/CopyLine.astro";
+import Icon from "@/shared/components/Icon.astro";
+import { project } from "@/shared/site.ts";
+
+/*
+ * Where to get treefy. Every file link goes through the site (`/dl/<what>/<os>/<arch>`), which counts it and redirects to the latest
+ * GitHub release. The page names every build; a script picks the visitor's OS in the control, on their side only.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const systems = [
+  { id: "macos", label: "macOS" },
+  { id: "windows", label: "Windows" },
+  { id: "linux", label: "Linux" },
+] as const;
+const archLabel = {
+  arm64: {
+    linux: "ARM64",
+    macos: m.dl_apple_silicon({}, options),
+    windows: "ARM64",
+  },
+  x64: { linux: "x64", macos: m.dl_intel({}, options), windows: "x64" },
+} as const;
+/** A file's kind, as its name ends; a CLI build is a bare binary. */
+const kinds = [".dmg", ".zip", ".tar.gz", ".exe"];
+const kind = (file: string) =>
+  kinds.find((suffix) => file.endsWith(suffix)) ?? m.dl_binary({}, options);
+/** What to do about an unsigned build, by OS. */
+const unsigned = {
+  linux: m.dl_unsigned_linux({}, options),
+  macos: m.dl_unsigned_macos({}, options),
+  windows: m.dl_unsigned_windows({}, options),
+};
+const builds = (
+  what: keyof typeof downloads,
+  os: (typeof systems)[number]["id"]
+) =>
+  // Apple silicon first on macOS, x64 first elsewhere: the likelier one on top
+  (os === "macos"
+    ? (["arm64", "x64"] as const)
+    : (["x64", "arm64"] as const)
+  ).flatMap((arch) => {
+    const file = (downloads[what][os] as Partial<Record<string, string>>)[arch];
+    return file
+      ? [
+          {
+            arch,
+            file,
+            href: `/dl/${what}/${os}/${arch}`,
+            label: archLabel[arch][os],
+          },
+        ]
+      : [];
+  });
+---
+
+<div class="dl" data-dl>
+  <div class="pane dl-card">
+    <div class="dl-h">
+      <Icon name="monitor" size={18} />
+      <div>
+        <h3>{m.dl_desktop({}, options)}</h3>
+        <p>{m.dl_desktop_text({}, options)}</p>
+      </div>
+    </div>
+    <div class="seg" role="group" aria-label={m.dl_os({}, options)} data-os-seg>
+      {systems.map((system, i) => (
+        <button type="button" aria-pressed={i === 0} data-os={system.id}>
+          {system.label}
+        </button>
+      ))}
+    </div>
+    {systems.map((system, i) => (
+      <div class="dl-files" data-files={system.id} hidden={i !== 0}>
+        {builds("desktop", system.id).map((build) => (
+          <a class="dl-asset" href={build.href}>
+            <Icon name="download" />
+            <span class="da-t">
+              <b>{build.label}</b>
+              <span class="mono">{kind(build.file)}</span>
+            </span>
+            <Icon name="arrow" size={14} class="go" />
+          </a>
+        ))}
+        <p class="dl-note">{unsigned[system.id]}</p>
+      </div>
+    ))}
+  </div>
+  <div class="pane dl-card">
+    <div class="dl-h">
+      <Icon name="terminal" size={18} />
+      <div>
+        <h3>{m.dl_cli({}, options)}</h3>
+        <p>{m.dl_cli_text({}, options)}</p>
+      </div>
+    </div>
+    <CopyLine
+      command={project.install}
+      id="install"
+      label={m.copy_install({}, options)}
+    />
+    <p class="dl-or">{m.dl_cli_files({}, options)}</p>
+    <ul class="dl-links">
+      {systems.flatMap((system) =>
+        builds("cli", system.id).map((build) => (
+          <li>
+            <a class="link" href={build.href}>
+              {system.label} {build.label}
+            </a>
+          </li>
+        ))
+      )}
+    </ul>
+    <div class="dl-h sub">
+      <Icon name="sparkles" size={18} />
+      <div>
+        <h3>{m.dl_mod({}, options)}</h3>
+        <p>{m.dl_mod_text({}, options)}</p>
+      </div>
+    </div>
+    <CopyLine
+      command={project.plugin}
+      id="plugin"
+      prompt=">"
+      label={m.copy_plugin({}, options)}
+    />
+  </div>
+  <p class="dl-all">
+    <a
+      class="link"
+      href={project.releases}
+      data-event="repo"
+      data-detail="releases"
+    >
+      {m.dl_all({}, options)}
+    </a>
+  </p>
+</div>
+
+<style is:global>
+  .dl {
+    display: grid;
+    gap: 16px;
+  }
+  .dl-card {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+    padding: 20px;
+  }
+  .dl-h {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .dl-h > svg {
+    margin-top: 2px;
+    color: var(--fg-2);
+  }
+  .dl-h.sub {
+    margin-top: 8px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .dl-h h3 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .dl-h p {
+    margin-top: 2px;
+    color: var(--fg-2);
+  }
+  .dl-card > .seg {
+    justify-self: start;
+  }
+  .dl-files {
+    display: grid;
+    gap: 8px;
+    animation: view-in var(--duration-fast) var(--ease-smooth-out);
+  }
+  .dl-files[hidden] {
+    display: none;
+  }
+  .dl-asset {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .dl-asset:hover {
+    border-color: var(--border-2);
+    background: var(--hover);
+  }
+  .dl-asset:hover .go {
+    transform: translateX(3px);
+  }
+  .dl-asset .go {
+    margin-left: auto;
+    color: var(--fg-3);
+    transition: transform var(--duration-fast) var(--ease-spring);
+  }
+  .da-t {
+    display: grid;
+  }
+  .da-t b {
+    font-weight: 500;
+  }
+  .da-t .mono {
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  .dl-note,
+  .dl-or {
+    color: var(--fg-3);
+    font-size: var(--text-md);
+  }
+  .dl-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: var(--text-md);
+  }
+  .dl-all {
+    font-size: var(--text-md);
+  }
+  @media (min-width: 900px) {
+    .dl {
+      grid-template-columns: 1fr 1fr;
+    }
+    .dl-all {
+      grid-column: 1 / -1;
+    }
+  }
+</style>
+
+<script>
+  import { pick } from "@/shared/lib/seg.ts";
+
+  /** The visitor's OS, as their browser names it; macOS when it says none of the three. */
+  const SYSTEMS = [
+    ["windows", /Windows/u],
+    ["linux", /Linux|X11|CrOS/u],
+  ] as const;
+  const systemOf = (agent: string) =>
+    SYSTEMS.find(
+      ([, test]) => test.test(agent) && !/Android/u.test(agent)
+    )?.[0] ?? "macos";
+
+  // The visitor's OS picked in the control, on their side only: the page itself is the same for everyone.
+  for (const box of document.querySelectorAll<HTMLElement>("[data-dl]")) {
+    const seg = box.querySelector<HTMLElement>("[data-os-seg]");
+    if (!seg) {
+      continue;
+    }
+    const show = (os: string) => {
+      const button = seg.querySelector<HTMLElement>(`[data-os="${os}"]`);
+      if (!button) {
+        return;
+      }
+      pick(seg, button);
+      for (const files of box.querySelectorAll<HTMLElement>("[data-files]")) {
+        files.hidden = files.dataset.files !== os;
+      }
+    };
+    show(systemOf(navigator.userAgent));
+    seg.addEventListener("click", (event) => {
+      const button = (event.target as Element).closest<HTMLElement>(
+        "[data-os]"
+      );
+      if (button?.dataset.os) {
+        show(button.dataset.os);
+      }
+    });
+  }
+</script>

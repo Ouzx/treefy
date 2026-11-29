@@ -10,6 +10,7 @@
     "./content": "./src/content.ts",
     "./limits": "./src/limits.ts",
     "./media": "./src/media.ts",
+    "./preview": "./src/preview.ts",
     "./site": "./src/site.ts",
     "./site-defaults": "./src/site-defaults.ts",
     "./stats": "./src/stats.ts",

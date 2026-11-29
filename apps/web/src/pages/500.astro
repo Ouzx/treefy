@@ -1,9 +1,8 @@
 ---
 import { baseLocale } from "@orkide/i18n";
 import { m } from "@orkide/i18n/messages";
-import { localizeHref } from "@orkide/i18n/runtime";
 
-import ErrorPanel from "@/shared/components/ErrorPanel.astro";
+import ErrorPage from "@/shared/components/ErrorPage.astro";
 import BaseLayout from "@/shared/layouts/BaseLayout.astro";
 import { pageAlternates } from "@/shared/lib/i18n.ts";
 
@@ -19,16 +18,15 @@ Astro.response.status = 500;
   description={m.error_page_body({}, options)}
   alternates={pageAlternates("/")}
   noindex
-  sheet="X-500"
-  sheetName={m.sheet_void({}, options)}
 >
-  <ErrorPanel
+  <ErrorPage
     code="500"
     title={m.error_page_title({}, options)}
     body={m.error_page_body({}, options)}
-    action={{
-      href: localizeHref("/", options),
-      label: m.error_retry({}, options),
-    }}
+    tree={m.error_tree({}, options)}
+    treeLabel={m.error_tree_label({}, options)}
+    broken={2}
+    tone="del"
+    action={{ href: "/", label: m.error_retry({}, options) }}
   />
 </BaseLayout>

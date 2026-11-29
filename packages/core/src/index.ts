@@ -28,6 +28,23 @@ export {
   type Wikilink,
 } from "./links";
 export {
+  ID,
+  listing,
+  named,
+  newestFirst,
+  noteText,
+  placeText,
+  summary,
+  tourFor,
+  tourText,
+  type Anchor,
+  type NoteKind,
+  type ReviewNote,
+  type Session,
+  type Tour,
+  type TourStep,
+} from "./notes";
+export {
   isTree,
   lines,
   parse,
@@ -40,6 +57,7 @@ export {
 } from "./parse";
 export {
   catalog,
+  crumbs,
   docsNaming,
   idOf,
   isTest,

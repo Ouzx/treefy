@@ -1,0 +1,204 @@
+---
+import type { Diff } from "@treefy/core";
+
+import Icon from "@/shared/components/Icon.astro";
+
+import Spans from "./Spans.astro";
+import { rows } from "./tree.ts";
+
+/**
+ * A tree as treefy's web app draws it (apps/local/app/ui/Tree.tsx#FlowTree), rendered on the server: drawn, each level's line and a
+ * dot a node, its steps as badges; or as text, the rails the doc holds (the app's classic style). The page has no inline styles
+ * (its CSP is hashed), so a node's depth and each line's column are classes (d0…d4, k0…k4) rather than custom properties.
+ */
+interface Props {
+  /** The tree, written in the treefy format; a `diff` fence marks what a change added and removed. */
+  src: string;
+  label: string;
+  style?: "drawn" | "text";
+  dense?: boolean;
+  /** Long words wrap instead of ending in an ellipsis. */
+  wrap?: boolean;
+  /** Rows are focusable and pressable; a script links them to what they explain. */
+  press?: boolean;
+  /** A row with children folds and unfolds them (fold.ts). */
+  fold?: boolean;
+  sel?: number;
+  /** A dot's kind by node: code (code it names changed), chg, add, del or done. */
+  kinds?: Record<number, string>;
+  /** How many code changes a node explains, as a chip. */
+  counts?: Record<number, number>;
+  /** A check on each node listed, with how far it is reviewed. */
+  checks?: Record<number, "todo" | "done">;
+  checkLabel?: (name: string) => string;
+  /** Show each node's code as chips after its words. */
+  refs?: boolean;
+  class?: string;
+}
+
+const {
+  src,
+  label,
+  style = "drawn",
+  dense = false,
+  wrap = false,
+  press = false,
+  fold = false,
+  sel,
+  kinds = {},
+  counts = {},
+  checks = {},
+  checkLabel = (name: string) => name,
+  refs = true,
+  class: extra = "",
+} = Astro.props;
+
+const list = rows(src);
+// One tab stop a tree, as the ARIA tree pattern has it: the picked row, else the root (keys.ts moves it with the arrows)
+const entry = sel ?? 0;
+const TONES = { "+": "add", "-": "del" } as const;
+const SIGNS = { "+": "+", "-": "−" } as const;
+const tone = (d?: Diff) => (d ? TONES[d] : "");
+const sign = (d?: Diff) => (d ? SIGNS[d] : "");
+const dot = (id: number, d?: Diff) => kinds[id] ?? tone(d);
+const classes = (...names: (string | false | undefined)[]) =>
+  names.filter(Boolean).join(" ");
+---
+
+{style === "text" ? (
+  <div
+    class={classes("ftree", "classic", extra)}
+    role="tree"
+    aria-label={label}
+  >
+    {list.map((r) => (
+      <div class={`grp d${r.depth}`} role="treeitem" aria-level={r.depth + 1}>
+        <div class={classes("gl", tone(r.diff))}>
+          <span class="rails" aria-hidden="true">
+            {r.rails}
+          </span>
+          <span class="gt">
+            <Spans spans={r.spans} />
+          </span>
+        </div>
+      </div>
+    ))}
+  </div>
+) : (
+  <div
+    class={classes(
+      "ftree",
+      "modern",
+      dense && "dense",
+      wrap && "wrap",
+      fold && "folds",
+      extra
+    )}
+    role="tree"
+    aria-label={label}
+  >
+    {list.map((r) => (
+      <div
+        class={classes(
+          "grp",
+          `d${r.depth}`,
+          press && "press",
+          fold && r.kids && "press",
+          sel === r.id && "sel",
+          checks[r.id] === "done" && "done"
+        )}
+        data-node={r.id}
+        data-depth={r.depth}
+        data-name={r.label}
+        role="treeitem"
+        aria-level={r.depth + 1}
+        aria-selected={press ? sel === r.id : undefined}
+        aria-expanded={fold && r.kids ? true : undefined}
+        tabindex={press || fold ? (r.id === entry ? 0 : -1) : undefined}
+      >
+        <div class="gi">
+          <div class={classes("gl", tone(r.diff))}>
+            <span class="gm" aria-hidden="true">
+              {sign(r.diff)}
+            </span>
+            <span class="gt">
+              {r.step && <span class="s-step">{r.step}</span>}
+              <span class="nm">
+                <Spans spans={r.name} />
+              </span>
+              {r.desc.length > 0 && (
+                <>
+                  <span class="s-sep" aria-hidden="true">
+                    ·
+                  </span>
+                  <span class="desc">
+                    <Spans spans={r.desc} />
+                  </span>
+                </>
+              )}
+              {refs && r.refs.length > 0 && (
+                <span class="refs">
+                  {r.refs.map((ref) => (
+                    <span class="s-coderef">{ref.text}</span>
+                  ))}
+                </span>
+              )}
+            </span>
+            {(counts[r.id] || checks[r.id]) && (
+              <span class="gside">
+                {counts[r.id] && (
+                  <span class="chip link" title={String(counts[r.id])}>
+                    {counts[r.id]}
+                  </span>
+                )}
+                {checks[r.id] && (
+                  <button
+                    type="button"
+                    class={`ck ${checks[r.id]}`}
+                    aria-pressed={checks[r.id] === "done"}
+                    aria-label={checkLabel(r.label)}
+                    data-check={r.id}
+                  >
+                    <Icon name="check" size={11} />
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+          <span class="guides" aria-hidden="true">
+            {r.guides.map((on, k) => on && <i class={`gv k${k}`} />)}
+            {r.depth > 0 && !r.last && <i class={`gv k${r.depth - 1}`} />}
+            {r.depth > 0 && (
+              <i class={classes("ge", `k${r.depth - 1}`, tone(r.diff))} />
+            )}
+            {r.kids && <i class={`gd k${r.depth}`} />}
+            <span
+              class={classes(
+                "tm",
+                `k${r.depth}`,
+                r.depth === 0 && "root",
+                dot(r.id, r.diff),
+                fold && r.kids && "can"
+              )}
+            >
+              {(dot(r.id, r.diff) === "done" || checks[r.id]) && (
+                <Icon name="check" size={9} class="tick" />
+              )}
+              {fold && r.kids && (
+                <svg class="chev open" width="9" height="9" viewBox="0 0 10 10">
+                  <path
+                    d="M3.5 2 6.5 5 3.5 8"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              )}
+            </span>
+          </span>
+        </div>
+      </div>
+    ))}
+  </div>
+)}

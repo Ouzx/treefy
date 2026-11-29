@@ -1,0 +1,25 @@
+---
+import type { Span } from "@treefy/core";
+
+/** A line's spans in their looks, as the app's Spans draws them (apps/local/app/ui/bits.tsx#Spans): marks color, words stay. */
+interface Props {
+  spans: Span[];
+}
+const { spans } = Astro.props;
+---
+
+{spans.map((s) =>
+  "spans" in s ? (
+    <span class={`s-${s.kind}`}>
+      <Astro.self spans={s.spans} />
+    </span>
+  ) : s.kind === "wikilink" ? (
+    <span class="s-wiki">
+      {s.display ?? (s.node ? `${s.doc} › ${s.node}` : s.doc)}
+    </span>
+  ) : s.kind === "text" ? (
+    s.text
+  ) : (
+    <span class={`s-${s.kind}`}>{s.text}</span>
+  )
+)}

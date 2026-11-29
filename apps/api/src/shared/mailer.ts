@@ -4,8 +4,6 @@ import { Resend } from "resend";
 
 import { PermanentJobError } from "../core/jobs.ts";
 
-const resend = new Resend(env.RESEND_API_KEY);
-
 /** Resend error names that will never succeed on retry. */
 const PERMANENT_ERRORS = new Set([
   "invalid_from_address",
@@ -28,7 +26,8 @@ export const send = async (
   email: RenderedEmail,
   { to, replyTo, idempotencyKey }: Delivery
 ): Promise<string> => {
-  const { data, error } = await resend.emails.send(
+  // Made on use: Resend throws without a key, and a Worker whose key isn't set yet must still start.
+  const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send(
     {
       from: env.EMAIL_FROM,
       html: email.html,

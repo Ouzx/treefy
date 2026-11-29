@@ -1,9 +1,8 @@
 ---
 import { baseLocale } from "@orkide/i18n";
 import { m } from "@orkide/i18n/messages";
-import { localizeHref } from "@orkide/i18n/runtime";
 
-import ErrorPanel from "@/shared/components/ErrorPanel.astro";
+import ErrorPage from "@/shared/components/ErrorPage.astro";
 import BaseLayout from "@/shared/layouts/BaseLayout.astro";
 import { pageAlternates } from "@/shared/lib/i18n.ts";
 
@@ -12,6 +11,9 @@ Astro.locals.locale ??= baseLocale;
 const { locale } = Astro.locals;
 const options = { locale };
 Astro.response.status = 404;
+
+// The address asked for, as the last node of the site's tree: a function of the URL, as every page here is.
+const path = Astro.url.pathname.slice(0, 64);
 ---
 
 <BaseLayout
@@ -19,16 +21,15 @@ Astro.response.status = 404;
   description={m.not_found_body({}, options)}
   alternates={pageAlternates("/")}
   noindex
-  sheet="X-404"
-  sheetName={m.sheet_void({}, options)}
 >
-  <ErrorPanel
+  <ErrorPage
     code="404"
     title={m.not_found_title({}, options)}
     body={m.not_found_body({}, options)}
-    action={{
-      href: localizeHref("/", options),
-      label: m.not_found_home({}, options),
-    }}
+    tree={m.not_found_tree({ path }, options)}
+    treeLabel={m.not_found_tree_label({}, options)}
+    broken={3}
+    tone="warn"
+    action={{ href: "/", label: m.not_found_home({}, options) }}
   />
 </BaseLayout>

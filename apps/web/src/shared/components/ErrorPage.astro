@@ -1,0 +1,94 @@
+---
+import Icon from "@/shared/components/Icon.astro";
+import Tree from "@/shared/tree/Tree.astro";
+
+/**
+ * An error page in treefy's voice: the code, what happened as a tree whose broken node is marked, and the way back to the root.
+ */
+interface Props {
+  code: string;
+  title: string;
+  body: string;
+  tree: string;
+  treeLabel: string;
+  /** The node that broke: drawn as a change no node explains (amber) or one that failed (red). */
+  broken: number;
+  tone: "warn" | "del";
+  action: { href: string; label: string };
+}
+
+const { code, title, body, tree, treeLabel, broken, tone, action } =
+  Astro.props;
+---
+
+<section class="wrap err" aria-labelledby="err-title">
+  <p class="err-code mono">{code}</p>
+  <h1 id="err-title">{title}</h1>
+  <p class="err-body">{body}</p>
+  <div class={`pane err-tree ${tone}`}>
+    <Tree
+      src={tree}
+      label={treeLabel}
+      kinds={{ [broken]: tone }}
+      sel={broken}
+      wrap
+    />
+  </div>
+  <a class="btn primary large" href={action.href}>
+    <Icon name="tree" />
+    {action.label}
+  </a>
+</section>
+
+<style is:global>
+  .err {
+    display: grid;
+    justify-items: start;
+    gap: 16px;
+    padding-block: 72px 32px;
+    animation: view-in var(--duration-medium) var(--ease-smooth-out) both;
+  }
+  .err-code {
+    color: var(--fg-3);
+    font-size: var(--text-md);
+  }
+  .err h1 {
+    font-size: var(--text-3xl);
+    line-height: 1.1;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+  }
+  .err-body {
+    max-width: 36em;
+    color: var(--fg-2);
+    font-size: var(--text-lg);
+  }
+  .err-tree {
+    width: min(100%, 640px);
+    margin-block: 8px;
+  }
+  .err-tree .ftree {
+    padding: 12px 0;
+  }
+  .tm.warn {
+    border-color: var(--amber-fill);
+    background: var(--amber-soft);
+  }
+  .err-tree.warn .grp.sel::after {
+    box-shadow: inset 3px 0 0 var(--amber-fill);
+  }
+  .err-tree.warn .grp.sel .gl {
+    box-shadow: inset 0 0 0 100vmax var(--amber-soft);
+  }
+  .err-tree.del .grp.sel::after {
+    box-shadow: inset 3px 0 0 var(--red);
+  }
+  .err-tree.del .grp.sel .gl {
+    box-shadow: inset 0 0 0 100vmax var(--red-soft);
+  }
+  @media (min-width: 768px) {
+    .err {
+      padding-block: 112px 48px;
+    }
+  }
+</style>

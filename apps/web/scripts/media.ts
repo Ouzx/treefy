@@ -2,7 +2,7 @@
  * Media pipeline: turns the hand-made originals in `design/incoming/` (git-ignored, see
  * docs/media-prompts.md) into web-ready, committed outputs.
  *
- * - Stable-URL files (link previews, email banner, portrait) → `public/media/`.
+ * - Stable-URL files (the link preview, the email banner) → `public/media/`.
  * - Icons → `public/` (favicon.svg/.ico, apple-touch-icon, PWA icons).
  *
  * The skin draws its own originals with `pnpm --filter @orkide/web brand` (scripts/brand.ts).
@@ -28,20 +28,12 @@ const stable: Record<
     height: 300,
     width: 1200,
   },
-  "og-blog": { file: "og-blog.jpg", format: "jpeg", height: 630, width: 1200 },
   "og-default": {
     file: "og-default.jpg",
     format: "jpeg",
     height: 630,
     width: 1200,
   },
-  "og-portfolio": {
-    file: "og-portfolio.jpg",
-    format: "jpeg",
-    height: 630,
-    width: 1200,
-  },
-  portrait: { file: "portrait.jpg", format: "jpeg", height: 512, width: 512 },
 };
 
 const source = (id: string, extension = "png") =>

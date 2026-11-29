@@ -19,11 +19,31 @@ One dependency-free TypeScript core (`packages/core/src/`, to the spec in [FORMA
 
 | Part | What it does | Where |
 | --- | --- | --- |
-| Claude Code mod | Draws each tree in Claude's replies as an interactive view, in the terminal, the desktop app, the VS Code panel and the mobile app | `.claude-plugin/`, `hooks/`, `mod/` |
+| Claude Code mod | Draws each tree in Claude's replies as an interactive view, in the terminal, the desktop app, the VS Code panel and the mobile app; gives the agent treefy's tools; keeps the review where the agent works: a band above the prompt, the review pane with the session, the tour and the PRs | `.claude-plugin/`, `hooks/`, `mod/` |
 | Skill and CLI | Teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and builds each pull request's body from them: the flows it changes with their changes marked, every flag answered, and its changed files | `skills/treefy/`, `apps/cli/` |
-| VS Code extension | Renders trees in the Markdown preview and colors them in the editor | `apps/vscode/` |
+| VS Code extension | Renders trees in the Markdown preview and colors them in the editor; draws each flow over the code it names, the review session as comment threads and its counts in the status bar; gives VS Code's agents treefy's tools and `treefy mcp`; shows the app in a panel | `apps/vscode/` |
 
 The plan, the decisions and the status are in [design/](design/README.md).
+
+## Install the CLI and the desktop app
+
+The CLI is one binary with the web app inside it: no Bun, Node or pnpm to install. On Linux and macOS:
+
+```bash
+curl -fsSL https://treefy.ouzx.me/install.sh | sh
+```
+
+It puts `treefy` in `~/.local/bin` (`TREEFY_INSTALL` names another folder, `TREEFY_VERSION` another version), after checking the download against the release's `SHA256SUMS`. Then `treefy --version`, `treefy review` in any repo, and `treefy web` for the browser app. On Windows, download `treefy-cli-windows-x64.exe` from the [latest release](https://github.com/Ouzx/treefy/releases/latest).
+
+The desktop app, which carries its own copy of the CLI, is on the same page:
+
+| OS | Download |
+| --- | --- |
+| macOS | `treefy-desktop-macos-arm64.dmg` (Apple silicon), `treefy-desktop-macos-x64.dmg` (Intel) |
+| Linux | `treefy-desktop-linux-x64.tar.gz`, `treefy-desktop-linux-arm64.tar.gz` |
+| Windows | `treefy-desktop-windows-x64.zip` |
+
+The builds are unsigned. macOS blocks the app the first time: open **System Settings**, then **Privacy & Security**, and choose **Open Anyway** beside treefy. Windows shows a SmartScreen warning: **More info**, then **Run anyway**. How a release is made is in [docs/release.md](docs/release.md).
 
 ## Install the mod and the skill
 
@@ -72,12 +92,22 @@ In a session with the mod, `/treefy-review` opens a pane beside the chat: a chan
 
 | Part | What it does |
 | --- | --- |
-| Top | The variant under review: pick another branch or worktree to read its review. **Ask about this** puts a draft about the selected node or hunk in the prompt. |
+| Top | The tabs (the change, the review session, the tour, the PRs), then the variant under review: pick another branch or worktree to read its review. **Ask about this** puts a draft about the selected node or hunk in the prompt; **Open in treefy** opens the desktop app at this review, by its `treefy://review` link. |
 | Flows | In a pane 120 columns wide or more, the root tree in a column of its own: a node that links to a tree doc opens that tree in place, open where it leads to a change, and `±` marks the paths to changed trees; a press shows that flow. Narrower, a picker above the tree, each flow by its path from the root. |
 | Tree | The flow as a diff tree. A press on a node opens its section and brings the hunks it explains to the top of the code. |
 | Code | Each changed file's hunks, named by the nodes that explain them. A press on a hunk brings its nodes to the top of the tree. |
 
 Scrolling one side moves the other to the matching part, as VS Code's Markdown preview follows its source; the scroll keys move the side scrolled last.
+
+The other tabs: **Session**, the review session the app shows, each note with what it asks, its place, its words and the agent's reply, and whose turn the change is; **Tour**, the change's tour a step at a time, **Show in review** opening a step's node; **PRs**, the repo's PRs as `treefy web` serves them, as stacks with their checks, conflicts and whose turn, with **Merge when ready** and **Restack**, each done only after its confirm (`treefy web --no-open` must be running).
+
+Around the pane, the mod also:
+
+- gives the agent treefy's tools in its prompt from the start, `mcp__treefy__notes`, `resolve`, `tour`, `review` and `docs`, so notes and tours need no shell line and no Bun;
+- keeps a band above the prompt with the open notes, the flags and whether the change has its tour, which opens the pane;
+- adds **Add to the review session** to the desktop app's right-click menu, making the words picked a note;
+- writes under each edit's row the nodes it touched;
+- starts its tour writer, a subagent, when a stop finds a branch's change with no tour, instead of asking the agent you work with.
 
 - `claude plugin test` covers the pane on every surface; it hasn't been tried in a live terminal or the desktop app yet. In the terminal, clicks and the wheel reach it only in the fullscreen layout.
 - The mod reads at most 4 MiB of each git command's output: a review that needs more (a diff that large) fails and says so, rather than showing part of the change.
@@ -111,6 +141,8 @@ pnpm build
 
 Then in VS Code run **Developer: Install Extension from Location...** and pick the `apps/vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
 
+In a window whose folder is in a git repo, it also draws a lens over each symbol a tree-doc node names (the path from the root tree on hover, and **treefy: flows of this file** in the Explorer), shows the notes of the review session on lines of a file as comment threads you resolve there, keeps the open notes and the flags in the status bar (a press opens the desktop app), gives VS Code's agents treefy's tools (`treefy_notes` and the rest) and `treefy mcp`, and opens the app in a panel with **treefy: Show the web app**. `treefy mcp` and the panel's server run the CLI beside the extension's folder under Bun; installed from a `.vsix`, set `treefy.cli` to your clone's `apps/cli/treefy.ts`.
+
 Or package it and install the `.vsix`. Its workspace package is named `@treefy/vscode`, and `vsce` takes only a plain name, so package a copy of the built extension whose manifest names it `treefy`, with no scripts or packages to run:
 
 ```bash
@@ -118,7 +150,7 @@ cd apps/vscode
 pnpm build
 d=$(mktemp -d) && cp -r README.md preview.css syntaxes dist "$d"
 node -e 'const p = require("./package.json"); p.name = "treefy"; for (const k of ["scripts", "dependencies", "devDependencies"]) delete p[k]; require("fs").writeFileSync(process.argv[1] + "/package.json", JSON.stringify(p, null, 2))' "$d"
-(cd "$d" && pnpm dlx @vscode/vsce package --skip-license) && code --install-extension "$d/treefy-0.1.0.vsix"
+(cd "$d" && pnpm dlx @vscode/vsce package --skip-license) && code --install-extension "$d/treefy-0.2.0.vsix"
 ```
 
 ## Develop

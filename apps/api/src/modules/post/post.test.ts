@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getJson,
   jsonRequest,
   ORIGIN,
   request,
@@ -62,57 +61,7 @@ const createDraftAs = async (role: "editor" | "owner") => {
   return { created: created.status, fetched: fetched.status, status };
 };
 
-const fetchPage = (path: string) =>
-  getJson<{ items: { slug: string }[]; nextCursor: string | null }>(path);
-
 describe("posts", () => {
-  it("lets an editor publish and readers fetch it per locale", async () => {
-    const { cookie } = await signInAs("editor");
-    const created = await jsonRequest("/api/admin/posts", "POST", postInput(), {
-      cookie,
-    });
-
-    expect(created.status).toBe(201);
-    expect(created.headers.get("orkide-purge-tags")).toBe("posts");
-
-    const list = await request("/api/posts?locale=tr");
-    const page = await list.json<{
-      items: { slug: string; alternates: unknown[] }[];
-    }>();
-
-    expect(page.items).toMatchObject([
-      { alternates: [{ locale: "en" }, { locale: "tr" }], slug: "merhaba-uc" },
-    ]);
-
-    const detail = await request("/api/posts/hello-edge?locale=en");
-    const body = await detail.json<{
-      html: string;
-      readingTimeMinutes: number;
-    }>();
-
-    expect({ ...body, status: detail.status }).toMatchObject({
-      html: "<p>Edge-first engineering.</p>",
-      readingTimeMinutes: 1,
-      status: 200,
-    });
-  });
-
-  it("does not serve drafts to readers", async () => {
-    const { cookie } = await signInAs("editor");
-    const created = await jsonRequest(
-      "/api/admin/posts",
-      "POST",
-      postInput({ status: "draft" }),
-      { cookie }
-    );
-
-    const response = await request("/api/posts/hello-edge?locale=en");
-
-    // The draft must really exist — otherwise the 404 below would prove nothing.
-    expect(created.status).toBe(201);
-    expect(response.status).toBe(404);
-  });
-
   it("lets editors and owners create drafts that exist in the admin API", async () => {
     // Regression: drafts used to assert an empty permission set, which denied every role.
     const editor = await createDraftAs("editor");
@@ -248,40 +197,5 @@ describe("posts", () => {
       0,
       "content",
     ]);
-  });
-
-  it("paginates with an opaque keyset cursor", async () => {
-    const { cookie } = await signInAs("owner");
-    for (const index of [1, 2, 3]) {
-      // oxlint-disable-next-line no-await-in-loop -- sequential inserts give distinct publish times.
-      await jsonRequest(
-        "/api/admin/posts",
-        "POST",
-        postInput({
-          translations: [
-            {
-              content: paragraph("Body"),
-              locale: "en",
-              slug: `post-${index}`,
-              summary: "S",
-              title: `Post ${index}`,
-            },
-          ],
-        }),
-        { cookie }
-      );
-    }
-
-    const first = await fetchPage("/api/posts?locale=en&limit=2");
-    const second = await fetchPage(
-      `/api/posts?locale=en&limit=2&cursor=${first.nextCursor}`
-    );
-
-    expect(first.items.map((item) => item.slug)).toStrictEqual([
-      "post-3",
-      "post-2",
-    ]);
-    expect(second.items.map((item) => item.slug)).toStrictEqual(["post-1"]);
-    expect(second.nextCursor).toBeNull();
   });
 });

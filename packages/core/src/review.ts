@@ -956,10 +956,14 @@ async function overlaps(
             .catch(() => "")
         ).trim()
       : "";
+  // A submodule whose git folder is absorbed lists that folder as its checkout: the repo's own git folder is no other worktree
+  const own = (
+    await io.git(["-C", p.dir, "rev-parse", "--absolute-git-dir"])
+  ).trim();
   const flags: Flag[] = [];
   for (const w of await worktrees(io, p.dir)) {
     const both = await shared(w.head);
-    if (w.path === mine || (both && both === p.head)) {
+    if (w.path === mine || w.path === own || (both && both === p.head)) {
       continue;
     }
     // Under ours (our branch is stacked on theirs): their commits are ours, only what they haven't committed is theirs
@@ -1145,6 +1149,36 @@ async function docPaths(io: Io, dir: string, rev: string): Promise<string[]> {
     "*.md",
   ];
   return z(await io.git(grep)).map((x) => (rev ? x.slice(rev.length + 1) : x));
+}
+
+/** Where a doc hangs in the root tree: the root's title, the label of each node that attaches the next tree, the doc's title. */
+export function crumbs(
+  docs: ReadonlyMap<string, { title: string; tree: string; attach: Attach[] }>,
+  root: string | undefined,
+  doc: string
+): string[] {
+  const title = (p: string) => docs.get(p)?.title ?? p;
+  const from = new Map<string, Attach & { by: string }>();
+  const seen = new Set(root && docs.has(root) ? [root] : []);
+  for (const queue = [...seen]; queue.length;) {
+    const p = queue.shift()!;
+    for (const a of docs.get(p)?.attach ?? []) {
+      if (!seen.has(a.doc)) {
+        (seen.add(a.doc), from.set(a.doc, { ...a, by: p }), queue.push(a.doc));
+      }
+    }
+  }
+  if (!root || !seen.has(doc)) {
+    return [title(doc)];
+  }
+  const path: string[] = [];
+  for (let a = from.get(doc); a; a = from.get(a.by)) {
+    const n = nodes(parse(docs.get(a.by)!.tree)).find(
+      ([id]) => id === a!.node
+    )?.[1];
+    path.unshift(n ? label(n) : a.node);
+  }
+  return doc === root ? [title(root)] : [title(root), ...path, title(doc)];
 }
 
 /** Reviews a target in the repo at `root`: the tree docs it touches, its code changes, the links between them, and the flags. */

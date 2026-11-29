@@ -2,9 +2,10 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // shadcn is parked for later use (packages/ui/components.md): components nobody imports are kept, not reported.
   "ignore": ["packages/ui/src/shadcn/**"],
-  // claude-code is the module Claude Code gives its mods at run time.
+  // claude-code is the module Claude Code gives its mods at run time; vscode, VS Code's to its extensions, typed by @types/vscode.
   "ignoreDependencies": [
     "claude-code",
+    "@types/vscode",
     "cloudflare",
     "tailwindcss",
     "auth",
@@ -15,8 +16,8 @@
     "types": "off",
     "duplicates": "off",
   },
-  // `mktemp` is the shell's, in the mod's test script; `check` a word of a command the CLI's tests run.
-  "ignoreBinaries": ["check", "mktemp"],
+  // `mktemp` is the shell's, in the mod's test script; `check` and `mcp` words of commands the CLI's tests run.
+  "ignoreBinaries": ["check", "mcp", "mktemp"],
   "workspaces": {
     // The mod: Claude Code loads it from hooks/hooks.json, its tests through claude plugin test (pnpm test:mod).
     ".": {

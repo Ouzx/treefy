@@ -1,0 +1,81 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import Icon from "@/shared/components/Icon.astro";
+
+/**
+ * A command to copy: its line, and a button whose icon turns into a check that draws in. A copy is counted as `copy_command`
+ * with `id`; where the clipboard can't be written, the button selects the line instead.
+ */
+interface Props {
+  command: string;
+  /** Which command this is, for the count: `install`, `plugin`. */
+  id: string;
+  /** The prompt before the line: `$` for a shell, none for Claude Code's prompt. */
+  prompt?: string;
+  label: string;
+}
+
+const { command, id, prompt = "$", label } = Astro.props;
+const { locale } = Astro.locals;
+---
+
+<div class="cmd">
+  {prompt && (
+    <span class="pr" aria-hidden="true">
+      {prompt}
+    </span>
+  )}
+  <code data-line>{command}</code>
+  <button
+    type="button"
+    class="copy"
+    aria-label={label}
+    title={label}
+    data-copy={id}
+  >
+    <span class="said" aria-hidden="true">
+      {m.copied({}, { locale })}
+    </span>
+    <Icon name="copy" size={15} class="cp" />
+    <Icon name="check" size={15} class="ok" />
+  </button>
+  <span class="sr" role="status" data-said></span>
+</div>
+
+<script>
+  import { trackClick } from "@/shared/analytics/beacon.ts";
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-copy]"
+  )) {
+    const box = button.closest(".cmd");
+    const line = box?.querySelector<HTMLElement>("[data-line]");
+    const status = box?.querySelector<HTMLElement>("[data-said]");
+    let timer = 0;
+    button.addEventListener("click", async () => {
+      if (!line) {
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(line.textContent ?? "");
+      } catch {
+        // No clipboard here (an insecure origin, a denied permission): select the line, to copy by hand.
+        getSelection()?.selectAllChildren(line);
+        return;
+      }
+      button.classList.add("done");
+      if (status) {
+        status.textContent = button.querySelector(".said")?.textContent ?? "";
+      }
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        button.classList.remove("done");
+        if (status) {
+          status.textContent = "";
+        }
+      }, 1800);
+      trackClick("copy_command", button.dataset.copy);
+    });
+  }
+</script>

@@ -9,7 +9,10 @@ export interface AuthRuntimeOptions {
   /** Public origin of the site, e.g. `https://orkide.example.workers.dev`. */
   readonly baseURL: string;
   readonly secret: string;
-  readonly github: { readonly clientId: string; readonly clientSecret: string };
+  /** None until the GitHub OAuth app exists: nobody can sign in, and the rest of the site works. */
+  readonly github:
+    | { readonly clientId: string; readonly clientSecret: string }
+    | undefined;
 }
 
 /** Lifetime of a session and the window after which its expiry is pushed forward. */
@@ -51,9 +54,14 @@ export const createAuthOptions = ({
       expiresIn: SESSION_TTL_SECONDS,
       updateAge: SESSION_REFRESH_SECONDS,
     },
-    socialProviders: {
-      github: { clientId: github.clientId, clientSecret: github.clientSecret },
-    },
+    socialProviders: github
+      ? {
+          github: {
+            clientId: github.clientId,
+            clientSecret: github.clientSecret,
+          },
+        }
+      : {},
     trustedOrigins: [baseURL],
   } satisfies BetterAuthOptions;
 };

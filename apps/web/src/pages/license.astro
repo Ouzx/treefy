@@ -1,0 +1,111 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import FileIcon from "@/shared/components/FileIcon.astro";
+import Said from "@/shared/components/Said.astro";
+import BaseLayout from "@/shared/layouts/BaseLayout.astro";
+import { cachePage } from "@/shared/lib/cache.ts";
+import { pageAlternates } from "@/shared/lib/i18n.ts";
+import { CODE } from "@/shared/lib/marker.ts";
+import { project } from "@/shared/site.ts";
+import Tree from "@/shared/tree/Tree.astro";
+
+import license from "../../../../LICENSE?raw";
+
+/*
+ * The license, read whole as the app's Docs view reads a doc: what it says in short as a tree, then the repository's LICENSE file
+ * itself, word for word, and how to cite treefy.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const [heading = "", ...rest] = license.trim().split("\n\n");
+cachePage(Astro);
+---
+
+<BaseLayout
+  title={m.license_title({}, options)}
+  description={m.license_description({}, options)}
+  alternates={pageAlternates("/license")}
+>
+  <article class="wrap doc">
+    <h1>{m.license_title({}, options)}</h1>
+    <p class="doc-lead">{m.license_description({}, options)}</p>
+    <div class="pane">
+      <Tree
+        src={m.license_tree({}, options)}
+        label={m.license_tree_label({}, options)}
+        wrap
+      />
+    </div>
+    <p class="doc-note">{m.license_summary({}, options)}</p>
+    <section
+      class="pane doc-file"
+      aria-label={m.license_text_label({}, options)}
+    >
+      <div class="pane-h">
+        <FileIcon path="LICENSE.md" />
+        <div class="title">
+          <b>{heading}</b>
+          <span>LICENSE</span>
+        </div>
+      </div>
+      <div class="doc-text">
+        {rest.map((paragraph) => (
+          <p>{paragraph.replaceAll("\n", " ")}</p>
+        ))}
+      </div>
+    </section>
+    <p class="doc-note">
+      <Said
+        text={m.license_cite({ code: CODE }, options)}
+        code="CITATION.cff"
+        href={project.citation}
+      />
+    </p>
+  </article>
+</BaseLayout>
+
+<style is:global>
+  .doc {
+    display: grid;
+    gap: 16px;
+    max-width: calc(760px + 32px);
+    padding-block: 72px 0;
+    animation: view-in var(--duration-medium) var(--ease-smooth-out) both;
+  }
+  .doc h1 {
+    font-size: var(--text-3xl);
+    line-height: 1.1;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+  }
+  .doc-lead {
+    color: var(--fg-2);
+    font-size: var(--text-lg);
+  }
+  .doc .pane .ftree {
+    padding: 12px 0;
+  }
+  .doc-note {
+    color: var(--fg-3);
+    font-size: var(--text-md);
+  }
+  .doc-note code {
+    font-size: var(--text-sm);
+  }
+  .doc-file {
+    margin-top: 8px;
+  }
+  .doc-text {
+    display: grid;
+    gap: 12px;
+    padding: 20px;
+    font-size: var(--text-base);
+    line-height: 1.65;
+    color: var(--fg-2);
+  }
+  .doc-text p:first-child {
+    color: var(--fg);
+    font-weight: 500;
+  }
+</style>

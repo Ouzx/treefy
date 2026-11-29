@@ -1,0 +1,53 @@
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+import { repo, scratch } from "@treefy/core/test/fixture";
+import { expect, test } from "vitest";
+
+import { compile } from "./build-bin";
+
+test("the compiled binary runs on its own: the CLI's verbs, and the web app from inside it", async () => {
+  const out = scratch();
+  await compile(out, ["host"]);
+  const bin = `${out}/treefy-cli`;
+  // Nothing of the repo to read, nor Vite or pnpm to run: the binary starts in another folder, with no Bun on its path
+  const dir = repo({ "a.ts": "export const a = 1\n" });
+  const env = {
+    PATH: execFileSync("sh", ["-c", "command -v git"], { encoding: "utf-8" })
+      .trim()
+      .replace(/\/git$/, ""),
+    XDG_CONFIG_HOME: scratch(),
+    HOME: scratch(),
+  };
+  const run = (args: string[]) =>
+    spawnSync(bin, args, { cwd: dir, env, encoding: "utf-8" });
+  const { version } = JSON.parse(
+    readFileSync(`${import.meta.dirname}/package.json`, "utf-8")
+  );
+  expect(run(["--version"]).stdout).toBe(`${version}\n`);
+  expect(run(["docs"]).status).toBe(0);
+
+  const web = spawn(bin, ["web", "--no-open", "--port", "0"], {
+    cwd: dir,
+    env,
+  });
+  try {
+    const url = await new Promise<string>((done, failed) => {
+      let text = "";
+      web.stdout.on("data", (d) => {
+        text += d;
+        if (text.includes("\n")) {
+          done(text.trim());
+        }
+      });
+      web.once("exit", () => failed(new Error("the server ended")));
+    });
+    const page = await fetch(url);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("<title>treefy</title>");
+    expect((await fetch(`${url}worker.js`)).status).toBe(200);
+    expect(await (await fetch(`${url}api/projects`)).json()).toHaveLength(1);
+  } finally {
+    web.kill();
+  }
+}, 120_000);

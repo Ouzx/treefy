@@ -4,16 +4,13 @@ import {
   categoryInputSchema,
   tagInputSchema,
   taxonomyRecordSchema,
-  taxonomyTermSchema,
 } from "@orkide/validators/taxonomy";
 
-import { shareable } from "../../core/cache.ts";
 import { createRouter } from "../../core/factory.ts";
 import { requirePermission } from "../../core/middleware/auth.ts";
-import { idParams, localeQuery, json, problems } from "../../core/responses.ts";
+import { idParams, json, problems } from "../../core/responses.ts";
 import * as service from "./taxonomy.service.ts";
 
-const TaxonomyTerm = taxonomyTermSchema.openapi("TaxonomyTerm");
 const CategoryInput = categoryInputSchema.openapi("CategoryInput");
 const TagInput = tagInputSchema.openapi("TagInput");
 const TaxonomyRecord = taxonomyRecordSchema.openapi("TaxonomyRecord");
@@ -28,24 +25,6 @@ const tagBody = {
   required: true,
 };
 const admin = { security: [{ session: [] }], tags: ["Admin · Taxonomy"] };
-
-const publicList = createRoute({
-  method: "get",
-  middleware: [shareable("taxonomy")] as const,
-  path: "/taxonomy",
-  request: { query: localeQuery },
-  responses: {
-    200: json(
-      z.object({
-        categories: z.array(TaxonomyTerm),
-        tags: z.array(TaxonomyTerm),
-      }),
-      "Localized categories and tags"
-    ),
-  },
-  summary: "List categories and tags",
-  tags: ["Taxonomy"],
-});
 
 const adminList = createRoute({
   ...admin,
@@ -126,9 +105,6 @@ const removeTag = createRoute({
 });
 
 export const taxonomyRoutes = createRouter()
-  .openapi(publicList, async (c) =>
-    c.json(await service.listPublic(c.var.language), 200)
-  )
   .openapi(adminList, async (c) => c.json(await service.listEditable(), 200))
   .openapi(createCategory, async (c) =>
     c.json({ id: await service.createCategory(c.req.valid("json")) }, 201)

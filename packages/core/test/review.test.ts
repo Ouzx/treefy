@@ -636,6 +636,29 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ]);
   });
 
+  test("a submodule whose git folder is absorbed into its superproject's is no other worktree of itself", async () => {
+    // git worktree list names the checkout's git folder, .git/modules/<name>, whose core.worktree leads back to it
+    const lib = base();
+    const top = repo({ "README.md": "top\n" });
+    git(top, "submodule", "add", "-q", lib, "lib");
+    git(top, "commit", "-qm", "add lib");
+    const sub = `${top}/lib`;
+    write(sub, {
+      "docs/job.md": doc(...NODES).replace("send it", "send them"),
+    });
+    expect(
+      flags(await review(io, sub, { kind: "worktree", path: sub }), "overlap")
+    ).toEqual([]);
+    git(sub, "checkout", "-qb", "wt/doc");
+    git(sub, "commit", "-qam", "doc");
+    expect(
+      flags(
+        await review(io, sub, { kind: "branch", name: "wt/doc" }),
+        "overlap"
+      )
+    ).toEqual([]);
+  });
+
   test("two worktrees changing one tree doc", async () => {
     dir = base();
     const [a, b] = [`${scratch()}/wt-a`, `${scratch()}/wt-b`];

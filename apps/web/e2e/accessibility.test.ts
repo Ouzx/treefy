@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 
 import { pages } from "./pages.ts";
 
-/** The blue print is the default; the white print is the visitor's stored choice. */
-const prints = ["blue", "white"] as const;
+/** The system's theme is the default; light and dark are the visitor's stored choice. */
+const themes = ["light", "dark"] as const;
 const WCAG_TAGS = [
   "wcag2a",
   "wcag2aa",
@@ -14,17 +14,16 @@ const WCAG_TAGS = [
   "best-practice",
 ];
 
-for (const print of prints) {
-  test.describe(`${print} print`, () => {
+for (const theme of themes) {
+  test.describe(`${theme} theme`, () => {
     for (const { name, path } of pages) {
       test(`${name} has no axe violations and no horizontal scroll`, async ({
         page,
       }) => {
-        if (print === "white") {
-          await page.addInitScript(() =>
-            localStorage.setItem("orkide-theme", "light")
-          );
-        }
+        await page.addInitScript(
+          (picked) => localStorage.setItem("treefy-theme", picked),
+          theme
+        );
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.goto(path);
         await page.waitForLoadState("load");

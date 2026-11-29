@@ -13,7 +13,7 @@ const client = hc<AppType>("");
 export type Client = typeof client;
 
 /** Shared-cache tags. Readers' responses carry them; writes purge them (API and web Workers). */
-export type CacheTag = "posts" | "projects" | "site" | "taxonomy";
+export type CacheTag = "posts" | "previews" | "projects" | "site" | "taxonomy";
 
 /**
  * Response header listing what a write invalidated: cache tags, and path prefixes (starting with
@@ -22,6 +22,12 @@ export type CacheTag = "posts" | "projects" | "site" | "taxonomy";
  * reaches the browser.
  */
 export const PURGE_TAGS_HEADER = "orkide-purge-tags";
+
+/**
+ * Response header that carries a preview snapshot's own policy from the API to the web Worker, which sends it as that page's
+ * CSP and strips it: the API's security middleware gives every API response a CSP that denies everything.
+ */
+export const PREVIEW_CSP_HEADER = "treefy-preview-csp";
 
 /** `cache.purge()` options for purge targets: entries starting with `/` are path prefixes. */
 export const purgeOptions = (targets: readonly string[]) => {

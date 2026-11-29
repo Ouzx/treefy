@@ -19,21 +19,7 @@ import {
   SheetTitle,
 } from "@orkide/ui/kit/sheet";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import {
-  BarChart3,
-  ExternalLink,
-  FileText,
-  FolderKanban,
-  Images,
-  Inbox,
-  LayoutDashboard,
-  LayoutTemplate,
-  LogOut,
-  Menu,
-  Tags,
-  UserRound,
-  X,
-} from "lucide-react";
+import { BarChart3, ExternalLink, LogOut, Menu, X } from "lucide-react";
 import { useState } from "react";
 import type { ComponentType } from "react";
 
@@ -42,67 +28,19 @@ import { useAdmin } from "../context.tsx";
 import { QueryBoundary } from "./page.tsx";
 
 interface NavItem {
-  readonly to:
-    | "/"
-    | "/site"
-    | "/posts"
-    | "/projects"
-    | "/taxonomy"
-    | "/media"
-    | "/inbox"
-    | "/stats";
+  readonly to: "/";
   readonly label: (options: { locale: Locale }) => string;
   readonly icon: ComponentType<{ className?: string }>;
   readonly requires?: Permissions;
 }
 
+/** The dashboard is the statistics page alone (treefy's site has no content to manage). */
 const NAV: readonly NavItem[] = [
-  {
-    icon: LayoutDashboard,
-    label: (o) => m.admin_nav_dashboard({}, o),
-    to: "/",
-  },
-  {
-    icon: LayoutTemplate,
-    label: (o) => m.admin_nav_site({}, o),
-    requires: { site: ["read"] },
-    to: "/site",
-  },
-  {
-    icon: FileText,
-    label: (o) => m.admin_nav_posts({}, o),
-    requires: { post: ["read"] },
-    to: "/posts",
-  },
-  {
-    icon: FolderKanban,
-    label: (o) => m.admin_nav_projects({}, o),
-    requires: { project: ["read"] },
-    to: "/projects",
-  },
-  {
-    icon: Tags,
-    label: (o) => m.admin_nav_taxonomy({}, o),
-    requires: { taxonomy: ["read"] },
-    to: "/taxonomy",
-  },
-  {
-    icon: Images,
-    label: (o) => m.admin_nav_media({}, o),
-    requires: { media: ["read"] },
-    to: "/media",
-  },
-  {
-    icon: Inbox,
-    label: (o) => m.admin_nav_inbox({}, o),
-    requires: { message: ["read"] },
-    to: "/inbox",
-  },
   {
     icon: BarChart3,
     label: (o) => m.admin_nav_stats({}, o),
     requires: { stats: ["read"] },
-    to: "/stats",
+    to: "/",
   },
 ];
 
@@ -176,10 +114,6 @@ const UserMenu = () => {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link to="/account" />}>
-          <UserRound aria-hidden="true" />
-          {m.admin_nav_account({}, options)}
-        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => globalThis.location.assign(siteHref)}>
           <ExternalLink aria-hidden="true" />
           {m.admin_view_site({}, options)}

@@ -1,0 +1,1757 @@
+/*
+ * treefy's skin for the site: the web app's own look (apps/local/app/styles.css), so the page reads as the product it sells.
+ * The tokens below are the app's, value for value: one type scale in whole pixels, a 4px grid, colors measured to AA in both
+ * themes, and transitions.dev's motion. Change them with the app's, never apart. The site adds only what a page needs that the app
+ * has no use for: a display size for the hero, the page's width and its rail.
+ */
+:root {
+  --font-sans:
+    var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
+  --font-mono:
+    var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Type: whole pixels, a step apart, nothing under 11px; body 14px */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+  --text-3xl: 34px;
+  /* The site's one addition to the scale: the hero's line, once a page */
+  --text-display: 40px;
+  /* Space: a 4px grid, 2px only for a hairline nudge */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --radius-xs: 4px;
+  --radius-s: 6px;
+  --radius: 8px;
+  --radius-l: 12px;
+  --radius-xl: 16px;
+  /* Motion (transitions.dev's scale): quick for hovers and presses, fast for a state that changes, medium for a surface that opens */
+  --duration-stagger: 40ms;
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+  /* A spring: a damped one (damping ratio 0.62) sampled as stops, one 8% overshoot that settles */
+  --ease-spring: linear(
+    0,
+    0.028 3%,
+    0.117 6.5%,
+    0.242 10%,
+    0.404 14%,
+    0.565 18%,
+    0.711 22%,
+    0.86 27%,
+    0.968 32%,
+    1.046 38%,
+    1.081 45%,
+    1.077 53%,
+    1.049 62%,
+    1.018 72%,
+    0.998 84%,
+    1
+  );
+  --press: 0.96;
+  /* The page: its width, its gutter and the rail its sections hang from */
+  --page: 1240px;
+  --gutter: max(16px, env(safe-area-inset-left, 0px));
+  --bar: 56px;
+
+  --bg: #ffffff;
+  --bg-2: #f6f6f8;
+  --surface: #ffffff;
+  --hover: #f0f0f3;
+  --active: #e6e6eb;
+  --border: #d8d8df;
+  --border-2: #b3b3bd;
+  --fg: #16161a;
+  --fg-2: #4b4b55;
+  --fg-3: #686873;
+  --grid: rgba(0, 0, 0, 0.05);
+  --accent: #005fcc;
+  --accent-fill: #0068e0;
+  --accent-soft: rgba(0, 104, 224, 0.08);
+  --accent-soft-2: rgba(0, 104, 224, 0.16);
+  --green: #16722f;
+  --green-fill: #1a7f37;
+  --green-soft: rgba(26, 127, 55, 0.1);
+  --red: #c21f2a;
+  --red-fill: #cf222e;
+  --red-soft: rgba(207, 34, 46, 0.09);
+  --amber: #875000;
+  --amber-fill: #f5a623;
+  --amber-soft: rgba(245, 166, 35, 0.14);
+  --purple: #7a2fc2;
+  --purple-soft: rgba(122, 47, 194, 0.09);
+  --teal: #076e65;
+  --teal-soft: rgba(10, 124, 114, 0.09);
+  --add-bg: #e9f8ee;
+  --add-strong: #c3edcf;
+  --del-bg: #fdeeee;
+  --del-strong: #f9d2d2;
+  --add-word: rgba(26, 127, 55, 0.22);
+  --del-word: rgba(207, 34, 46, 0.18);
+  --shadow-1: 0 1px 2px rgba(16, 16, 24, 0.05);
+  --shadow-2:
+    0 1px 2px rgba(16, 16, 24, 0.06), 0 4px 12px rgba(16, 16, 24, 0.07);
+  --shadow-3:
+    0 24px 60px rgba(16, 16, 24, 0.16), 0 6px 18px rgba(16, 16, 24, 0.08);
+  /* The review session's violet-to-blue, the same in either theme: the place your agent listens */
+  --rs-a: #7c3aed;
+  --rs-b: #2563eb;
+  --rs-grad: linear-gradient(135deg, var(--rs-a), var(--rs-b));
+  --rs-ink: color-mix(in srgb, var(--rs-a) 60%, var(--fg));
+  --rs-soft: color-mix(in srgb, var(--rs-a) 14%, transparent);
+  /* Each PR line's color, as the atlas draws it: seven hues whose neighbors stay apart for every eye, no red */
+  --line-0: #2a78d6;
+  --line-1: #eb6834;
+  --line-2: #1baf7a;
+  --line-3: #6250d6;
+  --line-4: #eda100;
+  --line-5: #e87ba4;
+  --line-6: #008300;
+  /* Code, in GitHub's colors as the app's Shiki theme draws it */
+  --tk-k: #cf222e;
+  --tk-f: #8250df;
+  --tk-s: #0a3069;
+  --tk-n: #0550ae;
+  --tk-c: #6e7781;
+  --tk-t: #953800;
+  /* The file icons' palette: Charmed Light's */
+  --ci-blue: #4565d6;
+  --ci-teal: #3aa1e8;
+  --ci-green: #59b557;
+  --ci-orange: #ee6b41;
+  --ci-gray: #9595ac;
+  --ci-yellow-folder: #ff9b20;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111114;
+    --bg-2: #17171b;
+    --surface: #1d1d22;
+    --hover: #27272e;
+    --active: #31313a;
+    --border: #383843;
+    --border-2: #565663;
+    --fg: #f4f4f6;
+    --fg-2: #c6c6d0;
+    --fg-3: #9c9caa;
+    --grid: rgba(255, 255, 255, 0.06);
+    --accent: #72b7ff;
+    --accent-fill: #1f6feb;
+    --accent-soft: rgba(114, 183, 255, 0.14);
+    --accent-soft-2: rgba(114, 183, 255, 0.26);
+    --green: #4cd07f;
+    --green-fill: #238636;
+    --green-soft: rgba(76, 208, 127, 0.15);
+    --red: #ff7b72;
+    --red-fill: #da3633;
+    --red-soft: rgba(255, 123, 114, 0.15);
+    --amber: #f5b94a;
+    --amber-fill: #f0a830;
+    --amber-soft: rgba(245, 185, 74, 0.16);
+    --purple: #c9a3ff;
+    --purple-soft: rgba(201, 163, 255, 0.15);
+    --teal: #4fd6c3;
+    --teal-soft: rgba(79, 214, 195, 0.14);
+    --add-bg: rgba(63, 185, 80, 0.14);
+    --add-strong: rgba(63, 185, 80, 0.24);
+    --del-bg: rgba(248, 81, 73, 0.13);
+    --del-strong: rgba(248, 81, 73, 0.24);
+    --add-word: rgba(63, 185, 80, 0.36);
+    --del-word: rgba(248, 81, 73, 0.34);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
+    --shadow-3:
+      0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --line-0: #3987e5;
+    --line-1: #d95926;
+    --line-2: #199e70;
+    --line-3: #9085e9;
+    --line-4: #c98500;
+    --line-5: #d55181;
+    --line-6: #0ca30c;
+    --tk-k: #ff7b72;
+    --tk-f: #d2a8ff;
+    --tk-s: #a5d6ff;
+    --tk-n: #79c0ff;
+    --tk-c: #8b949e;
+    --tk-t: #ffa657;
+    --ci-blue: #5d80ff;
+    --ci-teal: #5cbafd;
+    --ci-green: #84d877;
+    --ci-orange: #ff845b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111114;
+  --bg-2: #17171b;
+  --surface: #1d1d22;
+  --hover: #27272e;
+  --active: #31313a;
+  --border: #383843;
+  --border-2: #565663;
+  --fg: #f4f4f6;
+  --fg-2: #c6c6d0;
+  --fg-3: #9c9caa;
+  --grid: rgba(255, 255, 255, 0.06);
+  --accent: #72b7ff;
+  --accent-fill: #1f6feb;
+  --accent-soft: rgba(114, 183, 255, 0.14);
+  --accent-soft-2: rgba(114, 183, 255, 0.26);
+  --green: #4cd07f;
+  --green-fill: #238636;
+  --green-soft: rgba(76, 208, 127, 0.15);
+  --red: #ff7b72;
+  --red-fill: #da3633;
+  --red-soft: rgba(255, 123, 114, 0.15);
+  --amber: #f5b94a;
+  --amber-fill: #f0a830;
+  --amber-soft: rgba(245, 185, 74, 0.16);
+  --purple: #c9a3ff;
+  --purple-soft: rgba(201, 163, 255, 0.15);
+  --teal: #4fd6c3;
+  --teal-soft: rgba(79, 214, 195, 0.14);
+  --add-bg: rgba(63, 185, 80, 0.14);
+  --add-strong: rgba(63, 185, 80, 0.24);
+  --del-bg: rgba(248, 81, 73, 0.13);
+  --del-strong: rgba(248, 81, 73, 0.24);
+  --add-word: rgba(63, 185, 80, 0.36);
+  --del-word: rgba(248, 81, 73, 0.34);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --shadow-3:
+    0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --line-0: #3987e5;
+  --line-1: #d95926;
+  --line-2: #199e70;
+  --line-3: #9085e9;
+  --line-4: #c98500;
+  --line-5: #d55181;
+  --line-6: #0ca30c;
+  --tk-k: #ff7b72;
+  --tk-f: #d2a8ff;
+  --tk-s: #a5d6ff;
+  --tk-n: #79c0ff;
+  --tk-c: #8b949e;
+  --tk-t: #ffa657;
+  --ci-blue: #5d80ff;
+  --ci-teal: #5cbafd;
+  --ci-green: #84d877;
+  --ci-orange: #ff845b;
+  color-scheme: dark;
+}
+
+/* Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--bar) + 24px);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font: var(--text-base) / 1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+main {
+  flex: 1;
+  outline: none;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+::selection {
+  background: var(--accent-soft-2);
+}
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  text-wrap: balance;
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+svg {
+  flex: none;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+  animation: ring-in var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes ring-in {
+  from {
+    outline-color: transparent;
+    outline-offset: 6px;
+  }
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  transform: translateY(-160%);
+}
+.skip:focus-visible {
+  transform: none;
+}
+.muted {
+  color: var(--fg-2);
+}
+.faint {
+  color: var(--fg-3);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+/* Motion: each control eases its color, edge and shadow, gives a little under a press and springs back; a row darkens instead.
+   Transform and opacity move. Reduced motion stills it all (the end of this sheet) */
+button,
+a,
+summary,
+input,
+textarea {
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out),
+    opacity var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring);
+}
+:where(
+    .btn,
+    .iconbtn,
+    .seg button,
+    .tab,
+    .chip-btn,
+    .copy,
+    .kind,
+    .dl-asset,
+    .brand
+  ):not([disabled]):active {
+  transform: scale(var(--press));
+  transition-duration: var(--duration-micro);
+}
+/* A view fades up as it mounts, as the app's views do */
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Pages change with a quiet cross-fade */
+@view-transition {
+  navigation: auto;
+}
+
+/* Buttons, badges, keys: the app's */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: var(--text-base);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.btn:hover {
+  background: var(--hover);
+  border-color: var(--border-2);
+}
+.btn.primary {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+.btn.primary:hover {
+  opacity: 0.88;
+}
+.btn.ghost {
+  border-color: transparent;
+  background: none;
+  color: var(--fg-2);
+}
+.btn.ghost:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.btn.small {
+  height: 28px;
+  font-size: var(--text-md);
+}
+.btn.large {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+}
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn.vivid {
+  background: var(--rs-grad);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px -8px var(--rs-a);
+}
+.btn.vivid:hover {
+  filter: brightness(1.1);
+}
+.btn.vivid[disabled] {
+  background: color-mix(in srgb, var(--rs-a) 12%, var(--surface));
+  color: var(--rs-ink);
+  box-shadow: none;
+  filter: none;
+}
+/* An arrow that leans the way it goes on hover */
+.btn .go {
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.btn:hover .go {
+  transform: translateX(2px);
+}
+.btn:hover .go.up {
+  transform: translate(1px, -1px);
+}
+.iconbtn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--fg-2);
+}
+.iconbtn:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--hover);
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.badge.blue {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.badge.green {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.badge.red {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.badge.amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.badge.purple {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+.badge.teal {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.badge.outline {
+  background: none;
+  border: 1px solid var(--border);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--fg-3);
+  flex: none;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  border-bottom-color: var(--border-2);
+  background: var(--bg-2);
+  color: var(--fg-2);
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font: 500 var(--text-sm) / 20px var(--font-sans);
+  background: var(--hover);
+  color: var(--fg-2);
+  border: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+  white-space: nowrap;
+}
+.chip.sec {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+.chip.flag {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.chip.link {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+button.chip:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 50%, transparent);
+}
+.plus {
+  color: var(--green);
+}
+.minus {
+  color: var(--red);
+}
+
+/* A segmented control, its pill sliding to the option picked (seg.ts sets --x and --w) */
+.seg {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  gap: 2px;
+}
+.seg button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.seg.icons button {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.seg button:hover {
+  color: var(--fg);
+}
+.seg::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: var(--w, 0px);
+  transform: translateX(var(--x, 0px));
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-2),
+    0 0 0 1px var(--border);
+}
+.seg[data-slid]::before {
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    width var(--duration-fast) var(--ease-spring);
+}
+.seg button[aria-pressed="true"] {
+  color: var(--fg);
+}
+
+/* A round check: empty, filled as far as it is reviewed (a pie), or done; its mark draws in */
+@property --p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.5;
+}
+.ck {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fg-3);
+  background: var(--surface);
+  color: transparent;
+  padding: 0;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--green-fill) 45%, transparent);
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth-out),
+    border-color var(--duration-fast) var(--ease-smooth-out),
+    color var(--duration-fast) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring),
+    --p var(--duration-medium) var(--ease-spring);
+}
+.ck svg path {
+  stroke-dasharray: 21;
+  stroke-dashoffset: 21;
+  transition: stroke-dashoffset var(--duration-quick) var(--ease-smooth-out);
+}
+.ck:hover svg path,
+.ck.done svg path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--duration-medium) var(--ease-smooth-out)
+    var(--duration-micro);
+}
+.ck:hover {
+  border-color: var(--green);
+  color: color-mix(in srgb, var(--green) 60%, transparent);
+}
+.ck.part {
+  border-color: var(--green-fill);
+  background: conic-gradient(
+    var(--green-fill) calc(min(max(var(--p), 0.12), 0.88) * 1turn),
+    color-mix(in srgb, var(--green-fill) 14%, var(--surface)) 0
+  );
+}
+.ck.done {
+  background: var(--green-fill);
+  border-color: var(--green-fill);
+  color: #fff;
+  animation: ck-ripple var(--duration-medium) var(--ease-smooth-out);
+}
+.ck:active {
+  transform: scale(0.86);
+}
+@keyframes ck-ripple {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--green-fill) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--green-fill) 0%, transparent);
+  }
+}
+@keyframes ck-draw {
+  from {
+    stroke-dashoffset: 21;
+  }
+}
+/* A progress ring for done of total */
+.ring {
+  width: 22px;
+  height: 22px;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+.ring .bg {
+  stroke: var(--border);
+}
+.ring .fg {
+  stroke: var(--green-fill);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--duration-medium) var(--ease-spring);
+}
+
+/* A pane: the app's card with a header row */
+.pane {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  overflow: clip;
+}
+.pane-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.pane-h .title {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.pane-h .title b {
+  font-size: var(--text-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.pane-h .title span {
+  font: var(--text-sm) / 1.4 var(--font-mono);
+  color: var(--fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A file's icon from Charmed Icons */
+.ficon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.ficon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Trees: a block a node with its notes, the levels' lines, a dot a node (the app's FlowTree, drawn on the server) */
+.ftree {
+  --gut: 20px;
+  --tw: 20px;
+  --tl: 8px;
+  --lh: 30px;
+  --my: 15px;
+  --guide: var(--border-2);
+  font: var(--text-base) / var(--lh) var(--font-sans);
+  padding: 8px 0;
+}
+.ftree.dense {
+  --gut: 8px;
+  --tw: 16px;
+  --lh: 28px;
+  --my: 14px;
+  font-size: var(--text-md);
+}
+.grp {
+  position: relative;
+}
+.grp.d0 {
+  --d: 0;
+}
+.grp.d1 {
+  --d: 1;
+}
+.grp.d2 {
+  --d: 2;
+}
+.grp.d3 {
+  --d: 3;
+}
+.grp.d4 {
+  --d: 4;
+}
+.gi {
+  position: relative;
+}
+.gl {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: var(--lh);
+  padding: 0 12px 0 calc(var(--gut) + (var(--d) + 1) * var(--tw) + 3px);
+  transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.gt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ftree.wrap .gt {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 21px;
+  padding: calc(var(--my) - 10.5px) 0 4px;
+}
+.gm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--gut);
+  text-align: center;
+  font: 600 var(--text-sm) / var(--lh) var(--font-mono);
+  color: var(--fg-3);
+  user-select: none;
+}
+.ftree.dense .gm {
+  display: none;
+}
+.gl.add {
+  background: var(--add-bg);
+}
+.gl.del {
+  background: var(--del-bg);
+}
+.add > .gm {
+  color: var(--green);
+}
+.del > .gm {
+  color: var(--red);
+}
+.del > .gt {
+  color: var(--fg-2);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--red) 50%, transparent);
+}
+.gl.add .desc,
+.gl.add .s-outcome {
+  color: var(--fg);
+}
+.grp.press {
+  cursor: pointer;
+}
+/* Hover and the pick tint a row under its words; the bar on the left is drawn on top */
+.grp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.grp.press:hover .gl {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.grp.linked .gl {
+  box-shadow: inset 0 0 0 100vmax
+    color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.grp.linked::after {
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.grp.sel .gl,
+.grp.sel.press:hover .gl {
+  box-shadow: inset 0 0 0 100vmax
+    color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.grp.sel::after {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.grp.done .gl .gt {
+  color: var(--fg-2);
+}
+.guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.k0 {
+  --k: 0;
+}
+.k1 {
+  --k: 1;
+}
+.k2 {
+  --k: 2;
+}
+.k3 {
+  --k: 3;
+}
+.k4 {
+  --k: 4;
+}
+.gv,
+.gd {
+  position: absolute;
+  width: 1px;
+  background: var(--guide);
+  left: calc(var(--gut) + var(--k) * var(--tw) + var(--tl));
+}
+.gv {
+  top: 0;
+  bottom: 0;
+}
+.gd {
+  top: var(--my);
+  bottom: 0;
+}
+.ge {
+  position: absolute;
+  top: 0;
+  height: var(--my);
+  left: calc(var(--gut) + var(--k) * var(--tw) + var(--tl));
+  width: calc(var(--tw) - 4px);
+  border: solid var(--guide);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 8px;
+}
+.ge.add {
+  border-color: color-mix(in srgb, var(--green) 65%, var(--guide));
+}
+.ge.del {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--guide));
+}
+.tm {
+  --s: 10px;
+  position: absolute;
+  left: calc(
+    var(--gut) + var(--k) * var(--tw) + var(--tl) + 0.5px - var(--s) / 2
+  );
+  top: calc(var(--my) - var(--s) / 2);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  border: 1.5px solid var(--fg-3);
+  background: var(--bg);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  pointer-events: auto;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    background-color var(--duration-fast) var(--ease-smooth-out),
+    border-color var(--duration-fast) var(--ease-smooth-out),
+    box-shadow var(--duration-fast) var(--ease-smooth-out),
+    width var(--duration-fast) var(--ease-spring),
+    height var(--duration-fast) var(--ease-spring),
+    left var(--duration-fast) var(--ease-spring),
+    top var(--duration-fast) var(--ease-spring);
+}
+.pane .tm,
+.ftree .tm {
+  background: var(--surface);
+}
+.tm svg {
+  display: block;
+}
+.tm .chev {
+  display: none;
+  color: var(--fg);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.tm .chev.open {
+  transform: rotate(90deg);
+}
+.tm.root {
+  --s: 12px;
+  background: var(--fg);
+  border-color: var(--fg);
+}
+.pane .tm.root,
+.ftree .tm.root {
+  background: var(--fg);
+}
+.tm.code {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+}
+.tm.chg {
+  border-color: var(--amber-fill);
+  background: var(--amber-fill);
+}
+.tm.add {
+  border-color: var(--green);
+  background: var(--green);
+}
+.tm.del {
+  border-color: var(--red);
+}
+.tm.done {
+  --s: 14px;
+  border-color: var(--green-fill);
+  background: var(--green-fill);
+}
+/* A dot that can be checked holds its mark from the start, shown once it is done */
+.tm:not(.done) .tick {
+  display: none;
+}
+.tm.done svg path {
+  stroke-dasharray: 21;
+  animation: ck-draw var(--duration-medium) var(--ease-smooth-out)
+    var(--duration-micro) both;
+}
+.tm.shut {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg-3) 28%, transparent);
+}
+.tm.can {
+  cursor: pointer;
+}
+.tm.can:hover {
+  transform: scale(1.45);
+  background: var(--surface);
+  border-color: var(--fg-2);
+}
+.tm.can:hover .chev {
+  display: block;
+}
+.tm.can:hover svg:not(.chev) {
+  display: none;
+}
+.grp.grow {
+  animation: grow-in var(--duration-fast) var(--ease-smooth-out) both;
+}
+@keyframes grow-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+/* Folding: a row with children folds them shut and open again, its dot ringed while they hide (fold.ts) */
+.ftree.folds .grp {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--duration-medium) var(--ease-smooth-out),
+    opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.ftree.folds .gi {
+  min-height: 0;
+  overflow: clip;
+}
+.ftree.folds .grp.gone {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.grp.shut .gd {
+  opacity: 0;
+}
+.grp.shut .tm {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg-3) 28%, transparent);
+}
+.grp.shut .tm .chev {
+  transform: none;
+}
+.grp:focus-visible {
+  outline-offset: -2px;
+}
+.gside {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-height: var(--lh);
+}
+/* A node's words: its step as a badge, its name, what it says quieter, its code as chips */
+.s-step {
+  font-weight: 600;
+}
+.modern .s-step {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  margin-right: 8px;
+  border-radius: var(--radius-s);
+  background: var(--hover);
+  color: var(--fg-2);
+  font: 600 var(--text-sm) / 20px var(--font-sans);
+  vertical-align: 1px;
+}
+.grp.sel .gl .s-step {
+  background: var(--accent-fill);
+  color: #fff;
+}
+.grp.done .gl .s-step {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.nm {
+  font-weight: 500;
+}
+.s-sep {
+  color: var(--fg-3);
+  margin: 0 8px;
+}
+/* On one line, what a node says is quieter than its name, its outcome too (the app's short rows) */
+.desc,
+.desc .s-outcome {
+  color: var(--fg-2);
+}
+.s-leader,
+.s-arrow,
+.s-aside {
+  color: var(--fg-3);
+}
+.s-outcome {
+  color: var(--teal);
+}
+.s-xref {
+  font-style: italic;
+  color: var(--fg-2);
+}
+.s-quote {
+  color: var(--green);
+}
+.s-ref {
+  color: var(--fg-2);
+}
+.s-code {
+  background: var(--hover);
+  border-radius: var(--radius-xs);
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.s-coderef {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.s-wiki {
+  color: var(--purple);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.refs {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+.refs .s-coderef {
+  display: inline-block;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
+  text-decoration: none;
+  font: 500 var(--text-sm) / 20px var(--font-mono);
+  white-space: nowrap;
+}
+/* The same tree as text rails, as the doc holds it (the app's classic style) */
+.ftree.classic {
+  font: var(--text-md) / 24px var(--font-mono);
+  --lh: 24px;
+}
+.ftree.classic .gl {
+  display: flex;
+  padding-left: var(--gut);
+}
+.ftree.classic .rails {
+  color: var(--fg-3);
+  white-space: pre;
+  flex: none;
+}
+.ftree.classic .gt {
+  white-space: pre;
+}
+
+/* Code: one column as wide as the longest line, so each row's color runs the whole way */
+.lines {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.cl {
+  display: grid;
+  grid-template-columns: 40px 22px max-content;
+  min-width: 100%;
+  font: var(--text-md) / 1.6 var(--font-mono);
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth-out),
+    box-shadow var(--duration-fast) var(--ease-smooth-out);
+}
+.cl .ln {
+  color: var(--fg-3);
+  text-align: right;
+  padding-right: 12px;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.cl .mk {
+  color: var(--fg-3);
+  user-select: none;
+  text-align: center;
+}
+.cl .src {
+  white-space: pre;
+  padding-right: 24px;
+}
+.cl.add {
+  background: var(--add-bg);
+}
+.cl.add .ln {
+  background: var(--add-strong);
+  color: var(--fg-2);
+}
+.cl.add .mk {
+  color: var(--green);
+}
+.cl.del {
+  background: var(--del-bg);
+}
+.cl.del .ln {
+  background: var(--del-strong);
+  color: var(--fg-2);
+}
+.cl.del .mk {
+  color: var(--red);
+}
+.cl.hl {
+  box-shadow: inset 3px 0 0 var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.lines.two .cl {
+  grid-template-columns: 36px 36px 22px max-content;
+}
+/* On a phone, code wraps rather than scrolling sideways (the app's Wrap setting) */
+@media (max-width: 599px) {
+  .lines {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cl {
+    grid-template-columns: 32px 18px minmax(0, 1fr);
+    min-width: 0;
+  }
+  .lines.two .cl {
+    grid-template-columns: 30px 30px 18px minmax(0, 1fr);
+  }
+  .cl .src {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-right: 12px;
+  }
+  .cl .ln {
+    padding-right: 8px;
+  }
+}
+.cl.add .wd {
+  background: var(--add-word);
+  border-radius: 2px;
+}
+.cl.del .wd {
+  background: var(--del-word);
+  border-radius: 2px;
+}
+.tk-k {
+  color: var(--tk-k);
+}
+.tk-f {
+  color: var(--tk-f);
+}
+.tk-s {
+  color: var(--tk-s);
+}
+.tk-n {
+  color: var(--tk-n);
+}
+.tk-c {
+  color: var(--tk-c);
+}
+.tk-t {
+  color: var(--tk-t);
+}
+
+/* A command to copy: its line and a button whose icon turns into a check that draws in */
+.cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  font: var(--text-md) / 1.5 var(--font-mono);
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.cmd:hover {
+  border-color: var(--border-2);
+}
+.cmd:has(.copy.done) {
+  border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+  box-shadow: 0 0 0 3px var(--green-soft);
+}
+.cmd code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cmd .pr {
+  align-self: flex-start;
+  line-height: 32px;
+}
+.cmd code {
+  padding-block: 6px;
+}
+.cmd .copy {
+  align-self: flex-start;
+}
+@media (max-width: 479px) {
+  .cmd {
+    font-size: var(--text-sm);
+  }
+}
+.cmd .pr {
+  color: var(--fg-3);
+  user-select: none;
+}
+.copy {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--fg-2);
+}
+.copy:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.copy svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring);
+}
+.copy .ok {
+  opacity: 0;
+  transform: scale(0.6);
+  color: var(--green);
+}
+.copy .ok path {
+  stroke-dasharray: 21;
+  stroke-dashoffset: 21;
+}
+.copy.done .ok {
+  opacity: 1;
+  transform: none;
+}
+.copy.done .ok path {
+  animation: ck-draw var(--duration-medium) var(--ease-smooth-out) both;
+  stroke-dashoffset: 0;
+}
+.copy.done .cp {
+  opacity: 0;
+  transform: scale(0.6);
+}
+.copy .said {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  translate: 0 -50%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font: 500 var(--text-sm) / 18px var(--font-sans);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(4px);
+  pointer-events: none;
+  transition:
+    opacity var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring);
+}
+.copy.done .said {
+  opacity: 1;
+  transform: none;
+}
+
+/* The header: the app's top bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.bar {
+  max-width: var(--page);
+  margin: 0 auto;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: var(--gutter) max(16px, env(safe-area-inset-right, 0px));
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-s);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-size: var(--text-lg);
+}
+.brand:hover {
+  background: var(--hover);
+}
+.brand svg {
+  color: var(--fg);
+}
+.spacer {
+  flex: 1;
+}
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: var(--bar);
+  align-items: stretch;
+  margin-left: 16px;
+}
+.tab {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  color: var(--fg-2);
+  font-size: var(--text-base);
+  white-space: nowrap;
+}
+.tab:hover {
+  color: var(--fg);
+}
+.tab::before {
+  content: "";
+  position: absolute;
+  inset: 12px 2px;
+  border-radius: var(--radius-s);
+  z-index: -1;
+  background: var(--hover);
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    opacity var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring);
+}
+.tab:hover::before {
+  opacity: 1;
+  transform: none;
+}
+.tab[aria-current="true"] {
+  color: var(--fg);
+}
+.tabs::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: max(0px, calc(var(--w, 0px) - 24px));
+  height: 2px;
+  border-radius: 2px;
+  background: var(--fg);
+  transform: translateX(calc(var(--x, 0px) + 12px));
+  opacity: var(--o, 0);
+  pointer-events: none;
+}
+.tabs[data-slid]::after {
+  transition:
+    transform var(--duration-fast) var(--ease-smooth-out),
+    width var(--duration-fast) var(--ease-smooth-out),
+    opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.bar .gh {
+  gap: 6px;
+}
+@media (max-width: 959px) {
+  .tabs {
+    display: none;
+  }
+}
+@media (max-width: 479px) {
+  .bar .gh span {
+    display: none;
+  }
+  .bar .gh {
+    width: 32px;
+    padding: 0;
+  }
+}
+
+/* The page: sections hang from one rail, as nodes from their root, each checked once you have read it */
+.wrap {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding-inline: var(--gutter) max(16px, env(safe-area-inset-right, 0px));
+}
+.sec {
+  position: relative;
+  padding-block: 72px 8px;
+}
+.sec-head {
+  position: relative;
+  max-width: 680px;
+  margin-bottom: 32px;
+}
+.sec-head h2 {
+  position: relative;
+  font-size: var(--text-2xl);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.sec-head p {
+  margin-top: 12px;
+  font-size: var(--text-lg);
+  line-height: 1.6;
+  color: var(--fg-2);
+}
+.sec-head p code {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--hover);
+  font-size: 0.875em;
+}
+@media (min-width: 768px) {
+  .sec {
+    padding-block: 104px 8px;
+  }
+  .sec-head h2 {
+    font-size: var(--text-3xl);
+  }
+  /* The rail: the root's line runs down the gutter; each section's dot hangs from it on an elbow */
+  .rail {
+    --rx: 7px;
+    --ri: 56px;
+    position: relative;
+  }
+  .rail > .sec {
+    padding-left: var(--ri);
+  }
+  .rail > .sec::before {
+    content: "";
+    position: absolute;
+    left: var(--rx);
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--border-2);
+  }
+  .rail > .sec:last-child::before {
+    bottom: auto;
+    height: calc(104px + 17px);
+  }
+  .sec-head .node {
+    position: absolute;
+    left: calc(var(--ri) * -1);
+    top: 0;
+    width: var(--ri);
+    height: 34px;
+    pointer-events: none;
+  }
+  /* The elbow from the rail to the dot */
+  .sec-head .node::before {
+    content: "";
+    position: absolute;
+    left: var(--rx);
+    top: -16px;
+    width: 20px;
+    height: 33px;
+    border: solid var(--border-2);
+    border-width: 0 0 1px 1px;
+    border-bottom-left-radius: 10px;
+  }
+  .sec-head .node .tm {
+    --s: 12px;
+    left: calc(var(--rx) + 20px + 0.5px - var(--s) / 2);
+    top: calc(17px - var(--s) / 2);
+    background: var(--bg);
+  }
+  .sec-head .node .tm.done {
+    --s: 16px;
+    background: var(--green-fill);
+  }
+}
+@media (max-width: 767px) {
+  .sec-head .node {
+    display: none;
+  }
+}
+
+/* The hero: the app's Overview band, its grid fading out from the top left */
+.hero {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+  overflow: clip;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 44px 44px;
+  background-position: -1px -1px;
+  mask-image: radial-gradient(
+    ellipse 70% 90% at 20% 0%,
+    #000 30%,
+    transparent 75%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 70% 90% at 20% 0%,
+    #000 30%,
+    transparent 75%
+  );
+}
+
+/* The footer */
+.foot {
+  margin-top: 128px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-2);
+}
+.foot-in {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 32px max(16px, env(safe-area-inset-right, 0px))
+    max(32px, env(safe-area-inset-bottom, 0px)) var(--gutter);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: center;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+}
+.foot-in .brand {
+  font-size: var(--text-base);
+}
+.foot-in nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+.foot-in .note {
+  flex-basis: 100%;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+.foot-in .note a {
+  color: var(--fg-2);
+  text-decoration: underline;
+  text-decoration-color: var(--border-2);
+  text-underline-offset: 3px;
+}
+.foot-in .note a:hover {
+  color: var(--fg);
+  text-decoration-color: var(--fg-2);
+}
+.link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.link:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* With less motion asked for, every duration and delay is nothing (the app's rule) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+  }
+  @view-transition {
+    navigation: none;
+  }
+}

@@ -1,6 +1,9 @@
 import { defineConfig } from "vite";
 
-/** The extension, which VS Code's extension host requires as CommonJS (build), and the preview's script, a plain one (--mode preview). */
+/**
+ * The extension, which VS Code's extension host requires as CommonJS (build), and the preview's script, a plain one (--mode preview).
+ * The extension runs on Node: its built-ins and VS Code's API come from the host, the rest is bundled in.
+ */
 export default defineConfig(({ mode }) => ({
   build: {
     emptyOutDir: mode !== "preview",
@@ -18,5 +21,9 @@ export default defineConfig(({ mode }) => ({
             formats: ["cjs"],
           },
     minify: false,
+    ...(mode !== "preview" && {
+      rollupOptions: { external: ["vscode", /^node:/] },
+      target: "node22",
+    }),
   },
 }));

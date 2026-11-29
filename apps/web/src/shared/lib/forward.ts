@@ -27,3 +27,10 @@ export const asVisitor = (request: Request) => {
   const ip = request.headers.get("cf-connecting-ip");
   return ip ? { headers: { "cf-connecting-ip": ip } } : undefined;
 };
+
+/** The same request sent to the API at `/api<path>`, as the web Worker forwards a download link. */
+export const asApi = (request: Request, path: string): Request => {
+  const url = new URL(request.url);
+  url.pathname = `/api${path}`;
+  return new Request(url, request);
+};

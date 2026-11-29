@@ -1,23 +1,13 @@
 import type { Review } from "@treefy/core";
 
-import type { Note } from "../types";
+import type { Note, Seen, Verdict } from "../types";
 import { hash } from "./marks";
 import { plural } from "./util";
 
+export type { Seen, Verdict } from "../types";
+
 /** Whose move a change waits on: yours, the agent's, or nobody's once you approved it. */
 export type Turn = "yours" | "agent" | "done";
-/** What you said of a change, at the revision you said it: approved, or changes requested. */
-export interface Verdict {
-  kind: "approved" | "changes";
-  rev: string;
-  at: string;
-}
-/** When you last looked at a change, and at what revision. */
-export interface Seen {
-  rev: string;
-  at: string;
-}
-
 /** The revision a change is at: a branch's or a commit's head commits, or a hash of what a worktree changed, new as soon as it changes. */
 export const revOf = (r: Review) =>
   r.target.kind === "worktree"

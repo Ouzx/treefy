@@ -1,10 +1,11 @@
 {
   "name": "treefy",
-  "version": "0.1.0",
-  "description": "Draws the plain-text trees in Claude's replies as interactive views: fold, search, path, marker filter and changes.",
+  "version": "0.2.0",
+  "description": "treefy for Claude Code: trees in replies drawn as views to fold and search; a review pane with a change beside its flows, the review session, the tour and the PRs; a band above the prompt; and tools for notes, tours, reviews and docs.",
   "author": {
     "name": "Ouzx"
   },
   "repository": "https://github.com/Ouzx/treefy",
+  "license": "MIT",
   "types": "./mod/state.d.ts"
 }

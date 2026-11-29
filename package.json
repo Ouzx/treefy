@@ -1,5 +1,6 @@
 {
   "name": "treefy",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,7 +17,7 @@
     "test:a11y": "pnpm --filter @orkide/web test:a11y",
     "size": "pnpm --filter @orkide/web size",
     "lighthouse": "pnpm --filter @orkide/web lighthouse",
-    "test:mod": "d=$(mktemp -d) && mkdir -p \"$d/packages/core\" && cp -r .claude-plugin hooks mod \"$d\" && cp -r packages/core/src \"$d/packages/core\" && claude plugin test \"$d\"; s=$?; rm -rf \"$d\"; exit $s"
+    "test:mod": "d=$(mktemp -d) && mkdir -p \"$d/packages/core\" \"$d/apps/cli\" && cp -r .claude-plugin hooks mod \"$d\" && cp -r packages/core/src \"$d/packages/core\" && cp apps/cli/body.ts apps/cli/tools.ts \"$d/apps/cli\" && claude plugin test \"$d\"; s=$?; rm -rf \"$d\"; exit $s"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
