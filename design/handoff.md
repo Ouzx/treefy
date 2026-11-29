@@ -16,7 +16,7 @@ The user's bottleneck is reviewing what agents write. treefy answers it with flo
 | --- | --- |
 | Commit straight to treefy's main and push each finished piece; no PRs in treefy | 2026-11-24 |
 | No work-project internals (names, PR numbers, code) in the treefy repo or its artifacts | 2026-11-24 |
-| Ask before installing anything into the user's setup (the plugin, the VS Code extension; both were raised on 2026-11-29 and are not installed) and before editing the sloth skill | 2026-11-24 |
+| Ask before installing anything into the user's setup (the plugin, the VS Code extension and the desktop app were installed on 2026-11-29 at your word) and before editing the sloth skill | 2026-11-24 |
 | A round at once: build every point of a round, then one report; no pause per piece | 2026-11-28 |
 | Motion on every control, as small as it can be; the atlas moves like Obsidian's graph; reduced motion respected | 2026-11-28 |
 | Local first: the web app is a showcase on 127.0.0.1, no SaaS; the desktop app is built on GPUI | 2026-11-29 |
@@ -44,7 +44,7 @@ treefy main, v0.1.3, public (MIT)
 │   ├── the full app: every web view, the local server as its sidecar, review marks in .git/treefy, text selection, treefy:// links, a trust prompt for unknown folders, a panic hook
 │   └── set beside the tested version (126f370, kept runnable at worktrees/treefy-baseline): the local web app identical, the desktop app equal or better except no backdrop blur (GPUI has none)
 ├── the mod and the extension, raised → M1 to M6, M8, M9; E1 to E5, E7; marks in the gutter and the pane (1d3aa40); treefy mcp, treefy check <word> (20d0db9)
-│     not installed into your setup
+│     installed into your setup on 2026-11-29
 ├── shipping → docs/release.md
 │   ├── the CLI as one binary for each OS; install.sh with checksums; the release workflow on each OS's runner; unsigned
 │   └── public at v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the review's fixes (cbde1a7, cc28469, 17a6e58)
@@ -69,7 +69,7 @@ Steps 0 to 5 of [the plan](plan.md) are done. Nothing is in flight. What is left
    - delete the two scratch repos (`gh auth refresh -s delete_repo`, then `gh repo delete`);
    - the two demo PRs on the work repos from Nov 25, unchanged.
 
-   Done on 2026-11-29: the plugin is 0.2.0 from the `treefy` marketplace (restart or `/reload-plugins` to load it); the extension is installed from a `.vsix` (kept in the workspace's `worktrees/.prototypes/treefy-vsix/`) with `treefy.cli` in VS Code's settings pointing at `apps/cli/treefy.ts`; the workspace root records treefy's pointer.
+   Done on 2026-11-29: the plugin is 0.2.0 from the `treefy` marketplace (restart or `/reload-plugins` to load it); the extension is installed from a `.vsix` (kept in the workspace's `worktrees/.prototypes/treefy-vsix/`) with `treefy.cli` in VS Code's settings pointing at `apps/cli/treefy.ts`; the workspace root records treefy's pointer. The desktop app 0.1.3 is installed from a local build through the release's own Linux package (`scripts/release/package-linux.sh`, then its `install.sh`): `treefy-desktop` and `treefy-cli` in `~/.local/bin`, `treefy` a link to the CLI, the app in the desktop's menu, `treefy://` links to it. A new version installs the same way.
 2. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
 3. **Notes the reviews left, not fixed:**
    - the mod's own file reads are not contained (local display only);

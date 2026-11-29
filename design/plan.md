@@ -22,7 +22,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 ├── 3. the landing page → done on 2026-11-29: https://treefy.ouzx.me, English only (ADR-037), in the web app's look (ADR-039), one public page (ADR-040)
 │     stats from a small backend (ADR-038): downloads and /install.sh are counted, then sent to GitHub releases; /admin only for the stats
 ├── 4. the mod and the extension → raised to match the app on 2026-11-29: M1 to M6, M8, M9; E1 to E5, E7; review marks in the gutter and the pane; treefy mcp and treefy check <word>
-│     not installed into your setup; the Rust core's WebAssembly waits on a Rust core
+│     installed into your setup on 2026-11-29; the Rust core's WebAssembly waits on a Rust core
 └── 5. shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, the desktop app for each OS, all unsigned, on GitHub releases (docs/release.md)
       the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes
 ```

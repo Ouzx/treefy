@@ -2,7 +2,7 @@
 
 treefy is a PR and codebase review toolset for agentic development: a repo's flows kept as tree docs (plain-text trees, `├──` `└──` `│`) beside the code they explain, a review that reads a change by those flows and flags what doesn't match, and the tools around it. What it is and how people use it is in [README.md](README.md), the tree format in [FORMAT.md](FORMAT.md), where it is going in [the plan](design/plan.md), and the decisions and status in [design/](design/README.md). To continue earlier work, start from the hand-off, [design/handoff.md](design/handoff.md).
 
-The repository (`Ouzx/treefy`, private) is derived from **Orkide** (ADR-036): Orkide's monorepo with treefy's history merged in, Orkide the `upstream` remote with push disabled. treefy lives in the workspace `orkide-solutions` as its submodule `treefy`, and keeps its git folder in its checkout. Commit and push here first; the workspace's root records the new pointer only when the user asks.
+The repository (`Ouzx/treefy`, public under MIT since v0.1.0) is derived from **Orkide** (ADR-036): Orkide's monorepo with treefy's history merged in, Orkide the `upstream` remote with push disabled. treefy lives in the workspace `orkide-solutions` as its submodule `treefy`, and keeps its git folder in its checkout. Commit and push here first; the workspace's root records the new pointer only when the user asks.
 
 ## Map
 
@@ -13,6 +13,7 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 ├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, web, notes and tour (apps/cli/treefy.ts); the PR body (apps/cli/body.ts)
 ├── apps/local/ → @treefy/local: treefy web, the server over git and gh (server.ts, data.ts, notes.ts, snapshot.ts, io.ts) and the Preact app (app/)
 ├── apps/vscode/ → @treefy/vscode: the VS Code extension
+├── apps/desktop/ → treefy-desktop: the desktop app in Rust on GPUI, the CLI as its sidecar (docs/desktop.md)
 ├── .claude-plugin/, hooks/, mod/ → the Claude Code mod: trees in replies, and the review pane; the plugin installs from the repo itself
 ├── skills/ → the treefy skill, and sloth's one source (~/.agents/skills/sloth links to skills/sloth)
 ├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api; the landing page comes here
@@ -20,12 +21,10 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 └── design/ → treefy's design, version by version; the hand-off; two demo pages
 ```
 
-`apps/desktop` (Rust) is being built on its own branch and will join as an app of its own.
-
 ## Which rules hold where
 
 - **`apps/web`, `apps/api` and Orkide's packages** follow the workspace root's `CLAUDE.md`: its stack and its rules (feature modules, derived types, Paraglide strings, RFC 9457 errors, opt-in HTTP caching, `@orkide/logger`, pages a pure function of their URL, the hashed CSP, analysis on request). Keep their layout and `@orkide/*` names so Orkide's fixes keep merging: `git fetch upstream`, merge `upstream/main` into an integration branch, a merge commit, never a squash or a rebase. treefy's Cloudflare resources are its own, listed in `docs/operations.md`; never point a binding at Orkide's, ouzx.me's or AbanTCon's. `main` deploys through Workers Builds; run a `--remote` wrangler command only when the owner asks for that change. The site is in English only, without a prefix (ADR-037).
-- **treefy's parts** (`packages/core`, `apps/cli`, `apps/local`, `apps/vscode`, `mod/`, `skills/`) keep treefy's own rules, below. Orkide's Paraglide, CSP, edge-caching and logger rules don't apply to them: the CLI writes to the console, the local app has its own strings, stylesheet and server. Ultracite lints and formats them with the Orkide rules that don't fit turned off for their folders, each with its reason (`oxlint.config.ts`); treefy's Markdown (the tree docs, `FORMAT.md`, `design/`, `skills/`) is left as written (`oxfmt.config.ts`).
+- **treefy's parts** (`packages/core`, `apps/cli`, `apps/local`, `apps/vscode`, `apps/desktop`, `mod/`, `skills/`) keep treefy's own rules, below. Orkide's Paraglide, CSP, edge-caching and logger rules don't apply to them: the CLI writes to the console, the local app has its own strings, stylesheet and server. Ultracite lints and formats them with the Orkide rules that don't fit turned off for their folders, each with its reason (`oxlint.config.ts`); treefy's Markdown (the tree docs, `FORMAT.md`, `design/`, `skills/`) is left as written (`oxfmt.config.ts`).
 - **Everything** uses the workspace's tooling: pnpm with the strict catalog (outside versions in `pnpm-workspace.yaml`, internal ones `"@treefy/core": "workspace:*"` by hand), Vitest, turbo, Ultracite, Conventional Commits through commitlint (scopes: the package names, as `core`, `cli`, `local`, `vscode`, `web`, `api`, plus `agents`, `ci`, `deps`, `docs`, `mod`, `release`, `repo`).
 
 ## Bun's role
