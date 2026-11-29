@@ -1483,10 +1483,12 @@ export async function serve({
         return await send(res, fail(403, `not this server: ${host}`));
       }
       // Another site's page may not even send a blind request here; browsers say where a request comes from. A frame of
-      // another site's may load the app, which the pages' frame-ancestors lets only VS Code's webviews draw: never the API
+      // another site's may load the built app, which the pages' frame-ancestors lets only VS Code's webviews draw: never the
+      // API, nor Vite's pages in dev, which carry no frame-ancestors
       const url = new URL(req.url ?? "/", `http://${host}`);
       const site = req.headers["sec-fetch-site"];
       const framed =
+        !vite &&
         req.headers["sec-fetch-dest"] === "iframe" &&
         !url.pathname.startsWith("/api/");
       if (site && site !== "same-origin" && site !== "none" && !framed) {
