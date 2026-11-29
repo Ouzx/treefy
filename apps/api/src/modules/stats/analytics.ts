@@ -13,7 +13,7 @@ import { logger } from "../../core/logger.ts";
  * |---------|-------------------|--------------|-----------------------------------------|
  * | blob1   | "pageview"        | "vital"      | "event"                                 |
  * | blob2   | path              | path         | path (the page, or the download's link) |
- * | blob3   | locale            | metric name  | name (download, repo, copy_command)     |
+ * | blob3   | locale            | metric name  | name (download, repo, copy_command, …)  |
  * | blob4   | referrer host     | rating       | detail (desktop/macos/arm64, header…)   |
  * | blob5   | country           | country      | country                                 |
  * | blob6   | visitor hash      | visitor hash | visitor hash                            |
@@ -72,10 +72,10 @@ const log = logger.child({ module: "analytics" });
 
 /**
  * The SQL API needs an account id and an API token. The id ships in `wrangler.jsonc`; the token is
- * a secret that is empty (`ANALYTICS_API_TOKEN=`) wherever it was never provisioned, e.g. local dev.
+ * a secret that is empty (`ANALYTICS_API_TOKEN=`) or unset wherever it was never provisioned, e.g. local dev.
  */
 export const isQueryConfigured = (): boolean =>
-  env.ANALYTICS_API_TOKEN.trim() !== "" &&
+  (env.ANALYTICS_API_TOKEN ?? "").trim() !== "" &&
   env.CLOUDFLARE_ACCOUNT_ID.trim() !== "";
 
 let warnedNotConfigured = false;
