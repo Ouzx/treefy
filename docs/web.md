@@ -23,7 +23,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
 │   │   │     or a GitHub link: gh clones its repo once into $XDG_DATA_HOME/treefy/repos, else ~/.local/share/treefy/repos, then connects it
 │   │   │     /api/pick opens the OS's own folder dialog and gives the folder picked, null when closed, 501 with none
-│   │   │     DELETE disconnects one, never the one it started with
+│   │   │     DELETE disconnects one, never the one it started with, and stops watching it
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → apps/local/data.ts#project
 │   │   │     its folder, its GitHub page when origin is there (apps/local/data.ts#github), and the worktree each branch is checked out in

@@ -1553,6 +1553,20 @@ describe("live", () => {
     await body.cancel();
   });
 
+  test("a repo disconnected is watched no more: a change in it is told to no page, so connecting it again tells each change once", async () => {
+    const [a, b] = [fixture(), fixture()];
+    const { get, send, connect } = await start(a);
+    const nb = (await (await connect({ path: b })).json()).name;
+    const events = await get("/api/events");
+    const body = events.body!;
+    write(b, { "src/job.ts": "written\n" });
+    expect(await heard(body, nb)).toBe(true);
+    expect((await send("DELETE", `/api/projects?name=${nb}`)).status).toBe(204);
+    write(b, { "src/job.ts": "written again\n" });
+    expect(await heard(body, nb, 1500 * slow)).toBe(false);
+    await body.cancel();
+  });
+
   test("the copies are kept on disk too, so a server started later answers at once: a commit's review for good, a branch's with a build behind it", async () => {
     const dir = fixture();
     const gone = git(dir, "rev-parse", "HEAD~").trim();

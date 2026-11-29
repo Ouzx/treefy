@@ -1036,6 +1036,8 @@ export async function serve({
         if (q("name") === started) {
           return fail(400, `${started} is the repo treefy web started with`);
         }
+        // Its watches stop too, else connecting it again would tell each change twice
+        gone.watching(false);
         repos.delete(q("name"));
         put(
           list,
