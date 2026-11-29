@@ -1541,8 +1541,7 @@ describe("live", () => {
       "text/event-stream",
     ]);
     const body = events.body!;
-    // The watches are set as the first page listens
-    await sleep(300);
+    // It opens once the watches are set: a change from now on is told
     write(dir, { "src/job.ts": "written again\n" });
     expect(await heard(body, basename(dir))).toBe(true);
     commit(dir, { "README.md": "a commit\n" }, "a commit");
@@ -1582,7 +1581,6 @@ describe("live", () => {
     const { get } = await start(dir);
     const events = await get("/api/events");
     const body = events.body!;
-    await sleep(300);
     await get("/api/project");
     await get("/api/review?entry=branch%3Awt%2Fsend");
     expect(await heard(body, basename(dir), 1500)).toBe(false);
@@ -1594,7 +1592,6 @@ describe("live", () => {
     const { send, get } = await start(dir);
     const events = await get("/api/events");
     const body = events.body!;
-    await sleep(300);
     await send(
       "POST",
       "/api/marks",

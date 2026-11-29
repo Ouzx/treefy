@@ -1,6 +1,6 @@
-import { mkdirSync, watch } from "node:fs";
+import { mkdirSync, readdirSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import type { Io } from "@treefy/core";
 
@@ -10,30 +10,22 @@ const QUIET =
   /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$|^treefy$|^treefy\/cache(\/|$)|^treefy\/review\.json/;
 
 /**
- * Watches a repo for what a review would show: its git folder whole (refs, HEAD, its worktrees' and submodules' own, the review
- * sessions in .git/treefy), but for its objects, logs, index and locks; and each folder its tracked files sit in, in it, its
- * worktrees and its submodules. Calls `changed` once things settle, `wait` ms after the last change, then finds the folders again,
- * as worktrees, submodules and folders come and go. Gives a function that stops it.
+ * Watches a repo for what a review would show: each folder of its git folder (refs, HEAD, its worktrees' and submodules' own, the
+ * review sessions in .git/treefy), but for its objects, logs, index and locks; and each folder its tracked files sit in, in it, its
+ * worktrees and its submodules. Folders, not files: git replaces a ref's file each time it moves it, and a file's watch would stay
+ * on the one replaced. Once things settle, `wait` ms after the last change, it finds the folders again, as worktrees, submodules and
+ * folders come and go, watches the new ones and drops the gone, keeping the rest, so no change is lost while it does; then calls
+ * `changed`. `ready` is kept once the first folders are watched; `stop` stops it.
  */
 export function watchRepo(
   io: Io,
   top: string,
   changed: () => void,
   wait = 300
-): () => void {
-  let watchers: FSWatcher[] = [];
+): { ready: Promise<void>; stop: () => void } {
+  const watchers = new Map<string, FSWatcher>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
-  const settle = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (stopped) {
-        return;
-      }
-      changed();
-      void arm();
-    }, wait);
-  };
   const lines = (out: string) => out.split("\n").filter(Boolean);
   const arm = async () => {
     try {
@@ -56,68 +48,92 @@ export function watchRepo(
           .git(["-C", top, "submodule", "status", "--recursive"])
           .catch(() => "")
       ).map((l) => join(top, l.trim().split(/\s+/)[1]!));
-      const dirs = new Set<string>();
+      // Each folder to watch, with what in it counts
+      const want = new Map<string, (file: string) => boolean>();
       for (const t of [...trees, ...subs]) {
         for (const f of (
           await io.git(["-C", t, "ls-files", "-z"]).catch(() => "")
         ).split("\0")) {
           if (f) {
-            dirs.add(join(t, dirname(f)));
+            want.set(join(t, dirname(f)), () => true);
           }
         }
       }
+      const walk = (dir: string, rel: string) => {
+        want.set(dir, (f) => !QUIET.test(rel + f));
+        try {
+          for (const e of readdirSync(dir, { withFileTypes: true })) {
+            if (e.isDirectory() && !QUIET.test(`${rel}${e.name}/`)) {
+              walk(join(dir, e.name), `${rel}${e.name}/`);
+            }
+          }
+        } catch {}
+      };
+      walk(git, "");
       if (stopped) {
         return;
       }
-      for (const w of watchers) {
-        w.close();
+      for (const [dir, keep] of want) {
+        if (!watchers.has(dir)) {
+          try {
+            const w = watch(dir, (kind, file) => {
+              // Its folder removed or moved: the watch dropped, to be set again if it comes back
+              if (kind === "rename" && file === basename(dir)) {
+                (w.close(), watchers.delete(dir));
+              }
+              if (!file || keep(String(file))) {
+                settle();
+              }
+            });
+            watchers.set(dir, w);
+          } catch {}
+        }
       }
-      watchers = [];
-      const add = (
-        path: string,
-        recursive: boolean,
-        keep: (file: string) => boolean
-      ) => {
-        try {
-          watchers.push(
-            watch(
-              path,
-              { recursive },
-              (_, file) => (!file || keep(String(file))) && settle()
-            )
-          );
-        } catch {}
-      };
-      add(git, true, (f) => !QUIET.test(f));
-      for (const d of dirs) {
-        add(d, false, () => true);
+      for (const [dir, w] of watchers) {
+        if (!want.has(dir)) {
+          (w.close(), watchers.delete(dir));
+        }
       }
     } catch {}
   };
-  void arm();
-  return () => {
-    stopped = true;
+  // One at a time, in order, so the last to finish read git last
+  let arming = arm();
+  const settle = () => {
     clearTimeout(timer);
-    for (const w of watchers) {
-      w.close();
-    }
+    timer = setTimeout(() => {
+      arming = arming.then(arm).then(() => {
+        if (!stopped) {
+          changed();
+        }
+      });
+    }, wait);
+  };
+  return {
+    ready: arming,
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+      for (const w of watchers.values()) {
+        w.close();
+      }
+    },
   };
 }
 
 /**
  * Watches the store's review file, which every app showing a repo of its home writes: calls `changed` once its writes settle,
  * `wait` ms after the last. The store's folder is made when there is none, as a folder is watched, not the file a rename replaces.
- * Gives a function that stops it.
+ * `ready` is kept once it's watched; `stop` stops it.
  */
 export function watchReview(
   store: Promise<string>,
   changed: () => void,
   wait = 50
-): () => void {
+): { ready: Promise<void>; stop: () => void } {
   let watcher: FSWatcher | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
-  void store
+  const ready = store
     .then((dir) => {
       if (stopped) {
         return;
@@ -131,9 +147,12 @@ export function watchReview(
       });
     })
     .catch(() => {});
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-    watcher?.close();
+  return {
+    ready,
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+      watcher?.close();
+    },
   };
 }

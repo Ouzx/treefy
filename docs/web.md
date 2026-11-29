@@ -29,6 +29,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
 │   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (packages/core/src/review.ts#targetOf)
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → apps/local/watch.ts
+│   │   │     opened once its repos are watched, so a change from then on is told (apps/local/server.ts#serve)
+│   │   │     each folder of git's and each holding tracked files watched, not each file, as git replaces a ref's; found again once changes settle, the ones that stay kept, then the change told (apps/local/watch.ts#watchRepo)
 │   │   │     its review file told apart, {"project", "marks": true}, whoever wrote it, so a page reads your review alone again (apps/local/watch.ts#watchReview)
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
 │   │   ├── /api/log ........ the commits that changed a path → apps/local/data.ts#log

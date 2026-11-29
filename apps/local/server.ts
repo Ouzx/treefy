@@ -798,16 +798,21 @@ export async function serve({
       void lanes.value().catch(() => {});
     };
     // Watched while a page listens: a change on disk or in git is told to every page, which asks again for what it shows; a change
-    // to the review file, its own or another app's, is told apart, as the review alone is read again for it
-    let unwatch: (() => void) | undefined;
+    // to the review file, its own or another app's, is told apart, as the review alone is read again for it. Gives what is kept
+    // once both watch
+    let watched: { ready: Promise<unknown>; stop: () => void } | undefined;
     const watching = (on: boolean) => {
-      if (on && !unwatch) {
+      if (on && !watched) {
         const repo = watchRepo(io, top, () => tell(name));
         const marks = watchReview(store(), () => tell(name, true));
-        unwatch = () => (repo(), marks());
+        watched = {
+          ready: Promise.all([repo.ready, marks.ready]),
+          stop: () => (repo.stop(), marks.stop()),
+        };
       } else if (!on) {
-        (unwatch?.(), (unwatch = undefined));
+        (watched?.stop(), (watched = undefined));
       }
+      return watched?.ready;
     };
     return {
       top,
@@ -888,8 +893,10 @@ export async function serve({
         return Response.json([...repos.keys()]);
       }
       case "GET /api/events": {
-        // A stream of the repos that changed, one message each; a comment every few seconds keeps it open
+        // A stream of the repos that changed, one message each; a comment every few seconds keeps it open. It opens once every repo
+        // is watched, so a page that sees it open is told of any change from then on
         const line = new TextEncoder();
+        const ready: (Promise<unknown> | undefined)[] = [];
         let done: (() => void) | undefined;
         const stream = new ReadableStream<Uint8Array>({
           start(c) {
@@ -905,7 +912,7 @@ export async function serve({
             );
             listeners.add(send);
             for (const r of repos.values()) {
-              r.watching(true);
+              ready.push(r.watching(true));
             }
             c.enqueue(line.encode(":\n\n"));
             done = () => {
@@ -921,6 +928,7 @@ export async function serve({
           },
           cancel: () => done?.(),
         });
+        await Promise.all(ready);
         return new Response(stream, {
           headers: {
             "content-type": "text/event-stream",
