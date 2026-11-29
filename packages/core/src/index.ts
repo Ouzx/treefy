@@ -30,8 +30,10 @@ export {
 export {
   ID,
   listing,
+  named,
   newestFirst,
   noteText,
+  placeText,
   summary,
   tourFor,
   tourText,

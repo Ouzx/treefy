@@ -1,0 +1,299 @@
+import type { EngineInterface } from "claude-code";
+
+import type { ReviewNote } from "../packages/core/src";
+import type { Line } from "./catchup";
+
+// The repo's PRs, as treefy web serves them to its own page: the mod reads the same API, and acts through it
+
+/** A PR, or a branch here with none, as /api/prs gives it (apps/local/app/types.ts#Pr): what the tab reads of it. */
+export type Pr = {
+  id: string;
+  number?: number;
+  title: string;
+  state: "open" | "draft" | "merged" | "closed" | "local";
+  base: string;
+  head: string;
+  parent?: string;
+  entry?: string;
+  sha?: string;
+  checks?: {
+    state: "pass" | "fail" | "pending";
+    failing: { name: string }[];
+  };
+  review?: "approved" | "changes" | "required";
+  merge?: "conflicts" | "behind" | "blocked" | "ready";
+  conflicts?: { with: string; files: string[] }[];
+  auto?: string;
+  restack?: true;
+};
+export type Graph = {
+  base: string;
+  source: "github" | "local";
+  prs: Pr[];
+  method?: string;
+};
+/** What the PRs tab shows: a repo's PRs as treefy web serves them, or why they weren't read. */
+export type Prs = { project: string; graph: Graph } | { error: string };
+/** An action waiting on its confirm: what it does in words, and what to send. */
+export type Confirm = {
+  kind: "merge" | "restack";
+  line: string;
+  body: Record<string, unknown>;
+};
+
+const SERVER = "http://127.0.0.1:8733";
+const DOWN =
+  "treefy web isn't running on 127.0.0.1:8733: start it with treefy web --no-open, then read again.";
+const plural = (n: number, one: string, many = `${one}s`) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** Asks treefy web: its answer as JSON, or its refusal in its words. */
+async function ask(
+  $: EngineInterface,
+  path: string,
+  body?: Record<string, unknown>
+): Promise<unknown> {
+  const done = await $.http.fetch(`${SERVER}${path}`, {
+    ...(body && {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  });
+  const data: unknown = JSON.parse(done.text || "null");
+  if (!done.ok) {
+    throw new Error(
+      (data as { error?: string } | null)?.error ??
+        `treefy web answered ${done.status}`
+    );
+  }
+  return data;
+}
+
+/** The PRs of the repo at `root`, from the project treefy web serves at that folder. */
+export async function readPrs($: EngineInterface, root: string): Promise<Prs> {
+  const names = (await ask($, "/api/projects").catch(() => undefined)) as
+    | string[]
+    | undefined;
+  if (!names) {
+    return { error: DOWN };
+  }
+  try {
+    for (const name of names) {
+      const p = (await ask(
+        $,
+        `/api/project?project=${encodeURIComponent(name)}`
+      )) as { root?: string };
+      if (p.root === root) {
+        const graph = (await ask(
+          $,
+          `/api/prs?project=${encodeURIComponent(name)}`
+        )) as Graph;
+        return { project: name, graph };
+      }
+    }
+    return {
+      error: `treefy web serves no repo at ${root}: connect it there, with Connect a folder, then read again.`,
+    };
+  } catch (e) {
+    return {
+      error: `The PRs weren't read: ${e instanceof Error ? e.message : String(e)}`,
+    };
+  }
+}
+
+/**
+ * Whose move a PR waits on, from what GitHub and git say of it and the notes on its change: the agent's while a must-fix is open,
+ * its checks fail, it conflicts or changes were asked for; ready once approved; else yours. The app also weighs when you last
+ * looked, which it keeps in the browser.
+ */
+export function prTurn(p: Pr, notes: readonly ReviewNote[]) {
+  if (p.state === "merged" || p.state === "closed") {
+    return p.state;
+  }
+  const must = notes.filter(
+    (n) => n.entry === p.entry && !n.resolved && n.kind === "must-fix"
+  ).length;
+  if (p.entry && must) {
+    return `the agent's turn: ${plural(must, "must-fix", "must-fixes")} open`;
+  }
+  if (p.checks?.state === "fail") {
+    return "the agent's turn: its checks fail";
+  }
+  if (p.merge === "conflicts" || p.conflicts?.length) {
+    return `the agent's turn: it conflicts with ${p.conflicts?.[0]?.with ?? p.base}`;
+  }
+  if (p.review === "changes") {
+    return "the agent's turn: changes requested on GitHub";
+  }
+  if (p.state === "draft") {
+    return "in progress: a draft";
+  }
+  if (p.review === "approved") {
+    return p.auto
+      ? "ready: auto-merge on"
+      : "ready to merge: approved on GitHub";
+  }
+  return `your turn: ${p.review === "required" ? "review required" : "waiting on your review"}`;
+}
+
+/** The PRs tab: where they come from, the action waiting on its confirm, then each stack from its bottom, a PR's own above the ones on it. */
+export function prLines(
+  prs: Prs | undefined,
+  notes: readonly ReviewNote[],
+  confirm: Confirm | undefined
+): Line[] {
+  if (!prs) {
+    return [{ text: "Reading the PRs…", look: { dimColor: true } }];
+  }
+  if ("error" in prs) {
+    return [{ text: prs.error, look: { color: "warning" } }];
+  }
+  const { project, graph } = prs;
+  const list = graph.prs.filter((p) => p.state !== "closed");
+  const byId = new Map(list.map((p) => [p.id, p]));
+  const name = (p: Pr) => (p.number ? `#${p.number}` : p.head);
+  const rows: Line[] = [];
+  const add = (p: Pr, depth: number) => {
+    const checks =
+      p.checks &&
+      {
+        pass: "checks pass",
+        pending: "checks running",
+        fail: `checks fail: ${p.checks.failing.map((c) => c.name).join(", ")}`,
+      }[p.checks.state];
+    const parent = p.parent ? byId.get(p.parent) : undefined;
+    const turn = prTurn(p, notes);
+    const parts = [
+      p.number ? `#${p.number} ${p.title}` : `${p.head} · no PR`,
+      checks,
+      ...(p.conflicts ?? []).map(
+        (c) => `conflicts with ${c.with} in ${c.files.join(", ")}`
+      ),
+      p.restack &&
+        `stacked on ${parent ? name(parent) : p.base}, which moved on`,
+      turn,
+    ].filter(Boolean);
+    rows.push({
+      text: `${"  ".repeat(depth)}${parts.join(" · ")}`,
+      ...(turn.startsWith("the agent's") && { look: { color: "warning" } }),
+      press: [
+        ...(p.state === "open" &&
+        p.number &&
+        p.sha &&
+        turn === "ready to merge: approved on GitHub"
+          ? [{ key: `pr:merge:${p.number}`, label: "Merge when ready" }]
+          : []),
+        ...(p.restack
+          ? [{ key: `pr:restack:${p.head}`, label: "Restack" }]
+          : []),
+      ],
+    });
+    for (const q of list.filter((x) => x.parent === p.id)) {
+      add(q, depth + 1);
+    }
+  };
+  for (const p of list.filter((x) => !x.parent || !byId.has(x.parent))) {
+    add(p, 0);
+  }
+  return [
+    {
+      text: `PRs of ${project} into ${graph.base}, from ${graph.source === "github" ? "GitHub" : "its branches here"}${graph.method ? ` · merged by ${graph.method}` : ""}`,
+      look: { weight: "bold" },
+      press: [{ key: "prs:again", label: "Read again" }],
+    },
+    confirm
+      ? {
+          text: confirm.line,
+          look: { color: "warning" },
+          press: [
+            { key: "prs:confirm", label: "Confirm" },
+            { key: "prs:cancel", label: "Cancel" },
+          ],
+        }
+      : { text: "" },
+    ...rows,
+  ];
+}
+
+/** A press of the PRs tab, the PRs and the action waiting as they are now: what waits next, and whether to read the PRs again. */
+export async function prPress(
+  $: EngineInterface,
+  key: string,
+  prs: Prs | undefined,
+  confirm: Confirm | undefined
+): Promise<{ confirm?: Confirm; again?: true }> {
+  const graph = prs && "graph" in prs ? prs.graph : undefined;
+  const [, kind, arg = ""] = key.split(":");
+  if (key === "prs:again") {
+    return { again: true };
+  }
+  if (key === "prs:cancel" || !graph) {
+    return {};
+  }
+  try {
+    if (key === "prs:confirm" && confirm) {
+      const done = (await ask($, `/api/prs/${confirm.kind}`, confirm.body)) as {
+        said?: string;
+        done?: string[];
+        stopped?: { branch: string; files: string[] };
+      };
+      $.ui.toast(
+        confirm.kind === "merge"
+          ? `#${confirm.body.number}: ${done.said}`
+          : done.stopped
+            ? `The restack stopped at ${done.stopped.branch}, on a conflict in ${done.stopped.files.join(", ")}: nothing moved past it`
+            : `Restacked ${done.done?.join(", ")}`
+      );
+      return { again: true };
+    }
+    if (kind === "merge") {
+      const p = graph.prs.find((x) => x.number === Number(arg));
+      const method = graph.method ?? "merge";
+      return p?.sha
+        ? {
+            confirm: {
+              kind: "merge",
+              line: `Merge #${p.number} by ${method} once GitHub allows it, at its head ${p.sha.slice(0, 7)}?`,
+              body: { number: p.number, method, sha: p.sha },
+            },
+          }
+        : {};
+    }
+    if (kind === "restack") {
+      const { plan, tag } = (await ask($, "/api/prs/restack", {
+        branch: arg,
+        dry: true,
+      })) as {
+        plan: {
+          onto: string;
+          steps: { branch: string; on: string; moves: string[] }[];
+          dirty: string[];
+        };
+        tag: string;
+      };
+      if (plan.dirty.length) {
+        $.ui.toast(
+          `No restack: uncommitted changes in ${plan.dirty.join(", ")}`
+        );
+        return {};
+      }
+      const steps = plan.steps.map(
+        (s) =>
+          `${s.branch} on ${s.on}${s.moves.length ? `, ${s.moves.join(", ")} with it` : ""}`
+      );
+      return {
+        confirm: {
+          kind: "restack",
+          line: `Restack onto ${plan.onto}'s new commits: ${steps.join("; ")}?`,
+          body: { branch: arg, tag },
+        },
+      };
+    }
+  } catch (e) {
+    $.ui.toast(
+      `treefy web refused it: ${e instanceof Error ? e.message : String(e)}`
+    );
+  }
+  return {};
+}

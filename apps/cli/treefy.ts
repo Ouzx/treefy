@@ -12,14 +12,11 @@ import {
   docsNaming,
   idOf,
   isTree,
-  label,
-  nodes,
   parse,
   review,
   targetOf,
   tidy,
 } from "@treefy/core";
-import type { Review } from "@treefy/core";
 import { io } from "@treefy/local/io";
 import {
   active,
@@ -36,7 +33,7 @@ import {
   tourText,
 } from "@treefy/local/notes";
 
-import { body, flagged, flows, header, quiet, unanswered } from "./body";
+import { body, docsMarkdown, quiet, reviewMarkdown, unanswered } from "./body";
 import { TOOLS } from "./tools";
 import type { ToolInput } from "./tools";
 
@@ -174,55 +171,7 @@ const topOf = (dir: string) =>
 
 /** The tree docs in a repo, each with its title; given files (from its top), only the docs whose nodes name one, each with those nodes and the references that name them. */
 async function docs(top: string, paths: string[]) {
-  const found = await docsNaming(io, top, paths);
-  return found
-    .flatMap((d) => [
-      `${d.path}: ${d.title}`,
-      ...d.nodes.map((n) => `- ${n.label} (${n.refs.join(", ")})`),
-    ])
-    .map((l) => `${l}\n`)
-    .join("");
-}
-
-/** A review as Markdown: each flow's tree diff and changed sections, the flags, and the code changes with the nodes that explain them. */
-function text(r: Review, since: string) {
-  const t = r.target;
-  const what =
-    t.kind === "branch"
-      ? `the branch ${t.name}`
-      : t.kind === "worktree"
-        ? `the uncommitted changes in ${t.path}`
-        : `the commit ${t.rev}`;
-  const out = [
-    `Review of ${what}, since ${since}`,
-    "",
-    ...flows(r, "##"),
-    ...flagged(r),
-    "## Code",
-    "",
-  ];
-  const names = new Map(
-    r.docs.map((d) => [
-      d.path,
-      new Map(nodes(parse(d.tree)).map(([id, n]) => [id, label(n)])),
-    ])
-  );
-  for (const f of r.files) {
-    out.push(`- ${f.path} (${f.status}${f.from ? ` from ${f.from}` : ""})`);
-    const units = f.hunks.length
-      ? f.hunks.map((h, i) => [i, header(h)] as const)
-      : ([[-1, f.binary ? "binary" : "no lines"]] as const);
-    for (const [i, head] of units) {
-      const links = r.links
-        .filter((l) => l.file === f.path && l.hunk === i)
-        .map(
-          (l) =>
-            `${l.doc} › ${names.get(l.doc)?.get(l.node) ?? l.node} (${l.ref})`
-        );
-      out.push(`  - ${head}${links.length ? ` → ${links.join("; ")}` : ""}`);
-    }
-  }
-  return `${out.join("\n")}\n`;
+  return docsMarkdown(await docsNaming(io, top, paths));
 }
 
 /** Opens a URL in the browser, in the background; with no opener there, the URL printed is enough. */
@@ -253,7 +202,7 @@ const entryWord = (word: string, from = ".") =>
 async function reviewText(dir: string, word?: string) {
   const root = topOf(dir);
   const r = await review(io, root, await targetOf(io, root, folder(word, dir)));
-  return text(
+  return reviewMarkdown(
     r,
     git("-C", root, "rev-parse", "--short", r.repos[0]!.base).trim()
   );

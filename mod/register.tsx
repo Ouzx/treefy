@@ -7,11 +7,23 @@ import type {
 } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
-import { asks, handOver } from "./guard";
-import { draw, open, PANE, scroll } from "./pane";
+import { bandLine, glance, noteFrom, stood } from "./catchup";
+import {
+  flagsAsk,
+  handOver,
+  standing,
+  tourAsk,
+  WRITER,
+  writerTask,
+} from "./guard";
+import { draw, open, openAt, PANE, scroll } from "./pane";
+import { registerTools, runTool } from "./tools";
 import { source, START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
+/** The nodes an edit touched, by its tool call's id: what its row draws under it. */
+const TOUCHED = { plugin: "treefy", key: "touched" } as const;
+const EDITS = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
 
 /** Puts a tree's text on the clipboard of the surface it is drawn on, and says how that went. */
 async function copy($: EngineInterface, text: string, surface: RenderSurface) {
@@ -60,7 +72,60 @@ export const register: Register = (on) => {
         "Review a change beside the flows that explain it: a branch, a worktree or a commit",
       argumentHint: "[branch | worktree | commit]",
     });
+    await registerTools($);
+    await $.agent.register(WRITER);
+    // The band and the pane's session follow the store: the notes every few seconds, the flags once, then at each stop
+    let full = true;
+    $.clock.every(5000, async () => {
+      await glance($, e.cwd, full);
+      full = false;
+    });
     return next(e);
+  });
+
+  // The band above the prompt: what waits in the review, a press away from the pane
+  on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
+    const line = await bandLine($);
+    if (e.props.hasSurvey || !line) {
+      return next(e);
+    }
+    const { Box, Button } = $.ui.resolve(e);
+    return (
+      <Box>
+        <Button key="band" plain onPress={() => openAt($, line.tab)}>
+          {line.text}
+        </Button>
+      </Box>
+    );
+  });
+
+  // In the desktop app's right-click menu: the words picked, or the code under the pointer, as a note for the agent
+  on("ui.render", { component: "ContextMenu" }, ($, e, next) => {
+    const words = (e.props.selection?.text ?? e.props.code?.text)?.trim();
+    if (!words || cwd === undefined) {
+      return next(e);
+    }
+    const dir = cwd;
+    const { Box, Button, Text } = $.ui.resolve(e);
+    return (
+      <Box flexDirection="column">
+        <Button key="note" onPress={() => noteFrom($, dir, words)}>
+          Add to the review session{" "}
+          <Text dimColor>a note for the agent, in treefy</Text>
+        </Button>
+      </Box>
+    );
+  });
+
+  // treefy's tools: each verb on the repo it names, its failure the model's to read
+  on("tool.run", { tool: /^mcp__treefy__/ }, async ($, e) => {
+    const name = e.tool.slice("mcp__treefy__".length);
+    return runTool($, name, e as never).then(
+      (result) => ({ result }),
+      (err: unknown) => ({
+        deny: err instanceof Error ? err.message : String(err),
+      })
+    );
   });
 
   // The review pane: /treefy-review opens it; each of its columns scrolls by itself, so the pane's own window stays still.
@@ -114,9 +179,16 @@ export const register: Register = (on) => {
       if (ran.deny !== undefined) {
         return ran;
       }
-      const { root, note } = await found.get(file)!;
+      const { root, note, nodes } = await found.get(file)!;
       if (root && !ran.isError) {
         changed.add(root);
+      }
+      if (nodes && !ran.isError && e.tool_use_id) {
+        await update(
+          $,
+          atom({ ...TOUCHED, id: e.tool_use_id }, []),
+          () => nodes
+        );
       }
       if (!note || told.has(file)) {
         return ran;
@@ -126,7 +198,8 @@ export const register: Register = (on) => {
     }
   );
 
-  // Before a stop after changes: their open flags, and a tour on a branch, hold it once
+  // Before a stop after changes: their open flags hold it once, and a change with no tour starts its writer, once a session
+  const writing = new Set<string>();
   on("classic.Stop", async ($, e, next) => {
     // Never twice in a row: the stop that follows a block goes through
     if (e.stop_hook_active || !changed.size) {
@@ -134,7 +207,27 @@ export const register: Register = (on) => {
     }
     const roots = [...changed];
     changed.clear();
-    const said = (await Promise.all(roots.map((root) => asks($, root)))).flat();
+    const said: string[] = [];
+    for (const root of roots) {
+      const s = await standing($, root);
+      await stood($, root, s);
+      if (s.flags.length) {
+        said.push(flagsAsk(root, s.flags));
+      }
+      if (s.tour !== false || writing.has(s.entry)) {
+        continue;
+      }
+      writing.add(s.entry);
+      const started = await $.agent.spawn({
+        subagentType: `treefy:${WRITER.name}`,
+        description: `A tour of ${s.entry}`,
+        prompt: writerTask(root, s.entry),
+      });
+      if (started.deny !== undefined) {
+        writing.delete(s.entry);
+        said.push(tourAsk(root, s.entry));
+      }
+    }
     const r = await next(e);
     // Another hook's reason stays, ours after it
     return said.length
@@ -143,11 +236,37 @@ export const register: Register = (on) => {
   });
   // A /clear goes on under a new session, with no session.start: what this one was told and changed ends with it
   on("session.end", ($, e, next) => {
-    for (const set of [found, told, changed]) {
+    for (const set of [found, told, changed, writing]) {
       set.clear();
     }
     return next(e);
   });
+
+  // Under an edit's row, the flows it touched: a dim line, and on the phone a card, which its app draws without a tap
+  on(
+    "ui.render",
+    { component: "ToolUse", props: { tool: EDITS } },
+    async ($, e, next) => {
+      const nodes = await read(
+        $,
+        atom({ ...TOUCHED, id: e.props.tool_use_id }, [] as string[])
+      );
+      const row = await next(e);
+      if (!nodes.length) {
+        return row;
+      }
+      const { Box, Text } = $.ui.resolve(e);
+      return (
+        <Box
+          flexDirection="column"
+          {...(e.surface === "mobile" && { borderStyle: "round" })}
+        >
+          {row}
+          <Text dimColor>{`↳ ${nodes.join("; ")}`}</Text>
+        </Box>
+      );
+    }
+  );
 
   // A reply whose view failed on its surface draws as the plain text it is.
   const failed = new Set<string>();

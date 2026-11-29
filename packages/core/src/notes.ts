@@ -2,7 +2,7 @@ import { label } from "./doc";
 import { blocks } from "./fences";
 import type { Io } from "./git";
 import { parse } from "./parse";
-import { catalog, idOf, review } from "./review";
+import { catalog, idOf, review, targetOf } from "./review";
 import type { Review, Target } from "./review";
 import { nodes } from "./view";
 
@@ -96,6 +96,29 @@ export interface Tour {
   written: string;
 }
 
+/** The target a word names in the home, as `treefy review` takes one; a commit by its whole hash, as the app names its entries. */
+export async function named(
+  io: Io,
+  root: string,
+  word: string
+): Promise<Target> {
+  const t = await targetOf(io, root, word);
+  return t.kind === "commit"
+    ? {
+        kind: "commit",
+        rev: (
+          await io.git([
+            "-C",
+            root,
+            "rev-parse",
+            "--verify",
+            `${t.rev}^{commit}`,
+          ])
+        ).trim(),
+      }
+    : t;
+}
+
 /** A doc anchor as a reader writes it: `doc › node`, or the doc. */
 const docAt = (at: Anchor) => `${at.doc}${at.node ? ` › ${at.node}` : ""}`;
 /** A code anchor as code references write it: `file:a-b` (`file:a` for one line), `file#symbol`, or the file. */
@@ -103,15 +126,17 @@ const codeAt = (at: Anchor) =>
   `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
 
 /** A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI), its change and place, its words indented under it, and a suggestion as a diff. */
+/** Where an anchor points, as a reader writes it: `doc › node`, `file:a-b` or `file#symbol`, a PR; each it names, by commas. */
+export const placeText = (a: Anchor) =>
+  [
+    ...(a.doc ? [docAt(a)] : []),
+    ...(a.file ? [codeAt(a)] : []),
+    ...(a.pr ? [a.pr] : []),
+  ].join(", ");
+
 export const noteText = (n: ReviewNote) => {
   const places = [n.at, ...(n.refs ?? [])];
-  const at = places
-    .flatMap((a) => [
-      ...(a.doc ? [docAt(a)] : []),
-      ...(a.file ? [codeAt(a)] : []),
-      ...(a.pr ? [a.pr] : []),
-    ])
-    .join(", ");
+  const at = places.flatMap((a) => placeText(a) || []).join(", ");
   const quotes = places.flatMap((a) =>
     a.quote ? a.quote.split("\n").map((l) => `  > ${l}`.trimEnd()) : []
   );

@@ -28,14 +28,21 @@ import type {
   DocChange,
   FileChange,
   Hunk,
-  Io,
   Link,
   Node,
   Review,
+  ReviewNote,
   Span,
   Target,
+  Tour,
 } from "../packages/core/src";
+import { openDesktop, sessionLines, tourLines } from "./catchup";
+import type { Line } from "./catchup";
+import { ioOf } from "./io";
+import { prLines, prPress, readPrs } from "./prs";
+import type { Prs } from "./prs";
 import type { PaneData as Stored, PaneView } from "./state";
+import { storeOf } from "./store";
 import { CHANGE, item, layout, lead, runs } from "./view";
 import type { Item, Look, Run } from "./view";
 
@@ -50,9 +57,15 @@ const FRESH: PaneView = {
   flip: [],
 };
 /** The pane's data as the core types it: the contract holds it as plain JSON. */
-type PaneData = Omit<Stored, "catalog" | "review"> & {
+type PaneData = Omit<
+  Stored,
+  "catalog" | "review" | "session" | "tour" | "prs"
+> & {
   catalog?: Catalog;
   review?: Review;
+  session?: { id: string; notes: ReviewNote[] };
+  tour?: Tour | null;
+  prs?: Prs;
 };
 const DATA = atom(
   { plugin: "treefy", key: "review" } as const,
@@ -82,44 +95,6 @@ type Row = {
 type CodeRow = { file: FileChange; hunk: number; line?: number; head?: true };
 /** A tree doc as the root tree shows it: the variant's version where its review holds the doc, else the working tree's. */
 type Shelf = Map<string, { title: string; tree: string; attach: Attach[] }>;
-
-/** Whether git's exit 1 is its "no" for these arguments: no match, no merge base, no such ref. */
-const no = (args: string[]) => {
-  const cmd = args.find(
-    (a, i) => !a.startsWith("-") && args[i - 1] !== "-C" && args[i - 1] !== "-c"
-  );
-  return (
-    cmd === "grep" ||
-    cmd === "merge-base" ||
-    ((cmd === "rev-parse" || cmd === "symbolic-ref") && args.includes("-q"))
-  );
-};
-
-/**
- * Git and the files on disk, as the mod reaches them. Git's exit 1 is its "no", not a failure, from a command whose 1
- * means that and that printed nothing: the session reads git ended by a signal as exit 1 too. That, and output the
- * session cut short, fail, so a review is whole or not at all. A file it can't read is no file.
- */
-export function ioOf($: EngineInterface): Io {
-  return {
-    git: async (args) => {
-      const done = await $.process.run(["git", ...args]);
-      if (
-        done.exitCode > 1 ||
-        (done.exitCode === 1 && (done.stdout || !no(args)))
-      ) {
-        throw new Error(
-          done.stderr.trim() || `git exited with ${done.exitCode}`
-        );
-      }
-      if (done.isStdoutTruncated) {
-        throw new Error("git printed more than the mod can read (4 MiB)");
-      }
-      return done.stdout;
-    },
-    read: (path) => $.fs.read(path).catch(() => undefined),
-  };
-}
 
 /** A target in words. */
 const what = (t: Target) =>
@@ -155,11 +130,19 @@ export async function open(
   try {
     const root = (await io.git(["rev-parse", "--show-toplevel"])).trim();
     const target = await targetOf(io, root, word);
-    const [r, c] = await Promise.all([
+    const [r, c, session, tour] = await Promise.all([
       review(io, root, target),
       catalog(io, root),
+      sessionOf($, root),
+      tourOf($, root, idOf(target)),
     ]);
-    await update($, DATA, () => ({ root, catalog: c, review: r }));
+    await update($, DATA, () => ({
+      root,
+      catalog: c,
+      review: r,
+      session,
+      tour,
+    }));
     await update($, VIEW, () => ({ ...FRESH, doc: first(r) }));
     return summary(r);
   } catch (err) {
@@ -167,6 +150,47 @@ export async function open(
     await update($, DATA, (d) => ({ ...d, loading: undefined, error }));
     return error;
   }
+}
+
+/** The review session the app shows, with every note: none before the first. */
+export async function sessionOf($: EngineInterface, dir: string) {
+  const s = await storeOf($, dir);
+  const id = await s.active();
+  return id ? { id, notes: await s.notes(id) } : undefined;
+}
+
+/** An entry's tour, or null when it has none. */
+async function tourOf($: EngineInterface, dir: string, entry: string) {
+  return (await (await storeOf($, dir)).tour(entry)) ?? null;
+}
+
+/** The review the pane shows, if any. */
+export async function shownReview($: EngineInterface) {
+  return (await read($, DATA)).review;
+}
+
+/** The session read again, as the app's person writes: the Session tab follows. */
+export async function catchUp($: EngineInterface) {
+  const d = await read($, DATA);
+  if (d.root) {
+    const session = await sessionOf($, d.root);
+    if (JSON.stringify(session) !== JSON.stringify(d.session)) {
+      await update($, DATA, (x) => ({ ...x, session }));
+    }
+  }
+}
+
+/** Opens the pane at a tab, reading the change here when it shows none yet. */
+export async function openAt(
+  $: EngineInterface,
+  tab: NonNullable<PaneView["tab"]>
+) {
+  await ((
+    await read($, DATA)
+  ).review
+    ? $.ui.open({ id: PANE, title: "Review" })
+    : open($, undefined));
+  await update($, VIEW, (v) => ({ ...v, tab, list: 0 }));
 }
 
 /** The variant picker: reads another variant's review, keeping what there is to review. */
@@ -182,9 +206,17 @@ async function choose($: EngineInterface, id: string) {
     error: undefined,
   }));
   try {
-    const r = await review(ioOf($), d.root, target);
-    await update($, DATA, (x) => ({ ...x, review: r, loading: undefined }));
-    await update($, VIEW, () => ({ ...FRESH, doc: first(r) }));
+    const [r, tour] = await Promise.all([
+      review(ioOf($), d.root, target),
+      tourOf($, d.root, id),
+    ]);
+    await update($, DATA, (x) => ({
+      ...x,
+      review: r,
+      tour,
+      loading: undefined,
+    }));
+    await update($, VIEW, (v) => ({ ...FRESH, doc: first(r), tab: v.tab }));
   } catch (err) {
     await update($, DATA, (x) => ({
       ...x,
@@ -222,6 +254,9 @@ export async function draw($: EngineInterface, e: RenderInput<"Pane">) {
     view: (fn) => update($, VIEW, fn),
     variant: (id) => choose($, id),
     ask: () => ask($),
+    desktop: () =>
+      d.root && d.review && openDesktop($, d.root, idOf(d.review.target)),
+    prs: (key) => prs($, key),
   });
 }
 
@@ -229,7 +264,40 @@ export async function draw($: EngineInterface, e: RenderInput<"Pane">) {
 export async function scroll($: EngineInterface, e: UiScrollInput) {
   const d = await read($, DATA);
   if (d.review) {
-    await update($, VIEW, (v) => scrolled(d, v, e));
+    await update($, VIEW, (v) =>
+      (v.tab ?? "review") === "review"
+        ? scrolled(d, v, e)
+        : {
+            ...v,
+            list: Math.max(
+              0,
+              Math.min((v.list ?? 0) + e.by, lines(d, v).length - 1)
+            ),
+          }
+    );
+  }
+}
+
+/** What the Session, the Tour or the PRs tab lists. */
+const lines = (d: PaneData, v: PaneView): Line[] => {
+  const entry = idOf(d.review!.target);
+  return v.tab === "session"
+    ? sessionLines(d.session, entry)
+    : v.tab === "prs"
+      ? prLines(d.prs, d.session?.notes ?? [], v.confirm)
+      : tourLines(d.tour, v.step ?? 0, entry);
+};
+
+/** A press on the PRs tab: an action asked, confirmed or let go; the PRs read again after one ran, or when asked. */
+async function prs($: EngineInterface, key: string) {
+  const [d, v] = [await read($, DATA), await read($, VIEW)];
+  const { confirm, again } = await prPress($, key, d.prs, v.confirm);
+  await update($, VIEW, (x) => ({ ...x, confirm }));
+  if (again && d.root) {
+    const root = d.root;
+    await update($, DATA, (x) => ({ ...x, prs: undefined }));
+    const read = await readPrs($, root);
+    await update($, DATA, (x) => ({ ...x, prs: read }));
   }
 }
 
@@ -885,6 +953,8 @@ type Acts = {
   view: (fn: (v: PaneView) => PaneView) => unknown;
   variant: (id: string) => unknown;
   ask: () => unknown;
+  desktop: () => unknown;
+  prs: (key: string) => unknown;
 };
 
 /**
@@ -916,6 +986,89 @@ function pane(
   const r = d.review;
   if (props.placement === "widget") {
     return <Text>{clean(summary(r))}</Text>;
+  }
+  const tab = v.tab ?? "review";
+  const open = d.session?.notes.filter((n) => !n.resolved).length ?? 0;
+  const tabs = (
+    [
+      ["review", "Change"],
+      ["session", open ? `Session ${open}` : "Session"],
+      ["tour", "Tour"],
+      ["prs", "PRs"],
+    ] as const
+  ).map(([k, name]) => (
+    <Button
+      key={`tab:${k}`}
+      plain
+      onPress={async () => {
+        await act.view((x) => ({ ...x, tab: k, list: 0 }));
+        if (k === "prs") {
+          await act.prs("prs:again");
+        }
+      }}
+    >
+      <Text inverse={tab === k}>{name}</Text>
+    </Button>
+  ));
+  if (tab !== "review") {
+    const rows = Math.max(1, props.scroll.bodyRows - 1);
+    const steps = d.tour?.steps.length ?? 0;
+    const step = (by: number) => () =>
+      act.view((x) => ({
+        ...x,
+        list: 0,
+        step: Math.max(0, Math.min(steps - 1, (x.step ?? 0) + by)),
+      }));
+    // A tour step's node, opened in the review: its flow shown, the node pressed
+    const shown = () =>
+      act.view((x) => {
+        const at = d.tour?.steps[x.step ?? 0]?.at;
+        const doc = r.docs.find((y) => y.path === at?.doc);
+        if (!doc) {
+          return { ...x, tab: "review" };
+        }
+        const y: PaneView = { ...show(x, doc.path), tab: "review" };
+        const id = nodes(parse(doc.tree)).find(
+          ([, n]) => label(n) === at?.node
+        )?.[0];
+        return id ? pressNode(model(d, y, props.bodyColumns), y, id) : y;
+      });
+    return (
+      <Box flexDirection="column">
+        <Box flexDirection="row" gap={1} height={1} overflow="hidden">
+          {tabs}
+          {tab === "tour" && steps > 0 && (
+            <>
+              <Button key="tour:back" plain onPress={step(-1)}>
+                ‹ Back
+              </Button>
+              <Button key="tour:next" plain onPress={step(1)}>
+                Next ›
+              </Button>
+              <Button key="tour:show" plain onPress={shown}>
+                Show in review
+              </Button>
+            </>
+          )}
+        </Box>
+        <Box key={tab} flexDirection="column" height={rows} overflow="hidden">
+          {lines(d, v)
+            .slice(v.list ?? 0, (v.list ?? 0) + rows)
+            .map((l) => (
+              <Box flexDirection="row" gap={1} height={1} overflow="hidden">
+                <Text wrap="truncate-end" {...l.look}>
+                  {clean(l.text) || " "}
+                </Text>
+                {l.press?.map((b) => (
+                  <Button key={b.key} plain onPress={() => act.prs(b.key)}>
+                    {b.label}
+                  </Button>
+                ))}
+              </Box>
+            ))}
+        </Box>
+      </Box>
+    );
   }
   const m = model(d, v, props.bodyColumns);
   const height = Math.max(1, props.scroll.bodyRows - m.top);
@@ -1096,6 +1249,7 @@ function pane(
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" gap={1} height={1} overflow="hidden">
+        {tabs}
         <Select
           key="variant"
           label="Review"
@@ -1108,6 +1262,9 @@ function pane(
         />
         <Button key="ask" plain onPress={() => act.ask()}>
           Ask about this
+        </Button>
+        <Button key="open" plain onPress={() => act.desktop()}>
+          Open in treefy
         </Button>
         {d.error ? (
           <Text color="warning" wrap="truncate-end">

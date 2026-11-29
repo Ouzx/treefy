@@ -9,27 +9,15 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import {
-  ID,
-  listing as listingOf,
-  newestFirst,
-  summary,
-  targetOf,
-} from "@treefy/core";
-import type {
-  Io,
-  ReviewNote as Note,
-  Session,
-  Target,
-  Tour,
-} from "@treefy/core";
+import { ID, listing as listingOf, newestFirst, summary } from "@treefy/core";
+import type { ReviewNote as Note, Session, Tour } from "@treefy/core";
 
 import type { PrLink } from "./app/types";
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
 
 // The store's home is the core's, so the mod finds it too; and what every part reads of notes and tours
-export { home, ID, tourFor, tourText } from "@treefy/core";
+export { home, ID, named, tourFor, tourText } from "@treefy/core";
 
 /** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one. */
 export function putText(path: string, text: string) {
@@ -189,29 +177,6 @@ export const tour = (store: string, entry: string): Tour | undefined =>
 
 export const saveTour = (store: string, t: Tour) =>
   put(tourFile(store, t.entry), t);
-
-/** The target a word names in the home, as `treefy review` takes one; a commit by its whole hash, as the app names its entries. */
-export async function named(
-  io: Io,
-  root: string,
-  word: string
-): Promise<Target> {
-  const t = await targetOf(io, root, word);
-  return t.kind === "commit"
-    ? {
-        kind: "commit",
-        rev: (
-          await io.git([
-            "-C",
-            root,
-            "rev-parse",
-            "--verify",
-            `${t.rev}^{commit}`,
-          ])
-        ).trim(),
-      }
-    : t;
-}
 
 /** Sessions' open notes as Markdown an agent reads: each session, whether it's the one open in the app, its counts and file; its notes; then how to resolve one. */
 export const listing = (store: string, list: Session[], how?: string) =>

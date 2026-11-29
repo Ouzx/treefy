@@ -6,10 +6,21 @@ Agents' tools: the verbs any agent calls on the repo it names, from a shell, an 
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 ├── 2. a shell → treefy notes, notes --resolve, tour, review and docs, in the folder it runs in → apps/cli/treefy.ts
 │     the same functions as the tools, each on a folder (apps/cli/treefy.ts#notesText, apps/cli/treefy.ts#tourOf, apps/cli/treefy.ts#reviewText, apps/cli/treefy.ts#docs)
-└── 3. an MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/treefy.ts#mcp
-    ├── initialize, ping, tools/list and tools/call; a notification → no answer; any other method → -32601
-    ├── a call → its verb on its repo, an absolute path of any folder in it → apps/cli/treefy.ts#tool
-    └── a verb that fails → its error is the answer, marked isError, for the model to read
+│     what the review and the docs print, the mod's tools too (apps/cli/body.ts#reviewMarkdown, apps/cli/body.ts#docsMarkdown)
+├── 3. an MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/treefy.ts#mcp
+│   ├── initialize, ping, tools/list and tools/call; a notification → no answer; any other method → -32601
+│   ├── a call → its verb on its repo, an absolute path of any folder in it → apps/cli/treefy.ts#tool
+│   └── a verb that fails → its error is the answer, marked isError, for the model to read
+└── 4. Claude Code → the mod: the same verbs as tools, and the review where the agent works → mod/register.tsx#register
+    ├── tools → mcp__treefy__notes and the rest, in the prompt from the start, through the session's git and files: no shell line, no Bun → mod/tools.ts#runTool
+    │     the store read and written as the server keeps it (mod/store.ts#storeOf); a verb that fails → its error, for the model to read
+    ├── a band above the prompt → the open notes, the flags and whether the change has its tour; a press opens the pane → mod/catchup.tsx#bandLine
+    │     the notes read every few seconds, the flags and the tour once, then at each stop (mod/catchup.tsx#glance)
+    │     nothing waiting → no band
+    ├── the desktop app's right-click menu → Add to the review session: the words picked, or the code, as a note → mod/catchup.tsx#noteFrom
+    │     in the session the app shows, on the change the pane shows; with no session yet, a new one, which the app then shows
+    ├── a tour writer → an agent type the stop starts for a change with no tour ← see [[docs/change]]
+    └── the review pane ← see [[docs/pane]]
 ```
 
 ## the verbs
