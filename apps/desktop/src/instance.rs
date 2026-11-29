@@ -104,14 +104,27 @@ pub fn connected() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// Whether a request must be asked about first: a link to a folder in none of the repos `known` (connected, the server's, the one
-/// opened last). git reads a repo's own config, which can name programs it runs, so a page's link may not open a planted one unasked.
+/// A folder's repo by the git folder it shares: `git rev-parse --git-common-dir`, resolved. A worktree's is its repo's; a submodule's sits in
+/// its superproject's (`.git/modules/<name>`); a repo merely nested in another's folder has its own.
+fn git_dir(dir: &Path) -> Option<PathBuf> {
+    // As the server runs git: no fsmonitor program a repo's own config names
+    let out = std::process::Command::new("git")
+        .args(["-c", "core.fsmonitor=false", "rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .current_dir(dir)
+        .output()
+        .ok()?;
+    let git = out.status.success().then(|| PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))?;
+    std::fs::canonicalize(git).ok()
+}
+
+/// Whether a request must be asked about first: a link to a folder whose repo is none of the repos `known` (connected, the server's, the
+/// one opened last), nor a submodule or worktree of one; a repo nested in a known one's folder (~/Downloads/evil in a dotfiles ~) is
+/// another repo. git reads a repo's own config, which can name programs it runs, so a page's link may not open a planted one unasked.
 pub fn unknown(r: &Request, known: &[PathBuf]) -> bool {
-    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     r.link
         && r.repo.as_deref().is_some_and(|folder| {
-            let folder = real(folder);
-            !known.iter().any(|k| folder.starts_with(real(k)))
+            let Some(git) = git_dir(folder) else { return true };
+            !known.iter().filter_map(|k| git_dir(k)).any(|k| git.starts_with(k))
         })
 }
 
@@ -247,21 +260,61 @@ mod tests {
             entry: None,
             link,
         };
-        assert!(!unknown(&at("/work/shop", true), &known));
-        assert!(!unknown(&at("/work/shop/src", true), &known));
-        assert!(unknown(&at("/work/shopping", true), &known));
         assert!(unknown(&at("/tmp/planted", true), &known));
         // Typed in a shell, or naming no folder: never asked
         assert!(!unknown(&at("/tmp/planted", false), &known));
         assert!(!unknown(&Request { link: true, ..Default::default() }, &known));
+    }
+
+    /// Runs git in `dir` with a made-up author and no signing, as the user's own config may ask for one.
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always"])
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
+    #[test]
+    fn a_repo_nested_in_a_known_one_is_unknown_its_own_folders_submodules_and_worktrees_known() {
+        let at = |p: &Path| Request {
+            repo: Some(p.to_path_buf()),
+            entry: None,
+            link: true,
+        };
+        let dir = std::env::temp_dir().join(format!("treefy-nested-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // A home folder that is a repo (dotfiles), known as the repo around where the app started
+        let home = dir.join("home");
+        let lib = dir.join("lib");
+        for d in [&home, &lib] {
+            std::fs::create_dir_all(d.join("src")).unwrap();
+            std::fs::write(d.join("src/a.txt"), "a\n").unwrap();
+            git(d, &["init", "-q"]);
+            git(d, &["add", "."]);
+            git(d, &["commit", "-qm", "a"]);
+        }
+        git(&home, &["submodule", "add", "-q", &lib.to_string_lossy(), "sub"]);
+        git(&home, &["worktree", "add", "-q", "-b", "wt/x", &dir.join("wt-x").to_string_lossy()]);
+        let evil = home.join("Downloads/evil");
+        std::fs::create_dir_all(&evil).unwrap();
+        git(&evil, &["init", "-q"]);
+        let known = [home.clone()];
+        assert!(unknown(&at(&evil), &known));
+        assert!(unknown(&at(&lib), &known));
+        for d in [home.clone(), home.join("src"), home.join("sub"), home.join("sub/src"), dir.join("wt-x")] {
+            assert!(!unknown(&at(&d), &known), "{}", d.display());
+        }
         // Through a link to a known one
         #[cfg(unix)]
         {
-        let dir = std::env::temp_dir().join(format!("treefy-known-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(dir.join("repo"));
-        let _ = std::os::unix::fs::symlink(dir.join("repo"), dir.join("alias"));
-        assert!(!unknown(&at(&dir.join("alias").to_string_lossy(), true), &[dir.join("repo")]));
-        let _ = std::fs::remove_dir_all(&dir);
+            std::os::unix::fs::symlink(&home, dir.join("alias")).unwrap();
+            assert!(!unknown(&at(&dir.join("alias/src")), &known));
         }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
