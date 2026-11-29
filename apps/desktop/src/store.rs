@@ -117,6 +117,8 @@ pub struct Workspace {
     texts: HashMap<String, (Instant, Option<Arc<str>>)>,
     /// The places picked for the review session's next note (lines, a node, a change), as the web app's mentions put them in its composer.
     pub draft: Vec<Anchor>,
+    /// What the review session's next note asks of the agent: must-fix, question or fyi; the verdict's "request changes" sets must-fix.
+    pub note_kind: Option<String>,
     pub palette: bool,
     pub help: bool,
     pub settings: bool,
@@ -217,6 +219,7 @@ impl Workspace {
             pass_queued: false,
             texts: HashMap::new(),
             draft: vec![],
+            note_kind: None,
             palette: false,
             help: false,
             settings: false,

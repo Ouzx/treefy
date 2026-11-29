@@ -23,6 +23,7 @@ macro_rules! m {
 
 mod api;
 mod assets;
+mod drive;
 mod gpu;
 mod highlight;
 mod input;
@@ -30,6 +31,7 @@ mod instance;
 mod settings;
 mod shell;
 mod store;
+mod textarea;
 mod theme;
 mod types;
 mod ui;

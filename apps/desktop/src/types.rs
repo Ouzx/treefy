@@ -547,3 +547,40 @@ impl Side {
         }
     }
 }
+
+/// A file's outline, as the box's `@` lists it (GET /api/outline): a Markdown file's headings, else its definitions as the core finds
+/// them; `path` is its names from the outermost, as a code reference writes it.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct OutlineSymbol {
+    pub name: String,
+    pub path: String,
+    pub kind: String,
+    pub line: u32,
+    pub end: u32,
+    pub depth: u32,
+}
+
+/// A code place a node names (GET /api/nodes).
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct NodePlace {
+    pub path: String,
+    pub line: Option<u32>,
+    pub symbol: Option<String>,
+}
+
+/// A node of a tree doc by its id, with its name (its label, else its text) and the code places it names.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct FlowNode {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub places: Vec<NodePlace>,
+}
+
+/// A flow's nodes, as the core parses its tree: the catalog's, or on an entry the review's own trees for the docs it changes.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct FlowNodes {
+    pub doc: String,
+    pub title: String,
+    pub nodes: Vec<FlowNode>,
+}

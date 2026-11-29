@@ -19,8 +19,26 @@ use std::rc::Rc;
 actions!(
     treefy,
     [
-        Palette, Help, Settings, Session, Back, Forward, Undo, Dismiss, Centered, SearchCode, NextYours, NextNote, GoOverview, GoReview,
-        GoWizard, GoPrs, GoFiles, GoDocs
+        Palette,
+        Help,
+        Settings,
+        Session,
+        Back,
+        Forward,
+        Undo,
+        Dismiss,
+        Centered,
+        SearchCode,
+        NextYours,
+        NextNote,
+        GoOverview,
+        GoReview,
+        GoWizard,
+        GoPrs,
+        GoFiles,
+        GoDocs,
+        FilterFiles,
+        OpenInEditor
     ]
 );
 
@@ -48,7 +66,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("g p", GoPrs, not_typing),
         KeyBinding::new("g f", GoFiles, not_typing),
         KeyBinding::new("g d", GoDocs, not_typing),
+        KeyBinding::new("t", FilterFiles, not_typing),
+        KeyBinding::new(".", OpenInEditor, not_typing),
     ]);
+    views::palette::bind_keys(cx);
+    crate::textarea::bind_keys(cx);
 }
 
 /// Each view of a window, made the first time it opens.
@@ -75,6 +97,14 @@ pub struct Root {
     menu: Option<Menu>,
     /// Where each tab was drawn last, for the pill under the open one
     tabs: Rc<RefCell<Vec<Bounds<Pixels>>>>,
+    /// The box, kept between openings so what it read stays warm; whether it was open at the last frame
+    pub(crate) palette: Entity<views::palette::Palette>,
+    palette_was: bool,
+    /// The review session, floating over every view
+    pub(crate) session: Entity<views::session::SessionView>,
+    settings: Entity<views::settings::SettingsView>,
+    /// The project switcher's list and Connect
+    pub(crate) connect: Entity<views::connect::ConnectView>,
 }
 
 impl Focusable for Root {
@@ -89,12 +119,27 @@ impl Root {
         cx.observe_window_appearance(window, |_, _, cx| cx.notify()).detach();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        let palette = cx.new(|cx| views::palette::Palette::new(ws.clone(), window, cx));
+        let session = cx.new(|cx| views::session::SessionView::new(ws.clone(), window, cx));
+        let settings = cx.new(|cx| views::settings::SettingsView::new(ws.clone(), cx));
+        let connect = cx.new(|cx| views::connect::ConnectView::new(ws.clone(), window, cx));
+        cx.subscribe(&connect, |r, _, _: &views::connect::Close, cx| {
+            r.menu = None;
+            cx.notify()
+        })
+        .detach();
+        crate::drive::start(cx.entity(), ws.clone(), window, cx);
         Root {
             ws,
             views: Views::default(),
             focus,
             menu: None,
             tabs: Rc::default(),
+            palette,
+            palette_was: false,
+            session,
+            settings,
+            connect,
         }
     }
 
@@ -263,8 +308,47 @@ impl Root {
             )
     }
 
+    /// t, GitHub's letter: Files, its filter asked for; from its search, back to the list (Files.tsx#filterFiles).
+    fn filter_files(&mut self, cx: &mut Context<Self>) {
+        self.ws.update(cx, |w, cx| {
+            if w.route.view != View::Files {
+                let entry = w.route.entry.clone();
+                w.go(
+                    Route {
+                        view: View::Files,
+                        entry,
+                        ..Default::default()
+                    },
+                    cx,
+                )
+            } else if w.route.find.is_some() {
+                w.patch(|r| r.find = None, cx)
+            }
+        });
+    }
+
+    /// Ctrl or ⌘+Shift+F, as VS Code's: Files' search, keeping the query it had (Search.tsx#searchCode).
+    fn search_code(&mut self, cx: &mut Context<Self>) {
+        self.ws.update(cx, |w, cx| {
+            w.patch(
+                |r| {
+                    r.view = View::Files;
+                    r.find = Some(r.find.clone().unwrap_or_default());
+                },
+                cx,
+            )
+        });
+    }
+
+    /// Opens the project switcher, for a timing run.
+    pub(crate) fn open_projects(&mut self, cx: &mut Context<Self>) {
+        self.menu = None;
+        self.toggle(Menu::Projects, cx)
+    }
+
     fn toggle(&mut self, m: Menu, cx: &mut Context<Self>) {
         self.menu = if self.menu == Some(m) { None } else { Some(m) };
+        self.connect.update(cx, |c, _| c.reset());
         cx.notify();
     }
 
@@ -330,76 +414,7 @@ impl Root {
         let ws = self.ws.read(cx);
         let entity = cx.entity();
         let rows: Vec<AnyElement> = match menu {
-            Menu::Projects => {
-                let mut rows: Vec<AnyElement> = ws
-                    .names
-                    .iter()
-                    .enumerate()
-                    .map(|(i, n)| {
-                        let (e, n2, n3) = (entity.clone(), n.clone(), n.clone());
-                        let e2 = entity.clone();
-                        btn(ElementId::NamedInteger("project".into(), i as u64), Kind::Row)
-                            .on(*n == ws.name)
-                            .with(|d| d.w_full())
-                            .child(ui::avatar(n, 20.))
-                            .child(div().flex_1().truncate().child(n.clone()))
-                            .when(i > 0, |b| {
-                                b.child(
-                                    btn(ElementId::NamedInteger("disconnect".into(), i as u64), Kind::Icon)
-                                        .tip("Disconnect")
-                                        .with(|d| d.size(u(24.)))
-                                        .child(icon("x", 14., t.fg3))
-                                        .click(move |_, _, cx| {
-                                            cx.stop_propagation();
-                                            let n = n3.clone();
-                                            e2.update(cx, |r, cx| r.ws.update(cx, |w, cx| w.disconnect(n, cx)))
-                                        }),
-                                )
-                            })
-                            .click(move |_, _, cx| {
-                                let n = n2.clone();
-                                e.update(cx, |r, cx| {
-                                    r.menu = None;
-                                    r.ws.update(cx, |w, cx| {
-                                        w.go(Route::default(), cx);
-                                        w.open(n, cx)
-                                    })
-                                })
-                            })
-                            .into_any_element()
-                    })
-                    .collect();
-                let e = entity.clone();
-                rows.push(div().h(px(1.)).my(u(4.)).bg(t.border).into_any_element());
-                rows.push(
-                    btn("connect", Kind::Row)
-                        .with(|d| d.w_full())
-                        .child(icon("plus", 16., t.fg2))
-                        .child("Connect a folder…")
-                        .click(move |_, window, cx| {
-                            e.update(cx, |r, _| r.menu = None);
-                            let pick = cx.prompt_for_paths(gpui::PathPromptOptions {
-                                files: false,
-                                directories: true,
-                                multiple: false,
-                                prompt: Some("Connect a folder to treefy".into()),
-                            });
-                            let e = e.clone();
-                            window
-                                .spawn(cx, async move |cx| {
-                                    if let Ok(Ok(Some(mut paths))) = pick.await
-                                        && let Some(p) = paths.pop()
-                                    {
-                                        let _ =
-                                            e.update(cx, |r, cx| r.ws.update(cx, |w, cx| w.connect(p.to_string_lossy().into_owned(), cx)));
-                                    }
-                                })
-                                .detach();
-                        })
-                        .into_any_element(),
-                );
-                rows
-            }
+            Menu::Projects => vec![self.connect.clone().into_any_element()],
             Menu::Changes => ws
                 .project
                 .iter()
@@ -506,56 +521,144 @@ impl Root {
             }))
     }
 
-    fn help(&self, t: &Theme) -> impl IntoElement {
-        let ws = self.ws.clone();
-        let close = move |_: &mut Window, cx: &mut App| {
-            ws.update(cx, |w, cx| {
-                w.help = false;
-                cx.notify()
-            })
-        };
-        let mod_ = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" };
-        let keys: Vec<(String, &str)> = vec![
-            (format!("{mod_} K, /"), "The box: places, commands, symbols"),
-            (format!("{mod_} ⇧ F"), "Search the code"),
-            ("g o · r · w · p · f · d".into(), "Overview, Review, Wizard, PRs, Files, Docs"),
-            ("Alt ← →".into(), "Back and forward"),
-            (format!("{mod_} Z"), "Take the last step back"),
-            ("y".into(), "The next change whose turn is yours"),
-            ("⇧ N".into(), "The review session"),
-            ("⇧ O".into(), "The next open note"),
-            ("⇧ L".into(), "Centered, or filling the pane"),
-            (",".into(), "Settings"),
-            ("?".into(), "These keys"),
-            ("Esc".into(), "Close"),
+    /// The keys, every one the web app has, in its groups and two columns (Shell.tsx#Help), the main modifier as this OS names it.
+    fn help(&self, t: &Theme, window: &Window) -> impl IntoElement {
+        let m = views::palette::mod_key();
+        let groups: Vec<(&str, Vec<(&str, Vec<&str>)>)> = vec![
+            (
+                "Anywhere",
+                vec![
+                    ("Command menu", vec![m, "K"]),
+                    ("Search", vec!["/"]),
+                    ("Shortcuts", vec!["?"]),
+                    ("Settings", vec![","]),
+                    ("Open or fold the review session", vec!["⇧", "N"]),
+                    ("Center the content, or let it fill the pane", vec!["⇧", "L"]),
+                    ("Go to Overview, Review, Wizard, Docs, PRs, Files", vec!["g", "o r w d p f"]),
+                    ("Back or forward, as the mouse’s side buttons", vec!["Alt", "←", "→"]),
+                    ("The next open note in the session", vec!["⇧", "O"]),
+                    ("The next change whose turn is yours", vec!["y"]),
+                    ("Undo the last mark, resolve, delete or git action", vec![m, "Z"]),
+                ],
+            ),
+            (
+                "Review",
+                vec![
+                    ("Next or previous node to review", vec!["j", "k"]),
+                    ("Next or previous change", vec!["n", "p"]),
+                    ("Mark what you picked reviewed", vec!["x"]),
+                    ("Open or close its section and flags", vec!["o"]),
+                    ("Add what you picked to the review session", vec!["c"]),
+                    ("Back to the whole flow", vec!["esc"]),
+                    ("Flows, map, flags", vec!["s", "m", "f"]),
+                    ("Hide or show whitespace-only changes", vec!["w"]),
+                    ("The change picked old beside new, or back", vec!["v"]),
+                    ("Approve the change, or take it back", vec!["r", "a"]),
+                    ("Request changes: a must-fix to write", vec!["r", "n"]),
+                    ("The next unanswered flag", vec!["u"]),
+                ],
+            ),
+            (
+                "Wizard",
+                vec![
+                    ("Next or previous step", vec!["→", "←"]),
+                    ("Mark the step reviewed and go on", vec!["x"]),
+                    ("Add the step to the review session", vec!["c"]),
+                ],
+            ),
+            (
+                "Code",
+                vec![
+                    ("Filter the files", vec!["t"]),
+                    ("Search the code", vec!["⇧", m, "F"]),
+                    ("Blame: who last changed each line, in Files", vec!["b"]),
+                    ("Open VS Code at the line you’re on", vec!["."]),
+                    ("Where a name is defined, under its line; or Ctrl and a click", vec!["F12"]),
+                    ("Where it’s used", vec!["⇧", "F12"]),
+                    ("Close the peek", vec!["esc"]),
+                ],
+            ),
+            (
+                "The box",
+                vec![
+                    ("Commands, each with its key", vec![">"]),
+                    ("Symbols in this file, or anywhere", vec!["@", "#"]),
+                    ("A line, or a PR by its number", vec![":", "123"]),
+                    ("History: contents:, message:, path:", vec!["contents:"]),
+                    ("The next or previous kind of search", vec!["Tab", "⇧ Tab"]),
+                ],
+            ),
+            (
+                "A stacked review",
+                vec![("Open the branch above or below it in the stack", vec!["⇧", "J", "K"])],
+            ),
         ];
-        let rows = div().flex().flex_col().gap(u(6.)).children(keys.into_iter().map(|(k, what)| {
+        let krow = |label: &str, keys: &[&str]| {
             div()
+                .flex_1()
+                .min_w_0()
                 .flex()
                 .items_center()
+                .justify_between()
                 .gap(u(12.))
+                .py(u(8.))
+                .border_b_1()
+                .border_dashed()
+                .border_color(t.border)
+                .text_size(u(BASE))
+                .child(div().min_w_0().child(label.to_string()))
                 .child(
                     div()
-                        .w(u(170.))
                         .flex()
+                        .flex_none()
                         .gap(u(4.))
-                        .children(k.split(' ').filter(|x| !x.is_empty()).map(|x| ui::kbd(x.to_string(), t))),
+                        .children(keys.iter().map(|k| ui::kbd(k.to_string(), t))),
                 )
-                .child(div().text_color(t.fg2).text_size(u(MD)).child(what))
-        }));
-        let ws2 = self.ws.clone();
-        ui::dialog(
+        };
+        let body = div()
+            .id("help-body")
+            .px(u(20.))
+            .pt(u(8.))
+            .pb(u(20.))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .gap(u(8.))
+            .children(groups.iter().flat_map(|(title, rows)| {
+                let mut out = vec![
+                    div()
+                        .mt(u(16.))
+                        .mb(u(4.))
+                        .text_size(u(SM))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(t.fg3)
+                        .child(title.to_string())
+                        .into_any_element(),
+                ];
+                for pair in rows.chunks(2) {
+                    let left = krow(pair[0].0, &pair[0].1).into_any_element();
+                    let right = pair
+                        .get(1)
+                        .map_or_else(|| div().flex_1().into_any_element(), |r| krow(r.0, &r.1).into_any_element());
+                    out.push(div().flex().gap(u(32.)).child(left).child(right).into_any_element());
+                }
+                out
+            }));
+        let ws = self.ws.clone();
+        views::settings::modal(
             "help",
+            "keyboard",
             "Keyboard shortcuts",
-            rows,
-            btn("help-close", Kind::Plain).child("Close").click(move |_, _, cx| {
-                ws2.update(cx, |w, cx| {
+            720.,
+            body.into_any_element(),
+            t,
+            window,
+            move |_, cx| {
+                ws.update(cx, |w, cx| {
                     w.help = false;
                     cx.notify()
                 })
-            }),
-            t,
-            close,
+            },
         )
     }
 }
@@ -563,10 +666,17 @@ impl Root {
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::current(window, cx);
-        let (view, failure, help) = {
+        let (view, failure, help, palette, settings) = {
             let ws = self.ws.read(cx);
-            (ws.route.view, ws.failure.clone(), ws.help)
+            (ws.route.view, ws.failure.clone(), ws.help, ws.palette, ws.settings)
         };
+        // The box opens on an empty query, its field focused, however it was asked for
+        if palette != self.palette_was {
+            self.palette_was = palette;
+            if palette {
+                self.palette.update(cx, |p, cx| p.open(window, cx));
+            }
+        }
         let body = match failure {
             Some(f) => div()
                 .flex_1()
@@ -582,7 +692,7 @@ impl Render for Root {
         let tabs = self.tabs(&t, cx).into_any_element();
         let menus = self.menus(&t, cx);
         let toasts = self.toasts(&t, cx).into_any_element();
-        let help = help.then(|| self.help(&t).into_any_element());
+        let help = help.then(|| self.help(&t, window).into_any_element());
         let ws = self.ws.clone();
         let w1 = ws.clone();
         let w2 = ws.clone();
@@ -637,6 +747,10 @@ impl Render for Root {
             .on_action(cx.listener(|r, _: &GoPrs, _, cx| r.go_view(View::Prs, cx)))
             .on_action(cx.listener(|r, _: &GoFiles, _, cx| r.go_view(View::Files, cx)))
             .on_action(cx.listener(|r, _: &GoDocs, _, cx| r.go_view(View::Docs, cx)))
+            .on_action(cx.listener(|r, _: &FilterFiles, _, cx| r.filter_files(cx)))
+            .on_action(cx.listener(|r, _: &NextNote, _, cx| r.session.update(cx, |s, cx| s.next_note(cx))))
+            .on_action(cx.listener(|r, _: &SearchCode, _, cx| r.search_code(cx)))
+            .on_action(cx.listener(|r, _: &OpenInEditor, _, cx| r.ws.update(cx, views::palette::open_in_editor)))
             .on_mouse_down(gpui::MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| {
                 w4.update(cx, |w, cx| w.back(cx))
             })
@@ -653,7 +767,10 @@ impl Render for Root {
             .text_size(u(BASE))
             .child(div().flex_none().border_b_1().border_color(t.border).child(top).child(tabs))
             .child(div().flex_1().min_h_0().flex().child(body))
+            .child(self.session.clone())
             .children(menus)
+            .when(settings, |d| d.child(self.settings.clone()))
+            .when(palette, |d| d.child(self.palette.clone()))
             .child(toasts)
             .children(help)
     }

@@ -65,6 +65,14 @@ fn gpus() -> Vec<Gpu> {
     out
 }
 
+/// The GPUs this machine has, for the settings to pick from: none where the OS picks.
+pub fn list() -> Vec<Gpu> {
+    #[cfg(target_os = "linux")]
+    return gpus();
+    #[cfg(not(target_os = "linux"))]
+    vec![]
+}
+
 /// Sets the environment that keeps GPUI to one GPU, and gives the one picked. Once a launch drew on it (`remembered`), GL's fallback
 /// is left unloaded too, as Vulkan works there. Call first thing in main, before any thread starts.
 pub fn prefer(pref: &str, remembered: Option<&str>) -> Option<Gpu> {

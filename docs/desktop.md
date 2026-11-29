@@ -23,7 +23,25 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │     a step Ctrl or ⌘+Z takes back, quietly; toasts (apps/desktop/src/store.rs#Step)
 │     a place picked for the review session's next note (apps/desktop/src/store.rs#pin)
 │   ├── the shell → treefy's mark, the project and change switchers, the box's field, theme, settings, keys; the tabs, a pill under the open one → apps/desktop/src/shell.rs#Root
-│   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ?, Esc (apps/desktop/src/shell.rs#bind_keys)
+│   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ⇧O, ?, Esc, t, ., ⇧⌘F (apps/desktop/src/shell.rs#bind_keys)
+│   │     the keys' help: every one the web app lists, in its groups and two columns, the main modifier as the OS names it (apps/desktop/src/shell.rs#Root)
+│   │     a timing run's TREEFY_DRIVE: steps a press or a key takes, each one waited on timed to the frame that drew it (apps/desktop/src/drive.rs#start)
+│   ├── the box → ⌘/Ctrl+K or /: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/desktop/src/views/palette.rs#Palette
+│   │     > commands with their keys, @ the open file's symbols, # symbols anywhere, : a line, a number a PR, ? the prefixes; Tab and Shift+Tab (apps/desktop/src/views/palette.rs#read, apps/desktop/src/views/palette.rs#cycle)
+│   │     the box's rules and their tests ported from the web app's (apps/desktop/src/views/palette.rs#SCOPES, apps/desktop/src/views/palette.rs#history_of, apps/desktop/src/views/palette.rs#fuzzy)
+│   │     your recents in box.json beside the settings, a project's own, the newest first, eight at most (apps/desktop/src/views/palette.rs#remember, apps/desktop/src/views/palette.rs#Place)
+│   │     the trees' nodes and places read ahead from the server, as is a file's outline when @ asks (apps/desktop/src/types.rs#FlowNodes, apps/desktop/src/types.rs#OutlineSymbol)
+│   │     contents:, message: and path: the history's commits, a name's definitions, each asked a moment after the typing stops
+│   │     each command runs as its key does; . and the box open VS Code or GitHub where you are (apps/desktop/src/views/palette.rs#run, apps/desktop/src/views/palette.rs#open_in_editor)
+│   ├── the review session → a window floating on every view, out of its button's corner: notes for your agent in order, its answers beside them → apps/desktop/src/views/session.rs#SessionView
+│   │     the composer: the places picked as chips, a note's kind, a suggested fix, the field's gradient edge; Enter sends (apps/desktop/src/views/session.rs#put_note)
+│   │     resolve or delete as a step Ctrl or ⌘+Z takes back; a suggested fix applied to its worktree, and back (apps/desktop/src/views/session.rs#SessionView)
+│   │     its words, ported with their tests: where a note points, the prompt Copy makes, what ⇧O says (apps/desktop/src/views/session.rs#anchor_words, apps/desktop/src/views/session.rs#as_prompt)
+│   │     a note's place opens its node, change or lines (apps/desktop/src/views/session.rs#go_to); a multi-line field (apps/desktop/src/textarea.rs#TextArea)
+│   ├── settings → every setting the web app has, and the GPU from the next launch, each applied at once → apps/desktop/src/views/settings.rs#SettingsView
+│   │     switches and sliders on springs, the app's modal (apps/desktop/src/views/settings.rs#toggle, apps/desktop/src/views/settings.rs#slider, apps/desktop/src/views/settings.rs#modal)
+│   │     the chimes, made as the web app's oscillators make them and played by the system's player (apps/desktop/src/views/settings.rs#chime)
+│   ├── Connect → the project switcher's list: a folder's path, Browse… in the OS's dialog, or a GitHub link; the reason in place → apps/desktop/src/views/connect.rs#ConnectView
 │   ├── Overview → apps/desktop/src/views/overview.rs
 │   ├── Review → apps/desktop/src/views/review.rs
 │   │     its changes, a pane the Wizard holds too (apps/desktop/src/views/changes.rs#ChangesPane)
@@ -62,3 +80,15 @@ Each window keeps its own place, as a browser tab does: its project, its route a
 ## the look
 
 Every length goes through `theme::u`, so the app's size setting (90 to 140%) scales all of it, as the web app's CSS zoom does. The fonts are Geist and Geist Mono from the `geist` package, under the SIL Open Font License (`apps/desktop/assets/fonts/OFL.txt`).
+
+## the box
+
+The box reads a query by its prefix with the web app's own rules, ported with their tests, so the two agree on what each query means; its list is virtualized, and what it needs from the core, the trees' nodes and places and a file's outline, comes from the server, which runs the core as the web app runs it in the page. The trees' nodes are read ahead once a project and catalog, so the box opens on them at once. A command runs as its key does: the box closes, focus goes back where it was, and the command's action or keystroke goes there, so a view's own key (Files' `b`) answers the box too.
+
+## the review session
+
+The session the window shows is the one `treefy notes` reads. A note shows at once and goes to the server behind it; a note written before any session starts one and points the agent at it. Resolving or deleting a note is a step Ctrl or ⌘+Z takes back, quietly; so is applying a note's suggested fix to its worktree. While it's open, it reads the session again every 15 seconds, as an agent answers.
+
+## settings
+
+Every setting takes effect at once through `theme::set`, which keeps them in desktop.json; the GPU is the one exception, picked before GPUI starts, so a new choice applies at the next launch. The chimes are the web app's: each note struck on its partials, a sine each, written as a WAV and played by the system's player (PipeWire's, PulseAudio's or ALSA's, the Mac's afplay, Windows' SoundPlayer), quiet when none is there.
