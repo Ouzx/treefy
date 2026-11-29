@@ -273,6 +273,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     in the worktree it's in, a branch's own when it's checked out in one; GitHub at the branch or commit (apps/local/app/ui/where.ts#openOnGitHub)
 │   │     the links: vscode://file/<path>:<line> and GitHub's blob/<rev>/<path>#L<line> (apps/local/app/lib/editor.ts#vscodeUrl, apps/local/app/lib/editor.ts#githubUrl)
 │   └── the look → Geist, black and white with one blue, light and a soft dark, all from the tokens on :root → apps/local/app/styles.css, apps/local/app/ui/icons.tsx, apps/local/app/ui/bits.tsx
+│         Geist and Geist Mono served with the app, the geist package's variable fonts, so it needs no internet for its type; a snapshot's page holds them as data (apps/local/app/fonts/Geist-Variable.woff2, apps/local/app/fonts/GeistMono-Variable.woff2, apps/local/app/fonts/OFL.txt, apps/local/vite.config.ts)
 │         one type scale, 11px to 34px, body text at 14px; space on a 4px grid; the colors measured in both themes
 │         text at 4.5:1 and icons at 3:1 or more on every surface, the diff's rows too; a fill that carries white in its own darker color
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/lib/util.ts#hue)

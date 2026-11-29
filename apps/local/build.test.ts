@@ -46,6 +46,24 @@ test("the build: the page's script is the app, the highlighter a worker beside i
   expect(
     readdirSync(`${dist}/page`).filter((f) => f.endsWith(".js"))
   ).toHaveLength(1);
+  // Its type its own, Geist and Geist Mono: the local-first app reads nothing from the internet, and a snapshot carries them inside
+  const css = (dir: string) =>
+    readdirSync(dir)
+      .filter((f) => f.endsWith(".css"))
+      .map((f) => readFileSync(`${dir}/${f}`, "utf-8"))
+      .join("");
+  for (const dir of [dist, `${dist}/page`]) {
+    // An SVG's namespace names a host it never reads from
+    const away = /https?:\/\/(?!www\.w3\.org\/2000\/svg)/;
+    expect(readFileSync(`${dir}/index.html`, "utf-8")).not.toMatch(away);
+    expect(css(dir)).not.toMatch(away);
+  }
+  expect(
+    files.filter((f) => /^Geist(Mono)?-Variable-.*\.woff2$/.test(f))
+  ).toHaveLength(2);
+  expect(
+    css(`${dist}/page`).match(/url\(data:font\/woff2;base64,/g)
+  ).toHaveLength(2);
   // Stamped with what it was made from, so treefy web builds again once a pull changes the app
   expect(readFileSync(`${dist}/source`, "utf-8")).toBe(source());
 });

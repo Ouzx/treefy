@@ -1,5 +1,19 @@
 /* treefy web: a black-and-white base with one blue accent, 1px borders, Geist type; diff greens and reds, flag amber.
    The tokens below are the whole system: one type scale, a 4px grid, AA text and icon colors in both themes, and one set of motion. */
+/* Geist and Geist Mono, the geist package's variable fonts (SIL OFL, fonts/OFL.txt), served with the app: the local-first app needs no
+   internet for its type, and a snapshot carries them inside */
+@font-face {
+  font-display: swap;
+  font-family: "Geist";
+  font-weight: 100 900;
+  src: url("./fonts/Geist-Variable.woff2") format("woff2");
+}
+@font-face {
+  font-display: swap;
+  font-family: "Geist Mono";
+  font-weight: 100 900;
+  src: url("./fonts/GeistMono-Variable.woff2") format("woff2");
+}
 :root {
   /* The viewport's units on screen at any app zoom (Settings › Size is CSS zoom, which scales vh and vw with the rest) */
   --zoom: 1;

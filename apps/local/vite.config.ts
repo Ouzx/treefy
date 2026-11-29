@@ -17,6 +17,8 @@ const named = {
 export default defineConfig(({ mode }) => ({
   base: "./",
   build: {
+    // A snapshot's page holds its fonts too, as data: it opens with nothing beside it
+    assetsInlineLimit: mode === "page" ? 1_000_000 : undefined,
     // A snapshot's page holds every grammar
     chunkSizeWarningLimit: 2000,
     cssCodeSplit: mode !== "page",
