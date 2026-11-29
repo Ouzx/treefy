@@ -1,4 +1,6 @@
+import { reach } from "@treefy/core";
 import type {
+  Catalog,
   DocChange,
   Flag,
   Link,
@@ -6,7 +8,7 @@ import type {
   SectionChange,
 } from "@treefy/core";
 
-import { model, touched } from "./tree";
+import { model, places, touched } from "./tree";
 import type { TreeModel } from "./tree";
 
 export type FlagKind = Flag["kind"];
@@ -132,6 +134,45 @@ export function stats(r: Review) {
     removed,
     flags,
     flagCount: r.flags.length,
+  };
+}
+
+/**
+ * The tree docs in numbers, as Overview shows them: their nodes, the code places they name and in how many files, each file's flows
+ * (where a PR whose branch isn't here sits), the docs the root tree reaches, the ones it can't, and the flows changed in more than one
+ * place. The server answers the same for an app that doesn't parse trees (GET /api/facts).
+ */
+export function factsOf(cat: Catalog) {
+  let nodes = 0;
+  let refs = 0;
+  const byFile = new Map<string, string[]>();
+  for (const f of cat.flows) {
+    const m = model(f.tree);
+    nodes += m.order.length;
+    for (const n of m.byId.values()) {
+      for (const pl of places(n)) {
+        refs++;
+        const list = byFile.get(pl.path) ?? [];
+        if (!list.includes(f.title)) {
+          byFile.set(pl.path, [...list, f.title]);
+        }
+      }
+    }
+  }
+  const reached = reach(
+    cat.root,
+    new Map(cat.flows.map((f) => [f.path, f.attach.map((a) => a.doc)]))
+  );
+  const loose = cat.root ? cat.flows.filter((f) => !reached.has(f.path)) : [];
+  const overlaps = cat.flows.filter((f) => f.variants.length > 1);
+  return {
+    nodes,
+    refs,
+    files: byFile.size,
+    byFile,
+    reached: reached.size,
+    loose,
+    overlaps,
   };
 }
 

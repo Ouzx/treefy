@@ -1,14 +1,12 @@
-import { reach } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { docView, stats, KINDS, KIND_ORDER } from "../lib/derive";
+import { docView, factsOf, stats, KINDS, KIND_ORDER } from "../lib/derive";
 import { groupOf, rowsOf, sortOf, SECTIONS } from "../lib/inbox";
 import type { Row, Section, Sorted } from "../lib/inbox";
 import { pointer } from "../lib/intent";
 import { units } from "../lib/marks";
 import { headOf } from "../lib/prs";
-import { model, places } from "../lib/tree";
 import { revOf } from "../lib/turns";
 import { ago, plural } from "../lib/util";
 import {
@@ -109,40 +107,7 @@ let queued: ReturnType<typeof setTimeout> | undefined;
 export function Overview() {
   const p = project.value!;
   const cat = p.catalog;
-  const facts = useMemo(() => {
-    let nodes = 0;
-    let refs = 0;
-    // Each file's flows, from the code their nodes name: where a PR whose branch isn't here sits
-    const byFile = new Map<string, string[]>();
-    for (const f of cat.flows) {
-      const m = model(f.tree);
-      nodes += m.order.length;
-      for (const n of m.byId.values()) {
-        for (const pl of places(n)) {
-          refs++;
-          const list = byFile.get(pl.path) ?? [];
-          if (!list.includes(f.title)) {
-            byFile.set(pl.path, [...list, f.title]);
-          }
-        }
-      }
-    }
-    const reached = reach(
-      cat.root,
-      new Map(cat.flows.map((f) => [f.path, f.attach.map((a) => a.doc)]))
-    );
-    const loose = cat.root ? cat.flows.filter((f) => !reached.has(f.path)) : [];
-    const overlaps = cat.flows.filter((f) => f.variants.length > 1);
-    return {
-      nodes,
-      refs,
-      files: byFile.size,
-      byFile,
-      reached: reached.size,
-      loose,
-      overlaps,
-    };
-  }, [cat]);
+  const facts = useMemo(() => factsOf(cat), [cat]);
 
   // Read each change's review in the background, a few at a time, to fill in its numbers
   useEffect(() => {

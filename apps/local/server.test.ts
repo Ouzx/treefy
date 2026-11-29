@@ -26,7 +26,8 @@ import {
 } from "@treefy/core/test/fixture";
 import { afterAll, describe, expect, test } from "vitest";
 
-import type { Lane, Lanes, Note, Tour } from "./app/types";
+import { changeMark } from "./app/lib/marks";
+import type { Lane, Lanes, Note, Review, Tour } from "./app/types";
 import { io } from "./io";
 import { lanes } from "./lanes";
 import { notes, saveReviewed, saveTour } from "./notes";
@@ -2377,6 +2378,66 @@ describe("where work stands", () => {
     }
     const l = await lanes(io, dir, 2);
     expect([l.lanes.map((x) => x.name), l.more]).toEqual([["z", "y"], 1]);
+  });
+});
+
+describe("the Overview's numbers, for an app that doesn't parse trees", () => {
+  test("GET /api/facts: the tree docs' nodes, the code they name and its files, each file's flows, what the root reaches and doesn't, and the flows changed in more than one place", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "src/mail.ts": MAIL,
+      "docs/job.md": DOC,
+      "docs/index.md": t(
+        "# Index",
+        "",
+        "```text",
+        "Index",
+        "└── uploads → [[docs/job]]",
+        "```",
+        ""
+      ),
+      "docs/lost.md": t(
+        "# Lost",
+        "",
+        "```text",
+        "Mail (src/mail.ts)",
+        "└── mail it → src/mail.ts#mail",
+        "```",
+        ""
+      ),
+    });
+    branch(dir, "a", { "docs/job.md": DOC.replace("send it", "send them") });
+    branch(dir, "b", { "docs/job.md": DOC.replace("send it", "send all") });
+    const { json } = await start(dir);
+    expect(await json("/api/facts")).toEqual({
+      nodes: 6,
+      refs: 4,
+      files: 2,
+      byFile: { "src/job.ts": ["Uploads"], "src/mail.ts": ["Lost"] },
+      reached: 2,
+      loose: ["docs/lost.md"],
+      overlaps: [{ path: "docs/job.md", variants: 2 }],
+    });
+  });
+
+  test("GET /api/units: every mark an entry's review asks for, a code change's and a node's whose change no code backs, as the review pane makes them", async () => {
+    const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
+    branch(dir, "wt/send", { "src/job.ts": SEND });
+    branch(dir, "wt/doc", {
+      "docs/job.md": DOC.replace("send it", "send them"),
+    });
+    const { get, json } = await start(dir);
+    const r = (await json("/api/review?entry=branch:wt/send")) as Review;
+    expect(await json("/api/units?entry=branch:wt/send")).toEqual([
+      changeMark(r.files[0]!, 0),
+    ]);
+    const doc = await json("/api/units?entry=branch:wt/doc");
+    // The node renamed: the line taken out and the one put in, each a node of its own whose change no code backs
+    expect(doc).toEqual([
+      expect.stringMatching(/^n:docs\/job\.md#send it:/),
+      expect.stringMatching(/^n:docs\/job\.md#send them:/),
+    ]);
+    expect((await get("/api/units?entry=branch:nope")).status).toBe(404);
   });
 });
 
