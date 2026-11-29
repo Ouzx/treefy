@@ -14,7 +14,7 @@ import { logger } from "../../core/logger.ts";
  * | blob1   | "pageview"        | "vital"      | "event"                                 |
  * | blob2   | path              | path         | path (the page, or the download's link) |
  * | blob3   | locale            | metric name  | name (download, repo, copy_command, …)  |
- * | blob4   | referrer host     | rating       | detail (desktop/macos/arm64, header…)   |
+ * | blob4   | referrer host     | rating       | detail (cli/macos/arm64, header…)       |
  * | blob5   | country           | country      | country                                 |
  * | blob6   | visitor hash      | visitor hash | visitor hash                            |
  * | double1 | 1                 | metric value | 1                                       |

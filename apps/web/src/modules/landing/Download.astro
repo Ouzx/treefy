@@ -25,10 +25,9 @@ const archLabel = {
   },
   x64: { linux: "x64", macos: m.dl_intel({}, options), windows: "x64" },
 } as const;
-/** A file's kind, as its name ends; a CLI build is a bare binary. */
-const kinds = [".dmg", ".zip", ".tar.gz", ".exe"];
+/** A file's kind: Windows' build is an .exe, the others a bare binary. */
 const kind = (file: string) =>
-  kinds.find((suffix) => file.endsWith(suffix)) ?? m.dl_binary({}, options);
+  file.endsWith(".exe") ? ".exe" : m.dl_binary({}, options);
 /** What to do about an unsigned build, by OS. */
 const unsigned = {
   linux: m.dl_unsigned_linux({}, options),
@@ -61,12 +60,18 @@ const builds = (
 <div class="dl" data-dl>
   <div class="pane dl-card">
     <div class="dl-h">
-      <Icon name="monitor" size={18} />
+      <Icon name="terminal" size={18} />
       <div>
-        <h3>{m.dl_desktop({}, options)}</h3>
-        <p>{m.dl_desktop_text({}, options)}</p>
+        <h3>{m.dl_cli({}, options)}</h3>
+        <p>{m.dl_cli_text({}, options)}</p>
       </div>
     </div>
+    <CopyLine
+      command={project.install}
+      id="install"
+      label={m.copy_install({}, options)}
+    />
+    <p class="dl-or">{m.dl_cli_files({}, options)}</p>
     <div class="seg" role="group" aria-label={m.dl_os({}, options)} data-os-seg>
       {systems.map((system, i) => (
         <button type="button" aria-pressed={i === 0} data-os={system.id}>
@@ -76,7 +81,7 @@ const builds = (
     </div>
     {systems.map((system, i) => (
       <div class="dl-files" data-files={system.id} hidden={i !== 0}>
-        {builds("desktop", system.id).map((build) => (
+        {builds("cli", system.id).map((build) => (
           <a class="dl-asset" href={build.href}>
             <Icon name="download" />
             <span class="da-t">
@@ -92,30 +97,6 @@ const builds = (
   </div>
   <div class="pane dl-card">
     <div class="dl-h">
-      <Icon name="terminal" size={18} />
-      <div>
-        <h3>{m.dl_cli({}, options)}</h3>
-        <p>{m.dl_cli_text({}, options)}</p>
-      </div>
-    </div>
-    <CopyLine
-      command={project.install}
-      id="install"
-      label={m.copy_install({}, options)}
-    />
-    <p class="dl-or">{m.dl_cli_files({}, options)}</p>
-    <ul class="dl-links">
-      {systems.flatMap((system) =>
-        builds("cli", system.id).map((build) => (
-          <li>
-            <a class="link" href={build.href}>
-              {system.label} {build.label}
-            </a>
-          </li>
-        ))
-      )}
-    </ul>
-    <div class="dl-h sub">
       <Icon name="sparkles" size={18} />
       <div>
         <h3>{m.dl_mod({}, options)}</h3>
@@ -160,11 +141,6 @@ const builds = (
   .dl-h > svg {
     margin-top: 2px;
     color: var(--fg-2);
-  }
-  .dl-h.sub {
-    margin-top: 8px;
-    padding-top: 20px;
-    border-top: 1px solid var(--border);
   }
   .dl-h h3 {
     font-size: var(--text-lg);
@@ -221,12 +197,6 @@ const builds = (
   .dl-note,
   .dl-or {
     color: var(--fg-3);
-    font-size: var(--text-md);
-  }
-  .dl-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
     font-size: var(--text-md);
   }
   .dl-all {

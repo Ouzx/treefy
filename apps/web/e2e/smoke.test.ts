@@ -32,17 +32,17 @@ test("the blog, the portfolio and the contact page are gone", async ({
 test("a download is counted on its way to the latest GitHub release", async ({
   request,
 }) => {
-  const desktop = await request.get("/dl/desktop/macos/arm64", {
+  const cli = await request.get("/dl/cli/macos/arm64", {
     maxRedirects: 0,
   });
   const install = await request.get("/install.sh", { maxRedirects: 0 });
-  const missing = await request.get("/dl/desktop/windows/arm64", {
+  const missing = await request.get("/dl/cli/windows/arm64", {
     maxRedirects: 0,
   });
 
-  expect(desktop.status()).toBe(302);
-  expect(desktop.headers().location).toBe(
-    "https://github.com/Ouzx/treefy/releases/latest/download/treefy-desktop-macos-arm64.dmg"
+  expect(cli.status()).toBe(302);
+  expect(cli.headers().location).toBe(
+    "https://github.com/Ouzx/treefy/releases/latest/download/treefy-cli-macos-arm64"
   );
   expect(install.headers().location).toBe(
     "https://github.com/Ouzx/treefy/releases/latest/download/install.sh"

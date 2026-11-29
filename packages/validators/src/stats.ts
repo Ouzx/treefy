@@ -7,24 +7,14 @@ export const webVitalNames = ["CLS", "FCP", "INP", "LCP", "TTFB"] as const;
 
 /**
  * The site's releases on GitHub, by what, OS and processor: the file each `/dl/<what>/<os>/<arch>` link redirects to, as the
- * release workflow names it. Windows on ARM has no build yet. The install script is `/install.sh`, counted as `install`.
+ * release workflow names it. Only the CLI is built: the desktop app was dropped (ADR-042). Windows on ARM has no build yet. The
+ * install script is `/install.sh`, counted as `install`.
  */
 export const downloads = {
   cli: {
     linux: { arm64: "treefy-cli-linux-arm64", x64: "treefy-cli-linux-x64" },
     macos: { arm64: "treefy-cli-macos-arm64", x64: "treefy-cli-macos-x64" },
     windows: { x64: "treefy-cli-windows-x64.exe" },
-  },
-  desktop: {
-    linux: {
-      arm64: "treefy-desktop-linux-arm64.tar.gz",
-      x64: "treefy-desktop-linux-x64.tar.gz",
-    },
-    macos: {
-      arm64: "treefy-desktop-macos-arm64.dmg",
-      x64: "treefy-desktop-macos-x64.dmg",
-    },
-    windows: { x64: "treefy-desktop-windows-x64.zip" },
   },
 } as const satisfies Record<
   string,
@@ -34,13 +24,13 @@ export const downloads = {
 export const downloadParamsSchema = z.object({
   arch: z.enum(["arm64", "x64"]),
   os: z.enum(["linux", "macos", "windows"]),
-  what: z.enum(["cli", "desktop"]),
+  what: z.enum(["cli"]),
 });
 
 /**
  * The clicks that matter, named: a download (counted by the API as it redirects, never sent by a browser), the link to the
  * repository, a copied command and a preview opened (sent by the web Worker as it serves `/try/<sample>`). `detail` says which:
- * `desktop/macos/arm64`, `header`, `install`, `hyper-sync`.
+ * `cli/macos/arm64`, `header`, `install`, `hyper-sync`.
  */
 export const eventNames = [
   "download",

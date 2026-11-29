@@ -117,21 +117,21 @@ describe("downloads", () => {
   it("counts a release file, then redirects to it on the latest release", async () => {
     const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
 
-    const response = await request("/api/dl/desktop/macos/arm64", {
+    const response = await request("/api/dl/cli/macos/arm64", {
       headers: { "user-agent": "Mozilla/5.0 Safari/18.0" },
       redirect: "manual",
     });
 
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(
-      "https://github.com/Ouzx/treefy/releases/latest/download/treefy-desktop-macos-arm64.dmg"
+      "https://github.com/Ouzx/treefy/releases/latest/download/treefy-cli-macos-arm64"
     );
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(write.mock.calls[0]?.[0]?.blobs?.slice(0, 4)).toStrictEqual([
       "event",
-      "/dl/desktop/macos/arm64",
+      "/dl/cli/macos/arm64",
       "download",
-      "desktop/macos/arm64",
+      "cli/macos/arm64",
     ]);
   });
 
@@ -158,17 +158,22 @@ describe("downloads", () => {
     ]);
   });
 
-  it("answers 404 for a build that doesn't exist and 422 for a made-up one", async () => {
+  it("answers 404 for a build that doesn't exist and 422 for a made-up one, the desktop app's since it was dropped", async () => {
     const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
 
-    const missing = await request("/api/dl/desktop/windows/arm64", {
+    const missing = await request("/api/dl/cli/windows/arm64", {
       redirect: "manual",
     });
-    const unknown = await request("/api/dl/desktop/plan9/x64", {
+    const unknown = await request("/api/dl/cli/plan9/x64", {
+      redirect: "manual",
+    });
+    const desktop = await request("/api/dl/desktop/macos/arm64", {
       redirect: "manual",
     });
 
-    expect([missing.status, unknown.status]).toStrictEqual([404, 422]);
+    expect([missing.status, unknown.status, desktop.status]).toStrictEqual([
+      404, 422, 422,
+    ]);
     expect(write).not.toHaveBeenCalled();
   });
 
