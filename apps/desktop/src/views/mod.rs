@@ -4,6 +4,7 @@ pub mod actions;
 pub mod changes;
 pub mod docs;
 pub mod files;
+pub mod inbox;
 pub mod overview;
 pub mod prs;
 pub mod review;
