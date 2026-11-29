@@ -1,8 +1,14 @@
 import { atom, read, update } from "claude-code";
 import type { EngineInterface } from "claude-code";
 
-import { docsNaming, idOf, placeText } from "../packages/core/src";
-import type { ReviewNote, Tour } from "../packages/core/src";
+import {
+  docsNaming,
+  idOf,
+  placeText,
+  plural,
+  turnOf,
+} from "../packages/core/src";
+import type { Reviewed, ReviewNote, Tour } from "../packages/core/src";
 import { standing } from "./guard";
 import { ioOf } from "./io";
 import { catchUp, sessionOf, shownReview } from "./pane";
@@ -18,29 +24,38 @@ export type Line = {
 };
 
 const DIM: Look = { dimColor: true };
-const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n} ${n === 1 ? one : many}`;
 const KIND = { "must-fix": "must-fix", question: "question", fyi: "FYI" };
 
 /**
- * Whose move a change waits on, from the notes left on it: the agent's while a must-fix or a question is open, else yours. The app
- * also weighs when you last looked and what you said of it, which it keeps in the browser; the mod reads only the store.
+ * Whose move a change waits on, as the app says it (packages/core/src/marks.ts#turnOf): from the notes left on it, its revision, when
+ * you last looked and what you said of it, which your review keeps beside its marks.
  */
-export function turnOn(notes: readonly ReviewNote[], entry: string) {
-  const open = notes.filter((n) => n.entry === entry && !n.resolved);
-  const must = open.filter((n) => n.kind === "must-fix").length;
-  const asked = open.filter((n) => n.kind === "question").length;
-  return must
-    ? `the agent's turn on ${entry}: ${plural(must, "must-fix", "must-fixes")} open`
-    : asked
-      ? `the agent's turn on ${entry}: ${plural(asked, "question")} open`
-      : `your turn on ${entry}: nothing open on it`;
+export function turnOn(
+  notes: readonly ReviewNote[],
+  entry: string,
+  rev: string,
+  mine?: Reviewed
+) {
+  const t = turnOf({
+    rev,
+    notes: notes.filter((n) => n.entry === entry),
+    seen: mine?.seen,
+    verdict: mine?.verdict,
+  });
+  const who = {
+    yours: "your turn",
+    agent: "the agent's turn",
+    done: "done",
+  }[t.turn];
+  return `${who} on ${entry}: ${t.why}`;
 }
 
 /** The Session tab: the session the app shows, whose turn the change is, then each note with what it asks, its place, its words and the reply. */
 export function sessionLines(
   session: { id: string; notes: ReviewNote[] } | undefined,
-  entry: string
+  entry: string,
+  rev: string,
+  mine?: Reviewed
 ): Line[] {
   if (!session) {
     return [
@@ -54,7 +69,7 @@ export function sessionLines(
   const open = notes.filter((n) => !n.resolved).length;
   const out: Line[] = [
     {
-      text: `Review session ${id}: ${open} open of ${notes.length} · ${turnOn(notes, entry)}`,
+      text: `Review session ${id}: ${open} open of ${notes.length} · ${turnOn(notes, entry, rev, mine)}`,
     },
     { text: "" },
   ];

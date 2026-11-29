@@ -2,15 +2,19 @@ import type {
   Catalog,
   FileChange,
   Hunk,
+  Marked,
   NoteKind,
   Review,
+  Reviewed,
   ReviewNote as Note,
+  Seen,
   Session,
   Target,
   Tour,
+  Verdict,
 } from "@treefy/core";
 
-export type { Catalog, Review, Target };
+export type { Catalog, Marked, Review, Reviewed, Seen, Target, Verdict };
 export {
   newestFirst,
   summary,
@@ -242,38 +246,6 @@ export interface Lane {
   own?: number;
   /** The worktree it's checked out in. */
   worktree?: string;
-}
-
-/** What you said of a change, at the revision you said it: approved, or changes requested. */
-export interface Verdict {
-  kind: "approved" | "changes";
-  rev: string;
-  at: string;
-}
-/** When you last looked at a change, and at what revision. */
-export interface Seen {
-  rev: string;
-  at: string;
-}
-
-/** When a mark was made (ISO 8601), at what revision of its change (`revOf`), and for a code change its file and the lines it marked. */
-export interface Marked {
-  rev: string;
-  at: string;
-  file?: string;
-  lines?: string[];
-}
-
-/**
- * Your review of one entry, as every app keeps it: what is marked reviewed (see lib/marks), what each mark remembers (the newest
- * 400), the answers to its flags by flag text, what you said of it, and when you last looked at it.
- */
-export interface Reviewed {
-  marks: string[];
-  marked: Record<string, Marked>;
-  answers: Record<string, string>;
-  verdict?: Verdict;
-  seen?: Seen;
 }
 
 /** A change to an entry's review: marks made, each with what it remembers, or taken back; answers set, an empty one removing it; the verdict set, or cleared by null; when you looked. */

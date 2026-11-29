@@ -12,7 +12,7 @@ import {
   review,
   targetOf,
 } from "@treefy/core";
-import type { Catalog } from "@treefy/core";
+import type { Catalog, Reviewed } from "@treefy/core";
 import { io } from "@treefy/local/io";
 import {
   active,
@@ -20,12 +20,14 @@ import {
   noteById,
   notes,
   resolveNote,
+  reviewed,
   saveNote,
 } from "@treefy/local/notes";
 import * as vscode from "vscode";
 
 import { namedIn } from "./flows";
 import type { Named } from "./flows";
+import { gutterOf, hover, ICONS } from "./gutter";
 import { statusOf } from "./status";
 import { threadsOf } from "./threads";
 import { deepLink, SERVER, webviewHtml } from "./web";
@@ -290,13 +292,87 @@ export async function activate(context: vscode.ExtensionContext) {
     Object.assign(status, statusOf(open, flags));
     status.show();
   };
+  // The change here and its review, read again when `full`: what the flags and the gutter are drawn from
+  let here:
+    | Promise<{ entry: string; review: Awaited<ReturnType<typeof review>> }>
+    | undefined;
+  const change = () =>
+    (here ??= targetOf(io, top).then(async (target) => ({
+      entry: idOf(target),
+      review: await review(io, top, target),
+    })));
+
+  // E4: the changes you marked in the change here, in the gutter of each open file. Your review is the file in .git/treefy, read
+  // through the core as the other apps read it, so no server need run; the 5 s read below sees the app write it.
+  const types = {
+    reviewed: vscode.window.createTextEditorDecorationType({
+      gutterIconPath: vscode.Uri.parse(ICONS.reviewed),
+      gutterIconSize: "contain",
+    }),
+    since: vscode.window.createTextEditorDecorationType({
+      gutterIconPath: vscode.Uri.parse(ICONS.since),
+      gutterIconSize: "contain",
+    }),
+  };
+  on(types.reviewed);
+  on(types.since);
+  const key = relative(root, top);
+  let drawn = "";
+  async function drawMarks() {
+    let all: Record<string, Reviewed> = {};
+    try {
+      all = reviewed(store, key);
+    } catch {
+      // A review file this treefy can't read draws nothing
+    }
+    // A repo with no marked change is left alone: no git is run, nothing is set
+    const c = Object.values(all).some((r) => r.marks.length)
+      ? await change()
+      : undefined;
+    const marks = vscode.window.visibleTextEditors.map((e) => ({
+      e,
+      list: c
+        ? gutterOf(c.review, all[c.entry], relative(top, e.document.uri.fsPath))
+        : [],
+    }));
+    const now = JSON.stringify(
+      marks.map((m) => [m.e.document.uri.fsPath, m.list])
+    );
+    if (now === drawn || (!drawn && marks.every((m) => !m.list.length))) {
+      return;
+    }
+    drawn = now;
+    for (const { e, list } of marks) {
+      for (const state of ["reviewed", "since"] as const) {
+        e.setDecorations(
+          types[state],
+          list
+            .filter((g) => g.state === state)
+            .map((g) => ({
+              range: new vscode.Range(g.lines[0], 0, g.lines[1], 0),
+              hoverMessage: new vscode.MarkdownString(hover(g)),
+            }))
+        );
+      }
+    }
+  }
+  on(
+    vscode.window.onDidChangeVisibleTextEditors(
+      () => void drawMarks().catch(() => {})
+    )
+  );
+
   /** The session read again, and, when `full`, the flags of the change here, in a repo with tree docs. */
   async function refresh(full = true) {
     const list = drawThreads();
+    if (full) {
+      here = undefined;
+    }
     if (full && (await docsNaming(io, top, [])).length) {
-      flags = (await review(io, top, await targetOf(io, top))).flags.length;
+      flags = (await change()).review.flags.length;
     }
     show(list.filter((n) => !n.resolved).length);
+    await drawMarks().catch(() => {});
   }
   on(vscode.commands.registerCommand("treefy.refresh", () => refresh()));
   void refresh().catch(() => {});

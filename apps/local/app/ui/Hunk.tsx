@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
-import type { FileChange, Hunk, Review } from "@treefy/core";
+import { priorOf as priorIn, since } from "@treefy/core";
+import type { FileChange, Hunk, Review, Since } from "@treefy/core";
 import { Fragment } from "preact";
 import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -12,8 +13,6 @@ import { span } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { moves } from "../lib/moves";
 import type { Move } from "../lib/moves";
-import { lastReviewed, since } from "../lib/since";
-import type { Since } from "../lib/since";
 import { ago, plural, splitPath } from "../lib/util";
 import { wordMarks } from "../lib/words";
 import {
@@ -463,8 +462,7 @@ export function UndoHunk({ onUndo }: { onUndo: () => Promise<unknown> }) {
 
 const live = new WeakMap<Units, Set<string>>();
 /**
- * The earlier version of a hunk you reviewed, when the hunk changed since (R1): of the marks in its file that mark no hunk of the change
- * now, the one whose lines share most of its own. Undefined when there is none.
+ * The earlier version of a hunk you reviewed, when the hunk changed since (R1), among the marks no hunk of the change makes now.
  */
 export function priorOf(
   u: Units,
@@ -475,12 +473,7 @@ export function priorOf(
   if (!now) {
     live.set(u, (now = new Set(u.change.values())));
   }
-  const was = Object.entries(marked.value).flatMap(([k, m]) =>
-    m.file === file && m.lines && !now.has(k)
-      ? [m as Marked & { lines: string[] }]
-      : []
-  );
-  return was.length ? lastReviewed(lines, was) : undefined;
+  return priorIn(now, marked.value, file, lines);
 }
 
 /**

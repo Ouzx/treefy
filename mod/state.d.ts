@@ -36,6 +36,8 @@ export type PaneData = {
   error?: string;
   /** The review session the app shows, with every note and its reply: read with the review, and again every few seconds. */
   session?: unknown;
+  /** Your review of the entry shown, as the app keeps it in review.json: a `Reviewed` of the core (packages/core/src/marks.ts), as JSON; none when it has none. */
+  marks?: unknown;
   /** The tour of the review's entry, or null when it has none. */
   tour?: unknown;
   /** The repo's PRs, as treefy web serves them (mod/prs.ts#Prs), or why they weren't read. */

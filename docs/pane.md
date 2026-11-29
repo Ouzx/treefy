@@ -16,6 +16,8 @@ The review pane: a change's flows beside its code, each side following the other
 │   │     in the tree view's rails and looks (mod/view.tsx); a node's flags, and its section once opened, under its line
 │   ├── the code: each file's hunks, named by the nodes that explain them → mod/pane.tsx#codeRows
 │   │     a hunk the window cuts draws under a header of its own (mod/pane.tsx#chunk)
+│   │     what your review of the change holds, as the app set it: a hunk marked reviewed shows ✓, one that reads otherwise than what you marked shows ↻ and says so → packages/core/src/marks.ts#hunkMarks
+│   │     read from review.json in .git/treefy with the review, and again every few seconds as the app writes it (mod/pane.tsx#marksOf, mod/pane.tsx#catchUp, mod/store.ts#storeOf, mod/store.ts); the mod never writes it
 │   └── a control character in the repo's text → drawn as a mark, so every surface takes the pane → mod/pane.tsx#clean
 │         a picker's values are places in its list, since a value can't hold one (mod/pane.tsx#pane)
 ├── 3. scroll a side, and the other follows to the matching part → mod/pane.tsx#scrolled
@@ -32,10 +34,11 @@ The review pane: a change's flows beside its code, each side following the other
 └── 7. the tabs → the change, the review session, the tour and the PRs, each a press away → mod/pane.tsx#pane
     ├── Session → the session the app shows, whose turn the change is, then each note with what it asks, its place, its words and the reply → mod/catchup.tsx#sessionLines
     │     read with the review, and again every few seconds, as the app's person writes (mod/pane.tsx#catchUp)
-    │     the agent's turn while a must-fix or a question on the change is open, else yours (mod/catchup.tsx#turnOn)
+    │     whose turn, as the app says it: yours when the change is new to you, the agent answered since you looked, or nothing waits on the agent; the agent's while a must-fix is open (mod/catchup.tsx#turnOn, packages/core/src/marks.ts#turnOf, mod/catchup.tsx)
+    │     when you looked and what you said of it are your review's, read as the marks are
     ├── Tour → the review's tour a step at a time; Show in review opens the step's node → mod/catchup.tsx#tourLines
     └── PRs → the repo's PRs from treefy web, as stacks, each with its checks, conflicts and whose turn → mod/prs.ts#prLines
-          from the project treefy web serves at the repo's folder (mod/prs.ts#readPrs); whose turn from GitHub, git and the notes (mod/prs.ts#prTurn)
+          from the project treefy web serves at the repo's folder (mod/prs.ts#readPrs); whose turn from GitHub, git and the notes (mod/prs.ts#prTurn, mod/prs.ts)
         ├── Merge when ready → its words first, then auto-merge for the head seen, once confirmed → mod/prs.ts#prPress
         ├── Restack → what it would move first, then that, by its tag, once confirmed
         └── treefy web not running, or serving no repo there → it says how to start it, or to connect the repo
@@ -57,4 +60,4 @@ A node's code is a hunk; a node that names a symbol has its symbol's lines in th
 
 ## the tabs
 
-The app keeps when you last looked at a change and what you said of it in the browser, so the mod's turn reads only the store and GitHub: a must-fix or a question open on the change is the agent's move, a failing check or a conflict too, and an approval on GitHub makes a PR ready. Merge and restack go through treefy web's own actions (`/api/prs/merge`, `/api/prs/restack`), with their checks: the head you saw, a restack's tag.
+The Session tab's turn is the app's: the change's revision, the notes on it, and when you last looked and what you said, which your review keeps in `.git/treefy`. A PR's turn on the PRs tab reads only the store and GitHub, since a PR's change is not read here: a must-fix open on the change is the agent's move, a failing check or a conflict too, and an approval on GitHub makes a PR ready. Merge and restack go through treefy web's own actions (`/api/prs/merge`, `/api/prs/restack`), with their checks: the head you saw, a restack's tag.

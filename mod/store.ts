@@ -1,12 +1,19 @@
 import type { EngineInterface } from "claude-code";
 
-import { home, ID, newestFirst, summary } from "../packages/core/src";
-import type { ReviewNote, Session, Tour } from "../packages/core/src";
+import {
+  home,
+  ID,
+  newestFirst,
+  reviewedIn,
+  summary,
+} from "../packages/core/src";
+import type { Reviewed, ReviewNote, Session, Tour } from "../packages/core/src";
 import { ioOf } from "./io";
 
 /**
  * The review sessions and tours of the outermost repo around a folder, as the server and the CLI keep them in its git folder
- * (apps/local/notes.ts), read and written through the session's own file access: the mod has no other.
+ * (apps/local/notes.ts), read and written through the session's own file access: the mod has no other. It reads your review's
+ * marks (review.json) but never writes them.
  */
 export async function storeOf($: EngineInterface, dir: string) {
   const { root, store } = await home(ioOf($), dir);
@@ -56,9 +63,27 @@ export async function storeOf($: EngineInterface, dir: string) {
     ]);
   const tourFile = (entry: string) =>
     `${store}/tours/${encodeURIComponent(entry)}.json`;
+  /**
+   * Your review of an entry in the repo at `dir` (its top folder), as the app keeps it in review.json: undefined when it has none,
+   * or the file is of a version this treefy doesn't read.
+   */
+  const marks = async (entry: string): Promise<Reviewed | undefined> => {
+    const path = `${store}/review.json`;
+    const text = await $.fs.read(path).catch(() => undefined);
+    try {
+      return reviewedIn(
+        text,
+        path,
+        dir.startsWith(`${root}/`) ? dir.slice(root.length + 1) : ""
+      )[entry];
+    } catch {
+      return undefined;
+    }
+  };
   return {
     root,
     store,
+    marks,
     fileOf,
     notes,
     sessions,

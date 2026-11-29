@@ -184,15 +184,15 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → apps/local/app/lib/marks.ts#units, apps/local/app/ui/Review.tsx#check, apps/local/app/lib/sound.ts#chime
 │   │   │     each check a step that undoes instead of asking first, quietly: Ctrl or ⌘+Z takes it back (apps/local/app/store.ts#step, apps/local/app/store.ts#undo)
 │   │   │     each mark remembers when, at what revision, and a code change's lines, the newest 400, in your review beside the marks
-│   │   │     (apps/local/app/store.ts#mark, apps/local/app/types.ts#Marked, apps/local/app/lib/marks.ts#units)
+│   │   │     (apps/local/app/store.ts#mark, packages/core/src/marks.ts#Marked, apps/local/app/lib/marks.ts#units); the marks and the turn are the core's, so the mod and the extension read them too (packages/core/src/marks.ts, apps/local/app/lib/marks.ts)
 │   │   │     a hunk that changed since you marked it shows what moved since, lines that came with the base gray, and Whole the rest
-│   │   │     (apps/local/app/ui/Hunk.tsx#priorOf, apps/local/app/ui/Hunk.tsx#SinceLines, apps/local/app/lib/since.ts#since, apps/local/app/lib/since.ts#lastReviewed)
+│   │   │     (apps/local/app/ui/Hunk.tsx#priorOf, apps/local/app/ui/Hunk.tsx#SinceLines, packages/core/src/marks.ts#since, packages/core/src/marks.ts#lastReviewed)
 │   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift (apps/local/app/ui/Rounds.tsx#Rounds)
-│   │   ├── its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/ui/Verdict.tsx#VerdictBar, apps/local/app/lib/turns.ts#turnOf
+│   │   ├── its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/ui/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
 │   │   │     r a approves it at its revision, r n asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/ui/Verdict.tsx#TurnPill)
-│   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (apps/local/app/lib/turns.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/ui/Verdict.tsx#useLooked)
-│   │   │     the verdict's and the look's types beside your review's, so the server needs none of the UI's code (apps/local/app/types.ts#Verdict, apps/local/app/types.ts#Seen, apps/local/app/lib/turns.ts)
+│   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/ui/Verdict.tsx#useLooked)
+│   │   │     the verdict's and the look's types beside your review's, in the core, so the server, the mod and the extension need none of the UI's code (packages/core/src/marks.ts#Verdict, packages/core/src/marks.ts#Seen, packages/core/src/marks.ts#Reviewed)
 │   │   │     y, anywhere, opens the next branch or worktree whose turn is yours (apps/local/app/ui/Verdict.tsx#nextYours); and the rest of its file (apps/local/app/ui/Verdict.tsx)
 │   │   ├── its commits → a branch's, all, one, or a range with shift, picked by ⇧C; the flows and flags of those, the marks, verdict and turn the branch's → apps/local/app/ui/Commits.tsx#Commits
 │   │   │     (apps/local/app/lib/commits.ts#picked, apps/local/app/lib/commits.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
@@ -323,13 +323,13 @@ Your review of each entry is the same in every app that shows the repo: this one
 | Field | What it holds |
 | --- | --- |
 | `version` | `1`. A file of another version, or one that isn't JSON, is neither read nor written over: the server answers 500. |
-| `marks` | What is marked reviewed, each once. A code change's mark is `c:<path>:<hash>`: its file's path from the repo's top, and the FNV-1a hash, in base 36, of its hunk's lines joined by `\n`, each led by ` `, `+`, `-` or `\` as git writes them; a file with no hunks (binary, or renamed alone) is `c:<path>:<status>`. A node whose change is in its doc alone is `n:<doc>#<node>:<hash>`, the hash of its line, notes and section (`apps/local/app/lib/marks.ts#changeMark`, `apps/local/app/lib/marks.ts#nodeMark`, `apps/local/app/lib/marks.ts#hash`). So a mark stays while its hunk reads the same, whatever commit brings it. |
+| `marks` | What is marked reviewed, each once. A code change's mark is `c:<path>:<hash>`: its file's path from the repo's top, and the FNV-1a hash, in base 36, of its hunk's lines joined by `\n`, each led by ` `, `+`, `-` or `\` as git writes them; a file with no hunks (binary, or renamed alone) is `c:<path>:<status>`. A node whose change is in its doc alone is `n:<doc>#<node>:<hash>`, the hash of its line, notes and section (`packages/core/src/marks.ts#changeMark`, `apps/local/app/lib/marks.ts#nodeMark`, `packages/core/src/marks.ts#hash`). So a mark stays while its hunk reads the same, whatever commit brings it. |
 | `marked` | What the newest 400 marks remember, by mark: `rev`, the change's revision when it was marked (a branch's or a commit's head commits, each repo's joined by commas, or `w:<hash>` of what a worktree changed; `""` when the app didn't know it yet), `at`, ISO 8601, and for a code change its `file` and `lines`, the hunk as it read then: what a hunk that changed since is compared with. A mark taken back forgets. |
 | `answers` | The answer to each flag, by the flag's text as the review writes it; none empty. |
 | `verdict` | What you said of it, `approved` or `changes` (requested), at a revision, and when; none once taken back. |
 | `seen` | When you last looked at it, at what revision: what changed after it is new to you. |
 
-A writer reads the file, changes it and writes it whole, in one go for each change, through a temp file in the same folder renamed over it; one that held a copy and wrote it later would undo another app's changes. The routes, each with `project=<name>` as the others:
+The apps that only read it, the mod and the extension, read the file itself through the core (`packages/core/src/marks.ts#reviewedIn`), so they need no server running. A writer reads the file, changes it and writes it whole, in one go for each change, through a temp file in the same folder renamed over it; one that held a copy and wrote it later would undo another app's changes. The routes, each with `project=<name>` as the others:
 
 | Route | Asks | Answers |
 | --- | --- | --- |

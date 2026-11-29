@@ -1,4 +1,5 @@
 import type { On } from "claude-code";
+import type { Engine } from "claude-code/testing";
 
 // The shop: a tiny repo's git and files, as the mod's tests stand for the engine beneath it
 
@@ -537,3 +538,16 @@ export function shop(
     return { isFilled: true };
   });
 }
+
+/** The engine's answers to what a session's start asks: its folder, the commands and the tools it registers, kept. */
+export function started(on: On, tools: unknown[] = []) {
+  on("session.start", (_, e) => ({ cwd: e.cwd }));
+  on("command.register", (_, e) => ({ value: { command: e.name } }));
+  on("tool.register", (_, e) => {
+    tools.push(e);
+    return { value: { tool: `mcp__treefy__${e.name}` } };
+  });
+  on("agent.register", (_, e) => ({ value: { agent: `treefy:${e.name}` } }));
+}
+export const start = ($: Engine) =>
+  $.session.start({ cwd: ROOT, surface: "terminal", isInteractive: true });

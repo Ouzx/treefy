@@ -5,6 +5,7 @@ import {
   parse,
   symbolLines,
   treeDoc,
+  revOf,
 } from "@treefy/core";
 import type {
   Catalog,
@@ -47,7 +48,6 @@ import { tally } from "../lib/noise";
 import type { Noise } from "../lib/noise";
 import { chime } from "../lib/sound";
 import { ancestors, groups, places } from "../lib/tree";
-import { revOf } from "../lib/turns";
 import { ago, copy, plural, splitPath, store as kept } from "../lib/util";
 import { wordMarks } from "../lib/words";
 import {

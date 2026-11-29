@@ -1,6 +1,7 @@
+import { turnOf } from "@treefy/core";
+import type { Seen, Verdict } from "@treefy/core";
+
 import type { Entry, Lane, Note, Pr } from "../types";
-import { turnOf } from "./turns";
-import type { Seen, Verdict } from "./turns";
 
 /** The inbox's sections, in Overview's order: your turn, the agent's, ready to merge, in progress, merged lately. */
 export const SECTIONS = [

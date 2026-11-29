@@ -1,4 +1,5 @@
 import type { Review } from "@treefy/core";
+import { revOf } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { docView, factsOf, stats, KINDS, KIND_ORDER } from "../lib/derive";
@@ -7,7 +8,6 @@ import type { Row, Section, Sorted } from "../lib/inbox";
 import { pointer } from "../lib/intent";
 import { units } from "../lib/marks";
 import { headOf } from "../lib/prs";
-import { revOf } from "../lib/turns";
 import { ago, plural } from "../lib/util";
 import {
   changes,
