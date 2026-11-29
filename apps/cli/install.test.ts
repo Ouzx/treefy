@@ -190,7 +190,7 @@ test("with no override it downloads from the latest release; TREEFY_VERSION pins
 
 const icon = "an icon";
 
-test("on Linux it installs the app beside the command: a menu entry and a desktop shortcut that run treefy app, with its icon", async () => {
+test("on Linux it installs the app beside the command: a menu entry that runs treefy app, with its icon, and no desktop shortcut", async () => {
   const binary = "#!/bin/sh\necho treefy fake\n";
   const url = await release({
     "treefy-cli-linux-x64": binary,
@@ -214,18 +214,12 @@ test("on Linux it installs the app beside the command: a menu entry and a deskto
       "utf-8"
     )
   ).toBe(icon);
-  expect(readFileSync(`${run.dir}/Desktop/treefy.desktop`, "utf-8")).toBe(
-    entry
-  );
-  expect(statSync(`${run.dir}/Desktop/treefy.desktop`).mode & 0o111).not.toBe(
-    0
-  );
-  expect(run.stderr).toContain(
-    "installed the app in your app menu and on your desktop"
-  );
+  // A Desktop folder there, and still no shortcut in it: the menu is where Linux opens apps
+  expect(readdirSync(`${run.dir}/Desktop`)).toEqual([]);
+  expect(run.stderr).toContain("installed the app in your app menu\n");
 });
 
-test("with no Desktop folder there's no shortcut, and a release with no icon installs the app without one", async () => {
+test("a release with no icon installs the app without one", async () => {
   const url = await release({
     "treefy-cli-linux-x64": "x",
     SHA256SUMS: `${sum("x")}  treefy-cli-linux-x64\n`,

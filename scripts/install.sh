@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs treefy, the CLI and the app together: the binary for this OS and CPU from GitHub Releases, its checksum checked, as
-# the treefy command in ~/.local/bin; and the app, which runs `treefy app`, in the app menu and on the desktop (Linux: a .desktop
-# entry; macOS: treefy.app in ~/Applications), with the release's icon when it has one.
+# the treefy command in ~/.local/bin; and the app, which runs `treefy app`: a menu entry on Linux, treefy.app in ~/Applications
+# and a desktop link on macOS, with the release's icon when it has one.
 #
 #   curl -fsSL https://treefy.ouzx.me/install.sh | sh
 #
@@ -89,9 +89,7 @@ cp "$tmp/$name" "$dir/.treefy.$$"
 mv -f "$dir/.treefy.$$" "$dir/treefy"
 say "installed $dir/treefy"
 
-# The app: an entry that runs `treefy app`, in the app menu and, where there's a desktop folder, on the desktop
-desktop=$(xdg-user-dir DESKTOP 2>/dev/null || true)
-[ -n "$desktop" ] && [ "$desktop" != "$HOME" ] || desktop=$HOME/Desktop
+# The app: an entry that runs `treefy app`, in the app menu (Linux), or in ~/Applications and on the desktop (macOS)
 on_desktop=
 if [ "$os" = linux ]; then
   data=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -115,16 +113,7 @@ EOF
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$data/applications" 2>/dev/null || true
   fi
-  if [ -d "$desktop" ]; then
-    cp "$entry" "$desktop/treefy.desktop"
-    chmod +x "$desktop/treefy.desktop"
-    # GNOME runs a desktop file only once it's marked trusted
-    if command -v gio >/dev/null 2>&1; then
-      gio set "$desktop/treefy.desktop" metadata::trusted true 2>/dev/null || true
-    fi
-    on_desktop=" and on your desktop"
-  fi
-  say "installed the app in your app menu$on_desktop"
+  say "installed the app in your app menu"
 else
   app=$HOME/Applications/treefy.app
   rm -rf "$app"
@@ -155,8 +144,8 @@ EOF
     done
     iconutil -c icns "$iconset" -o "$app/Contents/Resources/treefy.icns" 2>/dev/null || true
   fi
-  if [ -d "$desktop" ]; then
-    ln -sfn "$app" "$desktop/treefy"
+  if [ -d "$HOME/Desktop" ]; then
+    ln -sfn "$app" "$HOME/Desktop/treefy"
     on_desktop=" and on your desktop"
   fi
   say "installed the app in ~/Applications$on_desktop"
