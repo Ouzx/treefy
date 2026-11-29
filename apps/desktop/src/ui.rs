@@ -486,6 +486,87 @@ pub fn dialog(
     .with_priority(2)
 }
 
+/// Whether a grapheme draws as an emoji: one with Emoji_Presentation (most pictographs, flags, keycaps), or any picked as emoji by
+/// U+FE0F.
+pub fn is_emoji(g: &str) -> bool {
+    let Some(c) = g.chars().next() else { return false };
+    if g.contains('\u{fe0f}') || g.contains('\u{20e3}') {
+        return true;
+    }
+    let c = c as u32;
+    matches!(c,
+        0x1F004 | 0x1F0CF | 0x1F18E | 0x1F191..=0x1F19A | 0x1F1E6..=0x1F1FF | 0x1F201 | 0x1F21A | 0x1F22F | 0x1F232..=0x1F236
+        | 0x1F238..=0x1F23A | 0x1F250..=0x1F251 | 0x1F300..=0x1F320 | 0x1F32D..=0x1F335 | 0x1F337..=0x1F37C | 0x1F37E..=0x1F393
+        | 0x1F3A0..=0x1F3CA | 0x1F3CF..=0x1F3D3 | 0x1F3E0..=0x1F3F0 | 0x1F3F4 | 0x1F3F8..=0x1F43E | 0x1F440 | 0x1F442..=0x1F4FC
+        | 0x1F4FF..=0x1F53D | 0x1F54B..=0x1F54E | 0x1F550..=0x1F567 | 0x1F57A | 0x1F595..=0x1F596 | 0x1F5A4 | 0x1F5FB..=0x1F64F
+        | 0x1F680..=0x1F6C5 | 0x1F6CC | 0x1F6D0..=0x1F6D2 | 0x1F6D5..=0x1F6D7 | 0x1F6DC..=0x1F6DF | 0x1F6EB..=0x1F6EC
+        | 0x1F6F4..=0x1F6FC | 0x1F7E0..=0x1F7EB | 0x1F7F0 | 0x1F90C..=0x1F93A | 0x1F93C..=0x1F945 | 0x1F947..=0x1F9FF
+        | 0x1FA70..=0x1FAFF | 0x231A..=0x231B | 0x23E9..=0x23EC | 0x23F0 | 0x23F3 | 0x25FD..=0x25FE | 0x2614..=0x2615
+        | 0x2648..=0x2653 | 0x267F | 0x2693 | 0x26A1 | 0x26AA..=0x26AB | 0x26BD..=0x26BE | 0x26C4..=0x26C5 | 0x26CE | 0x26D4
+        | 0x26EA | 0x26F2..=0x26F3 | 0x26F5 | 0x26FA | 0x26FD | 0x2705 | 0x270A..=0x270B | 0x2728 | 0x274C | 0x274E
+        | 0x2753..=0x2755 | 0x2757 | 0x2795..=0x2797 | 0x27B0 | 0x27BF | 0x2B1B..=0x2B1C | 0x2B50 | 0x2B55)
+}
+
+thread_local! {
+    static EMOJI: std::cell::RefCell<std::collections::HashMap<String, std::sync::Arc<gpui::Image>>> = Default::default();
+}
+
+/// An emoji as a picture in colour: GPUI's text draws a COLRv1 emoji font (Fedora's Noto Color Emoji) blank, while its SVG
+/// renderer draws any emoji font the system has, so each emoji is an SVG of its one character, made once.
+pub fn emoji(g: &str, size: f32) -> impl IntoElement {
+    let image = EMOJI.with(|m| {
+        m.borrow_mut()
+            .entry(g.to_string())
+            .or_insert_with(|| {
+                let svg = format!(
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><text x="32" y="53" font-size="54" text-anchor="middle">{}</text></svg>"#,
+                    g.replace('&', "&amp;").replace('<', "&lt;")
+                );
+                std::sync::Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Svg, svg.into_bytes()))
+            })
+            .clone()
+    });
+    img(image).size(u(size)).flex_none()
+}
+
+/// Text that may hold emoji, as commit subjects and PR titles do (the server writes their :shortcodes: as emoji): plain text when it
+/// holds none, else its runs of text with each emoji drawn in colour beside them, at the text's size, cut at the end when too long.
+pub fn emoji_text(text: impl Into<SharedString>, size: f32) -> AnyElement {
+    use unicode_segmentation::UnicodeSegmentation;
+    let text: SharedString = text.into();
+    if !text.graphemes(true).any(is_emoji) {
+        return text.into_any_element();
+    }
+    let mut parts: Vec<AnyElement> = vec![];
+    let mut run = String::new();
+    for g in text.graphemes(true) {
+        if is_emoji(g) {
+            if !run.is_empty() {
+                parts.push(
+                    div()
+                        .flex_shrink_0()
+                        .whitespace_nowrap()
+                        .child(std::mem::take(&mut run))
+                        .into_any_element(),
+                );
+            }
+            parts.push(emoji(g, size * 1.15).into_any_element());
+        } else {
+            run.push_str(g);
+        }
+    }
+    if !run.is_empty() {
+        parts.push(div().min_w_0().truncate().child(run).into_any_element());
+    }
+    div()
+        .flex()
+        .items_center()
+        .min_w_0()
+        .overflow_hidden()
+        .children(parts)
+        .into_any_element()
+}
+
 /// A number with thousands set apart: 1,700.
 pub fn fmt(n: usize) -> String {
     let s = n.to_string();
@@ -557,5 +638,15 @@ mod tests {
         assert_eq!(ago(&crate::store::now_iso()), "just now");
         assert_eq!(ago("2001-02-03T04:05:06Z"), "2001-02-03");
         assert_eq!(ago("not a time"), "not a time");
+    }
+
+    #[test]
+    fn tells_emoji_from_text() {
+        use unicode_segmentation::UnicodeSegmentation;
+        let found: Vec<&str> = "feat: ship it 🚀 ✨ ✅ done ©️ 1️⃣ 🇹🇷 → ok ©"
+            .graphemes(true)
+            .filter(|g| is_emoji(g))
+            .collect();
+        assert_eq!(found, ["🚀", "✨", "✅", "©️", "1️⃣", "🇹🇷"]);
     }
 }

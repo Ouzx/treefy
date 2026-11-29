@@ -38,6 +38,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     resolve or delete as a step Ctrl or ⌘+Z takes back; a suggested fix applied to its worktree, and back (apps/desktop/src/views/session.rs#SessionView)
 │   │     its words, ported with their tests: where a note points, the prompt Copy makes, what ⇧O says (apps/desktop/src/views/session.rs#anchor_words, apps/desktop/src/views/session.rs#as_prompt)
 │   │     a note's place opens its node, change or lines (apps/desktop/src/views/session.rs#go_to); a multi-line field (apps/desktop/src/textarea.rs#TextArea)
+│   │   └── mentions → a right-click on a place, from any view: add it as a chip, add the words picked there, open its file at the line, copy it → apps/desktop/src/views/session.rs#mention
 │   ├── settings → every setting the web app has, and the GPU from the next launch, each applied at once → apps/desktop/src/views/settings.rs#SettingsView
 │   │     switches and sliders on springs, the app's modal (apps/desktop/src/views/settings.rs#toggle, apps/desktop/src/views/settings.rs#slider, apps/desktop/src/views/settings.rs#modal)
 │   │     the chimes, made as the web app's oscillators make them and played by the system's player (apps/desktop/src/views/settings.rs#chime)
@@ -54,6 +55,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 └── 5. the look → the web app's tokens in both themes, Geist, one set of motion, the app's size through every length → apps/desktop/src/theme.rs
       the settings, kept in desktop.json beside repos.json (apps/desktop/src/settings.rs)
       controls that ease on hover and give under a press, still with less motion; badges, keys, checks, menus, dialogs (apps/desktop/src/ui.rs)
+      emoji in colour as pictures, as GPUI's text leaves a COLRv1 emoji font blank: titles and subjects (apps/desktop/src/ui.rs#emoji_text, apps/desktop/src/ui.rs#is_emoji)
       a one-line field, GPUI's own example made the app's (apps/desktop/src/input.rs)
       the web app's icons and Charmed Icons in each theme's palette, embedded (apps/desktop/src/assets.rs, apps/desktop/assets/icons.json, apps/desktop/assets/charmed.json)
       code coloured as the web app colours it: its languages, Shiki's GitHub themes (apps/desktop/src/highlight.rs, apps/desktop/assets/themes/github-light-default.json, apps/desktop/assets/themes/github-dark-default.json)
@@ -81,6 +83,8 @@ Each window keeps its own place, as a browser tab does: its project, its route a
 
 Every length goes through `theme::u`, so the app's size setting (90 to 140%) scales all of it, as the web app's CSS zoom does. The fonts are Geist and Geist Mono from the `geist` package, under the SIL Open Font License (`apps/desktop/assets/fonts/OFL.txt`).
 
+Emoji in commit subjects, PR titles and toasts draw as pictures: GPUI's text rasterizer draws only bitmap and COLRv0 colour fonts, and Fedora's Noto Color Emoji is COLRv1, so text would leave them blank; GPUI's SVG renderer finds the system's emoji font and draws it, so each emoji is an SVG of its one character, made once.
+
 ## the box
 
 The box reads a query by its prefix with the web app's own rules, ported with their tests, so the two agree on what each query means; its list is virtualized, and what it needs from the core, the trees' nodes and places and a file's outline, comes from the server, which runs the core as the web app runs it in the page. The trees' nodes are read ahead once a project and catalog, so the box opens on them at once. A command runs as its key does: the box closes, focus goes back where it was, and the command's action or keystroke goes there, so a view's own key (Files' `b`) answers the box too.
@@ -88,6 +92,8 @@ The box reads a query by its prefix with the web app's own rules, ported with th
 ## the review session
 
 The session the window shows is the one `treefy notes` reads. A note shows at once and goes to the server behind it; a note written before any session starts one and points the agent at it. Resolving or deleting a note is a step Ctrl or ⌘+Z takes back, quietly; so is applying a note's suggested fix to its worktree. While it's open, it reads the session again every 15 seconds, as an agent answers.
+
+Mentions are the web app's right-click menu: a view that knows the place under the pointer (a node, a change, lines, a file, a doc, a PR) and the words picked there calls `session::mention`, and the session draws the menu at the pointer.
 
 ## settings
 

@@ -119,6 +119,8 @@ pub struct Workspace {
     pub draft: Vec<Anchor>,
     /// What the review session's next note asks of the agent: must-fix, question or fyi; the verdict's "request changes" sets must-fix.
     pub note_kind: Option<String>,
+    /// A place a right-click offers to the review session, with the words picked there and where the menu opens (session.rs#mention).
+    pub mention: Option<(Anchor, Option<String>, gpui::Point<gpui::Pixels>)>,
     pub palette: bool,
     pub help: bool,
     pub settings: bool,
@@ -220,6 +222,7 @@ impl Workspace {
             texts: HashMap::new(),
             draft: vec![],
             note_kind: None,
+            mention: None,
             palette: false,
             help: false,
             settings: false,

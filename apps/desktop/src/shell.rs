@@ -439,7 +439,7 @@ impl Root {
                                 .flex_col()
                                 .child(div().truncate().font_family(theme::MONO).text_size(u(MD)).child(en.label.clone()))
                                 .when_some(en.subject.clone(), |d, s| {
-                                    d.child(div().truncate().text_size(u(SM)).text_color(t.fg3).child(s))
+                                    d.child(div().truncate().text_size(u(SM)).text_color(t.fg3).child(ui::emoji_text(s, SM)))
                                 }),
                         )
                         .click(move |_, _, cx| {
@@ -516,7 +516,7 @@ impl Root {
                         .bg(if t.dark { t.active } else { t.fg })
                         .text_color(if t.dark { t.fg } else { t.bg })
                         .text_size(u(MD))
-                        .child(text),
+                        .child(ui::emoji_text(text, MD)),
                 )
             }))
     }
@@ -736,6 +736,7 @@ impl Render for Root {
                     w.help = false;
                     w.settings = false;
                     w.session_open = false;
+                    w.mention = None;
                     cx.notify()
                 });
                 cx.notify()

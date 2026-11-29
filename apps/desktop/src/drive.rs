@@ -6,7 +6,7 @@
 //!     type:<text>    types a query into it, the box's answer read          box answered <ms>
 //!     session        opens the review session                               session opened <ms>
 //!     write:<text>   writes a note in its composer and sends it            note saved <ms> (the server's copy back)
-//!     toast:<text>, projects, connect:<folder or link>, settings, help, esc, key:<keystroke>, pause:<ms>, quit
+//!     toast:<text>, mention:<file>:<line>[:<words>], route:<view>[:<file>[:<line>]], projects, connect:<folder or link>, settings, help, esc, key:<keystroke>, pause:<ms>, quit
 
 use crate::shell::Root;
 use crate::store::Workspace;
@@ -99,6 +99,47 @@ fn run(step: &str, root: &Entity<Root>, window: &mut Window, cx: &mut App) -> Op
         "toast" => {
             let text = arg.to_string();
             ws.update(cx, |w, cx| w.toast(text, cx));
+            None
+        }
+        "mention" => {
+            // A right-click's menu on a place: mention:<file>:<line>[:<words>]
+            let mut parts = arg.splitn(3, ':');
+            let (file, line) = (
+                parts.next().unwrap_or("").to_string(),
+                parts.next().and_then(|l| l.parse().ok()).unwrap_or(1),
+            );
+            let quote = parts.next().map(str::to_string);
+            let at = crate::types::Anchor {
+                file: Some(file),
+                lines: Some((line, line)),
+                ..Default::default()
+            };
+            ws.update(cx, |w, cx| {
+                crate::views::session::mention(w, at, quote, gpui::point(gpui::px(600.), gpui::px(300.)), cx)
+            });
+            None
+        }
+        "route" => {
+            // route:files:<path>[:<line>]
+            let mut parts = arg.splitn(3, ':');
+            let view = parts.next().unwrap_or("");
+            let file = parts.next().map(str::to_string);
+            let line = parts.next().and_then(|l| l.parse().ok());
+            let view = crate::store::View::ALL
+                .into_iter()
+                .find(|v| v.label().eq_ignore_ascii_case(view))
+                .unwrap_or_default();
+            ws.update(cx, |w, cx| {
+                w.go(
+                    crate::store::Route {
+                        view,
+                        file,
+                        line,
+                        ..Default::default()
+                    },
+                    cx,
+                )
+            });
             None
         }
         "projects" => {

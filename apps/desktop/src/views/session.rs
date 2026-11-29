@@ -804,10 +804,168 @@ impl Render for SessionView {
         if ws.project.is_none() {
             return div().into_any_element();
         }
-        if !ws.session_open {
-            return self.fab(&t, window, cx).into_any_element();
-        }
-        self.dock(&t, window, cx).into_any_element()
+        let mention = ws.mention.clone();
+        let body = if ws.session_open {
+            self.dock(&t, window, cx).into_any_element()
+        } else {
+            self.fab(&t, window, cx).into_any_element()
+        };
+        // Nothing here takes the pointer but the session and the menu: the layer passes it through
+        div()
+            .absolute()
+            .inset_0()
+            .child(body)
+            .children(mention.map(|(at, quote, p)| self.mention_menu(at, quote, p, &t)))
+            .into_any_element()
+    }
+}
+
+/// Offers a place to the review session, as a right-click on anything with a place does in the web app (Mention.tsx): a menu at the
+/// pointer that adds it as a chip, adds the words picked there, opens its file at the line, or copies it. Any view calls this.
+pub fn mention(ws: &mut Workspace, at: Anchor, quote: Option<String>, position: gpui::Point<gpui::Pixels>, cx: &mut Context<Workspace>) {
+    ws.mention = Some((at, quote.map(|q| q.chars().take(20_000).collect()), position));
+    cx.notify();
+}
+
+impl SessionView {
+    fn mention_menu(&self, at: Anchor, quote: Option<String>, p: gpui::Point<gpui::Pixels>, t: &Theme) -> impl IntoElement + use<> {
+        let r = rs(t);
+        let place = anchor_words(&at);
+        let ws = self.ws.clone();
+        let item = |id: &'static str, glyph: &'static str, label: String, run: Box<dyn Fn(&mut Workspace, &mut Context<Workspace>)>| {
+            let ws = ws.clone();
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .gap(u(8.))
+                .h(u(36.))
+                .px(u(12.))
+                .rounded(u(RADIUS))
+                .text_size(u(BASE))
+                .text_color(t.fg)
+                .cursor_pointer()
+                .hover(|d| d.bg(r.soft).text_color(r.ink))
+                .on_click(move |_, _, cx| {
+                    ws.update(cx, |w, cx| {
+                        w.mention = None;
+                        run(w, cx);
+                        cx.notify()
+                    })
+                })
+                .child(icon(glyph, 14., r.ink))
+                .child(label)
+        };
+        let (a1, a2, a3) = (at.clone(), at.clone(), at.clone());
+        let q2 = quote.clone();
+        let copy = quote.clone().unwrap_or_else(|| place.clone());
+        let ws2 = self.ws.clone();
+        gpui::deferred(
+            gpui::anchored().position(p).snap_to_window_with_margin(u(8.)).child(
+                div()
+                    .id("mention")
+                    .occlude()
+                    .on_mouse_down_out(move |_, _, cx| {
+                        ws2.update(cx, |w, cx| {
+                            w.mention = None;
+                            cx.notify()
+                        })
+                    })
+                    .min_w(u(240.))
+                    .max_w(u(320.))
+                    .p(u(4.))
+                    .flex()
+                    .flex_col()
+                    .rounded(u(theme::RADIUS_L))
+                    .border_1()
+                    .border_color(theme::mix(r.a, t.border, 0.35))
+                    .bg(t.surface)
+                    .shadow(vec![BoxShadow {
+                        color: gpui::hsla(0., 0., 0., 0.35),
+                        offset: point(px(0.), u(16.)),
+                        blur_radius: u(40.),
+                        spread_radius: u(-10.),
+                        inset: false,
+                    }])
+                    .font_family(theme::SANS)
+                    .child(
+                        div()
+                            .mb(u(4.))
+                            .px(u(12.))
+                            .py(u(8.))
+                            .border_b_1()
+                            .border_color(t.border)
+                            .text_color(r.ink)
+                            .text_size(u(SM))
+                            .font_family(theme::MONO)
+                            .truncate()
+                            .child(place.clone()),
+                    )
+                    .child(item(
+                        "mention-add",
+                        "message",
+                        "Add to the review session".into(),
+                        Box::new(move |w, cx| w.pin(a1.clone(), cx)),
+                    ))
+                    .when_some(q2, |d, q| {
+                        d.child(item(
+                            "mention-words",
+                            "sparkles",
+                            "Add the selected words".into(),
+                            Box::new(move |w, cx| {
+                                w.pin(
+                                    Anchor {
+                                        quote: Some(q.clone()),
+                                        ..a2.clone()
+                                    },
+                                    cx,
+                                )
+                            }),
+                        ))
+                    })
+                    .when(at.file.is_some(), |d| {
+                        let line = at.lines.map(|l| l.0);
+                        d.child(item(
+                            "mention-open",
+                            "external",
+                            format!("Open the file{}", line.map(|l| format!(" at line {l}")).unwrap_or_default()),
+                            Box::new(move |w, cx| {
+                                let entry = w.route.entry.clone();
+                                let side = entry.as_ref().map(|_| w.route.side.unwrap_or(Side::Head));
+                                w.go(
+                                    Route {
+                                        view: View::Files,
+                                        file: a3.file.clone(),
+                                        line,
+                                        entry,
+                                        side,
+                                        ..Default::default()
+                                    },
+                                    cx,
+                                )
+                            }),
+                        ))
+                    })
+                    .child(item(
+                        "mention-copy",
+                        "copy-icon",
+                        if quote.is_some() {
+                            "Copy the selected words"
+                        } else {
+                            "Copy where it is"
+                        }
+                        .into(),
+                        Box::new(move |w, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                            w.toast("Copied", cx)
+                        }),
+                    ))
+                    .with_spring("mention-in", SpringAnimation::new(SNAP).to(true).from(false), |el, p| {
+                        el.opacity(p.0.clamp(0., 1.)).mt(u(-4. * (1. - p.0)))
+                    }),
+            ),
+        )
+        .with_priority(3)
     }
 }
 

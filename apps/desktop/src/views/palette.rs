@@ -1709,7 +1709,14 @@ impl Palette {
             Glyph::File(path) => ui::file_icon(path, false, false, 16., t).into_any_element(),
             Glyph::Kind(k) => kind_tile(k, t).into_any_element(),
         };
-        let label = StyledText::new(it.label.clone()).with_highlights(hit_ranges(&it.label, hits));
+        // A commit's subject or a PR's title may hold emoji, drawn in colour when nothing in it is marked
+        let label = if hits.is_empty() {
+            ui::emoji_text(it.label.clone(), BASE)
+        } else {
+            StyledText::new(it.label.clone())
+                .with_highlights(hit_ranges(&it.label, hits))
+                .into_any_element()
+        };
         div()
             .id(ElementId::NamedInteger("box-row".into(), i as u64))
             .w_full()
@@ -1742,7 +1749,7 @@ impl Palette {
                         .text_color(t.fg3)
                         .text_size(u(SM))
                         .font_family(theme::MONO)
-                        .child(h),
+                        .child(ui::emoji_text(h, SM)),
                 )
             })
             .when(!it.keys.is_empty(), |d| {
