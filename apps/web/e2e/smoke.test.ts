@@ -50,6 +50,56 @@ test("a download is counted on its way to the latest GitHub release", async ({
   expect(missing.status()).toBe(404);
 });
 
+test("Try it opens a sample's snapshot, under its own policy, with no console errors", async ({
+  page,
+}) => {
+  // Chromium's note that the site's cross-page transition can't run into a page that doesn't take part in it.
+  const problems: string[] = [];
+  const keep = (text: string) => {
+    if (!text.includes("ViewTransition opt-in disabled")) {
+      problems.push(text);
+    }
+  };
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      keep(message.text());
+    }
+  });
+  page.on("pageerror", (error) => keep(error.message));
+  await page.goto("/#try");
+  await expect(page.getByRole("link", { name: /ouzx\.me/u })).toHaveAttribute(
+    "href",
+    "/try/ouzx-me"
+  );
+
+  const [response] = await Promise.all([
+    page.waitForResponse((each) => each.url().endsWith("/try/hyper-sync")),
+    page.getByRole("link", { name: /hyper-sync/u }).click(),
+  ]);
+
+  const headers = response.headers();
+  expect(response.status()).toBe(200);
+  expect(headers["content-security-policy"]).toMatch(
+    /^default-src 'none'; script-src 'sha256-[^']+' 'sha256-[^']+'; style-src 'sha256-/u
+  );
+  expect(headers["cache-control"]).toBe("private, max-age=60");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["treefy-preview-csp"]).toBeUndefined();
+  // Its own scripts ran: the policy allows exactly them.
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
+  expect(problems).toEqual([]);
+});
+
+test("a sample that was never uploaded is the site's 404", async ({
+  request,
+}) => {
+  for (const path of ["/try/nothing-here", "/try/..%2Fadmin"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one address after another keeps the output readable.
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
+  }
+});
+
 test("the theme is the system's until picked, and the pick is kept", async ({
   page,
 }) => {

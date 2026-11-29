@@ -106,6 +106,8 @@ const eventLabel = {
   copy_command: (o: { locale: Locale }) =>
     m.admin_stats_event_copy_command({}, o),
   download: (o: { locale: Locale }) => m.admin_stats_event_download({}, o),
+  preview_open: (o: { locale: Locale }) =>
+    m.admin_stats_event_preview_open({}, o),
   repo: (o: { locale: Locale }) => m.admin_stats_event_repo({}, o),
 } as const;
 

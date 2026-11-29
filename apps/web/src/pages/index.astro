@@ -22,6 +22,12 @@ const { locale } = Astro.locals;
 const options = { locale };
 
 cachePage(Astro);
+
+// The samples the preview holds, each a snapshot at `/try/<id>` (no prefetch: a page is a few MB, and opening one is counted).
+const samples = [
+  { id: "hyper-sync", name: "hyper-sync", text: m.try_hyper_sync({}, options) },
+  { id: "ouzx-me", name: "ouzx.me", text: m.try_ouzx_me({}, options) },
+];
 ---
 
 <BaseLayout
@@ -74,29 +80,26 @@ cachePage(Astro);
     <Section id="try" title={m.try_title({}, options)}>
       <p slot="text">{m.try_text({}, options)}</p>
       <div class="pane try">
-        <label class="try-field">
-          <span class="sr">{m.try_label({}, options)}</span>
-          <Icon name="link" size={16} />
-          <input
-            type="url"
-            placeholder="github.com/owner/repo"
-            disabled
-            aria-describedby="try-soon"
-          />
-          <button type="button" class="btn" disabled>
-            {m.try_open({}, options)}
-          </button>
-        </label>
-        <div class="try-sample">
-          <span>{m.try_or({}, options)}</span>
-          <button type="button" class="btn small" disabled>
-            <Icon name="tree" size={14} />
-            {m.try_sample({}, options)}
-          </button>
-          <span class="badge blue" id="try-soon">
-            {m.try_soon({}, options)}
-          </span>
-        </div>
+        {samples.map((sample) => (
+          <a
+            class="dl-asset"
+            href={`/try/${sample.id}`}
+            data-astro-prefetch="false"
+          >
+            <Icon name="tree" />
+            <span class="da-t">
+              <b>{sample.name}</b>
+              <span>{sample.text}</span>
+            </span>
+            <Icon name="arrow" size={14} class="go" />
+          </a>
+        ))}
+        <p class="try-any">
+          {m.try_any({}, options)}{" "}
+          <a class="link" href="#download">
+            {m.try_download({}, options)}
+          </a>
+        </p>
       </div>
     </Section>
 
@@ -141,38 +144,15 @@ cachePage(Astro);
   }
   .try {
     display: grid;
-    gap: 16px;
+    gap: 8px;
     padding: 20px;
   }
-  .try-field {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    padding: 6px 6px 6px 14px;
-    border: 1px dashed var(--border-2);
-    border-radius: var(--radius);
-    background: var(--bg-2);
-    color: var(--fg-3);
-    cursor: not-allowed;
-  }
-  .try-field input {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    background: none;
-    font: var(--text-base) var(--font-mono);
-    cursor: not-allowed;
-  }
-  .try-field input::placeholder {
-    color: var(--fg-3);
-  }
-  .try-sample {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
+  .try .da-t span {
     color: var(--fg-2);
+  }
+  .try-any {
+    margin-top: 8px;
+    color: var(--fg-3);
     font-size: var(--text-md);
   }
   .free {
