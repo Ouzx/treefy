@@ -17,6 +17,7 @@ In a window whose folder is in a git repo:
 
 - **The flow in the editor**: a lens over each symbol (or file) a tree-doc node names, opening that node; on hover, the path from the root tree down to it; in the Explorer, **treefy: flows of this file**.
 - **The review session**: each note on lines of a file, in the session open in `treefy web`, is a comment thread there with its suggestion and the agent's reply; resolve or reopen it from the thread.
+- **Review marks**: the changes you marked reviewed in `treefy web` or the desktop app show in the gutter of the open file, a tick for reviewed and a bang for a change that reads otherwise than what you marked. They are read from `.git/treefy` (no server needed) and follow the app as you mark.
 - **The status bar**: the open notes and the flags of the change here; a press opens treefy's desktop app at it.
 - **Tools for VS Code's agents**: `treefy_notes`, `treefy_resolve`, `treefy_tour`, `treefy_review` and `treefy_docs`, and `treefy mcp` as an MCP server, run under Bun.
 - **treefy: Show the web app**: the app `treefy web` serves, in a panel; the server starts when it isn't running.

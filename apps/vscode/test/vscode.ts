@@ -25,6 +25,29 @@ export const seen = {
   opened: [] as string[],
   shown: [] as { path: string; line?: number }[],
   folders: [] as { uri: Uri }[],
+  /** The decoration types made, by their options; and the editors open, each with what was set on it. */
+  types: [] as { gutterIconPath?: Uri | string }[],
+  editors: [] as TextEditor[],
+};
+
+export type TextEditor = {
+  document: { uri: Uri };
+  /** What was set, by the type's place in `seen.types`: the last call for each. */
+  decorated: Map<number, { range: Range; hoverMessage?: MarkdownString }[]>;
+  setDecorations(
+    type: { id: number },
+    list: { range: Range; hoverMessage?: MarkdownString }[]
+  ): void;
+};
+/** An editor open on a file, as `visibleTextEditors` lists it. */
+export const editor = (path: string): TextEditor => {
+  const e: TextEditor = {
+    document: { uri: Uri.file(path) },
+    decorated: new Map(),
+    setDecorations: (type, list) => void e.decorated.set(type.id, list),
+  };
+  seen.editors.push(e);
+  return e;
 };
 
 export class Uri {
@@ -193,6 +216,14 @@ export const window = {
     p: { getChildren(item?: unknown): Promise<unknown[]> | unknown[] }
   ) => (seen.trees.set(id, p), disposable()),
   onDidChangeActiveTextEditor: () => disposable(),
+  onDidChangeVisibleTextEditors: () => disposable(),
+  get visibleTextEditors() {
+    return seen.editors;
+  },
+  createTextEditorDecorationType: (o: { gutterIconPath?: Uri | string }) => ({
+    id: seen.types.push(o) - 1,
+    dispose() {},
+  }),
   createWebviewPanel: () => {
     const panel = {
       webview: { html: "" },

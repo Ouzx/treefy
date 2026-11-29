@@ -1,5 +1,11 @@
-import { repo, t } from "@treefy/core/test/fixture";
-import { activate as show, notes, saveNote } from "@treefy/local/notes";
+import { changeMark, review, targetOf } from "@treefy/core";
+import { io, repo, t, write } from "@treefy/core/test/fixture";
+import {
+  activate as show,
+  notes,
+  saveNote,
+  saveReviewed,
+} from "@treefy/local/notes";
 import { expect, test, vi } from "vitest";
 
 import { activate } from "../src/extension";
@@ -175,4 +181,83 @@ test("in a repo: a lens and a hover over named code, the file's flows beside it,
     "frame-src http://127.0.0.1:8733;"
   );
   fetch.mockRestore();
+});
+
+/** A file of sixty lines, committed, then changed at two places far enough apart to be two hunks. */
+const LONG = Array.from({ length: 60 }, (_, i) => `line ${i + 1}`);
+const CHANGED = LONG.map((l, i) =>
+  i === 4 ? "line five" : i === 50 ? "line fifty-one" : l
+);
+
+test("E4: the changes you marked in the review show in the gutter of the open file, reviewed or changed since, read from .git/treefy with no server, and again when the file changes", async () => {
+  const dir = repo({ "src/long.ts": t(...LONG, "") });
+  write(dir, { "src/long.ts": t(...CHANGED, "") });
+  const store = `${dir}/.git/treefy`;
+  vscode.seen.folders.length = 0;
+  vscode.seen.folders.push({ uri: vscode.Uri.file(dir) });
+  const open = vscode.editor(`${dir}/src/long.ts`);
+  const other = vscode.editor(`${dir}/src/other.ts`);
+  await activate({
+    subscriptions: [],
+    extensionPath: "/ext/apps/vscode",
+  } as never);
+  const run = (name: string) => vscode.seen.commands.get(name)!();
+  const kinds = (e: vscode.TextEditor) =>
+    [...e.decorated].map(([id, list]) => [
+      decodeURIComponent(
+        String(vscode.seen.types[id]!.gutterIconPath)
+      ).includes("#3fb950")
+        ? "reviewed"
+        : "since",
+      list.map((d) => [d.range.start.line, d.range.end.line]),
+    ]);
+
+  // A repo with no review: nothing drawn, nothing set on any editor
+  await run("treefy.refresh");
+  expect(open.decorated.size + other.decorated.size).toBe(0);
+
+  // The first change marked, the second marked as it read before it changed
+  const r = await review(io, dir, await targetOf(io, dir));
+  const [first] = r.files[0]!.hunks;
+  const old = "c:src/long.ts:was";
+  saveReviewed(store, "", () => ({
+    [`worktree:${dir}`]: {
+      marks: [changeMark(r.files[0]!, 0), old],
+      marked: {
+        [old]: {
+          rev: "",
+          at: "2026-11-25T10:00:00.000Z",
+          file: "src/long.ts",
+          lines: [
+            " line 48",
+            " line 49",
+            " line 50",
+            "-line 51",
+            "+line fifty",
+            " line 52",
+            " line 53",
+            " line 54",
+          ],
+        },
+      },
+      answers: {},
+    },
+  }));
+  await run("treefy.refresh");
+  expect(kinds(open)).toEqual([
+    ["reviewed", [[first!.new - 1, first!.new + first!.newLines - 2]]],
+    ["since", [[47, 53]]],
+  ]);
+  expect(other.decorated.size).toBe(2);
+  expect([...other.decorated.values()].flat()).toEqual([]);
+
+  // Taken back in the app: the file changes, and the gutter follows
+  saveReviewed(store, "", (all) => ({
+    [`worktree:${dir}`]: { ...all[`worktree:${dir}`]!, marks: [old] },
+  }));
+  await run("treefy.refresh");
+  expect(kinds(open)).toEqual([
+    ["reviewed", []],
+    ["since", [[47, 53]]],
+  ]);
 });
