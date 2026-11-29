@@ -1,8 +1,9 @@
 //! One app, however often it's launched: `treefy-desktop review --repo <abs path> [--entry <id>]`, or the link
 //! `treefy://review?repo=<encoded abs path>&entry=<id>` (which Linux and Windows hand over as the only argument, macOS as an Apple Event, once packaging registers the
 //! scheme), opens that review. A launch first tries the running app's socket and hands it the request: that one opens or focuses a window
-//! for it, and the new process ends before it ever starts a GPU. Unix: a socket in the runtime folder; Windows: a loopback port named in a
-//! file of the app's.
+//! for it, and the new process ends before it ever starts a GPU. Unix: a socket in a folder only you can open, in the runtime folder;
+//! Windows: a loopback port named in your local app data. Each request carries a token made each run and kept beside them, which
+//! another user of the machine can't read: on Windows they can reach the port.
 
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
@@ -128,13 +129,55 @@ pub fn unknown(r: &Request, known: &[PathBuf]) -> bool {
         })
 }
 
+/// A request as a launch hands it over, with the token the running app wrote where only you can read it.
+#[derive(Serialize, Deserialize)]
+struct Handed {
+    token: String,
+    request: Request,
+}
+
+/// The request a line hands over, when it carries the running app's token: another user of this machine may reach the port (Windows),
+/// never the file it's in.
+fn take(line: &str, token: &str) -> Option<Request> {
+    let h: Handed = serde_json::from_str(line.trim()).ok()?;
+    let same = h.token.len() == token.len() && h.token.bytes().zip(token.bytes()).fold(0, |d, (a, b)| d | (a ^ b)) == 0;
+    same.then_some(h.request)
+}
+
+/// A token made at random each run: 32 bytes from the OS, in hex.
+fn token() -> String {
+    let mut b = [0u8; 32];
+    getrandom::fill(&mut b).expect("the OS gives random bytes");
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// Whether a folder is yours alone: a folder, no link, owned by you, and no one else may open it.
 #[cfg(unix)]
-fn socket() -> PathBuf {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR")
-        .filter(|d| !d.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    dir.join(format!("treefy-desktop-{}.sock", whoami()))
+fn owned(dir: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && m.uid() == whoami() && m.mode() & 0o077 == 0)
+}
+
+/// The folder only you can open where the running app is found, its socket (Unix) or port (Windows) and its token: a folder of treefy's
+/// own in the runtime folder (else the temp one), checked to be yours alone; Windows' per-user local app data. None when it isn't.
+fn place() -> Option<PathBuf> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        let base = std::env::var_os("XDG_RUNTIME_DIR")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir);
+        let dir = base.join(format!("treefy-desktop-{}", whoami()));
+        let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
+        owned(&dir).then_some(dir)
+    }
+    #[cfg(windows)]
+    {
+        let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("treefy");
+        std::fs::create_dir_all(&dir).ok()?;
+        Some(dir)
+    }
 }
 
 #[cfg(unix)]
@@ -143,28 +186,41 @@ fn whoami() -> u32 {
     unsafe { libc::getuid() }
 }
 
-#[cfg(windows)]
-fn port_file() -> PathBuf {
-    crate::settings::dir().join("desktop.port")
+/// Writes a file only you can read, in place of any one there.
+fn private(path: &Path, text: &str) -> std::io::Result<()> {
+    let _ = std::fs::remove_file(path);
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    o.open(path)?.write_all(text.as_bytes())
 }
 
 /// Hands a request to the app already running: true when one took it.
 pub fn forward(r: &Request) -> bool {
-    let line = format!("{}\n", serde_json::to_string(r).unwrap_or_default());
+    let Some(dir) = place() else { return false };
+    let Ok(token) = std::fs::read_to_string(dir.join("token")) else {
+        return false;
+    };
+    let handed = Handed {
+        token: token.trim().to_string(),
+        request: r.clone(),
+    };
+    let line = format!("{}\n", serde_json::to_string(&handed).unwrap_or_default());
     let answer = |stream: &mut dyn std::io::Read| {
         let mut ok = String::new();
         BufReader::new(stream).read_line(&mut ok).is_ok() && ok.trim() == "ok"
     };
     #[cfg(unix)]
     {
-        let Ok(mut s) = std::os::unix::net::UnixStream::connect(socket()) else {
+        let Ok(mut s) = std::os::unix::net::UnixStream::connect(dir.join("socket")) else {
             return false;
         };
         s.write_all(line.as_bytes()).is_ok() && answer(&mut s)
     }
     #[cfg(windows)]
     {
-        let Some(port) = std::fs::read_to_string(port_file()).ok().and_then(|p| p.trim().parse::<u16>().ok()) else {
+        let Some(port) = std::fs::read_to_string(dir.join("desktop.port")).ok().and_then(|p| p.trim().parse::<u16>().ok()) else {
             return false;
         };
         let Ok(mut s) = std::net::TcpStream::connect(("127.0.0.1", port)) else {
@@ -174,11 +230,14 @@ pub fn forward(r: &Request) -> bool {
     }
 }
 
-/// Listens for later launches, each request to `on`, from a thread of its own; false when another app got the socket first.
+/// Listens for later launches, each request that carries this run's token to `on`, from a thread of its own; false when another app got
+/// the socket first, or there is no folder only you can open.
 pub fn listen(on: impl Fn(Request) + Send + 'static) -> bool {
+    let Some(dir) = place() else { return false };
+    let token = token();
     #[cfg(unix)]
     let listener = {
-        let path = socket();
+        let path = dir.join("socket");
         // A socket no app answers on is a crashed one's
         let _ = std::fs::remove_file(&path);
         match std::os::unix::net::UnixListener::bind(&path) {
@@ -192,17 +251,21 @@ pub fn listen(on: impl Fn(Request) + Send + 'static) -> bool {
             return false;
         };
         let port = l.local_addr().map(|a| a.port()).unwrap_or(0);
-        let _ = std::fs::create_dir_all(crate::settings::dir());
-        let _ = std::fs::write(port_file(), port.to_string());
+        if private(&dir.join("desktop.port"), &port.to_string()).is_err() {
+            return false;
+        }
         l
     };
+    if private(&dir.join("token"), &token).is_err() {
+        return false;
+    }
     std::thread::spawn(move || {
         for mut stream in listener.incoming().map_while(std::result::Result::ok) {
             let mut line = String::new();
             if BufReader::new(&mut stream).read_line(&mut line).is_err() {
                 continue;
             }
-            if let Ok(r) = serde_json::from_str::<Request>(line.trim()) {
+            if let Some(r) = take(&line, &token) {
                 let _ = stream.write_all(b"ok\n");
                 on(r);
             }
@@ -264,6 +327,48 @@ mod tests {
         // Typed in a shell, or naming no folder: never asked
         assert!(!unknown(&at("/tmp/planted", false), &known));
         assert!(!unknown(&Request { link: true, ..Default::default() }, &known));
+    }
+
+    #[test]
+    fn a_request_is_taken_only_with_the_running_apps_token() {
+        let r = Request {
+            repo: Some(PathBuf::from("/r")),
+            entry: None,
+            link: true,
+        };
+        let line = |token: &str| {
+            serde_json::to_string(&Handed {
+                token: token.into(),
+                request: r.clone(),
+            })
+            .unwrap()
+        };
+        assert_eq!(take(&line("abc"), "abc"), Some(r.clone()));
+        assert_eq!(take(&line("abd"), "abc"), None);
+        assert_eq!(take(&line("ab"), "abc"), None);
+        assert_eq!(take(&line(""), "abc"), None);
+        // A bare request, as another user's process sends one, carries none
+        assert_eq!(take(&serde_json::to_string(&r).unwrap(), "abc"), None);
+        assert_ne!(token(), token());
+        assert_eq!(token().len(), 64);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_running_app_is_found_only_in_a_folder_only_you_can_open() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("treefy-place-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("mine")).unwrap();
+        std::fs::set_permissions(dir.join("mine"), std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(owned(&dir.join("mine")));
+        std::fs::create_dir_all(dir.join("open")).unwrap();
+        std::fs::set_permissions(dir.join("open"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(!owned(&dir.join("open")));
+        std::os::unix::fs::symlink(dir.join("mine"), dir.join("link")).unwrap();
+        assert!(!owned(&dir.join("link")));
+        assert!(!owned(&dir.join("none")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Runs git in `dir` with a made-up author and no signing, as the user's own config may ask for one.

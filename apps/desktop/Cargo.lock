@@ -5675,6 +5675,7 @@ dependencies = [
  "ashpd",
  "cpal",
  "futures",
+ "getrandom 0.4.3",
  "gpui",
  "gpui_platform",
  "harfrust 0.12.0",
