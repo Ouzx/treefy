@@ -1,5 +1,7 @@
 #!/bin/sh
-# Installs the treefy CLI: the binary for this OS and CPU from GitHub Releases, its checksum checked, into ~/.local/bin.
+# Installs treefy, the CLI and the app together: the binary for this OS and CPU from GitHub Releases, its checksum checked, as
+# the treefy command in ~/.local/bin; and the app, which runs `treefy app`, in the app menu and on the desktop (Linux: a .desktop
+# entry; macOS: treefy.app in ~/Applications), with the release's icon when it has one.
 #
 #   curl -fsSL https://treefy.ouzx.me/install.sh | sh
 #
@@ -64,10 +66,21 @@ say "downloading $name from $base"
 get "$base/$name" "$tmp/$name" || die "could not download $base/$name"
 get "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download $base/SHA256SUMS"
 
-want=$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }' "$tmp/SHA256SUMS")
-[ -n "$want" ] || die "SHA256SUMS has no checksum for $name"
-have=$(sha256 "$tmp/$name")
-[ "$want" = "$have" ] || die "checksum mismatch for $name (expected $want, got $have); nothing installed"
+sum_of() { awk -v n="$1" '$2 == n || $2 == "*" n { print $1; exit }' "$tmp/SHA256SUMS"; }
+check() { # check <file>: its checksum, as SHA256SUMS says it
+  want=$(sum_of "$1")
+  [ -n "$want" ] || die "SHA256SUMS has no checksum for $1"
+  have=$(sha256 "$tmp/$1")
+  [ "$want" = "$have" ] || die "checksum mismatch for $1 (expected $want, got $have); nothing installed"
+}
+check "$name"
+# The app's icon, when the release has one (older ones don't), checked before anything is installed
+icon=
+if [ -n "$(sum_of treefy.png)" ]; then
+  get "$base/treefy.png" "$tmp/treefy.png" || die "could not download $base/treefy.png"
+  check treefy.png
+  icon=$tmp/treefy.png
+fi
 
 mkdir -p "$dir"
 chmod +x "$tmp/$name"
@@ -75,6 +88,80 @@ chmod +x "$tmp/$name"
 cp "$tmp/$name" "$dir/.treefy.$$"
 mv -f "$dir/.treefy.$$" "$dir/treefy"
 say "installed $dir/treefy"
+
+# The app: an entry that runs `treefy app`, in the app menu and, where there's a desktop folder, on the desktop
+desktop=$(xdg-user-dir DESKTOP 2>/dev/null || true)
+[ -n "$desktop" ] && [ "$desktop" != "$HOME" ] || desktop=$HOME/Desktop
+on_desktop=
+if [ "$os" = linux ]; then
+  data=${XDG_DATA_HOME:-$HOME/.local/share}
+  mkdir -p "$data/applications"
+  entry=$data/applications/treefy.desktop
+  cat >"$entry" <<EOF
+[Desktop Entry]
+Type=Application
+Name=treefy
+GenericName=Code review
+Comment=Review a change by the flows that explain it
+Exec="$dir/treefy" app
+Icon=treefy
+Terminal=false
+Categories=Development;RevisionControl;
+EOF
+  if [ -n "$icon" ]; then
+    mkdir -p "$data/icons/hicolor/512x512/apps"
+    cp "$icon" "$data/icons/hicolor/512x512/apps/treefy.png"
+  fi
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$data/applications" 2>/dev/null || true
+  fi
+  if [ -d "$desktop" ]; then
+    cp "$entry" "$desktop/treefy.desktop"
+    chmod +x "$desktop/treefy.desktop"
+    # GNOME runs a desktop file only once it's marked trusted
+    if command -v gio >/dev/null 2>&1; then
+      gio set "$desktop/treefy.desktop" metadata::trusted true 2>/dev/null || true
+    fi
+    on_desktop=" and on your desktop"
+  fi
+  say "installed the app in your app menu$on_desktop"
+else
+  app=$HOME/Applications/treefy.app
+  rm -rf "$app"
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  cat >"$app/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>treefy</string>
+<key>CFBundleIdentifier</key><string>me.ouzx.treefy</string>
+<key>CFBundleExecutable</key><string>treefy</string>
+<key>CFBundleIconFile</key><string>treefy</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+EOF
+  # It starts the app and steps aside: the app runs on as the command's server, and opens its own window
+  printf '#!/bin/sh\n"%s/treefy" app >/dev/null 2>&1 &\n' "$dir" >"$app/Contents/MacOS/treefy"
+  chmod +x "$app/Contents/MacOS/treefy"
+  # macOS draws a .icns: made from the release's icon with the Mac's own sips and iconutil
+  if [ -n "$icon" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
+    iconset=$tmp/treefy.iconset
+    mkdir -p "$iconset"
+    for s in 16 32 128 256 512; do
+      sips -z "$s" "$s" "$icon" --out "$iconset/icon_${s}x${s}.png" >/dev/null 2>&1 || true
+      d=$((s * 2))
+      sips -z "$d" "$d" "$icon" --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null 2>&1 || true
+    done
+    iconutil -c icns "$iconset" -o "$app/Contents/Resources/treefy.icns" 2>/dev/null || true
+  fi
+  if [ -d "$desktop" ]; then
+    ln -sfn "$app" "$desktop/treefy"
+    on_desktop=" and on your desktop"
+  fi
+  say "installed the app in ~/Applications$on_desktop"
+fi
+say "the app opens in a window of its own with Chrome, Edge, Brave, Chromium or Vivaldi; without one, in your default browser"
 
 case ":$PATH:" in
   *":$dir:"*) ;;

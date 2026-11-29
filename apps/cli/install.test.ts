@@ -3,9 +3,11 @@ import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -183,5 +185,104 @@ test("with no override it downloads from the latest release; TREEFY_VERSION pins
   );
   expect(await asked("v0.1.0")).toContain(
     "/releases/download/v0.1.0/treefy-cli-linux-x64"
+  );
+});
+
+const icon = "an icon";
+
+test("on Linux it installs the app beside the command: a menu entry and a desktop shortcut that run treefy app, with its icon", async () => {
+  const binary = "#!/bin/sh\necho treefy fake\n";
+  const url = await release({
+    "treefy-cli-linux-x64": binary,
+    "treefy.png": icon,
+    SHA256SUMS: `${sum(binary)}  treefy-cli-linux-x64\n${sum(icon)}  treefy.png\n`,
+  });
+  const run = await install(["Linux", "x86_64"], ({ dir }) => {
+    mkdirSync(`${dir}/Desktop`);
+    return { TREEFY_BASE_URL: url };
+  });
+  expect(run.status).toBe(0);
+  const entry = readFileSync(
+    `${run.dir}/.local/share/applications/treefy.desktop`,
+    "utf-8"
+  );
+  expect(entry).toContain(`Exec="${run.dir}/bin/treefy" app\n`);
+  expect(entry).toContain("Icon=treefy\n");
+  expect(
+    readFileSync(
+      `${run.dir}/.local/share/icons/hicolor/512x512/apps/treefy.png`,
+      "utf-8"
+    )
+  ).toBe(icon);
+  expect(readFileSync(`${run.dir}/Desktop/treefy.desktop`, "utf-8")).toBe(
+    entry
+  );
+  expect(statSync(`${run.dir}/Desktop/treefy.desktop`).mode & 0o111).not.toBe(
+    0
+  );
+  expect(run.stderr).toContain(
+    "installed the app in your app menu and on your desktop"
+  );
+});
+
+test("with no Desktop folder there's no shortcut, and a release with no icon installs the app without one", async () => {
+  const url = await release({
+    "treefy-cli-linux-x64": "x",
+    SHA256SUMS: `${sum("x")}  treefy-cli-linux-x64\n`,
+  });
+  const run = await install(["Linux", "x86_64"], () => ({
+    TREEFY_BASE_URL: url,
+  }));
+  expect(run.status).toBe(0);
+  expect(
+    existsSync(`${run.dir}/.local/share/applications/treefy.desktop`)
+  ).toBe(true);
+  expect(existsSync(`${run.dir}/.local/share/icons`)).toBe(false);
+  expect(existsSync(`${run.dir}/Desktop`)).toBe(false);
+  expect(run.stderr).toContain("installed the app in your app menu\n");
+});
+
+test("an icon whose checksum doesn't match installs nothing at all", async () => {
+  const url = await release({
+    "treefy-cli-linux-x64": "x",
+    "treefy.png": "tampered",
+    SHA256SUMS: `${sum("x")}  treefy-cli-linux-x64\n${sum(icon)}  treefy.png\n`,
+  });
+  const run = await install(["Linux", "x86_64"], () => ({
+    TREEFY_BASE_URL: url,
+  }));
+  expect([run.status, run.stderr]).toEqual([
+    1,
+    expect.stringContaining("checksum mismatch for treefy.png"),
+  ]);
+  expect(existsSync(`${run.dir}/bin/treefy`)).toBe(false);
+  expect(existsSync(`${run.dir}/.local/share/applications`)).toBe(false);
+});
+
+test("on a Mac it installs treefy.app in ~/Applications, which starts treefy app, and a link to it on the desktop", async () => {
+  const url = await release({
+    "treefy-cli-macos-arm64": "mac",
+    "treefy.png": icon,
+    SHA256SUMS: `${sum("mac")}  treefy-cli-macos-arm64\n${sum(icon)}  treefy.png\n`,
+  });
+  const run = await install(["Darwin", "arm64"], ({ dir }) => {
+    mkdirSync(`${dir}/Desktop`);
+    return { TREEFY_BASE_URL: url };
+  });
+  expect(run.status).toBe(0);
+  const app = `${run.dir}/Applications/treefy.app/Contents`;
+  expect(readFileSync(`${app}/Info.plist`, "utf-8")).toContain(
+    "<key>CFBundleExecutable</key><string>treefy</string>"
+  );
+  expect(readFileSync(`${app}/MacOS/treefy`, "utf-8")).toContain(
+    `"${run.dir}/bin/treefy" app`
+  );
+  expect(statSync(`${app}/MacOS/treefy`).mode & 0o111).not.toBe(0);
+  expect(lstatSync(`${run.dir}/Desktop/treefy`).isSymbolicLink()).toBe(true);
+  expect(readlinkSync(`${run.dir}/Desktop/treefy`)).toBe(
+    `${run.dir}/Applications/treefy.app`
+  );
+  expect(run.stderr).toContain(
+    "installed the app in ~/Applications and on your desktop"
   );
 });

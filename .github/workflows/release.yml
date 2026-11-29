@@ -1,7 +1,7 @@
 name: Release
 
-# A pushed tag v* builds the CLI for each OS and publishes it on GitHub Releases. A manual run builds it, keeps the files as
-# workflow artifacts, and publishes nothing. Builds are unsigned.
+# A pushed tag v* builds the CLI for each OS and publishes it on GitHub Releases, with the installers and the app's icon. A
+# manual run builds it, keeps the files as workflow artifacts, and publishes nothing. Builds are unsigned.
 on:
   push:
     tags: ["v*"]
@@ -39,7 +39,7 @@ jobs:
           path: apps/cli/dist/treefy-cli-*
           if-no-files-found: error
 
-  # Only a tag publishes: every file, the checksums, and the install script, on one release made from the tag.
+  # Only a tag publishes: every file, the checksums, the installers and the icon, on one release made from the tag.
   release:
     name: Publish
     if: startsWith(github.ref, 'refs/tags/v')
@@ -57,6 +57,10 @@ jobs:
       - name: Checksums
         run: |
           cp scripts/install.sh assets/install.sh
+          cp scripts/install.ps1 assets/install.ps1
+          # The app's icon, for the entries the installers make: the site's mark, and Windows' sizes of it
+          cp apps/web/public/icon-512.png assets/treefy.png
+          cp scripts/treefy.ico assets/treefy.ico
           cd assets
           sha256sum -- * > ../SHA256SUMS
           mv ../SHA256SUMS SHA256SUMS
