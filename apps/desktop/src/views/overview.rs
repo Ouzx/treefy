@@ -241,6 +241,9 @@ struct Page {
     two: bool,
     health: HealthItem,
     lit: Option<String>,
+    /// Each section folding or unfolding now: when, and whether it closes; its rows' heights as last drawn
+    folding: HashMap<Section, (Instant, bool)>,
+    row_h: HashMap<String, Pixels>,
     /// The small atlas, once its places are worked out
     mini: Option<Arc<crate::views::docs::Mini>>,
     t: Theme,
@@ -269,6 +272,8 @@ pub struct OverviewView {
     queue: Vec<String>,
     reading: HashSet<String>,
     folded: HashSet<Section>,
+    folding: HashMap<Section, (Instant, bool)>,
+    row_h: HashMap<String, Pixels>,
     /// When each row first showed, its count, its why and its numbers last changed: what rises, pops and fades in then
     born: HashMap<String, Instant>,
     counts: HashMap<Section, (usize, Instant)>,
@@ -340,6 +345,8 @@ impl OverviewView {
             queue: vec![],
             reading: HashSet::new(),
             folded: HashSet::new(),
+            folding: HashMap::new(),
+            row_h: HashMap::new(),
             born: HashMap::new(),
             counts: HashMap::new(),
             whys: HashMap::new(),
@@ -636,6 +643,8 @@ impl OverviewView {
         let mut cols = HashMap::new();
         for (k, (s, rows)) in groups.iter().enumerate() {
             let open = !self.folded.contains(s);
+            // A section folding keeps its rows while they ease shut
+            let closing = !open && self.folding.get(s).is_some_and(|f| f.1 && f.0.elapsed() < FOLD);
             let c = self.counts.entry(*s).or_insert((rows.len(), at));
             if c.0 != rows.len() {
                 *c = (rows.len(), at);
@@ -646,7 +655,7 @@ impl OverviewView {
                 open,
                 first: k == 0,
             });
-            if !open {
+            if !open && !closing {
                 continue;
             }
             let mut list = vec![];
@@ -788,6 +797,8 @@ impl OverviewView {
             two,
             health,
             lit,
+            folding: self.folding.clone(),
+            row_h: self.row_h.clone(),
             mini: self.mini.clone(),
             t,
             ws: self.ws.clone(),
@@ -868,8 +879,7 @@ impl OverviewView {
             "rest" => inbox::rest(&self.ws, v, cx),
             "fold" => {
                 if let Some(s) = SECTIONS.iter().find(|s| format!("{s:?}").eq_ignore_ascii_case(v)) {
-                    self.folded.insert(*s);
-                    self.dirty = true;
+                    self.toggle(*s, cx);
                 }
             }
             "open" => {
@@ -914,14 +924,39 @@ impl OverviewView {
         }
     }
 
+    /// Folds a section or opens it, its rows easing shut or open over 350 ms as the web app's do; their heights as last drawn.
     fn toggle(&mut self, s: Section, cx: &mut Context<Self>) {
-        if !self.folded.remove(&s) {
-            self.folded.insert(s);
+        let pre = format!("{s:?}");
+        for (ix, ((kind, key), _)) in self.keys.iter().enumerate() {
+            if *kind == 4
+                && let Some(id) = key.strip_prefix(&pre)
+                && let Some(b) = self.list.bounds_for_item(ix)
+            {
+                self.row_h.insert(id.to_string(), b.size.height);
+            }
         }
+        let closing = self.folded.insert(s);
+        if !closing {
+            self.folded.remove(&s);
+        }
+        self.folding.insert(s, (Instant::now(), closing));
         self.dirty = true;
         cx.notify();
+        self.tasks.push(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(FOLD + Duration::from_millis(20)).await;
+            let _ = this.update(cx, |o, cx| {
+                if o.folding.get(&s).is_some_and(|f| f.0.elapsed() >= FOLD) {
+                    o.folding.remove(&s);
+                    o.dirty = true;
+                    cx.notify();
+                }
+            });
+        }));
     }
 }
+
+/// How long a section takes to fold or open (styles.css's .ix-rows, --duration-medium).
+const FOLD: Duration = Duration::from_millis(350);
 
 // Measuring words, as the web app's grid sizes its columns to them
 
@@ -1374,7 +1409,31 @@ impl Page {
                     )));
                 self.column(true, head).when(!*first, |d| d.pt(u(12.))).into_any_element()
             }
-            Item::Row(r) => self.row(r, window, cx),
+            Item::Row(r) => {
+                let el = self.row(r, window, cx);
+                match self.folding.get(&r.section).filter(|f| f.0.elapsed() < FOLD) {
+                    Some(&(at, closing)) if !cx.reduce_motion() => {
+                        let h = self.row_h.get(&r.id).copied();
+                        div()
+                            .overflow_hidden()
+                            .child(el)
+                            .with_animation(
+                                ElementId::Name(format!("ix-fold·{:?}{}·{closing}", r.section, r.id).into()),
+                                Animation::new(FOLD.saturating_sub(at.elapsed())).with_easing(gpui::ease_out_quint()),
+                                move |d, p| {
+                                    let k = if closing { 1. - p } else { p };
+                                    match h {
+                                        Some(h) => d.h(h * k),
+                                        None => d.max_h(u(120. * k)),
+                                    }
+                                    .opacity(k)
+                                },
+                            )
+                            .into_any_element()
+                    }
+                    _ => el,
+                }
+            }
             Item::Quiet => self
                 .column(
                     true,

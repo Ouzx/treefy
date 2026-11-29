@@ -53,6 +53,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   ├── Overview → what's next, as the web app's: the inbox, where work stands, the recent commits, the health and the atlas's place → apps/desktop/src/views/overview.rs#OverviewView
 │   │     one list for the page, the right column beside it, so hundreds of branches scroll as five do; a thin scrollbar (apps/desktop/src/views/overview.rs#Page)
 │   │     made again only when the store, a fold, the theme or the width changes, never for a frame of motion (apps/desktop/src/views/overview.rs#Item)
+│   │     a section folded or opened, its rows easing shut or open over 350 ms from their heights as drawn (apps/desktop/src/views/overview.rs#toggle)
 │   │     the numbers that need trees parsed from the server, /api/facts and /api/units (apps/desktop/src/views/overview.rs#Facts)
 │   │     the small atlas: the docs atlas still, lit by the change the page leads with (apps/desktop/src/views/overview.rs#want_mini, apps/desktop/src/views/docs.rs#mini)
 │   │     a timing or screenshot run's steps, TREEFY_BENCH_OVERVIEW (apps/desktop/src/views/overview.rs#OverviewView)
