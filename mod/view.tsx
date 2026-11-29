@@ -41,7 +41,7 @@ const HG = 10;
 /** One level's indent, and where its line runs within it. */
 const TW = 18;
 const TL = 9;
-/** How far a name's words sit inside its button: a note lines up with them. */
+/** The room between a dot and the name after it, in its rails' picture: a note lines up with the name. */
 const NAME = 6;
 /**
  * At most this many lines draw as rows, and at most this many elements and strings: a surface draws a tree of at most
@@ -75,6 +75,19 @@ export const CHANGE: Record<Diff, string> = {
 };
 /** A marker's hue, by its number: none of the diff's green, red or amber, nor the reading mark's clay first. */
 const HUES = ["#4f86e0", "#9b6bd6", "#22998c", "#d0608f", "#c9774f", "#7b8798"];
+/** An option's hue, by its letter, A to H: none of the diff's green, red or amber, nor Claude's clay. */
+export const OPTION_HUES = [
+  "#4f86e0",
+  "#9b6bd6",
+  "#22998c",
+  "#d0608f",
+  "#2b9fc9",
+  "#b55fc0",
+  "#6b7bd6",
+  "#7b8798",
+];
+/** The press over a whole row: figure spaces, more than the widest row holds, clipped by the row. */
+const SPAN = "\u2007".repeat(160);
 
 /** How marks look in a row: quiet, so the name leads. */
 const QUIET: Partial<Record<Span["kind"], Look>> = {
@@ -111,9 +124,13 @@ function model(src: string, s: View) {
   const ids = new Set(hits.map((it) => it.id));
   const up = new Set(hits.flatMap((it) => above(it.id)));
   const shown = (it: Item) => !s.marker || ids.has(it.id) || up.has(it.id);
+  const used = new Set(all.flatMap((it) => markers(it.node)));
   return {
     tree,
-    legend: Object.entries(tree.legend).sort(([a], [b]) => (a < b ? -1 : 1)),
+    // A legend's markers that some line carries: one no line uses would blank the tree
+    legend: Object.entries(tree.legend)
+      .filter(([mk]) => used.has(mk))
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
     up,
     shown,
     lines: layout(roots, (it) => !s.flip.includes(it.id), shown),
@@ -218,7 +235,7 @@ const unmarked = (list: Span[], into: string[]): Span[] =>
   });
 
 /**
- * A line read as the app's drawn style reads it (apps/local/app/lib/tree.ts#parts): its step, its markers, its name up to
+ * A line read as the app's drawn style reads it (apps/local/app/lib/tree.ts#parts): its step or option, its markers, its name up to
  * its leader dots or first arrow, what it says after them, and the code it names, taken out of both with the brackets that
  * only held code. A name that is only code stays code.
  */
@@ -237,8 +254,11 @@ function parts(spans: Span[]) {
       return inner.every(bare) ? [] : [{ ...s, spans: inner }];
     });
   const [first] = spans;
+  const option = first?.kind === "option";
   const step =
-    first?.kind === "step" ? first.text.replace(/\.$/, "") : undefined;
+    first?.kind === "step" || option
+      ? first.text.replace(/\.$/, "")
+      : undefined;
   const rest = step === undefined ? spans : spans.slice(1);
   const cut = rest.findIndex((s) => s.kind === "leader" || s.kind === "arrow");
   const head = cut === -1 ? rest : rest.slice(0, cut);
@@ -260,8 +280,8 @@ function parts(spans: Span[]) {
   const name = code ? joined(unmarked(head, [])) : named;
   // A line with nothing before its first arrow is all name, as written.
   return name.length
-    ? { step, marks, name, desc: said.every(bare) ? [] : said, refs }
-    : { step, marks: [], name: joined(rest), desc: [], refs: [] };
+    ? { step, option, marks, name, desc: said.every(bare) ? [] : said, refs }
+    : { step, option, marks: [], name: joined(rest), desc: [], refs: [] };
 }
 
 /** What a node's dot is. */
@@ -295,7 +315,7 @@ const DOT: Record<Dot, string> = {
   node: "a node",
 };
 
-/** A step badge's width for its text, and its height. */
+/** A step badge's width for its text, and its height; an option's is square. */
 const badge = (step: string) => Math.max(18, 7 * [...step].length + 8);
 const BH = 18;
 /** Escapes text for the picture's markup. */
@@ -385,6 +405,19 @@ const stepSvg = (step: string, at: boolean) => {
     [
       `<rect x="0" y="0" width="${w}" height="${BH}" rx="5" fill="${at ? ACCENT : "currentColor"}"${at ? "" : ` fill-opacity=".09"`}/>`,
       `<text x="${w / 2}" y="${BH / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="${at ? "#fff" : "currentColor"}"${at ? "" : ` fill-opacity=".75"`}>${esc(step)}</text>`,
+    ].join("")
+  );
+};
+
+/** An option's chip: a square tinted in its letter's hue, the letter in it; solid on the marked line. */
+const optionSvg = (letter: string, at: boolean) => {
+  const hue = OPTION_HUES[letter.charCodeAt(0) - 65]!;
+  return picture(
+    BH,
+    BH,
+    [
+      `<rect x=".5" y=".5" width="${BH - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity="${at ? 1 : 0.16}" stroke="${hue}" stroke-opacity="${at ? 1 : 0.45}"/>`,
+      `<text x="${BH / 2}" y="${BH / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${at ? "#fff" : hue}">${letter}</text>`,
     ].join("")
   );
 };
@@ -527,7 +560,7 @@ export function view(
           <Box />
         ) : (
           <Box key={`${k}/title`} flexShrink={1} minWidth={0}>
-            <Text weight="semibold" {...ONE}>
+            <Text weight="semibold" underline {...ONE}>
               {title}
             </Text>
           </Box>
@@ -573,10 +606,13 @@ export function view(
 
   /** How wide a node's rails are: its levels. */
   const reach = (it: Item) => g + (it.depth + 1) * TW;
+  /** How wide a node row's rails are: its levels, and room before a name with no badge. */
+  const railsOf = (it: Item, step?: string) =>
+    reach(it) + (step === undefined ? NAME : 0);
   /** Where a note's words start: under the name, past the step's badge. */
   const indent = (it: Item) => {
     const { step } = parts(it.node.spans);
-    return reach(it) + (step === undefined ? 0 : badge(step) + 4) + NAME;
+    return railsOf(it, step) + (step === undefined ? 0 : badge(step) + 8);
   };
   const tint = (it: Item, diffOf?: Diff) =>
     s.at === it.id ? SEL : diffOf ? CHANGE[diffOf] : undefined;
@@ -594,10 +630,10 @@ export function view(
     const at = s.at === it.id;
     const kind: Dot =
       n.diff === "+" ? "add" : n.diff === "-" ? "del" : depth ? "node" : "root";
-    const w = reach(it);
+    const w = railsOf(it, p.step);
     const alt = [
       DOT[kind],
-      p.step !== undefined && `step ${p.step}`,
+      p.step !== undefined && `${p.option ? "option" : "step"} ${p.step}`,
       shut && `${count(n)} line${count(n) > 1 ? "s" : ""} folded`,
       inside && "changes inside",
     ]
@@ -627,8 +663,8 @@ export function view(
     );
     const step = p.step !== undefined && (
       <Svg
-        source={stepSvg(p.step, at)}
-        alt={`step ${p.step}`}
+        source={p.option ? optionSvg(p.step, at) : stepSvg(p.step, at)}
+        alt={`${p.option ? "option" : "step"} ${p.step}`}
         width={badge(p.step)}
         height={BH}
       />
@@ -639,15 +675,37 @@ export function view(
         key={`${k}/r:${it.id}`}
         flexDirection="row"
         alignItems="center"
+        position="relative"
+        overflow="hidden"
         backgroundColor={tinted}
         hover={tinted ? undefined : { backgroundColor: HOVER }}
       >
+        {/* A press anywhere on the row marks it, beneath the fold presses drawn after it, so a badge or a dot still folds. */}
+        <Box
+          position="absolute"
+          top={0}
+          left={0}
+          bottom={0}
+          flexDirection="row"
+          alignItems="stretch"
+        >
+          <Button
+            key={`${k}/n:${it.id}`}
+            label={at ? "Clear the mark" : "Mark as where you read"}
+            plain
+            onPress={() =>
+              act((v) => ({ ...v, at: v.at === it.id ? undefined : it.id }))
+            }
+          >
+            {SPAN}
+          </Button>
+        </Box>
         {/* Only a number folds its node, or the dot of one with none. */}
         {kids && !step
           ? pressable(rails, `${k}/f:${it.id}`, fold, "flex-end")
           : rails}
         {step && (
-          <Box marginRight={0.5} flexShrink={0}>
+          <Box marginRight={1} flexShrink={0}>
             {kids ? pressable(step, `${k}/f:${it.id}`, fold, "center") : step}
           </Box>
         )}
@@ -671,15 +729,9 @@ export function view(
               {p.marks.map((mk) => pill(mk))}
             </Box>
           )}
-          <Button
-            key={`${k}/n:${it.id}`}
-            plain
-            onPress={() =>
-              act((v) => ({ ...v, at: v.at === it.id ? undefined : it.id }))
-            }
-          >
-            <Text {...gone}>{texts(runs(p.name, QUIET))}</Text>
-          </Button>
+          <Text {...ONE} {...gone}>
+            {texts(runs(p.name, QUIET))}
+          </Text>
           {/* What a fold hides sits by the name and never gives way, so a narrow row keeps it. */}
           {shut && (
             <Box
@@ -698,33 +750,45 @@ export function view(
               )}
             </Box>
           )}
-          {/* What it says gives way before the name and its count do. */}
-          {p.desc.length > 0 && (
+          {/* What it says and its code take only the room the name and its count leave: the name gives way last. */}
+          {(p.desc.length > 0 || p.refs.length > 0) && (
             <Box
               flexDirection="row"
               alignItems="center"
-              flexShrink={10}
-              minWidth={0}
-              columnGap={0.75}
-            >
-              <Text dimColor>·</Text>
-              <Text dimColor {...ONE} {...gone}>
-                {texts(runs(p.desc, QUIET))}
-              </Text>
-            </Box>
-          )}
-          {/* Code goes last and gives way first: what the line says matters more than where it lives. */}
-          {p.refs.length > 0 && (
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              flexShrink={100}
+              width={0}
+              flexGrow={1}
               minWidth={0}
               overflow="hidden"
-              columnGap={1.25}
-              marginLeft={0.5}
+              columnGap={0.75}
             >
-              {p.refs.map((r, i) => chip(r, `${k}/c:${it.id}:${i}`))}
+              {p.desc.length > 0 && (
+                <Box
+                  flexDirection="row"
+                  alignItems="center"
+                  flexShrink={10}
+                  minWidth={0}
+                  columnGap={0.75}
+                >
+                  <Text dimColor>·</Text>
+                  <Text dimColor {...ONE} {...gone}>
+                    {texts(runs(p.desc, QUIET))}
+                  </Text>
+                </Box>
+              )}
+              {/* Code goes last and gives way first: what the line says matters more than where it lives. */}
+              {p.refs.length > 0 && (
+                <Box
+                  flexDirection="row"
+                  alignItems="center"
+                  flexShrink={100}
+                  minWidth={0}
+                  overflow="hidden"
+                  columnGap={1.25}
+                  marginLeft={0.5}
+                >
+                  {p.refs.map((r, i) => chip(r, `${k}/c:${it.id}:${i}`))}
+                </Box>
+              )}
             </Box>
           )}
         </Box>
@@ -857,8 +921,24 @@ export function view(
           columnGap={1.5}
           rowGap={0.5}
         >
+          <Box backgroundColor={s.marker ? undefined : CHIP}>
+            <Button
+              key={`${k}/m:all`}
+              plain
+              dimColor={s.marker !== undefined || undefined}
+              onPress={() => act((v) => ({ ...v, marker: undefined }))}
+            >
+              All
+            </Button>
+          </Box>
           {m.legend.map(([mk, name]) => (
-            <Box flexDirection="row" alignItems="center" columnGap={0.25}>
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              columnGap={0.25}
+              paddingLeft={0.5}
+              backgroundColor={s.marker === mk ? CHIP : undefined}
+            >
               {pill(mk, s.marker === mk)}
               <Button
                 key={`${k}/m:${mk}`}
@@ -866,7 +946,7 @@ export function view(
                 dimColor={s.marker !== mk || undefined}
                 onPress={() => pick(mk)}
               >
-                {name}
+                {name.charAt(0).toUpperCase() + name.slice(1)}
               </Button>
             </Box>
           ))}
