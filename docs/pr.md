@@ -7,7 +7,8 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 │   ├── each flag on a line of its own, to answer → apps/cli/body.ts#flagged
 │   └── no tree doc touched → no `## Flow`
 ├── 2. the body → what changed and why on top, an answer after each flag, the closing lines last
-│   └── a flag left unanswered → no PR → apps/cli/body.ts#unanswered
+│   ├── a flag left unanswered → no PR → apps/cli/body.ts#unanswered
+│   └── a PR stacked on another → checked against its own base: treefy check <body> commit:<base>..<head> → apps/cli/treefy.ts#folder
 ├── 3. open the PR → `gh pr create`
 └── 4. the changed files as a tree, each linked to its first hunk → apps/cli/treefy.ts#files
       written under the body's `## Changed files` heading (apps/cli/treefy.ts#into)
