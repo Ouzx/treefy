@@ -29,6 +29,7 @@ mod input;
 mod instance;
 mod settings;
 mod shell;
+mod sound;
 mod store;
 mod theme;
 mod types;
