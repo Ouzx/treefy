@@ -68,6 +68,16 @@ Marks change how a line looks, never its words. A line reads `[step] [label ... 
 
 To show how a tree changed, don't mark lines by hand: write both versions to scratch files and run `treefy diff before.txt after.txt`, which marks exactly the lines that changed.
 
+## Session stories
+
+When you finish long work the person left you to do on your own (a list of tasks, hours of work, the person away from the screen), end your last report with a session story, unasked: one tree, named on its fence (```` ```tree Session story ````), of the whole session from its start.
+
+- What was asked, then what you did, in order, each step with its outcome.
+- The decisions made along the way and why, the person's and yours, and what failed and how it was fixed.
+- What is left: what isn't done or checked, and the decisions that are still theirs, laid out as options (`A.`, `B.`) or marked with a legend marker they can filter by (`Legend: ① decided · ② still yours`).
+
+Tell it from what happened, not from the plan: check what was committed or changed before you say it's done.
+
 ## Tree docs
 
 A repo's flows are its docs, one tree doc per process a person would name. A tree doc is a Markdown file: its `# title`, the tree in a `tree` fence right under it, then a `## ` section for each node that needs more words, headed with the node's label (its words before `...`, `→` or `←`, without step number, markers or asides).

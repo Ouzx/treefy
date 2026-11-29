@@ -8,6 +8,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── setting treefy up in a repo → when the person asks: a tree doc for each of the few flows that change most, under a root tree
 │   ├── changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
 │   ├── a pull request → its body from treefy review --body, every flag answered, checked, then its files linked ← see [[docs/pr]]
+│   ├── a session story → after long work it did on its own, unasked: one tree of the whole session, its decisions and what is left
 │   └── notes and tours → treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
 ├── 2. the verbs → notes, resolve, tour, review and docs, each described once for every surface → apps/cli/tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
