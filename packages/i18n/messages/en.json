@@ -436,6 +436,7 @@
   "try_text": "Open a sample repo as treefy shows it: its flows, a review of each PR, the PRs' atlas, its files and its docs. Nothing to install.",
   "try_hyper_sync": "A Rust tool that lights an LED strip from the screen",
   "try_ouzx_me": "A personal site on Cloudflare Workers",
+  "try_treefy": "treefy itself: the repo this page is about",
   "try_any": "Your own repo, or any public one by its link, opens in the desktop app.",
   "try_download": "Get it",
   "download_title": "Get treefy.",

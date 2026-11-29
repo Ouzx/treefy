@@ -71,6 +71,9 @@ test("Try it opens a sample's snapshot, under its own policy, with no console er
     "href",
     "/try/ouzx-me"
   );
+  await expect(
+    page.getByRole("link", { name: /treefy itself/u })
+  ).toHaveAttribute("href", "/try/treefy");
 
   const [response] = await Promise.all([
     page.waitForResponse((each) => each.url().endsWith("/try/hyper-sync")),
