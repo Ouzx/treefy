@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   downloadParamsSchema,
+  installParamsSchema,
   statsEventsSchema,
   statsOverviewSchema,
   statsRangeQuerySchema,
@@ -90,11 +91,15 @@ const download = createRoute({
 
 const install = createRoute({
   description:
-    "The web Worker forwards `/install.sh` here. Counts it, then redirects to the install script on the latest GitHub release.",
+    "The web Worker forwards `/install.sh` here as `install` and `/install.ps1` as `install-ps1`. Counts it, then redirects to that install script on the latest GitHub release.",
   method: "get",
-  path: "/dl/install",
-  responses: { 302: { description: "To the install script" } },
-  summary: "Download the CLI's install script",
+  path: "/dl/{script}",
+  request: { params: installParamsSchema },
+  responses: {
+    302: { description: "To the install script" },
+    ...problems(422),
+  },
+  summary: "Download an install script",
   tags: ["Stats"],
 });
 
@@ -135,8 +140,9 @@ export const statsRoutes = createRouter()
     return c.redirect(file.url, 302);
   })
   .openapi(install, async (c) => {
-    await service.countDownload(service.installScript, contextOf(c.req.raw));
-    return c.redirect(service.installScript.url, 302);
+    const file = service.installScripts[c.req.valid("param").script];
+    await service.countDownload(file, contextOf(c.req.raw));
+    return c.redirect(file.url, 302);
   })
   .openapi(eventsOverview, async (c) =>
     c.json(await service.events(c.req.valid("query").days), 200)

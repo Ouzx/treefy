@@ -3,6 +3,7 @@ import { db } from "@orkide/db";
 import { dailyStat } from "@orkide/db/schema";
 import type {
   DownloadParams,
+  InstallParams,
   StatsEvents,
   StatsOverview,
 } from "@orkide/validators/stats";
@@ -173,11 +174,18 @@ export interface ReleaseFile {
   readonly url: string;
 }
 
-/** The CLI's install script, `/install.sh` on the site. */
-export const installScript: ReleaseFile = {
-  detail: "install",
-  path: "/install.sh",
-  url: `${RELEASES}/install.sh`,
+/** The install scripts, by what each is counted as: `/install.sh` on the site for Linux and macOS, `/install.ps1` for Windows. */
+export const installScripts: Record<InstallParams["script"], ReleaseFile> = {
+  install: {
+    detail: "install",
+    path: "/install.sh",
+    url: `${RELEASES}/install.sh`,
+  },
+  "install-ps1": {
+    detail: "install-ps1",
+    path: "/install.ps1",
+    url: `${RELEASES}/install.ps1`,
+  },
 };
 
 /** The release file `/dl/<what>/<os>/<arch>` names, or `undefined` for a build that doesn't exist (Windows on ARM). */

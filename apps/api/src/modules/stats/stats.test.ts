@@ -158,6 +158,34 @@ describe("downloads", () => {
     ]);
   });
 
+  it("counts the Windows install script as its own, then redirects to it on the latest release", async () => {
+    const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
+
+    const powershell = await request("/api/dl/install-ps1", {
+      headers: {
+        "user-agent":
+          "Mozilla/5.0 (Windows NT 10.0; Microsoft Windows 10.0.26100; en-US) PowerShell/7.5.4",
+      },
+      redirect: "manual",
+    });
+    const unknown = await request("/api/dl/install-bat", {
+      redirect: "manual",
+    });
+
+    expect([powershell.status, unknown.status]).toStrictEqual([302, 422]);
+    expect(powershell.headers.get("location")).toBe(
+      "https://github.com/Ouzx/treefy/releases/latest/download/install.ps1"
+    );
+    expect(powershell.headers.get("cache-control")).toBe("private, no-store");
+    expect(write).toHaveBeenCalledOnce();
+    expect(write.mock.calls[0]?.[0]?.blobs?.slice(0, 4)).toStrictEqual([
+      "event",
+      "/install.ps1",
+      "download",
+      "install-ps1",
+    ]);
+  });
+
   it("answers 404 for a build that doesn't exist and 422 for a made-up one, the desktop app's since it was dropped", async () => {
     const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
 

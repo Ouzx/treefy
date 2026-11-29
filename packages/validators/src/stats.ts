@@ -7,8 +7,8 @@ export const webVitalNames = ["CLS", "FCP", "INP", "LCP", "TTFB"] as const;
 
 /**
  * The site's releases on GitHub, by what, OS and processor: the file each `/dl/<what>/<os>/<arch>` link redirects to, as the
- * release workflow names it. Only the CLI is built: the desktop app was dropped (ADR-042). Windows on ARM has no build yet. The
- * install script is `/install.sh`, counted as `install`.
+ * release workflow names it. Only the CLI is built, the app inside it: the desktop app was dropped (ADR-042). Windows on ARM has no
+ * build yet. The install scripts are below.
  */
 export const downloads = {
   cli: {
@@ -25,6 +25,14 @@ export const downloadParamsSchema = z.object({
   arch: z.enum(["arm64", "x64"]),
   os: z.enum(["linux", "macos", "windows"]),
   what: z.enum(["cli"]),
+});
+
+/**
+ * The install scripts, by the name each download is counted as (`/api/dl/<script>`): `install` for the site's `/install.sh`
+ * (Linux and macOS), `install-ps1` for its `/install.ps1` (Windows).
+ */
+export const installParamsSchema = z.object({
+  script: z.enum(["install", "install-ps1"]),
 });
 
 /**
@@ -96,5 +104,6 @@ export const statsEventsSchema = z.object({
 
 export type TrackEvent = z.infer<typeof trackEventSchema>;
 export type DownloadParams = z.infer<typeof downloadParamsSchema>;
+export type InstallParams = z.infer<typeof installParamsSchema>;
 export type StatsEvents = z.infer<typeof statsEventsSchema>;
 export type StatsOverview = z.infer<typeof statsOverviewSchema>;
