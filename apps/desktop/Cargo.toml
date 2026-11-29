@@ -17,14 +17,23 @@ x11 = ["gpui/x11", "gpui_platform/x11"]
 [dependencies]
 # Zed's GPUI from its git repository at one commit (2026-11-28), not crates.io's 0.2.2; no GPUI Kit, no editor crates.
 # On Linux, Wayland by default; X11 behind the x11 feature (it links libxkbcommon-x11)
-gpui = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", default-features = false, features = ["font-kit"] }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", features = ["font-kit"] }
+gpui = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", default-features = false, features = [
+  "font-kit",
+] }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", features = [
+  "font-kit",
+] }
 serde = { version = "1", features = ["derive"] }
 # raw_value: a review's files hashed as the server wrote them (types.rs#Review)
 serde_json = { version = "1", features = ["raw_value"] }
 # Code colours, off the main thread: TextMate grammars, as Shiki's (bat's set), in Shiki's GitHub themes
-syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
-two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+syntect = { version = "5.3", default-features = false, features = [
+  "parsing",
+  "regex-fancy",
+] }
+two-face = { version = "0.5", default-features = false, features = [
+  "syntect-fancy",
+] }
 # The local server's API, over loopback
 ureq = { version = "3", default-features = false, features = ["json"] }
 futures = "0.3"
@@ -41,7 +50,10 @@ libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The system's reduced-motion setting, from the desktop portal GPUI already talks to
-ashpd = { version = "0.13", default-features = false, features = ["async-io", "settings"] }
+ashpd = { version = "0.13", default-features = false, features = [
+  "async-io",
+  "settings",
+] }
 pollster = "0.4"
 
 [patch.crates-io]

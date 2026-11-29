@@ -1,3 +1,3 @@
 {
-  "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,md,mdx,yaml,yml,astro}": "pnpm exec ultracite fix --no-error-on-unmatched-pattern"
+  "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,md,mdx,yaml,yml,astro,toml}": "pnpm exec ultracite fix --no-error-on-unmatched-pattern"
 }
