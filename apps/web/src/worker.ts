@@ -4,6 +4,7 @@ import {
   PURGE_TAGS_HEADER,
   purgeOptions,
 } from "@orkide/api-client";
+import { baseLocale } from "@orkide/i18n";
 import { previewSampleSchema } from "@orkide/validators/preview";
 import { astro } from "astro/hono";
 import { cache } from "cloudflare:workers";
@@ -11,6 +12,7 @@ import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { trimTrailingSlash } from "hono/trailing-slash";
 
+import { policy, withBanner } from "@/modules/preview/banner.ts";
 import { asApi, asVisitor, forwardToApi } from "@/shared/lib/forward.ts";
 import { onSite } from "@/shared/site.ts";
 
@@ -24,11 +26,12 @@ import { onSite } from "@/shared/site.ts";
  *    browser, no CORS, no extra network hop). When an admin write reports the cache tags it
  *    touched, the rendered pages carrying those tags are purged from this Worker's cache —
  *    Workers Cache is per Worker, so the API cannot purge them itself.
- * 3. `/dl/<what>/<os>/<arch>` and `/install.sh` go to the API too, as `/api/dl/…`: it counts the download
- *    and redirects to the file on the latest GitHub release.
+ * 3. `/dl/<what>/<os>/<arch>`, `/install.sh` and `/install.ps1` go to the API too, as `/api/dl/…`: it counts the
+ *    download and redirects to the file on the latest GitHub release.
  * 4. `/try/<sample>` is a preview: a sample repo's snapshot page from the API (`/api/previews/<sample>`, cached there for
  *    every visitor and purged when a snapshot is uploaded), sent with the snapshot's own CSP, and counted as `preview_open`
- *    on its way. This Worker never caches it, so every open is counted; an unknown sample is the site's 404.
+ *    on its way. A banner goes on top as it streams through, which the policy lets in by its hashes. This Worker never
+ *    caches it, so every open is counted; an unknown sample is the site's 404.
  * 5. Everything else goes through the Astro pipeline (static assets, middleware, pages).
  */
 const app = new Hono<{ Bindings: Env }>();
@@ -68,6 +71,9 @@ app.get("/dl/*", (c) =>
 );
 app.get("/install.sh", (c) =>
   c.env.API.fetch(forwardToApi(asApi(c.req.raw, "/dl/install")))
+);
+app.get("/install.ps1", (c) =>
+  c.env.API.fetch(forwardToApi(asApi(c.req.raw, "/dl/install-ps1")))
 );
 
 // Pages only: API responses carry their own headers (and are immutable once fetched).
@@ -119,10 +125,10 @@ app.get("/try/:sample", async (c, next) => {
       method: "POST",
     })
   );
-  return new Response(response.body, {
+  return new Response(withBanner(response, baseLocale).body, {
     headers: {
       "cache-control": "private, max-age=60",
-      "content-security-policy": csp,
+      "content-security-policy": await policy(csp),
       "content-type": "text/html; charset=utf-8",
     },
   });

@@ -36,6 +36,7 @@ test("a download is counted on its way to the latest GitHub release", async ({
     maxRedirects: 0,
   });
   const install = await request.get("/install.sh", { maxRedirects: 0 });
+  const windows = await request.get("/install.ps1", { maxRedirects: 0 });
   const missing = await request.get("/dl/cli/windows/arm64", {
     maxRedirects: 0,
   });
@@ -46,6 +47,10 @@ test("a download is counted on its way to the latest GitHub release", async ({
   );
   expect(install.headers().location).toBe(
     "https://github.com/Ouzx/treefy/releases/latest/download/install.sh"
+  );
+  expect(windows.status()).toBe(302);
+  expect(windows.headers().location).toBe(
+    "https://github.com/Ouzx/treefy/releases/latest/download/install.ps1"
   );
   expect(missing.status()).toBe(404);
 });
@@ -82,14 +87,43 @@ test("Try it opens a sample's snapshot, under its own policy, with no console er
 
   const headers = response.headers();
   expect(response.status()).toBe(200);
+  // The page's two scripts and its stylesheet, and the banner's script and stylesheet, by their hashes.
   expect(headers["content-security-policy"]).toMatch(
-    /^default-src 'none'; script-src 'sha256-[^']+' 'sha256-[^']+'; style-src 'sha256-/u
+    /^default-src 'none'; script-src(?: 'sha256-[^']+'){3}; style-src(?: 'sha256-[^']+'){2}; /u
   );
   expect(headers["cache-control"]).toBe("private, max-age=60");
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["treefy-preview-csp"]).toBeUndefined();
   // Its own scripts ran: the policy allows exactly them.
   await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
+  expect(problems).toEqual([]);
+});
+
+test("a preview opens under a banner that says it's a demo, closed for the rest of the session", async ({
+  page,
+}) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      problems.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  await page.goto("/try/hyper-sync");
+  const banner = page.getByRole("complementary", { name: "About this demo" });
+
+  await expect(banner).toContainText("A demo on a sample repo.");
+  await expect(
+    banner.getByRole("link", { name: /Install treefy/u })
+  ).toHaveAttribute("href", "/#download");
+  // Under the policy, its script runs beside the page's own.
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
+  await banner.getByRole("button", { name: "Close" }).click();
+  await expect(banner).toBeHidden();
+
+  await page.reload();
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
+  await expect(banner).toBeHidden();
   expect(problems).toEqual([]);
 });
 

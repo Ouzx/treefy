@@ -108,6 +108,8 @@ const stage = (data: { notes: typeof notes; tour: typeof tour }) => {
   const name = location.pathname.split("/").pop();
   localStorage.setItem(`treefy:notes:${name}`, JSON.stringify(data.notes));
   localStorage.setItem(`treefy:session:${name}`, "demo");
+  // The preview's banner closed, as a visitor closes it, so the pictures show the app alone (src/modules/preview/banner.ts)
+  sessionStorage.setItem("treefy-try", "closed");
 };
 
 /** Runs in the page: a pointer drawn where the mouse is, and a ring where it presses, since a headless recording shows none. */
