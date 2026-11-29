@@ -21,6 +21,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 ├── 4. a window → where it stands, as the web app's store: the project, the route, back and forward, the reviews, your review → apps/desktop/src/store.rs#Workspace
 │     your review through review.json in .git/treefy: here at once, then to the server, in order (apps/desktop/src/store.rs#applied)
 │     a step Ctrl or ⌘+Z takes back, quietly; toasts (apps/desktop/src/store.rs#Step)
+│     a place picked for the review session's next note (apps/desktop/src/store.rs#pin)
 │   ├── the shell → treefy's mark, the project and change switchers, the box's field, theme, settings, keys; the tabs, a pill under the open one → apps/desktop/src/shell.rs#Root
 │   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ?, Esc (apps/desktop/src/shell.rs#bind_keys)
 │   ├── Overview → apps/desktop/src/views/overview.rs
@@ -28,6 +29,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     its changes, a pane the Wizard holds too (apps/desktop/src/views/changes.rs#ChangesPane)
 │   ├── Wizard → apps/desktop/src/views/wizard.rs
 │   ├── PRs → apps/desktop/src/views/prs.rs
+│   │     its actions, asked first, the inbox's too (apps/desktop/src/views/actions.rs#ask)
 │   ├── Files → apps/desktop/src/views/files.rs
 │   └── Docs → apps/desktop/src/views/docs.rs
 │         the views, one module each (apps/desktop/src/views/mod.rs)

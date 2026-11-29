@@ -115,6 +115,8 @@ pub struct Workspace {
     last_pass: Option<Instant>,
     pass_queued: bool,
     texts: HashMap<String, (Instant, Option<Arc<str>>)>,
+    /// The places picked for the review session's next note (lines, a node, a change), as the web app's mentions put them in its composer.
+    pub draft: Vec<Anchor>,
     pub palette: bool,
     pub help: bool,
     pub settings: bool,
@@ -214,6 +216,7 @@ impl Workspace {
             last_pass: None,
             pass_queued: false,
             texts: HashMap::new(),
+            draft: vec![],
             palette: false,
             help: false,
             settings: false,
@@ -803,6 +806,15 @@ impl Workspace {
     pub fn file_now(&self, path: &str, at: Option<(&str, Side)>) -> Option<Option<Arc<str>>> {
         let key = format!("{}\0{}\0{}", at.map_or("", |a| a.0), at.map_or("", |a| a.1.as_str()), path);
         self.texts.get(&key).map(|(_, t)| t.clone())
+    }
+
+    /// Puts a place in the review session's next note, and opens the session.
+    pub fn pin(&mut self, a: Anchor, cx: &mut Context<Self>) {
+        if !self.draft.contains(&a) {
+            self.draft.push(a);
+        }
+        self.session_open = true;
+        cx.notify();
     }
 
     // Toasts and steps
