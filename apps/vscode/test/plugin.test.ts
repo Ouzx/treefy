@@ -62,8 +62,12 @@ test("tree text never becomes markup", () => {
   );
 });
 
-test("the extension hands VS Code its markdown-it plugin", () => {
-  expect(activate().extendMarkdownIt).toBe(extendMarkdownIt);
+test("the extension hands VS Code its markdown-it plugin, in a window with no folder too", async () => {
+  const api = await activate({
+    subscriptions: [],
+    extensionPath: "/ext/apps/vscode",
+  } as never);
+  expect(api.extendMarkdownIt).toBe(extendMarkdownIt);
 });
 
 test("a fence holding other fences, or git diff output, renders as code", () => {

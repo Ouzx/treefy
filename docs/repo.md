@@ -13,10 +13,12 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
 │   ├── the local web app → the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │   │     Git and the files on disk, as the server and the CLI reach them (apps/local/io.ts)
-│   └── the extension → trees in VS Code's Markdown preview, colored in the editor (apps/vscode/src/extension.ts, apps/vscode/src/preview.ts)
-│         built by Vite: the extension as CommonJS for the extension host, the preview a plain script (apps/vscode/vite.config.ts)
+│   └── the extension → trees in VS Code's Markdown preview, colored in the editor, and the review where code is edited ← see [[docs/agents]]
+│         the preview's trees (apps/vscode/src/extension.ts#extendMarkdownIt, apps/vscode/src/preview.ts)
+│         built by Vite: the extension as CommonJS for the extension host, Node's built-ins and VS Code's API left to it, the preview a plain script (apps/vscode/vite.config.ts)
 │         its look and its grammar (apps/vscode/preview.css, apps/vscode/syntaxes/treefy.tmLanguage.json)
 │         and its package (apps/vscode/package.json, apps/vscode/tsconfig.json, apps/vscode/.vscodeignore)
+│         tested on Node, a stand-in for VS Code's API in its place (apps/vscode/vitest.config.mts, apps/vscode/test/vscode.ts)
 └── 3. tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
       the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
       the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod (./package.json)

@@ -82,6 +82,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   └── /api/prs/checkout an open PR whose branch isn't here, checked out by gh pr checkout in worktrees/wt-<repo>-pr-<n>, after a dry run → apps/local/prs.ts#checkoutPlan, apps/local/prs.ts#checkout
 │   │         that folder ignored there through the repo's own .git/info/exclude when git doesn't ignore it yet; then its branch is here, reviewed as any other
 │   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (apps/local/data.ts#safe)
+│         but a frame of another site's, which loads the pages alone: their frame-ancestors lets only VS Code's webviews draw them (apps/local/server.ts#serve)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
 │     the build's page that holds all in one script, its code colored on the page's own thread: no server to load a worker or a grammar from

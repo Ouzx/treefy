@@ -2104,6 +2104,34 @@ describe("guards and the app", () => {
     expect((await get("/", { "Sec-Fetch-Site": "none" })).status).toBe(200);
   });
 
+  test("a page loads into a frame another site holds, which only VS Code's webviews may draw; the API stays its own page's", async () => {
+    const { get } = await start(fixture());
+    const framed = {
+      "Sec-Fetch-Site": "cross-site",
+      "Sec-Fetch-Dest": "iframe",
+    };
+    const r = await get("/", framed);
+    expect([r.status, await r.text()]).toEqual([
+      200,
+      "<!doctype html><p>treefy</p>",
+    ]);
+    expect(r.headers.get("content-security-policy")).toBe(
+      "frame-ancestors 'self' vscode-webview:"
+    );
+    expect((await get("/api/projects", framed)).status).toBe(403);
+    expect(
+      (
+        await get("/", {
+          "Sec-Fetch-Site": "cross-site",
+          "Sec-Fetch-Dest": "document",
+        })
+      ).status
+    ).toBe(403);
+    expect((await get("/")).headers.get("content-security-policy")).toBe(
+      "frame-ancestors 'self' vscode-webview:"
+    );
+  });
+
   test("refuses another site's note, sent or deleted, and a rebinding Host's: nothing is written", async () => {
     const dir = fixture();
     const { server, get, post, send } = await start(dir);

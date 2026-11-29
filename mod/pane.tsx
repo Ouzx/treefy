@@ -11,6 +11,7 @@ import type {
 
 import {
   catalog,
+  crumbs,
   idOf,
   label,
   leads,
@@ -643,33 +644,6 @@ function navOf(d: PaneData, docs: Shelf, flip: string[]) {
   return { rows, meta };
 }
 
-/** Where a doc hangs in the root tree: the root's title, the label of each node that attaches the next tree, the doc's title. */
-function crumbs(d: PaneData, docs: Shelf, doc: string): string[] {
-  const title = (p: string) => docs.get(p)?.title ?? p;
-  const root = d.catalog?.root;
-  const from = new Map<string, Attach & { by: string }>();
-  const seen = new Set(root && docs.has(root) ? [root] : []);
-  for (const queue = [...seen]; queue.length;) {
-    const p = queue.shift()!;
-    for (const a of docs.get(p)?.attach ?? []) {
-      if (!seen.has(a.doc)) {
-        (seen.add(a.doc), from.set(a.doc, { ...a, by: p }), queue.push(a.doc));
-      }
-    }
-  }
-  if (!root || !seen.has(doc)) {
-    return [title(doc)];
-  }
-  const path: string[] = [];
-  for (let a = from.get(doc); a; a = from.get(a.by)) {
-    const n = nodes(parse(docs.get(a.by)!.tree)).find(
-      ([id]) => id === a!.node
-    )?.[1];
-    path.unshift(n ? label(n) : a.node);
-  }
-  return doc === root ? [title(root)] : [title(root), ...path, title(doc)];
-}
-
 /** What a drawing, a press and a scroll compute from the state: the layout, each column's rows, and how the two sides match. */
 function model(d: PaneData, v: PaneView, columns: number) {
   const r = d.review!;
@@ -815,7 +789,7 @@ function model(d: PaneData, v: PaneView, columns: number) {
       doc?.sections.flatMap((s) => (s.node ? [s.node] : [])) ?? []
     ),
     name: (node: string) => clean(names.get(node) ?? node),
-    crumbs: (p: string) => crumbs(d, docs, p).map(clean),
+    crumbs: (p: string) => crumbs(docs, d.catalog?.root, p).map(clean),
     codeOf,
     treeOf,
     codeAt: (t: number) =>

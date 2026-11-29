@@ -11,7 +11,7 @@ The review pane: a change's flows beside its code, each side following the other
 │   ├── the variant at the top: pick one to read its review → mod/pane.tsx#choose
 │   │   └── a read that fails → the review stays, the error beside the picker → mod/pane.tsx#pane
 │   ├── wide, 120 columns or more → the root tree, a column of its own → mod/pane.tsx#navOf
-│   ├── narrow → a picker of the review's flows above the tree, each by its breadcrumb → mod/pane.tsx#crumbs
+│   ├── narrow → a picker of the review's flows above the tree, each by its breadcrumb → packages/core/src/review.ts#crumbs
 │   ├── the flow's tree diff, each line wrapped to the column → mod/pane.tsx#treeRows
 │   │     in the tree view's rails and looks (mod/view.tsx); a node's flags, and its section once opened, under its line
 │   ├── the code: each file's hunks, named by the nodes that explain them → mod/pane.tsx#codeRows

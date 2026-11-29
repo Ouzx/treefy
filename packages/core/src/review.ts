@@ -1151,6 +1151,36 @@ async function docPaths(io: Io, dir: string, rev: string): Promise<string[]> {
   return z(await io.git(grep)).map((x) => (rev ? x.slice(rev.length + 1) : x));
 }
 
+/** Where a doc hangs in the root tree: the root's title, the label of each node that attaches the next tree, the doc's title. */
+export function crumbs(
+  docs: ReadonlyMap<string, { title: string; tree: string; attach: Attach[] }>,
+  root: string | undefined,
+  doc: string
+): string[] {
+  const title = (p: string) => docs.get(p)?.title ?? p;
+  const from = new Map<string, Attach & { by: string }>();
+  const seen = new Set(root && docs.has(root) ? [root] : []);
+  for (const queue = [...seen]; queue.length;) {
+    const p = queue.shift()!;
+    for (const a of docs.get(p)?.attach ?? []) {
+      if (!seen.has(a.doc)) {
+        (seen.add(a.doc), from.set(a.doc, { ...a, by: p }), queue.push(a.doc));
+      }
+    }
+  }
+  if (!root || !seen.has(doc)) {
+    return [title(doc)];
+  }
+  const path: string[] = [];
+  for (let a = from.get(doc); a; a = from.get(a.by)) {
+    const n = nodes(parse(docs.get(a.by)!.tree)).find(
+      ([id]) => id === a!.node
+    )?.[1];
+    path.unshift(n ? label(n) : a.node);
+  }
+  return doc === root ? [title(root)] : [title(root), ...path, title(doc)];
+}
+
 /** Reviews a target in the repo at `root`: the tree docs it touches, its code changes, the links between them, and the flags. */
 export async function review(
   io: Io,

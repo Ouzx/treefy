@@ -1,9 +1,9 @@
 {
   "name": "@treefy/vscode",
   "displayName": "treefy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Renders the plain-text trees Claude writes (├── └── │) as interactive views in the Markdown preview, and colors them in the editor.",
+  "description": "treefy in VS Code: trees in the Markdown preview; each flow over the code it names; the review session as comment threads; the open notes and flags in the status bar; treefy's tools for VS Code's agents; and the app in a panel.",
   "categories": [
     "Visualization"
   ],
@@ -17,10 +17,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@treefy/core": "workspace:*"
+    "@treefy/cli": "workspace:*",
+    "@treefy/core": "workspace:*",
+    "@treefy/local": "workspace:*"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "catalog:",
+    "@types/vscode": "catalog:",
     "happy-dom": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
@@ -44,10 +47,232 @@
           "text.html.markdown"
         ]
       }
+    ],
+    "commands": [
+      {
+        "command": "treefy.open",
+        "title": "Open in treefy",
+        "category": "treefy"
+      },
+      {
+        "command": "treefy.web",
+        "title": "Show the web app",
+        "category": "treefy"
+      },
+      {
+        "command": "treefy.refresh",
+        "title": "Read the review again",
+        "category": "treefy"
+      },
+      {
+        "command": "treefy.resolve",
+        "title": "Resolve",
+        "category": "treefy",
+        "icon": "$(check)"
+      },
+      {
+        "command": "treefy.reopen",
+        "title": "Reopen",
+        "category": "treefy",
+        "icon": "$(issue-reopened)"
+      },
+      {
+        "command": "treefy.goto",
+        "title": "Go to the node",
+        "category": "treefy"
+      }
+    ],
+    "menus": {
+      "comments/commentThread/title": [
+        {
+          "command": "treefy.resolve",
+          "group": "inline",
+          "when": "commentController == treefy && commentThread == treefy-open"
+        },
+        {
+          "command": "treefy.reopen",
+          "group": "inline",
+          "when": "commentController == treefy && commentThread == treefy-resolved"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "treefy.resolve",
+          "when": "false"
+        },
+        {
+          "command": "treefy.reopen",
+          "when": "false"
+        },
+        {
+          "command": "treefy.goto",
+          "when": "false"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "treefy.flows",
+          "name": "treefy: flows of this file"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "treefy",
+      "properties": {
+        "treefy.cli": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The treefy CLI that `treefy mcp` and `treefy web` run under Bun: its `apps/cli/treefy.ts`. Empty: the one beside this extension's folder in the treefy repo."
+        }
+      }
+    },
+    "languageModelTools": [
+      {
+        "name": "treefy_notes",
+        "toolReferenceName": "treefy-notes",
+        "displayName": "treefy notes",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "The open notes of the review session the person has open in treefy, oldest first: each one's id, what it asks (a must-fix, a question or an FYI), the change and the places it points at, the words quoted there, its text, and a suggested fix as a diff. Read them when you start or continue work and whenever the person says they reviewed; act on each in order, then resolve it with treefy's resolve tool.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "The absolute path of the repo you work in, or any folder in it: a submodule or a worktree of one shares the workspace's notes and tours."
+            },
+            "session": {
+              "type": "string",
+              "description": "Another session than the one open in treefy, by its id."
+            },
+            "all": {
+              "type": "boolean",
+              "description": "Every session's open notes."
+            }
+          },
+          "required": [
+            "repo"
+          ]
+        }
+      },
+      {
+        "name": "treefy_resolve",
+        "toolReferenceName": "treefy-resolve",
+        "displayName": "treefy resolve",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "Marks a note of a review session resolved now, with your reply: what you did, or your answer to its question. The person reads it beside their note.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "The absolute path of the repo you work in, or any folder in it: a submodule or a worktree of one shares the workspace's notes and tours."
+            },
+            "id": {
+              "type": "string",
+              "description": "The note's id."
+            },
+            "reply": {
+              "type": "string",
+              "description": "What you did, in a sentence or two."
+            }
+          },
+          "required": [
+            "repo",
+            "id",
+            "reply"
+          ]
+        }
+      },
+      {
+        "name": "treefy_tour",
+        "toolReferenceName": "treefy-tour",
+        "displayName": "treefy tour",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "Saves a tour of a change for its reviewer, or, without markdown, gives back the one saved, to edit and save again. The tour is Markdown: \"# <title>\", an optional intro, then one \"## <step title>\" per node or change worth reading, in flow order, each with why it is there and what to check. Right under a step's heading, \"at: <tree doc path> › <node label>\" names a node (or a doc alone) and \"code: <path>[:<first>-<last> | #<symbol>]\" a file, both optional. Paths are from the repo's top. Every anchor is checked against the change and its tree docs; any problem is listed, and nothing is saved.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "The absolute path of the repo you work in, or any folder in it: a submodule or a worktree of one shares the workspace's notes and tours."
+            },
+            "target": {
+              "type": "string",
+              "description": "What to review, as treefy review takes it: a branch, a worktree's folder, a commit, or commit:<from>..<to>. Left out: the branch here when it has commits of its own, else the uncommitted changes."
+            },
+            "markdown": {
+              "type": "string",
+              "description": "The tour, to save."
+            }
+          },
+          "required": [
+            "repo"
+          ]
+        }
+      },
+      {
+        "name": "treefy_review",
+        "toolReferenceName": "treefy-review",
+        "displayName": "treefy review",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "Reviews a change by its flows, as treefy review prints it: each tree doc it touches or that explains its code, with its tree diff and the sections it changed; the flags, each to fix or to answer in the PR body as \"- <flag> → <answer>\"; and each hunk with the nodes that explain it.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "The absolute path of the repo you work in, or any folder in it: a submodule or a worktree of one shares the workspace's notes and tours."
+            },
+            "target": {
+              "type": "string",
+              "description": "What to review, as treefy review takes it: a branch, a worktree's folder, a commit, or commit:<from>..<to>. Left out: the branch here when it has commits of its own, else the uncommitted changes."
+            }
+          },
+          "required": [
+            "repo"
+          ]
+        }
+      },
+      {
+        "name": "treefy_docs",
+        "toolReferenceName": "treefy-docs",
+        "displayName": "treefy docs",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "The tree docs that name these files, each with the nodes that name them and the references they use; with no paths, every tree doc with its title. Read them before you change the files, and update their nodes and sections in the same change.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "The absolute path of the repo you work in, or any folder in it: a submodule or a worktree of one shares the workspace's notes and tours."
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Files, from the repo's top or absolute."
+            }
+          },
+          "required": [
+            "repo"
+          ]
+        }
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "treefy",
+        "label": "treefy"
+      }
     ]
   },
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "engines": {
-    "vscode": "^1.70.0"
+    "vscode": "^1.110.0"
   }
 }

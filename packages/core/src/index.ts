@@ -57,6 +57,7 @@ export {
 } from "./parse";
 export {
   catalog,
+  crumbs,
   docsNaming,
   idOf,
   isTest,
