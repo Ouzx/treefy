@@ -21,6 +21,7 @@ import {
   git,
   repo,
   scratch,
+  slow,
   t,
   write,
 } from "@treefy/core/test/fixture";
@@ -1489,7 +1490,8 @@ describe("live", () => {
   const heard = async (
     body: ReadableStream<Uint8Array>,
     project: string,
-    ms = 4000,
+    // A CI runner's watcher is slower to tell
+    ms = 4000 * slow,
     marks?: boolean
   ) => {
     const reader = body.getReader();

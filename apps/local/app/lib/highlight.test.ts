@@ -1,3 +1,4 @@
+import { slow } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { color, EXT, langOf, paint } from "./highlight";
@@ -48,20 +49,25 @@ describe("highlight: code colored as a block, a chunk of lines at a time, off th
     expect(await highlight("nothing", "a <b>", () => {})).toBe(false);
   });
 
-  test("code over 300,000 characters is colored to its end, a chunk at a time", async () => {
-    expect(LONG.length).toBeGreaterThan(300_000);
-    const got = await chunks("typescript", LONG, 240);
-    expect(got.map((c) => c.length)).toEqual([
-      240,
-      ...Array(11).fill(1000),
-      760,
-    ]);
-    const lines = got.flat();
-    expect(lines.map((l) => l.map((t) => t.text).join(""))).toEqual(
-      LONG.split("\n")
-    );
-    expect(lines[11_000]!.filter((t) => t.style).length).toBeGreaterThan(3);
-  });
+  // About 3 s here, over 30 s on a CI runner: what it checks is that every line is colored, not how fast
+  test(
+    "code over 300,000 characters is colored to its end, a chunk at a time",
+    { timeout: 30_000 * slow },
+    async () => {
+      expect(LONG.length).toBeGreaterThan(300_000);
+      const got = await chunks("typescript", LONG, 240);
+      expect(got.map((c) => c.length)).toEqual([
+        240,
+        ...Array(11).fill(1000),
+        760,
+      ]);
+      const lines = got.flat();
+      expect(lines.map((l) => l.map((t) => t.text).join(""))).toEqual(
+        LONG.split("\n")
+      );
+      expect(lines[11_000]!.filter((t) => t.style).length).toBeGreaterThan(3);
+    }
+  );
 
   test("a block comment opened in one chunk and closed in the next is colored as a comment on both sides", async () => {
     const [one, two] = await chunks(
