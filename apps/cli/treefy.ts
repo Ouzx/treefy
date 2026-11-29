@@ -314,6 +314,10 @@ try {
     if (!values["no-open"]) {
       browse(`${url}?once=${once()}`);
     }
+    // The desktop app's sidecar ends when its stdin closes: the app holds that pipe, so it goes with the app however it ends
+    if (values["no-ui"]) {
+      process.stdin.on("end", () => process.exit(0)).resume();
+    }
   } else if (command === "notes") {
     const { values, positionals } = parseArgs({
       args,

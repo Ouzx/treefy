@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
@@ -1273,6 +1274,43 @@ test("treefy web --no-ui serves the API alone, without building the UI, and prin
         })
       ).json()
     ).toEqual([dir.split("/").at(-1)]);
+  } finally {
+    server.kill();
+    rmSync(config, { recursive: true, force: true });
+  }
+});
+
+test("treefy web --no-ui ends when its stdin closes: the desktop app holds that pipe, so the sidecar goes with it however the app ends", async () => {
+  const { spawn } = await import("node:child_process");
+  const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
+  const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+  const server = spawn(
+    "bun",
+    [
+      `${import.meta.dirname}/treefy.ts`,
+      "web",
+      "--no-ui",
+      "--no-open",
+      "--port",
+      "0",
+    ],
+    {
+      cwd: dir,
+      env: { ...process.env, XDG_CONFIG_HOME: config, XDG_DATA_HOME: config },
+    }
+  );
+  try {
+    await new Promise<void>((done, fail) => {
+      server.stdout.on("data", () => done());
+      server.on("exit", (code) => fail(new Error(`exited ${code}`)));
+    });
+    const ended = new Promise<number | null>((done) =>
+      server.on("exit", (code) => done(code))
+    );
+    server.stdin.end();
+    expect(
+      await Promise.race([ended, sleep(5000).then(() => "still running")])
+    ).toBe(0);
   } finally {
     server.kill();
     rmSync(config, { recursive: true, force: true });

@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -25,6 +25,8 @@ pub struct Server {
     auth: String,
     agent: ureq::Agent,
     child: Mutex<Option<Child>>,
+    /// The app's end of the sidecar's stdin, never written: the OS closes it when the app ends, however it ends, and the sidecar ends then
+    stdin: Mutex<Option<ChildStdin>>,
 }
 
 /// The CLI the app runs: TREEFY_CLI (a command line), else `treefy-cli` beside the app's executable (as releases ship it), else, in
@@ -86,7 +88,9 @@ impl Starting {
                 }
             });
         }
+        let stdin = child.stdin.take();
         Ok(Server {
+            stdin: Mutex::new(stdin),
             base,
             auth: format!("Bearer {key}"),
             agent: agent(),
@@ -111,7 +115,7 @@ impl Server {
         cmd.args(&cli[1..])
             .args(["web", "--no-open", "--no-ui", "--port", &port.to_string()])
             .current_dir(root)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         #[cfg(target_os = "linux")]
@@ -291,12 +295,35 @@ impl Server {
     }
 }
 
-impl Drop for Server {
-    fn drop(&mut self) {
+impl Server {
+    /// Stops the sidecar: when the app quits (main.rs), and when the server is dropped.
+    pub fn stop(&self) {
+        self.close_stdin();
         if let Some(mut c) = self.child.lock().ok().and_then(|mut c| c.take()) {
             let _ = c.kill();
             let _ = c.wait();
         }
+    }
+
+    /// Closes the app's end of the sidecar's stdin, as the OS does when the app ends.
+    pub fn close_stdin(&self) {
+        drop(self.stdin.lock().ok().and_then(|mut s| s.take()));
+    }
+
+    /// Whether the sidecar has ended.
+    #[cfg(test)]
+    pub fn exited(&self) -> bool {
+        self.child
+            .lock()
+            .ok()
+            .and_then(|mut c| c.as_mut().map(|c| c.try_wait().is_ok_and(|s| s.is_some())))
+            .unwrap_or(true)
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 

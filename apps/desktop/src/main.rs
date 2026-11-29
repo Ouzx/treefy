@@ -122,6 +122,15 @@ fn main() {
         theme::init(cx, settings);
         cx.set_global(Workspaces::default());
         cx.set_global(Sidecar(None));
+        // A quit stops the sidecar: macOS's ends in exit(), which drops no global. Should the app end otherwise, a crash too, the OS
+        // closes the sidecar's stdin, and it ends then (api.rs#Server)
+        cx.on_app_quit(|cx| {
+            if let Some(s) = cx.global::<Sidecar>().0.clone() {
+                s.stop();
+            }
+            async {}
+        })
+        .detach();
         cx.set_global(Picked(picked.map(|g| g.id())));
         shell::bind_keys(cx);
         input::bind_keys(cx);

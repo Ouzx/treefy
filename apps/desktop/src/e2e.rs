@@ -378,3 +378,17 @@ fn the_prs_atlas_draws_every_shape_and_a_drag_pins_a_node() {
     cx.run_until_parked();
     assert_eq!(cx.update(|_, cx| s.read(cx).pins()), 1);
 }
+
+#[test]
+fn the_sidecar_ends_once_the_apps_end_of_its_stdin_closes_as_it_does_however_the_app_ends() {
+    let (_, repo) = served();
+    let s = Server::spawn(&repo).and_then(|s| s.ready()).expect("a second sidecar starts");
+    assert!(!s.exited());
+    // What the OS does to the app's end of the pipe when the app ends, by a quit, exit() or a crash
+    s.close_stdin();
+    let from = Instant::now();
+    while !s.exited() {
+        assert!(from.elapsed() < Duration::from_secs(5), "the sidecar still runs");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}

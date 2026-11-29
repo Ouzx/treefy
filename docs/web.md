@@ -5,6 +5,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ├── 1. treefy web [--port N] [--no-open] [--no-ui] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, opened in the browser → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
 │     --no-ui serves the API alone, nothing built: the desktop app's sidecar, which draws its own UI (apps/local/server.ts#serve)
+│     and ends when its stdin closes: the app holds that pipe, so it goes with the app however that ends (apps/cli/treefy.ts)
 │     bun apps/local/server.ts --repo <path> serves the one around <path>
 │     in a compiled binary the build is carried inside it, and nothing is built or installed ← see [[docs/release]]
 │   ├── no build made from the code as it is → the UI's packages installed by pnpm, then built by Vite into apps/local/dist → apps/local/server.ts#ensureBuild, apps/local/build.ts#build
@@ -292,7 +293,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 
 ## treefy web [--port N] [--no-open] [--no-ui]
 
-With `--no-ui` it serves the API alone and builds nothing, any other path answering 404: that is how the desktop app runs it, as a sidecar on a free port, drawing its own UI.
+With `--no-ui` it serves the API alone and builds nothing, any other path answering 404: that is how the desktop app runs it, as a sidecar on a free port, drawing its own UI. It then ends when its stdin closes: the app holds the other end of that pipe and never writes to it, so the OS closes it when the app ends, by a quit, macOS's `exit()` or a crash.
 
 It listens on 127.0.0.1 alone, answers only its own Host (DNS rebinding) and refuses what a browser says another site sent (`Sec-Fetch-Site`), which keeps out other machines and other sites. Another user of the same machine can reach 127.0.0.1 too, with a request that says nothing of where it comes from, so every `/api/` route also asks for a key made at random each run: without it, 401, and nothing is read or done. It prints its address with the key, `http://127.0.0.1:8733/?key=<key>`, and writes the key to `keys/<port>` in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, a file only you can read (0600, in a folder only you can open; on Windows, your profile's), gone when it stops; the mod and the extension read it there. The browser opens the app with a code good for one load instead, since a program's command line is there for others on the machine to read: that load, or one with the key, sets a cookie for this port, `HttpOnly; SameSite=Strict`, which the page's asks and its event stream then carry. A page in another site's frame, as VS Code's panel, keeps no such cookie, so the app takes the key off its address and sends it with each ask, as `Authorization: Bearer`, and `?key=` on its event stream.
 
