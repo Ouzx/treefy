@@ -5,12 +5,7 @@ import {
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  getJson,
-  jsonRequest,
-  request,
-  signInAs,
-} from "../../../test/helpers.ts";
+import { jsonRequest, request, signInAs } from "../../../test/helpers.ts";
 import { CRON, scheduled } from "../../scheduled.ts";
 import { rollup } from "./stats.service.ts";
 
@@ -370,15 +365,20 @@ describe("scheduled publishing", () => {
       { cookie }
     );
 
-    const before = await getJson<{ items: unknown[] }>("/api/posts?locale=en");
+    // The site has no public post routes: the admin list tells the post's state.
+    const posts = async () => {
+      const response = await request("/api/admin/posts", {
+        headers: { cookie },
+      });
+      return response.json<{ status: string; publishedAt: string | null }[]>();
+    };
+    const before = await posts();
     await runCron(CRON, new Date(scheduledAt.getTime() + 1000));
-    const after = await getJson<{
-      items: { slug: string; publishedAt: string }[];
-    }>("/api/posts?locale=en");
+    const after = await posts();
 
-    expect(before.items).toHaveLength(0);
-    expect(after.items).toMatchObject([
-      { publishedAt: scheduledAt.toISOString(), slug: "from-the-future" },
+    expect(before).toMatchObject([{ publishedAt: null, status: "scheduled" }]);
+    expect(after).toMatchObject([
+      { publishedAt: scheduledAt.toISOString(), status: "published" },
     ]);
   });
 });

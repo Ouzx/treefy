@@ -66,13 +66,13 @@ describe("system routes", () => {
 
 describe("http caching", () => {
   it("shares reader responses only when the locale is explicit in the URL", async () => {
-    const explicit = await request("/api/posts?locale=en");
-    const negotiated = await request("/api/posts", {
+    const explicit = await request("/api/site?locale=en");
+    const negotiated = await request("/api/site", {
       headers: { "accept-language": "tr" },
     });
 
     expect(explicit.headers.get("cache-control")).toContain("s-maxage");
-    expect(explicit.headers.get("cache-tag")).toBe("posts");
+    expect(explicit.headers.get("cache-tag")).toBe("site");
     expect(negotiated.headers.get("cache-control")).toBe("private, no-store");
   });
 

@@ -1,46 +1,18 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { idSchema } from "@orkide/validators/common";
 import {
-  contactInputSchema,
   contactMessageSchema,
   contactMessageStatusSchema,
   contactMessageUpdateSchema,
 } from "@orkide/validators/contact";
 
 import { createRouter } from "../../core/factory.ts";
-import { requireFlag } from "../../core/flags.ts";
 import { requirePermission } from "../../core/middleware/auth.ts";
-import { rateLimit } from "../../core/middleware/rate-limit.ts";
 import { idParams, json, problems } from "../../core/responses.ts";
 import * as service from "./contact.service.ts";
 
-const ContactInput = contactInputSchema.openapi("ContactInput");
 const ContactMessage = contactMessageSchema.openapi("ContactMessage");
 
 const admin = { security: [{ session: [] }], tags: ["Admin · Inbox"] };
-
-const submit = createRoute({
-  description:
-    "Requires a valid Turnstile token. The response does not wait for emails to be sent.",
-  method: "post",
-  middleware: [
-    requireFlag("contact-form"),
-    rateLimit("RATE_LIMIT_STRICT", "contact"),
-  ] as const,
-  path: "/contact",
-  request: {
-    body: {
-      content: { "application/json": { schema: ContactInput } },
-      required: true,
-    },
-  },
-  responses: {
-    202: json(z.object({ id: idSchema }), "Accepted"),
-    ...problems(403, 422, 429, 503),
-  },
-  summary: "Send a message",
-  tags: ["Contact"],
-});
 
 const inbox = createRoute({
   ...admin,
@@ -87,13 +59,6 @@ const remove = createRoute({
 });
 
 export const contactRoutes = createRouter()
-  .openapi(submit, async (c) => {
-    const id = await service.submit(c.req.valid("json"), {
-      ip: c.req.header("cf-connecting-ip"),
-      userAgent: c.req.header("user-agent"),
-    });
-    return c.json({ id }, 202);
-  })
   .openapi(inbox, async (c) =>
     c.json(await service.list(c.req.valid("query").status), 200)
   )

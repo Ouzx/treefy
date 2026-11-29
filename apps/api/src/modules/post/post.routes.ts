@@ -1,62 +1,19 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { pageQuerySchema, pageSchema } from "@orkide/validators/common";
-import {
-  postDetailSchema,
-  postInputSchema,
-  postListQuerySchema,
-  postRecordSchema,
-  postSummarySchema,
-} from "@orkide/validators/content";
+import { postInputSchema, postRecordSchema } from "@orkide/validators/content";
 
-import { shareable } from "../../core/cache.ts";
 import { createRouter } from "../../core/factory.ts";
 import {
   assertPermission,
   requirePermission,
 } from "../../core/middleware/auth.ts";
-import {
-  idParams,
-  localeQuery,
-  slugParams,
-  json,
-  problems,
-} from "../../core/responses.ts";
+import { idParams, json, problems } from "../../core/responses.ts";
 import { isPublishing } from "../../shared/documents.ts";
 import * as service from "./post.service.ts";
 
-const PostSummary = postSummarySchema.openapi("PostSummary");
-const PostDetail = postDetailSchema.openapi("PostDetail");
 const PostRecord = postRecordSchema.openapi("PostRecord");
 const PostInput = postInputSchema.openapi("PostInput");
 
 const admin = { security: [{ session: [] }], tags: ["Admin · Posts"] };
-
-const list = createRoute({
-  method: "get",
-  middleware: [shareable("posts")] as const,
-  path: "/posts",
-  request: {
-    query: pageQuerySchema
-      .extend(postListQuerySchema.shape)
-      .extend(localeQuery.shape),
-  },
-  responses: {
-    200: json(pageSchema(PostSummary).openapi("PostPage"), "A page of posts"),
-    ...problems(400, 422),
-  },
-  summary: "List published posts",
-  tags: ["Posts"],
-});
-
-const read = createRoute({
-  method: "get",
-  middleware: [shareable("posts")] as const,
-  path: "/posts/{slug}",
-  request: { params: slugParams, query: localeQuery },
-  responses: { 200: json(PostDetail, "The post"), ...problems(404) },
-  summary: "Get a published post by slug",
-  tags: ["Posts"],
-});
 
 const adminList = createRoute({
   ...admin,
@@ -128,19 +85,6 @@ const remove = createRoute({
 });
 
 export const postRoutes = createRouter()
-  .openapi(list, async (c) => {
-    const { locale: _locale, ...query } = c.req.valid("query");
-    return c.json(
-      await service.listPublished({ ...query, locale: c.var.language }),
-      200
-    );
-  })
-  .openapi(read, async (c) =>
-    c.json(
-      await service.getPublished(c.var.language, c.req.valid("param").slug),
-      200
-    )
-  )
   .openapi(adminList, async (c) => c.json(await service.listAll(), 200))
   .openapi(adminRead, async (c) =>
     c.json(await service.getById(c.req.valid("param").id), 200)
