@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -84,8 +85,9 @@ async function gather(
 }
 
 /**
- * The data as JSON a script can hold: no absolute path of this machine (a repo's root is ~/<its name>, any other home or temp
- * folder ~), and no < or U+FFFD, written as escapes, so nothing in it can close the script and a bad decode can't pass for it.
+ * The data as JSON a script can hold: no absolute path of this machine (a repo's root is ~/<its name>, this machine's home and temp
+ * folders ~, as is any other as Linux and macOS name them), and no < or U+FFFD, written as escapes, so nothing in it can close the
+ * script and a bad decode can't pass for it.
  */
 function json(data: Snapshot, roots: string[]) {
   let out = JSON.stringify(data);
@@ -93,8 +95,28 @@ function json(data: Snapshot, roots: string[]) {
   for (const root of [...roots].sort((a, b) => b.length - a.length)) {
     out = out.replaceAll(inJson(root), () => inJson(`~/${basename(root)}`));
   }
+  const real = (p: string) => {
+    try {
+      return realpathSync(p);
+    } catch {
+      return p;
+    }
+  };
+  const mine = [homedir(), tmpdir(), real(tmpdir())]
+    .map((p) => p.replace(/[\\/]+$/, ""))
+    .filter((p) => p.length > 1)
+    .sort((a, b) => b.length - a.length);
+  for (const p of mine) {
+    for (const sep of ["/", "\\"]) {
+      out = out.replaceAll(inJson(`${p}${sep}`), () => "~/");
+    }
+  }
+  // Any other, as Linux and macOS name them, a line's first word too, after JSON's \n
   return out
-    .replaceAll(/(?<![\w.~/-])\/(?:home\/[^/"\\\s]+|tmp)\//g, "~/")
+    .replaceAll(
+      /(?:(?<![\w.~/-])|(?<=\\[nrt]))\/(?:home\/[^/"\\\s]+|Users\/[^/"\\\s]+|tmp|private\/tmp|(?:private\/)?var\/folders\/[^/"\\\s]+\/[^/"\\\s]+(?:\/[TC])?)\//g,
+      "~/"
+    )
     .replaceAll("<", "\\u003c")
     .replaceAll("�", "\\ufffd");
 }

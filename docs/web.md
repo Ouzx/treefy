@@ -116,6 +116,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │         but a frame of another site's, which loads the built pages alone, never Vite's in dev: their frame-ancestors lets only VS Code's webviews draw them (apps/local/server.ts#serve)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
+│     this machine's home and temp folders, and any other as Linux and macOS name them: /home/<name>, /Users/<name>, /tmp, /var/folders/… (apps/local/snapshot.ts)
 │     a committed link out of the repo, as to a key, read as no file, so it never reaches the page (apps/local/io.ts#io)
 │     the build's page that holds all in one script, its code colored on the page's own thread: no server to load a worker or a grammar from
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → apps/local/app/source.ts, apps/local/app/types.ts

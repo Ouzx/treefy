@@ -261,6 +261,45 @@ describe("snapshot", () => {
     ).toBe(UTIL);
   });
 
+  test("holds no home or temp folder of this machine's, as each OS names them: $HOME and $TMPDIR, macOS's /Users/<name> and /var/folders", async () => {
+    const dir = repo({
+      "notes.md": t(
+        "/srv/people/me/.ssh/config",
+        "/var/folders/ab/cd123/T/build.log",
+        "/Users/someone/code/x.ts",
+        "/private/tmp/y",
+        "/opt/stays/z",
+        ""
+      ),
+    });
+    const dist = build();
+    const [home, tmp] = [process.env.HOME, process.env.TMPDIR];
+    try {
+      process.env.HOME = "/srv/people/me";
+      process.env.TMPDIR = "/scratch/t";
+      write(dir, { "more.md": "/scratch/t/w\n" });
+      git(dir, "add", ".");
+      git(dir, "commit", "-qm", "more");
+      const html = await snapshot(io, [dir], { commits: 2, dist });
+      for (const gone of [
+        "/srv/people/me/",
+        "/var/folders/",
+        "/Users/someone/",
+        "/private/tmp/",
+        "/scratch/t/",
+      ]) {
+        expect(html).not.toContain(gone);
+      }
+      expect(html).toContain("~/.ssh/config");
+      expect(html).toContain("/opt/stays/z");
+    } finally {
+      Object.assign(process.env, { HOME: home, TMPDIR: tmp });
+      if (tmp === undefined) {
+        delete process.env.TMPDIR;
+      }
+    }
+  });
+
   test("holds several repos, each under its name", async () => {
     const [a, b] = [repo({ "a.ts": "a\n" }), repo({ "b.ts": "b\n" })];
     const out = data(await snapshot(io, [a, b], { dist: build() }));
