@@ -1,4 +1,4 @@
-import { statSync, utimesSync } from "node:fs";
+import { statSync, symlinkSync, utimesSync } from "node:fs";
 import { basename, relative } from "node:path";
 
 import { review, targetOf } from "@treefy/core";
@@ -239,6 +239,42 @@ describe("file", () => {
     expect(safe(secret.replaceAll("/", "\\"))).toBe(false);
     expect(safe("./a.ts")).toBe(true);
     expect(await file(io, dir, "a.ts")).toBe("a\n");
+  });
+});
+
+describe("links", () => {
+  test("a link out of its repo or worktree reads as nothing, the file it names or a review's untracked file; one that stays inside reads as its file", async () => {
+    const secret = `${write(scratch(), { id_ed25519: "PRIVATE KEY\n" })}/id_ed25519`;
+    const dir = repo({ "CLAUDE.md": "rules\n", "a.ts": "a\n" });
+    symlinkSync("CLAUDE.md", `${dir}/AGENTS.md`);
+    symlinkSync(secret, `${dir}/key.ts`);
+    git(dir, "add", ".");
+    git(dir, "commit", "-qm", "links");
+    expect(await file(io, dir, "AGENTS.md")).toBe("rules\n");
+    expect(await file(io, dir, "key.ts")).toBeUndefined();
+    // A worktree's own: a link out of it, even into the repo it belongs to, and an untracked one, which its review reads
+    const other = `${scratch()}/wt-x`;
+    git(dir, "worktree", "add", "-q", "-b", "wt/x", other, "main");
+    symlinkSync(`${dir}/a.ts`, `${other}/main.ts`);
+    symlinkSync(secret, `${other}/loose.ts`);
+    write(other, { "a.ts": "changed\n" });
+    const r = await review(
+      io,
+      dir,
+      await targetOf(io, dir, `worktree:${other}`)
+    );
+    expect(JSON.stringify(r)).not.toContain("PRIVATE KEY");
+    for (const path of ["main.ts", "loose.ts", "key.ts"]) {
+      expect(
+        await file(io, dir, path, { review: r, side: "head" })
+      ).toBeUndefined();
+    }
+    expect(await file(io, dir, "a.ts", { review: r, side: "head" })).toBe(
+      "changed\n"
+    );
+    expect(await file(io, dir, "AGENTS.md", { review: r, side: "head" })).toBe(
+      "rules\n"
+    );
   });
 });
 

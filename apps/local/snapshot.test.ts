@@ -1,3 +1,4 @@
+import { symlinkSync } from "node:fs";
 import { basename } from "node:path";
 
 import {
@@ -242,6 +243,22 @@ describe("snapshot", () => {
     expect(html).not.toContain(other);
     expect(html).not.toMatch(/(?<![\w~])\/(tmp|home)\//);
     expect(html).toContain(`"id":"worktree:~/${basename(dir)}"`);
+  });
+
+  test("holds no file outside the repo: a committed link a tree doc names, to a key, is no file of the page's", async () => {
+    const secret = `${write(scratch(), { id_ed25519: "PRIVATE KEY\n" })}/id_ed25519`;
+    const dir = repo({
+      "docs/job.md": DOC.replace("`src/util.ts`", "`src/util.ts`, src/key.ts"),
+      "src/util.ts": UTIL,
+    });
+    symlinkSync(secret, `${dir}/src/key.ts`);
+    git(dir, "add", ".");
+    git(dir, "commit", "-qm", "a link");
+    const html = await snapshot(io, [dir], { commits: 2, dist: build() });
+    expect(html).not.toContain("PRIVATE KEY");
+    expect(
+      data(html).projects[basename(dir)]!.files[fileKey("src/util.ts")]
+    ).toBe(UTIL);
   });
 
   test("holds several repos, each under its name", async () => {

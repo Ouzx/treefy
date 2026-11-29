@@ -33,6 +33,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     each folder of git's and each holding tracked files watched, not each file, as git replaces a ref's; found again once changes settle, the ones that stay kept, then the change told (apps/local/watch.ts#watchRepo)
 │   │   │     its review file told apart, {"project", "marks": true}, whoever wrote it, so a page reads your review alone again (apps/local/watch.ts#watchReview)
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
+│   │   │     a working tree's file read only inside the repo or worktree it is in, its links followed: one out of it reads as no file (apps/local/io.ts#io)
 │   │   ├── /api/log ........ the commits that changed a path → apps/local/data.ts#log
 │   │   ├── /api/files ...... every file the repo tracks, its submodules' too, at most 50,000, and whether there were more → apps/local/code.ts#files
 │   │   ├── /api/grep ....... the lines that hold a pattern, by git grep: a string or a regular expression, words, case, some paths → apps/local/code.ts#grep
@@ -112,6 +113,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │         but a frame of another site's, which loads the built pages alone, never Vite's in dev: their frame-ancestors lets only VS Code's webviews draw them (apps/local/server.ts#serve)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
+│     a committed link out of the repo, as to a key, read as no file, so it never reaches the page (apps/local/io.ts#io)
 │     the build's page that holds all in one script, its code colored on the page's own thread: no server to load a worker or a grammar from
 ├── 3. the app reads through one Source → the server's API, or the snapshot the page holds → apps/local/app/source.ts, apps/local/app/types.ts
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs (apps/local/app/source.ts#api)
