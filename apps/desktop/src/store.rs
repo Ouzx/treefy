@@ -322,6 +322,7 @@ impl Workspace {
         self.name = name.clone();
         self.project = None;
         self.reviews.clear();
+        self.loading.clear();
         self.errors.clear();
         self.tours.clear();
         self.reviewed.clear();
@@ -471,10 +472,11 @@ impl Workspace {
             cx,
             move |s| s.kept::<Review>(&path).map(|r| (r, path)),
             move |this, r, cx| {
+                // Read for a project since closed: not this one's, but no longer loading either
+                this.loading.remove(&e2);
                 if this.name != at {
                     return;
                 }
-                this.loading.remove(&e2);
                 match r {
                     Ok(((rev, tag), path)) => {
                         this.reviews.insert(e2.clone(), Arc::new(rev));
