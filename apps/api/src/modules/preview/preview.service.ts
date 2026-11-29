@@ -12,12 +12,6 @@ const digest = async (text: string) =>
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
   ).toBase64()}'`;
 
-/** Where the web app's page gets Geist and Geist Mono (`apps/local/app/index.html`): the one other place a snapshot reads from. */
-const GOOGLE_FONTS = {
-  css: "https://fonts.googleapis.com",
-  files: "https://fonts.gstatic.com",
-} as const;
-
 /** A directive's sources: each hash once, or none at all. */
 const sources = (list: { hash: string }[]) =>
   list.length
@@ -25,8 +19,8 @@ const sources = (list: { hash: string }[]) =>
     : "'none'";
 
 /**
- * The policy a snapshot page runs under: its own inline scripts and stylesheets by hash, the app's fonts and its style
- * attributes, and nothing else (no other script or request, no frame around it). A snapshot inlines everything (`apps/local/snapshot.ts`), escaping `</script` and
+ * The policy a snapshot page runs under: its own inline scripts and stylesheets by hash, its fonts as data (the app's stylesheet
+ * carries Geist inside it, `apps/local/vite.config.ts`) and its style attributes, and nothing else (no other script or request, no frame around it). A snapshot inlines everything (`apps/local/snapshot.ts`), escaping `</script` and
  * `</style` inside them, so each tag ends where the first closing tag after it is. The parser reads CRLF as LF before hashing.
  */
 export const policy = async (html: string): Promise<string> => {
@@ -54,11 +48,11 @@ export const policy = async (html: string): Promise<string> => {
   return [
     "default-src 'none'",
     `script-src ${sources(hashes.filter((each) => !each.style))}`,
-    `style-src ${sources(hashes.filter((each) => each.style))} ${GOOGLE_FONTS.css}`,
+    `style-src ${sources(hashes.filter((each) => each.style))}`,
     // The app draws positions and sizes as style attributes (Preact writes them as markup); an attribute runs no script.
     "style-src-attr 'unsafe-inline'",
     "img-src data: blob:",
-    `font-src data: ${GOOGLE_FONTS.files}`,
+    "font-src data:",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",

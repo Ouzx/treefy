@@ -55,9 +55,7 @@ describe("preview pages", () => {
     const csp = await policy(PAGE.replace("{margin:0}", "{margin:0}\r\n"));
 
     expect(csp).toMatch(/^default-src 'none'; .*frame-ancestors 'none'$/u);
-    expect(csp).toContain(
-      `style-src ${await sha256("body{margin:0}\n")} https://fonts.googleapis.com;`
-    );
+    expect(csp).toContain(`style-src ${await sha256("body{margin:0}\n")};`);
     expect(csp).toContain(
       `script-src ${await sha256('window.TREEFY_SNAPSHOT = {"a":"\\u003c/script>"}')} ${await sha256('document.body.dataset.x = "\\x3C/script>";')};`
     );
@@ -65,6 +63,13 @@ describe("preview pages", () => {
     await expect(policy("<p>no scripts</p>")).resolves.toContain(
       "script-src 'none'"
     );
+  });
+
+  it("lets in no font host: the app's fonts come inside the page, as data", async () => {
+    const csp = await policy(PAGE);
+
+    expect(csp).toContain("font-src data:;");
+    expect(csp).not.toMatch(/https?:/u);
   });
 
   it("reads a script of tens of megabytes (a big repo's snapshot) without running out of stack", async () => {
