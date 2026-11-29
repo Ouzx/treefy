@@ -135,9 +135,14 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │         the two graphs, the docs' and the PRs' (apps/desktop/src/views/graph.rs#docs_graph, apps/desktop/src/views/graph.rs#prs_graph)
 │   ├── Files → every file as VS Code's explorer lists them, a file under the nodes naming its lines, its blame, outline and history → apps/desktop/src/views/files.rs#FilesView
 │   │     the tree from /api/files, the files no node names shaded, the changed ones dotted, folded but around what's open or changed (apps/desktop/src/views/review/filespane.rs#file_tree)
+│   │     what the list is in words, a Filter, each file's count of the places naming it, the file open lit and scrolled to (apps/desktop/src/views/files.rs#tree_pane, apps/desktop/src/views/files.rs#load_lists)
 │   │     a file opens in the working tree, or on the change's side when the change touched it, read again when that changes (apps/desktop/src/views/files.rs#at, apps/desktop/src/views/files.rs#open_file, apps/desktop/src/views/files.rs#follow, apps/desktop/src/views/files.rs#new)
 │   │     a file coloured off the main thread, each node's lines a bar in its colour, its scopes held at the top (apps/desktop/src/views/files.rs#covers, apps/desktop/src/views/files.rs#scopes)
+│   │     its head as the web's: the path and the symbols around the line in view, its side, the nodes naming it, Show in the review, VS Code, GitHub, Preview | Source, Blame (apps/desktop/src/views/files.rs#header, apps/desktop/src/views/files.rs#top_line, apps/desktop/src/views/files.rs#names)
+│   │     under it, the nodes covering the line under the pointer, else the ones naming the file whole, else how to see them (apps/desktop/src/views/files.rs#code)
 │   │     b the blame, warmer the newer, a commit opening its review; beside it the outline or the history (apps/desktop/src/views/files.rs#toggle_blame, apps/desktop/src/views/files.rs#load_history)
+│   │     the outline: each symbol's kind in a coloured tile, its line, the nodes naming it, the one in view lit and kept in sight (apps/desktop/src/views/files.rs#side, apps/desktop/src/views/files.rs#kind_tile)
+│   │     laid out beside the sidebar, and the rest of its file, its imports among them (apps/desktop/src/views/files.rs#render, apps/desktop/src/views/files.rs)
 │   │     a Markdown file as it renders, its trees drawn by the server's reading; or its source (apps/desktop/src/views/files.rs#markdown)
 │   │     the sidebar searching the code, as the box reads a query; a peek on ⌘/Ctrl+click or F12, its uses with ⇧ (apps/desktop/src/views/files.rs#query_of, apps/desktop/src/views/files.rs#peek)
 │   └── Docs → the tree docs on the stage, stars in radial and force, lit along the paths to a change; Light up a change, Find a flow → apps/desktop/src/views/docs.rs#DocsView

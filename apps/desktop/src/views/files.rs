@@ -18,7 +18,7 @@ use crate::views::review::filespane::{Dir, file_tree, rows_of};
 use crate::views::review::md;
 use crate::views::tree::{FlowTree, Tree, groups};
 use gpui::{
-    AnyElement, App, AppContext, ClickEvent, Context, ElementId, Entity, FocusHandle, Focusable, FontWeight, InteractiveElement,
+    AnyElement, App, AppContext, Context, ElementId, Entity, FocusHandle, Focusable, FontWeight, InteractiveElement,
     InteractiveText, IntoElement, KeyBinding, ListHorizontalSizingBehavior, MouseButton, ParentElement, Render, ScrollStrategy,
     SharedString, StatefulInteractiveElement, Styled, StyledText, Subscription, Task, UniformListScrollHandle, Window, actions, div,
     prelude::FluentBuilder, px, relative, uniform_list,
@@ -77,7 +77,8 @@ pub struct FilesView {
     cut: bool,
     tree: Option<Rc<Dir>>,
     nodes: Option<Arc<Vec<FlowNodes>>>,
-    named: Rc<HashSet<String>>,
+    /// Each file the tree docs name, and how many places name it
+    named: Rc<HashMap<String, usize>>,
     toggled: HashSet<String>,
     filter: Entity<TextInput>,
     search: Entity<TextInput>,
@@ -103,6 +104,12 @@ pub struct FilesView {
     /// The side the open file was read at, so a change of it reads the file again
     shown_at: Option<(String, Side)>,
     hovered_word: Option<(u32, String)>,
+    /// The line under the pointer, for the nodes that cover it
+    hover_line: Option<u32>,
+    /// The file the tree was last scrolled to; the outline's row in view, and its scroll
+    revealed: Option<String>,
+    outline_at: Option<usize>,
+    outline_scroll: gpui::ScrollHandle,
     peek: Option<Peeked>,
     walk: usize,
     _subs: Vec<Subscription>,
@@ -139,6 +146,38 @@ fn words(line: &str) -> Vec<Range<usize>> {
 
 /// The search the web's box and Files' sidebar read (lib/box.ts#search): words as written, /regex/, path: and symbol:, a capital
 /// telling case apart; as the server's grep query.
+/// A symbol's kind as a letter in a coloured tile, as the web's outline marks it (Crumbs.tsx#Kind): a class and its kin, a heading,
+/// a value, a type, else a function.
+fn kind_tile(kind: &str, t: &Theme) -> gpui::Div {
+    let (letter, fg, bg) = if ["class", "interface", "struct", "enum", "trait", "impl", "object", "record", "module", "namespace"]
+        .iter()
+        .any(|k| kind.contains(k))
+    {
+        ("C", t.amber, t.amber_soft)
+    } else if kind == "heading" {
+        ("#", t.fg2, t.hover)
+    } else if kind == "field" || ["const", "let", "var", "val"].iter().any(|k| kind.contains(k)) {
+        ("v", t.accent, t.accent_soft)
+    } else if kind == "type" {
+        ("T", t.teal, t.teal_soft)
+    } else {
+        ("ƒ", t.purple, t.purple_soft)
+    };
+    div()
+        .flex_none()
+        .size(u(16.))
+        .rounded(u(theme::RADIUS_XS))
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(bg)
+        .text_color(fg)
+        .font_family(MONO)
+        .font_weight(FontWeight::BOLD)
+        .text_size(u(XS))
+        .child(letter)
+}
+
 fn query_of(q: &str) -> (String, bool, bool, Vec<String>, bool) {
     let mut paths = vec![];
     let mut rest = vec![];
@@ -162,7 +201,7 @@ fn query_of(q: &str) -> (String, bool, bool, Vec<String>, bool) {
 
 impl FilesView {
     pub fn new(ws: Entity<Workspace>, cx: &mut Context<Self>) -> Self {
-        let filter = cx.new(|cx| TextInput::new("Go to a file", cx));
+        let filter = cx.new(|cx| TextInput::new("Filter", cx));
         let search = cx.new(|cx| TextInput::new("Search the code: words, /regex/, path:, symbol:", cx));
         let mut subs = vec![cx.observe(&ws, |this, _, cx| this.follow(cx))];
         subs.push(cx.subscribe(&filter, |this, _, e: &InputEvent, cx| match e {
@@ -220,6 +259,10 @@ impl FilesView {
             tree_list: UniformListScrollHandle::new(),
             shown_at: None,
             picked: None,
+            hover_line: None,
+            revealed: None,
+            outline_at: None,
+            outline_scroll: gpui::ScrollHandle::new(),
             hovered_word: None,
             peek: None,
             walk: 0,
@@ -263,10 +306,10 @@ impl FilesView {
                     this.files = Some(Arc::new(f.files));
                 }
                 if let Ok(n) = nodes {
-                    let named: HashSet<String> = n
-                        .iter()
-                        .flat_map(|f| f.nodes.iter().flat_map(|x| x.places.iter().map(|p| p.path.clone())))
-                        .collect();
+                    let mut named: HashMap<String, usize> = HashMap::new();
+                    for p in n.iter().flat_map(|f| f.nodes.iter().flat_map(|x| x.places.iter())) {
+                        *named.entry(p.path.clone()).or_default() += 1;
+                    }
                     this.named = Rc::new(named);
                     this.nodes = Some(Arc::new(n));
                 }
@@ -596,6 +639,30 @@ impl FilesView {
     }
 
     /// The nodes naming code in this file, each the lines its symbol or line holds, by the outline.
+    /// The first line in view, from the list's scroll.
+    fn top_line(&self, cx: &App) -> u32 {
+        let row_h = (theme::prefs(cx).code * 1.6 * theme::prefs(cx).space).round();
+        (-f32::from(self.list.0.borrow().base_handle.offset().y) / (row_h * theme::zoom())) as u32 + 1
+    }
+
+    /// The places that name the file open, each with its doc, node and name: by a symbol, a line, or the file whole.
+    fn names(&self) -> Vec<(String, String, String, Option<String>, Option<u32>)> {
+        let (Some(path), Some(nodes)) = (&self.path, &self.nodes) else {
+            return vec![];
+        };
+        nodes
+            .iter()
+            .flat_map(|f| {
+                f.nodes.iter().flat_map(move |n| {
+                    n.places
+                        .iter()
+                        .filter(|p| p.path == *path)
+                        .map(move |p| (f.doc.clone(), n.id.clone(), n.name.clone(), p.symbol.clone(), p.line))
+                })
+            })
+            .collect()
+    }
+
     fn covers(&self) -> Vec<Cover> {
         let (Some(path), Some(nodes)) = (&self.path, &self.nodes) else {
             return vec![];
@@ -724,10 +791,15 @@ impl FilesView {
         let q = self.filter.read(cx).text().to_lowercase();
         let changed = Rc::new(self.changed(cx));
         let count = self.files.as_ref().map_or(0, |f| f.len());
-        let header = div().px(u(12.)).text_size(u(SM)).text_color(t.fg3).child(format!(
-            "{}{}",
-            ui::plural(count, "file"),
-            if self.cut { ", and more" } else { "" }
+        let review = {
+            let w = self.ws.read(cx);
+            w.route.entry.as_ref().is_some_and(|e| w.reviews.contains_key(e))
+        };
+        // What the list is, as the web app says it (Files.tsx's .sh)
+        let header = div().px(u(12.)).text_size(u(MD)).text_color(t.fg2).child(format!(
+            "Every file in the repo{}; the ones no tree doc names are shaded{}.",
+            if self.cut { format!(", the first {}", ui::fmt(count)) } else { String::new() },
+            if review { ", and a dot marks what this change touches" } else { "" }
         ));
         // Filtered: the matches as a list, the one walked lit; else the folders as VS Code lists them
         let rows: Rc<Vec<(bool, String, String, usize, bool)>> = Rc::new(if q.is_empty() {
@@ -747,6 +819,14 @@ impl FilesView {
                 .map(|p| (false, p.clone(), p.clone(), 0, false))
                 .collect()
         });
+        // The file open brought into view in the tree, once each time it changes
+        if q.is_empty()
+            && self.revealed != self.path
+            && let Some(ix) = self.path.as_ref().and_then(|p| rows.iter().position(|r| !r.0 && &r.1 == p))
+        {
+            self.tree_list.scroll_to_item(ix, ScrollStrategy::Center);
+            self.revealed = self.path.clone();
+        }
         let (named, open, walk, filtering) = (self.named.clone(), self.path.clone(), self.walk, !q.is_empty());
         let me = cx.entity();
         let list = uniform_list("files-tree", rows.len(), {
@@ -757,7 +837,8 @@ impl FilesView {
                     .map(|i| {
                         let (dir, path, name, depth, is_open) = rows[i].clone();
                         let on = open.as_deref() == Some(&path) || (filtering && i == walk);
-                        let shaded = !dir && !named.contains(&path);
+                        let shaded = !dir && !named.contains_key(&path);
+                        let names = if dir { 0 } else { named.get(&path).copied().unwrap_or(0) };
                         let me = me.clone();
                         let p2 = path.clone();
                         btn(ElementId::NamedInteger("file-row".into(), i as u64), Kind::Row)
@@ -777,6 +858,16 @@ impl FilesView {
                                     .child(name),
                             )
                             .when(changed.contains(&path), |b| b.child(ui::dot(t.green)))
+                            .when(names > 0, |b| {
+                                b.child(
+                                    div()
+                                        .flex_none()
+                                        .pr(u(4.))
+                                        .text_size(u(SM))
+                                        .text_color(t.fg3)
+                                        .child(names.to_string()),
+                                )
+                            })
                             .click(move |_, _, cx| {
                                 let p = p2.clone();
                                 me.update(cx, |v, cx| {
@@ -803,8 +894,8 @@ impl FilesView {
             .flex()
             .flex_col()
             .gap(u(8.))
-            .child(Self::field(&self.filter, t, "search"))
             .child(header)
+            .child(Self::field(&self.filter, t, "search"))
             .child(div().flex_1().min_h_0().px(u(4.)).child(list.size_full()))
             .into_any_element()
     }
@@ -895,8 +986,19 @@ impl FilesView {
         let Some(path) = self.path.clone() else {
             return div().into_any_element();
         };
+        let t = *t;
         let me = cx.entity();
+        // Where the lines are, as VS Code's breadcrumbs: the folders, the file, then the symbols around the line in view (Crumbs.tsx)
         let parts: Vec<&str> = path.split('/').collect();
+        let top = self.top_line(cx);
+        let around: Vec<OutlineSymbol> = self
+            .outline
+            .iter()
+            .flat_map(|o| o.iter())
+            .filter(|s| s.line <= top && top <= s.end)
+            .cloned()
+            .collect();
+        let sep = || icon("chevron-right", 12., t.fg3);
         let crumbs = div()
             .flex()
             .items_center()
@@ -907,10 +1009,11 @@ impl FilesView {
                 let last = i + 1 == parts.len();
                 div()
                     .flex()
+                    .flex_none()
                     .items_center()
                     .gap(u(4.))
-                    .when(i > 0, |d| d.child(icon("chevron-right", 12., t.fg3)))
-                    .when(last, |d| d.child(ui::file_icon(&path, false, false, 16., t)))
+                    .when(i > 0, |d| d.child(sep()))
+                    .when(last, |d| d.child(ui::file_icon(&path, false, false, 16., &t)))
                     .child(
                         div()
                             .text_size(u(MD))
@@ -918,111 +1021,218 @@ impl FilesView {
                             .when(last, |d| d.font_weight(FontWeight::MEDIUM))
                             .child(p.to_string()),
                     )
+            }))
+            .children(around.into_iter().enumerate().map(|(i, s)| {
+                let me = me.clone();
+                let line = s.line;
+                div().flex().flex_none().items_center().gap(u(4.)).child(sep()).child(
+                    btn(ElementId::NamedInteger("crumb-sym".into(), i as u64), Kind::Ghost)
+                        .small()
+                        .tip(format!("{}, lines {}–{}", s.path, s.line, s.end))
+                        .with(|d| d.h(u(24.)).px(u(4.)).gap(u(4.)).font_family(MONO).text_size(u(MD)))
+                        .child(kind_tile(&s.kind, &t))
+                        .child(s.name.clone())
+                        .click(move |_, _, cx| {
+                            me.update(cx, |v, cx| {
+                                v.list.scroll_to_item(line.saturating_sub(1) as usize, ScrollStrategy::Top);
+                                cx.notify()
+                            })
+                        }),
+                )
             }));
         let md = path.ends_with(".md") || path.ends_with(".markdown");
-        let (m1, m2, m3, m4) = (me.clone(), me.clone(), me.clone(), me.clone());
-        let ws = self.ws.clone();
-        let ws2 = self.ws.clone();
-        let chips: Vec<(String, String, String)> = {
-            let mut seen = HashSet::new();
-            covers
-                .iter()
-                .filter(|c| seen.insert((c.doc.clone(), c.node.clone())))
-                .map(|c| (c.doc.clone(), c.node.clone(), c.name.clone()))
-                .take(6)
-                .collect()
+        let names = self.names();
+        let at = self.at(cx);
+        let (entry, change, has_root, github) = {
+            let w = self.ws.read(cx);
+            let change = w.route.entry.as_ref().and_then(|e| {
+                w.reviews.get(e)?.files.iter().find(|f| f.path == path || f.from.as_deref() == Some(&path)).map(|f| {
+                    (f.path.clone(), (!f.hunks.is_empty()).then_some(0))
+                })
+            });
+            let p = w.project.as_ref();
+            (
+                w.route.entry.clone(),
+                change,
+                p.is_some_and(|p| p.root.is_some()),
+                p.is_some_and(|p| p.github.is_some()),
+            )
         };
-        let p_vs = path.clone();
-        div()
+        let side = match &at {
+            Some((_, Side::Head)) => ui::badge("after the change", t.green, t.green_soft),
+            Some((_, Side::Base)) => ui::badge("before the change", t.red, t.red_soft),
+            None => ui::badge("working tree", t.fg2, t.hover),
+        };
+        let (m1, m2, m3) = (me.clone(), me.clone(), me.clone());
+        let (ws1, ws2, ws3) = (self.ws.clone(), self.ws.clone(), self.ws.clone());
+        let head = div()
             .h(u(48.))
             .flex_none()
             .px(u(16.))
             .flex()
             .items_center()
             .gap(u(8.))
-            .border_b_1()
-            .border_color(t.border)
             .child(crumbs)
-            .children(chips.into_iter().enumerate().map(|(i, (doc, node, name))| {
-                let ws = ws.clone();
-                btn(ElementId::NamedInteger("cover-chip".into(), i as u64), Kind::Ghost)
-                    .small()
-                    .tip(format!("{doc}: open its node in the Docs"))
-                    .with(move |d| d.h(u(24.)).px(u(8.)).text_size(u(SM)))
-                    .child(div().size(u(6.)).rounded_full().bg(t.lines[i % 7]))
-                    .child(name)
-                    .click(move |_, _, cx| {
-                        let (doc, node) = (doc.clone(), node.clone());
-                        ws.update(cx, |w, cx| {
-                            w.go(
-                                Route {
-                                    view: View::Docs,
-                                    doc: Some(doc),
-                                    node: Some(node),
-                                    ..Default::default()
-                                },
-                                cx,
-                            )
-                        })
-                    })
-            }))
+            .child(side.flex_none())
+            .child(ui::badge(format!("named by {}", ui::plural(names.len(), "node")), t.accent, t.accent_soft).flex_none())
             .child(div().flex_1())
-            .when(md, |d| {
+            .when_some(change, |d, (file, hunk)| {
                 d.child(
-                    btn("md-source", Kind::Ghost)
+                    btn("show-in-review", Kind::Plain)
                         .small()
-                        .on(self.source)
-                        .child(if self.source { "Rendered" } else { "Source" })
+                        .child(icon("code", 14., t.fg2))
+                        .child("Show in the review")
                         .click(move |_, _, cx| {
-                            m1.update(cx, |v, cx| {
-                                v.source = !v.source;
-                                cx.notify()
+                            let (file, entry) = (file.clone(), entry.clone());
+                            ws1.update(cx, |w, cx| {
+                                w.go(
+                                    Route {
+                                        view: View::Review,
+                                        entry,
+                                        file: Some(file),
+                                        hunk,
+                                        ..Default::default()
+                                    },
+                                    cx,
+                                )
                             })
                         }),
                 )
+            })
+            .when(has_root, |d| {
+                d.child(
+                    btn("open-vscode", Kind::Ghost)
+                        .small()
+                        .tip("Open in VS Code at the line you're on (.)")
+                        .child(icon("external", 13., t.fg2))
+                        .child("VS Code")
+                        .click(move |_, _, cx| ws2.update(cx, crate::views::palette::open_in_editor)),
+                )
+            })
+            .when(github, |d| {
+                d.child(
+                    btn("open-github", Kind::Ghost)
+                        .small()
+                        .tip("Open this line on GitHub")
+                        .child(icon("external", 13., t.fg2))
+                        .child("GitHub")
+                        .click(move |_, _, cx| ws3.update(cx, crate::views::palette::open_on_github)),
+                )
+            })
+            .when(md, |d| {
+                d.child(ui::segmented(
+                    "md-view",
+                    &["Preview", "Source"],
+                    usize::from(self.source),
+                    76.,
+                    &t,
+                    move |i, _, cx| {
+                        m1.update(cx, |v, cx| {
+                            v.source = i == 1;
+                            // Blame reads the source
+                            if !v.source {
+                                v.blame_on = false;
+                            }
+                            cx.notify()
+                        })
+                    },
+                ))
             })
             .child(
                 btn("blame", Kind::Ghost)
                     .small()
                     .on(self.blame_on)
                     .tip("Who last changed each line (b)")
-                    .child(icon("history", 14., t.fg2))
+                    .child(icon("history", 13., t.fg2))
                     .child("Blame")
                     .click(move |_, _, cx| m2.update(cx, |v, cx| v.toggle_blame(cx))),
             )
             .child(
-                btn("open-vscode", Kind::Ghost)
-                    .small()
-                    .tip("Open in VS Code (.)")
-                    .child(icon("external", 14., t.fg2))
-                    .click(move |_, _, cx| {
-                        let p = p_vs.clone();
-                        ws2.update(cx, |w, cx| {
-                            let root = w.project.as_ref().and_then(|p| p.root.clone()).unwrap_or_default();
-                            let line = w.route.line.unwrap_or(1);
-                            cx.open_url(&format!("vscode://file/{root}/{p}:{line}"));
-                        })
-                    }),
-            )
-            .child(
                 btn("side-toggle", Kind::Icon)
                     .on(self.side_open)
-                    .tip("Its outline and history")
-                    .child(icon("panel-right", 16., t.fg2))
+                    .tip("The file's outline and history")
+                    .child(icon("panel-right", 15., t.fg2))
                     .click(move |_, _, cx| {
                         m3.update(cx, |v, cx| {
                             v.side_open = !v.side_open;
                             cx.notify()
                         })
                     }),
+            );
+        // Under it, the nodes that cover the line under the pointer; else the ones that name the file whole; else how to see them
+        let chip = |k: usize, doc: String, node: String, name: String, ws: Entity<Workspace>| {
+            btn(ElementId::NamedInteger("cover-chip".into(), k as u64), Kind::Ghost)
+                .small()
+                .tip(format!("{doc}: open its node in the Docs"))
+                .with(move |d| {
+                    d.h(u(22.))
+                        .px(u(8.))
+                        .gap(u(4.))
+                        .rounded_full()
+                        .bg(t.accent_soft)
+                        .text_color(t.accent)
+                        .text_size(u(SM))
+                })
+                .child(icon("book", 11., t.accent))
+                .child(name)
+                .click(move |_, _, cx| {
+                    let (doc, node) = (doc.clone(), node.clone());
+                    ws.update(cx, |w, cx| {
+                        w.go(
+                            Route {
+                                view: View::Docs,
+                                doc: Some(doc),
+                                node: Some(node),
+                                ..Default::default()
+                            },
+                            cx,
+                        )
+                    })
+                })
+                .into_any_element()
+        };
+        let mut seen = HashSet::new();
+        let tip: Vec<&Cover> = self
+            .hover_line
+            .map(|l| covers.iter().filter(|c| c.lines.contains(&l) && seen.insert((&c.doc, &c.node))).collect())
+            .unwrap_or_default();
+        let whole: Vec<_> = names.iter().filter(|n| n.3.is_none() && n.4.is_none()).collect();
+        let row = div()
+            .min_h(u(36.))
+            .flex_none()
+            .px(u(16.))
+            .py(u(6.))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(u(6.))
+            .border_b_1()
+            .border_color(t.border)
+            .bg(t.bg2)
+            .text_size(u(SM))
+            .text_color(t.fg2);
+        let row = if !tip.is_empty() {
+            row.children(
+                tip.into_iter()
+                    .enumerate()
+                    .map(|(k, c)| chip(k, c.doc.clone(), c.node.clone(), c.name.clone(), self.ws.clone())),
             )
-            .when(false, |d| {
-                d.child(
-                    div()
-                        .id("never")
-                        .on_click(move |_: &ClickEvent, _, cx| m4.update(cx, |_, cx| cx.notify())),
-                )
-            })
+        } else if !whole.is_empty() {
+            row.child("The whole file:").children(
+                whole
+                    .into_iter()
+                    .enumerate()
+                    .map(|(k, n)| chip(k, n.0.clone(), n.1.clone(), n.2.clone(), self.ws.clone())),
+            )
+        } else {
+            row.child(div().text_color(t.fg3).child("Hover a line with a blue bar to see the nodes that cover it."))
+        };
+        div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .child(div().border_b_1().border_color(t.border).child(head))
+            .child(row)
             .into_any_element()
     }
 
@@ -1089,8 +1299,19 @@ impl FilesView {
                             let first = i == 0 || b.lines.get(i - 1).is_none_or(|p| p.rev != l.rev);
                             Some((l.rev.clone(), first, b.commits.get(&l.rev).cloned()))
                         });
+                        let me5 = me.clone();
                         div()
                             .id(ElementId::NamedInteger("fl".into(), i as u64))
+                            .on_hover(move |on, _, cx| {
+                                if *on {
+                                    me5.update(cx, |v, cx| {
+                                        if v.hover_line != Some(line_no) {
+                                            v.hover_line = Some(line_no);
+                                            cx.notify()
+                                        }
+                                    })
+                                }
+                            })
                             .h(px(row_h * theme::zoom()))
                             .w_full()
                             .flex()
@@ -1296,7 +1517,7 @@ impl FilesView {
         Rc::new(out)
     }
 
-    fn side(&mut self, t: &Theme, covers: &[Cover], cx: &mut Context<Self>) -> AnyElement {
+    fn side(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let me = cx.entity();
         let picked = if self.side == Side_::Outline { 0 } else { 1 };
         let m1 = me.clone();
@@ -1318,65 +1539,110 @@ impl FilesView {
         ));
         let body: AnyElement = match self.side {
             Side_::Outline => {
+                let t = *t;
+                let t = &t;
                 let touched = self.touched(cx);
-                let line_now = self.ws.read(cx).route.line;
                 let items: Vec<OutlineSymbol> = self.outline.as_ref().map(|o| o.to_vec()).unwrap_or_default();
-                let covers: Vec<Cover> = covers.to_vec();
-                div()
-                    .id("outline")
-                    .flex_1()
-                    .overflow_y_scroll()
-                    .px(u(4.))
-                    .children(items.into_iter().enumerate().map(|(i, o)| {
-                        let me = me.clone();
-                        let naming: Vec<&Cover> = covers.iter().filter(|c| c.lines.start == o.line).collect();
-                        let changed = (o.line..=o.end).any(|l| touched.contains(&l));
-                        let lit = line_now.is_some_and(|l| o.line <= l && l <= o.end);
-                        let (line, name) = (o.line, o.name.clone());
-                        btn(ElementId::NamedInteger("outline-row".into(), i as u64), Kind::Row)
-                            .on(lit)
-                            .with(move |d| d.w_full().h(u(28.)).pl(u(8. + 12. * o.depth as f32)))
-                            .child(
-                                div()
-                                    .text_color(t.fg3)
-                                    .text_size(u(XS))
-                                    .font_family(MONO)
-                                    .child(o.kind.chars().take(2).collect::<String>()),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_size(u(MD))
-                                    .font_family(MONO)
-                                    .child(name.clone()),
-                            )
-                            .child(
-                                div().flex().gap(u(2.)).children(
-                                    naming
-                                        .into_iter()
-                                        .take(2)
-                                        .map(|c| div().size(u(6.)).rounded_full().bg(t.lines[c.hue])),
-                                ),
-                            )
-                            .when(changed, |b| b.child(ui::dot(t.green)))
-                            .click(move |_, _, cx| {
-                                let n = name.clone();
-                                me.update(cx, |v, cx| {
-                                    v.ws.update(cx, |w, cx| {
-                                        w.patch(
-                                            |r| {
-                                                r.line = Some(line);
-                                                r.symbol = Some(n)
-                                            },
-                                            cx,
-                                        )
+                // The symbol the view is in, the innermost, lit and kept in sight as the file scrolls (FileSide.tsx#Outline)
+                let top = self.top_line(cx);
+                let in_view = items.iter().rposition(|s| s.line <= top && top <= s.end);
+                if in_view != self.outline_at {
+                    self.outline_at = in_view;
+                    if let Some(i) = in_view {
+                        self.outline_scroll.scroll_to_item(i);
+                    }
+                }
+                let names = self.names();
+                if items.is_empty() {
+                    div()
+                        .px(u(12.))
+                        .py(u(8.))
+                        .text_size(u(MD))
+                        .text_color(t.fg3)
+                        .child(
+                            "No symbols here: the outline lists what opens on a keyword, a class's members, and a Markdown file's headings.",
+                        )
+                        .into_any_element()
+                } else {
+                    div()
+                        .id("outline")
+                        .flex_1()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.outline_scroll)
+                        .px(u(4.))
+                        .children(items.into_iter().enumerate().map(|(i, o)| {
+                            let me = me.clone();
+                            let by: Vec<_> = names.iter().filter(|n| n.3.as_deref() == Some(o.path.as_str())).collect();
+                            let changed = (o.line..=o.end).any(|l| touched.contains(&l));
+                            let lit = in_view == Some(i);
+                            let (line, name) = (o.line, o.path.clone());
+                            let row = btn(ElementId::NamedInteger("outline-row".into(), i as u64), Kind::Row)
+                                .on(lit)
+                                .tip(format!("{}, lines {}–{}", o.path, o.line, o.end))
+                                .with(move |d| d.w_full().h(u(28.)).gap(u(8.)).pl(u(8. + 12. * o.depth as f32)).pr(u(8.)))
+                                .child(kind_tile(&o.kind, t))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_size(u(MD))
+                                        .font_family(MONO)
+                                        .text_color(if lit { t.fg } else { t.fg2 })
+                                        .child(o.name.clone()),
+                                )
+                                .when(changed, |b| b.child(ui::dot(t.green)))
+                                .child(div().flex_none().text_size(u(SM)).text_color(t.fg3).child(o.line.to_string()))
+                                .click(move |_, _, cx| {
+                                    let n = name.clone();
+                                    me.update(cx, |v, cx| {
+                                        v.list.scroll_to_item(line.saturating_sub(1) as usize, ScrollStrategy::Top);
+                                        v.ws.update(cx, |w, cx| w.patch(|r| r.symbol = Some(n), cx))
                                     })
-                                })
-                            })
-                    }))
-                    .into_any_element()
+                                });
+                            // The nodes that name it, three at most
+                            let nodes = (!by.is_empty()).then(|| {
+                                let more = by.len().saturating_sub(3);
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(u(4.))
+                                    .pl(u(32. + 12. * o.depth as f32))
+                                    .pb(u(4.))
+                                    .children(by.into_iter().take(3).enumerate().map(|(k, n)| {
+                                        let ws = self.ws.clone();
+                                        let (doc, node) = (n.0.clone(), n.1.clone());
+                                        btn(ElementId::NamedInteger(format!("ol-node-{i}").into(), k as u64), Kind::Ghost)
+                                            .small()
+                                            .tip(format!("{} › {}", n.0, n.2))
+                                            .with({
+                                                let (bg, fg) = (t.accent_soft, t.accent);
+                                                move |d| d.h(u(20.)).px(u(8.)).rounded_full().bg(bg).text_color(fg).text_size(u(SM))
+                                            })
+                                            .child(n.2.clone())
+                                            .click(move |_, _, cx| {
+                                                let (doc, node) = (doc.clone(), node.clone());
+                                                ws.update(cx, |w, cx| {
+                                                    w.go(
+                                                        Route {
+                                                            view: View::Docs,
+                                                            doc: Some(doc),
+                                                            node: Some(node),
+                                                            ..Default::default()
+                                                        },
+                                                        cx,
+                                                    )
+                                                })
+                                            })
+                                    }))
+                                    .when(more > 0, |d| {
+                                        d.child(div().text_size(u(SM)).text_color(t.fg3).child(ui::plural(more, "more node")))
+                                    })
+                            });
+                            div().flex().flex_col().child(row).children(nodes)
+                        }))
+                        .into_any_element()
+                }
             }
             Side_::History => {
                 let commits = self.history.as_ref().map(|(_, c)| c.clone());
@@ -1719,7 +1985,7 @@ impl Render for FilesView {
                 } else {
                     self.code(&t, covers.clone(), window, cx)
                 };
-                let side = self.side_open.then(|| self.side(&t, &covers, cx));
+                let side = self.side_open.then(|| self.side(&t, cx));
                 let peek = self.peek_panel(&t, cx);
                 div()
                     .flex_1()
