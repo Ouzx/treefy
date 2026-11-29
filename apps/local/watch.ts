@@ -1,12 +1,13 @@
-import { watch } from "node:fs";
+import { mkdirSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { Io } from "@treefy/core";
 
-// In the git folder: what changes as git reads, as objects pile up, or as the server keeps its copies, which no review shows
+// In the git folder: what changes as git reads, as objects pile up, or as the server keeps its copies, which no review shows; and
+// the review file, which watchReview tells apart
 const QUIET =
-  /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$|^treefy$|^treefy\/cache(\/|$)/;
+  /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$|^treefy$|^treefy\/cache(\/|$)|^treefy\/review\.json/;
 
 /**
  * Watches a repo for what a review would show: its git folder whole (refs, HEAD, its worktrees' and submodules' own, the review
@@ -100,5 +101,39 @@ export function watchRepo(
     for (const w of watchers) {
       w.close();
     }
+  };
+}
+
+/**
+ * Watches the store's review file, which every app showing a repo of its home writes: calls `changed` once its writes settle,
+ * `wait` ms after the last. The store's folder is made when there is none, as a folder is watched, not the file a rename replaces.
+ * Gives a function that stops it.
+ */
+export function watchReview(
+  store: Promise<string>,
+  changed: () => void,
+  wait = 50
+): () => void {
+  let watcher: FSWatcher | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  void store
+    .then((dir) => {
+      if (stopped) {
+        return;
+      }
+      mkdirSync(dir, { recursive: true });
+      watcher = watch(dir, (_, file) => {
+        if (!file || String(file) === "review.json") {
+          clearTimeout(timer);
+          timer = setTimeout(changed, wait);
+        }
+      });
+    })
+    .catch(() => {});
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    watcher?.close();
   };
 }

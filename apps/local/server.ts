@@ -13,14 +13,21 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 
 import { review, targetOf, patch } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
-import { KINDS_OF_NOTE } from "./app/types";
-import type { Note, NoteKind, PrLink, Side } from "./app/types";
+import { applied, KINDS_OF_NOTE, merged } from "./app/types";
+import type {
+  Note,
+  NoteKind,
+  PrLink,
+  ReviewChange,
+  Reviewed,
+  Side,
+} from "./app/types";
 import { build, fresh, sources } from "./build";
 import { blame, commitsWith, definitions, files, grep, history } from "./code";
 import { commitsOf, file, log, project as projectOf, safe } from "./data";
@@ -39,14 +46,16 @@ import {
   notes,
   put,
   putText,
+  reviewed,
   saveLink,
   saveNote,
+  saveReviewed,
   sessions,
   tour,
 } from "./notes";
 import { act, gh as ghCli, prGraph, Refusal } from "./prs";
 import type { Gh } from "./prs";
-import { watchRepo } from "./watch";
+import { watchRepo, watchReview } from "./watch";
 
 const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
@@ -189,6 +198,131 @@ function flaw(x: unknown): string | undefined {
     }
   }
   return undefined;
+}
+
+/**
+ * Why a request's body is no change to an entry's review, or with `merge` no entries' reviews to merge in, by entry; undefined when it
+ * is one: no key it doesn't know, each of its type and in its bounds, a file a path in the repo.
+ */
+function reviewFlaw(x: unknown, merge: boolean): string | undefined {
+  const object = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  const string = (v: unknown, max = 5000): v is string =>
+    typeof v === "string" && v.length <= max;
+  const only = (v: Record<string, unknown>, keys: string[]) =>
+    Object.keys(v).every((k) => keys.includes(k));
+  const date = (v: unknown) =>
+    string(v) && ISO.test(v) && !Number.isNaN(Date.parse(v));
+  const entry = (v: unknown) => string(v, 512) && v !== "";
+  // Marks, as a list or the keys of what each remembers: at most 20,000, each 1 to 5,000 characters
+  const marks = (v: unknown) => {
+    const keys = Array.isArray(v) ? v : object(v) ? Object.keys(v) : [];
+    return (
+      (Array.isArray(v) || object(v)) &&
+      keys.length <= 20_000 &&
+      keys.every((k) => string(k) && k !== "")
+    );
+  };
+  const remembers = (v: unknown) =>
+    object(v) &&
+    Object.values(v).every(
+      (m) =>
+        object(m) &&
+        only(m, ["rev", "at", "file", "lines"]) &&
+        string(m.rev) &&
+        date(m.at) &&
+        (m.file === undefined || (string(m.file) && safe(m.file))) &&
+        (m.lines === undefined ||
+          (Array.isArray(m.lines) &&
+            m.lines.every((l) => typeof l === "string")))
+    );
+  const answers = (v: unknown) =>
+    object(v) &&
+    Object.keys(v).length <= 20_000 &&
+    Object.entries(v).every(([f, a]) => string(f, 20_000) && string(a, 20_000));
+  const verdict = (v: unknown) =>
+    object(v) &&
+    only(v, ["kind", "rev", "at"]) &&
+    (v.kind === "approved" || v.kind === "changes") &&
+    string(v.rev) &&
+    date(v.at);
+  const seen = (v: unknown) =>
+    object(v) && only(v, ["rev", "at"]) && string(v.rev) && date(v.at);
+  /** The first check that fails says why, each run once those before it pass. */
+  const first = (checks: [() => boolean, string][]) =>
+    checks.find(([ok]) => !ok())?.[1];
+  const MARKS = "marks are at most 20000, each 1 to 5000 characters";
+  const MARKED =
+    "what a mark remembers is {rev, at, file?, lines?}: its revision, an ISO 8601 date and time, a path in the repo, its lines";
+  const ANSWERS =
+    "answers are {<flag>: <answer>}, at most 20000, each at most 20000 characters";
+  const VERDICT =
+    'a verdict is {kind, rev, at}: "approved" or "changes", its revision, an ISO 8601 date and time';
+  const SEEN = "seen is {rev, at}: a revision, an ISO 8601 date and time";
+  if (merge) {
+    if (!object(x) || Object.keys(x).length > 20_000) {
+      return 'send {"<entry>": {"marks", "marked", "answers", "verdict"?, "seen"?}}, at most 20000 entries';
+    }
+    for (const [e, v] of Object.entries(x)) {
+      const r = v as Record<string, unknown>;
+      const why = first([
+        [() => entry(e), "an entry is 1 to 512 characters"],
+        [
+          () =>
+            object(v) &&
+            only(r, ["marks", "marked", "answers", "verdict", "seen"]),
+          `${e} is {"marks", "marked", "answers", "verdict"?, "seen"?}`,
+        ],
+        [
+          () => Array.isArray(r.marks) && marks(r.marks) && marks(r.marked),
+          `${e}: ${MARKS}`,
+        ],
+        [() => remembers(r.marked), `${e}: ${MARKED}`],
+        [() => answers(r.answers), `${e}: ${ANSWERS}`],
+        [
+          () => r.verdict === undefined || verdict(r.verdict),
+          `${e}: ${VERDICT}`,
+        ],
+        [() => r.seen === undefined || seen(r.seen), `${e}: ${SEEN}`],
+      ]);
+      if (why) {
+        return why;
+      }
+    }
+    return undefined;
+  }
+  const c = object(x) ? x : {};
+  const keys = ["entry", "mark", "unmark", "answers", "verdict", "seen"];
+  return first([
+    [() => object(x), "a change is a JSON object"],
+    [
+      () => only(c, keys),
+      `a change has no ${Object.keys(c)
+        .filter((k) => !keys.includes(k))
+        .join(", ")}`,
+    ],
+    [() => entry(c.entry), "entry is 1 to 512 characters"],
+    [
+      () => Object.keys(c).length > 1,
+      "a change says what changes: mark, unmark, answers, verdict or seen",
+    ],
+    [
+      () => c.mark === undefined || (object(c.mark) && marks(c.mark)),
+      `mark is {<mark>: what it remembers}: ${MARKS}`,
+    ],
+    [() => c.mark === undefined || remembers(c.mark), MARKED],
+    [
+      () =>
+        c.unmark === undefined || (Array.isArray(c.unmark) && marks(c.unmark)),
+      `unmark is a list: ${MARKS}`,
+    ],
+    [() => c.answers === undefined || answers(c.answers), ANSWERS],
+    [
+      () => c.verdict === undefined || c.verdict === null || verdict(c.verdict),
+      `${VERDICT}; null clears it`,
+    ],
+    [() => c.seen === undefined || seen(c.seen), SEEN],
+  ]);
 }
 
 /** A hunk as a request carries it, checked whole: its numbers, what git wrote after its second @@, and its lines, each led by its mark. */
@@ -562,8 +696,11 @@ export async function serve({
   /** A repo it serves, by its top folder and the name it's served under, with its own store, project, reviews and PRs, each kept. */
   const repoAt = (top: string, name: string) => {
     // The notes and tours, in the store of the outermost repo around it, where the CLI keeps them too
-    let stored: Promise<string> | undefined;
-    const store = () => (stored ??= home(io, top).then((h) => h.store));
+    let homed: ReturnType<typeof home> | undefined;
+    const store = () => (homed ??= home(io, top)).then((h) => h.store);
+    // Its path from that repo's root, "" for its own: what the review file names it by, for every app
+    const path = () =>
+      (homed ??= home(io, top)).then((h) => relative(h.root, top));
     // The copies kept on disk: in the store, under this version of the code and this repo; other versions' go
     const disk = (key: string) => async () =>
       join(await cacheOf(await store()), hashOf(top), `${key}.json`);
@@ -607,16 +744,29 @@ export async function serve({
       void prs.value().catch(() => {});
       void lanes.value().catch(() => {});
     };
-    // Watched while a page listens: a change on disk or in git is told to every page, which asks again for what it shows
+    // Watched while a page listens: a change on disk or in git is told to every page, which asks again for what it shows; a change
+    // to the review file, its own or another app's, is told apart, as the review alone is read again for it
     let unwatch: (() => void) | undefined;
     const watching = (on: boolean) => {
-      if (on) {
-        unwatch ??= watchRepo(io, top, () => tell(name));
-      } else {
+      if (on && !unwatch) {
+        const repo = watchRepo(io, top, () => tell(name));
+        const marks = watchReview(store(), () => tell(name, true));
+        unwatch = () => (repo(), marks());
+      } else if (!on) {
         (unwatch?.(), (unwatch = undefined));
       }
     };
-    return { top, store, project, prs, lanes, reviewOf, ahead, watching };
+    return {
+      top,
+      store,
+      path,
+      project,
+      prs,
+      lanes,
+      reviewOf,
+      ahead,
+      watching,
+    };
   };
 
   // Each store's folder of copies for this version, the other versions' removed the first time
@@ -634,11 +784,11 @@ export async function serve({
     return join(dir, VERSION);
   };
 
-  // The pages listening for changes, each told the name of a repo that changed
-  const listeners = new Set<(project: string) => void>();
-  const tell = (project: string) => {
+  // The pages listening for changes, each told the name of a repo that changed, and whether only its review file did
+  const listeners = new Set<(project: string, marks: boolean) => void>();
+  const tell = (project: string, marks = false) => {
     for (const l of listeners) {
-      l(project);
+      l(project, marks);
     }
   };
 
@@ -690,9 +840,11 @@ export async function serve({
         let done: (() => void) | undefined;
         const stream = new ReadableStream<Uint8Array>({
           start(c) {
-            const send = (project: string) =>
+            const send = (project: string, marks: boolean) =>
               c.enqueue(
-                line.encode(`data: ${JSON.stringify({ project })}\n\n`)
+                line.encode(
+                  `data: ${JSON.stringify({ project, ...(marks && { marks }) })}\n\n`
+                )
               );
             const beat = setInterval(
               () => c.enqueue(line.encode(":\n\n")),
@@ -1072,6 +1224,43 @@ export async function serve({
         return deleteNote(await store(), q("id"))
           ? new Response(null, { status: 204 })
           : fail(404, `no note ${q("id")}`);
+      }
+      case "GET /api/marks": {
+        const all = reviewed(await store(), await repo.path());
+        const one = q("entry");
+        return Response.json(one ? (all[one] ? { [one]: all[one] } : {}) : all);
+      }
+      case "POST /api/marks":
+      case "POST /api/marks/merge": {
+        // JSON only, as a note is: another site's page can't send that without asking first
+        if (
+          !/^application\/json\s*(;|$)/i.test(
+            req.headers.get("content-type") ?? ""
+          )
+        ) {
+          return fail(415, "a review's change is sent as application/json");
+        }
+        const body: unknown = await req.json().catch(() => undefined);
+        const merge = url.pathname === "/api/marks/merge";
+        const why = reviewFlaw(body, merge);
+        if (why) {
+          return fail(400, why);
+        }
+        const all = saveReviewed(await store(), await repo.path(), (now) => {
+          if (!merge) {
+            const c = body as ReviewChange;
+            return { ...now, [c.entry]: applied(now[c.entry], c) };
+          }
+          const next = { ...now };
+          for (const [e, r] of Object.entries(
+            body as Record<string, Reviewed>
+          )) {
+            next[e] = merged(now[e], r);
+          }
+          return next;
+        });
+        const e = (body as ReviewChange).entry;
+        return Response.json(merge ? all : { [e]: all[e] });
       }
       case "GET /api/prs": {
         try {

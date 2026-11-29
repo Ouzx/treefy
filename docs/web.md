@@ -27,6 +27,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
 │   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (packages/core/src/review.ts#targetOf)
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → apps/local/watch.ts
+│   │   │     its review file told apart, {"project", "marks": true}, whoever wrote it, so a page reads your review alone again (apps/local/watch.ts#watchReview)
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
 │   │   ├── /api/log ........ the commits that changed a path → apps/local/data.ts#log
 │   │   ├── /api/files ...... every file the repo tracks, its submodules' too, at most 50,000, and whether there were more → apps/local/code.ts#files
@@ -46,6 +47,12 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → apps/local/notes.ts#activate
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → apps/local/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → apps/local/notes.ts#tour
+│   │   ├── /api/marks ...... your review of each entry, the same in every app: GET reads it, POST changes an entry's → apps/local/notes.ts#reviewed, apps/local/notes.ts#saveReviewed
+│   │   │     in the store's review.json, versioned, beside the notes; each repo of the home under its path from the home's root ← see [[docs/notes]]
+│   │   │     read and written whole for each change, through a rename, so another app's server writing it too loses nothing
+│   │   │     a change: marks made, each with what it remembers, or taken back; answers; the verdict, or none; when you looked (apps/local/app/types.ts#ReviewChange, apps/local/app/types.ts#applied)
+│   │   │     checked whole, else 400 and nothing written; JSON only, else 415 (apps/local/server.ts#reviewFlaw); a file of another version, or not JSON → 500, never written over
+│   │   ├── /api/marks/merge  POST merges a browser's review in: every mark of both, the newer of what each remembers, of the verdict and of the look; the file's answers kept → apps/local/app/types.ts#merged
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → apps/local/prs.ts#prGraph, apps/local/server.ts#serve
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
 │   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/lanes.ts#lanes, apps/local/server.ts#serve
@@ -259,6 +266,60 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 The first run builds the UI into `apps/local/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. Each build is stamped with a hash of what it's made from: the app, the core's code it bundles, the build and its Vite config, and the workspace's lockfile. So a `treefy web` started after a pull that changed any of it builds again, rather than serve the app as it was; a server already running serves what is built, so a change made while it runs needs `pnpm build` in `apps/local/`. A plain clone, as the plugin's, has no packages: the first run installs this app's and the core's with pnpm. In `apps/local/`, `pnpm dev` serves the app's source through Vite with hot reload instead, the worker's too, from its source.
 
 More repos join from the project switcher: Connect a folder… takes a folder's absolute path, or one picked in the system's folder dialog (Browse…, which the local server opens: zenity or kdialog on Linux, the Finder's on macOS), and serves the git repo whose top folder holds it, a submodule as a repo of its own, with its own branches and PRs. It takes a GitHub link too: `gh` clones that repo once into `$XDG_DATA_HOME/treefy/repos/<owner>/<name>`, else `~/.local/share/treefy/repos/…`, and it is connected as any folder; the request waits for the clone, which a big repo takes minutes for. The repos you connect are kept for you in `repos.json`, in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, so the next `treefy web` serves them too, wherever it starts; a folder gone since is skipped. Disconnecting one takes it off the list; the repo `treefy web` started in stays.
+
+## /api/marks
+
+Your review of each entry is the same in every app that shows the repo: this one, the desktop app, the VS Code extension and the mod. So it lives beside the notes, as review.json in the store, the folder .git/treefy of the repo's home: the outermost repo around the folder, as [[docs/notes]] finds it. Only what you did reviewing goes there; the app's settings, the noise filter, the atlases' shapes, the panels and your recent places stay in the browser. One file holds every repo of the home: the home's own under `""`, and a submodule, or a worktree, served as a repo of its own under its path from the home's root (`lib`, `worktrees/wt-lib-x`). Then each entry by its id, as the core's `idOf` writes it: `branch:<name>`, `worktree:<path>`, `commit:<rev>`, `commit:<from>..<rev>`.
+
+```json
+{
+  "version": 1,
+  "projects": {
+    "": {
+      "entries": {
+        "branch:wt/send": {
+          "marks": ["c:src/job.ts:1x3k9qa", "n:docs/job.md#send it:0p2v7c"],
+          "marked": {
+            "c:src/job.ts:1x3k9qa": {
+              "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b",
+              "at": "2026-11-25T10:00:00.000Z",
+              "file": "src/job.ts",
+              "lines": [" export function send(batch: string[]) {", "-  return batch.length", "+  return batch.length > 0", " }"]
+            },
+            "n:docs/job.md#send it:0p2v7c": { "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b", "at": "2026-11-25T10:01:00.000Z" }
+          },
+          "answers": { "src/job.ts changes code no node explains": "a helper; its node comes with the next change" },
+          "verdict": { "kind": "approved", "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b", "at": "2026-11-25T10:05:00.000Z" },
+          "seen": { "rev": "6b1f0c2e9d4a7b3c5e8f1a2d4c6b8e0f2a4c6e8b", "at": "2026-11-25T10:06:00.000Z" }
+        }
+      }
+    }
+  }
+}
+```
+
+| Field | What it holds |
+| --- | --- |
+| `version` | `1`. A file of another version, or one that isn't JSON, is neither read nor written over: the server answers 500. |
+| `marks` | What is marked reviewed, each once. A code change's mark is `c:<path>:<hash>`: its file's path from the repo's top, and the FNV-1a hash, in base 36, of its hunk's lines joined by `\n`, each led by ` `, `+`, `-` or `\` as git writes them; a file with no hunks (binary, or renamed alone) is `c:<path>:<status>`. A node whose change is in its doc alone is `n:<doc>#<node>:<hash>`, the hash of its line, notes and section (`apps/local/app/lib/marks.ts#changeMark`, `apps/local/app/lib/marks.ts#nodeMark`, `apps/local/app/lib/marks.ts#hash`). So a mark stays while its hunk reads the same, whatever commit brings it. |
+| `marked` | What the newest 400 marks remember, by mark: `rev`, the change's revision when it was marked (a branch's or a commit's head commits, each repo's joined by commas, or `w:<hash>` of what a worktree changed; `""` when the app didn't know it yet), `at`, ISO 8601, and for a code change its `file` and `lines`, the hunk as it read then: what a hunk that changed since is compared with. A mark taken back forgets. |
+| `answers` | The answer to each flag, by the flag's text as the review writes it; none empty. |
+| `verdict` | What you said of it, `approved` or `changes` (requested), at a revision, and when; none once taken back. |
+| `seen` | When you last looked at it, at what revision: what changed after it is new to you. |
+
+A writer reads the file, changes it and writes it whole, in one go for each change, through a temp file in the same folder renamed over it; one that held a copy and wrote it later would undo another app's changes. The routes, each with `project=<name>` as the others:
+
+| Route | Asks | Answers |
+| --- | --- | --- |
+| `GET /api/marks` | `&entry=<id>` for one entry, else all | `{"<entry>": <its review>}`, `{}` when there is none |
+| `POST /api/marks` | a change, as JSON: `{"entry", "mark"?: {"<mark>": {"rev", "at", "file"?, "lines"?}}, "unmark"?: ["<mark>"], "answers"?: {"<flag>": "<answer>"}, "verdict"?: {"kind", "rev", "at"} or null, "seen"?: {"rev", "at"}}`; an empty answer removes it, null clears the verdict | `{"<entry>": <its review after>}` |
+| `POST /api/marks/merge` | entries' reviews to merge in, as JSON: `{"<entry>": {"marks", "marked", "answers", "verdict"?, "seen"?}}` | every entry's review after |
+
+A body checked and found wanting is refused with why, 400, and nothing is written: a key it doesn't know, an entry not 1 to 512 characters, a change that changes nothing, more than 20,000 marks, entries or answers, a mark over 5,000 characters, a date not ISO 8601, a file that isn't a path in the repo, an answer over 20,000 characters. One not sent as JSON is 415; another site's, or one to another Host, 403; a project it doesn't serve, 404.
+
+Each time the file changes, whoever wrote it, a page listening on `/api/events` is told `{"project": "<name>", "marks": true}` for each repo of that home the server serves, and reads `GET /api/marks` again, and nothing else: the file is no change of git's or the tracked files', so writing it never builds a review again.
+
+`/api/marks/merge` takes a browser's review, as the app kept it before the server did: every mark of both, the newer of what a mark remembers, of the verdict and of the look, the file's answers kept and the browser's added.
 
 ## a snapshot page
 

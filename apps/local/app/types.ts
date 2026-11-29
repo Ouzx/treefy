@@ -1,5 +1,7 @@
 import type { Catalog, FileChange, Hunk, Review, Target } from "@treefy/core";
 
+import type { Seen, Verdict } from "./lib/turns";
+
 export type { Catalog, Review, Target };
 
 /** A commit, as lists show it. */
@@ -309,6 +311,96 @@ export interface Tour {
   steps: TourStep[];
   /** ISO 8601. */
   written: string;
+}
+
+/** When a mark was made (ISO 8601), at what revision of its change (`revOf`), and for a code change its file and the lines it marked. */
+export interface Marked {
+  rev: string;
+  at: string;
+  file?: string;
+  lines?: string[];
+}
+
+/**
+ * Your review of one entry, as every app keeps it: what is marked reviewed (see lib/marks), what each mark remembers (the newest
+ * 400), the answers to its flags by flag text, what you said of it, and when you last looked at it.
+ */
+export interface Reviewed {
+  marks: string[];
+  marked: Record<string, Marked>;
+  answers: Record<string, string>;
+  verdict?: Verdict;
+  seen?: Seen;
+}
+
+/** A change to an entry's review: marks made, each with what it remembers, or taken back; answers set, an empty one removing it; the verdict set, or cleared by null; when you looked. */
+export interface ReviewChange {
+  entry: string;
+  mark?: Record<string, Marked>;
+  unmark?: string[];
+  answers?: Record<string, string>;
+  verdict?: Verdict | null;
+  seen?: Seen;
+}
+
+/** A review as kept: each mark once, what the newest 400 marks remember, no empty answer, no verdict or look left undefined. */
+function tidy(r: {
+  marks: string[];
+  marked: Record<string, Marked>;
+  answers: Record<string, string>;
+  verdict?: Verdict | undefined;
+  seen?: Seen | undefined;
+}): Reviewed {
+  const all = Object.entries(r.marked);
+  return {
+    marks: [...new Set(r.marks)],
+    marked:
+      all.length > 400
+        ? Object.fromEntries(
+            all
+              .sort(([, a], [, b]) => Date.parse(a.at) - Date.parse(b.at))
+              .slice(-400)
+          )
+        : r.marked,
+    answers: Object.fromEntries(
+      Object.entries(r.answers).filter(([, a]) => a !== "")
+    ),
+    ...(r.verdict && { verdict: r.verdict }),
+    ...(r.seen && { seen: r.seen }),
+  };
+}
+
+/** An entry's review after a change to it. */
+export function applied(r: Reviewed | undefined, c: ReviewChange): Reviewed {
+  const off = new Set(c.unmark);
+  return tidy({
+    marks: [...(r?.marks ?? []), ...Object.keys(c.mark ?? {})].filter(
+      (k) => !off.has(k)
+    ),
+    marked: Object.fromEntries(
+      Object.entries({ ...r?.marked, ...c.mark }).filter(([k]) => !off.has(k))
+    ),
+    answers: { ...r?.answers, ...c.answers },
+    verdict: c.verdict === undefined ? r?.verdict : (c.verdict ?? undefined),
+    seen: c.seen ?? r?.seen,
+  });
+}
+
+/** Two copies of an entry's review as one: every mark of either; what a mark remembers, the verdict and when you looked, the newer; each answer the first's, else the second's. */
+export function merged(a: Reviewed | undefined, b: Reviewed): Reviewed {
+  const newer = <T extends { at: string }>(x?: T, y?: T) =>
+    !x || (y && Date.parse(y.at) > Date.parse(x.at)) ? y : x;
+  const marked = { ...a?.marked };
+  for (const [k, m] of Object.entries(b.marked)) {
+    marked[k] = newer(marked[k], m)!;
+  }
+  return tidy({
+    marks: [...(a?.marks ?? []), ...b.marks],
+    marked,
+    answers: { ...b.answers, ...a?.answers },
+    verdict: newer(a?.verdict, b.verdict),
+    seen: newer(a?.seen, b.seen),
+  });
 }
 
 /** Where the UI reads its data: the local server, or a snapshot embedded in the page. */

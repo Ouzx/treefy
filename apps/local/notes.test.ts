@@ -1,9 +1,15 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 
 import { commit, git, repo, scratch, write } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import type { Note, Tour } from "./app/types";
+import type { Note, Reviewed, Tour } from "./app/types";
 import { io } from "./io";
 import {
   activate,
@@ -12,7 +18,9 @@ import {
   home,
   notes,
   resolveNote,
+  reviewed,
   saveNote,
+  saveReviewed,
   saveTour,
   sessions,
   tour,
@@ -251,5 +259,59 @@ describe("the store", () => {
     saveTour(store, { ...t, title: "Again" });
     expect(tour(store, entry)?.title).toBe("Again");
     expect(readdirSync(`${store}/tours`)).toHaveLength(1);
+  });
+
+  test("your review: one file for every app, by repo and entry, read and written whole each change, so a second writer's change stays", () => {
+    const store = `${scratch()}/treefy`;
+    const file = `${store}/review.json`;
+    const r: Reviewed = {
+      marks: ["c:a.ts:1"],
+      marked: { "c:a.ts:1": { rev: "h1", at: "2026-11-25T10:00:00.000Z" } },
+      answers: {},
+    };
+    expect(reviewed(store, "")).toEqual({});
+    expect(saveReviewed(store, "", (e) => ({ ...e, "branch:x": r }))).toEqual({
+      "branch:x": r,
+    });
+    expect(JSON.parse(readFileSync(file, "utf-8"))).toEqual({
+      version: 1,
+      projects: { "": { entries: { "branch:x": r } } },
+    });
+    // Whole: a new file renamed over the old, no temp file left
+    const before = statSync(file).ino;
+    saveReviewed(store, "", (e) => e);
+    expect([statSync(file).ino !== before, readdirSync(store)]).toEqual([
+      true,
+      ["review.json"],
+    ]);
+    // Another app's server writes between two of this one's: what it wrote stays
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        projects: {
+          "": { entries: { "branch:x": r, "branch:y": r } },
+          lib: { entries: { "commit:c1": r } },
+        },
+      })
+    );
+    saveReviewed(store, "", (e) => ({ ...e, "branch:z": r }));
+    expect(Object.keys(reviewed(store, ""))).toEqual([
+      "branch:x",
+      "branch:y",
+      "branch:z",
+    ]);
+    expect(reviewed(store, "lib")).toEqual({ "commit:c1": r });
+    // A version it doesn't know, or no JSON: neither read nor written over
+    for (const text of ['{"version":2,"projects":{}}', "{"]) {
+      writeFileSync(file, text);
+      expect(() => reviewed(store, "")).toThrow();
+      expect(() => saveReviewed(store, "", (e) => e)).toThrow();
+      expect(readFileSync(file, "utf-8")).toBe(text);
+    }
+    expect(() => {
+      writeFileSync(file, '{"version":2,"projects":{}}');
+      reviewed(store, "");
+    }).toThrow(/version 2/);
   });
 });

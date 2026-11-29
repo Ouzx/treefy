@@ -26,6 +26,7 @@ import type {
   Anchor,
   Note,
   PrLink,
+  Reviewed,
   Session,
   Tour,
   TourStep,
@@ -184,6 +185,41 @@ export function deleteLink(store: string, from: string, to: string) {
     put(join(store, "links.json"), kept);
   }
   return kept.length < all.length;
+}
+
+/**
+ * Your review of each entry, every app's (`review.json`): by repo, its path from the home's root ("" for the home's own), then by
+ * entry. Read whole each time, so what another app wrote shows; a version it doesn't know, or no JSON, is an error, never written over.
+ */
+function reviewFile(store: string): {
+  version: 1;
+  projects: Record<string, { entries: Record<string, Reviewed> }>;
+} {
+  const path = join(store, "review.json");
+  const f = got(path) ?? { version: 1, projects: {} };
+  if (f.version !== 1) {
+    throw new Error(
+      `${path} is version ${f.version}: this treefy reads version 1`
+    );
+  }
+  return f;
+}
+export const reviewed = (store: string, repo: string) =>
+  reviewFile(store).projects[repo]?.entries ?? {};
+
+/** Changes a repo's entries' review, the file read and written whole for each change, so another app's changes in between stay; gives them after. */
+export function saveReviewed(
+  store: string,
+  repo: string,
+  change: (entries: Record<string, Reviewed>) => Record<string, Reviewed>
+) {
+  const f = reviewFile(store);
+  const entries = change(f.projects[repo]?.entries ?? {});
+  put(join(store, "review.json"), {
+    ...f,
+    projects: { ...f.projects, [repo]: { entries } },
+  });
+  return entries;
 }
 
 /** A tour's file: its entry encoded, so no entry leads out of the folder. */
