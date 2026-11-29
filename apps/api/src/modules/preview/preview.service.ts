@@ -30,15 +30,25 @@ const sources = (list: { hash: string }[]) =>
  * `</style` inside them, so each tag ends where the first closing tag after it is. The parser reads CRLF as LF before hashing.
  */
 export const policy = async (html: string): Promise<string> => {
-  const tags = [
-    ...html.matchAll(
-      /<(?<tag>script|style)\b[^>]*>(?<body>[\s\S]*?)<\/\k<tag>>/giu
-    ),
-  ];
+  // Each tag is found by its opening, then its closing, as two plain scans: one lazy regex over a body of tens of megabytes (a big
+  // repo's snapshot) overflows the regex engine's stack as soon as the body holds a surrogate pair.
+  const opening = /<(?<tag>script|style)\b[^>]*>/giu;
+  const tags: { body: string; tag: string }[] = [];
+  for (let found = opening.exec(html); found; found = opening.exec(html)) {
+    const tag = (found.groups?.tag ?? "").toLowerCase();
+    const closing = new RegExp(`</${tag}>`, "giu");
+    closing.lastIndex = opening.lastIndex;
+    const end = closing.exec(html);
+    if (!end) {
+      break;
+    }
+    tags.push({ body: html.slice(opening.lastIndex, end.index), tag });
+    opening.lastIndex = closing.lastIndex;
+  }
   const hashes = await Promise.all(
-    tags.map(async ({ groups }) => ({
-      hash: await digest((groups?.body ?? "").replaceAll(/\r\n?/gu, "\n")),
-      style: groups?.tag?.toLowerCase() === "style",
+    tags.map(async ({ body, tag }) => ({
+      hash: await digest(body.replaceAll(/\r\n?/gu, "\n")),
+      style: tag === "style",
     }))
   );
   return [

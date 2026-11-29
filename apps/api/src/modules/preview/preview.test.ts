@@ -66,6 +66,14 @@ describe("preview pages", () => {
       "script-src 'none'"
     );
   });
+
+  it("reads a script of tens of megabytes (a big repo's snapshot) without running out of stack", async () => {
+    const body = `😀${"x".repeat(16_000_000)}`;
+
+    await expect(
+      policy(`<p></p><script>${body}</script><style>a{}</style>`)
+    ).resolves.toContain(`script-src ${await sha256(body)};`);
+  });
 });
 
 describe("preview opens", () => {
