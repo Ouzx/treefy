@@ -48,24 +48,24 @@ On Windows, in PowerShell:
 irm https://treefy.ouzx.me/install.ps1 | iex
 ```
 
-One install puts in the CLI and the app together: the `treefy` command, and the app, with an entry in your app menu and a shortcut on your desktop. The command goes in `~/.local/bin` on Linux and macOS, and in `%LOCALAPPDATA%\Programs\treefy` on Windows, on your PATH; the app is a menu entry on Linux, `treefy.app` in `~/Applications` on macOS and a Start menu entry on Windows. Each file is checked against the release's `SHA256SUMS` before anything is installed. `TREEFY_VERSION` installs another version, and `TREEFY_INSTALL` puts the command in another folder. The [latest release](https://github.com/Ouzx/treefy/releases/latest) holds the binary for every OS, to install by hand.
+One install puts in the CLI and the app together: the `treefy` command, and the app in your app menu (with a desktop shortcut on macOS and Windows). The command goes in `~/.local/bin` on Linux and macOS, and in `%LOCALAPPDATA%\Programs\treefy` on Windows, on your PATH; the app is a menu entry on Linux, `treefy.app` in `~/Applications` on macOS and a Start menu entry on Windows. Each file is checked against the release's `SHA256SUMS` before anything is installed. `TREEFY_VERSION` installs another version, and `TREEFY_INSTALL` puts the command in another folder. The [latest release](https://github.com/Ouzx/treefy/releases/latest) holds the binary for every OS, to install by hand.
 
 No Chrome, Edge or Brave? The app opens in your default browser instead.
 
 ## Who it's for
 
-```text
+```tree Who treefy is for
 Who writes the code, and who reads it?
-├── you vibe code: your agent writes it, no one reads it → you don't need treefy
-├── you write the code yourself → you don't need treefy
-└── your agent writes it, and you review it → treefy is for you
+├── Your agent writes it, and you don't read it → the Claude plugin: what it did and why, as trees
+├── Your agent writes it, and you review it → the app, with the plugin
+└── You write it yourself → you don't need treefy
 ```
 
-Your agent writes most of the code, and you review it and tell it what to change. Agents rarely slip on syntax or logic now, so reading every line, at the rate they write, is the wrong job. With treefy you review the flows a change touches instead, and your agent keeps those flows, its tree docs, up to date as it writes the code.
+Building with agents? If you don't read the code, the Claude plugin draws what your agent did, and the decisions you made on the way, as trees you read in a minute. If you still review it, the app shows each change by the flows it touches: agents rarely slip on syntax or logic now, so reading every line at the rate they write is the wrong job. Your agent keeps those flows up to date as it writes the code.
 
 ## Quick start
 
-1. **Open the app** from your app menu or the desktop shortcut. With no repo connected yet, it asks for one: a folder on your machine, or a GitHub repo by its link. Or start it in a repo:
+1. **Open the app** from your app menu. With no repo connected yet, it asks for one: a folder on your machine, or a GitHub repo by its link. Or start it in a repo:
 
    ```bash
    cd your-repo

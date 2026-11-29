@@ -9,20 +9,20 @@ A tree is plain text drawn with box characters. treefy renders it as an interact
 
 When you explain anything complex, in a reply or a doc (a flow, a hierarchy, how parts fit, a decision), lead with a tree, then a few brief notes. Comparing options, mapping items to attributes or listing parallel facts reads better as a markdown table. Keep facts, assumptions and proposals apart, and for code, read the current source and point at it. Explaining is not leave to edit.
 
-```tree
+```tree How an upload job runs
 Legend: ① first fix · ② second fix
 Upload job: send each batch to storage before its window closes
-├── 1. pick the batch → `nextBatch()` (src/upload.ts:42)
-│   ├── fast pool ... the default
-│   └── slow tier ... when the fast pool is full
+├── 1. Pick the batch → `nextBatch()` (src/upload.ts:42)
+│   ├── Fast pool ... the default
+│   └── Slow tier ... when the fast pool is full
 │
-├── 2. send it
-│   ├── success → mark files copied
-│   └── failed → alert ← see 3. nightly retry
-│       ├── ① timeout → retry the same batch (3 tries)
-│       └── ② nothing sent → slots handed back
+├── 2. Send it
+│   ├── Success → mark files copied
+│   └── Failed → alert ← see 3. Nightly retry
+│       ├── ① Timeout → retry the same batch (3 tries)
+│       └── ② Nothing sent → slots handed back
 │             (spare → placeholder; real → requeued)
-└── 3. nightly retry: every placeholder while the window is open
+└── 3. Nightly retry: every placeholder while the window is open
 ```
 
 The steps below run the `treefy` command. If it isn't installed, install it, with the app beside it: `curl -fsSL https://treefy.ouzx.me/install.sh | sh` on Linux and macOS, `irm https://treefy.ouzx.me/install.ps1 | iex` on Windows.
@@ -33,7 +33,7 @@ The steps below run the `treefy` command. If it isn't installed, install it, wit
 - Branch by whatever fits (parts, stages, options, causes); every leaf ends in a concrete meaning or outcome.
 - Number ordered steps (`1.` at the start of a node) and write decisions as `condition → outcome`.
 - Include the failure and recovery paths and the tradeoffs, not only the happy path.
-- Mark with `←` the cross-links a hierarchy would hide.
+- Mark with `←` the cross-links a hierarchy would hide, to things the reader can open: another node, a tree doc, a doc people wrote, code. Never to a record only you wrote or the reader has never seen (an ADR you added, a plan file): say the decision in words instead.
 - For code, read the current source and point at it: `src/upload.ts:42` or `upload.ts#nextBatch`.
 
 ## How it is drawn
@@ -41,6 +41,8 @@ The steps below run the `treefy` command. If it isn't installed, install it, wit
 The canonical form, which treefy's Tidy would rewrite any tree into:
 
 - Fence a tree as a `tree` block (```` ```tree ````); older docs' `text` blocks still read. Two trees in one block are split by one blank line, each root at the left edge.
+- Name the tree on its fence, a few words after `tree` (```` ```tree Why uploads retry ````): viewers show it as the tree's title, so it needs no sentence before it to say what it is.
+- Write each line as a person would say it: start it with a capital letter, keep it short and plain, and leave out what the reader doesn't need.
 - Branches `├── ` and `└── ` (the last child). Indent 4 columns: `│` plus 3 spaces under a node with siblings below it, else 4 spaces.
 - A node too long for one line continues on a note line: no branch, at the node's rail plus 5 spaces.
 - A lone `│` at the rail leaves a gap between groups of siblings.

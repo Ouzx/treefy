@@ -27,7 +27,7 @@ Upload job outcome
 
 Fences are read as CommonMark reads them (`blocks`): a fence opens on 3 or more backticks or tildes after at most 3 spaces (after backticks, the rest of the line holds none), closes on the same character at least as many times after at most 3 spaces, and its lines lose the fence's indent; CRLF reads as LF. A fenced block holds a tree when one of its lines has a branch after only `│` and spaces, past any diff mark (`isTree`), whatever its tag: `text`, `diff` or another. A block with a fence inside it (a Markdown example) is code, and so is a `diff` fence with a line that has no mark (git diff output, with its headers and `@@` lines).
 
-A tree is fenced as `tree`, the language treefy writes and asks agents to write. Its lines decide it, not the language: a `text` fence, as older docs use, or any other holds a tree as well, and a `diff` fence holds a diff tree.
+A tree is fenced as `tree`, the language treefy writes and asks agents to write. Its lines decide it, not the language: a `text` fence, as older docs use, or any other holds a tree as well, and a `diff` fence holds a diff tree. The words after `tree` on the fence line name the tree (```` ```tree Why uploads retry ````): a viewer shows them as its title, and they are no part of the tree.
 
 ## Inline marks
 
