@@ -1,0 +1,555 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import FileIcon from "@/shared/components/FileIcon.astro";
+import Icon from "@/shared/components/Icon.astro";
+import Tree from "@/shared/tree/Tree.astro";
+import { rows } from "@/shared/tree/tree.ts";
+
+import Code from "./Code.astro";
+import { reviewChanges } from "./samples.ts";
+
+/*
+ * A change reviewed node by node, as the app's Review does it: the flow as a diff tree, each code change under the nodes that
+ * explain it. Checking a node checks its changes; a reviewed change folds to its header; a node is done once its changes are, a
+ * pie while some are. Code no node explains is flagged, with its answer. Once every change is reviewed, Approve opens.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const reviewTree = m.review_tree({}, options);
+const tree = rows(reviewTree);
+// Each node with changes to review gets a check and a count; the change's totals for the header.
+const checked: Record<number, "todo"> = {};
+const counts: Record<number, number> = {};
+for (const change of reviewChanges) {
+  for (const id of change.nodes) {
+    checked[id] = "todo";
+    counts[id] = (counts[id] ?? 0) + 1;
+  }
+}
+const names = new Map(tree.map((row) => [row.id, row.label]));
+const total = reviewChanges.length;
+const marks = { "+": 0, "-": 0 };
+for (const line of reviewChanges.flatMap((change) => change.lines)) {
+  if (line.mark) {
+    marks[line.mark] += 1;
+  }
+}
+---
+
+<div class="pane review-demo" data-review data-total={total}>
+  <div class="rv-bar">
+    <div class="rv-what">
+      <Icon name="branch" size={15} />
+      <b class="mono">wt/backoff</b>
+      <span class="badge outline">#41</span>
+      <span class="rv-title">{m.review_pr_title({}, options)}</span>
+      <span class="rv-meta">
+        <span>{m.review_flows({}, options)}</span>
+        <span>{m.review_files({ count: String(total) }, options)}</span>
+        <span class="num">
+          <span class="plus">+{marks["+"]}</span>{" "}
+          <span class="minus">−{marks["-"]}</span>
+        </span>
+      </span>
+    </div>
+    <div class="rv-act">
+      <span
+        class="badge blue"
+        data-turn
+        data-ready={m.review_ready({}, options)}
+        data-approved={m.review_approved({}, options)}
+      >
+        {m.review_turn({}, options)}
+      </span>
+      <span class="rv-progress">
+        <svg class="ring" viewBox="0 0 26 26" aria-hidden="true">
+          <circle class="bg" cx="13" cy="13" r="10"></circle>
+          <circle
+            class="fg"
+            cx="13"
+            cy="13"
+            r="10"
+            stroke-dasharray="62.83"
+            stroke-dashoffset="62.83"
+            data-ring
+          ></circle>
+        </svg>
+        <span class="num" aria-live="polite">
+          <span data-done>0</span>/{total} {m.review_reviewed({}, options)}
+        </span>
+      </span>
+      <button type="button" class="btn small" data-approve disabled>
+        <Icon name="check" size={14} />
+        <span
+          data-approve-label
+          data-done-label={m.review_approved({}, options)}
+        >
+          {m.review_approve({}, options)}
+        </span>
+      </button>
+    </div>
+  </div>
+  <div class="rv-body">
+    <div class="rv-flow">
+      <div class="pane-h">
+        <FileIcon path="docs/retry.md" />
+        <div class="title">
+          <b>{m.review_doc_title({}, options)}</b>
+          <span>docs/retry.md</span>
+        </div>
+        <span class="badge amber">{m.review_modified({}, options)}</span>
+      </div>
+      <Tree
+        src={reviewTree}
+        label={m.review_tree_label({}, options)}
+        press
+        refs={false}
+        kinds={{ 3: "code" }}
+        counts={counts}
+        checks={checked}
+        checkLabel={(name) => m.review_check_node({ name }, options)}
+      />
+    </div>
+    <div class="rv-code">
+      {reviewChanges.map((change) => (
+        <article
+          class={`chg open ${change.nodes.length ? "todo" : "flagged"}`}
+          data-change={change.id}
+          data-nodes={change.nodes.join(" ")}
+        >
+          <div class="ch">
+            <button
+              type="button"
+              class="ck todo"
+              aria-pressed="false"
+              aria-label={m.review_check_change({ path: change.path }, options)}
+              data-check-change
+            >
+              <Icon name="check" size={11} />
+            </button>
+            <button
+              type="button"
+              class="ch-fold"
+              aria-expanded="true"
+              aria-label={m.review_fold({ path: change.path }, options)}
+            >
+              <FileIcon path={change.path} />
+              <span class="fp">
+                <span class="dir">
+                  {change.path.slice(0, change.path.lastIndexOf("/") + 1)}
+                </span>
+                {change.path.slice(change.path.lastIndexOf("/") + 1)}
+              </span>
+              <span class="where">
+                {m.review_lines({ at: change.at }, options)}
+              </span>
+            </button>
+            <span class="counts num">
+              <span class="plus">
+                +{change.lines.filter((l) => l.mark === "+").length}
+              </span>
+              <span class="minus">
+                −{change.lines.filter((l) => l.mark === "-").length}
+              </span>
+            </span>
+          </div>
+          <div class="cbody">
+            <div>
+              <div class="cx">
+                {change.nodes.length > 0 ? (
+                  change.nodes.map((id) => (
+                    <span class="chip link">→ {names.get(id)}</span>
+                  ))
+                ) : (
+                  <>
+                    <span class="chip flag">
+                      <Icon name="flag" size={11} />
+                      {m.review_flag({}, options)}
+                    </span>
+                    <span class="answer">→ {m.review_answer({}, options)}</span>
+                  </>
+                )}
+              </div>
+              <Code lines={change.lines} two />
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .review-demo {
+    display: grid;
+  }
+  .rv-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .rv-what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    flex: 1 1 360px;
+  }
+  .rv-what b {
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+  .rv-title {
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .rv-meta {
+    display: flex;
+    gap: 12px;
+    flex-basis: 100%;
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  .rv-act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .rv-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .rv-act [data-turn] {
+    transition:
+      background-color var(--duration-fast) var(--ease-smooth-out),
+      color var(--duration-fast) var(--ease-smooth-out);
+  }
+  .rv-act [data-turn].green {
+    animation: badge-in var(--duration-fast) var(--ease-spring);
+  }
+  @keyframes badge-in {
+    from {
+      transform: scale(0.85);
+    }
+  }
+  .rv-act [data-approve].approved {
+    opacity: 1;
+    background: var(--green-fill);
+    border-color: var(--green-fill);
+    color: #fff;
+    cursor: default;
+  }
+  .rv-act [data-approve].primary {
+    animation: badge-in var(--duration-fast) var(--ease-spring);
+  }
+  .rv-body {
+    display: grid;
+    background: var(--bg-2);
+  }
+  .rv-flow {
+    min-width: 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .rv-flow .ftree {
+    padding: 8px 0 12px;
+  }
+  .rv-code {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px;
+  }
+  .chg {
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: clip;
+    box-shadow: var(--shadow-1);
+    transition:
+      border-color var(--duration-quick) var(--ease-smooth-out),
+      box-shadow var(--duration-quick) var(--ease-smooth-out);
+  }
+  .chg.todo {
+    box-shadow:
+      inset 3px 0 0 var(--accent-fill),
+      var(--shadow-1);
+  }
+  .chg.flagged {
+    box-shadow:
+      inset 3px 0 0 var(--amber-fill),
+      var(--shadow-1);
+  }
+  .chg.sel {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    box-shadow:
+      0 0 0 3px var(--accent-soft),
+      inset 3px 0 0 var(--accent-fill);
+  }
+  .chg.done {
+    box-shadow: var(--shadow-1);
+  }
+  .chg.done.sel {
+    box-shadow: 0 0 0 3px var(--green-soft);
+    border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+  }
+  .chg:hover {
+    border-color: var(--border-2);
+  }
+  .ch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 12px;
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-md);
+    transition: background-color var(--duration-fast) var(--ease-smooth-out);
+  }
+  .chg:not(.open) > .ch {
+    border-bottom-color: transparent;
+  }
+  .chg.done > .ch {
+    background: color-mix(in srgb, var(--green) 7%, var(--bg-2));
+  }
+  .ch-fold {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    text-align: left;
+  }
+  .ch-fold:hover {
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
+  }
+  .ch .fp {
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .ch .fp .dir {
+    color: var(--fg-3);
+  }
+  .chg.done .fp {
+    color: var(--fg-2);
+  }
+  .ch .where {
+    font-size: var(--text-sm);
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+  .ch .counts {
+    display: inline-flex;
+    gap: 4px;
+    font-size: var(--text-sm);
+  }
+  .cx {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-sm);
+  }
+  .cx .answer {
+    color: var(--fg-2);
+  }
+  .cbody {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows var(--duration-medium) var(--ease-smooth-out),
+      opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  .cbody > div {
+    min-height: 0;
+    overflow: clip;
+  }
+  .chg:not(.open) .cbody {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  .chg.done .lines {
+    opacity: 0.6;
+  }
+  .rv-code .lines {
+    padding: 4px 0;
+  }
+  @media (min-width: 900px) {
+    .rv-body {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+    .rv-flow {
+      border-bottom: 0;
+      border-right: 1px solid var(--border);
+    }
+  }
+</style>
+
+<script>
+  // Checks, as the app keeps them: a change is reviewed or not; a node is done once every change it explains is, a pie while some
+  // are. A reviewed change folds to its header. Every change reviewed opens Approve.
+  type State = "todo" | "part" | "done";
+  const PRESSED: Record<State, string> = {
+    done: "true",
+    part: "mixed",
+    todo: "false",
+  };
+  const nodesOf = (change: HTMLElement) =>
+    new Set((change.dataset.nodes ?? "").split(" ").filter(Boolean));
+  const stateOf = (done: number, of: number): State => {
+    if (done === of) {
+      return "done";
+    }
+    return done > 0 ? "part" : "todo";
+  };
+  const setCheck = (check: HTMLElement | null, state: State, share = 0) => {
+    if (!check) {
+      return;
+    }
+    check.classList.remove("todo", "part", "done");
+    check.classList.add(state);
+    check.style.setProperty("--p", String(share));
+    check.setAttribute("aria-pressed", PRESSED[state]);
+  };
+  const isDone = (change: HTMLElement) => change.classList.contains("done");
+  /** A change reviewed, or not: its check, its color, and whether it folds to its header. */
+  const mark = (change: HTMLElement, done: boolean) => {
+    change.classList.toggle("done", done);
+    change.classList.toggle("todo", !done && nodesOf(change).size > 0);
+    change.classList.toggle("open", !done);
+    change
+      .querySelector(".ch-fold")
+      ?.setAttribute("aria-expanded", String(!done));
+    setCheck(
+      change.querySelector("[data-check-change]"),
+      done ? "done" : "todo"
+    );
+  };
+
+  const review = (demo: HTMLElement) => {
+    const changes = [...demo.querySelectorAll<HTMLElement>("[data-change]")];
+    const rows = [...demo.querySelectorAll<HTMLElement>(".grp[data-node]")];
+    const changesOf = (id: string) =>
+      changes.filter((change) => nodesOf(change).has(id));
+    const approve = demo.querySelector<HTMLButtonElement>("[data-approve]");
+    const turn = demo.querySelector<HTMLElement>("[data-turn]");
+    const turnSaid = turn?.textContent ?? "";
+
+    const draw = () => {
+      for (const row of rows) {
+        const own = changesOf(row.dataset.node ?? "");
+        if (own.length > 0) {
+          const done = own.filter(isDone).length;
+          const state = stateOf(done, own.length);
+          setCheck(row.querySelector(".ck"), state, done / own.length);
+          row.classList.toggle("done", state === "done");
+          row.querySelector(".tm")?.classList.toggle("done", state === "done");
+        }
+      }
+      const reviewed = changes.filter(isDone).length;
+      const all = reviewed === changes.length;
+      const count = demo.querySelector("[data-done]");
+      if (count) {
+        count.textContent = String(reviewed);
+      }
+      demo
+        .querySelector<SVGCircleElement>("[data-ring]")
+        ?.setAttribute(
+          "stroke-dashoffset",
+          String(62.83 * (1 - reviewed / changes.length))
+        );
+      if (approve && turn && !approve.classList.contains("approved")) {
+        approve.disabled = !all;
+        approve.classList.toggle("primary", all);
+        turn.classList.toggle("blue", !all);
+        turn.classList.toggle("green", all);
+        turn.textContent = all ? (turn.dataset.ready ?? "") : turnSaid;
+      }
+    };
+
+    const pick = (id: string) => {
+      for (const row of rows) {
+        const on = row.dataset.node === id;
+        row.classList.toggle("sel", on);
+        row.setAttribute("aria-selected", String(on));
+      }
+      for (const change of changes) {
+        change.classList.toggle("sel", nodesOf(change).has(id));
+      }
+    };
+
+    demo.addEventListener("click", (event) => {
+      const target = event.target as Element;
+      const nodeCheck = target.closest<HTMLElement>("[data-check]");
+      const changeCheck = target
+        .closest<HTMLElement>("[data-check-change]")
+        ?.closest<HTMLElement>("[data-change]");
+      const fold = target.closest<HTMLElement>(".ch-fold");
+      const row = target.closest<HTMLElement>(".grp[data-node]");
+      if (nodeCheck) {
+        const own = changesOf(nodeCheck.dataset.check ?? "");
+        const done = !own.every(isDone);
+        for (const change of own) {
+          mark(change, done);
+        }
+        draw();
+      } else if (changeCheck) {
+        mark(changeCheck, !isDone(changeCheck));
+        draw();
+      } else if (fold) {
+        const change = fold.closest<HTMLElement>("[data-change]");
+        const open = !change?.classList.contains("open");
+        change?.classList.toggle("open", open);
+        fold.setAttribute("aria-expanded", String(open));
+      } else if (row) {
+        pick(row.dataset.node ?? "");
+      }
+    });
+    demo.addEventListener("keydown", (event) => {
+      const row = event.target as HTMLElement;
+      if (
+        row.matches(".grp[data-node]") &&
+        (event.key === "Enter" || event.key === " ")
+      ) {
+        event.preventDefault();
+        pick(row.dataset.node ?? "");
+      }
+    });
+    approve?.addEventListener("click", () => {
+      approve.classList.add("approved");
+      approve.disabled = true;
+      const said = approve.querySelector<HTMLElement>("[data-approve-label]");
+      if (said && turn) {
+        said.textContent = said.dataset.doneLabel ?? "";
+        turn.textContent = turn.dataset.approved ?? "";
+      }
+    });
+  };
+
+  for (const demo of document.querySelectorAll<HTMLElement>("[data-review]")) {
+    review(demo);
+  }
+</script>

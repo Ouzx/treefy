@@ -1,3 +1,4 @@
+import type { Locale } from "@orkide/i18n";
 import { m } from "@orkide/i18n/messages";
 import {
   Table,
@@ -100,6 +101,86 @@ const Overview = ({ days }: { readonly days: number }) => {
   );
 };
 
+/** What each named click is, as the stats page says it. */
+const eventLabel = {
+  copy_command: (o: { locale: Locale }) =>
+    m.admin_stats_event_copy_command({}, o),
+  download: (o: { locale: Locale }) => m.admin_stats_event_download({}, o),
+  repo: (o: { locale: Locale }) => m.admin_stats_event_repo({}, o),
+} as const;
+
+/** The site's "what" and "where": each named click and download, and the countries visits come from. */
+const Events = ({ days }: { readonly days: number }) => {
+  const { options } = useAdmin();
+  const { data } = useSuspenseQuery(queries.events(days));
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Panel title={m.admin_stats_events({}, options)}>
+        {data.events.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{m.admin_stats_event({}, options)}</TableHead>
+                <TableHead>{m.admin_stats_detail({}, options)}</TableHead>
+                <TableHead className="text-right">
+                  {m.admin_stats_count({}, options)}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.events.map((row) => (
+                <TableRow key={`${row.name} ${row.detail}`}>
+                  <TableCell>{eventLabel[row.name](options)}</TableCell>
+                  <TableCell>
+                    <span className="font-mono text-sm">{row.detail}</span>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <span className="tabular-nums">
+                      {number.format(row.count)}
+                    </span>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <EmptyRow>{m.admin_stats_no_data({}, options)}</EmptyRow>
+        )}
+      </Panel>
+      <Panel title={m.admin_stats_countries({}, options)}>
+        {data.countries.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{m.admin_stats_country({}, options)}</TableHead>
+                <TableHead className="text-right">
+                  {m.admin_stats_views({}, options)}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.countries.map((row) => (
+                <TableRow key={row.country}>
+                  <TableCell>
+                    {row.country || m.admin_stats_country_unknown({}, options)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <span className="tabular-nums">
+                      {number.format(row.views)}
+                    </span>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <EmptyRow>{m.admin_stats_no_data({}, options)}</EmptyRow>
+        )}
+      </Panel>
+    </div>
+  );
+};
+
 const vitalRating = (
   name: keyof typeof THRESHOLDS,
   p75: number
@@ -158,6 +239,9 @@ export const StatsPage = () => {
       <div className="space-y-6">
         <QueryBoundary>
           <Overview days={days} />
+        </QueryBoundary>
+        <QueryBoundary>
+          <Events days={days} />
         </QueryBoundary>
         <section className="space-y-4">
           <h2 className="o-card-title">{m.admin_stats_vitals({}, options)}</h2>

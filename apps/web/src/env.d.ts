@@ -1,17 +1,6 @@
 import type { Locale } from "@orkide/i18n";
 
 declare global {
-  interface ImportMetaEnv {
-    /** Short commit of this build (`astro.config.ts`), the title block's revision. */
-    readonly PUBLIC_BUILD: string;
-    /** The build's last commits, newest first (`astro.config.ts`): the revision table. */
-    readonly PUBLIC_REVISIONS: readonly {
-      readonly date: string;
-      readonly hash: string;
-      readonly subject: string;
-    }[];
-  }
-
   namespace App {
     interface Locals {
       /** Locale of the current request, resolved from the URL by the i18n middleware. */

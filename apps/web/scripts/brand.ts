@@ -1,131 +1,114 @@
 /**
- * Draws the brand originals from the skin (packages/ui tokens and fonts) into `design/incoming/`:
- * the favicon and app icon (the orchid mark on a sheet of blueprint paper), the link-preview images
- * (a drawing sheet with its title block and the stack drawn in isometric) and the email header (a
- * strip of the sheet). `pnpm --filter @orkide/web media` then turns them into the served files.
- * A product with its own skin edits the markup below, or drops its own originals into
- * `design/incoming/` instead.
+ * Draws the brand originals in treefy's look into `design/incoming/`: the favicon and app icon (the app's mark, white on an ink
+ * tile, as the web app's own favicon), the link preview (the hero's line beside a tree drawn with lines, dots and step badges, in
+ * the app's light tokens) and the email header. `pnpm --filter @orkide/web media` then turns them into the served files.
  *
- * Run: `pnpm --filter @orkide/web brand` (renders with Playwright's Chromium; fonts come from
- * Google Fonts, so it needs the network).
+ * Run: `pnpm --filter @orkide/web brand` (renders with Playwright's Chromium; Geist comes from Google Fonts, so it needs the
+ * network).
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { tokens } from "@orkide/ui/tokens/tokens";
 import { chromium } from "@playwright/test";
 
-import { resting, VIEW } from "../src/modules/home/axo.ts";
-
 const incoming = path.resolve(import.meta.dirname, "../../../design/incoming");
-const { blue } = tokens.color;
 
-/** The orchid mark: three petals on construction geometry, a redline centre mark. */
-const mark = (
-  size: number,
-  stroke: number
-) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="${size}" height="${size}">
-  <circle cx="14" cy="14" r="12.5" fill="none" stroke="${blue["line-2"]}" stroke-width="${stroke * 0.6}" stroke-dasharray="3 2"/>
-  <g fill="none" stroke="${blue.line}" stroke-width="${stroke}" stroke-linejoin="round">
-    <path d="M14 14 C 10.6 9.6 10.8 4.6 14 2.4 C 17.2 4.6 17.4 9.6 14 14 Z"/>
-    <path d="M14 14 C 19.4 14.8 23.6 18 23.2 21.8 C 19.6 23.4 15.4 20 14 14 Z"/>
-    <path d="M14 14 C 12.6 20 8.4 23.4 4.8 21.8 C 4.4 18 8.6 14.8 14 14 Z"/>
-  </g>
-  <path d="M14 10.5 V 17.5 M 10.5 14 H 17.5" stroke="${blue.mark}" stroke-width="${stroke}"/>
-</svg>`;
+/** The app's light tokens (apps/web/src/shared/styles/treefy.css), the few the pictures use. */
+const ink = "#16161a";
+const paper = "#ffffff";
+const well = "#f6f6f8";
+const line = "#b3b3bd";
+const edge = "#d8d8df";
+const muted = "#4b4b55";
+const faint = "#686873";
+const blue = "#005fcc";
+const blueSoft = "rgba(0, 104, 224, 0.08)";
+const grid = "rgba(0, 0, 0, 0.05)";
 
-/** The favicon: the mark on a blue tile with a sheet border, drawn bold enough for 16 px. */
-const favicon = (
-  size: number
-) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}">
-  <rect width="64" height="64" fill="${blue.paper}"/>
-  <rect x="3" y="3" width="58" height="58" fill="none" stroke="${blue.line}" stroke-width="2.5"/>
-  <g transform="translate(8 8) scale(1.7142857)">
-    <g fill="none" stroke="${blue.line}" stroke-width="2.1" stroke-linejoin="round">
-      <path d="M14 14 C 10.6 9.6 10.8 4.6 14 2.4 C 17.2 4.6 17.4 9.6 14 14 Z"/>
-      <path d="M14 14 C 19.4 14.8 23.6 18 23.2 21.8 C 19.6 23.4 15.4 20 14 14 Z"/>
-      <path d="M14 14 C 12.6 20 8.4 23.4 4.8 21.8 C 4.4 18 8.6 14.8 14 14 Z"/>
-    </g>
-    <path d="M14 10 V 18 M 10 14 H 18" stroke="${blue.mark}" stroke-width="2.1"/>
-  </g>
+/** treefy's mark: a root, its rail, and two branches ending in nodes, one filled and one open. */
+const mark = (color: string) =>
+  `<g fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="6" cy="5" r="2.4" fill="${color}" stroke="none"/>
+    <path d="M6 7.6V19M6 11.5h6.5M6 19h6.5"/>
+    <circle cx="15.4" cy="11.5" r="2.4" fill="${color}" stroke="none"/>
+    <circle cx="15.4" cy="19" r="2.4"/>
+  </g>`;
+
+/** The favicon: the mark on an ink tile with round corners, bold enough for 16 px. */
+const favicon = (size: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}">
+  <rect width="24" height="24" rx="6" fill="${ink}"/>
+  <g transform="translate(1.2 0.6) scale(0.9)">${mark(paper)}</g>
 </svg>
 `;
 
-/** The stack as the cover draws it at rest, as standalone SVG. */
-const stack = (width: number) => {
-  const drawing = resting();
-  const parts = drawing.parts
-    .map(
-      (part) => `<g>
-      ${part.fills.map((fill) => `<path d="${fill.d}" fill="${fill.top ? blue["paper-3"] : blue.paper}"/>`).join("")}
-      <path d="${part.edges}" fill="none" stroke="${blue.line}" stroke-width="1.3" stroke-linejoin="round"/>
-      ${part.deco ? `<path d="${part.deco}" fill="none" stroke="${blue["line-2"]}" stroke-width="0.9"/>` : ""}
-      ${part.hatch ? `<path d="${part.hatch}" fill="${blue["line-3"]}" stroke="${blue["line-2"]}" stroke-width="0.9"/>` : ""}
-      ${part.pixel ? `<path d="${part.pixel}" fill="${blue.mark}"/>` : ""}
-      ${part.label ? `<text transform="${part.label.transform}" fill="${blue.ink}" font-family="Chivo Mono" font-weight="600" font-size="8.5">${part.label.text}</text>` : ""}
-    </g>`
-    )
-    .join("");
-  const balloons = drawing.balloons
-    .map(
-      (
-        b
-      ) => `<path d="M${b.x} ${b.y}L${b.bx} ${b.by}" stroke="${blue["line-2"]}"/>
-      <circle cx="${b.bx}" cy="${b.by}" r="11.5" fill="${blue.paper}" stroke="${blue.line}" stroke-width="1.3"/>
-      <text x="${b.bx}" y="${b.by + 3.6}" text-anchor="middle" fill="${blue.ink}" font-family="Chivo Mono" font-weight="600" font-size="10.5">${b.id}</text>`
-    )
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW.width} ${VIEW.height}" width="${width}" height="${(width * VIEW.height) / VIEW.width}">
-    ${parts}
-    <path d="${drawing.hidden}" fill="none" stroke="${blue["line-3"]}" stroke-dasharray="4 4"/>
-    <path d="${drawing.explode}" fill="none" stroke="${blue["line-3"]}" stroke-dasharray="10 4 2 4"/>
-    ${balloons}
-  </svg>`;
-};
-
 const fonts =
-  "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Chivo+Mono:wght@400..700&display=block";
+  "https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=block";
 
 const page = (width: number, height: number, body: string) => `<!doctype html>
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="${fonts}"><style>
   * { box-sizing: border-box; margin: 0; }
-  body {
-    width: ${width}px; height: ${height}px; overflow: hidden; color: ${blue.ink}; font-family: Archivo, sans-serif;
-    background-color: ${blue.paper};
-    background-image:
-      linear-gradient(${blue["grid-major"]} 1px, transparent 1px), linear-gradient(90deg, ${blue["grid-major"]} 1px, transparent 1px),
-      linear-gradient(${blue.grid} 1px, transparent 1px), linear-gradient(90deg, ${blue.grid} 1px, transparent 1px);
-    background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
-  }
-  .frame { position: absolute; inset: 14px; border: 3px solid ${blue.line}; }
-  .frame::after { content: ""; position: absolute; inset: 22px; border: 1.5px solid ${blue["line-2"]}; }
-  .label { font-family: "Chivo Mono", monospace; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: ${blue["ink-2"]}; }
-  .title { font-weight: 800; font-stretch: 66%; text-transform: uppercase; line-height: 0.93; }
-  .word { font-weight: 850; font-stretch: 125%; letter-spacing: 0.16em; text-transform: uppercase; }
-  .block { position: absolute; display: grid; grid-template-columns: 1.6fr 1fr; border: 3px solid ${blue.line}; background: ${blue.paper}; }
-  .block > div { padding: 10px 14px; border-right: 1.5px solid ${blue["line-2"]}; border-bottom: 1.5px solid ${blue["line-2"]}; }
-  .block b { display: block; margin-top: 6px; font-weight: 800; font-stretch: 80%; font-size: 26px; text-transform: uppercase; }
-  .accent { color: ${blue["mark-ink"]}; }
+  body { width: ${width}px; height: ${height}px; overflow: hidden; color: ${ink}; background: ${well}; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+  .grid { position: absolute; inset: 0; background-image: linear-gradient(${grid} 1px, transparent 1px), linear-gradient(90deg, ${grid} 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(ellipse 80% 100% at 15% 0%, #000 30%, transparent 75%); }
+  .brand { display: flex; align-items: center; gap: 14px; font-weight: 600; letter-spacing: -0.03em; }
+  .pane { position: absolute; background: ${paper}; border: 1px solid ${edge}; border-radius: 18px; box-shadow: 0 1px 2px rgba(16,16,24,.06), 0 12px 32px rgba(16,16,24,.08); overflow: hidden; }
+  .head { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 24px; border-bottom: 1px solid ${edge}; }
+  .head b { font-size: 20px; font-weight: 600; } .head span { font: 16px "Geist Mono", monospace; color: ${faint}; }
+  .row { position: relative; height: 46px; display: flex; align-items: center; font-size: 21px; }
+  .step { display: inline-grid; place-items: center; min-width: 30px; height: 30px; margin-right: 12px; border-radius: 9px; background: #f0f0f3; color: ${muted}; font-weight: 600; font-size: 17px; }
+  .chip { margin-left: 12px; padding: 0 12px; height: 30px; line-height: 30px; border-radius: 9px; background: ${blueSoft}; color: ${blue}; font: 500 16px "Geist Mono", monospace; }
+  .desc { color: ${muted}; } .sep { color: ${faint}; margin: 0 12px; }
 </style></head><body>${body}</body></html>`;
 
-/** A link preview: a sheet with its title, the stack drawing and a title block. */
-const preview = (title: string, sheet: string, name: string) =>
-  page(
-    1200,
-    630,
-    `<div class="frame"></div>
-    <div style="position:absolute; left:84px; top:96px; width:660px">
-      <div class="label" style="font-size:20px"><span class="accent">${sheet}</span> · ${name}</div>
-      <div class="title" style="font-size:84px; margin-top:22px">${title}</div>
-    </div>
-    <div style="position:absolute; right:70px; top:56px">${stack(380)}</div>
-    <div class="block" style="left:84px; bottom:70px; width:520px">
-      <div><span class="label" style="font-size:13px">Project</span><b>Orkide</b></div>
-      <div><span class="label" style="font-size:13px">Dwg no.</span><b class="accent">${sheet}</b></div>
-    </div>`
-  );
+/** A drawn tree, as the site draws the hero's: each level's line, a dot a node, the steps as badges. */
+const tree = () => {
+  const rows = [
+    { depth: 0, text: "<b style='font-weight:600'>Upload a batch</b>" },
+    {
+      depth: 1,
+      text: "<span class='step'>1</span>pick the batch<span class='chip'>nextBatch</span>",
+    },
+    {
+      depth: 1,
+      text: "<span class='step'>2</span>send it<span class='chip'>send</span>",
+    },
+    {
+      depth: 2,
+      text: "sent<span class='sep'>·</span><span class='desc'>mark it backed up</span>",
+    },
+    {
+      depth: 2,
+      text: "failed<span class='sep'>·</span><span class='desc'>retry</span>",
+    },
+    {
+      depth: 1,
+      text: "<span class='step'>3</span>tell the user<span class='chip'>summary</span>",
+    },
+  ];
+  const step = 28;
+  const svg = `<svg width="120" height="${rows.length * 46}" style="position:absolute; left:24px; top:12px" fill="none" stroke="${line}" stroke-width="1.5">
+    <path d="M10 23 V ${23 + 46 * 5}"/>
+    <path d="M${10 + step} ${23 + 46 * 2} V ${23 + 46 * 4}"/>
+    ${[1, 2, 5].map((i) => `<path d="M10 ${23 + 46 * (i - 1) + 10} V ${23 + 46 * i - 10} q 0 10 10 10 H ${10 + step - 4}"/>`).join("")}
+    ${[3, 4].map((i) => `<path d="M${10 + step} ${23 + 46 * (i - 1) + 10} V ${23 + 46 * i - 10} q 0 10 10 10 H ${10 + 2 * step - 4}"/>`).join("")}
+    <circle cx="10" cy="23" r="8" fill="${ink}" stroke="none"/>
+    ${rows
+      .slice(1)
+      .map(
+        (row, i) =>
+          `<circle cx="${10 + row.depth * step}" cy="${23 + 46 * (i + 1)}" r="7" fill="${paper}" stroke="${faint}" stroke-width="2.2"/>`
+      )
+      .join("")}
+  </svg>`;
+  return `${svg}<div style="position:absolute; left:24px; top:12px; right:24px">${rows
+    .map(
+      (row) =>
+        `<div class="row" style="padding-left:${row.depth * step + 34}px">${row.text}</div>`
+    )
+    .join("")}</div>`;
+};
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ headless: true });
 const shoot = async (
   file: string,
   html: string,
@@ -147,39 +130,40 @@ await shoot(
   page(
     1024,
     1024,
-    `<div class="frame"></div><div style="display:grid; place-items:center; width:1024px; height:1024px">${mark(720, 1.4)}</div>`
+    `<div style="width:1024px; height:1024px; background:${ink}; display:grid; place-items:center"><svg viewBox="0 0 24 24" width="640" height="640">${mark(paper)}</svg></div>`
   ),
   1024,
   1024
 );
 await shoot(
   "og-default.png",
-  preview("Every product starts from these drawings.", "G-001", "Cover sheet"),
+  page(
+    1200,
+    630,
+    `<div class="grid"></div>
+    <div class="brand" style="position:absolute; left:72px; top:72px; font-size:34px"><svg viewBox="0 0 24 24" width="44" height="44">${mark(ink)}</svg>treefy</div>
+    <div style="position:absolute; left:72px; top:190px; width:470px; font-size:54px; line-height:1.06; font-weight:600; letter-spacing:-0.045em">Review what your agents change, flow by flow.</div>
+    <div style="position:absolute; left:72px; bottom:72px; font-size:21px; color:${muted}">Free and open source</div>
+    <div class="pane" style="left:600px; top:96px; width:540px; height:438px">
+      <div class="head"><b>Uploads</b><span>docs/upload.md</span></div>
+      <div style="position:relative">${tree()}</div>
+    </div>`
+  ),
   1200,
   630
 );
-await shoot(
-  "og-blog.png",
-  preview("Writing", "G-002", "Drawing index"),
-  1200,
-  630
-);
-await shoot("og-portfolio.png", preview("Work", "G-003", "Plates"), 1200, 630);
 await shoot(
   "email-header.png",
   page(
     1200,
     300,
-    `<div class="frame"></div>
-    <div style="position:absolute; left:84px; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:28px">
-      ${mark(120, 1.6)}<span class="word" style="font-size:64px">Orkide</span>
-    </div>
-    <div class="label" style="position:absolute; right:84px; top:50%; transform:translateY(-50%); font-size:20px"><span class="accent">G-001</span> · Cover sheet</div>`
+    `<div class="grid"></div>
+    <div class="brand" style="position:absolute; left:72px; top:50%; transform:translateY(-50%); font-size:56px"><svg viewBox="0 0 24 24" width="72" height="72">${mark(ink)}</svg>treefy</div>`
   ),
   1200,
   300
 );
 await browser.close();
 process.stdout.write(
-  "brand: favicon, app icon, link previews and email header drawn\n"
+  "brand: favicon, app icon, link preview and email header drawn\n"
 );

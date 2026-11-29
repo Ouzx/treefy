@@ -1,0 +1,27 @@
+---
+import { CODE } from "@/shared/lib/marker.ts";
+
+/**
+ * A sentence with a command in it: the message is rendered with `{code}` set to CODE, and the command is shown as code where the
+ * marker falls, so translators keep one sentence.
+ */
+interface Props {
+  text: string;
+  code: string;
+  /** Where the command leads, when it names a file. */
+  href?: string;
+}
+
+const { text, code, href } = Astro.props;
+const [before = "", after = ""] = text.split(CODE);
+---
+
+{before}
+{href ? (
+  <a class="link" href={href}>
+    <code>{code}</code>
+  </a>
+) : (
+  <code>{code}</code>
+)}
+{after}

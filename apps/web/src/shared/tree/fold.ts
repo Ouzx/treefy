@@ -1,0 +1,50 @@
+/**
+ * Folding, as the web app's trees fold: pressing a node with children (or Enter or Space on it) eases them shut, its dot ringed,
+ * and open again. Rows are flat, so a node's children are the rows after it that sit deeper; a child folded on its own stays shut.
+ */
+const depthOf = (row: HTMLElement) => Number(row.dataset.depth);
+
+const toggle = (row: HTMLElement) => {
+  const open = row.getAttribute("aria-expanded") !== "true";
+  row.setAttribute("aria-expanded", String(open));
+  row.classList.toggle("shut", !open);
+  const depth = depthOf(row);
+  let shutBelow = Number.POSITIVE_INFINITY;
+  for (
+    let next = row.nextElementSibling as HTMLElement | null;
+    next && depthOf(next) > depth;
+    next = next.nextElementSibling as HTMLElement | null
+  ) {
+    const d = depthOf(next);
+    if (d <= shutBelow) {
+      shutBelow = Number.POSITIVE_INFINITY;
+    }
+    const hidden = !open || d > shutBelow;
+    next.classList.toggle("gone", hidden);
+    next.inert = hidden;
+    if (open && next.classList.contains("shut") && d < shutBelow) {
+      shutBelow = d;
+    }
+  }
+};
+
+for (const tree of document.querySelectorAll<HTMLElement>(".ftree.folds")) {
+  tree.addEventListener("click", (event) => {
+    const row = (event.target as Element).closest<HTMLElement>(
+      "[aria-expanded]"
+    );
+    if (row && tree.contains(row)) {
+      toggle(row);
+    }
+  });
+  tree.addEventListener("keydown", (event) => {
+    const row = event.target as HTMLElement;
+    if (
+      (event.key === "Enter" || event.key === " ") &&
+      row.hasAttribute("aria-expanded")
+    ) {
+      event.preventDefault();
+      toggle(row);
+    }
+  });
+}

@@ -20,9 +20,7 @@
   // The public origin (`site` in astro.config.ts). A product sets its own domain here.
   "routes": [{ "pattern": "treefy.ouzx.me", "custom_domain": true }],
 
-  // treefy's Turnstile widget doesn't exist yet: its site key is filled in when it is made for the first deploy.
   "vars": {
-    "TURNSTILE_SITE_KEY": "TODO-treefy-turnstile-site-key",
     // This Worker's workers.dev address: its pages redirect to the public origin (src/worker.ts).
     "WORKERS_DEV_HOST": "treefy-web.ouzx.workers.dev",
   },

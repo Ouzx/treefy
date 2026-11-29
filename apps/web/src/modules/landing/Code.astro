@@ -1,0 +1,69 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import { highlight } from "./code.ts";
+import type { CodeLine } from "./samples.ts";
+
+/**
+ * Lines of code as the app's code pane draws them (.lines, .cl): the number, the diff mark, the code in GitHub's colors, added
+ * lines green and removed ones red. `two` shows the old and new numbers side by side, as a change does.
+ */
+interface Props {
+  lines: CodeLine[];
+  two?: boolean;
+  /** The node picked when the page opens: its lines start lit. */
+  lit?: number;
+}
+
+const { lines, two = false, lit } = Astro.props;
+const { locale } = Astro.locals;
+const SIGNS = { "+": "+", "-": "−" } as const;
+---
+
+<div class={`lines ${two ? "two" : ""}`}>
+  {lines.map((line) =>
+    line.more ? (
+      <div class="cmore">
+        <span aria-hidden="true">⋯</span>
+        {m.code_more({ count: String(line.more) }, { locale })}
+      </div>
+    ) : (
+      <div
+        class={[
+          "cl",
+          line.mark === "+" && "add",
+          line.mark === "-" && "del",
+          lit !== undefined && line.nodes.includes(lit) && "hl",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        data-nodes={line.nodes.join(" ")}
+      >
+        {two && <span class="ln">{line.was ?? ""}</span>}
+        <span class="ln">{line.mark === "-" ? "" : (line.n ?? "")}</span>
+        <span class="mk" aria-hidden="true">
+          {line.mark ? SIGNS[line.mark] : ""}
+        </span>
+        <span class="src">
+          {highlight(line.text).map((token) =>
+            token.cls ? <span class={token.cls}>{token.text}</span> : token.text
+          )}
+        </span>
+      </div>
+    )
+  )}
+</div>
+
+<style is:global>
+  .cmore {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 26px;
+    padding-left: 48px;
+    border-block: 1px dashed var(--border);
+    background: var(--bg-2);
+    color: var(--fg-3);
+    font: var(--text-sm) / 1.6 var(--font-sans);
+  }
+</style>

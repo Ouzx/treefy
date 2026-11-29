@@ -1,0 +1,36 @@
+---
+/**
+ * A part of the page, hung from the page's rail as a node from its root: an elbow and a dot, then its title and what it says. The dot is checked once you have read the part (rail.ts), as the app checks a node once its changes are reviewed.
+ */
+interface Props {
+  id: string;
+  title: string;
+  class?: string;
+}
+
+const { id, title, class: extra = "" } = Astro.props;
+---
+
+<section id={id} class={`sec ${extra}`} aria-labelledby={`${id}-title`}>
+  <div class="sec-head">
+    <span class="node" aria-hidden="true" data-rail>
+      <span class="tm k0">
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m5 12.5 4.5 4.5L19 7.5"></path>
+        </svg>
+      </span>
+    </span>
+    <h2 id={`${id}-title`}>{title}</h2>
+    <slot name="text" />
+  </div>
+  <slot />
+</section>

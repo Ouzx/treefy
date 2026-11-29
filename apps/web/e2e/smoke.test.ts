@@ -1,71 +1,84 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
 
 test("a Turkish address moves for good to its English page", async ({
   request,
 }) => {
-  const response = await request.get("/tr/iletisim", { maxRedirects: 0 });
+  const response = await request.get("/tr", { maxRedirects: 0 });
   expect(response.status()).toBe(301);
-  expect(response.headers().location).toBe("/contact");
+  expect(response.headers().location).toBe("/");
 });
 
-test("the feed is served at the root", async ({ request }) => {
-  const response = await request.get("/rss.xml");
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toContain("application/rss+xml");
-});
-
-test("unknown pages answer 404 with a heading", async ({ page }) => {
+test("unknown pages answer 404, with the address as a node no one explains", async ({
+  page,
+}) => {
   const response = await page.goto("/this-page-does-not-exist");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-});
-
-test("a seeded post renders its article", async ({ page }) => {
-  const response = await page.goto("/blog/edge-first-architecture");
-  expect(response?.status()).toBe(200);
   await expect(
-    page.getByRole("heading", {
-      level: 1,
-      name: "Edge-first architecture on Workers",
-    })
+    page.getByRole("treeitem", { name: /this-page-does-not-exist/u })
   ).toBeVisible();
 });
 
-test("the motion switch turns motion off before the next paint", async ({
-  page,
+test("the blog, the portfolio and the contact page are gone", async ({
+  request,
 }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  const toggle = page.getByRole("button", { name: "Reduce motion" });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("html")).toHaveClass(/\bcalm\b/u);
-
-  await page.reload();
-  await expect(page.locator("html")).toHaveClass(/\bcalm\b/u);
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  for (const path of ["/blog", "/portfolio", "/contact", "/rss.xml"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one address after another keeps the output readable.
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
+  }
 });
 
-/** The print switch sits in the header, or in the menu on phones. */
-const printSwitch = async (page: Page) => {
-  const menu = page.getByRole("button", { exact: true, name: "Menu" });
-  if (await menu.isVisible()) {
-    await menu.click();
-  }
-  return page.getByRole("switch", { name: "White print" });
-};
+test("a download is counted on its way to the latest GitHub release", async ({
+  request,
+}) => {
+  const desktop = await request.get("/dl/desktop/macos/arm64", {
+    maxRedirects: 0,
+  });
+  const install = await request.get("/install.sh", { maxRedirects: 0 });
+  const missing = await request.get("/dl/desktop/windows/arm64", {
+    maxRedirects: 0,
+  });
 
-test("the print switch changes the palette and keeps it", async ({ page }) => {
+  expect(desktop.status()).toBe(302);
+  expect(desktop.headers().location).toBe(
+    "https://github.com/Ouzx/treefy/releases/latest/download/treefy-desktop-macos-arm64.dmg"
+  );
+  expect(install.headers().location).toBe(
+    "https://github.com/Ouzx/treefy/releases/latest/download/install.sh"
+  );
+  expect(missing.status()).toBe(404);
+});
+
+test("the theme is the system's until picked, and the pick is kept", async ({
+  page,
+}) => {
   await page.goto("/");
-  const white = await printSwitch(page);
-  await white.click();
-  await expect(white).toBeChecked();
-  await expect(page.locator("html")).toHaveClass(/\blight\b/u);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+  const dark = page.getByRole("button", { name: "Dark theme" });
+  await dark.click();
+  await expect(dark).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
   await page.reload();
-  await expect(page.locator("html")).toHaveClass(/\blight\b/u);
-  await expect(await printSwitch(page)).toBeChecked();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(
+    page.getByRole("button", { name: "Dark theme" })
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("checking every change opens Approve", async ({ page }) => {
+  await page.goto("/#review");
+  const approve = page.getByRole("button", { name: "Approve" });
+  await expect(approve).toBeDisabled();
+  for (const check of await page
+    .getByRole("button", { name: /^Mark the change to/u })
+    .all()) {
+    // oxlint-disable-next-line no-await-in-loop -- one check after another, as a reviewer would.
+    await check.click();
+  }
+  await expect(approve).toBeEnabled();
+  await expect(page.getByText("Ready to merge")).toBeVisible();
 });
 
 test("the admin sign-in page is reachable without a session", async ({
@@ -80,20 +93,13 @@ test("the admin sign-in page is reachable without a session", async ({
   ).toBeVisible();
 });
 
-const consolePaths = [
-  "/",
-  "/blog",
-  "/blog/edge-first-architecture",
-  "/portfolio",
-] as const;
-
-for (const path of consolePaths) {
+for (const path of ["/", "/license", "/this-page-does-not-exist"] as const) {
   test(`${path} loads without console errors or CSP violations`, async ({
     page,
   }) => {
     const problems: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error") {
+      if (message.type() === "error" && !message.text().includes("404")) {
         problems.push(message.text());
       }
     });

@@ -1,0 +1,62 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import Icon from "@/shared/components/Icon.astro";
+
+/*
+ * The theme, as the web app's Settings › Theme picks it: the system's, light or dark, a pill sliding to the one picked. The page
+ * renders "system" pressed; the script presses the stored choice before anyone can see the control move.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const themes = [
+  { icon: "monitor", label: m.theme_system({}, options), value: "system" },
+  { icon: "sun", label: m.theme_light({}, options), value: "light" },
+  { icon: "moon", label: m.theme_dark({}, options), value: "dark" },
+] as const;
+---
+
+<div
+  class="seg icons"
+  role="group"
+  aria-label={m.theme_label({}, options)}
+  data-theme-seg
+>
+  {themes.map((theme) => (
+    <button
+      type="button"
+      aria-pressed={theme.value === "system"}
+      aria-label={theme.label}
+      title={theme.label}
+      data-value={theme.value}
+    >
+      <Icon name={theme.icon} size={15} />
+    </button>
+  ))}
+</div>
+
+<script>
+  import { pick } from "@/shared/lib/seg.ts";
+  import { currentTheme, storeTheme } from "@/shared/theme/theme.ts";
+  import type { Theme } from "@/shared/theme/theme.ts";
+
+  for (const box of document.querySelectorAll<HTMLElement>(
+    "[data-theme-seg]"
+  )) {
+    const button = (value: Theme) =>
+      box.querySelector<HTMLElement>(`[data-value="${value}"]`);
+    const now = button(currentTheme());
+    if (now) {
+      pick(box, now);
+    }
+    box.addEventListener("click", (event) => {
+      const clicked = (event.target as Element).closest<HTMLElement>(
+        "button[data-value]"
+      );
+      if (clicked) {
+        storeTheme(clicked.dataset.value as Theme);
+        pick(box, clicked);
+      }
+    });
+  }
+</script>

@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { trimTrailingSlash } from "hono/trailing-slash";
 
-import { forwardToApi } from "@/shared/lib/forward.ts";
+import { asApi, forwardToApi } from "@/shared/lib/forward.ts";
 import { onSite } from "@/shared/site.ts";
 
 /**
@@ -19,7 +19,9 @@ import { onSite } from "@/shared/site.ts";
  *    browser, no CORS, no extra network hop). When an admin write reports the cache tags it
  *    touched, the rendered pages carrying those tags are purged from this Worker's cache —
  *    Workers Cache is per Worker, so the API cannot purge them itself.
- * 3. Everything else goes through the Astro pipeline (static assets, middleware, pages).
+ * 3. `/dl/<what>/<os>/<arch>` and `/install.sh` go to the API too, as `/api/dl/…`: it counts the download
+ *    and redirects to the file on the latest GitHub release.
+ * 4. Everything else goes through the Astro pipeline (static assets, middleware, pages).
  */
 const app = new Hono<{ Bindings: Env }>();
 
@@ -51,6 +53,14 @@ app.all("/api/*", async (c) => {
     statusText: response.statusText,
   });
 });
+
+// Downloads are counted on the way to GitHub; the API answers with the redirect.
+app.get("/dl/*", (c) =>
+  c.env.API.fetch(forwardToApi(asApi(c.req.raw, new URL(c.req.url).pathname)))
+);
+app.get("/install.sh", (c) =>
+  c.env.API.fetch(forwardToApi(asApi(c.req.raw, "/dl/install")))
+);
 
 // Pages only: API responses carry their own headers (and are immutable once fetched).
 app.use(

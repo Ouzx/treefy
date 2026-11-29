@@ -1,13 +1,18 @@
 import type { APIRoute } from "astro";
 
-import { inventory } from "@/modules/discovery/discovery.data.ts";
-import { buildSitemap } from "@/modules/discovery/sitemap.ts";
 import { cachePage } from "@/shared/lib/cache.ts";
+import { absoluteUrl } from "@/shared/site.ts";
 
-export const GET: APIRoute = async (context) => {
-  const body = buildSitemap(await inventory());
-  cachePage(context, "posts", "projects", "taxonomy");
-  return new Response(body, {
-    headers: { "content-type": "application/xml; charset=utf-8" },
-  });
+/** The site's pages: the landing page and the license. */
+const PAGES = ["/", "/license"] as const;
+
+export const GET: APIRoute = (context) => {
+  cachePage(context);
+  const urls = PAGES.map(
+    (path) => `<url><loc>${absoluteUrl(path)}</loc></url>`
+  );
+  return new Response(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`,
+    { headers: { "content-type": "application/xml; charset=utf-8" } }
+  );
 };

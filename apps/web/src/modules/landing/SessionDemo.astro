@@ -1,0 +1,620 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import Icon from "@/shared/components/Icon.astro";
+
+/*
+ * Notes to an agent, as the app's review session keeps them: a window in its violet-to-blue, each note a kind and the place it
+ * points at, the composer at the bottom; beside it, the agent reading them with `treefy notes` and answering with --resolve, in the
+ * CLI's own words. The page renders the end of the exchange; with motion, the agent's side plays once it comes into view. A note
+ * you add here stays in your browser.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const kinds = [
+  { label: m.session_must({}, options), value: "must-fix" },
+  { label: m.session_question({}, options), value: "question" },
+  { label: m.session_fyi({}, options), value: "fyi" },
+] as const;
+const first = m.session_note_one({}, options);
+const second = m.session_note_two({}, options);
+const reply = m.session_reply_one({}, options);
+---
+
+<div
+  class="session-demo"
+  data-session
+  data-replies={JSON.stringify({
+    fyi: m.session_reply_fyi({}, options),
+    "must-fix": m.session_reply_must({}, options),
+    question: m.session_reply_question({}, options),
+  })}
+>
+  <div class="dock" role="group" aria-label={m.session_label({}, options)}>
+    <div class="dockh">
+      <Icon name="sparkles" size={17} />
+      <div class="dockt">
+        <b>{m.session_title({}, options)}</b>
+        <span>
+          wt/backoff · <span data-open>1</span> {m.session_open({}, options)}
+        </span>
+      </div>
+    </div>
+    <ol class="dockl" data-notes>
+      <li class="dnote resolved" data-note="n1" data-kind="must-fix">
+        <div class="dnh">
+          <span class="ktag must-fix">{kinds[0].label}</span>
+          <span class="anchor mono">src/retry.ts:2</span>
+        </div>
+        <p>{first}</p>
+        <p class="reply" data-reply={reply}>
+          <span class="who">claude</span>
+          {reply}
+        </p>
+      </li>
+      <li class="dnote" data-note="n2" data-kind="question">
+        <div class="dnh">
+          <span class="ktag question">{kinds[1].label}</span>
+          <span class="anchor">Retries › offline</span>
+        </div>
+        <p>{second}</p>
+      </li>
+    </ol>
+    <div class="dockc">
+      <div
+        class="kinds"
+        role="radiogroup"
+        aria-label={m.session_kind({}, options)}
+      >
+        {kinds.map((kind, i) => (
+          <button
+            type="button"
+            role="radio"
+            class={`kind ${kind.value}`}
+            aria-checked={i === 1}
+            data-kind={kind.value}
+          >
+            <span class="kd" aria-hidden="true">
+              <Icon name="check" size={9} />
+            </span>
+            {kind.label}
+          </button>
+        ))}
+      </div>
+      <textarea
+        rows="2"
+        maxlength="160"
+        placeholder={m.session_placeholder({}, options)}
+        aria-label={m.session_placeholder({}, options)}
+        data-text
+      ></textarea>
+      <div class="dockf">
+        <span class="faint">
+          {m.session_reads({}, options)} <code>treefy notes</code>
+        </span>
+        <button type="button" class="btn small vivid" data-add disabled>
+          {m.session_add({}, options)}
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="pane term">
+    <div class="pane-h">
+      <Icon name="terminal" size={16} />
+      <div class="title">
+        <b>{m.session_agent({}, options)}</b>
+        <span>~/shoebox · wt/backoff</span>
+      </div>
+    </div>
+    <div class="term-body" data-term aria-live="polite">
+      <p class="cmdl">
+        <span class="pr">$</span> treefy notes
+      </p>
+      <p class="faint">
+        Review session backoff, open in treefy web: 2 open of 2
+      </p>
+      <p>- n1 (must-fix) on wt/backoff, at src/retry.ts:2</p>
+      <p class="said">{first}</p>
+      <p>- n2 (question) on wt/backoff, at docs/retry.md › offline</p>
+      <p class="said">{second}</p>
+      <p class="cmdl">
+        <span class="pr">$</span> treefy notes --resolve n1 --reply "{reply}"
+      </p>
+    </div>
+  </div>
+  <p class="session-foot">
+    <Icon name="info" size={14} />
+    {m.session_local({}, options)}
+  </p>
+</div>
+
+<style is:global>
+  .session-demo {
+    display: grid;
+    gap: 16px;
+  }
+  .dock {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid color-mix(in srgb, var(--rs-a) 40%, var(--border));
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    box-shadow: 0 24px 60px -24px
+      color-mix(in srgb, var(--rs-a) 45%, rgba(0, 0, 0, 0.5));
+    overflow: clip;
+  }
+  .dockh {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--rs-grad);
+    color: #fff;
+  }
+  .dockt {
+    display: grid;
+    min-width: 0;
+  }
+  .dockt b {
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+  .dockt span {
+    font-size: var(--text-sm);
+    color: rgba(255, 255, 255, 0.85);
+  }
+  .dockl {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding: 12px;
+    min-height: 196px;
+  }
+  .dnote {
+    display: grid;
+    gap: 4px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--rs-a);
+    border-radius: var(--radius);
+    background: var(--bg);
+    font-size: var(--text-md);
+    transition:
+      opacity var(--duration-fast) var(--ease-smooth-out),
+      border-color var(--duration-fast) var(--ease-smooth-out);
+  }
+  .dnote.new {
+    animation: note-in var(--duration-medium) var(--ease-spring);
+  }
+  @keyframes note-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+  .dnote.resolved {
+    border-left-color: var(--green);
+  }
+  .dnote.resolved > p:not(.reply) {
+    color: var(--fg-2);
+  }
+  .dnh {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--text-sm);
+  }
+  .dnh .anchor {
+    padding: 0 6px;
+    border-radius: var(--radius-xs);
+    background: var(--rs-soft);
+    color: var(--rs-ink);
+  }
+  .ktag {
+    font-weight: 600;
+  }
+  .ktag.must-fix {
+    color: var(--red);
+  }
+  .ktag.question {
+    color: var(--accent);
+  }
+  .ktag.fyi {
+    color: var(--teal);
+  }
+  .reply {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border);
+    color: var(--fg);
+  }
+  .reply.new {
+    animation: note-in var(--duration-medium) var(--ease-spring);
+  }
+  .reply .who {
+    color: var(--green);
+    font-weight: 600;
+    font-size: var(--text-sm);
+  }
+  .dockc {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid color-mix(in srgb, var(--rs-a) 24%, var(--border));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--rs-a) 7%, var(--bg-2)),
+      color-mix(in srgb, var(--rs-b) 5%, var(--bg-2))
+    );
+  }
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kind {
+    --k: var(--fg-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px 0 6px;
+    border: 1px solid color-mix(in srgb, var(--k) 35%, var(--border));
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--k);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .kind.must-fix {
+    --k: var(--red);
+  }
+  .kind.question {
+    --k: var(--accent);
+  }
+  .kind.fyi {
+    --k: var(--teal);
+  }
+  .kind:hover {
+    background: color-mix(in srgb, var(--k) 8%, var(--surface));
+  }
+  .kind[aria-checked="true"] {
+    border-color: var(--k);
+    background: color-mix(in srgb, var(--k) 12%, var(--surface));
+  }
+  .kd {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--k);
+    color: #fff;
+    transform: scale(0.58);
+    transition: transform var(--duration-fast) var(--ease-spring);
+  }
+  .kd svg {
+    opacity: 0;
+    transition: opacity var(--duration-quick) var(--ease-smooth-out);
+  }
+  .kd svg path {
+    stroke-dasharray: 21;
+  }
+  .kind[aria-checked="true"] .kd {
+    transform: none;
+  }
+  .kind[aria-checked="true"] .kd svg {
+    opacity: 1;
+  }
+  .kind[aria-checked="true"] .kd svg path {
+    animation: ck-draw var(--duration-medium) var(--ease-smooth-out) both;
+  }
+  .dockc textarea {
+    width: 100%;
+    min-height: 64px;
+    padding: 10px 12px;
+    resize: none;
+    border: 1.5px solid transparent;
+    border-radius: var(--radius);
+    outline: none;
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--rs-a) 45%, var(--border)),
+          color-mix(in srgb, var(--rs-b) 45%, var(--border))
+        )
+        border-box;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--rs-a) 14%, transparent);
+    font-size: var(--text-base);
+  }
+  .dockc textarea:hover {
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--rs-a) 70%, var(--border)),
+          color-mix(in srgb, var(--rs-b) 70%, var(--border))
+        )
+        border-box;
+  }
+  .dockc textarea:focus {
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      var(--rs-grad) border-box;
+    box-shadow:
+      0 0 0 4px var(--rs-soft),
+      0 10px 24px -14px var(--rs-a);
+  }
+  .dockf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--text-sm);
+  }
+  .dockf code {
+    font-size: var(--text-sm);
+  }
+  .term {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+  }
+  .term-body {
+    flex: 1;
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-height: 300px;
+    padding: 12px 16px 16px;
+    background: var(--bg-2);
+    font: var(--text-sm) / 1.6 var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+  .term-body .cmdl {
+    margin-top: 8px;
+    color: var(--fg);
+  }
+  .term-body .cmdl:first-child {
+    margin-top: 0;
+  }
+  .term-body .pr {
+    color: var(--green);
+    user-select: none;
+  }
+  .term-body .said {
+    padding-left: 2ch;
+    color: var(--fg-2);
+  }
+  .term-body p.new {
+    animation: fade-up var(--duration-fast) var(--ease-smooth-out) both;
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+  }
+  .term-body .caret {
+    display: inline-block;
+    width: 0.6em;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: -0.2em;
+    background: var(--fg-3);
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  .session-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  @media (min-width: 900px) {
+    .session-demo {
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      align-items: stretch;
+    }
+    .session-foot {
+      grid-column: 1 / -1;
+    }
+  }
+</style>
+
+<script>
+  // The agent's side plays once it comes into view (with motion): it reads the notes, then answers the first. A note you add lands
+  // in the session; the agent reads it again and answers in a moment. Nothing leaves the page. The terminal prints the CLI's own
+  // words, as code is shown: untranslated.
+  const ESCAPES: Record<string, string> = {
+    '"': "&quot;",
+    "&": "&amp;",
+    "'": "&#39;",
+    "<": "&lt;",
+    ">": "&gt;",
+  };
+  const esc = (text: string) =>
+    text.replaceAll(/[&<>"']/gu, (c) => ESCAPES[c] ?? c);
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wait = (ms: number): Promise<void> =>
+    // oxlint-disable-next-line promise/avoid-new -- a timer has no promise-returning platform API.
+    new Promise((resolve) => {
+      setTimeout(resolve, calm() ? 0 : ms);
+    });
+
+  /** Runs each task after the one before it, so the agent never types over itself. */
+  const queue = () => {
+    let last: Promise<void> = Promise.resolve();
+    return (task: () => Promise<void>) => {
+      const before = last;
+      last = (async () => {
+        await before;
+        await task();
+      })();
+    };
+  };
+
+  const play = (demo: HTMLElement) => {
+    const term = demo.querySelector<HTMLElement>("[data-term]");
+    const list = demo.querySelector<HTMLElement>("[data-notes]");
+    const open = demo.querySelector<HTMLElement>("[data-open]");
+    const text = demo.querySelector<HTMLTextAreaElement>("[data-text]");
+    const add = demo.querySelector<HTMLButtonElement>("[data-add]");
+    if (!(term && list && open && text && add)) {
+      return;
+    }
+    const replies = JSON.parse(demo.dataset.replies ?? "{}") as Record<
+      string,
+      string
+    >;
+    const then = queue();
+    let count = 2;
+
+    const print = async (html: string) => {
+      term.insertAdjacentHTML("beforeend", html);
+      term.lastElementChild?.classList.add("new");
+      await wait(110);
+    };
+    const type = async (command: string) => {
+      const line = document.createElement("p");
+      line.className = "cmdl";
+      line.innerHTML =
+        '<span class="pr">$</span> <span data-typed></span><span class="caret"></span>';
+      term.append(line);
+      const typed = line.querySelector<HTMLElement>("[data-typed]");
+      if (typed) {
+        for (let i = 1; i < command.length; i += 2) {
+          typed.textContent = command.slice(0, i);
+          // oxlint-disable-next-line no-await-in-loop -- typing is one key after another.
+          await wait(22);
+        }
+        typed.textContent = command;
+      }
+      line.querySelector(".caret")?.remove();
+      await wait(260);
+    };
+    const openNotes = () => [
+      ...list.querySelectorAll<HTMLElement>(".dnote:not(.resolved)"),
+    ];
+    const listing = async () => {
+      await type("treefy notes");
+      const notes = openNotes();
+      await print(
+        `<p class="faint">Review session backoff, open in treefy web: ${notes.length} open of ${count}</p>`
+      );
+      for (const note of notes) {
+        const where = note.querySelector(".anchor")?.textContent ?? "";
+        const [, node] = where.split("›");
+        const at = node ? `docs/retry.md › ${node.trim()}` : where;
+        // oxlint-disable-next-line no-await-in-loop -- one line after another.
+        await print(
+          `<p>- ${note.dataset.note} (${note.dataset.kind}) on wt/backoff, at ${esc(at)}</p>`
+        );
+        // oxlint-disable-next-line no-await-in-loop -- see above.
+        await print(
+          `<p class="said">${esc(note.querySelector("p")?.textContent ?? "")}</p>`
+        );
+      }
+    };
+    const answer = async (note: HTMLElement, said: string) => {
+      await wait(500);
+      await type(
+        `treefy notes --resolve ${note.dataset.note} --reply "${said}"`
+      );
+      note.classList.add("resolved");
+      note.insertAdjacentHTML(
+        "beforeend",
+        `<p class="reply new"><span class="who">claude</span> ${esc(said)}</p>`
+      );
+      open.textContent = String(openNotes().length);
+    };
+
+    // The first play: the session as the person left it, then the agent's turn.
+    const first = list.querySelector<HTMLElement>("[data-note='n1']");
+    const firstReply = first?.querySelector<HTMLElement>("[data-reply]");
+    if (first && firstReply && !calm()) {
+      const said = firstReply.dataset.reply ?? "";
+      firstReply.remove();
+      first.classList.remove("resolved");
+      open.textContent = "2";
+      term.replaceChildren();
+      const seen = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            seen.disconnect();
+            then(async () => {
+              await wait(400);
+              await listing();
+              await answer(first, said);
+            });
+          }
+        },
+        { threshold: 0.4 }
+      );
+      seen.observe(term);
+    }
+
+    // Kinds: one picked at a time, as radio buttons.
+    const kinds = [
+      ...demo.querySelectorAll<HTMLElement>("[data-kind][role='radio']"),
+    ];
+    const kindNow = () =>
+      kinds.find((k) => k.getAttribute("aria-checked") === "true")?.dataset
+        .kind ?? "question";
+    for (const kind of kinds) {
+      kind.addEventListener("click", () => {
+        for (const other of kinds) {
+          other.setAttribute("aria-checked", String(other === kind));
+        }
+      });
+    }
+    text.addEventListener("input", () => {
+      add.disabled = !text.value.trim();
+    });
+    const submit = () => {
+      const said = text.value.trim();
+      if (!said) {
+        return;
+      }
+      count += 1;
+      const kind = kindNow();
+      const label =
+        kinds.find((k) => k.dataset.kind === kind)?.textContent?.trim() ?? kind;
+      list.insertAdjacentHTML(
+        "beforeend",
+        `<li class="dnote new" data-note="n${count}" data-kind="${esc(kind)}"><div class="dnh"><span class="ktag ${esc(kind)}">${esc(label)}</span><span class="anchor">Retries › try again</span></div><p>${esc(said)}</p></li>`
+      );
+      const note = list.lastElementChild as HTMLElement;
+      text.value = "";
+      add.disabled = true;
+      open.textContent = String(openNotes().length);
+      then(async () => {
+        await wait(500);
+        await listing();
+        await answer(note, replies[kind] ?? "");
+      });
+    };
+    add.addEventListener("click", submit);
+    text.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        submit();
+      }
+    });
+  };
+
+  for (const demo of document.querySelectorAll<HTMLElement>("[data-session]")) {
+    play(demo);
+  }
+</script>
