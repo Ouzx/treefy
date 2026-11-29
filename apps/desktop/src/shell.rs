@@ -89,6 +89,13 @@ impl Root {
         cx.observe_window_appearance(window, |_, _, cx| cx.notify()).detach();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        // A timing or test run can open on a view: TREEFY_VIEW=prs
+        if let Some(v) = std::env::var("TREEFY_VIEW")
+            .ok()
+            .and_then(|v| View::ALL.into_iter().find(|x| x.label().eq_ignore_ascii_case(&v)))
+        {
+            ws.update(cx, |w, _| w.route.view = v);
+        }
         Root {
             ws,
             views: Views::default(),
@@ -656,5 +663,6 @@ impl Render for Root {
             .children(menus)
             .child(toasts)
             .children(help)
+            .children(self.ws.read(cx).asking.clone())
     }
 }

@@ -121,6 +121,8 @@ pub struct Workspace {
     pub help: bool,
     pub settings: bool,
     pub session_open: bool,
+    /// The confirm a PR action asks first in, over the window (views/actions.rs#Confirm).
+    pub asking: Option<gpui::AnyView>,
     tasks: Vec<Task<()>>,
 }
 
@@ -221,6 +223,7 @@ impl Workspace {
             help: false,
             settings: false,
             session_open: false,
+            asking: None,
             tasks: vec![],
         };
         let me = cx.weak_entity();

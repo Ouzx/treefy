@@ -41,6 +41,10 @@ pub struct Settings {
     pub adapter: Option<String>,
     /// The repo opened last, for a launch that names none.
     pub last: Option<String>,
+    /// The shape each atlas draws in, by atlas (docs, prs): radial, metro, lanes, islands or force.
+    pub shapes: std::collections::BTreeMap<String, String>,
+    /// The PR states the PR atlas shows; none kept, every one.
+    pub pr_states: Option<Vec<String>>,
 }
 
 impl Default for Settings {
@@ -64,6 +68,8 @@ impl Default for Settings {
             gpu: "integrated".into(),
             adapter: None,
             last: None,
+            shapes: Default::default(),
+            pr_states: None,
         }
     }
 }
