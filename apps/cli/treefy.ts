@@ -286,14 +286,22 @@ try {
   } else if (command === "web") {
     const { values } = parseArgs({
       args,
-      options: { port: { type: "string" }, "no-open": { type: "boolean" } },
+      options: {
+        port: { type: "string" },
+        "no-open": { type: "boolean" },
+        "no-ui": { type: "boolean" },
+      },
     });
     const { ensureBuild, serve } = await import("@treefy/local/server");
-    await ensureBuild();
+    // The API alone, for the desktop app, which draws its own UI: no build of the web UI
+    if (!values["no-ui"]) {
+      await ensureBuild();
+    }
     // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share
     const { url } = await serve({
       root: (await home(io, ".")).root,
       port: values.port === undefined ? undefined : Number(values.port),
+      ui: !values["no-ui"],
     });
     process.stdout.write(`${url}\n`);
     if (!values["no-open"]) {
@@ -373,7 +381,7 @@ try {
         "       treefy docs [<path>...]",
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
         "       treefy check <body.md>",
-        "       treefy web [--port N] [--no-open]   (serves the outermost repo around here: a submodule's workspace)",
+        "       treefy web [--port N] [--no-open] [--no-ui]   (serves the outermost repo around here: a submodule's workspace)",
         "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy web)",
         "       treefy notes --sessions",
         "       treefy notes --resolve <id> [--reply <text>]",

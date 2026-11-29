@@ -1085,3 +1085,51 @@ describe("treefy notes and treefy tour", () => {
     );
   });
 });
+
+test("treefy web --no-ui serves the API alone, without building the UI, and prints its address once it listens", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createServer } = await import("node:net");
+  const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
+  const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+  // A port nothing listens on
+  const port = await new Promise<number>((done) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const p = (s.address() as { port: number }).port;
+      s.close(() => done(p));
+    });
+  });
+  const server = spawn(
+    "bun",
+    [
+      `${import.meta.dirname}/treefy.ts`,
+      "web",
+      "--no-ui",
+      "--no-open",
+      "--port",
+      String(port),
+    ],
+    {
+      cwd: dir,
+      env: { ...process.env, XDG_CONFIG_HOME: config, XDG_DATA_HOME: config },
+    }
+  );
+  try {
+    const url = await new Promise<string>((done, fail) => {
+      let out = "";
+      server.stdout.on("data", (d: Buffer) => {
+        out += d.toString();
+        if (out.includes("\n")) {
+          done(out.trim());
+        }
+      });
+      server.on("exit", (code) => fail(new Error(`exited ${code}`)));
+    });
+    expect(url).toBe(`http://127.0.0.1:${port}/`);
+    expect(await (await fetch(`${url}api/projects`)).json()).toEqual([
+      dir.split("/").at(-1),
+    ]);
+  } finally {
+    server.kill();
+    rmSync(config, { recursive: true, force: true });
+  }
+});

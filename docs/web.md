@@ -2,8 +2,9 @@
 
 ```text
 The web UI: review a change by its flows in a browser, from a local server or a snapshot page (apps/local/app/main.tsx, apps/local/app/index.html)
-├── 1. treefy web [--port N] [--no-open] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, opened in the browser → apps/cli/treefy.ts
+├── 1. treefy web [--port N] [--no-open] [--no-ui] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, opened in the browser → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
+│     --no-ui serves the API alone, nothing built: the desktop app's sidecar, which draws its own UI (apps/local/server.ts#serve)
 │     bun apps/local/server.ts --repo <path> serves the one around <path>
 │   ├── no build made from the code as it is → the UI's packages installed by pnpm, then built by Vite into apps/local/dist → apps/local/server.ts#ensureBuild, apps/local/build.ts#build
 │   │     none yet, or one from before a pull changed the app: each build stamped with a hash of what it's made from (apps/local/build.ts#source, apps/local/build.ts#fresh)
@@ -265,7 +266,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
       and its package: the app built by Vite, Preact through Oxc's JSX, its tests on Node (apps/local/package.json, apps/local/vite.config.ts, apps/local/vitest.config.ts, apps/local/tsconfig.json, apps/local/.gitignore)
 ```
 
-## treefy web [--port N] [--no-open]
+## treefy web [--port N] [--no-open] [--no-ui]
+
+With `--no-ui` it serves the API alone and builds nothing, any other path answering 404: that is how the desktop app runs it, as a sidecar on a free port, drawing its own UI.
 
 The first run builds the UI into `apps/local/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. Each build is stamped with a hash of what it's made from: the app, the core's code it bundles, the build and its Vite config, and the workspace's lockfile. So a `treefy web` started after a pull that changed any of it builds again, rather than serve the app as it was; a server already running serves what is built, so a change made while it runs needs `pnpm build` in `apps/local/`. A plain clone, as the plugin's, has no packages: the first run installs this app's and the core's with pnpm. In `apps/local/`, `pnpm dev` serves the app's source through Vite with hot reload instead, the worker's too, from its source.
 

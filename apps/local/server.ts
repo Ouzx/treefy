@@ -670,7 +670,7 @@ const TYPES: Record<string, string> = {
  * Serves the UI and its API on 127.0.0.1 only, for the repo at `root` and the ones connected to it, which a list kept for the user
  * outside any repo holds for the next time. Each repo's project, reviews and PRs are read ahead, unless `warm` is false. `dev`
  * serves the UI's source through Vite, with hot reload; else the build in `dist`, with its index.html for any path that
- * names no file there.
+ * names no file there. Without `ui`, the API alone: the desktop app draws its own, so nothing is built or served but the API.
  */
 export async function serve({
   root,
@@ -680,6 +680,7 @@ export async function serve({
   gh = ghCli,
   pick = pickFolder,
   warm = true,
+  ui = true,
 }: {
   root: string;
   port?: number;
@@ -688,8 +689,9 @@ export async function serve({
   gh?: Gh;
   pick?: () => Promise<string | undefined>;
   warm?: boolean;
+  ui?: boolean;
 }) {
-  if (!dev && !existsSync(join(dist, "index.html"))) {
+  if (ui && !dev && !existsSync(join(dist, "index.html"))) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
   }
 
@@ -1628,6 +1630,9 @@ export async function serve({
 
   /** A file of the build, else its index.html; a path that would leave the build is refused. */
   async function page(pathname: string) {
+    if (!ui) {
+      return fail(404, "the API alone: no UI here");
+    }
     let path: string;
     try {
       path = decodeURIComponent(pathname).slice(1);
