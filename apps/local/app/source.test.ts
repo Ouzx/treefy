@@ -1,0 +1,154 @@
+import { basename } from "node:path";
+
+import { repo, scratch, write } from "@treefy/core/test/fixture";
+import { afterAll, expect, test } from "vitest";
+
+import { reviewed, saveReviewed } from "../notes";
+import { serve } from "../server";
+import { api, snapshot } from "./source";
+import type { Snapshot } from "./types";
+
+const AT = "2026-11-25T10:00:00.000Z";
+const LATER = "2026-11-25T11:00:00.000Z";
+
+// This browser's storage, as a page has it
+const storage = new Map<string, string>();
+(globalThis as { localStorage?: Storage }).localStorage = {
+  getItem: (k: string) => storage.get(k) ?? null,
+  setItem: (k: string, v: string) => void storage.set(k, String(v)),
+  removeItem: (k: string) => void storage.delete(k),
+  key: (i: number) => [...storage.keys()][i] ?? null,
+  get length() {
+    return storage.size;
+  },
+  clear: () => storage.clear(),
+} as Storage;
+
+const servers: { stop(force?: boolean): unknown }[] = [];
+
+afterAll(() => {
+  for (const s of servers) {
+    s.stop(true);
+  }
+});
+
+test("the server's first read of a project sends what this browser kept of its review, once: merged into the file, and the browser's copy gone", async () => {
+  const dir = repo({ "a.ts": "a\n" });
+  process.env.XDG_CONFIG_HOME = scratch();
+  const server = await serve({
+    root: dir,
+    port: 0,
+    dist: `${write(scratch(), { "dist/index.html": "<p>treefy</p>" })}/dist`,
+    warm: false,
+  });
+  servers.push(server);
+  // The page's requests, to this server
+  const real = globalThis.fetch;
+  const asked: string[] = [];
+  globalThis.fetch = (url: string | URL | Request, init?: RequestInit) => (
+    asked.push(`${init?.method ?? "GET"} ${String(url)}`),
+    real(`http://127.0.0.1:${server.port}${String(url)}`, init)
+  );
+  const name = basename(dir);
+  const store = `${dir}/.git/treefy`;
+  // Another app marked in the file already
+  saveReviewed(store, "", () => ({
+    "branch:x": {
+      marks: ["m2"],
+      marked: { m2: { rev: "h2", at: LATER } },
+      answers: { "Why?": "the file's" },
+    },
+  }));
+  // What this browser kept before the server did, and what it keeps still: another project's, its settings
+  const old = {
+    [`treefy:marks:${name}:branch:x`]: ["m1"],
+    [`treefy:marked:${name}:branch:x`]: { m1: { rev: "h1", at: AT } },
+    [`treefy:answers:${name}:branch:x`]: { "Why?": "mine", "How?": "so" },
+    [`treefy:verdicts:${name}`]: {
+      "branch:x": { kind: "approved", rev: "h1", at: AT },
+    },
+    [`treefy:seen-at:${name}`]: { "commit:c1": { rev: "c1", at: AT } },
+    "treefy:marks:other:branch:x": ["o"],
+    "treefy:settings": {},
+  };
+  for (const [k, v] of Object.entries(old)) {
+    storage.set(k, JSON.stringify(v));
+  }
+  const want = {
+    "branch:x": {
+      marks: ["m2", "m1"],
+      marked: { m2: { rev: "h2", at: LATER }, m1: { rev: "h1", at: AT } },
+      answers: { "Why?": "the file's", "How?": "so" },
+      verdict: { kind: "approved", rev: "h1", at: AT },
+    },
+    "commit:c1": {
+      marks: [],
+      marked: {},
+      answers: {},
+      seen: { rev: "c1", at: AT },
+    },
+  };
+  const src = api();
+  expect(await src.reviewed(name)).toEqual(want);
+  expect(reviewed(store, "")).toEqual(want);
+  expect([...storage.keys()].sort()).toEqual([
+    "treefy:marks:other:branch:x",
+    "treefy:settings",
+  ]);
+  // Once: read again, here or on a new page, nothing is sent
+  asked.length = 0;
+  expect(await src.reviewed(name)).toEqual(want);
+  expect(await api().reviewed(name)).toEqual(want);
+  expect(asked).toEqual([
+    `GET /api/marks?project=${name}`,
+    `GET /api/marks?project=${name}`,
+  ]);
+  // And a change goes to the file
+  expect(
+    await src.saveReview(name, { entry: "branch:x", unmark: ["m1"] })
+  ).toMatchObject({ "branch:x": { marks: ["m2"] } });
+  expect(reviewed(store, "")["branch:x"]?.marks).toEqual(["m2"]);
+  globalThis.fetch = real;
+});
+
+test("a snapshot page keeps your review in this browser, each part under the key it always had", async () => {
+  storage.clear();
+  const src = snapshot({ projects: {} } as unknown as Snapshot);
+  await src.saveReview("p", {
+    entry: "branch:x",
+    mark: { m1: { rev: "h1", at: AT } },
+    answers: { "Why?": "so" },
+    verdict: { kind: "changes", rev: "h1", at: AT },
+  });
+  await src.saveReview("p", {
+    entry: "commit:c1",
+    seen: { rev: "c1", at: LATER },
+  });
+  expect(
+    Object.fromEntries(
+      [...storage].map(([k, v]) => [k, JSON.parse(v) as unknown])
+    )
+  ).toEqual({
+    "treefy:marks:p:branch:x": ["m1"],
+    "treefy:marked:p:branch:x": { m1: { rev: "h1", at: AT } },
+    "treefy:answers:p:branch:x": { "Why?": "so" },
+    "treefy:verdicts:p": {
+      "branch:x": { kind: "changes", rev: "h1", at: AT },
+    },
+    "treefy:seen-at:p": { "commit:c1": { rev: "c1", at: LATER } },
+  });
+  expect(await src.reviewed("p")).toEqual({
+    "branch:x": {
+      marks: ["m1"],
+      marked: { m1: { rev: "h1", at: AT } },
+      answers: { "Why?": "so" },
+      verdict: { kind: "changes", rev: "h1", at: AT },
+    },
+    "commit:c1": {
+      marks: [],
+      marked: {},
+      answers: {},
+      seen: { rev: "c1", at: LATER },
+    },
+  });
+});

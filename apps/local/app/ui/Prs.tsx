@@ -17,6 +17,7 @@ import {
   notes,
   patch,
   project,
+  reviewed as yourReview,
   reviews,
   sessionOpen,
   settings,
@@ -208,7 +209,8 @@ export function PrSide({
     ).all;
     const mine = marksIn(pr.entry);
     return all.length > 0 && all.every((k) => mine.has(k));
-  }, [review, pr?.entry]);
+    // And again as your review changes, here or in another app
+  }, [review, pr?.entry, yourReview.value]);
   // The marks are for the head the review read: GitHub merges its own, so they count only when it's that one
   const reviewed =
     pr?.review === "approved" ||

@@ -96,7 +96,11 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs (apps/local/app/source.ts#api)
 │     a change the server tells has the project, the review on screen and the notes asked for again (apps/local/app/store.ts#listen)
 │     and, whatever the view, every other branch's and worktree's review read here, a pass at most every three seconds, so none stays as it was
-│   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings, review marks, flag answers and the project open last kept in this browser; a project's reviews and tours never shown in another → apps/local/app/store.ts
+│   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings and the project open last kept in this browser, your review in the repo; a project's reviews and tours never shown in another → apps/local/app/store.ts
+│   │     your review: each entry's marks, what each remembers, its answers, verdict and look, read through the Source as the project opens and as its file changes (apps/local/app/store.ts#reviewed, apps/local/app/store.ts#loadMarks)
+│   │     a change shows at once, then goes to the Source, each in turn; a read that a change here overtook is dropped (apps/local/app/store.ts#changeReview)
+│   │     the server's first read of a project sends what this browser kept of its review before, once, merged in, then gone from the browser; a snapshot keeps it there
+│   │     (apps/local/app/source.ts#api, apps/local/app/source.ts#snapshot, apps/local/app/source.ts#keptReview)
 │   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → apps/local/app/ui/Shell.tsx
 │   │     the project switcher connects a folder's repo by its absolute path, a folder picked in the system's dialog or a GitHub link, the reason shown in place when refused, and disconnects one
 │   │     GitHub's letters: t filters the files, . opens VS Code, b blames in Files; the theme turns from its button or the box (apps/local/app/ui/Files.tsx#filterFiles)
@@ -164,15 +168,15 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → apps/local/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → apps/local/app/lib/marks.ts#units, apps/local/app/ui/Review.tsx#check, apps/local/app/lib/sound.ts#chime
 │   │   │     each check a step that undoes instead of asking first, quietly: Ctrl or ⌘+Z takes it back (apps/local/app/store.ts#step, apps/local/app/store.ts#undo)
-│   │   │     each mark remembers when, at what revision, and a code change's lines, kept in this browser beside the marks
-│   │   │     (apps/local/app/store.ts#mark, apps/local/app/store.ts#Marked, apps/local/app/lib/marks.ts#units)
+│   │   │     each mark remembers when, at what revision, and a code change's lines, the newest 400, in your review beside the marks
+│   │   │     (apps/local/app/store.ts#mark, apps/local/app/types.ts#Marked, apps/local/app/lib/marks.ts#units)
 │   │   │     a hunk that changed since you marked it shows what moved since, lines that came with the base gray, and Whole the rest
 │   │   │     (apps/local/app/ui/Hunk.tsx#priorOf, apps/local/app/ui/Hunk.tsx#SinceLines, apps/local/app/lib/since.ts#since, apps/local/app/lib/since.ts#lastReviewed)
 │   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift (apps/local/app/ui/Rounds.tsx#Rounds)
 │   │   ├── its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/ui/Verdict.tsx#VerdictBar, apps/local/app/lib/turns.ts#turnOf
 │   │   │     r a approves it at its revision, r n asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/ui/Verdict.tsx#TurnPill)
-│   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (apps/local/app/lib/turns.ts#revOf); when you looked, kept as you leave (apps/local/app/ui/Verdict.tsx#useLooked)
+│   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (apps/local/app/lib/turns.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/ui/Verdict.tsx#useLooked)
 │   │   │     y, anywhere, opens the next branch or worktree whose turn is yours (apps/local/app/ui/Verdict.tsx#nextYours); and the rest of its file (apps/local/app/ui/Verdict.tsx)
 │   │   ├── its commits → a branch's, all, one, or a range with shift, picked by ⇧C; the flows and flags of those, the marks, verdict and turn the branch's → apps/local/app/ui/Commits.tsx#Commits
 │   │   │     (apps/local/app/lib/commits.ts#picked, apps/local/app/lib/commits.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
@@ -327,7 +331,13 @@ Build the UI (`pnpm build` in `apps/local/`), then `bun apps/local/snapshot.ts -
 
 ## the app reads through one Source
 
-A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read. The server answers them over HTTP, each naming its repo, and connects a folder's repo or disconnects one; a snapshot answers from what it holds, its notes kept in the browser. The server alone also reads the code through git: every file the repo tracks, the lines that hold a pattern, and where a name is defined. A snapshot can't, so its Files lists the files named and changed, as before, and a peek says it needs the server. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
+A Source has five reads (the projects, a project, a review, a file and a log), and an entry's notes and tour: its notes read, saved and deleted, its tour read; and your review of each entry, read and changed. The server answers them over HTTP, each naming its repo, and connects a folder's repo or disconnects one; a snapshot answers from what it holds, its notes and your review kept in the browser. The server alone also reads the code through git: every file the repo tracks, the lines that hold a pattern, and where a name is defined. A snapshot can't, so its Files lists the files named and changed, as before, and a peek says it needs the server. The tree layout, the PR body and its flag rules are the core's and the CLI's own code, bundled, so the app never disagrees with `treefy review` or `treefy check`.
+
+## where it stands
+
+Your review of each entry is read through the Source as a project opens, and again each time the server says its file changed. A check, an answer, a verdict or a look shows at once, and goes to the Source behind it, one change after another in the order made; so a check and its undo land as made, and nothing waits on the server. A read answered after a change it didn't see yet is dropped, as that change's own news brings the next read. A change the server refuses says so, and the review is read again.
+
+The app's first read of a project's review from the server sends what this browser kept of it before, under `treefy:marks:<project>:<entry>`, `treefy:marked:<project>:<entry>`, `treefy:answers:<project>:<entry>`, `treefy:verdicts:<project>` and `treefy:seen-at:<project>`, to `/api/marks/merge`, once: every mark of both, the newer of what a mark remembers, of the verdict and of the look, the file's answers kept and the browser's added. Once merged, those keys are removed; refused, they stay, for the next load to send. A snapshot page has no server, so it keeps your review under those keys still, each change writing only the keys it touched.
 
 ## the box
 

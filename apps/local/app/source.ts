@@ -1,6 +1,6 @@
 import type { FileChange, Hunk } from "@treefy/core";
 
-import { fileKey, newestFirst, summary } from "./types";
+import { applied, fileKey, newestFirst, summary } from "./types";
 import type {
   Commit,
   Lanes,
@@ -9,6 +9,8 @@ import type {
   PrLink,
   Project,
   Review,
+  ReviewChange,
+  Reviewed,
   Session,
   Side,
   Snapshot,
@@ -19,6 +21,66 @@ import type {
 const enc = encodeURIComponent;
 const oldestFirst = (a: Note, b: Note) =>
   Date.parse(a.created) - Date.parse(b.created);
+
+/**
+ * A project's review as this browser kept it, by entry, before the server kept it, as a snapshot page still does: marks, marked and
+ * answers under a key for each entry, verdicts and seen-at under one for the project. And the keys it read.
+ */
+function keptReview(
+  name: string,
+  keys: string[],
+  read: (key: string) => string | undefined
+) {
+  const entries: Record<string, Reviewed> = {};
+  const used: string[] = [];
+  const of = (e: string) =>
+    (entries[e] ??= { marks: [], marked: {}, answers: {} });
+  const value = (key: string) => {
+    try {
+      return JSON.parse(read(key) ?? "null") as unknown;
+    } catch {
+      return null;
+    }
+  };
+  for (const key of keys) {
+    for (const kind of ["marks", "marked", "answers"] as const) {
+      const e = key.startsWith(`treefy:${kind}:${name}:`)
+        ? key.slice(`treefy:${kind}:${name}:`.length)
+        : "";
+      // An entry's id names its kind: another project, whose name starts with this one's and a colon, has none here
+      const v = /^(branch|worktree|commit):/.test(e) && value(key);
+      if (v) {
+        (of(e) as unknown as Record<string, unknown>)[kind] = v;
+        used.push(key);
+      }
+    }
+  }
+  for (const [kind, field] of [
+    ["verdicts", "verdict"],
+    ["seen-at", "seen"],
+  ] as const) {
+    const all = value(`treefy:${kind}:${name}`);
+    if (all) {
+      for (const [e, v] of Object.entries(all)) {
+        (of(e) as unknown as Record<string, unknown>)[field] = v;
+      }
+      used.push(`treefy:${kind}:${name}`);
+    }
+  }
+  return { entries, keys: used };
+}
+
+/** The keys this browser keeps, none where it keeps nothing or refuses. */
+function storedKeys() {
+  try {
+    return Array.from(
+      { length: localStorage.length },
+      (_, i) => localStorage.key(i) ?? ""
+    );
+  } catch {
+    return [];
+  }
+}
 
 /** The local server's API (`treefy web`): the repos it serves, each route naming one, and more connected by their folders. */
 export function api(): Source {
@@ -34,6 +96,8 @@ export function api(): Source {
   const json = async <T>(url: string, init?: RequestInit): Promise<T> =>
     (await ok(await fetch(url, init))).json() as Promise<T>;
   const of = (name: string) => `project=${enc(name)}`;
+  // The projects whose review this browser kept before has gone to the server, or found none
+  const moved = new Set<string>();
   const side = (at?: { entry: string; side: Side }) =>
     at ? `&entry=${enc(at.entry)}&side=${at.side}` : "";
   /**
@@ -90,7 +154,11 @@ export function api(): Source {
       // The browser opens it again by itself when it drops
       new EventSource("/api/events").onmessage = (m) => {
         try {
-          on((JSON.parse(m.data as string) as { project: string }).project);
+          const told = JSON.parse(m.data as string) as {
+            project: string;
+            marks?: boolean;
+          };
+          on(told.project, told.marks === true);
         } catch {}
       };
     },
@@ -159,6 +227,37 @@ export function api(): Source {
         ? undefined
         : ((await ok(r)).json() as Promise<Tour>);
     },
+    async reviewed(name) {
+      // What this browser kept of the project's review before the server did goes to it once, merged in, and then from here
+      if (!moved.has(name)) {
+        const old = keptReview(
+          name,
+          storedKeys(),
+          (k) => localStorage.getItem(k) ?? undefined
+        );
+        try {
+          if (old.keys.length) {
+            await json(`/api/marks/merge?${of(name)}`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(old.entries),
+            });
+            for (const k of old.keys) {
+              localStorage.removeItem(k);
+            }
+          }
+          moved.add(name);
+          // Refused, the browser's copy stays, for the next read to send
+        } catch {}
+      }
+      return json<Record<string, Reviewed>>(`/api/marks?${of(name)}`);
+    },
+    saveReview: (name, change) =>
+      json<Record<string, Reviewed>>(`/api/marks?${of(name)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(change),
+      }),
     prs: (name, again, fresh) =>
       kept<PrGraph>(`/api/prs?${of(name)}${again ? "&again=1" : ""}`, fresh),
     lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
@@ -239,6 +338,12 @@ export function snapshot(s: Snapshot): Source {
       localStorage.setItem(key, value);
     } catch {}
   };
+  const review = (name: string) =>
+    keptReview(
+      name,
+      [...new Set([...Object.keys(memory), ...storedKeys()])],
+      read
+    ).entries;
   const kept = (name: string): Note[] =>
     JSON.parse(read(`treefy:notes:${name}`) ?? "[]") as Note[];
   const keep = (name: string, list: Note[]) =>
@@ -287,6 +392,35 @@ export function snapshot(s: Snapshot): Source {
         kept(name).filter((n) => n.id !== id)
       ),
     tour: async (name, entry) => p(name).tours?.[entry],
+    reviewed: async (name) => review(name),
+    async saveReview(name, c: ReviewChange) {
+      const e = c.entry;
+      const r = applied(review(name)[e], c);
+      // Each part under its key, as before: only what the change touched
+      if (c.mark || c.unmark) {
+        write(`treefy:marks:${name}:${e}`, JSON.stringify(r.marks));
+        write(`treefy:marked:${name}:${e}`, JSON.stringify(r.marked));
+      }
+      if (c.answers) {
+        write(`treefy:answers:${name}:${e}`, JSON.stringify(r.answers));
+      }
+      for (const [kind, field] of [
+        ["verdicts", "verdict"],
+        ["seen-at", "seen"],
+      ] as const) {
+        if (c[field] !== undefined) {
+          const all = JSON.parse(
+            read(`treefy:${kind}:${name}`) ?? "{}"
+          ) as Record<string, unknown>;
+          const { [e]: _, ...rest } = all;
+          write(
+            `treefy:${kind}:${name}`,
+            JSON.stringify(r[field] ? { ...rest, [e]: r[field] } : rest)
+          );
+        }
+      }
+      return { [e]: r };
+    },
     prs: async (name) =>
       p(name).prs ?? {
         base: p(name).project.head.branch ?? "main",

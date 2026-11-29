@@ -236,7 +236,7 @@ export function SettingsDialog() {
           <Row label="Show the files panel">
             {on("files", "Show the files panel")}
           </Row>
-          <h4>This browser</h4>
+          <h4>Start over</h4>
           <Row
             label="Review marks"
             hint={

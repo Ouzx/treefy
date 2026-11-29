@@ -2,10 +2,14 @@ import { batch, computed, effect, signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
 
 import { codeSize, store as kept } from "./lib/util";
+import { applied } from "./types";
 import type {
   Anchor,
+  Marked,
   Note,
   Project,
+  ReviewChange,
+  Reviewed,
   Session,
   Side,
   Source,
@@ -219,9 +223,13 @@ const pass = () => {
   }
 };
 export function listen() {
-  src.value.listen?.((p) => {
+  src.value.listen?.((p, marksOnly) => {
     if (p !== name.value) {
       return;
+    }
+    // Only the review file: your review read again, no review built again for it
+    if (marksOnly) {
+      return loadMarks();
     }
     changes.value++;
     void src.value
@@ -391,97 +399,115 @@ export const active = computed(() => {
   );
 });
 
-/** Per entry, kept in this browser: what is marked reviewed (see lib/marks), and the answers to its flags (by flag text). */
-export const marks = signal<ReadonlySet<string>>(new Set());
-export const answers = signal<Readonly<Record<string, string>>>({});
-let marksOf = "";
-const keyOf = (kind: string, entry: string) =>
-  `treefy:${kind}:${name.value}:${entry}`;
-effect(() => {
-  const entry = active.value ?? "";
-  const at = `${name.value}\u0000${entry}`;
-  if (at === marksOf) {
+/**
+ * Your review of each entry of the project: its marks (see lib/marks), what each remembers, the answers to its flags (by flag text),
+ * the verdict and when you last looked; through the Source, the server's file every app shares, or a snapshot's browser. A change
+ * shows at once and goes to the Source behind, each in turn.
+ */
+export const reviewed = signal<Readonly<Record<string, Reviewed>>>({});
+const mine = computed(() => reviewed.value[active.value ?? ""]);
+/** The entry on screen's marks, and what each remembers: when, at what revision of its change (`revNow`), and a code change's lines. */
+export const marks = computed<ReadonlySet<string>>(
+  () => new Set(mine.value?.marks)
+);
+export const marked = computed<Readonly<Record<string, Marked>>>(
+  () => mine.value?.marked ?? {}
+);
+export const answers = computed<Readonly<Record<string, string>>>(
+  () => mine.value?.answers ?? {}
+);
+/** The revision of the change on screen: a branch's head commits, or a hash of what a worktree changed. */
+export const revNow = signal("");
+
+// The Source's reads and writes, one after another, so each change lands in the order made; and how many changes were made here
+let turn: Promise<unknown> = Promise.resolve();
+let made = 0;
+/** Reads the project's review again: as it opens, and as the file changes. A read a change here overtook is dropped, the change's own news bringing the next. */
+export function loadMarks() {
+  const at = name.value;
+  const before = made;
+  if (!at) {
     return;
   }
-  marksOf = at;
-  marks.value = new Set(kept.get<string[]>(keyOf("marks", entry), []));
-  answers.value = kept.get<Record<string, string>>(keyOf("answers", entry), {});
+  turn = turn
+    .then(async () => {
+      const all = await src.value.reviewed(at);
+      if (name.value !== at || made !== before) {
+        return;
+      }
+      // An entry read the same as shown stays as it was, so nothing redraws for it
+      const now = reviewed.value;
+      reviewed.value = Object.fromEntries(
+        Object.entries(all).map(([e, r]) => [
+          e,
+          now[e] && JSON.stringify(now[e]) === JSON.stringify(r) ? now[e] : r,
+        ])
+      );
+    })
+    .catch(() => {});
+}
+let marksOf: string | undefined;
+effect(() => {
+  if (name.value === marksOf) {
+    return;
+  }
+  marksOf = name.value;
+  reviewed.value = {};
+  loadMarks();
 });
+
+/** Changes an entry's review, the one on screen unless named: here at once, then in the Source; refused there, it says so and reads it again. */
+export function changeReview(
+  c: Omit<ReviewChange, "entry">,
+  entry = active.value ?? ""
+) {
+  const at = name.value;
+  const change = { entry, ...c };
+  made++;
+  reviewed.value = {
+    ...reviewed.value,
+    [entry]: applied(reviewed.value[entry], change),
+  };
+  turn = turn
+    .then(() => src.value.saveReview(at, change))
+    .catch((e: unknown) => {
+      toast(`Not saved: ${e instanceof Error ? e.message : String(e)}`);
+      loadMarks();
+    });
+}
+
 /** Marks these reviewed, or not; each mark remembers when, at what revision, and what it marked, as `what` says. */
 export function mark(
   keys: readonly string[],
   on: boolean,
   what?: (key: string) => { file: string; lines: string[] } | undefined
 ) {
-  const s = new Set(marks.value);
-  for (const k of keys) {
-    on ? s.add(k) : s.delete(k);
-  }
-  marks.value = s;
-  kept.set(keyOf("marks", active.value ?? ""), [...s]);
-  remember(keys, on, what);
-}
-
-/**
- * When each mark was made, at what revision of its change (`revNow`), and for a code change the lines it marked, by mark, kept in
- * this browser beside the marks: what a hunk that changed since compares with. A mark taken back forgets; the newest 400 are kept.
- */
-export interface Marked {
-  rev: string;
-  at: string;
-  file?: string;
-  lines?: string[];
-}
-export const marked = signal<Readonly<Record<string, Marked>>>({});
-/** The revision of the change on screen: a branch's head commits, or a hash of what a worktree changed. */
-export const revNow = signal("");
-let markedOf = "";
-effect(() => {
-  const at = `${name.value}\u0000${active.value ?? ""}`;
-  if (at === markedOf) {
-    return;
-  }
-  markedOf = at;
-  marked.value = kept.get<Record<string, Marked>>(
-    keyOf("marked", active.value ?? ""),
-    {}
-  );
-});
-function remember(
-  keys: readonly string[],
-  on: boolean,
-  what?: (key: string) => { file: string; lines: string[] } | undefined
-) {
-  const next: Record<string, Marked> = { ...marked.value };
   const at = new Date().toISOString();
-  for (const k of keys) {
-    const w = what?.(k);
-    if (on) {
-      next[k] = {
-        rev: revNow.value,
-        at,
-        ...(w && { file: w.file, lines: w.lines }),
-      };
-    } else {
-      delete next[k];
-    }
-  }
-  const all = Object.entries(next);
-  marked.value =
-    all.length > 400
-      ? Object.fromEntries(
-          all.sort(([, a], [, b]) => a.at.localeCompare(b.at)).slice(-400)
-        )
-      : next;
-  kept.set(keyOf("marked", active.value ?? ""), marked.value);
+  changeReview(
+    on
+      ? {
+          mark: Object.fromEntries(
+            keys.map((k) => {
+              const w = what?.(k);
+              return [
+                k,
+                {
+                  rev: revNow.value,
+                  at,
+                  ...(w && { file: w.file, lines: w.lines }),
+                },
+              ];
+            })
+          ),
+        }
+      : { unmark: [...keys] }
+  );
 }
-export function setAnswer(flag: string, text: string) {
-  answers.value = { ...answers.value, [flag]: text };
-  kept.set(keyOf("answers", active.value ?? ""), answers.value);
-}
+export const setAnswer = (flag: string, text: string) =>
+  changeReview({ answers: { [flag]: text } });
 /** What is marked reviewed in any entry, the one shown or not. */
-export const marksIn = (entry: string) =>
-  new Set(kept.get<string[]>(keyOf("marks", entry), []));
+export const marksIn = (entry: string): ReadonlySet<string> =>
+  new Set(reviewed.value[entry]?.marks);
 
 /**
  * The review session the app shows: its notes in the order written, open and resolved; every session; whether its window is open,

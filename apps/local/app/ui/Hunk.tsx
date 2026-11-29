@@ -32,8 +32,7 @@ import {
   step,
   toast,
 } from "../store";
-import type { Marked } from "../store";
-import type { Note } from "../types";
+import type { Marked, Note } from "../types";
 
 export const PICK =
   "Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one";

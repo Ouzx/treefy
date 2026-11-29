@@ -3,7 +3,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Review } from "@treefy/core";
 import { expect, test } from "vitest";
 
-import type { Entry, Project, Source, Tour } from "./types";
+import { applied } from "./types";
+import type {
+  Entry,
+  Project,
+  ReviewChange,
+  Reviewed,
+  Source,
+  Tour,
+} from "./types";
 
 // The store sets the page's theme and sizes on the document: a stand-in for the browser's
 
@@ -20,11 +28,15 @@ const store = await import("./store");
 /** A made-up repo's source: each review at the head it holds now, and the reviews it was asked for. */
 let head = "h1";
 const asked: string[] = [];
-let told = (_: string) => {};
+let told = (_: string, _marks?: boolean) => {};
 const written = new Map<string, Tour>();
+// The review file, as the server keeps it: each read and write waits for `hold`
+let file: Record<string, Reviewed> = {};
+const saved: ReviewChange[] = [];
+let hold = Promise.resolve();
 store.src.value = {
   snapshot: false,
-  listen: (on: (p: string) => void) => void (told = on),
+  listen: (on: (p: string, marks?: boolean) => void) => void (told = on),
   project: async () => store.project.value!,
   review: async (_: string, entry: string) => (
     asked.push(entry),
@@ -40,6 +52,13 @@ store.src.value = {
   sessions: async () => ({ sessions: [] }),
   notes: async () => [],
   tour: async (_: string, entry: string) => written.get(entry),
+  reviewed: async () => (await hold, structuredClone(file)),
+  async saveReview(_: string, c: ReviewChange) {
+    await hold;
+    saved.push(c);
+    file = { ...file, [c.entry]: applied(file[c.entry], c) };
+    return { [c.entry]: file[c.entry]! };
+  },
 } as unknown as Source;
 const entry = (id: string): Entry =>
   ({
@@ -77,4 +96,52 @@ test("a tour read here is read again as the server tells a change, so one the ag
   told("repo");
   await sleep(0);
   expect(store.tours.value.get("branch:open")).toEqual(tour);
+});
+
+test("your review shows at once, and goes to the Source in order; a read a change here overtook is dropped; told the file changed, it's read again, and nothing more", async () => {
+  file = { "branch:other": { marks: ["o"], marked: {}, answers: {} } };
+  store.loadMarks();
+  await sleep(10);
+  expect([...store.marksIn("branch:other")]).toEqual(["o"]);
+  // The server slow to answer: a read asked, then a check and its undo, an answer, a verdict
+  let go = () => {};
+  hold = new Promise((done) => (go = done));
+  store.loadMarks();
+  store.revNow.value = "h1";
+  store.mark(["m1"], true, () => ({ file: "a.ts", lines: ["+a"] }));
+  store.mark(["m1"], false);
+  store.mark(["m2"], true);
+  store.setAnswer("Why?", "so");
+  expect([
+    [...store.marks.value],
+    Object.keys(store.marked.value),
+    store.answers.value,
+  ]).toEqual([["m2"], ["m2"], { "Why?": "so" }]);
+  go();
+  await sleep(10);
+  // The read answered before the changes reached the file: dropped, so they still show
+  expect([...store.marks.value]).toEqual(["m2"]);
+  expect(saved.map((c) => Object.keys(c))).toEqual([
+    ["entry", "mark"],
+    ["entry", "unmark"],
+    ["entry", "mark"],
+    ["entry", "answers"],
+  ]);
+  expect(file["branch:open"]).toMatchObject({
+    marks: ["m2"],
+    marked: { m2: { rev: "h1" } },
+    answers: { "Why?": "so" },
+  });
+  // Another app marks: told so, the file is read again, and no review
+  file = {
+    ...file,
+    "branch:open": applied(file["branch:open"], {
+      entry: "branch:open",
+      mark: { m3: { rev: "h1", at: new Date().toISOString() } },
+    }),
+  };
+  asked.length = 0;
+  told("repo", true);
+  await sleep(10);
+  expect([[...store.marks.value], asked]).toEqual([["m2", "m3"], []]);
 });

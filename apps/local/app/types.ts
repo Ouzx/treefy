@@ -430,8 +430,8 @@ export interface Source {
     fresh?: (r: Review) => void,
     again?: boolean
   ): Promise<Review>;
-  /** The server only: calls `on` with a repo's name each time git or a tracked file changes in it. */
-  listen?(on: (project: string) => void): void;
+  /** The server only: calls `on` with a repo's name each time git or a tracked file changes in it, with `marks` when its review file did. */
+  listen?(on: (project: string, marks?: boolean) => void): void;
   /** A file's text on one side of a review, or as the working tree holds it when `at` is left out; undefined when there is none. */
   file(
     name: string,
@@ -488,6 +488,16 @@ export interface Source {
   deleteNote(name: string, id: string): Promise<void>;
   /** The tour an agent wrote for an entry, if any. */
   tour(name: string, entry: string): Promise<Tour | undefined>;
+  /**
+   * Your review of each entry, by entry: the server's file, which every app shares, its first read sending what this browser kept
+   * before; a snapshot keeps it in this browser.
+   */
+  reviewed(name: string): Promise<Record<string, Reviewed>>;
+  /** Changes an entry's review; gives it after, by its entry. */
+  saveReview(
+    name: string,
+    change: ReviewChange
+  ): Promise<Record<string, Reviewed>>;
   /** The PRs, and the branches with none; read from GitHub again when `again`, else kept, as a project is. */
   prs(
     name: string,

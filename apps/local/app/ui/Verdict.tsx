@@ -1,16 +1,17 @@
-import { effect, signal } from "@preact/signals";
+import { computed } from "@preact/signals";
 import type { Review } from "@treefy/core";
 import { useEffect } from "preact/hooks";
 
 import { revOf, turnOf } from "../lib/turns";
 import type { Seen, Verdict } from "../lib/turns";
-import { store as kept } from "../lib/util";
 import {
+  changeReview,
   go,
   loadReview,
   name,
   notes,
   project,
+  reviewed,
   reviews,
   route,
   sessionOpen,
@@ -19,20 +20,21 @@ import {
 import { Check, Message } from "./icons";
 import { nextKind } from "./Session";
 
-/** What you said of each change, and when you last looked at it, by entry, kept in this browser for each project. */
-export const verdicts = signal<Readonly<Record<string, Verdict>>>({});
-export const seen = signal<Readonly<Record<string, Seen>>>({});
-let of = "";
-effect(() => {
-  if (name.value === of) {
-    return;
-  }
-  of = name.value;
-  verdicts.value = kept.get(`treefy:verdicts:${of}`, {});
-  seen.value = kept.get(`treefy:seen-at:${of}`, {});
-});
-const keep = (which: "verdicts" | "seen-at", v: object) =>
-  kept.set(`treefy:${which}:${name.value}`, v);
+/** What you said of each change, and when you last looked at it, by entry: a part of your review of each (`reviewed`). */
+export const verdicts = computed<Readonly<Record<string, Verdict>>>(() =>
+  Object.fromEntries(
+    Object.entries(reviewed.value).flatMap(([e, r]) =>
+      r.verdict ? [[e, r.verdict]] : []
+    )
+  )
+);
+export const seen = computed<Readonly<Record<string, Seen>>>(() =>
+  Object.fromEntries(
+    Object.entries(reviewed.value).flatMap(([e, r]) =>
+      r.seen ? [[e, r.seen]] : []
+    )
+  )
+);
 
 /** A change's state and whose turn it is now. */
 export const turnIn = (entry: string, r: Review) =>
@@ -49,14 +51,14 @@ export function judge(
   r: Review,
   kind: Verdict["kind"] | undefined
 ) {
-  const { [entry]: _, ...rest } = verdicts.value;
-  verdicts.value = kind
-    ? {
-        ...rest,
-        [entry]: { kind, rev: revOf(r), at: new Date().toISOString() },
-      }
-    : rest;
-  keep("verdicts", verdicts.value);
+  changeReview(
+    {
+      verdict: kind
+        ? { kind, rev: revOf(r), at: new Date().toISOString() }
+        : null,
+    },
+    entry
+  );
   if (kind === "changes") {
     nextKind.value = "must-fix";
     sessionOpen.value = true;
@@ -76,13 +78,14 @@ export function useLooked(entry: string, r: Review | undefined) {
     if (!r) {
       return;
     }
-    const look = () => {
-      seen.value = {
-        ...seen.value,
-        [entry]: { rev: revOf(r), at: new Date().toISOString() },
-      };
-      keep("seen-at", seen.value);
-    };
+    // Left as another project opens: that one has no say in this entry
+    const of = name.value;
+    const look = () =>
+      name.value === of &&
+      changeReview(
+        { seen: { rev: revOf(r), at: new Date().toISOString() } },
+        entry
+      );
     const hide = () => document.visibilityState === "hidden" && look();
     document.addEventListener("visibilitychange", hide);
     return () => {
