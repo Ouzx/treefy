@@ -1,9 +1,8 @@
 import { computed } from "@preact/signals";
-import type { Review } from "@treefy/core";
+import { revOf, turnOf } from "@treefy/core";
+import type { Review, Seen, Verdict } from "@treefy/core";
 import { useEffect } from "preact/hooks";
 
-import { revOf, turnOf } from "../lib/turns";
-import type { Seen, Verdict } from "../lib/turns";
 import {
   changeReview,
   go,

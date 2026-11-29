@@ -116,8 +116,7 @@ export async function copy(text: string) {
   }
 }
 
-export const plural = (n: number, word: string, many = `${word}s`) =>
-  `${n} ${n === 1 ? word : many}`;
+export { plural } from "@treefy/core";
 
 /** The code sizes the settings offer, whole pixels as the type scale's are. */
 export const CODE_SIZES = [12, 13, 14, 15];

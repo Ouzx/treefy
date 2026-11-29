@@ -28,6 +28,28 @@ export {
   type Wikilink,
 } from "./links";
 export {
+  changeMark,
+  hash,
+  hunkMarks,
+  lastReviewed,
+  plural,
+  priorOf,
+  reviewedIn,
+  reviewFile,
+  revOf,
+  since,
+  span,
+  turnOf,
+  type HunkMark,
+  type Marked,
+  type Reviewed,
+  type ReviewFile,
+  type Seen,
+  type Since,
+  type Turn,
+  type Verdict,
+} from "./marks";
+export {
   ID,
   listing,
   named,

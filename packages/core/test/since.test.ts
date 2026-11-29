@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { lastReviewed, since } from "./since";
+import { lastReviewed, since } from "../src";
 
 describe("since: what changed in a hunk since you reviewed it", () => {
   test("a line diff of its lines then and now: the same, gone and new; a line only around the change that differs moved with the base", () => {

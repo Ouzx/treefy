@@ -1,8 +1,7 @@
-import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import type { Note } from "../types";
-import { revOf, turnOf } from "./turns";
+import type { Review, ReviewNote as Note } from "../src";
+import { revOf, turnOf } from "../src";
 
 const note = (id: string, more: Partial<Note> = {}): Note => ({
   id,

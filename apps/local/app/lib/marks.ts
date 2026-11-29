@@ -1,21 +1,10 @@
-import { textOf } from "@treefy/core";
+import { changeMark, hash, span, textOf } from "@treefy/core";
 import type { FileChange, Hunk, Review } from "@treefy/core";
 
 import { hk } from "./derive";
 import type { DocView } from "./derive";
 
-/** A short hash of a text (FNV-1a), for marks that last only while what they mark stays the same. */
-export const hash = (s: string) => {
-  let h = 0x81_1c_9d_c5;
-  for (let i = 0; i < s.length; i++) {
-    h = Math.imul(h ^ s.charCodeAt(i), 0x01_00_01_93);
-  }
-  return (h >>> 0).toString(36);
-};
-
-/** A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes it doesn't. */
-export const changeMark = (f: FileChange, i: number) =>
-  `c:${f.path}:${i < 0 ? f.status : hash(f.hunks[i]!.lines.join("\n"))}`;
+export { changeMark, hash, span };
 
 /** A node's own mark, for a node whose change is in its doc alone: the doc, its name, and what its line, notes and section say. */
 export function nodeMark(v: DocView, id: string) {
@@ -133,9 +122,3 @@ export function where(h: Hunk | undefined, f: FileChange) {
     ? `Line ${h.old} removed`
     : `Lines ${h.old}–${h.old + h.oldLines - 1} removed`;
 }
-
-/** The lines a hunk spans after the change, for notes and tours; a removal is where it was. */
-export const span = (h: Hunk | undefined): [number, number] | undefined =>
-  h
-    ? [Math.max(1, h.new), Math.max(1, h.new + Math.max(h.newLines, 1) - 1)]
-    : undefined;

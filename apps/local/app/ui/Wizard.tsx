@@ -1,4 +1,5 @@
 import type { Review } from "@treefy/core";
+import { revOf } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
@@ -8,7 +9,6 @@ import { stateOf, units } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
 import { ancestors } from "../lib/tree";
-import { revOf } from "../lib/turns";
 import { store as kept } from "../lib/util";
 import { byWeight, weigh } from "../lib/weigh";
 import type { Weight } from "../lib/weigh";
