@@ -25,6 +25,26 @@ One dependency-free TypeScript core (`packages/core/src/`, to the spec in [FORMA
 
 The plan, the decisions and the status are in [design/](design/README.md).
 
+## Install the CLI and the desktop app
+
+The CLI is one binary with the web app inside it: no Bun, Node or pnpm to install. On Linux and macOS:
+
+```bash
+curl -fsSL https://treefy.ouzx.me/install.sh | sh
+```
+
+It puts `treefy` in `~/.local/bin` (`TREEFY_INSTALL` names another folder, `TREEFY_VERSION` another version), after checking the download against the release's `SHA256SUMS`. Then `treefy --version`, `treefy review` in any repo, and `treefy web` for the browser app. On Windows, download `treefy-cli-windows-x64.exe` from the [latest release](https://github.com/Ouzx/treefy/releases/latest).
+
+The desktop app, which carries its own copy of the CLI, is on the same page:
+
+| OS | Download |
+| --- | --- |
+| macOS | `treefy-desktop-macos-arm64.dmg` (Apple silicon), `treefy-desktop-macos-x64.dmg` (Intel) |
+| Linux | `treefy-desktop-linux-x64.tar.gz`, `treefy-desktop-linux-arm64.tar.gz` |
+| Windows | `treefy-desktop-windows-x64.zip` |
+
+The builds are unsigned. macOS blocks the app the first time: open **System Settings**, then **Privacy & Security**, and choose **Open Anyway** beside treefy. Windows shows a SmartScreen warning: **More info**, then **Run anyway**. How a release is made is in [docs/release.md](docs/release.md).
+
 ## Install the mod and the skill
 
 The repository is a Claude Code plugin: installing it adds both the mod and the `treefy` skill. At the prompt of a terminal session:

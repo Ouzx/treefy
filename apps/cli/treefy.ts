@@ -26,6 +26,7 @@ import {
 } from "@treefy/local/notes";
 
 import { body, quiet, unanswered } from "./body";
+import pkg from "./package.json";
 import { TOOLS } from "./tools";
 import type { ToolInput } from "./tools";
 import {
@@ -213,7 +214,7 @@ async function mcp() {
         result: {
           protocolVersion: params?.protocolVersion ?? "2025-06-18",
           capabilities: { tools: {} },
-          serverInfo: { name: "treefy", version: "0.2.0" },
+          serverInfo: { name: "treefy", version: pkg.version },
         },
       });
     } else if (method === "ping") {
@@ -242,7 +243,9 @@ async function mcp() {
 }
 
 try {
-  if (command === "diff" && args.length === 2) {
+  if (command === "--version" && !args.length) {
+    process.stdout.write(`${pkg.version}\n`);
+  } else if (command === "diff" && args.length === 2) {
     process.stdout.write(compare(trees(args[0]!), trees(args[1]!)));
   } else if (command === "files" && (args.length === 2 || args.length === 3)) {
     const tree = files(args[0]!, args[1]!);
@@ -357,7 +360,8 @@ try {
   } else {
     console.error(
       [
-        "usage: treefy diff <before> <after>",
+        "usage: treefy --version",
+        "       treefy diff <before> <after>",
         "       treefy files <base> <url> [<body.md>]",
         "       treefy docs [<path>...]",
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
