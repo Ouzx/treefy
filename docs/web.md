@@ -37,6 +37,10 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     at most 50 hits a file and 1,000 in all, a long line cut around its match, and whether there were more; a bad pattern → 400
 │   │   ├── /api/defs ....... where a name is defined: the lines git grep -w turns up that the core's finder reads as one → apps/local/code.ts#definitions
 │   │   │     the file asked from first, then its neighbors; at most 10, read from 20 files, each its first 120 lines (packages/core/src/symbols.ts#symbolLines)
+│   │   ├── /api/outline .... a file's outline, as the box's @ lists it: a Markdown file's headings, else its definitions as the core finds them → apps/local/server.ts#serve
+│   │   │     in the working tree or on a side of a review: for the desktop app, which runs no core of its own (apps/local/app/lib/box.ts#outlineOf)
+│   │   ├── /api/nodes ...... each flow's nodes by id, their names and the code places they name; on an entry, the review's trees for the docs it changes → apps/local/server.ts#serve
+│   │   │     the catalog's flows in order, a doc the entry adds after them; for the desktop app's box and session (apps/local/app/lib/tree.ts#model, apps/local/app/lib/tree.ts#places)
 │   │   ├── /api/blame ...... who last changed each line, by git blame -w -M -C, the commits .git-blame-ignore-revs names skipped → apps/local/code.ts#blame
 │   │   │     in the working tree, a submodule's file in its own repo, on a side of a review, or at a commit: the blame before a change (apps/local/code.ts#repoOf)
 │   │   │     each commit with what it says, who and when, and the commit before it; at most 20,000 lines

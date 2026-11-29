@@ -19,6 +19,8 @@ import { parseArgs } from "node:util";
 import { review, targetOf, patch } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
+import { outlineOf } from "./app/lib/box";
+import { model, places } from "./app/lib/tree";
 import { applied, KINDS_OF_NOTE, merged } from "./app/types";
 import type {
   Note,
@@ -992,7 +994,9 @@ export async function serve({
     const { store } = repo;
     const path = q("path");
     if (
-      (url.pathname === "/api/file" || url.pathname === "/api/log") &&
+      (url.pathname === "/api/file" ||
+        url.pathname === "/api/log" ||
+        url.pathname === "/api/outline") &&
       !safe(path)
     ) {
       return fail(400, `not a path in the repo: ${path}`);
@@ -1036,6 +1040,64 @@ export async function serve({
       }
       case "GET /api/log": {
         return Response.json(await log(io, repo.top, path));
+      }
+      // What the desktop app reads of the core that the web app runs itself: a file's outline, and the trees' nodes and places
+      case "GET /api/outline": {
+        const [entry, side] = [q("entry"), q("side")];
+        if (entry && side !== "base" && side !== "head") {
+          return fail(400, "side is base or head");
+        }
+        let r: Review | undefined;
+        try {
+          r = entry ? await repo.reviewOf(entry).value() : undefined;
+        } catch (e) {
+          return fail(404, message(e));
+        }
+        const text = await file(
+          io,
+          repo.top,
+          path,
+          r && { review: r, side: side as Side }
+        );
+        return text === undefined
+          ? fail(404, `no file ${path}`)
+          : Response.json(outlineOf(path, text));
+      }
+      case "GET /api/nodes": {
+        let r: Review | undefined;
+        try {
+          r = q("entry") ? await repo.reviewOf(q("entry")).value() : undefined;
+        } catch (e) {
+          return fail(404, message(e));
+        }
+        const p = await repo.project.value();
+        // On an entry, a doc it changes is read in its diff tree, whose ids its review's routes name; one it adds comes last
+        const docs = [
+          ...p.catalog.flows,
+          ...(r?.docs ?? []).filter(
+            (d) => !p.catalog.flows.some((f) => f.path === d.path)
+          ),
+        ];
+        return Response.json(
+          docs.map((f) => {
+            const m = model(
+              r?.docs.find((d) => d.path === f.path)?.tree ?? f.tree
+            );
+            return {
+              doc: f.path,
+              title: f.title,
+              nodes: m.order.map((id) => ({
+                id,
+                name: m.names.get(id) ?? "",
+                places: places(m.byId.get(id)!).map((pl) => ({
+                  path: pl.path,
+                  ...(pl.line !== undefined && { line: pl.line }),
+                  ...(pl.symbol !== undefined && { symbol: pl.symbol }),
+                })),
+              })),
+            };
+          })
+        );
       }
       // Getting around the code: every file; in the working tree or on a side of a review, a search, a name's definitions, a blame,
       // the history of some lines; and the history searched

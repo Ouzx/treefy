@@ -380,6 +380,70 @@ describe("API", () => {
     ).toEqual(["readme"]);
   });
 
+  test("/api/outline: a file's outline, as the box's @ lists it: a Markdown file's headings, else its definitions as the core finds them", async () => {
+    const dir = fixture();
+    const { get, json } = await start(dir);
+    expect(
+      await json("/api/outline?path=src/job.ts&entry=branch:wt/send&side=head")
+    ).toEqual([
+      {
+        name: "send",
+        path: "send",
+        kind: "function",
+        line: 1,
+        end: 3,
+        depth: 0,
+      },
+    ]);
+    // The working tree's, where it reads "on disk"
+    expect(await json("/api/outline?path=src/job.ts")).toEqual([]);
+    expect(await json("/api/outline?path=docs/job.md")).toEqual([
+      {
+        name: "Uploads",
+        path: "Uploads",
+        kind: "heading",
+        line: 1,
+        end: 7,
+        depth: 0,
+      },
+    ]);
+    expect((await get("/api/outline?path=src/none.ts")).status).toBe(404);
+    expect(
+      (await get(`/api/outline?path=${encodeURIComponent("../x")}`)).status
+    ).toBe(400);
+  });
+
+  test("/api/nodes: each flow's nodes by id, with their names and the code places they name; on an entry, the review's own trees for the docs it changes", async () => {
+    const dir = fixture();
+    branch(dir, "wt/doc", {
+      "docs/job.md": DOC.replace("send it", "send them"),
+    });
+    const { get, json } = await start(dir);
+    expect(await json("/api/nodes")).toEqual([
+      {
+        doc: "docs/job.md",
+        title: "Uploads",
+        nodes: [
+          {
+            id: "0",
+            name: "Upload job",
+            places: [{ path: "src/job.ts" }],
+          },
+          {
+            id: "0.0",
+            name: "send it",
+            places: [{ path: "src/job.ts", symbol: "send" }],
+          },
+        ],
+      },
+    ]);
+    const changed = await json("/api/nodes?entry=branch:wt/doc");
+    expect(changed[0].nodes.map((n: { name: string }) => n.name)).toContain(
+      "send them"
+    );
+    expect((await get("/api/nodes?entry=branch:nope")).status).toBe(404);
+  });
+
   test("bad requests: 400 for a missing or unsafe parameter, 404 for what is not there", async () => {
     const dir = fixture();
     const { get } = await start(dir);
