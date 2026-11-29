@@ -69,14 +69,14 @@ jobs:
             }
           # Both Mac builds on Apple silicon runners; the x64 one cross-compiles
           - {
-              os: macos-14,
+              os: macos-15,
               platform: macos,
               arch: arm64,
               target: aarch64-apple-darwin,
               cli: treefy-cli-macos-arm64,
             }
           - {
-              os: macos-14,
+              os: macos-15,
               platform: macos,
               arch: x64,
               target: x86_64-apple-darwin,
