@@ -1913,16 +1913,16 @@ export async function serve({
         return await send(res, fail(403, "not from this page"));
       }
       const cookie = `treefy-${at}`;
+      const keyed = [
+        /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1],
+        req.headers.cookie
+          ?.split(/;\s*/)
+          .find((c) => c.startsWith(`${cookie}=`))
+          ?.slice(cookie.length + 1),
+        url.searchParams.get("key"),
+      ].some(isKey);
       if (url.pathname.startsWith("/api/")) {
-        const given = [
-          /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1],
-          req.headers.cookie
-            ?.split(/;\s*/)
-            .find((c) => c.startsWith(`${cookie}=`))
-            ?.slice(cookie.length + 1),
-          url.searchParams.get("key"),
-        ];
-        if (!given.some(isKey)) {
+        if (!keyed) {
           return await send(
             res,
             fail(401, "no key: open the link treefy web printed")
@@ -1937,6 +1937,22 @@ export async function serve({
         res.setHeader(
           "set-cookie",
           `${cookie}=${key}; HttpOnly; SameSite=Strict; Path=/`
+        );
+      }
+      // The bare address, as treefy web opens it in a browser that can't read the page it writes (a snap's): the app would get no key
+      if (url.pathname === "/" && !keyed) {
+        return await send(
+          res,
+          new Response(
+            '<!doctype html>\n<meta charset="utf-8">\n<title>treefy</title>\n<p>treefy is running. To use it, open the link treefy web printed in the terminal: it carries this run\'s key.</p>\n',
+            {
+              status: 401,
+              headers: {
+                "content-type": "text/html; charset=utf-8",
+                "cache-control": "no-store",
+              },
+            }
+          )
         );
       }
       if (vite) {

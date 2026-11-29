@@ -2837,8 +2837,30 @@ describe("guards and the app", () => {
       return [r.status, r.headers.get("set-cookie")];
     };
     expect(await set(`/?key=${server.key}`)).toEqual([200, cookie]);
-    expect(await set("/?key=nope")).toEqual([200, null]);
-    expect(await set("/")).toEqual([200, null]);
+    expect(await set("/?key=nope")).toEqual([401, null]);
+    expect(await set("/")).toEqual([401, null]);
+  });
+
+  test("/ with no key, as a browser that can't read the page treefy web opens is sent there, says to open the link treefy web printed", async () => {
+    const { server, get } = await start(fixture());
+    const app = await (await get("/")).text();
+    for (const path of ["/", "/?key=nope"]) {
+      const r = await get(path, { authorization: "" });
+      const text = await r.text();
+      expect([path, r.status, text.includes(app)]).toEqual([path, 401, false]);
+      expect(text).toContain("open the link treefy web printed");
+      expect(text).not.toContain(server.key);
+    }
+    // The key, the cookie it set, or the app's header: the app
+    for (const headers of [
+      { authorization: "", cookie: `treefy-${server.port}=${server.key}` },
+      { authorization: `Bearer ${server.key}` },
+    ] as Record<string, string>[]) {
+      expect(await (await get("/", headers)).text()).toBe(app);
+    }
+    expect(
+      await (await get(`/?key=${server.key}`, { authorization: "" })).text()
+    ).toBe(app);
   });
 
   test("the page treefy web opens from a file comes in as another site's navigation: let through to / with the key, and nothing more", async () => {

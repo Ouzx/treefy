@@ -68,7 +68,7 @@ test("the server serves an embedded build, and its index.html for a path with no
       const res = await fetch(`http://127.0.0.1:${server.port}${path}`);
       return [res.status, res.headers.get("content-type"), await res.text()];
     };
-    expect(await get("/")).toEqual([
+    expect(await get(`/?key=${server.key}`)).toEqual([
       200,
       "text/html;charset=utf-8",
       "<p>embedded page</p>",

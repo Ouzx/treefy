@@ -1,7 +1,8 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, relative, resolve } from "node:path";
+import { homedir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
@@ -180,6 +181,33 @@ function browse(url: string) {
     .unref();
 }
 
+/**
+ * Whether the browser that opens an HTML file here is a snap (Ubuntu's Firefox and Chromium), which can't read a hidden folder in
+ * your home, as snap's home interface lets it read only the rest: its desktop file, as xdg-mime names it, runs it from /snap/bin.
+ */
+function snapBrowser() {
+  try {
+    const file = execFileSync("xdg-mime", ["query", "default", "text/html"], {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const at = [
+      process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
+      ...(process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(
+        ":"
+      ),
+    ]
+      .map((d) => join(d, "applications", file))
+      .find((f) => file && existsSync(f));
+    return (
+      at !== undefined &&
+      /^Exec=.*\/snap\/bin\//m.test(readFileSync(at, "utf-8"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** `treefy review`'s modes; any other word names what to review. */
 const mode = (arg: string) => arg === "--json" || arg === "--body";
 
@@ -309,10 +337,11 @@ try {
       ui: !values["no-ui"],
     });
     // Its address with the run's key, for you and the desktop app; the browser opens it through a page only you can read, as its
-    // command line is there for others on this machine to read
+    // command line is there for others on this machine to read. A snap browser can't read that page: it opens the bare address,
+    // whose page says to open the link printed here
     process.stdout.write(`${url}?key=${key}\n`);
     if (!values["no-open"]) {
-      browse(opener);
+      browse(process.platform === "linux" && snapBrowser() ? url : opener);
     }
     // The desktop app's sidecar ends when its stdin closes: the app holds that pipe, so it goes with the app however it ends
     if (values["no-ui"]) {

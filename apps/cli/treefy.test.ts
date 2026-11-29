@@ -1319,63 +1319,83 @@ test("treefy web --no-ui ends when its stdin closes: the desktop app holds that 
 });
 
 test.skipIf(process.platform !== "linux")(
-  "treefy web opens the app through a page only you can read, never the key: a browser's command line is there for others on the machine to read",
+  "treefy web opens the app through a page only you can read, never the key: a browser's command line is there for others on the machine to read; a snap browser, which can't read a hidden folder, gets the bare address",
   async () => {
     const { spawn } = await import("node:child_process");
     const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
-    const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
-    // The opener, a script that writes down what it was asked to open
-    const bin = mkdtempSync(join(tmpdir(), "treefy-bin-"));
-    writeFileSync(
-      `${bin}/xdg-open`,
-      `#!/bin/sh\nprintf '%s' "$1" > ${bin}/opened\n`,
-      { mode: 0o755 }
-    );
-    const server = spawn(
-      "bun",
-      [`${import.meta.dirname}/treefy.ts`, "web", "--no-ui", "--port", "0"],
-      {
-        cwd: dir,
-        env: {
-          ...process.env,
-          PATH: `${bin}:${process.env.PATH}`,
-          XDG_CONFIG_HOME: config,
-          XDG_DATA_HOME: config,
-        },
-      }
-    );
-    try {
-      const printed = await new Promise<string>((done, fail) => {
-        let out = "";
-        server.stdout.on("data", (d: Buffer) => {
-          out += d.toString();
-          if (out.includes("\n")) {
-            done(out.trim());
-          }
-        });
-        server.on("exit", (code) => fail(new Error(`exited ${code}`)));
+    // What opens an HTML file: a browser installed as a package, then one installed as a snap
+    for (const exec of [
+      "/usr/bin/firefox %u",
+      "env BAMF_DESKTOP_FILE_HINT=/var/lib/snapd/desktop/applications/firefox_firefox.desktop /snap/bin/firefox %u",
+    ]) {
+      const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+      mkdirSync(`${config}/applications`);
+      writeFileSync(
+        `${config}/applications/web.desktop`,
+        `[Desktop Entry]\nType=Application\nName=Web\nExec=${exec}\n`
+      );
+      // The opener, a script that writes down what it was asked to open, and xdg-mime naming the browser
+      const bin = mkdtempSync(join(tmpdir(), "treefy-bin-"));
+      writeFileSync(
+        `${bin}/xdg-open`,
+        `#!/bin/sh\nprintf '%s' "$1" > ${bin}/opened\n`,
+        { mode: 0o755 }
+      );
+      writeFileSync(`${bin}/xdg-mime`, "#!/bin/sh\necho web.desktop\n", {
+        mode: 0o755,
       });
-      const was = () =>
-        existsSync(`${bin}/opened`) && readFileSync(`${bin}/opened`, "utf-8");
-      for (let i = 0; i < 100 && !was(); i++) {
-        await new Promise((done) => setTimeout(done, 50));
+      const server = spawn(
+        "bun",
+        [`${import.meta.dirname}/treefy.ts`, "web", "--no-ui", "--port", "0"],
+        {
+          cwd: dir,
+          env: {
+            ...process.env,
+            PATH: `${bin}:${process.env.PATH}`,
+            XDG_CONFIG_HOME: config,
+            XDG_DATA_HOME: config,
+            XDG_DATA_DIRS: `${config}/none`,
+          },
+        }
+      );
+      try {
+        const printed = await new Promise<string>((done, fail) => {
+          let out = "";
+          server.stdout.on("data", (d: Buffer) => {
+            out += d.toString();
+            if (out.includes("\n")) {
+              done(out.trim());
+            }
+          });
+          server.on("exit", (code) => fail(new Error(`exited ${code}`)));
+        });
+        const was = () =>
+          existsSync(`${bin}/opened`) && readFileSync(`${bin}/opened`, "utf-8");
+        for (let i = 0; i < 100 && !was(); i++) {
+          await new Promise((done) => setTimeout(done, 50));
+        }
+        const opened = readFileSync(`${bin}/opened`, "utf-8");
+        const key = printed.slice(printed.indexOf("=") + 1);
+        expect(opened).not.toContain(key);
+        if (exec.includes("/snap/")) {
+          // The address alone, whose page says to open the printed link
+          expect(opened).toBe(printed.slice(0, printed.indexOf("?")));
+          continue;
+        }
+        // A file only you can read, in a folder only you can open, that sends the browser on to the printed address
+        expect(opened).toBe(
+          `${config}/treefy/keys/${new URL(printed).port}.html`
+        );
+        expect(statSync(opened).mode & 0o777).toBe(0o600);
+        expect(statSync(dirname(opened)).mode & 0o777).toBe(0o700);
+        expect(readFileSync(opened, "utf-8")).toContain(
+          `<meta http-equiv="refresh" content="0;url=${printed}">`
+        );
+      } finally {
+        server.kill();
+        rmSync(config, { recursive: true, force: true });
+        rmSync(bin, { recursive: true, force: true });
       }
-      const opened = readFileSync(`${bin}/opened`, "utf-8");
-      const key = printed.slice(printed.indexOf("=") + 1);
-      // A file only you can read, in a folder only you can open, that sends the browser on to the printed address
-      expect(opened).not.toContain(key);
-      expect(opened).toBe(
-        `${config}/treefy/keys/${new URL(printed).port}.html`
-      );
-      expect(statSync(opened).mode & 0o777).toBe(0o600);
-      expect(statSync(dirname(opened)).mode & 0o777).toBe(0o700);
-      expect(readFileSync(opened, "utf-8")).toContain(
-        `<meta http-equiv="refresh" content="0;url=${printed}">`
-      );
-    } finally {
-      server.kill();
-      rmSync(config, { recursive: true, force: true });
-      rmSync(bin, { recursive: true, force: true });
     }
   }
 );
