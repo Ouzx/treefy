@@ -7,6 +7,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │     no repo named: the one around here, else the one opened last (apps/desktop/src/settings.rs#Settings)
 │   ├── the running app → a socket in the runtime folder, a loopback port on Windows: it focuses the window on that repo, else opens one → apps/desktop/src/instance.rs#forward, apps/desktop/src/instance.rs#listen
 │   │     the scheme registered by the installers, never by a run (apps/desktop/packaging/linux/treefy.desktop, apps/desktop/packaging/macos/Info.plist, apps/desktop/packaging/windows/treefy.iss)
+│   │     its icon, treefy's mark on an app icon's square, drawn from its source (apps/desktop/packaging/icon.svg, apps/desktop/packaging/icon.png)
 │   └── the first → the GPU, the window and the sidecar start at once → apps/desktop/src/main.rs#open
 │         a timing run's TREEFY_T0 and TREEFY_EXIT: when the project first shows painted (apps/desktop/src/main.rs#timing)
 ├── 2. the GPU → the integrated, low-power one unless the settings or TREEFY_GPU say otherwise; its drivers alone loaded → apps/desktop/src/gpu.rs#prefer
