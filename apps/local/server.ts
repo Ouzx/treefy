@@ -372,7 +372,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
   ]);
 }
 
-/** A hunk as a request carries it, checked whole: its numbers, what git wrote after its second @@, and its lines, each led by its mark, none breaking into a line of its own, as a second file's section would. */
+/** A hunk as a request carries it, checked whole: its numbers, what git wrote after its second @@, and its lines, each led by its mark, none breaking into a line of its own, as a second file's section would: only \n starts one for git apply, so a CRLF file's \r stays. */
 const isHunk = (v: unknown): v is Hunk => {
   const h = v as Record<string, unknown>;
   return (
@@ -387,9 +387,9 @@ const isHunk = (v: unknown): v is Hunk => {
     typeof h.context === "string" &&
     Array.isArray(h.lines) &&
     h.lines.length <= 50_000 &&
-    !/[\n\r]/.test(h.context) &&
+    !h.context.includes("\n") &&
     h.lines.every(
-      (l) => typeof l === "string" && /^[-+ \\]/.test(l) && !/[\n\r]/.test(l)
+      (l) => typeof l === "string" && /^[-+ \\]/.test(l) && !l.includes("\n")
     )
   );
 };

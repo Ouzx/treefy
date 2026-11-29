@@ -1741,6 +1741,34 @@ describe("changes in a worktree, kept or undone", () => {
     );
   });
 
+  test("POST /api/hunk undoes and applies back a hunk of a CRLF file: its lines' \\r kept, as git wrote them", async () => {
+    const crlf = LONG.replaceAll("\n", "\r\n");
+    const dir = repo({ "src/long.ts": crlf });
+    write(dir, { "src/long.ts": crlf.replace("line 3\r\n", "line three\r\n") });
+    const { send, json } = await start(dir);
+    const hunks = await hunksOf(json, dir);
+    const post = (body: unknown) =>
+      send("POST", "/api/hunk", JSON.stringify(body), {
+        "content-type": "application/json",
+      });
+    const ask = { entry: `worktree:${dir}`, file: "src/long.ts" };
+    const undo = await post({ ...ask, hunks, hunk: hunks[0], reverse: true });
+    expect([undo.status, readFileSync(`${dir}/src/long.ts`, "utf-8")]).toEqual([
+      200,
+      crlf,
+    ]);
+    const back = await post({
+      ...ask,
+      hunks: [],
+      hunk: hunks[0],
+      reverse: false,
+    });
+    expect([back.status, readFileSync(`${dir}/src/long.ts`, "utf-8")]).toEqual([
+      200,
+      crlf.replace("line 3\r\n", "line three\r\n"),
+    ]);
+  });
+
   test("POST /api/hunk refuses a file changed since the review was read, a hunk it does not hold, another kind of entry, a path out of the repo, and anything but JSON; nothing is written", async () => {
     const dir = edited((d) => branch(d, "wt/x", { "src/other.ts": "more\n" }));
     const { send, json } = await start(dir);
@@ -1791,9 +1819,7 @@ describe("changes in a worktree, kept or undone", () => {
           ],
         },
       },
-      { ...ask, hunk: { ...hunks[0], lines: [...hunks[0].lines, "+x\r"] } },
       { ...ask, hunk: { ...hunks[0], context: "x\n+++ b/evil.sh" } },
-      { ...ask, hunk: { ...hunks[0], context: "x\r" } },
       { ...ask, file: "../x.ts" },
       { ...ask, entry: 7 },
     ]) {

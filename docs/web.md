@@ -78,7 +78,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/parse ...... POST the core's reading, for an app that draws trees itself: each tree parsed, each doc's tree and sections as an unchanged one's diff, its tree parsed too, each symbol's lines → apps/local/server.ts#parseFlaw, apps/local/server.ts#serve
 │   │   │     the desktop app's trees, so it never reads a tree otherwise than the core; JSON only, lists of texts, else 400 ← see [[docs/desktop]]
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → apps/local/server.ts#applyHunk
-│   │   │     git apply on just that hunk; a modified text file of a worktree only (apps/local/server.ts#isHunk, apps/local/server.ts#sameHunk)
+│   │   │     git apply on just that hunk; a modified text file of a worktree only, a CRLF one's \r kept (apps/local/server.ts#isHunk, apps/local/server.ts#sameHunk)
 │   │   │     it and /api/suggestion write in this workspace alone, a worktree of another repo refused (apps/local/server.ts#inside)
 │   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
 │   │   │     written in place, its mode and any link to it kept; a link out of its worktree, or a path in git's own folder, named straight or through a link, refused (apps/local/server.ts#serve)
