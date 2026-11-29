@@ -58,6 +58,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     switches and sliders on springs, the app's modal (apps/desktop/src/views/settings.rs#toggle, apps/desktop/src/views/settings.rs#slider, apps/desktop/src/views/settings.rs#modal)
 │   │     the chimes played to try them, the review's own (apps/desktop/src/sound.rs#chime)
 │   ├── Connect → the project switcher's list: a folder's path, Browse… in the OS's dialog, or a GitHub link; the reason in place → apps/desktop/src/views/connect.rs#ConnectView
+│   │     the repo connected opens once the store's update that brought the server's answer ends (apps/desktop/src/views/connect.rs#attach, apps/desktop/src/e2e.rs#a_folder_connected_from_the_overview_opens_its_repo)
 │   ├── Overview → what's next, as the web app's: the inbox, where work stands, the recent commits, the health and the atlas's place → apps/desktop/src/views/overview.rs#OverviewView
 │   │     one list for the page, the right column beside it, so hundreds of branches scroll as five do; a thin scrollbar (apps/desktop/src/views/overview.rs#Page)
 │   │     made again only when the store, a fold, the theme or the width changes, never for a frame of motion (apps/desktop/src/views/overview.rs#Item)

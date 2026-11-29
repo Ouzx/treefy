@@ -392,3 +392,23 @@ fn the_sidecar_ends_once_the_apps_end_of_its_stdin_closes_as_it_does_however_the
         std::thread::sleep(Duration::from_millis(50));
     }
 }
+
+#[test]
+fn a_folder_connected_from_the_overview_opens_its_repo() {
+    let mut app = crate::harness::app();
+    let (root, ws, cx) = window(&mut app);
+    until(cx, "the project", |cx| cx.update(|_, cx| ws.read(cx).project.is_some()));
+    let (_, repo) = served();
+    let other = repo.with_file_name("other");
+    let _ = std::fs::remove_dir_all(&other);
+    std::fs::create_dir_all(&other).unwrap();
+    git(&other, &["init", "-q", "-b", "main"]);
+    write(&other, "docs/index.md", "# other\n");
+    git(&other, &["add", "."]);
+    git(&other, &["commit", "-q", "-m", "docs: other"]);
+    // As typing the folder and Enter do. The server's answer comes inside the store's update, so opening the repo from there
+    // updated the store again: a panic, which a real window's teardown turned into a segfault in libwayland
+    let c = cx.update(|_, cx| root.read(cx).connect.clone());
+    cx.update(|_, cx| c.update(cx, |c, cx| c.connect_now(other.to_string_lossy().into_owned(), cx)));
+    until(cx, "the folder's repo open", |cx| cx.update(|_, cx| ws.read(cx).name == "other"));
+}

@@ -100,17 +100,20 @@ impl ConnectView {
                         Err(e) => Err(e),
                     };
                     cx.notify();
-                    let _ = me.update(cx, |c, cx| {
-                        c.busy = false;
-                        match r {
-                            Ok(name) => {
-                                c.input.update(cx, |i, cx| i.set_text("", cx));
-                                c.adding = false;
-                                c.pick(name, cx)
+                    // After this update: picking the repo updates the store, which is mid-update here
+                    cx.defer(move |cx| {
+                        let _ = me.update(cx, |c, cx| {
+                            c.busy = false;
+                            match r {
+                                Ok(name) => {
+                                    c.input.update(cx, |i, cx| i.set_text("", cx));
+                                    c.adding = false;
+                                    c.pick(name, cx)
+                                }
+                                Err(e) => c.error = Some(e),
                             }
-                            Err(e) => c.error = Some(e),
-                        }
-                        cx.notify()
+                            cx.notify()
+                        });
                     });
                 },
             )
