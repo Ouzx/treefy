@@ -45,12 +45,13 @@ The site, the stats beacon, the downloads and the preview work without these; ea
 
 ## The preview's snapshots
 
-`https://treefy.ouzx.me/try/<sample>` serves `treefy-media/previews/<sample>.html` (ADR-041); the samples are whatever is uploaded there. At each release, rebuild and upload them with one command from the repo's root, naming the sample repos' clones (each a scratch clone with its tree docs and PRs; their snapshots are kept beside them, never in git):
+`https://treefy.ouzx.me/try/<sample>` serves `treefy-media/previews/<sample>.html` (ADR-041); the samples are whatever is uploaded there: `hyper-sync`, `ouzx-me` and, since v0.1.0, `treefy` itself. At each release, rebuild and upload them with one command from the repo's root, naming the sample repos' clones (each a scratch clone with its tree docs and PRs; their snapshots are kept beside them, never in git):
 
 ```bash
 scripts/preview/publish.sh <out-dir> <clone>...
-# today: scripts/preview/publish.sh ../.prototypes/treefy-samples/snapshots ../.prototypes/treefy-samples/hyper-sync ../.prototypes/treefy-samples/ouzx-me
-# (paths from a worktree in the workspace's worktrees/; --no-upload builds and checks only)
+# today: scripts/preview/publish.sh ../.prototypes/treefy-samples/snapshots ../.prototypes/treefy-samples/hyper-sync ../.prototypes/treefy-samples/ouzx-me ../.prototypes/treefy-samples/treefy
+# (paths from a worktree in the workspace's worktrees/; treefy is a fresh clone of the public repo, gh repo clone Ouzx/treefy,
+# made again at each release; --no-upload builds and checks only)
 ```
 
 It builds the local app, snapshots each repo (`apps/local/snapshot.ts`, its PRs read through `gh`), refuses a page that holds a path or a token of the machine, and uploads it as `previews/<repo folder>.html`. The upload alone purges the cached preview pages, within seconds (the bucket's event notification reaches the API's queue consumer, which purges the `previews` tag; it logs `preview snapshot changed`). A new sample is a new upload; its link on the landing page is a code change. To take one down: `pnpm exec wrangler r2 object delete treefy-media/previews/<sample>.html --remote` from `apps/api`.
