@@ -1,6 +1,7 @@
 ---
 import { m } from "@orkide/i18n/messages";
 
+import AppVideo from "@/modules/landing/AppVideo.astro";
 import AtlasDemo from "@/modules/landing/AtlasDemo.astro";
 import Download from "@/modules/landing/Download.astro";
 import FlowDemo from "@/modules/landing/FlowDemo.astro";
@@ -40,6 +41,13 @@ const samples = [
   <Hero />
 
   <div class="wrap rail">
+    <Section id="app" title={m.app_title({}, options)}>
+      <p slot="text">
+        <Said text={m.app_text({ code: CODE }, options)} code="treefy web" />
+      </p>
+      <AppVideo />
+    </Section>
+
     <Section id="flows" title={m.flows_title({}, options)}>
       <p slot="text">{m.flows_text({}, options)}</p>
       <FlowDemo />
