@@ -67,10 +67,10 @@ Steps 0 to 5 of [the plan](plan.md) are done. Nothing is in flight. What is left
    - a GitHub OAuth app, with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets, so `/admin` signs in (steps in [docs/operations.md](../docs/operations.md));
    - an `ANALYTICS_API_TOKEN`, so the stats page reads;
    - delete the two scratch repos (`gh auth refresh -s delete_repo`, then `gh repo delete`);
-   - install the new plugin (`claude plugin update treefy`) and the extension (reinstall from `apps/vscode`), if you want them;
-   - the workspace root's pointer to treefy, bumped only when you ask;
    - the two demo PRs on the work repos from Nov 25, unchanged.
-2. **Later, in the plan:** starting agents from treefy; telemetry; signing, if ever.
+
+   Done on 2026-11-29: the plugin is 0.2.0 from the `treefy` marketplace (restart or `/reload-plugins` to load it); the extension is installed from a `.vsix` (kept in the workspace's `worktrees/.prototypes/treefy-vsix/`) with `treefy.cli` in VS Code's settings pointing at `apps/cli/treefy.ts`; the workspace root records treefy's pointer.
+2. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
 3. **Notes the reviews left, not fixed:**
    - the mod's own file reads are not contained (local display only);
    - on Windows a stale single-instance port can be squatted: launches block, nothing opens;

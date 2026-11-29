@@ -53,13 +53,13 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | The toolkit | Plain GPUI, by the slice's numbers: it beat the web app on scroll, idle CPU, memory and moves; the launch is met with the integrated GPU and one instance | 2026-11-29 |
 | Where the desktop app lives | `apps/desktop`, a Rust crate beside the CLI and the local app; it runs the local server as its sidecar | 2026-11-29 |
 | Public | The repo is public at v0.1.0 (MIT); nothing is signed, and the Mac and Windows downloads say so | 2026-11-29 |
-| The mod and the extension | Raised on 2026-11-29, ahead of the earlier "wait"; still not installed into your setup until you say | 2026-11-29 |
+| The mod and the extension | Raised on 2026-11-29, and installed into your setup the same day: the plugin 0.2.0 from the `treefy` marketplace, the extension from a `.vsix` with `treefy.cli` set to the clone's CLI | 2026-11-29 |
+| Starting agents from treefy | Out of the plan: treefy reviews what agents write; Claude's apps, VS Code and Zed start them | 2026-11-29 |
 
 ## Still yours to decide
 
-1. **Starting agents from treefy.** Pick: later. The app covers the web UI now, so it can be taken up whenever you say.
-2. **Signing.** The Mac and Windows downloads are unsigned. Apple's and Microsoft's certificates cost money and time; skip them unless the warnings turn people away.
-3. **Telemetry.** Planned, later: the site counts visits and downloads, the apps count nothing.
+1. **Signing.** The Mac and Windows downloads are unsigned. Apple's and Microsoft's certificates cost money and time; skip them unless the warnings turn people away.
+2. **Telemetry.** Planned, later: the site counts visits and downloads, the apps count nothing.
 
 ## Next
 
@@ -67,8 +67,8 @@ Steps 0 to 5 are done. What is left is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |
-| Open on your side | A GitHub OAuth app with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for `/admin`; an `ANALYTICS_API_TOKEN`; the two private scratch repos `Ouzx/treefy-sample-hyper-sync` and `Ouzx/treefy-sample-ouzx-me` deleted (`gh auth refresh -s delete_repo` first); installing the new plugin (`claude plugin update treefy`) and the extension (reinstall from `apps/vscode`); the workspace root's pointer to treefy, bumped when you ask; the two demo PRs on the work repos from Nov 25, unchanged |
-| Later | Starting agents from treefy; telemetry; signing, if ever |
+| Open on your side | A GitHub OAuth app with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for `/admin`; an `ANALYTICS_API_TOKEN`; the two private scratch repos `Ouzx/treefy-sample-hyper-sync` and `Ouzx/treefy-sample-ouzx-me` deleted (`gh auth refresh -s delete_repo` first); the two demo PRs on the work repos from Nov 25, unchanged |
+| Later | Telemetry; signing, if ever |
 | Notes the reviews left, not fixed | The mod's own file reads are not contained (local display only); on Windows a stale single-instance port can be squatted (blocks launches, opens nothing); two launches within milliseconds can leave two instances; four writers of the session file can lose a note in a one-round-trip race |
 | Untested on real hardware | macOS link delivery and quit; `register.cmd`; the Windows token folder's ACL; snap browser detection |
 
