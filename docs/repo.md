@@ -21,6 +21,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
       the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod
       pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
       linted and formatted by Ultracite on Orkide's rules, some off for treefy's folders, each with its reason (./oxlint.config.ts)
+      commits in Conventional Commits, their scopes the packages', the mod's and the repo's own (./commitlint.config.ts)
       treefy's Markdown left as written: Oxfmt's printer breaks its tables and its fences in fences (./oxfmt.config.ts)
 ```
 
