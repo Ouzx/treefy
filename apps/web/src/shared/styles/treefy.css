@@ -1039,6 +1039,10 @@ button.chip:hover {
   border-color: var(--green-fill);
   background: var(--green-fill);
 }
+/* A dot that can be checked holds its mark from the start, shown once it is done */
+.tm:not(.done) .tick {
+  display: none;
+}
 .tm.done svg path {
   stroke-dasharray: 21;
   animation: ck-draw var(--duration-medium) var(--ease-smooth-out)
@@ -1107,6 +1111,9 @@ button.chip:hover {
 }
 /* A node's words: its step as a badge, its name, what it says quieter, its code as chips */
 .s-step {
+  font-weight: 600;
+}
+.modern .s-step {
   display: inline-grid;
   place-items: center;
   min-width: 20px;
@@ -1272,6 +1279,9 @@ button.chip:hover {
 }
 /* On a phone, code wraps rather than scrolling sideways (the app's Wrap setting) */
 @media (max-width: 599px) {
+  .lines {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .cl {
     grid-template-columns: 32px 18px minmax(0, 1fr);
     min-width: 0;

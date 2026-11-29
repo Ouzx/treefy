@@ -54,6 +54,8 @@ const {
 } = Astro.props;
 
 const list = rows(src);
+// One tab stop a tree, as the ARIA tree pattern has it: the picked row, else the root (keys.ts moves it with the arrows)
+const entry = sel ?? 0;
 const TONES = { "+": "add", "-": "del" } as const;
 const SIGNS = { "+": "+", "-": "−" } as const;
 const tone = (d?: Diff) => (d ? TONES[d] : "");
@@ -112,7 +114,7 @@ const classes = (...names: (string | false | undefined)[]) =>
         aria-level={r.depth + 1}
         aria-selected={press ? sel === r.id : undefined}
         aria-expanded={fold && r.kids ? true : undefined}
-        tabindex={press || (fold && r.kids) ? 0 : undefined}
+        tabindex={press || fold ? (r.id === entry ? 0 : -1) : undefined}
       >
         <div class="gi">
           <div class={classes("gl", tone(r.diff))}>
@@ -179,7 +181,9 @@ const classes = (...names: (string | false | undefined)[]) =>
                 fold && r.kids && "can"
               )}
             >
-              {dot(r.id, r.diff) === "done" && <Icon name="check" size={9} />}
+              {(dot(r.id, r.diff) === "done" || checks[r.id]) && (
+                <Icon name="check" size={9} class="tick" />
+              )}
               {fold && r.kids && (
                 <svg class="chev open" width="9" height="9" viewBox="0 0 10 10">
                   <path

@@ -36,7 +36,8 @@ const reply = m.session_reply_one({}, options);
       <div class="dockt">
         <b>{m.session_title({}, options)}</b>
         <span>
-          wt/backoff · <span data-open>1</span> {m.session_open({}, options)}
+          {"wt/backoff · "}
+          <span data-open>1</span> {m.session_open({}, options)}
         </span>
       </div>
     </div>
@@ -119,6 +120,9 @@ const reply = m.session_reply_one({}, options);
       <p class="said">{second}</p>
       <p class="cmdl">
         <span class="pr">$</span> treefy notes --resolve n1 --reply "{reply}"
+      </p>
+      <p class="cmdl wait" aria-hidden="true">
+        <span class="pr">$</span> <span class="caret"></span>
       </p>
     </div>
   </div>
@@ -486,7 +490,14 @@ const reply = m.session_reply_one({}, options);
       term.lastElementChild?.classList.add("new");
       await wait(110);
     };
+    /** The prompt the agent waits at, at the end of the terminal. */
+    const prompt = () =>
+      term.insertAdjacentHTML(
+        "beforeend",
+        '<p class="cmdl wait" aria-hidden="true"><span class="pr">$</span> <span class="caret"></span></p>'
+      );
     const type = async (command: string) => {
+      term.querySelector(".wait")?.remove();
       const line = document.createElement("p");
       line.className = "cmdl";
       line.innerHTML =
@@ -538,6 +549,7 @@ const reply = m.session_reply_one({}, options);
         `<p class="reply new"><span class="who">claude</span> ${esc(said)}</p>`
       );
       open.textContent = String(openNotes().length);
+      prompt();
     };
 
     // The first play: the session as the person left it, then the agent's turn.

@@ -201,7 +201,7 @@ export const stations: Station[] = [
     state: "merged",
     title: "atlas_pr_36",
     who: "Noor",
-    x: 196,
+    x: 168,
     y: 262,
   },
   {
@@ -213,7 +213,7 @@ export const stations: Station[] = [
     state: "open",
     title: "atlas_pr_41",
     who: "claude",
-    x: 330,
+    x: 292,
     y: 112,
   },
   {
@@ -224,7 +224,7 @@ export const stations: Station[] = [
     state: "draft",
     title: "atlas_pr_42",
     who: "claude",
-    x: 560,
+    x: 500,
     y: 112,
   },
   {
@@ -238,7 +238,7 @@ export const stations: Station[] = [
     state: "open",
     title: "atlas_pr_38",
     who: "Ada",
-    x: 456,
+    x: 400,
     y: 262,
   },
   {
@@ -252,7 +252,7 @@ export const stations: Station[] = [
     state: "open",
     title: "atlas_pr_43",
     who: "claude",
-    x: 700,
+    x: 616,
     y: 262,
   },
   {
@@ -262,15 +262,15 @@ export const stations: Station[] = [
     state: "local",
     title: "atlas_branch_thumbs",
     who: "Kemal",
-    x: 780,
+    x: 680,
     y: 40,
   },
 ];
 
 /** Each line: where it leaves main, its stations in order, and whether it runs on to now or merged back. */
 export const lines = [
-  { from: 120, hue: 3, ids: ["s36"], merged: 300, y: 262 },
-  { from: 250, hue: 0, ids: ["s41", "s42"], y: 112 },
-  { from: 380, hue: 1, ids: ["s38", "s43"], y: 262 },
-  { from: 700, hue: 2, ids: ["thumbs"], y: 40 },
+  { from: 96, hue: 3, ids: ["s36"], merged: 268, y: 262 },
+  { from: 220, hue: 0, ids: ["s41", "s42"], y: 112 },
+  { from: 330, hue: 1, ids: ["s38", "s43"], y: 262 },
+  { from: 606, hue: 2, ids: ["thumbs"], y: 40 },
 ];

@@ -12,7 +12,7 @@ import { lines, stations } from "./samples.ts";
 const { locale } = Astro.locals;
 const options = { locale };
 const TRUNK = 190;
-const END = 950;
+const END = 850;
 /** A line's turn from one row to another over 44 units, as metro bends them in the gutters. */
 const bend = (x: number, from: number, to: number) =>
   `C ${x + 22} ${from}, ${x + 22} ${to}, ${x + 44} ${to}`;
@@ -42,10 +42,11 @@ const checksLabel = {
   pass: m.atlas_checks_pass({}, options),
   pending: m.atlas_checks_running({}, options),
 };
+/** What a row says to a screen reader: what the map shows of its PR, the title first. */
 const said = (s: (typeof stations)[number]) =>
   [
-    s.pr ? `#${s.pr}` : s.branch,
     title(s),
+    s.pr ? `#${s.pr}` : s.branch,
     stateLabel[s.state],
     s.checks && checksLabel[s.checks],
     s.clash && m.atlas_conflicts({}, options),
@@ -62,12 +63,7 @@ const said = (s: (typeof stations)[number]) =>
     role="region"
     aria-label={m.atlas_map_label({}, options)}
   >
-    <svg
-      class="graph metro"
-      viewBox="0 0 1000 320"
-      role="group"
-      aria-label={m.atlas_map_label({}, options)}
-    >
+    <svg class="graph metro" viewBox="0 0 880 320" aria-hidden="true">
       <g class="atlas-map">
         <path class="g-trunk" d={`M 60 ${TRUNK} L ${END + 10} ${TRUNK}`}></path>
         <text class="g-label" x="20" y={TRUNK + 4}>
@@ -85,10 +81,6 @@ const said = (s: (typeof stations)[number]) =>
             class={`g-node ${s.state} c${s.hue}`}
             transform={`translate(${s.x} ${s.y})`}
             data-station={s.id}
-            tabindex="0"
-            role="button"
-            aria-pressed="false"
-            aria-label={said(s)}
           >
             <circle class="g-hit" r="22" />
             <g class="g-mk">
@@ -141,6 +133,7 @@ const said = (s: (typeof stations)[number]) =>
             class={`pitem ${s.state}`}
             data-item={s.id}
             aria-pressed="false"
+            aria-label={said(s)}
           >
             <svg class="pmk" viewBox="-11 -11 22 22" aria-hidden="true">
               <circle class={`gm-ring c${s.hue}`} r="7" />
@@ -223,7 +216,7 @@ const said = (s: (typeof stations)[number]) =>
     content: "";
     position: absolute;
     inset: 0;
-    min-width: 760px;
+    min-width: 880px;
     pointer-events: none;
     background-image: radial-gradient(var(--grid) 1.2px, transparent 1.2px);
     background-size: 22px 22px;
@@ -238,11 +231,12 @@ const said = (s: (typeof stations)[number]) =>
       transparent 85%
     );
   }
+  /* At its own size or larger, so a name never drops under the type scale; narrower stages scroll */
   .atlas-stage > svg {
     position: relative;
     display: block;
     width: 100%;
-    min-width: 760px;
+    min-width: 880px;
     height: auto;
     padding: 24px 8px;
   }
@@ -519,7 +513,7 @@ const said = (s: (typeof stations)[number]) =>
   }
   @media (min-width: 1100px) {
     .atlas-demo {
-      grid-template-columns: minmax(0, 1fr) 300px;
+      grid-template-columns: minmax(0, 1fr) 268px;
     }
     .atlas-stage {
       overflow: hidden;
@@ -574,9 +568,7 @@ const said = (s: (typeof stations)[number]) =>
     const pick = (id: string) => {
       picked = picked === id ? undefined : id;
       for (const node of nodes) {
-        const on = node.dataset.station === picked;
-        node.classList.toggle("on", on);
-        node.setAttribute("aria-pressed", String(on));
+        node.classList.toggle("on", node.dataset.station === picked);
       }
       for (const item of items) {
         item.setAttribute("aria-pressed", String(item.dataset.item === picked));
@@ -605,15 +597,6 @@ const said = (s: (typeof stations)[number]) =>
       const id = idOf(event);
       if (id) {
         pick(id);
-      }
-    });
-    demo.addEventListener("keydown", (event) => {
-      const station = (event.target as Element).closest<SVGGElement>(
-        "[data-station]"
-      );
-      if (station && (event.key === "Enter" || event.key === " ")) {
-        event.preventDefault();
-        pick(station.dataset.station ?? "");
       }
     });
   };

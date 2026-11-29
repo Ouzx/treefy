@@ -158,15 +158,22 @@ const heroTree = m.hero_tree({}, options);
       opacity var(--duration-fast) var(--ease-smooth-out),
       visibility var(--duration-fast);
   }
+  /* The hero's tree a size up, its two styles row for row, so the text turns into the drawing in place */
+  .hero-trees .ftree.modern {
+    --lh: 34px;
+    --my: 17px;
+    font-size: var(--text-lg);
+  }
   .hero-trees .ftree.classic {
     --gut: 20px;
-    padding-top: 11px;
+    padding-top: 13px;
+    font-size: var(--text-base);
   }
   .hero-trees .ftree.classic .grp {
-    min-height: 30px;
+    min-height: 34px;
   }
   .hero-trees .ftree.classic .gl {
-    min-height: 30px;
+    min-height: 34px;
     align-items: center;
   }
   .hero-demo[data-mode="text"] [data-layer="drawn"],
@@ -174,50 +181,49 @@ const heroTree = m.hero_tree({}, options);
     opacity: 0;
     visibility: hidden;
   }
-  /* The first time: the doc as text, then each line drawn, top to bottom, a beat apart */
+  /* The first time: the doc as text, then each line drawn, top to bottom, a beat apart. Each row's place (--n) sets its delay,
+     after a moment to read the text (--at) */
+  .hero-demo:not([data-mode]) {
+    --at: 1.5s;
+  }
+  /* A row's text leaves before its drawing comes, so the two never blur into each other */
   .hero-demo:not([data-mode]) .ftree.classic .grp {
-    animation: treefy-out 260ms var(--ease-smooth-out) both;
+    animation: treefy-out var(--duration-quick) var(--ease-smooth-out)
+      calc(var(--at) + var(--n, 0) * 90ms) both;
   }
   .hero-demo:not([data-mode]) .ftree.modern .grp {
-    animation: treefy-in 340ms var(--ease-smooth-out) both;
+    animation: treefy-in var(--duration-fast) var(--ease-smooth-out)
+      calc(var(--at) + 120ms + var(--n, 0) * 90ms) both;
   }
   .hero-demo:not([data-mode]) .ftree.modern .tm {
-    animation: dot-in 420ms var(--ease-spring) both;
+    animation: dot-in 420ms var(--ease-spring)
+      calc(var(--at) + 200ms + var(--n, 0) * 90ms) both;
   }
   .hero-demo:not([data-mode]) .ftree.modern :is(.gv, .gd) {
     transform-origin: top;
-    animation: line-in 360ms var(--ease-smooth-out) both;
+    animation: line-in var(--duration-medium) var(--ease-smooth-out)
+      calc(var(--at) + 120ms + var(--n, 0) * 90ms) both;
   }
   .hero-demo:not([data-mode]) .seg.two::before {
-    animation: pill-in var(--duration-fast) var(--ease-spring) 1.5s both;
+    animation: pill-in var(--duration-fast) var(--ease-spring) var(--at) both;
   }
-  .hero-demo:not([data-mode]) .grp:nth-child(1) {
-    --n: 0;
-  }
-  .hero-demo:not([data-mode]) .grp:nth-child(2) {
+  .hero-demo .grp:nth-child(2) {
     --n: 1;
   }
-  .hero-demo:not([data-mode]) .grp:nth-child(3) {
+  .hero-demo .grp:nth-child(3) {
     --n: 2;
   }
-  .hero-demo:not([data-mode]) .grp:nth-child(4) {
+  .hero-demo .grp:nth-child(4) {
     --n: 3;
   }
-  .hero-demo:not([data-mode]) .grp:nth-child(5) {
+  .hero-demo .grp:nth-child(5) {
     --n: 4;
   }
-  .hero-demo:not([data-mode]) .grp:nth-child(6) {
+  .hero-demo .grp:nth-child(6) {
     --n: 5;
   }
-  .hero-demo:not([data-mode]) .grp:nth-child(7) {
+  .hero-demo .grp:nth-child(7) {
     --n: 6;
-  }
-  .hero-demo:not([data-mode]) .grp,
-  .hero-demo:not([data-mode]) .grp :is(.tm, .gv, .gd) {
-    animation-delay: calc(1.5s + var(--n, 0) * 90ms);
-  }
-  .hero-demo:not([data-mode]) .grp .tm {
-    animation-delay: calc(1.6s + var(--n, 0) * 90ms);
   }
   @keyframes treefy-out {
     to {
@@ -244,6 +250,15 @@ const heroTree = m.hero_tree({}, options);
   @keyframes pill-in {
     from {
       transform: none;
+    }
+  }
+  /* On a phone the hero's tree wraps, so each node keeps the code it names in view */
+  @media (max-width: 599px) {
+    .hero-trees .gt {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 22px;
+      padding-block: 6px;
     }
   }
   @media (min-width: 768px) {

@@ -58,7 +58,6 @@ for (const line of reviewChanges.flatMap((change) => change.lines)) {
         class="badge blue"
         data-turn
         data-ready={m.review_ready({}, options)}
-        data-approved={m.review_approved({}, options)}
       >
         {m.review_turn({}, options)}
       </span>
@@ -542,9 +541,8 @@ for (const line of reviewChanges.flatMap((change) => change.lines)) {
       approve.classList.add("approved");
       approve.disabled = true;
       const said = approve.querySelector<HTMLElement>("[data-approve-label]");
-      if (said && turn) {
+      if (said) {
         said.textContent = said.dataset.doneLabel ?? "";
-        turn.textContent = turn.dataset.approved ?? "";
       }
     });
   };
