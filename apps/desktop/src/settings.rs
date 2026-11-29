@@ -41,6 +41,9 @@ pub struct Settings {
     pub adapter: Option<String>,
     /// The repo opened last, for a launch that names none.
     pub last: Option<String>,
+    /// What the web app keeps in the browser, by its key there: a pane shown, a width, a help folded (treefy:root, treefy:flow-fr,
+    /// treefy:help:<view>).
+    pub kept: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 impl Default for Settings {
@@ -64,6 +67,7 @@ impl Default for Settings {
             gpu: "integrated".into(),
             adapter: None,
             last: None,
+            kept: Default::default(),
         }
     }
 }

@@ -16,7 +16,15 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 
-import { review, targetOf, patch } from "@treefy/core";
+import {
+  docDiff,
+  parse,
+  patch,
+  review,
+  symbolLines,
+  targetOf,
+  treeDoc,
+} from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
 import { outlineOf } from "./app/lib/outline";
@@ -199,6 +207,39 @@ function flaw(x: unknown): string | undefined {
     if (why) {
       return why;
     }
+  }
+  return undefined;
+}
+
+/** Why a request's body is no ask for the core's reading of texts, or undefined when it is one: lists of texts, each in its bounds. */
+function parseFlaw(x: unknown): string | undefined {
+  const texts = (v: unknown, ok: (t: unknown) => boolean) =>
+    v === undefined || (Array.isArray(v) && v.length <= 2000 && v.every(ok));
+  const text = (t: unknown) => typeof t === "string" && t.length <= 4_000_000;
+  if (
+    typeof x !== "object" ||
+    x === null ||
+    Array.isArray(x) ||
+    !Object.keys(x).every((k) => ["trees", "docs", "symbols"].includes(k))
+  ) {
+    return "an ask is {trees?, docs?, symbols?}";
+  }
+  const b = x as Record<string, unknown>;
+  if (!texts(b.trees, text) || !texts(b.docs, text)) {
+    return "trees and docs are lists of at most 2000 texts";
+  }
+  if (
+    !texts(
+      b.symbols,
+      (s) =>
+        typeof s === "object" &&
+        s !== null &&
+        text((s as { text?: unknown }).text) &&
+        typeof (s as { symbol?: unknown }).symbol === "string" &&
+        (s as { symbol: string }).symbol.length <= 500
+    )
+  ) {
+    return "symbols are a list of {text, symbol}";
   }
   return undefined;
 }
@@ -1407,6 +1448,41 @@ export async function serve({
         }
         saveLink(await store(), l);
         return Response.json(l);
+      }
+      case "POST /api/parse": {
+        // The core's reading, for an app that draws trees itself (the desktop app): a tree as parse reads it; a doc's tree and sections as
+        // an unchanged one's diff, its tree parsed too; a symbol's lines in a text. JSON only, as every write is
+        if (
+          !/^application\/json\s*(;|$)/i.test(
+            req.headers.get("content-type") ?? ""
+          )
+        ) {
+          return fail(415, "an ask is sent as application/json");
+        }
+        const body: unknown = await req.json().catch(() => undefined);
+        const why = parseFlaw(body);
+        if (why) {
+          return fail(400, why);
+        }
+        const b = body as {
+          trees?: string[];
+          docs?: string[];
+          symbols?: { text: string; symbol: string }[];
+        };
+        return Response.json({
+          trees: (b.trees ?? []).map((x) => parse(x)),
+          docs: (b.docs ?? []).map((md) => {
+            const td = treeDoc(md);
+            if (!td) {
+              return null;
+            }
+            const d = docDiff(td, td);
+            return { ...d, parsed: parse(d.tree) };
+          }),
+          symbols: (b.symbols ?? []).map(
+            (s) => symbolLines(s.text, s.symbol) ?? null
+          ),
+        });
       }
       case "GET /api/picks": {
         // A branch's own commits, to pick one or a range of them (R2): in the repo's top only

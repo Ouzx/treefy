@@ -201,8 +201,11 @@ pub struct Review {
     pub repos: Vec<Repo>,
     #[serde(default)]
     pub docs: Vec<DocChange>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "files_hashed")]
     pub files: Vec<FileChange>,
+    /// Its files' text as the server wrote it (JSON.stringify's), hashed: a worktree's revision is made of it (turns.ts#revOf)
+    #[serde(default = "files_hash", skip_serializing)]
+    pub files_hash: String,
     #[serde(default)]
     pub links: Vec<Link>,
     #[serde(default)]
@@ -212,6 +215,42 @@ pub struct Review {
     pub variants: Vec<Variant>,
     #[serde(default)]
     pub flows: Vec<Flow>,
+}
+
+thread_local! {
+    /// The hash of the files a review read last, for the field after them
+    static FILES: std::cell::Cell<Option<String>> = const { std::cell::Cell::new(None) };
+}
+
+/// A review's files, their text hashed on the way, as the web app hashes JSON.stringify's (marks.ts#hash).
+fn files_hashed<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<FileChange>, D::Error> {
+    let raw = Box::<serde_json::value::RawValue>::deserialize(d)?;
+    FILES.with(|f| f.set(Some(fnv(raw.get()))));
+    serde_json::from_str(raw.get()).map_err(serde::de::Error::custom)
+}
+
+fn files_hash() -> String {
+    FILES.with(|f| f.take()).unwrap_or_default()
+}
+
+/// A short hash of a text, FNV-1a over its UTF-16 code units in base 36, as the web app's (apps/local/app/lib/marks.ts#hash): marks
+/// that last only while what they mark stays the same.
+pub fn fnv(s: &str) -> String {
+    let mut h: u32 = 0x811c_9dc5;
+    for c in s.encode_utf16() {
+        h = (h ^ c as u32).wrapping_mul(0x0100_0193);
+    }
+    let mut n = h as u64;
+    let mut out = vec![];
+    loop {
+        out.push(b"0123456789abcdefghijklmnopqrstuvwxyz"[(n % 36) as usize]);
+        n /= 36;
+        if n == 0 {
+            break;
+        }
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
 }
 
 /// What a mark remembers: the revision and time it was made at, and a code change's file and lines.
