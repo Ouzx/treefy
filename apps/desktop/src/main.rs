@@ -26,6 +26,8 @@ mod assets;
 mod drive;
 mod gpu;
 #[cfg(test)]
+mod e2e;
+#[cfg(test)]
 mod harness;
 mod highlight;
 mod input;

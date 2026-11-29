@@ -146,7 +146,8 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     the outline: each symbol's kind in a coloured tile, its line, the nodes naming it, the one in view lit and kept in sight (apps/desktop/src/views/files.rs#side, apps/desktop/src/views/files.rs#kind_tile)
 │   │     laid out beside the sidebar, and the rest of its file, its imports among them (apps/desktop/src/views/files.rs#render, apps/desktop/src/views/files.rs)
 │   │     a Markdown file as it renders, its trees drawn by the server's reading; or its source (apps/desktop/src/views/files.rs#markdown)
-│   │     the sidebar searching the code, as the box reads a query; a peek on ⌘/Ctrl+click or F12, its uses with ⇧ (apps/desktop/src/views/files.rs#query_of, apps/desktop/src/views/files.rs#peek)
+│   │     the sidebar searching the code a moment after the typing stops, as the box reads a query, symbol: by the definitions; a peek on ⌘/Ctrl+click or F12, its uses with ⇧ (apps/desktop/src/views/files.rs#query_of, apps/desktop/src/views/files.rs#run_search, apps/desktop/src/views/files.rs#peek)
+│   │     its keys while nothing below the window's focus holds them; line numbers pressed, shift-pressed or dragged over into the session (apps/desktop/src/views/files.rs#press_line, apps/desktop/src/views/files.rs#drag_line, apps/desktop/src/views/files.rs#drop_lines, apps/desktop/src/views/files.rs#probe)
 │   └── Docs → the tree docs on the stage, stars in radial and force, lit along the paths to a change; Light up a change, Find a flow → apps/desktop/src/views/docs.rs#DocsView
 │         every doc as the root tree draws them, each a star as big as its tree (apps/desktop/src/views/docs.rs#outline, apps/desktop/src/views/docs.rs#layout)
 │         a doc picked read whole in the side, widened for it: where it hangs, its tree with folds, its sections lit as they're read (apps/desktop/src/views/docpanel.rs#DocPanel)
@@ -165,6 +166,8 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
       the places passed down: a flow's tree and its sections, a node's card, a doc read whole, the Wizard's node (apps/desktop/src/views/review/flowpane.rs#flow_body, apps/desktop/src/views/review/flowpane.rs#node_card, apps/desktop/src/views/review/flowpane.rs#attachments, apps/desktop/src/views/docpanel.rs#article, apps/desktop/src/views/wizard.rs#context, apps/desktop/src/views/tree.rs)
       the keys' actions, among the shell's (apps/desktop/src/shell.rs)
       tested in GPUI's own harness, a window with no screen and simulated input (apps/desktop/src/harness.rs#app)
+      and the app as a person uses it there, on a made-up repo the real sidecar serves: Files' blame, peek, uses, search and lines dragged into the session; a card folded, the funnel, a check and its undo, y; a file written reaching its review; every PR shape and a node dragged and pinned (apps/desktop/src/e2e.rs)
+      elements named for those tests by where they draw, nothing in the app (apps/desktop/src/views/files.rs#test_selector)
       trees as the web app draws them, every view's: lines and dots or the text rails, checks, folds, the legend (apps/desktop/src/views/tree.rs#FlowTree)
       the web app's icons and Charmed Icons in each theme's palette, embedded (apps/desktop/src/assets.rs, apps/desktop/assets/icons.json, apps/desktop/assets/charmed.json)
       code coloured as the web app colours it: its languages, Shiki's GitHub themes (apps/desktop/src/highlight.rs, apps/desktop/assets/themes/github-light-default.json, apps/desktop/assets/themes/github-dark-default.json)

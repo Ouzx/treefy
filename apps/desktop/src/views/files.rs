@@ -101,6 +101,10 @@ pub struct FilesView {
     list: UniformListScrollHandle,
     tree_list: UniformListScrollHandle,
     picked: Option<(u32, u32)>,
+    /// The searches typed, so only the last one asks
+    searched: u64,
+    /// A drag over the line numbers, from the line pressed
+    dragging: Option<u32>,
     /// The side the open file was read at, so a change of it reads the file again
     shown_at: Option<(String, Side)>,
     hovered_word: Option<(u32, String)>,
@@ -144,8 +148,31 @@ fn words(line: &str) -> Vec<Range<usize>> {
     out
 }
 
-/// The search the web's box and Files' sidebar read (lib/box.ts#search): words as written, /regex/, path: and symbol:, a capital
-/// telling case apart; as the server's grep query.
+#[cfg(test)]
+thread_local! {
+    /// Where each element named for the test harness was drawn last.
+    pub static TEST_BOUNDS: std::cell::RefCell<HashMap<String, gpui::Bounds<gpui::Pixels>>> = Default::default();
+}
+
+/// Names an element for the test harness to find it by, its bounds kept as a frame lays it out (GPUI's own debug selectors need debug
+/// assertions, and the tests run released); in the app, nothing.
+#[cfg(test)]
+pub fn test_selector<E: ParentElement>(e: E, name: String) -> E {
+    e.child(
+        gpui::canvas(
+            move |b, _, _| TEST_BOUNDS.with(|m| m.borrow_mut().insert(name.clone(), b)),
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+#[cfg(not(test))]
+pub fn test_selector<E>(e: E, _: String) -> E {
+    e
+}
+
 /// A symbol's kind as a letter in a coloured tile, as the web's outline marks it (Crumbs.tsx#Kind): a class and its kin, a heading,
 /// a value, a type, else a function.
 fn kind_tile(kind: &str, t: &Theme) -> gpui::Div {
@@ -178,6 +205,8 @@ fn kind_tile(kind: &str, t: &Theme) -> gpui::Div {
         .child(letter)
 }
 
+/// The search the web's box and Files' sidebar read (lib/box.ts#search): words as written, /regex/, path: and symbol:, a capital
+/// telling case apart; as the server's grep query.
 fn query_of(q: &str) -> (String, bool, bool, Vec<String>, bool) {
     let mut paths = vec![];
     let mut rest = vec![];
@@ -224,8 +253,20 @@ impl FilesView {
             if *e == InputEvent::Submit || *e == InputEvent::Changed {
                 let q = input.read(cx).text().to_string();
                 this.ws.update(cx, |w, cx| w.fill(|r| r.find = Some(q), cx));
+                // Asked a moment after the typing stops, as the web's (Search.tsx); Enter at once
                 if *e == InputEvent::Submit {
                     this.run_search(cx);
+                } else {
+                    this.searched = this.searched.wrapping_add(1);
+                    let n = this.searched;
+                    this.tasks.push(cx.spawn(async move |this, cx| {
+                        cx.background_executor().timer(std::time::Duration::from_millis(250)).await;
+                        let _ = this.update(cx, |this, cx| {
+                            if this.searched == n {
+                                this.run_search(cx)
+                            }
+                        });
+                    }));
                 }
             }
         }));
@@ -257,6 +298,8 @@ impl FilesView {
             trees: HashMap::new(),
             list: UniformListScrollHandle::new(),
             tree_list: UniformListScrollHandle::new(),
+            searched: 0,
+            dragging: None,
             shown_at: None,
             picked: None,
             hover_line: None,
@@ -546,7 +589,7 @@ impl FilesView {
             self.hits = None;
             return cx.notify();
         }
-        let (pattern, regex, case, paths, _) = query_of(&q);
+        let (pattern, regex, case, paths, symbol) = query_of(&q);
         let name = self.name(cx);
         let side = self
             .at(cx)
@@ -561,7 +604,32 @@ impl FilesView {
             paths.iter().map(|p| format!("&path={}", enc(p))).collect::<String>()
         );
         let server = self.ws.read(cx).server.clone();
-        let job = cx.background_spawn(async move { server.get::<Hits>(&url) });
+        // symbol: where a name is defined, as hits; its last part, in the paths asked
+        let defs = symbol.then(|| {
+            format!(
+                "/api/defs?{}&name={}{side}",
+                of(&name),
+                enc(pattern.rsplit('.').next().unwrap_or(&pattern))
+            )
+        });
+        let job = cx.background_spawn(async move {
+            match defs {
+                Some(d) => server.get::<crate::types::Defs>(&d).map(|d| Hits {
+                    hits: d
+                        .defs
+                        .into_iter()
+                        .filter(|x| paths.is_empty() || paths.iter().any(|p| x.path.starts_with(p.split('*').next().unwrap_or(p))))
+                        .map(|x| crate::types::Hit {
+                            path: x.path,
+                            line: x.lines.0,
+                            text: x.text.lines().next().unwrap_or("").to_string(),
+                        })
+                        .collect(),
+                    cut: d.cut,
+                }),
+                None => server.get::<Hits>(&url),
+            }
+        });
         self.tasks.push(cx.spawn(async move |this, cx| {
             let r = job.await;
             this.update(cx, |this, cx| {
@@ -1310,6 +1378,7 @@ impl FilesView {
                         let me5 = me.clone();
                         div()
                             .id(ElementId::NamedInteger("fl".into(), i as u64))
+                            .map(|d| test_selector(d, format!("fl-{line_no}")))
                             .on_hover(move |on, _, cx| {
                                 if *on {
                                     me5.update(cx, |v, cx| {
@@ -1387,9 +1456,19 @@ impl FilesView {
                                         let me = me.clone();
                                         move |e, _, cx| {
                                             let shift = e.modifiers.shift;
-                                            me.update(cx, |v, cx| v.pick_line(line_no, shift, cx))
+                                            me.update(cx, |v, cx| v.press_line(line_no, shift, cx))
                                         }
                                     })
+                                    // A drag over the numbers takes the lines it passes
+                                    .on_mouse_move({
+                                        let me = me.clone();
+                                        move |e, _, cx| {
+                                            if e.pressed_button == Some(MouseButton::Left) {
+                                                me.update(cx, |v, cx| v.drag_line(line_no, cx))
+                                            }
+                                        }
+                                    })
+                                    .map(|d| test_selector(d, format!("ln-{line_no}")))
                                     .child(line_no.to_string()),
                             )
                             .child(
@@ -1473,6 +1552,36 @@ impl FilesView {
                 }))
                 .into_any_element(),
         )
+    }
+
+    /// A line number pressed: shift takes the lines up to it at once; else a drag may take more before it's let go (Files.tsx#pick).
+    fn press_line(&mut self, line: u32, shift: bool, cx: &mut Context<Self>) {
+        if shift {
+            return self.pick_line(line, true, cx);
+        }
+        self.dragging = Some(line);
+        self.picked = Some((line, line));
+        cx.notify();
+    }
+
+    fn drag_line(&mut self, line: u32, cx: &mut Context<Self>) {
+        if let Some(a) = self.dragging {
+            let r = Some((a.min(line), a.max(line)));
+            if self.picked != r {
+                self.picked = r;
+                cx.notify();
+            }
+        }
+    }
+
+    /// Let go: the lines dragged over go into the review session.
+    fn drop_lines(&mut self, cx: &mut Context<Self>) {
+        if self.dragging.take().is_some()
+            && let Some((a, b)) = self.picked
+        {
+            self.picked = Some((b, b));
+            self.pick_line(a, true, cx);
+        }
     }
 
     fn pick_line(&mut self, line: u32, shift: bool, cx: &mut Context<Self>) {
@@ -1969,6 +2078,10 @@ fn parse_time(iso: &str) -> i64 {
 
 impl Render for FilesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The keys are Files' (b, F12, the arrows) while nothing below the window's own focus holds them, as the Review's are
+        if !self.focus.contains_focused(window, cx) && window.focused(cx).is_none_or(|f| f.contains(&self.focus, window)) {
+            window.focus(&self.focus, cx);
+        }
         let t = theme::current(window, cx);
         let covers = Rc::new(self.covers());
         let me = cx.entity();
@@ -2015,8 +2128,12 @@ impl Render for FilesView {
             }
         };
         let (m1, m2, m3, m4, m5, m6) = (me.clone(), me.clone(), me.clone(), me.clone(), me.clone(), me.clone());
+        let m7 = me.clone();
+        let m8 = me.clone();
         div()
             .id("files")
+            .on_mouse_up(MouseButton::Left, move |_, _, cx| m7.update(cx, |v, cx| v.drop_lines(cx)))
+            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| m8.update(cx, |v, cx| v.drop_lines(cx)))
             .key_context("Files")
             .track_focus(&self.focus)
             .on_action(move |_: &ToggleBlame, _, cx| m1.update(cx, |v, cx| v.toggle_blame(cx)))
@@ -2075,5 +2192,23 @@ mod tests {
         assert_eq!(query_of("/se.d/"), ("se.d".into(), true, false, vec![], false));
         assert_eq!(query_of("Send").2, true);
         assert_eq!(query_of("symbol:send").4, true);
+    }
+}
+
+/// What the test harness reads of Files: whether its blame came, how many lines it shows, the hits of a search, a peek's
+/// definitions and uses, the lines picked, the word under the pointer.
+#[cfg(test)]
+impl FilesView {
+    pub fn probe(&self) -> (bool, usize, Option<usize>, Option<(usize, usize)>, Option<(u32, u32)>, Option<(u32, String)>) {
+        (
+            self.blame.is_some(),
+            self.lines.len(),
+            self.hits.as_ref().map(|h| h.1.hits.len()),
+            self.peek
+                .as_ref()
+                .map(|p| (p.defs.as_ref().map_or(0, |d| d.defs.len()), p.hits.as_ref().map_or(0, |h| h.hits.len()))),
+            self.picked,
+            self.hovered_word.clone(),
+        )
     }
 }

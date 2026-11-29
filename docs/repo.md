@@ -27,7 +27,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
       the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
       the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod (./package.json)
       pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
-      on CI, the desktop app in a job of its own, on its toolchain with the libraries GPUI links; the other jobs leave it out (./.github/workflows/ci.yml, ./.github/actions/local-stack/action.yml)
+      on CI, the desktop app in a job of its own, on its toolchain with the libraries GPUI links and Bun for its harness tests' sidecar; the other jobs leave it out (./.github/workflows/ci.yml, ./.github/actions/local-stack/action.yml)
       linted and formatted by Ultracite on Orkide's rules, some off for treefy's folders, each with its reason (./oxlint.config.ts)
       commits in Conventional Commits, their scopes the packages', the mod's and the repo's own (./commitlint.config.ts)
       unused files and dependencies found by knip, told the mod's entries and the words the CLI's tests run (./knip.jsonc)

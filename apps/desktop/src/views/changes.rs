@@ -1977,6 +1977,7 @@ impl ChangesPane {
         };
         div()
             .id(id(&format!("{tag}ch"), k))
+            .map(|d| crate::views::files::test_selector(d, format!("{tag}ch-{k}")))
             .flex()
             .items_center()
             .gap(u(8.))
@@ -2292,6 +2293,7 @@ impl ChangesPane {
             .cursor_pointer()
             .hover(move |s| s.text_color(t.accent))
             .tooltip(|_, cx| ui::tooltip(PICK.into(), cx))
+            .map(|d| crate::views::files::test_selector(d, format!("num-{k}-{}-{}", line.unwrap_or(0), n.is_some())))
             .when_some(line, |d, line| {
                 d.on_mouse_down(
                     MouseButton::Left,
@@ -3623,5 +3625,13 @@ impl Render for Harness {
             .on_action(move |_: &Whitespace, _, cx| p5.update(cx, |p, cx| p.flip_space(cx)))
             .child(div().w(u(side)).flex_none().h_full().border_r_1().border_color(t.border).bg(t.bg))
             .child(div().flex_1().min_w_0().h_full().child(self.pane.clone()))
+    }
+}
+
+/// Whether a card is open, for the test harness.
+#[cfg(test)]
+impl ChangesPane {
+    pub fn is_open(&self, k: usize) -> Option<bool> {
+        self.cards.get(k).map(|c| c.open)
     }
 }

@@ -869,3 +869,17 @@ impl Render for Root {
             .children(perf)
     }
 }
+
+#[cfg(test)]
+impl Root {
+    /// The views made so far, for the test harness.
+    pub fn files_view(&self) -> Option<Entity<views::files::FilesView>> {
+        self.views.files.clone()
+    }
+    pub fn review_view(&self) -> Option<Entity<views::review::ReviewView>> {
+        self.views.review.clone()
+    }
+    pub fn prs_view(&self) -> Option<Entity<views::prs::PrsView>> {
+        self.views.prs.clone()
+    }
+}

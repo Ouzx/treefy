@@ -78,6 +78,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop
+      # The harness tests start the real sidecar on a made-up repo: the CLI through Bun (src/e2e.rs)
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - run: cargo check --release --all-targets --features x11
       - run: cargo test --release
 
