@@ -57,8 +57,6 @@ The repository is a Claude Code plugin: installing it adds both the mod and the 
 
 Answer `y` to add the marketplace, then pick a scope. From a shell, run the same as `claude plugin install treefy --marketplace Ouzx/treefy`. In the desktop app: **+** next to the prompt box, then **Plugins**, **Add marketplace** with `Ouzx/treefy`, then **Add plugin**.
 
-While the repository is private, installing needs read access to it on GitHub and a git credential for github.com (`gh auth login`, then `gh auth setup-git`).
-
 To try it for one session without installing: `claude --plugin-dir /path/to/treefy`.
 
 The skill's commands need [Bun](https://bun.sh), which runs the CLI from the plugin's copy with nothing to install, and its PR step the GitHub CLI (`gh`).
