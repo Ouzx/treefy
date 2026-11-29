@@ -52,6 +52,8 @@ export function SearchPane({
     if (!(s.symbol ? definitions : grep)) {
       return setFound("Search needs the local server: treefy web.");
     }
+    // A newer query drops this one, which ends the server's git for it
+    const gone = new AbortController();
     const ask = () =>
       s.symbol
         ? definitions!(
@@ -77,7 +79,8 @@ export function SearchPane({
               case: s.case,
               paths: s.paths,
             },
-            at
+            at,
+            gone.signal
           );
     let live = true;
     setFound(undefined);
@@ -93,6 +96,7 @@ export function SearchPane({
     return () => {
       live = false;
       clearTimeout(t);
+      gone.abort();
     };
   }, [q, side, r.entry]);
   const hits = typeof found === "object" ? found.hits : [];

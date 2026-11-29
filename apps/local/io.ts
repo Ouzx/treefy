@@ -1,9 +1,49 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 
 import type { Io } from "@treefy/core";
+
+/**
+ * Runs git, handing each line of its output to `line` as it comes, until `line` has enough (false), `signal` aborts or git ends;
+ * git is ended then, its output never read whole. Its exit 1 is its "no"; a failure rejects with its words, an abort with the abort.
+ */
+export const gitLines = (
+  args: string[],
+  line: (text: string) => boolean,
+  signal?: AbortSignal
+) =>
+  new Promise<void>((done, failed) => {
+    const git = spawn("git", ["-c", "core.fsmonitor=false", ...args], {
+      signal,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let [rest, said, enough] = ["", "", false];
+    git.stdout.setEncoding("utf-8").on("data", (chunk: string) => {
+      const parts = (rest + chunk).split("\n");
+      rest = parts.pop() ?? "";
+      for (const p of parts) {
+        if (!enough && !line(p)) {
+          enough = true;
+          git.kill();
+        }
+      }
+    });
+    git.stderr.setEncoding("utf-8").on("data", (c: string) => (said += c));
+    git.on("error", failed);
+    git.on("close", (code) => {
+      if (enough) {
+        return done();
+      }
+      if (rest) {
+        line(rest);
+      }
+      return code === 0 || code === 1
+        ? done()
+        : failed(new Error(said.trim() || `git exited with ${code}`));
+    });
+  });
 
 /** The working tree a path is in: the nearest folder above it that holds a .git, a submodule's or a worktree's own; none outside any. */
 const treeOf = (path: string) => {

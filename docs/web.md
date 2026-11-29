@@ -41,6 +41,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/grep ....... the lines that hold a pattern, by git grep: a string or a regular expression, words, case, some paths → apps/local/code.ts#grep
 │   │   │     in the working tree, its submodules too, or each repo of a review at a side, a worktree's untracked files too
 │   │   │     at most 50 hits a file and 1,000 in all, a long line cut around its match, and whether there were more; a bad pattern → 400
+│   │   │     git's output read as it comes and git ended once past them, or once the page drops the ask for a newer one (apps/local/io.ts#gitLines, apps/local/app/ui/Search.tsx)
 │   │   ├── /api/defs ....... where a name is defined: the lines git grep -w turns up that the core's finder reads as one → apps/local/code.ts#definitions
 │   │   │     the file asked from first, then its neighbors; at most 10, read from 20 files, each its first 120 lines (packages/core/src/symbols.ts#symbolLines)
 │   │   ├── /api/outline .... a file's outline, as the box's @ lists it: a Markdown file's headings, else its definitions as the core finds them → apps/local/server.ts#serve

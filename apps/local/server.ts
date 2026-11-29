@@ -1277,8 +1277,8 @@ export async function serve({
         }
         try {
           return Response.json(
+            // A newer search drops this one's request, which ends its git
             await grep(
-              io,
               repo.top,
               {
                 pattern,
@@ -1287,7 +1287,9 @@ export async function serve({
                 case: q("case") === "1",
                 paths,
               },
-              at
+              at,
+              undefined,
+              req.signal
             )
           );
         } catch (e) {

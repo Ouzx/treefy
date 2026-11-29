@@ -189,9 +189,10 @@ export function api(key?: string): Source {
     log: (name, path) =>
       json<Commit[]>(`/api/log?${of(name)}&path=${enc(path)}`),
     files: (name) => json(`/api/files?${of(name)}`),
-    grep: (name, q, at) =>
+    grep: (name, q, at, signal) =>
       json(
-        `/api/grep?${of(name)}&pattern=${enc(q.pattern)}${q.word ? "&word=1" : ""}${q.regex ? "&regex=1" : ""}${q.case ? "&case=1" : ""}${(q.paths ?? []).map((p) => `&path=${enc(p)}`).join("")}${side(at)}`
+        `/api/grep?${of(name)}&pattern=${enc(q.pattern)}${q.word ? "&word=1" : ""}${q.regex ? "&regex=1" : ""}${q.case ? "&case=1" : ""}${(q.paths ?? []).map((p) => `&path=${enc(p)}`).join("")}${side(at)}`,
+        { signal }
       ),
     definitions: (name, symbol, from, at) =>
       json(

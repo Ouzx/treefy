@@ -7,6 +7,7 @@ import type { Io, Review } from "@treefy/core";
 import type { Blame, Commit, Def, Grep, Hit, Side } from "./app/types";
 import { commits, file, FORMAT } from "./data";
 import { emojify } from "./emoji";
+import { gitLines } from "./io";
 
 /** A side of a review, as the routes that read code take it; none is the working tree. */
 type At = { review: Review; side: Side } | undefined;
@@ -58,11 +59,11 @@ function where(
  * each line cut at `text` characters; `cut` when there were more.
  */
 export async function grep(
-  io: Io,
   root: string,
   q: Grep,
   at?: At,
-  caps: { hits?: number; perFile?: number; text?: number } = {}
+  caps: { hits?: number; perFile?: number; text?: number } = {},
+  signal?: AbortSignal
 ): Promise<{ hits: Hit[]; cut: boolean }> {
   const cap = { hits: 1000, perFile: 50, text: 400, ...caps };
   const hits: Hit[] = [];
@@ -86,6 +87,9 @@ export async function grep(
     return `${from ? "…" : ""}${text.slice(from, from + cap.text)}${from + cap.text < text.length ? "…" : ""}`;
   };
   for (const { dir, prefix, rev, args } of where(root, at)) {
+    if (cut && hits.length >= cap.hits) {
+      break;
+    }
     // A submodule's paths are its own: a path asked in it loses its prefix, a pattern of names (`*.ts`) holds anywhere
     const paths = (q.paths ?? []).flatMap((p) =>
       p.startsWith(prefix)
@@ -102,39 +106,44 @@ export async function grep(
       ...(q.word ? ["-w"] : []),
       ...(q.case ? [] : ["-i"]),
     ];
-    const out = await io.git([
-      "-C",
-      dir,
-      "grep",
-      "-z",
-      "-n",
-      "-I",
-      "--no-color",
-      `--max-count=${cap.perFile + 1}`,
-      ...flags,
-      ...args,
-      "-e",
-      q.pattern,
-      ...(rev ? [rev] : []),
-      "--",
-      ...paths,
-    ]);
     const per = new Map<string, number>();
-    for (const record of out.split("\n")) {
-      // path NUL line NUL text; a commit's paths come as <rev>:<path>
-      const [name = "", line = "", ...rest] = record.split("\0");
-      if (!line) {
-        continue;
-      }
-      const path = `${prefix}${rev && name.startsWith(`${rev}:`) ? name.slice(rev.length + 1) : name}`;
-      const n = (per.get(path) ?? 0) + 1;
-      per.set(path, n);
-      if (n > cap.perFile || hits.length >= cap.hits) {
-        cut = true;
-        continue;
-      }
-      hits.push({ path, line: Number(line), text: excerpt(rest.join("\0")) });
-    }
+    // Read as git prints it, and git ended once there are more hits than shown: a one-letter search of a big repo prints megabytes
+    await gitLines(
+      [
+        "-C",
+        dir,
+        "grep",
+        "-z",
+        "-n",
+        "-I",
+        "--no-color",
+        `--max-count=${cap.perFile + 1}`,
+        ...flags,
+        ...args,
+        "-e",
+        q.pattern,
+        ...(rev ? [rev] : []),
+        "--",
+        ...paths,
+      ],
+      (record) => {
+        // path NUL line NUL text; a commit's paths come as <rev>:<path>
+        const [name = "", line = "", ...rest] = record.split("\0");
+        if (!line) {
+          return true;
+        }
+        const path = `${prefix}${rev && name.startsWith(`${rev}:`) ? name.slice(rev.length + 1) : name}`;
+        const n = (per.get(path) ?? 0) + 1;
+        per.set(path, n);
+        if (n > cap.perFile || hits.length >= cap.hits) {
+          cut = true;
+          return hits.length < cap.hits;
+        }
+        hits.push({ path, line: Number(line), text: excerpt(rest.join("\0")) });
+        return true;
+      },
+      signal
+    );
   }
   return { hits, cut };
 }
@@ -164,7 +173,6 @@ export async function definitions(
   cap = { defs: 10, reads: 20, lines: 120 }
 ): Promise<{ defs: Def[]; cut: boolean }> {
   const { hits } = await grep(
-    io,
     root,
     { pattern: name, word: true, case: true },
     at,

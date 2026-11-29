@@ -156,3 +156,36 @@ test("a snapshot page keeps your review in this browser, each part under the key
     },
   });
 });
+
+test("a search asked again drops the one before: its signal aborts the request, and so the server's git", async () => {
+  const dir = repo({ "a.ts": "x\n" });
+  process.env.XDG_CONFIG_HOME = scratch();
+  const server = await serve({
+    root: dir,
+    port: 0,
+    dist: `${write(scratch(), { "dist/index.html": "<p>treefy</p>" })}/dist`,
+    warm: false,
+  });
+  servers.push(server);
+  const real = globalThis.fetch;
+  const signals: (AbortSignal | null | undefined)[] = [];
+  globalThis.fetch = (url: string | URL | Request, init?: RequestInit) => (
+    signals.push(init?.signal),
+    real(`http://127.0.0.1:${server.port}${String(url)}`, init)
+  );
+  try {
+    const src = api(server.key);
+    expect(await src.grep!(basename(dir), { pattern: "x" })).toEqual({
+      hits: [{ path: "a.ts", line: 1, text: "x" }],
+      cut: false,
+    });
+    const gone = new AbortController();
+    gone.abort();
+    await expect(
+      src.grep!(basename(dir), { pattern: "x" }, undefined, gone.signal)
+    ).rejects.toThrow(/abort/i);
+    expect(signals.at(-1)).toBe(gone.signal);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

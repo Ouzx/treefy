@@ -357,11 +357,12 @@ export interface Source {
   log(name: string, path: string): Promise<Commit[]>;
   /** The server only: every file the repo tracks, at most 50,000, and whether there were more. */
   files?(name: string): Promise<{ files: string[]; cut: boolean }>;
-  /** The server only: the lines that hold a pattern, in the working tree or on a side of a review, and whether there were more. */
+  /** The server only: the lines that hold a pattern, in the working tree or on a side of a review, and whether there were more; `signal` drops it. */
   grep?(
     name: string,
     q: Grep,
-    at?: { entry: string; side: Side }
+    at?: { entry: string; side: Side },
+    signal?: AbortSignal
   ): Promise<{ hits: Hit[]; cut: boolean }>;
   /** The server only: where a name of code is defined, the file it's asked from and its neighbors first. */
   definitions?(

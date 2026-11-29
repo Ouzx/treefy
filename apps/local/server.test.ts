@@ -3113,10 +3113,10 @@ describe("getting around the code", () => {
     expect(at((await json("/api/grep?pattern=load&word=1")).hits)).toEqual([
       "lib/lib.ts:1",
     ]);
-    const { grep, io } = await code();
+    const { grep } = await code();
     const many = repo({ "a.ts": "x\nx\nx\n", "b.ts": "x\n", "c.ts": "x\n" });
     expect(
-      await grep(io, many, { pattern: "x" }, undefined, {
+      await grep(many, { pattern: "x" }, undefined, {
         hits: 10,
         perFile: 2,
       })
@@ -3131,7 +3131,7 @@ describe("getting around the code", () => {
     });
     expect(
       (
-        await grep(io, many, { pattern: "x" }, undefined, {
+        await grep(many, { pattern: "x" }, undefined, {
           hits: 2,
           perFile: 5,
         })
@@ -3139,7 +3139,7 @@ describe("getting around the code", () => {
     ).toHaveLength(2);
     expect(
       (
-        await grep(io, many, { pattern: "x" }, undefined, {
+        await grep(many, { pattern: "x" }, undefined, {
           hits: 5,
           perFile: 5,
         })
@@ -3148,17 +3148,50 @@ describe("getting around the code", () => {
     const wide = repo({
       "w.ts": `${"y".repeat(1000)}\n${"z".repeat(5000)} needle ${"z".repeat(5000)}\n`,
     });
-    expect((await grep(io, wide, { pattern: "y" })).hits[0]!.text).toBe(
+    expect((await grep(wide, { pattern: "y" })).hits[0]!.text).toBe(
       `${"y".repeat(400)}…`
     );
     // A long line is cut around its first match
-    const far = (await grep(io, wide, { pattern: "needle" })).hits[0]!.text;
+    const far = (await grep(wide, { pattern: "needle" })).hits[0]!.text;
     expect([
       far.length,
       far.indexOf("needle"),
       far.startsWith("…"),
       far.endsWith("…"),
     ]).toEqual([402, 81, true, true]);
+  });
+
+  test("/api/grep reads git's lines as they come and ends git once it has the hits it shows, or once a newer search supersedes it", async () => {
+    const { grep, gitLines } = await code();
+    const big = repo({ "a.ts": "x\n".repeat(200_000) });
+    // Its lines handed over as they come: git is ended at the first no, not read to its end
+    const seen: string[] = [];
+    await gitLines(["-C", big, "grep", "-n", "-e", "x"], (l) => {
+      seen.push(l);
+      return seen.length < 3;
+    });
+    expect(seen).toEqual(["a.ts:1:x", "a.ts:2:x", "a.ts:3:x"]);
+    expect(
+      await grep(big, { pattern: "x" }, undefined, {
+        hits: 2,
+        perFile: 1_000_000,
+      })
+    ).toEqual({
+      hits: [
+        { path: "a.ts", line: 1, text: "x" },
+        { path: "a.ts", line: 2, text: "x" },
+      ],
+      cut: true,
+    });
+    // A search superseded: its signal ends git, and it says so rather than answer
+    const gone = new AbortController();
+    const search = grep(big, { pattern: "x" }, undefined, {}, gone.signal);
+    gone.abort();
+    await expect(search).rejects.toThrow(/abort/i);
+    // git's own refusal, in its words
+    await expect(
+      gitLines(["-C", big, "grep", "-E", "-e", "("], () => true)
+    ).rejects.toThrow();
   });
 
   test("/api/grep and /api/defs refuse a bad request: 400 for a missing or bad pattern or name, an unsafe path or a side missing", async () => {
