@@ -381,7 +381,7 @@ impl ReviewView {
     }
 
     /// The node picked: where it sits, its flags and section, and the code it names when no change backs it (Review.tsx#NodeCard).
-    pub(super) fn node_card(
+    pub(crate) fn node_card(
         &mut self,
         v: &Arc<DocView>,
         id: &str,
@@ -497,7 +497,7 @@ impl ReviewView {
     }
 
     /// The lines a code reference names: its symbol's, a few around its line, or the file's start (Review.tsx#NamedCode).
-    fn named_code(&mut self, p: &Place, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn named_code(&mut self, p: &Place, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let key = format!(
             "{}#{}",
             p.path,

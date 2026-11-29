@@ -401,8 +401,13 @@ impl ReviewView {
         (id, view)
     }
 
+    /// The review's trees and marks as derived last, for the Wizard, which reads them through a Review of its own.
+    pub(crate) fn derived(&self) -> Option<Arc<Derived>> {
+        self.d.clone()
+    }
+
     /// Starts reading a review's trees and marks when the one drawn isn't it.
-    fn ensure(&mut self, key: &str, review: &Arc<Review>, cx: &mut Context<Self>) {
+    pub(crate) fn ensure(&mut self, key: &str, review: &Arc<Review>, cx: &mut Context<Self>) {
         let ptr = Arc::as_ptr(review) as usize;
         if self.d.as_ref().is_some_and(|d| d.key == key && Arc::ptr_eq(&d.review, review))
             || self.deriving.as_ref().is_some_and(|x| x.0 == key && x.1 == ptr)
@@ -1375,7 +1380,7 @@ pub fn empty(icon_name: &str, title: &str, words: Option<AnyElement>, t: &Theme)
 }
 
 /// What the review is of, in words (Review.tsx#what).
-fn what(r: &Review) -> String {
+pub(crate) fn what(r: &Review) -> String {
     match &r.target {
         Target::Branch { name } => format!("the branch {name}"),
         Target::Worktree { path } => format!("the uncommitted changes in {path}"),

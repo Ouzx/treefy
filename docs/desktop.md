@@ -103,7 +103,12 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │         its module among the app's (apps/desktop/src/main.rs)
 │   │         alone in the Review tab for its own checks, and its scroll bench (apps/desktop/src/views/changes.rs#Harness, apps/desktop/src/shell.rs#Views, apps/desktop/src/shell.rs#view)
 │   │         and the rest of its file, its imports among them (apps/desktop/src/views/changes.rs)
-│   ├── Wizard → apps/desktop/src/views/wizard.rs
+│   ├── Wizard → a change walked a step at a time: the tour its agent wrote, else every node with something to review by weight → apps/desktop/src/views/wizard.rs#WizardView
+│   │     a tour's steps found in the review by a node's name or a file's lines (apps/desktop/src/views/wizard.rs#from_tour)
+│   │     with none, the core first and the most changed first, then docs alone, wiring and tests, as the web's weigh.ts with its tests (apps/desktop/src/views/wizard.rs#auto_tour, apps/desktop/src/views/wizard.rs#weigh)
+│   │     the steps down the side by chapter, a pill gliding behind the open one; Ask for a tour writes the ask in the session (apps/desktop/src/views/wizard.rs#ask)
+│   │     the step leads a bare changes pane: its words, its node in its flow, the node's card as the Review draws it, read by a Review of its own (apps/desktop/src/views/review.rs#derived)
+│   │     → or l, ← or h, x marks it reviewed and goes on, c adds it to the session; a step with nothing to mark kept as read (apps/desktop/src/views/wizard.rs#bind_keys)
 │   ├── PRs → every PR and every branch with work of its own on the stage; beside it the states kept, Find, the PR picked → apps/desktop/src/views/prs.rs#PrsView
 │   │     its card: checks, conflicts, stack, names, your links drawn and removed, flows, Review it, Note it, Link it (apps/desktop/src/views/prs.rs#PrsView)
 │   │     a PR news until you pick it, kept per project in looked.json beside the settings (apps/desktop/src/views/prs.rs#Looked)
