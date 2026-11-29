@@ -257,6 +257,7 @@ pub fn judge(ws: &Entity<Workspace>, entry: &str, r: &Review, kind: Option<&str>
             cx,
         );
         if kind.as_deref() == Some("changes") {
+            w.note_kind = Some("must-fix".into());
             w.session_open = true;
         }
         w.toast(

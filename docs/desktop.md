@@ -71,7 +71,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     its trees parsed by the server, so read as the core reads them; the rest derived as the web app derives it (apps/desktop/src/views/review.rs#Derived)
 │   │     the web's lib ported, each rule tested against what the web's own code makes of the same review (apps/desktop/src/views/review/derive.rs, apps/desktop/fixtures.ts, apps/desktop/src/views/fixtures.json)
 │   │     its changes, a pane the Wizard holds too (apps/desktop/src/views/changes.rs#ChangesPane)
-│   │     its keys, the web's, while no field has them: s m f, u, ⇧C, r a, r n, j k, n p, x, o, c, [ ], Esc, ⇧J ⇧K (apps/desktop/src/views/review.rs#bind_keys)
+│   │     its keys, the web's, while no field has them: s m f, u, ⇧C, r a, r n, j k, n p, x, o, c, v, w, [ ], Esc, ⇧J ⇧K (apps/desktop/src/views/review.rs#bind_keys)
 │   │     a timing run's moves from TREEFY_REVIEW_DRIVE, each printed with its time to the frame after the one that shows it (apps/desktop/src/views/review.rs#drive_steps)
 │   │   ├── its head → the entry, base → head, the counts; the turn, Approve and Request changes, the progress, Flows / Map / Flags → apps/desktop/src/views/review.rs#ReviewView
 │   │   │     the turn and the verdict at the branch's revision, a worktree's a hash of its files as the server wrote them (apps/desktop/src/views/review/verdict.rs#turn_of, apps/desktop/src/types.rs#fnv)
@@ -89,6 +89,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │   │     the body written word for word as the CLI writes it (apps/desktop/src/views/review/body.rs#body)
 │   │   └── the changes → each change a card naming the nodes that explain it, its lines coloured, as the web app's changes pane → apps/desktop/src/views/changes.rs#ChangesPane
 │   │         the Review and the Wizard each hold one: set what it lists, the Wizard's bare, its keys methods they bind (apps/desktop/src/views/changes.rs#Change, apps/desktop/src/views/changes.rs#Names)
+│   │         the Review gives it the flows' names and marks, draws its one header with the pane's funnel, and follows its events: a chip opens its node, nothing left goes on (apps/desktop/src/views/review.rs#ReviewView)
 │   │         every card rows of one virtual list, built only near the view, so thousands open at once (apps/desktop/src/views/changes.rs#Row, apps/desktop/src/views/changes.rs#Part)
 │   │         a card's header held at the top while its lines scroll, drawn again over the list; a press folds it there, easing shut (apps/desktop/src/views/changes.rs#Fold)
 │   │         each side of a hunk coloured whole off the main thread, the words a changed line differs by marked (apps/desktop/src/views/words.rs#word_marks)

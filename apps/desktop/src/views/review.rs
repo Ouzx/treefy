@@ -22,7 +22,7 @@ use crate::store::{Mode, Route, View, Workspace, now_iso};
 use crate::theme::{self, BASE, GLIDE, LG, MD, RADIUS, RADIUS_S, SM, Theme, u};
 use crate::types::{Anchor, Commit, DocChange, Interdiff, Marked, Review, ReviewChange, Target};
 use crate::ui::{self, Kind, btn, icon};
-use crate::views::changes::{Change, ChangesPane};
+use crate::views::changes::{Change, ChangesEvent, ChangesPane, Names};
 use crate::views::tree::{self, OutlineRow, State, Tree};
 use derive::{DocView, Scope, Stats, Units, changes_for, count, state_of};
 use gpui::{
@@ -54,7 +54,9 @@ actions!(
         PrevFlow,
         Unpick,
         StackUp,
-        StackDown
+        StackDown,
+        FlipSide,
+        FlipSpace
     ]
 );
 
@@ -81,6 +83,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", Unpick, c),
         KeyBinding::new("shift-j", StackUp, c),
         KeyBinding::new("shift-k", StackDown, c),
+        KeyBinding::new("v", FlipSide, c),
+        KeyBinding::new("w", FlipSpace, c),
     ]);
 }
 
@@ -104,7 +108,7 @@ pub struct Derived {
     pub key: String,
     pub review: Arc<Review>,
     pub views: Vec<Arc<DocView>>,
-    pub u: Units,
+    pub u: Arc<Units>,
     pub st: Stats,
     pub rows: Vec<OutlineRow>,
     pub sub: HashMap<String, Vec<String>>,
@@ -191,7 +195,7 @@ fn derive(key: String, review: Arc<Review>, cat: &crate::types::Catalog, parsed:
         key,
         review,
         views,
-        u,
+        u: Arc::new(u),
         rows,
         sub,
         titles,
@@ -237,6 +241,8 @@ pub struct ReviewView {
     /// The panes' places as drawn last: the flow's left edge and the changes' right one, for the splitter.
     edges: (f32, f32),
     set_last: Option<(String, Vec<Change>, String)>,
+    /// The review and doc the changes pane last had its names and marks for
+    names_for: Option<(String, Option<String>)>,
     scrolled_to: Option<Change>,
     quiet_pick: bool,
     // The header
@@ -292,6 +298,35 @@ impl ReviewView {
         })
         .detach();
         let changes = cx.new(|cx| ChangesPane::new(ws.clone(), cx));
+        // A node chip pressed opens its node; nothing left in the list after a check goes on to the next node (Review.tsx#onNode)
+        cx.subscribe(&changes, |this: &mut Self, _, e: &ChangesEvent, cx| match e {
+            ChangesEvent::Node { doc, node } => {
+                if this.ctx(cx).is_some_and(|c| c.path.as_ref() == Some(doc)) {
+                    this.press_node(node.clone(), cx);
+                } else {
+                    let (doc, node) = (doc.clone(), node.clone());
+                    this.picked = None;
+                    this.reveal = Some(node.clone());
+                    this.ws.update(cx, |w, cx| {
+                        w.patch(
+                            |r| {
+                                r.doc = Some(doc);
+                                r.node = Some(node);
+                                r.file = None;
+                                r.hunk = None;
+                            },
+                            cx,
+                        )
+                    });
+                }
+            }
+            ChangesEvent::Done => {
+                if let Some(c) = this.ctx(cx).filter(|c| c.scope == Scope::Node) {
+                    this.advance_from(c.sel_node.as_deref(), cx);
+                }
+            }
+        })
+        .detach();
         let s = theme::prefs(cx);
         let show_root = s.kept.get("treefy:root").and_then(|v| v.as_bool()).unwrap_or(true);
         let flow_fr = s.kept.get("treefy:flow-fr").and_then(|v| v.as_f64()).unwrap_or(0.85) as f32;
@@ -319,6 +354,7 @@ impl ReviewView {
             dragging: false,
             edges: (0., 0.),
             set_last: None,
+            names_for: None,
             scrolled_to: None,
             quiet_pick: false,
             picker: false,
@@ -1284,6 +1320,14 @@ impl ReviewView {
             }))
             .on_action(cx.listener(|this, _: &StackUp, _, cx| this.stack_step(1, cx)))
             .on_action(cx.listener(|this, _: &StackDown, _, cx| this.stack_step(-1, cx)))
+            .on_action(cx.listener(|this, _: &FlipSide, _, cx| {
+                let p = this.changes.clone();
+                this.split_only(cx, |_, cx| p.update(cx, |p, cx| p.flip_side(cx)))
+            }))
+            .on_action(cx.listener(|this, _: &FlipSpace, _, cx| {
+                let p = this.changes.clone();
+                this.split_only(cx, |_, cx| p.update(cx, |p, cx| p.flip_space(cx)))
+            }))
     }
 
     /// A key of the flows' panels: only while they show.
@@ -1780,6 +1824,31 @@ impl ReviewView {
         // The changes pane lists what the route picks
         let (title, words) = self.scope_words(&c);
         let entry = self.ids(cx).1.unwrap_or_default();
+        let names_for = (c.d.key.clone(), c.path.clone());
+        if self.names_for.as_ref() != Some(&names_for) {
+            self.names_for = Some(names_for);
+            let names = Names {
+                names: c.d.views.iter().map(|v| (v.doc.path.clone(), v.m.names.clone())).collect(),
+                removed: c
+                    .d
+                    .views
+                    .iter()
+                    .flat_map(|v| {
+                        v.m.by_id
+                            .iter()
+                            .filter(|(_, n)| n.diff == Some(tree::Diff::Del))
+                            .map(|(id, _)| format!("{}#{id}", v.doc.path))
+                    })
+                    .collect(),
+                titles: c.d.titles.clone(),
+                cur: c.path.clone(),
+            };
+            let u = c.d.u.clone();
+            self.changes.update(cx, |p, cx| {
+                p.set_units(u, cx);
+                p.set_names(names, cx);
+            });
+        }
         let set = (entry.clone(), c.items.clone(), title.clone());
         if self.set_last.as_ref() != Some(&set) {
             self.set_last = Some(set);
@@ -2018,6 +2087,7 @@ impl ReviewView {
                     .click(move |_, _, cx| m.update(cx, |this, cx| this.check(ks.clone(), true, "code", cx))),
             );
         }
+        right = right.child(self.changes.update(cx, |p, cx| p.filter(cx)));
         let m = me.clone();
         let show_files = self.show_files;
         right = right.child(
