@@ -26,7 +26,6 @@
     "ADMIN_EMAILS": "oguzhankandakoglu@gmail.com",
     "CONTACT_INBOX_EMAIL": "oguzhankandakoglu@gmail.com",
     "EMAIL_FROM": "treefy <onboarding@resend.dev>",
-    "TURNSTILE_SITE_KEY": "TODO-treefy-turnstile-site-key",
     "CLOUDFLARE_ACCOUNT_ID": "55e0c641ab2a26144df0acd1b4ce3371",
   },
 

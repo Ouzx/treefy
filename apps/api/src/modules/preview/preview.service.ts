@@ -1,0 +1,79 @@
+import { z } from "@hono/zod-openapi";
+import { env } from "cloudflare:workers";
+
+import { purge } from "../../core/cache.ts";
+import { ApiError } from "../../core/errors.ts";
+
+/** Where a sample's snapshot lives in the media bucket: `previews/<sample>.html`, outside `media/`, which `/api/media` serves. */
+export const PREFIX = "previews/";
+
+const digest = async (text: string) =>
+  `'sha256-${new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
+  ).toBase64()}'`;
+
+/** Where the web app's page gets Geist and Geist Mono (`apps/local/app/index.html`): the one other place a snapshot reads from. */
+const GOOGLE_FONTS = {
+  css: "https://fonts.googleapis.com",
+  files: "https://fonts.gstatic.com",
+} as const;
+
+/** A directive's sources: each hash once, or none at all. */
+const sources = (list: { hash: string }[]) =>
+  list.length
+    ? [...new Set(list.map((each) => each.hash))].join(" ")
+    : "'none'";
+
+/**
+ * The policy a snapshot page runs under: its own inline scripts and stylesheets by hash, the app's fonts and its style
+ * attributes, and nothing else (no other script or request, no frame around it). A snapshot inlines everything (`apps/local/snapshot.ts`), escaping `</script` and
+ * `</style` inside them, so each tag ends where the first closing tag after it is. The parser reads CRLF as LF before hashing.
+ */
+export const policy = async (html: string): Promise<string> => {
+  const tags = [
+    ...html.matchAll(
+      /<(?<tag>script|style)\b[^>]*>(?<body>[\s\S]*?)<\/\k<tag>>/giu
+    ),
+  ];
+  const hashes = await Promise.all(
+    tags.map(async ({ groups }) => ({
+      hash: await digest((groups?.body ?? "").replaceAll(/\r\n?/gu, "\n")),
+      style: groups?.tag?.toLowerCase() === "style",
+    }))
+  );
+  return [
+    "default-src 'none'",
+    `script-src ${sources(hashes.filter((each) => !each.style))}`,
+    `style-src ${sources(hashes.filter((each) => each.style))} ${GOOGLE_FONTS.css}`,
+    // The app draws positions and sizes as style attributes (Preact writes them as markup); an attribute runs no script.
+    "style-src-attr 'unsafe-inline'",
+    "img-src data: blob:",
+    `font-src data: ${GOOGLE_FONTS.files}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+};
+
+/** A sample's snapshot page and its policy, or `not_found` for a sample never uploaded. */
+export const page = async (sample: string) => {
+  const object = await env.MEDIA.get(`${PREFIX}${sample}.html`);
+  if (!object) {
+    throw new ApiError("not_found");
+  }
+  const html = await object.text();
+  return { csp: await policy(html), html };
+};
+
+/** An R2 event notification, as the bucket sends it to the jobs queue for an object under `previews/`. */
+const uploadSchema = z.object({
+  action: z.string(),
+  bucket: z.string(),
+  object: z.object({ key: z.string().startsWith(PREFIX) }),
+});
+
+/** Whether a queue message is the bucket telling of a snapshot uploaded or deleted. */
+export const isUpload = (body: unknown) => uploadSchema.safeParse(body).success;
+
+/** A snapshot changed: every cached preview page goes, so the next visit reads the new one. */
+export const onUpload = () => purge("previews");

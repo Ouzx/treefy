@@ -2,6 +2,7 @@ import { jobSchema, PermanentJobError } from "./core/jobs.ts";
 import type { JobOf, JobType } from "./core/jobs.ts";
 import { logger } from "./core/logger.ts";
 import { notifyOwner } from "./modules/contact/contact.service.ts";
+import { isUpload, onUpload } from "./modules/preview/preview.service.ts";
 
 /** Maps every job type to the module function that performs it. Exhaustive by construction. */
 const handlers: { readonly [T in JobType]: (job: JobOf<T>) => Promise<void> } =
@@ -19,7 +20,8 @@ const backoffSeconds = (attempts: number) =>
 /**
  * Queue consumer. Messages are acknowledged individually, so one failure never re-runs the
  * rest of the batch. Invalid or permanently failing jobs are acknowledged and logged; everything
- * else is retried with backoff and lands in the dead-letter queue after `max_retries`.
+ * else is retried with backoff and lands in the dead-letter queue after `max_retries`. The media bucket's event notifications
+ * for `previews/` arrive on the same queue: a snapshot uploaded or deleted purges the cached preview pages.
  */
 export const queue: ExportedHandlerQueueHandler<Env, unknown> = async (
   batch
@@ -31,6 +33,16 @@ export const queue: ExportedHandlerQueueHandler<Env, unknown> = async (
         jobId: message.id,
         queue: batch.queue,
       });
+      if (isUpload(message.body)) {
+        try {
+          await onUpload();
+          message.ack();
+        } catch (error) {
+          log.warn({ err: error }, "preview purge failed, retrying");
+          message.retry({ delaySeconds: backoffSeconds(message.attempts) });
+        }
+        return;
+      }
       const parsed = jobSchema.safeParse(message.body);
       if (!parsed.success) {
         log.error({ issues: parsed.error.issues }, "discarding malformed job");

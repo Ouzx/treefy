@@ -15,7 +15,7 @@ describe("api client contract", () => {
     >;
 
     expectTypeOf<Events["events"][number]["name"]>().toEqualTypeOf<
-      "download" | "repo" | "copy_command"
+      "download" | "repo" | "copy_command" | "preview_open"
     >();
   });
 

@@ -39,9 +39,15 @@ export const downloadParamsSchema = z.object({
 
 /**
  * The clicks that matter, named: a download (counted by the API as it redirects, never sent by a browser), the link to the
- * repository and a copied command. `detail` says which: `desktop/macos/arm64`, `header`, `install`.
+ * repository, a copied command and a preview opened (sent by the web Worker as it serves `/try/<sample>`). `detail` says which:
+ * `desktop/macos/arm64`, `header`, `install`, `hyper-sync`.
  */
-export const eventNames = ["download", "repo", "copy_command"] as const;
+export const eventNames = [
+  "download",
+  "repo",
+  "copy_command",
+  "preview_open",
+] as const;
 const detailSchema = z
   .string()
   .regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/u)
@@ -64,7 +70,7 @@ export const trackEventSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     detail: detailSchema.optional(),
-    name: z.enum(["repo", "copy_command"]),
+    name: z.enum(["repo", "copy_command", "preview_open"]),
     path: z.string().startsWith("/").max(512),
     type: z.literal("event"),
   }),
