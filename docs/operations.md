@@ -1,8 +1,24 @@
 # Operations
 
-treefy is not deployed yet: no Cloudflare resource of its own exists, and each `TODO-treefy-*` value in the wrangler files is filled in when they are created for the first deploy, with the steps below (Orkide's, under treefy's names). Nothing here runs `wrangler` against the remote account until then.
+Production is `https://treefy.ouzx.me` (first deployed on 2026-11-29): the web Worker `treefy-web` serves it as its custom domain on the `ouzx.me` zone (`routes` in `apps/web/wrangler.jsonc`), and its workers.dev address `https://treefy-web.ouzx.workers.dev` redirects there (`WORKERS_DEV_HOST`; as on every Orkide site, a page already in the Worker's cache is served on either host, since Workers Cache keys by path). The API Worker `treefy-api` has no public address (no workers.dev, no preview URLs, ADR-035) and is reached only through the Service Binding: the browser only talks to web, and `/api/*` is forwarded. Decisions behind this setup: ADR-019 to ADR-021, the preview's in ADR-041; the security gates in code and at the edge are in `security.md`.
 
-Production will be `https://treefy.ouzx.me`, a custom domain of the web Worker (`routes` in `apps/web/wrangler.jsonc`); its workers.dev address `https://treefy-web.ouzx.workers.dev` redirects there (`WORKERS_DEV_HOST`). The API Worker has no public address (no workers.dev, no preview URLs, ADR-035) and is reached only through the Service Binding: the browser only talks to web, and `/api/*` is forwarded. Decisions behind this setup: ADR-019 to ADR-021; the security gates in code and at the edge are in `security.md`.
+Own resources, all on the account that holds the `ouzx.me` zone (`55e0c641ab2a26144df0acd1b4ce3371`), none shared with Orkide, ouzx.me or AbanTCon:
+
+| Resource | Name | Id |
+| --- | --- | --- |
+| Workers | `treefy-api`, `treefy-web` | tags `44cab5d883734b14bf0d81a911420035`, `695b4939220345d5aa33a2afcd0a56eb` |
+| D1 | `treefy` (binding `DB`) | `961fa951-6422-43d5-9b66-e29db65d3807` |
+| R2 | `treefy-media` (binding `MEDIA`): `media/` for uploads, `previews/` for the preview's snapshots |  |
+| R2 event notification | `previews/`, object created or deleted → queue `treefy-jobs` (purges the preview pages) | rule `1fcea849-add6-442b-aeca-e9ad22a141ab` |
+| Queues | `treefy-jobs`, dead letters to `treefy-jobs-dlq` | `8fc8a926898f4af08016bda31e199e8a`, `4cd09808ca954b7f96fc4ab1b9a642b3` |
+| Flagship | app `treefy`: `live-visitors` on, `contact-form` off | `8992daab-c528-4803-a312-43fc115bf97d` |
+| Analytics Engine | dataset `treefy_events` (made by its first write) |  |
+| Rate limits | namespaces 4001 (API) and 4002 (strict) |  |
+| Durable Object | `LiveVisitors`, made by the API's deploy |  |
+| Cron | one trigger, `*/5 * * * *` |  |
+| Workers Builds | `Ouzx/treefy`, each Worker: `main` deploys, other branches upload a version | connection `7a2b90b5-c097-4a58-ad3b-30e34223697e` |
+
+No Turnstile widget: nothing public takes a form since the contact page went, so the API has no `TURNSTILE_SITE_KEY` and no `TURNSTILE_SECRET_KEY`.
 
 ## Local setup
 
@@ -16,22 +32,34 @@ Cloud sessions start from the `orkide-solutions` workspace; see its `docs/agent-
 
 ## Pending production setup
 
-1. **Analytics Engine**: enable it; `/api/track` returns 204.
-2. **GitHub OAuth app** (needed to sign in): GitHub -> Settings -> Developer settings -> OAuth Apps -> New. Homepage `https://treefy.ouzx.me`, callback `https://treefy.ouzx.me/api/auth/callback/github` (update both whenever the public origin changes). Then:
+The site, the stats beacon, the downloads and the preview work without these; each one waits on the owner. None is set to a placeholder: the API starts without them (GitHub sign-in stays off, no mail is sent, stats read as empty).
+
+1. **GitHub OAuth app** (needed to sign in to `/admin`): GitHub -> Settings -> Developer settings -> OAuth Apps -> New. Homepage `https://treefy.ouzx.me`, callback `https://treefy.ouzx.me/api/auth/callback/github` (update both whenever the public origin changes). Then, from `apps/api`:
    ```bash
-   cd apps/api
    pnpm exec wrangler secret put GITHUB_CLIENT_ID
    pnpm exec wrangler secret put GITHUB_CLIENT_SECRET
    ```
-   The first sign-in with an `ADMIN_EMAILS` address creates the `owner` account (sign-up is otherwise closed); add a passkey afterwards.
-3. **`ANALYTICS_API_TOKEN`**: create an API token with _Account Analytics: Read_, then `pnpm exec wrangler secret put ANALYTICS_API_TOKEN` (stats and vitals are empty until then).
-4. **Email**: nothing to do. Only the owner notification is sent, from `onboarding@resend.dev` to the Resend account owner (ADR-027). Verify a sending domain and change `EMAIL_FROM` only if visitor-facing mail is ever added back.
+   Both, or sign-in stays off. The first sign-in with an `ADMIN_EMAILS` address creates the `owner` account (sign-up is otherwise closed); add a passkey afterwards.
+2. **`ANALYTICS_API_TOKEN`** (needed to read the stats page): create an API token with _Account Analytics: Read_ on this account, then `pnpm exec wrangler secret put ANALYTICS_API_TOKEN` from `apps/api`. Events are written from the first visit on; only reading them waits for the token.
+3. **`RESEND_API_KEY`** (optional): nothing sends mail since the contact page went. Set it (`pnpm exec wrangler secret put RESEND_API_KEY` from `apps/api`) only if a mail is ever added back (ADR-027).
+
+## The preview's snapshots
+
+`https://treefy.ouzx.me/try/<sample>` serves `treefy-media/previews/<sample>.html` (ADR-041); the samples are whatever is uploaded there. At each release, rebuild and upload them with one command from the repo's root, naming the sample repos' clones (each a scratch clone with its tree docs and PRs; their snapshots are kept beside them, never in git):
+
+```bash
+scripts/preview/publish.sh <out-dir> <clone>...
+# today: scripts/preview/publish.sh ../.prototypes/treefy-samples/snapshots ../.prototypes/treefy-samples/hyper-sync ../.prototypes/treefy-samples/ouzx-me
+# (paths from a worktree in the workspace's worktrees/; --no-upload builds and checks only)
+```
+
+It builds the local app, snapshots each repo (`apps/local/snapshot.ts`, its PRs read through `gh`), refuses a page that holds a path or a token of the machine, and uploads it as `previews/<repo folder>.html`. The upload alone purges the cached preview pages, within seconds (the bucket's event notification reaches the API's queue consumer, which purges the `previews` tag; it logs `preview snapshot changed`). A new sample is a new upload; its link on the landing page is a code change. To take one down: `pnpm exec wrangler r2 object delete treefy-media/previews/<sample>.html --remote` from `apps/api`.
 
 ## Day to day
 
-- Deploys happen from `main` through Workers Builds (one build per Worker, watch paths per app). Manual deploy: `pnpm turbo run build` then `pnpm --filter @orkide/<app> deploy`.
+- Deploys happen from `main` through Workers Builds (one build per Worker, watch paths per app: `apps/<app>/*`, `packages/*` and the workspace files, never Markdown or `docs/`); other branches upload a version without a public URL. Build `pnpm turbo run build --filter=@orkide/<app>...`; deploy `pnpm --filter @orkide/api run db:migrate:remote && pnpm --filter @orkide/api run deploy` for the API, `pnpm --filter @orkide/web run deploy` for the web. Manual deploy: the same two commands, API first.
 - Remote migrations: `pnpm --filter @orkide/api db:migrate:remote` (the API build runs it before every deploy).
-- Secrets: `wrangler secret put <NAME>` inside `apps/api`; values never go in git. Required: `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ANALYTICS_API_TOKEN`.
+- Secrets: `wrangler secret put <NAME>` inside `apps/api`; values never go in git. Set: `BETTER_AUTH_SECRET` (generated at the first deploy; changing it signs everyone out and resets the day's visitor hashes). Pending: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ANALYTICS_API_TOKEN`, optionally `RESEND_API_KEY` (above). `ENVIRONMENT`, `LOG_LEVEL` and `BETTER_AUTH_URL` are vars in `apps/api/wrangler.jsonc`.
 - Turborepo Remote Cache in CI: set repo secret `TURBO_TOKEN` and variable `TURBO_TEAM`.
 
 ## Rate limiting is approximate

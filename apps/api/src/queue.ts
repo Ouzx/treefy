@@ -24,7 +24,9 @@ const backoffSeconds = (attempts: number) =>
  * for `previews/` arrive on the same queue: a snapshot uploaded or deleted purges the cached preview pages.
  */
 export const queue: ExportedHandlerQueueHandler<Env, unknown> = async (
-  batch
+  batch,
+  _env,
+  ctx
 ) => {
   await Promise.all(
     batch.messages.map(async (message) => {
@@ -35,7 +37,7 @@ export const queue: ExportedHandlerQueueHandler<Env, unknown> = async (
       });
       if (isUpload(message.body)) {
         try {
-          await onUpload();
+          log.info({ purged: await onUpload(ctx) }, "preview snapshot changed");
           message.ack();
         } catch (error) {
           log.warn({ err: error }, "preview purge failed, retrying");
