@@ -19,7 +19,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │     its events, a stream read on a thread of its own, to each window on that repo (apps/desktop/src/store.rs#listen)
 │     the JSON as the web app reads it (apps/desktop/src/types.rs)
 ├── 4. a window → where it stands, as the web app's store: the project, the route, back and forward, the reviews, your review → apps/desktop/src/store.rs#Workspace
-│     your review through .git/treefy/review.json: here at once, then to the server, in order (apps/desktop/src/store.rs#applied)
+│     your review through review.json in .git/treefy: here at once, then to the server, in order (apps/desktop/src/store.rs#applied)
 │     a step Ctrl or ⌘+Z takes back, quietly; toasts (apps/desktop/src/store.rs#Step)
 │   ├── the shell → treefy's mark, the project and change switchers, the box's field, theme, settings, keys; the tabs, a pill under the open one → apps/desktop/src/shell.rs#Root
 │   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ?, Esc (apps/desktop/src/shell.rs#bind_keys)
@@ -54,7 +54,7 @@ The app draws its own UI and asks the local server for everything else, as the w
 
 ## a window
 
-Each window keeps its own place, as a browser tab does: its project, its route and its history. Your review of each change lives in `.git/treefy/review.json`, so a mark made here shows in the web app at once, and the other way round.
+Each window keeps its own place, as a browser tab does: its project, its route and its history. Your review of each change lives in review.json in .git/treefy, so a mark made here shows in the web app at once, and the other way round.
 
 ## the look
 
