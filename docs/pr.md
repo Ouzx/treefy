@@ -1,6 +1,6 @@
 # A pull request's flow
 
-```text
+```tree
 A pull request's flow: every PR carries the flows it changes, their changes marked, every flag answered, and its changed files (skills/treefy/SKILL.md, apps/cli/treefy.ts)
 ├── 1. the flows and the flags → `treefy review --body` → apps/cli/body.ts#body
 │   ├── each tree doc the change touches or that explains its code → its tree diff, then each section it changed → apps/cli/body.ts#flows

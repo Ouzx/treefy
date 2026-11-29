@@ -4,7 +4,7 @@ Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md)
 
 > We are not aiming to be an editor: we want a full PR and codebase management toolset for agentic development, with ease. Speed and simplicity, as Zed aims for.
 
-```text
+```tree
 treefy's plan: PR and codebase management for agentic development, fast and simple
 ├── its home → orkide-solutions, as the submodule treefy beside Orkide's projects; done on 2026-11-28
 ├── 0. a project derived from Orkide → done on 2026-11-28 (ADR-036)
@@ -18,8 +18,8 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 │   └── scripts/preview/publish.sh rebuilds and uploads the snapshots at each release
 ├── 3. the landing page → done on 2026-11-29: https://treefy.ouzx.me, English only (ADR-037), in the web app's look (ADR-039), one public page (ADR-040)
 │     stats from a small backend (ADR-038): downloads and /install.sh are counted, then sent to GitHub releases; /admin only for the stats
-├── 4. the mod → raised to match the app on 2026-11-29: M1 to M6, M8, M9; review marks in the pane; treefy mcp and treefy check <word>
-│     VS Code's agents, and any MCP client's, get the tools from treefy mcp; the extension is gone
+├── 4. the mod → raised to match the app on 2026-11-29 (M1 to M6, M8, M9), then cut down that day to the trees in Claude's desktop and phone apps, and the skill (ADR-044)
+│     the review lives in the app; agents get treefy from the CLI, as the skill says, or from treefy mcp, VS Code's agents and Claude's alike
 └── 5. shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
       the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes, each with the desktop app's packages too
       v0.2.0, the CLI alone, on 2026-11-29
@@ -50,9 +50,9 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | For now | The web app only, local-first | 2026-11-28 |
 | The desktop app and the extension | Dropped: they cost more than they gained. The app's window is a browser's; VS Code's agents get the tools from `treefy mcp` (ADR-042) | 2026-11-29 |
 | Public | The repo is public at v0.1.0 (MIT); nothing is signed, and the README says so | 2026-11-29 |
-| The mod | Raised to match the app: M1 to M6, M8, M9 | 2026-11-29 |
+| The mod | Raised to match the app (M1 to M6, M8, M9), then cut down to two things: the trees in Claude's replies, drawn in its desktop and phone apps, and the skill. The review lives in the app; agents use the CLI or `treefy mcp`; trees are fenced as `tree` (ADR-044) | 2026-11-29 |
 | Starting agents from treefy | Out of the plan: treefy reviews what agents write; Claude's apps, VS Code and Zed start them | 2026-11-29 |
-| The app | Named "the app", opened by `treefy app`, and installed with the CLI: a menu entry and a desktop shortcut on Linux and macOS (`install.sh`) and Windows (`install.ps1`); the pane's Open in treefy starts it; the app and the CLI collect no data (ADR-043) | 2026-11-29 |
+| The app | Named "the app", opened by `treefy app`, and installed with the CLI: a menu entry and a desktop shortcut on Linux and macOS (`install.sh`) and Windows (`install.ps1`); the app and the CLI collect no data (ADR-043) | 2026-11-29 |
 
 ## Still yours to decide
 
@@ -61,13 +61,13 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 
 ## Next
 
-Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), and v0.2.0, the CLI alone, is out. The rest is yours to call, none of it urgent:
+Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin does one thing (ADR-044), and v0.3.0, the CLI and the app, is out. The rest is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |
 | Open on your side | A GitHub OAuth app with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for `/admin`; an `ANALYTICS_API_TOKEN`; the two private scratch repos `Ouzx/treefy-sample-hyper-sync` and `Ouzx/treefy-sample-ouzx-me` deleted (`gh auth refresh -s delete_repo` first); the two demo PRs on the work repos from Nov 25, unchanged |
 | Later | Telemetry; signing, if ever |
-| Notes the reviews left, not fixed | The mod's own file reads are not contained (local display only); four writers of the session file can lose a note in a one-round-trip race |
+| Notes the reviews left, not fixed | Four writers of the session file can lose a note in a one-round-trip race |
 | Untested on real hardware | Snap browser detection |
 
 The phases, with their sizes, are in [future.md](future.md#phases); Homebrew, winget and Flathub are out, so is a sandbox for any repo in the preview.

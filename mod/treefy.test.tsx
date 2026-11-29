@@ -4,7 +4,7 @@ import type { Mounted } from "claude-code/testing";
 
 import { parse, tidy } from "../packages/core/src";
 
-const SURFACES = ["terminal", "desktop", "vscode", "mobile"] as const;
+const SURFACES = ["desktop", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
 
 const t = (...lines: string[]) => lines.join("\n");
@@ -93,20 +93,20 @@ const reply = (text: string) =>
 
 /** Where a tree block's elements are: in its Client on the surfaces that have one, else in the hook's own tree. */
 const at = (surface: Surface, block = "t0") =>
-  surface === "terminal" || surface === "desktop" ? { in: block } : {};
+  surface === "desktop" ? { in: block } : {};
 
 /** A tree in a reply, mounted on some of the surfaces. */
 type Reply =
   | Mounted<Surface, "AssistantMessage">
-  | Mounted<"terminal" | "desktop", "AssistantMessage">;
+  | Mounted<"desktop", "AssistantMessage">;
 
 /** Types a search: into the Client's keys after `/` where it takes them, else into the search field. */
 const find = async (ui: Reply, q: string) => {
-  if (ui.surface === "vscode" || ui.surface === "mobile") {
+  if (ui.surface === "mobile") {
     return void (await ui.input({ key: "t0/q", text: q, kind: "change" }));
   }
   for (const key of ["/", ...q]) {
-    await (ui as Mounted<"terminal", "AssistantMessage">).key({
+    await (ui as Mounted<"desktop", "AssistantMessage">).key({
       key,
       in: "t0",
     });
@@ -114,10 +114,10 @@ const find = async (ui: Reply, q: string) => {
 };
 /** Jumps to the next match: Enter, in the keys or in the search field. */
 const next = async (ui: Reply, q: string) => {
-  if (ui.surface === "vscode" || ui.surface === "mobile") {
+  if (ui.surface === "mobile") {
     return void (await ui.input({ key: "t0/q", text: q }));
   }
-  await (ui as Mounted<"terminal", "AssistantMessage">).key({
+  await (ui as Mounted<"desktop", "AssistantMessage">).key({
     key: "return",
     in: "t0",
   });
@@ -170,9 +170,9 @@ test("a reply without a tree is left to the engine", async ($, on) => {
   }
 });
 
-test("the gate: the flow tree folds, searches and shows its path in a reply, in the desktop app and in the terminal", async ($, on) => {
+test("the gate: the flow tree folds, searches and shows its path in a reply, in the desktop app", async ($, on) => {
   engine(on);
-  for (const surface of ["desktop", "terminal"] as const) {
+  for (const surface of ["desktop"] as const) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
     expect(await rows(ui, surface)).toHaveLength(21);
     await ui.press({ key: "t0/n:0.2" });
@@ -211,7 +211,7 @@ test("a view that fails on a surface leaves the reply as plain text", async ($, 
       (_, i) => `        ├── line ${i} → outcome ${i}`
     )
   );
-  for (const surface of ["terminal", "desktop"] as const) {
+  for (const surface of ["desktop"] as const) {
     const ui = await $.ui.mount({ ...reply(fenced(long)), surface });
     await ui.press({ key: "t0/open:All" });
     expect((await ui.drawn()).type).toBe("Text");
@@ -320,7 +320,7 @@ test("the path from the root to the selected line sits above the tree; click a p
 });
 
 test("keys where a Client takes them: ↑ ↓ Home End move, ← → fold, Enter opens or closes", async ($) => {
-  for (const surface of ["terminal", "desktop"] as const) {
+  for (const surface of ["desktop"] as const) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
     const key = (name: string) => ui.key({ key: name, in: "t0" });
     const sel = async () => (await path(ui, surface)).at(-1)?.[0];
@@ -387,7 +387,7 @@ test("search highlights matches, opens their parents and fades the rest; Enter j
 });
 
 test("where a Client takes the keys, text typed in a burst or without / goes into the search too", async ($) => {
-  for (const surface of ["terminal", "desktop"] as const) {
+  for (const surface of ["desktop"] as const) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
     const status = async () =>
       (await ui.find({ type: "Text", text: /match|of \d/, in: "t0" }))?.text;
@@ -522,22 +522,15 @@ test("the text view shows the source as written, in the same colors and unfolded
   }
 });
 
-test("the terminal's main screen takes no clicks, so a tree there shows as its text view: the source in the same colors, unfolded", async ($) => {
-  const viewport = { columns: 120, rows: 40, isFullscreen: false };
-  const ui = await $.ui.mount({
-    ...reply(fenced(SMALL)),
-    surface: "terminal",
-    viewport,
-  });
-  expect(await ui.find({ type: "Client" })).toBeUndefined();
-  expect(await ui.find({ type: "Button" })).toBeUndefined();
-  expect((await ui.find({ type: "Text", text: "real copy" }))?.text).toBe(
-    "│   ├── real copy ...... VERIFIED"
-  );
-  expect(
-    (await ui.find({ type: "Text", text: /^mark files copied$/ }))?.props
-  ).toMatchObject({ color: "claude" });
-  await ui.unmount();
+test("in the terminal and the editors a reply keeps Claude's own text: the trees draw in Claude's desktop and phone apps", async ($, on) => {
+  engine(on);
+  for (const surface of ["terminal", "vscode"] as const) {
+    const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
+    expect((await ui.find({ type: "Text" }))?.text).toBe(
+      `engine: ${fenced(SMALL)}`
+    );
+    await ui.unmount();
+  }
 });
 
 test("Copy puts the tree on the clipboard as plain text: as written, or tidied", async ($, on) => {
@@ -560,14 +553,7 @@ test("Copy puts the tree on the clipboard as plain text: as written, or tidied",
   }
 });
 
-test("marks get their own look, in theme colors that follow the host", async ($, on) => {
-  on("session.start", (_, e) => ({ cwd: e.cwd }));
-  on("command.register", (_, e) => ({ value: { command: e.name } }));
-  await $.session.start({
-    cwd: "/repo",
-    surface: "terminal",
-    isInteractive: true,
-  });
+test("marks get their own look, in theme colors that follow the host", async ($) => {
   const tree = t(
     "Root",
     "├── 1. step → outcome ← cross-link",
@@ -603,21 +589,10 @@ test("marks get their own look, in theme colors that follow the host", async ($,
     const links = (await ui.findAll({ type: "Link", ...at(surface) })).map(
       (l) => [l.props.href, l.text]
     );
-    if (surface === "terminal") {
-      expect(links).toEqual([
-        ["file:///repo/src/job.ts", "src/job.ts:120"],
-        ["file:///repo/job.ts", "job.ts#retry"],
-        ["file:///repo/lib/a.ts", "lib/a.ts:3"],
-      ]);
-      expect((await ui.find({ key: "t0/n:0.4:2", ...at(surface) }))?.text).toBe(
-        " or "
-      );
-    } else {
-      expect(links).toEqual([]);
-      expect(await look(/^src\/job\.ts:120$/)).toMatchObject({
-        underline: true,
-      });
-    }
+    expect(links).toEqual([]);
+    expect(await look(/^src\/job\.ts:120$/)).toMatchObject({
+      underline: true,
+    });
     await ui.unmount();
   }
 });
@@ -682,14 +657,7 @@ test("a view the engine refuses leaves the whole reply as plain text, not just i
     "",
     "Outro para."
   );
-  const mounts = [
-    { surface: "vscode" },
-    { surface: "mobile" },
-    {
-      surface: "terminal",
-      viewport: { columns: 120, rows: 40, isFullscreen: false },
-    },
-  ] as const;
+  const mounts = [{ surface: "mobile" }] as const;
   for (const m of mounts) {
     const ui = await $.ui.mount({ ...reply(text), ...m });
     // Not the last part replayed (`engine: Outro para.`): the engine draws the props the hook received, the whole reply.

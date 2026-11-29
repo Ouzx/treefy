@@ -1,16 +1,15 @@
 # treefy
 
-```text
+```tree
 treefy: the plain-text trees Claude writes, read, drawn in replies, and used to review a change
 ├── reading a tree → [[docs/tree]]
 ├── a tree in a reply → [[docs/reply]]
 ├── changing code → [[docs/change]]
 ├── a pull request's flow → [[docs/pr]]
 ├── reviewing a change → [[docs/review]]
-├── the review pane → [[docs/pane]]
 ├── the app → [[docs/web]]
 ├── notes and tours → [[docs/notes]]
-├── agents' tools: the CLI, treefy mcp and the mod → [[docs/agents]]
+├── agents' tools: the skill, the CLI and treefy mcp → [[docs/agents]]
 ├── the repo, its parts and their tooling → [[docs/repo]]
 ├── releasing: the CLI as one binary, the install script → [[docs/release]]
 └── the design, and why it is so → [[design/README]]

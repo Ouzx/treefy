@@ -1,13 +1,15 @@
 ---
 name: treefy
-description: Rules for the plain-text trees (├── └── │) that explain flows, hierarchies and decisions; for tree docs, the Markdown files that hold a repo's flows as its docs, read before the code they cover changes and updated with it; and for pull requests, whose body carries the flows a change touches, their changes marked, with every flag answered. Use whenever you draw a tree in a reply or a doc, before you change code, and every time you open a pull request.
+description: Rules for the plain-text trees (├── └── │) that explain flows, hierarchies and decisions; for tree docs, the Markdown files that hold a repo's flows as its docs, read before the code they cover changes and updated with it; and for pull requests, whose body carries the flows a change touches, their changes marked, with every flag answered. Use whenever you explain something complex (a flow, a hierarchy, how parts fit, a decision), whenever you draw a tree in a reply or a doc, before you change code, when the person asks to set treefy up in a repo, and every time you open a pull request.
 ---
 
 # treefy
 
 A tree is plain text drawn with box characters. treefy renders it as an interactive view (folding, search, colored marks), but the text stays the source of truth: it must read right in a terminal, a diff or an email. Never add markup that plain text can't carry.
 
-```text
+When you explain anything complex, in a reply or a doc (a flow, a hierarchy, how parts fit, a decision), lead with a tree, then a few brief notes. Comparing options, mapping items to attributes or listing parallel facts reads better as a markdown table. Keep facts, assumptions and proposals apart, and for code, read the current source and point at it. Explaining is not leave to edit.
+
+```tree
 Legend: ① first fix · ② second fix
 Upload job: send each batch to storage before its window closes
 ├── 1. pick the batch → `nextBatch()` (src/upload.ts:42)
@@ -23,6 +25,8 @@ Upload job: send each batch to storage before its window closes
 └── 3. nightly retry: every placeholder while the window is open
 ```
 
+The steps below run the `treefy` command. If it isn't installed, install it, with the app beside it: `curl -fsSL https://treefy.ouzx.me/install.sh | sh` on Linux and macOS, `irm https://treefy.ouzx.me/install.ps1 | iex` on Windows.
+
 ## What goes in
 
 - Root it at the left edge: the topic and its purpose.
@@ -36,7 +40,7 @@ Upload job: send each batch to storage before its window closes
 
 The canonical form, which treefy's Tidy would rewrite any tree into:
 
-- Fence a tree as a `text` block. Two trees in one block are split by one blank line, each root at the left edge.
+- Fence a tree as a `tree` block (```` ```tree ````); older docs' `text` blocks still read. Two trees in one block are split by one blank line, each root at the left edge.
 - Branches `├── ` and `└── ` (the last child). Indent 4 columns: `│` plus 3 spaces under a node with siblings below it, else 4 spaces.
 - A node too long for one line continues on a note line: no branch, at the node's rail plus 5 spaces.
 - A lone `│` at the rail leaves a gap between groups of siblings.
@@ -59,16 +63,16 @@ Marks change how a line looks, never its words. A line reads `[step] [label ... 
 | `#42`, `90210` | references and long numbers |
 | `[[docs/retry]]`, `[[docs/retry#send it]]` | a link to another tree doc by its path from the repo root, `.md` left out, or to one node in it by its label (see Tree docs) |
 
-To show how a tree changed, don't mark lines by hand: write both versions to scratch files and run `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" diff before.txt after.txt`, which marks exactly the lines that changed.
+To show how a tree changed, don't mark lines by hand: write both versions to scratch files and run `treefy diff before.txt after.txt`, which marks exactly the lines that changed.
 
 ## Tree docs
 
-A repo's flows are its docs, one tree doc per process a person would name. A tree doc is a Markdown file: its `# title`, the tree in a `text` fence right under it, then a `## ` section for each node that needs more words, headed with the node's label (its words before `...`, `→` or `←`, without step number, markers or asides).
+A repo's flows are its docs, one tree doc per process a person would name. A tree doc is a Markdown file: its `# title`, the tree in a `tree` fence right under it, then a `## ` section for each node that needs more words, headed with the node's label (its words before `...`, `→` or `←`, without step number, markers or asides).
 
 ````markdown
 # Uploads
 
-```text
+```tree
 Upload job: send each batch before its window closes
 ├── 1. pick the batch → src/upload.ts#nextBatch
 └── 2. send it → src/upload.ts#send ← see [[docs/retry]]
@@ -85,11 +89,24 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 - A node whose own words hold `[[path]]` (or `[[path#label]]`, or `[[path|words to show]]`) attaches that tree doc: viewers open it in place under the node. A link after `←` stays a plain link. A node that only attaches trees is navigation and needs no code behind it.
 - The root tree is `docs/index.md` (or `index.md`): create it with a repo's first tree doc. Every tree doc hangs under a node the root reaches: a new one is attached in the same change that adds it. Without a root doc, nothing checks reach.
 
+### Setting treefy up in a repo
+
+When the person asks you to set treefy up in a repo, or a repo you work in has no tree docs and they want them:
+
+1. Find the processes a person would name: read the code's ways in (routes, commands, jobs, screens, queues, scheduled work) and list the processes they start. Ask about the ones you can't tell apart.
+2. Start with the few flows that change most, three to seven, not every file: a tree doc each under `docs/`, drafted from the code. Its title, the tree in a `tree` fence, each node pointing at its code by file and symbol, and a section for each node that needs more words. A doc the repo already has for a process becomes its tree doc, and the old one goes.
+3. Write the root tree, `docs/index.md`: the repo in a few areas, each node attaching its tree docs (`[[docs/upload]]`), so every doc hangs under it.
+4. Run `treefy docs` (every tree doc, with its title) and `treefy review` until no flag is left but the ones you'd answer, then commit the docs on their own.
+5. Add a line to the repo's agent instructions (`CLAUDE.md`, `AGENTS.md`) so every agent keeps them true: "The flows under docs/ are tree docs: read the ones that name a file before changing it, update them in the same change, and run `treefy review` before committing."
+6. Tell the person they can open it with `treefy app`, which shows the repo's flows and every change by them.
+
+From then on, each change keeps them true, as below, and a process you touch that has no tree doc yet gets one.
+
 When you change code:
 
-1. Before: `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc. The plugin's hooks hand you the same nodes at your first edit of each file, or ask you to name a file no node names in its flow.
+1. Before: `treefy docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc.
 2. In the same change, update the nodes, sections and references it makes wrong. A process you touch that has no tree doc gets one, drafted from the code (and from its old doc, which the tree doc replaces). A typo or a version bump touches no process.
-3. After: `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
+3. After: `treefy review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
    - a change no node explains → point the node that explains it at the code, or add that node
    - a node change with no code behind it → point the node at its code
    - a stale reference → point it at what is there now
@@ -98,27 +115,25 @@ When you change code:
 
    What is right as it is (a rename, a doc catching up with old code, another worktree changing the same doc) is answered in the PR body.
 
-   When you stop after changing files, the hooks run this review and hold the stop once while flags are open, or, on a branch other than the default one, while no tour is saved for the change.
-
 ## Pull requests
 
 Every PR you open carries the flows it changes, so a reviewer sees the change on GitHub with no extension: each tree doc's tree as a `diff` block, added lines green and removed lines red, with the sections that changed; the flags, each with your answer; and the changed files as a tree, each linked to its hunk. The steps take `main` as the branch the PR merges into. The review compares against where the branch left `main`, so run `git fetch origin main` first.
 
 1. Commit the change and its tree docs, and review it (above) until its flags are only ones to answer.
-2. Write the body in a scratch file outside the repo: `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" review --body > /path/to/body.md` writes `## Flow` (each tree doc the change touches or that explains its code, its changes marked), `## Flags` and `## Changed files`. Leave the flows as printed. Above them, add what changed and why in a few sentences. Answer each flag on its line: `- <flag> → <answer>`. Lines that close the body, such as an attribution line, go at the end.
+2. Write the body in a scratch file outside the repo: `treefy review --body > /path/to/body.md` writes `## Flow` (each tree doc the change touches or that explains its code, its changes marked), `## Flags` and `## Changed files`. Leave the flows as printed. Above them, add what changed and why in a few sentences. Answer each flag on its line: `- <flag> → <answer>`. Lines that close the body, such as an attribution line, go at the end.
 3. Check that every flag is answered, open the PR, put the changed files, linked into its diff, under `## Changed files`, and update the body, in one shell call:
 
    ```bash
-   t="${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" body=/path/to/body.md
-   bun "$t" check "$body" &&
+   body=/path/to/body.md
+   treefy check "$body" &&
    url=$(gh pr create --base main --title "<title>" --body-file "$body") &&
-   bun "$t" files origin/main "$url/files" "$body" &&
+   treefy files origin/main "$url/files" "$body" &&
    gh pr edit "$url" --body-file "$body"
    ```
 
    `check` stops it there, naming each flag the body leaves unanswered.
 
-   A PR stacked on another branch merges into that branch, not `main`: give `gh pr create --base <branch>`, and check the body against the commits since it, as review takes a word: `bun "$t" check "$body" commit:<branch>..HEAD`.
+   A PR stacked on another branch merges into that branch, not `main`: give `gh pr create --base <branch>`, and check the body against the commits since it, as review takes a word: `treefy check "$body" commit:<branch>..HEAD`.
 
 Updating a PR you opened: rebuild the body the same way, keep the answers that still hold, and `gh pr edit` it.
 
@@ -126,8 +141,8 @@ Updating a PR you opened: rebuild the body the same way, keep the answers that s
 
 In the treefy app (`treefy app`) the person reviews in a session: notes, questions and references for you, in the order they wrote them, each on a node of a tree doc, a change, lines of a file, a flag, or on nothing. The session open on their screen is the one `treefy notes` reads, so they never pass you an id. Sessions and the tours you write are kept in the outermost repo, so they reach you in a submodule or a worktree of one.
 
-- When you start or continue work, and whenever the person says they reviewed, run `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" notes`: the open notes of the session they have open, oldest first, with where each points (`--session <id>` reads one they name; its file is `.git/treefy/sessions/<id>.json`). Act on each in order, then resolve it with what you did, which they read beside their note: `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" notes --resolve <id> --reply "<what you did>"`.
-- When a change is ready for review, after you open its PR, write a tour in a scratch file and save it with `bun "${CLAUDE_PLUGIN_ROOT}/apps/cli/treefy.ts" tour --write /path/to/tour.md`. Walk the reviewer through the change in flow order, one step per node or change worth reading: why it is there, and what to check.
+- When you start or continue work, and whenever the person says they reviewed, run `treefy notes`: the open notes of the session they have open, oldest first, with where each points (`--session <id>` reads one they name; its file is `.git/treefy/sessions/<id>.json`). Act on each in order, then resolve it with what you did, which they read beside their note: `treefy notes --resolve <id> --reply "<what you did>"`.
+- When a change is ready for review, after you open its PR, write a tour in a scratch file and save it with `treefy tour --write /path/to/tour.md`. Walk the reviewer through the change in flow order, one step per node or change worth reading: why it is there, and what to check.
 
 ````markdown
 # Send only full batches

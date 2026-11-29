@@ -1,6 +1,6 @@
 # The repo
 
-```text
+```tree
 The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its apps and packages beside the site's Workers (./pnpm-workspace.yaml)
 │     MIT-licensed, a citation asked for, not required (./LICENSE, ./CITATION.cff); the agents' guide CLAUDE.md, AGENTS.md linking to it
 ├── 1. installed → pnpm install: one lock for every package, each outside version from the catalog, the packages linked by workspace:* → ./pnpm-lock.yaml

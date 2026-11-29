@@ -1,6 +1,6 @@
 # The design
 
-```text
+```tree
 The design: why treefy is built the way it is, version by version
 ├── v1 → the format, the viewer, pull requests and the phases → design/v1.md
 ├── v2 → PR reviews: the problem, the idea, the plan and its status → design/v2-pr-reviews.md

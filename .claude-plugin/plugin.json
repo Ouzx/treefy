@@ -1,7 +1,7 @@
 {
   "name": "treefy",
   "version": "0.4.0",
-  "description": "treefy for Claude Code: trees in replies drawn as views to fold and search; a review pane with a change beside its flows, the review session, the tour and the PRs; a band above the prompt; and tools for notes, tours, reviews and docs.",
+  "description": "treefy for Claude: the trees in Claude's replies drawn as views to fold, search and copy in the desktop and phone apps, changes marked; and the treefy skill, which keeps a repo's flows as tree docs.",
   "author": {
     "name": "Ouzx"
   },

@@ -1,8 +1,8 @@
 # Notes and tours
 
-```text
+```tree
 Notes and tours: the person's review sessions for their agent, and the agent's walk through a change for them, kept where the server and the CLI meet (apps/local/notes.ts)
-│     what every part reads of them, the mod's tools too, in the core (packages/core/src/notes.ts)
+│     what every part reads of them, the MCP tools too, in the core (packages/core/src/notes.ts)
 ├── 1. the store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
 │   ├── sessions/<id>.json ... a review session: its notes, oldest first → apps/local/notes.ts#notes
 │   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/notes.ts#active

@@ -227,7 +227,7 @@ The skill teaches Claude the tree format and to keep a repo's flows as tree docs
 ## Docs
 
 - [FORMAT.md](FORMAT.md): the tree format, tree docs and the review, rule by rule.
-- [docs/index.md](docs/index.md): treefy's own flows, as tree docs under the root tree: [the app](docs/web.md), [the review](docs/review.md), [the pane](docs/pane.md), [notes and tours](docs/notes.md), [agents' tools](docs/agents.md), [releasing](docs/release.md).
+- [docs/index.md](docs/index.md): treefy's own flows, as tree docs under the root tree: [the app](docs/web.md), [the review](docs/review.md), [notes and tours](docs/notes.md), [agents' tools](docs/agents.md), [releasing](docs/release.md).
 - [design/](design/README.md): the plan, the decisions and the status.
 - [CLAUDE.md](CLAUDE.md): where agents working on treefy start.
 

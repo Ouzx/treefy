@@ -25,6 +25,12 @@ test("text after an inline <kbd>, <code>, <pre> or <script> shows its HTML as te
   }
 });
 
+test("a tree fenced as tree draws as a tree, as one fenced as text does", () => {
+  expect(parts("```tree\nshop\n├── cart\n└── pay\n```\n")).toEqual([
+    { tree: "shop\n├── cart\n└── pay" },
+  ]);
+});
+
 test("a Markdown file in parts: its prose as HTML, each fenced tree apart to draw as a tree, reference links kept", () => {
   const src =
     "# Title\n\nSee [the site][s].\n\n```text\nshop\n├── cart\n└── pay\n```\n\n```ts\nconst a = 1\n```\n\n<b>x</b>\n\n[s]: https://example.com\n";

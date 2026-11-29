@@ -1,6 +1,6 @@
 # Reading a tree
 
-```text
+```tree
 Reading a tree: plain text with box characters becomes nodes with typed marks, every word kept (packages/core/src/index.ts)
 ├── 1. each line, classified → packages/core/src/parse.ts#lines
 │   ├── node ........ `├──` or `└──` after only `│` and spaces

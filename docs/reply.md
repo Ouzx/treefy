@@ -1,15 +1,16 @@
 # A tree in a reply
 
-```text
-A tree in a reply: each tree block Claude writes draws as a view the reader folds and searches (mod/register.tsx#register)
+```tree
+A tree in a reply: each tree block Claude writes draws as a view to fold, search and copy, in Claude's desktop and phone apps (mod/register.tsx)
 ├── 1. find the trees → mod/register.tsx#parts
 │   ├── cut the reply as CommonMark cuts it → packages/core/src/fences.ts#blocks
 │   ├── a closed fence that holds a tree → a part of its own → packages/core/src/parse.ts#isTree
 │   └── no tree → the engine draws the reply as it came
-├── 2. draw each tree for its surface
-│   ├── terminal main screen → the text view, unfolded → mod/view.tsx#source
-│   ├── terminal fullscreen, desktop → a Client keeps the view's state and takes keys → mod/client.tsx#Tree
-│   └── VS Code panel, mobile → the view's state in `$.state`, one per block
+├── 2. draw each tree for its surface → mod/register.tsx#register
+│   ├── desktop → a Client keeps the view's state and takes keys → mod/client.tsx#Tree
+│   │     its Copy a post, put on the clipboard by the hook (mod/register.tsx#register, mod/register.tsx#copy)
+│   ├── phone → the view's state in `$.state`, one per block (mod/state.d.ts)
+│   └── the terminal and the editors → the reply as Claude draws it, its trees plain text
 ├── 3. the view → mod/view.tsx#view
 │   ├── fold ............... click a line, or press left and right; Open to 1 / 2 / 3 / All
 │   ├── search ............. matches highlighted, their parents opened, the rest faded (mod/view.tsx#keys)
@@ -20,9 +21,9 @@ A tree in a reply: each tree block Claude writes draws as a view the reader fold
 └── 4. a view that fails → the whole reply as plain text
 ```
 
-## terminal main screen
+## the terminal and the editors
 
-The terminal's main screen reports no clicks, so nothing there could open a folded line: the tree shows whole, in its colors.
+The plugin draws only where Claude's apps show a reply, the desktop and the phone. The terminal and the editors, VS Code among them, keep the reply as Claude writes it: a tree reads there as the text in its fence.
 
 ## a view that fails
 

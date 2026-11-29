@@ -2,7 +2,7 @@
 
 A tree is plain text drawn with box characters. treefy reads its structure from the columns and its meaning from a few inline marks, and never changes a word. This is the spec the core in `packages/core/src/` implements; every rule has a test in `packages/core/test/`.
 
-```text
+```tree
 Legend: ① first fix · ② second fix
 Upload job outcome
 ├── 1. success → mark files copied
@@ -26,6 +26,8 @@ Upload job outcome
 | `+`, `-` or a space before each line, inside a `diff` fence | An added, removed or unchanged line; the rest parses as usual, within its own version (see Diff trees). |
 
 Fences are read as CommonMark reads them (`blocks`): a fence opens on 3 or more backticks or tildes after at most 3 spaces (after backticks, the rest of the line holds none), closes on the same character at least as many times after at most 3 spaces, and its lines lose the fence's indent; CRLF reads as LF. A fenced block holds a tree when one of its lines has a branch after only `│` and spaces, past any diff mark (`isTree`), whatever its tag: `text`, `diff` or another. A block with a fence inside it (a Markdown example) is code, and so is a `diff` fence with a line that has no mark (git diff output, with its headers and `@@` lines).
+
+A tree is fenced as `tree`, the language treefy writes and asks agents to write. Its lines decide it, not the language: a `text` fence, as older docs use, or any other holds a tree as well, and a `diff` fence holds a diff tree.
 
 ## Inline marks
 
@@ -87,7 +89,7 @@ A tree doc is a Markdown file whose first block after its title is a tree (`tree
 ````markdown
 # Uploads
 
-```text
+```tree
 Upload job: send each batch before its window closes
 ├── 1. pick the batch → src/upload.ts#nextBatch
 └── 2. send it → src/upload.ts#send ← see [[retry rules]]
@@ -114,7 +116,7 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 
 ## Review
 
-`review(io, root, target)` reads a change beside the tree docs that explain it; `treefy review` prints it, and `--json` prints it as JSON with the `catalog`. `io` is how it reaches the repo: `git(args)` runs git and resolves what it prints when git exits 0 or 1 (its "no"), and rejects otherwise, or when it can't give all of it (a runner that cuts long output); `read(path)` gives a regular file's text. The CLI and the mod each pass their own; the tests pass the CLI's, on fixture repos.
+`review(io, root, target)` reads a change beside the tree docs that explain it; `treefy review` prints it, and `--json` prints it as JSON with the `catalog`. `io` is how it reaches the repo: `git(args)` runs git and resolves what it prints when git exits 0 or 1 (its "no"), and rejects otherwise, or when it can't give all of it (a runner that cuts long output); `read(path)` gives a regular file's text. The CLI and the app's server each pass theirs; the tests pass the CLI's, on fixture repos.
 
 | Target | Compares |
 | --- | --- |
@@ -124,7 +126,7 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 
 `targetOf(io, root, word)` reads a word as `branch:`, `worktree:` (any folder in it) or `commit:` and a name; else as a branch here or in a submodule, a worktree by its folder or the end of it, or a commit. With no word: the current branch when it has commits of its own, else the uncommitted changes here.
 
-```text
+```tree
 Review ... target, repos, docs, files, links, flags
 ├── Repo ......... path ('' for the repo reviewed), base, head ('' for the working tree)
 ├── DocChange .... path, from?, status, title, tree, sections, attach: a tree doc the change touched, or one that explains a hunk ("unchanged")
@@ -168,7 +170,7 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 
 ## Model
 
-```text
+```tree
 Tree ... legend (marker → name), roots
 └── Node ... spans, notes, children, gap?, diff?
     ├── Note ... spans, diff?

@@ -6,14 +6,14 @@ The repository (`Ouzx/treefy`, public under MIT since v0.1.0) is derived from **
 
 ## Map
 
-```text
+```tree
 treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site's Workers
 ├── packages/core/ → @treefy/core: parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic (packages/core/src/index.ts)
 │     git and files come in through its Io; its tests and the fixture repos they make in packages/core/test/
-├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, web, notes and tour (apps/cli/treefy.ts); the PR body (apps/cli/body.ts)
+├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, app, notes, tour and mcp (apps/cli/treefy.ts); the PR body (apps/cli/body.ts)
 ├── apps/local/ → @treefy/local: the app, treefy app: the server over git and gh (server.ts, data.ts, notes.ts, snapshot.ts, io.ts) and the Preact app (app/), shown in a browser's app window (open.ts)
-├── .claude-plugin/, hooks/, mod/ → the Claude Code mod: trees in replies, and the review pane; the plugin installs from the repo itself
-├── skills/ → the treefy skill, and sloth's one source (~/.agents/skills/sloth links to skills/sloth)
+├── .claude-plugin/, hooks/, mod/ → the Claude plugin: the trees in Claude's replies, drawn in its desktop and phone apps; the plugin installs from the repo itself
+├── skills/ → the treefy skill, which the plugin carries
 ├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api; the landing page comes here
 ├── docs/ → treefy's flows as tree docs under the root tree docs/index.md, beside Orkide's docs (decisions.md, operations.md, …)
 └── design/ → treefy's design, version by version; the hand-off; two demo pages
@@ -27,7 +27,7 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 
 ## Bun's role
 
-Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.ts …`, `bun --hot` in dev), and will compile the CLI into one binary later. It is not the test runner, and the code calls none of its APIs (`Bun.*`, `bun:test`, `HTMLRewriter`): the tests run on Node through Vitest, the CLI's own tests start it in Bun, and the code uses `node:` APIs (the server is `node:http`, behind a small adapter to fetch's `Request` and `Response`). Bun links treefy's packages through the `paths` of `apps/cli/tsconfig.json` and `apps/local/tsconfig.json`, so the CLI runs from a plain clone with no `node_modules`, as the plugin's skill runs it; keep those paths, and the mod's relative import of `packages/core/src`, working.
+Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.ts …`, `bun --hot` in dev), and will compile the CLI into one binary later. It is not the test runner, and the code calls none of its APIs (`Bun.*`, `bun:test`, `HTMLRewriter`): the tests run on Node through Vitest, the CLI's own tests start it in Bun, and the code uses `node:` APIs (the server is `node:http`, behind a small adapter to fetch's `Request` and `Response`). Bun links treefy's packages through the `paths` of `apps/cli/tsconfig.json` and `apps/local/tsconfig.json`, so the CLI runs from a plain clone with no `node_modules`; keep those paths, and the mod's relative import of `packages/core/src`, working.
 
 ## Commands
 
@@ -52,5 +52,5 @@ Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.
 - Test first: each rule of the format or of the review gets a test.
 - Commit straight to `main` and push each finished piece; no pull requests. The `pre-push` hook runs typecheck and tests.
 - Nothing from the user's work projects goes in this repo: no names, PR numbers or code. Samples are made up. `~/.config/treefy/repos.json` lists work repos: never copy from it.
-- Ask the user before installing the plugin into their setup, and before editing `skills/sloth`.
+- Ask the user before installing the plugin into their setup.
 - The local app has one stylesheet, so check that a new class name isn't taken. After a UI change, rebuild, and reload the page with a new query string.

@@ -1,6 +1,6 @@
 # Reviewing a change
 
-```text
+```tree
 Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (packages/core/src/review.ts)
 ├── 1. what to review → packages/core/src/review.ts#targetOf
 │   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it
@@ -33,7 +33,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 │   ├── each worktree with uncommitted changes
 │   └── every flow, with its tree, what it attaches and the variants that change it; and the root
 └── 8. treefy review prints it → apps/cli/treefy.ts#text
-      `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts), the mod its own
+      `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts)
 ```
 
 ## what to review

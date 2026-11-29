@@ -1,29 +1,29 @@
 # Agents' tools
 
-```text
-Agents' tools: the verbs any agent calls on the repo it names, from a shell, an MCP client (VS Code's agents among them) or Claude Code (apps/cli/tools.ts)
-├── 1. the verbs → notes, resolve, tour, review and docs, each described once for every surface → apps/cli/tools.ts
+```tree
+Agents' tools: the skill that tells an agent what to run, and the verbs it runs on the repo it names, from a shell or an MCP client (skills/treefy/SKILL.md, apps/cli/tools.ts)
+├── 1. the skill → how to draw a tree, keep tree docs, open a pull request and answer a review, its steps run as treefy commands → skills/treefy/SKILL.md
+│     the installed treefy command; not installed → the one-line install, the app beside it
+│     a tree fenced as `tree`; older docs' `text` fences still read ← see [[docs/tree]]
+│   ├── setting treefy up in a repo → when the person asks: a tree doc for each of the few flows that change most, under a root tree
+│   ├── changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
+│   ├── a pull request → its body from treefy review --body, every flag answered, checked, then its files linked ← see [[docs/pr]]
+│   └── notes and tours → treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
+├── 2. the verbs → notes, resolve, tour, review and docs, each described once for every surface → apps/cli/tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
-├── 2. a shell → treefy notes, notes --resolve, tour, review and docs, in the folder it runs in → apps/cli/treefy.ts
+├── 3. a shell → treefy notes, notes --resolve, tour, review and docs, in the folder it runs in → apps/cli/treefy.ts
+│     the commands the skill runs (skills/treefy/SKILL.md)
 │     the same functions as the tools, each on a folder, for every surface on Node (apps/cli/verbs.ts#notesText, apps/cli/verbs.ts#tourOf, apps/cli/verbs.ts#reviewText, apps/cli/verbs.ts#docs)
-│     what the review and the docs print, the mod's tools too (apps/cli/body.ts#reviewMarkdown, apps/cli/body.ts#docsMarkdown)
-├── 3. an MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/treefy.ts#mcp
+│     what the review and the docs print, to a shell and an MCP client alike (apps/cli/body.ts#reviewMarkdown, apps/cli/body.ts#docsMarkdown)
+├── 4. an MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/treefy.ts#mcp
+│     VS Code's agents, Claude's and any other, each verb a tool as apps/cli/tools.ts describes it
 │   ├── initialize, ping, tools/list and tools/call; a notification → no answer; any other method → -32601
 │   ├── a call → its verb on its repo, an absolute path of any folder in it → apps/cli/verbs.ts#tool
 │   └── a verb that fails → its error is the answer, marked isError, for the model to read
-└── 4. Claude Code → the mod: the same verbs as tools, and the review where the agent works → mod/register.tsx#register
-    ├── tools → mcp__treefy__notes and the rest, in the prompt from the start, through the session's git and files: no shell line, no Bun → mod/tools.ts#runTool
-    │     the store read and written as the server keeps it (mod/store.ts#storeOf); a verb that fails → its error, for the model to read
-    ├── a band above the prompt → the open notes, the flags and whether the change has its tour; a press opens the pane → mod/catchup.tsx#bandLine
-    │     the notes read every few seconds, the flags and the tour once, then at each stop (mod/catchup.tsx#glance)
-    │     nothing waiting → no band
-    ├── the desktop app's right-click menu → Add to the review session: the words picked, or the code, as a note → mod/catchup.tsx#noteFrom
-    │     in the session the app shows, on the change the pane shows; with no session yet, a new one, which the app then shows
-    ├── a tour writer → an agent type the stop starts for a change with no tour ← see [[docs/change]]
-    └── the review pane ← see [[docs/pane]]
+└── 5. Claude's desktop and phone apps → the plugin: the skill, and each tree in a reply drawn as a view → mod/register.tsx#register ← see [[docs/reply]]
 ```
 
-VS Code's agents get the verbs as any MCP client's do: from `treefy mcp`, named as a server in `mcp.json` in the repo's `.vscode` folder, or in the user's own MCP settings. Each call names its repo, so one server serves every folder.
+Any agent gets the verbs from `treefy mcp`, named as a server in its MCP settings: for VS Code's agents, `mcp.json` in the repo's `.vscode` folder, or the user's own MCP settings. Each call names its repo, so one server serves every folder. Claude runs the commands, as the skill says, or calls the same server.
 
 ```json
 {
@@ -32,6 +32,21 @@ VS Code's agents get the verbs as any MCP client's do: from `treefy mcp`, named 
   }
 }
 ```
+
+## the skill
+
+The plugin carries it, and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version. The review itself lives in the app: the plugin draws the trees in Claude's replies, and gives an agent no tools of its own.
+
+## setting treefy up in a repo
+
+The skill's own section of that name (skills/treefy/SKILL.md) walks an agent through it:
+
+1. The processes a person would name, found from the code's ways in: routes, commands, jobs, screens, queues, scheduled work.
+2. A tree doc under docs/ for each of the three to seven that change most, drafted from the code, each node pointing at its code by file and symbol. A doc the repo already has for a process becomes its tree doc.
+3. The root tree, index.md under docs/, attaching every tree doc.
+4. `treefy docs` and `treefy review` until only flags to answer are left; the docs committed on their own.
+5. A line in the repo's agent instructions (CLAUDE.md, AGENTS.md), so every agent keeps them true.
+6. `treefy app`, for the person to open it.
 
 ## the verbs
 

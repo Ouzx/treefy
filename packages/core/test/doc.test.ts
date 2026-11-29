@@ -54,6 +54,15 @@ describe("a tree doc: a title, then a tree, then a section for each node that ne
     });
   });
 
+  test("its tree may be fenced as tree, the fence treefy writes, or as text, which older docs use", () => {
+    for (const fence of ["```tree", "```text"]) {
+      const doc = treeDoc(
+        t("# Uploads", "", fence, "Upload job", "└── 1. send it", "```")
+      );
+      expect(doc?.tree).toBe(t(fence, "Upload job", "└── 1. send it", "```"));
+    }
+  });
+
   test("a deeper heading, and a ## line inside a fence, stay in the section", () => {
     const body = t(
       "### Why",

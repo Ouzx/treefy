@@ -4,7 +4,7 @@ Nov 29, 2026
 
 ## Goal
 
-The goal is met: treefy is public at v0.1.3, with its landing page at https://treefy.ouzx.me, the preview, the CLI as one binary, and the mod raised. Later on 2026-11-29 the user dropped the desktop app and the VS Code extension (ADR-042): the app's window is a browser's app window that `treefy app` opens. v0.2.0, the CLI alone, and the plugin 0.3.0 are released, and the README and the landing page show the app (ADR-042's update). Then the app got its name and its place: `treefy app` (no more `treefy app`), installed with the CLI with a menu entry and a desktop shortcut on Linux, macOS and Windows (`install.ps1`); started from a menu with no repo it asks for one; the pane's Open in treefy starts it; the v0.1.x releases are deleted (ADR-043, v0.3.0 and the plugin 0.4.0). Pick up from main. Done for the next session means whatever the user picks from [the plan](plan.md)'s Next, built, checked and pushed.
+The goal is met: treefy is public at v0.1.3, with its landing page at https://treefy.ouzx.me, the preview, the CLI as one binary, and the mod raised. Later on 2026-11-29 the user dropped the desktop app and the VS Code extension (ADR-042): the app's window is a browser's app window that `treefy app` opens. v0.2.0, the CLI alone, and the plugin 0.3.0 are released, and the README and the landing page show the app (ADR-042's update). Then the app got its name and its place: `treefy app` (no more `treefy web`), installed with the CLI with a menu entry and a desktop shortcut on Linux, macOS and Windows (`install.ps1`); started from a menu with no repo it asks for one; the v0.1.x releases are deleted (ADR-043, v0.3.0 and the plugin 0.4.0). Last, the Claude plugin was cut down to two things, the trees in Claude's replies drawn in its desktop and phone apps, and the skill: the review lives in the app, and agents get treefy from the CLI or `treefy mcp` (ADR-044). Pick up from main. Done for the next session means whatever the user picks from [the plan](plan.md)'s Next, built, checked and pushed.
 
 treefy is `~/Projects/orkide-solutions/treefy`, the submodule `treefy` of the private workspace Ouzx/orkide-solutions; its own repo is Ouzx/treefy, public. Start at the workspace's root, as its `CLAUDE.md` asks, and work inside `treefy/`; or start in `treefy/` itself. [CLAUDE.md](../CLAUDE.md) maps the repo, its commands and its rules. Where it is going is [the plan](plan.md); the decisions and status are in `design/` ([its index](README.md)).
 
@@ -16,7 +16,7 @@ The user's bottleneck is reviewing what agents write. treefy answers it with flo
 | --- | --- |
 | Commit straight to treefy's main and push each finished piece; no PRs in treefy | 2026-11-24 |
 | No work-project internals (names, PR numbers, code) in the treefy repo or its artifacts | 2026-11-24 |
-| Ask before installing anything into the user's setup, or removing it, and before editing the sloth skill | 2026-11-24 |
+| Ask before installing anything into the user's setup, or removing it, and before editing the sloth skill (its own repo, Ouzx/sloth, since 2026-11-29) | 2026-11-24 |
 | A round at once: build every point of a round, then one report; no pause per piece | 2026-11-28 |
 | Motion on every control, as small as it can be; the atlas moves like Obsidian's graph; reduced motion respected | 2026-11-28 |
 | Local first: the web app is a showcase on 127.0.0.1, no SaaS, in a browser's app window; no desktop app or VS Code extension (ADR-042) | 2026-11-29 |
@@ -27,7 +27,7 @@ The user's bottleneck is reviewing what agents write. treefy answers it with flo
 
 main holds v0.1.3 (`17a6e58`), then the browser's app window and the drop of the desktop app and the extension. Nov 28 and 29 took the plan from a web app to a shipped product, then down to one app:
 
-```text
+```tree
 treefy main, after v0.1.3, public (MIT)
 ├── before: the web UI's rounds one to eight, and its full reviews → design/web-ui.md, e1ddf0a to 126f370
 ├── step 0: an Orkide-derived pnpm monorepo in its own repo, with its history (ADR-036)
@@ -44,6 +44,7 @@ treefy main, after v0.1.3, public (MIT)
 │     the app's window is a browser's app window now, one server however often treefy app starts (1489c82); the mod's Open in treefy asks that server (ebb42f4)
 ├── the mod, raised → M1 to M6, M8, M9; marks in the pane (1d3aa40); treefy mcp, treefy check <word> (20d0db9)
 │     VS Code's agents, and any MCP client's, get the tools from treefy mcp
+│     then cut down: the trees in Claude's desktop and phone apps, and the skill; the pane, the band, the tools and the hooks deleted (ADR-044)
 ├── shipping → docs/release.md
 │   ├── the CLI as one binary for each OS, cross-compiled on one runner; install.sh with checksums; unsigned
 │   ├── public at v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the review's fixes (cbde1a7, cc28469, 17a6e58), each with the desktop app's packages too
@@ -67,11 +68,10 @@ Steps 0 to 5 of [the plan](plan.md) are done, and the desktop app and the extens
    - a GitHub OAuth app, with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets, so `/admin` signs in (steps in [docs/operations.md](../docs/operations.md));
    - an `ANALYTICS_API_TOKEN`, so the stats page reads;
    - delete the two scratch repos (`gh auth refresh -s delete_repo`, then `gh repo delete`);
-   - the two demo PRs on the work repos from Nov 25, unchanged.
+   - the two demo PRs on the work repos from Nov 25, unchanged;
+   - the plugin on your machine, which keeps the pane and the tools until it is updated (an agent asks before updating it).
 3. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
-4. **Notes the reviews left, not fixed:**
-   - the mod's own file reads are not contained (local display only);
-   - four writers of the session file can lose a note in a one-round-trip race.
+4. **Notes the reviews left, not fixed:** four writers of the session file can lose a note in a one-round-trip race.
 5. **Untested on a real snap:** snap browser detection.
 6. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; `z` undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy app` without naming the file; Shiki's grammars and the icons make the app's script large.
 7. **Parked until you say:** a language server for exact definitions; the demo page [`demos/web.html`](demos/web.html), which still shows the old UI; prefetch on hover beyond Overview.
@@ -88,7 +88,7 @@ pnpm test:mod                               # the mod, through claude plugin tes
 pnpm build                                  # the local app into apps/local/dist, the Workers
 bun apps/cli/treefy.ts review               # no flags on treefy's code before each commit
 bun apps/cli/treefy.ts review commit:HEAD~1..HEAD   # a commit's own flags, after committing
-bun apps/cli/treefy.ts web --no-open        # the local app on 127.0.0.1:8733
+bun apps/cli/treefy.ts app --no-open        # the local app on 127.0.0.1:8733
 scripts/preview/publish.sh --no-upload ...  # rebuild and check the preview's snapshots (docs/operations.md)
 ```
 
@@ -114,4 +114,4 @@ To look at the web UI in the desktop app's browser pane, `preview_start` with th
 - **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos. Their names, branches and PRs never go into this repo, a commit message or a design doc; the repo is public.
 - **Tidy trees.** A tree in a doc must stay as Tidy draws it, and every code reference must resolve. A change only CSS explains belongs under *the look*, which names `apps/local/app/styles.css`.
 - **Orkide's tooling.** `pnpm fix` leaves treefy's Markdown alone; some oxlint rules are off for treefy's folders because their fixes change behaviour. Run the tests again after a fix. Orkide's apps and packages have no tree docs, so the review flags their changes as no node explaining them.
-- **Don't touch:** the work repos' branches and PRs, the user's installed plugins, `skills/sloth`, until the user says.
+- **Don't touch:** the work repos' branches and PRs, the user's installed plugins, the sloth repo, until the user says.

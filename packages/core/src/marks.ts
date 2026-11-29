@@ -77,13 +77,6 @@ export function reviewFile(text: string | undefined, path: string): ReviewFile {
   return f;
 }
 
-/** A repo's entries' review, from the review file's text. */
-export const reviewedIn = (
-  text: string | undefined,
-  path: string,
-  repo: string
-) => reviewFile(text, path).projects[repo]?.entries ?? {};
-
 /** The revision a change is at: a branch's or a commit's head commits, or a hash of what a worktree changed, new as soon as it changes. */
 export const revOf = (r: Review) =>
   r.target.kind === "worktree"
@@ -238,41 +231,4 @@ export function priorOf(
       : []
   );
   return was.length ? lastReviewed(lines, was) : undefined;
-}
-
-/** What your review says of a code change: marked reviewed (and when), or changed since you marked it (what it was then). */
-export type HunkMark =
-  | { state: "reviewed"; at?: string }
-  | { state: "since"; was: Marked };
-
-/** What your review says of each code change of a review, by `<path>:<hunk>`: the ones marked, and the ones that changed since you marked an earlier version; the rest have none. */
-export function hunkMarks(
-  files: readonly FileChange[],
-  mine: Reviewed | undefined
-): Map<string, HunkMark> {
-  const out = new Map<string, HunkMark>();
-  if (!mine) {
-    return out;
-  }
-  const marks = new Set(mine.marks);
-  const live = new Set(
-    files.flatMap((f) => f.hunks.map((_, i) => changeMark(f, i)))
-  );
-  for (const f of files) {
-    f.hunks.forEach((h, i) => {
-      const k = changeMark(f, i);
-      const was = marks.has(k)
-        ? undefined
-        : priorOf(live, mine.marked, f.path, h.lines);
-      if (marks.has(k)) {
-        out.set(`${f.path}:${i}`, {
-          state: "reviewed",
-          ...(mine.marked[k] && { at: mine.marked[k].at }),
-        });
-      } else if (was) {
-        out.set(`${f.path}:${i}`, { state: "since", was });
-      }
-    });
-  }
-  return out;
 }

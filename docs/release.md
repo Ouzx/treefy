@@ -1,6 +1,6 @@
 # Releasing treefy
 
-```text
+```tree
 Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each OS, the installers, the app's icon and their checksums (.github/workflows/release.yml)
 ├── 1. a tag v* is pushed → the workflow runs; a manual run (workflow_dispatch) builds all of it, keeps the files as artifacts and publishes nothing
 │     the tag must name the version @treefy/cli holds, or the CLI job stops (apps/cli/package.json)
