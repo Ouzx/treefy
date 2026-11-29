@@ -4,7 +4,7 @@ Nov 29, 2026
 
 ## Goal
 
-The goal is met: treefy is public at v0.1.3, with its landing page at https://treefy.ouzx.me, the preview, the CLI as one binary, and the mod raised. Later on 2026-11-29 the user dropped the desktop app and the VS Code extension (ADR-042): the app's window is a browser's app window that `treefy web` opens. Next is v0.2.0, the CLI alone. Pick up from main. Done for the next session means whatever the user picks from [the plan](plan.md)'s Next, built, checked and pushed.
+The goal is met: treefy is public at v0.1.3, with its landing page at https://treefy.ouzx.me, the preview, the CLI as one binary, and the mod raised. Later on 2026-11-29 the user dropped the desktop app and the VS Code extension (ADR-042): the app's window is a browser's app window that `treefy web` opens. v0.2.0, the CLI alone, and the plugin 0.3.0 are released, and the README and the landing page show the app (ADR-042's update). Pick up from main. Done for the next session means whatever the user picks from [the plan](plan.md)'s Next, built, checked and pushed.
 
 treefy is `~/Projects/orkide-solutions/treefy`, the submodule `treefy` of the private workspace Ouzx/orkide-solutions; its own repo is Ouzx/treefy, public. Start at the workspace's root, as its `CLAUDE.md` asks, and work inside `treefy/`; or start in `treefy/` itself. [CLAUDE.md](../CLAUDE.md) maps the repo, its commands and its rules. Where it is going is [the plan](plan.md); the decisions and status are in `design/` ([its index](README.md)).
 
@@ -47,7 +47,7 @@ treefy main, after v0.1.3, public (MIT)
 ├── shipping → docs/release.md
 │   ├── the CLI as one binary for each OS, cross-compiled on one runner; install.sh with checksums; unsigned
 │   ├── public at v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the review's fixes (cbde1a7, cc28469, 17a6e58), each with the desktop app's packages too
-│   └── next: v0.2.0, the CLI alone
+│   └── v0.2.0, the CLI alone (02274c9), with the plugin at 0.3.0
 └── the full review (two reviewers) and three re-review rounds, ending with nothing worth fixing → docs/security.md
     ├── the local API needs a per-run key: a cookie, a Bearer, a key file only you read; the browser opens through a 0600 redirect page, or the bare address for a snap browser (b7146de, 0de1d75, 4d7ca3c)
     ├── a working tree's file is read only inside the caller's root, links resolved (283e371); a hunk's line can't smuggle a section; core.fsmonitor is off (32fde08)
@@ -62,13 +62,12 @@ None are running. The earlier ones (reviews, design system, Zed research, borrow
 
 Steps 0 to 5 of [the plan](plan.md) are done, and the desktop app and the extension are dropped. Nothing else is in flight. What is left:
 
-1. **Next:** v0.2.0, the CLI alone: a tag `v0.2.0` once `@treefy/cli` holds 0.2.0 ([docs/release.md](../docs/release.md)). The v0.1.x releases keep their desktop downloads.
+1. **Released on 2026-11-29:** v0.2.0, the CLI alone; the v0.1.x releases keep their desktop downloads. On the user's machine, the CLI 0.2.0 replaced the desktop app (its menu entry now runs `treefy web`, its `treefy://` handler is gone), the VS Code extension is uninstalled and the plugin is 0.3.0.
 2. **Yours to do:**
    - a GitHub OAuth app, with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets, so `/admin` signs in (steps in [docs/operations.md](../docs/operations.md));
    - an `ANALYTICS_API_TOKEN`, so the stats page reads;
    - delete the two scratch repos (`gh auth refresh -s delete_repo`, then `gh repo delete`);
-   - the two demo PRs on the work repos from Nov 25, unchanged;
-   - the desktop app 0.1.3 and the extension are still in your setup from before the drop (`treefy-desktop` in `~/.local/bin` with its menu entry and `treefy://` links, the extension in VS Code): removing them is your call.
+   - the two demo PRs on the work repos from Nov 25, unchanged.
 3. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
 4. **Notes the reviews left, not fixed:**
    - the mod's own file reads are not contained (local display only);

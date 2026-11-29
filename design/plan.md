@@ -22,7 +22,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 │     VS Code's agents, and any MCP client's, get the tools from treefy mcp; the extension is gone
 └── 5. shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
       the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes, each with the desktop app's packages too
-      next: v0.2.0, the CLI alone
+      v0.2.0, the CLI alone, on 2026-11-29
 ```
 
 ## Decided
@@ -60,11 +60,10 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 
 ## Next
 
-Steps 0 to 5 are done, and the desktop app and the extension are dropped (ADR-042). Next is v0.2.0, the CLI alone; the rest is yours to call, none of it urgent:
+Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), and v0.2.0, the CLI alone, is out. The rest is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |
-| v0.2.0 | The five CLI binaries, install.sh and SHA256SUMS; the v0.1.x releases keep their desktop downloads |
 | Open on your side | A GitHub OAuth app with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for `/admin`; an `ANALYTICS_API_TOKEN`; the two private scratch repos `Ouzx/treefy-sample-hyper-sync` and `Ouzx/treefy-sample-ouzx-me` deleted (`gh auth refresh -s delete_repo` first); the two demo PRs on the work repos from Nov 25, unchanged |
 | Later | Telemetry; signing, if ever |
 | Notes the reviews left, not fixed | The mod's own file reads are not contained (local display only); four writers of the session file can lose a note in a one-round-trip race |
