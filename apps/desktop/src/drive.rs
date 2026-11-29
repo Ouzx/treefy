@@ -6,7 +6,7 @@
 //!     type:<text>    types a query into it, the box's answer read          box answered <ms>
 //!     session        opens the review session                               session opened <ms>
 //!     write:<text>   writes a note in its composer and sends it            note saved <ms> (the server's copy back)
-//!     toast:<text>, mention:<file>:<line>[:<words>], route:<view>[:<file>[:<line>]], projects, connect:<folder or link>, settings, help, esc, key:<keystroke>, pause:<ms>, quit
+//!     fold (the session), kind:<must-fix|question|fyi>, sessions (its menu), entry:<id>, pin:<file>:<a>-<b>, suggest, fix:<text>, apply, undo, toast:<text>, mention:<file>:<line>[:<words>], route:<view>[:<file>[:<line>]], projects, connect:<folder or link>, settings, help, esc, key:<keystroke>, pause:<ms>, quit
 
 use crate::shell::Root;
 use crate::store::Workspace;
@@ -142,6 +142,43 @@ fn run(step: &str, root: &Entity<Root>, window: &mut Window, cx: &mut App) -> Op
             });
             None
         }
+        "entry" => {
+            let e = arg.to_string();
+            ws.update(cx, |w, cx| w.patch(|r| r.entry = Some(e), cx));
+            None
+        }
+        "pin" => {
+            // pin:<file>:<first>-<last>: lines put in the session, as a line number pressed does
+            let (file, lines) = arg.rsplit_once(':').unwrap_or((arg, "1-1"));
+            let (a, b) = lines.split_once('-').unwrap_or((lines, lines));
+            let at = crate::types::Anchor {
+                file: Some(file.to_string()),
+                lines: Some((a.parse().unwrap_or(1), b.parse().unwrap_or(1))),
+                ..Default::default()
+            };
+            ws.update(cx, |w, cx| w.pin(at, cx));
+            None
+        }
+        "suggest" => {
+            let s = root.read(cx).session.clone();
+            s.update(cx, |s, cx| s.suggest_now(window, cx));
+            None
+        }
+        "fix" => {
+            let s = root.read(cx).session.clone();
+            let text = arg.replace("\\n", "\n");
+            s.update(cx, |s, cx| s.write_fix(text, cx));
+            None
+        }
+        "apply" => {
+            let s = root.read(cx).session.clone();
+            s.update(cx, |s, cx| s.apply_first(cx));
+            None
+        }
+        "undo" => {
+            ws.update(cx, |w, cx| w.undo(cx));
+            None
+        }
         "projects" => {
             root.update(cx, |r, cx| r.open_projects(cx));
             None
@@ -150,6 +187,26 @@ fn run(step: &str, root: &Entity<Root>, window: &mut Window, cx: &mut App) -> Op
             let c = root.read(cx).connect.clone();
             let to = arg.to_string();
             c.update(cx, |c, cx| c.connect_now(to, cx));
+            None
+        }
+        "kind" => {
+            let k = Some(arg.to_string()).filter(|k| !k.is_empty());
+            ws.update(cx, |w, cx| {
+                w.note_kind = k;
+                cx.notify()
+            });
+            None
+        }
+        "sessions" => {
+            let s = root.read(cx).session.clone();
+            s.update(cx, |s, cx| s.toggle_menu(cx));
+            None
+        }
+        "fold" => {
+            ws.update(cx, |w, cx| {
+                w.session_open = false;
+                cx.notify()
+            });
             None
         }
         "settings" => {

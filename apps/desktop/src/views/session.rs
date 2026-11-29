@@ -577,6 +577,36 @@ impl SessionView {
             .or(self.pending.clone())
     }
 
+    /// For a timing run: the suggestion's field written, as typing does.
+    pub fn write_fix(&mut self, text: String, cx: &mut Context<Self>) {
+        if let Some(f) = &self.fix {
+            f.area.update(cx, |a, cx| a.set_text(text, cx));
+        }
+    }
+
+    /// For a timing run: the first open note's suggested fix applied, as its button does.
+    pub fn apply_first(&mut self, cx: &mut Context<Self>) {
+        let n = self
+            .ws
+            .read(cx)
+            .notes
+            .iter()
+            .find(|n| n.resolved.is_none() && n.suggest.is_some())
+            .cloned();
+        if let Some(n) = n {
+            self.apply(n, cx)
+        }
+    }
+
+    pub fn toggle_menu(&mut self, cx: &mut Context<Self>) {
+        self.menu = !self.menu;
+        cx.notify()
+    }
+
+    pub fn suggest_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.suggest(window, cx)
+    }
+
     /// For a timing run: writes a note and sends it, as typing and Enter do.
     pub fn write_and_send(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         self.area.update(cx, |a, cx| a.set_text(text, cx));

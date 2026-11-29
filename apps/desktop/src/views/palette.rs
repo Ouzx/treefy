@@ -519,6 +519,14 @@ fn open_file(ws: &Workspace) -> Option<(String, Option<(String, Side)>)> {
     Some((file, at))
 }
 
+/// What an outline was read for: a file, on a side of a review or in the working tree.
+fn outline_key(path: &str, at: &Option<(String, Side)>) -> String {
+    match at {
+        Some((e, s)) => format!("{path}\0{e}\0{}", s.as_str()),
+        None => path.to_string(),
+    }
+}
+
 /// The recents kept for each project, in box.json beside the settings.
 fn recents_file() -> std::path::PathBuf {
     crate::settings::dir().join("box.json")
@@ -777,6 +785,8 @@ pub struct Palette {
     built_of: Option<(usize, usize, Option<String>, View, usize)>,
     outline: Option<(String, Vec<Item>)>,
     outline_asked: Option<String>,
+    /// The changes the server had told when the outline was read
+    outline_changes: u64,
     defs: Option<(String, Vec<Def>)>,
     found: Option<Found>,
     shown: Vec<(Item, Vec<usize>)>,
@@ -839,6 +849,7 @@ impl Palette {
             built_of: None,
             outline: None,
             outline_asked: None,
+            outline_changes: 0,
             defs: None,
             found: None,
             shown: vec![],
@@ -925,8 +936,13 @@ impl Palette {
         self.opened += 1;
         self.q.clear();
         self.at = 0;
-        self.outline = None;
-        self.outline_asked = None;
+        // A file's outline read before stays while nothing changed since: @ answers at once
+        let changes = self.ws.read(cx).changes;
+        if self.outline_changes != changes {
+            self.outline = None;
+            self.outline_asked = None;
+            self.outline_changes = changes;
+        }
         self.found = None;
         self.input.update(cx, |i, cx| i.set_text("", cx));
         let name = self.ws.read(cx).name.clone();
@@ -998,10 +1014,11 @@ impl Palette {
         // The open file's outline, for @ (and its kinds in the list), read when asked
         if scope == Scope::File
             && let Some((path, at)) = open.clone()
-            && self.outline.as_ref().is_none_or(|o| o.0 != path)
-            && self.outline_asked.as_ref() != Some(&path)
+            && self.outline.as_ref().is_none_or(|o| o.0 != outline_key(&path, &at))
+            && self.outline_asked.as_ref() != Some(&outline_key(&path, &at))
         {
-            self.outline_asked = Some(path.clone());
+            self.outline_asked = Some(outline_key(&path, &at));
+            let key = outline_key(&path, &at);
             let q = format!(
                 "/api/outline?{}&path={}{}",
                 of(&name),
@@ -1033,7 +1050,7 @@ impl Palette {
                         .path(&p2)
                     })
                     .collect();
-                this.outline = Some((p2, items));
+                this.outline = Some((key, items));
                 this.refresh(cx);
             });
         }
@@ -1150,7 +1167,7 @@ impl Palette {
                 fuzzy_match(&cmds, 100)
             }
             Scope::File => match &self.outline {
-                Some((p, o)) if open.as_ref().is_some_and(|x| &x.0 == p) => fuzzy_match(o, 200),
+                Some((k, o)) if open.as_ref().is_some_and(|x| outline_key(&x.0, &x.1) == *k) => fuzzy_match(o, 200),
                 _ => vec![],
             },
             Scope::Symbols => {
@@ -1465,7 +1482,14 @@ impl Palette {
             },
             Scope::File if open.is_none() => "Open a file in Files, or pick a change, to go to its symbols.".into(),
             Scope::Line if open.is_none() => "Open a file in Files first: then :42 goes to its line 42.".into(),
-            Scope::File if self.outline.is_none() => "Reading the file…".into(),
+            Scope::File
+                if self
+                    .outline
+                    .as_ref()
+                    .is_none_or(|o| open.as_ref().is_some_and(|x| outline_key(&x.0, &x.1) != o.0)) =>
+            {
+                "Reading the file…".into()
+            }
             Scope::Symbols if text.is_empty() => {
                 "Type a name: the symbols tree docs name match as you type, and a whole name is looked up in the code.".into()
             }
