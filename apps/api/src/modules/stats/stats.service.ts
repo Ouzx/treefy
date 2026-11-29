@@ -1,13 +1,18 @@
 import { z } from "@hono/zod-openapi";
 import { db } from "@orkide/db";
 import { dailyStat } from "@orkide/db/schema";
-import type { StatsOverview, TrackEvent } from "@orkide/validators/stats";
-import { webVitalNames } from "@orkide/validators/stats";
+import type {
+  DownloadParams,
+  StatsEvents,
+  StatsOverview,
+} from "@orkide/validators/stats";
+import { downloads, eventNames, webVitalNames } from "@orkide/validators/stats";
 import { env } from "cloudflare:workers";
 import { sql } from "drizzle-orm";
 
 import { sha256Hex } from "../../shared/hash.ts";
 import { DATASET, query, writeEvent } from "./analytics.ts";
+import type { RecordedEvent } from "./analytics.ts";
 
 const BOT_USER_AGENT =
   /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview/iu;
@@ -31,9 +36,9 @@ export interface TrackContext {
   readonly country: string;
 }
 
-/** Records a beacon event. Returns `false` for known bots, which are never counted. */
+/** Records a beacon event, or a download. Returns `false` for known bots, which are never counted. */
 export const track = async (
-  event: TrackEvent,
+  event: RecordedEvent,
   context: TrackContext
 ): Promise<boolean> => {
   if (BOT_USER_AGENT.test(context.userAgent)) {
@@ -157,3 +162,78 @@ export const webVitals = (days: number) =>
      GROUP BY name`,
     vitalRowSchema
   );
+
+/** Where every release file lives: the latest release on GitHub, so a link never names a version. */
+const RELEASES = "https://github.com/Ouzx/treefy/releases/latest/download";
+
+/** A file a download link names: where it is, and how it is counted. */
+export interface ReleaseFile {
+  readonly detail: string;
+  readonly path: string;
+  readonly url: string;
+}
+
+/** The CLI's install script, `/install.sh` on the site. */
+export const installScript: ReleaseFile = {
+  detail: "install",
+  path: "/install.sh",
+  url: `${RELEASES}/install.sh`,
+};
+
+/** The release file `/dl/<what>/<os>/<arch>` names, or `undefined` for a build that doesn't exist (Windows on ARM). */
+export const releaseFile = ({
+  what,
+  os,
+  arch,
+}: DownloadParams): ReleaseFile | undefined => {
+  const asset = (downloads[what][os] as Partial<Record<string, string>>)[arch];
+  return asset
+    ? {
+        detail: `${what}/${os}/${arch}`,
+        path: `/dl/${what}/${os}/${arch}`,
+        url: `${RELEASES}/${asset}`,
+      }
+    : undefined;
+};
+
+/** Counts a download; a bot is redirected all the same, only not counted. */
+export const countDownload = (file: ReleaseFile, context: TrackContext) =>
+  track(
+    { detail: file.detail, name: "download", path: file.path, type: "event" },
+    context
+  );
+
+const eventRowSchema = z.object({
+  count: z.coerce.number(),
+  detail: z.string(),
+  name: z.enum(eventNames),
+});
+
+const countryRowSchema = z.object({
+  country: z.string(),
+  views: z.coerce.number(),
+});
+
+/** Every named click and download over the last `days` days, and the countries page views came from. */
+export const events = async (days: number): Promise<StatsEvents> => {
+  const [counted, countries] = await Promise.all([
+    query(
+      `SELECT blob3 AS name, blob4 AS detail, SUM(_sample_interval) AS count
+       FROM ${DATASET}
+       WHERE blob1 = 'event' AND timestamp > NOW() - INTERVAL '${days}' DAY
+       GROUP BY name, detail
+       ORDER BY count DESC`,
+      eventRowSchema
+    ),
+    query(
+      `SELECT blob5 AS country, SUM(_sample_interval) AS views
+       FROM ${DATASET}
+       WHERE blob1 = 'pageview' AND timestamp > NOW() - INTERVAL '${days}' DAY
+       GROUP BY country
+       ORDER BY views DESC
+       LIMIT 20`,
+      countryRowSchema
+    ),
+  ]);
+  return { countries, events: counted };
+};

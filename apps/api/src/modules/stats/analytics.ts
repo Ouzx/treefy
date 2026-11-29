@@ -9,16 +9,16 @@ import { logger } from "../../core/logger.ts";
  * Analytics Engine data point layout. Analytics Engine stores positional columns, so this module
  * is the only place that knows which blob/double holds what.
  *
- * | column  | pageview          | vital        |
- * |---------|-------------------|--------------|
- * | blob1   | "pageview"        | "vital"      |
- * | blob2   | path              | path         |
- * | blob3   | locale            | metric name  |
- * | blob4   | referrer host     | rating       |
- * | blob5   | country           | country      |
- * | blob6   | visitor hash      | visitor hash |
- * | double1 | 1                 | metric value |
- * | index1  | path (sampling key)              |
+ * | column  | pageview          | vital        | event                                   |
+ * |---------|-------------------|--------------|-----------------------------------------|
+ * | blob1   | "pageview"        | "vital"      | "event"                                 |
+ * | blob2   | path              | path         | path (the page, or the download's link) |
+ * | blob3   | locale            | metric name  | name (download, repo, copy_command)     |
+ * | blob4   | referrer host     | rating       | detail (desktop/macos/arm64, header…)   |
+ * | blob5   | country           | country      | country                                 |
+ * | blob6   | visitor hash      | visitor hash | visitor hash                            |
+ * | double1 | 1                 | metric value | 1                                       |
+ * | index1  | path (sampling key)                                                        |
  */
 export const DATASET = "treefy_events";
 
@@ -34,21 +34,33 @@ const referrerHost = (referrer: string | undefined): string => {
   return URL.parse(referrer)?.hostname ?? "";
 };
 
+/** What a data point records: a beacon's event, or a download the API counted as it redirected. */
+export type RecordedEvent =
+  | TrackEvent
+  | { type: "event"; name: "download"; detail: string; path: string };
+
+const columns = (event: RecordedEvent): [string, string, number] => {
+  switch (event.type) {
+    case "pageview": {
+      return [event.locale, referrerHost(event.referrer), 1];
+    }
+    case "vital": {
+      return [event.name, event.rating, event.value];
+    }
+    default: {
+      return [event.name, event.detail ?? "", 1];
+    }
+  }
+};
+
 export const writeEvent = (
-  event: TrackEvent,
+  event: RecordedEvent,
   { country, visitor }: EventContext
 ): void => {
-  const isPageview = event.type === "pageview";
+  const [third, fourth, value] = columns(event);
   env.ANALYTICS.writeDataPoint({
-    blobs: [
-      event.type,
-      event.path,
-      isPageview ? event.locale : event.name,
-      isPageview ? referrerHost(event.referrer) : event.rating,
-      country,
-      visitor,
-    ],
-    doubles: [isPageview ? 1 : event.value],
+    blobs: [event.type, event.path, third, fourth, country, visitor],
+    doubles: [value],
     indexes: [event.path],
   });
 };

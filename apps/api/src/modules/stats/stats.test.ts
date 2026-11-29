@@ -68,6 +68,139 @@ describe("tracking beacon", () => {
   });
 });
 
+describe("named clicks", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("records a link to the repo and a copied command, and refuses other names", async () => {
+    const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
+    const browser = { "user-agent": "Mozilla/5.0 Firefox/140.0" };
+
+    const repo = await jsonRequest(
+      "/api/track",
+      "POST",
+      { detail: "header", name: "repo", path: "/", type: "event" },
+      browser
+    );
+    const copy = await jsonRequest(
+      "/api/track",
+      "POST",
+      { detail: "install", name: "copy_command", path: "/", type: "event" },
+      browser
+    );
+    // A browser can't claim a download: only the API counts those, as it redirects.
+    const forged = await jsonRequest(
+      "/api/track",
+      "POST",
+      {
+        detail: "desktop/linux/x64",
+        name: "download",
+        path: "/",
+        type: "event",
+      },
+      browser
+    );
+
+    expect([repo.status, copy.status, forged.status]).toStrictEqual([
+      204, 204, 422,
+    ]);
+    expect(
+      write.mock.calls.map((call) => call[0]?.blobs?.slice(0, 4))
+    ).toStrictEqual([
+      ["event", "/", "repo", "header"],
+      ["event", "/", "copy_command", "install"],
+    ]);
+  });
+});
+
+describe("downloads", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("counts a release file, then redirects to it on the latest release", async () => {
+    const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
+
+    const response = await request("/api/dl/desktop/macos/arm64", {
+      headers: { "user-agent": "Mozilla/5.0 Safari/18.0" },
+      redirect: "manual",
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "https://github.com/Ouzx/treefy/releases/latest/download/treefy-desktop-macos-arm64.dmg"
+    );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(write.mock.calls[0]?.[0]?.blobs?.slice(0, 4)).toStrictEqual([
+      "event",
+      "/dl/desktop/macos/arm64",
+      "download",
+      "desktop/macos/arm64",
+    ]);
+  });
+
+  it("counts the install script, and a bot's not at all", async () => {
+    const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
+
+    const curl = await request("/api/dl/install", {
+      headers: { "user-agent": "curl/8.9.1" },
+      redirect: "manual",
+    });
+    const bot = await request("/api/dl/install", {
+      headers: { "user-agent": "Slackbot-LinkExpanding 1.0" },
+      redirect: "manual",
+    });
+
+    expect([curl.status, bot.status]).toStrictEqual([302, 302]);
+    expect(curl.headers.get("location")).toBe(
+      "https://github.com/Ouzx/treefy/releases/latest/download/install.sh"
+    );
+    expect(write).toHaveBeenCalledOnce();
+    expect(write.mock.calls[0]?.[0]?.blobs?.slice(2, 4)).toStrictEqual([
+      "download",
+      "install",
+    ]);
+  });
+
+  it("answers 404 for a build that doesn't exist and 422 for a made-up one", async () => {
+    const write = vi.spyOn(env.ANALYTICS, "writeDataPoint");
+
+    const missing = await request("/api/dl/desktop/windows/arm64", {
+      redirect: "manual",
+    });
+    const unknown = await request("/api/dl/desktop/plan9/x64", {
+      redirect: "manual",
+    });
+
+    expect([missing.status, unknown.status]).toStrictEqual([404, 422]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("lists the clicks, downloads and countries for the stats page", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const sql = await new Request(input, init).text();
+      return Response.json({
+        data: sql.includes("blob1 = 'event'")
+          ? [{ count: "3", detail: "desktop/linux/x64", name: "download" }]
+          : [{ country: "TR", views: "12" }],
+      });
+    });
+    const { cookie } = await signInAs("viewer");
+
+    const signedOut = await request("/api/admin/stats/events?days=30");
+    const response = await request("/api/admin/stats/events?days=30", {
+      headers: { cookie },
+    });
+
+    expect(signedOut.status).toBe(401);
+    await expect(response.json()).resolves.toStrictEqual({
+      countries: [{ country: "TR", views: 12 }],
+      events: [{ count: 3, detail: "desktop/linux/x64", name: "download" }],
+    });
+  });
+});
+
 describe("daily rollup", () => {
   afterEach(() => {
     vi.restoreAllMocks();
