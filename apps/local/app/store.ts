@@ -89,6 +89,8 @@ export interface Settings {
   size: number;
   /** Code, changes, the Wizard and trees in a column of readable width in the middle, not the pane's whole width. */
   centered: boolean;
+  /** The app's tour was offered once: taken, or turned down. */
+  toured: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -106,6 +108,7 @@ export const DEFAULTS: Settings = {
   indent: 1.25,
   size: 1,
   centered: false,
+  toured: false,
 };
 const keptSettings = kept.get<Partial<Settings>>("treefy:settings", {});
 export const settings = signal<Settings>({

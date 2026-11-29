@@ -61,6 +61,7 @@ import {
 } from "./icons";
 import { searchCode } from "./Search";
 import { firstEntry } from "./Shell";
+import { canTour, startTour, toursOpen } from "./Tour";
 import { openInEditor, openOnGitHub } from "./where";
 
 interface Item {
@@ -248,6 +249,12 @@ export function Palette() {
     act("Keyboard shortcuts", <Keyboard />, () => (helpOpen.value = true), [
       "?",
     ]);
+    if (canTour()) {
+      act("Take the tour of the app", <Book />, () => void startTour());
+      act("Tours: every step of the tour", <Book />, () => {
+        toursOpen.value = true;
+      });
+    }
     if (!src.value.snapshot) {
       act(
         "Open in VS Code, at the line you are on",

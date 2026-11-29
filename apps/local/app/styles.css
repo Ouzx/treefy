@@ -89,8 +89,8 @@
 
   /* Glass: what floats over the page (the bars, dialogs, menus, popovers, floating panels) shows the page through it, blurred so
      far that its own text reads as on a solid surface; solid where the system asks for less transparency */
-  --glass: color-mix(in srgb, var(--surface) 78%, transparent);
-  --glass-bg: color-mix(in srgb, var(--bg) 74%, transparent);
+  --glass: color-mix(in srgb, var(--surface) 85%, transparent);
+  --glass-bg: color-mix(in srgb, var(--bg) 78%, transparent);
   --blur: blur(20px) saturate(1.8);
 
   --bg: #ffffff;
@@ -3088,7 +3088,7 @@ button.chip:hover {
   inset: 0;
   z-index: 100;
   background: var(--scrim);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(10px);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -8574,6 +8574,125 @@ button.lg-row:active .lg-label {
   }
 }
 
+/* The app's tour: a ring round the part a step points at, a card beside it; offered once beside the review session's button */
+.tour-ring {
+  position: fixed;
+  z-index: 95;
+  border-radius: var(--radius-l);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 6px var(--accent-soft);
+  pointer-events: none;
+  transition:
+    left var(--duration-fast) var(--ease-smooth-out),
+    top var(--duration-fast) var(--ease-smooth-out),
+    width var(--duration-fast) var(--ease-smooth-out),
+    height var(--duration-fast) var(--ease-smooth-out);
+}
+.tour-card {
+  position: fixed;
+  z-index: 96;
+  width: min(340px, calc(calc(100 * var(--vw)) - 16px));
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-3);
+  animation: pop-in var(--duration-fast) var(--ease-spring);
+}
+.tour-card h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.tour-card p {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.tour-h,
+.tour-f {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.tour-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 var(--text-xs) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.tour-offer {
+  position: fixed;
+  right: calc(max(18px, env(safe-area-inset-right, 0px)) + 66px);
+  bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 7px);
+  z-index: 79;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: min(360px, calc(calc(100 * var(--vw)) - 100px));
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-md);
+  transform-origin: right center;
+  animation: pop-in var(--duration-fast) var(--ease-spring);
+}
+.tour-offer[role="status"] {
+  border-radius: var(--radius-l);
+  padding: 8px 16px;
+  color: var(--fg-2);
+}
+.tours-intro,
+.tours {
+  grid-column: 1 / -1;
+}
+.tours-intro {
+  margin: 0 0 8px;
+}
+.tours {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tours button {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.tours button:hover {
+  background: var(--hover);
+}
+.tours button > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.tours b {
+  font-weight: 500;
+}
+.tours .faint {
+  font-size: var(--text-md);
+}
+
 /* Glass on what floats: dialogs, menus, popovers and the review session let the page show through, blurred */
 .palette,
 .modal,
@@ -8581,7 +8700,9 @@ button.lg-row:active .lg-label {
 .menu,
 .mmenu,
 .dock,
-.tip {
+.tip,
+.tour-card,
+.tour-offer {
   background: var(--glass);
   backdrop-filter: var(--blur);
 }

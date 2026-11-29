@@ -39,6 +39,7 @@ import {
 import { Files, filterFiles } from "./Files";
 import {
   Alert,
+  Book,
   Branch,
   Code,
   Columns,
@@ -67,6 +68,7 @@ import { ReviewView, typing } from "./Review";
 import { searchCode } from "./Search";
 import { nextNote, SessionDock } from "./Session";
 import { SettingsDialog } from "./Settings";
+import { canTour, Tour, TourOffer, ToursDialog, toursOpen } from "./Tour";
 import { nextYours } from "./Verdict";
 import { openInEditor } from "./where";
 import { Wizard } from "./Wizard";
@@ -146,7 +148,8 @@ export function Shell() {
           (helpOpen.value = false),
           (settingsOpen.value = false),
           (sessionOpen.value = false),
-          (asking.value = undefined));
+          (asking.value = undefined),
+          (toursOpen.value = false));
       } else if (e.key === ",") {
         settingsOpen.value = !settingsOpen.value;
       } else if (e.key === "N") {
@@ -333,7 +336,10 @@ export function Shell() {
       {asking.value?.kind === "submodules" && (
         <Submodules of={asking.value.of} list={asking.value.list} />
       )}
+      {toursOpen.value && <ToursDialog />}
       <SessionDock />
+      <TourOffer />
+      <Tour />
       <Mention />
       <PeekKeys />
       <Confirm />
@@ -870,6 +876,18 @@ function Help() {
           <Keyboard />
           <h2>Keyboard shortcuts</h2>
           <span class="spacer" />
+          {canTour() && (
+            <button
+              type="button"
+              class="btn small ghost"
+              onClick={() => {
+                helpOpen.value = false;
+                toursOpen.value = true;
+              }}
+            >
+              <Book size={14} /> Tours
+            </button>
+          )}
           <kbd>esc</kbd>
         </div>
         <div class="mb">
