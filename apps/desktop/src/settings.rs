@@ -35,6 +35,8 @@ pub struct Settings {
     pub size: f32,
     /// Code, changes, the Wizard and trees in a column of readable width, not the pane's whole width (⇧L).
     pub centered: bool,
+    /// The noise the changes and the files hide: reviewed, tests, generated, deleted, whitespace alone.
+    pub hide: Vec<crate::views::noise::Noise>,
     /// The GPU to draw on: "integrated" (the default, low power), "discrete", or a PCI id as `vendor:device` in hex.
     pub gpu: String,
     /// The adapter the last launch drew on, `vendor:device`, so the next starts there at once.
@@ -61,6 +63,7 @@ impl Default for Settings {
             indent: 1.25,
             size: 1.,
             centered: false,
+            hide: vec![],
             gpu: "integrated".into(),
             adapter: None,
             last: None,
