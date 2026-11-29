@@ -1,6 +1,7 @@
-import type { Hunk, Review } from "@treefy/core";
+import { label, nodes, parse } from "../../packages/core/src";
+import type { Hunk, Naming, Review } from "../../packages/core/src";
 
-// No Node imports: the web UI imports this too
+// No Node imports and the core by its path: the web UI imports this too, and the mod, which Claude Code loads with no packages
 
 /** Lines in a `diff` block, fenced with more backticks than any fence inside them, which could close it otherwise. */
 export const fenced = (lines: string[]) => {
@@ -64,3 +65,54 @@ export const unanswered = (r: Review, body: string) => {
       )
   );
 };
+
+/** A review as Markdown: each flow's tree diff and changed sections, the flags, and the code changes with the nodes that explain them. */
+export function reviewMarkdown(r: Review, since: string) {
+  const t = r.target;
+  const what =
+    t.kind === "branch"
+      ? `the branch ${t.name}`
+      : t.kind === "worktree"
+        ? `the uncommitted changes in ${t.path}`
+        : `the commit ${t.rev}`;
+  const out = [
+    `Review of ${what}, since ${since}`,
+    "",
+    ...flows(r, "##"),
+    ...flagged(r),
+    "## Code",
+    "",
+  ];
+  const names = new Map(
+    r.docs.map((d) => [
+      d.path,
+      new Map(nodes(parse(d.tree)).map(([id, n]) => [id, label(n)])),
+    ])
+  );
+  for (const f of r.files) {
+    out.push(`- ${f.path} (${f.status}${f.from ? ` from ${f.from}` : ""})`);
+    const units = f.hunks.length
+      ? f.hunks.map((h, i) => [i, header(h)] as const)
+      : ([[-1, f.binary ? "binary" : "no lines"]] as const);
+    for (const [i, head] of units) {
+      const links = r.links
+        .filter((l) => l.file === f.path && l.hunk === i)
+        .map(
+          (l) =>
+            `${l.doc} › ${names.get(l.doc)?.get(l.node) ?? l.node} (${l.ref})`
+        );
+      out.push(`  - ${head}${links.length ? ` → ${links.join("; ")}` : ""}`);
+    }
+  }
+  return `${out.join("\n")}\n`;
+}
+
+/** Tree docs as an agent reads them: each with its title, then the nodes that name the files asked about and the references that do. */
+export const docsMarkdown = (found: Naming[]) =>
+  found
+    .flatMap((d) => [
+      `${d.path}: ${d.title}`,
+      ...d.nodes.map((n) => `- ${n.label} (${n.refs.join(", ")})`),
+    ])
+    .map((l) => `${l}\n`)
+    .join("");

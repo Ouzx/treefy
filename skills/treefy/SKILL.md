@@ -118,6 +118,8 @@ Every PR you open carries the flows it changes, so a reviewer sees the change on
 
    `check` stops it there, naming each flag the body leaves unanswered.
 
+   A PR stacked on another branch merges into that branch, not `main`: give `gh pr create --base <branch>`, and check the body against the commits since it, as review takes a word: `bun "$t" check "$body" commit:<branch>..HEAD`.
+
 Updating a PR you opened: rebuild the body the same way, keep the answers that still hold, and `gh pr edit` it.
 
 ## Notes and tours

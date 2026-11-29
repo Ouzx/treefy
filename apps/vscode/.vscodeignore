@@ -2,5 +2,6 @@ src/**
 test/**
 node_modules/**
 vite.config.ts
+vitest.config.mts
 tsconfig.json
 .gitignore

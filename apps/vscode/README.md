@@ -13,6 +13,16 @@ In the preview, each tree block can:
 
 Code references such as `src/job.ts:120` open the file at that line, from the workspace root.
 
+In a window whose folder is in a git repo:
+
+- **The flow in the editor**: a lens over each symbol (or file) a tree-doc node names, opening that node; on hover, the path from the root tree down to it; in the Explorer, **treefy: flows of this file**.
+- **The review session**: each note on lines of a file, in the session open in `treefy web`, is a comment thread there with its suggestion and the agent's reply; resolve or reopen it from the thread.
+- **The status bar**: the open notes and the flags of the change here; a press opens treefy's desktop app at it.
+- **Tools for VS Code's agents**: `treefy_notes`, `treefy_resolve`, `treefy_tour`, `treefy_review` and `treefy_docs`, and `treefy mcp` as an MCP server, run under Bun.
+- **treefy: Show the web app**: the app `treefy web` serves, in a panel; the server starts when it isn't running.
+
+`treefy mcp` and the panel's server run the CLI beside this folder (`../cli/treefy.ts`); set `treefy.cli` to use another.
+
 ## Install from this folder
 
 The core (`@treefy/core`, in `packages/core`) is bundled into `dist/` (not committed) by Vite, so build first:
@@ -34,4 +44,4 @@ pnpm --filter @treefy/vscode test
 pnpm --filter @treefy/vscode typecheck
 ```
 
-Its packages are the build and test tools only (Vite, Vitest, happy-dom, vscode-textmate, vscode-oniguruma); the extension has no runtime dependencies.
+Its outside packages are the build and test tools only (Vite, Vitest, happy-dom, vscode-textmate, vscode-oniguruma, VS Code's types); treefy's core, CLI and local app are bundled into it.

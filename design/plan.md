@@ -18,7 +18,8 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 │     ported into the Orkide project; a public repo by its link is the desktop app's, as Workers run no git; until the desktop app covers it, it stays your UI
 ├── 3. the landing page → no blog, no content management; at most a small backend that counts who, where, when and what
 │     in the web app's design language, by one Opus 5.5 max agent once you've read its prompt
-├── 4. the mod and the extension → raised to match the app, once the web app is as you want it
+├── 4. the mod and the extension → raised to match the app on 2026-11-29, on wt/mod: future.md's M1 to M9 but M7, E1 to E7 but E4 and E6
+│     the review marks wait on .git/treefy; the Rust core's WebAssembly waits on the core
 └── 5. shipping → binaries for each OS on GitHub releases only; the CLI as one binary too
 ```
 

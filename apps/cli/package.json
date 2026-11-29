@@ -6,6 +6,9 @@
     "treefy": "./treefy.ts"
   },
   "type": "module",
+  "exports": {
+    "./*": "./*.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

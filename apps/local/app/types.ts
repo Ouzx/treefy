@@ -1,6 +1,27 @@
-import type { Catalog, FileChange, Hunk, Review, Target } from "@treefy/core";
+import type {
+  Catalog,
+  FileChange,
+  Hunk,
+  NoteKind,
+  Review,
+  ReviewNote as Note,
+  Session,
+  Target,
+  Tour,
+} from "@treefy/core";
 
 export type { Catalog, Review, Target };
+export {
+  newestFirst,
+  summary,
+  type Anchor,
+  type NoteKind,
+  type ReviewNote as Note,
+  type Session,
+  type Tour,
+  type TourStep,
+} from "@treefy/core";
+export const KINDS_OF_NOTE: NoteKind[] = ["must-fix", "question", "fyi"];
 
 /** A commit, as lists show it. */
 export interface Commit {
@@ -86,76 +107,6 @@ export interface Def {
   text: string;
   cut: boolean;
 }
-
-/** What a note or a tour step points at: a node of a tree doc (by its label, which survives edits), and/or lines of a file. */
-export interface Anchor {
-  /** A tree doc's path, as the review names it. */
-  doc?: string;
-  /** The node's label in that doc, as sections head it. */
-  node?: string;
-  file?: string;
-  /** First and last line, on the side after the change. */
-  lines?: [number, number];
-  /** A symbol in `file`, as code references name one. */
-  symbol?: string;
-  /** A PR, pr:<number>, or a branch with none, branch:<name>. */
-  pr?: string;
-  /** The words picked there, when the place came from a selection. */
-  quote?: string;
-}
-
-/**
- * A note the person leaves their agent in a review session: on a node or lines, or on nothing, a question written straight in.
- * The agent reads the open notes of the session the app shows with `treefy notes`, and resolves them.
- */
-export interface Note {
-  /** Made by whoever writes it first: unique, URL-safe. */
-  id: string;
-  /** The review session it belongs to. */
-  session: string;
-  /** The change it was written on, if any. */
-  entry?: string;
-  at: Anchor;
-  /** More places it points at, after `at`. */
-  refs?: Anchor[];
-  /** Markdown. */
-  text: string;
-  /** ISO 8601. */
-  created: string;
-  /** ISO 8601, once resolved. */
-  resolved?: string;
-  /** The agent's answer when it resolved the note. */
-  reply?: string;
-  /** What it asks of the agent: a must-fix keeps the change from approval while it's open; a question wants an answer; an FYI, nothing. */
-  kind?: NoteKind;
-  /** A fix for the lines `at` names: how they read when it was written, and how they should; one press applies it to the worktree. */
-  suggest?: { from: string; to: string };
-}
-
-export type NoteKind = "must-fix" | "question" | "fyi";
-export const KINDS_OF_NOTE: NoteKind[] = ["must-fix", "question", "fyi"];
-
-/** A review session as lists show it: when it began, its first note's first line, how many notes it has and how many are open. */
-export interface Session {
-  id: string;
-  /** ISO 8601: its first note's; none before the first. */
-  started?: string;
-  title: string;
-  notes: number;
-  open: number;
-}
-
-/** A session's summary from its notes, oldest first; and sessions newest first, one with no note yet before them. */
-export const summary = (id: string, list: Note[]): Session => ({
-  id,
-  ...(list[0] && { started: list[0].created }),
-  title: list[0]?.text.split("\n")[0]!.trim().slice(0, 80) ?? "",
-  notes: list.length,
-  open: list.filter((n) => !n.resolved).length,
-});
-export const newestFirst = (a: Session, b: Session) =>
-  (b.started ? Date.parse(b.started) : Infinity) -
-  (a.started ? Date.parse(a.started) : Infinity);
 
 /** A PR, or a branch here with none, as the PR atlas draws it. */
 export interface Pr {
@@ -291,24 +242,6 @@ export interface Lane {
   own?: number;
   /** The worktree it's checked out in. */
   worktree?: string;
-}
-
-/** One stop of a tour: what to look at, and the agent's words on it. */
-export interface TourStep {
-  title: string;
-  at: Anchor;
-  /** Markdown. */
-  text: string;
-}
-
-/** A walk through a review entry that an agent wrote for its reviewer (`treefy tour --write`), in the order to read it. */
-export interface Tour {
-  entry: string;
-  title: string;
-  intro?: string;
-  steps: TourStep[];
-  /** ISO 8601. */
-  written: string;
 }
 
 /** Where the UI reads its data: the local server, or a snapshot embedded in the page. */

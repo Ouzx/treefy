@@ -67,14 +67,16 @@ test(`speed budget: on a huge repo, the project, its big branch's review and a f
       }
     }
   }
-  const worst = Object.fromEntries(
+  // The middle of ten, not the slowest: one spike from another process on a busy machine says nothing of the server, while a
+  // read that stops being kept (516 ms) moves every ask
+  const middle = Object.fromEntries(
     Object.entries(took).map(([what, ms]) => [
       what,
-      Math.round(Math.max(...ms)),
+      Math.round(ms.toSorted((a, b) => a - b)[ms.length >> 1] ?? Infinity),
     ])
   );
-  console.log("warm reads, the slowest of ten, in ms:", worst);
-  for (const ms of Object.values(worst)) {
+  console.log("warm reads, the middle of ten, in ms:", middle);
+  for (const ms of Object.values(middle)) {
     expect(ms).toBeLessThan(BUDGET * slow);
   }
 }, 60_000);

@@ -111,6 +111,9 @@ type Shop = {
   plain?: true;
   tours?: string[];
   held?: string;
+  /** The subagents the stop started, and whether the engine refuses to start one. */
+  spawned?: { subagentType?: string; prompt: string }[];
+  noSpawn?: true;
 };
 
 /** The shop's git, as the hooks and the review ask it: the exit code and what it prints. Outside the shop there is no repo. */
@@ -147,7 +150,10 @@ function git(argv: readonly string[], s: Shop): [number, string] {
           `${ROOT}\n${dir === ROOT ? "" : `${dir.slice(ROOT.length + 1)}/`}\n`,
         ];
       }
-      if (rest.includes("--git-common-dir")) {
+      if (
+        rest.includes("--git-common-dir") ||
+        rest.includes("--absolute-git-dir")
+      ) {
         return [0, `${ROOT}/.git\n`];
       }
       if (rest.includes("--show-superproject-working-tree")) {
@@ -248,6 +254,18 @@ function shop(on: On, s: Shop = {}, refuse = () => false) {
     refuse() ? { deny: "The user said no" } : { result: {} }
   );
   on("classic.Stop", () => (s.held ? { block: s.held } : {}));
+  on("agent.spawn", (_, e) => {
+    if (s.noSpawn) {
+      return { deny: "past a Stop" };
+    }
+    // Beneath the plugins the kit hands the Agent tool's own input: its agent type as subagent_type
+    const type = (e as { subagent_type?: string }).subagent_type;
+    (s.spawned ??= []).push({
+      subagentType: type ?? e.subagentType,
+      prompt: e.prompt,
+    });
+    return { agentId: `a${s.spawned.length}`, model: "claude" };
+  });
   on("session.end", (_, e) => ({ sessionId: e.sessionId }));
 }
 
@@ -269,12 +287,14 @@ const FLAGS = t(
   'treefy: the change in /shop has open flags. Fix the docs or the code each one points at, or answer it in the PR body as "- <flag> → <answer>":',
   "- src/log.ts: 1 hunk no node explains"
 );
-/** The ask for a tour, with the plugin's own folder in its command: a pattern, as a test can't know that folder. */
-const lit = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const asked = (before: string, id: string) =>
-  new RegExp(
-    `^${lit(before)}${lit(`treefy: no tour is saved for ${id}. Write one for its reviewer and save it with: cd "/shop" && bun "`)}/.+${lit('/apps/cli/treefy.ts" tour --write <tour.md>')}$`
-  );
+/** The ask for a tour, when the tour writer can't be started: the main agent writes it with treefy's tour tool. */
+const asked = (id: string) =>
+  `treefy: no tour is saved for ${id}, and its writer couldn't be started. Write one for its reviewer and save it with treefy's tour tool (mcp__treefy__tour), on the repo "/shop" and the target "${id}".`;
+/** The tour writer, as the stop starts it for an entry. */
+const writer = (id: string) => ({
+  subagentType: "treefy:tour-writer",
+  prompt: `Write the tour of ${id} in the repo /shop for its reviewer, and save it with mcp__treefy__tour (repo "/shop", target "${id}").`,
+});
 
 test("the first edit of a file hands over the tree-doc nodes that name it, once", async ($, on) => {
   shop(on);
@@ -368,22 +388,35 @@ test("a stop with no file changed this session goes through, whatever the branch
   expect((await stop($)).block).toBeUndefined();
 });
 
-test("on a branch, open flags and no tour hold the stop once: the next stop goes through, and so does a later one with nothing new", async ($, on) => {
-  shop(on, { head: "fix" });
+test("on a branch, open flags hold the stop once, and a missing tour starts its writer: the next stop goes through, and so does a later one with nothing new", async ($, on) => {
+  const s: Shop = { head: "fix" };
+  shop(on, s);
   await edit($, "/shop/src/log.ts");
-  expect((await stop($)).block).toMatch(asked(`${FLAGS}\n\n`, "branch:fix"));
+  expect((await stop($)).block).toBe(FLAGS);
+  expect(s.spawned).toEqual([writer("branch:fix")]);
   expect((await stop($, true)).block).toBeUndefined();
   expect((await stop($)).block).toBeUndefined();
 });
 
-test("on a branch with no flags, a missing tour alone holds the stop; a saved one lets it go", async ($, on) => {
+test("on a branch with no flags, a missing tour starts its writer once and lets the stop go; a saved one starts none", async ($, on) => {
   const s: Shop = { head: "tidy" };
   shop(on, s);
   await edit($, "/shop/src/upload.ts");
-  expect((await stop($)).block).toMatch(asked("", "branch:tidy"));
+  expect((await stop($)).block).toBeUndefined();
+  // While it writes, another stop starts no second writer
+  await edit($, "/shop/src/upload.ts");
+  expect((await stop($)).block).toBeUndefined();
+  expect(s.spawned).toEqual([writer("branch:tidy")]);
   s.tours = ["/shop/.git/treefy/tours/branch%3Atidy.json"];
   await edit($, "/shop/src/upload.ts");
   expect((await stop($)).block).toBeUndefined();
+  expect(s.spawned).toHaveLength(1);
+});
+
+test("a tour writer the engine won't start leaves the tour to the main agent: the stop asks it, with the tool", async ($, on) => {
+  shop(on, { head: "tidy", noSpawn: true });
+  await edit($, "/shop/src/upload.ts");
+  expect((await stop($)).block).toBe(asked("branch:tidy"));
 });
 
 test("on a branch with nothing of its own, its work pushed to main, a stop asks no tour of an empty change; one with changes again does", async ($, on) => {
@@ -393,9 +426,8 @@ test("on a branch with nothing of its own, its work pushed to main, a stop asks 
   expect((await stop($)).block).toBeUndefined();
   s.dirty = true;
   await edit($, "/shop/src/log.ts");
-  expect((await stop($)).block).toMatch(
-    asked(`${FLAGS}\n\n`, "worktree:/shop")
-  );
+  expect((await stop($)).block).toBe(FLAGS);
+  expect(s.spawned).toEqual([writer("worktree:/shop")]);
 });
 
 test("on the default branch flags alone count: they hold the stop, and with none it goes through", async ($, on) => {

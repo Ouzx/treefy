@@ -5,13 +5,13 @@ The review pane: a change's flows beside its code, each side following the other
 ├── 1. /treefy-review [branch | worktree | commit] → mod/pane.tsx#open
 │     the change read as `treefy review` reads it (packages/core/src/review.ts#review), and what else there is to review (packages/core/src/review.ts#catalog)
 │   ├── a word that names nothing → the pane and the command say so
-│   └── git's output cut short, or git ended by a signal → the review fails whole, never shown in part → mod/pane.tsx#ioOf
+│   └── git's output cut short, or git ended by a signal → the review fails whole, never shown in part → mod/io.ts#ioOf
 ├── 2. the pane, drawn from its state → mod/pane.tsx#draw
 │     what it shows and where it stands, kept in `$.state` (mod/state.d.ts)
 │   ├── the variant at the top: pick one to read its review → mod/pane.tsx#choose
 │   │   └── a read that fails → the review stays, the error beside the picker → mod/pane.tsx#pane
 │   ├── wide, 120 columns or more → the root tree, a column of its own → mod/pane.tsx#navOf
-│   ├── narrow → a picker of the review's flows above the tree, each by its breadcrumb → mod/pane.tsx#crumbs
+│   ├── narrow → a picker of the review's flows above the tree, each by its breadcrumb → packages/core/src/review.ts#crumbs
 │   ├── the flow's tree diff, each line wrapped to the column → mod/pane.tsx#treeRows
 │   │     in the tree view's rails and looks (mod/view.tsx); a node's flags, and its section once opened, under its line
 │   ├── the code: each file's hunks, named by the nodes that explain them → mod/pane.tsx#codeRows
@@ -25,8 +25,20 @@ The review pane: a change's flows beside its code, each side following the other
 │   ├── a node → its section opens or closes, and its hunks go to the top of the code → mod/pane.tsx#pressNode
 │   ├── a hunk → its nodes go to the top of the tree, in the flow its first link names when the one shown has none → mod/pane.tsx#pressHunk
 │   └── a line of the root tree → the tree it attaches opens or closes, and its flow shows → mod/pane.tsx#pressNav
-└── 5. Ask about this → a draft about what is selected, in the prompt → mod/pane.tsx#draft
-      a node with its code: its symbol's lines, else its hunks'
+├── 5. Ask about this → a draft about what is selected, in the prompt → mod/pane.tsx#draft
+│     a node with its code: its symbol's lines, else its hunks'
+├── 6. Open in treefy → the desktop app at this review, by its link, with the system's opener → mod/catchup.tsx#openDesktop
+│     treefy://review?repo=<the repo's path>&entry=<the entry's id>, encoded (mod/catchup.tsx#deepLink); one that fails says so, with the link
+└── 7. the tabs → the change, the review session, the tour and the PRs, each a press away → mod/pane.tsx#pane
+    ├── Session → the session the app shows, whose turn the change is, then each note with what it asks, its place, its words and the reply → mod/catchup.tsx#sessionLines
+    │     read with the review, and again every few seconds, as the app's person writes (mod/pane.tsx#catchUp)
+    │     the agent's turn while a must-fix or a question on the change is open, else yours (mod/catchup.tsx#turnOn)
+    ├── Tour → the review's tour a step at a time; Show in review opens the step's node → mod/catchup.tsx#tourLines
+    └── PRs → the repo's PRs from treefy web, as stacks, each with its checks, conflicts and whose turn → mod/prs.ts#prLines
+          from the project treefy web serves at the repo's folder (mod/prs.ts#readPrs); whose turn from GitHub, git and the notes (mod/prs.ts#prTurn)
+        ├── Merge when ready → its words first, then auto-merge for the head seen, once confirmed → mod/prs.ts#prPress
+        ├── Restack → what it would move first, then that, by its tag, once confirmed
+        └── treefy web not running, or serving no repo there → it says how to start it, or to connect the repo
 ```
 
 ## the pane, drawn from its state
@@ -42,3 +54,7 @@ The root tree is the catalog's root: `index.md`, else `docs/index.md`, else the 
 As VS Code's Markdown preview follows its source: the side under the wheel moves, and the other puts the match of its new top line at its top. The scroll keys move the side moved last. Neither side scrolls past its last row.
 
 A node's code is a hunk; a node that names a symbol has its symbol's lines in the hunk (mod/pane.tsx#model). So a hunk several nodes explain, as a new file is, parts among them: a node goes to its symbol's first line (to the top of the hunk when the symbol starts before its first change), and a line of the code brings the node whose symbol holds it or the nearest line above it.
+
+## the tabs
+
+The app keeps when you last looked at a change and what you said of it in the browser, so the mod's turn reads only the store and GitHub: a must-fix or a question open on the change is the agent's move, a failing check or a conflict too, and an approval on GitHub makes a PR ready. Merge and restack go through treefy web's own actions (`/api/prs/merge`, `/api/prs/restack`), with their checks: the head you saw, a restack's tag.

@@ -1,474 +1,10 @@
-import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine, Mounted } from "claude-code/testing";
 
+import { ROOT, STORE, shop } from "./test/shop";
+
 const SURFACES = ["terminal", "desktop", "vscode", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
-
-const t = (...lines: string[]) => lines.join("\n");
-
-/** A tiny shop's repo at its first commit, c0: a root tree, three flows under it or beside it, and the code they name. */
-const C0: Record<string, string> = {
-  "docs/index.md": t(
-    "# Shop",
-    "",
-    "```text",
-    "Shop: what the app does for a store",
-    "├── uploads → [[docs/upload]]",
-    "└── billing ... not written yet",
-    "```",
-    ""
-  ),
-  "docs/billing.md": t(
-    "# Billing",
-    "",
-    "```text",
-    "Billing: charge a store each month",
-    "└── 1. send the invoice",
-    "```",
-    ""
-  ),
-  "docs/upload.md": t(
-    "# Uploads",
-    "",
-    "```text",
-    "Upload job: send each batch before its window closes",
-    "├── 1. pick the batch → src/upload.ts#nextBatch",
-    "├── 2. send it → src/upload.ts#send",
-    "│   ├── success → mark the files copied",
-    "│   └── failed → [[docs/retry]]",
-    "└── 3. log the outcome → src/log.ts",
-    "```",
-    "",
-    "## send it",
-    "",
-    "Up to 5 uploads at once, each a file of the batch, and the batch waits for every one of them.",
-    ""
-  ),
-  "docs/retry.md": t(
-    "# Retries",
-    "",
-    "```text",
-    "Retry: a failed batch goes again → src/retry.ts#retry",
-    "├── 1. wait → src/retry.ts#backoff",
-    "└── 2. send the batch again → [[docs/upload#send it]]",
-    "```",
-    ""
-  ),
-  "src/upload.ts": t(
-    "import { log } from './log'",
-    "",
-    "/** The next batch to send. */",
-    "export function nextBatch(queue: string[][]) {",
-    "  const batch = queue[0]",
-    "  return batch",
-    "}",
-    "",
-    "// Spacing, so each function's change is its own hunk.",
-    "const TIMEOUT = 30",
-    "const RETRIES = 3",
-    "const NAME = 'upload'",
-    "",
-    "/** Sends a batch, a few files at a time. */",
-    "export async function send(batch: string[]) {",
-    "  const max = 5",
-    "  for (let i = 0; i < batch.length; i += max) {",
-    "    await Promise.all(batch.slice(i, i + max).map(put))",
-    "  }",
-    "  log(NAME, batch.length)",
-    "}",
-    "",
-    "async function put(file: string) {",
-    "  return file",
-    "}",
-    ""
-  ),
-  "src/retry.ts": t(
-    "/** Sends a failed batch again. */",
-    "export async function retry(batch: string[], send: (b: string[]) => Promise<void>) {",
-    "  await backoff(1)",
-    "  await send(batch)",
-    "}",
-    "",
-    "/** Waits before a retry. */",
-    "export function backoff(attempt: number) {",
-    "  return new Promise((done) => setTimeout(done, 1000 * attempt))",
-    "}",
-    ""
-  ),
-  "src/log.ts": t(
-    "export function log(name: string, count: number) {",
-    "  console.log(name, count)",
-    "}",
-    ""
-  ),
-};
-
-/** The branch fix, c1: the oldest batch first, 8 uploads at once, a clearer log line, a longer backoff. */
-const C1: Record<string, string> = {
-  ...C0,
-  "docs/upload.md": C0["docs/upload.md"]!.replace(
-    "1. pick the batch",
-    "1. pick the oldest batch"
-  ).replace("Up to 5", "Up to 8"),
-  "src/upload.ts": C0["src/upload.ts"]!.replace(
-    "queue[0]",
-    "queue.sort((a, b) => a.length - b.length)[0]"
-  ).replace("max = 5", "max = 8"),
-  "src/log.ts": C0["src/log.ts"]!.replace(
-    "console.log(name, count)",
-    "console.log(`${name}: ${count} files`)"
-  ),
-  "src/retry.ts": C0["src/retry.ts"]!.replace(
-    "1000 * attempt",
-    "1000 * 2 ** attempt"
-  ),
-};
-
-/** The branch topic, c2: a retry gives up after 5 tries. */
-const C2: Record<string, string> = {
-  ...C0,
-  "docs/retry.md": C0["docs/retry.md"]!.replace(
-    "└── 2. send the batch again → [[docs/upload#send it]]",
-    "├── 2. send the batch again → [[docs/upload#send it]]\n└── 3. give up after 5 tries → src/retry.ts#retry"
-  ),
-  "src/retry.ts": C0["src/retry.ts"]!.replace(
-    "  await backoff(1)\n  await send(batch)\n",
-    "  for (let attempt = 1; attempt <= 5; attempt++) {\n    await backoff(attempt)\n    if (await send(batch).then(() => true, () => false)) return\n  }\n"
-  ),
-};
-
-/** The commit c3, on c0: a queue the batches wait in, a new file, which new nodes of the upload flow name by symbol. */
-const C3: Record<string, string> = {
-  ...C0,
-  "docs/upload.md": C0["docs/upload.md"]!.replace(
-    "└── 3. log the outcome → src/log.ts",
-    t(
-      "├── 3. log the outcome → src/log.ts",
-      "└── 4. queue the next batch → src/queue.ts#push",
-      "    ├── taken oldest first → src/queue.ts#take",
-      "    └── counted → src/queue.ts#size"
-    )
-  ),
-  "src/queue.ts": t(
-    "/** The batches waiting to be sent. */",
-    "const queue: string[][] = []",
-    "",
-    "/** Puts a batch at the end of the queue. */",
-    "export function push(batch: string[]) {",
-    "  queue.push(batch)",
-    "}",
-    "",
-    "/** Takes the oldest batch. */",
-    "export function take() {",
-    "  return queue.splice(oldest(), 1)[0]",
-    "}",
-    "",
-    "function oldest() {",
-    "  return 0",
-    "}",
-    "",
-    "/** How many batches wait. */",
-    "export function size() {",
-    "  return queue.length",
-    "}",
-    ""
-  ),
-};
-
-/** c4, on c0: ten constants on top of the upload code, and send logs no more (its hunk only removes a line). */
-const C4: Record<string, string> = {
-  ...C0,
-  "src/upload.ts": C0["src/upload.ts"]!.replace(
-    "import { log } from './log'\n",
-    `import { log } from './log'\n${Array.from({ length: 10 }, (_, i) => `const LIMIT_${i} = ${i}`).join("\n")}\n`
-  ).replace("  log(NAME, batch.length)\n", ""),
-};
-
-/** What `git diff` prints between the commits. */
-const PATCH: Record<string, string> = {
-  "c0 c1": t(
-    "diff --git a/docs/upload.md b/docs/upload.md",
-    "--- a/docs/upload.md",
-    "+++ b/docs/upload.md",
-    "@@ -2,7 +2,7 @@",
-    " ",
-    " ```text",
-    " Upload job: send each batch before its window closes",
-    "-├── 1. pick the batch → src/upload.ts#nextBatch",
-    "+├── 1. pick the oldest batch → src/upload.ts#nextBatch",
-    " ├── 2. send it → src/upload.ts#send",
-    " │   ├── success → mark the files copied",
-    " │   └── failed → [[docs/retry]]",
-    "@@ -11,4 +11,4 @@",
-    " ",
-    " ## send it",
-    " ",
-    "-Up to 5 uploads at once, each a file of the batch, and the batch waits for every one of them.",
-    "+Up to 8 uploads at once, each a file of the batch, and the batch waits for every one of them.",
-    "diff --git a/src/log.ts b/src/log.ts",
-    "--- a/src/log.ts",
-    "+++ b/src/log.ts",
-    "@@ -1,3 +1,3 @@",
-    " export function log(name: string, count: number) {",
-    "-  console.log(name, count)",
-    "+  console.log(`${name}: ${count} files`)",
-    " }",
-    "diff --git a/src/retry.ts b/src/retry.ts",
-    "--- a/src/retry.ts",
-    "+++ b/src/retry.ts",
-    "@@ -6,5 +6,5 @@",
-    " ",
-    " /** Waits before a retry. */",
-    " export function backoff(attempt: number) {",
-    "-  return new Promise((done) => setTimeout(done, 1000 * attempt))",
-    "+  return new Promise((done) => setTimeout(done, 1000 * 2 ** attempt))",
-    " }",
-    "diff --git a/src/upload.ts b/src/upload.ts",
-    "--- a/src/upload.ts",
-    "+++ b/src/upload.ts",
-    "@@ -2,7 +2,7 @@",
-    " ",
-    " /** The next batch to send. */",
-    " export function nextBatch(queue: string[][]) {",
-    "-  const batch = queue[0]",
-    "+  const batch = queue.sort((a, b) => a.length - b.length)[0]",
-    "   return batch",
-    " }",
-    " ",
-    "@@ -13,7 +13,7 @@",
-    " ",
-    " /** Sends a batch, a few files at a time. */",
-    " export async function send(batch: string[]) {",
-    "-  const max = 5",
-    "+  const max = 8",
-    "   for (let i = 0; i < batch.length; i += max) {",
-    "     await Promise.all(batch.slice(i, i + max).map(put))",
-    "   }",
-    ""
-  ),
-  "c0 c2": t(
-    "diff --git a/docs/retry.md b/docs/retry.md",
-    "--- a/docs/retry.md",
-    "+++ b/docs/retry.md",
-    "@@ -3,5 +3,6 @@",
-    " ```text",
-    " Retry: a failed batch goes again → src/retry.ts#retry",
-    " ├── 1. wait → src/retry.ts#backoff",
-    "-└── 2. send the batch again → [[docs/upload#send it]]",
-    "+├── 2. send the batch again → [[docs/upload#send it]]",
-    "+└── 3. give up after 5 tries → src/retry.ts#retry",
-    " ```",
-    "diff --git a/src/retry.ts b/src/retry.ts",
-    "--- a/src/retry.ts",
-    "+++ b/src/retry.ts",
-    "@@ -1,7 +1,9 @@",
-    " /** Sends a failed batch again. */",
-    " export async function retry(batch: string[], send: (b: string[]) => Promise<void>) {",
-    "-  await backoff(1)",
-    "-  await send(batch)",
-    "+  for (let attempt = 1; attempt <= 5; attempt++) {",
-    "+    await backoff(attempt)",
-    "+    if (await send(batch).then(() => true, () => false)) return",
-    "+  }",
-    " }",
-    " ",
-    " /** Waits before a retry. */",
-    ""
-  ),
-  "c0 c3": t(
-    "diff --git a/docs/upload.md b/docs/upload.md",
-    "--- a/docs/upload.md",
-    "+++ b/docs/upload.md",
-    "@@ -6,7 +6,10 @@",
-    " ├── 2. send it → src/upload.ts#send",
-    " │   ├── success → mark the files copied",
-    " │   └── failed → [[docs/retry]]",
-    "-└── 3. log the outcome → src/log.ts",
-    "+├── 3. log the outcome → src/log.ts",
-    "+└── 4. queue the next batch → src/queue.ts#push",
-    "+    ├── taken oldest first → src/queue.ts#take",
-    "+    └── counted → src/queue.ts#size",
-    " ```",
-    " ",
-    " ## send it",
-    "diff --git a/src/queue.ts b/src/queue.ts",
-    "new file mode 100644",
-    "--- /dev/null",
-    "+++ b/src/queue.ts",
-    "@@ -0,0 +1,21 @@",
-    ...C3["src/queue.ts"]!.split("\n")
-      .slice(0, -1)
-      .map((l) => `+${l}`),
-    ""
-  ),
-  "c0 c4": t(
-    "diff --git a/src/upload.ts b/src/upload.ts",
-    "--- a/src/upload.ts",
-    "+++ b/src/upload.ts",
-    "@@ -1,4 +1,14 @@",
-    " import { log } from './log'",
-    ...Array.from({ length: 10 }, (_, i) => `+const LIMIT_${i} = ${i}`),
-    " ",
-    " /** The next batch to send. */",
-    " export function nextBatch(queue: string[][]) {",
-    "@@ -17,7 +27,6 @@ export async function send(batch: string[]) {",
-    "   for (let i = 0; i < batch.length; i += max) {",
-    "     await Promise.all(batch.slice(i, i + max).map(put))",
-    "   }",
-    "-  log(NAME, batch.length)",
-    " }",
-    " ",
-    " async function put(file: string) {",
-    ""
-  ),
-};
-
-const FILES: Record<string, Record<string, string>> = {
-  c0: C0,
-  c1: C1,
-  c2: C2,
-  c3: C3,
-  c4: C4,
-};
-const BRANCHES: Record<string, string> = { fix: "c1", main: "c0", topic: "c2" };
-const ROOT = "/shop";
-
-/** The shop repo's git, as a review asks it (main checked out at c0): the exit code and what it prints. */
-function git(argv: readonly string[]): [number, string] {
-  let a = argv;
-  while (a[0] === "-C" || a[0] === "-c") {
-    a = a.slice(2);
-  }
-  const [cmd, ...rest] = a;
-  const last = rest.at(-1) ?? "";
-  // Every commit but c0 is a child of c0
-  const rev = (r: string) =>
-    BRANCHES[r.replace(/^refs\/heads\//, "")] ??
-    (r in FILES ? r : /^c[1-9]\^$/.test(r) ? "c0" : undefined);
-  const z = (list: string[]) => list.map((x) => `${x}\0`).join("");
-  switch (cmd) {
-    case "rev-parse": {
-      if (rest.includes("--show-toplevel")) {
-        return [0, `${ROOT}\n`];
-      }
-      if (rest.includes("--git-common-dir")) {
-        return [0, `${ROOT}/.git\n`];
-      }
-      const r = last === "HEAD" ? "c0" : rev(last.replace(/\^\{commit\}$/, ""));
-      return r ? [0, `${r}\n`] : [1, ""];
-    }
-    case "symbolic-ref": {
-      return last === "HEAD" ? [0, "main\n"] : [1, ""];
-    }
-    case "merge-base": {
-      return [0, "c0\n"];
-    }
-    case "for-each-ref": {
-      return [
-        0,
-        Object.keys(BRANCHES)
-          .map(
-            (b) =>
-              `${rest[0]!.includes("%(objectname)") ? `${BRANCHES[b]} ` : ""}refs/heads/${b}\n`
-          )
-          .join(""),
-      ];
-    }
-    case "worktree": {
-      return [0, `worktree ${ROOT}\nHEAD c0\nbranch refs/heads/main\n\n`];
-    }
-    case "ls-tree": {
-      return [0, z(Object.keys(FILES[last]!))];
-    }
-    case "show": {
-      const at = last.indexOf(":");
-      const text = FILES[rev(last.slice(0, at)) ?? ""]?.[last.slice(at + 1)];
-      return text === undefined ? [128, ""] : [0, text];
-    }
-    case "grep": {
-      const r = rest.includes("--untracked")
-        ? undefined
-        : rest[rest.indexOf("--") - 1]!;
-      const files = FILES[r ?? "c0"]!;
-      return [
-        0,
-        z(
-          Object.keys(files)
-            .filter((f) => f.endsWith(".md") && /[├└]──/.test(files[f]!))
-            .map((f) => (r ? `${r}:${f}` : f))
-        ),
-      ];
-    }
-    case "diff": {
-      const revs = rest.filter((x) => rev(x));
-      const text = revs.length === 2 ? (PATCH[revs.join(" ")] ?? "") : "";
-      return [
-        0,
-        rest.includes("--name-only")
-          ? z([...text.matchAll(/^diff --git a\/(.+) b\//gm)].map((m) => m[1]!))
-          : text,
-      ];
-    }
-  }
-  return [0, ""];
-}
-
-/**
- * Hooks beneath the mod that stand for the engine: the shop's git and files, the pane's seat, the prompt box. Drafts put in
- * the prompt and panes opened are kept; git commands holding the word `cut` print more than the session hands back, and
- * those holding `kill` end by a signal halfway through, which the session reads as exit 1; `swap` puts other words in
- * place of some, in every path and text the repo holds.
- */
-function shop(
-  on: On,
-  {
-    drafts = [],
-    opened = [],
-    cut,
-    kill,
-    swap = {},
-  }: {
-    drafts?: string[];
-    opened?: unknown[];
-    cut?: string;
-    kill?: string;
-    swap?: Record<string, string>;
-  } = {}
-) {
-  const pairs = Object.entries(swap);
-  const to = (s: string) => pairs.reduce((x, [a, b]) => x.replaceAll(a, b), s);
-  const back = (s: string) =>
-    pairs.reduce((x, [a, b]) => x.replaceAll(b, a), s);
-  on("process.run", (_, e) => {
-    const [code, out] = git(e.argv.slice(1).map(back));
-    const cutShort = cut !== undefined && e.argv.includes(cut);
-    const killed = kill !== undefined && e.argv.includes(kill);
-    const [exitCode, stdout] = killed
-      ? [1, to(out).slice(0, out.length / 2)]
-      : [code, to(out)];
-    return {
-      value: {
-        exitCode,
-        stdout: cutShort ? stdout.slice(0, 40) : stdout,
-        stderr: exitCode > 1 ? "fatal: no such thing" : "",
-        isStdoutTruncated: cutShort,
-        isStderrTruncated: false,
-      },
-    };
-  });
-  on("fs.read", (_, e) => {
-    const text = C0[back(e.path).slice(ROOT.length + 1)];
-    return text === undefined
-      ? { deny: `no such file ${e.path}` }
-      : { value: to(text) };
-  });
-  on("ui.open", (_, e) => (opened.push(e), { value: { isPlaced: true } }));
-  on("prompt.fill", (_, e) => {
-    drafts.push(e.text);
-    return { isFilled: true };
-  });
-}
 
 const PANE = "treefy-review";
 /** The review pane as a surface seats it: so many columns across its body, so many rows down. */
@@ -1077,5 +613,338 @@ test("a node whose hunk only removes lines: the draft names its code where the f
   await ui.press({ key: "n:0.1" });
   await ui.press({ key: "ask" });
   expect(drafts.at(-1)).toContain("src/upload.ts:27-32");
+  await ui.unmount();
+});
+
+/** The rows a keyed column of the pane shows, each as its words. */
+const rows = async (ui: Pane, key: string) =>
+  ((await ui.find({ key }))?.children ?? []).map(shown);
+
+/** The session s1, open in the app: a must-fix on the branch fix, a question it answered, an FYI on nothing; and a tour of fix. */
+const STORED = () =>
+  new Map([
+    [`${STORE}/sessions/active`, "s1\n"],
+    [
+      `${STORE}/sessions/s1.json`,
+      JSON.stringify([
+        {
+          id: "n-1",
+          session: "s1",
+          entry: "branch:fix",
+          kind: "must-fix",
+          at: { file: "src/upload.ts", lines: [4, 6] },
+          text: "Sort them by age.",
+          created: "2026-11-25T10:01:00.000Z",
+        },
+        {
+          id: "n-2",
+          session: "s1",
+          entry: "branch:fix",
+          kind: "question",
+          at: { doc: "docs/upload.md", node: "send it" },
+          text: "Why 8?",
+          created: "2026-11-25T10:02:00.000Z",
+          resolved: "2026-11-25T10:30:00.000Z",
+          reply: "The API takes 8 at once.",
+        },
+        {
+          id: "n-3",
+          session: "s1",
+          kind: "fyi",
+          at: {},
+          text: "Mind the log.",
+          created: "2026-11-25T10:03:00.000Z",
+        },
+      ]),
+    ],
+    [
+      `${STORE}/tours/branch%3Afix.json`,
+      JSON.stringify({
+        entry: "branch:fix",
+        title: "The oldest batch first",
+        intro: "Batches waited too long.",
+        steps: [
+          {
+            title: "Picking",
+            at: {
+              doc: "docs/upload.md",
+              node: "pick the oldest batch",
+              file: "src/upload.ts",
+              symbol: "nextBatch",
+            },
+            text: "Sorted by size.",
+          },
+          {
+            title: "Waiting",
+            at: { doc: "docs/retry.md", node: "wait" },
+            text: "Twice as long each time.",
+          },
+        ],
+        written: "2026-11-25T11:00:00.000Z",
+      }),
+    ],
+  ]);
+
+test("the Session tab shows the session the app shows, each note with what it asks, its place, its words and the reply; and whose turn it is", async ($, on) => {
+  shop(on, { store: STORED() });
+  for (const surface of SURFACES) {
+    await run($, "fix");
+    const ui = await $.ui.mount({ ...seat(NARROW, 30), surface });
+    await ui.press({ key: "tab:session" });
+    expect(await rows(ui, "session")).toEqual([
+      "Review session s1: 2 open of 3 · the agent's turn on branch:fix: 1 must-fix open",
+      " ",
+      "○ n-1 must-fix · on branch:fix · src/upload.ts:4-6",
+      "  Sort them by age.",
+      "● n-2 question · on branch:fix · docs/upload.md › send it",
+      "  Why 8?",
+      "  ↳ The API takes 8 at once.",
+      "○ n-3 FYI",
+      "  Mind the log.",
+    ]);
+    await ui.press({ key: "tab:review" });
+    expect(await top(ui, "tree")).toBe("n:0");
+    await ui.unmount();
+  }
+});
+
+test("the Session tab's turn: nothing open on the change is yours; with no session, it says how to start one", async ($, on) => {
+  const store = STORED();
+  shop(on, { store });
+  await run($, "topic");
+  const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: "desktop" });
+  await ui.press({ key: "tab:session" });
+  expect((await rows(ui, "session"))[0]).toBe(
+    "Review session s1: 2 open of 3 · your turn on branch:topic: nothing open on it"
+  );
+  store.clear();
+  await run($, "topic");
+  await ui.press({ key: "tab:session" });
+  expect(await rows(ui, "session")).toEqual([
+    "No review session yet: leave notes in treefy web, or right-click a reply in the desktop app.",
+  ]);
+  await ui.unmount();
+});
+
+test("the Tour tab walks the review's tour a step at a time, and Show in review opens the step's node", async ($, on) => {
+  shop(on, { store: STORED() });
+  for (const surface of SURFACES) {
+    await run($, "fix");
+    const ui = await $.ui.mount({ ...seat(NARROW, 30), surface });
+    await ui.press({ key: "tab:tour" });
+    expect(await rows(ui, "tour")).toEqual([
+      "The oldest batch first · step 1 of 2",
+      "Batches waited too long.",
+      " ",
+      "Picking",
+      "at: docs/upload.md › pick the oldest batch",
+      "code: src/upload.ts#nextBatch",
+      "Sorted by size.",
+    ]);
+    await ui.press({ key: "tour:next" });
+    expect(await rows(ui, "tour")).toEqual([
+      "The oldest batch first · step 2 of 2",
+      " ",
+      "Waiting",
+      "at: docs/retry.md › wait",
+      "Twice as long each time.",
+    ]);
+    await ui.press({ key: "tour:show" });
+    // The review, at the step's flow, its node selected and its hunks at the top of the code
+    expect(await top(ui, "code")).toBe("src/retry.ts +1 −1");
+    expect(await top(ui, "tree")).toBe("n:0");
+    await ui.press({ key: "tab:tour" });
+    await ui.press({ key: "tour:back" });
+    expect((await rows(ui, "tour"))[0]).toBe(
+      "The oldest batch first · step 1 of 2"
+    );
+    await ui.unmount();
+  }
+  await run($, "topic");
+  const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: "desktop" });
+  await ui.press({ key: "tab:tour" });
+  expect(await rows(ui, "tour")).toEqual([
+    "No tour of branch:topic yet: the agent writes one once the change is ready, or treefy's tour writer does.",
+  ]);
+  await ui.unmount();
+});
+
+test("Open in treefy opens the desktop app at this review, by its link", async ($, on) => {
+  const ran: (readonly string[])[] = [];
+  shop(on, { ran });
+  await run($, "fix");
+  const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: "desktop" });
+  await ui.press({ key: "open" });
+  // By the system's own opener: xdg-open here, open on a Mac
+  expect(ran.map((x) => x.at(-1))).toEqual([
+    "treefy://review?repo=%2Fshop&entry=branch%3Afix",
+  ]);
+  await ui.unmount();
+});
+
+/** The first words of each row a keyed column shows, its buttons left out. */
+const words = async (ui: Pane, key: string) =>
+  ((await ui.find({ key }))?.children ?? []).map((row) =>
+    shown((row as Desc).children?.[0])
+  );
+
+const pr = (more: object) => ({
+  state: "open",
+  base: "main",
+  created: "2026-11-25T09:00:00.000Z",
+  additions: 1,
+  deletions: 1,
+  files: [],
+  mentions: [],
+  ...more,
+});
+/** The shop's PRs as treefy web serves them: a stack of two, one whose checks fail, and a branch with no PR that conflicts. */
+const GRAPH = {
+  base: "main",
+  source: "github",
+  method: "squash",
+  prs: [
+    pr({
+      id: "pr:1",
+      number: 1,
+      title: "Pick the oldest batch",
+      head: "fix",
+      entry: "branch:fix",
+      sha: "a".repeat(40),
+      checks: { state: "pass", pass: 3, fail: 0, pending: 0, failing: [] },
+      review: "approved",
+      merge: "ready",
+    }),
+    pr({
+      id: "pr:2",
+      number: 2,
+      title: "Retry longer",
+      base: "fix",
+      head: "topic",
+      parent: "pr:1",
+      entry: "branch:topic",
+      sha: "b".repeat(40),
+      checks: { state: "pending", pass: 1, fail: 0, pending: 2, failing: [] },
+      review: "required",
+      restack: true,
+    }),
+    pr({
+      id: "pr:3",
+      number: 3,
+      title: "Log line",
+      head: "log",
+      sha: "c".repeat(40),
+      checks: {
+        state: "fail",
+        pass: 1,
+        fail: 1,
+        pending: 0,
+        failing: [{ name: "test" }],
+      },
+    }),
+    pr({
+      id: "branch:wt/x",
+      title: "wt/x",
+      state: "local",
+      head: "wt/x",
+      entry: "branch:wt/x",
+      conflicts: [{ with: "main", files: ["src/upload.ts"] }],
+    }),
+  ],
+};
+const PLAN = {
+  onto: "fix",
+  steps: [{ branch: "topic", on: "fix", from: "c0", moves: ["topic-2"] }],
+  dirty: [],
+};
+
+test("the PRs tab: the repo's PRs from treefy web as stacks, each with its checks, conflicts and whose turn; merge when ready and restack, each after a confirm", async ($, on) => {
+  const posted: [string, unknown][] = [];
+  const toasts: string[] = [];
+  let up = true;
+  shop(on);
+  on("ui.toast", (_, e) => (toasts.push(e.text), { value: undefined }));
+  on("http.fetch", (_, e) => {
+    if (!up) {
+      return { deny: "connection refused" };
+    }
+    const u = new URL(e.url);
+    const answer = (body: unknown) => ({
+      value: { status: 200, ok: true, headers: {}, text: JSON.stringify(body) },
+    });
+    if (e.init?.method === "POST") {
+      const body = JSON.parse(String(e.init.body));
+      posted.push([u.pathname, body]);
+      return answer(
+        u.pathname === "/api/prs/merge"
+          ? { said: "auto-merge on" }
+          : body.dry
+            ? { plan: PLAN, tag: "t1" }
+            : { done: ["topic", "topic-2"] }
+      );
+    }
+    return answer(
+      u.pathname === "/api/projects"
+        ? ["workspace", "shop"]
+        : u.pathname === "/api/project"
+          ? {
+              name: u.searchParams.get("project"),
+              root:
+                u.searchParams.get("project") === "shop" ? ROOT : "/elsewhere",
+            }
+          : GRAPH
+    );
+  });
+  await run($, "fix");
+  const ui = await $.ui.mount({ ...seat(WIDE, 30), surface: "desktop" });
+  await ui.press({ key: "tab:prs" });
+  expect(await words(ui, "prs")).toEqual([
+    "PRs of shop into main, from GitHub · merged by squash",
+    " ",
+    "#1 Pick the oldest batch · checks pass · ready to merge: approved on GitHub",
+    "  #2 Retry longer · checks running · stacked on #1, which moved on · your turn: review required",
+    "#3 Log line · checks fail: test · the agent's turn: its checks fail",
+    "wt/x · no PR · conflicts with main in src/upload.ts · the agent's turn: it conflicts with main",
+  ]);
+  expect(await keys(ui, "pr:")).toEqual(["pr:merge:1", "pr:restack:topic"]);
+
+  // Merge when ready: confirmed, then auto-merge on GitHub for the head seen
+  await ui.press({ key: "pr:merge:1" });
+  expect((await words(ui, "prs"))[1]).toBe(
+    "Merge #1 by squash once GitHub allows it, at its head aaaaaaa?"
+  );
+  await ui.press({ key: "prs:confirm" });
+  expect(posted).toEqual([
+    ["/api/prs/merge", { number: 1, method: "squash", sha: "a".repeat(40) }],
+  ]);
+  expect(toasts).toEqual(["#1: auto-merge on"]);
+
+  // Restack: what it would do first, then that, by its tag
+  await ui.press({ key: "pr:restack:topic" });
+  expect(posted.at(-1)).toEqual([
+    "/api/prs/restack",
+    { branch: "topic", dry: true },
+  ]);
+  expect((await words(ui, "prs"))[1]).toBe(
+    "Restack onto fix's new commits: topic on fix, topic-2 with it?"
+  );
+  await ui.press({ key: "prs:confirm" });
+  expect(posted.at(-1)).toEqual([
+    "/api/prs/restack",
+    { branch: "topic", tag: "t1" },
+  ]);
+  expect(toasts.at(-1)).toBe("Restacked topic, topic-2");
+  // Cancel leaves it
+  await ui.press({ key: "pr:merge:1" });
+  await ui.press({ key: "prs:cancel" });
+  expect((await words(ui, "prs"))[1]).toBe(" ");
+  expect(posted).toHaveLength(3);
+
+  // With treefy web down, the tab says how to start it
+  up = false;
+  await ui.press({ key: "prs:again" });
+  expect(await words(ui, "prs")).toEqual([
+    "treefy web isn't running on 127.0.0.1:8733: start it with treefy web --no-open, then read again.",
+  ]);
   await ui.unmount();
 });
