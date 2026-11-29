@@ -8,5 +8,5 @@ Icon=treefy
 Terminal=false
 Categories=Development;RevisionControl;
 StartupWMClass=treefy
-# treefy://review?repo=<abs path>&entry=<id> opens that review; the installer registers it (xdg-mime default treefy.desktop x-scheme-handler/treefy)
+# treefy://review?repo=<abs path>&entry=<id> opens that review; the package's install.sh registers it (xdg-mime default treefy.desktop x-scheme-handler/treefy)
 MimeType=x-scheme-handler/treefy;

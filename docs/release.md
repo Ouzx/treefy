@@ -11,9 +11,11 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
 ├── 3. the desktop jobs → one per OS and CPU on a runner of its own, each after the CLI job, the app built by cargo and packaged with the CLI of its OS and CPU
 │     GPUI compiles its shaders only on the OS it builds for; the two Mac builds both run on an Apple silicon runner, the x64 one cross-compiled
 │     the app starts the CLI as its sidecar from beside its own executable, as treefy-cli
-│   ├── Linux → treefy-desktop-linux-x64.tar.gz and -arm64.tar.gz: the app, the CLI, the .desktop file and an icon → scripts/release/package-linux.sh
+│   ├── Linux → treefy-desktop-linux-x64.tar.gz and -arm64.tar.gz: the app, the CLI, the .desktop file, an icon and install.sh → scripts/release/package-linux.sh
+│   │     install.sh, run from the unpacked folder: the two into ~/.local/bin, the .desktop file and the icon for your desktop, treefy:// to the app by xdg-mime; no root (apps/desktop/packaging/linux/install.sh)
 │   ├── macOS → treefy-desktop-macos-arm64.dmg and -x64.dmg: treefy.app, its Info.plist registering treefy://, ad-hoc signed only → scripts/release/package-macos.sh
-│   └── Windows → treefy-desktop-windows-x64.zip: the two .exe files → scripts/release/package-windows.sh
+│   └── Windows → treefy-desktop-windows-x64.zip: the two .exe files and register.cmd → scripts/release/package-windows.sh
+│         register.cmd, run once from the unzipped folder: treefy:// to the app beside it, in HKCU, no admin (apps/desktop/packaging/windows/register.cmd)
 ├── 4. the release → only for a tag: every file, SHA256SUMS over them, and install.sh, on one release made with generated notes
 │     a tag with a dash in it (v0.2.0-rc.1) is a pre-release, never the latest
 ├── 5. installing the CLI → curl -fsSL https://treefy.ouzx.me/install.sh | sh, which the site sends to the latest release's install.sh → scripts/install.sh
@@ -33,7 +35,7 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
 
 ## the desktop jobs
 
-The desktop crate (apps/desktop) builds with the toolchain its rust-toolchain.toml pins and names its program treefy-desktop. The packaging scripts read, from its packaging folder, treefy.desktop under linux and Info.plist under macos (its two version keys are set to the release's), and icon.png if it exists; without an icon they package without one and say so. The Windows package needs nothing from that folder. The Mac packages are made on a Mac (PlistBuddy, sips, iconutil, hdiutil), so only the Linux script has a test.
+The desktop crate (apps/desktop) builds with the toolchain its rust-toolchain.toml pins and names its program treefy-desktop. The packaging scripts read, from its packaging folder, treefy.desktop under linux and Info.plist under macos (its two version keys are set to the release's), and icon.png if it exists; without an icon they package without one and say so. The Linux package carries linux/install.sh from it too, the Windows package windows/register.cmd. Neither is run by a build: each registers `treefy://` for the person who runs it, and a test runs install.sh in a scratch home with an `xdg-mime` that only writes down what it was asked, and checks what register.cmd writes (`apps/cli/package.test.ts`); register.cmd itself runs only on Windows. The Mac packages are made on a Mac (PlistBuddy, sips, iconutil, hdiutil), so only the Linux script has a test.
 
 ## the release
 

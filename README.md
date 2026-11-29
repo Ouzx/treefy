@@ -43,6 +43,8 @@ The desktop app, which carries its own copy of the CLI, is on the same page:
 | Linux | `treefy-desktop-linux-x64.tar.gz`, `treefy-desktop-linux-arm64.tar.gz` |
 | Windows | `treefy-desktop-windows-x64.zip` |
 
+So that **Open in treefy** links reach it: on Linux, unpack the archive and run `./install.sh` in its folder (the app goes to `~/.local/bin`, its menu entry beside your other apps, and `treefy://` links to it, no root); on Windows, unzip it where it will stay and run `register.cmd` there once (for you alone, no admin). The macOS app registers them itself.
+
 The builds are unsigned. macOS blocks the app the first time: open **System Settings**, then **Privacy & Security**, and choose **Open Anyway** beside treefy. Windows shows a SmartScreen warning: **More info**, then **Run anyway**. How a release is made is in [docs/release.md](docs/release.md).
 
 ## Install the mod and the skill

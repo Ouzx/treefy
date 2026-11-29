@@ -9,7 +9,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │     a link to a folder no repo connected holds is asked about first, in a window of its own, and never started in unasked: any page can open a link, and git reads that repo's own config (apps/desktop/src/instance.rs#unknown, apps/desktop/src/views/trust.rs#ask, apps/desktop/src/main.rs#trust)
 │     the ones connected (apps/desktop/src/instance.rs#connected), the one opened last and the sidecar's open at once (apps/desktop/src/main.rs#known)
 │   ├── the running app → a socket in the runtime folder, a loopback port on Windows: it focuses the window on that repo, else opens one → apps/desktop/src/instance.rs#forward, apps/desktop/src/instance.rs#listen
-│   │     the scheme registered by the installers, never by a run (apps/desktop/packaging/linux/treefy.desktop, apps/desktop/packaging/macos/Info.plist, apps/desktop/packaging/windows/treefy.iss)
+│   │     the scheme registered by the packages, never by a run: Linux's install.sh, macOS's Info.plist, Windows' register.cmd (apps/desktop/packaging/linux/install.sh, apps/desktop/packaging/linux/treefy.desktop, apps/desktop/packaging/macos/Info.plist, apps/desktop/packaging/windows/register.cmd)
 │   │     its icon, treefy's mark on an app icon's square, drawn from its source (apps/desktop/packaging/icon.svg, apps/desktop/packaging/icon.png)
 │   └── the first → the GPU, the window and the sidecar start at once → apps/desktop/src/main.rs#open
 │         a timing run's TREEFY_T0 and TREEFY_EXIT: when the project first shows painted (apps/desktop/src/main.rs#timing)
