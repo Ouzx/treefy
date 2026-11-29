@@ -1,4 +1,4 @@
-/** What a reader did to one tree block: kept by its Client on the desktop, in `$.state` on the phone. */
+/** What a reader did to one tree block, kept in `$.state`. */
 export type View = {
   /** Open to this depth: lines deeper than it start closed (99 opens all). */
   depth: number;
@@ -12,8 +12,6 @@ export type View = {
   hit: number;
   /** Lines the search opened that were closed by hand while it holds. */
   shut: string[];
-  /** Keys type into the search (after `/`), where a Client takes keys. */
-  typing?: boolean;
   /** Only the lines with this marker show, and the lines above them. */
   marker?: string;
   /** The text view: the source as written, unfolded. */

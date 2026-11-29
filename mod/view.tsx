@@ -1,6 +1,6 @@
 import type {
-  ClientElements,
-  ClientKeyEvent,
+  Elements,
+  RenderChildren,
   RenderElement,
   TextProps,
 } from "claude-code";
@@ -9,7 +9,6 @@ import {
   changed,
   count,
   hits as spots,
-  lines,
   markers,
   matches,
   parse,
@@ -20,26 +19,22 @@ import type { View } from "./state";
 
 export const START: View = { depth: 2, flip: [], q: "", hit: -1, shut: [] };
 
-/** One tree block: its fence as written, the key its elements carry, and where code references resolve (terminal only). */
-export type Block = { src: string; k: string; cwd?: string };
-/** The elements a view draws with: a Client's own, or the hook's table on surfaces without one. */
-type Els = Pick<ClientElements, "Box" | "Text" | "Button" | "Link" | "Input">;
+/** One tree block: its fence as written, the key its elements carry, and the cells across it has, when the surface says. */
+type Block = { src: string; k: string; columns?: number };
+/** The elements a view draws with: the hook's table, the desktop's or the phone's. */
+type Els = Pick<
+  Elements["mobile"],
+  "Box" | "Text" | "Button" | "Input" | "Svg" | "Code"
+>;
 /** Changes the view's state: applied to the latest state, wherever it is kept. */
-export type Act = (fn: (s: View) => View) => void;
+type Act = (fn: (s: View) => View) => void;
 
 /** A node with its id (its path of child indexes) and depth. */
-export type Item = { id: string; node: Node; depth: number; kids: Item[] };
-/** One drawn line: a node (its leader padded to `pad`), a note of it, or a gap before it, after its rails; `diff` if added or removed. */
-type Line = {
-  rails: string;
-  it: Item;
-  pad: number;
-  note?: Span[];
-  gap?: true;
-  diff?: Diff;
-};
+type Item = { id: string; node: Node; depth: number; kids: Item[] };
+/** One drawn line: a node, a note of it (`note`, its index), or a gap before it, after its rails as Tidy draws them. */
+type Line = { rails: string; it: Item; note?: number; gap?: true };
 
-export type Look = Pick<
+type Look = Pick<
   TextProps,
   | "color"
   | "backgroundColor"
@@ -47,36 +42,78 @@ export type Look = Pick<
   | "italic"
   | "weight"
   | "mono"
-  | "underline"
+  | "size"
   | "strikethrough"
 >;
-/** A stretch of a line in one look; a code reference carries where it opens. */
-export type Run = { text: string; look: Look; href?: string };
+/** A stretch of a line in one look. */
+type Run = { text: string; look: Look };
+type Ref = Extract<Span, { kind: "coderef" }>;
 
-/** How each mark looks, in theme keys so it follows the host's theme. */
-const LOOK: Partial<Record<Span["kind"], Look>> = {
-  step: { weight: "bold", mono: true },
-  label: { mono: true },
-  leader: { dimColor: true, mono: true },
-  arrow: { dimColor: true },
-  outcome: { color: "claude" },
+/** A node row's height in CSS pixels: taller than a line of text, so each row's rails meet the next row's. */
+export const H = 28;
+/** A note row's height, and a gap's. */
+const HN = 20;
+const HG = 10;
+/** One level's indent, and where its line runs within it. */
+const TW = 18;
+const TL = 9;
+/** How far a name's words sit inside its button: a note lines up with them. */
+const NAME = 6;
+/**
+ * At most this many lines draw as rows, and at most this many elements and strings: a surface draws a tree of at most
+ * 2,000, and the rest of the view takes some.
+ */
+export const MAX_LINES = 64;
+const BUDGET = 1800;
+/** How many elements and strings a drawing holds, as a surface counts them. */
+const weight = (el: unknown): number =>
+  typeof el === "string"
+    ? 1
+    : Array.isArray(el)
+      ? el.reduce((n: number, c) => n + weight(c), 0)
+      : el && typeof el === "object"
+        ? 1 + weight((el as { children?: unknown }).children ?? [])
+        : 0;
+
+/** Claude's clay, on the picked line; the diff's green and red and a change's amber, toned to read on light and dark. */
+export const ACCENT = "#d97757";
+const GREEN = "#3fa55b";
+const RED = "#e5484d";
+const AMBER = "#d99a1e";
+/** Tints over the page in either theme: the picked row, a search hit, a chip, a found stretch. */
+export const SEL = "#d977571f";
+export const HIT = "#e8b3221c";
+export const CHIP = "#8080801f";
+export const FOUND: Look = { backgroundColor: "#e8b32266" };
+/** In a diff tree, an added row and a removed one, in the theme's own diff colors. */
+export const CHANGE: Record<Diff, string> = {
+  "+": "diffAddedDimmed",
+  "-": "diffRemovedDimmed",
+};
+
+/** Code in a line: a quiet chip, upright even in a cross-link. */
+const CODE: Look = {
+  mono: true,
+  size: "footnote",
+  backgroundColor: CHIP,
+  italic: false,
+};
+/** How marks look in a row: quiet, so the name leads. */
+const QUIET: Partial<Record<Span["kind"], Look>> = {
+  code: CODE,
+  coderef: CODE,
   xref: { italic: true },
+  marker: { color: "claude", weight: "semibold" },
+};
+/** How marks look in a line opened in full: its arrows and asides quieter than its words. */
+const FULL: Partial<Record<Span["kind"], Look>> = {
+  ...QUIET,
+  alt: { color: "claude", weight: "semibold" },
+  arrow: { dimColor: true },
   aside: { dimColor: true },
-  code: { color: "permission", mono: true },
-  coderef: { color: "ide", underline: true },
-  quote: { color: "planMode" },
-  alt: { color: "claude", weight: "bold" },
-  ref: { mono: true },
 };
-/** Marker badges ① to ⑳, colored in turn. */
-const BADGES = ["ide", "merged", "planMode", "warning", "claude", "permission"];
-/** A search match. */
-const FOUND: Look = { backgroundColor: "warning", color: "inverseText" };
-/** In a diff tree, an added line and a removed one. */
-export const CHANGE: Record<Diff, Look> = {
-  "+": { color: "success" },
-  "-": { color: "error", strikethrough: true },
-};
+/** One line, cut at its end: a row never grows taller than its rails. */
+const ONE = { wrap: "end", maxLines: 1 } as const;
 
 const DEPTHS = [
   ["1", 1],
@@ -85,7 +122,7 @@ const DEPTHS = [
   ["All", 99],
 ] as const;
 
-export const item = (node: Node, id: string, depth: number): Item => ({
+const item = (node: Node, id: string, depth: number): Item => ({
   id,
   node,
   depth,
@@ -116,11 +153,7 @@ const jump = (s: View, id: string) =>
     shut: s.shut.filter((x) => !above(id).includes(x)),
   });
 const search = (s: View, q: string): View => ({ ...s, q, hit: -1, shut: [] });
-const clear = (s: View): View => ({
-  ...search(s, ""),
-  typing: false,
-  marker: undefined,
-});
+const clear = (s: View): View => ({ ...search(s, ""), marker: undefined });
 
 /** A tree block's lines as the view shows them now: folded, opened where a search or marker found something, filtered. */
 function model(src: string, s: View) {
@@ -173,60 +206,70 @@ function model(src: string, s: View) {
     open,
     fold,
     next,
+    shown,
     lines: layout(roots, (it) => open(it.id), shown),
   };
 }
 
-/** Spans as written: code keeps its backticks. */
-const written = (spans: Span[]): Span[] =>
-  spans.map((s) =>
-    "spans" in s
-      ? { ...s, spans: written(s.spans) }
-      : s.kind === "code"
-        ? { kind: "code", text: `\`${s.text}\`` }
-        : s
-  );
-
-/** A line's spans as runs of one look each; code references link to their file when `cwd` is known. */
-export const runs = (spans: Span[], cwd?: string, look: Look = {}): Run[] =>
-  spans.flatMap((s): Run[] => {
-    const badge = s.kind === "marker" && {
-      color: BADGES[(s.text.codePointAt(0)! - 0x24_60) % BADGES.length],
-      weight: "bold" as const,
-    };
-    const l = { ...look, ...LOOK[s.kind], ...badge };
-    if ("spans" in s) {
-      return runs(s.spans, cwd, l);
+/** The lines a tree shows, the shown ones with their closed lines folded, with the rails Tidy would draw them with. */
+function layout(
+  roots: Item[],
+  open: (it: Item) => boolean,
+  shown: (it: Item) => boolean
+): Line[] {
+  const out: Line[] = [];
+  const notes = (it: Item, rail: string) =>
+    it.node.notes.forEach((_, note) => out.push({ rails: rail, it, note }));
+  const walk = (kids: Item[], prefix: string) => {
+    const its = kids.filter(shown);
+    its.forEach((it, i) => {
+      const last = i === its.length - 1;
+      if (it.node.gap) {
+        out.push({ rails: `${prefix}│`, it, gap: true });
+      }
+      out.push({ rails: prefix + (last ? "└── " : "├── "), it });
+      notes(it, prefix + (last ? "    " : "│   "));
+      if (open(it)) {
+        walk(it.kids, prefix + (last ? "    " : "│   "));
+      }
+    });
+  };
+  roots.filter(shown).forEach((root, i) => {
+    if (i) {
+      out.push({ rails: "", it: root, gap: true });
     }
-    const href =
-      cwd && "path" in s && s.path
-        ? `file://${s.path.startsWith("/") ? "" : `${cwd}/`}${s.path}`
-        : undefined;
-    return [{ text: s.text, look: l, ...(href && { href }) }];
+    const bare = !root.node.spans.length;
+    if (!bare) {
+      out.push({ rails: "", it: root });
+    }
+    notes(root, "");
+    if (bare || open(root)) {
+      walk(root.kids, "");
+    }
   });
-const width = (spans: Span[]) =>
-  [
-    ...runs(spans)
-      .map((r) => r.text)
-      .join(""),
-  ].length;
-/** How far a line's text runs before its leader dots. */
-const reach = (spans: Span[]) => {
-  const i = spans.findIndex((s) => s.kind === "leader");
-  return i === -1 ? 0 : width(spans.slice(0, i));
-};
-/** A line's spans with its leader dots padded so its siblings' descriptions line up, as Tidy pads them. */
-export const lead = (spans: Span[], pad: number) =>
-  spans.map((s): Span =>
-    s.kind === "leader"
-      ? {
-          kind: "leader",
-          text: ` ${".".repeat(Math.max(3, pad - reach(spans) + 3))} `,
-        }
-      : s
-  );
+  return out;
+}
 
-/** Runs with every stretch that matches the search, in any case, in the match's look; links stay whole. */
+/** The columns whose line passes a row of these rails: four characters a column, │ where a line passes. */
+const passing = (rails: string) =>
+  (rails.match(/.{4}/g) ?? []).flatMap((c, k) => (c[0] === "│" ? [k] : []));
+
+/** Spans as runs of one look each, a group's look under its own. */
+const runs = (
+  spans: Span[],
+  table: Partial<Record<Span["kind"], Look>>,
+  look: Look = {}
+): Run[] =>
+  spans.flatMap((s): Run[] => {
+    const l = { ...look, ...table[s.kind] };
+    return "spans" in s ? runs(s.spans, table, l) : [{ text: s.text, look: l }];
+  });
+const plain = (spans: Span[]) =>
+  runs(spans, {})
+    .map((r) => r.text)
+    .join("");
+
+/** Runs with every stretch that matches the search, in any case, in the found look. */
 function mark(list: Run[], q: string): Run[] {
   const text = list.map((r) => r.text).join("");
   const hit = new Array<boolean>(text.length).fill(false);
@@ -236,246 +279,618 @@ function mark(list: Run[], q: string): Run[] {
   const out: Run[] = [];
   let at = 0;
   for (const r of list) {
-    if (r.href) {
-      out.push(r);
-    } else {
-      // Cut the run wherever it goes in or out of a match.
-      let from = 0;
-      for (let j = 1; j <= r.text.length; j++) {
-        if (j < r.text.length && hit[at + j] === hit[at + from]) {
-          continue;
-        }
-        out.push({
-          text: r.text.slice(from, j),
-          look: hit[at + from] ? { ...r.look, ...FOUND } : r.look,
-        });
-        from = j;
+    // Cut the run wherever it goes in or out of a match.
+    let from = 0;
+    for (let j = 1; j <= r.text.length; j++) {
+      if (j < r.text.length && hit[at + j] === hit[at + from]) {
+        continue;
       }
+      out.push({
+        text: r.text.slice(from, j),
+        look: hit[at + from] ? { ...r.look, ...FOUND } : r.look,
+      });
+      from = j;
     }
     at += r.text.length;
   }
   return out;
 }
 
-/** A line's runs split at its code references: groups of text at even places, a link at each odd one. */
-const split = (list: Run[]) => {
-  const parts: Run[][] = [[]];
-  for (const r of list) {
-    if (r.href) {
-      parts.push([r], []);
+/** A span that holds no words: what brackets or commas leave once the code they held is out. */
+const bare = (s: Span) => !("spans" in s) && /^[\s(),;]*$/.test(s.text);
+/** Spans with neighbouring text joined, runs of spaces made one, and the ends trimmed. */
+const joined = (list: Span[]): Span[] => {
+  const out: Span[] = [];
+  for (const s of list) {
+    const last = out.at(-1);
+    if (s.kind === "text" && last?.kind === "text") {
+      out[out.length - 1] = { kind: "text", text: last.text + s.text };
     } else {
-      parts.at(-1)!.push(r);
+      out.push(s);
     }
   }
-  return parts;
+  const edge = (i: number, re: RegExp) => {
+    const s = out[i];
+    if (s?.kind === "text") {
+      out[i] = { kind: "text", text: s.text.replace(re, "") };
+    }
+  };
+  edge(0, /^\s+/);
+  edge(out.length - 1, /\s+$/);
+  return out.flatMap((s): Span[] =>
+    s.kind === "text"
+      ? s.text
+        ? [{ kind: "text", text: s.text.replaceAll(/\s{2,}/g, " ") }]
+        : []
+      : [s]
+  );
 };
 
-/** A line's words for the path: code without backticks, leader dots as an ellipsis, cut at a word near 44 characters. */
+/**
+ * A line read as the app's drawn style reads it (apps/local/app/lib/tree.ts#parts): its step, its markers, its name up to
+ * its leader dots or first arrow, what it says after them, and the code it names, taken out of both with the brackets that
+ * only held code. A name that is only code stays code.
+ */
+function parts(spans: Span[]) {
+  const refs: Ref[] = [];
+  const marks: string[] = [];
+  const strip = (list: Span[], name: boolean, into: Ref[]): Span[] =>
+    list.flatMap((s): Span[] => {
+      if (s.kind === "coderef") {
+        return (into.push(s), []);
+      }
+      if (name && s.kind === "marker") {
+        return (marks.push(s.text), []);
+      }
+      if (!("spans" in s)) {
+        return [s];
+      }
+      const inner = strip(s.spans, name, into);
+      return inner.every(bare) ? [] : [{ ...s, spans: inner }];
+    });
+  const [first] = spans;
+  const step =
+    first?.kind === "step" ? first.text.replace(/\.$/, "") : undefined;
+  const rest = step === undefined ? spans : spans.slice(1);
+  const cut = rest.findIndex((s) => s.kind === "leader" || s.kind === "arrow");
+  const head = cut === -1 ? rest : rest.slice(0, cut);
+  const own: Ref[] = [];
+  const named = joined(strip(head, true, own));
+  const code = named.every(bare);
+  refs.push(...(code ? [] : own));
+  // An arrow stays only between words: not first, not last, not after another
+  const desc: Span[] = [];
+  for (const s of strip(cut === -1 ? [] : rest.slice(cut + 1), false, refs)) {
+    if (s.kind !== "arrow" || (desc.length && desc.at(-1)!.kind !== "arrow")) {
+      desc.push(s);
+    }
+  }
+  while (desc.at(-1)?.kind === "arrow") {
+    desc.pop();
+  }
+  const said = joined(desc);
+  const name = code ? joined(head.filter((s) => s.kind !== "marker")) : named;
+  // A line with nothing before its first arrow is all name, as written.
+  return name.length
+    ? { step, marks, name, desc: said.every(bare) ? [] : said, refs }
+    : { step, marks: [], name: joined(rest), desc: [], refs: [] };
+}
+
+/** A line's words for the path: leader dots as an ellipsis, cut at a word near 44 characters. */
 const short = (spans: Span[]) => {
-  const text = runs(
+  const text = plain(
     spans.map((s) => (s.kind === "leader" ? { kind: "text", text: " … " } : s))
-  )
-    .map((r) => r.text)
-    .join("");
+  );
   return text.length > 44
     ? `${text.slice(0, 44).replace(/\s+\S*$/, "")}…`
     : text;
 };
 
-/** The lines a tree shows, the shown ones with their closed lines folded, drawn as Tidy draws them. */
-export function layout(
-  roots: Item[],
-  open: (it: Item) => boolean,
-  shown: (it: Item) => boolean
-): Line[] {
-  const out: Line[] = [];
-  const notes = (it: Item, rail: string) => {
-    for (const n of it.node.notes) {
-      out.push({
-        rails: `${rail}     `,
-        it,
-        pad: 0,
-        note: n.spans,
-        diff: n.diff,
-      });
-    }
+/** What a node's dot is. */
+type Dot = "root" | "add" | "del" | "node";
+/** One row's rails and dot, as the picture draws them; columns count from the root's. */
+type Rails = {
+  w: number;
+  h: number;
+  /** The gutter left of the root's column: the picked line's bar, a diff's signs. */
+  g: number;
+  /** Columns whose line runs top to bottom. */
+  pass: number[];
+  /** A node's dot, its column, the line it hangs from (the column left of it), and how it sits. */
+  dot?: {
+    col: number;
+    kind: Dot;
+    /** Closed over children; and a change inside them. */
+    shut: boolean;
+    inside: boolean;
   };
-  const walk = (kids: Item[], prefix: string) => {
-    const pad = Math.max(0, ...kids.map((it) => reach(it.node.spans)));
-    const its = kids.filter(shown);
-    its.forEach((it, i) => {
-      const last = i === its.length - 1;
-      if (it.node.gap) {
-        out.push({
-          rails: `${prefix}│`,
-          it,
-          pad,
-          gap: true,
-          diff: it.node.gap.diff,
-        });
-      }
-      out.push({
-        rails: prefix + (last ? "└── " : "├── "),
-        it,
-        pad,
-        diff: it.node.diff,
-      });
-      notes(it, prefix + (last ? " " : "│"));
-      if (open(it)) {
-        walk(it.kids, prefix + (last ? "    " : "│   "));
-      }
-    });
-  };
-  roots.filter(shown).forEach((root, i) => {
-    if (i) {
-      out.push({ rails: "", it: root, pad: 0, gap: true });
-    }
-    const bare = !root.node.spans.length;
-    if (!bare) {
-      out.push({ rails: "", it: root, pad: 0, diff: root.node.diff });
-    }
-    notes(root, root.kids.length && open(root) ? "│" : " ");
-    if (bare || open(root)) {
-      walk(root.kids, "");
-    }
-  });
-  return out;
-}
+  /** The column whose line runs down from the dot (or the top, where there is none) to the bottom. */
+  down?: number;
+  step?: string;
+  sel?: boolean;
+  sign?: Diff;
+  faded?: boolean;
+};
 
-/** The keys a surface names; any other key is text, several characters at once when pasted or typed fast. */
-const NAMED = new Set([
-  "up",
-  "down",
-  "left",
-  "right",
-  "home",
-  "end",
-  "pageup",
-  "pagedown",
-  "return",
-  "tab",
-  "backspace",
-  "delete",
-  "escape",
-]);
+const DOT: Record<Dot, string> = {
+  root: "the root",
+  add: "added",
+  del: "removed",
+  node: "a node",
+};
+
+/** A badge's width for a step's text. */
+const badge = (step: string) => Math.max(18, 7 * [...step].length + 8);
+/** Escapes text for the picture's markup. */
+const esc = (s: string) =>
+  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 /**
- * What a key does to the view, where a Client passes keys: ↑ ↓ Home End move, ← → fold, Enter opens or closes.
- * Text goes into the search as into a field with the cursor at its end (`/` only starts it); there Enter jumps
- * to the next match, Backspace deletes, and an arrow goes back to moving. Esc clears it.
+ * A row's rails and dot as SVG. Lines and the plain dot take `currentColor`, which the desktop sets to its text color;
+ * elsewhere the picture's own style picks one by the color scheme.
  */
-export function keys(src: string, s: View, key: ClientKeyEvent): View {
-  const m = model(src, s);
-  if (!NAMED.has(key.key) && !key.ctrl && !key.meta) {
-    const text = s.typing ? key.key : key.key.replace(/^\//, "");
-    return text
-      ? search({ ...s, typing: true }, s.q + text)
-      : { ...s, typing: true };
+function svg(r: Rails): string {
+  const cy = r.h / 2;
+  const x = (col: number) => r.g + col * TW + TL + 0.5;
+  const v = (col: number, y1: number, y2: number) =>
+    `<line x1="${x(col)}" y1="${y1}" x2="${x(col)}" y2="${y2}"/>`;
+  const out: string[] = [];
+  const ink = r.pass.map((c) => v(c, 0, r.h));
+  let dot = "";
+  if (r.dot) {
+    const { col, kind, shut, inside } = r.dot;
+    const rad = kind === "root" ? 5 : 4;
+    const edge = rad + 2;
+    if (col > 0) {
+      // The elbow: down its parent's line, round the corner, along to the dot.
+      const xp = x(col - 1);
+      const color = r.sign && ` stroke="${r.sign === "+" ? GREEN : RED}"`;
+      ink.push(
+        `<path d="M${xp} 0V${cy - 6}A6 6 0 0 0 ${xp + 6} ${cy}H${x(col) - edge}"${color || ""}/>`
+      );
+    }
+    if (r.down !== undefined) {
+      ink.push(v(r.down, cy + edge, r.h));
+    }
+    const fill =
+      kind === "root"
+        ? `fill="currentColor"`
+        : kind === "add"
+          ? `fill="${GREEN}"`
+          : kind === "del"
+            ? `fill="none" stroke="${RED}" stroke-width="1.5"`
+            : inside
+              ? `fill="${AMBER}"`
+              : `fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.5"`;
+    dot = [
+      shut &&
+        `<circle cx="${x(col)}" cy="${cy}" r="${rad + 3.5}" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/>`,
+      `<circle cx="${x(col)}" cy="${cy}" r="${rad}" ${fill}/>`,
+    ]
+      .filter(Boolean)
+      .join("");
+  } else if (r.down !== undefined) {
+    ink.push(v(r.down, 0, r.h));
   }
-  if (s.typing) {
-    if (key.key === "return") {
-      return m.next(s);
-    }
-    if (key.key === "backspace") {
-      return s.q ? search(s, s.q.slice(0, -1)) : { ...s, typing: false };
-    }
-    s = { ...s, typing: false };
-  }
-  const list = m.lines.flatMap((l) => (l.note || l.gap ? [] : [l.it]));
-  const cur = list.findIndex((it) => it.id === s.sel);
-  const it = list[cur];
-  const go = (i: number) => ({
-    ...s,
-    sel: list[Math.max(0, Math.min(list.length - 1, i))]?.id,
-  });
-  switch (key.key) {
-    case "escape": {
-      return clear(s);
-    }
-    case "down": {
-      return go(cur + 1);
-    }
-    case "up": {
-      return go(cur - 1);
-    }
-    case "home": {
-      return go(0);
-    }
-    case "end": {
-      return go(list.length - 1);
-    }
-    case "right": {
-      return it
-        ? it.kids.length
-          ? m.open(it.id)
-            ? go(cur + 1)
-            : m.fold(s, it.id)
-          : s
-        : go(0);
-    }
-    case "left": {
-      if (it?.kids.length && m.open(it.id)) {
-        return m.fold(s, it.id);
-      }
-      const up = it && list.find((x) => x.id === above(it.id).at(-1));
-      return up ? { ...s, sel: up.id } : s;
-    }
-    case "return": {
-      return it?.kids.length ? m.fold(s, it.id) : s;
-    }
-  }
-  return s;
-}
-
-const isDiff = (src: string) => /^\s*```\s*diff(?!\S)/.test(src);
-
-/**
- * A block's source line by line, diff marks and all, in the tree's colors and unfolded:
- * the text view, and the whole view where nothing can be clicked.
- */
-export function source(
-  { Box, Text }: Pick<Els, "Box" | "Text">,
-  src: string
-): RenderElement {
-  return (
-    <Box flexDirection="column">
-      {lines(src).flatMap((l) =>
-        l.kind === "fence"
-          ? []
-          : [
-              <Text mono {...(l.diff && CHANGE[l.diff])}>
-                {/* A blank line keeps its row. */}
-                <Text dimColor>
-                  {(l.diff ?? (isDiff(src) ? " " : "")) + l.rails ||
-                    (l.spans.length ? "" : " ")}
-                </Text>
-                {runs(written(l.spans)).map((r) => (
-                  <Text {...r.look} {...(l.diff && CHANGE[l.diff])}>
-                    {r.text}
-                  </Text>
-                ))}
-              </Text>,
-            ]
-      )}
-    </Box>
+  out.push(
+    `<g fill="none" stroke="currentColor" stroke-opacity=".32">${ink.join("")}</g>`,
+    dot
   );
+  if (r.step !== undefined && r.dot) {
+    const bx = r.g + (r.dot.col + 1) * TW - 1;
+    const bw = badge(r.step);
+    out.push(
+      `<rect x="${bx}" y="${cy - 9}" width="${bw}" height="18" rx="5" fill="${r.sel ? ACCENT : "currentColor"}"${r.sel ? "" : ` fill-opacity=".09"`}/>`,
+      `<text x="${bx + bw / 2}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="${r.sel ? "#fff" : "currentColor"}"${r.sel ? "" : ` fill-opacity=".75"`}>${esc(r.step)}</text>`
+    );
+  }
+  if (r.sel) {
+    out.push(
+      `<rect x="0" y="${r.dot ? 3 : 0}" width="3" height="${r.dot ? r.h - 6 : r.h}" rx="1.5" fill="${ACCENT}"/>`
+    );
+  }
+  if (r.sign) {
+    out.push(
+      `<text x="${r.g / 2}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="${r.sign === "+" ? GREEN : RED}">${r.sign === "+" ? "+" : "−"}</text>`
+    );
+  }
+  const body = out.join("");
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${r.w}" height="${r.h}">`,
+    "<style>svg:not([color]){color:#141413}@media (prefers-color-scheme:dark){svg:not([color]){color:#faf9f5}}",
+    "svg:not([font-family]){font-family:system-ui,sans-serif}</style>",
+    r.faded ? `<g opacity=".35">${body}</g>` : body,
+    "</svg>",
+  ].join("");
 }
+
+const isDiff = (src: string) => /^\s*(?:`{3,}|~{3,})\s*diff(?!\S)/.test(src);
+/** A diff tree as one unified-diff hunk, so a code block draws its added and removed lines. */
+const hunk = (text: string) => {
+  const list = text.split("\n").map((l) => (/^[-+ ]/.test(l) ? l : ` ${l}`));
+  const n = (mark: string) =>
+    list.filter((l) => l[0] === " " || l[0] === mark).length;
+  return [`@@ -1,${n("-")} +1,${n("+")} @@`, ...list].join("\n");
+};
 
 /** A tree block as an interactive view; `copy` puts text on the clipboard of the surface it draws on. */
 export function view(
   els: Els,
-  { src, k, cwd }: Block,
+  { src, k, columns }: Block,
   s: View,
   act: Act,
   copy: (text: string) => unknown
 ): RenderElement {
-  const { Box, Text, Button, Link, Input } = els;
+  const { Box, Text, Button, Input, Svg, Code } = els;
   const m = model(src, s);
-  const plain = s.tidy
-    ? tidy(m.tree)
-    : `${src.split("\n").slice(1, -1).join("\n")}\n`;
+  const diff = isDiff(src);
+  const inner = src.split("\n").slice(1, -1).join("\n");
   const byId = new Map(m.all.map((it) => [it.id, it]));
   const hits = new Set(m.hits.map((it) => it.id));
+  const g = diff ? 16 : 4;
+
+  const texts = (list: Run[]) =>
+    list.map((r) => <Text {...r.look}>{r.text}</Text>);
+  const found = (list: Run[], it: Item) =>
+    s.q && hits.has(it.id) ? mark(list, s.q) : list;
+  const chip = (text: string) => (
+    <Text mono dimColor size="caption" backgroundColor={CHIP} {...ONE}>
+      {` ${text} `}
+    </Text>
+  );
+
+  const tools = [
+    <Button
+      key={`${k}/text`}
+      plain
+      dimColor={!s.text || undefined}
+      onPress={() => act((v) => ({ ...v, text: !v.text, tidy: false }))}
+    >
+      {s.text ? "Tree" : "Text"}
+    </Button>,
+    // Tidy takes plain trees: a diff fence's tree stays as written.
+    !diff && (
+      <Button
+        key={`${k}/tidy`}
+        plain
+        dimColor={!s.tidy || undefined}
+        onPress={() => act((v) => ({ ...v, text: true, tidy: !v.tidy }))}
+      >
+        Tidy
+      </Button>
+    ),
+    <Button
+      key={`${k}/copy`}
+      plain
+      dimColor
+      onPress={() => copy(s.tidy ? tidy(m.tree) : `${inner}\n`)}
+    >
+      Copy
+    </Button>,
+  ];
+  const card = (body: RenderChildren[]) => (
+    <Box
+      flexDirection="column"
+      borderStyle="round"
+      paddingX={1}
+      paddingY={1}
+      rowGap={1}
+    >
+      {body}
+    </Box>
+  );
+
+  // The text view is Claude's own code block, which frames itself: the tools sit above it, unframed.
+  if (s.text) {
+    return (
+      <Box flexDirection="column" rowGap={0.5}>
+        <Box flexDirection="row" justifyContent="flex-end" columnGap={1}>
+          {tools}
+        </Box>
+        {diff ? (
+          <Code source={hunk(inner)} format="diff" />
+        ) : (
+          <Code source={s.tidy ? tidy(m.tree).trimEnd() : inner} />
+        )}
+      </Box>
+    );
+  }
+
+  /** How a node sits now: its words, whether it shows its children, whether a search fades or finds it. */
+  const facts = (it: Item) => {
+    const kids = it.kids.some(m.shown);
+    const open = kids && m.open(it.id);
+    return {
+      kids,
+      open,
+      sel: s.sel === it.id,
+      faded: s.q !== "" && !hits.has(it.id) && !m.found.has(it.id),
+      hit: s.q !== "" && hits.has(it.id),
+    };
+  };
+  /** How wide a node's rails are: its levels, and its step's badge. */
+  const reach = (it: Item, step = parts(it.node.spans).step) =>
+    g + (it.depth + 1) * TW + (step === undefined ? 0 : badge(step) + 5);
+  const tint = (it: Item, diffOf?: Diff) => {
+    const f = facts(it);
+    return f.sel ? SEL : diffOf ? CHANGE[diffOf] : f.hit ? HIT : undefined;
+  };
+
+  const nodeRow = (line: Line) => {
+    const { it } = line;
+    const n = it.node;
+    const f = facts(it);
+    const p = parts(n.spans);
+    const depth = it.depth;
+    const own = depth > 0 && line.rails.slice(-4)[0] === "├";
+    const shut = f.kids && !f.open;
+    const inside = shut && changed(n);
+    const kind: Dot =
+      n.diff === "+" ? "add" : n.diff === "-" ? "del" : depth ? "node" : "root";
+    const w = reach(it, p.step);
+    const alt = [
+      DOT[kind],
+      p.step !== undefined && `step ${p.step}`,
+      shut && `${count(n)} lines folded`,
+      inside && "changes inside",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const gone = n.diff === "-" ? { strikethrough: true } : {};
+    const press = () =>
+      act((v) =>
+        f.kids ? m.fold({ ...v, sel: it.id }, it.id) : { ...v, sel: it.id }
+      );
+    return (
+      <Box
+        key={`${k}/r:${it.id}`}
+        flexDirection="row"
+        alignItems="center"
+        backgroundColor={tint(it, n.diff)}
+      >
+        <Svg
+          source={svg({
+            w,
+            h: H,
+            g,
+            pass: [
+              ...passing(line.rails.slice(0, -4)),
+              ...(own ? [depth - 1] : []),
+            ],
+            dot: { col: depth, kind, shut, inside },
+            down: f.open ? depth : undefined,
+            step: p.step,
+            sel: f.sel,
+            sign: n.diff,
+            faded: f.faded,
+          })}
+          alt={alt}
+          width={w}
+          height={H}
+        />
+        <Box
+          flexDirection="row"
+          alignItems="center"
+          flexGrow={1}
+          flexShrink={1}
+          minWidth={0}
+          columnGap={0.75}
+          overflow="hidden"
+        >
+          {p.marks.map((mk) => (
+            <Text color="claude" weight="semibold" {...ONE}>
+              {mk}
+            </Text>
+          ))}
+          <Button
+            key={`${k}/n:${it.id}`}
+            plain
+            dimColor={f.faded || undefined}
+            onPress={press}
+          >
+            <Text weight="semibold" {...gone}>
+              {texts(found(runs(p.name, QUIET), it))}
+            </Text>
+          </Button>
+          {/* What a fold hides sits by the name and never gives way, so a narrow row keeps it. */}
+          {shut && (
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              flexShrink={0}
+              columnGap={0.5}
+            >
+              <Text dimColor size="caption" backgroundColor={CHIP}>
+                {` +${count(n)} `}
+              </Text>
+              {inside && (
+                <Text color="warning" weight="semibold">
+                  ±
+                </Text>
+              )}
+            </Box>
+          )}
+          {/* What it says gives way before the name and its count do. */}
+          {p.desc.length > 0 && (
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              flexShrink={10}
+              minWidth={0}
+              columnGap={0.75}
+            >
+              <Text dimColor>·</Text>
+              <Text dimColor {...ONE} {...gone}>
+                {texts(found(runs(p.desc, QUIET), it))}
+              </Text>
+            </Box>
+          )}
+          {/* Code goes last and gives way first: what the line says matters more than where it lives. */}
+          {p.refs.length > 0 && (
+            <Box
+              flexDirection="row"
+              flexShrink={20}
+              minWidth={0}
+              overflow="hidden"
+              columnGap={0.75}
+            >
+              {p.refs.map((r) => chip(r.text))}
+            </Box>
+          )}
+        </Box>
+      </Box>
+    );
+  };
+
+  const noteRow = (line: Line, i: number) => {
+    const { it } = line;
+    const note = it.node.notes[i]!;
+    const f = facts(it);
+    return (
+      <Box
+        key={`${k}/note:${it.id}:${i}`}
+        flexDirection="row"
+        alignItems="center"
+        backgroundColor={tint(it, note.diff)}
+      >
+        <Svg
+          source={svg({
+            w: reach(it) + NAME,
+            h: HN,
+            g,
+            pass: passing(line.rails),
+            down: f.open ? it.depth : undefined,
+            sel: f.sel,
+            sign: note.diff,
+            faded: f.faded,
+          })}
+          alt="its rails"
+          width={reach(it) + NAME}
+          height={HN}
+        />
+        <Text
+          dimColor
+          size="footnote"
+          {...ONE}
+          {...(note.diff === "-" && { strikethrough: true })}
+        >
+          {texts(found(runs(note.spans, QUIET), it))}
+        </Text>
+      </Box>
+    );
+  };
+
+  const gapRow = (line: Line) =>
+    line.rails ? (
+      <Svg
+        source={svg({
+          w: g + line.it.depth * TW,
+          h: HG,
+          g,
+          pass: passing(`${line.rails.slice(0, -1)}│   `),
+          faded: s.q !== "",
+        })}
+        alt="its rails"
+        width={g + line.it.depth * TW}
+        height={HG}
+      />
+    ) : (
+      <Text> </Text>
+    );
+
+  /** The picked line in full, under its row, when one row may not hold it: its words, its notes, its code. */
+  const full = (it: Item) => {
+    const n = it.node;
+    const p = parts(n.spans);
+    const room = (columns ?? 80) - Math.ceil(reach(it, p.step) / 8) - 6;
+    const long =
+      plain(n.spans).length > room ||
+      n.notes.some((x) => plain(x.spans).length > room) ||
+      p.refs.length > 0;
+    if (!long) {
+      return null;
+    }
+    return (
+      <Box
+        key={`${k}/card`}
+        flexDirection="column"
+        borderStyle="round"
+        backgroundColor={CHIP}
+        paddingX={1}
+        paddingY={0.5}
+        rowGap={0.5}
+      >
+        <Text>
+          {p.step !== undefined && (
+            <Text dimColor weight="semibold">{`${p.step}. `}</Text>
+          )}
+          {p.marks.map((mk) => (
+            <Text color="claude" weight="semibold">{`${mk} `}</Text>
+          ))}
+          <Text weight="semibold">{texts(runs(p.name, FULL))}</Text>
+          {p.desc.length > 0 && <Text dimColor> · </Text>}
+          {texts(runs(p.desc, FULL))}
+        </Text>
+        {n.notes.map((x) => (
+          <Text dimColor size="footnote">
+            {texts(runs(x.spans, FULL))}
+          </Text>
+        ))}
+        {p.refs.length > 0 && (
+          <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={0.5}>
+            {p.refs.map((r) => chip(r.text))}
+          </Box>
+        )}
+      </Box>
+    );
+  };
+
+  // Rows until the lines or the room run out: whatever is left is a press away as text.
+  const body: RenderChildren[] = [];
+  let used = 0;
+  let drawn = 0;
+  for (const [i, line] of m.lines.slice(0, MAX_LINES).entries()) {
+    const row = line.gap
+      ? gapRow(line)
+      : line.note === undefined
+        ? nodeRow(line)
+        : noteRow(line, line.note);
+    // The card goes after the picked line's notes.
+    const after = m.lines[i + 1];
+    const extra =
+      line.it.id === s.sel &&
+      !line.gap &&
+      (after?.it !== line.it || after.gap) &&
+      full(line.it);
+    const cost = weight(row) + weight(extra);
+    if (used + cost > BUDGET) {
+      break;
+    }
+    used += cost;
+    drawn++;
+    body.push(row, extra);
+  }
+  const rest = m.lines.length - drawn;
+  if (rest > 0) {
+    body.push(
+      <Box
+        key={`${k}/rest`}
+        flexDirection="row"
+        alignItems="center"
+        columnGap={1}
+      >
+        <Text dimColor size="footnote">{`${rest} more lines`}</Text>
+        <Button
+          key={`${k}/more`}
+          plain
+          onPress={() => act((v) => ({ ...v, text: true, tidy: false }))}
+        >
+          Read them as text
+        </Button>
+      </Box>
+    );
+  }
+
   const sel = s.sel === undefined ? undefined : byId.get(s.sel);
   const path = sel
     ? [...above(sel.id), sel.id]
@@ -487,136 +902,40 @@ export function view(
       ? `${s.hit < 0 ? `${m.hits.length} match${m.hits.length > 1 ? "es" : ""}` : `${s.hit + 1} of ${m.hits.length}`} · Enter: next`
       : "No matches"
     : "";
-  /** Runs as Texts, an added or removed line's in its change's look; a search fades the lines it did not find and marks what it found. */
-  const texts = (it: Item | undefined, list: Run[], diff?: Diff) => {
-    const faded = it && s.q !== "" && !hits.has(it.id) && !m.found.has(it.id);
-    return (it && s.q && hits.has(it.id) ? mark(list, s.q) : list).map((r) => (
-      <Text
-        {...r.look}
-        {...(diff && CHANGE[diff])}
-        {...(faded && { dimColor: true })}
-      >
-        {r.text}
-      </Text>
-    ));
-  };
-  const link = (r: Run) => <Link href={r.href!} label={r.text} />;
 
-  const row = ({ rails, it, pad, note, gap, diff }: Line) => {
-    if (gap) {
-      return (
-        <Text dimColor mono {...(diff && CHANGE[diff])}>
-          {rails || " "}
-        </Text>
-      );
-    }
-    if (note) {
-      return (
-        <Box flexDirection="row">
-          <Text dimColor mono>
-            {rails}
-          </Text>
-          {split(runs(note, cwd)).map((part, i) =>
-            i % 2
-              ? link(part[0]!)
-              : part.length > 0 && <Text>{texts(it, part, diff)}</Text>
-          )}
-        </Box>
-      );
-    }
-    const kids = it.kids.length > 0;
-    const closed = kids && !m.open(it.id);
-    const press = () =>
-      act((v) =>
-        kids ? m.fold({ ...v, sel: it.id }, it.id) : { ...v, sel: it.id }
-      );
-    // A line's text between its code references is buttons that select and fold it; the references are links.
-    const parts = split(runs(lead(it.node.spans, pad), cwd));
-    return (
-      <Box flexDirection="row">
-        {/* The caret takes the rail's last two columns, so a line's text starts where its siblings' do. */}
-        <Text dimColor mono>
-          {kids && rails ? rails.slice(0, -2) : rails}
-        </Text>
-        {parts.map((part, i) => {
-          const last = i === parts.length - 1;
-          if (i % 2) {
-            return link(part[0]!);
-          }
-          if (i > 0 && !part.length && !(last && closed)) {
-            return null;
-          }
-          return (
-            <Button
-              key={i ? `${k}/n:${it.id}:${i}` : `${k}/n:${it.id}`}
-              plain
-              onPress={press}
-            >
-              <Text inverse={it === sel}>
-                {i === 0 && kids && <Text mono>{closed ? "▸ " : "▾ "}</Text>}
-                {texts(it, part, diff)}
-                {last && closed && <Text dimColor> +{count(it.node)}</Text>}
-                {last && closed && changed(it.node) && (
-                  <Text color="warning"> ±</Text>
-                )}
-              </Text>
-            </Button>
-          );
-        })}
-      </Box>
-    );
-  };
-
-  const tools = [
-    <Button
-      key={`${k}/text`}
-      plain
-      onPress={() => act((v) => ({ ...v, text: !v.text, tidy: false }))}
+  return card([
+    // Two groups that wrap whole on a narrow screen: what to show, and what to do with it.
+    <Box
+      flexDirection="row"
+      flexWrap="wrap"
+      alignItems="center"
+      justifyContent="space-between"
+      columnGap={1}
+      rowGap={1}
     >
-      {s.text ? "Tree" : "Text"}
-    </Button>,
-    // Tidy takes plain trees: a diff fence's tree stays as written.
-    !isDiff(src) && (
-      <Button
-        key={`${k}/tidy`}
-        plain
-        onPress={() => act((v) => ({ ...v, text: true, tidy: !v.tidy }))}
+      <Box
+        flexDirection="row"
+        flexWrap="wrap"
+        alignItems="center"
+        columnGap={1}
+        rowGap={1}
       >
-        <Text weight={s.tidy ? "bold" : undefined}>Tidy</Text>
-      </Button>
-    ),
-    <Button key={`${k}/copy`} plain onPress={() => copy(plain)}>
-      Copy
-    </Button>,
-  ];
-
-  if (s.text) {
-    return (
-      <Box flexDirection="column">
-        <Box flexDirection="row" gap={1}>
-          {tools}
-        </Box>
-        {source(els, s.tidy ? plain : src)}
-      </Box>
-    );
-  }
-
-  return (
-    <Box flexDirection="column">
-      <Box flexDirection="row" flexWrap="wrap" gap={1}>
-        <Text dimColor>Open to</Text>
+        <Text dimColor size="footnote">
+          Open to
+        </Text>
         {DEPTHS.map(([label, depth]) => (
           <Button
             key={`${k}/open:${label}`}
             plain
+            dimColor={s.depth !== depth || undefined}
             onPress={() => act((v) => ({ ...v, depth, flip: [] }))}
           >
-            <Text weight={s.depth === depth ? "bold" : undefined}>{label}</Text>
+            {label}
           </Button>
         ))}
         <Input
           key={`${k}/q`}
-          placeholder="Search ( / )"
+          placeholder="Search"
           value={s.q}
           onInput={(q) => act((v) => search(v, q))}
           onSubmit={(q) =>
@@ -626,52 +945,58 @@ export function view(
             })
           }
         />
-        {status && <Text dimColor>{status}</Text>}
+        {status && (
+          <Text dimColor size="footnote">
+            {status}
+          </Text>
+        )}
         {(s.q || s.marker) && (
-          <Button key={`${k}/clear`} plain onPress={() => act(clear)}>
+          <Button key={`${k}/clear`} plain dimColor onPress={() => act(clear)}>
             ×
           </Button>
         )}
+      </Box>
+      <Box flexDirection="row" alignItems="center" columnGap={1}>
         {tools}
       </Box>
-      {m.legend.length > 0 && (
-        <Box flexDirection="row" flexWrap="wrap" gap={1}>
-          {m.legend.map(([marker, name]) => (
-            <Button
-              key={`${k}/m:${marker}`}
-              plain
-              onPress={() =>
-                act((v) => ({
-                  ...search(v, v.q),
-                  marker: v.marker === marker ? undefined : marker,
-                }))
-              }
-            >
-              <Text inverse={s.marker === marker}>
-                {texts(undefined, runs([{ kind: "marker", text: marker }]))}{" "}
-                {name}
-              </Text>
-            </Button>
-          ))}
-        </Box>
-      )}
-      {path.length > 0 && (
-        <Box flexDirection="row" flexWrap="wrap">
-          {path.map((it, i) => [
-            i > 0 && <Text dimColor> › </Text>,
-            <Button
-              key={`${k}/p:${it.id}`}
-              plain
-              onPress={() => act((v) => jump(v, it.id))}
-            >
-              <Text weight={it.id === s.sel ? "bold" : undefined}>
-                {short(it.node.spans)}
-              </Text>
-            </Button>,
-          ])}
-        </Box>
-      )}
-      {m.lines.map(row)}
-    </Box>
-  );
+    </Box>,
+    m.legend.length > 0 && (
+      <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+        {m.legend.map(([marker, name]) => (
+          <Button
+            key={`${k}/m:${marker}`}
+            plain
+            dimColor={s.marker !== marker || undefined}
+            onPress={() =>
+              act((v) => ({
+                ...search(v, v.q),
+                marker: v.marker === marker ? undefined : marker,
+              }))
+            }
+          >
+            <Text color="claude" weight="semibold">
+              {marker}
+            </Text>{" "}
+            {name}
+          </Button>
+        ))}
+      </Box>
+    ),
+    path.length > 0 && (
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center">
+        {path.map((it, i) => [
+          i > 0 && <Text dimColor> › </Text>,
+          <Button
+            key={`${k}/p:${it.id}`}
+            plain
+            dimColor={it.id !== s.sel || undefined}
+            onPress={() => act((v) => jump(v, it.id))}
+          >
+            {short(it.node.spans)}
+          </Button>,
+        ])}
+      </Box>
+    ),
+    <Box flexDirection="column">{body}</Box>,
+  ]);
 }

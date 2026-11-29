@@ -47,38 +47,21 @@ function parts(md: string) {
   return out;
 }
 
-// treefy in Claude's apps: each tree in a reply drawn as a view to fold, search and copy, on the desktop and the phone. The
-// terminal and the editors keep the text, as Claude draws it.
+// treefy in Claude's apps: each tree in a reply drawn as a view to fold, search and copy, on the desktop and the phone, its
+// state in `$.state`, one per block. The terminal and the editors keep the text, as Claude draws it.
 export const register: Register = (on) => {
-  // A reply whose view failed on its surface draws as the plain text it is.
-  const failed = new Set<string>();
-  on("ui.fault", ($, e, next) => {
-    failed.add(e.requestId);
-    return next(e);
-  });
-
-  // A Client's Copy: its post carries the text, which came from code, so only a string is taken.
-  on("ui.message", async ($, e, next) => {
-    const { copy: text } = (e.data ?? {}) as { copy?: unknown };
-    if (typeof text === "string") {
-      await copy($, text, e.surface);
-    }
-    return next(e);
-  });
-
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const list = parts(e.props.text);
     if (
       (e.surface !== "desktop" && e.surface !== "mobile") ||
-      failed.has(e.requestId) ||
       !list.some((p) => p.tree)
     ) {
       return next(e);
     }
+    const els = $.ui.resolve(e);
     const out: RenderElement[] = [];
     let n = 0;
     for (const [i, p] of list.entries()) {
-      const k = `t${n}`;
       if (!p.tree) {
         out.push(
           await next({
@@ -92,26 +75,20 @@ export const register: Register = (on) => {
         );
         continue;
       }
-      n++;
-      const block = { src: p.text, k };
-      if (e.surface === "desktop") {
-        const { Client } = $.ui.resolve(e);
-        out.push(<Client key={k} module="./client.tsx" props={block} />);
-      } else {
-        const ref = atom({ ...VIEWS, id: `${e.requestId}/${k}` }, START);
-        const s = await read($, ref);
-        out.push(
-          view(
-            $.ui.resolve(e),
-            block,
-            s,
-            (fn) => void update($, ref, fn),
-            (text) => copy($, text, e.surface)
-          )
-        );
-      }
+      const k = `t${n++}`;
+      const ref = atom({ ...VIEWS, id: `${e.requestId}/${k}` }, START);
+      const s = await read($, ref);
+      out.push(
+        view(
+          els,
+          { src: p.text, k, columns: e.viewport?.columns },
+          s,
+          (fn) => void update($, ref, fn),
+          (text) => copy($, text, e.surface)
+        )
+      );
     }
-    const { Box } = $.ui.resolve(e);
+    const { Box } = els;
     return <Box flexDirection="column">{out}</Box>;
     // A view the engine refuses (a control character in a tree, say) draws the reply as it came, whole:
     // replaying `next` would keep only its last part.

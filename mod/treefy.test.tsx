@@ -1,8 +1,9 @@
 import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
-import type { Mounted } from "claude-code/testing";
+import type { FoundElement, Mounted } from "claude-code/testing";
 
 import { parse, tidy } from "../packages/core/src";
+import { ACCENT, CHANGE, CHIP, FOUND, H, HIT, MAX_LINES, SEL } from "./view";
 
 const SURFACES = ["desktop", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
@@ -82,7 +83,7 @@ const FLOW = t(
   "        so a parked placeholder beats the stale row before it"
 );
 
-const fenced = (tree: string, tag = "text") =>
+const fenced = (tree: string, tag = "tree") =>
   t("Here it is:", "", `\`\`\`${tag}`, tree, "```", "", "That is the flow.");
 const reply = (text: string) =>
   ({
@@ -91,37 +92,13 @@ const reply = (text: string) =>
     props: { text, isFirstOfReply: true },
   }) as const;
 
-/** Where a tree block's elements are: in its Client on the surfaces that have one, else in the hook's own tree. */
-const at = (surface: Surface, block = "t0") =>
-  surface === "desktop" ? { in: block } : {};
+type Reply = Mounted<Surface, "AssistantMessage">;
 
-/** A tree in a reply, mounted on some of the surfaces. */
-type Reply =
-  | Mounted<Surface, "AssistantMessage">
-  | Mounted<"desktop", "AssistantMessage">;
-
-/** Types a search: into the Client's keys after `/` where it takes them, else into the search field. */
-const find = async (ui: Reply, q: string) => {
-  if (ui.surface === "mobile") {
-    return void (await ui.input({ key: "t0/q", text: q, kind: "change" }));
-  }
-  for (const key of ["/", ...q]) {
-    await (ui as Mounted<"desktop", "AssistantMessage">).key({
-      key,
-      in: "t0",
-    });
-  }
-};
-/** Jumps to the next match: Enter, in the keys or in the search field. */
-const next = async (ui: Reply, q: string) => {
-  if (ui.surface === "mobile") {
-    return void (await ui.input({ key: "t0/q", text: q }));
-  }
-  await (ui as Mounted<"desktop", "AssistantMessage">).key({
-    key: "return",
-    in: "t0",
-  });
-};
+/** Types a search into the search field, as each keystroke does. */
+const find = (ui: Reply, q: string) =>
+  ui.input({ key: "t0/q", text: q, kind: "change" });
+/** Enter in the search field: the next match. */
+const next = (ui: Reply, q: string) => ui.input({ key: "t0/q", text: q });
 
 /** A test hook beneath the mod stands for the engine: it draws a reply's markdown as one Text. */
 const engine = (on: On) =>
@@ -129,6 +106,38 @@ const engine = (on: On) =>
     const { Text } = $.ui.resolve(e);
     return <Text>engine: {e.props.text}</Text>;
   });
+
+/** The node rows a tree block draws now, by id: each node's name is the Button that folds and selects it. */
+const rows = async (ui: Reply, block = "t0") =>
+  (await ui.findAll({ type: "Button" })).flatMap(
+    (b) => b.key?.match(new RegExp(`^${block}/n:([\\d.]+)$`))?.slice(1) ?? []
+  );
+
+/** The path above a tree block: its parts' ids and texts, root first. */
+const path = async (ui: Reply) =>
+  (await ui.findAll({ type: "Button" })).flatMap((b) =>
+    b.key?.startsWith("t0/p:") ? [[b.key.slice(5), b.text]] : []
+  );
+
+/** A node's row: its rails, its words. */
+const row = (ui: Reply, id: string, block = "t0") =>
+  ui.find({ key: `${block}/r:${id}` });
+/** The picture of a row's rails and dot. */
+const rails = async (ui: Reply, id: string) =>
+  ((await row(ui, id))?.children ?? []).find(
+    (c): c is { type: "Svg"; props: Record<string, unknown> } =>
+      (c as FoundElement).type === "Svg"
+  )?.props;
+
+/** How many elements and strings a drawing holds: the desktop draws at most 2,000. */
+const size = (el: unknown): number =>
+  typeof el === "string"
+    ? 1
+    : 1 +
+      (((el as { children?: unknown[] }).children ?? []) as unknown[]).reduce(
+        (n: number, c) => n + size(c),
+        0
+      );
 
 test("a tree block in a reply draws as a tree view, the prose around it as the engine draws it", async ($, on) => {
   engine(on);
@@ -140,15 +149,10 @@ test("a tree block in a reply draws as a tree view, the prose around it as the e
     expect(
       (await ui.find({ type: "Text", text: /^engine: That is/ }))?.text
     ).toBe("engine: That is the flow.");
-    expect((await ui.find({ key: "t0/n:0", ...at(surface) }))?.text).toContain(
-      "Upload job outcome"
-    );
-    expect(
-      (await ui.find({ key: "t0/n:0.0", ...at(surface) }))?.text
-    ).toContain("1. success → mark files copied");
-    expect(
-      (await ui.find({ key: "t0/n:0.1.0", ...at(surface) }))?.text
-    ).toContain("② nothing sent");
+    expect((await ui.find({ key: "t0/n:0" }))?.text).toBe("Upload job outcome");
+    expect((await ui.find({ key: "t0/n:0.0" }))?.text).toBe("success");
+    expect((await row(ui, "0.0"))?.text).toContain("mark files copied");
+    expect((await ui.find({ key: "t0/n:0.1.0" }))?.text).toBe("nothing sent");
     await ui.unmount();
   }
 });
@@ -170,16 +174,16 @@ test("a reply without a tree is left to the engine", async ($, on) => {
   }
 });
 
-test("the gate: the flow tree folds, searches and shows its path in a reply, in the desktop app", async ($, on) => {
+test("the gate: the flow tree folds, searches and shows its path in a reply, in the desktop and phone apps", async ($, on) => {
   engine(on);
-  for (const surface of ["desktop"] as const) {
+  for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
-    expect(await rows(ui, surface)).toHaveLength(21);
+    expect(await rows(ui)).toHaveLength(21);
     await ui.press({ key: "t0/n:0.2" });
-    expect(await rows(ui, surface)).toHaveLength(18);
+    expect(await rows(ui)).toHaveLength(18);
     await find(ui, "batch is logged");
     await next(ui, "batch is logged");
-    expect((await path(ui, surface)).map(([id]) => id)).toEqual([
+    expect((await path(ui)).map(([id]) => id)).toEqual([
       "0",
       "0.2",
       "0.2.1",
@@ -188,9 +192,9 @@ test("the gate: the flow tree folds, searches and shows its path in a reply, in 
       "0.2.1.1.0.0",
       "0.2.1.1.0.0.0",
     ]);
-    expect(await rows(ui, surface)).toContain("0.2.1.1.0.0.0");
+    expect(await rows(ui)).toContain("0.2.1.1.0.0.0");
     await ui.press({ key: "t0/p:0.2.1" });
-    expect((await path(ui, surface)).at(-1)?.[0]).toBe("0.2.1");
+    expect((await path(ui)).at(-1)?.[0]).toBe("0.2.1");
     expect(
       (await ui.find({ type: "Text", text: /^engine: That is the flow\.$/ }))
         ?.text
@@ -199,117 +203,108 @@ test("the gate: the flow tree folds, searches and shows its path in a reply, in 
   }
 });
 
-test("a view that fails on a surface leaves the reply as plain text", async ($, on) => {
-  engine(on);
-  // Every line open draws more than a Client may hold, so the surface unmounts it.
-  const long = t(
-    "Root",
-    "└── a",
-    "    └── b",
-    ...Array.from(
-      { length: 1500 },
-      (_, i) => `        ├── line ${i} → outcome ${i}`
-    )
-  );
-  for (const surface of ["desktop"] as const) {
-    const ui = await $.ui.mount({ ...reply(fenced(long)), surface });
-    await ui.press({ key: "t0/open:All" });
-    expect((await ui.drawn()).type).toBe("Text");
-    expect((await ui.find({ type: "Text" }))?.text).toBe(
-      `engine: ${fenced(long)}`
+test("each node is a row of one line: its rails and dot a picture of fixed size, the dot saying what the node is", async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
+    expect(await rails(ui, "0")).toMatchObject({ alt: "the root", height: H });
+    expect((await rails(ui, "0.0"))?.alt).toBe("a node, step 1");
+    expect((await rails(ui, "0.1.0"))?.alt).toBe("a node");
+    for (const id of ["0", "0.0", "0.0.1", "0.1.0"]) {
+      const svg = await rails(ui, id);
+      expect(typeof svg?.width).toBe("number");
+      expect(svg?.source).toContain("currentColor");
+    }
+    expect(
+      (await ui.find({ type: "Text", text: /^mark files copied$/ }))?.props
+    ).toMatchObject({ dimColor: true, maxLines: 1 });
+    await ui.press({ key: "t0/n:0.0" });
+    expect((await rails(ui, "0.0"))?.alt).toBe(
+      "a node, step 1, 2 lines folded"
     );
     await ui.unmount();
   }
 });
 
-test("trees are found by their box characters in any fence, each block its own view", async ($, on) => {
-  engine(on);
-  const text = t(
-    "```diff",
-    " Root",
-    "+├── added",
-    " └── kept",
-    "```",
-    "and",
-    "```",
-    "Second",
-    "└── only child",
-    "```"
+test("a line reads as the app draws it: its step a badge, its name, what it says quieter after a dot, its code as chips", async ($) => {
+  const tree = t(
+    "Root",
+    "├── 1. step → outcome ← cross-link",
+    '├── call `run(x)` "quoted" (an aside) #42 a │ b ②',
+    "├── short ... desc one",
+    "├── a_longer_label ... desc two",
+    "└── open src/job.ts:120 or `job.ts#retry`",
+    "      then lib/a.ts:3"
   );
   for (const surface of SURFACES) {
-    const ui = await $.ui.mount({ ...reply(text), surface });
-    expect(
-      (await ui.find({ key: "t0/n:0.0", ...at(surface, "t0") }))?.text
-    ).toContain("added");
-    expect(
-      (await ui.find({ key: "t1/n:0.0", ...at(surface, "t1") }))?.text
-    ).toContain("only child");
-    expect((await ui.find({ type: "Text", text: /^engine: and/ }))?.text).toBe(
-      "engine: and"
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    const look = async (text: RegExp) =>
+      (await ui.find({ type: "Text", text }))?.props;
+    expect((await ui.find({ key: "t0/n:0.0" }))?.text).toBe("step");
+    expect(await look(/^step$/)).toMatchObject({ weight: "semibold" });
+    expect((await row(ui, "0.0"))?.text).toMatch(/step.*·.*outcome/);
+    expect((await row(ui, "0.0"))?.text).toContain("← cross-link");
+    expect(await look(/^cross-link$/)).toMatchObject({ italic: true });
+    expect(await look(/^run\(x\)$/)).toMatchObject({ mono: true });
+    expect(await look(/^②$/)).toMatchObject({
+      color: "claude",
+      weight: "semibold",
+    });
+    expect((await ui.find({ key: "t0/n:0.1" }))?.text).not.toContain("②");
+    expect((await ui.find({ key: "t0/n:0.2" }))?.text).toBe("short");
+    expect(await look(/^desc one$/)).toMatchObject({ dimColor: true });
+    expect((await ui.find({ key: "t0/n:0.3" }))?.text).toBe("a_longer_label");
+    expect((await ui.find({ key: "t0/n:0.4" }))?.text).toBe(
+      "open or job.ts#retry"
     );
+    expect(await look(/src\/job\.ts:120/)).toMatchObject({
+      mono: true,
+      backgroundColor: CHIP,
+    });
+    expect(await ui.findAll({ type: "Link" })).toEqual([]);
     await ui.unmount();
   }
 });
 
-/** The node rows a tree block draws now, by id. */
-const rows = async (
-  ui: {
-    findAll: (q: {
-      type: string;
-      in?: string;
-    }) => Promise<{ key: string | undefined }[]>;
-  },
-  surface: Surface,
-  block = "t0"
-) =>
-  (await ui.findAll({ type: "Button", ...at(surface, block) })).flatMap(
-    (b) => b.key?.match(new RegExp(`^${block}/n:([\\d.]+)$`))?.slice(1) ?? []
-  );
-
-/** The path above a tree block: its parts' ids and texts, root first. */
-const path = async (
-  ui: {
-    findAll: (q: {
-      type: string;
-      in?: string;
-    }) => Promise<{ key: string | undefined; text: string }[]>;
-  },
-  surface: Surface
-) =>
-  (await ui.findAll({ type: "Button", ...at(surface) })).flatMap((b) =>
-    b.key?.startsWith("t0/p:") ? [[b.key.slice(5), b.text]] : []
-  );
+test("notes draw under their node, quieter, one line each", async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
+    const note = await ui.find({ key: "t0/note:0.1.0:0" });
+    expect(note?.text).toBe("(spare → placeholder; real → requeued)");
+    expect(
+      (
+        await ui.find({
+          type: "Text",
+          text: /^\(spare → placeholder; real → requeued\)$/,
+        })
+      )?.props
+    ).toMatchObject({ dimColor: true, size: "footnote", maxLines: 1 });
+    await ui.unmount();
+  }
+});
 
 test("the path from the root to the selected line sits above the tree; click a part to jump there", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
-    expect(await path(ui, surface)).toEqual([]);
+    expect(await path(ui)).toEqual([]);
     await ui.press({ key: "t0/n:0.0.2" });
-    expect(
-      JSON.stringify(
-        (await ui.find({ key: "t0/n:0.0.2", ...at(surface) }))?.children
-      )
-    ).toContain('"inverse":true');
-    expect(
-      JSON.stringify(
-        (await ui.find({ key: "t0/n:0.0", ...at(surface) }))?.children
-      )
-    ).not.toContain('"inverse":true');
-    expect(await path(ui, surface)).toEqual([
+    expect((await row(ui, "0.0.2"))?.props.backgroundColor).toBe(SEL);
+    expect((await rails(ui, "0.0.2"))?.source).toContain(ACCENT);
+    expect((await row(ui, "0.0"))?.props.backgroundColor).toBeUndefined();
+    expect(await path(ui)).toEqual([
       ["0", "Nightly backup: copy every volume offsite…"],
       ["0.0", "1. Who starts a backup → backup(volume)"],
       ["0.0.2", "catch-up timer … per region at catchUpHours…"],
     ]);
     await ui.press({ key: "t0/p:0.0" });
-    expect((await path(ui, surface)).map(([id]) => id)).toEqual(["0", "0.0"]);
+    expect((await path(ui)).map(([id]) => id)).toEqual(["0", "0.0"]);
 
     await ui.press({ key: "t0/open:All" });
     await ui.press({ key: "t0/n:0.2.1.1.0.0.0" });
     await ui.press({ key: "t0/open:1" });
-    expect(await rows(ui, surface)).not.toContain("0.2.1.1");
+    expect(await rows(ui)).not.toContain("0.2.1.1");
     await ui.press({ key: "t0/p:0.2.1.1" });
-    expect(await rows(ui, surface)).toContain("0.2.1.1");
-    expect((await path(ui, surface)).map(([id]) => id)).toEqual([
+    expect(await rows(ui)).toContain("0.2.1.1");
+    expect((await path(ui)).map(([id]) => id)).toEqual([
       "0",
       "0.2",
       "0.2.1",
@@ -319,33 +314,25 @@ test("the path from the root to the selected line sits above the tree; click a p
   }
 });
 
-test("keys where a Client takes them: ↑ ↓ Home End move, ← → fold, Enter opens or closes", async ($) => {
-  for (const surface of ["desktop"] as const) {
-    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
-    const key = (name: string) => ui.key({ key: name, in: "t0" });
-    const sel = async () => (await path(ui, surface)).at(-1)?.[0];
-    await key("down");
-    expect(await sel()).toBe("0");
-    await key("down");
-    await key("right");
-    expect(await sel()).toBe("0.0.0");
-    await key("up");
-    await key("left");
-    expect(await sel()).toBe("0.0");
-    expect(await rows(ui, surface)).not.toContain("0.0.0");
-    await key("left");
-    expect(await sel()).toBe("0");
-    await key("down");
-    await key("right");
-    expect(await rows(ui, surface)).toContain("0.0.0");
-    await key("end");
-    expect(await sel()).toBe("0.4");
-    await key("home");
-    expect(await sel()).toBe("0");
-    await key("return");
-    expect(await rows(ui, surface)).toEqual(["0"]);
-    await key("return");
-    expect(await rows(ui, surface)).toContain("0.0");
+test("the selected line opens in full under its row when it is too long for one: its words, notes and code", async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({
+      ...reply(fenced(FLOW)),
+      surface,
+      viewport: { columns: 60, rows: 40 },
+    });
+    await ui.press({ key: "t0/n:0.1.1" });
+    expect(await ui.find({ key: "t0/card" })).toBeUndefined();
+    await ui.press({ key: "t0/n:0.4" });
+    const card = await ui.find({ key: "t0/card" });
+    expect(card?.text).toContain(
+      "Next nightly run: every placeholder is retried while W is open"
+    );
+    expect(card?.text).toContain("so a parked placeholder beats the stale row");
+    await ui.press({ key: "t0/n:0.3" });
+    expect((await ui.find({ key: "t0/card" }))?.text).toContain(
+      "src/jobs/outcome.ts:42"
+    );
     await ui.unmount();
   }
 });
@@ -353,20 +340,20 @@ test("keys where a Client takes them: ↑ ↓ Home End move, ← → fold, Enter
 test("search highlights matches, opens their parents and fades the rest; Enter jumps to the next", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
-    const sel = async () => (await path(ui, surface)).at(-1)?.[0];
+    const sel = async () => (await path(ui)).at(-1)?.[0];
     const status = async () =>
-      (await ui.find({ type: "Text", text: /match|of \d/, ...at(surface) }))
-        ?.text;
-    const look = async (text: RegExp) =>
-      (await ui.find({ type: "Text", text, ...at(surface) }))?.props;
+      (await ui.find({ type: "Text", text: /match|of \d/ }))?.text;
 
-    expect(await rows(ui, surface)).not.toContain("0.2.1.1");
+    expect(await rows(ui)).not.toContain("0.2.1.1");
     await find(ui, "stale");
-    expect(await rows(ui, surface)).toContain("0.2.1.1");
+    expect(await rows(ui)).toContain("0.2.1.1");
     expect(await status()).toBe("3 matches · Enter: next");
-    expect(await look(/^STALE$/)).toMatchObject({ backgroundColor: "warning" });
-    expect(await look(/^2\.$/)).toMatchObject({ dimColor: true });
-    expect(await look(/^3\.$/)).not.toMatchObject({ dimColor: true });
+    expect(
+      (await ui.find({ type: "Text", text: /^STALE$/ }))?.props
+    ).toMatchObject(FOUND);
+    expect((await row(ui, "0.0.3"))?.props.backgroundColor).toBe(HIT);
+    expect((await ui.find({ key: "t0/n:0.1" }))?.props.dimColor).toBe(true);
+    expect((await ui.find({ key: "t0/n:0.2" }))?.props.dimColor).toBeFalsy();
 
     await next(ui, "stale");
     expect([await sel(), await status()]).toEqual([
@@ -380,25 +367,8 @@ test("search highlights matches, opens their parents and fades the rest; Enter j
     expect(await sel()).toBe("0.0.3");
 
     await ui.press({ key: "t0/clear" });
-    expect(await rows(ui, surface)).not.toContain("0.2.1.1");
+    expect(await rows(ui)).not.toContain("0.2.1.1");
     expect(await status()).toBeUndefined();
-    await ui.unmount();
-  }
-});
-
-test("where a Client takes the keys, text typed in a burst or without / goes into the search too", async ($) => {
-  for (const surface of ["desktop"] as const) {
-    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
-    const status = async () =>
-      (await ui.find({ type: "Text", text: /match|of \d/, in: "t0" }))?.text;
-    await ui.key({ key: "/sta", in: "t0" });
-    await ui.key({ key: "le", in: "t0" });
-    expect(await status()).toBe("3 matches · Enter: next");
-    await ui.press({ key: "t0/clear" });
-    await ui.key({ key: "S", shift: true, in: "t0" });
-    await ui.key({ key: "TALE", in: "t0" });
-    await ui.key({ key: "return", in: "t0" });
-    expect(await status()).toBe("1 of 3 · Enter: next");
     await ui.unmount();
   }
 });
@@ -408,9 +378,9 @@ test("a line opened by a search closes by hand while the search holds", async ($
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
     await find(ui, "STALE");
     await ui.press({ key: "t0/n:0.2.1" });
-    expect(await rows(ui, surface)).not.toContain("0.2.1.1");
+    expect(await rows(ui)).not.toContain("0.2.1.1");
     await ui.press({ key: "t0/n:0.2.1" });
-    expect(await rows(ui, surface)).toContain("0.2.1.1");
+    expect(await rows(ui)).toContain("0.2.1.1");
     await ui.unmount();
   }
 });
@@ -418,11 +388,11 @@ test("a line opened by a search closes by hand while the search holds", async ($
 test("a legend chip keeps only the lines with that marker", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
-    expect((await ui.find({ key: "t0/m:①", ...at(surface) }))?.text).toBe(
+    expect((await ui.find({ key: "t0/m:①" }))?.text).toBe(
       "① round 1 (fixes #12, #13)"
     );
     await ui.press({ key: "t0/m:②" });
-    expect(await rows(ui, surface)).toEqual([
+    expect(await rows(ui)).toEqual([
       "0",
       "0.1",
       "0.1.4",
@@ -436,10 +406,10 @@ test("a legend chip keeps only the lines with that marker", async ($) => {
       "0.3.1.0",
     ]);
     await ui.press({ key: "t0/m:②" });
-    expect(await rows(ui, surface)).toContain("0.0");
+    expect(await rows(ui)).toContain("0.0");
     await ui.press({ key: "t0/m:①" });
     await ui.press({ key: "t0/clear" });
-    expect(await rows(ui, surface)).toContain("0.0");
+    expect(await rows(ui)).toContain("0.0");
     await ui.unmount();
   }
 });
@@ -457,67 +427,51 @@ test("in a diff tree added lines are green, removed lines red and struck through
   );
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(tree, "diff")), surface });
-    const look = async (text: RegExp) =>
-      (await ui.find({ type: "Text", text, ...at(surface) }))?.props;
-    expect(await look(/^no action$/)).toMatchObject({
-      color: "error",
-      strikethrough: true,
-    });
-    expect(await look(/^log line only$/)).toMatchObject({ color: "success" });
-    expect(await look(/^nothing sent$/)).toMatchObject({ color: "success" });
-    expect(await look(/^placeholder\)$/)).toMatchObject({ color: "success" });
-    expect(await look(/^VERIFIED$/)).not.toMatchObject({ color: "success" });
+    expect((await row(ui, "0.0.1"))?.props.backgroundColor).toBe(CHANGE["-"]);
+    expect((await rails(ui, "0.0.1"))?.alt).toBe("removed");
     expect(
-      (await ui.find({ key: "t0/n:0.0", ...at(surface) }))?.text
-    ).not.toContain("±");
+      (await ui.find({ type: "Text", text: /^no action$/ }))?.props
+    ).toMatchObject({ strikethrough: true });
+    expect((await row(ui, "0.0.2"))?.props.backgroundColor).toBe(CHANGE["+"]);
+    expect((await rails(ui, "0.0.2"))?.alt).toBe("added");
+    expect((await row(ui, "0.1.0"))?.props.backgroundColor).toBe(CHANGE["+"]);
+    expect(
+      (await ui.find({ key: "t0/note:0.1.0:0" }))?.props.backgroundColor
+    ).toBe(CHANGE["+"]);
+    expect((await row(ui, "0.0.0"))?.props.backgroundColor).toBeUndefined();
+    expect((await row(ui, "0.0"))?.text).not.toContain("±");
     await ui.press({ key: "t0/n:0.0" });
-    expect((await ui.find({ key: "t0/n:0.0", ...at(surface) }))?.text).toMatch(
-      /\+3 ±$/
+    expect((await row(ui, "0.0"))?.text).toMatch(/\+3.*±/);
+    expect((await rails(ui, "0.0"))?.alt).toBe(
+      "a node, step 1, 3 lines folded, changes inside"
     );
     await ui.unmount();
   }
 });
 
-test("the text view shows the source as written, in the same colors and unfolded; Tidy shows its canonical form", async ($) => {
+test("the text view shows the source as written in Claude's own code block, a diff as a diff; Tidy shows its canonical form", async ($) => {
   const diff = t(" Root", "-├── old ... a", "+├── new ... b", " └── kept");
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({
       ...reply(t(fenced(SMALL), fenced(diff, "diff"))),
       surface,
     });
-    const line = async (text: string, block = "t0") =>
-      (await ui.find({ type: "Text", text, ...at(surface, block) }))?.text;
+    const code = async (block: string) =>
+      (await ui.findAll({ type: "Code" }))[block === "t0" ? 0 : 1]?.props;
     await ui.press({ key: "t0/text" });
-    expect(await rows(ui, surface)).toEqual([]);
-    expect(await line("real copy")).toBe("│   ├── real copy ...... VERIFIED");
-    expect(await line("Legend:")).toBe("Legend: ① first fix · ② second fix");
-    expect(
-      (
-        await ui.find({
-          type: "Text",
-          text: /^mark files copied$/,
-          ...at(surface),
-        })
-      )?.props
-    ).toMatchObject({ color: "claude" });
+    expect(await rows(ui)).toEqual([]);
+    expect(await code("t0")).toMatchObject({ source: SMALL });
     await ui.press({ key: "t0/tidy" });
-    expect(await line("real copy")).toBe("│   ├── real copy ....... VERIFIED");
-    expect(await line("spare / empty")).toBe(
-      "│   └── spare / empty ... log line only"
-    );
+    expect((await code("t0"))?.source).toBe(tidy(parse(SMALL)).trimEnd());
     await ui.press({ key: "t0/text" });
-    expect(await rows(ui, surface)).toContain("0.0");
+    expect(await rows(ui)).toContain("0.0");
 
-    expect(
-      await ui.find({ key: "t1/tidy", ...at(surface, "t1") })
-    ).toBeUndefined();
+    expect(await ui.find({ key: "t1/tidy" })).toBeUndefined();
     await ui.press({ key: "t1/text" });
-    expect(await line("-├── old", "t1")).toBe("-├── old ... a");
-    expect(
-      (await ui.find({ type: "Text", text: "-├── old", ...at(surface, "t1") }))
-        ?.props
-    ).toMatchObject({ color: "error", strikethrough: true });
-    expect(await line(" └── kept", "t1")).toBe(" └── kept");
+    expect((await ui.findAll({ type: "Code" }))[0]?.props).toMatchObject({
+      format: "diff",
+      source: t("@@ -1,3 +1,3 @@", diff),
+    });
     await ui.unmount();
   }
 });
@@ -553,70 +507,20 @@ test("Copy puts the tree on the clipboard as plain text: as written, or tidied",
   }
 });
 
-test("marks get their own look, in theme colors that follow the host", async ($) => {
-  const tree = t(
-    "Root",
-    "├── 1. step → outcome ← cross-link",
-    '├── call `run(x)` "quoted" (an aside) #42 a │ b ②',
-    "├── short ... desc one",
-    "├── a_longer_label ... desc two",
-    "└── open src/job.ts:120 or `job.ts#retry`",
-    "      then lib/a.ts:3"
-  );
-  for (const surface of SURFACES) {
-    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
-    const look = async (text: RegExp) =>
-      (await ui.find({ type: "Text", text, ...at(surface) }))?.props;
-    expect(await look(/^├──? ?$/)).toMatchObject({ dimColor: true });
-    expect(await look(/^1\.$/)).toMatchObject({ weight: "bold" });
-    expect(await look(/^outcome$/)).toMatchObject({ color: "claude" });
-    expect(await look(/^cross-link$/)).toMatchObject({ italic: true });
-    expect(await look(/^run\(x\)$/)).toMatchObject({ color: "permission" });
-    expect(await look(/^"quoted"$/)).toMatchObject({ color: "planMode" });
-    expect(await look(/^\(an aside\)$/)).toMatchObject({ dimColor: true });
-    expect(await look(/^#42$/)).toMatchObject({ mono: true });
-    expect(await look(/^ │ $/)).toMatchObject({ color: "claude" });
-    expect(await look(/^②$/)).toMatchObject({
-      color: "merged",
-      weight: "bold",
-    });
-    expect(
-      (await ui.find({ key: "t0/n:0.2", ...at(surface) }))?.text
-    ).toContain("short ............ desc one");
-    expect(
-      (await ui.find({ key: "t0/n:0.3", ...at(surface) }))?.text
-    ).toContain("a_longer_label ... desc two");
-    const links = (await ui.findAll({ type: "Link", ...at(surface) })).map(
-      (l) => [l.props.href, l.text]
-    );
-    expect(links).toEqual([]);
-    expect(await look(/^src\/job\.ts:120$/)).toMatchObject({
-      underline: true,
-    });
-    await ui.unmount();
-  }
-});
-
 test("click a line to open or close it; a closed line shows how many lines it holds", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
-    expect(await rows(ui, surface)).toContain("0.0.2");
-    expect(await rows(ui, surface)).not.toContain("0.0.2.0");
-    expect(
-      (await ui.find({ key: "t0/n:0.0.2", ...at(surface) }))?.text
-    ).toContain("catch-up timer");
-    expect(
-      (await ui.find({ key: "t0/n:0.0.2", ...at(surface) }))?.text
-    ).toMatch(/\+4$/);
+    expect(await rows(ui)).toContain("0.0.2");
+    expect(await rows(ui)).not.toContain("0.0.2.0");
+    expect((await ui.find({ key: "t0/n:0.0.2" }))?.text).toBe("catch-up timer");
+    expect((await row(ui, "0.0.2"))?.text).toContain("+4");
     await ui.press({ key: "t0/n:0.0.2" });
-    expect(await rows(ui, surface)).toContain("0.0.2.0");
-    expect(
-      (await ui.find({ key: "t0/n:0.0.2", ...at(surface) }))?.text
-    ).not.toMatch(/\+4$/);
+    expect(await rows(ui)).toContain("0.0.2.0");
+    expect((await row(ui, "0.0.2"))?.text).not.toContain("+4");
     await ui.press({ key: "t0/n:0.0.2" });
-    expect(await rows(ui, surface)).not.toContain("0.0.2.0");
+    expect(await rows(ui)).not.toContain("0.0.2.0");
     await ui.press({ key: "t0/n:0" });
-    expect(await rows(ui, surface)).toEqual(["0"]);
+    expect(await rows(ui)).toEqual(["0"]);
     await ui.unmount();
   }
 });
@@ -626,20 +530,60 @@ test("Open to 1 / 2 / 3 / All sets every line at once", async ($) => {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
     await ui.press({ key: "t0/n:0.0.2" });
     await ui.press({ key: "t0/open:1" });
-    expect(await rows(ui, surface)).toEqual([
-      "0",
-      "0.0",
-      "0.1",
-      "0.2",
-      "0.3",
-      "0.4",
-    ]);
+    expect(await rows(ui)).toEqual(["0", "0.0", "0.1", "0.2", "0.3", "0.4"]);
     await ui.press({ key: "t0/open:3" });
-    expect(await rows(ui, surface)).toContain("0.0.2.0");
-    expect(await rows(ui, surface)).not.toContain("0.0.2.0.0");
+    expect(await rows(ui)).toContain("0.0.2.0");
+    expect(await rows(ui)).not.toContain("0.0.2.0.0");
     await ui.press({ key: "t0/open:All" });
-    expect(await rows(ui, surface)).toContain("0.2.1.1.0.0.0");
-    expect(await rows(ui, surface)).toHaveLength(40);
+    expect(await rows(ui)).toContain("0.2.1.1.0.0.0");
+    expect(await rows(ui)).toHaveLength(40);
+    expect(size(await ui.drawn())).toBeLessThan(2000);
+    await ui.unmount();
+  }
+});
+
+test("a tree too long to draw whole draws its first lines, and the rest is a press away as text", async ($) => {
+  const long = t(
+    "Root",
+    "└── a",
+    "    └── b",
+    ...Array.from(
+      { length: 1500 },
+      (_, i) => `        ├── line ${i} → outcome ${i}`
+    )
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(long)), surface });
+    await ui.press({ key: "t0/open:All" });
+    expect(await rows(ui)).toHaveLength(MAX_LINES);
+    expect(size(await ui.drawn())).toBeLessThan(2000);
+    expect((await ui.find({ type: "Text", text: /more lines/ }))?.text).toBe(
+      `${1503 - MAX_LINES} more lines`
+    );
+    await ui.press({ key: "t0/more" });
+    expect((await ui.find({ type: "Code" }))?.props.source).toBe(long);
+    await ui.unmount();
+  }
+  // Lines rich in marks draw fewer rows: the room counts elements, not lines.
+  const rich = t(
+    "Root",
+    "└── a",
+    "    └── b",
+    ...Array.from(
+      { length: 300 },
+      (_, i) =>
+        `        ├── ② line \`a\` \`b\` ${i} → \`c\` "d" (e) src/a${i}.ts:3 lib/b.ts:4 ← see \`f\``
+    )
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(rich)), surface });
+    await ui.press({ key: "t0/open:All" });
+    const drawn = (await rows(ui)).length;
+    expect(drawn).toBeLessThan(MAX_LINES);
+    expect(size(await ui.drawn())).toBeLessThan(2000);
+    expect((await ui.find({ type: "Text", text: /more lines/ }))?.text).toBe(
+      `${303 - drawn} more lines`
+    );
     await ui.unmount();
   }
 });
@@ -650,16 +594,15 @@ test("a view the engine refuses leaves the whole reply as plain text, not just i
   const text = t(
     "Intro para.",
     "",
-    "```text",
+    "```tree",
     "Root",
     "└── a \u001B[31mred",
     "```",
     "",
     "Outro para."
   );
-  const mounts = [{ surface: "mobile" }] as const;
-  for (const m of mounts) {
-    const ui = await $.ui.mount({ ...reply(text), ...m });
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(text), surface });
     // Not the last part replayed (`engine: Outro para.`): the engine draws the props the hook received, the whole reply.
     expect(await ui.drawn()).toMatchObject({ type: "engine" });
     await ui.unmount();
@@ -694,16 +637,41 @@ test("a fence holding other fences, or git diff output, is left to the engine as
   }
 });
 
+test("trees are found by their box characters in any fence, each block its own view", async ($, on) => {
+  engine(on);
+  const text = t(
+    "```diff",
+    " Root",
+    "+├── added",
+    " └── kept",
+    "```",
+    "and",
+    "```",
+    "Second",
+    "└── only child",
+    "```"
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(text), surface });
+    expect((await ui.find({ key: "t0/n:0.0" }))?.text).toBe("added");
+    expect((await ui.find({ key: "t1/n:0.0" }))?.text).toBe("only child");
+    expect((await ui.find({ type: "Text", text: /^engine: and/ }))?.text).toBe(
+      "engine: and"
+    );
+    await ui.unmount();
+  }
+});
+
 test("a search highlight stays on its match after a letter whose lower case is longer (İ)", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({
-      ...reply(fenced(t("Root", "└── İstanbul ofisi"))),
+      ...reply(fenced(t("Root", "└── a branch ... İstanbul ofisi"))),
       surface,
     });
-    await find(ui, "ofis");
+    await find(ui, "ofisi");
     expect(
-      (await ui.find({ type: "Text", text: /^ofis$/, ...at(surface) }))?.props
-    ).toMatchObject({ backgroundColor: "warning" });
+      (await ui.find({ type: "Text", text: /^ofisi$/ }))?.props
+    ).toMatchObject(FOUND);
     await ui.unmount();
   }
 });

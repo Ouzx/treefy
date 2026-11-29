@@ -21,7 +21,7 @@
   "workspaces": {
     // The mod: Claude Code loads it from hooks/hooks.json, its tests through claude plugin test (pnpm test:mod).
     ".": {
-      "entry": ["mod/register.tsx", "mod/client.tsx", "mod/*.test.{ts,tsx}"],
+      "entry": ["mod/register.tsx", "mod/*.test.{ts,tsx}"],
     },
     "packages/auth": {
       "entry": ["auth.cli.ts"],
