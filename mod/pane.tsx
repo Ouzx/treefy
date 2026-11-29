@@ -12,13 +12,16 @@ import type {
 import {
   catalog,
   crumbs,
+  hunkMarks,
   idOf,
   label,
   leads,
   nodes,
   parse,
+  plural,
   reach,
   review,
+  revOf,
   targetOf,
   textOf,
 } from "../packages/core/src";
@@ -32,6 +35,7 @@ import type {
   Link,
   Node,
   Review,
+  Reviewed,
   ReviewNote,
   Span,
   Target,
@@ -60,10 +64,11 @@ const FRESH: PaneView = {
 /** The pane's data as the core types it: the contract holds it as plain JSON. */
 type PaneData = Omit<
   Stored,
-  "catalog" | "review" | "session" | "tour" | "prs"
+  "catalog" | "review" | "session" | "marks" | "tour" | "prs"
 > & {
   catalog?: Catalog;
   review?: Review;
+  marks?: Reviewed;
   session?: { id: string; notes: ReviewNote[] };
   tour?: Tour | null;
   prs?: Prs;
@@ -104,7 +109,6 @@ const what = (t: Target) =>
     : t.kind === "worktree"
       ? `the uncommitted changes in ${t.path}`
       : `the commit ${t.rev}`;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** A review in a line. */
 const summary = (r: Review) =>
   `Reviewing ${what(r.target)}: ${plural(r.docs.length, "flow")}, ${plural(r.files.length, "file")}, ${r.flags.length ? plural(r.flags.length, "flag") : "no flags"}.`;
@@ -131,10 +135,11 @@ export async function open(
   try {
     const root = (await io.git(["rev-parse", "--show-toplevel"])).trim();
     const target = await targetOf(io, root, word);
-    const [r, c, session, tour] = await Promise.all([
+    const [r, c, session, marks, tour] = await Promise.all([
       review(io, root, target),
       catalog(io, root),
       sessionOf($, root),
+      marksOf($, root, idOf(target)),
       tourOf($, root, idOf(target)),
     ]);
     await update($, DATA, () => ({
@@ -142,6 +147,7 @@ export async function open(
       catalog: c,
       review: r,
       session,
+      marks,
       tour,
     }));
     await update($, VIEW, () => ({ ...FRESH, doc: first(r) }));
@@ -160,6 +166,11 @@ export async function sessionOf($: EngineInterface, dir: string) {
   return id ? { id, notes: await s.notes(id) } : undefined;
 }
 
+/** Your review of an entry, as the app set it: none when it has none. */
+async function marksOf($: EngineInterface, dir: string, entry: string) {
+  return (await storeOf($, dir)).marks(entry);
+}
+
 /** An entry's tour, or null when it has none. */
 async function tourOf($: EngineInterface, dir: string, entry: string) {
   return (await (await storeOf($, dir)).tour(entry)) ?? null;
@@ -170,13 +181,18 @@ export async function shownReview($: EngineInterface) {
   return (await read($, DATA)).review;
 }
 
-/** The session read again, as the app's person writes: the Session tab follows. */
+/** The session and your review's marks read again, as the app's person writes: the Session tab and the change's marks follow. */
 export async function catchUp($: EngineInterface) {
   const d = await read($, DATA);
   if (d.root) {
-    const session = await sessionOf($, d.root);
-    if (JSON.stringify(session) !== JSON.stringify(d.session)) {
-      await update($, DATA, (x) => ({ ...x, session }));
+    const [session, marks] = await Promise.all([
+      sessionOf($, d.root),
+      d.review ? marksOf($, d.root, idOf(d.review.target)) : undefined,
+    ]);
+    if (
+      JSON.stringify([session, marks]) !== JSON.stringify([d.session, d.marks])
+    ) {
+      await update($, DATA, (x) => ({ ...x, session, marks }));
     }
   }
 }
@@ -207,13 +223,15 @@ async function choose($: EngineInterface, id: string) {
     error: undefined,
   }));
   try {
-    const [r, tour] = await Promise.all([
+    const [r, marks, tour] = await Promise.all([
       review(ioOf($), d.root, target),
+      marksOf($, d.root, id),
       tourOf($, d.root, id),
     ]);
     await update($, DATA, (x) => ({
       ...x,
       review: r,
+      marks,
       tour,
       loading: undefined,
     }));
@@ -283,7 +301,7 @@ export async function scroll($: EngineInterface, e: UiScrollInput) {
 const lines = (d: PaneData, v: PaneView): Line[] => {
   const entry = idOf(d.review!.target);
   return v.tab === "session"
-    ? sessionLines(d.session, entry)
+    ? sessionLines(d.session, entry, revOf(d.review!), d.marks)
     : v.tab === "prs"
       ? prLines(d.prs, d.session?.notes ?? [], v.confirm)
       : tourLines(d.tour, v.step ?? 0, entry);
@@ -1045,6 +1063,8 @@ function pane(
     );
   }
   const m = model(d, v, props.bodyColumns);
+  // What your review, as the app keeps it, says of each change: marked reviewed, or changed since you marked it
+  const marks = hunkMarks(r.files, d.marks);
   const height = Math.max(1, props.scroll.bodyRows - m.top);
   const sel = v.sel;
   const nodeMarked = (node?: string) =>
@@ -1120,6 +1140,7 @@ function pane(
   const hunkHead = (f: FileChange, i: number) => {
     // Not `h`: that name is the JSX factory
     const hunk = f.hunks[i];
+    const mark = marks.get(`${f.path}:${i}`);
     const here = [
       ...new Set(
         m.links
@@ -1152,6 +1173,8 @@ function pane(
           )}
         >
           <Text wrap="truncate-end" inverse={hunkMarked(f.path, i)}>
+            {mark?.state === "reviewed" && <Text color="success">✓ </Text>}
+            {mark?.state === "since" && <Text color="warning">↻ </Text>}
             <Text dimColor>
               {hunk
                 ? `@@ -${hunk.old},${hunk.oldLines} +${hunk.new},${hunk.newLines} @@`
@@ -1164,6 +1187,9 @@ function pane(
             )}
             {elsewhere.length > 0 && (
               <Text dimColor>{` → ${elsewhere.join(", ")}`}</Text>
+            )}
+            {mark?.state === "since" && (
+              <Text color="warning"> · changed since you marked it</Text>
             )}
             {loose && <Text color="warning"> · no node explains it</Text>}
             {hunk?.context && <Text dimColor>{` ${clean(hunk.context)}`}</Text>}

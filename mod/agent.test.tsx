@@ -1,8 +1,7 @@
-import type { On } from "claude-code";
 import { expect, mock, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 
-import { ROOT, STORE, shop, t } from "./test/shop";
+import { ROOT, STORE, shop, start, started, t } from "./test/shop";
 
 /** A note of the session s1, written at a minute past ten. */
 const note = (id: string, minute: number, more: object = {}) => ({
@@ -21,19 +20,6 @@ const stored = (...notes: object[]) =>
     [`${STORE}/sessions/s1.json`, JSON.stringify(notes)],
     [`${STORE}/sessions/active`, "s1\n"],
   ]);
-
-/** The engine's answers to what a session's start asks: its folder, the commands and the tools it registers, kept. */
-function started(on: On, tools: unknown[] = []) {
-  on("session.start", (_, e) => ({ cwd: e.cwd }));
-  on("command.register", (_, e) => ({ value: { command: e.name } }));
-  on("tool.register", (_, e) => {
-    tools.push(e);
-    return { value: { tool: `mcp__treefy__${e.name}` } };
-  });
-  on("agent.register", (_, e) => ({ value: { agent: `treefy:${e.name}` } }));
-}
-const start = ($: Engine) =>
-  $.session.start({ cwd: ROOT, surface: "terminal", isInteractive: true });
 
 /** A call of one of treefy's tools, as the model makes it: its text, or why it failed. */
 const call = async ($: Engine, name: string, input: object) => {

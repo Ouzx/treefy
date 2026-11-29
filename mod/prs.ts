@@ -1,5 +1,6 @@
 import type { EngineInterface } from "claude-code";
 
+import { plural } from "../packages/core/src";
 import type { ReviewNote } from "../packages/core/src";
 import type { Line } from "./catchup";
 
@@ -44,8 +45,6 @@ export type Confirm = {
 const SERVER = "http://127.0.0.1:8733";
 const DOWN =
   "treefy web isn't running on 127.0.0.1:8733: start it with treefy web --no-open, then read again.";
-const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n} ${n === 1 ? one : many}`;
 
 /** Asks treefy web: its answer as JSON, or its refusal in its words. */
 async function ask(
@@ -105,7 +104,7 @@ export async function readPrs($: EngineInterface, root: string): Promise<Prs> {
 /**
  * Whose move a PR waits on, from what GitHub and git say of it and the notes on its change: the agent's while a must-fix is open,
  * its checks fail, it conflicts or changes were asked for; ready once approved; else yours. The app also weighs when you last
- * looked, which it keeps in the browser.
+ * looked at the change; a PR's change isn't read here, so that stays with the Session tab's turn (mod/catchup.tsx#turnOn).
  */
 export function prTurn(p: Pr, notes: readonly ReviewNote[]) {
   if (p.state === "merged" || p.state === "closed") {

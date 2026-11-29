@@ -1,7 +1,8 @@
-import { expect, test } from "claude-code/testing";
+import { expect, mock, test } from "claude-code/testing";
 import type { Engine, Mounted } from "claude-code/testing";
 
-import { ROOT, STORE, shop } from "./test/shop";
+import { hash } from "../packages/core/src";
+import { ROOT, shop, start, started, STORE } from "./test/shop";
 
 const SURFACES = ["terminal", "desktop", "vscode", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
@@ -620,9 +621,56 @@ test("a node whose hunk only removes lines: the draft names its code where the f
 const rows = async (ui: Pane, key: string) =>
   ((await ui.find({ key }))?.children ?? []).map(shown);
 
+/** The change of src/log.ts on the branch fix, and the change of src/retry.ts as it read before the branch's last commit. */
+const LOG = [
+  " export function log(name: string, count: number) {",
+  "-  console.log(name, count)",
+  "+  console.log(`${name}: ${count} files`)",
+  " }",
+];
+const RETRY_THEN = [
+  " ",
+  " /** Waits before a retry. */",
+  " export function backoff(attempt: number) {",
+  "-  return new Promise((done) => setTimeout(done, 1000 * attempt))",
+  "+  return new Promise((done) => setTimeout(done, 1000 * 3 ** attempt))",
+  " }",
+];
+const SINCE = "c:src/retry.ts:earlier";
+/**
+ * review.json as the app keeps it: on the branch fix, the log change marked reviewed, the retry change marked as it read
+ * before; and, from `seen`, when and at what revision it was last looked at, after the agent's answer (10:30) by default.
+ */
+const REVIEW = (
+  seen: object | null = { rev: "c1", at: "2026-11-25T11:00:00.000Z" }
+) =>
+  JSON.stringify({
+    version: 1,
+    projects: {
+      "": {
+        entries: {
+          "branch:fix": {
+            marks: [`c:src/log.ts:${hash(LOG.join("\n"))}`, SINCE],
+            marked: {
+              [SINCE]: {
+                rev: "c0",
+                at: "2026-11-25T10:00:00.000Z",
+                file: "src/retry.ts",
+                lines: RETRY_THEN,
+              },
+            },
+            answers: {},
+            ...(seen && { seen }),
+          },
+        },
+      },
+    },
+  });
+
 /** The session s1, open in the app: a must-fix on the branch fix, a question it answered, an FYI on nothing; and a tour of fix. */
 const STORED = () =>
   new Map([
+    [`${STORE}/review.json`, REVIEW()],
     [`${STORE}/sessions/active`, "s1\n"],
     [
       `${STORE}/sessions/s1.json`,
@@ -715,7 +763,7 @@ test("the Session tab's turn: nothing open on the change is yours; with no sessi
   const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: "desktop" });
   await ui.press({ key: "tab:session" });
   expect((await rows(ui, "session"))[0]).toBe(
-    "Review session s1: 2 open of 3 · your turn on branch:topic: nothing open on it"
+    "Review session s1: 2 open of 3 · your turn on branch:topic: not reviewed yet"
   );
   store.clear();
   await run($, "topic");
@@ -947,4 +995,57 @@ test("the PRs tab: the repo's PRs from treefy web as stacks, each with its check
     "treefy web isn't running on 127.0.0.1:8733: start it with treefy web --no-open, then read again.",
   ]);
   await ui.unmount();
+});
+
+test("the Change tab shows the marks the app set: each change reviewed, or changed since you marked it, and follows the app's marks within seconds", async ($, on) => {
+  const store = STORED();
+  const clock = mock.clock(on);
+  started(on);
+  shop(on, { store });
+  await start($);
+  await run($, "fix");
+  const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: "desktop" });
+  const head = async (key: string) => (await ui.find({ key }))?.text ?? "";
+  expect(await head("h:src/log.ts:0")).toMatch(/^✓ /);
+  expect(await head("h:src/retry.ts:0")).toMatch(
+    /^↻ .*changed since you marked it/
+  );
+  // A change the app has no mark for says nothing
+  expect(await head("h:src/upload.ts:0")).not.toMatch(/[✓↻]|marked/);
+  // Taking the mark back in the app: the pane follows
+  store.set(
+    `${STORE}/review.json`,
+    JSON.stringify({ version: 1, projects: { "": { entries: {} } } })
+  );
+  await clock.advance(5000);
+  expect(await head("h:src/log.ts:0")).not.toMatch(/[✓↻]|marked/);
+  expect(await head("h:src/retry.ts:0")).not.toMatch(/[✓↻]|marked/);
+  await ui.unmount();
+});
+
+test("the Session tab's turn weighs when you looked, as the app does: not reviewed yet, new changes, an answer since, else the notes", async ($, on) => {
+  const store = STORED();
+  shop(on, { store });
+  const turn = async (seen: object | null) => {
+    store.set(`${STORE}/review.json`, REVIEW(seen));
+    await run($, "fix");
+    const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: "desktop" });
+    await ui.press({ key: "tab:session" });
+    const [first] = await rows(ui, "session");
+    await ui.unmount();
+    return first;
+  };
+  const on1 = "Review session s1: 2 open of 3 · ";
+  expect(await turn(null)).toBe(
+    `${on1}your turn on branch:fix: not reviewed yet`
+  );
+  expect(await turn({ rev: "c0", at: "2026-11-25T11:00:00.000Z" })).toBe(
+    `${on1}your turn on branch:fix: new changes since you looked`
+  );
+  expect(await turn({ rev: "c1", at: "2026-11-25T10:10:00.000Z" })).toBe(
+    `${on1}your turn on branch:fix: 1 answer since you looked`
+  );
+  expect(await turn({ rev: "c1", at: "2026-11-25T11:00:00.000Z" })).toBe(
+    `${on1}the agent's turn on branch:fix: 1 must-fix open`
+  );
 });
