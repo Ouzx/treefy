@@ -39,7 +39,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/defs ....... where a name is defined: the lines git grep -w turns up that the core's finder reads as one → apps/local/code.ts#definitions
 │   │   │     the file asked from first, then its neighbors; at most 10, read from 20 files, each its first 120 lines (packages/core/src/symbols.ts#symbolLines)
 │   │   ├── /api/outline .... a file's outline, as the box's @ lists it: a Markdown file's headings, else its definitions as the core finds them → apps/local/server.ts#serve
-│   │   │     in the working tree or on a side of a review: for the desktop app, which runs no core of its own (apps/local/app/lib/box.ts#outlineOf)
+│   │   │     in the working tree or on a side of a review: for the desktop app, which runs no core of its own (apps/local/app/lib/outline.ts#outlineOf)
 │   │   ├── /api/nodes ...... each flow's nodes by id, their names and the code places they name; on an entry, the review's trees for the docs it changes → apps/local/server.ts#serve
 │   │   │     the catalog's flows in order, a doc the entry adds after them; for the desktop app's box and session (apps/local/app/lib/tree.ts#model, apps/local/app/lib/tree.ts#places)
 │   │   ├── /api/blame ...... who last changed each line, by git blame -w -M -C, the commits .git-blame-ignore-revs names skipped → apps/local/code.ts#blame
@@ -119,7 +119,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most (apps/local/app/lib/box.ts#remember)
 │   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (apps/local/app/lib/box.ts#historyOf)
-│   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (apps/local/app/lib/box.ts#outlineOf, packages/core/src/symbols.ts#symbols)
+│   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them, in a module of the core alone, which the server reads too (apps/local/app/lib/outline.ts#outlineOf, packages/core/src/symbols.ts#symbols, apps/local/app/lib/box.ts)
 │   │     its commands reach into the views it opens, imports and all (apps/local/app/ui/Palette.tsx)
 │   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and notify (apps/local/app/ui/Prs.tsx#TurnBell)
 │   │     what's news between two reads (apps/local/app/lib/prs.ts#turns, apps/local/app/lib/prs.ts#answered); its own two falling notes (apps/local/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
@@ -186,6 +186,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     r a approves it at its revision, r n asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/ui/Verdict.tsx#TurnPill)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (apps/local/app/lib/turns.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/ui/Verdict.tsx#useLooked)
+│   │   │     the verdict's and the look's types beside your review's, so the server needs none of the UI's code (apps/local/app/types.ts#Verdict, apps/local/app/types.ts#Seen, apps/local/app/lib/turns.ts)
 │   │   │     y, anywhere, opens the next branch or worktree whose turn is yours (apps/local/app/ui/Verdict.tsx#nextYours); and the rest of its file (apps/local/app/ui/Verdict.tsx)
 │   │   ├── its commits → a branch's, all, one, or a range with shift, picked by ⇧C; the flows and flags of those, the marks, verdict and turn the branch's → apps/local/app/ui/Commits.tsx#Commits
 │   │   │     (apps/local/app/lib/commits.ts#picked, apps/local/app/lib/commits.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
