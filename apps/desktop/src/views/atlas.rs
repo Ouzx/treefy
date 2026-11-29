@@ -1710,13 +1710,10 @@ fn paint(f: &Frame, bounds: Bounds<Pixels>, window: &mut Window) {
     });
     window.paint_layer(|window| {
         // The nodes
-        let far = if f.cam.k < 0.3 {
-            2
-        } else if f.cam.k < 0.5 {
-            1
-        } else {
-            0
-        };
+        // Far out, second lines fade, then names: each over a short span of the zoom around where the web app switches them
+        // (k 0.5 and 0.3), as its 0.2 s fade does while a zoom passes
+        let name_f = ((f.cam.k - 0.27) / 0.06).clamp(0., 1.) as f32;
+        let sub_f = ((f.cam.k - 0.47) / 0.06).clamp(0., 1.) as f32;
         let pulse = if f.calm {
             0.
         } else {
@@ -1861,11 +1858,7 @@ fn paint(f: &Frame, bounds: Bounds<Pixels>, window: &mut Window) {
                     let mc = xs.at(-w / 2. + 19., -h / 2. + 20.);
                     marker(window, n, f.docs, mc, kk, alpha, sel, pops, t, pulse);
                     let name_c = if f.news.contains(&n.id) { Font::Strong } else { Font::Name };
-                    let ta = if far == 2 && !(sel || (hovering.is_some() && !dim)) {
-                        0.
-                    } else {
-                        1.
-                    };
+                    let ta = if sel || (hovering.is_some() && !dim) { 1. } else { name_f };
                     words(
                         window,
                         &l.name,
@@ -1876,14 +1869,14 @@ fn paint(f: &Frame, bounds: Bounds<Pixels>, window: &mut Window) {
                         None,
                         &xs,
                     );
-                    if far == 0 {
+                    if sub_f > 0. {
                         words(
                             window,
                             &l.sub,
                             Font::Sub,
                             pt(l.x, l.sy),
                             l.anchor,
-                            theme::fade(t.fg3, alpha),
+                            theme::fade(t.fg3, alpha * sub_f),
                             None,
                             &xs,
                         );
@@ -1951,8 +1944,8 @@ fn paint(f: &Frame, bounds: Bounds<Pixels>, window: &mut Window) {
             }
             // Its names: far out, second lines fade, then names, but for the ones lit
             let lit_name = sel || (hovering.is_some() && !dim);
-            let name_a = if far == 2 && !lit_name { 0. } else { 1. };
-            let sub_a = if far >= 1 { 0. } else { 1. };
+            let name_a = if lit_name { 1. } else { name_f };
+            let sub_a = sub_f;
             let xs = Xf {
                 s: k,
                 tx: c.x.as_f32(),

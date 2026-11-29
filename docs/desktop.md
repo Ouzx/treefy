@@ -119,7 +119,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │   ├── the stage → one canvas both atlases draw on: panned, zoomed, fitted; nodes glide on springs, and once still nothing draws → apps/desktop/src/views/atlas.rs#Stage
 │   │   │     a press picks, two open, a drop pins in that shape until Unpin; hover lights a node, its neighbours, their lines
 │   │   │     the shape picker beside the legend, kept per atlas; the zoom, Fit and Unpin (apps/desktop/src/views/atlas.rs#Stage)
-│   │   │     markers, stars, cards and hubs; names on a halo, shaped once and drawn at any zoom (apps/desktop/src/views/atlas.rs#marker)
+│   │   │     markers, stars, cards and hubs; names on a halo, shaped once and drawn at any zoom, fading out far away (apps/desktop/src/views/atlas.rs#marker)
 │   │   │     names measured in the atlas's fonts off the main thread (apps/desktop/src/views/atlas.rs#Measurer)
 │   │   │     a timing run, TREEFY_BENCH, through the handlers the pointer runs (apps/desktop/src/views/atlas.rs#bench)
 │   │   └── the shapes → radial, metro, lanes, islands and force, as the web app's graph.ts, its tests ported → apps/desktop/src/views/graph.rs#plan
