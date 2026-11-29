@@ -266,7 +266,7 @@ async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
     for (const path of z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
     )) {
-      changes.push(untracked(path, await io.read(`${dir}/${path}`)));
+      changes.push(untracked(path, await io.read(dir, path)));
     }
     // Its repo is the one that shares its git folder: the top repo or a submodule
     const common = (d: string) =>
@@ -488,9 +488,7 @@ async function load(io: Io, p: Part) {
     if (!cache.has(key)) {
       cache.set(
         key,
-        rev
-          ? run("show", key).catch(() => undefined)
-          : io.read(`${p.dir}/${path}`)
+        rev ? run("show", key).catch(() => undefined) : io.read(p.dir, path)
       );
     }
     return cache.get(key)!;
@@ -1032,7 +1030,7 @@ async function working(io: Io, repos: [string, string][]) {
   const out: { dir: string; prefix: string; path: string; doc: TreeDoc }[] = [];
   for (const [dir, prefix] of repos) {
     for (const path of await docPaths(io, dir, "")) {
-      const doc = treeDoc((await io.read(`${dir}/${path}`)) ?? "");
+      const doc = treeDoc((await io.read(dir, path)) ?? "");
       if (doc) {
         out.push({ dir, prefix, path, doc });
       }
@@ -1263,7 +1261,7 @@ async function titles(
   const read = (r: string, path: string) =>
     r
       ? io.git(["-C", dir, "show", `${r}:${path}`]).catch(() => undefined)
-      : io.read(`${dir}/${path}`);
+      : io.read(dir, path);
   const out = new Map<string, TreeDoc>();
   for (const path of paths.filter((x) => /\.md$/i.test(x))) {
     const doc =

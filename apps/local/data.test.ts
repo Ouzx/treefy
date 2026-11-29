@@ -300,6 +300,16 @@ describe("links", () => {
       "rules\n"
     );
   });
+
+  test("a link to a folder reads only what stays in the repo: through one to another repo, its files and git folder read as nothing", async () => {
+    const other = repo({ ".env": "SECRET=1\n" });
+    const dir = repo({ "src/a.ts": "a\n" });
+    symlinkSync(other, `${dir}/link`);
+    symlinkSync("src", `${dir}/lib`);
+    expect(await file(io, dir, "link/.env")).toBeUndefined();
+    expect(await file(io, dir, "link/.git/config")).toBeUndefined();
+    expect(await file(io, dir, "lib/a.ts")).toBe("a\n");
+  });
 });
 
 describe("log", () => {

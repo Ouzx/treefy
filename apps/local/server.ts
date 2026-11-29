@@ -1800,7 +1800,7 @@ export async function serve({
             `${n.at.file} is in git's own folder: apply it there by hand`
           );
         }
-        const lines = (await io.read(file))?.split("\n");
+        const lines = (await io.read(place.dir, place.path))?.split("\n");
         const [was, now] = b.undo
           ? [n.suggest.to, n.suggest.from]
           : [n.suggest.from, n.suggest.to];

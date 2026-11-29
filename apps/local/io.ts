@@ -1,7 +1,6 @@
 import { execFile, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import { join, sep } from "node:path";
 
 import type { Io } from "@treefy/core";
 
@@ -45,18 +44,6 @@ export const gitLines = (
     });
   });
 
-/** The working tree a path is in: the nearest folder above it that holds a .git, a submodule's or a worktree's own; none outside any. */
-const treeOf = (path: string) => {
-  for (let d = dirname(path); ; d = dirname(d)) {
-    if (existsSync(join(d, ".git"))) {
-      return d;
-    }
-    if (dirname(d) === d) {
-      return undefined;
-    }
-  }
-};
-
 /**
  * Git and the files on disk, as the review reaches them from a shell. Git's exit 1 is its "no" (no match, no merge base), not a failure.
  * Git runs with core.fsmonitor off: a repo's own config can name a program for it, which git status would run (your hooks stay yours).
@@ -74,13 +61,14 @@ export const io: Io = {
             : done(out)
       )
     ),
-  // Regular files only: a link a repo holds to a device (/dev/zero) would never end. And only inside the working tree the path is
-  // in, its links followed: a link a repo commits to ~/.ssh/id_ed25519 reads as no file, one to a file beside it as that file
-  read: async (path) => {
-    const real = await realpath(path).catch(() => undefined);
-    const tree = treeOf(resolve(path));
-    const top = tree && (await realpath(tree).catch(() => undefined));
-    if (!real || (tree && !(top && real.startsWith(top + sep)))) {
+  // Regular files only: a link a repo holds to a device (/dev/zero) would never end. And only inside the folder the caller names (a
+  // repo's or a worktree's), both with their links resolved: a link a repo commits to ~/.ssh/id_ed25519, or to a folder out of it
+  // (link -> .., even onto another repo), reads as no file; one to a file or folder inside it as that file
+  read: async (root, path) => {
+    const [top, real] = await Promise.all(
+      [root, join(root, path)].map((p) => realpath(p).catch(() => undefined))
+    );
+    if (!top || !real?.startsWith(top + sep)) {
       return undefined;
     }
     return (await stat(real).catch(() => undefined))?.isFile()

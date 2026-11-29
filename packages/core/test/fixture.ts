@@ -106,9 +106,9 @@ export const io: Io = {
             : resolve(out)
       )
     ),
-  read: async (path) =>
-    (await stat(path).catch(() => undefined))?.isFile()
-      ? readFile(path, "utf-8").catch(() => undefined)
+  read: async (root, path) =>
+    (await stat(`${root}/${path}`).catch(() => undefined))?.isFile()
+      ? readFile(`${root}/${path}`, "utf-8").catch(() => undefined)
       : undefined,
 };
 

@@ -33,8 +33,8 @@ export async function home(
 export interface Io {
   /** Runs git with these arguments; resolves what it prints when git exits 0 or 1 (its "no": no match, no merge base), and rejects otherwise. */
   git(args: string[]): Promise<string>;
-  /** A file's text, or undefined when there is none. */
-  read(path: string): Promise<string | undefined>;
+  /** The text of the file at `path` in the folder `root`, or undefined when there is none, or when it lies outside `root` once links are resolved. */
+  read(root: string, path: string): Promise<string | undefined>;
 }
 
 export type Status = "added" | "deleted" | "modified" | "renamed";

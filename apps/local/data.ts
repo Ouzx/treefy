@@ -141,7 +141,7 @@ export async function file(
     return undefined;
   }
   if (!at) {
-    return io.read(join(root, path));
+    return io.read(root, path);
   }
   // The repo the path is in: the longest folder that holds it, the top repo ('') last
   const repo = [...at.review.repos]
@@ -156,7 +156,7 @@ export async function file(
   // No head is a worktree's working tree: the folder the review read, maybe another worktree than root's
   if (!rev) {
     return at.review.target.kind === "worktree"
-      ? io.read(join(at.review.target.path, inner))
+      ? io.read(at.review.target.path, inner)
       : undefined;
   }
   return io.git(["-C", dir, "show", `${rev}:${inner}`]).catch(() => undefined);

@@ -36,6 +36,6 @@ export function ioOf($: EngineInterface): Io {
       }
       return done.stdout;
     },
-    read: (path) => $.fs.read(path).catch(() => undefined),
+    read: (root, path) => $.fs.read(`${root}/${path}`).catch(() => undefined),
   };
 }

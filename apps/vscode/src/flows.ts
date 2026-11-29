@@ -45,7 +45,7 @@ export async function namedIn(
   const docs = new Map(flows.map((f) => [f.path, f]));
   const out: Named[] = [];
   for (const d of found) {
-    const source = ((await io.read(`${top}/${d.path}`)) ?? "").split("\n");
+    const source = ((await io.read(top, d.path)) ?? "").split("\n");
     const tree = new Map(nodes(parse(docs.get(d.path)?.tree ?? "")));
     for (const n of d.nodes) {
       // The nodes above it in its doc, its root aside: the doc's title stands for that

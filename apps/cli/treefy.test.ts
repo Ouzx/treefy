@@ -672,7 +672,7 @@ describe("treefy review", () => {
   test("the CLI reads only regular files: a link to a device reads as no file", async () => {
     const dir = fx.scratch();
     symlinkSync("/dev/zero", `${dir}/zero.ts`);
-    expect(await io.read(`${dir}/zero.ts`)).toBeUndefined();
+    expect(await io.read(dir, "zero.ts")).toBeUndefined();
   });
 
   test("a name that is no branch, worktree or commit is an error", () => {
