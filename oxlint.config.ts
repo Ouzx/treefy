@@ -18,13 +18,7 @@ const generated = [
 ];
 
 /** treefy's parts keep treefy's own rules (CLAUDE.md); Orkide's apps and packages keep Orkide's. */
-const treefy = [
-  "apps/cli/**",
-  "apps/local/**",
-  "apps/vscode/**",
-  "packages/core/**",
-  "mod/**",
-];
+const treefy = ["apps/cli/**", "apps/local/**", "packages/core/**", "mod/**"];
 
 /**
  * Rules off for treefy's folders, rather than its working code rewritten: treefy's parts keep treefy's own rules (CLAUDE.md).

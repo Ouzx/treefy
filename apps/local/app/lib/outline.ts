@@ -1,7 +1,7 @@
 import { symbols } from "@treefy/core";
 import type { Definition } from "@treefy/core";
 
-// The core only: the server and the CLI load this, with none of the UI's packages
+// The core only, with none of the UI's packages
 
 /**
  * A file's outline, as the box's `@` and the outline beside a file list it: a Markdown file's headings, each running to the next

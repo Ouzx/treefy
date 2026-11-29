@@ -18,21 +18,9 @@ import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import {
-  docDiff,
-  parse,
-  patch,
-  review,
-  symbolLines,
-  targetOf,
-  treeDoc,
-} from "@treefy/core";
+import { patch, review, targetOf } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
-import { docView, factsOf } from "./app/lib/derive";
-import { units } from "./app/lib/marks";
-import { outlineOf } from "./app/lib/outline";
-import { model, places } from "./app/lib/tree";
 import { applied, KINDS_OF_NOTE, merged } from "./app/types";
 import type {
   Note,
@@ -43,7 +31,6 @@ import type {
   Side,
 } from "./app/types";
 import { asset, built, embedded } from "./assets";
-import { atlasFacts } from "./atlas";
 import { build, fresh, sources } from "./build";
 import { blame, commitsWith, definitions, files, grep, history } from "./code";
 import { commitsOf, file, log, project as projectOf, safe } from "./data";
@@ -213,39 +200,6 @@ function flaw(x: unknown): string | undefined {
     if (why) {
       return why;
     }
-  }
-  return undefined;
-}
-
-/** Why a request's body is no ask for the core's reading of texts, or undefined when it is one: lists of texts, each in its bounds. */
-function parseFlaw(x: unknown): string | undefined {
-  const texts = (v: unknown, ok: (t: unknown) => boolean) =>
-    v === undefined || (Array.isArray(v) && v.length <= 2000 && v.every(ok));
-  const text = (t: unknown) => typeof t === "string" && t.length <= 4_000_000;
-  if (
-    typeof x !== "object" ||
-    x === null ||
-    Array.isArray(x) ||
-    !Object.keys(x).every((k) => ["trees", "docs", "symbols"].includes(k))
-  ) {
-    return "an ask is {trees?, docs?, symbols?}";
-  }
-  const b = x as Record<string, unknown>;
-  if (!texts(b.trees, text) || !texts(b.docs, text)) {
-    return "trees and docs are lists of at most 2000 texts";
-  }
-  if (
-    !texts(
-      b.symbols,
-      (s) =>
-        typeof s === "object" &&
-        s !== null &&
-        text((s as { text?: unknown }).text) &&
-        typeof (s as { symbol?: unknown }).symbol === "string" &&
-        (s as { symbol: string }).symbol.length <= 500
-    )
-  ) {
-    return "symbols are a list of {text, symbol}";
   }
   return undefined;
 }
@@ -1090,9 +1044,7 @@ export async function serve({
     const { store } = repo;
     const path = q("path");
     if (
-      (url.pathname === "/api/file" ||
-        url.pathname === "/api/log" ||
-        url.pathname === "/api/outline") &&
+      (url.pathname === "/api/file" || url.pathname === "/api/log") &&
       !safe(path)
     ) {
       return fail(400, `not a path in the repo: ${path}`);
@@ -1136,64 +1088,6 @@ export async function serve({
       }
       case "GET /api/log": {
         return Response.json(await log(io, repo.top, path));
-      }
-      // What the desktop app reads of the core that the web app runs itself: a file's outline, and the trees' nodes and places
-      case "GET /api/outline": {
-        const [entry, side] = [q("entry"), q("side")];
-        if (entry && side !== "base" && side !== "head") {
-          return fail(400, "side is base or head");
-        }
-        let r: Review | undefined;
-        try {
-          r = entry ? await repo.reviewOf(entry).value() : undefined;
-        } catch (e) {
-          return fail(404, message(e));
-        }
-        const text = await file(
-          io,
-          repo.top,
-          path,
-          r && { review: r, side: side as Side }
-        );
-        return text === undefined
-          ? fail(404, `no file ${path}`)
-          : Response.json(outlineOf(path, text));
-      }
-      case "GET /api/nodes": {
-        let r: Review | undefined;
-        try {
-          r = q("entry") ? await repo.reviewOf(q("entry")).value() : undefined;
-        } catch (e) {
-          return fail(404, message(e));
-        }
-        const p = await repo.project.value();
-        // On an entry, a doc it changes is read in its diff tree, whose ids its review's routes name; one it adds comes last
-        const docs = [
-          ...p.catalog.flows,
-          ...(r?.docs ?? []).filter(
-            (d) => !p.catalog.flows.some((f) => f.path === d.path)
-          ),
-        ];
-        return Response.json(
-          docs.map((f) => {
-            const m = model(
-              r?.docs.find((d) => d.path === f.path)?.tree ?? f.tree
-            );
-            return {
-              doc: f.path,
-              title: f.title,
-              nodes: m.order.map((id) => ({
-                id,
-                name: m.names.get(id) ?? "",
-                places: places(m.byId.get(id)!).map((pl) => ({
-                  path: pl.path,
-                  ...(pl.line !== undefined && { line: pl.line }),
-                  ...(pl.symbol !== undefined && { symbol: pl.symbol }),
-                })),
-              })),
-            };
-          })
-        );
       }
       // Getting around the code: every file; in the working tree or on a side of a review, a search, a name's definitions, a blame,
       // the history of some lines; and the history searched
@@ -1438,34 +1332,6 @@ export async function serve({
           return fail(500, `the branches weren't read: ${message(e)}`);
         }
       }
-      case "GET /api/facts": {
-        // The tree docs in numbers, for an app that doesn't parse trees: what the web app's Overview works out itself
-        const f = factsOf((await repo.project.value()).catalog);
-        return Response.json({
-          ...f,
-          byFile: Object.fromEntries(f.byFile),
-          loose: f.loose.map((x) => x.path),
-          overlaps: f.overlaps.map((x) => ({
-            path: x.path,
-            variants: x.variants.length,
-          })),
-        });
-      }
-      case "GET /api/units": {
-        // Every mark a review asks for, as the web app's review pane makes them: an app that doesn't parse trees tells by them
-        // whether every change of an entry is marked reviewed
-        try {
-          const r = await repo.reviewOf(q("entry")).value();
-          return Response.json(
-            units(
-              r,
-              r.docs.map((d) => docView(r, d))
-            ).all
-          );
-        } catch (e) {
-          return fail(404, message(e));
-        }
-      }
       case "POST /api/prs/merge":
       case "POST /api/prs/restack":
       case "POST /api/prs/cleanup":
@@ -1499,18 +1365,6 @@ export async function serve({
       case "GET /api/links": {
         return Response.json(links(await store()));
       }
-      case "GET /api/atlas": {
-        // What the atlases read off the tree docs with the core, for an app without it; an entry's review lights them
-        let r: Review | undefined;
-        try {
-          r = q("entry") ? await repo.reviewOf(q("entry")).value() : undefined;
-        } catch (e) {
-          return fail(404, message(e));
-        }
-        return Response.json(
-          atlasFacts((await repo.project.value()).catalog, r)
-        );
-      }
       case "POST /api/links": {
         if (
           !/^application\/json\s*(;|$)/i.test(
@@ -1540,41 +1394,6 @@ export async function serve({
         }
         saveLink(await store(), l);
         return Response.json(l);
-      }
-      case "POST /api/parse": {
-        // The core's reading, for an app that draws trees itself (the desktop app): a tree as parse reads it; a doc's tree and sections as
-        // an unchanged one's diff, its tree parsed too; a symbol's lines in a text. JSON only, as every write is
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "an ask is sent as application/json");
-        }
-        const body: unknown = await req.json().catch(() => undefined);
-        const why = parseFlaw(body);
-        if (why) {
-          return fail(400, why);
-        }
-        const b = body as {
-          trees?: string[];
-          docs?: string[];
-          symbols?: { text: string; symbol: string }[];
-        };
-        return Response.json({
-          trees: (b.trees ?? []).map((x) => parse(x)),
-          docs: (b.docs ?? []).map((md) => {
-            const td = treeDoc(md);
-            if (!td) {
-              return null;
-            }
-            const d = docDiff(td, td);
-            return { ...d, parsed: parse(d.tree) };
-          }),
-          symbols: (b.symbols ?? []).map(
-            (s) => symbolLines(s.text, s.symbol) ?? null
-          ),
-        });
       }
       case "GET /api/picks": {
         // A branch's own commits, to pick one or a range of them (R2): in the repo's top only
@@ -1883,7 +1702,7 @@ export async function serve({
     return new Response(body, {
       headers: {
         "content-type": TYPES[ext] ?? "application/octet-stream",
-        "content-security-policy": "frame-ancestors 'self' vscode-webview:",
+        "content-security-policy": "frame-ancestors 'none'",
       },
     });
   }
@@ -1900,7 +1719,7 @@ export async function serve({
     : undefined;
   // The run's key, which every /api/ route asks for: 127.0.0.1, the Host and Sec-Fetch-Site keep out other machines and other
   // sites, not another user of this one, whose curl sends none of what a browser does. A page gets it from its link, once, as a
-  // cookie for this port; an app as a header, or ?key= where it can send none (an EventSource); the mod and the extension from
+  // cookie for this port; an app as a header, or ?key= where it can send none (an EventSource); the mod and a second treefy web from
   // the file only you can read, and the browser treefy web opens from the page beside it, as a command line is for all to read
   const key = randomBytes(32).toString("base64url");
   const digest = (s: string) => createHash("sha256").update(s).digest();
@@ -1912,20 +1731,14 @@ export async function serve({
     res.on("close", () => gone.abort());
     try {
       // DNS rebinding: a page of another site whose name now leads here still sends that name
-      // Any port, as VS Code Remote forwards one to another
+      // Any port, as a forwarded one (VS Code Remote, ssh -L) reaches it on another
       const host = req.headers.host;
       if (!/^(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(host ?? "")) {
         return await send(res, fail(403, `not this server: ${host}`));
       }
-      // Another site's page may not even send a blind request here; browsers say where a request comes from. A frame of
-      // another site's may load the built app, which the pages' frame-ancestors lets only VS Code's webviews draw: never the
-      // API, nor Vite's pages in dev, which carry no frame-ancestors
+      // Another site's page may not even send a blind request here, nor frame a page; browsers say where a request comes from
       const url = new URL(req.url ?? "/", `http://${host}`);
       const site = req.headers["sec-fetch-site"];
-      const framed =
-        !vite &&
-        req.headers["sec-fetch-dest"] === "iframe" &&
-        !url.pathname.startsWith("/api/");
       // The page treefy web opens, a file, comes in as another site's: its top-level navigation to / with the key, and nothing more
       const opened =
         req.method === "GET" &&
@@ -1933,13 +1746,7 @@ export async function serve({
         req.headers["sec-fetch-dest"] === "document" &&
         url.pathname === "/" &&
         isKey(url.searchParams.get("key"));
-      if (
-        site &&
-        site !== "same-origin" &&
-        site !== "none" &&
-        !framed &&
-        !opened
-      ) {
+      if (site && site !== "same-origin" && site !== "none" && !opened) {
         return await send(res, fail(403, "not from this page"));
       }
       const cookie = `treefy-${at}`;
@@ -2004,7 +1811,7 @@ export async function serve({
     )
   );
   at = (server.address() as AddressInfo).port;
-  // The key in a file only you can read, under this port, for the mod and the extension, which start no server they could ask;
+  // The key in a file only you can read, under this port, for the mod and a second treefy web, which start no server they ask;
   // beside it, the page that sends a browser on with the key, so treefy web opens the app with only that page's path on its
   // command line, where others on this machine can read it
   const keys = join(dirname(list), "keys");

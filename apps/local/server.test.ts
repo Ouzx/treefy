@@ -29,8 +29,7 @@ import {
 } from "@treefy/core/test/fixture";
 import { afterAll, describe, expect, test } from "vitest";
 
-import { changeMark } from "./app/lib/marks";
-import type { Lane, Lanes, Note, Review, Tour } from "./app/types";
+import type { Lane, Lanes, Note, Tour } from "./app/types";
 import { io } from "./io";
 import { lanes } from "./lanes";
 import { notes, saveReviewed, saveTour } from "./notes";
@@ -389,70 +388,6 @@ describe("API", () => {
         (c: { subject: string }) => c.subject
       )
     ).toEqual(["readme"]);
-  });
-
-  test("/api/outline: a file's outline, as the box's @ lists it: a Markdown file's headings, else its definitions as the core finds them", async () => {
-    const dir = fixture();
-    const { get, json } = await start(dir);
-    expect(
-      await json("/api/outline?path=src/job.ts&entry=branch:wt/send&side=head")
-    ).toEqual([
-      {
-        name: "send",
-        path: "send",
-        kind: "function",
-        line: 1,
-        end: 3,
-        depth: 0,
-      },
-    ]);
-    // The working tree's, where it reads "on disk"
-    expect(await json("/api/outline?path=src/job.ts")).toEqual([]);
-    expect(await json("/api/outline?path=docs/job.md")).toEqual([
-      {
-        name: "Uploads",
-        path: "Uploads",
-        kind: "heading",
-        line: 1,
-        end: 7,
-        depth: 0,
-      },
-    ]);
-    expect((await get("/api/outline?path=src/none.ts")).status).toBe(404);
-    expect(
-      (await get(`/api/outline?path=${encodeURIComponent("../x")}`)).status
-    ).toBe(400);
-  });
-
-  test("/api/nodes: each flow's nodes by id, with their names and the code places they name; on an entry, the review's own trees for the docs it changes", async () => {
-    const dir = fixture();
-    branch(dir, "wt/doc", {
-      "docs/job.md": DOC.replace("send it", "send them"),
-    });
-    const { get, json } = await start(dir);
-    expect(await json("/api/nodes")).toEqual([
-      {
-        doc: "docs/job.md",
-        title: "Uploads",
-        nodes: [
-          {
-            id: "0",
-            name: "Upload job",
-            places: [{ path: "src/job.ts" }],
-          },
-          {
-            id: "0.0",
-            name: "send it",
-            places: [{ path: "src/job.ts", symbol: "send" }],
-          },
-        ],
-      },
-    ]);
-    const changed = await json("/api/nodes?entry=branch:wt/doc");
-    expect(changed[0].nodes.map((n: { name: string }) => n.name)).toContain(
-      "send them"
-    );
-    expect((await get("/api/nodes?entry=branch:nope")).status).toBe(404);
   });
 
   test("bad requests: 400 for a missing or unsafe parameter, 404 for what is not there", async () => {
@@ -1152,52 +1087,6 @@ describe("notes and tours", () => {
     expect(
       (await send("DELETE", "/api/links?from=pr%3A7&to=branch%3Ax")).status
     ).toBe(404);
-  });
-
-  test("/api/atlas: each tree doc's nodes, the docs its links open and the code it names; with an entry, what its review does to each doc, every change to mark, and its head", async () => {
-    const INDEX = t(
-      "# The shop",
-      "",
-      "```text",
-      "The shop",
-      "├── uploads → [[docs/job]]",
-      "└── mail → src/mail.ts#mail ← see [[docs/job]]",
-      "```",
-      ""
-    );
-    const dir = repo({
-      "docs/index.md": INDEX,
-      "docs/job.md": DOC,
-      "src/job.ts": JOB,
-      "src/mail.ts": MAIL,
-    });
-    branch(dir, "wt/send", {
-      "src/job.ts": SEND,
-      "docs/job.md": DOC.replace("send it", "send it, whole"),
-    });
-    const { json, get } = await start(dir);
-    const plain = await json("/api/atlas");
-    expect(plain).toEqual({
-      docs: [
-        {
-          path: "docs/index.md",
-          nodes: 3,
-          links: ["docs/job.md", "docs/job.md"],
-          files: ["src/mail.ts"],
-        },
-        { path: "docs/job.md", nodes: 2, links: [], files: ["src/job.ts"] },
-      ],
-      lit: [],
-      units: [],
-      head: null,
-    });
-    const lit = await json("/api/atlas?entry=branch%3Awt%2Fsend");
-    expect(lit.lit).toEqual([
-      { path: "docs/job.md", status: "modified", tones: [null, "del", "add"] },
-    ]);
-    expect(lit.units.length).toBeGreaterThan(0);
-    expect(lit.head).toBe(git(dir, "rev-parse", "wt/send").trim());
-    expect((await get("/api/atlas?entry=branch%3Anope")).status).toBe(404);
   });
 
   test("/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1", async () => {
@@ -2038,68 +1927,6 @@ describe("revisions of a branch", () => {
   });
 });
 
-describe("the core's reading, for an app that draws it itself", () => {
-  test("POST /api/parse: each tree as parse reads it, each doc's tree and sections as an unchanged one's diff, each symbol's lines in a text", async () => {
-    const { send } = await start(fixture());
-    const DOC2 = t(DOC, "## send it", "", "One upload.", "");
-    const r = await send(
-      "POST",
-      "/api/parse",
-      JSON.stringify({
-        trees: ["root\n└── a → src/a.ts#run"],
-        docs: [DOC2, "no tree here"],
-        symbols: [
-          { text: JOB, symbol: "send" },
-          { text: JOB, symbol: "gone" },
-        ],
-      }),
-      { "content-type": "application/json" }
-    );
-    expect(r.status).toBe(200);
-    const got = (await r.json()) as {
-      trees: { roots: { children: { spans: { kind: string }[] }[] }[] }[];
-      docs: ({
-        tree: string;
-        sections: { heading: string; node?: string; change?: string }[];
-        parsed: { roots: unknown[] };
-      } | null)[];
-      symbols: ([number, number] | null)[];
-    };
-    expect(
-      got.trees[0]!.roots[0]!.children[0]!.spans.map((s) => s.kind)
-    ).toEqual(["text", "arrow", "outcome"]);
-    expect(got.docs[0]!.sections).toEqual([
-      { heading: "send it", node: "0.0", lines: [" One upload."] },
-    ]);
-    expect(got.docs[0]!.parsed.roots).toHaveLength(1);
-    expect(got.docs[1]).toBeNull();
-    expect(got.symbols).toEqual([[1, 3], null]);
-  });
-
-  test("POST /api/parse takes only lists of texts as JSON: anything else is refused", async () => {
-    const { send } = await start(fixture());
-    const post = (body: string, type = "application/json") =>
-      send("POST", "/api/parse", body, { "content-type": type });
-    expect((await post("{}", "text/plain")).status).toBe(415);
-    for (const bad of [
-      "[]",
-      "nope",
-      JSON.stringify({ trees: "a" }),
-      JSON.stringify({ trees: [1] }),
-      JSON.stringify({ docs: [null] }),
-      JSON.stringify({ symbols: [{ text: "a" }] }),
-      JSON.stringify({ other: [] }),
-    ]) {
-      expect((await post(bad)).status).toBe(400);
-    }
-    expect(await (await post("{}")).json()).toEqual({
-      trees: [],
-      docs: [],
-      symbols: [],
-    });
-  });
-});
-
 describe("suggestions applied", () => {
   const ask = (
     send: Awaited<ReturnType<typeof start>>["send"],
@@ -2674,66 +2501,6 @@ describe("where work stands", () => {
   });
 });
 
-describe("the Overview's numbers, for an app that doesn't parse trees", () => {
-  test("GET /api/facts: the tree docs' nodes, the code they name and its files, each file's flows, what the root reaches and doesn't, and the flows changed in more than one place", async () => {
-    const dir = repo({
-      "src/job.ts": JOB,
-      "src/mail.ts": MAIL,
-      "docs/job.md": DOC,
-      "docs/index.md": t(
-        "# Index",
-        "",
-        "```text",
-        "Index",
-        "└── uploads → [[docs/job]]",
-        "```",
-        ""
-      ),
-      "docs/lost.md": t(
-        "# Lost",
-        "",
-        "```text",
-        "Mail (src/mail.ts)",
-        "└── mail it → src/mail.ts#mail",
-        "```",
-        ""
-      ),
-    });
-    branch(dir, "a", { "docs/job.md": DOC.replace("send it", "send them") });
-    branch(dir, "b", { "docs/job.md": DOC.replace("send it", "send all") });
-    const { json } = await start(dir);
-    expect(await json("/api/facts")).toEqual({
-      nodes: 6,
-      refs: 4,
-      files: 2,
-      byFile: { "src/job.ts": ["Uploads"], "src/mail.ts": ["Lost"] },
-      reached: 2,
-      loose: ["docs/lost.md"],
-      overlaps: [{ path: "docs/job.md", variants: 2 }],
-    });
-  });
-
-  test("GET /api/units: every mark an entry's review asks for, a code change's and a node's whose change no code backs, as the review pane makes them", async () => {
-    const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
-    branch(dir, "wt/send", { "src/job.ts": SEND });
-    branch(dir, "wt/doc", {
-      "docs/job.md": DOC.replace("send it", "send them"),
-    });
-    const { get, json } = await start(dir);
-    const r = (await json("/api/review?entry=branch:wt/send")) as Review;
-    expect(await json("/api/units?entry=branch:wt/send")).toEqual([
-      changeMark(r.files[0]!, 0),
-    ]);
-    const doc = await json("/api/units?entry=branch:wt/doc");
-    // The node renamed: the line taken out and the one put in, each a node of its own whose change no code backs
-    expect(doc).toEqual([
-      expect.stringMatching(/^n:docs\/job\.md#send it:/),
-      expect.stringMatching(/^n:docs\/job\.md#send them:/),
-    ]);
-    expect((await get("/api/units?entry=branch:nope")).status).toBe(404);
-  });
-});
-
 describe("guards and the app", () => {
   test("refuses a request whose Host isn't this server, as a DNS rebinding attack sends it", async () => {
     const { server, get } = await start(fixture());
@@ -2745,7 +2512,7 @@ describe("guards and the app", () => {
         .status
     ).toBe(403);
     expect((await get("/", { Host: "evil.example" })).status).toBe(403);
-    // Any port of its own names: VS Code Remote forwards the extension's panel to localhost:<another>
+    // Any port of its own names: a forwarded port (VS Code Remote, ssh -L) reaches it as localhost:<another>
     expect((await get("/api/projects", { Host: "127.0.0.1:1" })).status).toBe(
       200
     );
@@ -2778,31 +2545,16 @@ describe("guards and the app", () => {
     expect((await get("/", { "Sec-Fetch-Site": "none" })).status).toBe(200);
   });
 
-  test("a page loads into a frame another site holds, which only VS Code's webviews may draw; the API stays its own page's", async () => {
+  test("no other site's frame loads a page or the API, and no page may be framed at all", async () => {
     const { get } = await start(fixture());
     const framed = {
       "Sec-Fetch-Site": "cross-site",
       "Sec-Fetch-Dest": "iframe",
     };
-    const r = await get("/", framed);
-    expect([r.status, await r.text()]).toEqual([
-      200,
-      "<!doctype html><p>treefy</p>",
-    ]);
-    expect(r.headers.get("content-security-policy")).toBe(
-      "frame-ancestors 'self' vscode-webview:"
-    );
+    expect((await get("/", framed)).status).toBe(403);
     expect((await get("/api/projects", framed)).status).toBe(403);
-    expect(
-      (
-        await get("/", {
-          "Sec-Fetch-Site": "cross-site",
-          "Sec-Fetch-Dest": "document",
-        })
-      ).status
-    ).toBe(403);
     expect((await get("/")).headers.get("content-security-policy")).toBe(
-      "frame-ancestors 'self' vscode-webview:"
+      "frame-ancestors 'none'"
     );
   });
 
@@ -2956,7 +2708,7 @@ describe("guards and the app", () => {
     }
   });
 
-  test("the key is in a file only you can read, $XDG_CONFIG_HOME/treefy/keys/<port>, for the mod and the extension; gone when it stops", async () => {
+  test("the key is in a file only you can read, $XDG_CONFIG_HOME/treefy/keys/<port>, for the mod; gone when it stops", async () => {
     const config = scratch();
     const { server } = await start(fixture(), { config });
     const file = `${config}/treefy/keys/${server.port}`;

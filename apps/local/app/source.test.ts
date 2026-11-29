@@ -90,7 +90,7 @@ test("the server's first read of a project sends what this browser kept of its r
       seen: { rev: "c1", at: AT },
     },
   };
-  // The key it was given goes with every ask, as a frame's page has no cookie
+  // The key it was given goes with every ask, with no cookie behind it
   const src = api(server.key);
   expect(await src.reviewed(name)).toEqual(want);
   expect(reviewed(store, "")).toEqual(want);

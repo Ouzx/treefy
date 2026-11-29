@@ -1,5 +1,5 @@
-// The verbs any agent calls as tools, each on the repo it names: treefy mcp serves them, the mod registers them, and VS Code's
-// agents get them from the extension (its package.json declares the same). Data only, so each of those can import it.
+// The verbs any agent calls as tools, each on the repo it names: treefy mcp serves them (VS Code's agents and any other MCP client
+// among them), and the mod registers them. Data only, so each of those can import it.
 
 const repo = {
   type: "string",

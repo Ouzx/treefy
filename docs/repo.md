@@ -12,22 +12,13 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   ├── the CLI → the treefy command, run by Bun: bun apps/cli/treefy.ts → apps/cli/package.json
 │   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
 │   │     or one binary for each OS, the web app inside it, compiled by Bun: pnpm --filter @treefy/cli build:bin ← see [[docs/release]] → apps/cli/build-bin.ts
-│   ├── the local web app → the server over git and gh, and the Preact app it serves ← see [[docs/web]]
-│   │     Git and the files on disk, as the server and the CLI reach them (apps/local/io.ts)
-│   ├── the desktop app → Rust on GPUI, the local server its sidecar; its scripts run cargo, a CI job of its own ← see [[docs/desktop]]
-│   │     its crate and toolchain, as Zed pins it (apps/desktop/Cargo.toml, apps/desktop/Cargo.lock, apps/desktop/rust-toolchain.toml, apps/desktop/rustfmt.toml)
-│   │     its package for turbo, and what git leaves out, its build (apps/desktop/package.json, apps/desktop/turbo.json, apps/desktop/.gitignore)
-│   └── the extension → trees in VS Code's Markdown preview, colored in the editor, and the review where code is edited ← see [[docs/agents]]
-│         the preview's trees (apps/vscode/src/extension.ts#extendMarkdownIt, apps/vscode/src/preview.ts)
-│         built by Vite: the extension as CommonJS for the extension host, Node's built-ins and VS Code's API left to it, the preview a plain script (apps/vscode/vite.config.ts)
-│         its look and its grammar (apps/vscode/preview.css, apps/vscode/syntaxes/treefy.tmLanguage.json)
-│         and its package (apps/vscode/package.json, apps/vscode/tsconfig.json, apps/vscode/.vscodeignore)
-│         tested on Node, a stand-in for VS Code's API in its place (apps/vscode/vitest.config.mts, apps/vscode/test/vscode.ts)
+│   └── the local web app → the server over git and gh, and the Preact app it serves ← see [[docs/web]]
+│         Git and the files on disk, as the server and the CLI reach them (apps/local/io.ts)
 └── 3. tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
       the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
       the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod (./package.json)
       pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
-      on CI, the desktop app in a job of its own, on its toolchain with the libraries GPUI links and Bun for its harness tests' sidecar; the other jobs leave it out (./.github/workflows/ci.yml, ./.github/actions/local-stack/action.yml)
+      on CI, a job each for lint, typecheck, test, build and bundle size over every package, and the site's end-to-end run on a local stack (./.github/workflows/ci.yml, ./.github/actions/local-stack/action.yml)
       linted and formatted by Ultracite on Orkide's rules, some off for treefy's folders, each with its reason (./oxlint.config.ts)
       commits in Conventional Commits, their scopes the packages', the mod's and the repo's own (./commitlint.config.ts)
       unused files and dependencies found by knip, told the mod's entries and the words the CLI's tests run (./knip.jsonc)

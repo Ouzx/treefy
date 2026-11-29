@@ -1493,3 +1493,91 @@ test.skipIf(process.platform !== "linux")(
     }
   }
 );
+
+test("outside a git repo, treefy web serves the repos connected before, the first as its own; with none connected, it says to start it in a repo once", async () => {
+  const away = mkdtempSync(join(tmpdir(), "treefy-away-"));
+  const repo = fx.repo({ "src/a.ts": "export const a = 1\n" });
+  const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    XDG_CONFIG_HOME: config,
+    XDG_DATA_HOME: config,
+  };
+  const none = spawnSync(
+    "bun",
+    [`${import.meta.dirname}/treefy.ts`, "web", "--no-open", "--port", "0"],
+    { cwd: away, encoding: "utf-8", env, timeout: 20_000 }
+  );
+  expect([none.status, none.stderr.trim()]).toEqual([
+    1,
+    "treefy: not in a git repo, and none connected yet: start treefy web in a repo once",
+  ]);
+  mkdirSync(`${config}/treefy`, { recursive: true });
+  writeFileSync(
+    `${config}/treefy/repos.json`,
+    JSON.stringify([`${away}/gone`, repo])
+  );
+  const { printed, server } = await web(
+    away,
+    ["--no-open", "--port", "0"],
+    env
+  );
+  try {
+    const key = readFileSync(
+      `${config}/treefy/keys/${new URL(printed).port}`,
+      "utf-8"
+    );
+    const names = await (
+      await fetch(new URL("/api/projects", printed), {
+        headers: { authorization: `Bearer ${key}` },
+      })
+    ).json();
+    expect(names).toEqual([repo.split("/").at(-1)]);
+  } finally {
+    server.kill();
+    rmSync(config, { recursive: true, force: true });
+  }
+});
+
+test.skipIf(process.platform !== "linux")(
+  "outside a git repo, a second treefy web only shows the running one's app, at the project it had open",
+  async () => {
+    const { createServer } = await import("node:net");
+    const first = fx.repo({ "src/a.ts": "export const a = 1\n" });
+    const away = mkdtempSync(join(tmpdir(), "treefy-away-"));
+    const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+    const { bin, opened } = browsers();
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      XDG_CONFIG_HOME: config,
+      XDG_DATA_HOME: config,
+    };
+    delete env.TREEFY_BROWSER;
+    const port = await new Promise<number>((done) => {
+      const s = createServer().listen(0, "127.0.0.1", () => {
+        const p = (s.address() as { port: number }).port;
+        s.close(() => done(p));
+      });
+    });
+    const { printed, server } = await web(
+      first,
+      ["--no-open", "--port", String(port)],
+      env
+    );
+    try {
+      const again = spawnSync(
+        "bun",
+        [`${import.meta.dirname}/treefy.ts`, "web", "--port", String(port)],
+        { cwd: away, encoding: "utf-8", env, timeout: 20_000 }
+      );
+      expect([again.status, again.stdout.trim()]).toEqual([0, printed]);
+      const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
+      expect(await opened()).toEqual([`--app=${page}`]);
+    } finally {
+      server.kill();
+      rmSync(config, { recursive: true, force: true });
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }
+);

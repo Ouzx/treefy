@@ -9,11 +9,10 @@ treefy: the plain-text trees Claude writes, read, drawn in replies, and used to 
 ├── reviewing a change → [[docs/review]]
 ├── the review pane → [[docs/pane]]
 ├── the web UI → [[docs/web]]
-├── the desktop app → [[docs/desktop]]
 ├── notes and tours → [[docs/notes]]
-├── agents' tools: the CLI, treefy mcp, the mod and VS Code → [[docs/agents]]
+├── agents' tools: the CLI, treefy mcp and the mod → [[docs/agents]]
 ├── the repo, its parts and their tooling → [[docs/repo]]
-├── releasing: the CLI as one binary, the desktop app, the install script → [[docs/release]]
+├── releasing: the CLI as one binary, the install script → [[docs/release]]
 └── the design, and why it is so → [[design/README]]
 ```
 

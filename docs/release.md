@@ -1,22 +1,15 @@
 # Releasing treefy
 
 ```text
-Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each OS, the desktop app for each, and the install script (.github/workflows/release.yml)
+Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each OS, the install script and their checksums (.github/workflows/release.yml)
 ├── 1. a tag v* is pushed → the workflow runs; a manual run (workflow_dispatch) builds all of it, keeps the files as artifacts and publishes nothing
 │     the tag must name the version @treefy/cli holds, or the CLI job stops (apps/cli/package.json)
 ├── 2. the CLI binary → five cross-compiled on one Linux runner, after the local app is built → apps/cli/build-bin.ts#compile
 │     treefy-cli-linux-x64, -linux-arm64, -macos-x64, -macos-arm64 and -windows-x64.exe, each a Bun runtime with the CLI and the built web app inside
 │   ├── the app's files imported into a generated entry as files to embed, handed to the server before the CLI loads → apps/local/assets.ts#embedded
 │   └── the Linux binary run once, as `--version` → apps/cli/treefy.ts
-├── 3. the desktop jobs → one per OS and CPU on a runner of its own, each after the CLI job, the app built by cargo and packaged with the CLI of its OS and CPU
-│     GPUI compiles its shaders only on the OS it builds for; the two Mac builds both run on an Apple silicon runner, the x64 one cross-compiled
-│     the app starts the CLI as its sidecar from beside its own executable, as treefy-cli
-│   ├── Linux → treefy-desktop-linux-x64.tar.gz and -arm64.tar.gz: the app, the CLI, the .desktop file, an icon and install.sh → scripts/release/package-linux.sh
-│   │     install.sh, run from the unpacked folder: the two into ~/.local/bin, the .desktop file and the icon for your desktop, treefy:// to the app by xdg-mime; no root (apps/desktop/packaging/linux/install.sh)
-│   ├── macOS → treefy-desktop-macos-arm64.dmg and -x64.dmg: treefy.app, its Info.plist registering treefy://, ad-hoc signed only → scripts/release/package-macos.sh
-│   └── Windows → treefy-desktop-windows-x64.zip: the two .exe files and register.cmd → scripts/release/package-windows.sh
-│         register.cmd, run once from the unzipped folder: treefy:// to the app beside it, in HKCU, no admin (apps/desktop/packaging/windows/register.cmd)
-├── 4. the release → only for a tag: every file, SHA256SUMS over them, and install.sh, on one release made with generated notes
+├── 3. the checksums → only for a tag: the five binaries and install.sh gathered, SHA256SUMS over them
+├── 4. the release → one made from the tag with generated notes, holding them all
 │     a tag with a dash in it (v0.2.0-rc.1) is a pre-release, never the latest
 ├── 5. installing the CLI → curl -fsSL https://treefy.ouzx.me/install.sh | sh, which the site sends to the latest release's install.sh → scripts/install.sh
 │   ├── the OS and the CPU, from uname → macos or linux, x64 or arm64
@@ -33,10 +26,6 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
           tested by building the binary for the machine, starting it in another folder with no Bun on its path, and loading its pages (apps/cli/binary.test.ts, apps/local/assets.test.ts)
 ```
 
-## the desktop jobs
-
-The desktop crate (apps/desktop) builds with the toolchain its rust-toolchain.toml pins and names its program treefy-desktop. The packaging scripts read, from its packaging folder, treefy.desktop under linux and Info.plist under macos (its two version keys are set to the release's), and icon.png if it exists; without an icon they package without one and say so. The Linux package carries linux/install.sh from it too, the Windows package windows/register.cmd. Neither is run by a build: each registers `treefy://` for the person who runs it, and a test runs install.sh in a scratch home with an `xdg-mime` that only writes down what it was asked, and checks what register.cmd writes (`apps/cli/package.test.ts`); register.cmd itself runs only on Windows. The Mac packages are made on a Mac (PlistBuddy, sips, iconutil, hdiutil), so only the Linux script has a test.
-
 ## the release
 
-Nothing is signed. The Mac apps carry only the ad-hoc signature Apple silicon needs to run them, so a Mac opens them through System Settings, Privacy & Security, Open Anyway; Windows shows SmartScreen's warning. The site's `/install.sh` redirect and the repo's visibility are set by hand, and a tag is pushed by hand.
+Nothing is signed: Windows shows SmartScreen's warning for the `.exe`. The site's `/install.sh` redirect and the repo's visibility are set by hand, and a tag is pushed by hand. The v0.1.x releases keep the desktop app's packages they were made with; from v0.2.0 a release holds the CLI alone.

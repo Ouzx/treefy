@@ -21,11 +21,11 @@ One dependency-free TypeScript core (`packages/core/src/`, to the spec in [FORMA
 | --- | --- | --- |
 | Claude Code mod | Draws each tree in Claude's replies as an interactive view, in the terminal, the desktop app, the VS Code panel and the mobile app; gives the agent treefy's tools; keeps the review where the agent works: a band above the prompt, the review pane with the session, the tour and the PRs | `.claude-plugin/`, `hooks/`, `mod/` |
 | Skill and CLI | Teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and builds each pull request's body from them: the flows it changes with their changes marked, every flag answered, and its changed files | `skills/treefy/`, `apps/cli/` |
-| VS Code extension | Renders trees in the Markdown preview and colors them in the editor; draws each flow over the code it names, the review session as comment threads and its counts in the status bar; gives VS Code's agents treefy's tools and `treefy mcp`; shows the app in a panel | `apps/vscode/` |
+| Web app | Reviews a change by its flows, in a window of its own: the root tree, the flow, the code it explains and your marks; the review session for your agent, the tour it wrote, the PRs | `apps/local/` |
 
 The plan, the decisions and the status are in [design/](design/README.md).
 
-## Install the CLI and the desktop app
+## Install the CLI
 
 The CLI is one binary with the web app inside it: no Bun, Node or pnpm to install. On Linux and macOS:
 
@@ -33,19 +33,11 @@ The CLI is one binary with the web app inside it: no Bun, Node or pnpm to instal
 curl -fsSL https://treefy.ouzx.me/install.sh | sh
 ```
 
-It puts `treefy` in `~/.local/bin` (`TREEFY_INSTALL` names another folder, `TREEFY_VERSION` another version), after checking the download against the release's `SHA256SUMS`. Then `treefy --version`, `treefy review` in any repo, and `treefy web` for the browser app. On Windows, download `treefy-cli-windows-x64.exe` from the [latest release](https://github.com/Ouzx/treefy/releases/latest).
+It puts `treefy` in `~/.local/bin` (`TREEFY_INSTALL` names another folder, `TREEFY_VERSION` another version), after checking the download against the release's `SHA256SUMS`. Then `treefy --version`, `treefy review` in any repo, and `treefy web` for the app. On Windows, download `treefy-cli-windows-x64.exe` from the [latest release](https://github.com/Ouzx/treefy/releases/latest); the binaries for every OS are there too.
 
-The desktop app, which carries its own copy of the CLI, is on the same page:
+`treefy web` opens the app in a window of its own: the app window (`--app`) of the first Chromium-family browser it finds, Chrome, Chromium, Brave, Edge or Vivaldi, else a tab of your default browser. `TREEFY_BROWSER` names the browser to use, and set empty, the default browser. Run it again in another repo and the window shows that one, still one server.
 
-| OS | Download |
-| --- | --- |
-| macOS | `treefy-desktop-macos-arm64.dmg` (Apple silicon), `treefy-desktop-macos-x64.dmg` (Intel) |
-| Linux | `treefy-desktop-linux-x64.tar.gz`, `treefy-desktop-linux-arm64.tar.gz` |
-| Windows | `treefy-desktop-windows-x64.zip` |
-
-So that **Open in treefy** links reach it: on Linux, unpack the archive and run `./install.sh` in its folder (the app goes to `~/.local/bin`, its menu entry beside your other apps, and `treefy://` links to it, no root); on Windows, unzip it where it will stay and run `register.cmd` there once (for you alone, no admin). The macOS app registers them itself.
-
-The builds are unsigned. macOS blocks the app the first time: open **System Settings**, then **Privacy & Security**, and choose **Open Anyway** beside treefy. Windows shows a SmartScreen warning: **More info**, then **Run anyway**. How a release is made is in [docs/release.md](docs/release.md).
+The binaries are unsigned: on Windows, SmartScreen warns the first time, **More info**, then **Run anyway**. How a release is made is in [docs/release.md](docs/release.md).
 
 ## Install the mod and the skill
 
@@ -92,7 +84,7 @@ In a session with the mod, `/treefy-review` opens a pane beside the chat: a chan
 
 | Part | What it does |
 | --- | --- |
-| Top | The tabs (the change, the review session, the tour, the PRs), then the variant under review: pick another branch or worktree to read its review. **Ask about this** puts a draft about the selected node or hunk in the prompt; **Open in treefy** opens the desktop app at this review, by its `treefy://review` link. |
+| Top | The tabs (the change, the review session, the tour, the PRs), then the variant under review: pick another branch or worktree to read its review. **Ask about this** puts a draft about the selected node or hunk in the prompt; **Open in treefy** shows this review in `treefy web`'s window, the repo connected there first. |
 | Flows | In a pane 120 columns wide or more, the root tree in a column of its own: a node that links to a tree doc opens that tree in place, open where it leads to a change, and `±` marks the paths to changed trees; a press shows that flow. Narrower, a picker above the tree, each flow by its path from the root. |
 | Tree | The flow as a diff tree. A press on a node opens its section and brings the hunks it explains to the top of the code. |
 | Code | Each changed file's hunks, named by the nodes that explain them. A press on a hunk brings its nodes to the top of the tree. |
@@ -119,7 +111,7 @@ Around the pane, the mod also:
 bun apps/cli/treefy.ts web
 ```
 
-The outermost repo around the current folder opens at `http://127.0.0.1:8733`: in a submodule, or a worktree of one, its workspace. More repos join from the project switcher: **Connect a folder…** takes a folder's absolute path and opens the git repo that holds it, a submodule as a repo of its own, with its own branches and PRs. The repos you connect are kept for you in `~/.config/treefy/repos.json` (`$XDG_CONFIG_HOME/treefy/repos.json` when that is set), so the next `treefy web` serves them too, wherever it starts; disconnect one with its ×. The repo `treefy web` started in always stays.
+The outermost repo around the current folder (in a submodule, or a worktree of one, its workspace) opens at `http://127.0.0.1:8733`, in a window of its own. More repos join from the project switcher: **Connect a folder…** takes a folder's absolute path and opens the git repo that holds it, a submodule as a repo of its own, with its own branches and PRs. The repos you connect are kept for you in `~/.config/treefy/repos.json` (`$XDG_CONFIG_HOME/treefy/repos.json` when that is set), so the next `treefy web` serves them too, wherever it starts; disconnect one with its ×. The repo `treefy web` started in always stays.
 
 | View | What it shows |
 | --- | --- |
@@ -132,25 +124,16 @@ The outermost repo around the current folder opens at `http://127.0.0.1:8733`: i
 
 The first run installs the UI's packages with [pnpm](https://pnpm.io) where they're missing, and builds it into `apps/local/dist` with Vite. `⌘K` searches everything, `?` lists the keys, and `,` opens the settings. From any page, the **review session** floating at the bottom right keeps your notes, questions and references for your agent in the order you write them: press `c` on a node or a change, a note button, a line number in Files, or write straight in. The session you have open is the one your agent reads with `treefy notes`, so you never pass it an id; its answers show beside yours. Copy the open notes as one prompt, then start a new session or keep going. To share a review without a server, build a snapshot page: one HTML file holding the app and the repo's reviews (`cd apps/local && bun run build`, then `bun apps/local/snapshot.ts --out page.html <repo>`). The flow is in [docs/web.md](docs/web.md).
 
-## Install the VS Code extension
+## Give any agent treefy's tools
 
-```bash
-cd apps/vscode
-pnpm build
-```
+`treefy mcp` serves treefy's tools (`notes`, `resolve`, `tour`, `review` and `docs`) to any MCP client over stdio, each call naming its repo. For VS Code's agents, add it to `mcp.json` in the repo's `.vscode` folder:
 
-Then in VS Code run **Developer: Install Extension from Location...** and pick the `apps/vscode` folder. VS Code uses the folder in place: after a rebuild, run **Developer: Reload Window**. Open a Markdown file and run **Markdown: Open Preview to the Side**.
-
-In a window whose folder is in a git repo, it also draws a lens over each symbol a tree-doc node names (the path from the root tree on hover, and **treefy: flows of this file** in the Explorer), shows the notes of the review session on lines of a file as comment threads you resolve there, keeps the open notes and the flags in the status bar (a press opens the desktop app), gives VS Code's agents treefy's tools (`treefy_notes` and the rest) and `treefy mcp`, and opens the app in a panel with **treefy: Show the web app**. `treefy mcp` and the panel's server run the CLI beside the extension's folder under Bun; installed from a `.vsix`, set `treefy.cli` to your clone's `apps/cli/treefy.ts`.
-
-Or package it and install the `.vsix`. Its workspace package is named `@treefy/vscode`, and `vsce` takes only a plain name, so package a copy of the built extension whose manifest names it `treefy`, with no scripts or packages to run:
-
-```bash
-cd apps/vscode
-pnpm build
-d=$(mktemp -d) && cp -r README.md preview.css syntaxes dist "$d"
-node -e 'const p = require("./package.json"); p.name = "treefy"; for (const k of ["scripts", "dependencies", "devDependencies"]) delete p[k]; require("fs").writeFileSync(process.argv[1] + "/package.json", JSON.stringify(p, null, 2))' "$d"
-(cd "$d" && pnpm dlx @vscode/vsce package --skip-license) && code --install-extension "$d/treefy-0.2.0.vsix"
+```json
+{
+  "servers": {
+    "treefy": { "type": "stdio", "command": "treefy", "args": ["mcp"] }
+  }
+}
 ```
 
 ## Develop
@@ -173,5 +156,5 @@ MIT, in [LICENSE](LICENSE). If treefy helps your work, [CITATION.cff](CITATION.c
 ## Limits
 
 - In the terminal, a tree folds by click only in fullscreen; elsewhere it shows as its colored text view. Keys reach a tree after a click on its rails or toolbar, and Esc stays with the prompt: the search box's × clears a search.
-- In the mod, code references are links only in the terminal in fullscreen; elsewhere they show as underlined text. The VS Code extension's preview opens them. The mod's Copy doesn't reach the clipboard in the desktop app yet.
+- In the mod, code references are links only in the terminal in fullscreen; elsewhere they show as underlined text. The mod's Copy doesn't reach the clipboard in the desktop app yet.
 - A renamed file shows in a PR's changed files as a delete and an add.

@@ -6,8 +6,8 @@ import { catalog, idOf, review, targetOf } from "./review";
 import type { Review, Target } from "./review";
 import { nodes } from "./view";
 
-// Review sessions and tours as every part reads them: the server and the CLI keep them on disk (apps/local/notes.ts), the mod and
-// the extension through their own file access; this is what they share, with no file access of its own
+// Review sessions and tours as every part reads them: the server and the CLI keep them on disk (apps/local/notes.ts), the mod
+// through its own file access; this is what they share, with no file access of its own
 
 /** What a note or a tour step points at: a node of a tree doc (by its label, which survives edits), and/or lines of a file. */
 export interface Anchor {

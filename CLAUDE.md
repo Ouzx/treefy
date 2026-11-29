@@ -11,9 +11,7 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 ├── packages/core/ → @treefy/core: parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic (packages/core/src/index.ts)
 │     git and files come in through its Io; its tests and the fixture repos they make in packages/core/test/
 ├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, web, notes and tour (apps/cli/treefy.ts); the PR body (apps/cli/body.ts)
-├── apps/local/ → @treefy/local: treefy web, the server over git and gh (server.ts, data.ts, notes.ts, snapshot.ts, io.ts) and the Preact app (app/)
-├── apps/vscode/ → @treefy/vscode: the VS Code extension
-├── apps/desktop/ → treefy-desktop: the desktop app in Rust on GPUI, the CLI as its sidecar (docs/desktop.md)
+├── apps/local/ → @treefy/local: treefy web, the server over git and gh (server.ts, data.ts, notes.ts, snapshot.ts, io.ts) and the Preact app (app/), shown in a browser's app window (open.ts)
 ├── .claude-plugin/, hooks/, mod/ → the Claude Code mod: trees in replies, and the review pane; the plugin installs from the repo itself
 ├── skills/ → the treefy skill, and sloth's one source (~/.agents/skills/sloth links to skills/sloth)
 ├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api; the landing page comes here
@@ -24,8 +22,8 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 ## Which rules hold where
 
 - **`apps/web`, `apps/api` and Orkide's packages** follow the workspace root's `CLAUDE.md`: its stack and its rules (feature modules, derived types, Paraglide strings, RFC 9457 errors, opt-in HTTP caching, `@orkide/logger`, pages a pure function of their URL, the hashed CSP, analysis on request). Keep their layout and `@orkide/*` names so Orkide's fixes keep merging: `git fetch upstream`, merge `upstream/main` into an integration branch, a merge commit, never a squash or a rebase. treefy's Cloudflare resources are its own, listed in `docs/operations.md`; never point a binding at Orkide's, ouzx.me's or AbanTCon's. `main` deploys through Workers Builds; run a `--remote` wrangler command only when the owner asks for that change. The site is in English only, without a prefix (ADR-037).
-- **treefy's parts** (`packages/core`, `apps/cli`, `apps/local`, `apps/vscode`, `apps/desktop`, `mod/`, `skills/`) keep treefy's own rules, below. Orkide's Paraglide, CSP, edge-caching and logger rules don't apply to them: the CLI writes to the console, the local app has its own strings, stylesheet and server. Ultracite lints and formats them with the Orkide rules that don't fit turned off for their folders, each with its reason (`oxlint.config.ts`); treefy's Markdown (the tree docs, `FORMAT.md`, `design/`, `skills/`) is left as written (`oxfmt.config.ts`).
-- **Everything** uses the workspace's tooling: pnpm with the strict catalog (outside versions in `pnpm-workspace.yaml`, internal ones `"@treefy/core": "workspace:*"` by hand), Vitest, turbo, Ultracite, Conventional Commits through commitlint (scopes: the package names, as `core`, `cli`, `local`, `vscode`, `web`, `api`, plus `agents`, `ci`, `deps`, `docs`, `mod`, `release`, `repo`).
+- **treefy's parts** (`packages/core`, `apps/cli`, `apps/local`, `mod/`, `skills/`) keep treefy's own rules, below. Orkide's Paraglide, CSP, edge-caching and logger rules don't apply to them: the CLI writes to the console, the local app has its own strings, stylesheet and server. Ultracite lints and formats them with the Orkide rules that don't fit turned off for their folders, each with its reason (`oxlint.config.ts`); treefy's Markdown (the tree docs, `FORMAT.md`, `design/`, `skills/`) is left as written (`oxfmt.config.ts`).
+- **Everything** uses the workspace's tooling: pnpm with the strict catalog (outside versions in `pnpm-workspace.yaml`, internal ones `"@treefy/core": "workspace:*"` by hand), Vitest, turbo, Ultracite, Conventional Commits through commitlint (scopes: the package names, as `core`, `cli`, `local`, `web`, `api`, plus `agents`, `ci`, `deps`, `docs`, `mod`, `release`, `repo`).
 
 ## Bun's role
 
@@ -38,10 +36,10 @@ Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.
 | `pnpm install` | Every package, Orkide's and treefy's, from one lock |
 | `pnpm check` / `pnpm fix` | Ultracite (oxlint and Oxfmt) over the repo; run the tests again after a fix |
 | `pnpm typecheck` | tsc in every package |
-| `pnpm test` | Vitest in every package, through turbo: the core's, the CLI's, the local app's, the extension's, Orkide's |
-| `pnpm --filter @treefy/core test` (or `cli`, `local`, `vscode`) | One package's tests |
+| `pnpm test` | Vitest in every package, through turbo: the core's, the CLI's, the local app's, Orkide's |
+| `pnpm --filter @treefy/core test` (or `cli`, `local`) | One package's tests |
 | `pnpm test:mod` | The mod's tests, through `claude plugin test` on a temporary copy |
-| `pnpm build` | Every package: the local app into `apps/local/dist` (Vite), the extension into `apps/vscode/dist`, the Workers |
+| `pnpm build` | Every package: the local app into `apps/local/dist` (Vite), the Workers |
 | `bun apps/cli/treefy.ts review` | The flags of what changed: a branch's own commits, else the uncommitted changes; `review commit:HEAD~1..HEAD` after a commit |
 | `bun apps/cli/treefy.ts web` | The local app on 127.0.0.1:8733, built first when its build is older than its code |
 | `cd apps/local && pnpm dev` | The local app in dev: `bun --hot server.ts --dev`, the UI's source through Vite with hot reload |
@@ -54,6 +52,5 @@ Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.
 - Test first: each rule of the format or of the review gets a test.
 - Commit straight to `main` and push each finished piece; no pull requests. The `pre-push` hook runs typecheck and tests.
 - Nothing from the user's work projects goes in this repo: no names, PR numbers or code. Samples are made up. `~/.config/treefy/repos.json` lists work repos: never copy from it.
-- Ask the user before installing the plugin or the extension into their setup, and before editing `skills/sloth`.
+- Ask the user before installing the plugin into their setup, and before editing `skills/sloth`.
 - The local app has one stylesheet, so check that a new class name isn't taken. After a UI change, rebuild, and reload the page with a new query string.
-- The extension's package is `@treefy/vscode`; `vsce` takes only a plain name, so packaging a `.vsix` needs a plain `name` in a copy of its manifest.

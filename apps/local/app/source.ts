@@ -84,8 +84,8 @@ function storedKeys() {
 
 /**
  * The local server's API (`treefy web`): the repos it serves, each route naming one, and more connected by their folders. A page
- * opened from its link has the run's key as a cookie; `key`, when the link carried it, goes with every ask too, for a frame's page,
- * where no cookie is kept (VS Code's panel).
+ * opened from its link has the run's key as a cookie; `key`, when the link carried it, goes with every ask too, as a header the
+ * cookie needn't back.
  */
 export function api(key?: string): Source {
   const fetch = (url: string, init: RequestInit = {}) =>

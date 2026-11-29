@@ -168,35 +168,41 @@ function into(body: string, tree: string) {
   writeFileSync(body, out);
 }
 
+/** treefy's folder in your config: the keys of the runs going, and repos.json, the repos connected before (apps/local/server.ts#serve). */
+const configOf = () =>
+  join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "treefy");
+
 /**
- * Hands a repo to the treefy web already serving a port, by the key that run keeps for it: that run's address with its key once it
- * took the repo (and showed it, when asked); none when nothing answers there with that key, as after a run that's gone.
+ * Hands a repo to the treefy web already serving a port, by the key that run keeps for it, or with none only asks it to show its app:
+ * that run's address with its key once it answered (and showed the app, when asked); none when nothing answers there with that key,
+ * as after a run that's gone.
  */
-async function handOver(port: number, root: string, show: boolean) {
-  const config = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+async function handOver(port: number, root: string | undefined, show: boolean) {
   const url = `http://127.0.0.1:${port}/`;
   try {
-    const key = readFileSync(
-      join(config, "treefy", "keys", String(port)),
-      "utf-8"
-    );
-    const ask = (path: string, body: object) =>
+    const key = readFileSync(join(configOf(), "keys", String(port)), "utf-8");
+    const ask = (path: string, body?: object) =>
       fetch(`${url}api/${path}`, {
-        body: JSON.stringify(body),
         headers: {
           authorization: `Bearer ${key}`,
-          "content-type": "application/json",
+          ...(body && { "content-type": "application/json" }),
         },
-        method: "POST",
+        ...(body && { body: JSON.stringify(body), method: "POST" }),
       });
-    const took = await ask("projects", { path: root });
+    const took = await ask(
+      "projects",
+      root === undefined ? undefined : { path: root }
+    );
     if (!took.ok) {
       return undefined;
     }
     if (show) {
-      await ask("open", {
-        project: ((await took.json()) as { name: string }).name,
-      });
+      await ask(
+        "open",
+        root === undefined
+          ? {}
+          : { project: ((await took.json()) as { name: string }).name }
+      );
     }
     return `${url}?key=${key}`;
   } catch {
@@ -320,16 +326,33 @@ try {
         "no-open": { type: "boolean" },
       },
     });
-    // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share
-    const root = (await home(io, ".")).root;
+    // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share; none
+    // outside a repo, as from a menu
+    const here = await home(io, ".").then(
+      (h) => h.root,
+      () => undefined
+    );
     const port = values.port === undefined ? 8733 : Number(values.port);
     // A treefy web already on that port takes this repo and shows it: one server, however often it's started
     const running = port
-      ? await handOver(port, root, !values["no-open"])
+      ? await handOver(port, here, !values["no-open"])
       : undefined;
     if (running) {
       process.stdout.write(`${running}\n`);
     } else {
+      // Outside a repo, the first of the ones connected before that is still there
+      let connected: string[] = [];
+      try {
+        connected = JSON.parse(
+          readFileSync(join(configOf(), "repos.json"), "utf-8")
+        );
+      } catch {}
+      const root = here ?? connected.find((r) => existsSync(r));
+      if (!root) {
+        throw new Error(
+          "not in a git repo, and none connected yet: start treefy web in a repo once"
+        );
+      }
       const { ensureBuild, serve } = await import("@treefy/local/server");
       await ensureBuild();
       const { url, key, open } = await serve({ port, root });

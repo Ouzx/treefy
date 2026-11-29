@@ -140,7 +140,7 @@ export function stats(r: Review) {
 /**
  * The tree docs in numbers, as Overview shows them: their nodes, the code places they name and in how many files, each file's flows
  * (where a PR whose branch isn't here sits), the docs the root tree reaches, the ones it can't, and the flows changed in more than one
- * place. The server answers the same for an app that doesn't parse trees (GET /api/facts).
+ * place.
  */
 export function factsOf(cat: Catalog) {
   let nodes = 0;

@@ -2,8 +2,8 @@ import type { FileChange, Hunk } from "./git";
 import type { ReviewNote } from "./notes";
 import type { Review } from "./review";
 
-// Your review of each entry as every part reads it: the server and the app write it (apps/local/notes.ts), the mod and the extension
-// read it; this is what they share, with no file access of its own
+// Your review of each entry as every part reads it: the server and the app write it (apps/local/notes.ts), the mod reads
+// it; this is what they share, with no file access of its own
 
 export const plural = (n: number, word: string, many = `${word}s`) =>
   `${n} ${n === 1 ? word : many}`;
