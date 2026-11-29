@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { env } from "cloudflare:workers";
+import { cache, env } from "cloudflare:workers";
 
 import { purge } from "../../core/cache.ts";
 import { ApiError } from "../../core/errors.ts";
@@ -75,5 +75,21 @@ const uploadSchema = z.object({
 /** Whether a queue message is the bucket telling of a snapshot uploaded or deleted. */
 export const isUpload = (body: unknown) => uploadSchema.safeParse(body).success;
 
-/** A snapshot changed: every cached preview page goes, so the next visit reads the new one. */
-export const onUpload = () => purge("previews");
+/**
+ * A snapshot changed: every cached preview page goes, so the next visit reads the new one. A queue consumer purges through its
+ * own context's cache; whether there was one to purge (none locally) is returned for the log.
+ */
+export const onUpload = async (ctx: ExecutionContext) => {
+  const own = (ctx as Partial<{ cache: typeof cache }>).cache;
+  if (typeof own?.purge === "function") {
+    const result = await own.purge({ tags: ["previews"] });
+    if (!result.success) {
+      throw new Error("Cache purge failed for previews", {
+        cause: result.errors,
+      });
+    }
+    return "context";
+  }
+  await purge("previews");
+  return typeof cache?.purge === "function" ? "module" : "none";
+};
