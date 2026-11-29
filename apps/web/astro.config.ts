@@ -110,7 +110,7 @@ export default defineConfig({
   vite: {
     build: {
       // Warn threshold only; the enforced per-bundle budgets live in `.size-limit.json`.
-      // The largest chunk is the admin editor (Tiptap), loaded only in the dashboard.
+      // The largest chunk is the dashboard's app, loaded only there.
       chunkSizeWarningLimit: 560,
     },
     plugins: [tailwindcss()],

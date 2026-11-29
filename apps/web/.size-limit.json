@@ -1,32 +1,35 @@
 [
   {
-    "name": "Skin motion and cover drawing (frame, blueprint, hero, stack)",
+    "name": "Public pages' own scripts (theme, header, copy, download, beacon)",
     "path": [
-      "dist/client/_astro/frame.*.js",
-      "dist/client/_astro/blueprint.*.js",
-      "dist/client/_astro/Hero.astro_*.js",
-      "dist/client/_astro/Stack.astro_*.js"
+      "dist/client/_astro/BaseLayout.astro_*.js",
+      "dist/client/_astro/beacon.*.js",
+      "dist/client/_astro/seg.*.js",
+      "dist/client/_astro/SiteHeader.astro_*.js",
+      "dist/client/_astro/ThemeSeg.astro_*.js",
+      "dist/client/_astro/CopyLine.astro_*.js",
+      "dist/client/_astro/Download.astro_*.js"
     ],
-    "limit": "9.5 kB"
+    "limit": "2.5 kB"
   },
   {
-    "name": "React runtime (shared by every island)",
+    "name": "Web Vitals (public pages' field data)",
+    "path": "dist/client/_astro/web-vitals.*.js",
+    "limit": "3.2 kB"
+  },
+  {
+    "name": "React runtime (the dashboard only)",
     "path": "dist/client/_astro/client.*.js",
     "limit": "60 kB"
   },
   {
-    "name": "Admin editor (Tiptap, admin only)",
-    "path": "dist/client/_astro/document-form.*.js",
-    "limit": "125 kB"
-  },
-  {
     "name": "Admin app shell",
     "path": "dist/client/_astro/admin-app.*.js",
-    "limit": "55 kB"
+    "limit": "75 kB"
   },
   {
     "name": "All client JavaScript",
     "path": "dist/client/_astro/*.js",
-    "limit": "380 kB"
+    "limit": "210 kB"
   }
 ]

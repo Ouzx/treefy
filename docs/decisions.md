@@ -149,6 +149,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision:** `apps/web/.size-limit.json` enforces brotli budgets on the built `_astro` assets: the lazy hero scene (Three.js) 115 kB, the React runtime 60 kB, the admin editor (Tiptap) 125 kB, the admin shell 55 kB, all JavaScript 480 kB. There is no CSS budget: the stylesheet is inlined into each document (ADR-024). Each sits about 5 to 10 % above today's size. `pnpm size` runs in CI after a build.
 - **Consequences:** a dependency bump that grows a bundle fails the Bundle size job and must either be justified by raising the number in the same PR, or fixed.
 - **Update 2026-10-18:** the hero-scene budget went with the scene; a budget for the skin's motion and front panel (8 kB) was added and all client JavaScript lowered to 380 kB (ADR-031).
+- **Update 2026-11-29 (treefy):** the landing page (ADR-039, ADR-040) left the Blueprint motion and the Tiptap editor behind: their budgets went, a budget for the public pages' own scripts (2.5 kB) and one for Web Vitals (3.2 kB) came, and all client JavaScript fell from 354 kB to 192 kB, so its budget is 210 kB. The dashboard's shell chunk grew from 48 kB to 69 kB, as the code its screens shared went with them: what the shell loads at first fell from 24 chunks (134 kB) to 5 (121 kB), so its budget is 75 kB. The demos' small scripts are inlined into the page, under Vite's 4 kB limit, and count with its HTML.
 
 ### ADR-026 · Treat Workers Rate Limiting as best-effort
 
