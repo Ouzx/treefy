@@ -247,6 +247,8 @@ impl ReviewView {
                             })
                         })
                         .mt(u(30.))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_size(u(BASE))
                         .w(u(440.))
                         .max_h(u(420.))
                         .overflow_y_scroll()

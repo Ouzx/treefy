@@ -221,8 +221,8 @@ use crate::store::Workspace;
 use crate::theme::{self, SM, Theme, u};
 use crate::ui::icon;
 use gpui::{
-    Animation, AnimationExt, App, Context, ElementId, Entity, FontWeight, IntoElement, ParentElement, SpringAnimation,
-    StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
+    AnimationExt, App, Context, ElementId, Entity, FontWeight, IntoElement, ParentElement, SpringAnimation, StatefulInteractiveElement,
+    Styled, div, prelude::FluentBuilder,
 };
 
 /// A change's state and whose turn it is now (Verdict.tsx#turnIn).
@@ -269,6 +269,9 @@ pub fn judge(ws: &Entity<Workspace>, entry: &str, r: &Review, kind: Option<&str>
         );
     });
 }
+
+/// A dot the size of its box, in the text's colour.
+const DOT: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg>"#;
 
 /// A change's state and turn as a pill, colored by its state: changes requested red, approved green, else by whose turn it is, yours
 /// blue and the agent's amber. It says the state, then whose turn and why; small, whose turn alone. It pops as it changes
@@ -325,16 +328,23 @@ pub fn turn_pill(id: &str, t: &Turn, small: bool, th: &Theme) -> impl IntoElemen
         if t.state == Some("approved") {
             e.child(icon("check", 11., fg))
         } else if beat {
-            // Your turn beats, slowly
-            e.child(dot.with_animation(
-                ElementId::Name(format!("{key}·beat").into()),
-                Animation::new(std::time::Duration::from_millis(1800)).repeat(),
-                |el, p| {
-                    let k = 1. - (p * std::f32::consts::PI).sin();
-                    let s = 0.55 + 0.45 * k;
-                    el.size(u(8. * s)).opacity(0.55 + 0.45 * k).mx(u(4. * (1. - s)))
-                },
-            ))
+            // Your turn beats, slowly: moved by the GPU as it presents, so the page isn't drawn again for it
+            let pose = |s: f32| gpui::Transformation::scale(gpui::size(s, s)).with_alpha(s);
+            e.child(
+                gpui::svg()
+                    .data(DOT)
+                    .size(u(8.))
+                    .flex_none()
+                    .text_color(fg)
+                    .with_timed_transformation(
+                        gpui::TimedTransformation::new(std::time::Duration::from_millis(1800))
+                            .from(pose(1.))
+                            .to(pose(0.55))
+                            .alternate()
+                            .with_easing(gpui::Easing::EaseInOut)
+                            .with_max_fps(30.),
+                    ),
+            )
         } else {
             e.child(dot)
         }

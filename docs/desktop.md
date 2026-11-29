@@ -30,6 +30,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     the web's lib ported, each rule tested against what the web's own code makes of the same review (apps/desktop/src/views/review/derive.rs, apps/desktop/fixtures.ts, apps/desktop/src/views/fixtures.json)
 │   │     its changes, a pane the Wizard holds too (apps/desktop/src/views/changes.rs#ChangesPane)
 │   │     its keys, the web's, while no field has them: s m f, u, ⇧C, r a, r n, j k, n p, x, o, c, [ ], Esc, ⇧J ⇧K (apps/desktop/src/views/review.rs#bind_keys)
+│   │     a timing run's moves from TREEFY_REVIEW_DRIVE, each printed with its time to the frame after the one that shows it (apps/desktop/src/views/review.rs#drive_steps)
 │   │   ├── its head → the entry, base → head, the counts; the turn, Approve and Request changes, the progress, Flows / Map / Flags → apps/desktop/src/views/review.rs#ReviewView
 │   │   │     the turn and the verdict at the branch's revision, a worktree's a hash of its files as the server wrote them (apps/desktop/src/views/review/verdict.rs#turn_of, apps/desktop/src/types.rs#fnv)
 │   │   │     y opens the next change whose turn is yours, from any view (apps/desktop/src/views/review.rs#next_yours)

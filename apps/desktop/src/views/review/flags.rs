@@ -330,21 +330,34 @@ impl ReviewView {
                     .text_color(t.fg2)
                     .child("The flows, their changed sections and the flags with your answers, as treefy review --body writes them. treefy files fills in ## Changed files."),
             )
-            .child(
+            .child({
+                // The body's lines built only as they near the view: a big change's body runs to thousands
+                let lines: std::sync::Arc<Vec<String>> = std::sync::Arc::new(text.split('\n').map(str::to_string).collect());
+                let n = lines.len();
+                // As tall as its lines, and no taller than the column: then they scroll
                 div()
-                    .id("pr-body")
-                    .flex_1()
+                    .h(u(n as f32 * 20. + 24.))
                     .min_h_0()
-                    .overflow_scroll()
                     .mx(u(16.))
                     .mb(u(16.))
-                    .p(u(12.))
+                    .py(u(12.))
                     .rounded(u(RADIUS))
                     .bg(t.bg2)
                     .font_family(theme::MONO)
                     .text_size(u(MD))
-                    .children(text.split('\n').map(|l| div().whitespace_nowrap().child(if l.is_empty() { " ".to_string() } else { l.to_string() }))),
-            );
+                    .child(
+                        gpui::uniform_list("pr-body", n, move |range, _, _| {
+                            range
+                                .map(|i| {
+                                    let l = &lines[i];
+                                    div().px(u(12.)).h(u(20.)).whitespace_nowrap().child(if l.is_empty() { " ".to_string() } else { l.clone() })
+                                })
+                                .collect()
+                        })
+                        .with_horizontal_sizing_behavior(gpui::ListHorizontalSizingBehavior::Unconstrained)
+                        .size_full(),
+                    )
+            });
         div()
             .size_full()
             .flex()

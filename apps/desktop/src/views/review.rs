@@ -264,6 +264,7 @@ pub struct ReviewView {
     files_open: HashSet<String>,
     files_grew: Option<(String, u64)>,
     prs_asked: bool,
+    driving: bool,
 }
 
 /// A file a node names, as read at the change's head, and where its symbol is.
@@ -341,6 +342,7 @@ impl ReviewView {
             files_open: HashSet::new(),
             files_grew: None,
             prs_asked: false,
+            driving: false,
         }
     }
 
@@ -1330,6 +1332,12 @@ fn what(r: &Review) -> String {
 
 impl Render for ReviewView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.draw(window, cx)
+    }
+}
+
+impl ReviewView {
+    fn draw(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
         let t = theme::current(window, cx);
         // The keys are the Review's while nothing below the window's own focus holds them
         if !self.focus.contains_focused(window, cx) && window.focused(cx).is_none_or(|f| f.contains(&self.focus, window)) {
@@ -1388,6 +1396,7 @@ impl Render for ReviewView {
         if self.drawn(cx).is_none() {
             return self.bind(div().size_full().flex(), cx).child(loading("Reading the change…", &t));
         }
+        self.drive(window, cx);
         let mode = self.ws.read(cx).route.mode;
         let stack = self.stack_bar(&id, &t, cx);
         let head = self.header(&id, &review, whole.as_ref(), &t, window, cx);
@@ -1397,6 +1406,7 @@ impl Render for ReviewView {
             Mode::Split => self.panels(&t, window, cx),
         };
         let interdiff = self.interdiff_sheet(&t, cx);
+
         self.bind(div().size_full().flex().flex_col().relative(), cx)
             .children(stack)
             .child(head)
@@ -2095,5 +2105,102 @@ impl ReviewView {
             .children(card)
             .children(list)
             .into_any_element()
+    }
+}
+
+/// A run of moves a timing run makes, one at a time, each printed with its time to the frame that shows it: TREEFY_REVIEW_DRIVE holds
+/// them, `;` apart (node:<id>, doc:<path>, file:<path>, mode:split|map|flags, key:j|k|n|p|x|o|c|[|]|esc|u, wide, root, files, wait),
+/// TREEFY_REVIEW_GAP the milliseconds between them (1500). No pointer or keyboard reaches a hidden compositor; this runs what a press
+/// or a key runs.
+fn drive_steps() -> Option<(Vec<String>, u64)> {
+    let steps = std::env::var("TREEFY_REVIEW_DRIVE").ok()?;
+    let gap = std::env::var("TREEFY_REVIEW_GAP").ok().and_then(|g| g.parse().ok()).unwrap_or(1500);
+    Some((steps.split(';').map(str::to_string).filter(|s| !s.is_empty()).collect(), gap))
+}
+
+impl ReviewView {
+    /// Starts the timing run once the review shows.
+    fn drive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.driving || self.drawn(cx).is_none() {
+            return;
+        }
+        let Some((steps, gap)) = drive_steps() else { return };
+        self.driving = true;
+        cx.spawn_in(window, async move |this, cx| {
+            for step in steps {
+                cx.background_executor().timer(std::time::Duration::from_millis(gap)).await;
+                let ok = this.update_in(cx, |this, window, cx| {
+                    // Timed from here to the start of the frame after the one that shows it: that one drawn and presented, within
+                    // a frame's interval of its end
+                    let t0 = std::time::Instant::now();
+                    this.step(&step, window, cx);
+                    cx.notify();
+                    let s = step.clone();
+                    window.on_next_frame(move |window, _| {
+                        window.on_next_frame(move |_, _| eprintln!("move {s} {:.1} ms", t0.elapsed().as_secs_f64() * 1e3))
+                    });
+                });
+                if ok.is_err() {
+                    return;
+                }
+            }
+            cx.background_executor().timer(std::time::Duration::from_millis(gap)).await;
+            eprintln!("drive done");
+        })
+        .detach();
+    }
+
+    fn step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (what, arg) = step.split_once(':').unwrap_or((step, ""));
+        match what {
+            "node" => self.press_node(arg.to_string(), cx),
+            "doc" => self.open_doc(arg.to_string(), cx),
+            "file" => self.pick_file(arg.to_string(), cx),
+            "mode" => self.set_mode(
+                match arg {
+                    "map" => Mode::Map,
+                    "flags" => Mode::Flags,
+                    _ => Mode::Split,
+                },
+                cx,
+            ),
+            "wide" => {
+                self.wide = !self.wide;
+                cx.notify()
+            }
+            "root" => {
+                self.show_root = !self.show_root;
+                cx.notify()
+            }
+            "files" => {
+                self.show_files = !self.show_files;
+                cx.notify()
+            }
+            "check" => {
+                if let Some(n) = self.ctx(cx).and_then(|c| c.sel_node) {
+                    self.check_node(n, cx)
+                }
+            }
+            "key" => {
+                let a: Box<dyn gpui::Action> = match arg {
+                    "j" => Box::new(NextNode),
+                    "k" => Box::new(PrevNode),
+                    "n" => Box::new(NextChange),
+                    "p" => Box::new(PrevChange),
+                    "x" => Box::new(Check),
+                    "o" => Box::new(OpenSection),
+                    "c" => Box::new(Comment),
+                    "]" => Box::new(NextFlow),
+                    "[" => Box::new(PrevFlow),
+                    "u" => Box::new(NextFlag),
+                    "C" => Box::new(PickCommits),
+                    "ra" => Box::new(Approve),
+                    "rn" => Box::new(AskChanges),
+                    _ => Box::new(Unpick),
+                };
+                window.dispatch_action(a, cx);
+            }
+            _ => {}
+        }
     }
 }
