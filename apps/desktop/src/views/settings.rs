@@ -322,7 +322,7 @@ impl Render for SettingsView {
             ))
             .child(row(
                 "Size",
-                Some("The whole app; on a large screen, 120% reads easier."),
+                Some("The whole app, every length scaled as a browser's zoom scales it; on a large screen, 120% reads easier."),
                 seg("set-size", &["90%", "100%", "110%", "120%", "130%", "140%"], &sizes, size_now, 56., |s, v| {
                     s.size = v.parse().unwrap_or(1.)
                 }),

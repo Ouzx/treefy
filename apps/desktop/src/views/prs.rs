@@ -1616,8 +1616,10 @@ impl Render for PrsView {
                             "Each pull request shows here on the branch it merges into, and each branch here with commits of its own. Open a PR, or push a branch, then read again.",
                         ))
                         .when(local, |d| {
+                            let words = "gh can't list this repo's PRs here: sign in with gh auth login, in a clone whose remote is on GitHub.";
+                            let at = words.find("gh auth login").unwrap_or(0);
                             d.child(div().text_color(t.fg3).child(
-                                "gh can't list this repo's PRs here: sign in with gh auth login, in a clone whose remote is on GitHub.",
+                                gpui::StyledText::new(words).with_font_family_overrides([(at..at + 13, theme::MONO.into())]),
                             ))
                         })
                         .into_any_element(),

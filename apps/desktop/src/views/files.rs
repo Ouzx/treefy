@@ -100,6 +100,8 @@ pub struct FilesView {
     list: UniformListScrollHandle,
     tree_list: UniformListScrollHandle,
     picked: Option<(u32, u32)>,
+    /// The side the open file was read at, so a change of it reads the file again
+    shown_at: Option<(String, Side)>,
     hovered_word: Option<(u32, String)>,
     peek: Option<Peeked>,
     walk: usize,
@@ -216,6 +218,7 @@ impl FilesView {
             trees: HashMap::new(),
             list: UniformListScrollHandle::new(),
             tree_list: UniformListScrollHandle::new(),
+            shown_at: None,
             picked: None,
             hovered_word: None,
             peek: None,
@@ -292,7 +295,7 @@ impl FilesView {
             self.search.update(cx, |s, cx| s.set_text(q, cx));
             self.searching = true;
         }
-        if route.file != self.path {
+        if route.file != self.path || self.at(cx) != self.shown_at {
             self.open_path(route.file.clone(), cx);
         }
         if let Some(line) = route.line
@@ -303,13 +306,23 @@ impl FilesView {
         cx.notify();
     }
 
+    /// The side of a change the file shows: the route's, when the file is one the change touched; else the working tree (Files.tsx).
     fn at(&self, cx: &App) -> Option<(String, Side)> {
-        let r = &self.ws.read(cx).route;
-        r.side.and_then(|s| r.entry.clone().map(|e| (e, s)))
+        let w = self.ws.read(cx);
+        let r = &w.route;
+        let (e, s) = (r.entry.clone()?, r.side?);
+        let path = r.file.as_ref()?;
+        w.reviews
+            .get(&e)?
+            .files
+            .iter()
+            .any(|f| &f.path == path || f.from.as_ref() == Some(path))
+            .then_some((e, s))
     }
 
     fn open_path(&mut self, path: Option<String>, cx: &mut Context<Self>) {
         self.path = path.clone();
+        self.shown_at = self.at(cx);
         self.lines = Rc::default();
         self.colours.clear();
         self.blame = None;
@@ -395,8 +408,10 @@ impl FilesView {
         }));
     }
 
+    /// Opens a file: on the side of the change it's in, else in the working tree (Files.tsx#open).
     fn open_file(&mut self, path: &str, line: Option<u32>, cx: &mut Context<Self>) {
         let p = path.to_string();
+        let changed = self.changed(cx).contains(path);
         self.ws.update(cx, |w, cx| {
             w.patch(
                 |r| {
@@ -404,6 +419,7 @@ impl FilesView {
                     r.file = Some(p);
                     r.line = line;
                     r.symbol = None;
+                    r.side = if changed { r.side.or(Some(Side::Head)) } else { None };
                 },
                 cx,
             )

@@ -74,6 +74,49 @@ pub struct Measurer {
     ts: Arc<gpui::TextSystem>,
     ids: [gpui::FontId; 5],
     widths: Mutex<HashMap<(u8, char), f32>>,
+    /// Each pair of letters' kerning, as the font's own tables shape it: what a browser's canvas adds between them
+    kerns: Mutex<HashMap<(u8, char, char), f32>>,
+}
+
+/// Each proportional font's file and its shaping data, for kerning; the monospaced ones have none.
+fn shaper_of(f: Font) -> Option<&'static (harfrust::FontRef<'static>, harfrust::ShaperData)> {
+    use harfrust::{FontRef, ShaperData};
+    use std::sync::OnceLock;
+    static FONTS: [OnceLock<Option<(FontRef<'static>, ShaperData)>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    let (k, bytes): (usize, &'static [u8]) = match f {
+        Font::Name => (0, include_bytes!("../../assets/fonts/Geist-Medium.ttf")),
+        Font::Strong => (1, include_bytes!("../../assets/fonts/Geist-Bold.ttf")),
+        Font::Label => (2, include_bytes!("../../assets/fonts/Geist-SemiBold.ttf")),
+        Font::Sub | Font::Hub => return None,
+    };
+    FONTS[k]
+        .get_or_init(|| {
+            let font = FontRef::new(bytes).ok()?;
+            let data = ShaperData::new(&font);
+            Some((font, data))
+        })
+        .as_ref()
+}
+
+/// How far two letters' shaped width differs from their advances: their kerning, in px at a size, the font's units per em given.
+fn kern_of(f: Font, a: char, b: char, size: f32, upem: f32) -> f32 {
+    let Some((font, data)) = shaper_of(f) else { return 0. };
+    let shaper = data.shaper(font).build();
+    let width = |s: &str| {
+        let mut buf = harfrust::UnicodeBuffer::new();
+        buf.push_str(s);
+        buf.guess_segment_properties();
+        let out = shaper.shape(buf, harfrust::ShapeOptions::new());
+        out.glyph_positions().iter().map(|p| p.x_advance as f32).sum::<f32>()
+    };
+    let (mut one, mut two) = ([0u8; 4], [0u8; 8]);
+    let pair = {
+        let x = a.encode_utf8(&mut two).len();
+        let y = b.encode_utf8(&mut two[x..]).len();
+        std::str::from_utf8(&two[..x + y]).unwrap_or_default().to_string()
+    };
+    let k = width(&pair) - width(a.encode_utf8(&mut one)) - width(b.encode_utf8(&mut [0u8; 4]));
+    k * size / upem
 }
 
 /// Each font as the stylesheet sets it: family, weight, size, the letter spacing per character, and whether it's in capitals.
@@ -105,6 +148,7 @@ impl Measurer {
             ts,
             ids,
             widths: Mutex::new(HashMap::new()),
+            kerns: Mutex::new(HashMap::new()),
         })
     }
 
@@ -123,10 +167,20 @@ impl Measurer {
                     .unwrap_or(size * 0.6)
             });
         };
-        if upper {
-            text.chars().flat_map(char::to_uppercase).for_each(&mut add);
+        let chars: Vec<char> = if upper {
+            text.chars().flat_map(char::to_uppercase).collect()
         } else {
-            text.chars().for_each(&mut add);
+            text.chars().collect()
+        };
+        chars.iter().copied().for_each(&mut add);
+        drop(widths);
+        // Each pair's kerning, as the browser's canvas applies it
+        if shaper_of(f).is_some() {
+            let upem = self.ts.units_per_em(self.ids[k]) as f32;
+            let mut kerns = self.kerns.lock().unwrap_or_else(|e| e.into_inner());
+            for p in chars.windows(2) {
+                w += *kerns.entry((k as u8, p[0], p[1])).or_insert_with(|| kern_of(f, p[0], p[1], size, upem));
+            }
         }
         (w + spacing * n as f32) as f64
     }
@@ -933,11 +987,14 @@ impl Render for Backdrop {
                 window.paint_quad(gpui::fill(b, t.bg));
                 let (w, h) = (b.size.width.as_f32(), b.size.height.as_f32());
                 let c = b.center();
-                // ellipse 60% 60%, the accent's soft fill to nothing at 70% of it: rings of a little each, outside in
-                let n = 24;
+                // ellipse 60% 60%, the accent's soft fill to nothing at 70% of it: opaque rings, outside in, each the colour the gradient
+                // has there over the page, so no layer's rounding to 8 bits tints it
+                let n = 48;
                 let a = t.accent_soft.a;
+                let solid = Hsla { a: 1., ..t.accent_soft };
                 for i in (1..=n).rev() {
                     let f = 0.7 * i as f32 / n as f32;
+                    let here = theme::mix(solid, t.bg, a * (1. - (i as f32 - 0.5) / n as f32));
                     let (rx, ry) = (0.6 * w * f, 0.6 * h * f);
                     let mut p = PathBuilder::fill();
                     p.move_to(point(c.x + px(rx), c.y));
@@ -945,7 +1002,7 @@ impl Render for Backdrop {
                     p.arc_to(point(px(rx), px(ry)), px(0.), false, true, point(c.x + px(rx), c.y));
                     p.close();
                     if let Ok(p) = p.build() {
-                        window.paint_path(p, theme::fade(t.accent_soft, 1. / n as f32 / a.max(1e-3) * a));
+                        window.paint_path(p, here);
                     }
                 }
                 // Dots 22 px apart, 1.2 px, whole to 40% of an ellipse 80% 80%, gone by 85%
@@ -2741,4 +2798,17 @@ pub fn bench(stage: gpui::WeakEntity<Stage>, t0: Option<std::time::SystemTime>, 
             let _ = cx.update(|cx| cx.quit());
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_kern_as_their_font_shapes_them() {
+        // Pairs a type designer kerns close, none for monospaced text (Geist's units per em: 1000)
+        assert!(kern_of(Font::Name, 'A', 'V', 12., 1000.) < 0.);
+        assert!(kern_of(Font::Strong, 'T', 'o', 12., 1000.) < 0.);
+        assert_eq!(kern_of(Font::Sub, 'A', 'V', 10.5, 1000.), 0.);
+    }
 }

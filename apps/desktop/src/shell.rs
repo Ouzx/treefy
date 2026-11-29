@@ -192,7 +192,18 @@ impl Root {
         let t = *t;
         let ws = self.ws.read(cx);
         let name = ws.name.clone();
-        let entry = ws.active().and_then(|e| ws.entry(&e).map(|x| x.label.clone()));
+        // The change switcher, where a change is what the view shows (Shell.tsx): the Review, the Wizard, Docs, and Files at a change's
+        // side; it names the change picked, else asks for one
+        let r = &ws.route;
+        let switcher = ws.project.is_some()
+            && (matches!(r.view, View::Review | View::Wizard | View::Docs) || (r.view == View::Files && r.entry.is_some()));
+        let picked = r.entry.as_ref().and_then(|e| ws.entry(e));
+        let entry_glyph = match picked.map(|x| &x.target) {
+            Some(crate::types::Target::Worktree { .. }) => "worktree",
+            Some(crate::types::Target::Commit { .. }) => "commit",
+            _ => "branch",
+        };
+        let entry = picked.map(|x| x.label.clone());
         let menu = self.menu;
         let entity = cx.entity();
         let e1 = entity.clone();
@@ -239,16 +250,17 @@ impl Root {
                     .child(icon("up-down", 14., t.fg3))
                     .click(move |_, _, cx| e2.update(cx, |r, cx| r.toggle(Menu::Projects, cx))),
             )
-            .child(div().text_color(t.border2).text_size(u(20.)).child("/"))
-            .child(
-                btn("switch-change", Kind::Ghost)
-                    .on(menu == Some(Menu::Changes))
-                    .with(|d| d.max_w(u(320.)).font_family(theme::MONO).text_size(u(MD)))
-                    .child(icon("branch", 16., t.fg3))
-                    .child(div().truncate().child(entry.unwrap_or_else(|| "no change".into())))
-                    .child(icon("up-down", 14., t.fg3))
-                    .click(move |_, _, cx| e3.update(cx, |r, cx| r.toggle(Menu::Changes, cx))),
-            )
+            .when(switcher, |d| {
+                d.child(div().text_color(t.border2).text_size(u(20.)).child("/")).child(
+                    btn("switch-change", Kind::Ghost)
+                        .on(menu == Some(Menu::Changes))
+                        .with(|d| d.max_w(u(320.)).font_family(theme::MONO).text_size(u(MD)))
+                        .child(icon(entry_glyph, 16., t.fg3))
+                        .child(div().truncate().child(entry.unwrap_or_else(|| "Pick a change".into())))
+                        .child(icon("up-down", 14., t.fg3))
+                        .click(move |_, _, cx| e3.update(cx, |r, cx| r.toggle(Menu::Changes, cx))),
+                )
+            })
             .child(div().flex_1())
             .child(
                 btn("search", Kind::Plain)
@@ -366,7 +378,13 @@ impl Root {
     fn tabs(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let ws = self.ws.read(cx);
         let open = ws.route.view;
-        let changes = ws.project.as_ref().map_or(0, |p| p.catalog.variants.len());
+        // The Review's count: the branches and worktrees, else every entry (Shell.tsx)
+        let changes = ws.project.as_ref().map_or(0, |p| {
+            match p.entries.iter().filter(|e| !matches!(e.target, crate::types::Target::Commit { .. })).count() {
+                0 => p.entries.len(),
+                n => n,
+            }
+        });
         let at = View::ALL.iter().position(|v| *v == open).unwrap_or(0);
         let drawn = self.tabs.borrow().get(at).copied();
         let base = self.tabs.borrow().first().map(|b| b.origin.x);

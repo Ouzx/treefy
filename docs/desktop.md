@@ -24,6 +24,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │     a step Ctrl or ⌘+Z takes back, quietly; toasts (apps/desktop/src/store.rs#Step)
 │     a place picked for the review session's next note (apps/desktop/src/store.rs#pin)
 │   ├── the shell → treefy's mark, the project and change switchers, the box's field, theme, settings, keys; the tabs, a pill under the open one → apps/desktop/src/shell.rs#Root
+│   │     the change switcher where a view shows a change (Review, Wizard, Docs, Files at a change's side), naming the one picked, else asking; the Review's count its branches and worktrees (apps/desktop/src/shell.rs#top, apps/desktop/src/shell.rs#tabs)
 │   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ⇧O, ?, Esc, t, ., ⇧⌘F (apps/desktop/src/shell.rs#bind_keys)
 │   │     the keys' help: every one the web app lists, in its groups and two columns, the main modifier as the OS names it (apps/desktop/src/shell.rs#Root)
 │   │     a timing run's TREEFY_DRIVE: steps a press or a key takes, each one waited on timed to the frame that drew it (apps/desktop/src/drive.rs#start)
@@ -47,6 +48,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     a note and its answer in the review's Markdown, links opening what they name (apps/desktop/src/views/session.rs#note_md)
 │   │   └── mentions → a right-click on a place, from any view: add it as a chip, add the words picked there, open its file at the line, copy it → apps/desktop/src/views/session.rs#mention
 │   ├── settings → every setting the web app has, and the GPU from the next launch, each applied at once → apps/desktop/src/views/settings.rs#SettingsView
+│   │     each with the web's words for it (apps/desktop/src/views/settings.rs#render)
 │   │     switches and sliders on springs, the app's modal (apps/desktop/src/views/settings.rs#toggle, apps/desktop/src/views/settings.rs#slider, apps/desktop/src/views/settings.rs#modal)
 │   │     the chimes played to try them, the review's own (apps/desktop/src/sound.rs#chime)
 │   ├── Connect → the project switcher's list: a folder's path, Browse… in the OS's dialog, or a GitHub link; the reason in place → apps/desktop/src/views/connect.rs#ConnectView
@@ -84,7 +86,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │   ├── flows → the root tree, the flow, the changes it picks, the files; the line between the flow and the changes drags → apps/desktop/src/views/review.rs#Ctx
 │   │   │     the root tree lit along the paths to the change, each doc's progress and check (apps/desktop/src/views/review/rootpane.rs)
 │   │   │     the flow's tree, a node's section and flags under it, the node picked's card, the code it names (apps/desktop/src/views/review/flowpane.rs#section)
-│   │   │     a section's Markdown as the web's prose; a link opens the web, a wikilink its doc, a code reference its file (apps/desktop/src/views/review/md.rs#prose)
+│   │   │     a section's Markdown as the web's prose, a wide table wrapping in the pane; a link opens the web, a wikilink its doc, a code reference its file (apps/desktop/src/views/review/md.rs#prose, apps/desktop/src/views/review/md.rs)
 │   │   │     the files as Files lists them, folders folding (apps/desktop/src/views/review/filespane.rs#file_tree)
 │   │   │     a check marks, a step Ctrl or ⌘+Z takes back, and goes on to what is left (apps/desktop/src/views/review.rs#check)
 │   │   ├── map → each flow's tree against the changed files, its head, first column and foot held in view → apps/desktop/src/views/review/map.rs
@@ -115,14 +117,17 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     → or l, ← or h, x marks it reviewed and goes on, c adds it to the session; a step with nothing to mark kept as read (apps/desktop/src/views/wizard.rs#bind_keys)
 │   ├── PRs → every PR and every branch with work of its own on the stage; beside it the states kept, Find, the PR picked → apps/desktop/src/views/prs.rs#PrsView
 │   │     its card: checks, conflicts, stack, names, your links drawn and removed, flows, Review it, Note it, Link it (apps/desktop/src/views/prs.rs#PrsView)
+│   │     with no PRs, why, gh's command in code (apps/desktop/src/views/prs.rs#render)
 │   │     a PR news until you pick it, kept as the inbox keeps it, in kept.json beside the settings (apps/desktop/src/views/inbox.rs#look)
 │   │     its actions, each asked first in one confirm that says what will change, the inbox's too (apps/desktop/src/views/actions.rs#ask)
 │   │     a dry run first and its tag after; a spinner, then a tick or the refusal in place (apps/desktop/src/views/actions.rs#Confirm)
 │   │   ├── the stage → one canvas both atlases draw on: panned, zoomed, fitted; nodes glide on springs, and once still nothing draws → apps/desktop/src/views/atlas.rs#Stage
+│   │   │     its backdrop the accent's soft glow as opaque rings, the colour the gradient has there (apps/desktop/src/views/atlas.rs#Backdrop)
+│   │   │     and the rest of its file, its tests among them (apps/desktop/src/views/atlas.rs)
 │   │   │     a press picks, two open, a drop pins in that shape until Unpin; hover lights a node, its neighbours, their lines
 │   │   │     the shape picker beside the legend, kept per atlas; the zoom, Fit and Unpin (apps/desktop/src/views/atlas.rs#Stage)
 │   │   │     markers, stars, cards and hubs; names on a halo, shaped once and drawn at any zoom, fading out far away (apps/desktop/src/views/atlas.rs#marker)
-│   │   │     names measured in the atlas's fonts off the main thread (apps/desktop/src/views/atlas.rs#Measurer)
+│   │   │     names measured in the atlas's fonts off the main thread, kerned as the font shapes each pair (apps/desktop/src/views/atlas.rs#Measurer, apps/desktop/src/views/atlas.rs#measure, apps/desktop/src/views/atlas.rs#kern_of)
 │   │   │     a timing run, TREEFY_BENCH, through the handlers the pointer runs (apps/desktop/src/views/atlas.rs#bench)
 │   │   └── the shapes → radial, metro, lanes, islands and force, as the web app's graph.ts, its tests ported → apps/desktop/src/views/graph.rs#plan
 │   │         hubs, each line's colour, labels cut to fit, the force shape a tick at a time, metro's lines from where their stations are
@@ -130,6 +135,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │         the two graphs, the docs' and the PRs' (apps/desktop/src/views/graph.rs#docs_graph, apps/desktop/src/views/graph.rs#prs_graph)
 │   ├── Files → every file as VS Code's explorer lists them, a file under the nodes naming its lines, its blame, outline and history → apps/desktop/src/views/files.rs#FilesView
 │   │     the tree from /api/files, the files no node names shaded, the changed ones dotted, folded but around what's open or changed (apps/desktop/src/views/review/filespane.rs#file_tree)
+│   │     a file opens in the working tree, or on the change's side when the change touched it, read again when that changes (apps/desktop/src/views/files.rs#at, apps/desktop/src/views/files.rs#open_file, apps/desktop/src/views/files.rs#follow, apps/desktop/src/views/files.rs#new)
 │   │     a file coloured off the main thread, each node's lines a bar in its colour, its scopes held at the top (apps/desktop/src/views/files.rs#covers, apps/desktop/src/views/files.rs#scopes)
 │   │     b the blame, warmer the newer, a commit opening its review; beside it the outline or the history (apps/desktop/src/views/files.rs#toggle_blame, apps/desktop/src/views/files.rs#load_history)
 │   │     a Markdown file as it renders, its trees drawn by the server's reading; or its source (apps/desktop/src/views/files.rs#markdown)

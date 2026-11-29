@@ -4,6 +4,7 @@
 
 use crate::theme::{self, MD, RADIUS, RADIUS_XS, Theme, u};
 use gpui::{
+    prelude::FluentBuilder,
     AnyElement, ElementId, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement, SharedString, Styled, StyledText, div,
 };
 use std::ops::Range;
@@ -331,19 +332,31 @@ pub fn prose(id: &ElementId, src: &str, t: &Theme) -> AnyElement {
                 .border_1()
                 .border_color(t.border)
                 .rounded(u(RADIUS_XS));
+            let mut head = true;
             while i < lines.len() && lines[i].trim_start().starts_with('|') {
                 let cells: Vec<&str> = lines[i].trim().trim_matches('|').split('|').map(str::trim).collect();
                 if !cells.iter().all(|c| c.chars().all(|x| x == '-' || x == ':' || x == ' ')) {
                     k += 1;
                     let kk = k;
+                    let n = cells.len();
+                    // Each cell may shrink below its words, so a wide table wraps in the pane; the head row bold, as a th
                     rows = rows.child(
-                        div().flex().border_b_1().border_color(t.border).children(
-                            cells
-                                .iter()
-                                .enumerate()
-                                .map(|(j, c)| div().flex_1().px(u(12.)).py(u(8.)).child(text(format!("{id:?}·t{kk}·{j}"), c, t))),
-                        ),
+                        div()
+                            .flex()
+                            .border_b_1()
+                            .border_color(t.border)
+                            .when(head, |d| d.font_weight(FontWeight::SEMIBOLD).text_color(t.fg))
+                            .children(cells.iter().enumerate().map(|(j, c)| {
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .px(u(12.))
+                                    .py(u(8.))
+                                    .when(j + 1 < n, |d| d.border_r_1().border_color(t.border))
+                                    .child(text(format!("{id:?}·t{kk}·{j}"), c, t))
+                            })),
                     );
+                    head = false;
                 }
                 i += 1;
             }

@@ -44,6 +44,8 @@ log = "0.4"
 regex = "1"
 # The review's chimes, synthesized as the web app's WebAudio makes them, on the system's default output (ALSA on Linux)
 cpal = "0.18"
+# The atlas's names kerned as a browser's canvas measures them, off the main thread (already built for GPUI's text system)
+harfrust = "0.12"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
