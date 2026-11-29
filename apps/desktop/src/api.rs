@@ -346,8 +346,9 @@ pub fn of(project: &str) -> String {
 
 /// The outermost git repo around a folder, as the server serves it: its top folder, or None outside any repo.
 pub fn repo_around(dir: &Path) -> Option<PathBuf> {
+    // As the server runs git: no fsmonitor program a repo's own config names
     let out = Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
+        .args(["-c", "core.fsmonitor=false", "rev-parse", "--show-toplevel"])
         .current_dir(dir)
         .output()
         .ok()?;

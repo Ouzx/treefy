@@ -5,6 +5,9 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 ├── 1. a launch → one app however often it's launched: a later launch hands its request to the running one and ends → apps/desktop/src/instance.rs
 │     treefy-desktop review --repo <folder> --entry <id>, or the link treefy://review?repo=<abs path>&entry=<id> (apps/desktop/src/instance.rs#parse, apps/desktop/src/instance.rs#parse_url)
 │     no repo named: the one around here, else the one opened last (apps/desktop/src/settings.rs#Settings)
+│     on macOS a link comes as an Apple Event, at launch and while it runs, never in argv: it goes where a later launch's request does (apps/desktop/src/instance.rs#links, apps/desktop/src/main.rs#main)
+│     a link to a folder no repo connected holds is asked about first, in a window of its own, and never started in unasked: any page can open a link, and git reads that repo's own config (apps/desktop/src/instance.rs#unknown, apps/desktop/src/views/trust.rs#ask, apps/desktop/src/main.rs#trust)
+│     the ones connected (apps/desktop/src/instance.rs#connected), the one opened last and the sidecar's open at once (apps/desktop/src/main.rs#known)
 │   ├── the running app → a socket in the runtime folder, a loopback port on Windows: it focuses the window on that repo, else opens one → apps/desktop/src/instance.rs#forward, apps/desktop/src/instance.rs#listen
 │   │     the scheme registered by the installers, never by a run (apps/desktop/packaging/linux/treefy.desktop, apps/desktop/packaging/macos/Info.plist, apps/desktop/packaging/windows/treefy.iss)
 │   │     its icon, treefy's mark on an app icon's square, drawn from its source (apps/desktop/packaging/icon.svg, apps/desktop/packaging/icon.png)
@@ -178,7 +181,9 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 
 ## a launch
 
-A launch first tries the running app's socket: if one answers, it takes the request, opens or focuses a window for it, and the new process ends before it ever starts a GPU, which is what makes a second launch open in well under 100 ms. Registering `treefy://` with the OS belongs to packaging (`apps/desktop/packaging`), never to a run on a developer's machine.
+A launch first tries the running app's socket: if one answers, it takes the request, opens or focuses a window for it, and the new process ends before it ever starts a GPU, which is what makes a second launch open in well under 100 ms. On macOS a link is no argument: the OS hands it to the app as an Apple Event, to the one running, else to the one it starts, which then opens the link's review first.
+
+Any web page can open a `treefy://` link, so a link may open at once only a repo connected before (in `repos.json`), the one opened last, or the sidecar's. A folder no such repo holds is asked about in a window of its own, before treefy runs any git there: git reads that repo's own config, which can name programs it runs, as `core.fsmonitor` on `git status`. Cancel, or closing the window, opens nothing; Open connects it, and its links open at once from then on. A folder named in a shell (`--repo`, or as an argument) is yours, and never asked about. Registering `treefy://` with the OS belongs to packaging (`apps/desktop/packaging`), never to a run on a developer's machine.
 
 ## the GPU
 

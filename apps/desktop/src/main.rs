@@ -56,6 +56,10 @@ use store::{Route, View, Workspace, Workspaces};
 struct Sidecar(Option<Arc<api::Server>>);
 impl gpui::Global for Sidecar {}
 
+/// The repo the sidecar started in: the first window shows it, a window on any other connects that one.
+struct Started(Option<PathBuf>);
+impl gpui::Global for Started {}
+
 /// The GPU this launch picked, kept in the settings once a window drew on it.
 struct Picked(Option<String>);
 impl gpui::Global for Picked {}
@@ -87,9 +91,12 @@ fn main() {
     if instance::forward(&request) {
         return;
     }
+    // A link to a folder no connected repo holds is never started in: it's asked about first, once a window can ask
+    let asked = instance::unknown(&request, &known(settings.last.as_deref(), None));
     let repo = request
         .repo
         .clone()
+        .filter(|_| !asked)
         .and_then(|r| api::repo_around(&r).or(Some(r)))
         .or_else(|| api::repo_around(&cwd))
         .or_else(|| settings.last.clone().map(PathBuf::from).filter(|p| p.exists()));
@@ -108,11 +115,21 @@ fn main() {
     }
     let motion = std::thread::spawn(reduced_motion);
     let (later_tx, later_rx) = futures::channel::mpsc::unbounded::<Request>();
+    let links = later_tx.clone();
     instance::listen(move |r| {
         let _ = later_tx.unbounded_send(r);
     });
 
-    gpui_platform::application().with_assets(assets::Assets).run(move |cx: &mut App| {
+    let app = gpui_platform::application().with_assets(assets::Assets);
+    // macOS hands a treefy:// link over as an Apple Event, at launch and while the app runs, never in argv (Linux's %u and
+    // Windows' "%1" are): each goes where a later launch's request does
+    app.on_open_urls(move |urls| {
+        for r in instance::links(&urls) {
+            let _ = links.unbounded_send(r);
+        }
+    });
+    let no_args = args.is_empty();
+    app.run(move |cx: &mut App| {
         log::info!("app running");
         let mut settings = settings;
         if let Some(r) = &repo {
@@ -122,6 +139,7 @@ fn main() {
         theme::init(cx, settings);
         cx.set_global(Workspaces::default());
         cx.set_global(Sidecar(None));
+        cx.set_global(Started(repo.clone()));
         // A quit stops the sidecar: macOS's ends in exit(), which drops no global. Should the app end otherwise, a crash too, the OS
         // closes the sidecar's stdin, and it ends then (api.rs#Server)
         cx.on_app_quit(|cx| {
@@ -144,31 +162,86 @@ fn main() {
         .detach();
         let first = Request {
             repo: repo.clone(),
-            entry: request.entry.clone(),
+            entry: request.entry.clone().filter(|_| !asked),
+            link: false,
         };
+        let pending = asked.then(|| request.clone());
         let server = cx.background_spawn(async move {
             rx.recv()
                 .unwrap_or_else(|_| Err("no repo here: open one with treefy-desktop --repo <folder>".into()))
         });
         cx.spawn(async move |cx: &mut AsyncApp| {
-            let server = server.await;
-            let _ = cx.update(|cx| match server {
+            use futures::StreamExt;
+            let mut later = later_rx;
+            let mut server = server.await;
+            let (mut first, mut pending) = (first, pending);
+            // Started from a link on macOS: the link came as an event, so the first window is its review. With nothing else to
+            // start in, it may still be on its way
+            if no_args {
+                let link = match later.try_recv() {
+                    Ok(r) => Some(r),
+                    _ if server.is_err() => {
+                        let wait = cx.background_executor().timer(Duration::from_secs(2));
+                        match futures::future::select(later.next(), Box::pin(wait)).await {
+                            futures::future::Either::Left((r, _)) => r,
+                            futures::future::Either::Right(_) => None,
+                        }
+                    }
+                    _ => None,
+                };
+                if let Some(r) = link {
+                    if cx.update(|cx| instance::unknown(&r, &known_now(cx))) {
+                        pending = Some(r);
+                    } else {
+                        first = r;
+                    }
+                }
+            }
+            // No sidecar yet: the repo a link names starts it, a folder no connected repo holds only once you say so
+            if server.is_err() {
+                if let Some(p) = pending.take()
+                    && trust(&p, cx).await
+                {
+                    first = p;
+                }
+                if let Some(top) = first.repo.clone().map(|r| api::repo_around(&r).unwrap_or(r)) {
+                    let starting = api::Server::spawn(&top);
+                    server = cx.background_spawn(async move { starting.and_then(api::Starting::ready) }).await;
+                    cx.update(|cx| {
+                        cx.set_global(Started(Some(top.clone())));
+                        theme::set(cx, |s| s.last = Some(top.to_string_lossy().into_owned()));
+                    });
+                }
+            }
+            let up = cx.update(|cx| match server {
                 Ok(s) => {
                     let s = Arc::new(s);
                     store::listen(s.clone(), cx);
                     cx.set_global(Sidecar(Some(s)));
                     open(first, t0, cx);
+                    true
                 }
                 Err(e) => {
                     eprintln!("treefy-desktop: {e}");
                     cx.quit();
+                    false
                 }
             });
-            // Later launches' requests: a window for each, or the one showing that repo, focused
-            use futures::StreamExt;
-            let mut later = later_rx;
+            if !up {
+                return;
+            }
+            if let Some(p) = pending
+                && trust(&p, cx).await
+            {
+                cx.update(|cx| open(p, None, cx));
+            }
+            // Later launches' requests, and macOS's links: a window for each, or the one showing that repo, focused; a link to a
+            // folder no connected repo holds asked about first
             while let Some(r) = later.next().await {
-                let _ = cx.update(|cx| open(r, None, cx));
+                if cx.update(|cx| instance::unknown(&r, &known_now(cx))) && !trust(&r, cx).await {
+                    continue;
+                }
+                cx.update(|cx| open(r, None, cx));
             }
         })
         .detach();
@@ -213,8 +286,11 @@ fn open(r: Request, t0: Option<SystemTime>, cx: &mut App) {
         ..Default::default()
     };
     let entry = r.entry.clone();
-    // The first window shows the repo the server started in; a later one's repo joins the server
-    let repo = top.clone().filter(|_| !cx.global::<Workspaces>().0.is_empty());
+    // The first window shows the repo the server started in, unless a link names another; a later one's repo joins the server
+    let started = cx.global::<Started>().0.clone();
+    let repo = top
+        .clone()
+        .filter(|t| !cx.global::<Workspaces>().0.is_empty() || started.as_deref() != Some(t.as_path()));
     let opened = cx.open_window(options, move |window, cx| {
         let ws = cx.new(|cx| {
             let mut w = Workspace::new(server.clone(), None, cx);
@@ -251,6 +327,25 @@ fn open(r: Request, t0: Option<SystemTime>, cx: &mut App) {
             theme::set(cx, |s| s.adapter = None);
         }
     }
+}
+
+/// The repos a link may open unasked: the ones connected, the one opened last, and the sidecar's.
+fn known(last: Option<&str>, started: Option<&Path>) -> Vec<PathBuf> {
+    let mut k = instance::connected();
+    k.extend(last.map(PathBuf::from));
+    k.extend(started.map(Path::to_path_buf));
+    k
+}
+
+fn known_now(cx: &App) -> Vec<PathBuf> {
+    known(theme::prefs(cx).last.as_deref(), cx.global::<Started>().0.as_deref())
+}
+
+/// Asks whether to open the folder a link names, in a window of its own (views/trust.rs).
+async fn trust(r: &Request, cx: &mut AsyncApp) -> bool {
+    let Some(folder) = r.repo.clone() else { return false };
+    let answer = cx.update(|cx| views::trust::ask(&folder, cx));
+    answer.await.unwrap_or(false)
 }
 
 fn window_of(w: &gpui::Entity<Workspace>, cx: &App) -> Option<WindowHandle<shell::Root>> {

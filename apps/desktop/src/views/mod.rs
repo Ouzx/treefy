@@ -21,5 +21,6 @@ pub mod session;
 pub mod settings;
 pub mod since;
 pub mod tree;
+pub mod trust;
 pub mod wizard;
 pub mod words;

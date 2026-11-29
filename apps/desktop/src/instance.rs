@@ -1,5 +1,5 @@
 //! One app, however often it's launched: `treefy-desktop review --repo <abs path> [--entry <id>]`, or the link
-//! `treefy://review?repo=<encoded abs path>&entry=<id>` (which the OS hands over as the only argument once packaging registers the
+//! `treefy://review?repo=<encoded abs path>&entry=<id>` (which Linux and Windows hand over as the only argument, macOS as an Apple Event, once packaging registers the
 //! scheme), opens that review. A launch first tries the running app's socket and hands it the request: that one opens or focuses a window
 //! for it, and the new process ends before it ever starts a GPU. Unix: a socket in the runtime folder; Windows: a loopback port named in a
 //! file of the app's.
@@ -13,6 +13,9 @@ use std::path::{Path, PathBuf};
 pub struct Request {
     pub repo: Option<PathBuf>,
     pub entry: Option<String>,
+    /// It came as a `treefy://` link, which any web page can open: a folder no repo connected yet holds is asked about first
+    #[serde(default)]
+    pub link: bool,
 }
 
 /// Decodes a percent-encoded query value.
@@ -44,7 +47,10 @@ pub fn parse_url(url: &str) -> Option<Request> {
     if what.trim_end_matches('/') != "review" {
         return None;
     }
-    let mut r = Request::default();
+    let mut r = Request {
+        link: true,
+        ..Default::default()
+    };
     for pair in query.split('&') {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
         match k {
@@ -76,6 +82,37 @@ pub fn parse(args: &[String], cwd: &Path) -> Result<Request, String> {
         }
     }
     Ok(r)
+}
+
+/// The links macOS hands the app as an Apple Event (gpui's `on_open_urls`), at launch and while it runs: each `treefy://` one's request.
+pub fn links(urls: &[String]) -> Vec<Request> {
+    urls.iter().filter_map(|u| parse_url(u)).collect()
+}
+
+/// The repos connected so far, as the local server keeps them for you: repos.json in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`.
+pub fn connected() -> Vec<PathBuf> {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|x| !x.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(|h| PathBuf::from(h).join(".config"))
+        })
+        .unwrap_or_default();
+    std::fs::read(config.join("treefy").join("repos.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Vec<PathBuf>>(&b).ok())
+        .unwrap_or_default()
+}
+
+/// Whether a request must be asked about first: a link to a folder in none of the repos `known` (connected, the server's, the one
+/// opened last). git reads a repo's own config, which can name programs it runs, so a page's link may not open a planted one unasked.
+pub fn unknown(r: &Request, known: &[PathBuf]) -> bool {
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    r.link
+        && r.repo.as_deref().is_some_and(|folder| {
+            let folder = real(folder);
+            !known.iter().any(|k| folder.starts_with(real(k)))
+        })
 }
 
 #[cfg(unix)]
@@ -183,5 +220,48 @@ mod tests {
         );
         assert!(parse(&["--nope".to_string()], Path::new("/")).is_err());
         assert_eq!(dec("a%2"), "a%2");
+        // A link says it is one; a folder typed in a shell doesn't
+        assert!(parse(&["treefy://review?repo=%2Fr".to_string()], Path::new("/")).unwrap().link);
+        assert!(!parse(&args, Path::new("/")).unwrap().link);
+    }
+
+    #[test]
+    fn reads_the_links_macos_hands_over_as_an_apple_event() {
+        let urls = ["treefy://review?repo=%2Fr&entry=branch%3Ax", "https://example.com", "treefy://other"].map(String::from);
+        let r = links(&urls);
+        assert_eq!(
+            r,
+            vec![Request {
+                repo: Some(PathBuf::from("/r")),
+                entry: Some("branch:x".into()),
+                link: true,
+            }]
+        );
+    }
+
+    #[test]
+    fn a_link_to_a_folder_no_connected_repo_holds_is_asked_about_and_nothing_else_is() {
+        let known = [PathBuf::from("/work/shop")];
+        let at = |p: &str, link: bool| Request {
+            repo: Some(PathBuf::from(p)),
+            entry: None,
+            link,
+        };
+        assert!(!unknown(&at("/work/shop", true), &known));
+        assert!(!unknown(&at("/work/shop/src", true), &known));
+        assert!(unknown(&at("/work/shopping", true), &known));
+        assert!(unknown(&at("/tmp/planted", true), &known));
+        // Typed in a shell, or naming no folder: never asked
+        assert!(!unknown(&at("/tmp/planted", false), &known));
+        assert!(!unknown(&Request { link: true, ..Default::default() }, &known));
+        // Through a link to a known one
+        #[cfg(unix)]
+        {
+        let dir = std::env::temp_dir().join(format!("treefy-known-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(dir.join("repo"));
+        let _ = std::os::unix::fs::symlink(dir.join("repo"), dir.join("alias"));
+        assert!(!unknown(&at(&dir.join("alias").to_string_lossy(), true), &[dir.join("repo")]));
+        let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }
