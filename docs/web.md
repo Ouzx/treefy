@@ -61,6 +61,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     the base as the PRs read it (apps/local/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/data.ts#commitsOf, apps/local/server.ts#serve
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → apps/local/server.ts#serve
+│   │   ├── /api/parse ...... POST the core's reading, for an app that draws trees itself: each tree parsed, each doc's tree and sections as an unchanged one's diff, its tree parsed too, each symbol's lines → apps/local/server.ts#parseFlaw, apps/local/server.ts#serve
+│   │   │     the desktop app's trees, so it never reads a tree otherwise than the core; JSON only, lists of texts, else 400 ← see [[docs/desktop]]
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → apps/local/server.ts#applyHunk
 │   │   │     git apply on just that hunk; a modified text file of a worktree only (apps/local/server.ts#isHunk, apps/local/server.ts#sameHunk)
 │   │   │     it and /api/suggestion write in this workspace alone, a worktree of another repo refused (apps/local/server.ts#inside)

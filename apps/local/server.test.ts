@@ -1806,6 +1806,68 @@ describe("revisions of a branch", () => {
   });
 });
 
+describe("the core's reading, for an app that draws it itself", () => {
+  test("POST /api/parse: each tree as parse reads it, each doc's tree and sections as an unchanged one's diff, each symbol's lines in a text", async () => {
+    const { send } = await start(fixture());
+    const DOC2 = t(DOC, "## send it", "", "One upload.", "");
+    const r = await send(
+      "POST",
+      "/api/parse",
+      JSON.stringify({
+        trees: ["root\n└── a → src/a.ts#run"],
+        docs: [DOC2, "no tree here"],
+        symbols: [
+          { text: JOB, symbol: "send" },
+          { text: JOB, symbol: "gone" },
+        ],
+      }),
+      { "content-type": "application/json" }
+    );
+    expect(r.status).toBe(200);
+    const got = (await r.json()) as {
+      trees: { roots: { children: { spans: { kind: string }[] }[] }[] }[];
+      docs: ({
+        tree: string;
+        sections: { heading: string; node?: string; change?: string }[];
+        parsed: { roots: unknown[] };
+      } | null)[];
+      symbols: ([number, number] | null)[];
+    };
+    expect(
+      got.trees[0]!.roots[0]!.children[0]!.spans.map((s) => s.kind)
+    ).toEqual(["text", "arrow", "outcome"]);
+    expect(got.docs[0]!.sections).toEqual([
+      { heading: "send it", node: "0.0", lines: [" One upload."] },
+    ]);
+    expect(got.docs[0]!.parsed.roots).toHaveLength(1);
+    expect(got.docs[1]).toBeNull();
+    expect(got.symbols).toEqual([[1, 3], null]);
+  });
+
+  test("POST /api/parse takes only lists of texts as JSON: anything else is refused", async () => {
+    const { send } = await start(fixture());
+    const post = (body: string, type = "application/json") =>
+      send("POST", "/api/parse", body, { "content-type": type });
+    expect((await post("{}", "text/plain")).status).toBe(415);
+    for (const bad of [
+      "[]",
+      "nope",
+      JSON.stringify({ trees: "a" }),
+      JSON.stringify({ trees: [1] }),
+      JSON.stringify({ docs: [null] }),
+      JSON.stringify({ symbols: [{ text: "a" }] }),
+      JSON.stringify({ other: [] }),
+    ]) {
+      expect((await post(bad)).status).toBe(400);
+    }
+    expect(await (await post("{}")).json()).toEqual({
+      trees: [],
+      docs: [],
+      symbols: [],
+    });
+  });
+});
+
 describe("suggestions applied", () => {
   const ask = (
     send: Awaited<ReturnType<typeof start>>["send"],
