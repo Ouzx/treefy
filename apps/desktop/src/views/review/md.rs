@@ -1,6 +1,6 @@
 //! A section's Markdown, drawn as the web app's prose (apps/local/app/lib/md.ts, styles.css's .prose): paragraphs, headings, lists,
 //! quotes, fenced code, tables as rows, inline code (a code reference in blue), bold, italic, links and wikilinks. Raw HTML shows as
-//! text; a link opens only to the web, mail or the page.
+//! text; a link opens only to the web or mail; a wikilink opens its doc and a code reference its file, in the window's own app.
 
 use crate::theme::{self, MD, RADIUS, RADIUS_XS, Theme, u};
 use gpui::{
@@ -8,9 +8,71 @@ use gpui::{
 };
 use std::ops::Range;
 
+/// What a press on a word of prose opens: a page on the web, a tree doc (and a node in it), or a place in the code.
+#[derive(Clone, Debug, PartialEq)]
+enum Link {
+    Web(String),
+    Doc(String, Option<String>),
+    Code(String, Option<u32>, Option<String>),
+}
+
+/// A code span as a code reference: a path with a slash, or a file name before a line or symbol; then its line or symbol (md.ts#REF).
+fn code_ref(code: &str) -> Option<(String, Option<u32>, Option<String>)> {
+    static R: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = R.get_or_init(|| {
+        regex::Regex::new(
+            r"^([\w./~-]*/[\w./~-]*\.[A-Za-z]\w*|[\w./~-]+\.[A-Za-z]\w*)(?::(\d+)(?:-\d+)?|#([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*))?$",
+        )
+        .expect("a fixed pattern")
+    });
+    let m = re.captures(code)?;
+    let path = m.get(1)?.as_str().to_string();
+    // A bare file name is a reference only with its line or symbol (the web's lookahead)
+    if !path.contains('/') && m.get(2).is_none() && m.get(3).is_none() {
+        return None;
+    }
+    Some((path, m.get(2).and_then(|l| l.as_str().parse().ok()), m.get(3).map(|s| s.as_str().to_string())))
+}
+
+/// Opens what a word of prose links to, in the app of the window it was pressed in.
+fn open(l: &Link, window: &mut gpui::Window, cx: &mut gpui::App) {
+    use crate::store::{Route, View};
+    let route = match l {
+        Link::Web(href) => return cx.open_url(href),
+        Link::Doc(doc, node) => {
+            let Some(Some(root)) = window.root::<crate::shell::Root>() else { return };
+            let ws = root.read(cx).ws.clone();
+            let Some(to) = ws.read(cx).project.as_ref().and_then(|p| super::flowpane::resolve_doc(&p.catalog, doc)) else {
+                let d = doc.clone();
+                return ws.update(cx, |w, cx| w.toast(format!("No tree doc named {d}"), cx));
+            };
+            // A node by its name, as the doc's own tree names it: the reader lights it once read
+            let _ = node;
+            Route {
+                view: View::Docs,
+                doc: Some(to),
+                ..Default::default()
+            }
+        }
+        Link::Code(path, line, symbol) => Route {
+            view: View::Files,
+            file: Some(path.clone()),
+            line: *line,
+            symbol: symbol.clone(),
+            ..Default::default()
+        },
+    };
+    let Some(Some(root)) = window.root::<crate::shell::Root>() else { return };
+    let ws = root.read(cx).ws.clone();
+    ws.update(cx, |w, cx| {
+        let entry = w.route.entry.clone();
+        w.go(Route { entry, ..route }, cx)
+    });
+}
+
 /// Inline Markdown as one text and its styled ranges, with the ranges of code for the mono face.
-fn inline(src: &str, t: &Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>, Vec<Range<usize>>) {
-    let (mut out, mut hl, mut mono) = (String::new(), vec![], vec![]);
+fn inline(src: &str, t: &Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>, Vec<Range<usize>>, Vec<(Range<usize>, Link)>) {
+    let (mut out, mut hl, mut mono, mut links) = (String::new(), vec![], vec![], vec![]);
     let b = src.as_bytes();
     let (mut i, mut bold, mut em) = (0, false, false);
     let style = |bold: bool, em: bool| HighlightStyle {
@@ -27,6 +89,9 @@ fn inline(src: &str, t: &Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>,
             let r = out.len()..out.len() + code.len();
             out.push_str(code);
             let is_ref = code.contains('/') || code.contains('#') || code.contains(':');
+            if let Some((path, line, symbol)) = code_ref(code) {
+                links.push((r.clone(), Link::Code(path, line, symbol)));
+            }
             hl.push((
                 r.clone(),
                 HighlightStyle {
@@ -53,6 +118,11 @@ fn inline(src: &str, t: &Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>,
             && let Some(j) = rest.find("]]")
         {
             let inner = &rest[2..j];
+            let (target, _) = inner.split_once('|').unwrap_or((inner, ""));
+            let (doc, node) = match target.split_once('#') {
+                Some((d, n)) => (d.trim().to_string(), Some(n.trim().to_string())),
+                None => (target.trim().to_string(), None),
+            };
             let words = match inner.split_once('|') {
                 Some((_, d)) => d.trim().to_string(),
                 None => match inner.split_once('#') {
@@ -62,6 +132,7 @@ fn inline(src: &str, t: &Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>,
             };
             let r = out.len()..out.len() + words.len();
             out.push_str(&words);
+            links.push((r.clone(), Link::Doc(doc, node)));
             hl.push((
                 r,
                 HighlightStyle {
@@ -88,6 +159,9 @@ fn inline(src: &str, t: &Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>,
                 .any(|p| href.to_ascii_lowercase().starts_with(p));
             let r = out.len()..out.len() + text.len();
             out.push_str(text);
+            if safe && !href.starts_with('#') {
+                links.push((r.clone(), Link::Web(href.to_string())));
+            }
             if safe {
                 hl.push((
                     r,
@@ -113,15 +187,25 @@ fn inline(src: &str, t: &Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>,
         }
         i += ch.len_utf8();
     }
-    (out, hl, mono)
+    (out, hl, mono, links)
 }
 
 fn text(id: String, src: &str, t: &Theme) -> AnyElement {
-    let (s, hl, mono) = inline(src, t);
-    let _ = id;
-    StyledText::new(s)
+    let (s, hl, mono, links) = inline(src, t);
+    let styled = StyledText::new(s)
         .with_highlights(hl)
-        .with_font_family_overrides(mono.into_iter().map(|r| (r, SharedString::from(theme::MONO))))
+        .with_font_family_overrides(mono.into_iter().map(|r| (r, SharedString::from(theme::MONO))));
+    if links.is_empty() {
+        return styled.into_any_element();
+    }
+    let ranges: Vec<Range<usize>> = links.iter().map(|l| l.0.clone()).collect();
+    let links: Vec<Link> = links.into_iter().map(|l| l.1).collect();
+    gpui::InteractiveText::new(ElementId::Name(id.into()), styled)
+        .on_click(ranges, move |ix, window, cx| {
+            if let Some(l) = links.get(ix) {
+                open(l, window, cx)
+            }
+        })
         .into_any_element()
 }
 
@@ -280,10 +364,28 @@ mod tests {
     #[test]
     fn reads_inline_marks_as_their_words() {
         let t = crate::theme::light();
-        let (s, hl, mono) = inline("a **b** `c/d.ts` [e](https://x) [[docs/f#g]] [h](javascript:x)", &t);
+        let (s, hl, mono, links) = inline("a **b** `c/d.ts` [e](https://x) [[docs/f#g]] [h](javascript:x)", &t);
         assert_eq!(s, "a b c/d.ts e docs/f › g h");
         assert_eq!(mono, [4..10]);
-        // The unsafe link is plain words
+        // The unsafe link is plain words, and opens nothing
         assert!(hl.iter().all(|(r, _)| r.end <= s.len() - 2));
+        assert_eq!(
+            links.into_iter().map(|l| l.1).collect::<Vec<_>>(),
+            [
+                Link::Code("c/d.ts".into(), None, None),
+                Link::Web("https://x".into()),
+                Link::Doc("docs/f".into(), Some("g".into()))
+            ]
+        );
+    }
+
+    #[test]
+    fn a_code_span_is_a_reference_as_the_web_reads_one() {
+        assert_eq!(code_ref("src/a.ts:12"), Some(("src/a.ts".into(), Some(12), None)));
+        assert_eq!(code_ref("a.rs#Store.load"), Some(("a.rs".into(), None, Some("Store.load".into()))));
+        assert_eq!(code_ref("src/a.ts:3-9"), Some(("src/a.ts".into(), Some(3), None)));
+        // A bare file name, or words, are only code
+        assert_eq!(code_ref("a.ts"), None);
+        assert_eq!(code_ref("npm run x"), None);
     }
 }

@@ -81,7 +81,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │   ├── flows → the root tree, the flow, the changes it picks, the files; the line between the flow and the changes drags → apps/desktop/src/views/review.rs#Ctx
 │   │   │     the root tree lit along the paths to the change, each doc's progress and check (apps/desktop/src/views/review/rootpane.rs)
 │   │   │     the flow's tree, a node's section and flags under it, the node picked's card, the code it names (apps/desktop/src/views/review/flowpane.rs#section)
-│   │   │     a section's Markdown as the web's prose (apps/desktop/src/views/review/md.rs#prose)
+│   │   │     a section's Markdown as the web's prose; a link opens the web, a wikilink its doc, a code reference its file (apps/desktop/src/views/review/md.rs#prose)
 │   │   │     the files as Files lists them, folders folding (apps/desktop/src/views/review/filespane.rs#file_tree)
 │   │   │     a check marks, a step Ctrl or ⌘+Z takes back, and goes on to what is left (apps/desktop/src/views/review.rs#check)
 │   │   ├── map → each flow's tree against the changed files, its head, first column and foot held in view → apps/desktop/src/views/review/map.rs
