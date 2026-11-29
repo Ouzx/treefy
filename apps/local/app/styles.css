@@ -3408,6 +3408,42 @@ button.chip:hover {
   text-align: left;
   color: var(--fg);
 }
+/* Connecting a repo: Browse, the system's folder dialog, first; a GitHub link in a dialog of its own */
+.connect-row {
+  display: flex;
+  gap: 8px;
+  padding: 8px 4px 2px;
+}
+.connect-row.start {
+  justify-content: center;
+}
+.connect-gh,
+.connect-subs {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 0;
+  font-size: var(--text-base);
+}
+.connect-gh p,
+.connect-subs p {
+  margin: 0;
+}
+.connect-sub {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.connect-sub:hover {
+  background: var(--hover);
+}
+.connect-sub input {
+  accent-color: var(--accent);
+}
 .empty-state h3 {
   font-size: var(--text-lg);
   color: var(--fg);

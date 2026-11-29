@@ -443,7 +443,10 @@ describe("projects", () => {
     const [na, nb] = [basename(a), basename(b)];
     expect(await json("/api/projects")).toEqual([na]);
     const r = await connect({ path: b });
-    expect([r.status, await r.json()]).toEqual([200, { name: nb }]);
+    expect([r.status, await r.json()]).toEqual([
+      200,
+      { name: nb, submodules: [] },
+    ]);
     expect(await json("/api/projects")).toEqual([na, nb]);
     const p = await json(`/api/project?project=${nb}`);
     expect([p.name, p.entries.map((e: { id: string }) => e.id)]).toEqual([
@@ -528,6 +531,48 @@ describe("projects", () => {
       r.repos.map((x: { path: string }) => x.path),
       r.files.map((f: { path: string }) => f.path),
     ]).toEqual([[""], ["lib.ts"]]);
+  });
+
+  test("POST /api/projects names the submodules checked out in the repo it connects, to connect as repos of their own; none not checked out, connected, or outside it", async () => {
+    const a = fixture();
+    const top = repo({ "README.md": "workspace\n" });
+    for (const at of ["lib", "vendor/ui", "docs/site"]) {
+      git(
+        top,
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        repo({ "x.ts": `export const x = "${at}"\n` }),
+        at
+      );
+    }
+    git(top, "commit", "-qm", "add three");
+    // One not checked out, as a clone without --recurse-submodules leaves it
+    git(top, "submodule", "deinit", "-q", "-f", "docs/site");
+    // And a .gitmodules path that leaves the repo is never offered
+    write(top, {
+      ".gitmodules": `${readFileSync(`${top}/.gitmodules`, "utf-8")}[submodule "out"]\n\tpath = ../out\n\turl = ./out\n`,
+    });
+    const { connect } = await start(a);
+    const answer = async (path: string) => (await connect({ path })).json();
+    expect(await answer(top)).toEqual({
+      name: basename(top),
+      submodules: [
+        { path: "lib", folder: `${top}/lib` },
+        { path: "vendor/ui", folder: `${top}/vendor/ui` },
+      ],
+    });
+    expect(await answer(`${top}/lib`)).toEqual({
+      name: "lib",
+      submodules: [],
+    });
+    // Connected since: no longer offered
+    expect((await answer(top)).submodules).toEqual([
+      { path: "vendor/ui", folder: `${top}/vendor/ui` },
+    ]);
+    expect((await answer(a)).submodules).toEqual([]);
   });
 
   test("POST /api/projects takes a folder's absolute path as JSON: anything else, a folder in no repo, or another site's request is refused, and nothing is connected", async () => {
@@ -709,7 +754,7 @@ describe("projects", () => {
     const r = await ask();
     expect([r.status, (await r.json()).error]).toEqual([
       501,
-      "no folder dialog here: type its path",
+      "no folder dialog here: run treefy app in the repo's folder, which connects it",
     ]);
     expect(
       (
@@ -806,6 +851,7 @@ describe("projects", () => {
       await (await send("POST", "/api/projects", { path: dir })).json()
     ).toEqual({
       name: basename(dir),
+      submodules: [],
     });
     expect(await (await send("GET", "/api/projects")).json()).toEqual([
       basename(dir),
@@ -828,6 +874,7 @@ describe("projects", () => {
     const { json, connect } = await start(a);
     expect(await (await connect({ path: b })).json()).toEqual({
       name: "app-2",
+      submodules: [],
     });
     expect(await json("/api/projects")).toEqual(["app", "app-2"]);
     const p = await json("/api/project?project=app-2");

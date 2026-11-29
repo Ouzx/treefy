@@ -84,7 +84,7 @@ Not ready to install? The previews run the real app on public sample repos: [hyp
 
 ## The app
 
-`treefy app` serves the outermost repo around the folder it starts in (a submodule's or a worktree's workspace) at `http://127.0.0.1:8733`. Opened from the app menu, outside any repo, it serves the repos you connected before; with none yet, it opens on the form that connects one. More join from the project switcher: **Connect a folder or a GitHub repo…** takes a folder's absolute path, or a GitHub link that `gh` clones once. The repos you connect are kept in `~/.config/treefy/repos.json` (`$XDG_CONFIG_HOME/treefy` when that is set), so the next `treefy app` serves them too. `⌘K` searches everything, `?` lists the keys and `,` opens the settings. The pictures here are the app on [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), a sample repo.
+`treefy app` serves the outermost repo around the folder it starts in (a submodule's or a worktree's workspace) at `http://127.0.0.1:8733`. Opened from the app menu, outside any repo, it serves the repos you connected before; with none yet, it opens on the form that connects one. More join from the project switcher: **Browse…** picks a folder in your system's dialog, and **GitHub link…** takes a link that `gh` clones once; a repo with submodules checked out offers to connect them as repos of their own. The repos you connect are kept in `~/.config/treefy/repos.json` (`$XDG_CONFIG_HOME/treefy` when that is set), so the next `treefy app` serves them too. `⌘K` searches everything, `?` lists the keys and `,` opens the settings. The pictures here are the app on [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), a sample repo.
 
 ### Overview: what waits on you
 

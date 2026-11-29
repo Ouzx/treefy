@@ -14,7 +14,14 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -610,10 +617,22 @@ async function pickFolder(): Promise<string | undefined> {
             ["-e", `POSIX path of (choose folder with prompt "${title}")`],
           ],
         ]
-      : [
-          ["zenity", ["--file-selection", "--directory", `--title=${title}`]],
-          ["kdialog", ["--getexistingdirectory", homedir()]],
-        ];
+      : process.platform === "win32"
+        ? [
+            [
+              "powershell",
+              [
+                "-NoProfile",
+                "-STA",
+                "-Command",
+                `Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = "${title}"; if ($d.ShowDialog() -eq "OK") { $d.SelectedPath }`,
+              ],
+            ],
+          ]
+        : [
+            ["zenity", ["--file-selection", "--directory", `--title=${title}`]],
+            ["kdialog", ["--getexistingdirectory", homedir()]],
+          ];
   for (const [cmd, args] of asks) {
     const r = await ran(cmd, args);
     if (!r) {
@@ -970,7 +989,36 @@ export async function serve({
         if (name !== started && !kept.includes(top)) {
           put(list, [...kept, top]);
         }
-        return Response.json({ name });
+        // Its submodules checked out inside it and not served yet, which the app offers to connect as repos of their own
+        const served = [...repos.values()].map((r) => r.top);
+        const submodules = (
+          await io
+            .git([
+              "-C",
+              top,
+              "config",
+              "-z",
+              "--file",
+              ".gitmodules",
+              "--get-regexp",
+              String.raw`\.path$`,
+            ])
+            .catch(() => "")
+        )
+          .split("\0")
+          .map((kv) => {
+            const folder = resolve(top, kv.slice(kv.indexOf("\n") + 1));
+            return { path: relative(top, folder), folder };
+          })
+          .filter(
+            ({ path, folder }) =>
+              !!path &&
+              !path.startsWith("..") &&
+              !isAbsolute(path) &&
+              !served.some((s) => relative(s, folder) === "") &&
+              existsSync(join(folder, ".git"))
+          );
+        return Response.json({ name, submodules });
       }
       case "POST /api/pick": {
         if (
@@ -983,7 +1031,10 @@ export async function serve({
         // The dialog stays open as long as you take
         const picked = await pick().catch(() => null);
         return picked === null
-          ? fail(501, "no folder dialog here: type its path")
+          ? fail(
+              501,
+              "no folder dialog here: run treefy app in the repo's folder, which connects it"
+            )
           : Response.json({ path: picked ?? null });
       }
       case "POST /api/open": {

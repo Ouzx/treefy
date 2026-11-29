@@ -1,3 +1,4 @@
+import { signal } from "@preact/signals";
 import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -19,6 +20,7 @@ import {
   settings,
   settingsOpen,
   src,
+  toast,
   toasts,
   undo,
 } from "../store";
@@ -43,11 +45,12 @@ import {
   Folder,
   Gear,
   Keyboard,
+  Link,
   Logo,
   Monitor,
   Moon,
   Orbit,
-  Plus,
+  PathIcon,
   Pulse,
   Search,
   Sun,
@@ -142,7 +145,8 @@ export function Shell() {
         ((paletteOpen.value = false),
           (helpOpen.value = false),
           (settingsOpen.value = false),
-          (sessionOpen.value = false));
+          (sessionOpen.value = false),
+          (asking.value = undefined));
       } else if (e.key === ",") {
         settingsOpen.value = !settingsOpen.value;
       } else if (e.key === "N") {
@@ -325,6 +329,10 @@ export function Shell() {
       {paletteOpen.value && <Palette />}
       {helpOpen.value && <Help />}
       {settingsOpen.value && <SettingsDialog />}
+      {asking.value?.kind === "github" && <GitHubLink />}
+      {asking.value?.kind === "submodules" && (
+        <Submodules of={asking.value.of} list={asking.value.list} />
+      )}
       <SessionDock />
       <Mention />
       <PeekKeys />
@@ -340,7 +348,32 @@ export function Shell() {
   );
 }
 
-/** The project switcher's list: each repo, and with the server, a folder's repo connected by its path, or one disconnected. */
+/** A dialog the connect buttons open: a GitHub link to connect, or the submodules of a repo just connected, to connect as well. */
+const asking = signal<
+  | { kind: "github" }
+  | {
+      kind: "submodules";
+      of: string;
+      list: { path: string; folder: string }[];
+    }
+  | undefined
+>();
+
+/** Connects a folder's repo or a GitHub link's and opens it; its submodules checked out there are offered next. */
+async function attach(to: string) {
+  const s = src.value;
+  const { name: n, submodules } = await s.connect!(to.trim());
+  names.value = await s.projects();
+  if (n !== name.value) {
+    go({ view: "overview" });
+    void open(n);
+  }
+  if (submodules.length) {
+    asking.value = { kind: "submodules", of: n, list: submodules };
+  }
+}
+
+/** The project switcher's list: each repo, and with the server, a folder's repo connected through the system's dialog, a GitHub link's, or one disconnected. */
 function Projects({
   close,
   start = false,
@@ -348,12 +381,8 @@ function Projects({
   close: () => void;
   start?: boolean;
 }) {
-  const [adding, setAdding] = useState(start);
-  const [path, setPath] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => field.current?.focus(), [adding]);
   const pick = (n: string) => {
     close();
     if (n !== name.value) {
@@ -372,12 +401,6 @@ function Projects({
       .finally(() => setBusy(false));
   };
   const s = src.value;
-  // A folder's path or a GitHub link: a link's repo is cloned first, which a big one takes minutes for
-  const attach = async (to: string) => {
-    const n = await s.connect!(to.trim());
-    names.value = await s.projects();
-    pick(n);
-  };
   return (
     <>
       {names.value.length > 0 && <div class="mg">Projects</div>}
@@ -413,59 +436,43 @@ function Projects({
           )}
         </div>
       ))}
-      {s.connect &&
-        (adding ? (
-          <form
-            style={{ display: "flex", gap: "8px", padding: "8px 4px 2px" }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(() => attach(path));
+      {s.connect && (
+        // A folder through the system's own dialog; a GitHub link in a dialog of its own
+        <div class={`connect-row ${start ? "start" : ""}`}>
+          {s.pick && (
+            <button
+              type="button"
+              class={`btn ${start ? "" : "small"} primary`}
+              disabled={busy}
+              title="Pick a folder in your system's dialog"
+              onClick={() =>
+                run(async () => {
+                  const to = await s.pick!();
+                  if (to) {
+                    await attach(to);
+                    close();
+                  }
+                })
+              }
+            >
+              <Folder size={14} />
+              {busy ? "Connecting…" : "Browse…"}
+            </button>
+          )}
+          <button
+            type="button"
+            class={`btn ${start ? "" : "small"} ghost`}
+            disabled={busy}
+            onClick={() => {
+              close();
+              asking.value = { kind: "github" };
             }}
           >
-            <input
-              ref={field}
-              class="input"
-              required
-              disabled={busy}
-              placeholder="/path/to/a/repo or a GitHub link"
-              value={path}
-              onInput={(e) => setPath(e.currentTarget.value)}
-              aria-label="A folder's absolute path, or a GitHub link"
-            />
-            {s.pick && (
-              <button
-                type="button"
-                class="btn ghost"
-                disabled={busy}
-                title="Pick a folder in your system's dialog"
-                onClick={() =>
-                  run(async () => {
-                    const to = await s.pick!();
-                    if (!to) {
-                      return;
-                    }
-                    setPath(to);
-                    await attach(to);
-                  })
-                }
-              >
-                Browse…
-              </button>
-            )}
-            <button type="submit" class="btn" disabled={busy}>
-              {busy
-                ? /github\.com\//i.test(path)
-                  ? "Cloning…"
-                  : "Connecting…"
-                : "Connect"}
-            </button>
-          </form>
-        ) : (
-          <button type="button" class="mi" onClick={() => setAdding(true)}>
-            <Plus size={14} />
-            <span>Connect a folder or a GitHub repo…</span>
+            <Link size={14} />
+            GitHub link…
           </button>
-        ))}
+        </div>
+      )}
       {error && (
         <div
           role="alert"
@@ -480,6 +487,204 @@ function Projects({
         </div>
       )}
     </>
+  );
+}
+
+/** A GitHub repo connected by its link: gh clones it once into treefy's own folder, which a big one takes minutes for. */
+function GitHubLink() {
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ text: string; n: number }>();
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  const close = () => !busy && (asking.value = undefined);
+  return (
+    <div
+      class="scrim"
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    >
+      <div
+        class="modal pask"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="gh-title"
+      >
+        <form
+          style={{ display: "contents" }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError(undefined);
+            attach(link)
+              .then(() => {
+                if (asking.value?.kind === "github") {
+                  asking.value = undefined;
+                }
+              })
+              .catch((x: unknown) =>
+                setError((was) => ({
+                  text: x instanceof Error ? x.message : String(x),
+                  n: (was?.n ?? 0) + 1,
+                }))
+              )
+              .finally(() => setBusy(false));
+          }}
+        >
+          <div class="mh">
+            <Link />
+            <h2 id="gh-title">Connect a GitHub repo</h2>
+            <span class="spacer" />
+            <kbd>esc</kbd>
+          </div>
+          <div class="connect-gh">
+            <p class="faint">
+              Its link, as github.com/owner/name. treefy clones it once with gh,
+              then keeps it for the next time.
+            </p>
+            <input
+              ref={field}
+              class="input"
+              required
+              disabled={busy}
+              placeholder="https://github.com/owner/name"
+              value={link}
+              onInput={(e) => setLink(e.currentTarget.value)}
+              aria-label="A GitHub repo's link"
+            />
+          </div>
+          {error && (
+            <p key={error.n} class="pask-no shake" role="alert">
+              {error.text}
+            </p>
+          )}
+          <div class="pask-foot">
+            <button
+              type="button"
+              class="btn small ghost"
+              disabled={busy}
+              onClick={close}
+            >
+              Cancel
+            </button>
+            <button type="submit" class="btn small primary" disabled={busy}>
+              {busy && <span class="pspin" aria-hidden="true" />}
+              {busy ? "Cloning…" : "Connect"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/** A repo just connected has submodules checked out: the ones ticked are connected as repos of their own, each with its branches and PRs. */
+function Submodules({
+  of,
+  list,
+}: {
+  of: string;
+  list: { path: string; folder: string }[];
+}) {
+  const [ticked, setTicked] = useState(
+    () => new Set(list.map((m) => m.folder))
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ text: string; n: number }>();
+  const close = () => !busy && (asking.value = undefined);
+  const go = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const s = src.value;
+      for (const m of list.filter((x) => ticked.has(x.folder))) {
+        await s.connect!(m.folder);
+      }
+      names.value = await s.projects();
+      toast(
+        `Connected ${ticked.size === 1 ? "one submodule" : `${ticked.size} submodules`}: switch to ${ticked.size === 1 ? "it" : "each"} from the project menu`
+      );
+      asking.value = undefined;
+    } catch (x) {
+      setError((was) => ({
+        text: x instanceof Error ? x.message : String(x),
+        n: (was?.n ?? 0) + 1,
+      }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div
+      class="scrim"
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    >
+      <div
+        class="modal pask"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="subs-title"
+      >
+        <div class="mh">
+          <Folder />
+          <h2 id="subs-title">Load its submodules as separate repos?</h2>
+          <span class="spacer" />
+          <kbd>esc</kbd>
+        </div>
+        <div class="connect-subs">
+          <p class="faint">
+            <b>{of}</b> has {list.length === 1 ? "a submodule" : "submodules"}.
+            Each one you tick is connected as a repo of its own, with its own
+            branches, reviews and PRs; its files stay in {of} too.
+          </p>
+          {list.map((m) => (
+            <label key={m.folder} class="connect-sub">
+              <input
+                type="checkbox"
+                checked={ticked.has(m.folder)}
+                disabled={busy}
+                onChange={(e) => {
+                  const next = new Set(ticked);
+                  if (e.currentTarget.checked) {
+                    next.add(m.folder);
+                  } else {
+                    next.delete(m.folder);
+                  }
+                  setTicked(next);
+                }}
+              />
+              <PathIcon path={m.path} folder size={14} />
+              <span class="mono">{m.path}</span>
+            </label>
+          ))}
+        </div>
+        {error && (
+          <p key={error.n} class="pask-no shake" role="alert">
+            {error.text}
+          </p>
+        )}
+        <div class="pask-foot">
+          <button
+            type="button"
+            class="btn small ghost"
+            disabled={busy}
+            onClick={close}
+          >
+            Not now
+          </button>
+          <button
+            type="button"
+            class="btn small primary"
+            disabled={busy || ticked.size === 0}
+            onClick={() => void go()}
+          >
+            {busy && <span class="pspin" aria-hidden="true" />}
+            {ticked.size === 0
+              ? "Connect"
+              : `Connect ${ticked.size === 1 ? "it" : `these ${ticked.size}`}`}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
