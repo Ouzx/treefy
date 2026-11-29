@@ -71,6 +71,13 @@ fn served() -> (Arc<Server>, PathBuf) {
     static SERVED: OnceLock<(Arc<Server>, PathBuf)> = OnceLock::new();
     SERVED
         .get_or_init(|| {
+            // Earlier runs' folders go, once their process has
+            for e in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+                let pid = e.file_name().to_string_lossy().strip_prefix("treefy-desktop-e2e-").map(str::to_string);
+                if pid.is_some_and(|p| cfg!(target_os = "linux") && !Path::new("/proc").join(p).exists()) {
+                    let _ = std::fs::remove_dir_all(e.path());
+                }
+            }
             let root = std::env::temp_dir().join(format!("treefy-desktop-e2e-{}", std::process::id()));
             let repo = root.join("relay");
             fixture(&repo);
@@ -308,8 +315,17 @@ fn a_file_written_reaches_the_review_of_the_worktree() {
     };
     until(cx, "the worktree's review", |cx| has(cx, "src/queue.ts"));
     // A new file, written as an agent would: the server tells, the review is read again
-    write(&repo, "src/new.ts", "export const fresh = true;\n");
-    until(cx, "the new file in the review", |cx| has(cx, "src/new.ts"));
+    // (written again now and then: the events' stream may open after the first write, and only what comes after it is told)
+    let mut last = Instant::now() - Duration::from_secs(10);
+    let mut n = 0;
+    until(cx, "the new file in the review", |cx| {
+        if last.elapsed() > Duration::from_millis(1500) {
+            n += 1;
+            write(&repo, "src/new.ts", &format!("export const fresh = {n};\n"));
+            last = Instant::now();
+        }
+        has(cx, "src/new.ts")
+    });
     let _ = std::fs::remove_file(repo.join("src/new.ts"));
 }
 
