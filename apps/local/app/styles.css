@@ -6084,44 +6084,6 @@ button.mpill:active {
   padding: 1px 4px;
   border-radius: var(--radius-xs);
 }
-.pk-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 8px;
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.pk-tab {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: none;
-  color: var(--fg-2);
-  font: var(--text-sm) var(--font-mono);
-  white-space: nowrap;
-  transition:
-    background var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out),
-    border-color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-quick) var(--ease-smooth-out);
-}
-.pk-tab:hover {
-  background: var(--hover);
-  color: var(--fg);
-}
-.pk-tab:active {
-  transform: scale(0.97);
-}
-.pk-tab.on {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-}
 .pk-fh {
   display: flex;
   gap: 8px;
@@ -6162,7 +6124,7 @@ button.mpill:active {
   white-space: pre;
   padding-right: 20px;
 }
-.pk-l:first-child {
+.pk-l.def {
   background: var(--accent-soft);
 }
 .pk-more {
@@ -6174,6 +6136,24 @@ button.mpill:active {
   max-height: min(340px, calc(46 * var(--vh)));
   overflow: auto;
   padding: 4px 0 8px;
+}
+/* Several definitions: one after another in one scroll, each file's header held at the top as its lines pass */
+.pk-defs {
+  max-height: min(420px, calc(56 * var(--vh)));
+  overflow: auto;
+}
+.pk-defs .pk-body {
+  max-height: none;
+  overflow: auto hidden;
+}
+.pk-defs .pk-fh {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.pk-defs .pk-code + .pk-code .pk-fh {
+  border-top: 1px solid var(--border);
 }
 .pk-gh {
   display: flex;
@@ -6247,6 +6227,7 @@ button.mpill:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.pk-t .wd,
 .pk-t mark {
   background: var(--amber-soft);
   color: var(--fg);

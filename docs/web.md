@@ -266,7 +266,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     words as written, /regex/, path: and symbol:, a capital telling case apart (apps/local/app/lib/box.ts#search, apps/local/app/lib/box.ts#finder)
 │   │     in the working tree or either side of the review, its hits by file or by the nodes that name them, each opening at its line
 │   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → apps/local/app/ui/Peek.tsx#PeekKeys, apps/local/app/ui/Peek.tsx
-│   │     Shift+F12, or Shift with the click, lists its uses by file, each with two lines above and below, each line opening in Files (apps/local/app/ui/Peek.tsx#Uses)
+│   │     or See references and uses, in our right-click menu on a name there (apps/local/app/ui/Peek.tsx#peekableAt, apps/local/app/ui/Peek.tsx#peekWord, apps/local/app/ui/Mention.tsx)
+│   │     Shift+F12, or Shift with the click, lists its uses by file, each from three lines above to two below, each line opening in Files (apps/local/app/ui/Peek.tsx#Uses, apps/local/app/lib/lines.ts#runsOf)
+│   │     uses and definitions colored alike; several definitions one after another in one scroll, each from three lines above it (apps/local/app/ui/Peek.tsx#DefCode)
 │   │     Esc closes it, and the view keeps its place
 │   │     matched by name, and says so; asked from its own definition, it lists the uses (apps/local/app/ui/Peek.tsx#Peek, apps/local/app/ui/Peek.tsx#DefCode)
 │   ├── open where you'd edit → . opens VS Code at the line you're on, the change or the node picked; the box opens it on GitHub too → apps/local/app/ui/where.ts#openInEditor
@@ -425,7 +427,7 @@ The server keeps a budget too: `apps/local/budget.test.ts` serves a made-up huge
 
 ## a peek
 
-The cheap way to definitions and uses, until a language server: the server runs `git grep -w` for the name, keeps the files where a matching line reads as a definition to the core's symbol finder, and reads each whole for the definition's lines. So it matches by name, and says so: a name defined in two places shows both, as tabs, and one made at run time or in a package shows none. The file it was asked from comes first, then the files that share the most folders with it. A Ctrl or Cmd+click inside a peek reads the name there in the same peek; anything that moves the view closes it.
+The cheap way to definitions and uses, until a language server: the server runs `git grep -w` for the name, keeps the files where a matching line reads as a definition to the core's symbol finder, and reads each whole for the definition's lines. So it matches by name, and says so: a name defined in two places shows both, one after another in one scroll, each file's header held at its top, and one made at run time or in a package shows none. Each definition and each use starts three lines above its line, once its file is read, so you see where it stands, and both are colored as the code is. Our right-click menu on a name in Files or a change's lines offers See references and uses, which opens what a Ctrl+click there opens. The file it was asked from comes first, then the files that share the most folders with it. A Ctrl or Cmd+click inside a peek reads the name there in the same peek; anything that moves the view closes it.
 
 ## the look
 

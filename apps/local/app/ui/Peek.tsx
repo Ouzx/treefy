@@ -3,6 +3,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { escape, paint, useTokens } from "../lib/highlight";
+import { runsOf } from "../lib/lines";
 import { plural, splitPath } from "../lib/util";
 import { fileNow, go, name, readFile, route, src } from "../store";
 import type { Def, Hit, Side } from "../types";
@@ -122,6 +123,17 @@ function placeOf(row: HTMLElement): Omit<Ask, "word" | "mode"> | undefined {
       }
     : undefined;
 }
+
+/** The name of code under a point of the page where a peek opens, as a Ctrl+click there would read it; our right-click menu offers it. */
+export function peekableAt(x: number, y: number) {
+  const w = wordAt(x, y);
+  const place = w && placeOf(w.row);
+  return w && place ? { word: w.word, row: w.row, place } : undefined;
+}
+
+/** Opens the peek a Ctrl+click on that name opens: where it is defined, or its uses when asked from its definition. */
+export const peekWord = (w: NonNullable<ReturnType<typeof peekableAt>>) =>
+  openPeek(w.row, { word: w.word, mode: "defs", ...w.place });
 
 /** Closes the peek open, if any, after a short fold. */
 export function closePeek() {
@@ -277,7 +289,6 @@ function Peek({ ask }: { ask: Ask }) {
   const [mode, setMode] = useState(ask.mode);
   const [defs, setDefs] = useState<{ defs: Def[]; cut: boolean } | string>();
   const [uses, setUses] = useState<{ hits: Hit[]; cut: boolean } | string>();
-  const [pick, setPick] = useState(0);
   const [own, setOwn] = useState(false);
   const s = src.value;
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -373,30 +384,12 @@ function Peek({ ask }: { ask: Ask }) {
         <div class="pk-none">{got}</div>
       ) : "defs" in got ? (
         got.defs.length ? (
-          <>
-            {got.defs.length > 1 && (
-              <div class="pk-tabs" role="tablist">
-                {got.defs.map((d, i) => (
-                  <button
-                    type="button"
-                    key={`${d.path}:${d.lines[0]}`}
-                    role="tab"
-                    aria-selected={i === pick}
-                    class={`pk-tab ${i === pick ? "on" : ""}`}
-                    onClick={() => setPick(i)}
-                  >
-                    <PathIcon path={d.path} size={13} />
-                    {d.path}:{d.lines[0]}
-                  </button>
-                ))}
-              </div>
-            )}
-            <DefCode
-              key={pick}
-              def={got.defs[Math.min(pick, got.defs.length - 1)]!}
-              ask={ask}
-            />
-          </>
+          // Each definition one after another, in the order found, as VS Code's peek scrolls through them
+          <div class="pk-defs">
+            {got.defs.map((d) => (
+              <DefCode key={`${d.path}:${d.lines[0]}`} def={d} ask={ask} />
+            ))}
+          </div>
         ) : (
           <div class="pk-none">
             No line of this repo defines <code>{ask.word}</code> by its name: it
@@ -440,10 +433,10 @@ function Peek({ ask }: { ask: Ask }) {
   );
 }
 
-/** A definition's lines, highlighted, each a line a further Ctrl+click or F12 reads from; and where to open it whole. */
 /**
- * A file's uses, each with two lines above and below it, so where it stands reads at a glance; uses that close merge into one run.
- * The lines around come from the file once it's read, the line alone till then. Each line opens there, and a right-click mentions it.
+ * A file's uses, each from three lines above it to two below, highlighted as the definitions are, so where it stands reads at a
+ * glance; uses that close merge into one run. The lines around come from the file once it's read, the line alone till then. Each
+ * line opens there, and a right-click mentions it.
  */
 function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
   const [text, setText] = useState(() => fileNow(path, ask.at));
@@ -453,20 +446,12 @@ function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
     }
   }, [path]);
   const lines = typeof text === "string" ? text.split("\n") : undefined;
+  const toks = useTokens(path, typeof text === "string" ? text : "");
   const at = new Set(hits.map((h) => h.line));
-  // Runs of lines: each use's two above and below, merged where they touch
-  const runs: [number, number][] = [];
-  for (const h of [...hits].sort((a, b) => a.line - b.line)) {
-    const [a, b] = lines
-      ? [Math.max(1, h.line - 2), Math.min(lines.length, h.line + 2)]
-      : [h.line, h.line];
-    const last = runs.at(-1);
-    if (last && a <= last[1] + 1) {
-      last[1] = Math.max(last[1], b);
-    } else {
-      runs.push([a, b]);
-    }
-  }
+  const runs = runsOf(
+    hits.map((h) => h.line),
+    lines?.length
+  );
   const find = asWord(ask.word);
   const open = (n: number) =>
     go({
@@ -498,7 +483,18 @@ function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
                 <span
                   class="pk-t"
                   dangerouslySetInnerHTML={{
-                    __html: hit ? marked(t, find) : escape(t),
+                    __html: lines
+                      ? paint(
+                          toks[n - 1] ?? [{ text: t }],
+                          hit
+                            ? [...t.matchAll(find)].map(
+                                (m) => [m.index, m.index + m[0].length] as const
+                              )
+                            : []
+                        )
+                      : hit
+                        ? marked(t, find)
+                        : escape(t),
                   }}
                 />
               </button>
@@ -510,9 +506,26 @@ function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
   );
 }
 
+/**
+ * A definition's lines, highlighted, from three lines above it once its file is read, each a line a further Ctrl+click or F12 reads
+ * from; and where to open it whole.
+ */
 function DefCode({ def, ask }: { def: Def; ask: Ask }) {
   const lines = def.text.split("\n");
   const toks = useTokens(def.path, def.text);
+  // The lines above it, so the reader sees where it stands
+  const [file, setFile] = useState(() => fileNow(def.path, ask.at));
+  useEffect(() => {
+    if (file === null) {
+      void readFile(def.path, ask.at).then(setFile, () => setFile(undefined));
+    }
+  }, [def.path]);
+  const fileToks = useTokens(def.path, typeof file === "string" ? file : "");
+  const [start] = def.lines;
+  const above =
+    typeof file === "string"
+      ? file.split("\n").slice(Math.max(0, start - 4), start - 1)
+      : [];
   const { dir, name: base } = splitPath(def.path);
   const open = () =>
     go({
@@ -551,8 +564,26 @@ function DefCode({ def, ask }: { def: Def; ask: Ask }) {
         </button>
       </div>
       <div class="pk-body">
+        {above.map((l, i) => {
+          const n = start - above.length + i;
+          return (
+            <div key={`a${n}`} class="pk-l" data-line={n}>
+              <span class="ln">{n}</span>
+              <span
+                class="src"
+                dangerouslySetInnerHTML={{
+                  __html: paint(fileToks[n - 1] ?? [{ text: l }]),
+                }}
+              />
+            </div>
+          );
+        })}
         {lines.map((l, i) => (
-          <div key={i} class="pk-l" data-line={def.lines[0] + i}>
+          <div
+            key={i}
+            class={`pk-l ${i === 0 ? "def" : ""}`}
+            data-line={def.lines[0] + i}
+          >
             <span class="ln">{def.lines[0] + i}</span>
             <span
               class="src"

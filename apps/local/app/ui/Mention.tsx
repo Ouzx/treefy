@@ -4,7 +4,8 @@ import { appWindow } from "../lib/appwin";
 import { copy, zoomOf } from "../lib/util";
 import { go, project, route, toast, writeNote } from "../store";
 import type { Anchor } from "../types";
-import { CopyIcon, External, Message, Sparkles } from "./icons";
+import { CopyIcon, External, Message, Search, Sparkles } from "./icons";
+import { peekableAt, peekWord } from "./Peek";
 import { anchorWords } from "./Session";
 
 /**
@@ -90,6 +91,7 @@ export function Mention() {
     y: number;
     at: Anchor;
     quote?: string;
+    word?: ReturnType<typeof peekableAt>;
   }>();
   useEffect(() => {
     const look = () =>
@@ -138,12 +140,15 @@ export function Mention() {
       e.preventDefault();
       setPop(undefined);
       const quote = on ? s!.toString().trim().slice(0, 20_000) : undefined;
+      // On a name in code: what Ctrl+click on it opens
+      const word = peekableAt(e.clientX, e.clientY);
       const z = zoomOf();
       setMenu({
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
-        y: Math.min(e.clientY, innerHeight - 170 * z) / z,
+        y: Math.min(e.clientY, innerHeight - (word ? 210 : 170) * z) / z,
         at,
         ...(quote && { quote }),
+        ...(word && { word }),
       });
     };
     document.addEventListener("pointerup", up);
@@ -198,6 +203,15 @@ export function Mention() {
           onContextMenu={(e) => e.preventDefault()}
         >
           <div class="mmh mono">{place}</div>
+          {menu.word && (
+            <button
+              type="button"
+              onClick={done(() => peekWord(menu.word!))}
+              title={`Where ${menu.word.word} is defined, and where it's used: as Ctrl or ⌘ and a click on it`}
+            >
+              <Search size={14} /> See references and uses
+            </button>
+          )}
           <button type="button" onClick={done(() => writeNote(menu.at))}>
             <Message size={14} /> Add to the review session
           </button>
