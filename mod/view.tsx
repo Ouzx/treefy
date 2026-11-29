@@ -519,7 +519,8 @@ export function view(
   { src, k, columns }: Block,
   s: View,
   act: Act,
-  copy: (text: string) => unknown
+  copy: (text: string) => unknown,
+  review?: () => unknown
 ): RenderElement {
   const { Box, Text, Button, Input, Svg, Code } = els;
   const m = model(src, s);
@@ -540,6 +541,11 @@ export function view(
   );
 
   const tools = [
+    review && (
+      <Button key={`${k}/review`} plain onPress={() => review()}>
+        Review in treefy
+      </Button>
+    ),
     <Button
       key={`${k}/text`}
       plain

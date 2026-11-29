@@ -1589,3 +1589,63 @@ test.skipIf(process.platform !== "linux")(
     }
   }
 );
+
+test.skipIf(process.platform !== "linux")(
+  "treefy app --review opens the app at the change treefy review would read: a branch's own commits, else the uncommitted changes; handed over the same way",
+  async () => {
+    const { createServer } = await import("node:net");
+    const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
+    fx.branch(dir, "topic", { "src/a.ts": "export const a = 2\n" });
+    fx.git(dir, "checkout", "-q", "topic");
+    const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+    const { bin, opened } = browsers();
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      XDG_CONFIG_HOME: config,
+      XDG_DATA_HOME: config,
+    };
+    delete env.TREEFY_BROWSER;
+    const port = await new Promise<number>((done) => {
+      const s = createServer().listen(0, "127.0.0.1", () => {
+        const p = (s.address() as { port: number }).port;
+        s.close(() => done(p));
+      });
+    });
+    const name = dir.split("/").at(-1)!;
+    const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
+    const at = (entry: string) =>
+      `--app=${page}?project=${encodeURIComponent(name)}#review?entry=${encodeURIComponent(entry)}`;
+    const { server } = await web(
+      dir,
+      ["--review", "--port", String(port)],
+      env
+    );
+    try {
+      expect(await opened()).toEqual([at("branch:topic")]);
+      // Back on main, with nothing of its own but a file changed: the uncommitted changes, through the run already going
+      fx.git(dir, "checkout", "-q", "main");
+      writeFileSync(`${dir}/src/a.ts`, "export const a = 3\n");
+      const again = spawnSync(
+        "bun",
+        [
+          `${import.meta.dirname}/treefy.ts`,
+          "app",
+          "--review",
+          "--port",
+          String(port),
+        ],
+        { cwd: dir, encoding: "utf-8", env, timeout: 20_000 }
+      );
+      expect(again.status).toBe(0);
+      expect(await opened(2)).toEqual([
+        at("branch:topic"),
+        at(`worktree:${dir}`),
+      ]);
+    } finally {
+      server.kill();
+      rmSync(config, { recursive: true, force: true });
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }
+);

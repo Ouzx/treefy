@@ -10,6 +10,7 @@ import {
   blocks,
   catalog,
   diff,
+  idOf,
   isTree,
   parse,
   review,
@@ -177,7 +178,12 @@ const configOf = () =>
  * that run's address with its key once it answered (and showed the app, when asked); none when nothing answers there with that key,
  * as after a run that's gone.
  */
-async function handOver(port: number, root: string | undefined, show: boolean) {
+async function handOver(
+  port: number,
+  root: string | undefined,
+  show: boolean,
+  route?: string
+) {
   const url = `http://127.0.0.1:${port}/`;
   try {
     const key = readFileSync(join(configOf(), "keys", String(port)), "utf-8");
@@ -201,7 +207,7 @@ async function handOver(port: number, root: string | undefined, show: boolean) {
         "open",
         root === undefined
           ? {}
-          : { project: ((await took.json()) as { name: string }).name }
+          : { project: ((await took.json()) as { name: string }).name, route }
       );
     }
     return `${url}?key=${key}`;
@@ -324,6 +330,7 @@ try {
       options: {
         port: { type: "string" },
         "no-open": { type: "boolean" },
+        review: { type: "boolean" },
       },
     });
     // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share; none
@@ -333,9 +340,14 @@ try {
       () => undefined
     );
     const port = values.port === undefined ? 8733 : Number(values.port);
+    // --review: the app opens at the change treefy review reads here, a branch's own commits, else the uncommitted changes
+    const route =
+      values.review && here
+        ? `review?entry=${encodeURIComponent(idOf(await targetOf(io, here)))}`
+        : undefined;
     // A treefy app already on that port takes this repo and shows it: one server, however often it's started
     const running = port
-      ? await handOver(port, here, !values["no-open"])
+      ? await handOver(port, here, !values["no-open"], route)
       : undefined;
     if (running) {
       process.stdout.write(`${running}\n`);
@@ -348,7 +360,8 @@ try {
       // there for others on this machine to read: in a Chromium-family browser's window of its own, else a tab (apps/local/open.ts)
       process.stdout.write(`${url}?key=${key}\n`);
       if (!values["no-open"]) {
-        open();
+        // The repo it started in is served first, under its folder's name
+        open(route && here ? basename(here) : undefined, route);
       }
     }
   } else if (command === "notes") {
@@ -413,7 +426,7 @@ try {
         "       treefy docs [<path>...]",
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
         "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
-        "       treefy app [--port N] [--no-open]   (the app, on the outermost repo around here: a submodule's workspace)",
+        "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
         "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
         "       treefy notes --sessions",
         "       treefy notes --resolve <id> [--reply <text>]",

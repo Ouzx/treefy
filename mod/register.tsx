@@ -11,6 +11,26 @@ import { START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
 
+/**
+ * Opens the treefy app at the change `treefy review` reads in the session's folder: the installed treefy, found on the PATH or
+ * where its installer puts it, started in the background so it outlives the session, or handed the repo when it already runs.
+ * Exit 127 when there's none. Its output goes nowhere, so the call returns at once.
+ */
+export const REVIEW = `for t in treefy "$HOME/.local/bin/treefy"; do
+  if command -v "$t" >/dev/null 2>&1; then nohup "$t" app --review >/dev/null 2>&1 & exit 0; fi
+done
+exit 127`;
+
+/** Review in treefy: the app at this session's change, or how to install it. */
+async function reviewIn($: EngineInterface) {
+  const done = await $.process.run(["sh", "-c", REVIEW]).catch(() => undefined);
+  $.ui.toast(
+    done?.exitCode === 0
+      ? "Opening the change in treefy…"
+      : "treefy isn't installed: install it with curl -fsSL https://treefy.ouzx.me/install.sh | sh"
+  );
+}
+
 /** Puts a tree's text on the clipboard of the surface it is drawn on, and says how that went. */
 async function copy($: EngineInterface, text: string, surface: RenderSurface) {
   const done = await $.ui.copy({ text, surface });
@@ -84,7 +104,9 @@ export const register: Register = (on) => {
           { src: p.text, k, columns: e.viewport?.columns },
           s,
           (fn) => void update($, ref, fn),
-          (text) => copy($, text, e.surface)
+          (text) => copy($, text, e.surface),
+          // The desktop alone: on the phone it would open a window on the computer
+          e.surface === "desktop" ? () => reviewIn($) : undefined
         )
       );
     }

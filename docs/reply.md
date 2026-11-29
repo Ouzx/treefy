@@ -9,6 +9,8 @@ A tree in a reply: each tree block Claude writes draws as a view to fold, search
 ├── 2. draw each tree → mod/register.tsx#register
 │   ├── desktop and phone → the hook draws the view, its state in `$.state`, one per block (mod/state.d.ts)
 │   │     its Copy goes to the clipboard of the surface it was pressed on (mod/register.tsx#copy)
+│   ├── Review in treefy, on the desktop → the treefy app at the session's change: `treefy app --review`, in the background → mod/register.tsx#reviewIn
+│   │     the installed treefy, on the PATH or where its installer puts it; none → how to install it (mod/register.tsx#REVIEW)
 │   └── the terminal and the editors → the reply as Claude draws it, its trees plain text
 ├── 3. the view → mod/view.tsx
 │   ├── a row .............. a line each, cut at its end: its rails, its step, its name, what it says, its code (mod/view.tsx#parts)

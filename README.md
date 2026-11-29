@@ -192,7 +192,7 @@ The format, the review and every rule, each with its test, are in [FORMAT.md](FO
 
 | Command | What it does |
 | --- | --- |
-| `treefy app [--port N] [--no-open]` | The app, for the outermost repo around here |
+| `treefy app [--port N] [--no-open] [--review]` | The app, for the outermost repo around here; `--review` opens it at the change `treefy review` reads |
 | `treefy review [<branch> \| <worktree> \| <commit>] [--json \| --body]` | A change beside its tree docs: each flow it touches as a diff tree, the flags, each hunk with its nodes. With no word, the branch here when it has commits of its own, else the uncommitted changes |
 | `treefy check <body.md> [<branch> \| <worktree> \| <commit>]` | Fails when a PR body leaves a flag unanswered; answer each as `- <flag> → <answer>` |
 | `treefy files <base> <url> [<body.md>]` | The files changed since the branch left `<base>`, as a tree linked to the PR's diff page, written under the body's `## Changed files` |
