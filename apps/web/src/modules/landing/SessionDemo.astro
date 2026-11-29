@@ -111,9 +111,7 @@ const reply = m.session_reply_one({}, options);
       <p class="cmdl">
         <span class="pr">$</span> treefy notes
       </p>
-      <p class="faint">
-        Review session backoff, open in treefy web: 2 open of 2
-      </p>
+      <p class="faint">Review session backoff, open in the app: 2 open of 2</p>
       <p>- n1 (must-fix) on wt/backoff, at src/retry.ts:2</p>
       <p class="said">{first}</p>
       <p>- n2 (question) on wt/backoff, at docs/retry.md › offline</p>
@@ -522,7 +520,7 @@ const reply = m.session_reply_one({}, options);
       await type("treefy notes");
       const notes = openNotes();
       await print(
-        `<p class="faint">Review session backoff, open in treefy web: ${notes.length} open of ${count}</p>`
+        `<p class="faint">Review session backoff, open in the app: ${notes.length} open of ${count}</p>`
       );
       for (const note of notes) {
         const where = note.querySelector(".anchor")?.textContent ?? "";

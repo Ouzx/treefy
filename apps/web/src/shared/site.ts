@@ -16,9 +16,13 @@ export const absoluteUrl = (path: string): string =>
 /** treefy itself: its repository, its releases, and the lines that install it. */
 export const project = {
   citation: "https://github.com/Ouzx/treefy/blob/main/CITATION.cff",
-  /** The CLI's install line: the site's `/install.sh` is counted, then redirects to the script on the latest release. */
+  /**
+   * The lines that install the CLI and the app, on Linux and macOS and on Windows (PowerShell): the site's `/install.sh` and
+   * `/install.ps1` are counted, then redirect to the script on the latest release.
+   */
   install: `curl -fsSL ${absoluteUrl("/install.sh")} | sh`,
-  /** The Claude Code mod and skill, from the repository as its marketplace. */
+  installWindows: `irm ${absoluteUrl("/install.ps1")} | iex`,
+  /** The Claude Code plugin, from the repository as its marketplace. */
   plugin: "/plugin install treefy --marketplace Ouzx/treefy",
   releases: "https://github.com/Ouzx/treefy/releases/latest",
   repo: "https://github.com/Ouzx/treefy",

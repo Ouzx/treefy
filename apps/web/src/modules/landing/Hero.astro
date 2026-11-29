@@ -1,7 +1,7 @@
 ---
 import { m } from "@orkide/i18n/messages";
 
-import CopyLine from "@/shared/components/CopyLine.astro";
+import Install from "@/modules/landing/Install.astro";
 import FileIcon from "@/shared/components/FileIcon.astro";
 import Icon from "@/shared/components/Icon.astro";
 import { project } from "@/shared/site.ts";
@@ -25,11 +25,7 @@ const heroTree = m.hero_tree({}, options);
       </span>
       <h1 id="hero-title">{m.hero_title({}, options)}</h1>
       <p class="lead">{m.hero_lead({}, options)}</p>
-      <CopyLine
-        command={project.install}
-        id="install"
-        label={m.copy_install({}, options)}
-      />
+      <Install />
       <div class="ctas">
         <a class="btn primary large" href="#download">
           <Icon name="download" />
@@ -112,7 +108,7 @@ const heroTree = m.hero_tree({}, options);
     line-height: 1.6;
     color: var(--fg-2);
   }
-  .hero .cmd {
+  .hero .install {
     margin-top: 24px;
     max-width: 560px;
   }
@@ -120,7 +116,7 @@ const heroTree = m.hero_tree({}, options);
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 16px;
+    margin-top: 20px;
   }
   .fine {
     margin-top: 16px;

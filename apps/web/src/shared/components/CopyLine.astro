@@ -18,6 +18,8 @@ interface Props {
 
 const { command, id, prompt = "$", label } = Astro.props;
 const { locale } = Astro.locals;
+// A narrow line breaks after a slash rather than inside a name: a <wbr> after each run of slashes, which adds nothing to copy
+const parts = command.split(/(?<=\/)(?!\/)/u);
 ---
 
 <div class="cmd">
@@ -26,7 +28,14 @@ const { locale } = Astro.locals;
       {prompt}
     </span>
   )}
-  <code data-line>{command}</code>
+  <code data-line>
+    {parts.map((part, i) => (
+      <>
+        {i > 0 && <wbr />}
+        {part}
+      </>
+    ))}
+  </code>
   <button
     type="button"
     class="copy"

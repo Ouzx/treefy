@@ -41,9 +41,21 @@ const samples = [
   <Hero />
 
   <div class="wrap rail">
+    <Section id="who" title={m.who_title({}, options)}>
+      <p slot="text">{m.who_text({}, options)}</p>
+      <div class="pane audience">
+        <Tree
+          src={m.who_tree({}, options)}
+          label={m.who_tree_label({}, options)}
+          kinds={{ 3: "done" }}
+          wrap
+        />
+      </div>
+    </Section>
+
     <Section id="app" title={m.app_title({}, options)}>
       <p slot="text">
-        <Said text={m.app_text({ code: CODE }, options)} code="treefy web" />
+        <Said text={m.app_text({ code: CODE }, options)} code="treefy app" />
       </p>
       <AppVideo />
     </Section>
@@ -123,7 +135,7 @@ const samples = [
         <Tree
           src={m.free_tree({}, options)}
           label={m.free_tree_label({}, options)}
-          kinds={{ 1: "done", 2: "done", 3: "done", 4: "done" }}
+          kinds={{ 1: "done", 2: "done", 3: "done", 4: "done", 5: "done" }}
           wrap
         />
       </div>
@@ -148,8 +160,12 @@ const samples = [
 </BaseLayout>
 
 <style is:global>
-  .parts .ftree {
+  .parts .ftree,
+  .audience .ftree {
     padding: 12px 0;
+  }
+  .audience {
+    max-width: 680px;
   }
   .try {
     display: grid;

@@ -4,11 +4,15 @@ import { downloads } from "@orkide/validators/stats";
 
 import CopyLine from "@/shared/components/CopyLine.astro";
 import Icon from "@/shared/components/Icon.astro";
+import Said from "@/shared/components/Said.astro";
+import { CODE } from "@/shared/lib/marker.ts";
 import { project } from "@/shared/site.ts";
 
 /*
- * Where to get treefy. Every file link goes through the site (`/dl/<what>/<os>/<arch>`), which counts it and redirects to the latest
- * GitHub release. The page names every build; a script picks the visitor's OS in the control, on their side only.
+ * Where to get treefy: the CLI and the app, installed together by one line for each OS, the binary alone besides; and the plugin for
+ * Claude Code. Every file link goes through the site (`/install.sh`, `/install.ps1`, `/dl/<what>/<os>/<arch>`), which counts it
+ * and redirects to the latest GitHub release. The page names every build; a script picks the visitor's OS in the control, on their
+ * side only (os.ts).
  */
 const { locale } = Astro.locals;
 const options = { locale };
@@ -57,21 +61,33 @@ const builds = (
   });
 ---
 
-<div class="dl" data-dl>
-  <div class="pane dl-card">
+<div class="dl">
+  <div class="pane dl-card" data-os-switch>
     <div class="dl-h">
-      <Icon name="terminal" size={18} />
+      <Icon name="download" size={18} />
       <div>
         <h3>{m.dl_cli({}, options)}</h3>
         <p>{m.dl_cli_text({}, options)}</p>
       </div>
     </div>
-    <CopyLine
-      command={project.install}
-      id="install"
-      label={m.copy_install({}, options)}
-    />
-    <p class="dl-or">{m.dl_cli_files({}, options)}</p>
+    <ul class="dl-gets">
+      <li>
+        <Icon name="terminal" size={16} />
+        <span>
+          <b>
+            <Said text={m.dl_get_cli({ code: CODE }, options)} code="treefy" />
+          </b>
+          {m.dl_get_cli_text({}, options)}
+        </span>
+      </li>
+      <li>
+        <Icon name="monitor" size={16} />
+        <span>
+          <b>{m.dl_get_app({}, options)}</b>
+          {m.dl_get_app_text({}, options)}
+        </span>
+      </li>
+    </ul>
     <div class="seg" role="group" aria-label={m.dl_os({}, options)} data-os-seg>
       {systems.map((system, i) => (
         <button type="button" aria-pressed={i === 0} data-os={system.id}>
@@ -80,7 +96,22 @@ const builds = (
       ))}
     </div>
     {systems.map((system, i) => (
-      <div class="dl-files" data-files={system.id} hidden={i !== 0}>
+      <div class="dl-files" data-for={system.id} hidden={i !== 0}>
+        {system.id === "windows" ? (
+          <CopyLine
+            command={project.installWindows}
+            id="install-ps1"
+            prompt="PS>"
+            label={m.copy_install({}, options)}
+          />
+        ) : (
+          <CopyLine
+            command={project.install}
+            id="install"
+            label={m.copy_install({}, options)}
+          />
+        )}
+        <p class="dl-or">{m.dl_cli_files({}, options)}</p>
         {builds("cli", system.id).map((build) => (
           <a class="dl-asset" href={build.href}>
             <Icon name="download" />
@@ -94,6 +125,7 @@ const builds = (
         <p class="dl-note">{unsigned[system.id]}</p>
       </div>
     ))}
+    <p class="dl-note dl-browser">{m.dl_browser({}, options)}</p>
   </div>
   <div class="pane dl-card">
     <div class="dl-h">
@@ -130,6 +162,7 @@ const builds = (
   .dl-card {
     display: grid;
     align-content: start;
+    align-self: start;
     gap: 16px;
     padding: 20px;
   }
@@ -153,6 +186,35 @@ const builds = (
   }
   .dl-card > .seg {
     justify-self: start;
+  }
+  .dl-gets {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dl-gets li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    color: var(--fg-2);
+  }
+  .dl-gets li > svg {
+    flex: none;
+    margin-top: 3px;
+    color: var(--fg-3);
+  }
+  .dl-gets b {
+    margin-right: 4px;
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .dl-gets code {
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+    background: var(--hover);
+    font-size: 0.875em;
   }
   .dl-files {
     display: grid;
@@ -199,6 +261,13 @@ const builds = (
     color: var(--fg-3);
     font-size: var(--text-md);
   }
+  .dl-files .dl-or {
+    margin-top: 6px;
+  }
+  .dl-browser {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
   .dl-all {
     font-size: var(--text-md);
   }
@@ -213,42 +282,5 @@ const builds = (
 </style>
 
 <script>
-  import { pick } from "@/shared/lib/seg.ts";
-
-  /** The visitor's OS, as their browser names it; macOS when it says none of the three. */
-  const SYSTEMS = [
-    ["windows", /Windows/u],
-    ["linux", /Linux|X11|CrOS/u],
-  ] as const;
-  const systemOf = (agent: string) =>
-    SYSTEMS.find(
-      ([, test]) => test.test(agent) && !/Android/u.test(agent)
-    )?.[0] ?? "macos";
-
-  // The visitor's OS picked in the control, on their side only: the page itself is the same for everyone.
-  for (const box of document.querySelectorAll<HTMLElement>("[data-dl]")) {
-    const seg = box.querySelector<HTMLElement>("[data-os-seg]");
-    if (!seg) {
-      continue;
-    }
-    const show = (os: string) => {
-      const button = seg.querySelector<HTMLElement>(`[data-os="${os}"]`);
-      if (!button) {
-        return;
-      }
-      pick(seg, button);
-      for (const files of box.querySelectorAll<HTMLElement>("[data-files]")) {
-        files.hidden = files.dataset.files !== os;
-      }
-    };
-    show(systemOf(navigator.userAgent));
-    seg.addEventListener("click", (event) => {
-      const button = (event.target as Element).closest<HTMLElement>(
-        "[data-os]"
-      );
-      if (button?.dataset.os) {
-        show(button.dataset.os);
-      }
-    });
-  }
+  import "@/modules/landing/os.ts";
 </script>

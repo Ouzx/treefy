@@ -72,17 +72,18 @@ test("Try it opens a sample's snapshot, under its own policy, with no console er
   });
   page.on("pageerror", (error) => keep(error.message));
   await page.goto("/#try");
-  await expect(page.getByRole("link", { name: /ouzx\.me/u })).toHaveAttribute(
-    "href",
-    "/try/ouzx-me"
-  );
+  // The Try section's own links: the app's walk above it links to a preview too.
+  const samples = page.locator("#try");
   await expect(
-    page.getByRole("link", { name: /treefy itself/u })
+    samples.getByRole("link", { name: /ouzx\.me/u })
+  ).toHaveAttribute("href", "/try/ouzx-me");
+  await expect(
+    samples.getByRole("link", { name: /treefy itself/u })
   ).toHaveAttribute("href", "/try/treefy");
 
   const [response] = await Promise.all([
     page.waitForResponse((each) => each.url().endsWith("/try/hyper-sync")),
-    page.getByRole("link", { name: /hyper-sync/u }).click(),
+    samples.getByRole("link", { name: /hyper-sync/u }).click(),
   ]);
 
   const headers = response.headers();

@@ -10,7 +10,7 @@ import lightPoster from "@/assets/media/app-tour-light/poster.webp?url";
 import Icon from "@/shared/components/Icon.astro";
 
 /*
- * The app itself: a walk through treefy web on hyper-sync, a public sample, recorded from its preview (scripts/capture.ts) in each
+ * The app itself: a walk through it on hyper-sync, a public sample, recorded from its preview (scripts/capture.ts) in each
  * theme; the page shows the one of its own theme. It plays while it's in view and stops out of it, and the button pauses it; with
  * less motion asked for, it waits on its poster until it's played. Of the two videos, only the one played is downloaded.
  */
@@ -26,7 +26,7 @@ const walks = [
   <div class="pane-h">
     <Icon name="monitor" size={16} />
     <div class="title">
-      <b>treefy web</b>
+      <b>treefy app</b>
       <span>{m.app_where({}, options)}</span>
     </div>
     <button type="button" class="btn small ghost walk-play" data-walk-play>

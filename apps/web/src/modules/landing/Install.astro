@@ -1,0 +1,71 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import CopyLine from "@/shared/components/CopyLine.astro";
+import Said from "@/shared/components/Said.astro";
+import { CODE } from "@/shared/lib/marker.ts";
+import { project } from "@/shared/site.ts";
+
+/*
+ * The line that installs the CLI and the app, for the visitor's OS: a shell's on Linux and macOS, PowerShell's on Windows. The
+ * control switches between the two, and a script picks the visitor's OS first (os.ts).
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+---
+
+<div class="install" data-os-switch>
+  <div class="seg" role="group" aria-label={m.dl_os({}, options)} data-os-seg>
+    <button type="button" aria-pressed="true" data-os="linux macos">
+      {m.install_unix({}, options)}
+    </button>
+    <button type="button" aria-pressed="false" data-os="windows">
+      Windows
+    </button>
+  </div>
+  <div data-for="linux macos">
+    <CopyLine
+      command={project.install}
+      id="install"
+      label={m.copy_install({}, options)}
+    />
+  </div>
+  <div data-for="windows" hidden>
+    <CopyLine
+      command={project.installWindows}
+      id="install-ps1"
+      prompt="PS>"
+      label={m.copy_install({}, options)}
+    />
+  </div>
+  <p class="install-what">
+    <Said text={m.install_what({ code: CODE }, options)} code="treefy" />
+  </p>
+</div>
+
+<style is:global>
+  .install {
+    display: grid;
+    gap: 10px;
+  }
+  .install > .seg {
+    justify-self: start;
+  }
+  .install [data-for] {
+    animation: view-in var(--duration-fast) var(--ease-smooth-out);
+  }
+  .install-what {
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .install-what code {
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+    background: var(--hover);
+    font-size: 0.875em;
+  }
+</style>
+
+<script>
+  import "@/modules/landing/os.ts";
+</script>
