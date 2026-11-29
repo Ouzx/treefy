@@ -46,18 +46,27 @@ const SERVER = "http://127.0.0.1:8733";
 const DOWN =
   "treefy web isn't running on 127.0.0.1:8733: start it with treefy web --no-open, then read again.";
 
-/** Asks treefy web: its answer as JSON, or its refusal in its words. */
+/** The run's key treefy web keeps for its port in a file only you can read, as the server writes it (apps/local/server.ts#serve). */
+async function keyOf($: EngineInterface) {
+  const config =
+    (await $.env.get("XDG_CONFIG_HOME")) ||
+    `${(await $.env.get("HOME")) ?? (await $.env.get("USERPROFILE"))}/.config`;
+  return $.fs.read(`${config}/treefy/keys/8733`).catch(() => "");
+}
+
+/** Asks treefy web, with its key: its answer as JSON, or its refusal in its words. */
 async function ask(
   $: EngineInterface,
   path: string,
   body?: Record<string, unknown>
 ): Promise<unknown> {
+  const authorization = `Bearer ${await keyOf($)}`;
   const done = await $.http.fetch(`${SERVER}${path}`, {
-    ...(body && {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }),
+    headers: {
+      authorization,
+      ...(body && { "content-type": "application/json" }),
+    },
+    ...(body && { method: "POST", body: JSON.stringify(body) }),
   });
   const data: unknown = JSON.parse(done.text || "null");
   if (!done.ok) {

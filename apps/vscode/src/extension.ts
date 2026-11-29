@@ -30,7 +30,7 @@ import type { Named } from "./flows";
 import { gutterOf, hover, ICONS } from "./gutter";
 import { statusOf } from "./status";
 import { threadsOf } from "./threads";
-import { deepLink, SERVER, webviewHtml } from "./web";
+import { deepLink, keyOf, SERVER, webviewHtml } from "./web";
 
 type Token = { info: string; content: string };
 type Renderer = { renderAttrs(token: Token): string };
@@ -405,7 +405,9 @@ export async function activate(context: vscode.ExtensionContext) {
   let server: ChildProcess | undefined;
   on({ dispose: () => server?.kill() });
   const up = () =>
-    fetch(`${SERVER}api/projects`).then(
+    fetch(`${SERVER}api/projects`, {
+      headers: { authorization: `Bearer ${keyOf()}` },
+    }).then(
       (r) => r.ok,
       () => false
     );
@@ -433,8 +435,11 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.ViewColumn.Active,
         { enableScripts: true, retainContextWhenHidden: true }
       );
+      // The frame's page keeps no cookie, so its link carries the key, which the app sends with each ask
       const src = await vscode.env.asExternalUri(vscode.Uri.parse(SERVER));
-      panel.webview.html = webviewHtml(src.toString());
+      panel.webview.html = webviewHtml(
+        `${src.toString()}?key=${encodeURIComponent(keyOf())}`
+      );
     })
   );
   return { extendMarkdownIt };

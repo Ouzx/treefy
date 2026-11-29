@@ -1,5 +1,26 @@
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 /** Where treefy web serves the app: the local server, on its port. */
 export const SERVER = "http://127.0.0.1:8733/";
+
+/** The run's key treefy web keeps for that port in a file only you can read (apps/local/server.ts#serve); none while it isn't up. */
+export const keyOf = () => {
+  try {
+    return readFileSync(
+      join(
+        process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
+        "treefy",
+        "keys",
+        "8733"
+      ),
+      "utf-8"
+    );
+  } catch {
+    return "";
+  }
+};
 
 const attr = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");

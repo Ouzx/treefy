@@ -910,12 +910,17 @@ test("the PRs tab: the repo's PRs from treefy web as stacks, each with its check
   const posted: [string, unknown][] = [];
   const toasts: string[] = [];
   let up = true;
-  shop(on);
+  // The run's key, in the file only you can read, goes with every ask
+  const store = new Map([["/home/me/.config/treefy/keys/8733", "k1"]]);
+  const sent = new Set<unknown>();
+  mock.env(on, { HOME: "/home/me" });
+  shop(on, { store });
   on("ui.toast", (_, e) => (toasts.push(e.text), { value: undefined }));
   on("http.fetch", (_, e) => {
     if (!up) {
       return { deny: "connection refused" };
     }
+    sent.add((e.init?.headers as Record<string, string>)?.authorization);
     const u = new URL(e.url);
     const answer = (body: unknown) => ({
       value: { status: 200, ok: true, headers: {}, text: JSON.stringify(body) },
@@ -987,6 +992,7 @@ test("the PRs tab: the repo's PRs from treefy web as stacks, each with its check
   await ui.press({ key: "prs:cancel" });
   expect((await words(ui, "prs"))[1]).toBe(" ");
   expect(posted).toHaveLength(3);
+  expect(sent).toEqual(new Set(["Bearer k1"]));
 
   // With treefy web down, the tab says how to start it
   up = false;

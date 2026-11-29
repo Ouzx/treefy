@@ -39,6 +39,7 @@ The review pane: a change's flows beside its code, each side following the other
     ├── Tour → the review's tour a step at a time; Show in review opens the step's node → mod/catchup.tsx#tourLines
     └── PRs → the repo's PRs from treefy web, as stacks, each with its checks, conflicts and whose turn → mod/prs.ts#prLines
           from the project treefy web serves at the repo's folder (mod/prs.ts#readPrs); whose turn from GitHub, git and the notes (mod/prs.ts#prTurn, mod/prs.ts)
+          each ask with the key treefy web keeps for its port in a file only you can read (mod/prs.ts#keyOf) ← see [[docs/web]]
         ├── Merge when ready → its words first, then auto-merge for the head seen, once confirmed → mod/prs.ts#prPress
         ├── Restack → what it would move first, then that, by its tag, once confirmed
         └── treefy web not running, or serving no repo there → it says how to start it, or to connect the repo

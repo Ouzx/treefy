@@ -15,7 +15,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │     remembered once a window drew on it: the next launch skips GL's fallback (apps/desktop/src/main.rs#Picked)
 ├── 3. the sidecar → treefy web --no-open --no-ui on a free port, in the repo; the same API the web app reads → apps/desktop/src/api.rs#Server
 │     the CLI: TREEFY_CLI, else treefy-cli beside the app's executable, else Bun and this repo's apps/cli/treefy.ts (apps/desktop/src/api.rs#cli)
-│     ready once it prints its address; gone with the app's main thread (apps/desktop/src/api.rs#Starting)
+│     ready once it prints its address, with the run's key, which goes with every ask (apps/desktop/src/api.rs#ready, apps/desktop/src/api.rs#address, apps/desktop/src/api.rs#ask, apps/desktop/src/api.rs#send, apps/desktop/src/api.rs#events, apps/desktop/src/api.rs#reads_the_servers_address_and_its_key_from_the_line_it_prints); gone with the app's main thread
 │     what it keeps answered at once, the build behind it asked for with after=<tag> (apps/desktop/src/api.rs#kept, apps/desktop/src/api.rs#after)
 │     its events, a stream read on a thread of its own, to each window on that repo (apps/desktop/src/store.rs#listen)
 │     the JSON as the web app reads it (apps/desktop/src/types.rs)

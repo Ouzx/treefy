@@ -30,7 +30,15 @@ declare global {
 }
 
 const data = window.TREEFY_SNAPSHOT;
-src.value = data ? snapshot(data) : api();
+// The run's key, when the link carried it, kept here and gone from the address, as is the one-load code the server took
+const link = new URL(location.href);
+const key = link.searchParams.get("key") ?? undefined;
+if (link.searchParams.has("key") || link.searchParams.has("once")) {
+  link.searchParams.delete("key");
+  link.searchParams.delete("once");
+  history.replaceState(history.state, "", link);
+}
+src.value = data ? snapshot(data) : api(key);
 
 // The local app keeps its place in the address, each move a step of the browser's history; a snapshot page (an artifact) keeps it in memory
 if (!data) {

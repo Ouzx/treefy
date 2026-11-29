@@ -45,8 +45,10 @@ test("the server's first read of a project sends what this browser kept of its r
   // The page's requests, to this server
   const real = globalThis.fetch;
   const asked: string[] = [];
+  const keys = new Set<unknown>();
   globalThis.fetch = (url: string | URL | Request, init?: RequestInit) => (
     asked.push(`${init?.method ?? "GET"} ${String(url)}`),
+    keys.add((init?.headers as Record<string, string>)?.authorization),
     real(`http://127.0.0.1:${server.port}${String(url)}`, init)
   );
   const name = basename(dir);
@@ -88,7 +90,8 @@ test("the server's first read of a project sends what this browser kept of its r
       seen: { rev: "c1", at: AT },
     },
   };
-  const src = api();
+  // The key it was given goes with every ask, as a frame's page has no cookie
+  const src = api(server.key);
   expect(await src.reviewed(name)).toEqual(want);
   expect(reviewed(store, "")).toEqual(want);
   expect([...storage.keys()].sort()).toEqual([
@@ -98,7 +101,7 @@ test("the server's first read of a project sends what this browser kept of its r
   // Once: read again, here or on a new page, nothing is sent
   asked.length = 0;
   expect(await src.reviewed(name)).toEqual(want);
-  expect(await api().reviewed(name)).toEqual(want);
+  expect(await api(server.key).reviewed(name)).toEqual(want);
   expect(asked).toEqual([
     `GET /api/marks?project=${name}`,
     `GET /api/marks?project=${name}`,
@@ -108,6 +111,7 @@ test("the server's first read of a project sends what this browser kept of its r
     await src.saveReview(name, { entry: "branch:x", unmark: ["m1"] })
   ).toMatchObject({ "branch:x": { marks: ["m2"] } });
   expect(reviewed(store, "")["branch:x"]?.marks).toEqual(["m2"]);
+  expect(keys).toEqual(new Set([`Bearer ${server.key}`]));
   globalThis.fetch = real;
 });
 

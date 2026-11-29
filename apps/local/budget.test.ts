@@ -40,7 +40,8 @@ test(
     const ask = async (path: string) => {
       const from = performance.now();
       const r = await fetch(
-        `http://127.0.0.1:${server.port}${path}&project=${encodeURIComponent(basename(root))}`
+        `http://127.0.0.1:${server.port}${path}&project=${encodeURIComponent(basename(root))}`,
+        { headers: { authorization: `Bearer ${server.key}` } }
       );
       await r.text();
       return {

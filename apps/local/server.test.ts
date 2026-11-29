@@ -106,7 +106,7 @@ const ask = (
 /**
  * Serves a repo, keeping its list of connected repos in `config`, a scratch folder, never the user's, and reading nothing ahead
  * unless `warm`, so each test sees only what it asks for. `get` asks it for a path as a
- * browser on 127.0.0.1 would, unless headers say otherwise, and `send` with another method; a repo's route names the repo it started
+ * browser on 127.0.0.1 would, with the run's key, unless headers say otherwise, and `send` with another method; a repo's route names the repo it started
  * with, unless the path names a project itself.
  */
 const start = async (
@@ -142,13 +142,17 @@ const start = async (
     path.includes("project=")
       ? path
       : `${path}${path.includes("?") ? "&" : "?"}project=${encodeURIComponent(basename(root))}`;
+  // Each ask carries the run's key, as the app's do, unless headers send another or none
   const send = (
     method: string,
     path: string,
     body?: string,
     headers?: Record<string, string>
   ) =>
-    ask(`http://127.0.0.1:${server.port}${named(path)}`, method, body, headers);
+    ask(`http://127.0.0.1:${server.port}${named(path)}`, method, body, {
+      authorization: `Bearer ${server.key}`,
+      ...headers,
+    });
   const get = (path: string, headers?: Record<string, string>) =>
     send("GET", path, undefined, headers);
   /** Posts a note as the app does: JSON, unless headers say otherwise. */
@@ -642,7 +646,7 @@ describe("projects", () => {
       )[0]
     ).toBe(403);
     expect(await json("/api/projects")).toEqual([basename(a)]);
-    expect(existsSync(`${config}/treefy`)).toBe(false);
+    expect(existsSync(`${config}/treefy/repos.json`)).toBe(false);
   });
 
   test("DELETE /api/projects?name= disconnects a repo connected, never the one it started with", async () => {
@@ -682,7 +686,7 @@ describe("projects", () => {
     expect(
       JSON.parse(readFileSync(`${config}/treefy/repos.json`, "utf-8"))
     ).toEqual([b, c]);
-    expect(readdirSync(`${config}/treefy`)).toEqual(["repos.json"]);
+    expect(readdirSync(`${config}/treefy`)).toEqual(["keys", "repos.json"]);
     rmSync(c, { recursive: true, force: true });
     expect(await (await start(a, { config })).json("/api/projects")).toEqual([
       basename(a),
@@ -1762,6 +1766,20 @@ describe("changes in a worktree, kept or undone", () => {
       { ...ask, more: 1 },
       { ...ask, reverse: "yes" },
       { ...ask, hunk: { ...hunks[0], lines: "x" } },
+      // A line carrying a second file's section, which git apply would create
+      {
+        ...ask,
+        hunk: {
+          ...hunks[0],
+          lines: [
+            ...hunks[0].lines,
+            "+x\n--- /dev/null\n+++ b/evil.sh\n@@ -0,0 +1 @@\n+evil",
+          ],
+        },
+      },
+      { ...ask, hunk: { ...hunks[0], lines: [...hunks[0].lines, "+x\r"] } },
+      { ...ask, hunk: { ...hunks[0], context: "x\n+++ b/evil.sh" } },
+      { ...ask, hunk: { ...hunks[0], context: "x\r" } },
       { ...ask, file: "../x.ts" },
       { ...ask, entry: 7 },
     ]) {
@@ -2622,10 +2640,17 @@ describe("guards and the app", () => {
       (await get("/api/projects", { Host: `evil.example:${server.port}` }))
         .status
     ).toBe(403);
-    expect((await get("/api/projects", { Host: "127.0.0.1:1" })).status).toBe(
-      403
-    );
     expect((await get("/", { Host: "evil.example" })).status).toBe(403);
+    // Any port of its own names: VS Code Remote forwards the extension's panel to localhost:<another>
+    expect((await get("/api/projects", { Host: "127.0.0.1:1" })).status).toBe(
+      200
+    );
+    expect(
+      (await get("/api/projects", { Host: "localhost:9999" })).status
+    ).toBe(200);
+    expect(
+      (await get("/api/projects", { Host: "localhost.evil.example:1" })).status
+    ).toBe(403);
     expect(
       (await get("/api/projects", { Host: `localhost:${server.port}` })).status
     ).toBe(200);
@@ -2717,6 +2742,83 @@ describe("guards and the app", () => {
         .status
     ).toBe(403);
     expect(notes(`${dir}/.git/treefy`, "s1")).toEqual([NOTE]);
+  });
+
+  test("every /api/ route asks for the run's key, another user's curl on this machine too: none, or another, is 401 and nothing is done", async () => {
+    const dir = fixture();
+    const { server, get, post } = await start(dir);
+    expect(server.key).toMatch(/^[\w-]{43}$/);
+    const json = { "content-type": "application/json" };
+    for (const authorization of ["", "Bearer", "Bearer nope", server.key]) {
+      expect((await get("/api/projects", { authorization })).status).toBe(401);
+      expect((await post(NOTE, { ...json, authorization })).status).toBe(401);
+      expect((await get("/api/events", { authorization })).status).toBe(401);
+    }
+    expect(notes(`${dir}/.git/treefy`, "s1")).toEqual([]);
+    // Its header, the cookie the page was given for this port, or ?key=, as an EventSource can send it
+    expect((await get("/api/projects")).status).toBe(200);
+    expect(
+      (
+        await get("/api/projects", {
+          authorization: "",
+          cookie: `a=b; treefy-${server.port}=${server.key}`,
+        })
+      ).status
+    ).toBe(200);
+    expect(
+      (
+        await get("/api/projects", {
+          authorization: "",
+          cookie: `treefy-1=${server.key}`,
+        })
+      ).status
+    ).toBe(401);
+    expect(
+      (await get(`/api/projects?key=${server.key}`, { authorization: "" }))
+        .status
+    ).toBe(200);
+    // Two servers, two keys
+    const other = await start(fixture());
+    expect(other.server.key).not.toBe(server.key);
+    expect(
+      (
+        await other.get("/api/projects", {
+          authorization: `Bearer ${server.key}`,
+        })
+      ).status
+    ).toBe(401);
+  });
+
+  test("the page's link carries the key once: it, or a code good for one load, sets an HttpOnly, SameSite=Strict cookie for this port", async () => {
+    const { server, get } = await start(fixture());
+    const cookie = `treefy-${server.port}=${server.key}; HttpOnly; SameSite=Strict; Path=/`;
+    const set = async (path: string) => {
+      const r = await get(path, { authorization: "" });
+      return [r.status, r.headers.get("set-cookie")];
+    };
+    expect(await set(`/?key=${server.key}`)).toEqual([200, cookie]);
+    expect(await set("/?key=nope")).toEqual([200, null]);
+    expect(await set("/")).toEqual([200, null]);
+    const code = server.once();
+    expect(code).not.toBe(server.key);
+    expect(await set(`/?once=${code}`)).toEqual([200, cookie]);
+    expect(await set(`/?once=${code}`)).toEqual([200, null]);
+    // A code is no key
+    expect(
+      (await get(`/api/projects?key=${server.once()}`, { authorization: "" }))
+        .status
+    ).toBe(401);
+  });
+
+  test("the key is in a file only you can read, $XDG_CONFIG_HOME/treefy/keys/<port>, for the mod and the extension; gone when it stops", async () => {
+    const config = scratch();
+    const { server } = await start(fixture(), { config });
+    const file = `${config}/treefy/keys/${server.port}`;
+    expect(readFileSync(file, "utf-8")).toBe(server.key);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(statSync(`${config}/treefy/keys`).mode & 0o777).toBe(0o700);
+    server.stop(true);
+    expect(existsSync(file)).toBe(false);
   });
 
   test("listens on 127.0.0.1 only", async () => {

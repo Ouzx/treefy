@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -1260,12 +1261,77 @@ test("treefy web --no-ui serves the API alone, without building the UI, and prin
       });
       server.on("exit", (code) => fail(new Error(`exited ${code}`)));
     });
-    expect(url).toBe(`http://127.0.0.1:${port}/`);
-    expect(await (await fetch(`${url}api/projects`)).json()).toEqual([
-      dir.split("/").at(-1),
-    ]);
+    // Its address with the run's key, which the API asks for, as the file only you can read holds it
+    const key = readFileSync(`${config}/treefy/keys/${port}`, "utf-8");
+    expect(url).toBe(`http://127.0.0.1:${port}/?key=${key}`);
+    const base = `http://127.0.0.1:${port}/`;
+    expect((await fetch(`${base}api/projects`)).status).toBe(401);
+    expect(
+      await (
+        await fetch(`${base}api/projects`, {
+          headers: { authorization: `Bearer ${key}` },
+        })
+      ).json()
+    ).toEqual([dir.split("/").at(-1)]);
   } finally {
     server.kill();
     rmSync(config, { recursive: true, force: true });
   }
 });
+
+test.skipIf(process.platform !== "linux")(
+  "treefy web opens the app with a code good for one load, never the key: a browser's command line is there for others on the machine to read",
+  async () => {
+    const { spawn } = await import("node:child_process");
+    const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
+    const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+    // The opener, a script that writes down what it was asked to open
+    const bin = mkdtempSync(join(tmpdir(), "treefy-bin-"));
+    writeFileSync(
+      `${bin}/xdg-open`,
+      `#!/bin/sh\nprintf '%s' "$1" > ${bin}/opened\n`,
+      { mode: 0o755 }
+    );
+    const server = spawn(
+      "bun",
+      [`${import.meta.dirname}/treefy.ts`, "web", "--no-ui", "--port", "0"],
+      {
+        cwd: dir,
+        env: {
+          ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
+          XDG_CONFIG_HOME: config,
+          XDG_DATA_HOME: config,
+        },
+      }
+    );
+    try {
+      const printed = await new Promise<string>((done, fail) => {
+        let out = "";
+        server.stdout.on("data", (d: Buffer) => {
+          out += d.toString();
+          if (out.includes("\n")) {
+            done(out.trim());
+          }
+        });
+        server.on("exit", (code) => fail(new Error(`exited ${code}`)));
+      });
+      const was = () =>
+        existsSync(`${bin}/opened`) && readFileSync(`${bin}/opened`, "utf-8");
+      for (let i = 0; i < 100 && !was(); i++) {
+        await new Promise((done) => setTimeout(done, 50));
+      }
+      const opened = readFileSync(`${bin}/opened`, "utf-8");
+      const base = printed.slice(0, printed.indexOf("?"));
+      expect(opened).toMatch(new RegExp(`^${base}\\?once=[\\w-]+$`));
+      // That code sets the key's cookie once
+      const load = async () => (await fetch(opened)).headers.get("set-cookie");
+      expect(await load()).toContain(printed.slice(printed.indexOf("=") + 1));
+      expect(await load()).toBeNull();
+    } finally {
+      server.kill();
+      rmSync(config, { recursive: true, force: true });
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }
+);

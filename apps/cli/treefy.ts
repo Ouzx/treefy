@@ -303,14 +303,16 @@ try {
       await ensureBuild();
     }
     // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share
-    const { url } = await serve({
+    const { url, key, once } = await serve({
       root: (await home(io, ".")).root,
       port: values.port === undefined ? undefined : Number(values.port),
       ui: !values["no-ui"],
     });
-    process.stdout.write(`${url}\n`);
+    // Its address with the run's key, for you and the desktop app; the browser opens it with a code good for one load, as its
+    // command line is there for others on this machine to read
+    process.stdout.write(`${url}?key=${key}\n`);
     if (!values["no-open"]) {
-      browse(url);
+      browse(`${url}?once=${once()}`);
     }
   } else if (command === "notes") {
     const { values, positionals } = parseArgs({

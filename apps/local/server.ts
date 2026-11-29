@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -372,7 +372,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
   ]);
 }
 
-/** A hunk as a request carries it, checked whole: its numbers, what git wrote after its second @@, and its lines, each led by its mark. */
+/** A hunk as a request carries it, checked whole: its numbers, what git wrote after its second @@, and its lines, each led by its mark, none breaking into a line of its own, as a second file's section would. */
 const isHunk = (v: unknown): v is Hunk => {
   const h = v as Record<string, unknown>;
   return (
@@ -387,7 +387,10 @@ const isHunk = (v: unknown): v is Hunk => {
     typeof h.context === "string" &&
     Array.isArray(h.lines) &&
     h.lines.length <= 50_000 &&
-    h.lines.every((l) => typeof l === "string" && /^[-+ \\]/.test(l))
+    !/[\n\r]/.test(h.context) &&
+    h.lines.every(
+      (l) => typeof l === "string" && /^[-+ \\]/.test(l) && !/[\n\r]/.test(l)
+    )
   );
 };
 const sameHunk = (a: Hunk, b: Hunk) =>
@@ -1860,14 +1863,25 @@ export async function serve({
         appType: "spa",
       })
     : undefined;
+  // The run's key, which every /api/ route asks for: 127.0.0.1, the Host and Sec-Fetch-Site keep out other machines and other
+  // sites, not another user of this one, whose curl sends none of what a browser does. A page gets it from its link, once, as a
+  // cookie for this port; an app as a header, or ?key= where it can send none (an EventSource); the mod and the extension from
+  // the file only you can read
+  const key = randomBytes(32).toString("base64url");
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  const isKey = (s: string | null | undefined) =>
+    typeof s === "string" && timingSafeEqual(digest(s), digest(key));
+  // Codes good for one page load, as the link treefy web opens carries: what a browser's command line shows others here is spent
+  const codes = new Set<string>();
   let at = port;
   const server = createServer(async (req, res) => {
     const gone = new AbortController();
     res.on("close", () => gone.abort());
     try {
       // DNS rebinding: a page of another site whose name now leads here still sends that name
+      // Any port, as VS Code Remote forwards one to another
       const host = req.headers.host;
-      if (host !== `127.0.0.1:${at}` && host !== `localhost:${at}`) {
+      if (!/^(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(host ?? "")) {
         return await send(res, fail(403, `not this server: ${host}`));
       }
       // Another site's page may not even send a blind request here; browsers say where a request comes from. A frame of
@@ -1882,10 +1896,35 @@ export async function serve({
       if (site && site !== "same-origin" && site !== "none" && !framed) {
         return await send(res, fail(403, "not from this page"));
       }
+      const cookie = `treefy-${at}`;
       if (url.pathname.startsWith("/api/")) {
+        const given = [
+          /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1],
+          req.headers.cookie
+            ?.split(/;\s*/)
+            .find((c) => c.startsWith(`${cookie}=`))
+            ?.slice(cookie.length + 1),
+          url.searchParams.get("key"),
+        ];
+        if (!given.some(isKey)) {
+          return await send(
+            res,
+            fail(401, "no key: open the link treefy web printed")
+          );
+        }
         return await send(
           res,
           await api(await requestOf(req, url, gone.signal), url)
+        );
+      }
+      const code = url.searchParams.get("once");
+      if (
+        isKey(url.searchParams.get("key")) ||
+        (code !== null && codes.delete(code))
+      ) {
+        res.setHeader(
+          "set-cookie",
+          `${cookie}=${key}; HttpOnly; SameSite=Strict; Path=/`
         );
       }
       if (vite) {
@@ -1907,12 +1946,26 @@ export async function serve({
     )
   );
   at = (server.address() as AddressInfo).port;
+  // The key in a file only you can read, under this port, for the mod and the extension, which start no server they could ask
+  const keys = join(dirname(list), "keys");
+  const keyFile = join(keys, String(at));
+  mkdirSync(keys, { recursive: true, mode: 0o700 });
+  rmSync(keyFile, { force: true });
+  writeFileSync(keyFile, key, { mode: 0o600, flag: "wx" });
   return {
     hostname: "127.0.0.1",
     port: at,
     url: `http://127.0.0.1:${at}/`,
+    key,
+    /** A code good for one page load, to open the app with as ?once=<code>: it sets the key's cookie, then is spent. */
+    once() {
+      const c = randomBytes(16).toString("base64url");
+      codes.add(c);
+      return c;
+    },
     /** Stops it; forced, it drops the connections still open, as the pages' event streams. */
     stop(force = false) {
+      rmSync(keyFile, { force: true });
       if (force) {
         server.closeAllConnections();
       }
@@ -1940,15 +1993,12 @@ if (import.meta.main) {
     if (!values.dev) {
       await ensureBuild();
     }
-    console.log(
-      (
-        await serve({
-          root,
-          port: values.port === undefined ? undefined : Number(values.port),
-          dev: values.dev,
-        })
-      ).url
-    );
+    const { url, key } = await serve({
+      root,
+      port: values.port === undefined ? undefined : Number(values.port),
+      dev: values.dev,
+    });
+    console.log(`${url}?key=${key}`);
   } catch (e) {
     console.error(`treefy: ${message(e)}`);
     process.exit(1);

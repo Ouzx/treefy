@@ -21,6 +21,8 @@ pub struct Event {
 
 pub struct Server {
     base: String,
+    /// `Bearer <the run's key>`, which every route asks for: the server prints it with its address
+    auth: String,
     agent: ureq::Agent,
     child: Mutex<Option<Child>>,
 }
@@ -63,14 +65,19 @@ impl Starting {
         let mut out = BufReader::new(child.stdout.take().ok_or("no output")?);
         let mut line = String::new();
         out.read_line(&mut line).map_err(|e| e.to_string())?;
-        if !line.starts_with("http") {
+        let Some((base, key)) = address(&line) else {
             let mut err = String::new();
             if let Some(mut e) = child.stderr.take() {
                 let _ = e.read_to_string(&mut err);
             }
             let _ = child.kill();
-            return Err(err.trim().trim_start_matches("treefy: ").to_string());
-        }
+            let err = err.trim().trim_start_matches("treefy: ");
+            return Err(if err.is_empty() {
+                format!("the server gave no address with a key: {}", line.trim())
+            } else {
+                err.to_string()
+            });
+        };
         // Its later words go to the app's log
         if let Some(e) = child.stderr.take() {
             std::thread::spawn(move || {
@@ -80,11 +87,18 @@ impl Starting {
             });
         }
         Ok(Server {
-            base: line.trim().trim_end_matches('/').to_string(),
+            base,
+            auth: format!("Bearer {key}"),
             agent: agent(),
             child: Mutex::new(Some(child)),
         })
     }
+}
+
+/// The address the server prints once it listens, `http://127.0.0.1:<port>/?key=<key>`: its base and the run's key.
+fn address(line: &str) -> Option<(String, String)> {
+    let (base, key) = line.trim().split_once("/?key=")?;
+    (base.starts_with("http://") && !key.is_empty()).then(|| (base.to_string(), key.to_string()))
 }
 
 impl Server {
@@ -116,6 +130,11 @@ impl Server {
         format!("{}{path}", self.base)
     }
 
+    /// A GET of a path, with the key.
+    fn ask(&self, path: &str) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+        self.agent.get(self.url(path)).header("authorization", &self.auth)
+    }
+
     fn fail(mut r: ureq::http::Response<ureq::Body>) -> String {
         let status = r.status();
         let text = r.body_mut().read_to_string().unwrap_or_default();
@@ -138,7 +157,7 @@ impl Server {
     /// GET a path's JSON.
     pub fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         let _read = Reading::new();
-        let r = self.agent.get(self.url(path)).call().map_err(|e| e.to_string())?;
+        let r = self.ask(path).call().map_err(|e| e.to_string())?;
         if !r.status().is_success() {
             return Err(Self::fail(r));
         }
@@ -148,7 +167,7 @@ impl Server {
     /// GET a path's JSON, None when the server says there is none (404).
     pub fn get_opt<T: DeserializeOwned>(&self, path: &str) -> Result<Option<T>> {
         let _read = Reading::new();
-        let r = self.agent.get(self.url(path)).call().map_err(|e| e.to_string())?;
+        let r = self.ask(path).call().map_err(|e| e.to_string())?;
         match r.status().as_u16() {
             404 => Ok(None),
             s if (200..300).contains(&s) => Self::read(r).map(Some),
@@ -159,7 +178,7 @@ impl Server {
     /// GET a path as text, None when it isn't there (a file on a side that has none).
     pub fn text(&self, path: &str) -> Result<Option<String>> {
         let _read = Reading::new();
-        let mut r = self.agent.get(self.url(path)).call().map_err(|e| e.to_string())?;
+        let mut r = self.ask(path).call().map_err(|e| e.to_string())?;
         if !r.status().is_success() {
             return Ok(None);
         }
@@ -175,7 +194,7 @@ impl Server {
     /// kept one, to ask for with `after`.
     pub fn kept<T: DeserializeOwned>(&self, path: &str) -> Result<(T, Option<String>)> {
         let _read = Reading::new();
-        let r = self.agent.get(self.url(path)).call().map_err(|e| e.to_string())?;
+        let r = self.ask(path).call().map_err(|e| e.to_string())?;
         if !r.status().is_success() {
             return Err(Self::fail(r));
         }
@@ -187,8 +206,7 @@ impl Server {
     pub fn after<T: DeserializeOwned>(&self, path: &str, tag: &str) -> Result<Option<T>> {
         let sep = if path.contains('?') { '&' } else { '?' };
         let r = self
-            .agent
-            .get(self.url(&format!("{path}{sep}after={}", enc(tag))))
+            .ask(&format!("{path}{sep}after={}", enc(tag)))
             .call()
             .map_err(|e| e.to_string())?;
         match r.status().as_u16() {
@@ -204,6 +222,7 @@ impl Server {
         let r = self
             .agent
             .post(self.url(path))
+            .header("authorization", &self.auth)
             .header("content-type", "application/json")
             .send(serde_json::to_string(body).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
@@ -217,19 +236,27 @@ impl Server {
     pub fn send<B: Serialize>(&self, method: &str, path: &str, body: Option<&B>) -> Result<()> {
         let _read = Reading::new();
         let url = self.url(path);
+        let auth = self.auth.as_str();
         let r = match (method, body) {
-            ("DELETE", _) => self.agent.delete(url).call(),
+            ("DELETE", _) => self.agent.delete(url).header("authorization", auth).call(),
             ("PUT", Some(b)) => self
                 .agent
                 .put(url)
+                .header("authorization", auth)
                 .header("content-type", "application/json")
                 .send(serde_json::to_string(b).unwrap_or_default()),
             (_, Some(b)) => self
                 .agent
                 .post(url)
+                .header("authorization", auth)
                 .header("content-type", "application/json")
                 .send(serde_json::to_string(b).unwrap_or_default()),
-            (_, None) => self.agent.post(url).header("content-type", "application/json").send("{}"),
+            (_, None) => self
+                .agent
+                .post(url)
+                .header("authorization", auth)
+                .header("content-type", "application/json")
+                .send("{}"),
         }
         .map_err(|e| e.to_string())?;
         if r.status().is_success() { Ok(()) } else { Err(Self::fail(r)) }
@@ -238,7 +265,7 @@ impl Server {
     /// Listens to /api/events until the app ends: each change the server tells goes to `on`; a dropped stream is opened again.
     pub fn events(&self, mut on: impl FnMut(Event) -> bool) {
         loop {
-            if let Ok(r) = self.agent.get(self.url("/api/events")).call() {
+            if let Ok(r) = self.ask("/api/events").call() {
                 for line in BufReader::new(r.into_body().into_reader())
                     .lines()
                     .map_while(std::result::Result::ok)
@@ -311,6 +338,18 @@ mod tests {
         assert_eq!(enc("branch:wt/x y&z"), "branch%3Awt%2Fx%20y%26z");
         assert_eq!(enc("ü"), "%C3%BC");
         assert_eq!(of("my repo"), "project=my%20repo");
+    }
+
+    #[test]
+    fn reads_the_servers_address_and_its_key_from_the_line_it_prints() {
+        assert_eq!(
+            address("http://127.0.0.1:8733/?key=k-1_x\n"),
+            Some(("http://127.0.0.1:8733".into(), "k-1_x".into()))
+        );
+        // No key, no server to talk to
+        assert_eq!(address("http://127.0.0.1:8733/\n"), None);
+        assert_eq!(address("http://127.0.0.1:8733/?key=\n"), None);
+        assert_eq!(address("treefy: no repo here\n"), None);
     }
 }
 

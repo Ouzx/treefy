@@ -58,8 +58,17 @@ test("the compiled binary runs on its own: the CLI's verbs, and the web app from
     const page = await fetch(url);
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("<title>treefy</title>");
-    expect((await fetch(`${url}worker.js`)).status).toBe(200);
-    expect(await (await fetch(`${url}api/projects`)).json()).toHaveLength(1);
+    // The address it prints carries the run's key, which the API asks for
+    const [base, key] = url.split("?key=");
+    expect((await fetch(`${base}worker.js`)).status).toBe(200);
+    expect((await fetch(`${base}api/projects`)).status).toBe(401);
+    expect(
+      await (
+        await fetch(`${base}api/projects`, {
+          headers: { authorization: `Bearer ${key}` },
+        })
+      ).json()
+    ).toHaveLength(1);
   } finally {
     web.kill();
   }

@@ -82,8 +82,25 @@ function storedKeys() {
   }
 }
 
-/** The local server's API (`treefy web`): the repos it serves, each route naming one, and more connected by their folders. */
-export function api(): Source {
+/**
+ * The local server's API (`treefy web`): the repos it serves, each route naming one, and more connected by their folders. A page
+ * opened from its link has the run's key as a cookie; `key`, when the link carried it, goes with every ask too, for a frame's page,
+ * where no cookie is kept (VS Code's panel).
+ */
+export function api(key?: string): Source {
+  const fetch = (url: string, init: RequestInit = {}) =>
+    globalThis.fetch(
+      url,
+      key
+        ? {
+            ...init,
+            headers: {
+              ...(init.headers as Record<string, string>),
+              authorization: `Bearer ${key}`,
+            },
+          }
+        : init
+    );
   const ok = async (r: Response) => {
     if (!r.ok) {
       throw new Error(
@@ -152,15 +169,16 @@ export function api(): Source {
       kept<Review>(`/api/review?${of(name)}&entry=${enc(entry)}`, fresh, again),
     listen(on) {
       // The browser opens it again by itself when it drops
-      new EventSource("/api/events").onmessage = (m) => {
-        try {
-          const told = JSON.parse(m.data as string) as {
-            project: string;
-            marks?: boolean;
-          };
-          on(told.project, told.marks === true);
-        } catch {}
-      };
+      new EventSource(`/api/events${key ? `?key=${enc(key)}` : ""}`).onmessage =
+        (m) => {
+          try {
+            const told = JSON.parse(m.data as string) as {
+              project: string;
+              marks?: boolean;
+            };
+            on(told.project, told.marks === true);
+          } catch {}
+        };
     },
     async file(name, path, at) {
       const r = await fetch(

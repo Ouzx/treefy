@@ -36,6 +36,7 @@ Agents' tools: the verbs any agent calls on the repo it names, from a shell, an 
     │     by its link (apps/vscode/src/web.ts#deepLink); the flags read at the start and after each save, in a repo with tree docs
     └── the app in a panel → treefy web's page in a frame, the server started for the window when it isn't running → apps/vscode/src/web.ts#webviewHtml
           the frame the page's frame-ancestors lets VS Code's webviews alone draw ← see [[docs/web]]
+          its link carrying the run's key, from the file only you can read, as a frame keeps no cookie (apps/vscode/src/web.ts#keyOf)
 ```
 
 ## the verbs

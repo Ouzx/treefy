@@ -74,7 +74,9 @@ test("the dev server: Vite serves the page and the highlighter's worker from the
   });
   try {
     const get = (path: string) =>
-      fetch(`http://127.0.0.1:${server.port}${path}`);
+      fetch(`http://127.0.0.1:${server.port}${path}`, {
+        headers: { authorization: `Bearer ${server.key}` },
+      });
     const page = await get("/");
     expect([page.status, await page.text()]).toEqual([
       200,

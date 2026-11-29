@@ -1,5 +1,5 @@
 import { changeMark, review, targetOf } from "@treefy/core";
-import { io, repo, t, write } from "@treefy/core/test/fixture";
+import { io, repo, scratch, t, write } from "@treefy/core/test/fixture";
 import {
   activate as show,
   notes,
@@ -168,19 +168,24 @@ test("in a repo: a lens and a hover over named code, the file's flows beside it,
     ]),
   ]);
 
-  // E7: with treefy web up, the panel frames its app
+  // E7: with treefy web up, the panel frames its app, with the run's key from the file only you can read
+  const config = write(scratch(), { "treefy/keys/8733": "k1" });
+  vi.stubEnv("XDG_CONFIG_HOME", config);
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response("[]"));
   await run("treefy.web");
-  expect(fetch).toHaveBeenCalledWith("http://127.0.0.1:8733/api/projects");
+  expect(fetch).toHaveBeenCalledWith("http://127.0.0.1:8733/api/projects", {
+    headers: { authorization: "Bearer k1" },
+  });
   expect(vscode.seen.panels[0]!.webview.html).toContain(
-    '<iframe src="http://127.0.0.1:8733/" title="treefy">'
+    '<iframe src="http://127.0.0.1:8733/?key=k1" title="treefy">'
   );
   expect(vscode.seen.panels[0]!.webview.html).toContain(
     "frame-src http://127.0.0.1:8733;"
   );
   fetch.mockRestore();
+  vi.unstubAllEnvs();
 });
 
 /** A file of sixty lines, committed, then changed at two places far enough apart to be two hunks. */

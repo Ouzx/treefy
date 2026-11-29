@@ -103,7 +103,12 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     kept, with why: one an open PR still comes from, your own checkout's, one holding a commit the merged head didn't, or with uncommitted changes
 │   │   └── /api/prs/checkout an open PR whose branch isn't here, checked out by gh pr checkout in worktrees/wt-<repo>-pr-<n>, after a dry run → apps/local/prs.ts#checkoutPlan, apps/local/prs.ts#checkout
 │   │         that folder ignored there through the repo's own .git/info/exclude when git doesn't ignore it yet; then its branch is here, reviewed as any other
-│   └── another machine's or another site's request → refused: 127.0.0.1 only, its own Host, same-origin; no path leaves the repo (apps/local/data.ts#safe)
+│   └── another machine's, another site's or another user's request → refused: 127.0.0.1 only, its own Host, same-origin, the run's key; no path leaves the repo (apps/local/data.ts#safe)
+│         the key: random each run, asked for on every /api/ route, else 401: as Authorization: Bearer, the page's cookie for this port, or ?key= (apps/local/server.ts#serve)
+│         a page gets it from its link once: ?key=, or the code good for one load treefy web opens it with, sets the cookie, HttpOnly, SameSite=Strict
+│         the app takes ?key= off the address and sends it with each ask, as a frame keeps no cookie (apps/local/app/main.tsx, apps/local/app/source.ts#api)
+│         the desktop app reads it in the address its sidecar prints; the mod and the extension in the file only you can read (mod/prs.ts#keyOf, apps/vscode/src/web.ts#keyOf)
+│         its own Host: 127.0.0.1 or localhost by any port, as VS Code Remote forwards one to another
 │         but a frame of another site's, which loads the built pages alone, never Vite's in dev: their frame-ancestors lets only VS Code's webviews draw them (apps/local/server.ts#serve)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
@@ -286,6 +291,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ## treefy web [--port N] [--no-open] [--no-ui]
 
 With `--no-ui` it serves the API alone and builds nothing, any other path answering 404: that is how the desktop app runs it, as a sidecar on a free port, drawing its own UI.
+
+It listens on 127.0.0.1 alone, answers only its own Host (DNS rebinding) and refuses what a browser says another site sent (`Sec-Fetch-Site`), which keeps out other machines and other sites. Another user of the same machine can reach 127.0.0.1 too, with a request that says nothing of where it comes from, so every `/api/` route also asks for a key made at random each run: without it, 401, and nothing is read or done. It prints its address with the key, `http://127.0.0.1:8733/?key=<key>`, and writes the key to `keys/<port>` in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, a file only you can read (0600, in a folder only you can open; on Windows, your profile's), gone when it stops; the mod and the extension read it there. The browser opens the app with a code good for one load instead, since a program's command line is there for others on the machine to read: that load, or one with the key, sets a cookie for this port, `HttpOnly; SameSite=Strict`, which the page's asks and its event stream then carry. A page in another site's frame, as VS Code's panel, keeps no such cookie, so the app takes the key off its address and sends it with each ask, as `Authorization: Bearer`, and `?key=` on its event stream.
 
 The first run builds the UI into `apps/local/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. Each build is stamped with a hash of what it's made from: the app, the core's code it bundles, the build and its Vite config, and the workspace's lockfile. So a `treefy web` started after a pull that changed any of it builds again, rather than serve the app as it was; a server already running serves what is built, so a change made while it runs needs `pnpm build` in `apps/local/`. A plain clone, as the plugin's, has no packages: the first run installs this app's and the core's with pnpm. In `apps/local/`, `pnpm dev` serves the app's source through Vite with hot reload instead, the worker's too, from its source.
 
