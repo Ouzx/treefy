@@ -1,15 +1,12 @@
 # treefy hand-off
 
-Nov 28, 2026
+Nov 29, 2026
 
 ## Goal
 
-Pick up treefy where the web UI's eighth round ended, on main, pushed on 2026-11-28. Before it, treefy moved into the orkide-solutions workspace, its code unchanged. Done means two things:
+The goal is met: treefy is public at v0.1.3, with its landing page at https://treefy.ouzx.me, the preview, the desktop app on GPUI, the CLI as one binary, and the mod and the extension raised. Pick up from main (`17a6e58`). Done for the next session means whatever the user picks from [the plan](plan.md)'s Next, built, checked and pushed.
 
-- the user has settled the open decisions in [the plan](plan.md) (the research behind each is in [future.md](future.md));
-- what they pick next is built, checked and pushed.
-
-treefy is now `~/Projects/orkide-solutions/treefy`, the submodule `treefy` of the private workspace Ouzx/orkide-solutions; its own repo is still Ouzx/treefy. Start the next session at the workspace's root, as its `CLAUDE.md` asks, and work inside `treefy/`; or start it in `treefy/` itself. treefy's `AGENTS.md` maps the repo, its commands and its rules. Where it is going is [the plan](plan.md); the decisions and the status live in `design/` ([its index](README.md)); the rounds are in [web-ui.md](web-ui.md).
+treefy is `~/Projects/orkide-solutions/treefy`, the submodule `treefy` of the private workspace Ouzx/orkide-solutions; its own repo is Ouzx/treefy, public. Start at the workspace's root, as its `CLAUDE.md` asks, and work inside `treefy/`; or start in `treefy/` itself. [CLAUDE.md](../CLAUDE.md) maps the repo, its commands and its rules. Where it is going is [the plan](plan.md); the decisions and status are in `design/` ([its index](README.md)).
 
 ## Context and decisions
 
@@ -19,145 +16,107 @@ The user's bottleneck is reviewing what agents write. treefy answers it with flo
 | --- | --- |
 | Commit straight to treefy's main and push each finished piece; no PRs in treefy | 2026-11-24 |
 | No work-project internals (names, PR numbers, code) in the treefy repo or its artifacts | 2026-11-24 |
-| Ask before installing anything into the user's setup (the plugin, the VS Code extension) and before editing the sloth skill | 2026-11-24 |
-| The web app only: no VS Code extension or mod changes until the user says | 2026-11-28 |
+| Ask before installing anything into the user's setup (the plugin, the VS Code extension; both were raised on 2026-11-29 and are not installed) and before editing the sloth skill | 2026-11-24 |
 | A round at once: build every point of a round, then one report; no pause per piece | 2026-11-28 |
 | Motion on every control, as small as it can be; the atlas moves like Obsidian's graph; reduced motion respected | 2026-11-28 |
-| Local first: the web app is a showcase on 127.0.0.1, no SaaS; the desktop app is the plan ([future.md](future.md)) | 2026-11-28 |
+| Local first: the web app is a showcase on 127.0.0.1, no SaaS; the desktop app is built on GPUI | 2026-11-29 |
 | sloth: the least code that works; self-review once at the end, before asking for a review | always |
 | Reports: a tree or table first, short, changes in flow order, naming what must be read | always |
 
 ## Done so far
 
-Everything is committed and pushed. The working tree holds only the untracked `.claude/` folder (local launch config and session worktrees).
+Everything is committed and pushed; main is at v0.1.3 (`17a6e58`). Nov 28 and 29 took the plan from a web app to a shipped product:
 
 ```text
-treefy main
-├── e1ddf0a to c6fc55d rounds one to four, in design/web-ui.md
-│   ├── notes and tours, the four-panel review, marks per change, the Wizard → web/app/ui/Review.tsx#Panels
-│   ├── review sessions, guardrail hooks, both atlases → web/app/ui/Session.tsx, mod/guard.ts
-│   └── instant answers, mentions, connected repos, icons, line height → web/server.ts#keep
-├── 0429194 to d5367a1 round five: all of borrow.md, 40 features
-│   ├── live: git or a tracked file changing shows on the page by itself → web/watch.ts
-│   ├── the server's copies kept on disk, so a restart answers at once → web/server.ts#keep
-│   ├── code colored in a worker, a chunk at a time → web/app/worker.ts
-│   ├── Files: every file, the outline, blame, history of lines, code search, definitions and uses → web/app/ui/Files.tsx
-│   ├── review: side by side, moved blocks, whitespace, noise filter, more context, since your last review
-│   ├── turns: must-fix, question and FYI notes; approve or request changes; y, u and O; undo by toast or z
-│   ├── commits picked on a branch; a range of commits as one target → src/git.ts
-│   └── PRs: checks, conflicts before the PR, stacks, merge when ready, restack, clean up, a PR in a worktree → web/prs.ts
-├── f687ae1 to 43b373e round six
-│   ├── the app's size as CSS zoom, 90% to 140%, viewport units as --vh and --vw → web/app/store.ts
-│   ├── the content centered or filling its pane, ⇧L → web/app/ui/Settings.tsx
-│   ├── full-width diff colors, uses in context, a right-click opens a file at its line → web/app/ui/Mention.tsx
-│   └── code colored at once: the worker warmed with the review's own files when idle → web/app/main.tsx
-├── 3ae0988 to 4b37cd5 Overview and the atlas
-│   ├── Overview's inbox: every branch, worktree and PR by whose move it waits on → web/app/lib/inbox.ts#sortOf
-│   ├── lanes: the base and each branch as git's graph → web/lanes.ts#lanes
-│   └── the atlas: branches as hubs, each line its color, a PR's marks, fit to view, unfocus → web/app/ui/Atlas.tsx
-├── b3162fd the future: a desktop app built as Zed is, one core, a landing page → design/future.md
-└── 403636a to 47719b2 round seven
-    ├── :shortcodes: in subjects and PR titles as emoji, from GitHub's list → web/emoji.ts#emojify
-    ├── sticky change headers that fold, the Wizard's bar blurred, dialogs that scroll, a pie check, tints under the words
-    ├── d0fdb37 the design system merged, bb99d10 the newer rules on its tokens → web/app/styles.css
-    │   └── one type scale, a 4px grid, colors measured to AA in both themes, one set of motion (web/app/ui/bits.tsx#useFold)
-    └── 4693388 to 47719b2 the full review's seven fixes, a commit each, test first
-        ├── Markdown escapes code spans and the text after an inline tag → web/app/lib/md.ts
-        ├── restack keeps every commit, and a split's bottom stays the bottom → web/prs.ts
-        ├── merge when ready only for the head reviewed here → web/app/lib/prs.ts#headOf
-        ├── every review read is read again on a change; tours too → web/app/store.ts
-        ├── an ask during a build waits for the next one → web/server.ts#keep
-        └── a suggestion is written in place, its mode and links kept → web/server.ts#serve
-└── 8da6735 to 1ccd9ee the second full review's seven fixes
-    ├── a worktree: link names only this repo's worktrees, so git never runs another repo's config → src/review.ts#targetOf
-    ├── restack keeps a commit its parent left by git branch -f or switch -C → web/prs.ts
-    ├── git status without the index lock, so an agent's add or commit never fails on it → web/data.ts#project
-    ├── the stop hook asks no tour of an empty change → mod/guard.ts#asks
-    ├── a lane for uncommitted changes alone opens its worktree → web/app/lib/inbox.ts#laneEntry
-    ├── a suggestion never written into .git → web/server.ts#serve
-    └── the UI built again when its code changed since its build → web/build.ts#fresh
+treefy main, v0.1.3, public (MIT)
+├── before: the web UI's rounds one to eight, and its full reviews → design/web-ui.md, e1ddf0a to 126f370
+├── step 0: an Orkide-derived pnpm monorepo in its own repo, with its history (ADR-036)
+│     packages/core, apps/cli, apps/local (was web/), apps/vscode, apps/desktop, apps/web, apps/api; mod, skills and docs at the root
+├── step 1: the landing page, https://treefy.ouzx.me → apps/web, apps/api (f0c4cb8, 67f0ff9)
+│     English only (ADR-037), stats (ADR-038), the web app's skin (ADR-039), one public page (ADR-040)
+│     downloads and /install.sh are counted, then redirected to GitHub releases; /admin only for stats
+├── step 2: the samples got tree docs on their real mains → hyper-sync 4da0a98, ouzx-me 67506bc
+│     their sample PRs are in two private scratch repos, Ouzx/treefy-sample-hyper-sync and Ouzx/treefy-sample-ouzx-me, still to delete
+├── step 3: the preview → /try/hyper-sync, /try/ouzx-me, /try/treefy from R2 with their own CSP (ADR-041)
+│     scripts/preview/publish.sh rebuilds and uploads them → docs/operations.md
+├── the desktop app → apps/desktop, on plain GPUI, docs/desktop.md
+│   ├── the slice (f7e8ddd): GPUI beat the web app on scroll, idle CPU, memory and moves; both missed cold launch; the integrated GPU and a single instance meet it
+│   ├── the full app: every web view, the local server as its sidecar, review marks in .git/treefy, text selection, treefy:// links, a trust prompt for unknown folders, a panic hook
+│   └── set beside the tested version (126f370, kept runnable at worktrees/treefy-baseline): the local web app identical, the desktop app equal or better except no backdrop blur (GPUI has none)
+├── the mod and the extension, raised → M1 to M6, M8, M9; E1 to E5, E7; marks in the gutter and the pane (1d3aa40); treefy mcp, treefy check <word> (20d0db9)
+│     not installed into your setup
+├── shipping → docs/release.md
+│   ├── the CLI as one binary for each OS; install.sh with checksums; the release workflow on each OS's runner; unsigned
+│   └── public at v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the review's fixes (cbde1a7, cc28469, 17a6e58)
+└── the full review (two reviewers) and three re-review rounds, ending with nothing worth fixing → docs/security.md
+    ├── the local API needs a per-run key: a cookie, a Bearer, a key file only you read; the browser opens through a 0600 redirect page, or the bare address for a snap browser (b7146de, 0de1d75, 4d7ca3c)
+    ├── a working tree's file is read only inside the caller's root, links resolved (283e371); a hunk's line can't smuggle a section; core.fsmonitor is off (32fde08)
+    ├── the desktop app: macOS links through on_open_urls, the sidecar dies with the app, unknown and planted folders are asked about before git runs there, a token for the Windows single-instance channel (05f78c1, 9fdca34, 7b37a06, c8d819f, 2c61eca)
+    └── search streams and cancels (a7fbc7d); the watcher keeps folder watches and opens its event stream once they are set (b831df9); the connect panic is fixed (6a5fe05, 8b43db2)
 ```
-
-Round eight, in [web-ui.md](web-ui.md): a change folds from its header without moving the view; a tree indent setting; Markdown rendered in Files, its trees drawn as trees; Connect takes a folder from the system's dialog or a GitHub link, cloned once by `gh`; metro reworked (columns in time, rows reused on both sides of a trunk, what meets a dragged station follows it). Bun's repo served once as the heavy sample, its Zig-to-Rust port PR of about a million lines drawn in 1.7 s, then was removed on the user's word: it has no tree docs. The preview's samples are to be hyper-sync and ouzx-me.
-
-- Checks (round seven): 156 core, 266 web and 54 mod tests pass, `tsc` is clean in both, and `treefy review` shows no flags but worktree overlaps for each commit. The mod and the extension were left alone since round four.
-- Round seven was tried in the desktop app's browser pane, at 1440×900 and at 1200×750 (the user's 120% on a 2K screen):
-  - a change's header held under the pane's header, and folding from there scrolls the card back into view;
-  - the shortcuts dialog scrolls to its last row;
-  - the Wizard's bar is 39 px clear of the session's button;
-  - the pie at five fractions, and the toast drawn as a mock (no real marks were touched).
-- After the design merge: the sticky header and fold, the Wizard's bar and the dialog checked again; Overview's inbox and lanes and the PR atlas on the tokens. After the fixes: the review, the Wizard and prose with code spans load, with no server errors.
-- Round six's atlas was checked on the work workspace's 101 PRs at 100% and 120%.
 
 ## Side sessions
 
-All finished. The first five are archived; treefy-review-2 keeps its worktree until it is archived too.
-
-| Session | What it left |
-| --- | --- |
-| treefy-review (full code review) | Archived; its seven fixes on main, its eleven notes not fixed |
-| treefy-review-2 (second full review) | Its seven fixes on main; sixteen notes not fixed, in `review-2.md` in the side sessions' notes folder |
-| treefy-design (design system) | Merged (`d0fdb37`, `bb99d10`); the contrast table it measured is in its report |
-| treefy-future (Zed research) | [future.md](future.md), with nine decisions for the user |
-| treefy-borrow, treefy-ideas | [borrow.md](borrow.md), [ideas.md](ideas.md) |
+None are running. The earlier ones (reviews, design system, Zed research, borrow, ideas) are archived; their results are in [web-ui.md](web-ui.md), [future.md](future.md), [borrow.md](borrow.md) and [ideas.md](ideas.md).
 
 ## Remaining work
 
-1. **The plan's decisions.** All but one are made, in [the plan](plan.md); starting agents from treefy waits.
-   - Then the next step: a project derived from Orkide, with the site, the preview and the desktop app as its apps and today's treefy moved in. Not before the user says.
-   - The landing page's designer prompt, approved, is in the workspace, `worktrees/.prototypes/treefy-landing/prompt.md`. One Opus 5.5 max agent runs it once the project exists.
-   - The samples: hyper-sync and ouzx-me given tree docs and PRs that follow treefy, snapshotted for the preview, those PRs deleted after.
-2. **The reviews' notes**, if the user wants them: sixteen from the second (a parent moved forward with `reset --hard origin/x` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error), and eleven from the first, among them:
-   - `z` undoing in whatever repo is open;
-   - a disconnected repo's watcher never stopping;
-   - `g w` also firing Review's `w`;
-   - git's exit code 1 counted as success;
-   - fsmonitor making the server rebuild forever;
-   - binary files marked by path only.
-3. **Two limits the restack fix leaves.** A branch made with `git branch part1 feat~2` still draws on top of `feat`, since git's history can't tell it from a branch started off an older commit; only a PR's base can say which is the bottom. A parent that was reset, not amended or rebased, has the commits it dropped replayed by a restack: kept, but it may stop on a conflict.
-4. **The overlap check in an absorbed submodule**: fixed on 2026-11-29: the review skips the worktree git lists by the repo's own git folder (`packages/core/src/review.ts#overlaps`), so treefy could be absorbed into the workspace's `.git/modules/` now.
-5. **Prefetch on hover** beyond Overview: the PR list, the box, `j` and `n`, the Wizard.
-6. **Parked until the user says:** a language server for exact definitions, and the demo page [`demos/web.html`](demos/web.html), which still shows the old UI. The mod (0.2.0) and the extension (0.2.0) were raised on 2026-11-29 on `wt/mod`, with `treefy mcp` and `treefy check <body> <word>` (agents' tools in [docs/agents.md](../docs/agents.md)); neither is installed in the user's setup yet, and the review marks (E4 in the gutter, M3 in the pane) read `.git/treefy` since 2026-11-29 (`wt/marks`).
-7. **Known limits**, fix if they bite:
-   - two note saves within a few milliseconds can lose one;
-   - a hand-broken `repos.json` stops `treefy web` without naming the file;
-   - review marks are kept by project name;
-   - Shiki's grammars and the icons make the app's script large.
+Steps 0 to 5 of [the plan](plan.md) are done. Nothing is in flight. What is left:
+
+1. **Yours to do:**
+   - a GitHub OAuth app, with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets, so `/admin` signs in (steps in [docs/operations.md](../docs/operations.md));
+   - an `ANALYTICS_API_TOKEN`, so the stats page reads;
+   - delete the two scratch repos (`gh auth refresh -s delete_repo`, then `gh repo delete`);
+   - install the new plugin (`claude plugin update treefy`) and the extension (reinstall from `apps/vscode`), if you want them;
+   - the workspace root's pointer to treefy, bumped only when you ask;
+   - the two demo PRs on the work repos from Nov 25, unchanged.
+2. **Later, in the plan:** starting agents from treefy; telemetry; signing, if ever.
+3. **Notes the reviews left, not fixed:**
+   - the mod's own file reads are not contained (local display only);
+   - on Windows a stale single-instance port can be squatted: launches block, nothing opens;
+   - two launches within milliseconds can leave two instances;
+   - four writers of the session file can lose a note in a one-round-trip race.
+4. **Untested on a real Mac, Windows or snap:** macOS link delivery and quit, `register.cmd`, the Windows token folder's ACL, snap browser detection.
+5. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; `z` undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy web` without naming the file; Shiki's grammars and the icons make the app's script large.
+6. **Parked until you say:** a language server for exact definitions; the demo page [`demos/web.html`](demos/web.html), which still shows the old UI; prefetch on hover beyond Overview.
 
 ## How to verify
 
-Run from `~/Projects/orkide-solutions/treefy`. Since 2026-11-28 the repo is derived from Orkide (ADR-036): pnpm, turbo and Vitest run every package, Orkide's and treefy's, and Bun runs the CLI and the local server only. [CLAUDE.md](../CLAUDE.md) has the map and every command.
+Run from `~/Projects/orkide-solutions/treefy`. [CLAUDE.md](../CLAUDE.md) has the map and every command; [docs/release.md](../docs/release.md) the release; [docs/desktop.md](../docs/desktop.md) the desktop app's timing and screenshot runs.
 
 ```bash
-pnpm install
+pnpm install                                # in the main checkout only, never bun install
 pnpm check && pnpm typecheck
-pnpm test                                 # core 131, CLI 25, local app 276, extension 38, and Orkide's
-pnpm test:mod                             # the mod, through claude plugin test: 54
-pnpm build                                # the local app into apps/local/dist (Vite), so rebuild after UI changes
-bun apps/cli/treefy.ts review             # no flags on treefy's code before each commit
+pnpm test                                   # every package through turbo: core, CLI, local app, extension, desktop (cargo test), Orkide's
+pnpm test:mod                               # the mod, through claude plugin test
+pnpm build                                  # the local app into apps/local/dist, the extension, the desktop crate, the Workers
+bun apps/cli/treefy.ts review               # no flags on treefy's code before each commit
 bun apps/cli/treefy.ts review commit:HEAD~1..HEAD   # a commit's own flags, after committing
-bun apps/cli/treefy.ts web --no-open      # the outermost repo around here, on 127.0.0.1:8733
+bun apps/cli/treefy.ts web --no-open        # the local app on 127.0.0.1:8733
+cd apps/desktop && cargo run --release --   # the desktop app (pnpm dev there)
+scripts/preview/publish.sh --no-upload ...  # rebuild and check the preview's snapshots (docs/operations.md)
 ```
 
-To look at the UI in the desktop app's browser pane, `preview_start` with the `treefy-web` entry of `.claude/launch.json`. Then the review page is `http://localhost:8733/?v=N#review?entry=<entry id>`. For the user's screen, emulate 1200×750: their 2K screen at 120% browser zoom.
+To look at the web UI in the desktop app's browser pane, `preview_start` with the `treefy-web` entry of `.claude/launch.json`; for the user's screen, emulate 1200x750. The local API now asks every route for a per-run key: a browser gets it by the page `treefy web` opens (a 0600 redirect page); a `curl` needs the key from the key file only you read (Bearer or cookie), or it gets a refusal.
 
 ## Watch out for
 
-- **Hot reload misses server modules.** `bun --hot` often keeps an old copy of a module the server imports (`apps/local/prs.ts` once). After a server change, restart the preview server (`preview_stop`, then `preview_start`), not just reload.
+- **Installs in a worktree rewrite the shared hooks.** `pnpm install` runs lefthook's prepare, which writes `.git/hooks` shared by every worktree. After installing in a worktree, run `lefthook install` again in the main checkout. Never `bun install`: it rewrites the lockfile's world.
+- **GUI tests need a hidden KWin.** Run the desktop app's window tests on a hidden KWin on a private D-Bus, not on the user's screen, and stop its portals after (the xdg-desktop-portal processes it starts stay behind).
+- **The per-run key.** Any call to the local API, in a test or a script, needs the run's key; a request without it is refused, a hunk or a file read outside the caller's root too.
+- **The baseline.** `worktrees/treefy-baseline` is the tested version (126f370) kept runnable to set the desktop and web apps beside; leave it until the user says.
+- **Hot reload misses server modules.** `bun --hot` often keeps an old copy of a module the server imports. After a server change, restart the preview server (`preview_stop`, then `preview_start`).
 - **The app's size is CSS zoom.** `vh` and `vw` don't follow zoom, so use `calc(N * var(--vh))` and `var(--vw)`. Divide a place taken from the pointer by `zoomOf()`.
 - **Sticky inside a card.** `overflow: hidden` on an ancestor stops `position: sticky`; `.chg` uses `overflow: clip`.
-- **A hidden pane pauses `requestAnimationFrame`.** Work queued on a frame never runs while the browser pane is hidden, so code that must run after a render uses `setTimeout`.
-- **Playwright's browser is shared** with side sessions. Never close pages you didn't open, and never await a click or a wait without a timeout (one hung for 30 minutes).
-- **A kept copy first.** The server answers from what it built last and builds again behind it, so a `curl` right after a change shows the old answer; ask again with `after=<x-treefy-tag>` for the new one.
-- **A branch's own review.** Once a branch has commits, `bun apps/cli/treefy.ts review` with no argument reviews the committed ones, not what is about to be committed; check a commit with `review commit:HEAD~1..HEAD` after it.
-- **Taking a side branch onto main.** Cherry-pick in order, or merge when the branch rewrote a shared file, such as the stylesheet: one resolution, not one per commit. Resolve `docs/web.md` and `apps/local/server.test.ts` by hand, since both sides add nodes and tests at the same places. Two branches once added the same route (`/api/commits`); the review's became `/api/picks`.
-- **One global stylesheet.** A new class can collide with an old one; search before naming a class.
-- **A stale page.** The server serves `apps/local/dist`: rebuild after a UI change (`pnpm build` in `apps/local`), and reload with a new query string (`?v=N`).
-- **treefy inside the workspace.** Since the move, the outermost repo around treefy is orkide-solutions. So `treefy web` (and the preview's `bun --hot apps/local/server.ts --dev`) serves the whole workspace, treefy one of its submodules, as the work workspace is served; agents' notes and tours are kept in the workspace's `.git/treefy`. To see treefy alone, connect its folder with **Connect a folder**, which serves a submodule as a repo of its own. `treefy review` is unchanged: it reviews the repo you're in.
-- **treefy keeps its `.git` in its checkout**, not absorbed into the workspace's `.git/modules/` like Orkide's projects. Absorbed, git lists the checkout as `.git/modules/treefy`; since 2026-11-29 the overlap check skips that entry, so absorbing it is safe for the review.
-- **Two commits for one change.** Commit and push in `treefy/` (straight to main, as `AGENTS.md` says); the workspace's root records the new pointer with `git add treefy` only when the user asks. The root also holds the user's own uncommitted changes; never stage those.
-- **The move's loose ends.** `~/.agents/skills/sloth` now points at `~/Projects/orkide-solutions/treefy/skills/sloth`. Claude Code keeps memory by folder: treefy's memories were copied to the workspace root's and to `treefy/`'s. Pocket-box gets treefy with `git submodule update --init treefy` once the root's pointer is pushed.
-- **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos, so every `treefy web` here serves them. Their names, branches and PRs never go into this repo, a commit message or a design doc.
-- **Tidy trees.** A tree in a doc must stay as Tidy draws it, and every code reference must resolve. A change only CSS explains belongs under *the look*, which names `apps/local/app/styles.css`; elsewhere it is flagged as a node changed with no code behind it.
-- **Orkide's tooling.** Formatting with `pnpm fix` leaves treefy's Markdown alone (Oxfmt breaks its tables and nested fences); some oxlint rules are off for treefy's folders because their fixes change behaviour (`.at()` on a `DOMRectList`, an array made a `Set`, `sort-keys` on ordered tables). Run the tests again after a fix. Orkide's apps and packages have no tree docs, so the review flags their changes as no node explaining them.
-- **Don't touch:** the work repos' branches and PRs, the user's installed plugins, `skills/sloth`, the extension and the mod, until the user says.
+- **A hidden pane pauses `requestAnimationFrame`.** Code that must run after a render uses `setTimeout`.
+- **Playwright's browser is shared** with side sessions. Never close pages you didn't open, and never await a click or a wait without a timeout.
+- **A kept copy first.** The server answers from what it built last and builds again behind it, so a `curl` right after a change shows the old answer; ask again with `after=<x-treefy-tag>`.
+- **A branch's own review.** Once a branch has commits, `treefy review` with no argument reviews the committed ones; check a commit with `review commit:HEAD~1..HEAD` after it.
+- **One global stylesheet.** A new class can collide with an old one; search before naming a class. The server serves `apps/local/dist`: rebuild after a UI change and reload with a new query string (`?v=N`).
+- **treefy inside the workspace.** The outermost repo around treefy is orkide-solutions, so `treefy web` there serves the whole workspace; to see treefy alone, connect its folder with **Connect a folder**. `treefy review` reviews the repo you're in. treefy keeps its `.git` in its checkout; the overlap check skips the absorbed form, so absorbing it is safe.
+- **Two commits for one change.** Commit and push in `treefy/` (straight to main); the workspace's root records the new pointer with `git add treefy` only when the user asks. The root holds the user's own uncommitted changes; never stage those.
+- **Releases.** A tag `v*` must name the version `@treefy/cli` holds. The preview's snapshots are rebuilt at each release (`scripts/preview/publish.sh`). Nothing is signed. A push to main deploys the Workers.
+- **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos. Their names, branches and PRs never go into this repo, a commit message or a design doc; the repo is public.
+- **Tidy trees.** A tree in a doc must stay as Tidy draws it, and every code reference must resolve. A change only CSS explains belongs under *the look*, which names `apps/local/app/styles.css`.
+- **Orkide's tooling.** `pnpm fix` leaves treefy's Markdown alone; some oxlint rules are off for treefy's folders because their fixes change behaviour. Run the tests again after a fix. Orkide's apps and packages have no tree docs, so the review flags their changes as no node explaining them.
+- **Don't touch:** the work repos' branches and PRs, the user's installed plugins, `skills/sloth`, until the user says.
