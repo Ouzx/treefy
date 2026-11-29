@@ -45,6 +45,7 @@ treefy main, after v0.1.3, public (MIT)
 ├── the mod, raised → M1 to M6, M8, M9; marks in the pane (1d3aa40); treefy mcp, treefy check <word> (20d0db9)
 │     VS Code's agents, and any MCP client's, get the tools from treefy mcp
 │     then cut down: the trees in Claude's desktop and phone apps, and the skill; the pane, the band, the tools and the hooks deleted (ADR-044)
+│     and redrawn as the app draws them, in Claude's colors: rails and dots, step badges, code chips, diffs in the theme's own colors (plugin 0.5.0)
 ├── shipping → docs/release.md
 │   ├── the CLI as one binary for each OS, cross-compiled on one runner; install.sh with checksums; unsigned
 │   ├── public at v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the review's fixes (cbde1a7, cc28469, 17a6e58), each with the desktop app's packages too

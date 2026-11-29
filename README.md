@@ -222,7 +222,7 @@ The format, the review and every rule, each with its test, are in [FORMAT.md](FO
 
 The repository is a Claude Code plugin: it draws the trees in Claude's replies, and its `treefy` skill keeps your repo's tree docs. At the prompt, `/plugin install treefy --marketplace Ouzx/treefy`, then `y` to add the marketplace and a scope; from a shell, `claude plugin install treefy --marketplace Ouzx/treefy`; in Claude's desktop app, **+** by the prompt box, **Plugins**, **Add marketplace** with `Ouzx/treefy`, then **Add plugin**. To try it for one session without installing: `claude --plugin-dir /path/to/treefy`.
 
-The skill teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and writes each PR's body from them: the flows it changes with their changes marked, every flag answered, and its changed files. Its commands need [Bun](https://bun.sh), which runs the CLI from the plugin's copy with nothing to install, and its PR step the GitHub CLI (`gh`).
+The skill teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and writes each PR's body from them: the flows it changes with their changes marked, every flag answered, and its changed files. Its commands run the `treefy` command, which it tells the agent to install when it's missing, and its PR step the GitHub CLI (`gh`). When you ask, it also sets treefy up in a repo: tree docs for the flows that change most, the root tree, and a line in the repo's agent instructions.
 
 ## Docs
 
