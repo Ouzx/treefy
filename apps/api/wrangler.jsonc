@@ -17,8 +17,8 @@
   // Tiered, request-collapsing cache in front of the Worker. Responses opt in via Cache-Control.
   "cache": { "enabled": true },
 
-  // Production values. Local development overrides them through `.dev.vars`. treefy's Cloudflare resources
-  // don't exist yet: each `TODO-treefy-*` value is filled in when they are created for the first deploy.
+  // Production values. Local development overrides them through `.dev.vars`. treefy's own resources
+  // (docs/operations.md): never point one at Orkide's, ouzx.me's or AbanTCon's.
   "vars": {
     "ENVIRONMENT": "production",
     "LOG_LEVEL": "info",
@@ -33,7 +33,7 @@
     {
       "binding": "DB",
       "database_name": "treefy",
-      "database_id": "TODO-treefy-d1-database-id",
+      "database_id": "961fa951-6422-43d5-9b66-e29db65d3807",
       // Drizzle v1 writes one folder per migration.
       "migrations_dir": "../../packages/db/migrations",
       "migrations_pattern": "../../packages/db/migrations/*/migration.sql",
@@ -44,7 +44,9 @@
   "analytics_engine_datasets": [
     { "binding": "ANALYTICS", "dataset": "treefy_events" },
   ],
-  "flagship": [{ "binding": "FLAGS", "app_id": "TODO-treefy-flagship-app-id" }],
+  "flagship": [
+    { "binding": "FLAGS", "app_id": "8992daab-c528-4803-a312-43fc115bf97d" },
+  ],
   "ratelimits": [
     // General API traffic, keyed by client IP. Namespaces are the account's: Orkide has 1001 and 1002,
     // AbanTCon 2001 and 2002, ouzx.me 3001 and 3002.
