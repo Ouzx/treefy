@@ -958,6 +958,11 @@ kbd {
   font-size: var(--text-md);
   margin-top: 2px;
 }
+/* No root tree: a note asks your agent to set treefy up, and the session opens on it */
+.hrow .init-now {
+  display: flex;
+  margin-top: 8px;
+}
 
 /* Atlas */
 .atlas-wrap {

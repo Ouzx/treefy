@@ -578,6 +578,13 @@ export async function askAgent(text: string, at: Anchor = {}) {
   sessionOpen.value = true;
 }
 
+/** A repo with no root tree: your agent asked to set treefy up in it, as the treefy skill says, or to have you install treefy first. */
+export const initTreefy = () =>
+  askAgent(
+    "Set treefy up in this repo, as the treefy skill's “Setting treefy up in a repo” says: the few flows that change most as tree docs under docs/, the root tree docs/index.md attaching them, then `treefy review` until no flag is left but the ones to answer. " +
+      "If you don't have the treefy skill or the treefy command, ask me to install treefy first: `curl -fsSL https://treefy.ouzx.me/install.sh | sh` on Linux and macOS, `irm https://treefy.ouzx.me/install.ps1 | iex` in PowerShell on Windows."
+  );
+
 /** Saves a note in the session shown, which becomes the agent's too if it wasn't yet. */
 export async function putNote(note: Note) {
   if (!sessionList.value.some((x) => x.id === note.session)) {

@@ -1,5 +1,6 @@
 import type { Review } from "@treefy/core";
 import { revOf } from "@treefy/core";
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { docView, factsOf, stats, KINDS, KIND_ORDER } from "../lib/derive";
@@ -13,6 +14,7 @@ import {
   changes,
   errors,
   go,
+  initTreefy,
   loadReview,
   loading,
   marksIn,
@@ -21,6 +23,7 @@ import {
   project,
   reviews,
   src,
+  toast,
 } from "../store";
 import type { Entry, Lanes, Pr, PrGraph } from "../types";
 import { MiniAtlas } from "./Atlas";
@@ -35,6 +38,7 @@ import {
   Code,
   Info,
   Orbit,
+  Sparkles,
 } from "./icons";
 import { LaneGraph } from "./Lanes";
 import {
@@ -392,9 +396,27 @@ export function Overview() {
                   ok={!!cat.root}
                   title={cat.root ? "Root tree" : "No root tree"}
                 >
-                  {cat.root
-                    ? `${cat.root} reaches ${facts.reached} of ${plural(cat.flows.length, "tree doc")}.`
-                    : "Add docs/index.md that attaches every flow, so reach can be checked."}
+                  {cat.root ? (
+                    `${cat.root} reaches ${facts.reached} of ${plural(cat.flows.length, "tree doc")}.`
+                  ) : (
+                    <>
+                      Add docs/index.md that attaches every flow, so reach can
+                      be checked; or have your agent set treefy up here.
+                      <button
+                        type="button"
+                        class="btn small init-now"
+                        onClick={() =>
+                          void initTreefy().catch((e: unknown) =>
+                            toast(
+                              `The note wasn't saved: ${e instanceof Error ? e.message : String(e)}`
+                            )
+                          )
+                        }
+                      >
+                        <Sparkles size={14} /> Initialize treefy now
+                      </button>
+                    </>
+                  )}
                 </Health>
                 <Health
                   ok={!facts.loose.length}
@@ -489,7 +511,7 @@ function Health({
   ok: boolean;
   warn?: boolean;
   title: string;
-  children: string;
+  children: ComponentChildren;
 }) {
   return (
     <div class="hrow">
