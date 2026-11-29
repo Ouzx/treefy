@@ -631,6 +631,7 @@ impl Render for Root {
                 cx.notify()
             }))
             .on_action(|_: &Centered, _, cx| theme::set(cx, |s| s.centered = !s.centered))
+            .on_action(cx.listener(|r, _: &NextYours, _, cx| views::review::next_yours(&r.ws, cx)))
             .on_action(cx.listener(|r, _: &GoOverview, _, cx| r.go_view(View::Overview, cx)))
             .on_action(cx.listener(|r, _: &GoReview, _, cx| r.go_view(View::Review, cx)))
             .on_action(cx.listener(|r, _: &GoWizard, _, cx| r.go_view(View::Wizard, cx)))

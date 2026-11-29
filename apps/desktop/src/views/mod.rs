@@ -7,4 +7,5 @@ pub mod files;
 pub mod overview;
 pub mod prs;
 pub mod review;
+pub mod tree;
 pub mod wizard;

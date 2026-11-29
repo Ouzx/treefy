@@ -1,0 +1,3049 @@
+{
+  "answered": "## Flow\n\n### docs/job.md: Doc docs/job.md (modified from docs/old.md)\n\n```diff\n Upload job (src/job.ts)\n-├── send it → src/job.ts#send\n+├── send it all → src/job.ts#send\n+│     every batch\n └── retry → src/job.ts#retry\n```\n\n#### send it all (added)\n\n````diff\n+Every batch, @someone.\n+```ts\n+send()\n+```\n````\n\n#### (under the tree) (changed)\n\n```diff\n under\n-old\n+new\n```\n\n### docs/queue.md: Doc docs/queue.md (unchanged)\n\nQueue (src/queue.ts)\n└── retry → src/queue.ts#retry\n\n## Flags\n\n- src/loose.ts: 1 hunk no node explains → a fixture\n- docs/job.md › send it all: changed, and no code change backs it\n- docs/job.md: names src/gone.ts, which is not there\n\n## Changed files\n",
+  "body": "## Flow\n\n### docs/job.md: Doc docs/job.md (modified from docs/old.md)\n\n```diff\n Upload job (src/job.ts)\n-├── send it → src/job.ts#send\n+├── send it all → src/job.ts#send\n+│     every batch\n └── retry → src/job.ts#retry\n```\n\n#### send it all (added)\n\n````diff\n+Every batch, @someone.\n+```ts\n+send()\n+```\n````\n\n#### (under the tree) (changed)\n\n```diff\n under\n-old\n+new\n```\n\n### docs/queue.md: Doc docs/queue.md (unchanged)\n\nQueue (src/queue.ts)\n└── retry → src/queue.ts#retry\n\n## Flags\n\n- src/loose.ts: 1 hunk no node explains\n- docs/job.md › send it all: changed, and no code change backs it\n- docs/job.md: names src/gone.ts, which is not there\n\n## Changed files\n",
+  "docTrees": [
+    {
+      "legend": {},
+      "roots": [
+        {
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Upload job "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "notes": [],
+          "children": [
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "send it"
+                },
+                {
+                  "kind": "arrow",
+                  "text": " → "
+                },
+                {
+                  "kind": "outcome",
+                  "spans": [
+                    {
+                      "kind": "coderef",
+                      "text": "src/job.ts#send",
+                      "path": "src/job.ts",
+                      "symbol": "send"
+                    }
+                  ]
+                }
+              ],
+              "notes": [],
+              "children": [],
+              "diff": "-"
+            },
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "send it all"
+                },
+                {
+                  "kind": "arrow",
+                  "text": " → "
+                },
+                {
+                  "kind": "outcome",
+                  "spans": [
+                    {
+                      "kind": "coderef",
+                      "text": "src/job.ts#send",
+                      "path": "src/job.ts",
+                      "symbol": "send"
+                    }
+                  ]
+                }
+              ],
+              "notes": [
+                {
+                  "spans": [
+                    {
+                      "kind": "text",
+                      "text": "every batch"
+                    }
+                  ],
+                  "diff": "+"
+                }
+              ],
+              "children": [],
+              "diff": "+"
+            },
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "retry"
+                },
+                {
+                  "kind": "arrow",
+                  "text": " → "
+                },
+                {
+                  "kind": "outcome",
+                  "spans": [
+                    {
+                      "kind": "coderef",
+                      "text": "src/job.ts#retry",
+                      "path": "src/job.ts",
+                      "symbol": "retry"
+                    }
+                  ]
+                }
+              ],
+              "notes": [],
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "legend": {},
+      "roots": [
+        {
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Queue "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/queue.ts",
+                  "path": "src/queue.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "notes": [],
+          "children": [
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "retry"
+                },
+                {
+                  "kind": "arrow",
+                  "text": " → "
+                },
+                {
+                  "kind": "outcome",
+                  "spans": [
+                    {
+                      "kind": "coderef",
+                      "text": "src/queue.ts#retry",
+                      "path": "src/queue.ts",
+                      "symbol": "retry"
+                    }
+                  ]
+                }
+              ],
+              "notes": [],
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "flagWords": [
+    [
+      "src/loose.ts: 1 change no node explains",
+      "src/loose.ts: 1 change no node explains"
+    ],
+    [
+      "docs/job.md › send it all: changed, and no code change backs it",
+      "changed, and no code change backs it"
+    ],
+    [
+      "names src/gone.ts, which is not there",
+      "names src/gone.ts, which is not there"
+    ]
+  ],
+  "parts": [
+    {
+      "line": "1. treefy web [--port N] → the outermost repo here → cli/treefy.ts",
+      "parts": {
+        "name": [
+          {
+            "kind": "step",
+            "text": "1."
+          },
+          {
+            "kind": "text",
+            "text": " treefy web [--port N]"
+          }
+        ],
+        "desc": [
+          {
+            "kind": "outcome",
+            "spans": [
+              {
+                "kind": "text",
+                "text": "the outermost repo here"
+              }
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "kind": "coderef",
+            "text": "cli/treefy.ts",
+            "path": "cli/treefy.ts"
+          }
+        ]
+      },
+      "spans": [
+        {
+          "kind": "step",
+          "text": "1."
+        },
+        {
+          "kind": "text",
+          "text": " treefy web [--port N]"
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "the outermost repo here"
+            }
+          ]
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "coderef",
+              "text": "cli/treefy.ts",
+              "path": "cli/treefy.ts"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line": "/api/project ... where HEAD is, the catalog → web/data.ts#project",
+      "parts": {
+        "name": [
+          {
+            "kind": "label",
+            "spans": [
+              {
+                "kind": "text",
+                "text": "/api/project"
+              }
+            ]
+          }
+        ],
+        "desc": [
+          {
+            "kind": "text",
+            "text": "where HEAD is, the catalog"
+          }
+        ],
+        "refs": [
+          {
+            "kind": "coderef",
+            "text": "web/data.ts#project",
+            "path": "web/data.ts",
+            "symbol": "project"
+          }
+        ]
+      },
+      "spans": [
+        {
+          "kind": "label",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "/api/project"
+            }
+          ]
+        },
+        {
+          "kind": "leader",
+          "text": " ... "
+        },
+        {
+          "kind": "text",
+          "text": "where HEAD is, the catalog"
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "coderef",
+              "text": "web/data.ts#project",
+              "path": "web/data.ts",
+              "symbol": "project"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line": "a request → refused: 127.0.0.1 only (web/data.ts#safe)",
+      "parts": {
+        "name": [
+          {
+            "kind": "text",
+            "text": "a request"
+          }
+        ],
+        "desc": [
+          {
+            "kind": "outcome",
+            "spans": [
+              {
+                "kind": "text",
+                "text": "refused: 127.0.0.1 only"
+              }
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "kind": "coderef",
+            "text": "web/data.ts#safe",
+            "path": "web/data.ts",
+            "symbol": "safe"
+          }
+        ]
+      },
+      "spans": [
+        {
+          "kind": "text",
+          "text": "a request"
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "refused: 127.0.0.1 only "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "web/data.ts#safe",
+                  "path": "web/data.ts",
+                  "symbol": "safe"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line": "the look → web/app/styles.css, web/app/ui/icons.tsx",
+      "parts": {
+        "name": [
+          {
+            "kind": "text",
+            "text": "the look"
+          }
+        ],
+        "desc": [],
+        "refs": [
+          {
+            "kind": "coderef",
+            "text": "web/app/styles.css",
+            "path": "web/app/styles.css"
+          },
+          {
+            "kind": "coderef",
+            "text": "web/app/ui/icons.tsx",
+            "path": "web/app/ui/icons.tsx"
+          }
+        ]
+      },
+      "spans": [
+        {
+          "kind": "text",
+          "text": "the look"
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "coderef",
+              "text": "web/app/styles.css",
+              "path": "web/app/styles.css"
+            },
+            {
+              "kind": "text",
+              "text": ", "
+            },
+            {
+              "kind": "coderef",
+              "text": "web/app/ui/icons.tsx",
+              "path": "web/app/ui/icons.tsx"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line": "just a name (src/a.ts)",
+      "parts": {
+        "name": [
+          {
+            "kind": "text",
+            "text": "just a name"
+          }
+        ],
+        "desc": [],
+        "refs": [
+          {
+            "kind": "coderef",
+            "text": "src/a.ts",
+            "path": "src/a.ts"
+          }
+        ]
+      },
+      "spans": [
+        {
+          "kind": "text",
+          "text": "just a name "
+        },
+        {
+          "kind": "aside",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "("
+            },
+            {
+              "kind": "coderef",
+              "text": "src/a.ts",
+              "path": "src/a.ts"
+            },
+            {
+              "kind": "text",
+              "text": ")"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line": "a job → src/job.ts → runs it again",
+      "parts": {
+        "name": [
+          {
+            "kind": "text",
+            "text": "a job"
+          }
+        ],
+        "desc": [
+          {
+            "kind": "outcome",
+            "spans": [
+              {
+                "kind": "text",
+                "text": "runs it again"
+              }
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "kind": "coderef",
+            "text": "src/job.ts",
+            "path": "src/job.ts"
+          }
+        ]
+      },
+      "spans": [
+        {
+          "kind": "text",
+          "text": "a job"
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "coderef",
+              "text": "src/job.ts",
+              "path": "src/job.ts"
+            }
+          ]
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "runs it again"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line": "src/job.ts#retry → tries a failed job again (src/queue.ts)",
+      "parts": {
+        "name": [
+          {
+            "kind": "coderef",
+            "text": "src/job.ts#retry",
+            "path": "src/job.ts",
+            "symbol": "retry"
+          }
+        ],
+        "desc": [
+          {
+            "kind": "outcome",
+            "spans": [
+              {
+                "kind": "text",
+                "text": "tries a failed job again"
+              }
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "kind": "coderef",
+            "text": "src/queue.ts",
+            "path": "src/queue.ts"
+          }
+        ]
+      },
+      "spans": [
+        {
+          "kind": "coderef",
+          "text": "src/job.ts#retry",
+          "path": "src/job.ts",
+          "symbol": "retry"
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "tries a failed job again "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/queue.ts",
+                  "path": "src/queue.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line": "a note → saved → listed ← see [[docs/notes]]",
+      "parts": {
+        "name": [
+          {
+            "kind": "text",
+            "text": "a note"
+          }
+        ],
+        "desc": [
+          {
+            "kind": "outcome",
+            "spans": [
+              {
+                "kind": "text",
+                "text": "saved"
+              }
+            ]
+          },
+          {
+            "kind": "arrow",
+            "text": " → "
+          },
+          {
+            "kind": "outcome",
+            "spans": [
+              {
+                "kind": "text",
+                "text": "listed"
+              }
+            ]
+          },
+          {
+            "kind": "xref",
+            "spans": [
+              {
+                "kind": "arrow",
+                "text": " ← "
+              },
+              {
+                "kind": "text",
+                "text": "see "
+              },
+              {
+                "kind": "wikilink",
+                "text": "[[docs/notes]]",
+                "doc": "docs/notes"
+              }
+            ]
+          }
+        ],
+        "refs": []
+      },
+      "spans": [
+        {
+          "kind": "text",
+          "text": "a note"
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "saved"
+            }
+          ]
+        },
+        {
+          "kind": "arrow",
+          "text": " → "
+        },
+        {
+          "kind": "outcome",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "listed"
+            }
+          ]
+        },
+        {
+          "kind": "xref",
+          "spans": [
+            {
+              "kind": "arrow",
+              "text": " ← "
+            },
+            {
+              "kind": "text",
+              "text": "see "
+            },
+            {
+              "kind": "wikilink",
+              "text": "[[docs/notes]]",
+              "doc": "docs/notes"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "rev": [
+    "h1",
+    "w:qlw8p",
+    "[{\"hunks\":[{\"context\":\"\",\"lines\":[\"-a\",\"+b\",\" c\"],\"new\":1,\"newLines\":2,\"old\":1,\"oldLines\":2},{\"context\":\"\",\"lines\":[\"+d\"],\"new\":9,\"newLines\":1,\"old\":9,\"oldLines\":0}],\"path\":\"src/job.ts\",\"status\":\"modified\"},{\"hunks\":[{\"context\":\"\",\"lines\":[\" x\",\"-y\"],\"new\":1,\"newLines\":1,\"old\":1,\"oldLines\":2}],\"path\":\"src/queue.ts\",\"status\":\"modified\"},{\"hunks\":[{\"context\":\"\",\"lines\":[\"+z\"],\"new\":1,\"newLines\":1,\"old\":1,\"oldLines\":0}],\"path\":\"src/loose.ts\",\"status\":\"added\"},{\"binary\":true,\"hunks\":[],\"path\":\"img/a.png\",\"status\":\"added\"}]"
+  ],
+  "review": {
+    "docs": [
+      {
+        "attach": [],
+        "path": "docs/job.md",
+        "sections": [
+          {
+            "change": "+",
+            "heading": "send it all",
+            "lines": ["+Every batch, @someone.", "+```ts", "+send()", "+```"],
+            "node": "0.1"
+          },
+          {
+            "change": "~",
+            "heading": "",
+            "lines": [" under", "-old", "+new"]
+          }
+        ],
+        "status": "modified",
+        "title": "Doc docs/job.md",
+        "tree": "```diff\n Upload job (src/job.ts)\n-├── send it → src/job.ts#send\n+├── send it all → src/job.ts#send\n+│     every batch\n └── retry → src/job.ts#retry\n```",
+        "from": "docs/old.md"
+      },
+      {
+        "attach": [],
+        "path": "docs/queue.md",
+        "sections": [],
+        "status": "unchanged",
+        "title": "Doc docs/queue.md",
+        "tree": "Queue (src/queue.ts)\n└── retry → src/queue.ts#retry"
+      }
+    ],
+    "files": [
+      {
+        "hunks": [
+          {
+            "context": "",
+            "lines": ["-a", "+b", " c"],
+            "new": 1,
+            "newLines": 2,
+            "old": 1,
+            "oldLines": 2
+          },
+          {
+            "context": "",
+            "lines": ["+d"],
+            "new": 9,
+            "newLines": 1,
+            "old": 9,
+            "oldLines": 0
+          }
+        ],
+        "path": "src/job.ts",
+        "status": "modified"
+      },
+      {
+        "hunks": [
+          {
+            "context": "",
+            "lines": [" x", "-y"],
+            "new": 1,
+            "newLines": 1,
+            "old": 1,
+            "oldLines": 2
+          }
+        ],
+        "path": "src/queue.ts",
+        "status": "modified"
+      },
+      {
+        "hunks": [
+          {
+            "context": "",
+            "lines": ["+z"],
+            "new": 1,
+            "newLines": 1,
+            "old": 1,
+            "oldLines": 0
+          }
+        ],
+        "path": "src/loose.ts",
+        "status": "added"
+      },
+      {
+        "binary": true,
+        "hunks": [],
+        "path": "img/a.png",
+        "status": "added"
+      }
+    ],
+    "flags": [
+      {
+        "file": "src/loose.ts",
+        "hunks": [0],
+        "kind": "unexplained",
+        "text": "src/loose.ts: 1 hunk no node explains"
+      },
+      {
+        "doc": "docs/job.md",
+        "kind": "unbacked",
+        "node": "0.1",
+        "text": "docs/job.md › send it all: changed, and no code change backs it"
+      },
+      {
+        "doc": "docs/job.md",
+        "kind": "stale",
+        "ref": "src/gone.ts",
+        "text": "docs/job.md: names src/gone.ts, which is not there"
+      }
+    ],
+    "links": [
+      {
+        "by": "symbol",
+        "doc": "docs/job.md",
+        "file": "src/job.ts",
+        "hunk": 0,
+        "node": "0.1",
+        "ref": "src/job.ts#send"
+      },
+      {
+        "by": "path",
+        "doc": "docs/job.md",
+        "file": "src/job.ts",
+        "hunk": 1,
+        "node": "0",
+        "ref": "src/job.ts"
+      },
+      {
+        "by": "symbol",
+        "doc": "docs/queue.md",
+        "file": "src/queue.ts",
+        "hunk": 0,
+        "node": "0.0",
+        "ref": "src/queue.ts#retry"
+      }
+    ],
+    "repos": [
+      {
+        "base": "b1",
+        "head": "h1",
+        "path": ""
+      }
+    ],
+    "target": {
+      "kind": "branch",
+      "name": "wt/send"
+    }
+  },
+  "stats": {
+    "flows": 1,
+    "docs": 2,
+    "files": 4,
+    "added": 3,
+    "removed": 2,
+    "flags": {
+      "unexplained": 1,
+      "unbacked": 1,
+      "stale": 1
+    },
+    "flagCount": 3
+  },
+  "trees": [
+    {
+      "closed": [
+        {
+          "id": "0",
+          "name": "Upload job: a batch at a time",
+          "depth": 0,
+          "guides": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Upload job: a batch at a time "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "Upload job: a batch at a time "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "rails": "",
+          "notes": [],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "0.0",
+          "name": "send it",
+          "depth": 1,
+          "guides": [],
+          "last": false,
+          "spans": [
+            {
+              "kind": "step",
+              "text": "1."
+            },
+            {
+              "kind": "text",
+              "text": " send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "step",
+              "text": "1."
+            },
+            {
+              "kind": "text",
+              "text": " send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "rails": "├── ",
+          "notes": [
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "only full batches; "
+                },
+                {
+                  "kind": "code",
+                  "text": "retry"
+                },
+                {
+                  "kind": "text",
+                  "text": " once"
+                }
+              ],
+              "rails": "│     "
+            }
+          ],
+          "kids": true,
+          "open": false
+        },
+        {
+          "id": "0.1",
+          "name": "retry",
+          "depth": 1,
+          "guides": [],
+          "last": false,
+          "gap": {
+            "rails": "│"
+          },
+          "spans": [
+            {
+              "kind": "step",
+              "text": "2."
+            },
+            {
+              "kind": "text",
+              "text": " retry"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "wikilink",
+                  "text": "[[docs/queue#retry|the queue's retry]]",
+                  "doc": "docs/queue",
+                  "node": "retry",
+                  "display": "the queue's retry"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "step",
+              "text": "2."
+            },
+            {
+              "kind": "text",
+              "text": " retry"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "wikilink",
+                  "text": "[[docs/queue#retry|the queue's retry]]",
+                  "doc": "docs/queue",
+                  "node": "retry",
+                  "display": "the queue's retry"
+                }
+              ]
+            }
+          ],
+          "rails": "├── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "0.2",
+          "name": "done",
+          "depth": 1,
+          "guides": [],
+          "last": true,
+          "spans": [
+            {
+              "kind": "text",
+              "text": "done"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "logged"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "done"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "logged"
+                }
+              ]
+            }
+          ],
+          "rails": "└── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "1",
+          "name": "Second root",
+          "depth": 0,
+          "guides": [],
+          "gap": {
+            "rails": ""
+          },
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Second root"
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "Second root"
+            }
+          ],
+          "rails": "",
+          "notes": [],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "1.0",
+          "name": "its child",
+          "depth": 1,
+          "guides": [],
+          "last": true,
+          "spans": [
+            {
+              "kind": "text",
+              "text": "its child"
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "its child"
+            }
+          ],
+          "rails": "└── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        }
+      ],
+      "groups": [
+        {
+          "id": "0",
+          "name": "Upload job: a batch at a time",
+          "depth": 0,
+          "guides": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Upload job: a batch at a time "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "Upload job: a batch at a time "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "rails": "",
+          "notes": [],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "0.0",
+          "name": "send it",
+          "depth": 1,
+          "guides": [],
+          "last": false,
+          "spans": [
+            {
+              "kind": "step",
+              "text": "1."
+            },
+            {
+              "kind": "text",
+              "text": " send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "step",
+              "text": "1."
+            },
+            {
+              "kind": "text",
+              "text": " send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "rails": "├── ",
+          "notes": [
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "only full batches; "
+                },
+                {
+                  "kind": "code",
+                  "text": "retry"
+                },
+                {
+                  "kind": "text",
+                  "text": " once"
+                }
+              ],
+              "rails": "│     "
+            }
+          ],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "0.0.0",
+          "name": "a batch",
+          "depth": 2,
+          "guides": [true],
+          "last": false,
+          "spans": [
+            {
+              "kind": "label",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "a batch"
+                }
+              ]
+            },
+            {
+              "kind": "leader",
+              "text": " ... "
+            },
+            {
+              "kind": "text",
+              "text": "full"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "sent"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "label",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "a batch"
+                }
+              ]
+            },
+            {
+              "kind": "leader",
+              "text": " ... "
+            },
+            {
+              "kind": "text",
+              "text": "full"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "sent"
+                }
+              ]
+            }
+          ],
+          "rails": "│   ├── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "0.0.1",
+          "name": "short",
+          "depth": 2,
+          "guides": [true],
+          "last": true,
+          "spans": [
+            {
+              "kind": "text",
+              "text": "short"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "kept for the next "
+                },
+                {
+                  "kind": "aside",
+                  "spans": [
+                    {
+                      "kind": "text",
+                      "text": "("
+                    },
+                    {
+                      "kind": "coderef",
+                      "text": "src/batch.ts:12",
+                      "path": "src/batch.ts",
+                      "line": 12
+                    },
+                    {
+                      "kind": "text",
+                      "text": ")"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "short"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "kept for the next "
+                },
+                {
+                  "kind": "aside",
+                  "spans": [
+                    {
+                      "kind": "text",
+                      "text": "("
+                    },
+                    {
+                      "kind": "coderef",
+                      "text": "src/batch.ts:12",
+                      "path": "src/batch.ts",
+                      "line": 12
+                    },
+                    {
+                      "kind": "text",
+                      "text": ")"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "rails": "│   └── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "0.1",
+          "name": "retry",
+          "depth": 1,
+          "guides": [],
+          "last": false,
+          "gap": {
+            "rails": "│"
+          },
+          "spans": [
+            {
+              "kind": "step",
+              "text": "2."
+            },
+            {
+              "kind": "text",
+              "text": " retry"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "wikilink",
+                  "text": "[[docs/queue#retry|the queue's retry]]",
+                  "doc": "docs/queue",
+                  "node": "retry",
+                  "display": "the queue's retry"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "step",
+              "text": "2."
+            },
+            {
+              "kind": "text",
+              "text": " retry"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "wikilink",
+                  "text": "[[docs/queue#retry|the queue's retry]]",
+                  "doc": "docs/queue",
+                  "node": "retry",
+                  "display": "the queue's retry"
+                }
+              ]
+            }
+          ],
+          "rails": "├── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "0.2",
+          "name": "done",
+          "depth": 1,
+          "guides": [],
+          "last": true,
+          "spans": [
+            {
+              "kind": "text",
+              "text": "done"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "logged"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "done"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "logged"
+                }
+              ]
+            }
+          ],
+          "rails": "└── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "1",
+          "name": "Second root",
+          "depth": 0,
+          "guides": [],
+          "gap": {
+            "rails": ""
+          },
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Second root"
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "Second root"
+            }
+          ],
+          "rails": "",
+          "notes": [],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "1.0",
+          "name": "its child",
+          "depth": 1,
+          "guides": [],
+          "last": true,
+          "spans": [
+            {
+              "kind": "text",
+              "text": "its child"
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "its child"
+            }
+          ],
+          "rails": "└── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        }
+      ],
+      "kept": [
+        {
+          "id": "0",
+          "name": "Upload job: a batch at a time",
+          "depth": 0,
+          "guides": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Upload job: a batch at a time "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "Upload job: a batch at a time "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "rails": "",
+          "notes": [],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "0.0",
+          "name": "send it",
+          "depth": 1,
+          "guides": [],
+          "last": true,
+          "spans": [
+            {
+              "kind": "step",
+              "text": "1."
+            },
+            {
+              "kind": "text",
+              "text": " send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "step",
+              "text": "1."
+            },
+            {
+              "kind": "text",
+              "text": " send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "rails": "└── ",
+          "notes": [
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "only full batches; "
+                },
+                {
+                  "kind": "code",
+                  "text": "retry"
+                },
+                {
+                  "kind": "text",
+                  "text": " once"
+                }
+              ],
+              "rails": "      "
+            }
+          ],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "0.0.0",
+          "name": "a batch",
+          "depth": 2,
+          "guides": [false],
+          "last": false,
+          "spans": [
+            {
+              "kind": "label",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "a batch"
+                }
+              ]
+            },
+            {
+              "kind": "leader",
+              "text": " ... "
+            },
+            {
+              "kind": "text",
+              "text": "full"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "sent"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "label",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "a batch"
+                }
+              ]
+            },
+            {
+              "kind": "leader",
+              "text": " ... "
+            },
+            {
+              "kind": "text",
+              "text": "full"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "sent"
+                }
+              ]
+            }
+          ],
+          "rails": "    ├── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "0.0.1",
+          "name": "short",
+          "depth": 2,
+          "guides": [false],
+          "last": true,
+          "spans": [
+            {
+              "kind": "text",
+              "text": "short"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "kept for the next "
+                },
+                {
+                  "kind": "aside",
+                  "spans": [
+                    {
+                      "kind": "text",
+                      "text": "("
+                    },
+                    {
+                      "kind": "coderef",
+                      "text": "src/batch.ts:12",
+                      "path": "src/batch.ts",
+                      "line": 12
+                    },
+                    {
+                      "kind": "text",
+                      "text": ")"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "short"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "kept for the next "
+                },
+                {
+                  "kind": "aside",
+                  "spans": [
+                    {
+                      "kind": "text",
+                      "text": "("
+                    },
+                    {
+                      "kind": "coderef",
+                      "text": "src/batch.ts:12",
+                      "path": "src/batch.ts",
+                      "line": 12
+                    },
+                    {
+                      "kind": "text",
+                      "text": ")"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "rails": "    └── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        }
+      ],
+      "names": [
+        "Upload job: a batch at a time",
+        "send it",
+        "a batch",
+        "short",
+        "retry",
+        "done",
+        "Second root",
+        "its child"
+      ],
+      "order": ["0", "0.0", "0.0.0", "0.0.1", "0.1", "0.2", "1", "1.0"],
+      "places": [
+        [
+          {
+            "path": "src/job.ts",
+            "text": "src/job.ts"
+          }
+        ],
+        [
+          {
+            "path": "src/job.ts",
+            "symbol": "send",
+            "text": "src/job.ts#send"
+          }
+        ],
+        [],
+        [
+          {
+            "path": "src/batch.ts",
+            "line": 12,
+            "text": "src/batch.ts:12"
+          }
+        ],
+        [],
+        [],
+        [],
+        []
+      ],
+      "src": "Upload job: a batch at a time (src/job.ts)\n├── 1. send it → src/job.ts#send\n│     only full batches; `retry` once\n│   ├── a batch ... full → sent\n│   └── short → kept for the next (src/batch.ts:12)\n│\n├── 2. retry → [[docs/queue#retry|the queue's retry]]\n└── done → logged\n\nSecond root\n└── its child",
+      "tree": {
+        "legend": {},
+        "roots": [
+          {
+            "spans": [
+              {
+                "kind": "text",
+                "text": "Upload job: a batch at a time "
+              },
+              {
+                "kind": "aside",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "("
+                  },
+                  {
+                    "kind": "coderef",
+                    "text": "src/job.ts",
+                    "path": "src/job.ts"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ")"
+                  }
+                ]
+              }
+            ],
+            "notes": [],
+            "children": [
+              {
+                "spans": [
+                  {
+                    "kind": "step",
+                    "text": "1."
+                  },
+                  {
+                    "kind": "text",
+                    "text": " send it"
+                  },
+                  {
+                    "kind": "arrow",
+                    "text": " → "
+                  },
+                  {
+                    "kind": "outcome",
+                    "spans": [
+                      {
+                        "kind": "coderef",
+                        "text": "src/job.ts#send",
+                        "path": "src/job.ts",
+                        "symbol": "send"
+                      }
+                    ]
+                  }
+                ],
+                "notes": [
+                  {
+                    "spans": [
+                      {
+                        "kind": "text",
+                        "text": "only full batches; "
+                      },
+                      {
+                        "kind": "code",
+                        "text": "retry"
+                      },
+                      {
+                        "kind": "text",
+                        "text": " once"
+                      }
+                    ]
+                  }
+                ],
+                "children": [
+                  {
+                    "spans": [
+                      {
+                        "kind": "label",
+                        "spans": [
+                          {
+                            "kind": "text",
+                            "text": "a batch"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "leader",
+                        "text": " ... "
+                      },
+                      {
+                        "kind": "text",
+                        "text": "full"
+                      },
+                      {
+                        "kind": "arrow",
+                        "text": " → "
+                      },
+                      {
+                        "kind": "outcome",
+                        "spans": [
+                          {
+                            "kind": "text",
+                            "text": "sent"
+                          }
+                        ]
+                      }
+                    ],
+                    "notes": [],
+                    "children": []
+                  },
+                  {
+                    "spans": [
+                      {
+                        "kind": "text",
+                        "text": "short"
+                      },
+                      {
+                        "kind": "arrow",
+                        "text": " → "
+                      },
+                      {
+                        "kind": "outcome",
+                        "spans": [
+                          {
+                            "kind": "text",
+                            "text": "kept for the next "
+                          },
+                          {
+                            "kind": "aside",
+                            "spans": [
+                              {
+                                "kind": "text",
+                                "text": "("
+                              },
+                              {
+                                "kind": "coderef",
+                                "text": "src/batch.ts:12",
+                                "path": "src/batch.ts",
+                                "line": 12
+                              },
+                              {
+                                "kind": "text",
+                                "text": ")"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "notes": [],
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "spans": [
+                  {
+                    "kind": "step",
+                    "text": "2."
+                  },
+                  {
+                    "kind": "text",
+                    "text": " retry"
+                  },
+                  {
+                    "kind": "arrow",
+                    "text": " → "
+                  },
+                  {
+                    "kind": "outcome",
+                    "spans": [
+                      {
+                        "kind": "wikilink",
+                        "text": "[[docs/queue#retry|the queue's retry]]",
+                        "doc": "docs/queue",
+                        "node": "retry",
+                        "display": "the queue's retry"
+                      }
+                    ]
+                  }
+                ],
+                "notes": [],
+                "children": [],
+                "gap": {}
+              },
+              {
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "done"
+                  },
+                  {
+                    "kind": "arrow",
+                    "text": " → "
+                  },
+                  {
+                    "kind": "outcome",
+                    "spans": [
+                      {
+                        "kind": "text",
+                        "text": "logged"
+                      }
+                    ]
+                  }
+                ],
+                "notes": [],
+                "children": []
+              }
+            ]
+          },
+          {
+            "spans": [
+              {
+                "kind": "text",
+                "text": "Second root"
+              }
+            ],
+            "notes": [],
+            "children": [
+              {
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "its child"
+                  }
+                ],
+                "notes": [],
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "closed": [
+        {
+          "id": "0",
+          "name": "Upload job",
+          "depth": 0,
+          "guides": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Upload job "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "Upload job "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "rails": "",
+          "notes": [],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "0.0",
+          "name": "send it",
+          "depth": 1,
+          "guides": [],
+          "last": false,
+          "diff": "-",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "rails": "├── ",
+          "notes": [],
+          "kids": false,
+          "open": false
+        },
+        {
+          "id": "0.1",
+          "name": "send it all",
+          "depth": 1,
+          "guides": [],
+          "last": false,
+          "diff": "+",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "send it all"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "send it all"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "rails": "├── ",
+          "notes": [
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "every batch"
+                }
+              ],
+              "diff": "+",
+              "rails": "│     "
+            }
+          ],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "0.2",
+          "name": "retry",
+          "depth": 1,
+          "guides": [],
+          "last": true,
+          "spans": [
+            {
+              "kind": "text",
+              "text": "retry"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#retry",
+                  "path": "src/job.ts",
+                  "symbol": "retry"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "retry"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#retry",
+                  "path": "src/job.ts",
+                  "symbol": "retry"
+                }
+              ]
+            }
+          ],
+          "rails": "└── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        }
+      ],
+      "groups": [
+        {
+          "id": "0",
+          "name": "Upload job",
+          "depth": 0,
+          "guides": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Upload job "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "Upload job "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "rails": "",
+          "notes": [],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "0.0",
+          "name": "send it",
+          "depth": 1,
+          "guides": [],
+          "last": false,
+          "diff": "-",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "rails": "├── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "0.1",
+          "name": "send it all",
+          "depth": 1,
+          "guides": [],
+          "last": false,
+          "diff": "+",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "send it all"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "send it all"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "rails": "├── ",
+          "notes": [
+            {
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "every batch"
+                }
+              ],
+              "diff": "+",
+              "rails": "│     "
+            }
+          ],
+          "kids": false,
+          "open": true
+        },
+        {
+          "id": "0.2",
+          "name": "retry",
+          "depth": 1,
+          "guides": [],
+          "last": true,
+          "spans": [
+            {
+              "kind": "text",
+              "text": "retry"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#retry",
+                  "path": "src/job.ts",
+                  "symbol": "retry"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "retry"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#retry",
+                  "path": "src/job.ts",
+                  "symbol": "retry"
+                }
+              ]
+            }
+          ],
+          "rails": "└── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        }
+      ],
+      "kept": [
+        {
+          "id": "0",
+          "name": "Upload job",
+          "depth": 0,
+          "guides": [],
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Upload job "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "Upload job "
+            },
+            {
+              "kind": "aside",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "("
+                },
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts",
+                  "path": "src/job.ts"
+                },
+                {
+                  "kind": "text",
+                  "text": ")"
+                }
+              ]
+            }
+          ],
+          "rails": "",
+          "notes": [],
+          "kids": true,
+          "open": true
+        },
+        {
+          "id": "0.0",
+          "name": "send it",
+          "depth": 1,
+          "guides": [],
+          "last": true,
+          "diff": "-",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "lead": [
+            {
+              "kind": "text",
+              "text": "send it"
+            },
+            {
+              "kind": "arrow",
+              "text": " → "
+            },
+            {
+              "kind": "outcome",
+              "spans": [
+                {
+                  "kind": "coderef",
+                  "text": "src/job.ts#send",
+                  "path": "src/job.ts",
+                  "symbol": "send"
+                }
+              ]
+            }
+          ],
+          "rails": "└── ",
+          "notes": [],
+          "kids": false,
+          "open": true
+        }
+      ],
+      "names": ["Upload job", "send it", "send it all", "retry"],
+      "order": ["0", "0.0", "0.1", "0.2"],
+      "places": [
+        [
+          {
+            "path": "src/job.ts",
+            "text": "src/job.ts"
+          }
+        ],
+        [
+          {
+            "path": "src/job.ts",
+            "symbol": "send",
+            "text": "src/job.ts#send"
+          }
+        ],
+        [
+          {
+            "path": "src/job.ts",
+            "symbol": "send",
+            "text": "src/job.ts#send"
+          }
+        ],
+        [
+          {
+            "path": "src/job.ts",
+            "symbol": "retry",
+            "text": "src/job.ts#retry"
+          }
+        ]
+      ],
+      "src": "```diff\n Upload job (src/job.ts)\n-├── send it → src/job.ts#send\n+├── send it all → src/job.ts#send\n+│     every batch\n └── retry → src/job.ts#retry\n```",
+      "tree": {
+        "legend": {},
+        "roots": [
+          {
+            "spans": [
+              {
+                "kind": "text",
+                "text": "Upload job "
+              },
+              {
+                "kind": "aside",
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "("
+                  },
+                  {
+                    "kind": "coderef",
+                    "text": "src/job.ts",
+                    "path": "src/job.ts"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ")"
+                  }
+                ]
+              }
+            ],
+            "notes": [],
+            "children": [
+              {
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "send it"
+                  },
+                  {
+                    "kind": "arrow",
+                    "text": " → "
+                  },
+                  {
+                    "kind": "outcome",
+                    "spans": [
+                      {
+                        "kind": "coderef",
+                        "text": "src/job.ts#send",
+                        "path": "src/job.ts",
+                        "symbol": "send"
+                      }
+                    ]
+                  }
+                ],
+                "notes": [],
+                "children": [],
+                "diff": "-"
+              },
+              {
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "send it all"
+                  },
+                  {
+                    "kind": "arrow",
+                    "text": " → "
+                  },
+                  {
+                    "kind": "outcome",
+                    "spans": [
+                      {
+                        "kind": "coderef",
+                        "text": "src/job.ts#send",
+                        "path": "src/job.ts",
+                        "symbol": "send"
+                      }
+                    ]
+                  }
+                ],
+                "notes": [
+                  {
+                    "spans": [
+                      {
+                        "kind": "text",
+                        "text": "every batch"
+                      }
+                    ],
+                    "diff": "+"
+                  }
+                ],
+                "children": [],
+                "diff": "+"
+              },
+              {
+                "spans": [
+                  {
+                    "kind": "text",
+                    "text": "retry"
+                  },
+                  {
+                    "kind": "arrow",
+                    "text": " → "
+                  },
+                  {
+                    "kind": "outcome",
+                    "spans": [
+                      {
+                        "kind": "coderef",
+                        "text": "src/job.ts#retry",
+                        "path": "src/job.ts",
+                        "symbol": "retry"
+                      }
+                    ]
+                  }
+                ],
+                "notes": [],
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "unanswered": [
+    [
+      "src/loose.ts: 1 hunk no node explains",
+      "docs/job.md › send it all: changed, and no code change backs it",
+      "docs/job.md: names src/gone.ts, which is not there"
+    ],
+    [
+      "docs/job.md › send it all: changed, and no code change backs it",
+      "docs/job.md: names src/gone.ts, which is not there"
+    ]
+  ],
+  "units": {
+    "all": [
+      "c:src/job.ts:13a3amd",
+      "c:src/job.ts:l1r5u2",
+      "c:src/queue.ts:1v9lgej",
+      "c:src/loose.ts:llqd80",
+      "c:img/a.png:added",
+      "n:docs/job.md#send it:1vcs52d"
+    ],
+    "change": [
+      ["src/job.ts\u00000", "c:src/job.ts:13a3amd"],
+      ["src/job.ts\u00001", "c:src/job.ts:l1r5u2"],
+      ["src/queue.ts\u00000", "c:src/queue.ts:1v9lgej"],
+      ["src/loose.ts\u00000", "c:src/loose.ts:llqd80"],
+      ["img/a.png\u0000-1", "c:img/a.png:added"]
+    ],
+    "doc": [
+      [
+        "docs/job.md",
+        [
+          "c:src/job.ts:l1r5u2",
+          "n:docs/job.md#send it:1vcs52d",
+          "c:src/job.ts:13a3amd"
+        ]
+      ],
+      ["docs/queue.md", ["c:src/queue.ts:1v9lgej"]]
+    ],
+    "loose": ["c:src/loose.ts:llqd80", "c:img/a.png:added"],
+    "node": [
+      ["docs/job.md#0", ["c:src/job.ts:l1r5u2"]],
+      ["docs/job.md#0.0", ["n:docs/job.md#send it:1vcs52d"]],
+      ["docs/job.md#0.1", ["c:src/job.ts:13a3amd"]],
+      ["docs/queue.md#0.0", ["c:src/queue.ts:1v9lgej"]]
+    ]
+  },
+  "views": [
+    {
+      "changed": ["0.0", "0.1"],
+      "docFlags": ["docs/job.md: names src/gone.ts, which is not there"],
+      "flags": [
+        [
+          "0.1",
+          ["docs/job.md › send it all: changed, and no code change backs it"]
+        ]
+      ],
+      "loose": [""],
+      "marks": [
+        ["0.0", "n:docs/job.md#send it:1vcs52d"],
+        ["0.1", "n:docs/job.md#send it all:11qsr6d"]
+      ]
+    },
+    {
+      "changed": [],
+      "docFlags": [],
+      "flags": [],
+      "loose": [],
+      "marks": []
+    }
+  ]
+}

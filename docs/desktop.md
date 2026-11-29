@@ -25,8 +25,25 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   ├── the shell → treefy's mark, the project and change switchers, the box's field, theme, settings, keys; the tabs, a pill under the open one → apps/desktop/src/shell.rs#Root
 │   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ?, Esc (apps/desktop/src/shell.rs#bind_keys)
 │   ├── Overview → apps/desktop/src/views/overview.rs
-│   ├── Review → apps/desktop/src/views/review.rs
+│   ├── Review → the change, its progress, and three ways to read it, as the web app's → apps/desktop/src/views/review.rs#ReviewView
+│   │     its trees parsed by the server, so read as the core reads them; the rest derived as the web app derives it (apps/desktop/src/views/review.rs#Derived)
+│   │     the web's lib ported, each rule tested against what the web's own code makes of the same review (apps/desktop/src/views/review/derive.rs, apps/desktop/fixtures.ts, apps/desktop/src/views/fixtures.json)
 │   │     its changes, a pane the Wizard holds too (apps/desktop/src/views/changes.rs#ChangesPane)
+│   │     its keys, the web's, while no field has them: s m f, u, ⇧C, r a, r n, j k, n p, x, o, c, [ ], Esc, ⇧J ⇧K (apps/desktop/src/views/review.rs#bind_keys)
+│   │   ├── its head → the entry, base → head, the counts; the turn, Approve and Request changes, the progress, Flows / Map / Flags → apps/desktop/src/views/review.rs#ReviewView
+│   │   │     the turn and the verdict at the branch's revision, a worktree's a hash of its files as the server wrote them (apps/desktop/src/views/review/verdict.rs#turn_of, apps/desktop/src/types.rs#fnv)
+│   │   │     y opens the next change whose turn is yours, from any view (apps/desktop/src/views/review.rs#next_yours)
+│   │   │     a branch's commits picked by ⇧C, one or a range with shift; its rounds, each diffed with now or another in a sheet (apps/desktop/src/views/review/commits.rs, apps/desktop/src/views/review/rounds.rs)
+│   │   │     a stacked branch's stack over it, Shift+J and Shift+K the one above or below (apps/desktop/src/views/review/stack.rs#stack_of)
+│   │   ├── flows → the root tree, the flow, the changes it picks, the files; the line between the flow and the changes drags → apps/desktop/src/views/review.rs#Ctx
+│   │   │     the root tree lit along the paths to the change, each doc's progress and check (apps/desktop/src/views/review/rootpane.rs)
+│   │   │     the flow's tree, a node's section and flags under it, the node picked's card, the code it names (apps/desktop/src/views/review/flowpane.rs#section)
+│   │   │     a section's Markdown as the web's prose (apps/desktop/src/views/review/md.rs#prose)
+│   │   │     the files as Files lists them, folders folding (apps/desktop/src/views/review/filespane.rs#file_tree)
+│   │   │     a check marks, a step Ctrl or ⌘+Z takes back, and goes on to what is left (apps/desktop/src/views/review.rs#check)
+│   │   ├── map → each flow's tree against the changed files, its head, first column and foot held in view → apps/desktop/src/views/review/map.rs
+│   │   └── flags → an answer for each, kept in your review; the PR body that passes treefy check, copied → apps/desktop/src/views/review/flags.rs
+│   │         the body written word for word as the CLI writes it (apps/desktop/src/views/review/body.rs#body)
 │   ├── Wizard → apps/desktop/src/views/wizard.rs
 │   ├── PRs → apps/desktop/src/views/prs.rs
 │   │     its actions, asked first, the inbox's too (apps/desktop/src/views/actions.rs#ask)
@@ -37,6 +54,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
       the settings, kept in desktop.json beside repos.json (apps/desktop/src/settings.rs)
       controls that ease on hover and give under a press, still with less motion; badges, keys, checks, menus, dialogs (apps/desktop/src/ui.rs)
       a one-line field, GPUI's own example made the app's (apps/desktop/src/input.rs)
+      trees as the web app draws them, every view's: lines and dots or the text rails, checks, folds, the legend (apps/desktop/src/views/tree.rs#FlowTree)
       the web app's icons and Charmed Icons in each theme's palette, embedded (apps/desktop/src/assets.rs, apps/desktop/assets/icons.json, apps/desktop/assets/charmed.json)
       code coloured as the web app colours it: its languages, Shiki's GitHub themes (apps/desktop/src/highlight.rs, apps/desktop/assets/themes/github-light-default.json, apps/desktop/assets/themes/github-dark-default.json)
       the assets written from the web app's sources (apps/desktop/assets.ts)
@@ -62,3 +80,9 @@ Each window keeps its own place, as a browser tab does: its project, its route a
 ## the look
 
 Every length goes through `theme::u`, so the app's size setting (90 to 140%) scales all of it, as the web app's CSS zoom does. The fonts are Geist and Geist Mono from the `geist` package, under the SIL Open Font License (`apps/desktop/assets/fonts/OFL.txt`).
+
+## Review
+
+The Review reads a change as the web app does, and from the same data: the review and your review of it from the server, and each tree doc's tree as the core parses it, which the server answers on `POST /api/parse`, so no tree is ever read here otherwise than the core reads it. What the web app derives from those in the browser (each doc's view, the marks, the root tree's outline, whose turn it is, the PR body, the picked commits) is ported, and each port's tests compare it with what the web's own code makes of one made-up review (`apps/desktop/fixtures.ts` writes `src/views/fixtures.json`; run it again after the web's lib changes). A worktree's revision is a hash of its files as JSON.stringify wrote them: the server's text of them, hashed as it is read, so an approval or a look made here holds in the web app too.
+
+Where the web app keeps something in the browser (the root tree shown, the flow's width, a help folded), the app keeps it in its settings, under the same key.
