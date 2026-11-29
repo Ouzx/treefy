@@ -12,6 +12,7 @@ treefy: the plain-text trees Claude writes, read, drawn in replies, and used to 
 ├── notes and tours → [[docs/notes]]
 ├── agents' tools: the CLI, treefy mcp, the mod and VS Code → [[docs/agents]]
 ├── the repo, its parts and their tooling → [[docs/repo]]
+├── releasing: the CLI as one binary, the desktop app, the install script → [[docs/release]]
 └── the design, and why it is so → [[design/README]]
 ```
 

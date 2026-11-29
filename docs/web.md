@@ -5,6 +5,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 ├── 1. treefy web [--port N] [--no-open] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, opened in the browser → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
 │     bun apps/local/server.ts --repo <path> serves the one around <path>
+│     in a compiled binary the build is carried inside it, and nothing is built or installed ← see [[docs/release]]
 │   ├── no build made from the code as it is → the UI's packages installed by pnpm, then built by Vite into apps/local/dist → apps/local/server.ts#ensureBuild, apps/local/build.ts#build
 │   │     none yet, or one from before a pull changed the app: each build stamped with a hash of what it's made from (apps/local/build.ts#source, apps/local/build.ts#fresh)
 │   ├── the server → the build, and an API over git through the core; each repo its own store, reviews and PRs → apps/local/server.ts#serve
