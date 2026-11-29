@@ -68,6 +68,31 @@ describe("inline marks", () => {
     expect(spans("10.5 percent", true)).toEqual([text("10.5 percent")]);
   });
 
+  test("option: one capital A to H and a dot at the start of a node, then a space, as a step's number", () => {
+    expect(spans("A. Keep 3 quick tries → fewer alerts", true)).toEqual([
+      { kind: "option", text: "A." },
+      text(" Keep 3 quick tries"),
+      arrow(" → "),
+      { kind: "outcome", spans: [text("fewer alerts")] },
+    ]);
+    expect(spans("H. last one", true)[0]).toEqual({
+      kind: "option",
+      text: "H.",
+    });
+    for (const plain of [
+      "A retry ends it",
+      "I. M. Pei drew it",
+      "J. later",
+      "a. lower case",
+      "AB. two letters",
+      "A.B. initials",
+      "A.",
+    ]) {
+      expect(spans(plain, true)).toEqual([text(plain)]);
+    }
+    expect(spans("B. not in a note")).toEqual([text("B. not in a note")]);
+  });
+
   test("aside: parentheses not attached to a word; arrows inside do not split the line", () => {
     expect(spans("pool (in its window)")).toEqual([
       text("pool "),

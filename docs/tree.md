@@ -10,7 +10,8 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
 │   ├── root ........ any other line at the left edge
 │   └── diff mark ... in a diff fence, `+`, `-` or a space before each line
 ├── 2. the marks on each line → packages/core/src/spans.ts
-│   ├── a line reads `[step] [label ...] condition → outcome ← cross-link`
+│   ├── a line reads `[step or option] [label ...] condition → outcome ← cross-link`
+│   │     a step `1.`, an option `A.` to `H.`, at the start of a node
 │   └── code, code references, asides, quotes, alternatives, markers, refs and wikilinks
 ├── 3. lines into nodes → packages/core/src/parse.ts#parse
 │   ├── a node's parent: the nearest open node whose branch sits further left
@@ -36,4 +37,4 @@ Parsing a tidied tree gives the same tree back, leader dots aside. Tidy takes pl
 
 ## tree docs
 
-A section's heading is its node's label: the node's words before its leader dots, an arrow or a cross-link, without its step number, markers or asides. Words between the tree and the first section belong to the root.
+A section's heading is its node's label: the node's words before its leader dots, an arrow or a cross-link, without its step number, option letter, markers or asides. Words between the tree and the first section belong to the root.

@@ -31,7 +31,7 @@ A tree is fenced as `tree`, the language treefy writes and asks agents to write.
 
 ## Inline marks
 
-Marks change how text looks, never the words. Nothing marks inside code or quotes. A line reads as `[step] [label leader] condition (→ outcome)* [← cross-link]`.
+Marks change how text looks, never the words. Nothing marks inside code or quotes. A line reads as `[step or option] [label leader] condition (→ outcome)* [← cross-link]`.
 
 | Mark | Written as | Span |
 | --- | --- | --- |
@@ -42,6 +42,7 @@ Marks change how text looks, never the words. Nothing marks inside code or quote
 | Cross-link | `text ← see the retry branch` | an `xref` group from the first `←` to the end |
 | Leader | `fast_path ...... real copy` | a `label` group, then the `leader` dots. Node lines only: the first 3+ dots with spaces around them and text before them |
 | Step | `1.` at the start of a node, then a space | `step` |
+| Option | `A.` at the start of a node, then a space: one capital A to H, as a choice laid out for a decision (`A. Keep 3 quick tries → …`, `B. Back off`) | `option`. `A retry`, `I. M. Pei` and `AB.` stay text |
 | Aside | `(in its window)` not attached to a word | an `aside` group, parentheses included. `confirm(input)` and `[x](y)` keep their parens as text; arrows inside an aside don't split the line |
 | Quote | `"nothing sent"` | `quote`, quotes included |
 | Alternatives | `landed: read it │ not landed: send it` | `alt`, the bar with a space each side |
@@ -106,7 +107,7 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 | Tree | The fenced block right after the title, holding a tree. It still reads as one on GitHub. |
 | Section | Each `## ` heading after the tree opens a section, up to the next one; deeper headings and fenced blocks stay in it. Its heading names a node by the node's label. |
 | Root's words | Words between the tree and the first section belong to the root: a section with the heading `''`. |
-| Label | A node's words before its leader dots, an arrow or a cross-link, without its step number, markers or asides, spaces collapsed (`label`): `1. send it ... up to 5 → done` is `send it`. A heading names the first node, top to bottom, with its label. |
+| Label | A node's words before its leader dots, an arrow or a cross-link, without its step number, option letter, markers or asides, spaces collapsed (`label`): `1. send it ... up to 5 → done` is `send it`. A heading names the first node, top to bottom, with its label. |
 | Node id | The root's index, then each child's index, joined by dots: `0.1.2` (`nodes`). |
 | Wikilink | `[[path]]` names a tree doc by its path from the repo or workspace root, `.md` left out, as Obsidian writes it; else the one doc whose path ends with it (`resolveLink`). `[[path#label]]` names a node in it; `\|` gives the words to show (`\\|` in a Markdown table). |
 | Attaching | A node whose own text, its line or its notes, holds a wikilink attaches that tree, or the one node after `#`: viewers open it in place under the node (`attached`). A link in a cross-link, after `←`, stays a plain link and attaches nothing. A tree already open higher up the same path shows as a plain link, so loops end. |

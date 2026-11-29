@@ -15,6 +15,7 @@ export type Span =
         | "arrow"
         | "alt"
         | "step"
+        | "option"
         | "leader";
       text: string;
     }
@@ -139,16 +140,19 @@ function tokens(text: string): Span[] {
 }
 
 /**
- * A line's text as typed spans: [step] [label leader] condition (→ outcome)* [xref].
- * Steps and leaders count on node lines only.
+ * A line's text as typed spans: [step or option] [label leader] condition (→ outcome)* [xref].
+ * Steps, options and leaders count on node lines only.
  */
 export function spans(text: string, node = false): Span[] {
   const head: Span[] = [];
-  const step = node ? /^(\d+\.)(\s+)/.exec(text) : null;
+  // A step's number, or an option's letter: one capital A to H, as `A. keep it`
+  const step = node ? /^(?:(\d+\.)|([A-H]\.))(\s+)/.exec(text) : null;
   if (step) {
     head.push(
-      { kind: "step", text: step[1]! },
-      { kind: "text", text: step[2]! }
+      step[1]
+        ? { kind: "step", text: step[1] }
+        : { kind: "option", text: step[2]! },
+      { kind: "text", text: step[3]! }
     );
     text = text.slice(step[0].length);
   }

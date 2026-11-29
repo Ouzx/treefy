@@ -92,7 +92,10 @@ export function label(n: Node): string {
   const words = (list: Span[]): string =>
     list
       .map((s) =>
-        s.kind === "aside" || s.kind === "step" || s.kind === "marker"
+        s.kind === "aside" ||
+        s.kind === "step" ||
+        s.kind === "option" ||
+        s.kind === "marker"
           ? ""
           : "spans" in s
             ? words(s.spans)

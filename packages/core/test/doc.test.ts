@@ -113,22 +113,24 @@ describe("a node's label, which its section's heading gives", () => {
         "Root ① (an aside)",
         "├── 1. pick  the `batch` → fast pool ← see 2.",
         "├── ② slow_tier ...... when full",
+        "├── B. back off → slower",
         "└── → landed"
       )
     )
   );
 
-  test("its words before leader dots, an arrow or a cross-link; no step number, markers or asides, spaces collapsed", () => {
+  test("its words before leader dots, an arrow or a cross-link; no step number, option letter, markers or asides, spaces collapsed", () => {
     expect(all.map(([, n]) => label(n))).toEqual([
       "Root",
       "pick the `batch`",
       "slow_tier",
+      "back off",
       "",
     ]);
   });
 
   test("nodes walk top to bottom, each with its id: the root index, then child indexes", () => {
-    expect(all.map(([id]) => id)).toEqual(["0", "0.0", "0.1", "0.2"]);
+    expect(all.map(([id]) => id)).toEqual(["0", "0.0", "0.1", "0.2", "0.3"]);
   });
 });
 
