@@ -1,0 +1,363 @@
+import { label } from "./doc";
+import { blocks } from "./fences";
+import type { Io } from "./git";
+import { parse } from "./parse";
+import { catalog, idOf, review } from "./review";
+import type { Review, Target } from "./review";
+import { nodes } from "./view";
+
+// Review sessions and tours as every part reads them: the server and the CLI keep them on disk (apps/local/notes.ts), the mod and
+// the extension through their own file access; this is what they share, with no file access of its own
+
+/** What a note or a tour step points at: a node of a tree doc (by its label, which survives edits), and/or lines of a file. */
+export interface Anchor {
+  /** A tree doc's path, as the review names it. */
+  doc?: string;
+  /** The node's label in that doc, as sections head it. */
+  node?: string;
+  file?: string;
+  /** First and last line, on the side after the change. */
+  lines?: [number, number];
+  /** A symbol in `file`, as code references name one. */
+  symbol?: string;
+  /** A PR, pr:<number>, or a branch with none, branch:<name>. */
+  pr?: string;
+  /** The words picked there, when the place came from a selection. */
+  quote?: string;
+}
+
+/**
+ * A note the person leaves their agent in a review session: on a node or lines, or on nothing, a question written straight in.
+ * The agent reads the open notes of the session the app shows with `treefy notes`, and resolves them.
+ */
+export interface ReviewNote {
+  /** Made by whoever writes it first: unique, URL-safe. */
+  id: string;
+  /** The review session it belongs to. */
+  session: string;
+  /** The change it was written on, if any. */
+  entry?: string;
+  at: Anchor;
+  /** More places it points at, after `at`. */
+  refs?: Anchor[];
+  /** Markdown. */
+  text: string;
+  /** ISO 8601. */
+  created: string;
+  /** ISO 8601, once resolved. */
+  resolved?: string;
+  /** The agent's answer when it resolved the note. */
+  reply?: string;
+  /** What it asks of the agent: a must-fix keeps the change from approval while it's open; a question wants an answer; an FYI, nothing. */
+  kind?: NoteKind;
+  /** A fix for the lines `at` names: how they read when it was written, and how they should; one press applies it to the worktree. */
+  suggest?: { from: string; to: string };
+}
+
+export type NoteKind = "must-fix" | "question" | "fyi";
+
+/** A review session as lists show it: when it began, its first note's first line, how many notes it has and how many are open. */
+export interface Session {
+  id: string;
+  /** ISO 8601: its first note's; none before the first. */
+  started?: string;
+  title: string;
+  notes: number;
+  open: number;
+}
+
+/** A session's summary from its notes, oldest first; and sessions newest first, one with no note yet before them. */
+export const summary = (id: string, list: ReviewNote[]): Session => ({
+  id,
+  ...(list[0] && { started: list[0].created }),
+  title: list[0]?.text.split("\n")[0]!.trim().slice(0, 80) ?? "",
+  notes: list.length,
+  open: list.filter((n) => !n.resolved).length,
+});
+export const newestFirst = (a: Session, b: Session) =>
+  (b.started ? Date.parse(b.started) : Infinity) -
+  (a.started ? Date.parse(a.started) : Infinity);
+
+/** One stop of a tour: what to look at, and the agent's words on it. */
+export interface TourStep {
+  title: string;
+  at: Anchor;
+  /** Markdown. */
+  text: string;
+}
+
+/** A walk through a review entry that an agent wrote for its reviewer (`treefy tour --write`), in the order to read it. */
+export interface Tour {
+  entry: string;
+  title: string;
+  intro?: string;
+  steps: TourStep[];
+  /** ISO 8601. */
+  written: string;
+}
+
+/** A doc anchor as a reader writes it: `doc › node`, or the doc. */
+const docAt = (at: Anchor) => `${at.doc}${at.node ? ` › ${at.node}` : ""}`;
+/** A code anchor as code references write it: `file:a-b` (`file:a` for one line), `file#symbol`, or the file. */
+const codeAt = (at: Anchor) =>
+  `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
+
+/** A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI), its change and place, its words indented under it, and a suggestion as a diff. */
+export const noteText = (n: ReviewNote) => {
+  const places = [n.at, ...(n.refs ?? [])];
+  const at = places
+    .flatMap((a) => [
+      ...(a.doc ? [docAt(a)] : []),
+      ...(a.file ? [codeAt(a)] : []),
+      ...(a.pr ? [a.pr] : []),
+    ])
+    .join(", ");
+  const quotes = places.flatMap((a) =>
+    a.quote ? a.quote.split("\n").map((l) => `  > ${l}`.trimEnd()) : []
+  );
+  const kind = n.kind ? ` (${n.kind === "fyi" ? "FYI" : n.kind})` : "";
+  const fix = n.suggest
+    ? [
+        `  Suggested for ${codeAt(n.at)}:`,
+        "  ```diff",
+        ...n.suggest.from.split("\n").map((l) => `  -${l}`),
+        ...n.suggest.to.split("\n").map((l) => `  +${l}`),
+        "  ```",
+      ]
+    : [];
+  return [
+    `- ${n.id}${kind}${n.entry ? ` on ${n.entry}` : ""}${at ? `, at ${at}` : ""}`,
+    ...quotes,
+    ...n.text.split("\n").map((l) => (l.trim() ? `  ${l}` : "")),
+    ...fix,
+  ]
+    .join("\n")
+    .trimEnd();
+};
+
+/** A session's id, as a note's: a file name that can't lead out of the folder. */
+export const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * Sessions' open notes as Markdown an agent reads: each session, whether it's the one open in the app, its counts and file; its open
+ * notes; then how to resolve one, in the words of the surface that lists them.
+ */
+export function listing(
+  list: { session: Session; file: string; notes: ReviewNote[] }[],
+  active: string | undefined,
+  how = 'treefy notes --resolve <id> --reply "<what you did>"'
+) {
+  const parts = list.map(({ session: s, file, notes }) => {
+    const open = notes.filter((n) => !n.resolved);
+    return [
+      `Review session ${s.id}${s.id === active ? ", open in treefy web" : ""}: ${s.open} open of ${s.notes} (${file})`,
+      "",
+      ...(open.length ? [open.map(noteText).join("\n\n")] : ["No open notes."]),
+    ].join("\n");
+  });
+  const any = list.some((x) => x.session.open);
+  return `${parts.join("\n\n")}\n${any ? `\nResolve each once it's done: ${how}\n` : ""}`;
+}
+
+/** A tour's Markdown in its parts: the `# title`, the intro, then each step's `## title`, the `at:` and `code:` lines right under it, and its words. */
+function cut(md: string) {
+  let title: string | undefined;
+  const intro: string[] = [];
+  const steps: { title: string; meta: string[]; text: string[] }[] = [];
+  for (const b of blocks(md)) {
+    // A fenced block is words, whatever its lines say
+    for (const line of b.code === undefined
+      ? b.source.split("\n")
+      : [b.source]) {
+      const step = steps.at(-1);
+      const heading =
+        b.code === undefined ? /^(##?)[ \t]+(.+?)[ \t]*$/.exec(line) : null;
+      if (
+        heading?.[1] === "#" &&
+        title === undefined &&
+        !step &&
+        !intro.join("").trim()
+      ) {
+        title = heading[2];
+      } else if (heading?.[1] === "##") {
+        steps.push({ title: heading[2]!, meta: [], text: [] });
+      } else if (step && !step.text.length && /^(at|code):/.test(line)) {
+        step.meta.push(line);
+      } else {
+        (step?.text ?? intro).push(line);
+      }
+    }
+  }
+  return { title, intro, steps };
+}
+
+/** Lines as one text, without the blank lines at either end. */
+const trim = (lines: string[]) =>
+  lines
+    .join("\n")
+    .replace(/^(?:[ \t]*\n)+/, "")
+    .trimEnd();
+
+/** The path a written one names among these: itself, else the only one that ends with /<path>; else every one that does, maybe none. */
+function pick(paths: Iterable<string>, path: string): string | string[] {
+  const all = [...paths];
+  if (all.includes(path)) {
+    return path;
+  }
+  const ends = all.filter((p) => p.endsWith(`/${path}`)).sort();
+  return ends.length === 1 ? ends[0]! : ends;
+}
+
+/** The files at a review's head, by their paths from the root: each repo's head commit, or the worktree's folder as it is. */
+async function heads(io: Io, root: string, r: Review): Promise<string[]> {
+  const each = await Promise.all(
+    r.repos.map(async ({ path, head }) => {
+      const dir =
+        !head && r.target.kind === "worktree"
+          ? r.target.path
+          : path
+            ? `${root}/${path}`
+            : root;
+      const out = await io.git([
+        "-C",
+        dir,
+        ...(head
+          ? ["ls-tree", "-r", "-z", "--name-only", head]
+          : ["ls-files", "-z", "-co", "--exclude-standard"]),
+      ]);
+      return out
+        .split("\0")
+        .filter(Boolean)
+        .map((f) => (path ? `${path}/${f}` : f));
+    })
+  );
+  return each.flat();
+}
+
+/**
+ * A tour from its Markdown, for a target in the home at `root`. Each anchor is checked against the target's review and the home's
+ * catalog, and its paths resolved there: a path from a submodule's top is the one that ends with it. Throws with every problem.
+ */
+export async function tourFor(
+  io: Io,
+  root: string,
+  target: Target,
+  md: string
+): Promise<Tour> {
+  const draft = cut(md);
+  const problems: string[] = [];
+  if (draft.title === undefined) {
+    problems.push('it starts with no "# <title>" line');
+  }
+  if (!draft.steps.length) {
+    problems.push('it has no steps: each starts with a "## <title>" line');
+  }
+  const [r, cat] = await Promise.all([
+    review(io, root, target),
+    catalog(io, root),
+  ]);
+  // Each tree doc's node labels: the review's diff trees hold the removed nodes too
+  const labels = new Map<string, Set<string>>();
+  for (const d of [...r.docs, ...cat.flows]) {
+    labels.set(
+      d.path,
+      new Set([
+        ...(labels.get(d.path) ?? []),
+        ...nodes(parse(d.tree)).map(([, n]) => label(n)),
+      ])
+    );
+  }
+  const files = new Set([
+    ...r.files.map((f) => f.path),
+    ...(await heads(io, root, r)),
+  ]);
+  const steps = draft.steps.map((s, i): TourStep => {
+    const fault = (what: string) =>
+      problems.push(`step ${i + 1} (${s.title}): ${what}`);
+    const at: Anchor = {};
+    const seen = new Set<string>();
+    for (const line of s.meta) {
+      const [, key = "", value = ""] = /^(at|code):[ \t]*(.*?)[ \t]*$/.exec(
+        line
+      )!;
+      if (seen.has(key)) {
+        fault(`two ${key}: lines`);
+        continue;
+      }
+      seen.add(key);
+      if (key === "at") {
+        const split = value.indexOf(" › ");
+        const [path, node] =
+          split === -1
+            ? [value, ""]
+            : [
+                value.slice(0, split),
+                value
+                  .slice(split + 3)
+                  .replaceAll(/\s+/g, " ")
+                  .trim(),
+              ];
+        const doc = pick(labels.keys(), path);
+        if (typeof doc !== "string") {
+          fault(
+            doc.length
+              ? `at: ${path} could be ${doc.join(" or ")}`
+              : `at: no tree doc ${path} in the review or the catalog`
+          );
+        } else if (node && !labels.get(doc)!.has(node)) {
+          fault(`at: no node "${node}" in ${doc}`);
+        } else {
+          Object.assign(at, { doc, ...(node && { node }) });
+        }
+      } else {
+        const [, path = "", a, b, symbol] =
+          /^(.*?)(?::(\d+)(?:-(\d+))?|#(.+))?$/.exec(value)!;
+        const lines: [number, number] | undefined = a
+          ? [Number(a), Number(b ?? a)]
+          : undefined;
+        const file = pick(files, path);
+        if (typeof file !== "string") {
+          fault(
+            file.length
+              ? `code: ${path} could be ${file.join(" or ")}`
+              : `code: no file ${path} in the review or at its head`
+          );
+        } else if (lines && !(lines[0] >= 1 && lines[1] >= lines[0])) {
+          fault(`code: lines run first-last from 1, not ${lines.join("-")}`);
+        } else {
+          Object.assign(at, {
+            file,
+            ...(lines && { lines }),
+            ...(symbol && { symbol }),
+          });
+        }
+      }
+    }
+    return { title: s.title, at, text: trim(s.text) };
+  });
+  if (problems.length) {
+    throw new Error(
+      `the tour has problems, so it isn't saved:\n${problems.map((p) => `- ${p}`).join("\n")}`
+    );
+  }
+  const intro = trim(draft.intro);
+  return {
+    entry: idOf(target),
+    title: draft.title!,
+    ...(intro && { intro }),
+    steps,
+    written: new Date().toISOString(),
+  };
+}
+
+/** A tour as the Markdown `tourFor` reads, each path from the home's root: to edit and write again. */
+export function tourText(t: Tour) {
+  const step = (s: TourStep) =>
+    [
+      `## ${s.title}`,
+      ...(s.at.doc ? [`at: ${docAt(s.at)}`] : []),
+      ...(s.at.file ? [`code: ${codeAt(s.at)}`] : []),
+      ...(s.text ? ["", s.text] : []),
+    ].join("\n");
+  return `${[`# ${t.title}`, ...(t.intro ? [t.intro] : []), ...t.steps.map(step)].join("\n\n")}\n`;
+}

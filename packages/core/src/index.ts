@@ -28,6 +28,21 @@ export {
   type Wikilink,
 } from "./links";
 export {
+  ID,
+  listing,
+  newestFirst,
+  noteText,
+  summary,
+  tourFor,
+  tourText,
+  type Anchor,
+  type NoteKind,
+  type ReviewNote,
+  type Session,
+  type Tour,
+  type TourStep,
+} from "./notes";
+export {
   isTree,
   lines,
   parse,
