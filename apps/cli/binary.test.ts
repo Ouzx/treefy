@@ -10,10 +10,23 @@ test("the compiled binary runs on its own: the CLI's verbs, and the web app from
   const out = scratch();
   await compile(out, ["host"]);
   const bin = `${out}/treefy-cli`;
-  // Nothing of the repo to read, nor Vite or pnpm to run: the binary starts in another folder, with no Bun on its path
+  // Nothing of the repo to read, nor Vite or pnpm to run: the binary starts in another folder, with no Bun on its path. Git's own
+  // folder, not the one a git hook puts first on the path, where git's scripts find no sed
   const dir = repo({ "a.ts": "export const a = 1\n" });
+  const core = execFileSync("git", ["--exec-path"], {
+    encoding: "utf-8",
+  }).trim();
   const env = {
-    PATH: execFileSync("sh", ["-c", "command -v git"], { encoding: "utf-8" })
+    PATH: execFileSync("sh", ["-c", "command -v git"], {
+      encoding: "utf-8",
+      env: {
+        ...process.env,
+        PATH: process.env
+          .PATH!.split(":")
+          .filter((p) => p !== core)
+          .join(":"),
+      },
+    })
       .trim()
       .replace(/\/git$/, ""),
     XDG_CONFIG_HOME: scratch(),
