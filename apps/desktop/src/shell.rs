@@ -617,6 +617,8 @@ impl Root {
         };
         let body = div()
             .id("help-body")
+            .flex_1()
+            .min_h_0()
             .px(u(20.))
             .pt(u(8.))
             .pb(u(20.))
