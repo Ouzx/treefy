@@ -137,6 +137,7 @@ impl Server {
 
     /// GET a path's JSON.
     pub fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
+        let _read = Reading::new();
         let r = self.agent.get(self.url(path)).call().map_err(|e| e.to_string())?;
         if !r.status().is_success() {
             return Err(Self::fail(r));
@@ -146,6 +147,7 @@ impl Server {
 
     /// GET a path's JSON, None when the server says there is none (404).
     pub fn get_opt<T: DeserializeOwned>(&self, path: &str) -> Result<Option<T>> {
+        let _read = Reading::new();
         let r = self.agent.get(self.url(path)).call().map_err(|e| e.to_string())?;
         match r.status().as_u16() {
             404 => Ok(None),
@@ -156,6 +158,7 @@ impl Server {
 
     /// GET a path as text, None when it isn't there (a file on a side that has none).
     pub fn text(&self, path: &str) -> Result<Option<String>> {
+        let _read = Reading::new();
         let mut r = self.agent.get(self.url(path)).call().map_err(|e| e.to_string())?;
         if !r.status().is_success() {
             return Ok(None);
@@ -171,6 +174,7 @@ impl Server {
     /// What the server keeps (a project, a review, the PRs, the lanes): its copy at once, and the tag of a build behind it when it was a
     /// kept one, to ask for with `after`.
     pub fn kept<T: DeserializeOwned>(&self, path: &str) -> Result<(T, Option<String>)> {
+        let _read = Reading::new();
         let r = self.agent.get(self.url(path)).call().map_err(|e| e.to_string())?;
         if !r.status().is_success() {
             return Err(Self::fail(r));
@@ -196,6 +200,7 @@ impl Server {
 
     /// POST JSON, and read the JSON answer.
     pub fn post<B: Serialize, T: DeserializeOwned>(&self, path: &str, body: &B) -> Result<T> {
+        let _read = Reading::new();
         let r = self
             .agent
             .post(self.url(path))
@@ -210,6 +215,7 @@ impl Server {
 
     /// A write whose answer says nothing: PUT or POST of JSON, or DELETE.
     pub fn send<B: Serialize>(&self, method: &str, path: &str, body: Option<&B>) -> Result<()> {
+        let _read = Reading::new();
         let url = self.url(path);
         let r = match (method, body) {
             ("DELETE", _) => self.agent.delete(url).call(),
@@ -305,5 +311,28 @@ mod tests {
         assert_eq!(enc("branch:wt/x y&z"), "branch%3Awt%2Fx%20y%26z");
         assert_eq!(enc("ü"), "%C3%BC");
         assert_eq!(of("my repo"), "project=my%20repo");
+    }
+}
+
+/// The reads out now, for each move's time (perf.rs): every request but the SSE stream and a kept copy's `after` poll, as the web
+/// app's ?perf counts its fetches.
+static READS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+pub fn reads() -> i64 {
+    READS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+struct Reading;
+
+impl Reading {
+    fn new() -> Self {
+        READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Reading
+    }
+}
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        READS.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
     }
 }

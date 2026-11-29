@@ -413,6 +413,12 @@ impl Render for SettingsView {
                 }),
                 &t,
             ))
+            .child(row(
+                "Each move's time",
+                Some("A corner timing each move against 100 ms, from the press to the paint once the window settled, as the web app's ?perf."),
+                on("set-perf", s.perf, |s, v| s.perf = v),
+                &t,
+            ))
             .child(heading("Start over", &t))
             .child(row(
                 "Review marks",

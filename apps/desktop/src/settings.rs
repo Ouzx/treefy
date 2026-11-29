@@ -18,6 +18,8 @@ pub struct Settings {
     pub volume: f32,
     /// After a check, go on to the next thing to review.
     pub advance: bool,
+    /// Each move's time in a corner, as the web app's ?perf
+    pub perf: bool,
     /// Reviewed changes show as one line until opened.
     pub fold: bool,
     /// The files panel shows when a review opens.
@@ -61,6 +63,7 @@ impl Default for Settings {
             sound: true,
             volume: 0.6,
             advance: true,
+            perf: false,
             fold: true,
             files: false,
             sections: false,

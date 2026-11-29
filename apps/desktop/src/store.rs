@@ -111,6 +111,8 @@ pub struct Workspace {
     next: u64,
     /// How many changes the server told: whatever else on screen follows them.
     pub changes: u64,
+    /// How many moves the route made: a view, a change, a file opened (each move's time counts from one, perf.rs)
+    pub moves: u64,
     last_pass: Option<Instant>,
     pass_queued: bool,
     texts: HashMap<String, (Instant, Option<Arc<str>>)>,
@@ -218,6 +220,7 @@ impl Workspace {
             steps: vec![],
             next: 0,
             changes: 0,
+            moves: 0,
             last_pass: None,
             pass_queued: false,
             texts: HashMap::new(),
@@ -411,6 +414,7 @@ impl Workspace {
     }
 
     fn on_route(&mut self, cx: &mut Context<Self>) {
+        self.moves += 1;
         if let Some(e) = self.shown() {
             self.load_review(&e, cx);
         }

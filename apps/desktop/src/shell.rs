@@ -107,6 +107,8 @@ pub struct Root {
     settings: Entity<views::settings::SettingsView>,
     /// The project switcher's list and Connect
     pub(crate) connect: Entity<views::connect::ConnectView>,
+    /// Each move's time, when it's on
+    perf: crate::perf::Hud,
 }
 
 impl Focusable for Root {
@@ -117,7 +119,25 @@ impl Focusable for Root {
 
 impl Root {
     pub fn new(ws: Entity<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        cx.observe(&ws, |_, _, cx| cx.notify()).detach();
+        cx.observe(&ws, |r, ws, cx| {
+            // Each move's time: a route move starts one, anything else the store tells is the window changing what it shows
+            if r.perf_on(cx) {
+                let (moves, route) = {
+                    let w = ws.read(cx);
+                    (w.moves, w.route.clone())
+                };
+                if moves != r.perf.seen {
+                    r.perf.seen = moves;
+                    let now = r.perf.now();
+                    let cut = r.perf.moves.start(crate::perf::what(&route), now);
+                    r.perf.push(cut);
+                } else {
+                    r.perf.moves.redraw();
+                }
+            }
+            cx.notify()
+        })
+        .detach();
         cx.observe_window_appearance(window, |_, _, cx| cx.notify()).detach();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -149,7 +169,13 @@ impl Root {
             session,
             settings,
             connect,
+            perf: crate::perf::Hud::default(),
         }
+    }
+
+    /// Whether each move's time shows: the setting, or TREEFY_PERF=1.
+    fn perf_on(&self, cx: &App) -> bool {
+        theme::prefs(cx).perf || std::env::var("TREEFY_PERF").is_ok_and(|v| v == "1")
     }
 
     fn view(&mut self, view: View, cx: &mut Context<Self>) -> AnyElement {
@@ -697,6 +723,17 @@ impl Root {
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::current(window, cx);
+        // A frame of a move being timed: its reads out now; frames go on until it ends
+        let perf = self.perf_on(cx).then(|| {
+            if self.perf.moves.is_open() {
+                self.perf.moves.reads = crate::api::reads();
+                let now = self.perf.now();
+                let done = self.perf.moves.frame(now);
+                self.perf.push(done);
+                window.request_animation_frame();
+            }
+            self.perf.render(&t)
+        });
         let (view, failure, help, palette, settings) = {
             let ws = self.ws.read(cx);
             (ws.route.view, ws.failure.clone(), ws.help, ws.palette, ws.settings)
@@ -807,5 +844,6 @@ impl Render for Root {
             .child(toasts)
             .children(help)
             .children(self.ws.read(cx).asking.clone())
+            .children(perf)
     }
 }

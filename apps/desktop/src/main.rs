@@ -28,6 +28,7 @@ mod gpu;
 mod highlight;
 mod input;
 mod instance;
+mod perf;
 mod settings;
 mod shell;
 mod sound;
