@@ -1020,6 +1020,52 @@ describe("notes and tours", () => {
     ).toBe(404);
   });
 
+  test("/api/atlas: each tree doc's nodes, the docs its links open and the code it names; with an entry, what its review does to each doc, every change to mark, and its head", async () => {
+    const INDEX = t(
+      "# The shop",
+      "",
+      "```text",
+      "The shop",
+      "├── uploads → [[docs/job]]",
+      "└── mail → src/mail.ts#mail ← see [[docs/job]]",
+      "```",
+      ""
+    );
+    const dir = repo({
+      "docs/index.md": INDEX,
+      "docs/job.md": DOC,
+      "src/job.ts": JOB,
+      "src/mail.ts": MAIL,
+    });
+    branch(dir, "wt/send", {
+      "src/job.ts": SEND,
+      "docs/job.md": DOC.replace("send it", "send it, whole"),
+    });
+    const { json, get } = await start(dir);
+    const plain = await json("/api/atlas");
+    expect(plain).toEqual({
+      docs: [
+        {
+          path: "docs/index.md",
+          nodes: 3,
+          links: ["docs/job.md", "docs/job.md"],
+          files: ["src/mail.ts"],
+        },
+        { path: "docs/job.md", nodes: 2, links: [], files: ["src/job.ts"] },
+      ],
+      lit: [],
+      units: [],
+      head: null,
+    });
+    const lit = await json("/api/atlas?entry=branch%3Awt%2Fsend");
+    expect(lit.lit).toEqual([
+      { path: "docs/job.md", status: "modified", tones: [null, "del", "add"] },
+    ]);
+    expect(lit.units.length).toBeGreaterThan(0);
+    expect(lit.head).toBe(git(dir, "rev-parse", "wt/send").trim());
+    expect((await get("/api/atlas?entry=branch%3Anope")).status).toBe(404);
+  });
+
   test("/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1", async () => {
     let reads = 0;
     const { get } = await start(fixture(), {

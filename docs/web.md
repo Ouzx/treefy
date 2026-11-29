@@ -74,6 +74,8 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   │     not the commit it was made from or reset to, nor one it left by a reset, on it or by git branch -f, switch -C or update-ref; reset below where it was made, it's the bottom of the one it was cut from (apps/local/prs.ts#held)
 │   │   │     one stacked on a branch here that moved on since is marked for a restack; each names its worktree (apps/local/prs.ts#worktrees)
 │   │   ├── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → apps/local/notes.ts#saveLink
+│   │   ├── /api/atlas ...... what the atlases read off the tree docs with the core, for the desktop app, which has none → apps/local/atlas.ts#atlasFacts
+│   │   │     each doc's nodes, the docs its links open, the code it names; an entry's review: each doc's part, its every change to mark, its head
 │   │   ├── /api/prs/merge .. auto-merge on for an open PR, with the method you confirmed, for the head you saw: gh pr merge --auto → apps/local/prs.ts#merge
 │   │   │     a draft, one merged or closed, or a head that moved since → 409; gh's own refusal → 502, in its words
 │   │   │     an action is a POST of JSON only, so another site's page can't send one; each refusal says why (apps/local/prs.ts#Refusal)
