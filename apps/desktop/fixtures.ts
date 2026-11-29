@@ -5,14 +5,13 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { parse } from "@treefy/core";
+import { parse, revOf } from "@treefy/core";
 import type { DocChange, Review } from "@treefy/core";
 
 import { body, unanswered } from "../cli/body";
 import { docView, flagWords, stats } from "../local/app/lib/derive";
 import { nodeMark, units } from "../local/app/lib/marks";
 import { groups, model, parts, places } from "../local/app/lib/tree";
-import { revOf } from "../local/app/lib/turns";
 
 const PARTS = [
   "1. treefy web [--port N] → the outermost repo here → cli/treefy.ts",

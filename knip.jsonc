@@ -26,5 +26,9 @@
     "packages/auth": {
       "entry": ["auth.cli.ts"],
     },
+    // The desktop app is Rust; these scripts write its assets and its tests' fixtures from the web app's sources, run by hand.
+    "apps/desktop": {
+      "entry": ["assets.ts", "fixtures.ts"],
+    },
   },
 }
