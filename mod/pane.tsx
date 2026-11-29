@@ -41,10 +41,10 @@ import type {
   Target,
   Tour,
 } from "../packages/core/src";
-import { openDesktop, sessionLines, tourLines } from "./catchup";
+import { sessionLines, tourLines } from "./catchup";
 import type { Line } from "./catchup";
 import { ioOf } from "./io";
-import { prLines, prPress, readPrs } from "./prs";
+import { openApp, prLines, prPress, readPrs } from "./prs";
 import type { Prs } from "./prs";
 import type { PaneData as Stored, PaneView } from "./state";
 import { storeOf } from "./store";
@@ -273,8 +273,7 @@ export async function draw($: EngineInterface, e: RenderInput<"Pane">) {
     view: (fn) => update($, VIEW, fn),
     variant: (id) => choose($, id),
     ask: () => ask($),
-    desktop: () =>
-      d.root && d.review && openDesktop($, d.root, idOf(d.review.target)),
+    app: () => d.root && d.review && openApp($, d.root, idOf(d.review.target)),
     prs: (key) => prs($, key),
   });
 }
@@ -945,7 +944,7 @@ type Acts = {
   view: (fn: (v: PaneView) => PaneView) => unknown;
   variant: (id: string) => unknown;
   ask: () => unknown;
-  desktop: () => unknown;
+  app: () => unknown;
   prs: (key: string) => unknown;
 };
 
@@ -1263,7 +1262,7 @@ function pane(
         <Button key="ask" plain onPress={() => act.ask()}>
           Ask about this
         </Button>
-        <Button key="open" plain onPress={() => act.desktop()}>
+        <Button key="open" plain onPress={() => act.app()}>
           Open in treefy
         </Button>
         {d.error ? (

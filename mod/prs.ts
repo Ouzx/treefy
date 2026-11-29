@@ -78,6 +78,29 @@ async function ask(
   return data;
 }
 
+/** Shows a review in treefy's app: treefy web connects the repo, if it doesn't serve it yet, and shows it in the app's window. */
+export async function openApp($: EngineInterface, root: string, entry: string) {
+  if (!(await ask($, "/api/projects").catch(() => undefined))) {
+    $.ui.toast(
+      "treefy web isn't running on 127.0.0.1:8733: start it with treefy web, then press Open in treefy again."
+    );
+    return;
+  }
+  try {
+    const { name } = (await ask($, "/api/projects", { path: root })) as {
+      name: string;
+    };
+    await ask($, "/api/open", {
+      project: name,
+      route: `review?entry=${encodeURIComponent(entry)}`,
+    });
+  } catch (e) {
+    $.ui.toast(
+      `treefy didn't open: ${e instanceof Error ? e.message : String(e)}`
+    );
+  }
+}
+
 /** The PRs of the repo at `root`, from the project treefy web serves at that folder. */
 export async function readPrs($: EngineInterface, root: string): Promise<Prs> {
   const names = (await ask($, "/api/projects").catch(() => undefined)) as

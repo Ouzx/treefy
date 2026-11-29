@@ -150,31 +150,6 @@ export function tourLines(
   ];
 }
 
-/** The desktop app's link to a review: its repo and entry. */
-export const deepLink = (repo: string, entry: string) =>
-  `treefy://review?repo=${encodeURIComponent(repo)}&entry=${encodeURIComponent(entry)}`;
-
-/** Opens the desktop app at a review, by its link, with the system's opener (xdg-open, else a Mac's open); what failed, and the link, as a toast. */
-export async function openDesktop(
-  $: EngineInterface,
-  repo: string,
-  entry: string
-) {
-  const url = deepLink(repo, entry);
-  let why = "no opener";
-  for (const opener of ["xdg-open", "open"]) {
-    // One that isn't on this system can't start: the next is tried
-    const done = await $.process.run([opener, url]).catch(() => undefined);
-    if (done?.exitCode === 0) {
-      return;
-    }
-    why = done
-      ? done.stderr.trim() || `${opener} exited ${done.exitCode}`
-      : why;
-  }
-  $.ui.toast(`treefy's desktop app didn't open (${why}): its link is ${url}`);
-}
-
 const BAND = atom({ plugin: "treefy", key: "band" } as const, {} as Band, {
   shape: "band-1",
 });

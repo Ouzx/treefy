@@ -29,8 +29,9 @@ The review pane: a change's flows beside its code, each side following the other
 │   └── a line of the root tree → the tree it attaches opens or closes, and its flow shows → mod/pane.tsx#pressNav
 ├── 5. Ask about this → a draft about what is selected, in the prompt → mod/pane.tsx#draft
 │     a node with its code: its symbol's lines, else its hunks'
-├── 6. Open in treefy → the desktop app at this review, by its link, with the system's opener → mod/catchup.tsx#openDesktop
-│     treefy://review?repo=<the repo's path>&entry=<the entry's id>, encoded (mod/catchup.tsx#deepLink); one that fails says so, with the link
+├── 6. Open in treefy → the app at this review, in its window: treefy web connects the repo and shows it → mod/prs.ts#openApp
+│     POST /api/projects with the repo's path, then POST /api/open with its name and review?entry=<the entry's id> ← see [[docs/web]]
+│     treefy web not running → a toast says to start it; its refusal → a toast with its words
 └── 7. the tabs → the change, the review session, the tour and the PRs, each a press away → mod/pane.tsx#pane
     ├── Session → the session the app shows, whose turn the change is, then each note with what it asks, its place, its words and the reply → mod/catchup.tsx#sessionLines
     │     read with the review, and again every few seconds, as the app's person writes (mod/pane.tsx#catchUp)

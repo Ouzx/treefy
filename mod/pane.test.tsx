@@ -817,15 +817,56 @@ test("the Tour tab walks the review's tour a step at a time, and Show in review 
   await ui.unmount();
 });
 
-test("Open in treefy opens the desktop app at this review, by its link", async ($, on) => {
-  const ran: (readonly string[])[] = [];
-  shop(on, { ran });
+test("Open in treefy has treefy web connect this repo and show this review in the app's window; when it isn't running, a toast says to start it", async ($, on) => {
+  const posted: [string, unknown, unknown][] = [];
+  const toasts: string[] = [];
+  let up = true;
+  // The run's key, in the file only you can read, goes with every ask
+  const store = new Map([["/home/me/.config/treefy/keys/8733", "k1"]]);
+  mock.env(on, { HOME: "/home/me" });
+  shop(on, { store });
+  on("ui.toast", (_, e) => (toasts.push(e.text), { value: undefined }));
+  on("http.fetch", (_, e) => {
+    if (!up) {
+      return { deny: "connection refused" };
+    }
+    const u = new URL(e.url);
+    if (e.init?.method !== "POST") {
+      return {
+        value: { status: 200, ok: true, headers: {}, text: '["shop"]' },
+      };
+    }
+    posted.push([
+      u.pathname,
+      JSON.parse(String(e.init.body)),
+      (e.init.headers as Record<string, string>)?.authorization,
+    ]);
+    const body = u.pathname === "/api/projects" ? { name: "shop" } : null;
+    return {
+      value: {
+        status: body ? 200 : 204,
+        ok: true,
+        headers: {},
+        text: body ? JSON.stringify(body) : "",
+      },
+    };
+  });
   await run($, "fix");
   const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: "desktop" });
   await ui.press({ key: "open" });
-  // By the system's own opener: xdg-open here, open on a Mac
-  expect(ran.map((x) => x.at(-1))).toEqual([
-    "treefy://review?repo=%2Fshop&entry=branch%3Afix",
+  expect(posted).toEqual([
+    ["/api/projects", { path: ROOT }, "Bearer k1"],
+    [
+      "/api/open",
+      { project: "shop", route: "review?entry=branch%3Afix" },
+      "Bearer k1",
+    ],
+  ]);
+  expect(toasts).toEqual([]);
+  up = false;
+  await ui.press({ key: "open" });
+  expect(toasts).toEqual([
+    "treefy web isn't running on 127.0.0.1:8733: start it with treefy web, then press Open in treefy again.",
   ]);
   await ui.unmount();
 });
