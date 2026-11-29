@@ -1,8 +1,8 @@
 // Writes the desktop app's assets from the web app's sources, so both draw the same: `bun apps/desktop/assets.ts`.
-// The UI's icons (apps/local/app/ui/icons.tsx) as SVG files; Charmed Icons' tables, SVGs and palettes (apps/local/app/lib/charmed.ts and
+// The UI's icons (apps/local/app/ui/icons.tsx) as SVG text by name; Charmed Icons' tables, SVGs and palettes (apps/local/app/lib/charmed.ts and
 // the palettes apps/local/icons.ts writes into the stylesheet); Shiki's GitHub themes, as the web app colours code with them.
 // Run it again after any of those change; never edit what it writes. Geist's fonts in assets/fonts are copied from the geist package.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import * as charmed from "../local/app/lib/charmed";
@@ -41,9 +41,7 @@ const svgOf = (n: unknown): string => {
   return `<${type}${attrs}${type === "svg" ? ' xmlns="http://www.w3.org/2000/svg"' : ""}>${svgOf(props.children)}</${type}>`;
 };
 
-rmSync(path.join(out, "icons"), { force: true, recursive: true });
-mkdirSync(path.join(out, "icons"), { recursive: true });
-const written: string[] = [];
+const written: Record<string, string> = {};
 for (const [name, make] of Object.entries(icons)) {
   if (typeof make !== "function") {
     continue;
@@ -61,8 +59,7 @@ for (const [name, make] of Object.entries(icons)) {
   const file = name
     .replaceAll(/(?<lower>[a-z0-9])(?<upper>[A-Z])/gu, "$<lower>-$<upper>")
     .toLowerCase();
-  writeFileSync(path.join(out, "icons", `${file}.svg`), text);
-  written.push(file);
+  written[file] = text;
 }
 
 // The palettes: the light one on :root, the dark one's changes on :root[data-theme="dark"], between the markers the web's script writes
@@ -98,6 +95,7 @@ writeFileSync(
   })}\n`
 );
 
+writeFileSync(path.join(out, "icons.json"), `${JSON.stringify(written)}\n`);
 mkdirSync(path.join(out, "themes"), { recursive: true });
 writeFileSync(
   path.join(out, "themes", "github-light-default.json"),
@@ -108,5 +106,5 @@ writeFileSync(
   `${JSON.stringify(dark)}\n`
 );
 console.log(
-  `${written.length} icons, ${Object.keys(charmed.svgs).length} file icons, 2 themes`
+  `${Object.keys(written).length} icons, ${Object.keys(charmed.svgs).length} file icons, 2 themes`
 );

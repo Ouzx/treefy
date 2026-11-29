@@ -34,9 +34,10 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
       the settings, kept in desktop.json beside repos.json (apps/desktop/src/settings.rs)
       controls that ease on hover and give under a press, still with less motion; badges, keys, checks, menus, dialogs (apps/desktop/src/ui.rs)
       a one-line field, GPUI's own example made the app's (apps/desktop/src/input.rs)
-      the web app's icons and Charmed Icons in each theme's palette, embedded (apps/desktop/src/assets.rs, apps/desktop/build.rs)
-      code coloured as the web app colours it: its languages, Shiki's GitHub themes (apps/desktop/src/highlight.rs)
+      the web app's icons and Charmed Icons in each theme's palette, embedded (apps/desktop/src/assets.rs, apps/desktop/assets/icons.json, apps/desktop/assets/charmed.json)
+      code coloured as the web app colours it: its languages, Shiki's GitHub themes (apps/desktop/src/highlight.rs, apps/desktop/assets/themes/github-light-default.json, apps/desktop/assets/themes/github-dark-default.json)
       the assets written from the web app's sources (apps/desktop/assets.ts)
+      Geist and Geist Mono, under the OFL (apps/desktop/assets/fonts/Geist-Regular.ttf, apps/desktop/assets/fonts/Geist-Medium.ttf, apps/desktop/assets/fonts/Geist-SemiBold.ttf, apps/desktop/assets/fonts/Geist-Bold.ttf, apps/desktop/assets/fonts/GeistMono-Regular.ttf, apps/desktop/assets/fonts/GeistMono-Medium.ttf, apps/desktop/assets/fonts/GeistMono-SemiBold.ttf, apps/desktop/assets/fonts/OFL.txt)
 ```
 
 ## a launch

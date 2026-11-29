@@ -9,7 +9,11 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
-include!(concat!(env!("OUT_DIR"), "/icons.rs"));
+/// The UI's icons, each its SVG text, by name (assets/icons.json).
+fn icons() -> &'static HashMap<String, String> {
+    static I: OnceLock<HashMap<String, String>> = OnceLock::new();
+    I.get_or_init(|| serde_json::from_str(include_str!("../assets/icons.json")).expect("assets/icons.json"))
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -100,7 +104,7 @@ pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
         if let Some(name) = path.strip_prefix("icons/").and_then(|p| p.strip_suffix(".svg")) {
-            return Ok(ICONS.iter().find(|(n, _)| *n == name).map(|(_, b)| Cow::Borrowed(*b)));
+            return Ok(icons().get(name).map(|svg| Cow::Borrowed(svg.as_bytes())));
         }
         if let Some(rest) = path.strip_prefix("charmed/").and_then(|p| p.strip_suffix(".svg")) {
             let (theme, name) = rest.split_once('/').unwrap_or(("light", rest));
@@ -122,11 +126,7 @@ impl AssetSource for Assets {
     }
 
     fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
-        Ok(ICONS
-            .iter()
-            .filter(|(n, _)| format!("icons/{n}").starts_with(path))
-            .map(|(n, _)| format!("icons/{n}.svg").into())
-            .collect())
+        Ok(icons().keys().map(|n| format!("icons/{n}.svg")).filter(|p| p.starts_with(path)).map(Into::into).collect())
     }
 }
 
