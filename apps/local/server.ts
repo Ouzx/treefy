@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -1870,13 +1871,11 @@ export async function serve({
   // The run's key, which every /api/ route asks for: 127.0.0.1, the Host and Sec-Fetch-Site keep out other machines and other
   // sites, not another user of this one, whose curl sends none of what a browser does. A page gets it from its link, once, as a
   // cookie for this port; an app as a header, or ?key= where it can send none (an EventSource); the mod and the extension from
-  // the file only you can read
+  // the file only you can read, and the browser treefy web opens from the page beside it, as a command line is for all to read
   const key = randomBytes(32).toString("base64url");
   const digest = (s: string) => createHash("sha256").update(s).digest();
   const isKey = (s: string | null | undefined) =>
     typeof s === "string" && timingSafeEqual(digest(s), digest(key));
-  // Codes good for one page load, as the link treefy web opens carries: what a browser's command line shows others here is spent
-  const codes = new Set<string>();
   let at = port;
   const server = createServer(async (req, res) => {
     const gone = new AbortController();
@@ -1897,7 +1896,20 @@ export async function serve({
         !vite &&
         req.headers["sec-fetch-dest"] === "iframe" &&
         !url.pathname.startsWith("/api/");
-      if (site && site !== "same-origin" && site !== "none" && !framed) {
+      // The page treefy web opens, a file, comes in as another site's: its top-level navigation to / with the key, and nothing more
+      const opened =
+        req.method === "GET" &&
+        req.headers["sec-fetch-mode"] === "navigate" &&
+        req.headers["sec-fetch-dest"] === "document" &&
+        url.pathname === "/" &&
+        isKey(url.searchParams.get("key"));
+      if (
+        site &&
+        site !== "same-origin" &&
+        site !== "none" &&
+        !framed &&
+        !opened
+      ) {
         return await send(res, fail(403, "not from this page"));
       }
       const cookie = `treefy-${at}`;
@@ -1921,11 +1933,7 @@ export async function serve({
           await api(await requestOf(req, url, gone.signal), url)
         );
       }
-      const code = url.searchParams.get("once");
-      if (
-        isKey(url.searchParams.get("key")) ||
-        (code !== null && codes.delete(code))
-      ) {
+      if (isKey(url.searchParams.get("key"))) {
         res.setHeader(
           "set-cookie",
           `${cookie}=${key}; HttpOnly; SameSite=Strict; Path=/`
@@ -1950,26 +1958,35 @@ export async function serve({
     )
   );
   at = (server.address() as AddressInfo).port;
-  // The key in a file only you can read, under this port, for the mod and the extension, which start no server they could ask
+  // The key in a file only you can read, under this port, for the mod and the extension, which start no server they could ask;
+  // beside it, the page that sends a browser on with the key, so treefy web opens the app with only that page's path on its
+  // command line, where others on this machine can read it
   const keys = join(dirname(list), "keys");
   const keyFile = join(keys, String(at));
+  const opener = `${keyFile}.html`;
+  const address = `http://127.0.0.1:${at}/`;
   mkdirSync(keys, { recursive: true, mode: 0o700 });
-  rmSync(keyFile, { force: true });
-  writeFileSync(keyFile, key, { mode: 0o600, flag: "wx" });
+  chmodSync(keys, 0o700);
+  const secret = (file: string, text: string) => {
+    rmSync(file, { force: true });
+    writeFileSync(file, text, { mode: 0o600, flag: "wx" });
+  };
+  secret(keyFile, key);
+  secret(
+    opener,
+    `<!doctype html>\n<meta charset="utf-8">\n<meta http-equiv="refresh" content="0;url=${address}?key=${key}">\n<title>treefy</title>\n<a href="${address}?key=${key}">Open treefy</a>\n`
+  );
   return {
     hostname: "127.0.0.1",
     port: at,
-    url: `http://127.0.0.1:${at}/`,
+    url: address,
     key,
-    /** A code good for one page load, to open the app with as ?once=<code>: it sets the key's cookie, then is spent. */
-    once() {
-      const c = randomBytes(16).toString("base64url");
-      codes.add(c);
-      return c;
-    },
+    /** The page only you can read that opens the app with the key: a browser opened on its path carries no key on its command line. */
+    opener,
     /** Stops it; forced, it drops the connections still open, as the pages' event streams. */
     stop(force = false) {
       rmSync(keyFile, { force: true });
+      rmSync(opener, { force: true });
       if (force) {
         server.closeAllConnections();
       }

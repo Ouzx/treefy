@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
   symlinkSync,
 } from "node:fs";
@@ -1318,7 +1319,7 @@ test("treefy web --no-ui ends when its stdin closes: the desktop app holds that 
 });
 
 test.skipIf(process.platform !== "linux")(
-  "treefy web opens the app with a code good for one load, never the key: a browser's command line is there for others on the machine to read",
+  "treefy web opens the app through a page only you can read, never the key: a browser's command line is there for others on the machine to read",
   async () => {
     const { spawn } = await import("node:child_process");
     const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
@@ -1360,12 +1361,17 @@ test.skipIf(process.platform !== "linux")(
         await new Promise((done) => setTimeout(done, 50));
       }
       const opened = readFileSync(`${bin}/opened`, "utf-8");
-      const base = printed.slice(0, printed.indexOf("?"));
-      expect(opened).toMatch(new RegExp(`^${base}\\?once=[\\w-]+$`));
-      // That code sets the key's cookie once
-      const load = async () => (await fetch(opened)).headers.get("set-cookie");
-      expect(await load()).toContain(printed.slice(printed.indexOf("=") + 1));
-      expect(await load()).toBeNull();
+      const key = printed.slice(printed.indexOf("=") + 1);
+      // A file only you can read, in a folder only you can open, that sends the browser on to the printed address
+      expect(opened).not.toContain(key);
+      expect(opened).toBe(
+        `${config}/treefy/keys/${new URL(printed).port}.html`
+      );
+      expect(statSync(opened).mode & 0o777).toBe(0o600);
+      expect(statSync(dirname(opened)).mode & 0o777).toBe(0o700);
+      expect(readFileSync(opened, "utf-8")).toContain(
+        `<meta http-equiv="refresh" content="0;url=${printed}">`
+      );
     } finally {
       server.kill();
       rmSync(config, { recursive: true, force: true });

@@ -2829,7 +2829,7 @@ describe("guards and the app", () => {
     ).toBe(401);
   });
 
-  test("the page's link carries the key once: it, or a code good for one load, sets an HttpOnly, SameSite=Strict cookie for this port", async () => {
+  test("the page's link carries the key once: it sets an HttpOnly, SameSite=Strict cookie for this port", async () => {
     const { server, get } = await start(fixture());
     const cookie = `treefy-${server.port}=${server.key}; HttpOnly; SameSite=Strict; Path=/`;
     const set = async (path: string) => {
@@ -2839,15 +2839,35 @@ describe("guards and the app", () => {
     expect(await set(`/?key=${server.key}`)).toEqual([200, cookie]);
     expect(await set("/?key=nope")).toEqual([200, null]);
     expect(await set("/")).toEqual([200, null]);
-    const code = server.once();
-    expect(code).not.toBe(server.key);
-    expect(await set(`/?once=${code}`)).toEqual([200, cookie]);
-    expect(await set(`/?once=${code}`)).toEqual([200, null]);
-    // A code is no key
-    expect(
-      (await get(`/api/projects?key=${server.once()}`, { authorization: "" }))
-        .status
-    ).toBe(401);
+  });
+
+  test("the page treefy web opens from a file comes in as another site's navigation: let through to / with the key, and nothing more", async () => {
+    const { server, get } = await start(fixture());
+    const nav = {
+      authorization: "",
+      "Sec-Fetch-Site": "cross-site",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Dest": "document",
+    };
+    const r = await get(`/?key=${server.key}`, nav);
+    expect([r.status, r.headers.get("set-cookie")]).toEqual([
+      200,
+      `treefy-${server.port}=${server.key}; HttpOnly; SameSite=Strict; Path=/`,
+    ]);
+    for (const [path, headers] of [
+      ["/?key=nope", nav],
+      ["/", nav],
+      [`/x?key=${server.key}`, nav],
+      [`/api/projects?key=${server.key}`, nav],
+      [`/?key=${server.key}`, { ...nav, "Sec-Fetch-Mode": "no-cors" }],
+      [`/?key=${server.key}`, { ...nav, "Sec-Fetch-Dest": "image" }],
+    ] as const) {
+      expect([path, headers, (await get(path, headers)).status]).toEqual([
+        path,
+        headers,
+        403,
+      ]);
+    }
   });
 
   test("the key is in a file only you can read, $XDG_CONFIG_HOME/treefy/keys/<port>, for the mod and the extension; gone when it stops", async () => {
@@ -2857,8 +2877,17 @@ describe("guards and the app", () => {
     expect(readFileSync(file, "utf-8")).toBe(server.key);
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(statSync(`${config}/treefy/keys`).mode & 0o777).toBe(0o700);
+    // Beside it, the page treefy web opens: it sends the browser on with the key, so no command line carries it
+    expect(server.opener).toBe(`${file}.html`);
+    expect(statSync(server.opener).mode & 0o777).toBe(0o600);
+    expect(readFileSync(server.opener, "utf-8")).toContain(
+      `content="0;url=${server.url}?key=${server.key}"`
+    );
     server.stop(true);
-    expect(existsSync(file)).toBe(false);
+    expect([existsSync(file), existsSync(server.opener)]).toEqual([
+      false,
+      false,
+    ]);
   });
 
   test("listens on 127.0.0.1 only", async () => {

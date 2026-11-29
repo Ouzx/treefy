@@ -167,7 +167,7 @@ function into(body: string, tree: string) {
   writeFileSync(body, out);
 }
 
-/** Opens a URL in the browser, in the background; with no opener there, the URL printed is enough. */
+/** Opens a URL or a page's path in the browser, in the background; with no opener there, the URL printed is enough. */
 function browse(url: string) {
   const [cmd, ...rest] =
     process.platform === "darwin"
@@ -303,16 +303,16 @@ try {
       await ensureBuild();
     }
     // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share
-    const { url, key, once } = await serve({
+    const { url, key, opener } = await serve({
       root: (await home(io, ".")).root,
       port: values.port === undefined ? undefined : Number(values.port),
       ui: !values["no-ui"],
     });
-    // Its address with the run's key, for you and the desktop app; the browser opens it with a code good for one load, as its
+    // Its address with the run's key, for you and the desktop app; the browser opens it through a page only you can read, as its
     // command line is there for others on this machine to read
     process.stdout.write(`${url}?key=${key}\n`);
     if (!values["no-open"]) {
-      browse(`${url}?once=${once()}`);
+      browse(opener);
     }
     // The desktop app's sidecar ends when its stdin closes: the app holds that pipe, so it goes with the app however it ends
     if (values["no-ui"]) {
