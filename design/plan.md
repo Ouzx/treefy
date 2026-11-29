@@ -12,7 +12,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 │     packages/core, apps/cli, apps/local (was web/), apps/web, apps/api; the mod and skills at the root
 ├── 1. the desktop app → built on plain GPUI, then dropped on 2026-11-29 at your call, with the VS Code extension (ADR-042)
 │     47,857 lines of Rust re-drawing a 22,745-line Preact UI, kept in step by fixtures, with its own toolchain, CI and packages for five platforms: more cost than gain
-│     the app's window is a browser's now: treefy web opens a Chromium-family browser's app window, else a default-browser tab
+│     the app's window is a browser's now: treefy app opens a Chromium-family browser's app window, else a default-browser tab
 ├── 2. the web view → done on 2026-11-29: a preview only, /try/hyper-sync, /try/ouzx-me and /try/treefy from R2 (ADR-041)
 │   ├── the samples → tree docs on their real mains (hyper-sync 4da0a98, ouzx-me 67506bc); their sample PRs live in two private scratch repos
 │   └── scripts/preview/publish.sh rebuilds and uploads the snapshots at each release
@@ -34,7 +34,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | Where treefy lives | In the private workspace `orkide-solutions`, as the submodule `treefy`, its own repo `Ouzx/treefy` | Moved 2026-11-28 |
 | What comes first | A new project derived from Orkide, with treefy's parts as its apps; not before you say | 2026-11-28 |
 | The new project's shape | treefy's history comes along, it stays in treefy's own repo, and it follows Orkide from then on: pnpm and Vitest instead of Bun's runner | 2026-11-28 |
-| The main app | The web app, in the window `treefy web` opens; the Rust desktop app on GPUI was built, then dropped (ADR-042) | 2026-11-29 |
+| The main app | The web app, in the window `treefy app` opens; the Rust desktop app on GPUI was built, then dropped (ADR-042) | 2026-11-29 |
 | The web view | A preview of prebuilt snapshots only, ported into the Orkide project; no repo by link there, as Workers run no git | 2026-11-28 |
 | Any repo by its link | The local web app's, cloned by `gh` | 2026-11-29 |
 | The preview's samples | hyper-sync and ouzx-me: each given tree docs and PRs that follow treefy, snapshotted, and those PRs deleted after | 2026-11-28 |
@@ -52,6 +52,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | Public | The repo is public at v0.1.0 (MIT); nothing is signed, and the README says so | 2026-11-29 |
 | The mod | Raised to match the app: M1 to M6, M8, M9 | 2026-11-29 |
 | Starting agents from treefy | Out of the plan: treefy reviews what agents write; Claude's apps, VS Code and Zed start them | 2026-11-29 |
+| The app | Named "the app", opened by `treefy app`, and installed with the CLI: a menu entry and a desktop shortcut on Linux and macOS (`install.sh`) and Windows (`install.ps1`); the pane's Open in treefy starts it; the app and the CLI collect no data (ADR-043) | 2026-11-29 |
 
 ## Still yours to decide
 

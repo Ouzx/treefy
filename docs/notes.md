@@ -43,9 +43,9 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 
 ## the store
 
-The home is the outermost repo around a folder, from `git rev-parse --git-common-dir`. A submodule's git folder under `<x>/.git/modules/` makes `<x>` the home, the first one being the outermost; otherwise the common dir's folder is the repo, which for a linked worktree is its main checkout. A submodule that keeps its git folder in its checkout, as adding an existing clone leaves it, is found by `--show-superproject-working-tree`, and its superproject's home is its home. So `treefy web` at a workspace's top and an agent in a submodule, or in a worktree of one under `worktrees/`, use the same store: `.git/treefy` in the home's git folder, which no commit or status shows.
+The home is the outermost repo around a folder, from `git rev-parse --git-common-dir`. A submodule's git folder under `<x>/.git/modules/` makes `<x>` the home, the first one being the outermost; otherwise the common dir's folder is the repo, which for a linked worktree is its main checkout. A submodule that keeps its git folder in its checkout, as adding an existing clone leaves it, is found by `--show-superproject-working-tree`, and its superproject's home is its home. So `treefy app` at a workspace's top and an agent in a submodule, or in a worktree of one under `worktrees/`, use the same store: `.git/treefy` in the home's git folder, which no commit or status shows.
 
-Anchors' paths start at the home's root, which `treefy web` serves.
+Anchors' paths start at the home's root, which `treefy app` serves.
 
 ## treefy notes
 

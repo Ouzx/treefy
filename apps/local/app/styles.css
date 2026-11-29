@@ -1,4 +1,4 @@
-/* treefy web: a black-and-white base with one blue accent, 1px borders, Geist type; diff greens and reds, flag amber.
+/* treefy app: a black-and-white base with one blue accent, 1px borders, Geist type; diff greens and reds, flag amber.
    The tokens below are the whole system: one type scale, a 4px grid, AA text and icon colors in both themes, and one set of motion. */
 /* Geist and Geist Mono, the geist package's variable fonts (SIL OFL, fonts/OFL.txt), served with the app: the local-first app needs no
    internet for its type, and a snapshot carries them inside */
@@ -3387,6 +3387,11 @@ button.chip:hover {
   place-items: center;
   color: var(--fg-3);
   background: var(--bg-2);
+}
+.first-repo {
+  margin-top: 8px;
+  text-align: left;
+  color: var(--fg);
 }
 .empty-state h3 {
   font-size: var(--text-lg);

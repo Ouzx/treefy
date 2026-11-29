@@ -83,7 +83,7 @@ function storedKeys() {
 }
 
 /**
- * The local server's API (`treefy web`): the repos it serves, each route naming one, and more connected by their folders. A page
+ * The local server's API (`treefy app`): the repos it serves, each route naming one, and more connected by their folders. A page
  * opened from its link has the run's key as a cookie; `key`, when the link carried it, goes with every ask too, as a header the
  * cookie needn't back.
  */

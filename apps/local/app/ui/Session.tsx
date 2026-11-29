@@ -169,7 +169,7 @@ function asPrompt(id: string, open: Note[]) {
       ...words,
     ].join("\n");
   };
-  return `My review notes from treefy web, session ${id}: ${plural(open.length, "open note")}. Act on each, in order; when one is done, resolve it with what you did: treefy notes --resolve <id> --reply "<what you did>"\n\n${open.map(one).join("\n\n")}\n`;
+  return `My review notes from the treefy app, session ${id}: ${plural(open.length, "open note")}. Act on each, in order; when one is done, resolve it with what you did: treefy notes --resolve <id> --reply "<what you did>"\n\n${open.map(one).join("\n\n")}\n`;
 }
 
 /**
@@ -606,7 +606,7 @@ function Suggested({ n }: { n: Note }) {
       await putNote({
         ...n,
         resolved: new Date().toISOString(),
-        reply: "Applied in the worktree from treefy web.",
+        reply: "Applied in the worktree from the treefy app.",
       });
       if (n.entry) {
         reread(n.entry);

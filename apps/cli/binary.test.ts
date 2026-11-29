@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 
 import { compile } from "./build-bin";
 
-test("the compiled binary runs on its own: the CLI's verbs, and the web app from inside it", async () => {
+test("the compiled binary runs on its own: the CLI's verbs, and the app from inside it", async () => {
   const out = scratch();
   await compile(out, ["host"]);
   const bin = `${out}/treefy-cli`;
@@ -40,7 +40,7 @@ test("the compiled binary runs on its own: the CLI's verbs, and the web app from
   expect(run(["--version"]).stdout).toBe(`${version}\n`);
   expect(run(["docs"]).status).toBe(0);
 
-  const web = spawn(bin, ["web", "--no-open", "--port", "0"], {
+  const web = spawn(bin, ["app", "--no-open", "--port", "0"], {
     cwd: dir,
     env,
   });

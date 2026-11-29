@@ -40,6 +40,7 @@ import {
   Branch,
   Code,
   Columns,
+  Folder,
   Gear,
   Keyboard,
   Logo,
@@ -200,19 +201,21 @@ export function Shell() {
             <Logo class="brand-mark" />
             treefy
           </button>
-          <span class="slash">/</span>
-          <Menu
-            label="Switch project"
-            trigger={() => (
-              <button type="button" class="switch">
-                <Avatar name={name.value || "treefy"} />
-                <span class="label">{name.value || "…"}</span>
-                <UpDown size={14} class="chev" />
-              </button>
-            )}
-          >
-            {(close) => <Projects close={close} />}
-          </Menu>
+          {names.value.length > 0 && <span class="slash">/</span>}
+          {names.value.length > 0 && (
+            <Menu
+              label="Switch project"
+              trigger={() => (
+                <button type="button" class="switch">
+                  <Avatar name={name.value || "treefy"} />
+                  <span class="label">{name.value || "…"}</span>
+                  <UpDown size={14} class="chev" />
+                </button>
+              )}
+            >
+              {(close) => <Projects close={close} />}
+            </Menu>
+          )}
           {p &&
             (r.view === "review" ||
               r.view === "wizard" ||
@@ -304,6 +307,17 @@ export function Shell() {
           <Empty icon={<Alert />} title="This repo can't be read">
             {failure.value}
           </Empty>
+        ) : names.value.length === 0 ? (
+          // Opened from the menu with no repo yet: the switcher's connect form, open
+          <Empty icon={<Folder />} title="Connect a repo to review">
+            <p>
+              A folder in a git repo, or a GitHub link. treefy keeps it for the
+              next time.
+            </p>
+            <div class="first-repo">
+              <Projects close={() => {}} start />
+            </div>
+          </Empty>
         ) : (
           <Loading text="Reading the repo…" />
         )}
@@ -327,8 +341,14 @@ export function Shell() {
 }
 
 /** The project switcher's list: each repo, and with the server, a folder's repo connected by its path, or one disconnected. */
-function Projects({ close }: { close: () => void }) {
-  const [adding, setAdding] = useState(false);
+function Projects({
+  close,
+  start = false,
+}: {
+  close: () => void;
+  start?: boolean;
+}) {
+  const [adding, setAdding] = useState(start);
   const [path, setPath] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -360,7 +380,7 @@ function Projects({ close }: { close: () => void }) {
   };
   return (
     <>
-      <div class="mg">Projects</div>
+      {names.value.length > 0 && <div class="mg">Projects</div>}
       {names.value.map((n, i) => (
         <div key={n} style={{ display: "flex", alignItems: "center" }}>
           <button

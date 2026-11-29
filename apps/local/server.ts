@@ -693,7 +693,7 @@ export async function serve({
   show,
   warm = true,
 }: {
-  root: string;
+  root?: string;
   port?: number;
   dev?: boolean;
   dist?: string;
@@ -838,7 +838,8 @@ export async function serve({
     }
     return name;
   };
-  const started = add(root);
+  // Started outside a repo, as from a menu: only the ones connected before, maybe none, which the app asks for
+  const started = root === undefined ? undefined : add(root);
   // A folder the list names that is gone is skipped, not fatal
   for (const top of listed()) {
     if (existsSync(top)) {
@@ -1022,7 +1023,7 @@ export async function serve({
           return fail(404, `no project ${q("name")}`);
         }
         if (q("name") === started) {
-          return fail(400, `${started} is the repo treefy web started with`);
+          return fail(400, `${started} is the repo treefy app started with`);
         }
         // Its watches stop too, else connecting it again would tell each change twice
         gone.watching(false);
@@ -1719,8 +1720,8 @@ export async function serve({
     : undefined;
   // The run's key, which every /api/ route asks for: 127.0.0.1, the Host and Sec-Fetch-Site keep out other machines and other
   // sites, not another user of this one, whose curl sends none of what a browser does. A page gets it from its link, once, as a
-  // cookie for this port; an app as a header, or ?key= where it can send none (an EventSource); the mod and a second treefy web from
-  // the file only you can read, and the browser treefy web opens from the page beside it, as a command line is for all to read
+  // cookie for this port; an app as a header, or ?key= where it can send none (an EventSource); the mod and a second treefy app from
+  // the file only you can read, and the browser treefy app opens from the page beside it, as a command line is for all to read
   const key = randomBytes(32).toString("base64url");
   const digest = (s: string) => createHash("sha256").update(s).digest();
   const isKey = (s: string | null | undefined) =>
@@ -1739,7 +1740,7 @@ export async function serve({
       // Another site's page may not even send a blind request here, nor frame a page; browsers say where a request comes from
       const url = new URL(req.url ?? "/", `http://${host}`);
       const site = req.headers["sec-fetch-site"];
-      // The page treefy web opens, a file, comes in as another site's: its top-level navigation to / with the key, and nothing more
+      // The page treefy app opens, a file, comes in as another site's: its top-level navigation to / with the key, and nothing more
       const opened =
         req.method === "GET" &&
         req.headers["sec-fetch-mode"] === "navigate" &&
@@ -1762,7 +1763,7 @@ export async function serve({
         if (!keyed) {
           return await send(
             res,
-            fail(401, "no key: open the link treefy web printed")
+            fail(401, "no key: open the link treefy app printed")
           );
         }
         return await send(
@@ -1776,12 +1777,12 @@ export async function serve({
           `${cookie}=${key}; HttpOnly; SameSite=Strict; Path=/`
         );
       }
-      // The bare address, as treefy web opens it in a browser that can't read the page it writes (a snap's): the app would get no key
+      // The bare address, as treefy app opens it in a browser that can't read the page it writes (a snap's): the app would get no key
       if (url.pathname === "/" && !keyed) {
         return await send(
           res,
           new Response(
-            '<!doctype html>\n<meta charset="utf-8">\n<title>treefy</title>\n<p>treefy is running. To use it, open the link treefy web printed in the terminal: it carries this run\'s key.</p>\n',
+            '<!doctype html>\n<meta charset="utf-8">\n<title>treefy</title>\n<p>treefy is running. To use it, open the link treefy app printed in the terminal: it carries this run\'s key.</p>\n',
             {
               status: 401,
               headers: {
@@ -1811,8 +1812,8 @@ export async function serve({
     )
   );
   at = (server.address() as AddressInfo).port;
-  // The key in a file only you can read, under this port, for the mod and a second treefy web, which start no server they ask;
-  // beside it, the page that sends a browser on with the key, so treefy web opens the app with only that page's path on its
+  // The key in a file only you can read, under this port, for the mod and a second treefy app, which start no server they ask;
+  // beside it, the page that sends a browser on with the key, so treefy app opens the app with only that page's path on its
   // command line, where others on this machine can read it
   const keys = join(dirname(list), "keys");
   const keyFile = join(keys, String(at));
@@ -1863,7 +1864,7 @@ export async function serve({
   };
 }
 
-// bun apps/local/server.ts [--port N] [--dev] [--repo <path>]: serves the outermost repo around <path>, or around here, as treefy web does
+// bun apps/local/server.ts [--port N] [--dev] [--repo <path>]: serves the outermost repo around <path>, or around here, as treefy app does
 if (import.meta.main) {
   try {
     const { values } = parseArgs({

@@ -69,7 +69,7 @@ export async function runTool(
     const id = a.session ?? on;
     const list = (await s.sessions()).filter((x) => a.all || x.id === id);
     if (!list.length) {
-      return "No review session yet: leave notes in treefy web.\n";
+      return "No review session yet: leave notes in the treefy app.\n";
     }
     const parts = await Promise.all(
       list.map(async (session) => ({

@@ -401,7 +401,7 @@ export function Palette() {
     if (!ask) {
       return setFound({
         q,
-        why: "History search needs the local server: treefy web.",
+        why: "History search needs the local server: treefy app.",
       });
     }
     const t = setTimeout(

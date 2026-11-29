@@ -228,7 +228,7 @@ export const sessionList = (store: string) => {
   return sessions(store)
     .map(
       (s) =>
-        `- ${s.id}${s.id === on ? ", open in treefy web" : ""}: ${s.open} open of ${s.notes}.${s.title ? ` ${s.title}` : ""}`
+        `- ${s.id}${s.id === on ? ", open in the app" : ""}: ${s.open} open of ${s.notes}.${s.title ? ` ${s.title}` : ""}`
     )
     .join("\n")
     .concat("\n");

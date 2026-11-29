@@ -175,7 +175,7 @@ export function listing(
   const parts = list.map(({ session: s, file, notes }) => {
     const open = notes.filter((n) => !n.resolved);
     return [
-      `Review session ${s.id}${s.id === active ? ", open in treefy web" : ""}: ${s.open} open of ${s.notes} (${file})`,
+      `Review session ${s.id}${s.id === active ? ", open in the app" : ""}: ${s.open} open of ${s.notes} (${file})`,
       "",
       ...(open.length ? [open.map(noteText).join("\n\n")] : ["No open notes."]),
     ].join("\n");

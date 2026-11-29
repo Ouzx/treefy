@@ -63,7 +63,7 @@ export async function notesText(
   const list = sessions(store).filter((x) => o.all || x.id === id);
   return list.length
     ? listing(store, list, how)
-    : "No review session yet: leave notes in treefy web.\n";
+    : "No review session yet: leave notes in the treefy app.\n";
 }
 
 /** The tour a word's change has, as Markdown; given Markdown, that tour checked and saved instead. */

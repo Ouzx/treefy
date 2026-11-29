@@ -4,7 +4,7 @@ import { plural } from "../packages/core/src";
 import type { ReviewNote } from "../packages/core/src";
 import type { Line } from "./catchup";
 
-// The repo's PRs, as treefy web serves them to its own page: the mod reads the same API, and acts through it
+// The repo's PRs, as treefy app serves them to its own page: the mod reads the same API, and acts through it
 
 /** A PR, or a branch here with none, as /api/prs gives it (apps/local/app/types.ts#Pr): what the tab reads of it. */
 export type Pr = {
@@ -33,7 +33,7 @@ export type Graph = {
   prs: Pr[];
   method?: string;
 };
-/** What the PRs tab shows: a repo's PRs as treefy web serves them, or why they weren't read. */
+/** What the PRs tab shows: a repo's PRs as treefy app serves them, or why they weren't read. */
 export type Prs = { project: string; graph: Graph } | { error: string };
 /** An action waiting on its confirm: what it does in words, and what to send. */
 export type Confirm = {
@@ -44,9 +44,9 @@ export type Confirm = {
 
 const SERVER = "http://127.0.0.1:8733";
 const DOWN =
-  "treefy web isn't running on 127.0.0.1:8733: start it with treefy web --no-open, then read again.";
+  "The treefy app isn't running: open it from your app menu, or run treefy app, then read again.";
 
-/** The run's key treefy web keeps for its port in a file only you can read, as the server writes it (apps/local/server.ts#serve). */
+/** The run's key treefy app keeps for its port in a file only you can read, as the server writes it (apps/local/server.ts#serve). */
 async function keyOf($: EngineInterface) {
   const config =
     (await $.env.get("XDG_CONFIG_HOME")) ||
@@ -54,7 +54,7 @@ async function keyOf($: EngineInterface) {
   return $.fs.read(`${config}/treefy/keys/8733`).catch(() => "");
 }
 
-/** Asks treefy web, with its key: its answer as JSON, or its refusal in its words. */
+/** Asks treefy app, with its key: its answer as JSON, or its refusal in its words. */
 async function ask(
   $: EngineInterface,
   path: string,
@@ -72,19 +72,56 @@ async function ask(
   if (!done.ok) {
     throw new Error(
       (data as { error?: string } | null)?.error ??
-        `treefy web answered ${done.status}`
+        `treefy app answered ${done.status}`
     );
   }
   return data;
 }
 
-/** Shows a review in treefy's app: treefy web connects the repo, if it doesn't serve it yet, and shows it in the app's window. */
+/**
+ * Starts the app in a repo, in the background, so it outlives this session: the installed treefy, found on the PATH or where
+ * install.sh puts it; exit 127 when there's none. Its output goes nowhere, so the call returns at once.
+ */
+export const START = `cd "$1" || exit 1
+for t in treefy "$HOME/.local/bin/treefy"; do
+  if command -v "$t" >/dev/null 2>&1; then nohup "$t" app --no-open >/dev/null 2>&1 & exit 0; fi
+done
+exit 127`;
+
+/** Whether the app answers on 127.0.0.1:8733, with the key it keeps for that port. */
+function up($: EngineInterface) {
+  return ask($, "/api/projects").then(
+    () => true,
+    () => false
+  );
+}
+
+/**
+ * Shows a review in treefy's app: the app connects the repo, if it doesn't serve it yet, and shows it in its window. An app not
+ * running is started in the repo first, and waited for up to 10 seconds.
+ */
 export async function openApp($: EngineInterface, root: string, entry: string) {
-  if (!(await ask($, "/api/projects").catch(() => undefined))) {
-    $.ui.toast(
-      "treefy web isn't running on 127.0.0.1:8733: start it with treefy web, then press Open in treefy again."
-    );
-    return;
+  if (!(await up($))) {
+    const started = await $.process
+      .run(["sh", "-c", START, "sh", root])
+      .catch(() => undefined);
+    if (started?.exitCode !== 0) {
+      $.ui.toast(
+        "The treefy app isn't installed: install it with curl -fsSL https://treefy.ouzx.me/install.sh | sh, then press Open in treefy again."
+      );
+      return;
+    }
+    let ready = await up($);
+    for (let i = 0; i < 40 && !ready; i++) {
+      await $.clock.sleep(250);
+      ready = await up($);
+    }
+    if (!ready) {
+      $.ui.toast(
+        "The treefy app didn't start: open it from your app menu, then press Open in treefy again."
+      );
+      return;
+    }
   }
   try {
     const { name } = (await ask($, "/api/projects", { path: root })) as {
@@ -101,7 +138,7 @@ export async function openApp($: EngineInterface, root: string, entry: string) {
   }
 }
 
-/** The PRs of the repo at `root`, from the project treefy web serves at that folder. */
+/** The PRs of the repo at `root`, from the project treefy app serves at that folder. */
 export async function readPrs($: EngineInterface, root: string): Promise<Prs> {
   const names = (await ask($, "/api/projects").catch(() => undefined)) as
     | string[]
@@ -124,7 +161,7 @@ export async function readPrs($: EngineInterface, root: string): Promise<Prs> {
       }
     }
     return {
-      error: `treefy web serves no repo at ${root}: connect it there, with Connect a folder, then read again.`,
+      error: `treefy app serves no repo at ${root}: connect it there, with Connect a folder, then read again.`,
     };
   } catch (e) {
     return {
@@ -323,7 +360,7 @@ export async function prPress(
     }
   } catch (e) {
     $.ui.toast(
-      `treefy web refused it: ${e instanceof Error ? e.message : String(e)}`
+      `treefy app refused it: ${e instanceof Error ? e.message : String(e)}`
     );
   }
   return {};

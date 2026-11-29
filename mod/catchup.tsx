@@ -60,7 +60,7 @@ export function sessionLines(
   if (!session) {
     return [
       {
-        text: "No review session yet: leave notes in treefy web, or right-click a reply in the desktop app.",
+        text: "No review session yet: leave notes in the treefy app, or right-click a reply in the desktop app.",
         look: DIM,
       },
     ];

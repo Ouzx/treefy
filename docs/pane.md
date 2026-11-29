@@ -29,21 +29,21 @@ The review pane: a change's flows beside its code, each side following the other
 │   └── a line of the root tree → the tree it attaches opens or closes, and its flow shows → mod/pane.tsx#pressNav
 ├── 5. Ask about this → a draft about what is selected, in the prompt → mod/pane.tsx#draft
 │     a node with its code: its symbol's lines, else its hunks'
-├── 6. Open in treefy → the app at this review, in its window: treefy web connects the repo and shows it → mod/prs.ts#openApp
+├── 6. Open in treefy → the app at this review, in its window: the app connects the repo and shows it → mod/prs.ts#openApp
 │     POST /api/projects with the repo's path, then POST /api/open with its name and review?entry=<the entry's id> ← see [[docs/web]]
-│     treefy web not running → a toast says to start it; its refusal → a toast with its words
+│     the app not running → started in the repo, in the background, and waited for (mod/prs.ts#START); not installed → a toast says how; its refusal → a toast with its words
 └── 7. the tabs → the change, the review session, the tour and the PRs, each a press away → mod/pane.tsx#pane
     ├── Session → the session the app shows, whose turn the change is, then each note with what it asks, its place, its words and the reply → mod/catchup.tsx#sessionLines
     │     read with the review, and again every few seconds, as the app's person writes (mod/pane.tsx#catchUp)
     │     whose turn, as the app says it: yours when the change is new to you, the agent answered since you looked, or nothing waits on the agent; the agent's while a must-fix is open (mod/catchup.tsx#turnOn, packages/core/src/marks.ts#turnOf, mod/catchup.tsx)
     │     when you looked and what you said of it are your review's, read as the marks are
     ├── Tour → the review's tour a step at a time; Show in review opens the step's node → mod/catchup.tsx#tourLines
-    └── PRs → the repo's PRs from treefy web, as stacks, each with its checks, conflicts and whose turn → mod/prs.ts#prLines
-          from the project treefy web serves at the repo's folder (mod/prs.ts#readPrs); whose turn from GitHub, git and the notes (mod/prs.ts#prTurn, mod/prs.ts)
-          each ask with the key treefy web keeps for its port in a file only you can read (mod/prs.ts#keyOf) ← see [[docs/web]]
+    └── PRs → the repo's PRs from the app, as stacks, each with its checks, conflicts and whose turn → mod/prs.ts#prLines
+          from the project the app serves at the repo's folder (mod/prs.ts#readPrs); whose turn from GitHub, git and the notes (mod/prs.ts#prTurn, mod/prs.ts)
+          each ask with the key the app keeps for its port in a file only you can read (mod/prs.ts#keyOf) ← see [[docs/web]]
         ├── Merge when ready → its words first, then auto-merge for the head seen, once confirmed → mod/prs.ts#prPress
         ├── Restack → what it would move first, then that, by its tag, once confirmed
-        └── treefy web not running, or serving no repo there → it says how to start it, or to connect the repo
+        └── the app not running, or serving no repo there → it says how to start it, or to connect the repo
 ```
 
 ## the pane, drawn from its state
@@ -62,4 +62,4 @@ A node's code is a hunk; a node that names a symbol has its symbol's lines in th
 
 ## the tabs
 
-The Session tab's turn is the app's: the change's revision, the notes on it, and when you last looked and what you said, which your review keeps in `.git/treefy`. A PR's turn on the PRs tab reads only the store and GitHub, since a PR's change is not read here: a must-fix open on the change is the agent's move, a failing check or a conflict too, and an approval on GitHub makes a PR ready. Merge and restack go through treefy web's own actions (`/api/prs/merge`, `/api/prs/restack`), with their checks: the head you saw, a restack's tag.
+The Session tab's turn is the app's: the change's revision, the notes on it, and when you last looked and what you said, which your review keeps in `.git/treefy`. A PR's turn on the PRs tab reads only the store and GitHub, since a PR's change is not read here: a must-fix open on the change is the agent's move, a failing check or a conflict too, and an approval on GitHub makes a PR ready. Merge and restack go through the app's own actions (`/api/prs/merge`, `/api/prs/restack`), with their checks: the head you saw, a restack's tag.

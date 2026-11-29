@@ -282,7 +282,7 @@ function Peek({ ask }: { ask: Ask }) {
   const s = src.value;
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   const serverOnly =
-    "This needs the local server, treefy web: a snapshot page holds no search.";
+    "This needs the local server, treefy app: a snapshot page holds no search.";
   useEffect(() => {
     if (mode !== "defs" || defs !== undefined) {
       return;

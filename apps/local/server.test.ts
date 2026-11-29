@@ -622,7 +622,7 @@ describe("projects", () => {
     for (const path of [b, c, a, b]) {
       expect((await first.connect({ path })).status).toBe(200);
     }
-    // The one it started with isn't listed: it's served wherever treefy web starts
+    // The one it started with isn't listed: it's served wherever treefy app starts
     expect(
       JSON.parse(readFileSync(`${config}/treefy/repos.json`, "utf-8"))
     ).toEqual([b, c]);
@@ -778,6 +778,45 @@ describe("projects", () => {
     expect(went("?project=shop", "#review?entry=branch%3Afix")).toBe(
       `${server.url}?key=${server.key}&project=shop#review?entry=branch%3Afix`
     );
+  });
+
+  test("started with no repo, as from a menu outside one, it serves the repos connected before, or none until one is connected", async () => {
+    const config = scratch();
+    process.env.XDG_CONFIG_HOME = config;
+    process.env.XDG_DATA_HOME = scratch();
+    const server = await serve({
+      port: 0,
+      dist: `${build()}/dist`,
+      warm: false,
+    });
+    servers.push(server);
+    const send = (method: string, path: string, body?: unknown) =>
+      ask(
+        `http://127.0.0.1:${server.port}${path}`,
+        method,
+        body === undefined ? undefined : JSON.stringify(body),
+        {
+          authorization: `Bearer ${server.key}`,
+          ...(body !== undefined && { "content-type": "application/json" }),
+        }
+      );
+    expect(await (await send("GET", "/api/projects")).json()).toEqual([]);
+    const dir = fixture();
+    expect(
+      await (await send("POST", "/api/projects", { path: dir })).json()
+    ).toEqual({
+      name: basename(dir),
+    });
+    expect(await (await send("GET", "/api/projects")).json()).toEqual([
+      basename(dir),
+    ]);
+    // Kept for the next start, and with no repo started with, it can be disconnected too
+    expect(
+      JSON.parse(readFileSync(`${config}/treefy/repos.json`, "utf-8"))
+    ).toEqual([dir]);
+    expect(
+      (await send("DELETE", `/api/projects?name=${basename(dir)}`)).status
+    ).toBe(204);
   });
 
   test("two repos of one name are told apart", async () => {
@@ -2657,14 +2696,14 @@ describe("guards and the app", () => {
     expect(await set("/")).toEqual([401, null]);
   });
 
-  test("/ with no key, as a browser that can't read the page treefy web opens is sent there, says to open the link treefy web printed", async () => {
+  test("/ with no key, as a browser that can't read the page treefy app opens is sent there, says to open the link treefy app printed", async () => {
     const { server, get } = await start(fixture());
     const app = await (await get("/")).text();
     for (const path of ["/", "/?key=nope"]) {
       const r = await get(path, { authorization: "" });
       const text = await r.text();
       expect([path, r.status, text.includes(app)]).toEqual([path, 401, false]);
-      expect(text).toContain("open the link treefy web printed");
+      expect(text).toContain("open the link treefy app printed");
       expect(text).not.toContain(server.key);
     }
     // The key, the cookie it set, or the app's header: the app
@@ -2679,7 +2718,7 @@ describe("guards and the app", () => {
     ).toBe(app);
   });
 
-  test("the page treefy web opens from a file comes in as another site's navigation: let through to / with the key, and nothing more", async () => {
+  test("the page treefy app opens from a file comes in as another site's navigation: let through to / with the key, and nothing more", async () => {
     const { server, get } = await start(fixture());
     const nav = {
       authorization: "",
@@ -2715,7 +2754,7 @@ describe("guards and the app", () => {
     expect(readFileSync(file, "utf-8")).toBe(server.key);
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(statSync(`${config}/treefy/keys`).mode & 0o777).toBe(0o700);
-    // Beside it, the page treefy web opens: it sends the browser on with the key, so no command line carries it
+    // Beside it, the page treefy app opens: it sends the browser on with the key, so no command line carries it
     expect(server.opener).toBe(`${file}.html`);
     expect(statSync(server.opener).mode & 0o777).toBe(0o600);
     expect(readFileSync(server.opener, "utf-8")).toContain(

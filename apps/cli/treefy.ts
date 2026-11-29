@@ -173,7 +173,7 @@ const configOf = () =>
   join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "treefy");
 
 /**
- * Hands a repo to the treefy web already serving a port, by the key that run keeps for it, or with none only asks it to show its app:
+ * Hands a repo to the treefy app already serving a port, by the key that run keeps for it, or with none only asks it to show its app:
  * that run's address with its key once it answered (and showed the app, when asked); none when nothing answers there with that key,
  * as after a run that's gone.
  */
@@ -318,7 +318,7 @@ try {
         `${args[0]} leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open.map((f) => `- ${quiet(f.text)}`).join("\n")}`
       );
     }
-  } else if (command === "web") {
+  } else if (command === "app") {
     const { values } = parseArgs({
       args,
       options: {
@@ -333,29 +333,17 @@ try {
       () => undefined
     );
     const port = values.port === undefined ? 8733 : Number(values.port);
-    // A treefy web already on that port takes this repo and shows it: one server, however often it's started
+    // A treefy app already on that port takes this repo and shows it: one server, however often it's started
     const running = port
       ? await handOver(port, here, !values["no-open"])
       : undefined;
     if (running) {
       process.stdout.write(`${running}\n`);
     } else {
-      // Outside a repo, the first of the ones connected before that is still there
-      let connected: string[] = [];
-      try {
-        connected = JSON.parse(
-          readFileSync(join(configOf(), "repos.json"), "utf-8")
-        );
-      } catch {}
-      const root = here ?? connected.find((r) => existsSync(r));
-      if (!root) {
-        throw new Error(
-          "not in a git repo, and none connected yet: start treefy web in a repo once"
-        );
-      }
       const { ensureBuild, serve } = await import("@treefy/local/server");
       await ensureBuild();
-      const { url, key, open } = await serve({ port, root });
+      // Outside a repo, the repos connected before, which the server adds; with none, the app asks for one
+      const { url, key, open } = await serve({ port, root: here });
       // Its address with the run's key, for you; the app opens through a page only you can read, as a browser's command line is
       // there for others on this machine to read: in a Chromium-family browser's window of its own, else a tab (apps/local/open.ts)
       process.stdout.write(`${url}?key=${key}\n`);
@@ -425,8 +413,8 @@ try {
         "       treefy docs [<path>...]",
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
         "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
-        "       treefy web [--port N] [--no-open]   (serves the outermost repo around here: a submodule's workspace)",
-        "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy web)",
+        "       treefy app [--port N] [--no-open]   (the app, on the outermost repo around here: a submodule's workspace)",
+        "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
         "       treefy notes --sessions",
         "       treefy notes --resolve <id> [--reply <text>]",
         "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md>]",

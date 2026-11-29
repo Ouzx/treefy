@@ -40,7 +40,7 @@ export type PaneData = {
   marks?: unknown;
   /** The tour of the review's entry, or null when it has none. */
   tour?: unknown;
-  /** The repo's PRs, as treefy web serves them (mod/prs.ts#Prs), or why they weren't read. */
+  /** The repo's PRs, as treefy app serves them (mod/prs.ts#Prs), or why they weren't read. */
   prs?: unknown;
 };
 
@@ -62,7 +62,7 @@ export type PaneView = {
   sel?: { node: string } | { file: string; hunk: number };
   /** The tab shown: the change (the default), the review session, the tour, the PRs. */
   tab?: "review" | "session" | "tour" | "prs";
-  /** A merge or a restack waiting on its confirm: what it does, in words, and what treefy web is sent. */
+  /** A merge or a restack waiting on its confirm: what it does, in words, and what treefy app is sent. */
   confirm?: {
     kind: "merge" | "restack";
     line: string;

@@ -11,7 +11,7 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 ├── packages/core/ → @treefy/core: parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic (packages/core/src/index.ts)
 │     git and files come in through its Io; its tests and the fixture repos they make in packages/core/test/
 ├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, web, notes and tour (apps/cli/treefy.ts); the PR body (apps/cli/body.ts)
-├── apps/local/ → @treefy/local: treefy web, the server over git and gh (server.ts, data.ts, notes.ts, snapshot.ts, io.ts) and the Preact app (app/), shown in a browser's app window (open.ts)
+├── apps/local/ → @treefy/local: the app, treefy app: the server over git and gh (server.ts, data.ts, notes.ts, snapshot.ts, io.ts) and the Preact app (app/), shown in a browser's app window (open.ts)
 ├── .claude-plugin/, hooks/, mod/ → the Claude Code mod: trees in replies, and the review pane; the plugin installs from the repo itself
 ├── skills/ → the treefy skill, and sloth's one source (~/.agents/skills/sloth links to skills/sloth)
 ├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api; the landing page comes here
@@ -41,7 +41,7 @@ Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.
 | `pnpm test:mod` | The mod's tests, through `claude plugin test` on a temporary copy |
 | `pnpm build` | Every package: the local app into `apps/local/dist` (Vite), the Workers |
 | `bun apps/cli/treefy.ts review` | The flags of what changed: a branch's own commits, else the uncommitted changes; `review commit:HEAD~1..HEAD` after a commit |
-| `bun apps/cli/treefy.ts web` | The local app on 127.0.0.1:8733, built first when its build is older than its code |
+| `bun apps/cli/treefy.ts app` | The local app on 127.0.0.1:8733, built first when its build is older than its code |
 | `cd apps/local && pnpm dev` | The local app in dev: `bun --hot server.ts --dev`, the UI's source through Vite with hot reload |
 | `bun apps/local/snapshot.ts --out page.html <repo>` | A snapshot page, after `pnpm build` in `apps/local` |
 | `pnpm dev` | Every app's dev server, Orkide's Workers included |

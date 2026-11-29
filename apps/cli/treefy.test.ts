@@ -779,11 +779,11 @@ describe("treefy notes and treefy tour", () => {
     ...more,
   });
 
-  test("treefy notes prints the open notes of the review session open in treefy web; --session names another, --all every one, --json as JSON, --sessions lists them", () => {
+  test("treefy notes prints the open notes of the review session open in treefy app; --session names another, --all every one, --json as JSON, --sessions lists them", () => {
     const { ws, wt, store } = workspace();
     expect(run(["notes"], wt)).toEqual([
       0,
-      "No review session yet: leave notes in treefy web.\n",
+      "No review session yet: leave notes in the treefy app.\n",
     ]);
     const branch = note("n-branch", "s1", 1, {
       at: {
@@ -817,7 +817,7 @@ describe("treefy notes and treefy tour", () => {
     expect(run(["notes"], wt)).toEqual([
       0,
       t(
-        `Review session s1, open in treefy web: 3 open of 4 (${store}/sessions/s1.json)`,
+        `Review session s1, open in the app: 3 open of 4 (${store}/sessions/s1.json)`,
         "",
         "- n-branch on branch:wt/send, at lib/docs/job.md › send it, lib/src/job.ts:1-3",
         "  Send only full batches.",
@@ -858,7 +858,7 @@ describe("treefy notes and treefy tour", () => {
     expect(run(["notes", "--sessions"], ws)).toEqual([
       0,
       t(
-        "- s1, open in treefy web: 3 open of 4. Send only full batches.",
+        "- s1, open in the app: 3 open of 4. Send only full batches.",
         "- s0: 1 open of 1. n-old.",
         ""
       ),
@@ -1188,7 +1188,7 @@ describe("treefy notes and treefy tour", () => {
     const failed = (i: number) => out[i + 2].result.isError === true;
     expect(text(0)).toBe(
       t(
-        `Review session s1, open in treefy web: 1 open of 1 (${store}/sessions/s1.json)`,
+        `Review session s1, open in the app: 1 open of 1 (${store}/sessions/s1.json)`,
         "",
         "- n-1 on branch:wt/send",
         "  Say why.",
@@ -1203,7 +1203,7 @@ describe("treefy notes and treefy tour", () => {
       resolved: expect.stringMatching(ISO),
     });
     expect(text(2)).toBe(
-      `Review session s1, open in treefy web: 0 open of 1 (${store}/sessions/s1.json)\n\nNo open notes.\n`
+      `Review session s1, open in the app: 0 open of 1 (${store}/sessions/s1.json)\n\nNo open notes.\n`
     );
     expect(text(3)).toBe("Saved the tour for branch:wt/send.");
     expect(tour(store, "branch:wt/send")?.title).toBe("Send only full batches");
@@ -1226,7 +1226,7 @@ describe("treefy notes and treefy tour", () => {
   });
 });
 
-test("treefy web prints its address with the run's key once it listens", async () => {
+test("treefy app prints its address with the run's key once it listens", async () => {
   const { spawn } = await import("node:child_process");
   const { createServer } = await import("node:net");
   const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
@@ -1242,7 +1242,7 @@ test("treefy web prints its address with the run's key once it listens", async (
     "bun",
     [
       `${import.meta.dirname}/treefy.ts`,
-      "web",
+      "app",
       "--no-open",
       "--port",
       String(port),
@@ -1282,7 +1282,7 @@ test("treefy web prints its address with the run's key once it listens", async (
 });
 
 test.skipIf(process.platform !== "linux")(
-  "with no Chromium-family browser, treefy web opens the app in the default one through a page only you can read, never the key: a browser's command line is there for others on the machine to read; a snap browser, which can't read a hidden folder, gets the bare address",
+  "with no Chromium-family browser, treefy app opens the app in the default one through a page only you can read, never the key: a browser's command line is there for others on the machine to read; a snap browser, which can't read a hidden folder, gets the bare address",
   async () => {
     const { spawn } = await import("node:child_process");
     const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
@@ -1309,7 +1309,7 @@ test.skipIf(process.platform !== "linux")(
       });
       const server = spawn(
         "bun",
-        [`${import.meta.dirname}/treefy.ts`, "web", "--port", "0"],
+        [`${import.meta.dirname}/treefy.ts`, "app", "--port", "0"],
         {
           cwd: dir,
           env: {
@@ -1363,12 +1363,12 @@ test.skipIf(process.platform !== "linux")(
   }
 );
 
-/** treefy web started in a folder: the process, and the line it prints once it listens (its address with the run's key). */
+/** treefy app started in a folder: the process, and the line it prints once it listens (its address with the run's key). */
 async function web(cwd: string, args: string[], env: NodeJS.ProcessEnv) {
   const { spawn } = await import("node:child_process");
   const server = spawn(
     "bun",
-    [`${import.meta.dirname}/treefy.ts`, "web", ...args],
+    [`${import.meta.dirname}/treefy.ts`, "app", ...args],
     {
       cwd,
       env,
@@ -1411,7 +1411,7 @@ function browsers() {
 }
 
 test.skipIf(process.platform !== "linux")(
-  "treefy web opens the app in a window of its own when a Chromium-family browser is on the PATH: --app with the opener page, never the key",
+  "treefy app opens the app in a window of its own when a Chromium-family browser is on the PATH: --app with the opener page, never the key",
   async () => {
     const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
     const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
@@ -1436,7 +1436,7 @@ test.skipIf(process.platform !== "linux")(
 );
 
 test.skipIf(process.platform !== "linux")(
-  "a second treefy web on a port treefy web already serves hands its repo to that one, which opens it in a window, and ends",
+  "a second treefy app on a port treefy app already serves hands its repo to that one, which opens it in a window, and ends",
   async () => {
     const { createServer } = await import("node:net");
     const first = fx.repo({ "src/a.ts": "export const a = 1\n" });
@@ -1464,7 +1464,7 @@ test.skipIf(process.platform !== "linux")(
     try {
       const again = spawnSync(
         "bun",
-        [`${import.meta.dirname}/treefy.ts`, "web", "--port", String(port)],
+        [`${import.meta.dirname}/treefy.ts`, "app", "--port", String(port)],
         {
           cwd: second,
           encoding: "utf-8",
@@ -1494,7 +1494,7 @@ test.skipIf(process.platform !== "linux")(
   }
 );
 
-test("outside a git repo, treefy web serves the repos connected before, the first as its own; with none connected, it says to start it in a repo once", async () => {
+test("outside a git repo, treefy app serves the repos connected before; with none, it serves none, and the app asks for one", async () => {
   const away = mkdtempSync(join(tmpdir(), "treefy-away-"));
   const repo = fx.repo({ "src/a.ts": "export const a = 1\n" });
   const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
@@ -1503,15 +1503,23 @@ test("outside a git repo, treefy web serves the repos connected before, the firs
     XDG_CONFIG_HOME: config,
     XDG_DATA_HOME: config,
   };
-  const none = spawnSync(
-    "bun",
-    [`${import.meta.dirname}/treefy.ts`, "web", "--no-open", "--port", "0"],
-    { cwd: away, encoding: "utf-8", env, timeout: 20_000 }
-  );
-  expect([none.status, none.stderr.trim()]).toEqual([
-    1,
-    "treefy: not in a git repo, and none connected yet: start treefy web in a repo once",
-  ]);
+  const projects = async (printed: string) => {
+    const key = readFileSync(
+      `${config}/treefy/keys/${new URL(printed).port}`,
+      "utf-8"
+    );
+    return (
+      await fetch(new URL("/api/projects", printed), {
+        headers: { authorization: `Bearer ${key}` },
+      })
+    ).json();
+  };
+  const none = await web(away, ["--no-open", "--port", "0"], env);
+  try {
+    expect(await projects(none.printed)).toEqual([]);
+  } finally {
+    none.server.kill();
+  }
   mkdirSync(`${config}/treefy`, { recursive: true });
   writeFileSync(
     `${config}/treefy/repos.json`,
@@ -1540,7 +1548,7 @@ test("outside a git repo, treefy web serves the repos connected before, the firs
 });
 
 test.skipIf(process.platform !== "linux")(
-  "outside a git repo, a second treefy web only shows the running one's app, at the project it had open",
+  "outside a git repo, a second treefy app only shows the running one's app, at the project it had open",
   async () => {
     const { createServer } = await import("node:net");
     const first = fx.repo({ "src/a.ts": "export const a = 1\n" });
@@ -1568,7 +1576,7 @@ test.skipIf(process.platform !== "linux")(
     try {
       const again = spawnSync(
         "bun",
-        [`${import.meta.dirname}/treefy.ts`, "web", "--port", String(port)],
+        [`${import.meta.dirname}/treefy.ts`, "app", "--port", String(port)],
         { cwd: away, encoding: "utf-8", env, timeout: 20_000 }
       );
       expect([again.status, again.stdout.trim()]).toEqual([0, printed]);

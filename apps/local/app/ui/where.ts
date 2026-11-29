@@ -77,7 +77,7 @@ const visit = (url: string) =>
 export async function openInEditor() {
   const p = project.value;
   if (!p?.root || src.value.snapshot) {
-    return toast("Opening VS Code needs the local server: treefy web");
+    return toast("Opening VS Code needs the local server: treefy app");
   }
   const at = await placeHere();
   if (!at) {

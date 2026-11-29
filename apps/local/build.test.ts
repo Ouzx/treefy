@@ -64,7 +64,7 @@ test("the build: the page's script is the app, the highlighter a worker beside i
   expect(
     css(`${dist}/page`).match(/url\(data:font\/woff2;base64,/g)
   ).toHaveLength(2);
-  // Stamped with what it was made from, so treefy web builds again once a pull changes the app
+  // Stamped with what it was made from, so treefy app builds again once a pull changes the app
   expect(readFileSync(`${dist}/source`, "utf-8")).toBe(source());
 });
 

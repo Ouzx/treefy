@@ -2,6 +2,7 @@ import { expect, mock, test } from "claude-code/testing";
 import type { Engine, Mounted } from "claude-code/testing";
 
 import { hash } from "../packages/core/src";
+import { START } from "./prs";
 import { ROOT, shop, start, started, STORE } from "./test/shop";
 
 const SURFACES = ["terminal", "desktop", "vscode", "mobile"] as const;
@@ -769,7 +770,7 @@ test("the Session tab's turn: nothing open on the change is yours; with no sessi
   await run($, "topic");
   await ui.press({ key: "tab:session" });
   expect(await rows(ui, "session")).toEqual([
-    "No review session yet: leave notes in treefy web, or right-click a reply in the desktop app.",
+    "No review session yet: leave notes in the treefy app, or right-click a reply in the desktop app.",
   ]);
   await ui.unmount();
 });
@@ -817,17 +818,19 @@ test("the Tour tab walks the review's tour a step at a time, and Show in review 
   await ui.unmount();
 });
 
-test("Open in treefy has treefy web connect this repo and show this review in the app's window; when it isn't running, a toast says to start it", async ($, on) => {
+test("Open in treefy has the app connect this repo and show this review; when the app isn't running, it starts it in the repo first", async ($, on) => {
   const posted: [string, unknown, unknown][] = [];
   const toasts: string[] = [];
+  const ran: (readonly string[])[] = [];
   let up = true;
   // The run's key, in the file only you can read, goes with every ask
   const store = new Map([["/home/me/.config/treefy/keys/8733", "k1"]]);
   mock.env(on, { HOME: "/home/me" });
-  shop(on, { store });
+  shop(on, { ran, store });
   on("ui.toast", (_, e) => (toasts.push(e.text), { value: undefined }));
   on("http.fetch", (_, e) => {
-    if (!up) {
+    // The app answers once something started it
+    if (!up && !ran.some((x) => x[0] === "sh")) {
       return { deny: "connection refused" };
     }
     const u = new URL(e.url);
@@ -853,21 +856,23 @@ test("Open in treefy has treefy web connect this repo and show this review in th
   });
   await run($, "fix");
   const ui = await $.ui.mount({ ...seat(NARROW, 30), surface: "desktop" });
-  await ui.press({ key: "open" });
-  expect(posted).toEqual([
+  const shown = [
     ["/api/projects", { path: ROOT }, "Bearer k1"],
     [
       "/api/open",
       { project: "shop", route: "review?entry=branch%3Afix" },
       "Bearer k1",
     ],
-  ]);
-  expect(toasts).toEqual([]);
-  up = false;
+  ];
   await ui.press({ key: "open" });
-  expect(toasts).toEqual([
-    "treefy web isn't running on 127.0.0.1:8733: start it with treefy web, then press Open in treefy again.",
-  ]);
+  expect([posted, ran]).toEqual([shown, []]);
+  // Not running: started in the repo, in the background (the installed treefy app), then asked as before
+  up = false;
+  posted.length = 0;
+  await ui.press({ key: "open" });
+  expect(ran).toEqual([["sh", "-c", START, "sh", ROOT]]);
+  expect(posted).toEqual(shown);
+  expect(toasts).toEqual([]);
   await ui.unmount();
 });
 
@@ -887,7 +892,7 @@ const pr = (more: object) => ({
   mentions: [],
   ...more,
 });
-/** The shop's PRs as treefy web serves them: a stack of two, one whose checks fail, and a branch with no PR that conflicts. */
+/** The shop's PRs as treefy app serves them: a stack of two, one whose checks fail, and a branch with no PR that conflicts. */
 const GRAPH = {
   base: "main",
   source: "github",
@@ -947,7 +952,7 @@ const PLAN = {
   dirty: [],
 };
 
-test("the PRs tab: the repo's PRs from treefy web as stacks, each with its checks, conflicts and whose turn; merge when ready and restack, each after a confirm", async ($, on) => {
+test("the PRs tab: the repo's PRs from treefy app as stacks, each with its checks, conflicts and whose turn; merge when ready and restack, each after a confirm", async ($, on) => {
   const posted: [string, unknown][] = [];
   const toasts: string[] = [];
   let up = true;
@@ -1035,11 +1040,11 @@ test("the PRs tab: the repo's PRs from treefy web as stacks, each with its check
   expect(posted).toHaveLength(3);
   expect(sent).toEqual(new Set(["Bearer k1"]));
 
-  // With treefy web down, the tab says how to start it
+  // With treefy app down, the tab says how to start it
   up = false;
   await ui.press({ key: "prs:again" });
   expect(await words(ui, "prs")).toEqual([
-    "treefy web isn't running on 127.0.0.1:8733: start it with treefy web --no-open, then read again.",
+    "The treefy app isn't running: open it from your app menu, or run treefy app, then read again.",
   ]);
   await ui.unmount();
 });

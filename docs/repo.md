@@ -11,8 +11,8 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     each test file's fixture repos removed after it (packages/core/test/clean.ts)
 │   ├── the CLI → the treefy command, run by Bun: bun apps/cli/treefy.ts → apps/cli/package.json
 │   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
-│   │     or one binary for each OS, the web app inside it, compiled by Bun: pnpm --filter @treefy/cli build:bin ← see [[docs/release]] → apps/cli/build-bin.ts
-│   └── the local web app → the server over git and gh, and the Preact app it serves ← see [[docs/web]]
+│   │     or one binary for each OS, the app inside it, compiled by Bun: pnpm --filter @treefy/cli build:bin ← see [[docs/release]] → apps/cli/build-bin.ts
+│   └── the app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │         Git and the files on disk, as the server and the CLI reach them (apps/local/io.ts)
 └── 3. tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
       the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)

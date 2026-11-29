@@ -365,7 +365,7 @@ function Viewer({
       return setSteps((s) => (s.length ? [] : s));
     }
     if (!src.value.blame) {
-      return setBlamed("Blame needs the local server: treefy web.");
+      return setBlamed("Blame needs the local server: treefy app.");
     }
     let live = true;
     setBlamed(undefined);

@@ -13,9 +13,9 @@ const refs = (line: string) => parts(node(line)).refs.map((r) => r.text);
 describe("parts: a node read as its name, what it says about it, and the code it names", () => {
   test("the name before the first arrow, what follows it, its code apart", () => {
     const p = parts(
-      node("1. treefy web [--port N] → the outermost repo here → cli/treefy.ts")
+      node("1. treefy app [--port N] → the outermost repo here → cli/treefy.ts")
     );
-    expect(words(p.name)).toBe("1. treefy web [--port N]");
+    expect(words(p.name)).toBe("1. treefy app [--port N]");
     expect(words(p.desc)).toBe("the outermost repo here");
     expect(p.refs.map((r) => r.text)).toEqual(["cli/treefy.ts"]);
   });

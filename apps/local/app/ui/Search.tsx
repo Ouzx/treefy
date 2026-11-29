@@ -50,7 +50,7 @@ export function SearchPane({
     }
     const { definitions, grep } = src.value;
     if (!(s.symbol ? definitions : grep)) {
-      return setFound("Search needs the local server: treefy web.");
+      return setFound("Search needs the local server: treefy app.");
     }
     // A newer query drops this one, which ends the server's git for it
     const gone = new AbortController();

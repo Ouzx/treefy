@@ -59,7 +59,7 @@ test("notes lists the open notes of the session open in the app, and resolve ans
   await start($);
   expect(await call($, "notes", { repo: ROOT })).toBe(
     t(
-      `Review session s1, open in treefy web: 1 open of 2 (${STORE}/sessions/s1.json)`,
+      `Review session s1, open in the app: 1 open of 2 (${STORE}/sessions/s1.json)`,
       "",
       "- n-1 (must-fix) on branch:fix, at src/upload.ts:4-6",
       "  n-1.",

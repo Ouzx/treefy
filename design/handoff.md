@@ -4,7 +4,7 @@ Nov 29, 2026
 
 ## Goal
 
-The goal is met: treefy is public at v0.1.3, with its landing page at https://treefy.ouzx.me, the preview, the CLI as one binary, and the mod raised. Later on 2026-11-29 the user dropped the desktop app and the VS Code extension (ADR-042): the app's window is a browser's app window that `treefy web` opens. v0.2.0, the CLI alone, and the plugin 0.3.0 are released, and the README and the landing page show the app (ADR-042's update). Pick up from main. Done for the next session means whatever the user picks from [the plan](plan.md)'s Next, built, checked and pushed.
+The goal is met: treefy is public at v0.1.3, with its landing page at https://treefy.ouzx.me, the preview, the CLI as one binary, and the mod raised. Later on 2026-11-29 the user dropped the desktop app and the VS Code extension (ADR-042): the app's window is a browser's app window that `treefy app` opens. v0.2.0, the CLI alone, and the plugin 0.3.0 are released, and the README and the landing page show the app (ADR-042's update). Then the app got its name and its place: `treefy app` (no more `treefy app`), installed with the CLI with a menu entry and a desktop shortcut on Linux, macOS and Windows (`install.ps1`); started from a menu with no repo it asks for one; the pane's Open in treefy starts it; the v0.1.x releases are deleted (ADR-043, v0.3.0 and the plugin 0.4.0). Pick up from main. Done for the next session means whatever the user picks from [the plan](plan.md)'s Next, built, checked and pushed.
 
 treefy is `~/Projects/orkide-solutions/treefy`, the submodule `treefy` of the private workspace Ouzx/orkide-solutions; its own repo is Ouzx/treefy, public. Start at the workspace's root, as its `CLAUDE.md` asks, and work inside `treefy/`; or start in `treefy/` itself. [CLAUDE.md](../CLAUDE.md) maps the repo, its commands and its rules. Where it is going is [the plan](plan.md); the decisions and status are in `design/` ([its index](README.md)).
 
@@ -41,7 +41,7 @@ treefy main, after v0.1.3, public (MIT)
 │     scripts/preview/publish.sh rebuilds and uploads them → docs/operations.md
 ├── the desktop app → built on plain GPUI, then dropped on 2026-11-29 at the user's call, with the VS Code extension (ADR-042)
 │     it cost more than it gained: 47,857 lines of Rust re-drawing a 22,745-line Preact UI, with its own toolchain, CI and packages for five platforms
-│     the app's window is a browser's app window now, one server however often treefy web starts (1489c82); the mod's Open in treefy asks that server (ebb42f4)
+│     the app's window is a browser's app window now, one server however often treefy app starts (1489c82); the mod's Open in treefy asks that server (ebb42f4)
 ├── the mod, raised → M1 to M6, M8, M9; marks in the pane (1d3aa40); treefy mcp, treefy check <word> (20d0db9)
 │     VS Code's agents, and any MCP client's, get the tools from treefy mcp
 ├── shipping → docs/release.md
@@ -62,7 +62,7 @@ None are running. The earlier ones (reviews, design system, Zed research, borrow
 
 Steps 0 to 5 of [the plan](plan.md) are done, and the desktop app and the extension are dropped. Nothing else is in flight. What is left:
 
-1. **Released on 2026-11-29:** v0.2.0, the CLI alone; the v0.1.x releases keep their desktop downloads. On the user's machine, the CLI 0.2.0 replaced the desktop app (its menu entry now runs `treefy web`, its `treefy://` handler is gone), the VS Code extension is uninstalled and the plugin is 0.3.0.
+1. **Released on 2026-11-29:** v0.2.0, the CLI alone, then v0.3.0, the CLI and the app with their installers; the v0.1.x releases and tags are deleted. On the user's machine, the CLI 0.2.0 replaced the desktop app (its menu entry now runs `treefy app`, its `treefy://` handler is gone), the VS Code extension is uninstalled and the plugin is 0.3.0.
 2. **Yours to do:**
    - a GitHub OAuth app, with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets, so `/admin` signs in (steps in [docs/operations.md](../docs/operations.md));
    - an `ANALYTICS_API_TOKEN`, so the stats page reads;
@@ -73,7 +73,7 @@ Steps 0 to 5 of [the plan](plan.md) are done, and the desktop app and the extens
    - the mod's own file reads are not contained (local display only);
    - four writers of the session file can lose a note in a one-round-trip race.
 5. **Untested on a real snap:** snap browser detection.
-6. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; `z` undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy web` without naming the file; Shiki's grammars and the icons make the app's script large.
+6. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; `z` undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy app` without naming the file; Shiki's grammars and the icons make the app's script large.
 7. **Parked until you say:** a language server for exact definitions; the demo page [`demos/web.html`](demos/web.html), which still shows the old UI; prefetch on hover beyond Overview.
 
 ## How to verify
@@ -92,12 +92,12 @@ bun apps/cli/treefy.ts web --no-open        # the local app on 127.0.0.1:8733
 scripts/preview/publish.sh --no-upload ...  # rebuild and check the preview's snapshots (docs/operations.md)
 ```
 
-To look at the web UI in the desktop app's browser pane, `preview_start` with the `treefy-web` entry of `.claude/launch.json`; for the user's screen, emulate 1200x750. The local API now asks every route for a per-run key: a browser gets it by the page `treefy web` opens (a 0600 redirect page); a `curl` needs the key from the key file only you read (Bearer or cookie), or it gets a refusal.
+To look at the web UI in the desktop app's browser pane, `preview_start` with the `treefy-web` entry of `.claude/launch.json`; for the user's screen, emulate 1200x750. The local API now asks every route for a per-run key: a browser gets it by the page `treefy app` opens (a 0600 redirect page); a `curl` needs the key from the key file only you read (Bearer or cookie), or it gets a refusal.
 
 ## Watch out for
 
 - **Installs in a worktree rewrite the shared hooks.** `pnpm install` runs lefthook's prepare, which writes `.git/hooks` shared by every worktree. After installing in a worktree, run `lefthook install` again in the main checkout. Never `bun install`: it rewrites the lockfile's world.
-- **No windows on the user's screen.** `treefy web` opens an app window: in a test or a check, pass `--no-open` and look through a headless browser or the browser pane.
+- **No windows on the user's screen.** `treefy app` opens an app window: in a test or a check, pass `--no-open` and look through a headless browser or the browser pane.
 - **The per-run key.** Any call to the local API, in a test or a script, needs the run's key; a request without it is refused, a hunk or a file read outside the caller's root too.
 - **The baseline.** `worktrees/treefy-baseline` is the tested version (126f370) kept runnable to set the web app beside; leave it until the user says.
 - **Hot reload misses server modules.** `bun --hot` often keeps an old copy of a module the server imports. After a server change, restart the preview server (`preview_stop`, then `preview_start`).
@@ -108,7 +108,7 @@ To look at the web UI in the desktop app's browser pane, `preview_start` with th
 - **A kept copy first.** The server answers from what it built last and builds again behind it, so a `curl` right after a change shows the old answer; ask again with `after=<x-treefy-tag>`.
 - **A branch's own review.** Once a branch has commits, `treefy review` with no argument reviews the committed ones; check a commit with `review commit:HEAD~1..HEAD` after it.
 - **One global stylesheet.** A new class can collide with an old one; search before naming a class. The server serves `apps/local/dist`: rebuild after a UI change and reload with a new query string (`?v=N`).
-- **treefy inside the workspace.** The outermost repo around treefy is orkide-solutions, so `treefy web` there serves the whole workspace; to see treefy alone, connect its folder with **Connect a folder**. `treefy review` reviews the repo you're in. treefy keeps its `.git` in its checkout; the overlap check skips the absorbed form, so absorbing it is safe.
+- **treefy inside the workspace.** The outermost repo around treefy is orkide-solutions, so `treefy app` there serves the whole workspace; to see treefy alone, connect its folder with **Connect a folder**. `treefy review` reviews the repo you're in. treefy keeps its `.git` in its checkout; the overlap check skips the absorbed form, so absorbing it is safe.
 - **Two commits for one change.** Commit and push in `treefy/` (straight to main); the workspace's root records the new pointer with `git add treefy` only when the user asks. The root holds the user's own uncommitted changes; never stage those.
 - **Releases.** A tag `v*` must name the version `@treefy/cli` holds. The preview's snapshots are rebuilt at each release (`scripts/preview/publish.sh`). Nothing is signed. A push to main deploys the Workers.
 - **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos. Their names, branches and PRs never go into this repo, a commit message or a design doc; the repo is public.
