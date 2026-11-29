@@ -174,7 +174,6 @@ impl ReviewView {
                 Tone::Red => (t.red, t.red_soft),
                 Tone::Purple => (t.purple, t.purple_soft),
                 Tone::Blue => (t.accent, t.accent_soft),
-                Tone::Green => (t.green, t.green_soft),
             };
             items.push(
                 div()

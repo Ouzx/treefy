@@ -7,7 +7,7 @@ use crate::theme::{self, BASE, GLIDE, MD, RADIUS_L, RADIUS_S, RADIUS_XS, SM, SNA
 use gpui::{
     AnimationExt, AnimationPhase, AnyElement, AnyView, App, BoxShadow, ClickEvent, Div, ElementId, FontWeight, Hsla, InteractiveElement,
     IntoElement, MouseButton, ParentElement, Render, RenderOnce, SharedString, SpringAnimation, Stateful, StatefulInteractiveElement,
-    Styled, Window, div, img, point, prelude::FluentBuilder, px, relative, svg,
+    Styled, Window, div, img, point, prelude::FluentBuilder, px, svg,
 };
 use std::rc::Rc;
 
@@ -438,52 +438,6 @@ pub fn opening<E: IntoElement + Styled + 'static>(id: impl Into<ElementId>, el: 
     el.with_spring(id, SpringAnimation::new(SPRING).to(true).from(false), |el, p| {
         el.opacity(p.0.clamp(0., 1.)).mt(u(6. * (1. - p.0)))
     })
-}
-
-/// A modal dialog over a scrim: a title, a body and actions; `close` runs on Escape or a press on the scrim.
-pub fn dialog(
-    id: &str,
-    title: impl Into<SharedString>,
-    body: impl IntoElement,
-    actions: impl IntoElement,
-    t: &Theme,
-    close: impl Fn(&mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    let close = Rc::new(close);
-    let c2 = close.clone();
-    gpui::deferred(
-        div()
-            .id(ElementId::Name(format!("{id}·scrim").into()))
-            .absolute()
-            .inset_0()
-            .bg(t.scrim)
-            .flex()
-            .items_center()
-            .justify_center()
-            .occlude()
-            .on_click(move |_, w, cx| close(w, cx))
-            .child(opening(
-                ElementId::Name(format!("{id}·open").into()),
-                panel(t)
-                    .id(ElementId::Name(format!("{id}·box").into()))
-                    .on_click(|_, _, cx| cx.stop_propagation())
-                    .w(u(480.))
-                    .max_w(relative(0.9))
-                    .p(u(20.))
-                    .flex()
-                    .flex_col()
-                    .gap(u(16.))
-                    .child(div().text_size(u(theme::LG)).font_weight(FontWeight::SEMIBOLD).child(title.into()))
-                    .child(body)
-                    .child(div().flex().justify_end().gap(u(8.)).child(actions)),
-            ))
-            .on_key_down(move |e, w, cx| {
-                if e.keystroke.key == "escape" {
-                    c2(w, cx)
-                }
-            }),
-    )
-    .with_priority(2)
 }
 
 /// Whether a grapheme draws as an emoji: one with Emoji_Presentation (most pictographs, flags, keycaps), or any picked as emoji by

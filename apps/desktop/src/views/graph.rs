@@ -637,19 +637,6 @@ pub fn track(g: &Ground, at: &dyn Fn(&str) -> Option<Pt>) -> Option<Vec<Seg>> {
     Some(d)
 }
 
-/// A path as SVG writes it, for a log or a test's message.
-pub fn svg(d: &[Seg]) -> String {
-    d.iter()
-        .map(|s| match s {
-            Seg::M(x, y) => format!("M {x} {y}"),
-            Seg::H(x) => format!("H {x}"),
-            Seg::C(a, b, c, e, f, g) => format!("C {a} {b}, {c} {e}, {f} {g}"),
-            Seg::Stop => "h 26 m 0 -7 v 14".into(),
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 struct Laid {
     pos: HashMap<String, Pt>,
     labels: HashMap<String, Label>,

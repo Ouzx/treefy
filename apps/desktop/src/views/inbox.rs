@@ -472,74 +472,6 @@ pub fn leave(cx: &mut gpui::App) {
     cx.default_global::<Pointer>().0.leave();
 }
 
-/// Opens the next branch or worktree whose turn is yours, after the one open, each review read first if it wasn't; else says none is
-/// (Verdict.tsx#nextYours, the `y` key).
-pub fn next_yours(ws: &gpui::Entity<crate::store::Workspace>, cx: &mut gpui::App) {
-    let list: Vec<String> = ws
-        .read(cx)
-        .project
-        .iter()
-        .flat_map(|p| p.entries.iter())
-        .filter(|e| !matches!(e.target, Target::Commit { .. }))
-        .map(|e| e.id.clone())
-        .collect();
-    ws.update(cx, |w, cx| {
-        for e in &list {
-            w.load_review(e, cx);
-        }
-    });
-    let ws = ws.downgrade();
-    cx.spawn(async move |cx| {
-        // Every review read, or refused: thirty seconds at most
-        for _ in 0..600 {
-            let read = ws
-                .read_with(cx, |w, _| {
-                    list.iter().all(|e| w.reviews.contains_key(e) || w.errors.contains_key(e))
-                })
-                .unwrap_or(true);
-            if read {
-                break;
-            }
-            cx.background_executor().timer(Duration::from_millis(50)).await;
-        }
-        let _ = ws.update(cx, |w, cx| {
-            let turn = |w: &crate::store::Workspace, e: &str| {
-                let r = w.reviews.get(e)?;
-                let mine = w.reviewed.get(e);
-                let notes: Vec<&Note> = w.notes.iter().filter(|n| n.entry.as_deref() == Some(e)).collect();
-                Some(turn_of(
-                    &super::review::verdict::rev_of(r),
-                    &notes,
-                    mine.and_then(|m| m.seen.as_ref()),
-                    mine.and_then(|m| m.verdict.as_ref()),
-                ))
-            };
-            let at = list.iter().position(|e| Some(e) == w.route.entry.as_ref());
-            let order = match at {
-                Some(i) => list[i + 1..].iter().chain(&list[..i]).collect::<Vec<_>>(),
-                None => list.iter().collect(),
-            };
-            let Some((e, why)) = order
-                .into_iter()
-                .find_map(|e| turn(w, e).filter(|t| t.turn == Turn::Yours).map(|t| (e.clone(), t.why)))
-            else {
-                return w.toast("No other change waits on you", cx);
-            };
-            let label = w.entry(&e).map(|x| x.label.clone()).unwrap_or_default();
-            w.go(
-                crate::store::Route {
-                    view: crate::store::View::Review,
-                    entry: Some(e),
-                    ..Default::default()
-                },
-                cx,
-            );
-            w.toast(format!("Your turn: {label}, {why}"), cx);
-        });
-    })
-    .detach();
-}
-
 // Times and words (util.ts)
 
 /// Days since the epoch of a civil date (Howard Hinnant's algorithm).
@@ -591,6 +523,7 @@ pub fn ms(iso: &str) -> Option<i64> {
 }
 
 /// An ISO 8601 time in UTC of milliseconds since the epoch, as toISOString writes it.
+#[cfg(test)]
 pub fn iso(t: i64) -> String {
     let (secs, msec) = (t.div_euclid(1000), t.rem_euclid(1000));
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
@@ -1291,25 +1224,6 @@ mod tests {
 
     // turns.test.ts
 
-    fn review(kind: &str, heads: &[&str], line: &str) -> Review {
-        let target = if kind == "branch" {
-            json!({ "kind": "branch", "name": "x" })
-        } else {
-            json!({ "kind": "worktree", "path": "/w" })
-        };
-        let repos: Vec<Value> = heads
-            .iter()
-            .enumerate()
-            .map(|(i, h)| json!({ "path": if i > 0 { format!("lib{i}") } else { String::new() }, "base": "b", "head": h }))
-            .collect();
-        serde_json::from_value(json!({
-            "target": target, "repos": repos, "docs": [], "links": [], "flags": [],
-            "files": [{ "path": "a.ts", "status": "modified",
-                "hunks": [{ "old": 1, "oldLines": 0, "new": 1, "newLines": 1, "context": "", "lines": [line] }] }]
-        }))
-        .unwrap()
-    }
-
     fn t(h: u32) -> String {
         format!("2026-11-28T{h:02}:00:00.000Z")
     }
@@ -1462,5 +1376,19 @@ mod tests {
         assert!(at(400 * 24 * HOUR).ends_with(", 2025"));
         assert_eq!(ago(None, now()), "");
         assert_eq!(plural(2, "must-fix", "must-fixes"), "2 must-fixes");
+    }
+
+    #[test]
+    fn a_prs_stamp_changes_with_what_makes_it_news() {
+        let p: Pr = serde_json::from_str(
+            r#"{"id":"pr:1","title":"t","state":"open","base":"main","head":"x","created":"2026-11-20T10:00:00Z","tip":"a"}"#,
+        )
+        .unwrap();
+        let q = Pr {
+            tip: Some("b".into()),
+            ..p.clone()
+        };
+        assert_eq!(stamp(&p), "a|||||");
+        assert_ne!(stamp(&p), stamp(&q));
     }
 }

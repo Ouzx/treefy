@@ -583,11 +583,6 @@ impl Stage {
         );
     }
 
-    /// Where a node is now.
-    pub fn at(&self, id: &str) -> Option<Pt> {
-        self.m.live.get(id).copied()
-    }
-
     /// A point on the window, in the graph's own units.
     fn to_world(&self, p: Point<Pixels>) -> Pt {
         let z = theme::zoom() as f64;

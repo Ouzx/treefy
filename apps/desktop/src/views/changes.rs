@@ -637,11 +637,6 @@ impl ChangesPane {
         }
     }
 
-    /// The changes listed after the filter, in order.
-    pub fn listed(&self) -> Vec<Change> {
-        self.cards.iter().map(|c| c.c).collect()
-    }
-
     // Picking and checking
 
     /// Picks a change, as the Review's route holds it; `quiet` when pressed in place, so the view stays where it is.

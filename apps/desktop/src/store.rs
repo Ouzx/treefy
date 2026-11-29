@@ -74,7 +74,6 @@ pub struct Route {
 
 /// A step a press took that a press can take back: what it did, and how to undo it.
 pub struct Step {
-    pub text: SharedString,
     pub undo: Box<dyn FnOnce(&mut Workspace, &mut Context<Workspace>)>,
 }
 
@@ -370,26 +369,6 @@ impl Workspace {
         );
     }
 
-    pub fn disconnect(&mut self, name: String, cx: &mut Context<Self>) {
-        let q = format!("/api/projects?name={}", enc(&name));
-        self.fetch(
-            cx,
-            move |s| s.send::<()>("DELETE", &q, None),
-            move |this, r, cx| match r {
-                Ok(()) => {
-                    this.names.retain(|n| *n != name);
-                    if this.name == name
-                        && let Some(n) = this.names.first().cloned()
-                    {
-                        this.open(n, cx);
-                    }
-                    cx.notify();
-                }
-                Err(e) => this.toast(e, cx),
-            },
-        );
-    }
-
     // Routes: each move a step that back and forward retrace
 
     pub fn go(&mut self, r: Route, cx: &mut Context<Self>) {
@@ -597,12 +576,6 @@ impl Workspace {
                 }
             },
         );
-    }
-
-    /// An entry's review: the one on screen unless named.
-    pub fn mine(&self, entry: Option<&str>) -> Option<&Reviewed> {
-        let e = entry.map(str::to_string).or_else(|| self.active())?;
-        self.reviewed.get(&e)
     }
 
     /// Changes an entry's review: here at once, then on the server, each change in the order made; refused there, it says so and reads
@@ -847,11 +820,8 @@ impl Workspace {
     }
 
     /// Takes a step that can be undone, instead of asking first, quietly; twenty are kept.
-    pub fn step(&mut self, text: impl Into<SharedString>, undo: impl FnOnce(&mut Workspace, &mut Context<Workspace>) + 'static) {
-        self.steps.push(Step {
-            text: text.into(),
-            undo: Box::new(undo),
-        });
+    pub fn step(&mut self, _text: impl Into<SharedString>, undo: impl FnOnce(&mut Workspace, &mut Context<Workspace>) + 'static) {
+        self.steps.push(Step { undo: Box::new(undo) });
         if self.steps.len() > 20 {
             self.steps.remove(0);
         }

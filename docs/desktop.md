@@ -27,11 +27,11 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ⇧O, ?, Esc, t, ., ⇧⌘F (apps/desktop/src/shell.rs#bind_keys)
 │   │     the keys' help: every one the web app lists, in its groups and two columns, the main modifier as the OS names it (apps/desktop/src/shell.rs#Root)
 │   │     a timing run's TREEFY_DRIVE: steps a press or a key takes, each one waited on timed to the frame that drew it (apps/desktop/src/drive.rs#start)
-│   │     y opens the next branch or worktree whose turn is yours, each review read first (apps/desktop/src/views/inbox.rs#next_yours)
+│   │     y opens the next branch or worktree whose turn is yours, each review read first (apps/desktop/src/views/review.rs#next_yours)
 │   │     the bell: while on, the PRs and the notes read every 20 seconds; an agent's new commits, a failing check or an answer chime and tell
 │   │     (apps/desktop/src/views/bell.rs#TurnBell, apps/desktop/src/views/bell.rs#Bell, apps/desktop/src/views/bell.rs#turns, apps/desktop/src/views/bell.rs#answered)
 │   │     a toast in front, else the system's notification, pressed to open what it's about; on or off kept (apps/desktop/src/views/inbox.rs#Kept)
-│   │     the web app's chime made as a WAV and played by the system's player; its inline glyphs drawn (apps/desktop/src/views/bell.rs#chime, apps/desktop/src/views/bell.rs#glyph)
+│   │     the turn chime, two falling notes; its inline glyphs drawn (apps/desktop/src/sound.rs#chime, apps/desktop/src/views/bell.rs#glyph)
 │   ├── the box → ⌘/Ctrl+K or /: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/desktop/src/views/palette.rs#Palette
 │   │     > commands with their keys, @ the open file's symbols, # symbols anywhere, : a line, a number a PR, ? the prefixes; Tab and Shift+Tab (apps/desktop/src/views/palette.rs#read, apps/desktop/src/views/palette.rs#cycle)
 │   │     the box's rules and their tests ported from the web app's (apps/desktop/src/views/palette.rs#SCOPES, apps/desktop/src/views/palette.rs#history_of, apps/desktop/src/views/palette.rs#fuzzy)
@@ -111,7 +111,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     → or l, ← or h, x marks it reviewed and goes on, c adds it to the session; a step with nothing to mark kept as read (apps/desktop/src/views/wizard.rs#bind_keys)
 │   ├── PRs → every PR and every branch with work of its own on the stage; beside it the states kept, Find, the PR picked → apps/desktop/src/views/prs.rs#PrsView
 │   │     its card: checks, conflicts, stack, names, your links drawn and removed, flows, Review it, Note it, Link it (apps/desktop/src/views/prs.rs#PrsView)
-│   │     a PR news until you pick it, kept per project in looked.json beside the settings (apps/desktop/src/views/prs.rs#Looked)
+│   │     a PR news until you pick it, kept as the inbox keeps it, in kept.json beside the settings (apps/desktop/src/views/inbox.rs#look)
 │   │     its actions, each asked first in one confirm that says what will change, the inbox's too (apps/desktop/src/views/actions.rs#ask)
 │   │     a dry run first and its tag after; a spinner, then a tick or the refusal in place (apps/desktop/src/views/actions.rs#Confirm)
 │   │   ├── the stage → one canvas both atlases draw on: panned, zoomed, fitted; nodes glide on springs, and once still nothing draws → apps/desktop/src/views/atlas.rs#Stage
@@ -207,7 +207,7 @@ Mentions are the web app's right-click menu: a view that knows the place under t
 
 ## settings
 
-Every setting takes effect at once through `theme::set`, which keeps them in desktop.json; the GPU is the one exception, picked before GPUI starts, so a new choice applies at the next launch. The chimes are the web app's: each note struck on its partials, a sine each, written as a WAV and played by the system's player (PipeWire's, PulseAudio's or ALSA's, the Mac's afplay, Windows' SoundPlayer), quiet when none is there.
+Every setting takes effect at once through `theme::set`, which keeps them in desktop.json; the GPU is the one exception, picked before GPUI starts, so a new choice applies at the next launch. The chimes are the web app's: each note struck on its partials, a sine each, played in the app on the default output (cpal: PipeWire's or ALSA's, CoreAudio, WASAPI), on a thread of their own, quiet when there's none.
 
 ## Review
 

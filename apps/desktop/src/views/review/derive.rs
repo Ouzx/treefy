@@ -32,7 +32,6 @@ pub enum Tone {
     Red,
     Purple,
     Blue,
-    Green,
 }
 
 /// The flag kinds in the order Flags lists them.

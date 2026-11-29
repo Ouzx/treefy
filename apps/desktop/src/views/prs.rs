@@ -2,10 +2,11 @@
 //! branch here with work of its own on the stage (views/atlas.rs), and beside it the side: where they come from, the states shown
 //! (kept), Find a PR or a branch, Read again and Clean up; the PR picked, its state, checks, conflicts, stack, what it names, your links,
 //! its flows, and what to do with it (Review it, Note it, Link it, and the actions, each asked first: views/actions.rs); then the list.
-//! A PR that changed since you looked shows bold until you pick it, kept per project in looked.json beside the settings.
+//! A PR that changed since you looked shows bold until you pick it, kept as the inbox keeps it (inbox.rs#look).
 
 use super::actions::{self, Action};
 use super::atlas::{AtlasFacts, Stage, StageEvent, glyph_svg};
+use super::inbox;
 use super::graph;
 use crate::api::{enc, of};
 use crate::input::{InputEvent, TextInput};
@@ -153,68 +154,6 @@ pub fn pop(id: ElementId, el: gpui::Stateful<gpui::Div>, size: f32) -> impl Into
     el.with_spring(id, gpui::SpringAnimation::new(theme::SPRING).to(1.).from(0.), move |el, p| {
         el.opacity(p.clamp(0., 1.)).size(u(size * (0.3 + 0.7 * p)))
     })
-}
-
-/// What makes a PR news: its branch's tip here, its head on GitHub, its last change there, its checks, reviews and merging.
-fn stamp(p: &Pr) -> String {
-    [
-        p.tip.clone().unwrap_or_default(),
-        p.sha.clone().unwrap_or_default(),
-        p.updated.clone().unwrap_or_default(),
-        p.checks.as_ref().map(|c| c.state.clone()).unwrap_or_default(),
-        p.review.clone().unwrap_or_default(),
-        p.merge.clone().unwrap_or_default(),
-    ]
-    .join("|")
-}
-
-/// Each PR's stamp when you last looked at it, per project, kept in looked.json beside the settings; a first visit takes every PR as
-/// seen (Prs.tsx#isNews, #look).
-#[derive(Default)]
-struct Looked {
-    all: HashMap<String, HashMap<String, String>>,
-    read: bool,
-}
-
-impl Looked {
-    fn file() -> std::path::PathBuf {
-        crate::settings::dir().join("looked.json")
-    }
-    fn seen(&mut self, project: &str, g: &PrGraph) -> &HashMap<String, String> {
-        if !self.read {
-            self.read = true;
-            self.all = std::fs::read(Self::file())
-                .ok()
-                .and_then(|b| serde_json::from_slice(&b).ok())
-                .unwrap_or_default();
-        }
-        if !self.all.contains_key(project) {
-            self.all
-                .insert(project.into(), g.prs.iter().map(|p| (p.id.clone(), stamp(p))).collect());
-            self.save();
-        }
-        &self.all[project]
-    }
-    fn news(&mut self, project: &str, g: &PrGraph, p: &Pr) -> bool {
-        self.seen(project, g).get(&p.id) != Some(&stamp(p))
-    }
-    fn look(&mut self, project: &str, g: &PrGraph, p: &Pr) {
-        self.seen(project, g);
-        if let Some(m) = self.all.get_mut(project) {
-            m.insert(p.id.clone(), stamp(p));
-        }
-        self.save();
-    }
-    fn save(&self) {
-        let f = Self::file();
-        let tmp = f.with_extension("json.tmp");
-        let _ = std::fs::create_dir_all(crate::settings::dir());
-        if let Ok(b) = serde_json::to_vec(&self.all)
-            && std::fs::write(&tmp, b).is_ok()
-        {
-            let _ = std::fs::rename(&tmp, &f);
-        }
-    }
 }
 
 /// A subsequence match of `q` in `s`, case-insensitive: its score, higher better; None when it doesn't match (apps/local/app/lib/util.ts#fuzzy).
@@ -401,7 +340,6 @@ pub struct PrsView {
     focus: Option<String>,
     states: HashSet<String>,
     connecting: Option<String>,
-    looked: Looked,
     /// What the tree docs say of the code, for each PR's flows; and the picked PR's review's changes to mark and its head.
     flows: Option<(String, HashMap<String, Vec<(String, String)>>)>,
     facts: Option<(String, u64, Arc<AtlasFacts>)>,
@@ -449,7 +387,6 @@ impl PrsView {
             focus: None,
             states,
             connecting: None,
-            looked: Looked::default(),
             flows: None,
             facts: None,
             graph: None,
@@ -757,7 +694,7 @@ impl PrsView {
                     .unwrap_or(std::cmp::Ordering::Equal)
             })
         });
-        let news: Arc<Vec<bool>> = Arc::new(list.iter().map(|p| self.looked.news(&name, &g, p)).collect());
+        let news: Arc<Vec<bool>> = Arc::new(list.iter().map(|p| inbox::is_news(cx, &name, &g, p)).collect());
         let head = div()
             .p(u(16.))
             .flex()
@@ -1013,8 +950,8 @@ impl PrsView {
         let ws = self.ws.clone();
         let name = self.ws.read(cx).name.clone();
         // Picking a PR is looking at it: what was new about it no longer is
-        if self.looked.news(&name, g, pr) {
-            self.looked.look(&name, g, pr);
+        if inbox::is_news(cx, &name, g, pr) {
+            inbox::look(cx, &name, g, pr);
         }
         let live = pr.state == "open" || pr.state == "draft";
         let row = || div().flex().flex_wrap().items_center().gap(u(8.)).text_size(u(MD));
@@ -1617,7 +1554,7 @@ impl Render for PrsView {
             }
         }
         // What's picked keeps its stack, what it names and what names it, its hub and its links bright; a hub its PRs
-        let (sel, near, news) = {
+        let (sel, near, news_of) = {
             let w = self.ws.read(cx);
             let at = w.route.pr.clone().or_else(|| self.focus.clone());
             let shown = self.stage.read(cx).shown.clone();
@@ -1631,17 +1568,16 @@ impl Render for PrsView {
                 }
                 keep
             });
-            let mut news = HashSet::new();
-            if let Some(g) = w.prs.clone() {
-                let name = w.name.clone();
-                for p in &g.prs {
-                    if Some(&p.id) != w.route.pr.as_ref() && self.looked.news(&name, &g, p) {
-                        news.insert(p.id.clone());
-                    }
+            (at, near, (w.prs.clone(), w.name.clone(), w.route.pr.clone()))
+        };
+        let mut news = HashSet::new();
+        if let (Some(g), name, picked) = news_of {
+            for p in &g.prs {
+                if Some(&p.id) != picked.as_ref() && inbox::is_news(cx, &name, &g, p) {
+                    news.insert(p.id.clone());
                 }
             }
-            (at, near, news)
-        };
+        }
         self.stage.update(cx, |s, cx| s.set_focus(sel, near, news, cx));
         // A timing run, once the graph shows
         if self.bench.is_none() && std::env::var("TREEFY_BENCH").is_ok_and(|v| v == "tour") && self.stage.read(cx).plan.is_some() {
@@ -1795,19 +1731,5 @@ mod tests {
         assert_eq!(ago(&crate::store::now_iso()), "just now");
         assert_eq!(ago("2001-02-03T04:05:06Z"), "Feb 3, 2001");
         assert_eq!(ago("nope"), "");
-    }
-
-    #[test]
-    fn a_prs_stamp_changes_with_what_makes_it_news() {
-        let p: Pr = serde_json::from_str(
-            r#"{"id":"pr:1","title":"t","state":"open","base":"main","head":"x","created":"2026-11-20T10:00:00Z","tip":"a"}"#,
-        )
-        .unwrap();
-        let q = Pr {
-            tip: Some("b".into()),
-            ..p.clone()
-        };
-        assert_eq!(stamp(&p), "a|||||");
-        assert_ne!(stamp(&p), stamp(&q));
     }
 }

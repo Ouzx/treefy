@@ -331,7 +331,6 @@ const ASK: &str = "Write a review tour for this change with `treefy tour --write
 struct Walk {
     key: (String, usize, usize),
     d: Arc<Derived>,
-    tour: Option<Arc<Tour>>,
     steps: Rc<Vec<Step>>,
 }
 
@@ -1089,7 +1088,6 @@ impl WizardView {
             self.walk = Some(Walk {
                 key,
                 d,
-                tour,
                 steps: Rc::new(steps),
             });
             self.shown = None;

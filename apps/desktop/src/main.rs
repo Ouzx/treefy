@@ -5,7 +5,7 @@
 //!     treefy-desktop treefy://review?repo=<abs path>&entry=<id>    the same, as a link
 
 // The foundation's helpers (components, reads) come before every view that uses them
-#![allow(dead_code)]
+
 
 /// A key with the platform's main modifier: ⌘ on macOS, Ctrl elsewhere (`m!("k")`).
 #[cfg(target_os = "macos")]

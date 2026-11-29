@@ -222,29 +222,6 @@ pub struct Wiki {
     pub display: Option<String>,
 }
 
-/// Every wikilink a node's text holds (tree.ts#links).
-pub fn links(n: &Node) -> Vec<Wiki> {
-    let mut out = vec![];
-    fn walk(list: &[Span], out: &mut Vec<Wiki>) {
-        for s in list {
-            if let Some(inner) = &s.spans {
-                walk(inner, out);
-            } else if s.kind == SpanKind::Wikilink {
-                out.push(Wiki {
-                    doc: s.doc.clone().unwrap_or_default(),
-                    node: s.node.clone(),
-                    display: s.display.clone(),
-                });
-            }
-        }
-    }
-    walk(&n.spans, &mut out);
-    for note in &n.notes {
-        walk(&note.spans, &mut out);
-    }
-    out
-}
-
 /// A parsed tree with every node by id (children left out), each node's name, and the ids top to bottom (tree.ts#model).
 pub struct Model {
     pub tree: Arc<Tree>,

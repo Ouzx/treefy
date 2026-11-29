@@ -112,19 +112,6 @@ impl Server {
         cmd.spawn().map(Starting).map_err(|e| format!("{}: {e}", cli.join(" ")))
     }
 
-    /// A server already running, at a base URL (http://127.0.0.1:8733): for tests, and to share one with `treefy web`.
-    pub fn at(base: &str) -> Server {
-        Server {
-            base: base.trim_end_matches('/').to_string(),
-            agent: agent(),
-            child: Mutex::new(None),
-        }
-    }
-
-    pub fn base(&self) -> &str {
-        &self.base
-    }
-
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base)
     }

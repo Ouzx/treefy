@@ -2,7 +2,7 @@
 //! notes are read every 20 seconds, and an agent's new commits, a check that starts failing or an answer to a note chime and tell you,
 //! in a toast while the window is in front, else in a notification from the system, which opens what it's about. What's news between
 //! two reads is the web app's own rule (apps/local/app/lib/prs.ts#turns, #answered), ported with its tests; the chime is its two falling
-//! notes (apps/local/app/lib/sound.ts#SOUNDS's turn), made here and played by the system's player. Also the glyphs the web app draws
+//! notes (apps/desktop/src/sound.rs's Turn). Also the glyphs the web app draws
 //! inline (a bell, git's merge, a broom), drawn from their SVG paths.
 
 use crate::store::{Route, View, Workspace};
@@ -55,97 +55,6 @@ pub fn answered<'a>(before: &[Note], after: &'a [Note]) -> Vec<&'a Note> {
         .iter()
         .filter(|n| (some(&n.reply) || some(&n.resolved)) && before.iter().any(|b| b.id == n.id && !some(&b.reply) && !some(&b.resolved)))
         .collect()
-}
-
-// The chime (sound.ts)
-
-/// A struck glass's partials, as [multiple of the note, loudness, how long it rings]: glass rings long and inharmonic.
-const GLASS: [(f32, f32, f32); 3] = [(1., 1., 1.), (2.756, 0.16, 0.42), (5.404, 0.05, 0.22)];
-/// Your turn: a doorbell's two notes, falling, in Hz; the gap between them and how long each rings, in seconds.
-const TURN: ([f32; 2], f32, f32) = ([1318.51, 1046.5], 0.16, 1.4);
-const RATE: u32 = 44_100;
-
-/// The turn chime as a WAV file, made as the web app's Web Audio graph makes it: each note's partials, sine waves that rise in 6 ms
-/// and die away exponentially, the second note softer; all at the volume set, a fifth of full scale at the loudest.
-pub fn turn_wav(volume: f32) -> Vec<u8> {
-    let (notes, gap, dur) = TURN;
-    let t0 = 0.02;
-    let end = t0 + gap * (notes.len() - 1) as f32 + dur + 0.05;
-    let n = (end * RATE as f32) as usize;
-    let mut out = vec![0f32; n];
-    let master = volume.clamp(0., 1.) * 0.22;
-    for (i, f) in notes.iter().enumerate() {
-        let g = if i > 0 { 0.55 } else { 0.7 };
-        let at = t0 + i as f32 * gap;
-        for (mult, amp, len) in GLASS {
-            let peak = g * amp;
-            let fall = dur * len;
-            let (start, stop) = ((at * RATE as f32) as usize, (((at + fall + 0.05) * RATE as f32) as usize).min(n));
-            for (k, s) in out.iter_mut().enumerate().take(stop).skip(start) {
-                let t = k as f32 / RATE as f32 - at;
-                // exponentialRampToValueAtTime: 0.0001 to the peak in 6 ms, then down to 0.0001 at the end of its ring
-                let e = if t < 0.006 {
-                    1e-4 * (peak / 1e-4).powf(t / 0.006)
-                } else if t < fall {
-                    peak * (1e-4 / peak).powf((t - 0.006) / (fall - 0.006))
-                } else {
-                    1e-4
-                };
-                *s += e * (std::f32::consts::TAU * f * mult * t).sin();
-            }
-        }
-    }
-    let mut wav = Vec::with_capacity(44 + n * 2);
-    let data = (n * 2) as u32;
-    for (tag, v) in [(b"RIFF", 36 + data), (b"WAVE", 0)] {
-        wav.extend_from_slice(tag);
-        if tag == b"RIFF" {
-            wav.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    wav.extend_from_slice(b"fmt ");
-    for v in [16u32, 1 | (1 << 16), RATE, RATE * 2, 2 | (16 << 16)] {
-        wav.extend_from_slice(&v.to_le_bytes());
-    }
-    wav.extend_from_slice(b"data");
-    wav.extend_from_slice(&data.to_le_bytes());
-    for s in out {
-        wav.extend_from_slice(&(((s * master).clamp(-1., 1.) * 32767.) as i16).to_le_bytes());
-    }
-    wav
-}
-
-/// Plays the turn chime through the system's player, off the main thread; anything that fails stays quiet.
-pub fn chime(volume: f32) {
-    std::thread::spawn(move || {
-        let file = std::env::temp_dir().join(format!("treefy-turn-{}.wav", (volume.clamp(0., 1.) * 100.) as u32));
-        if !file.exists() && std::fs::write(&file, turn_wav(volume)).is_err() {
-            return;
-        }
-        let players: &[&[&str]] = if cfg!(target_os = "macos") {
-            &[&["afplay"]]
-        } else if cfg!(windows) {
-            &[&[
-                "powershell",
-                "-NoProfile",
-                "-Command",
-                "(New-Object Media.SoundPlayer $args[0]).PlaySync()",
-            ]]
-        } else {
-            &[&["pw-play"], &["paplay"], &["aplay", "-q"]]
-        };
-        for p in players {
-            let ran = std::process::Command::new(p[0])
-                .args(&p[1..])
-                .arg(&file)
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
-            if ran.is_ok_and(|s| s.success()) {
-                return;
-            }
-        }
-    });
 }
 
 // The glyphs the web app draws inline (Prs.tsx#MergeIcon, #Broom, the bell)
@@ -486,7 +395,7 @@ impl Bell {
         }
         let p = theme::prefs(cx);
         if p.sound {
-            chime(p.volume);
+            crate::sound::chime(crate::sound::Kind::Turn, p.volume);
         }
         self.rang += 1;
         self.rung = Some(Instant::now());
@@ -533,7 +442,7 @@ impl Bell {
         self.prs = None;
         let p = theme::prefs(cx);
         if p.sound {
-            chime(p.volume);
+            crate::sound::chime(crate::sound::Kind::Turn, p.volume);
         }
         self.ws.update(cx, |w, cx| w.toast("I'll tell you when it's your turn", cx));
         self.start(cx);
@@ -689,18 +598,6 @@ mod tests {
         ];
         let ids: Vec<&str> = answered(&before, &after).iter().map(|n| n.id.as_str()).collect();
         assert_eq!(ids, ["a", "b"]);
-    }
-
-    #[test]
-    fn the_turn_chime_is_two_falling_notes_heard_and_never_clipping() {
-        let wav = turn_wav(1.);
-        assert_eq!(&wav[..4], b"RIFF");
-        let samples: Vec<i16> = wav[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
-        // 20 ms of lead, the second note 160 ms on, each ringing 1.4 s
-        assert!((samples.len() as f32 / RATE as f32 - 1.63).abs() < 0.01);
-        let peak = samples.iter().map(|s| s.unsigned_abs()).max().unwrap();
-        assert!(peak > 3000 && peak < 32767, "{peak}");
-        assert!(turn_wav(0.).len() == wav.len() && turn_wav(0.)[44..].iter().all(|b| *b == 0));
     }
 
     #[test]
