@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
@@ -1225,7 +1226,7 @@ describe("treefy notes and treefy tour", () => {
   });
 });
 
-test("treefy web --no-ui serves the API alone, without building the UI, and prints its address once it listens", async () => {
+test("treefy web prints its address with the run's key once it listens", async () => {
   const { spawn } = await import("node:child_process");
   const { createServer } = await import("node:net");
   const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
@@ -1242,7 +1243,6 @@ test("treefy web --no-ui serves the API alone, without building the UI, and prin
     [
       `${import.meta.dirname}/treefy.ts`,
       "web",
-      "--no-ui",
       "--no-open",
       "--port",
       String(port),
@@ -1281,45 +1281,8 @@ test("treefy web --no-ui serves the API alone, without building the UI, and prin
   }
 });
 
-test("treefy web --no-ui ends when its stdin closes: the desktop app holds that pipe, so the sidecar goes with it however the app ends", async () => {
-  const { spawn } = await import("node:child_process");
-  const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
-  const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
-  const server = spawn(
-    "bun",
-    [
-      `${import.meta.dirname}/treefy.ts`,
-      "web",
-      "--no-ui",
-      "--no-open",
-      "--port",
-      "0",
-    ],
-    {
-      cwd: dir,
-      env: { ...process.env, XDG_CONFIG_HOME: config, XDG_DATA_HOME: config },
-    }
-  );
-  try {
-    await new Promise<void>((done, fail) => {
-      server.stdout.on("data", () => done());
-      server.on("exit", (code) => fail(new Error(`exited ${code}`)));
-    });
-    const ended = new Promise<number | null>((done) =>
-      server.on("exit", (code) => done(code))
-    );
-    server.stdin.end();
-    expect(
-      await Promise.race([ended, sleep(5000).then(() => "still running")])
-    ).toBe(0);
-  } finally {
-    server.kill();
-    rmSync(config, { recursive: true, force: true });
-  }
-});
-
 test.skipIf(process.platform !== "linux")(
-  "treefy web opens the app through a page only you can read, never the key: a browser's command line is there for others on the machine to read; a snap browser, which can't read a hidden folder, gets the bare address",
+  "with no Chromium-family browser, treefy web opens the app in the default one through a page only you can read, never the key: a browser's command line is there for others on the machine to read; a snap browser, which can't read a hidden folder, gets the bare address",
   async () => {
     const { spawn } = await import("node:child_process");
     const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
@@ -1346,12 +1309,13 @@ test.skipIf(process.platform !== "linux")(
       });
       const server = spawn(
         "bun",
-        [`${import.meta.dirname}/treefy.ts`, "web", "--no-ui", "--port", "0"],
+        [`${import.meta.dirname}/treefy.ts`, "web", "--port", "0"],
         {
           cwd: dir,
           env: {
             ...process.env,
             PATH: `${bin}:${process.env.PATH}`,
+            TREEFY_BROWSER: "",
             XDG_CONFIG_HOME: config,
             XDG_DATA_HOME: config,
             XDG_DATA_DIRS: `${config}/none`,
@@ -1383,12 +1347,11 @@ test.skipIf(process.platform !== "linux")(
           continue;
         }
         // A file only you can read, in a folder only you can open, that sends the browser on to the printed address
-        expect(opened).toBe(
-          `${config}/treefy/keys/${new URL(printed).port}.html`
-        );
-        expect(statSync(opened).mode & 0o777).toBe(0o600);
-        expect(statSync(dirname(opened)).mode & 0o777).toBe(0o700);
-        expect(readFileSync(opened, "utf-8")).toContain(
+        const page = `${config}/treefy/keys/${new URL(printed).port}.html`;
+        expect(opened).toBe(pathToFileURL(page).href);
+        expect(statSync(page).mode & 0o777).toBe(0o600);
+        expect(statSync(dirname(page)).mode & 0o777).toBe(0o700);
+        expect(readFileSync(page, "utf-8")).toContain(
           `<meta http-equiv="refresh" content="0;url=${printed}">`
         );
       } finally {
@@ -1396,6 +1359,137 @@ test.skipIf(process.platform !== "linux")(
         rmSync(config, { recursive: true, force: true });
         rmSync(bin, { recursive: true, force: true });
       }
+    }
+  }
+);
+
+/** treefy web started in a folder: the process, and the line it prints once it listens (its address with the run's key). */
+async function web(cwd: string, args: string[], env: NodeJS.ProcessEnv) {
+  const { spawn } = await import("node:child_process");
+  const server = spawn(
+    "bun",
+    [`${import.meta.dirname}/treefy.ts`, "web", ...args],
+    {
+      cwd,
+      env,
+    }
+  );
+  const printed = await new Promise<string>((done, fail) => {
+    let out = "";
+    server.stdout.on("data", (d: Buffer) => {
+      out += d.toString();
+      if (out.includes("\n")) {
+        done(out.trim());
+      }
+    });
+    server.on("exit", (code) => fail(new Error(`exited ${code}`)));
+  });
+  return { printed, server };
+}
+
+/** A folder of scripts named as a Chromium-family browser and xdg-open are, each writing down the arguments it was started with. */
+function browsers() {
+  const bin = mkdtempSync(join(tmpdir(), "treefy-bin-"));
+  for (const name of ["google-chrome-stable", "xdg-open"]) {
+    writeFileSync(
+      `${bin}/${name}`,
+      `#!/bin/sh\nprintf '%s\\n' "$@" >> ${bin}/opened\n`,
+      { mode: 0o755 }
+    );
+  }
+  const opened = async (n = 1) => {
+    const read = () =>
+      existsSync(`${bin}/opened`)
+        ? readFileSync(`${bin}/opened`, "utf-8").trim().split("\n")
+        : [];
+    for (let i = 0; i < 100 && read().length < n; i++) {
+      await sleep(50);
+    }
+    return read();
+  };
+  return { bin, opened };
+}
+
+test.skipIf(process.platform !== "linux")(
+  "treefy web opens the app in a window of its own when a Chromium-family browser is on the PATH: --app with the opener page, never the key",
+  async () => {
+    const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
+    const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+    const { bin, opened } = browsers();
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      XDG_CONFIG_HOME: config,
+      XDG_DATA_HOME: config,
+    };
+    delete env.TREEFY_BROWSER;
+    const { printed, server } = await web(dir, ["--port", "0"], env);
+    try {
+      const page = `${config}/treefy/keys/${new URL(printed).port}.html`;
+      expect(await opened()).toEqual([`--app=${pathToFileURL(page).href}`]);
+    } finally {
+      server.kill();
+      rmSync(config, { recursive: true, force: true });
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }
+);
+
+test.skipIf(process.platform !== "linux")(
+  "a second treefy web on a port treefy web already serves hands its repo to that one, which opens it in a window, and ends",
+  async () => {
+    const { createServer } = await import("node:net");
+    const first = fx.repo({ "src/a.ts": "export const a = 1\n" });
+    const second = fx.repo({ "src/b.ts": "export const b = 1\n" });
+    const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+    const { bin, opened } = browsers();
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      XDG_CONFIG_HOME: config,
+      XDG_DATA_HOME: config,
+    };
+    delete env.TREEFY_BROWSER;
+    const port = await new Promise<number>((done) => {
+      const s = createServer().listen(0, "127.0.0.1", () => {
+        const p = (s.address() as { port: number }).port;
+        s.close(() => done(p));
+      });
+    });
+    const { printed, server } = await web(
+      first,
+      ["--no-open", "--port", String(port)],
+      env
+    );
+    try {
+      const again = spawnSync(
+        "bun",
+        [`${import.meta.dirname}/treefy.ts`, "web", "--port", String(port)],
+        {
+          cwd: second,
+          encoding: "utf-8",
+          env,
+          timeout: 20_000,
+        }
+      );
+      // The same address and key: the run already going
+      expect([again.status, again.stdout.trim()]).toEqual([0, printed]);
+      const key = readFileSync(`${config}/treefy/keys/${port}`, "utf-8");
+      const names = await (
+        await fetch(`http://127.0.0.1:${port}/api/projects`, {
+          headers: { authorization: `Bearer ${key}` },
+        })
+      ).json();
+      const name = second.split("/").at(-1)!;
+      expect(names).toEqual([first.split("/").at(-1), name]);
+      const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
+      expect(await opened()).toEqual([
+        `--app=${page}?project=${encodeURIComponent(name)}`,
+      ]);
+    } finally {
+      server.kill();
+      rmSync(config, { recursive: true, force: true });
+      rmSync(bin, { recursive: true, force: true });
     }
   }
 );

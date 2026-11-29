@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -168,43 +168,39 @@ function into(body: string, tree: string) {
   writeFileSync(body, out);
 }
 
-/** Opens a URL or a page's path in the browser, in the background; with no opener there, the URL printed is enough. */
-function browse(url: string) {
-  const [cmd, ...rest] =
-    process.platform === "darwin"
-      ? ["open"]
-      : process.platform === "win32"
-        ? ["cmd", "/c", "start", ""]
-        : ["xdg-open"];
-  spawn(cmd!, [...rest, url], { stdio: "ignore", detached: true })
-    .on("error", () => {})
-    .unref();
-}
-
 /**
- * Whether the browser that opens an HTML file here is a snap (Ubuntu's Firefox and Chromium), which can't read a hidden folder in
- * your home, as snap's home interface lets it read only the rest: its desktop file, as xdg-mime names it, runs it from /snap/bin.
+ * Hands a repo to the treefy web already serving a port, by the key that run keeps for it: that run's address with its key once it
+ * took the repo (and showed it, when asked); none when nothing answers there with that key, as after a run that's gone.
  */
-function snapBrowser() {
+async function handOver(port: number, root: string, show: boolean) {
+  const config = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+  const url = `http://127.0.0.1:${port}/`;
   try {
-    const file = execFileSync("xdg-mime", ["query", "default", "text/html"], {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    const at = [
-      process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
-      ...(process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(
-        ":"
-      ),
-    ]
-      .map((d) => join(d, "applications", file))
-      .find((f) => file && existsSync(f));
-    return (
-      at !== undefined &&
-      /^Exec=.*\/snap\/bin\//m.test(readFileSync(at, "utf-8"))
+    const key = readFileSync(
+      join(config, "treefy", "keys", String(port)),
+      "utf-8"
     );
+    const ask = (path: string, body: object) =>
+      fetch(`${url}api/${path}`, {
+        body: JSON.stringify(body),
+        headers: {
+          authorization: `Bearer ${key}`,
+          "content-type": "application/json",
+        },
+        method: "POST",
+      });
+    const took = await ask("projects", { path: root });
+    if (!took.ok) {
+      return undefined;
+    }
+    if (show) {
+      await ask("open", {
+        project: ((await took.json()) as { name: string }).name,
+      });
+    }
+    return `${url}?key=${key}`;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -322,30 +318,27 @@ try {
       options: {
         port: { type: "string" },
         "no-open": { type: "boolean" },
-        "no-ui": { type: "boolean" },
       },
     });
-    const { ensureBuild, serve } = await import("@treefy/local/server");
-    // The API alone, for the desktop app, which draws its own UI: no build of the web UI
-    if (!values["no-ui"]) {
-      await ensureBuild();
-    }
     // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share
-    const { url, key, opener } = await serve({
-      root: (await home(io, ".")).root,
-      port: values.port === undefined ? undefined : Number(values.port),
-      ui: !values["no-ui"],
-    });
-    // Its address with the run's key, for you and the desktop app; the browser opens it through a page only you can read, as its
-    // command line is there for others on this machine to read. A snap browser can't read that page: it opens the bare address,
-    // whose page says to open the link printed here
-    process.stdout.write(`${url}?key=${key}\n`);
-    if (!values["no-open"]) {
-      browse(process.platform === "linux" && snapBrowser() ? url : opener);
-    }
-    // The desktop app's sidecar ends when its stdin closes: the app holds that pipe, so it goes with the app however it ends
-    if (values["no-ui"]) {
-      process.stdin.on("end", () => process.exit(0)).resume();
+    const root = (await home(io, ".")).root;
+    const port = values.port === undefined ? 8733 : Number(values.port);
+    // A treefy web already on that port takes this repo and shows it: one server, however often it's started
+    const running = port
+      ? await handOver(port, root, !values["no-open"])
+      : undefined;
+    if (running) {
+      process.stdout.write(`${running}\n`);
+    } else {
+      const { ensureBuild, serve } = await import("@treefy/local/server");
+      await ensureBuild();
+      const { url, key, open } = await serve({ port, root });
+      // Its address with the run's key, for you; the app opens through a page only you can read, as a browser's command line is
+      // there for others on this machine to read: in a Chromium-family browser's window of its own, else a tab (apps/local/open.ts)
+      process.stdout.write(`${url}?key=${key}\n`);
+      if (!values["no-open"]) {
+        open();
+      }
     }
   } else if (command === "notes") {
     const { values, positionals } = parseArgs({
@@ -409,7 +402,7 @@ try {
         "       treefy docs [<path>...]",
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
         "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
-        "       treefy web [--port N] [--no-open] [--no-ui]   (serves the outermost repo around here: a submodule's workspace)",
+        "       treefy web [--port N] [--no-open]   (serves the outermost repo around here: a submodule's workspace)",
         "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy web)",
         "       treefy notes --sessions",
         "       treefy notes --resolve <id> [--reply <text>]",

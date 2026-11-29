@@ -1,0 +1,105 @@
+import { execFileSync, spawn } from "node:child_process";
+import { accessSync, constants, existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
+
+/** The browsers whose --app opens a page in a window of its own, with no tabs or address bar: Chromium and the ones built on it. */
+const CHROMIUMS = [
+  "google-chrome-stable",
+  "google-chrome",
+  "chromium",
+  "chromium-browser",
+  "brave-browser",
+  "microsoft-edge-stable",
+  "microsoft-edge",
+  "vivaldi-stable",
+  "vivaldi",
+];
+const MAC_CHROMIUMS = [
+  "Google Chrome",
+  "Chromium",
+  "Brave Browser",
+  "Microsoft Edge",
+  "Vivaldi",
+];
+
+/**
+ * The Chromium-family browser that opens the app in a window of its own: $TREEFY_BROWSER when it is set ("" for none, the default
+ * browser then), else the first of CHROMIUMS on the PATH; a snap's is left out, as it can't read the opener page in a hidden folder.
+ */
+export function chromium(path = process.env.PATH ?? "") {
+  if (process.env.TREEFY_BROWSER !== undefined) {
+    return process.env.TREEFY_BROWSER || undefined;
+  }
+  for (const name of CHROMIUMS) {
+    for (const dir of path.split(delimiter)) {
+      if (dir && !dir.startsWith("/snap/")) {
+        try {
+          accessSync(join(dir, name), constants.X_OK);
+          return join(dir, name);
+        } catch {}
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether the browser that opens an HTML file here is a snap (Ubuntu's Firefox and Chromium), which can't read a hidden folder in
+ * your home, as snap's home interface lets it read only the rest: its desktop file, as xdg-mime names it, runs it from /snap/bin.
+ */
+function snapBrowser() {
+  try {
+    const file = execFileSync("xdg-mime", ["query", "default", "text/html"], {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const at = [
+      process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
+      ...(process.env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(
+        ":"
+      ),
+    ]
+      .map((d) => join(d, "applications", file))
+      .find((f) => file && existsSync(f));
+    return (
+      at !== undefined &&
+      /^Exec=.*\/snap\/bin\//m.test(readFileSync(at, "utf-8"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Starts a program in the background, its output dropped; one that can't start is let be, as the address printed is enough. */
+const run = (cmd: string, args: string[], verbatim = false) =>
+  spawn(cmd, args, {
+    detached: true,
+    stdio: "ignore",
+    windowsVerbatimArguments: verbatim,
+  })
+    .on("error", () => {})
+    .unref();
+
+/**
+ * Shows the app: the opener page (a file URL, which sends the browser on with the key) in a Chromium-family browser's app window,
+ * else in the default browser's tab; a snap browser gets `bare`, the address without the key, whose page says to open the link
+ * printed. Windows always has Edge; a Mac uses the first Chromium-family app it has.
+ */
+export function showApp(page: string, bare: string) {
+  if (process.platform === "win32") {
+    // cmd ends a command at an & a route holds: the page goes in quotes, passed as written
+    return run("cmd", ["/c", `start "" msedge "--app=${page}"`], true);
+  }
+  if (process.platform === "darwin") {
+    const app = MAC_CHROMIUMS.find((a) => existsSync(`/Applications/${a}.app`));
+    return app
+      ? run("open", ["-na", app, "--args", `--app=${page}`])
+      : run("open", [page]);
+  }
+  const browser = chromium();
+  if (browser) {
+    return run(browser, [`--app=${page}`]);
+  }
+  run("xdg-open", [snapBrowser() ? bare : page]);
+}

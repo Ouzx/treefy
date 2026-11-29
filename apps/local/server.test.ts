@@ -14,6 +14,8 @@ import { request } from "node:http";
 import { basename } from "node:path";
 import { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+import { runInNewContext } from "node:vm";
 
 import {
   branch,
@@ -116,12 +118,14 @@ const start = async (
     data = scratch(),
     gh,
     pick,
+    show,
     warm = false,
   }: {
     config?: string;
     data?: string;
     gh?: Gh;
     pick?: () => Promise<string | undefined>;
+    show?: (url: string) => void;
     warm?: boolean;
   } = {}
 ) => {
@@ -133,6 +137,7 @@ const start = async (
     dist: `${build()}/dist`,
     gh,
     pick,
+    show,
     warm,
   });
   servers.push(server);
@@ -779,6 +784,65 @@ describe("projects", () => {
         })
       ).status
     ).toBe(403);
+  });
+
+  test("POST /api/open shows the app in a window of its own, at a project and a route, through the opener page: never the key; a project it serves, a route as the app writes one; JSON only", async () => {
+    const shown: string[] = [];
+    const root = fixture();
+    const { send, server } = await start(root, {
+      show: (url) => void shown.push(url),
+    });
+    const open = (
+      body: unknown,
+      headers: Record<string, string> = { "content-type": "application/json" }
+    ) => send("POST", "/api/open", JSON.stringify(body), headers);
+    const page = pathToFileURL(server.opener).href;
+    const name = basename(root);
+    expect((await open({}, {})).status).toBe(415);
+    expect((await open({})).status).toBe(204);
+    expect(
+      (await open({ project: name, route: "review?entry=branch%3Afix" })).status
+    ).toBe(204);
+    expect(shown).toEqual([
+      page,
+      `${page}?project=${encodeURIComponent(name)}#review?entry=branch%3Afix`,
+    ]);
+    const no = await open({ project: "nope" });
+    expect([no.status, (await no.json()).error]).toEqual([
+      404,
+      "no project nope",
+    ]);
+    for (const route of ["review entry", "#review", "../x", 7]) {
+      expect((await open({ route })).status).toBe(400);
+    }
+    expect(
+      (
+        await open(
+          {},
+          { "content-type": "application/json", "Sec-Fetch-Site": "cross-site" }
+        )
+      ).status
+    ).toBe(403);
+    expect(shown).toHaveLength(2);
+    expect(shown.join(" ")).not.toContain(server.key);
+  });
+
+  test("the opener page sends the browser on with the key, and the project and route it was opened with", async () => {
+    const { server } = await start(fixture());
+    const script = /<script>([^<]*)<\/script>/.exec(
+      readFileSync(server.opener, "utf-8")
+    )![1]!;
+    const went = (search: string, hash: string) => {
+      let to = "";
+      runInNewContext(script, {
+        location: { hash, replace: (url: string) => (to = url), search },
+      });
+      return to;
+    };
+    expect(went("", "")).toBe(`${server.url}?key=${server.key}`);
+    expect(went("?project=shop", "#review?entry=branch%3Afix")).toBe(
+      `${server.url}?key=${server.key}&project=shop#review?entry=branch%3Afix`
+    );
   });
 
   test("two repos of one name are told apart", async () => {

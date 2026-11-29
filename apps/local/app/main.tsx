@@ -33,9 +33,12 @@ const data = window.TREEFY_SNAPSHOT;
 // The run's key, when the link carried it, kept here and gone from the address, as is the one-load code the server took
 const link = new URL(location.href);
 const key = link.searchParams.get("key") ?? undefined;
-if (link.searchParams.has("key") || link.searchParams.has("once")) {
+// The project the link names, as the server's POST /api/open sends one: it opens first
+const asked = link.searchParams.get("project") ?? "";
+if (["key", "once", "project"].some((p) => link.searchParams.has(p))) {
   link.searchParams.delete("key");
   link.searchParams.delete("once");
+  link.searchParams.delete("project");
   history.replaceState(history.state, "", link);
 }
 src.value = data ? snapshot(data) : api(key);
@@ -78,9 +81,10 @@ void (async () => {
   if (new URLSearchParams(location.search).has("perf")) {
     void import("./ui/Perf").then((perf) => perf.start());
   }
-  // The project open before this load, while the server still serves it; else the one it started with
+  // The project the link asked for, else the one open before this load, while the server still serves them; else the one it started with
   const last = kept.get<string>("treefy:project", "");
-  const first = names.value.includes(last) ? last : names.value[0];
+  const first =
+    [asked, last].find((n) => names.value.includes(n)) ?? names.value[0];
   if (first) {
     await open(first);
   }

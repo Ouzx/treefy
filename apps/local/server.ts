@@ -15,6 +15,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import {
@@ -68,6 +69,7 @@ import {
   sessions,
   tour,
 } from "./notes";
+import { showApp } from "./open";
 import { act, gh as ghCli, prGraph, Refusal } from "./prs";
 import type { Gh } from "./prs";
 import { watchRepo, watchReview } from "./watch";
@@ -725,7 +727,7 @@ const TYPES: Record<string, string> = {
  * Serves the UI and its API on 127.0.0.1 only, for the repo at `root` and the ones connected to it, which a list kept for the user
  * outside any repo holds for the next time. Each repo's project, reviews and PRs are read ahead, unless `warm` is false. `dev`
  * serves the UI's source through Vite, with hot reload; else the build in `dist`, with its index.html for any path that
- * names no file there. Without `ui`, the API alone: the desktop app draws its own, so nothing is built or served but the API.
+ * names no file there. `show` shows the app, given the opener page's file URL: in a browser's app window by default (open.ts).
  */
 export async function serve({
   root,
@@ -734,8 +736,8 @@ export async function serve({
   dist = join(import.meta.dirname, "dist"),
   gh = ghCli,
   pick = pickFolder,
+  show,
   warm = true,
-  ui = true,
 }: {
   root: string;
   port?: number;
@@ -743,10 +745,10 @@ export async function serve({
   dist?: string;
   gh?: Gh;
   pick?: () => Promise<string | undefined>;
+  show?: (page: string) => void;
   warm?: boolean;
-  ui?: boolean;
 }) {
-  if (ui && !dev && !built(dist)) {
+  if (!dev && !built(dist)) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
   }
 
@@ -1028,6 +1030,37 @@ export async function serve({
         return picked === null
           ? fail(501, "no folder dialog here: type its path")
           : Response.json({ path: picked ?? null });
+      }
+      case "POST /api/open": {
+        // JSON only, as a note is: another site's page can't send that without asking first
+        if (
+          !/^application\/json\s*(;|$)/i.test(
+            req.headers.get("content-type") ?? ""
+          )
+        ) {
+          return fail(415, "asked as application/json");
+        }
+        const { project: wanted, route } = ((await req
+          .json()
+          .catch(() => undefined)) ?? {}) as Record<string, unknown>;
+        if (
+          wanted !== undefined &&
+          (typeof wanted !== "string" || !repos.has(wanted))
+        ) {
+          return fail(404, `no project ${String(wanted)}`);
+        }
+        // A route as the app writes one in its address (app/store.ts#toHash): a view, then its query
+        if (
+          route !== undefined &&
+          (typeof route !== "string" || !/^\w+(\?[^\s#]*)?$/.test(route))
+        ) {
+          return fail(
+            400,
+            "a route is a view and its query, as review?entry=…"
+          );
+        }
+        open(wanted as string | undefined, route as string | undefined);
+        return new Response(null, { status: 204 });
       }
       case "DELETE /api/projects": {
         const gone = repos.get(q("name"));
@@ -1832,9 +1865,6 @@ export async function serve({
 
   /** A file of the build, else its index.html; a path that would leave the build is refused. */
   async function page(pathname: string) {
-    if (!ui) {
-      return fail(404, "the API alone: no UI here");
-    }
     let path: string;
     try {
       path = decodeURIComponent(pathname).slice(1);
@@ -1988,10 +2018,20 @@ export async function serve({
     writeFileSync(file, text, { mode: 0o600, flag: "wx" });
   };
   secret(keyFile, key);
+  // It carries on the project and route it was opened with (?project=…#review?entry=…); the refresh is for a page with no script
   secret(
     opener,
-    `<!doctype html>\n<meta charset="utf-8">\n<meta http-equiv="refresh" content="0;url=${address}?key=${key}">\n<title>treefy</title>\n<a href="${address}?key=${key}">Open treefy</a>\n`
+    `<!doctype html>\n<meta charset="utf-8">\n<script>location.replace(${JSON.stringify(`${address}?key=${key}`)} + location.search.replace("?", "&") + location.hash)</script>\n<meta http-equiv="refresh" content="0;url=${address}?key=${key}">\n<title>treefy</title>\n<a href="${address}?key=${key}">Open treefy</a>\n`
   );
+  /** Shows the app through the opener page, at a project it serves and a route, else as it opens on its own. */
+  function open(project?: string, route?: string) {
+    const page = pathToFileURL(opener);
+    if (project) {
+      page.searchParams.set("project", project);
+    }
+    page.hash = route ?? "";
+    (show ?? ((p) => showApp(p, address)))(page.href);
+  }
   return {
     hostname: "127.0.0.1",
     port: at,
@@ -1999,6 +2039,7 @@ export async function serve({
     key,
     /** The page only you can read that opens the app with the key: a browser opened on its path carries no key on its command line. */
     opener,
+    open,
     /** Stops it; forced, it drops the connections still open, as the pages' event streams. */
     stop(force = false) {
       rmSync(keyFile, { force: true });
