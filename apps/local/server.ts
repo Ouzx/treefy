@@ -27,6 +27,8 @@ import {
 } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
+import { docView, factsOf } from "./app/lib/derive";
+import { units } from "./app/lib/marks";
 import { outlineOf } from "./app/lib/outline";
 import { model, places } from "./app/lib/tree";
 import { applied, KINDS_OF_NOTE, merged } from "./app/types";
@@ -1384,6 +1386,34 @@ export async function serve({
           return await repo.lanes.answer(q("after"));
         } catch (e) {
           return fail(500, `the branches weren't read: ${message(e)}`);
+        }
+      }
+      case "GET /api/facts": {
+        // The tree docs in numbers, for an app that doesn't parse trees: what the web app's Overview works out itself
+        const f = factsOf((await repo.project.value()).catalog);
+        return Response.json({
+          ...f,
+          byFile: Object.fromEntries(f.byFile),
+          loose: f.loose.map((x) => x.path),
+          overlaps: f.overlaps.map((x) => ({
+            path: x.path,
+            variants: x.variants.length,
+          })),
+        });
+      }
+      case "GET /api/units": {
+        // Every mark a review asks for, as the web app's review pane makes them: an app that doesn't parse trees tells by them
+        // whether every change of an entry is marked reviewed
+        try {
+          const r = await repo.reviewOf(q("entry")).value();
+          return Response.json(
+            units(
+              r,
+              r.docs.map((d) => docView(r, d))
+            ).all
+          );
+        } catch (e) {
+          return fail(404, message(e));
         }
       }
       case "POST /api/prs/merge":

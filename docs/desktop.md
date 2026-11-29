@@ -27,6 +27,11 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ⇧O, ?, Esc, t, ., ⇧⌘F (apps/desktop/src/shell.rs#bind_keys)
 │   │     the keys' help: every one the web app lists, in its groups and two columns, the main modifier as the OS names it (apps/desktop/src/shell.rs#Root)
 │   │     a timing run's TREEFY_DRIVE: steps a press or a key takes, each one waited on timed to the frame that drew it (apps/desktop/src/drive.rs#start)
+│   │     y opens the next branch or worktree whose turn is yours, each review read first (apps/desktop/src/views/inbox.rs#next_yours)
+│   │     the bell: while on, the PRs and the notes read every 20 seconds; an agent's new commits, a failing check or an answer chime and tell
+│   │     (apps/desktop/src/views/bell.rs#TurnBell, apps/desktop/src/views/bell.rs#Bell, apps/desktop/src/views/bell.rs#turns, apps/desktop/src/views/bell.rs#answered)
+│   │     a toast in front, else the system's notification, pressed to open what it's about; on or off kept (apps/desktop/src/views/inbox.rs#Kept)
+│   │     the web app's chime made as a WAV and played by the system's player; its inline glyphs drawn (apps/desktop/src/views/bell.rs#chime, apps/desktop/src/views/bell.rs#glyph)
 │   ├── the box → ⌘/Ctrl+K or /: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/desktop/src/views/palette.rs#Palette
 │   │     > commands with their keys, @ the open file's symbols, # symbols anywhere, : a line, a number a PR, ? the prefixes; Tab and Shift+Tab (apps/desktop/src/views/palette.rs#read, apps/desktop/src/views/palette.rs#cycle)
 │   │     the box's rules and their tests ported from the web app's (apps/desktop/src/views/palette.rs#SCOPES, apps/desktop/src/views/palette.rs#history_of, apps/desktop/src/views/palette.rs#fuzzy)
@@ -44,7 +49,24 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     switches and sliders on springs, the app's modal (apps/desktop/src/views/settings.rs#toggle, apps/desktop/src/views/settings.rs#slider, apps/desktop/src/views/settings.rs#modal)
 │   │     the chimes, made as the web app's oscillators make them and played by the system's player (apps/desktop/src/views/settings.rs#chime)
 │   ├── Connect → the project switcher's list: a folder's path, Browse… in the OS's dialog, or a GitHub link; the reason in place → apps/desktop/src/views/connect.rs#ConnectView
-│   ├── Overview → apps/desktop/src/views/overview.rs
+│   ├── Overview → what's next, as the web app's: the inbox, where work stands, the recent commits, the health and the atlas's place → apps/desktop/src/views/overview.rs#OverviewView
+│   │     one list for the page, the right column beside it, so hundreds of branches scroll as five do; a thin scrollbar (apps/desktop/src/views/overview.rs#Page)
+│   │     made again only when the store, a fold, the theme or the width changes, never for a frame of motion (apps/desktop/src/views/overview.rs#Item)
+│   │     the numbers that need trees parsed from the server, /api/facts and /api/units (apps/desktop/src/views/overview.rs#Facts)
+│   │     the small atlas's place, for the docs atlas to draw in (apps/desktop/src/views/overview.rs#mini_atlas)
+│   │     a timing or screenshot run's steps, TREEFY_BENCH_OVERVIEW (apps/desktop/src/views/overview.rs#OverviewView)
+│   │   ├── the inbox → by whose move each change waits on, why, and what's next, the web app's own rules with its tests → apps/desktop/src/views/inbox.rs#sort_of
+│   │   │     each branch and worktree with its PR, then each PR with none (apps/desktop/src/views/inbox.rs#rows_of); the empty sections in a line (apps/desktop/src/views/inbox.rs#group_of)
+│   │   │     whose turn and why (apps/desktop/src/views/inbox.rs#turn_of); the revision a change is at, the web app's hash (apps/desktop/src/views/inbox.rs#rev_of, apps/desktop/src/views/inbox.rs#hash)
+│   │   │     Merge when ready, Clean up and Review in a worktree through the PR side's confirms (apps/desktop/src/views/actions.rs#ask)
+│   │   │     a PR changed since you looked, kept in kept.json beside the settings (apps/desktop/src/views/inbox.rs#is_news, apps/desktop/src/views/inbox.rs#look)
+│   │   │     a review's numbers, the times rows say, the words (apps/desktop/src/views/inbox.rs#stats, apps/desktop/src/views/inbox.rs#ago, apps/desktop/src/views/inbox.rs#plural)
+│   │   │     read again as the server tells a change, a pass at most every three seconds, as the store reads them (apps/desktop/src/store.rs#on_event)
+│   │   ├── where work stands → git log --graph on its side, a lane each, lit under the pointer, opened pressed → apps/desktop/src/views/lanes.rs#LaneGraph
+│   │   │     laid out as the web app lays it out (apps/desktop/src/views/lanes.rs#layout); drawn on a canvas, still with less motion
+│   │   │     a lane for uncommitted changes alone stands for its worktree (apps/desktop/src/views/inbox.rs#lane_entry)
+│   │   └── read ahead on intent → a row the pointer rests on 65 ms has its review read; leaving first cancels it → apps/desktop/src/views/inbox.rs#rest
+│   │         one pointer for the app (apps/desktop/src/views/inbox.rs#Intent, apps/desktop/src/views/inbox.rs#leave)
 │   ├── Review → the change, its progress, and three ways to read it, as the web app's → apps/desktop/src/views/review.rs#ReviewView
 │   │     its trees parsed by the server, so read as the core reads them; the rest derived as the web app derives it (apps/desktop/src/views/review.rs#Derived)
 │   │     the web's lib ported, each rule tested against what the web's own code makes of the same review (apps/desktop/src/views/review/derive.rs, apps/desktop/fixtures.ts, apps/desktop/src/views/fixtures.json)
@@ -103,6 +125,18 @@ The app draws its own UI and asks the local server for everything else, as the w
 ## a window
 
 Each window keeps its own place, as a browser tab does: its project, its route and its history. Your review of each change lives in review.json in .git/treefy, so a mark made here shows in the web app at once, and the other way round.
+
+## Overview
+
+The page is one list of items: the hero, the numbers, each section's header and each of its rows, the lanes, the recent commits. Only what's on screen is drawn, so a repo with five hundred branches opens and scrolls as one with five; beside the inbox, the health and the atlas's place follow the list as it scrolls. What the web app works out from parsed trees, the server answers: `/api/facts` for the numbers and the health, `/api/units` for whether every change of a review is marked. The rules that sort the inbox, whose turn it is and what a lane opens are the web app's, ported with its tests (`apps/desktop/src/views/inbox.rs`).
+
+## the inbox
+
+Each change sits in the first section whose rule fits, as the web app's inbox says: merged lately, the agent's turn, in progress as a draft, ready to merge, in progress again, else your turn. Its row says why, and offers its next step; Merge when ready, Clean up and Review in a worktree go through the PR side's confirms. A worktree's revision is the web app's hash of its files as the browser writes them, so a look or a verdict given in either app holds in the other.
+
+## where work stands
+
+Each lane is laid out as the web app lays it out, from `/api/lanes`, and drawn by hand: its line draws in, its commits pop on after it, a dashed ring turns for uncommitted changes, a few times a second, as what moves on its own on the page does.
 
 ## the look
 

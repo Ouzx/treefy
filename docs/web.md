@@ -64,6 +64,9 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/lanes.ts#lanes, apps/local/server.ts#serve
 │   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
 │   │   │     the base as the PRs read it (apps/local/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
+│   │   ├── /api/facts ...... the tree docs in numbers, as Overview shows them, for an app that doesn't parse trees → apps/local/app/lib/derive.ts#factsOf, apps/local/server.ts#serve
+│   │   │     nodes, code references and their files, each file's flows, what the root reaches and doesn't, the flows changed in more than one place
+│   │   ├── /api/units ...... every mark an entry's review asks for, as the review pane makes them: whether all are marked, told without parsing trees → apps/local/app/lib/marks.ts#units, apps/local/server.ts#serve
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/data.ts#commitsOf, apps/local/server.ts#serve
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → apps/local/server.ts#serve
 │   │   ├── /api/parse ...... POST the core's reading, for an app that draws trees itself: each tree parsed, each doc's tree and sections as an unchanged one's diff, its tree parsed too, each symbol's lines → apps/local/server.ts#parseFlaw, apps/local/server.ts#serve
@@ -124,6 +127,7 @@ The web UI: review a change by its flows in a browser, from a local server or a 
 │   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and notify (apps/local/app/ui/Prs.tsx#TurnBell)
 │   │     what's news between two reads (apps/local/app/lib/prs.ts#turns, apps/local/app/lib/prs.ts#answered); its own two falling notes (apps/local/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's health, a small atlas → apps/local/app/ui/Overview.tsx
+│   │     the tree docs in numbers, worked out as the server's /api/facts answers them (apps/local/app/lib/derive.ts#factsOf)
 │   │   ├── the inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/lib/inbox.ts#sortOf
 │   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week

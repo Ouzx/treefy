@@ -265,6 +265,7 @@ impl Root {
                         })
                     }),
             )
+            .child(views::bell::TurnBell(self.ws.clone()))
             .child(
                 btn("theme", Kind::Icon)
                     .tip("Theme: system, light or dark")
