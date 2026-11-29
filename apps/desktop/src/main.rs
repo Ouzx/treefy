@@ -25,10 +25,13 @@ mod api;
 mod assets;
 mod drive;
 mod gpu;
+#[cfg(test)]
+mod harness;
 mod highlight;
 mod input;
 mod instance;
 mod perf;
+mod select;
 mod settings;
 mod shell;
 mod sound;

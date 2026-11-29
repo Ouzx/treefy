@@ -2316,8 +2316,17 @@ impl ChangesPane {
     }
 
     /// A line's text, scrolled sideways with its card or wrapped.
-    fn src(&self, k: usize, text: StyledText, color: Hsla, wrap: bool) -> AnyElement {
-        let x = self.xoff.get(&self.cards[k].key).copied().unwrap_or(0.);
+    #[allow(clippy::too_many_arguments)]
+    fn src(&self, k: usize, row: usize, raw: &str, text: StyledText, line: Option<u32>, color: Hsla, wrap: bool) -> AnyElement {
+        let key = &self.cards[k].key;
+        let x = self.xoff.get(key).copied().unwrap_or(0.);
+        // Its words pickable and copyable as a row of the card, the file and line their place for the session
+        let plain = detab(raw).map_or_else(|| raw.to_string(), |d| d.0);
+        let text = crate::select::selectable(format!("card·{}·{:?}", key.0, key.1), row, plain, text).at(Some(Anchor {
+            file: Some(key.0.clone()),
+            lines: line.map(|n| (n, n)),
+            ..Default::default()
+        }));
         if wrap {
             div().flex_1().min_w_0().pr(u(24.)).text_color(color).child(text).into_any_element()
         } else {
@@ -2411,7 +2420,15 @@ impl ChangesPane {
                         _ => "",
                     }),
             )
-            .child(self.src(k, text, if same { t.fg3 } else { t.fg }, wrap))
+            .child(self.src(
+                k,
+                100_000 + i,
+                l.get(1..).unwrap_or(""),
+                text,
+                r.new.or(old),
+                if same { t.fg3 } else { t.fg },
+                wrap,
+            ))
             .when(hit || lit == Some(true), |d| {
                 d.child(
                     div()
@@ -2667,7 +2684,7 @@ impl ChangesPane {
                 .child(self.num(k, u32::try_from(x.old).ok(), line, theme::fade(t.bg2, 0.), t.fg3, cx))
                 .child(self.num(k, line, line, theme::fade(t.bg2, 0.), t.fg3, cx))
                 .child(div().w(u(22.)).flex_none())
-                .child(self.src(k, text, t.fg2, wrap))
+                .child(self.src(k, if above { i } else { 200_000 + i }, &x.text, text, line, t.fg2, wrap))
         };
         let row = row.when(last, |d| d.rounded_b(u(RADIUS - 1.))).with_animation(
             ElementId::NamedInteger(format!("xtra·{k}·{}", u8::from(above)).into(), i as u64),

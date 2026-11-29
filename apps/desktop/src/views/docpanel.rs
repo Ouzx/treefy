@@ -358,6 +358,7 @@ impl DocPanel {
             ..Default::default()
         });
         let mut ft = FlowTree::new(format!("dp·{path}"), tree::groups(&m.tree, &self.closed, None));
+        ft.doc = Some(path.clone());
         ft.sel = self.hot.clone();
         ft.decor = Some(decor);
         let (m1, m2, m3, m4) = (me.clone(), me.clone(), me.clone(), me.clone());
@@ -497,7 +498,16 @@ impl DocPanel {
                             .child(s.heading.clone())
                             .child(ui::badge(chip, t.fg3, t.hover)),
                     )
-                    .child(md::prose(&ElementId::Name(format!("dp-body·{id}").into()), &body(s), t))
+                    .child(md::prose_at(
+                        &ElementId::Name(format!("dp-body·{id}").into()),
+                        &body(s),
+                        t,
+                        Some(Anchor {
+                            doc: Some(path.clone()),
+                            node: Some(m.name(id).to_string()),
+                            ..Default::default()
+                        }),
+                    ))
                     .into_any_element(),
             );
         }

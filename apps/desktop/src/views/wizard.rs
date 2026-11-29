@@ -724,6 +724,7 @@ impl WizardView {
         let keep_fn = |x: &str| keep.contains(x);
         let groups = tree::groups(&v.m.tree, &HashSet::new(), Some(&keep_fn));
         let mut ft = FlowTree::new(format!("wctx·{}", v.doc.path), groups);
+        ft.doc = Some(v.doc.path.clone());
         ft.sel = Some(id.to_string());
         ft.decor = Some(decor);
         ft.dense = true;

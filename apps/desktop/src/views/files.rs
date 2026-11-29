@@ -19,7 +19,7 @@ use crate::views::review::md;
 use crate::views::tree::{FlowTree, Tree, groups};
 use gpui::{
     AnyElement, App, AppContext, Context, ElementId, Entity, FocusHandle, Focusable, FontWeight, InteractiveElement,
-    InteractiveText, IntoElement, KeyBinding, ListHorizontalSizingBehavior, MouseButton, ParentElement, Render, ScrollStrategy,
+    IntoElement, KeyBinding, ListHorizontalSizingBehavior, MouseButton, ParentElement, Render, ScrollStrategy,
     SharedString, StatefulInteractiveElement, Styled, StyledText, Subscription, Task, UniformListScrollHandle, Window, actions, div,
     prelude::FluentBuilder, px, relative, uniform_list,
 };
@@ -1257,6 +1257,8 @@ impl FilesView {
         }));
         let n = lines.len();
         let gutter = if blame.is_some() { 260. } else { 0. };
+        let file: Rc<str> = self.path.clone().unwrap_or_default().into();
+        let group = SharedString::from(format!("file:{file}"));
         let list = uniform_list("file-lines", n, {
             let t = *t;
             move |range: Range<usize>, _: &mut Window, _cx: &mut App| {
@@ -1273,8 +1275,14 @@ impl FilesView {
                         let word_ranges = words(&text);
                         let text2 = text.clone();
                         let styled = StyledText::new(text.clone()).with_highlights(spans);
-                        let interactive = InteractiveText::new(ElementId::NamedInteger("src".into(), i as u64), styled)
-                            .on_click(word_ranges.clone(), {
+                        // Its words pickable and copyable as a row of the file; Ctrl or ⌘ and a press peeks at a word
+                        let interactive = crate::select::selectable(group.clone(), i, text.clone(), styled)
+                            .at(Some(crate::types::Anchor {
+                                file: Some(file.to_string()),
+                                lines: Some((line_no, line_no)),
+                                ..Default::default()
+                            }))
+                            .links_with_modifier(word_ranges.clone(), {
                                 let text = text2.clone();
                                 move |ix, window, cx| {
                                     let m = window.modifiers();
@@ -1286,7 +1294,7 @@ impl FilesView {
                             })
                             .on_hover({
                                 let text = text2.clone();
-                                move |ix, _, _, cx| {
+                                move |ix, _, cx| {
                                     if let Some(ix) = ix {
                                         let r = words(&text).into_iter().find(|r| r.start <= ix && ix < r.end);
                                         let w = r.map(|r| text[r].to_string());

@@ -296,6 +296,7 @@ impl ReviewView {
         }
         let groups = tree::groups(&v.m.tree, &self.closed, None);
         let mut ft = FlowTree::new(format!("flow·{}", v.doc.path), groups);
+        ft.doc = Some(v.doc.path.clone());
         ft.sel = c.sel_node.clone();
         ft.linked = c.linked.clone();
         ft.decor = Some(decor);
@@ -352,6 +353,10 @@ impl ReviewView {
                         &s.lines,
                         s.change.as_deref(),
                         None,
+                        Some(crate::types::Anchor {
+                            doc: Some(v.doc.path.clone()),
+                            ..Default::default()
+                        }),
                         t,
                         window,
                         cx,
@@ -465,6 +470,11 @@ impl ReviewView {
                 &s.lines,
                 s.change.as_deref(),
                 None,
+                Some(crate::types::Anchor {
+                    doc: Some(v.doc.path.clone()),
+                    node: Some(v.m.name(id).to_string()),
+                    ..Default::default()
+                }),
                 t,
                 window,
                 cx,
@@ -788,6 +798,11 @@ fn attachments(
             &s.lines,
             s.change.as_deref(),
             close,
+            Some(crate::types::Anchor {
+                doc: Some(v.doc.path.clone()),
+                node: Some(v.m.name(id).to_string()),
+                ..Default::default()
+            }),
             t,
             window,
             cx,
@@ -805,6 +820,7 @@ pub fn section(
     lines: &[String],
     change: Option<&str>,
     close: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    at: Option<crate::types::Anchor>,
     t: &Theme,
     window: &mut Window,
     cx: &mut App,
@@ -881,7 +897,7 @@ pub fn section(
             }))
             .into_any_element()
     } else {
-        super::md::prose(&id, &after, t)
+        super::md::prose_at(&id, &after, t, at)
     };
     div()
         .id(id)

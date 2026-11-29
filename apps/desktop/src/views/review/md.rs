@@ -7,6 +7,8 @@ use gpui::{
     prelude::FluentBuilder,
     AnyElement, ElementId, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement, SharedString, Styled, StyledText, div,
 };
+use crate::types::Anchor;
+use std::cell::Cell;
 use std::ops::Range;
 
 /// What a press on a word of prose opens: a page on the web, a tree doc (and a node in it), or a place in the code.
@@ -191,27 +193,38 @@ fn inline(src: &str, t: &Theme) -> (String, Vec<(Range<usize>, HighlightStyle)>,
     (out, hl, mono, links)
 }
 
-fn text(id: String, src: &str, t: &Theme) -> AnyElement {
+/// A block's words, pickable and copyable as a row of the prose's block, its links pressable.
+fn text(group: &SharedString, rows: &Cell<usize>, src: &str, t: &Theme, at: &Option<Anchor>) -> AnyElement {
     let (s, hl, mono, links) = inline(src, t);
-    let styled = StyledText::new(s)
+    let plain = SharedString::from(s);
+    let styled = StyledText::new(plain.clone())
         .with_highlights(hl)
         .with_font_family_overrides(mono.into_iter().map(|r| (r, SharedString::from(theme::MONO))));
+    let row = rows.get();
+    rows.set(row + 1);
+    let el = crate::select::selectable(group.clone(), row, plain, styled).at(at.clone());
     if links.is_empty() {
-        return styled.into_any_element();
+        return el.into_any_element();
     }
     let ranges: Vec<Range<usize>> = links.iter().map(|l| l.0.clone()).collect();
     let links: Vec<Link> = links.into_iter().map(|l| l.1).collect();
-    gpui::InteractiveText::new(ElementId::Name(id.into()), styled)
-        .on_click(ranges, move |ix, window, cx| {
-            if let Some(l) = links.get(ix) {
-                open(l, window, cx)
-            }
-        })
-        .into_any_element()
+    el.links(ranges, move |ix, window, cx| {
+        if let Some(l) = links.get(ix) {
+            open(l, window, cx)
+        }
+    })
+    .into_any_element()
 }
 
 /// Markdown as blocks of prose.
 pub fn prose(id: &ElementId, src: &str, t: &Theme) -> AnyElement {
+    prose_at(id, src, t, None)
+}
+
+/// Markdown as blocks of prose, its words picked from a place (a doc's node) the session can quote.
+pub fn prose_at(id: &ElementId, src: &str, t: &Theme, at: Option<Anchor>) -> AnyElement {
+    let group = SharedString::from(format!("{id:?}"));
+    let seq = Cell::new(0);
     let lines: Vec<&str> = src.lines().collect();
     let mut out = div().flex().flex_col().text_color(t.fg2);
     let mut i = 0;
@@ -224,7 +237,7 @@ pub fn prose(id: &ElementId, src: &str, t: &Theme) -> AnyElement {
         let joined = para.join(" ");
         para.clear();
         *k += 1;
-        out.child(div().mb(u(12.)).child(text(format!("{id:?}·p{k}"), &joined, t)))
+        out.child(div().mb(u(12.)).child(text(&group, &seq, &joined, t, &at)))
     };
     while i < lines.len() {
         let l = lines[i];
@@ -276,7 +289,7 @@ pub fn prose(id: &ElementId, src: &str, t: &Theme) -> AnyElement {
                     .text_color(t.fg)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(u(if level <= 2 { theme::LG } else { theme::BASE }))
-                    .child(text(format!("{id:?}·h{k}"), words, t)),
+                    .child(text(&group, &seq, words, t, &at)),
             );
             i += 1;
             continue;
@@ -291,7 +304,7 @@ pub fn prose(id: &ElementId, src: &str, t: &Theme) -> AnyElement {
                     .py(gpui::px(2.))
                     .border_l_2()
                     .border_color(t.border2)
-                    .child(text(format!("{id:?}·q{k}"), q.trim(), t)),
+                    .child(text(&group, &seq, q.trim(), t, &at)),
             );
             i += 1;
             continue;
@@ -318,7 +331,7 @@ pub fn prose(id: &ElementId, src: &str, t: &Theme) -> AnyElement {
                     .pl(u(8.))
                     .mb(u(4.))
                     .child(div().flex_none().w(u(16.)).text_color(t.fg3).child(mark))
-                    .child(div().flex_1().child(text(format!("{id:?}·l{k}"), words, t))),
+                    .child(div().flex_1().child(text(&group, &seq, words, t, &at))),
             );
             i += 1;
             continue;
@@ -337,7 +350,6 @@ pub fn prose(id: &ElementId, src: &str, t: &Theme) -> AnyElement {
                 let cells: Vec<&str> = lines[i].trim().trim_matches('|').split('|').map(str::trim).collect();
                 if !cells.iter().all(|c| c.chars().all(|x| x == '-' || x == ':' || x == ' ')) {
                     k += 1;
-                    let kk = k;
                     let n = cells.len();
                     // Each cell may shrink below its words, so a wide table wraps in the pane; the head row bold, as a th
                     rows = rows.child(
@@ -353,7 +365,7 @@ pub fn prose(id: &ElementId, src: &str, t: &Theme) -> AnyElement {
                                     .px(u(12.))
                                     .py(u(8.))
                                     .when(j + 1 < n, |d| d.border_r_1().border_color(t.border))
-                                    .child(text(format!("{id:?}·t{kk}·{j}"), c, t))
+                                    .child(text(&group, &seq, c, t, &at))
                             })),
                     );
                     head = false;

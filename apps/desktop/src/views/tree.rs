@@ -8,7 +8,7 @@
 use crate::theme::{self, BASE, GLIDE, MD, RADIUS_S, RADIUS_XS, SM, SNAP, SPRING, Theme, u};
 use crate::ui::{self, Kind, btn, icon};
 use gpui::{
-    AnimationExt, AnyElement, App, Bounds, Div, ElementId, FontStyle, FontWeight, Hsla, InteractiveElement, InteractiveText, IntoElement,
+    AnimationExt, AnyElement, App, Bounds, Div, ElementId, FontStyle, FontWeight, Hsla, InteractiveElement, IntoElement,
     MouseButton, ParentElement, PathBuilder, Pixels, SharedString, SpringAnimation, StatefulInteractiveElement, Styled, StyledText,
     UnderlineStyle, Window, canvas, div, point, prelude::FluentBuilder, px,
 };
@@ -947,8 +947,20 @@ impl Runs {
         on_ref: Option<Rc<dyn Fn(&Place, &mut Window, &mut App)>>,
         on_wiki: Option<Rc<dyn Fn(&Wiki, &mut Window, &mut App)>>,
     ) -> AnyElement {
+        self.element_at(id, on_ref, on_wiki, None)
+    }
+
+    /// The words, pickable and copyable, its references and wikilinks pressable; where they are, for the session.
+    fn element_at(
+        self,
+        id: ElementId,
+        on_ref: Option<Rc<dyn Fn(&Place, &mut Window, &mut App)>>,
+        on_wiki: Option<Rc<dyn Fn(&Wiki, &mut Window, &mut App)>>,
+        at: Option<crate::types::Anchor>,
+    ) -> AnyElement {
         let mono = self.mono.iter().map(|r| (r.clone(), SharedString::from(theme::MONO)));
-        let text = StyledText::new(self.text).with_highlights(self.hl).with_font_family_overrides(mono);
+        let plain = SharedString::from(self.text);
+        let text = StyledText::new(plain.clone()).with_highlights(self.hl).with_font_family_overrides(mono);
         let clicks: Vec<(Range<usize>, Click)> = self
             .clicks
             .into_iter()
@@ -957,27 +969,24 @@ impl Runs {
                 Click::Wiki(_) => on_wiki.is_some(),
             })
             .collect();
+        let el = crate::select::selectable(format!("{id:?}"), 0, plain, text).at(at);
         if clicks.is_empty() {
-            return text.into_any_element();
+            return el.into_any_element();
         }
         let ranges = clicks.iter().map(|(r, _)| r.clone()).collect();
-        InteractiveText::new(id, text)
-            .on_click(ranges, move |i, window, cx| {
-                cx.stop_propagation();
-                match &clicks[i].1 {
-                    Click::Ref(p) => {
-                        if let Some(f) = &on_ref {
-                            f(p, window, cx)
-                        }
-                    }
-                    Click::Wiki(w) => {
-                        if let Some(f) = &on_wiki {
-                            f(w, window, cx)
-                        }
-                    }
+        el.links(ranges, move |i, window, cx| match &clicks[i].1 {
+            Click::Ref(p) => {
+                if let Some(f) = &on_ref {
+                    f(p, window, cx)
                 }
-            })
-            .into_any_element()
+            }
+            Click::Wiki(w) => {
+                if let Some(f) = &on_wiki {
+                    f(w, window, cx)
+                }
+            }
+        })
+        .into_any_element()
     }
 }
 
@@ -1014,6 +1023,8 @@ pub struct FlowTree {
     pub dense: bool,
     /// The node unfolded last, and how many unfolds came before it: the nodes it shows grow in under it, a beat apart.
     pub grew: Option<(String, u64)>,
+    /// The doc it's the tree of: words picked in a node are from there, for the session
+    pub doc: Option<String>,
 }
 
 impl FlowTree {
@@ -1034,7 +1045,17 @@ impl FlowTree {
             on_wiki: None,
             dense: false,
             grew: None,
+            doc: None,
         }
+    }
+
+    /// Where a node's words are, for the session: the doc and the node, by its name.
+    fn at_of(&self, g: &Group) -> Option<crate::types::Anchor> {
+        self.doc.as_ref().map(|d| crate::types::Anchor {
+            doc: Some(d.clone()),
+            node: Some(g.name.clone()),
+            ..Default::default()
+        })
     }
 
     /// The tree as blocks, one a node with its notes, so whatever marks a node (pressed, linked, reviewed) covers its notes too.
@@ -1124,7 +1145,7 @@ impl FlowTree {
                 .min_w_0()
                 .whitespace_normal()
                 .when(g.diff == Some(Diff::Del), |e| e.text_color(t.fg2).line_through())
-                .child(r.element(bid("w"), self.on_ref.clone(), self.on_wiki.clone()))
+                .child(r.element_at(bid("w"), self.on_ref.clone(), self.on_wiki.clone(), self.at_of(g)))
                 .into_any_element()
         } else {
             self.words(g, m, t, full, sel, done, bid("w"), cx)
@@ -1166,7 +1187,7 @@ impl FlowTree {
                             .flex_1()
                             .min_w_0()
                             .when(n.diff == Some(Diff::Del), |e| e.line_through())
-                            .child(r.element(bid(&format!("n{i}")), self.on_ref.clone(), self.on_wiki.clone())),
+                            .child(r.element_at(bid(&format!("n{i}")), self.on_ref.clone(), self.on_wiki.clone(), self.at_of(g))),
                     )
             })
         });
@@ -1339,25 +1360,27 @@ impl FlowTree {
                         .truncate()
                         .text_color(base)
                         .when(del, |e| e.line_through())
-                        .child(r.element(id, None, None)),
+                        .child(r.element_at(id, None, None, self.at_of(g))),
                 )
                 .into_any_element();
         }
         let lh = 21. * m.space;
         let mut r = Runs::default();
         r.spans(&name, t, true, Ink::default());
-        let name_el = r.element(
+        let name_el = r.element_at(
             ElementId::Name(format!("{id:?}·n").into()),
             self.on_ref.clone(),
             self.on_wiki.clone(),
+            self.at_of(g),
         );
         let desc = (!p.desc.is_empty()).then(|| {
             let mut r = Runs::default();
             r.spans(&p.desc, t, true, desc_ink);
-            div().pt(u(1.)).pb(u(4.)).text_color(quiet).child(r.element(
+            div().pt(u(1.)).pb(u(4.)).text_color(quiet).child(r.element_at(
                 ElementId::Name(format!("{id:?}·d").into()),
                 self.on_ref.clone(),
                 self.on_wiki.clone(),
+                self.at_of(g),
             ))
         });
         let refs = (!p.refs.is_empty()).then(|| {

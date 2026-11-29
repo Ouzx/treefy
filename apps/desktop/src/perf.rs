@@ -246,7 +246,7 @@ mod tests {
     fn a_move_ends_at_the_first_of_two_frames_with_no_read_and_no_redraw() {
         let mut t = Moves::default();
         let mut done = vec![];
-        let mut f = |t: &mut Moves, now: f64, done: &mut Vec<Move>| done.extend(t.frame(now));
+        let f = |t: &mut Moves, now: f64, done: &mut Vec<Move>| done.extend(t.frame(now));
         t.start("files · table.ts".into(), 0.);
         t.redraw();
         f(&mut t, 16., &mut done);

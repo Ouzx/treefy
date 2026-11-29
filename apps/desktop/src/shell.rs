@@ -38,7 +38,9 @@ actions!(
         GoFiles,
         GoDocs,
         FilterFiles,
-        OpenInEditor
+        OpenInEditor,
+        CopyPicked,
+        PickAll
     ]
 );
 
@@ -68,6 +70,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("g d", GoDocs, not_typing),
         KeyBinding::new("t", FilterFiles, not_typing),
         KeyBinding::new(".", OpenInEditor, not_typing),
+        KeyBinding::new(m!("c"), CopyPicked, not_typing),
+        KeyBinding::new(m!("a"), PickAll, not_typing),
     ]);
     views::palette::bind_keys(cx);
     crate::textarea::bind_keys(cx);
@@ -821,6 +825,19 @@ impl Render for Root {
             .on_action(cx.listener(|r, _: &NextNote, _, cx| r.session.update(cx, |s, cx| s.next_note(cx))))
             .on_action(cx.listener(|r, _: &SearchCode, _, cx| r.search_code(cx)))
             .on_action(cx.listener(|r, _: &OpenInEditor, _, cx| r.ws.update(cx, views::palette::open_in_editor)))
+            // The words picked copied; Ctrl or ⌘+A picks the whole block they're in (select.rs)
+            .on_action(cx.listener(|_, _: &CopyPicked, _, cx| {
+                if !crate::select::copy(cx) {
+                    cx.propagate()
+                }
+            }))
+            .on_action(cx.listener(|_, _: &PickAll, window, cx| {
+                if crate::select::select_all(cx) {
+                    window.refresh()
+                } else {
+                    cx.propagate()
+                }
+            }))
             .on_mouse_down(gpui::MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| {
                 w4.update(cx, |w, cx| w.back(cx))
             })
@@ -844,6 +861,11 @@ impl Render for Root {
             .child(toasts)
             .children(help)
             .children(self.ws.read(cx).asking.clone())
+            .child(gpui::canvas(|_, _, _| (), |_, _, window, _| crate::select::clear_on_press(window)).absolute().size_0())
+            .children(crate::select::pop(&t, window, cx, {
+                let ws = self.ws.clone();
+                move |at, _, cx| ws.update(cx, |w, cx| w.pin(at, cx))
+            }))
             .children(perf)
     }
 }

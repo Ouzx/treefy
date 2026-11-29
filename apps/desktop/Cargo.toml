@@ -9,6 +9,18 @@ publish = false
 name = "treefy-desktop"
 path = "src/main.rs"
 
+# GPUI's own test harness (a window with no screen, input simulated) for tests that press, drag and type, and the platform's real
+# text system for them, so text lays out as it draws
+[dev-dependencies]
+gpui = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", default-features = false, features = [
+  "font-kit",
+  "test-support",
+] }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "0f009536a0262b3c0e1e10d25ad87162bab43a7f", features = [
+  "font-kit",
+  "test-support",
+] }
+
 [features]
 default = ["wayland"]
 wayland = ["gpui/wayland", "gpui_platform/wayland"]
