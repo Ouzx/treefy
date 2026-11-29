@@ -85,8 +85,23 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │   │     the files as Files lists them, folders folding (apps/desktop/src/views/review/filespane.rs#file_tree)
 │   │   │     a check marks, a step Ctrl or ⌘+Z takes back, and goes on to what is left (apps/desktop/src/views/review.rs#check)
 │   │   ├── map → each flow's tree against the changed files, its head, first column and foot held in view → apps/desktop/src/views/review/map.rs
-│   │   └── flags → an answer for each, kept in your review; the PR body that passes treefy check, copied → apps/desktop/src/views/review/flags.rs
-│   │         the body written word for word as the CLI writes it (apps/desktop/src/views/review/body.rs#body)
+│   │   ├── flags → an answer for each, kept in your review; the PR body that passes treefy check, copied → apps/desktop/src/views/review/flags.rs
+│   │   │     the body written word for word as the CLI writes it (apps/desktop/src/views/review/body.rs#body)
+│   │   └── the changes → each change a card naming the nodes that explain it, its lines coloured, as the web app's changes pane → apps/desktop/src/views/changes.rs#ChangesPane
+│   │         the Review and the Wizard each hold one: set what it lists, the Wizard's bare, its keys methods they bind (apps/desktop/src/views/changes.rs#Change, apps/desktop/src/views/changes.rs#Names)
+│   │         every card rows of one virtual list, built only near the view, so thousands open at once (apps/desktop/src/views/changes.rs#Row, apps/desktop/src/views/changes.rs#Part)
+│   │         a card's header held at the top while its lines scroll, drawn again over the list; a press folds it there, easing shut (apps/desktop/src/views/changes.rs#Fold)
+│   │         each side of a hunk coloured whole off the main thread, the words a changed line differs by marked (apps/desktop/src/views/words.rs#word_marks)
+│   │         line numbers pressed or dragged over put those lines in the review session; shift stretches the last (apps/desktop/src/views/lines.rs#pin)
+│   │         ↑ and ↓ show twenty more lines of its file; old beside new on v, a rewritten one so at 900 pixels (apps/desktop/src/views/lines.rs#around, apps/desktop/src/views/lines.rs#side_rows)
+│   │         a funnel hides reviewed, tests, generated and deleted, kept as a setting (apps/desktop/src/views/noise.rs#Generated, apps/desktop/src/views/noise.rs#tally)
+│   │         a moved block in violet saying from where; w hides whitespace alone (apps/desktop/src/views/moves.rs#moves, apps/desktop/src/views/moves.rs#respaced)
+│   │         a worktree's change undone there and the agent told, Ctrl or ⌘+Z putting it back (apps/desktop/src/views/changes.rs#ChangesPane)
+│   │         each check a step remembering the change's lines; one changed since shows what moved (apps/desktop/src/views/changes.rs#check, apps/desktop/src/views/marks.rs#units, apps/desktop/src/views/since.rs#since)
+│   │         a check rings: glass for code, wood for a node, a chord for a flow or the whole change (apps/desktop/src/sound.rs#chime)
+│   │         its module among the app's (apps/desktop/src/main.rs)
+│   │         alone in the Review tab for its own checks, and its scroll bench (apps/desktop/src/views/changes.rs#Harness, apps/desktop/src/shell.rs#Views, apps/desktop/src/shell.rs#view)
+│   │         and the rest of its file, its imports among them (apps/desktop/src/views/changes.rs)
 │   ├── Wizard → apps/desktop/src/views/wizard.rs
 │   ├── PRs → apps/desktop/src/views/prs.rs
 │   │     its actions, asked first, the inbox's too (apps/desktop/src/views/actions.rs#ask)
@@ -137,6 +152,14 @@ Each change sits in the first section whose rule fits, as the web app's inbox sa
 ## where work stands
 
 Each lane is laid out as the web app lays it out, from `/api/lanes`, and drawn by hand: its line draws in, its commits pop on after it, a dashed ring turns for uncommitted changes, a few times a second, as what moves on its own on the page does.
+
+## the changes
+
+The pane is one GPUI `list` whose rows are cards' parts: a header, the line of nodes that explain the change, its lines, the rows that show more of its file. Only rows near the view are built and measured, so the made-up huge repo's 1,700 changes (26,601 rows) open at once; rows not measured yet count as a code line tall. When a card's rows change (folded, opened, old beside new, more lines), only those rows are spliced, so the view stays where it is. A header held at the top is the same header drawn again over the list, pushed up by its card's end as CSS sticky pushes it. Colours come from the background executor, a hunk's two sides each coloured as one block with the words its changed lines differ by, asked for as its rows are drawn.
+
+What the web app works out in the browser is ported with its tests: the words a line differs by, moved blocks and whitespace, the lines around a hunk and old beside new, the noise and `.gitattributes`, what changed since your review, the marks and their hashes. A worktree's revision hashes its files as `JSON.stringify` writes them, so a mark made here remembers the revision the web app would. The chimes are synthesized as the web app's WebAudio makes them and played through the system's default output; the settings' sound and volume rule them.
+
+`TREEFY_CHANGES=1` shows the pane alone in the Review tab, every change of the entry, with `n`, `p`, `x`, `v` and `w`; `TREEFY_CHANGES_DO` plays steps (`at:<px>`, `next`, `check`, `side`, `space`, `more`, `fold:<card>`, `drag:<card>:<line>:<line>`, `menu`, `hide:<kind>`, `undo:<card>`). With `TREEFY_BENCH=scroll` it scrolls 200 pixels a frame to the end and prints the gaps between frames and the main thread's own time a frame.
 
 ## the look
 

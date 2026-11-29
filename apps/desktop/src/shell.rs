@@ -82,6 +82,8 @@ struct Views {
     prs: Option<Entity<views::prs::PrsView>>,
     files: Option<Entity<views::files::FilesView>>,
     docs: Option<Entity<views::docs::DocsView>>,
+    /// The changes pane on its own, for its checks (TREEFY_CHANGES)
+    changes: Option<Entity<views::changes::Harness>>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -156,6 +158,7 @@ impl Root {
         }
         match view {
             View::Overview => made!(overview, views::overview::OverviewView),
+            View::Review if views::changes::Harness::on() => made!(changes, views::changes::Harness),
             View::Review => made!(review, views::review::ReviewView),
             View::Wizard => made!(wizard, views::wizard::WizardView),
             View::Prs => made!(prs, views::prs::PrsView),

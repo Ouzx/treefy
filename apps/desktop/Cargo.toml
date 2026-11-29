@@ -31,6 +31,10 @@ futures = "0.3"
 unicode-segmentation = "1"
 # GPUI's own log, with the time since launch, when TREEFY_LOG is set
 log = "0.4"
+# Patterns the web app reads with regular expressions: .gitattributes globs, test paths (already built for syntect)
+regex = "1"
+# The review's chimes, synthesized as the web app's WebAudio makes them, on the system's default output (ALSA on Linux)
+cpal = "0.18"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
