@@ -30,6 +30,10 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   ├── Wizard → apps/desktop/src/views/wizard.rs
 │   ├── PRs → apps/desktop/src/views/prs.rs
 │   │     its actions, asked first, the inbox's too (apps/desktop/src/views/actions.rs#ask)
+│   │   └── the shapes → radial, metro, lanes, islands and force, as the web app's graph.ts, its tests ported → apps/desktop/src/views/graph.rs#plan
+│   │         hubs, each line's colour, labels cut to fit, the force shape a tick at a time, metro's lines from where their stations are
+│   │         (apps/desktop/src/views/graph.rs#hubbed, apps/desktop/src/views/graph.rs#hues, apps/desktop/src/views/graph.rs#step, apps/desktop/src/views/graph.rs#track)
+│   │         the two graphs, the docs' and the PRs' (apps/desktop/src/views/graph.rs#docs_graph, apps/desktop/src/views/graph.rs#prs_graph)
 │   ├── Files → apps/desktop/src/views/files.rs
 │   └── Docs → apps/desktop/src/views/docs.rs
 │         the views, one module each (apps/desktop/src/views/mod.rs)
