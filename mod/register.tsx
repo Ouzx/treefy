@@ -1,10 +1,5 @@
 import { atom, read, update } from "claude-code";
-import type {
-  EngineInterface,
-  Register,
-  RenderElement,
-  RenderSurface,
-} from "claude-code";
+import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
 import { START, view } from "./view";
@@ -28,16 +23,6 @@ async function reviewIn($: EngineInterface) {
     done?.exitCode === 0
       ? "Opening the change in treefy…"
       : "treefy isn't installed: install it with curl -fsSL https://treefy.ouzx.me/install.sh | sh"
-  );
-}
-
-/** Puts a tree's text on the clipboard of the surface it is drawn on, and says how that went. */
-async function copy($: EngineInterface, text: string, surface: RenderSurface) {
-  const done = await $.ui.copy({ text, surface });
-  $.ui.toast(
-    done.isCopied
-      ? "Copied the tree as plain text"
-      : `The tree was not copied: ${done.reason}`
   );
 }
 
@@ -67,8 +52,8 @@ function parts(md: string) {
   return out;
 }
 
-// treefy in Claude's apps: each tree in a reply drawn as a view to fold, search and copy, on the desktop and the phone, its
-// state in `$.state`, one per block. The terminal and the editors keep the text, as Claude draws it.
+// treefy in Claude's apps: each tree in a reply drawn as a view to fold and read, on the desktop and the phone, its state
+// in `$.state`, one per block. The terminal and the editors keep the text, as Claude draws it.
 export const register: Register = (on) => {
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const list = parts(e.props.text);
@@ -101,17 +86,21 @@ export const register: Register = (on) => {
       out.push(
         view(
           els,
-          { src: p.text, k, columns: e.viewport?.columns },
+          { src: p.text, k },
           s,
           (fn) => void update($, ref, fn),
-          (text) => copy($, text, e.surface),
           // The desktop alone: on the phone it would open a window on the computer
           e.surface === "desktop" ? () => reviewIn($) : undefined
         )
       );
     }
     const { Box } = els;
-    return <Box flexDirection="column">{out}</Box>;
+    // Space between the parts, so trees one after another stand apart
+    return (
+      <Box flexDirection="column" rowGap="md">
+        {out}
+      </Box>
+    );
     // A view the engine refuses (a control character in a tree, say) draws the reply as it came, whole:
     // replaying `next` would keep only its last part.
   }).catch(() => ({ type: "engine", ref: 0 }));
