@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 
+import { appWindow } from "../lib/appwin";
 import { copy, zoomOf } from "../lib/util";
 import { go, project, route, toast, writeNote } from "../store";
 import type { Anchor } from "../types";
@@ -79,9 +80,10 @@ function picked(): { at: Anchor; rect: DOMRect } | undefined {
 /**
  * Mentions, on every page: words picked anywhere offer to go into the review session, as a quote from where they are, and a right-click
  * on anything with a place (a node, a change, lines of code, a file, a doc, a PR) adds it there as a chip, or copies it.
- * Shift with the right-click keeps the browser's menu.
+ * Shift with the right-click keeps the browser's menu, but in the app window, which has none.
  */
 export function Mention() {
+  const inApp = appWindow(location.search, !!window.TREEFY_SNAPSHOT);
   const [pop, setPop] = useState<{ x: number; y: number; at: Anchor }>();
   const [menu, setMenu] = useState<{
     x: number;
@@ -114,7 +116,11 @@ export function Mention() {
     const key = (e: KeyboardEvent) => e.key === "Escape" && away();
     const ctx = (e: MouseEvent) => {
       const el = e.target as Element;
-      if (e.shiftKey || !project.value || el.closest(`${QUIET}, a[href]`)) {
+      if (
+        (e.shiftKey && !inApp) ||
+        !project.value ||
+        el.closest(`${QUIET}, a[href]`)
+      ) {
         return;
       }
       const s = getSelection();
@@ -240,9 +246,11 @@ export function Mention() {
             <CopyIcon size={14} />{" "}
             {menu.quote ? "Copy the selected words" : "Copy where it is"}
           </button>
-          <div class="mmf faint">
-            Shift and right-click for the browser's menu
-          </div>
+          {!inApp && (
+            <div class="mmf faint">
+              Shift and right-click for the browser's menu
+            </div>
+          )}
         </div>
       )}
     </>
