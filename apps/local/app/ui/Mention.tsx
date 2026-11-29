@@ -1,9 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
 
+import { appWindow } from "../lib/appwin";
 import { copy, zoomOf } from "../lib/util";
 import { go, project, route, toast, writeNote } from "../store";
 import type { Anchor } from "../types";
-import { CopyIcon, External, Message, Sparkles } from "./icons";
+import { CopyIcon, External, Message, Search, Sparkles } from "./icons";
+import { peekableAt, peekWord } from "./Peek";
 import { anchorWords } from "./Session";
 
 /**
@@ -79,15 +81,17 @@ function picked(): { at: Anchor; rect: DOMRect } | undefined {
 /**
  * Mentions, on every page: words picked anywhere offer to go into the review session, as a quote from where they are, and a right-click
  * on anything with a place (a node, a change, lines of code, a file, a doc, a PR) adds it there as a chip, or copies it.
- * Shift with the right-click keeps the browser's menu.
+ * Shift with the right-click keeps the browser's menu, but in the app window, which has none.
  */
 export function Mention() {
+  const inApp = appWindow(location.search, !!window.TREEFY_SNAPSHOT);
   const [pop, setPop] = useState<{ x: number; y: number; at: Anchor }>();
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
     at: Anchor;
     quote?: string;
+    word?: ReturnType<typeof peekableAt>;
   }>();
   useEffect(() => {
     const look = () =>
@@ -114,7 +118,11 @@ export function Mention() {
     const key = (e: KeyboardEvent) => e.key === "Escape" && away();
     const ctx = (e: MouseEvent) => {
       const el = e.target as Element;
-      if (e.shiftKey || !project.value || el.closest(`${QUIET}, a[href]`)) {
+      if (
+        (e.shiftKey && !inApp) ||
+        !project.value ||
+        el.closest(`${QUIET}, a[href]`)
+      ) {
         return;
       }
       const s = getSelection();
@@ -132,12 +140,15 @@ export function Mention() {
       e.preventDefault();
       setPop(undefined);
       const quote = on ? s!.toString().trim().slice(0, 20_000) : undefined;
+      // On a name in code: what Ctrl+click on it opens
+      const word = peekableAt(e.clientX, e.clientY);
       const z = zoomOf();
       setMenu({
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
-        y: Math.min(e.clientY, innerHeight - 170 * z) / z,
+        y: Math.min(e.clientY, innerHeight - (word ? 210 : 170) * z) / z,
         at,
         ...(quote && { quote }),
+        ...(word && { word }),
       });
     };
     document.addEventListener("pointerup", up);
@@ -192,6 +203,15 @@ export function Mention() {
           onContextMenu={(e) => e.preventDefault()}
         >
           <div class="mmh mono">{place}</div>
+          {menu.word && (
+            <button
+              type="button"
+              onClick={done(() => peekWord(menu.word!))}
+              title={`Where ${menu.word.word} is defined, and where it's used: as Ctrl or ⌘ and a click on it`}
+            >
+              <Search size={14} /> See references and uses
+            </button>
+          )}
           <button type="button" onClick={done(() => writeNote(menu.at))}>
             <Message size={14} /> Add to the review session
           </button>
@@ -240,9 +260,11 @@ export function Mention() {
             <CopyIcon size={14} />{" "}
             {menu.quote ? "Copy the selected words" : "Copy where it is"}
           </button>
-          <div class="mmf faint">
-            Shift and right-click for the browser's menu
-          </div>
+          {!inApp && (
+            <div class="mmf faint">
+              Shift and right-click for the browser's menu
+            </div>
+          )}
         </div>
       )}
     </>

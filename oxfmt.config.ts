@@ -16,6 +16,8 @@ export default defineConfig({
     // Written by apps/local/icons.ts, and a table of every emoji GitHub knows
     "apps/local/app/lib/charmed.ts",
     "apps/local/emojis.json",
+    // The tour's sample, as apps/local/sample.ts writes it
+    "apps/local/app/sample.json",
   ],
   // Tailwind v4 reads the theme (custom utilities like `text-display`) from the stylesheet.
   sortTailwindcss: {

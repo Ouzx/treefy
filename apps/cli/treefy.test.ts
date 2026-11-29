@@ -1426,7 +1426,9 @@ test.skipIf(process.platform !== "linux")(
     const { printed, server } = await web(dir, ["--port", "0"], env);
     try {
       const page = `${config}/treefy/keys/${new URL(printed).port}.html`;
-      expect(await opened()).toEqual([`--app=${pathToFileURL(page).href}`]);
+      expect(await opened()).toEqual([
+        `--app=${pathToFileURL(page).href}?app=1`,
+      ]);
     } finally {
       server.kill();
       rmSync(config, { recursive: true, force: true });
@@ -1484,7 +1486,7 @@ test.skipIf(process.platform !== "linux")(
       expect(names).toEqual([first.split("/").at(-1), name]);
       const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
       expect(await opened()).toEqual([
-        `--app=${page}?project=${encodeURIComponent(name)}`,
+        `--app=${page}?project=${encodeURIComponent(name)}&app=1`,
       ]);
     } finally {
       server.kill();
@@ -1581,7 +1583,7 @@ test.skipIf(process.platform !== "linux")(
       );
       expect([again.status, again.stdout.trim()]).toEqual([0, printed]);
       const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
-      expect(await opened()).toEqual([`--app=${page}`]);
+      expect(await opened()).toEqual([`--app=${page}?app=1`]);
     } finally {
       server.kill();
       rmSync(config, { recursive: true, force: true });
@@ -1615,7 +1617,7 @@ test.skipIf(process.platform !== "linux")(
     const name = dir.split("/").at(-1)!;
     const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
     const at = (entry: string) =>
-      `--app=${page}?project=${encodeURIComponent(name)}#review?entry=${encodeURIComponent(entry)}`;
+      `--app=${page}?project=${encodeURIComponent(name)}&app=1#review?entry=${encodeURIComponent(entry)}`;
     const { server } = await web(
       dir,
       ["--review", "--port", String(port)],

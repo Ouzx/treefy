@@ -142,14 +142,12 @@ export function api(key?: string): Source {
   return {
     snapshot: false,
     projects: () => json<string[]>("/api/projects"),
-    connect: async (path) =>
-      (
-        await json<{ name: string }>("/api/projects", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ path }),
-        })
-      ).name,
+    connect: (path) =>
+      json("/api/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path }),
+      }),
     pick: async () =>
       (
         await json<{ path: string | null }>("/api/pick", {

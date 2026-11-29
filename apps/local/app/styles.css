@@ -87,6 +87,12 @@
   --pr-ease: var(--ease-smooth-out);
   --pr-pop: var(--ease-bounce);
 
+  /* Glass: what floats over the page (the bars, dialogs, menus, popovers, floating panels) shows the page through it, blurred so
+     far that its own text reads as on a solid surface; solid where the system asks for less transparency */
+  --glass: color-mix(in srgb, var(--surface) 85%, transparent);
+  --glass-bg: color-mix(in srgb, var(--bg) 78%, transparent);
+  --blur: blur(20px) saturate(1.8);
+
   --bg: #ffffff;
   --bg-2: #f6f6f8;
   --surface: #ffffff;
@@ -377,10 +383,16 @@ p {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: saturate(180%) blur(14px);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
   border-bottom: 1px solid var(--border);
+}
+/* Its glass behind it, not on it: an element with a backdrop filter would hold its menus' blur to what's inside it */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
 }
 .bar {
   height: 56px;
@@ -946,6 +958,11 @@ kbd {
   font-size: var(--text-md);
   margin-top: 2px;
 }
+/* No root tree: a note asks your agent to set treefy up, and the session opens on it */
+.hrow .init-now {
+  display: flex;
+  margin-top: 8px;
+}
 
 /* Atlas */
 .atlas-wrap {
@@ -966,6 +983,8 @@ kbd {
     var(--bg);
   cursor: grab;
   touch-action: none;
+  /* A drag pans or moves a node: never picks the names it passes as text */
+  user-select: none;
 }
 .atlas-stage.dragging {
   cursor: grabbing;
@@ -1099,7 +1118,7 @@ kbd {
   border-radius: 999px;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
   box-shadow: var(--shadow-2);
 }
 .shapes::before {
@@ -1159,7 +1178,7 @@ kbd {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
 }
 .docpanel > * {
   flex: none;
@@ -1894,7 +1913,7 @@ kbd {
   color: var(--fg-2);
   padding: 12px;
   background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
@@ -1943,7 +1962,7 @@ kbd {
   border: 1px solid var(--border);
   border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
   box-shadow: var(--shadow-2);
   animation: rise var(--duration-medium) var(--ease-smooth-out) backwards;
 }
@@ -3041,7 +3060,7 @@ button.chip:hover {
   padding: 8px 20px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
   font-size: var(--text-md);
   color: var(--fg-2);
   min-height: 40px;
@@ -3070,8 +3089,7 @@ button.chip:hover {
   inset: 0;
   z-index: 100;
   background: var(--scrim);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(10px);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -3115,6 +3133,8 @@ button.chip:hover {
 }
 .palette .pin input {
   flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
   height: 56px;
   border: 0;
   outline: none;
@@ -3394,6 +3414,42 @@ button.chip:hover {
   text-align: left;
   color: var(--fg);
 }
+/* Connecting a repo: Browse, the system's folder dialog, first; a GitHub link in a dialog of its own */
+.connect-row {
+  display: flex;
+  gap: 8px;
+  padding: 8px 4px 2px;
+}
+.connect-row.start {
+  justify-content: center;
+}
+.connect-gh,
+.connect-subs {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 0;
+  font-size: var(--text-base);
+}
+.connect-gh p,
+.connect-subs p {
+  margin: 0;
+}
+.connect-sub {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.connect-sub:hover {
+  background: var(--hover);
+}
+.connect-sub input {
+  accent-color: var(--accent);
+}
 .empty-state h3 {
   font-size: var(--text-lg);
   color: var(--fg);
@@ -3494,7 +3550,6 @@ button.chip:hover {
   padding: 8px 12px 8px 16px;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
 .flowpane .phead {
@@ -5419,24 +5474,6 @@ button.mpill:active {
   flex: 1;
   align-content: start;
 }
-.wcard > * {
-  animation: step-in var(--duration-medium) var(--ease-smooth-out) both;
-}
-.wcard > :nth-child(2) {
-  animation-delay: var(--duration-stagger);
-}
-.wcard > :nth-child(3) {
-  animation-delay: calc(2 * var(--duration-stagger));
-}
-.wcard > :nth-child(n + 4) {
-  animation-delay: calc(3 * var(--duration-stagger));
-}
-@keyframes step-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
 .wmeta {
   font-size: var(--text-md);
   color: var(--fg-3);
@@ -5511,9 +5548,8 @@ button.mpill:active {
   align-items: center;
   padding: 12px 96px 12px 32px;
   border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 66%, transparent);
-  backdrop-filter: blur(16px) saturate(1.6);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
 }
 
 @media (max-width: 1180px) {
@@ -6091,44 +6127,6 @@ button.mpill:active {
   padding: 1px 4px;
   border-radius: var(--radius-xs);
 }
-.pk-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 8px;
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.pk-tab {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: none;
-  color: var(--fg-2);
-  font: var(--text-sm) var(--font-mono);
-  white-space: nowrap;
-  transition:
-    background var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out),
-    border-color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-quick) var(--ease-smooth-out);
-}
-.pk-tab:hover {
-  background: var(--hover);
-  color: var(--fg);
-}
-.pk-tab:active {
-  transform: scale(0.97);
-}
-.pk-tab.on {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-}
 .pk-fh {
   display: flex;
   gap: 8px;
@@ -6169,7 +6167,7 @@ button.mpill:active {
   white-space: pre;
   padding-right: 20px;
 }
-.pk-l:first-child {
+.pk-l.def {
   background: var(--accent-soft);
 }
 .pk-more {
@@ -6181,6 +6179,24 @@ button.mpill:active {
   max-height: min(340px, calc(46 * var(--vh)));
   overflow: auto;
   padding: 4px 0 8px;
+}
+/* Several definitions: one after another in one scroll, each file's header held at the top as its lines pass */
+.pk-defs {
+  max-height: min(420px, calc(56 * var(--vh)));
+  overflow: auto;
+}
+.pk-defs .pk-body {
+  max-height: none;
+  overflow: auto hidden;
+}
+.pk-defs .pk-fh {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.pk-defs .pk-code + .pk-code .pk-fh {
+  border-top: 1px solid var(--border);
 }
 .pk-gh {
   display: flex;
@@ -6254,6 +6270,7 @@ button.mpill:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.pk-t .wd,
 .pk-t mark {
   background: var(--amber-soft);
   color: var(--fg);
@@ -6284,20 +6301,22 @@ button.mpill:active {
 .box-scopes {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   align-items: center;
-  padding: 8px 12px;
+  padding: 8px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-2);
 }
+/* The chips wrap where the box is narrow: the pill moves to the one picked on whichever row it's on */
 .box-scopes::before {
   content: "";
   position: absolute;
-  top: 8px;
-  bottom: 8px;
+  top: 0;
   left: 0;
   width: var(--w, 0);
-  transform: translateX(var(--x, 0));
+  height: var(--h, 0);
+  transform: translate(var(--x, 0), var(--y, 0));
   border-radius: 999px;
   background: var(--surface);
   box-shadow:
@@ -6310,10 +6329,10 @@ button.mpill:active {
 .box-scopes button {
   position: relative;
   display: inline-flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 8px;
   border: 0;
   border-radius: 999px;
   background: none;
@@ -6402,10 +6421,6 @@ button.mpill:active {
 @media (max-width: 640px) {
   .box-tab {
     display: none;
-  }
-  .box-scopes {
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 }
 /* Open where you'd edit: VS Code at the line, or GitHub; each button nudges its arrow on hover */
@@ -6518,6 +6533,8 @@ button.mpill:active {
   flex: 1;
   min-height: 0;
   display: flex;
+  /* The side slides in from the right: never past the window, where it would show the page's scrollbars a moment */
+  overflow-x: clip;
 }
 .vmain > .vbody {
   min-width: 0;
@@ -8597,5 +8614,148 @@ button.lg-row:active .lg-label {
   }
   button.lg-row:active .lg-label {
     transform: none;
+  }
+}
+
+/* The app's tour: a ring round the part a step points at, a card beside it; offered once beside the review session's button */
+.tour-ring {
+  position: fixed;
+  z-index: 95;
+  border-radius: var(--radius-l);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 6px var(--accent-soft);
+  pointer-events: none;
+  transition:
+    left var(--duration-fast) var(--ease-smooth-out),
+    top var(--duration-fast) var(--ease-smooth-out),
+    width var(--duration-fast) var(--ease-smooth-out),
+    height var(--duration-fast) var(--ease-smooth-out);
+}
+.tour-card {
+  position: fixed;
+  z-index: 96;
+  width: min(340px, calc(calc(100 * var(--vw)) - 16px));
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-3);
+  animation: pop-in var(--duration-fast) var(--ease-spring);
+}
+.tour-card h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.tour-card p {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.tour-h,
+.tour-f {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.tour-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 var(--text-xs) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.tour-offer {
+  position: fixed;
+  right: calc(max(18px, env(safe-area-inset-right, 0px)) + 66px);
+  bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 7px);
+  z-index: 79;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: min(360px, calc(calc(100 * var(--vw)) - 100px));
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-md);
+  transform-origin: right center;
+  animation: pop-in var(--duration-fast) var(--ease-spring);
+}
+.tour-offer[role="status"] {
+  border-radius: var(--radius-l);
+  padding: 8px 16px;
+  color: var(--fg-2);
+}
+.tours-intro,
+.tours {
+  grid-column: 1 / -1;
+}
+.tours-intro {
+  margin: 0 0 8px;
+}
+.tours {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tours button {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.tours button:hover {
+  background: var(--hover);
+}
+.tours button > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.tours b {
+  font-weight: 500;
+}
+.tours .faint {
+  font-size: var(--text-md);
+}
+
+/* Glass on what floats: dialogs, menus, popovers and the review session let the page show through, blurred */
+.palette,
+.modal,
+.sheet,
+.menu,
+.mmenu,
+.dock,
+.tip,
+.tour-card,
+.tour-offer {
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-bg: var(--bg);
+    --blur: none;
+  }
+  .scrim {
+    backdrop-filter: none;
   }
 }

@@ -81,25 +81,40 @@ const run = (cmd: string, args: string[], verbatim = false) =>
     .on("error", () => {})
     .unref();
 
+/** The opener page with ?app on it, which tells the page it's in the app window: no browser menu or shortcuts there (lib/appwin.ts). */
+const inWindow = (page: string) => {
+  const u = new URL(page);
+  u.searchParams.set("app", "1");
+  return u.href;
+};
+
 /**
  * Shows the app: the opener page (a file URL, which sends the browser on with the key) in a Chromium-family browser's app window,
- * else in the default browser's tab; a snap browser gets `bare`, the address without the key, whose page says to open the link
- * printed. Windows always has Edge; a Mac uses the first Chromium-family app it has.
+ * told so by ?app, else in the default browser's tab; a snap browser gets `bare`, the address without the key, whose page says to
+ * open the link printed. Windows always has Edge; a Mac uses the first Chromium-family app it has.
  */
-export function showApp(page: string, bare: string) {
+export function showApp(
+  page: string,
+  bare: string,
+  start: (cmd: string, args: string[], verbatim?: boolean) => unknown = run
+) {
   if (process.platform === "win32") {
     // cmd ends a command at an & a route holds: the page goes in quotes, passed as written
-    return run("cmd", ["/c", `start "" msedge "--app=${page}"`], true);
+    return start(
+      "cmd",
+      ["/c", `start "" msedge "--app=${inWindow(page)}"`],
+      true
+    );
   }
   if (process.platform === "darwin") {
     const app = MAC_CHROMIUMS.find((a) => existsSync(`/Applications/${a}.app`));
     return app
-      ? run("open", ["-na", app, "--args", `--app=${page}`])
-      : run("open", [page]);
+      ? start("open", ["-na", app, "--args", `--app=${inWindow(page)}`])
+      : start("open", [page]);
   }
   const browser = chromium();
   if (browser) {
-    return run(browser, [`--app=${page}`]);
+    return start(browser, [`--app=${inWindow(page)}`]);
   }
-  run("xdg-open", [snapBrowser() ? bare : page]);
+  return start("xdg-open", [snapBrowser() ? bare : page]);
 }

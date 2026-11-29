@@ -61,6 +61,7 @@ import {
 } from "./icons";
 import { searchCode } from "./Search";
 import { firstEntry } from "./Shell";
+import { canTour, startTour, toursOpen } from "./Tour";
 import { openInEditor, openOnGitHub } from "./where";
 
 interface Item {
@@ -91,14 +92,12 @@ const VIEWS: [View, string, ComponentChildren, string][] = [
 
 /** What each scope's query asks for, said in the box while it's empty. */
 const ASK: Record<Scope, string> = {
-  all: "Search changes, flows, nodes, files…  > commands  @ in this file  # symbols  : line",
+  all: "Search changes, flows, nodes, files…",
   commands: "Run a command…",
   file: "Go to a symbol in this file…",
-  symbols:
-    "Go to a symbol: the ones tree docs name, or where a whole name is defined…",
+  symbols: "Go to a symbol, by its name…",
   line: "Go to a line in this file…",
-  history:
-    "The commits whose added or removed lines held it: contents:word  path:src/  message:word…",
+  history: "contents:word  path:src/  message:word…",
   pr: "A PR by its number…",
   help: "The prefixes, each its own search…",
 };
@@ -250,6 +249,12 @@ export function Palette() {
     act("Keyboard shortcuts", <Keyboard />, () => (helpOpen.value = true), [
       "?",
     ]);
+    if (canTour()) {
+      act("Take the tour of the app", <Book />, () => void startTour());
+      act("Tours: every step of the tour", <Book />, () => {
+        toursOpen.value = true;
+      });
+    }
     if (!src.value.snapshot) {
       act(
         "Open in VS Code, at the line you are on",
@@ -603,8 +608,14 @@ export function Palette() {
   useLayoutEffect(() => {
     const on = bar.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (on) {
-      (bar.current!.style.setProperty("--x", `${on.offsetLeft}px`),
-        bar.current!.style.setProperty("--w", `${on.offsetWidth}px`));
+      for (const [k, v] of [
+        ["--x", on.offsetLeft],
+        ["--y", on.offsetTop],
+        ["--w", on.offsetWidth],
+        ["--h", on.offsetHeight],
+      ] as const) {
+        bar.current!.style.setProperty(k, `${v}px`);
+      }
     }
   }, [scope]);
 

@@ -324,8 +324,13 @@ export interface Source {
   readonly snapshot: boolean;
   /** The repos' names; the server's first is the one it started with. */
   projects(): Promise<string[]>;
-  /** The server only: connects the git repo whose top folder holds a folder, by its absolute path, and gives the name it's served under. */
-  connect?(path: string): Promise<string>;
+  /**
+   * The server only: connects the git repo whose top folder holds a folder, by its absolute path or a GitHub link, and gives the
+   * name it's served under, with its submodules checked out and not served yet, to offer as repos of their own.
+   */
+  connect?(
+    path: string
+  ): Promise<{ name: string; submodules: { path: string; folder: string }[] }>;
   /** The server only: opens the OS's folder dialog, and gives the folder picked, or null when it was closed. */
   pick?(): Promise<string | null>;
   /** The server only: disconnects a repo, never the one it started with. */

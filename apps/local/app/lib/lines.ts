@@ -152,3 +152,29 @@ export function pin(
     ? [...refs]
     : [...refs, { file, lines }];
 }
+
+/**
+ * The runs of lines a peek shows around some lines of a file, in order: each from `above` lines over its line to `below` under it,
+ * inside the file, merged where they touch; with the file's length unknown, each line alone.
+ */
+export function runsOf(
+  at: readonly number[],
+  total: number | undefined,
+  above = 3,
+  below = 2
+) {
+  const runs: [number, number][] = [];
+  for (const n of [...at].sort((a, b) => a - b)) {
+    const [a, b] =
+      total === undefined
+        ? [n, n]
+        : [Math.max(1, n - above), Math.min(total, n + below)];
+    const last = runs.at(-1);
+    if (last && a <= last[1] + 1) {
+      last[1] = Math.max(last[1], b);
+    } else {
+      runs.push([a, b]);
+    }
+  }
+  return runs;
+}

@@ -145,3 +145,32 @@ test("your review shows at once, and goes to the Source in order; a read a chang
   await sleep(10);
   expect([[...store.marks.value], asked]).toEqual([["m2", "m3"], []]);
 });
+
+test("Initialize treefy now leaves your agent a note in the session shown: set treefy up as the skill says, else ask you to install it", async () => {
+  const notes: { text: string; session: string }[] = [];
+  // The server's session: the note saved, then read back
+  Object.assign(store.src.value, {
+    activate: async () => {},
+    saveNote: async (_: string, n: { text: string; session: string }) => (
+      notes.push(n),
+      n
+    ),
+    sessions: async () => ({ active: notes[0]?.session, sessions: [] }),
+    notes: async () => notes,
+  });
+  store.sessionOpen.value = false;
+  await store.initTreefy();
+  expect(notes).toHaveLength(1);
+  expect(notes[0]!.text).toContain("“Setting treefy up in a repo”");
+  expect(notes[0]!.text).toContain(
+    "curl -fsSL https://treefy.ouzx.me/install.sh | sh"
+  );
+  expect(notes[0]!.text).toContain(
+    "irm https://treefy.ouzx.me/install.ps1 | iex"
+  );
+  // You see it was added: the session opens on it
+  expect([store.sessionOpen.value, store.notes.value.at(-1)?.text]).toEqual([
+    true,
+    notes[0]!.text,
+  ]);
+});

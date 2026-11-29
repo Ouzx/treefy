@@ -150,6 +150,19 @@ function page(dist: string, data: string) {
   );
 }
 
+/** A snapshot of each repo, with its newest `commits` commits, as JSON a script can hold: what a page holds, and the app's tour sample. */
+export async function snapshotData(io: Io, roots: string[], commits = 12) {
+  const data: Snapshot = { projects: {} };
+  for (const root of roots) {
+    const name = basename(root);
+    if (data.projects[name]) {
+      throw new Error(`two repos are named ${name}`);
+    }
+    data.projects[name] = await gather(io, root, commits);
+  }
+  return json(data, roots);
+}
+
 /** One page that holds the built app, its page that keeps all in one script, and a snapshot of each repo, with its newest `commits` commits: it opens with no server. */
 export async function snapshot(
   io: Io,
@@ -159,15 +172,7 @@ export async function snapshot(
   if (!existsSync(join(dist, "index.html"))) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
   }
-  const data: Snapshot = { projects: {} };
-  for (const root of roots) {
-    const name = basename(root);
-    if (data.projects[name]) {
-      throw new Error(`two repos are named ${name}`);
-    }
-    data.projects[name] = await gather(io, root, commits);
-  }
-  return page(dist, json(data, roots));
+  return page(dist, await snapshotData(io, roots, commits));
 }
 
 // bun apps/local/snapshot.ts --out <file.html> [--commits N] <repo>...

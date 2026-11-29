@@ -1,7 +1,15 @@
 import type { Hunk } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import { around, numbered, pin, positions, rewritten, sideRows } from "./lines";
+import {
+  around,
+  numbered,
+  pin,
+  positions,
+  rewritten,
+  runsOf,
+  sideRows,
+} from "./lines";
 
 const hunk = (
   old: number,
@@ -159,5 +167,25 @@ describe("side by side: a hunk old beside new", () => {
     expect(
       rewritten(["-a()", "-b()", "-c()", "+  a()", "+  b()", "+  c()"])
     ).toBe(false);
+  });
+});
+
+describe("runsOf: the lines a peek shows around each place, so a reader sees where it stands", () => {
+  test("each starts a few lines above its line and ends a couple below, in order; runs that touch merge", () => {
+    expect(runsOf([40, 10, 13], 100)).toEqual([
+      [7, 15],
+      [37, 42],
+    ]);
+  });
+
+  test("held inside the file; with its length unknown, each line alone", () => {
+    expect(runsOf([2, 99], 100)).toEqual([
+      [1, 4],
+      [96, 100],
+    ]);
+    expect(runsOf([12, 5], undefined)).toEqual([
+      [5, 5],
+      [12, 12],
+    ]);
   });
 });

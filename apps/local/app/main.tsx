@@ -1,6 +1,7 @@
 import { effect } from "@preact/signals";
 import { render } from "preact";
 
+import { appWindow, browserKey } from "./lib/appwin";
 import { color, warm } from "./lib/highlight";
 import { store as kept } from "./lib/util";
 import { api, snapshot } from "./source";
@@ -42,6 +43,27 @@ if (["key", "once", "project"].some((p) => link.searchParams.has(p))) {
   history.replaceState(history.state, "", link);
 }
 src.value = data ? snapshot(data) : api(key);
+
+// In the app window treefy app opened: no browser menu outside a field, our own menus kept, and none of the browser's shortcuts
+// that break the app's feel; the dev server keeps the developer tools and the menu (lib/appwin.ts)
+if (appWindow(location.search, !!data)) {
+  const devtools = import.meta.env.DEV;
+  addEventListener(
+    "keydown",
+    (e) => browserKey(e, devtools) && e.preventDefault(),
+    true
+  );
+  addEventListener("contextmenu", (e) => {
+    if (
+      !devtools &&
+      !(e.target as Element).closest?.(
+        'input, textarea, select, [contenteditable="true"]'
+      )
+    ) {
+      e.preventDefault();
+    }
+  });
+}
 
 // The local app keeps its place in the address, each move a step of the browser's history; a snapshot page (an artifact) keeps it in memory
 if (!data) {

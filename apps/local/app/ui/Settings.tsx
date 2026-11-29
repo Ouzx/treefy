@@ -261,10 +261,15 @@ export function SettingsDialog() {
             <button
               type="button"
               class="btn small"
-              onClick={() => (
-                (settings.value = { ...DEFAULTS }),
-                toast("Settings reset")
-              )}
+              onClick={() =>
+                // The tour offered once stays offered
+                (
+                  (settings.value = {
+                    ...DEFAULTS,
+                    toured: settings.value.toured,
+                  }),
+                  toast("Settings reset")
+                )}
             >
               Reset
             </button>
