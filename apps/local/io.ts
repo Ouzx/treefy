@@ -17,13 +17,16 @@ const treeOf = (path: string) => {
   }
 };
 
-/** Git and the files on disk, as the review reaches them from a shell. Git's exit 1 is its "no" (no match, no merge base), not a failure. */
+/**
+ * Git and the files on disk, as the review reaches them from a shell. Git's exit 1 is its "no" (no match, no merge base), not a failure.
+ * Git runs with core.fsmonitor off: a repo's own config can name a program for it, which git status would run (your hooks stay yours).
+ */
 export const io: Io = {
   git: (args) =>
     new Promise((done, failed) =>
       execFile(
         "git",
-        args,
+        ["-c", "core.fsmonitor=false", ...args],
         { encoding: "utf-8", maxBuffer: Infinity },
         (err, out, text) =>
           err && err.code !== 1

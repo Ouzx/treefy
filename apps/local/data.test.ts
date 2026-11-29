@@ -1,4 +1,11 @@
-import { statSync, symlinkSync, utimesSync } from "node:fs";
+import {
+  existsSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, relative } from "node:path";
 
 import { review, targetOf } from "@treefy/core";
@@ -132,6 +139,23 @@ describe("project", () => {
       subject: "send only a full batch",
       author: "t",
     });
+  });
+
+  test("reading it runs no program a repo's own config names: core.fsmonitor is off for every git it runs", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    const ran = `${scratch()}/ran`;
+    writeFileSync(`${dir}/.git/monitor.sh`, `#!/bin/sh\ntouch ${ran}\n`, {
+      mode: 0o755,
+    });
+    git(dir, "config", "core.fsmonitor", `${dir}/.git/monitor.sh`);
+    // git itself runs it on status
+    git(dir, "status", "--porcelain");
+    expect(existsSync(ran)).toBe(true);
+    rmSync(ran);
+    write(dir, { "src/job.ts": SEND });
+    await project(io, dir);
+    await review(io, dir, await targetOf(io, dir, `worktree:${dir}`));
+    expect(existsSync(ran)).toBe(false);
   });
 
   test("a clean repo has no uncommitted entry", async () => {
