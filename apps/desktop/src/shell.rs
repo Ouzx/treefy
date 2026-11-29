@@ -121,6 +121,13 @@ impl Root {
         cx.observe_window_appearance(window, |_, _, cx| cx.notify()).detach();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        // A timing or test run can open on a view: TREEFY_VIEW=prs
+        if let Some(v) = std::env::var("TREEFY_VIEW")
+            .ok()
+            .and_then(|v| View::ALL.into_iter().find(|x| x.label().eq_ignore_ascii_case(&v)))
+        {
+            ws.update(cx, |w, _| w.route.view = v);
+        }
         let palette = cx.new(|cx| views::palette::Palette::new(ws.clone(), window, cx));
         let session = cx.new(|cx| views::session::SessionView::new(ws.clone(), window, cx));
         let settings = cx.new(|cx| views::settings::SettingsView::new(ws.clone(), cx));
@@ -781,5 +788,6 @@ impl Render for Root {
             .when(palette, |d| d.child(self.palette.clone()))
             .child(toasts)
             .children(help)
+            .children(self.ws.read(cx).asking.clone())
     }
 }

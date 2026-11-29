@@ -41,6 +41,7 @@ import type {
   Side,
 } from "./app/types";
 import { asset, built, embedded } from "./assets";
+import { atlasFacts } from "./atlas";
 import { build, fresh, sources } from "./build";
 import { blame, commitsWith, definitions, files, grep, history } from "./code";
 import { commitsOf, file, log, project as projectOf, safe } from "./data";
@@ -1448,6 +1449,18 @@ export async function serve({
       }
       case "GET /api/links": {
         return Response.json(links(await store()));
+      }
+      case "GET /api/atlas": {
+        // What the atlases read off the tree docs with the core, for an app without it; an entry's review lights them
+        let r: Review | undefined;
+        try {
+          r = q("entry") ? await repo.reviewOf(q("entry")).value() : undefined;
+        } catch (e) {
+          return fail(404, message(e));
+        }
+        return Response.json(
+          atlasFacts((await repo.project.value()).catalog, r)
+        );
       }
       case "POST /api/links": {
         if (

@@ -104,15 +104,31 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │         alone in the Review tab for its own checks, and its scroll bench (apps/desktop/src/views/changes.rs#Harness, apps/desktop/src/shell.rs#Views, apps/desktop/src/shell.rs#view)
 │   │         and the rest of its file, its imports among them (apps/desktop/src/views/changes.rs)
 │   ├── Wizard → apps/desktop/src/views/wizard.rs
-│   ├── PRs → apps/desktop/src/views/prs.rs
-│   │     its actions, asked first, the inbox's too (apps/desktop/src/views/actions.rs#ask)
+│   ├── PRs → every PR and every branch with work of its own on the stage; beside it the states kept, Find, the PR picked → apps/desktop/src/views/prs.rs#PrsView
+│   │     its card: checks, conflicts, stack, names, your links drawn and removed, flows, Review it, Note it, Link it (apps/desktop/src/views/prs.rs#PrsView)
+│   │     a PR news until you pick it, kept per project in looked.json beside the settings (apps/desktop/src/views/prs.rs#Looked)
+│   │     its actions, each asked first in one confirm that says what will change, the inbox's too (apps/desktop/src/views/actions.rs#ask)
+│   │     a dry run first and its tag after; a spinner, then a tick or the refusal in place (apps/desktop/src/views/actions.rs#Confirm)
+│   │   ├── the stage → one canvas both atlases draw on: panned, zoomed, fitted; nodes glide on springs, and once still nothing draws → apps/desktop/src/views/atlas.rs#Stage
+│   │   │     a press picks, two open, a drop pins in that shape until Unpin; hover lights a node, its neighbours, their lines
+│   │   │     the shape picker beside the legend, kept per atlas; the zoom, Fit and Unpin (apps/desktop/src/views/atlas.rs#Stage)
+│   │   │     markers, stars, cards and hubs; names on a halo, shaped once and drawn at any zoom (apps/desktop/src/views/atlas.rs#marker)
+│   │   │     names measured in the atlas's fonts off the main thread (apps/desktop/src/views/atlas.rs#Measurer)
+│   │   │     a timing run, TREEFY_BENCH, through the handlers the pointer runs (apps/desktop/src/views/atlas.rs#bench)
+│   │   └── the shapes → radial, metro, lanes, islands and force, as the web app's graph.ts, its tests ported → apps/desktop/src/views/graph.rs#plan
+│   │         hubs, each line's colour, labels cut to fit, the force shape a tick at a time, metro's lines from where their stations are
+│   │         (apps/desktop/src/views/graph.rs#hubbed, apps/desktop/src/views/graph.rs#hues, apps/desktop/src/views/graph.rs#step, apps/desktop/src/views/graph.rs#track)
+│   │         the two graphs, the docs' and the PRs' (apps/desktop/src/views/graph.rs#docs_graph, apps/desktop/src/views/graph.rs#prs_graph)
 │   ├── Files → every file as VS Code's explorer lists them, a file under the nodes naming its lines, its blame, outline and history → apps/desktop/src/views/files.rs#FilesView
 │   │     the tree from /api/files, the files no node names shaded, the changed ones dotted, folded but around what's open or changed (apps/desktop/src/views/review/filespane.rs#file_tree)
 │   │     a file coloured off the main thread, each node's lines a bar in its colour, its scopes held at the top (apps/desktop/src/views/files.rs#covers, apps/desktop/src/views/files.rs#scopes)
 │   │     b the blame, warmer the newer, a commit opening its review; beside it the outline or the history (apps/desktop/src/views/files.rs#toggle_blame, apps/desktop/src/views/files.rs#load_history)
 │   │     a Markdown file as it renders, its trees drawn by the server's reading; or its source (apps/desktop/src/views/files.rs#markdown)
 │   │     the sidebar searching the code, as the box reads a query; a peek on ⌘/Ctrl+click or F12, its uses with ⇧ (apps/desktop/src/views/files.rs#query_of, apps/desktop/src/views/files.rs#peek)
-│   └── Docs → apps/desktop/src/views/docs.rs
+│   └── Docs → the tree docs on the stage, stars in radial and force, lit along the paths to a change; Light up a change, Find a flow → apps/desktop/src/views/docs.rs#DocsView
+│         every doc as the root tree draws them, each a star as big as its tree (apps/desktop/src/views/docs.rs#outline, apps/desktop/src/views/docs.rs#layout)
+│         a doc picked read in the side, widened for it; a slot for the doc reader (apps/desktop/src/views/docs.rs#DocsView)
+│         what takes the core's parser from the server (apps/local/atlas.ts#atlasFacts)
 │         the views, one module each (apps/desktop/src/views/mod.rs)
 └── 5. the look → the web app's tokens in both themes, Geist, one set of motion, the app's size through every length → apps/desktop/src/theme.rs
       the settings, kept in desktop.json beside repos.json (apps/desktop/src/settings.rs)
@@ -137,6 +153,10 @@ GPUI tries every GPU it finds on Linux, each Vulkan driver and GL, and on a lapt
 ## the sidecar
 
 The app draws its own UI and asks the local server for everything else, as the web app does: one server for the app, serving every repo its windows show, a later window's repo joining it as Connect a folder… does. Nothing about the data is ported: the review, the PRs, the lanes, notes and tours are the server's, so the desktop app and the web app never disagree.
+
+## the stage
+
+The PRs and the Docs views each hold a stage, one canvas that draws the graph in the shape picked for it, as the web app's atlas does: the plan comes off the main thread, from `views/graph.rs`, the web app's `lib/graph.ts` ported with its tests, which agrees with it to the pixel. Each node glides to its new place on a spring, the force shape steps a frame at a time while it's warm, and the view glides toward where it's aimed; once nothing moves, no frame is drawn. The canvas paints in three layers, the ground, the lines and the nodes, so GPUI orders each layer once rather than every primitive, and a name is shaped once at its own size and its glyphs drawn at the view's, a twentieth of an octave apart, so a zoom reuses their rasters. What the web app reads off the tree docs with the core's parser in the page, the server answers at /api/atlas.
 
 ## a window
 

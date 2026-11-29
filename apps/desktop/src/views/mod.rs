@@ -1,11 +1,12 @@
 //! The window's views, one module each, as the web app's (apps/local/app/ui).
-
 pub mod actions;
+pub mod atlas;
 pub mod bell;
 pub mod changes;
 pub mod connect;
 pub mod docs;
 pub mod files;
+pub mod graph;
 pub mod inbox;
 pub mod lanes;
 pub mod lines;

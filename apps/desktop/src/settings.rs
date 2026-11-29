@@ -46,6 +46,10 @@ pub struct Settings {
     /// What the web app keeps in the browser, by its key there: a pane shown, a width, a help folded (treefy:root, treefy:flow-fr,
     /// treefy:help:<view>).
     pub kept: std::collections::BTreeMap<String, serde_json::Value>,
+    /// The shape each atlas draws in, by atlas (docs, prs): radial, metro, lanes, islands or force.
+    pub shapes: std::collections::BTreeMap<String, String>,
+    /// The PR states the PR atlas shows; none kept, every one.
+    pub pr_states: Option<Vec<String>>,
 }
 
 impl Default for Settings {
@@ -71,6 +75,8 @@ impl Default for Settings {
             adapter: None,
             last: None,
             kept: Default::default(),
+            shapes: Default::default(),
+            pr_states: None,
         }
     }
 }
