@@ -7,11 +7,11 @@
 mod body;
 mod commits;
 mod derive;
-mod filespane;
+pub mod filespane;
 mod flags;
 mod flowpane;
 mod map;
-mod md;
+pub mod md;
 mod rootpane;
 mod rounds;
 mod stack;

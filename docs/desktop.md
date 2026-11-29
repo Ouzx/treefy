@@ -68,7 +68,12 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   ├── Wizard → apps/desktop/src/views/wizard.rs
 │   ├── PRs → apps/desktop/src/views/prs.rs
 │   │     its actions, asked first, the inbox's too (apps/desktop/src/views/actions.rs#ask)
-│   ├── Files → apps/desktop/src/views/files.rs
+│   ├── Files → every file as VS Code's explorer lists them, a file under the nodes naming its lines, its blame, outline and history → apps/desktop/src/views/files.rs#FilesView
+│   │     the tree from /api/files, the files no node names shaded, the changed ones dotted, folded but around what's open or changed (apps/desktop/src/views/review/filespane.rs#file_tree)
+│   │     a file coloured off the main thread, each node's lines a bar in its colour, its scopes held at the top (apps/desktop/src/views/files.rs#covers, apps/desktop/src/views/files.rs#scopes)
+│   │     b the blame, warmer the newer, a commit opening its review; beside it the outline or the history (apps/desktop/src/views/files.rs#toggle_blame, apps/desktop/src/views/files.rs#load_history)
+│   │     a Markdown file as it renders, its trees drawn by the server's reading; or its source (apps/desktop/src/views/files.rs#markdown)
+│   │     the sidebar searching the code, as the box reads a query; a peek on ⌘/Ctrl+click or F12, its uses with ⇧ (apps/desktop/src/views/files.rs#query_of, apps/desktop/src/views/files.rs#peek)
 │   └── Docs → apps/desktop/src/views/docs.rs
 │         the views, one module each (apps/desktop/src/views/mod.rs)
 └── 5. the look → the web app's tokens in both themes, Geist, one set of motion, the app's size through every length → apps/desktop/src/theme.rs

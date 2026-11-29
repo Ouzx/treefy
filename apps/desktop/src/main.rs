@@ -119,6 +119,7 @@ fn main() {
         shell::bind_keys(cx);
         input::bind_keys(cx);
         views::review::bind_keys(cx);
+        views::files::bind_keys(cx);
         cx.spawn(async move |cx| {
             let reduce = cx.background_spawn(async move { motion.join().unwrap_or(false) }).await;
             cx.update(|cx| cx.set_reduce_motion(reduce));
