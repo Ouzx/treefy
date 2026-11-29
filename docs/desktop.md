@@ -47,7 +47,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │   └── mentions → a right-click on a place, from any view: add it as a chip, add the words picked there, open its file at the line, copy it → apps/desktop/src/views/session.rs#mention
 │   ├── settings → every setting the web app has, and the GPU from the next launch, each applied at once → apps/desktop/src/views/settings.rs#SettingsView
 │   │     switches and sliders on springs, the app's modal (apps/desktop/src/views/settings.rs#toggle, apps/desktop/src/views/settings.rs#slider, apps/desktop/src/views/settings.rs#modal)
-│   │     the chimes, made as the web app's oscillators make them and played by the system's player (apps/desktop/src/views/settings.rs#chime)
+│   │     the chimes played to try them, the review's own (apps/desktop/src/sound.rs#chime)
 │   ├── Connect → the project switcher's list: a folder's path, Browse… in the OS's dialog, or a GitHub link; the reason in place → apps/desktop/src/views/connect.rs#ConnectView
 │   ├── Overview → what's next, as the web app's: the inbox, where work stands, the recent commits, the health and the atlas's place → apps/desktop/src/views/overview.rs#OverviewView
 │   │     one list for the page, the right column beside it, so hundreds of branches scroll as five do; a thin scrollbar (apps/desktop/src/views/overview.rs#Page)
@@ -57,7 +57,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     a timing or screenshot run's steps, TREEFY_BENCH_OVERVIEW (apps/desktop/src/views/overview.rs#OverviewView)
 │   │   ├── the inbox → by whose move each change waits on, why, and what's next, the web app's own rules with its tests → apps/desktop/src/views/inbox.rs#sort_of
 │   │   │     each branch and worktree with its PR, then each PR with none (apps/desktop/src/views/inbox.rs#rows_of); the empty sections in a line (apps/desktop/src/views/inbox.rs#group_of)
-│   │   │     whose turn and why (apps/desktop/src/views/inbox.rs#turn_of); the revision a change is at, the web app's hash (apps/desktop/src/views/inbox.rs#rev_of, apps/desktop/src/views/inbox.rs#hash)
+│   │   │     whose turn and why (apps/desktop/src/views/inbox.rs#turn_of); the revision a change is at, the review's (apps/desktop/src/views/review/verdict.rs#rev_of)
 │   │   │     Merge when ready, Clean up and Review in a worktree through the PR side's confirms (apps/desktop/src/views/actions.rs#ask)
 │   │   │     a PR changed since you looked, kept in kept.json beside the settings (apps/desktop/src/views/inbox.rs#is_news, apps/desktop/src/views/inbox.rs#look)
 │   │   │     a review's numbers, the times rows say, the words (apps/desktop/src/views/inbox.rs#stats, apps/desktop/src/views/inbox.rs#ago, apps/desktop/src/views/inbox.rs#plural)
@@ -97,7 +97,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │         a funnel hides reviewed, tests, generated and deleted, kept as a setting (apps/desktop/src/views/noise.rs#Generated, apps/desktop/src/views/noise.rs#tally)
 │   │         a moved block in violet saying from where; w hides whitespace alone (apps/desktop/src/views/moves.rs#moves, apps/desktop/src/views/moves.rs#respaced)
 │   │         a worktree's change undone there and the agent told, Ctrl or ⌘+Z putting it back (apps/desktop/src/views/changes.rs#ChangesPane)
-│   │         each check a step remembering the change's lines; one changed since shows what moved (apps/desktop/src/views/changes.rs#check, apps/desktop/src/views/marks.rs#units, apps/desktop/src/views/since.rs#since)
+│   │         each check a step remembering the change's lines; one changed since shows what moved (apps/desktop/src/views/changes.rs#check, apps/desktop/src/views/review/derive.rs#units, apps/desktop/src/views/since.rs#since)
 │   │         a check rings: glass for code, wood for a node, a chord for a flow or the whole change (apps/desktop/src/sound.rs#chime)
 │   │         its module among the app's (apps/desktop/src/main.rs)
 │   │         alone in the Review tab for its own checks, and its scroll bench (apps/desktop/src/views/changes.rs#Harness, apps/desktop/src/shell.rs#Views, apps/desktop/src/shell.rs#view)

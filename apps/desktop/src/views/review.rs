@@ -6,7 +6,7 @@
 
 mod body;
 mod commits;
-mod derive;
+pub mod derive;
 pub mod filespane;
 mod flags;
 mod flowpane;
@@ -15,7 +15,7 @@ pub mod md;
 mod rootpane;
 mod rounds;
 mod stack;
-mod verdict;
+pub mod verdict;
 
 use crate::api::of;
 use crate::store::{Mode, Route, View, Workspace, now_iso};
@@ -648,9 +648,18 @@ impl ReviewView {
 }
 
 /// Rings a check's chime: glass for code, wood for a node or a flow, a chord once a flow or the whole change is done
-/// (apps/local/app/lib/sound.ts#chime). Silent until the app's sound module is merged in; this is the one line that calls it.
+/// (apps/local/app/lib/sound.ts#chime).
 fn ring(kind: &'static str, volume: f32) {
-    let _ = (kind, volume);
+    use crate::sound::{Kind, chime};
+    chime(
+        match kind {
+            "all" => Kind::All,
+            "flow" => Kind::Flow,
+            "code" => Kind::Code,
+            _ => Kind::Tree,
+        },
+        volume,
+    );
 }
 
 /// Opens the next branch or worktree whose turn is yours, after the one open, each review read first if it wasn't; else says none is

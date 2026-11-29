@@ -210,6 +210,8 @@ pub struct Units {
     pub node: HashMap<String, Vec<String>>,
     /// Each doc's marks: its nodes', once each.
     pub doc: HashMap<String, Vec<String>>,
+    /// The docs, in the review's order.
+    pub docs: Vec<String>,
     /// The code changes no node explains.
     pub loose: Vec<String>,
     pub all: Vec<String>,
@@ -282,6 +284,7 @@ pub fn units<V: std::borrow::Borrow<DocView>>(r: &Review, views: &[V]) -> Units 
             }
             u.node.insert(format!("{}#{id}", v.doc.path), keys);
         }
+        u.docs.push(v.doc.path.clone());
         u.doc.insert(v.doc.path.clone(), mine);
     }
     let linked: HashSet<Change> = r.links.iter().filter_map(|l| u.of(&l.file, l.hunk)).collect();
@@ -531,5 +534,29 @@ mod tests {
         );
         assert_eq!(changes_for(Scope::Loose, &r, &u, None, None, None), [c(2, Some(0)), c(3, None)]);
         assert_eq!(changes_for(Scope::All, &r, &u, None, None, None).len(), 5);
+    }
+
+    #[test]
+    fn says_where_a_hunk_is_and_spans_it() {
+        let h = |old, ol, new, nl| Hunk {
+            old,
+            old_lines: ol,
+            new,
+            new_lines: nl,
+            context: String::new(),
+            lines: vec![],
+        };
+        let f = FileChange {
+            path: "a".into(),
+            from: None,
+            status: "modified".into(),
+            binary: false,
+            hunks: vec![],
+        };
+        assert_eq!(where_(Some(&h(3, 2, 4, 1)), &f), "Line 4");
+        assert_eq!(where_(Some(&h(3, 2, 4, 3)), &f), "Lines 4–6");
+        assert_eq!(where_(Some(&h(3, 2, 4, 0)), &f), "Lines 3–4 removed");
+        assert_eq!(span(Some(&h(3, 2, 4, 0))), Some((4, 4)));
+        assert_eq!(span(Some(&h(3, 2, 4, 3))), Some((4, 6)));
     }
 }

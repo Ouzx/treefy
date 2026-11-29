@@ -3,7 +3,7 @@
 //! row's review read ahead on intent, and which PRs changed since you looked. Ported with the web app's tests, so the two apps never
 //! disagree.
 
-use crate::types::{Entry, FileChange, Lane, Note, Pr, PrGraph, Review, Seen, Target, Verdict};
+use crate::types::{Entry, Lane, Note, Pr, PrGraph, Review, Seen, Target, Verdict};
 use std::collections::{BTreeMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -386,63 +386,6 @@ pub fn turn_of(rev: &str, notes: &[&Note], seen: Option<&Seen>, verdict: Option<
     }
 }
 
-/// A short hash of a text (FNV-1a over its UTF-16 units, in base 36), as marks.ts#hash: the same for the same text in both apps.
-pub fn hash(s: &str) -> String {
-    let mut h: u32 = 0x811c_9dc5;
-    for c in s.encode_utf16() {
-        h = (h ^ u32::from(c)).wrapping_mul(0x0100_0193);
-    }
-    let mut n = h;
-    let mut out = vec![];
-    loop {
-        out.push(b"0123456789abcdefghijklmnopqrstuvwxyz"[(n % 36) as usize]);
-        n /= 36;
-        if n == 0 {
-            break;
-        }
-    }
-    out.reverse();
-    String::from_utf8(out).unwrap_or_default()
-}
-
-/// The review's files as the web app's JSON.stringify writes them: the keys in the order the core makes them (a patch's path, status,
-/// hunks, then from and binary; an untracked binary file's binary before its hunks).
-fn files_json(files: &[FileChange]) -> String {
-    let s = |x: &str| serde_json::to_string(x).unwrap_or_default();
-    let mut out = String::from("[");
-    for (i, f) in files.iter().enumerate() {
-        if i > 0 {
-            out.push(',');
-        }
-        let hunks = serde_json::to_string(&f.hunks).unwrap_or_default();
-        out += &format!("{{\"path\":{},\"status\":{}", s(&f.path), s(&f.status));
-        let untracked = f.binary && f.status == "added" && f.hunks.is_empty() && f.from.is_none();
-        if untracked {
-            out += &format!(",\"binary\":true,\"hunks\":{hunks}}}");
-            continue;
-        }
-        out += &format!(",\"hunks\":{hunks}");
-        if let Some(from) = &f.from {
-            out += &format!(",\"from\":{}", s(from));
-        }
-        if f.binary {
-            out += ",\"binary\":true";
-        }
-        out.push('}');
-    }
-    out.push(']');
-    out
-}
-
-/// The revision a change is at: a branch's or a commit's head commits, or a hash of what a worktree changed, new as soon as it changes
-/// (turns.ts#revOf).
-pub fn rev_of(r: &Review) -> String {
-    match r.target {
-        Target::Worktree { .. } => format!("w:{}", hash(&files_json(&r.files))),
-        _ => r.repos.iter().map(|x| x.head.as_str()).collect::<Vec<_>>().join(","),
-    }
-}
-
 /// The head a review read in its own repo: marks and an approval here are for that commit alone, so a merge goes by it (prs.ts#headOf).
 pub fn head_of(r: Option<&Review>) -> Option<&str> {
     r?.repos
@@ -565,7 +508,7 @@ pub fn next_yours(ws: &gpui::Entity<crate::store::Workspace>, cx: &mut gpui::App
                 let mine = w.reviewed.get(e);
                 let notes: Vec<&Note> = w.notes.iter().filter(|n| n.entry.as_deref() == Some(e)).collect();
                 Some(turn_of(
-                    &rev_of(r),
+                    &super::review::verdict::rev_of(r),
                     &notes,
                     mine.and_then(|m| m.seen.as_ref()),
                     mine.and_then(|m| m.verdict.as_ref()),
@@ -1365,35 +1308,6 @@ mod tests {
                 "hunks": [{ "old": 1, "oldLines": 0, "new": 1, "newLines": 1, "context": "", "lines": [line] }] }]
         }))
         .unwrap()
-    }
-
-    #[test]
-    fn the_revision_a_change_is_at_a_branchs_head_commits_a_worktrees_hash_of_what_it_changed() {
-        assert_eq!(rev_of(&review("branch", &["abc", "def"], "+a")), "abc,def");
-        let w = rev_of(&review("worktree", &[""], "+a"));
-        assert!(w.starts_with("w:"));
-        assert_eq!(w, rev_of(&review("worktree", &[""], "+a")));
-        assert_ne!(w, rev_of(&review("worktree", &[""], "+b")));
-    }
-
-    #[test]
-    fn a_worktrees_revision_is_the_web_apps_hash_of_its_files_as_json_stringify_writes_them() {
-        // The web app's hash of JSON.stringify(files), worked out in Node for these files
-        assert_eq!(hash(""), "ztntfp");
-        assert_eq!(hash("é"), "tz86ys");
-        assert_eq!(hash("𝄞x"), "ljz165");
-        let files: Vec<FileChange> = serde_json::from_value(json!([
-            { "path": "a.ts", "status": "modified",
-              "hunks": [{ "old": 1, "oldLines": 0, "new": 1, "newLines": 1, "context": "", "lines": ["+a\"\t"] }] },
-            { "path": "b.png", "status": "added", "binary": true, "hunks": [] },
-            { "path": "c.ts", "status": "renamed", "from": "d.ts", "hunks": [] },
-        ]))
-        .unwrap();
-        assert_eq!(
-            files_json(&files),
-            r#"[{"path":"a.ts","status":"modified","hunks":[{"old":1,"oldLines":0,"new":1,"newLines":1,"context":"","lines":["+a\"\t"]}]},{"path":"b.png","status":"added","binary":true,"hunks":[]},{"path":"c.ts","status":"renamed","hunks":[],"from":"d.ts"}]"#
-        );
-        assert_eq!(hash(&files_json(&files)), "mnghl0");
     }
 
     fn t(h: u32) -> String {

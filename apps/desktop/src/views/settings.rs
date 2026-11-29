@@ -2,7 +2,7 @@
 //! code's size, the app's size 90–140%, the space between lines, how far a tree's level steps in, centered ⇧L, wrap), how a review
 //! behaves (the chime and its volume, going on after a check, folding what's reviewed, changed sections open, the files panel), the
 //! desktop app's own GPU (applied at the next launch), and starting over. Each takes effect at once through `theme::set`, kept in
-//! desktop.json. Also the app's modal (a scrim, a panel from the top) that the keys' help uses too, and the chime a check rings.
+//! desktop.json. Also the app's modal (a scrim, a panel from the top) that the keys' help uses too.
 
 use crate::settings::Settings;
 use crate::store::Workspace;
@@ -373,10 +373,10 @@ impl Render for SettingsView {
                                     .tip("Play them: code, then a node")
                                     .child(icon("volume", 18., t.fg2))
                                     .click(move |_, _, _| {
-                                        chime(Chime::Code, vol);
+                                        crate::sound::chime(crate::sound::Kind::Code, vol);
                                         std::thread::spawn(move || {
                                             std::thread::sleep(std::time::Duration::from_millis(600));
-                                            chime(Chime::Tree, vol);
+                                            crate::sound::chime(crate::sound::Kind::Tree, vol);
                                         });
                                     }),
                             )
@@ -497,132 +497,5 @@ impl Render for SettingsView {
                 })
             },
         ))
-    }
-}
-
-/// The chimes a check rings (apps/local/app/lib/sound.ts): glass for a code change, wood for a node or a flow, a rising chord when a
-/// flow or the whole change is done, and a doorbell's two falling notes for your turn.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Chime {
-    Code,
-    Tree,
-    Flow,
-    All,
-    Turn,
-}
-
-/// A chime's samples, made on the spot as the web app's oscillators make it: each note struck on its partials, each partial a sine
-/// that rises in 6 ms and dies away exponentially.
-pub fn samples(kind: Chime, volume: f32, rate: u32) -> Vec<i16> {
-    const GLASS: [(f32, f32, f32); 3] = [(1., 1., 1.), (2.756, 0.16, 0.42), (5.404, 0.05, 0.22)];
-    const WOOD: [(f32, f32, f32); 3] = [(1., 1., 0.55), (3.932, 0.3, 0.16), (9.538, 0.06, 0.05)];
-    let (partials, notes, gap, dur): (&[(f32, f32, f32)], &[f32], f32, f32) = match kind {
-        Chime::Code => (&GLASS, &[1318.51, 1975.53], 0.075, 1.1),
-        Chime::Tree => (&WOOD, &[587.33, 880.], 0.09, 1.1),
-        Chime::Flow => (&GLASS, &[1046.5, 1318.51, 1567.98, 2093.], 0.085, 1.1),
-        Chime::All => (&GLASS, &[783.99, 1046.5, 1318.51, 1567.98, 2093., 2637.02], 0.085, 1.8),
-        Chime::Turn => (&GLASS, &[1318.51, 1046.5], 0.16, 1.4),
-    };
-    let out_gain = volume.clamp(0., 1.) * 0.22;
-    let total = gap * notes.len() as f32 + dur + 0.1;
-    let n = (total * rate as f32) as usize;
-    let mut buf = vec![0f32; n];
-    for (i, f) in notes.iter().enumerate() {
-        let g = if kind == Chime::Tree {
-            if i > 0 { 0.8 } else { 0.95 }
-        } else if i > 0 {
-            0.55
-        } else {
-            0.7
-        };
-        let at = i as f32 * gap;
-        for (mult, amp, len) in partials {
-            let (peak, life) = (g * amp, dur * len);
-            let start = (at * rate as f32) as usize;
-            let end = ((at + life) * rate as f32) as usize;
-            for (k, s) in buf.iter_mut().enumerate().take(end.min(n)).skip(start) {
-                let t = (k - start) as f32 / rate as f32;
-                // Exponential ramps, from 0.0001 to the peak in 6 ms, then down to 0.0001 by its life's end
-                let env = if t < 0.006 {
-                    0.0001 * (peak / 0.0001).powf(t / 0.006)
-                } else {
-                    peak * (0.0001 / peak).powf(((t - 0.006) / (life - 0.006)).min(1.))
-                };
-                *s += env * (std::f32::consts::TAU * f * mult * t).sin();
-            }
-        }
-    }
-    buf.iter()
-        .map(|s| ((s * out_gain).clamp(-1., 1.) * i16::MAX as f32) as i16)
-        .collect()
-}
-
-/// Plays a chime through the system's player (PipeWire's, PulseAudio's or ALSA's; the Mac's; Windows' own), off the main thread;
-/// anything that fails stays quiet.
-pub fn chime(kind: Chime, volume: f32) {
-    std::thread::spawn(move || {
-        let rate = 44_100;
-        let pcm = samples(kind, volume, rate);
-        let mut wav = Vec::with_capacity(44 + pcm.len() * 2);
-        let len = (pcm.len() * 2) as u32;
-        wav.extend_from_slice(b"RIFF");
-        wav.extend_from_slice(&(36 + len).to_le_bytes());
-        wav.extend_from_slice(b"WAVEfmt ");
-        wav.extend_from_slice(&16u32.to_le_bytes());
-        wav.extend_from_slice(&1u16.to_le_bytes());
-        wav.extend_from_slice(&1u16.to_le_bytes());
-        wav.extend_from_slice(&rate.to_le_bytes());
-        wav.extend_from_slice(&(rate * 2).to_le_bytes());
-        wav.extend_from_slice(&2u16.to_le_bytes());
-        wav.extend_from_slice(&16u16.to_le_bytes());
-        wav.extend_from_slice(b"data");
-        wav.extend_from_slice(&len.to_le_bytes());
-        for s in pcm {
-            wav.extend_from_slice(&s.to_le_bytes());
-        }
-        let f = std::env::temp_dir().join(format!("treefy-chime-{kind:?}-{}.wav", std::process::id()));
-        if std::fs::write(&f, wav).is_err() {
-            return;
-        }
-        let players: &[&[&str]] = if cfg!(target_os = "macos") {
-            &[&["afplay"]]
-        } else if cfg!(windows) {
-            &[&["powershell", "-c", "(New-Object Media.SoundPlayer $args[0]).PlaySync()"]]
-        } else {
-            &[&["pw-play"], &["paplay"], &["aplay", "-q"]]
-        };
-        for p in players {
-            let ok = std::process::Command::new(p[0])
-                .args(&p[1..])
-                .arg(&f)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .is_ok_and(|s| s.success());
-            if ok {
-                break;
-            }
-        }
-        let _ = std::fs::remove_file(&f);
-    });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_chime_rings_as_the_web_app_makes_it() {
-        let rate = 8000;
-        let code = samples(Chime::Code, 0.6, rate);
-        // Two notes 75 ms apart, ringing 1.1 s: about 1.35 s of sound
-        assert!((code.len() as f32 / rate as f32 - 1.35).abs() < 0.05);
-        // Loud at first, quiet at its end; louder with more volume, never clipping
-        let peak = |s: &[i16]| s.iter().map(|x| x.unsigned_abs()).max().unwrap_or(0);
-        assert!(peak(&code[..rate as usize / 10]) > 20 * peak(&code[code.len() - 100..]).max(1));
-        assert!(peak(&samples(Chime::Code, 1., rate)) > peak(&samples(Chime::Code, 0.3, rate)));
-        assert!(peak(&samples(Chime::All, 1., rate)) < i16::MAX as u16);
-        assert!(samples(Chime::All, 0.6, rate).len() > samples(Chime::Code, 0.6, rate).len());
     }
 }

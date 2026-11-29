@@ -8,7 +8,8 @@
 //! end, as CSS sticky does); each side of a hunk is coloured whole on the background executor, with the words a changed line differs by.
 
 use super::lines::{self, Around, around, numbered, positions, rewritten, side_rows};
-use super::marks::{Key, State, Units, change_mark, count, rev_of, span, state_of, units, where_};
+use super::review::derive::{DocView, State, Units, change_mark, count, span, state_of, units, where_};
+use super::review::verdict::rev_of;
 use super::moves::{Move, body, moves, respaced};
 use super::noise::{Counts, Generated, NOISE, Noise, hides, tally};
 use super::since::{self, Since, last_reviewed};
@@ -423,6 +424,14 @@ pub struct ChangesPane {
 
 impl EventEmitter<ChangesEvent> for ChangesPane {}
 
+/// A change's key: its file and hunk (None for a file with no hunks), as the web app's hk.
+pub type Key = (String, Option<usize>);
+
+/// A change's mark, by its key.
+fn mark_at<'a>(u: &'a Units, k: &Key) -> Option<&'a String> {
+    u.change.get(&Change { file: *u.index.get(&k.0)?, hunk: k.1 })
+}
+
 fn key_of(r: &Review, c: Change) -> Option<Key> {
     let f = r.files.get(c.file)?;
     Some((f.path.clone(), c.hunk))
@@ -802,7 +811,7 @@ impl ChangesPane {
             })
             .collect();
         let hide: Vec<Noise> = if self.bare { vec![] } else { prefs.hide.clone() };
-        let done_of = |k: &Key| match self.units.change.get(k) {
+        let done_of = |k: &Key| match mark_at(&self.units, k) {
             Some(m) => marks.contains(m),
             None => marks.contains(&mark_of(&review, k)),
         };
@@ -837,7 +846,7 @@ impl ChangesPane {
         for (c, key) in items {
             let f = &review.files[c.file];
             let h = c.hunk.and_then(|i| f.hunks.get(i));
-            let mark = self.units.change.get(key).cloned().unwrap_or_else(|| change_mark(f, c.hunk));
+            let mark = mark_at(&self.units, key).cloned().unwrap_or_else(|| change_mark(f, c.hunk));
             let done = marks.contains(&mark);
             if self.was_done.insert(key.clone(), done) != Some(done) {
                 self.opened.remove(key);
@@ -972,7 +981,7 @@ impl ChangesPane {
     fn on_review(&mut self, review: &Arc<Review>, cx: &mut Context<Self>) {
         self.review = Some(review.clone());
         if self.given.is_none() {
-            self.units = Arc::new(units(review, &[]));
+            self.units = Arc::new(units::<DocView>(review, &[]));
         }
         self.rev = rev_of(review);
         self.painted.clear();
@@ -1607,8 +1616,9 @@ pub fn check(
     }
     let all = on && !u.all.is_empty() && u.all.iter().all(|k| after.contains(k)) && !u.all.iter().all(|k| before.contains(k));
     let flow = if on {
-        u.doc
+        u.docs
             .iter()
+            .filter_map(|d| Some((d, u.doc.get(d)?)))
             .find(|(_, ks)| {
                 !ks.is_empty()
                     && ks.iter().any(|k| keys.contains(k))
@@ -2835,7 +2845,7 @@ impl ChangesPane {
         let marks = self.marks(cx);
         let keys: Vec<String> = self.cards.iter().map(|c| c.mark.clone()).collect();
         let done = count(&keys, &marks);
-        let st = state_of(&keys, &marks);
+        let st = state_of(Some(&keys), &marks);
         let sub = format!(
             "{}{}",
             self.sub,

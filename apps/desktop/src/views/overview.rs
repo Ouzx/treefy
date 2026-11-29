@@ -391,7 +391,7 @@ impl OverviewView {
                         of: at,
                         stats: inbox::stats(r),
                         titles: r.docs.iter().map(|d| d.title.clone()).collect(),
-                        rev: inbox::rev_of(r),
+                        rev: super::review::verdict::rev_of(r),
                         head: inbox::head_of(Some(r)).map(str::to_string),
                     },
                 );
