@@ -32,6 +32,7 @@ The steps below run the `treefy` command. If it isn't installed, install it, wit
 - Root it at the left edge: the topic and its purpose.
 - Branch by whatever fits (parts, stages, options, causes); every leaf ends in a concrete meaning or outcome.
 - Number ordered steps (`1.` at the start of a node) and write decisions as `condition → outcome`.
+- To ask the person to choose, use your own question tool when you have one (in Claude Code, the one that shows choices). A tree can lay out the options for a decision, each labelled `A.`, `B.`, `C.` at the start of its node (`A. Keep 3 quick tries → fewer alerts`); viewers draw each letter as a chip, and the person answers by letter.
 - Include the failure and recovery paths and the tradeoffs, not only the happy path.
 - Mark with `←` the cross-links a hierarchy would hide, to things the reader can open: another node, a tree doc, a doc people wrote, code. Never to a record only you wrote or the reader has never seen (an ADR you added, a plan file): say the decision in words instead.
 - For code, read the current source and point at it: `src/upload.ts:42` or `upload.ts#nextBatch`.
