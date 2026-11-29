@@ -2098,6 +2098,8 @@ export function ChangeCard({
       <div
         class="ch"
         title={open ? "Fold it to this line" : "Unfold it"}
+        // Presses in a row fold and unfold it: none picks its words, as a double or triple click would
+        onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
         onClick={() => {
           // A press folds it where it is, as a check does: the view stays where you scrolled it
           if (!sel) {

@@ -87,6 +87,12 @@
   --pr-ease: var(--ease-smooth-out);
   --pr-pop: var(--ease-bounce);
 
+  /* Glass: what floats over the page (the bars, dialogs, menus, popovers, floating panels) shows the page through it, blurred so
+     far that its own text reads as on a solid surface; solid where the system asks for less transparency */
+  --glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --glass-bg: color-mix(in srgb, var(--bg) 74%, transparent);
+  --blur: blur(20px) saturate(1.8);
+
   --bg: #ffffff;
   --bg-2: #f6f6f8;
   --surface: #ffffff;
@@ -377,10 +383,16 @@ p {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: saturate(180%) blur(14px);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
   border-bottom: 1px solid var(--border);
+}
+/* Its glass behind it, not on it: an element with a backdrop filter would hold its menus' blur to what's inside it */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
 }
 .bar {
   height: 56px;
@@ -966,6 +978,8 @@ kbd {
     var(--bg);
   cursor: grab;
   touch-action: none;
+  /* A drag pans or moves a node: never picks the names it passes as text */
+  user-select: none;
 }
 .atlas-stage.dragging {
   cursor: grabbing;
@@ -1099,7 +1113,7 @@ kbd {
   border-radius: 999px;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
   box-shadow: var(--shadow-2);
 }
 .shapes::before {
@@ -1159,7 +1173,7 @@ kbd {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
 }
 .docpanel > * {
   flex: none;
@@ -1894,7 +1908,7 @@ kbd {
   color: var(--fg-2);
   padding: 12px;
   background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
@@ -1943,7 +1957,7 @@ kbd {
   border: 1px solid var(--border);
   border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
   box-shadow: var(--shadow-2);
   animation: rise var(--duration-medium) var(--ease-smooth-out) backwards;
 }
@@ -3040,7 +3054,7 @@ button.chip:hover {
   padding: 8px 20px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--blur);
   font-size: var(--text-md);
   color: var(--fg-2);
   min-height: 40px;
@@ -3069,8 +3083,7 @@ button.chip:hover {
   inset: 0;
   z-index: 100;
   background: var(--scrim);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(4px);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -3114,6 +3127,8 @@ button.chip:hover {
 }
 .palette .pin input {
   flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
   height: 56px;
   border: 0;
   outline: none;
@@ -3493,7 +3508,6 @@ button.chip:hover {
   padding: 8px 12px 8px 16px;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
 .flowpane .phead {
@@ -5376,24 +5390,6 @@ button.mpill:active {
   flex: 1;
   align-content: start;
 }
-.wcard > * {
-  animation: step-in var(--duration-medium) var(--ease-smooth-out) both;
-}
-.wcard > :nth-child(2) {
-  animation-delay: var(--duration-stagger);
-}
-.wcard > :nth-child(3) {
-  animation-delay: calc(2 * var(--duration-stagger));
-}
-.wcard > :nth-child(n + 4) {
-  animation-delay: calc(3 * var(--duration-stagger));
-}
-@keyframes step-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
 .wmeta {
   font-size: var(--text-md);
   color: var(--fg-3);
@@ -5468,9 +5464,8 @@ button.mpill:active {
   align-items: center;
   padding: 12px 96px 12px 32px;
   border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 66%, transparent);
-  backdrop-filter: blur(16px) saturate(1.6);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
 }
 
 @media (max-width: 1180px) {
@@ -6241,20 +6236,22 @@ button.mpill:active {
 .box-scopes {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   align-items: center;
-  padding: 8px 12px;
+  padding: 8px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-2);
 }
+/* The chips wrap where the box is narrow: the pill moves to the one picked on whichever row it's on */
 .box-scopes::before {
   content: "";
   position: absolute;
-  top: 8px;
-  bottom: 8px;
+  top: 0;
   left: 0;
   width: var(--w, 0);
-  transform: translateX(var(--x, 0));
+  height: var(--h, 0);
+  transform: translate(var(--x, 0), var(--y, 0));
   border-radius: 999px;
   background: var(--surface);
   box-shadow:
@@ -6267,10 +6264,10 @@ button.mpill:active {
 .box-scopes button {
   position: relative;
   display: inline-flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 8px;
   border: 0;
   border-radius: 999px;
   background: none;
@@ -6359,10 +6356,6 @@ button.mpill:active {
 @media (max-width: 640px) {
   .box-tab {
     display: none;
-  }
-  .box-scopes {
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 }
 /* Open where you'd edit: VS Code at the line, or GitHub; each button nudges its arrow on hover */
@@ -6475,6 +6468,8 @@ button.mpill:active {
   flex: 1;
   min-height: 0;
   display: flex;
+  /* The side slides in from the right: never past the window, where it would show the page's scrollbars a moment */
+  overflow-x: clip;
 }
 .vmain > .vbody {
   min-width: 0;
@@ -8554,5 +8549,27 @@ button.lg-row:active .lg-label {
   }
   button.lg-row:active .lg-label {
     transform: none;
+  }
+}
+
+/* Glass on what floats: dialogs, menus, popovers and the review session let the page show through, blurred */
+.palette,
+.modal,
+.sheet,
+.menu,
+.mmenu,
+.dock,
+.tip {
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-bg: var(--bg);
+    --blur: none;
+  }
+  .scrim {
+    backdrop-filter: none;
   }
 }

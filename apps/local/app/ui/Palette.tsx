@@ -91,14 +91,12 @@ const VIEWS: [View, string, ComponentChildren, string][] = [
 
 /** What each scope's query asks for, said in the box while it's empty. */
 const ASK: Record<Scope, string> = {
-  all: "Search changes, flows, nodes, files…  > commands  @ in this file  # symbols  : line",
+  all: "Search changes, flows, nodes, files…",
   commands: "Run a command…",
   file: "Go to a symbol in this file…",
-  symbols:
-    "Go to a symbol: the ones tree docs name, or where a whole name is defined…",
+  symbols: "Go to a symbol, by its name…",
   line: "Go to a line in this file…",
-  history:
-    "The commits whose added or removed lines held it: contents:word  path:src/  message:word…",
+  history: "contents:word  path:src/  message:word…",
   pr: "A PR by its number…",
   help: "The prefixes, each its own search…",
 };
@@ -603,8 +601,14 @@ export function Palette() {
   useLayoutEffect(() => {
     const on = bar.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (on) {
-      (bar.current!.style.setProperty("--x", `${on.offsetLeft}px`),
-        bar.current!.style.setProperty("--w", `${on.offsetWidth}px`));
+      for (const [k, v] of [
+        ["--x", on.offsetLeft],
+        ["--y", on.offsetTop],
+        ["--w", on.offsetWidth],
+        ["--h", on.offsetHeight],
+      ] as const) {
+        bar.current!.style.setProperty(k, `${v}px`);
+      }
     }
   }, [scope]);
 
