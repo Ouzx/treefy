@@ -126,7 +126,12 @@ impl AssetSource for Assets {
     }
 
     fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
-        Ok(icons().keys().map(|n| format!("icons/{n}.svg")).filter(|p| p.starts_with(path)).map(Into::into).collect())
+        Ok(icons()
+            .keys()
+            .map(|n| format!("icons/{n}.svg"))
+            .filter(|p| p.starts_with(path))
+            .map(Into::into)
+            .collect())
     }
 }
 

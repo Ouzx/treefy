@@ -25,6 +25,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     the keys the web app has: the box, back and forward, undo, g and a view, y, N, ⇧L, ?, Esc (apps/desktop/src/shell.rs#bind_keys)
 │   ├── Overview → apps/desktop/src/views/overview.rs
 │   ├── Review → apps/desktop/src/views/review.rs
+│   │     its changes, a pane the Wizard holds too (apps/desktop/src/views/changes.rs#ChangesPane)
 │   ├── Wizard → apps/desktop/src/views/wizard.rs
 │   ├── PRs → apps/desktop/src/views/prs.rs
 │   ├── Files → apps/desktop/src/views/files.rs
