@@ -253,6 +253,112 @@ pub fn layout(cat: &Catalog, facts: &AtlasFacts, lit: &Lit) -> Geo {
     Geo { stars, attach, cross }
 }
 
+/// The docs atlas small and still, for the Overview's card (Atlas.tsx#MiniAtlas): radial, no names, lit along the paths to a change.
+pub struct Mini {
+    stars: Vec<(graph::Pt, f32, String, Vec<Option<Tone>>)>,
+    edges: Vec<(graph::Pt, graph::Pt, bool, bool)>,
+}
+
+/// The small atlas's places, worked out once (off the main thread) from the catalog and the docs' facts.
+pub fn mini(cat: &Catalog, facts: &AtlasFacts) -> Mini {
+    let lit = lighting(facts);
+    let geo = layout(cat, facts, &lit);
+    let mut lead = leads(&geo.attach, &lit.changed);
+    lead.extend(lit.changed.iter().cloned());
+    let (mut nodes, edges) = graph::docs_graph(&outline(cat), &lit.changed, &lead, &geo.cross);
+    for n in nodes.iter_mut() {
+        if let Some(s) = geo.stars.get(&n.id) {
+            n.r = Some(s.r);
+            n.dots = Some(s.dots.clone());
+        }
+    }
+    let plan = graph::plan(graph::Shape::Radial, &nodes, &edges, &graph::guess, None);
+    Mini {
+        stars: nodes
+            .iter()
+            .filter_map(|n| {
+                let p = plan.pos.get(&n.id)?;
+                Some((*p, n.r.unwrap_or(16.) as f32, n.state.clone(), n.dots.clone().unwrap_or_default()))
+            })
+            .collect(),
+        edges: edges
+            .iter()
+            .filter_map(|e| {
+                Some((
+                    *plan.pos.get(&e.from)?,
+                    *plan.pos.get(&e.to)?,
+                    e.lit,
+                    e.kind == graph::EdgeKind::Cross,
+                ))
+            })
+            .collect(),
+    }
+}
+
+/// Paints the small atlas to fit its bounds: the lines between docs, lit ones in the accent, cross-links dashed; each doc's star.
+pub fn paint_mini(m: &Mini, b: gpui::Bounds<Pixels>, t: &Theme, window: &mut Window) {
+    use super::atlas::{circle, disc, glyph};
+    if m.stars.is_empty() {
+        return;
+    }
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for (p, r, ..) in &m.stars {
+        let r = f64::from(*r) + 10.;
+        (x0, y0, x1, y1) = (x0.min(p.x - r), y0.min(p.y - r), x1.max(p.x + r), y1.max(p.y + r));
+    }
+    let (w, h) = (b.size.width.as_f32() as f64, b.size.height.as_f32() as f64);
+    let k = (w / (x1 - x0)).min(h / (y1 - y0));
+    let (ox, oy) = (
+        b.origin.x.as_f32() as f64 + (w - (x1 - x0) * k) / 2. - x0 * k,
+        b.origin.y.as_f32() as f64 + (h - (y1 - y0) * k) / 2. - y0 * k,
+    );
+    let at = |p: &graph::Pt| point(px((ox + p.x * k) as f32), px((oy + p.y * k) as f32));
+    let kf = k as f32;
+    for (a, z, lit, cross) in &m.edges {
+        let (color, width) = if *lit && !cross { (t.accent, 1.5) } else { (t.border2, 1.) };
+        let mut p = gpui::PathBuilder::stroke(px(width));
+        if *cross {
+            p = p.dash_array(&[px(3.), px(3.)]);
+        }
+        p.move_to(at(a));
+        p.line_to(at(z));
+        if let Ok(path) = p.build() {
+            window.paint_path(path, color);
+        }
+    }
+    for (p, r, state, dots) in &m.stars {
+        let c = at(p);
+        for (j, tone) in dots.iter().enumerate() {
+            let ring = if dots.len() > 40 && j % 2 == 1 { r + 14. } else { r + 8. };
+            let a = j as f32 / dots.len() as f32 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+            let color = match tone {
+                Some(Tone::Add) => t.green,
+                Some(Tone::Del) => t.red,
+                Some(Tone::Flag) => t.amber_fill,
+                None => t.border2,
+            };
+            disc(window, point(c.x + px(a.cos() * ring * kf), c.y + px(a.sin() * ring * kf)), 1.6 * kf, color, None);
+        }
+        let (fill, edge) = match state.as_str() {
+            "root" => (t.fg, t.fg),
+            "chg" => (t.surface, t.amber_fill),
+            "loose" => (t.surface, t.red),
+            _ => (t.surface, t.border2),
+        };
+        if state == "loose" {
+            disc(window, c, r * kf, fill, None);
+            let mut b = gpui::PathBuilder::stroke(px(1.2 * kf)).dash_array(&[px(3. * kf), px(3. * kf)]);
+            circle(&mut b, c, r * kf);
+            if let Ok(path) = b.build() {
+                window.paint_path(path, edge);
+            }
+        } else {
+            disc(window, c, r * kf, fill, Some(((if state == "chg" { 2. } else { 1.2 }) * kf, edge)));
+        }
+        glyph(window, c, kf, if state == "root" { t.bg } else { t.fg2 });
+    }
+}
+
 pub struct DocsView {
     pub ws: Entity<Workspace>,
     pub stage: Entity<Stage>,

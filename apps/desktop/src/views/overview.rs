@@ -241,6 +241,8 @@ struct Page {
     two: bool,
     health: HealthItem,
     lit: Option<String>,
+    /// The small atlas, once its places are worked out
+    mini: Option<Arc<crate::views::docs::Mini>>,
     t: Theme,
     ws: Entity<Workspace>,
     me: Entity<OverviewView>,
@@ -282,6 +284,9 @@ pub struct OverviewView {
     /// a fold, the theme or the width changes, never for a frame of motion
     made: Option<(Rc<Page>, (bool, bool, u32))>,
     dirty: bool,
+    /// The small atlas, and what it was read for: the project, the change it's lit by, the repo's changes
+    mini: Option<Arc<crate::views::docs::Mini>>,
+    mini_for: Option<(String, Option<String>, u64)>,
     /// A drag of the scrollbar's thumb: where it started, and the scroll then
     drag: Option<(Pixels, Pixels)>,
     _tick: Task<()>,
@@ -327,6 +332,8 @@ impl OverviewView {
             shared,
             at: String::new(),
             project: 0,
+            mini: None,
+            mini_for: None,
             facts: None,
             units: HashMap::new(),
             derived: HashMap::new(),
@@ -462,6 +469,45 @@ impl OverviewView {
         }
         self.tasks.retain(|t| !t.is_ready());
         cx.notify();
+    }
+
+    /// Reads the docs' facts lit by the change the page leads with, and works the small atlas out from them off the main thread.
+    fn want_mini(&mut self, page: &Page, cx: &mut Context<Self>) {
+        let lead = page.items.iter().find_map(|i| match i {
+            Item::Hero(h) => h.lead.clone().map(|l| l.0),
+            _ => None,
+        });
+        let w = self.ws.read(cx);
+        let Some(cat) = w.project.as_ref().map(|p| p.catalog.clone()) else { return };
+        let key = (self.at.clone(), lead.clone(), w.changes);
+        if self.mini_for.as_ref() == Some(&key) {
+            return;
+        }
+        self.mini_for = Some(key.clone());
+        let server = w.server.clone();
+        let path = format!(
+            "/api/atlas?{}{}",
+            of(&key.0),
+            lead.as_ref().map(|e| format!("&entry={}", enc(e))).unwrap_or_default()
+        );
+        self.tasks.push(cx.spawn(async move |this, cx| {
+            let made = cx
+                .background_spawn(async move {
+                    server
+                        .get::<crate::views::atlas::AtlasFacts>(&path)
+                        .map(|f| Arc::new(crate::views::docs::mini(&cat, &f)))
+                })
+                .await;
+            let _ = this.update(cx, |o, cx| {
+                if let Ok(m) = made
+                    && o.mini_for.as_ref() == Some(&key)
+                {
+                    o.mini = Some(m);
+                    o.dirty = true;
+                    cx.notify();
+                }
+            });
+        }));
     }
 
     /// The page as items, from where the store stands now.
@@ -742,6 +788,7 @@ impl OverviewView {
             two,
             health,
             lit,
+            mini: self.mini.clone(),
             t,
             ws: self.ws.clone(),
             me,
@@ -2181,7 +2228,7 @@ impl Page {
             .into_any_element()
     }
 
-    /// The atlas's card: lit by the change you'd review next; its small atlas is the docs atlas's to draw, in the place left for it.
+    /// The atlas's card: lit by the change you'd review next, its small atlas drawn still.
     fn atlas(&self, lit: Option<String>) -> AnyElement {
         let t = &self.t;
         let lead = self.items.iter().find_map(|i| match i {
@@ -2228,15 +2275,17 @@ impl Page {
                     .cursor_pointer()
                     .on_click(self.go(route))
                     .tooltip(|_, cx| ui::tooltip("Open the atlas".into(), cx))
-                    .child(mini_atlas()),
+                    .child(mini_atlas(self.mini.clone(), self.t)),
             )
             .into_any_element()
     }
 }
 
-/// The small atlas's place (Atlas.tsx#MiniAtlas, 220 high): the docs atlas draws it here.
-fn mini_atlas() -> impl IntoElement {
-    div().w_full().h(u(220.))
+/// The small atlas (Atlas.tsx#MiniAtlas, 220 high): the docs atlas still, drawn to fit.
+fn mini_atlas(m: Option<Arc<crate::views::docs::Mini>>, t: Theme) -> impl IntoElement {
+    div().w_full().h(u(220.)).children(m.map(|m| {
+        canvas(|_, _, _| (), move |b, _, window, _| crate::views::docs::paint_mini(&m, b, &t, window)).size_full()
+    }))
 }
 
 /// A flow's title as a chip (.chip.link).
@@ -2372,6 +2421,7 @@ impl Render for OverviewView {
             }
         };
         self.step(&page, window, cx);
+        self.want_mini(&page, cx);
         let two = page.two;
         // The right column beside the inbox: where its row is in the page, less how far the page scrolled
         let head_ix = page.items.iter().position(|i| matches!(i, Item::NextHead));

@@ -1088,7 +1088,7 @@ impl Fills {
 }
 
 /// A circle's outline as a path, for a dashed ring.
-fn circle(b: &mut PathBuilder, c: Point<Pixels>, r: f32) {
+pub(crate) fn circle(b: &mut PathBuilder, c: Point<Pixels>, r: f32) {
     b.move_to(point(c.x + px(r), c.y));
     b.arc_to(point(px(r), px(r)), px(0.), false, true, point(c.x - px(r), c.y));
     b.arc_to(point(px(r), px(r)), px(0.), false, true, point(c.x + px(r), c.y));
@@ -1110,7 +1110,7 @@ fn rrect(b: &mut PathBuilder, x0: f32, y0: f32, x1: f32, y1: f32, r: f32) {
 }
 
 /// A disc with an edge, the edge centred on its radius as SVG strokes one.
-fn disc(window: &mut Window, c: Point<Pixels>, r: f32, fill: Hsla, edge: Option<(f32, Hsla)>) {
+pub(crate) fn disc(window: &mut Window, c: Point<Pixels>, r: f32, fill: Hsla, edge: Option<(f32, Hsla)>) {
     let (w, color) = edge.unwrap_or((0., gpui::transparent_black()));
     let outer = r + w / 2.;
     window.paint_quad(quad(
@@ -1440,7 +1440,7 @@ pub fn marker(
 }
 
 /// The tree doc's glyph, a root and two branches, 14 px across at `k`.
-fn glyph(window: &mut Window, c: Point<Pixels>, k: f32, color: Hsla) {
+pub(crate) fn glyph(window: &mut Window, c: Point<Pixels>, k: f32, color: Hsla) {
     let s = 14. / 24. * k;
     let at = |x: f32, y: f32| point(c.x + px((x - 12.) * s), c.y + px((y - 12.) * s));
     let mut b = PathBuilder::stroke(px(2. * s)).with_style(PathStyle::Stroke(StrokeOptions {
