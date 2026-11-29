@@ -44,6 +44,7 @@ The desktop app: the web app's views drawn natively on GPUI, over the local serv
 │   │     resolve or delete as a step Ctrl or ⌘+Z takes back; a suggested fix applied to its worktree, and back (apps/desktop/src/views/session.rs#SessionView)
 │   │     its words, ported with their tests: where a note points, the prompt Copy makes, what ⇧O says (apps/desktop/src/views/session.rs#anchor_words, apps/desktop/src/views/session.rs#as_prompt)
 │   │     a note's place opens its node, change or lines (apps/desktop/src/views/session.rs#go_to); a multi-line field (apps/desktop/src/textarea.rs#TextArea)
+│   │     a note and its answer in the review's Markdown, links opening what they name (apps/desktop/src/views/session.rs#note_md)
 │   │   └── mentions → a right-click on a place, from any view: add it as a chip, add the words picked there, open its file at the line, copy it → apps/desktop/src/views/session.rs#mention
 │   ├── settings → every setting the web app has, and the GPU from the next launch, each applied at once → apps/desktop/src/views/settings.rs#SettingsView
 │   │     switches and sliders on springs, the app's modal (apps/desktop/src/views/settings.rs#toggle, apps/desktop/src/views/settings.rs#slider, apps/desktop/src/views/settings.rs#modal)

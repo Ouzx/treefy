@@ -10,13 +10,14 @@
 use crate::api::{enc, of};
 use crate::store::{Mode, Route, View, Workspace, now_iso};
 use crate::textarea::{AreaEvent, TextArea};
+use crate::views::review::md;
 use crate::theme::{self, BASE, MD, RADIUS, RADIUS_S, RADIUS_XL, RADIUS_XS, SM, SNAP, SPRING, Theme, XS, u};
 use crate::types::*;
 use crate::ui::{self, Kind, btn, icon};
 use gpui::{
-    AnimationExt, AnyElement, App, AppContext, BoxShadow, ClipboardItem, Context, ElementId, Entity, Focusable, FontWeight, Hsla,
+    AnimationExt, App, AppContext, BoxShadow, ClipboardItem, Context, ElementId, Entity, Focusable, FontWeight, Hsla,
     InteractiveElement, IntoElement, ParentElement, Render, ScrollHandle, SharedString, SpringAnimation, StatefulInteractiveElement,
-    Styled, StyledText, Subscription, Task, Window, div, linear_color_stop, linear_gradient, point, prelude::FluentBuilder, px,
+    Styled, Subscription, Task, Window, div, linear_color_stop, linear_gradient, point, prelude::FluentBuilder, px,
 };
 use std::time::Duration;
 
@@ -311,149 +312,11 @@ pub fn go_to(a: Anchor, entry: Option<String>, ws: &mut Workspace, cx: &mut Cont
     )
 }
 
-/// Text in the app's prose: paragraphs and list items, `code`, **bold** and *emphasis*, a fence as code, links by their words.
-pub fn prose(text: &str, t: &Theme, space: f32) -> impl IntoElement {
-    let lh = 1.6 * space;
-    let mut blocks: Vec<AnyElement> = vec![];
-    let mut para: Vec<String> = vec![];
-    let mut fence: Option<Vec<String>> = None;
-    let flush = |para: &mut Vec<String>, blocks: &mut Vec<AnyElement>| {
-        if !para.is_empty() {
-            let line = para.join(" ");
-            blocks.push(inline(&line, t).into_any_element());
-            para.clear();
-        }
-    };
-    for l in text.lines() {
-        if l.trim_start().starts_with("```") {
-            match fence.take() {
-                Some(code) => blocks.push(
-                    div()
-                        .p(u(8.))
-                        .rounded(u(RADIUS_S))
-                        .bg(t.bg2)
-                        .font_family(theme::MONO)
-                        .text_size(u(SM))
-                        .whitespace_nowrap()
-                        .overflow_hidden()
-                        .children(code.into_iter().map(|c| div().child(c)))
-                        .into_any_element(),
-                ),
-                None => {
-                    flush(&mut para, &mut blocks);
-                    fence = Some(vec![]);
-                }
-            }
-            continue;
-        }
-        if let Some(code) = fence.as_mut() {
-            code.push(l.to_string());
-            continue;
-        }
-        let item = l.trim_start().strip_prefix("- ").or_else(|| l.trim_start().strip_prefix("* "));
-        if l.trim().is_empty() {
-            flush(&mut para, &mut blocks);
-        } else if let Some(it) = item {
-            flush(&mut para, &mut blocks);
-            blocks.push(
-                div()
-                    .flex()
-                    .gap(u(8.))
-                    .child("•")
-                    .child(div().flex_1().child(inline(it, t)))
-                    .into_any_element(),
-            );
-        } else {
-            para.push(l.trim().to_string());
-        }
-    }
-    if let Some(code) = fence {
-        blocks.push(
-            div()
-                .font_family(theme::MONO)
-                .text_size(u(SM))
-                .children(code.into_iter().map(|c| div().child(c)))
-                .into_any_element(),
-        );
-    }
-    flush(&mut para, &mut blocks);
+/// A note's or a reply's Markdown, as the web app renders it (md.ts): the review's prose, without the room under its last block.
+fn note_md(id: &str, text: &str, t: &Theme) -> impl IntoElement {
     div()
-        .flex()
-        .flex_col()
-        .gap(u(8.))
-        .text_size(u(BASE))
-        .line_height(u(BASE * lh))
-        .text_color(t.fg)
-        .children(blocks)
-}
-
-/// A line's inline marks: `code`, **bold**, *emphasis*, [words](link).
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Mark {
-    Code,
-    Bold,
-    Em,
-}
-
-/// A line's text without its marks, and where each mark is: `code`, **bold**, *emphasis*; a link by its words.
-fn marks(s: &str) -> (String, Vec<(std::ops::Range<usize>, Mark)>) {
-    let (mut out, mut marks) = (String::new(), vec![]);
-    let mut rest = s;
-    while !rest.is_empty() {
-        if rest.starts_with('[')
-            && let Some(end) = rest.find("](")
-            && let Some(close) = rest[end..].find(')')
-        {
-            out.push_str(&rest[1..end]);
-            rest = &rest[end + close + 1..];
-            continue;
-        }
-        let m = if rest.starts_with('`') {
-            Some(("`", Mark::Code))
-        } else if rest.starts_with("**") {
-            Some(("**", Mark::Bold))
-        } else if rest.starts_with('*') {
-            Some(("*", Mark::Em))
-        } else if rest.starts_with('_') {
-            Some(("_", Mark::Em))
-        } else {
-            None
-        };
-        if let Some((marker, mark)) = m
-            && let Some(end) = rest[marker.len()..].find(marker)
-            && end > 0
-        {
-            let start = out.len();
-            out.push_str(&rest[marker.len()..marker.len() + end]);
-            marks.push((start..out.len(), mark));
-            rest = &rest[marker.len() * 2 + end..];
-            continue;
-        }
-        let c = rest.chars().next().unwrap_or(' ');
-        out.push(c);
-        rest = &rest[c.len_utf8()..];
-    }
-    (out, marks)
-}
-
-/// A line of prose with its marks drawn: code on a tint, bold, italic.
-fn inline(s: &str, t: &Theme) -> StyledText {
-    let (text, marks) = marks(s);
-    let style = |m: Mark| match m {
-        Mark::Code => gpui::HighlightStyle {
-            background_color: Some(t.hover),
-            ..Default::default()
-        },
-        Mark::Bold => gpui::HighlightStyle {
-            font_weight: Some(FontWeight::SEMIBOLD),
-            ..Default::default()
-        },
-        Mark::Em => gpui::HighlightStyle {
-            font_style: Some(gpui::FontStyle::Italic),
-            ..Default::default()
-        },
-    };
-    StyledText::new(text).with_highlights(marks.into_iter().map(|(r, m)| (r, style(m))).collect::<Vec<_>>())
+        .text_size(u(MD))
+        .child(div().mb(u(-12.)).child(md::prose(&ElementId::Name(format!("note-md·{id}").into()), text, t)))
 }
 
 /// A suggested fix being written: the lines it's for, how they read, and the field they're edited in.
@@ -1623,7 +1486,6 @@ impl SessionView {
 
     fn item(&self, n: &Note, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let r = rs(t);
-        let space = theme::prefs(cx).space;
         let places: Vec<Anchor> = places_of(n).into_iter().cloned().collect();
         let resolved = n.resolved.is_some();
         let id = SharedString::from(n.id.clone());
@@ -1776,7 +1638,7 @@ impl SessionView {
                             n.resolved.as_deref().map(|x| format!(" · {}", ago(x))).unwrap_or_default()
                         )),
                 )
-                .child(prose(text, t, space))
+                .child(note_md(&format!("{id}·reply"), text, t))
         });
         div()
             .id(ElementId::Name(format!("note-{id}").into()))
@@ -1800,7 +1662,7 @@ impl SessionView {
                     .bg(t.bg)
                     .child(head)
                     .children(quotes)
-                    .when(!n.text.is_empty(), |d| d.child(prose(&n.text, t, space)))
+                    .when(!n.text.is_empty(), |d| d.child(note_md(&id, &n.text, t)))
                     .children(suggest)
                     .children(reply),
             )
@@ -2003,11 +1865,4 @@ mod tests {
         assert_eq!(base36(36), "10");
     }
 
-    #[test]
-    fn reads_prose_marks() {
-        let (text, m) = marks("send **full** batches with `send()`, *now*: [the docs](https://x)");
-        assert_eq!(text, "send full batches with send(), now: the docs");
-        assert_eq!(m, vec![(5..9, Mark::Bold), (23..29, Mark::Code), (31..34, Mark::Em)]);
-        assert_eq!(marks("a * b").0, "a * b");
-    }
 }
