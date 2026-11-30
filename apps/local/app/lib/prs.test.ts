@@ -324,11 +324,29 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
   const by = prsByEntry(prs);
 
   test("prsByEntry: each branch here's PR, an open or draft one before a merged or closed, the newest first; a branch with none has none", () => {
-    expect([...by].map(([e, p]) => [e, p.number])).toEqual([
-      ["branch:pour", 12],
-      ["branch:steep", 14],
-      ["branch:gone", 7],
-    ]);
+    expect(Object.fromEntries([...by].map(([e, p]) => [e, p.number]))).toEqual(
+      Object.fromEntries([
+        ["branch:pour", 12],
+        ["branch:steep", 14],
+        ["branch:gone", 7],
+      ])
+    );
+  });
+
+  test("prsByEntry: a merged or closed PR counts only while its branch here is where it was; moved on, the branch has none", () => {
+    const moved = {
+      ...ghPr(3, "dev", "merged"),
+      sha: "a".repeat(40),
+      tip: "b".repeat(40),
+    };
+    const still = {
+      ...ghPr(4, "fix", "closed"),
+      sha: "c".repeat(40),
+      tip: "c".repeat(40),
+    };
+    const m = prsByEntry([moved, still]);
+    expect(m.has("branch:dev")).toBe(false);
+    expect(m.get("branch:fix")?.number).toBe(4);
   });
 
   test("pickerGroups: the PRs first, each once, then the branches and worktrees with none, then the commits; each says when it has none", () => {

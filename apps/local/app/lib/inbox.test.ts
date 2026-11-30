@@ -482,3 +482,31 @@ describe("OVERVIEW: what's next, in the order Overview shows it", () => {
     ]);
   });
 });
+
+describe("rowsOf and a branch that moved past its PR", () => {
+  test("a merged or closed PR is a branch's only while the branch is where it was; moved on, its row is the branch's alone", () => {
+    const e: Entry = {
+      id: "branch:dev",
+      target: { kind: "branch", name: "dev" },
+      label: "dev",
+    };
+    const merged = (tip: string): Pr => ({
+      id: "pr:3",
+      number: 3,
+      title: "PR 3",
+      state: "merged",
+      base: "main",
+      head: "dev",
+      created: "2026-11-30T10:00:00Z",
+      additions: 1,
+      deletions: 0,
+      files: [],
+      mentions: [],
+      entry: "branch:dev",
+      sha: "a".repeat(40),
+      tip,
+    });
+    expect(rowsOf([e], [merged("a".repeat(40))])[0]!.pr?.number).toBe(3);
+    expect(rowsOf([e], [merged("b".repeat(40))])[0]!.pr).toBeUndefined();
+  });
+});

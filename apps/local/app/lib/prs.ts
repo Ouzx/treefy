@@ -1,6 +1,7 @@
 import type { Review } from "@treefy/core";
 
 import type { Entry, Note, Pr, PrGraph } from "../types";
+import { byRank, holds } from "./inbox";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -144,28 +145,14 @@ export function prAsk(
   ].join("\n");
 }
 
-/** How live a PR is, as the change to read: open or draft before merged, merged before closed. */
-const LIVE: Record<Pr["state"], number> = {
-  open: 0,
-  draft: 0,
-  local: 1,
-  merged: 2,
-  closed: 3,
-};
-
-/** Each branch here's PR, by its review entry: an open or draft one before a merged or closed one, the newest first; none for a branch with no PR. */
+/** Each branch here's PR, by its review entry: an open or draft one before a merged or closed one, the newest first; a merged or closed one only while its branch is where it was then; none for a branch with no PR. */
 export function prsByEntry(prs: readonly Pr[]) {
   const out = new Map<string, Pr>();
-  for (const p of prs) {
-    const was = p.entry && p.number ? out.get(p.entry) : undefined;
-    if (
-      p.entry &&
-      p.number &&
-      (!was ||
-        LIVE[p.state] < LIVE[was.state] ||
-        (LIVE[p.state] === LIVE[was.state] && p.number > was.number!))
-    ) {
-      out.set(p.entry, p);
+  for (const p of [...prs]
+    .filter((x) => x.entry && x.number && holds(x))
+    .sort(byRank)) {
+    if (!out.has(p.entry!)) {
+      out.set(p.entry!, p);
     }
   }
   return out;
