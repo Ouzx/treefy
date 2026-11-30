@@ -296,6 +296,7 @@ export function Shell() {
               type="button"
               key={t.view}
               class="tab"
+              aria-label={t.label}
               aria-current={r.view === t.view ? "page" : undefined}
               onClick={() => goView(t.view)}
               {...tip(t.label, t.view)}
