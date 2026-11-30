@@ -76,8 +76,10 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-051 · A change is read as its PR; its branch and commits are how it's made
 ├── Read first, 2026-11-30
 │   └── ADR-052 · Read first: must-read nodes, an agent's doubts and a fresh agent's pre-review; the guard back in the plugin
-└── Every doc a tree doc, 2026-11-30
-    └── ADR-053 · Every doc is a tree doc, converted in place
+├── Every doc a tree doc, 2026-11-30
+│   └── ADR-053 · Every doc is a tree doc, converted in place
+└── Round 6, 2026-12-01
+    └── ADR-055 · Each repo under its own root; your turn only for live work; one writer of a store file at a time
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -414,3 +416,9 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** treefy's own flows and Orkide's flows were tree docs, but the records beside them (the decisions, the operations notes, the media prompts, the design history and the hand-off) were plain Markdown. Nothing checked their references, `treefy review` could not tell what a change to them touched, and an agent reading the hand-off or the plan got a wall of text where it should have got a tree. The owner wants treefy used on itself all the way: "100% treefy".
 - **Decision:** every document under `docs/` and `design/` is a tree doc, reached from `docs/index.md`. Each was converted in place, at the same path and under the same title: the tree on top (its root says what the doc is for, its nodes are its parts in its order), the old text below it in `## ` sections headed with their nodes' labels, nothing reworded. `docs/decisions.md` has a node for each date group and one for each ADR, with its section; a new ADR is a node plus a section. The hand-off and the plan keep their order, so agents still start at the top. Where a record named a file that no longer exists, it now names the file alone, with no directory, so the history reads as it did and `treefy review` doesn't flag it as stale. Must-read marks (`①`) sit on what a careless change would cost most: the review's logic, the local server's per-run key and what it serves, notes and tours written into git folders, releasing and the installers, publishing the previews, the downloads counter, the plugin's guard hooks and the day-to-day deploy.
 - **Consequences:** `treefy docs` lists every one, `treefy review` flags a stale reference in them, and the root tree shows the must-reads. Oxfmt ignores `docs/**` (it rewrote trees and broke tables), as it did `design/**`. Orkide's own docs (`docs/flows/`, and its analysis, roadmap, security, deslop and UI kit docs) arrive converted through the next merge from Orkide, and are attached then; they are changed in Orkide, not here.
+
+## ADR-055 · Each repo under its own root; your turn only for live work; one writer of a store file at a time
+
+- **Context:** an assessment of the app on a workspace whose submodules each keep their own tree docs under their own `docs/index.md` found four things it said that weren't so. Every submodule's docs were "the root tree can't reach it": the reach was checked from one root for the whole workspace (the outermost repo's, or the top of the biggest tree when it had none).
+- **Decision:** each repo has its own root doc, `index.md` else `docs/index.md` from its top, and a doc's root is its own repo's, else the nearest repo's around it that has one; a doc is unreachable only when that root can't reach it (`shelve`, `cutOff`). The catalog marks those docs `loose` and lists every repo's root (`roots`), and the app reads them from there: the outline and the docs' crumbs walk each repo's root after the tree shown first, and Overview counts what the roots reach. With no root doc anywhere, the app keeps marking what the tree shown first can't reach, as before, while the review flags nothing.
+- **Consequences:** a workspace reads as its repos, each under its own root tree; a submodule with no root tree of its own still hangs under its superproject's, as the review always flagged it. A catalog from before `roots` (an older snapshot page) reads as it did.

@@ -17,7 +17,7 @@ Legend: ① must read
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
 │   ├── Unchanged → kept when a node explains a hunk
 │   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review.ts#parts)
-│   └── The workspace before and after → its root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
+│   └── The workspace before and after → each repo's root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
 │         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review.ts#around)
 ├── 5. Links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
 │   ├── By symbol ... a hunk inside the symbol a node or its section names → packages/core/src/symbols.ts
@@ -28,12 +28,14 @@ Legend: ① must read
 │   ├── A node change with no code behind it → packages/core/src/review.ts#unbacked
 │   ├── A stale reference → packages/core/src/review.ts#stale
 │   ├── A section that names no node → packages/core/src/review.ts#orphans
-│   ├── A tree doc the root can't reach → packages/core/src/review.ts#unreachable (the root: packages/core/src/links.ts#rootDoc)
+│   ├── A tree doc the root can't reach → its own repo's root, else the nearest one's around it → packages/core/src/review.ts#unreachable
+│   │     (each repo's root: packages/core/src/links.ts#rootDoc; the docs the review leaves out: packages/core/src/review.ts#cutOff)
 │   └── Two worktrees changing one tree doc → packages/core/src/review.ts#overlaps
 ├── 7. What there is to review here → packages/core/src/review.ts#catalog
 │   ├── Each branch with changes, across the repo and its submodules
 │   ├── Each worktree with uncommitted changes
-│   └── Every flow, with its tree, what it attaches and the variants that change it; and the root
+│   └── Every flow, with its tree, what it attaches and the variants that change it, loose when its root can't reach it
+│         and the tree shown first, and each repo's root
 ├── 8. treefy review prints it → apps/cli/treefy.ts#text
 │     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts)
 └── 9. Read first: where the person looks before the rest
@@ -73,4 +75,4 @@ A doc the change left alone is checked only where it names a file or a tree doc 
 
 ## A tree doc the root can't reach
 
-The root is `index.md`, else `docs/index.md`; it reaches every doc its nodes attach, at any depth. Flagged: a doc the change touched that the root can't reach after it, and one the root reached before the change and can't after. Without a root doc, nothing is flagged: guessing a root from the links alone kept picking a stray doc.
+Each repo has its own root: `index.md`, else `docs/index.md`, from the repo's top. A doc's root is its own repo's, else the nearest repo's around it that has one, so a workspace's submodules each hang under their own root tree, and a submodule with none hangs under its superproject's. A root reaches every doc its nodes attach, at any depth, across repos. Flagged: a doc the change touched that its root can't reach after it, and one its root reached before the change and can't after. A doc with no root in its repo or around it is never flagged: guessing a root from the links alone kept picking a stray doc. The catalog marks the same docs loose and lists every repo's root, so the app draws each repo under its own.

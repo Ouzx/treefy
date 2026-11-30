@@ -664,6 +664,35 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ]);
   });
 
+  test("a submodule with a root tree of its own: its root, not the workspace's, reaches its docs, in the review and the catalog", async () => {
+    const tree = (title: string, ...kids: string[]) =>
+      t(`# ${title}`, "```text", title, ...kids, "```", "");
+    const lib = repo({
+      "docs/index.md": tree("Lib", "└── the API → [[docs/api]]"),
+      "docs/api.md": tree("API", "└── calls"),
+    });
+    dir = repo({ "docs/index.md": tree("Docs", "└── the job") });
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    git(dir, "commit", "-qm", "add lib");
+    // The submodule's branch changes a doc its root attaches, and adds one it doesn't
+    git(`${dir}/lib`, "checkout", "-qb", "wt/api");
+    commit(`${dir}/lib`, {
+      "docs/api.md": tree("API", "└── calls, retried"),
+      "docs/stray.md": tree("Stray", "└── nothing"),
+    });
+    expect(flags(await wt("wt/api"), "unreachable")).toEqual([
+      "lib/docs/stray.md: the root tree, lib/docs/index.md, can't reach it",
+    ]);
+    const cat = await catalog(io, dir);
+    expect([cat.root, cat.roots]).toEqual([
+      "docs/index.md",
+      ["docs/index.md", "lib/docs/index.md"],
+    ]);
+    expect(cat.flows.filter((f) => f.loose).map((f) => f.path)).toEqual([
+      "lib/docs/stray.md",
+    ]);
+  });
+
   test("a branch stacked on another worktree's branch holds that branch's change: no overlap", async () => {
     dir = base();
     const a = `${scratch()}/wt-a`;
