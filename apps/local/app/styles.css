@@ -4520,6 +4520,24 @@ button.chip:hover {
 .chg:hover {
   border-color: var(--border-2);
 }
+/* A change's header is its check: hovered, it tints and its check lights as the round one does; pressed, it darkens and the check
+   gives a little. Its other controls keep their own */
+.ch:hover {
+  background: var(--hover);
+}
+.ch:active:not(:has(button:active)) {
+  background: var(--active);
+}
+.ch:hover > .ck:not(.done) {
+  border-color: var(--green);
+  color: color-mix(in srgb, var(--green) 60%, transparent);
+}
+.ch:hover > .ck svg path {
+  stroke-dashoffset: 0;
+}
+.ch:active:not(:has(button:active)) > .ck {
+  transform: scale(var(--press));
+}
 .cbody {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

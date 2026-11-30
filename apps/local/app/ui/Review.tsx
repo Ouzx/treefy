@@ -2121,16 +2121,19 @@ export function ChangeCard({
     >
       <div
         class="ch"
-        title={open ? "Fold it to this line" : "Unfold it"}
-        // Presses in a row fold and unfold it: none picks its words, as a double or triple click would
+        title={
+          done ? "Reviewed: press to mark it not reviewed" : "Mark it reviewed"
+        }
+        // The whole header is its check, a bigger target than the round one; its other controls keep their own press. Presses in a
+        // row mark and unmark it: none picks its words, as a double or triple click would
         onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
         onClick={() => {
-          // A press folds it where it is, as a check does: the view stays where you scrolled it
+          // A press marks it where it is, as the check does: the view stays where you scrolled it
           if (!sel) {
             quietPick = true;
           }
           onPick();
-          setOpen(!open);
+          onCheck();
         }}
       >
         <CheckButton

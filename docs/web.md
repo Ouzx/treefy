@@ -193,7 +193,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     its progress with a check for all of it (apps/local/app/ui/Review.tsx#DocState), and a legend of the dots, checks and colors (apps/local/app/ui/Tree.tsx#Legend)
 │   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → apps/local/app/ui/Review.tsx#ChangesPane
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (apps/local/app/ui/Review.tsx#ChangeCard, apps/local/app/ui/Review.tsx#short, apps/local/app/ui/Review.tsx#removedIn)
-│   │   │   │     its header held at the top as its lines scroll by; a press on it folds it to that line, or back, where it is, as a check does
+│   │   │   │     its header held at the top as its lines scroll by; the whole header its check, a press marks it reviewed or not where it is, its other controls their own
 │   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (apps/local/app/ui/Review.tsx#Lines, apps/local/app/lib/words.ts#wordMarks)
 │   │   │   │     its lines built only as it nears the view, a box of their height till then, so a list of thousands opens at once (apps/local/app/ui/bits.tsx#Near)
 │   │   │   │     line numbers pressed or dragged over put those lines in the review session, in Files too; shift stretches the last ones
