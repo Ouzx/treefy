@@ -267,16 +267,21 @@ pre,
 .mono {
   font-family: var(--font-mono);
 }
+/* One look for focus and for what the keys select, a card, a row or a tab: a blue ring inside its edge, so no list or tab bar
+   clips it. It shows only on what a key moved focus to (lib/ring.ts sets .kb), never after a click or a shortcut */
 :focus-visible {
+  outline: none;
+}
+.kb :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
   animation: ring-in var(--duration-fast) var(--ease-smooth-out);
 }
 @keyframes ring-in {
   from {
     outline-color: transparent;
-    outline-offset: 6px;
+    outline-offset: 2px;
   }
 }
 /* Motion: each control eases its color, edge and shadow, gives a little under a press and springs back; a row darkens instead.
@@ -3029,11 +3034,6 @@ button.chip:hover {
 .xr:hover {
   background: var(--hover);
   color: var(--fg);
-}
-.xr:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: -1px;
-  border-radius: 0;
 }
 .xr.on {
   background: var(--accent-soft);
@@ -8231,9 +8231,17 @@ a.pfail:hover {
 .ix-row:hover {
   background: var(--bg-2);
 }
-.ix-row:hover::before,
-.ix-row:focus-within::before {
+.ix-row:hover::before {
   transform: scaleY(1);
+}
+/* The keys select the whole row: the ring is the row's (its own rule: a list with :has() would raise the ring's weight everywhere) */
+.kb .ix-main:focus-visible {
+  outline: none;
+}
+.kb .ix-row:has(> .ix-main:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
 }
 .ix-main {
   display: grid;
