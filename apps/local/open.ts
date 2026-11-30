@@ -118,3 +118,16 @@ export function showApp(
   }
   return start("xdg-open", [snapBrowser() ? bare : page]);
 }
+
+/**
+ * Opens a file in the OS's default app for its type: xdg-open on Linux, open on a Mac, Explorer on Windows, which opens it as a
+ * double-click does with no shell to read its name, as `start` would. The path is an absolute one the server checked.
+ */
+export function openFile(
+  path: string,
+  start: (cmd: string, args: string[]) => unknown = run
+) {
+  return process.platform === "win32"
+    ? start("explorer.exe", [path])
+    : start(process.platform === "darwin" ? "open" : "xdg-open", [path]);
+}

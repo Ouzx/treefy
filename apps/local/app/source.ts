@@ -156,6 +156,13 @@ export function api(key?: string): Source {
           body: "{}",
         })
       ).path,
+    async launch(name, path, entry) {
+      await json(`/api/launch?${of(name)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path, ...(entry && { entry }) }),
+      });
+    },
     async disconnect(name) {
       await ok(
         await fetch(`/api/projects?name=${enc(name)}`, { method: "DELETE" })

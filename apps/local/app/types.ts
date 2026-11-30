@@ -333,6 +333,11 @@ export interface Source {
   ): Promise<{ name: string; submodules: { path: string; folder: string }[] }>;
   /** The server only: opens the OS's folder dialog, and gives the folder picked, or null when it was closed. */
   pick?(): Promise<string | null>;
+  /**
+   * The server only: opens a file of the repo, or of a worktree's review, in the OS's default app, as for a binary file the page
+   * can't show.
+   */
+  launch?(name: string, path: string, entry?: string): Promise<void>;
   /** The server only: disconnects a repo, never the one it started with. */
   disconnect?(name: string): Promise<void>;
   /**
@@ -481,4 +486,23 @@ export interface Snapshot {
       prs?: PrGraph;
     }
   >;
+}
+
+/** What a binary file (an image, a PDF, a spreadsheet…) reads as instead of its bytes: this mark, then its size in bytes. */
+const BINARY = "\u0000treefy:binary:";
+export const binaryMark = (size: number) => `${BINARY}${size}`;
+
+/**
+ * Whether a file read is binary, and its size when told: the mark the server and snapshots write, else a NUL in its first 8,000
+ * characters, as git tells binary, or bytes no text holds in a tenth of them (a PDF's body).
+ */
+export function binaryOf(text: string): { size?: number } | undefined {
+  if (text.startsWith(BINARY)) {
+    return { size: Number(text.slice(BINARY.length)) };
+  }
+  const head = text.slice(0, 8000);
+  return head.includes("\u0000") ||
+    head.split("�").length - 1 > head.length / 10
+    ? {}
+    : undefined;
 }
