@@ -31,6 +31,7 @@ import {
 import type { Anchor, Note, NoteKind } from "../types";
 import { Keyed, tip, useLayer } from "./bits";
 import { Check, CopyIcon, Message, Minus, Plus, Trash, X } from "./icons";
+import { touring } from "./Tour";
 
 /** Where a note points, in words. */
 export function anchorWords(a?: Anchor) {
@@ -241,7 +242,11 @@ function Dock() {
   };
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.focus(), [refs.length]);
+  // Not while the tour walks it: the field would take the keys that step the tour
+  useEffect(
+    () => void (touring.value === undefined && box.current?.focus()),
+    [refs.length]
+  );
   useEffect(
     () => end.current?.scrollIntoView({ block: "end" }),
     [list.length, id]

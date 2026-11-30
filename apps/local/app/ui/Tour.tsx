@@ -13,6 +13,7 @@ import {
   open,
   project,
   route,
+  sessionOpen,
   set,
   settings,
   src,
@@ -32,7 +33,13 @@ export const canTour = () => !window.TREEFY_SNAPSHOT;
 
 /** What the app showed before the tour, to put back after it. */
 let before:
-  | { src: typeof src.value; names: string[]; name: string; route: Route }
+  | {
+      src: typeof src.value;
+      names: string[];
+      name: string;
+      route: Route;
+      session: boolean;
+    }
   | undefined;
 
 /**
@@ -51,6 +58,7 @@ export async function startTour(at = 0) {
       names: names.value,
       name: name.value,
       route: route.value,
+      session: sessionOpen.value,
     };
     const data = (await import("../sample.json"))
       .default as unknown as Snapshot;
@@ -72,6 +80,7 @@ function step(i: number) {
   }
   // In place, not a step of history: back after the tour doesn't walk your repo through the sample's routes
   replace(STEPS[i]!.route);
+  sessionOpen.value = !!STEPS[i]!.session;
 }
 
 /** Ends the tour: your repo back as it was, at the place you left. */
@@ -85,6 +94,7 @@ export async function endTour() {
   batch(() => {
     src.value = was.src;
     names.value = was.names;
+    sessionOpen.value = was.session;
   });
   if (was.name) {
     await open(was.name);

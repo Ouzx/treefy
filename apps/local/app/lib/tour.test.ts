@@ -84,3 +84,29 @@ describe("the tour's words: keys drawn as keys, and the idea treefy is built on"
     expect(wizard.text).toMatch(/which change to read first/i);
   });
 });
+
+describe("the review session's parts, walked with it open", () => {
+  test("after the step that introduces it, the tour opens the session and points at its header, notes, kinds, field and copy, in order", () => {
+    const at = STEPS.findIndex((s) => s.target === ".dockfab");
+    const parts = STEPS.slice(at + 1).filter((s) => s.session);
+    expect(parts.map((s) => s.target)).toEqual([
+      ".dockh",
+      ".dockl",
+      ".nkinds",
+      ".dockc textarea",
+      ".dockf .vivid",
+    ]);
+    expect(STEPS.slice(at + 1, at + 1 + parts.length)).toEqual(parts);
+    expect(STEPS.filter((s) => s.session)).toHaveLength(parts.length);
+  });
+
+  test("its kinds' step names each kind, and the copy's step says it copies the open notes as one prompt", () => {
+    const kinds = STEPS.find((s) => s.target === ".nkinds")!;
+    expect(kinds.text).toMatch(/must-fix/i);
+    expect(kinds.text).toMatch(/question/i);
+    expect(kinds.text).toMatch(/FYI/);
+    expect(STEPS.find((s) => s.target === ".dockf .vivid")!.text).toMatch(
+      /one prompt/
+    );
+  });
+});
