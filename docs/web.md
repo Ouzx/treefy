@@ -186,7 +186,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/lib/intent.ts#pointer, apps/local/app/lib/intent.ts#REST)
 │   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
 │   ├── Review → the change, its progress, and three ways to read it → apps/local/app/ui/Review.tsx#ReviewView, apps/local/app/ui/Review.tsx#Workspace
-│   │     its progress in files, as its header and GitHub count them: a file reviewed once every change in it is marked, a tree doc's no code backs too; the changes pane's the same of what it lists (apps/local/app/lib/marks.ts#filesDone, apps/local/app/lib/marks.ts#filesOf)
+│   │     its progress in files, as its header counts them: a file reviewed once every change in it is marked, a tree doc's no code backs too; the changes pane's the same of what it lists (apps/local/app/lib/marks.ts#filesDone, apps/local/app/lib/marks.ts#filesOf)
 │   │     and the rest of its file, its imports among them (apps/local/app/ui/Review.tsx)
 │   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; PgUp and PgDn open the one above or below (apps/local/app/ui/Prs.tsx#PrStack, apps/local/app/lib/prs.ts#stackOf)
 │   │   ├── flows → four panels, the flow driving the changes; the line between the flow and the changes drags → apps/local/app/ui/Review.tsx#Panels
@@ -201,7 +201,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     its progress with a check for all of it (apps/local/app/ui/Review.tsx#DocState), and a legend of the dots, checks and colors (apps/local/app/ui/Tree.tsx#Legend)
 │   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → apps/local/app/ui/Review.tsx#ChangesPane
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (apps/local/app/ui/Review.tsx#ChangeCard, apps/local/app/ui/Review.tsx#short, apps/local/app/ui/Review.tsx#removedIn)
-│   │   │   │     its header held at the top as its lines scroll by; the whole header its check, a press marks it reviewed or not where it is, its other controls their own
+│   │   │   │     its header held at the top as its lines scroll by; the whole header its check, a press marks it reviewed or not where it is (a reviewed one folded shut opens instead), its other controls their own
 │   │   │   │     as wide as its pane, never its widest line: a pane widened and shrunk back, or scrolled through, leaves no card wider (apps/local/app/styles.test.ts)
 │   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (apps/local/app/ui/Review.tsx#Lines, apps/local/app/lib/words.ts#wordMarks)
 │   │   │   │     its lines built only as it nears the view, a box of their height till then, so a list of thousands opens at once (apps/local/app/ui/bits.tsx#Near)

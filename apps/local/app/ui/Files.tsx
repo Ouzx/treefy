@@ -247,9 +247,11 @@ export function Files() {
   const path = r.file ?? known[0] ?? all[0];
   // A phone shows the files or the file, one at a time; a file opened, from the list or anywhere, shows the file
   const [mobile, setMobile] = useState<"list" | "file">("file");
-  useEffect(() => setMobile("file"), [r.file]);
+  useEffect(() => setMobile("file"), [r.file, r.line, r.symbol]);
   // A file opens on the side of the review it's in, else in the working tree
-  const open = (f: string) =>
+  const open = (f: string) => {
+    // The file already open, picked again from the list, shows it all the same
+    setMobile("file");
     go({
       ...r,
       view: "files",
@@ -258,6 +260,7 @@ export function Files() {
       symbol: undefined,
       side: changed.has(f) ? (r.side ?? "head") : undefined,
     });
+  };
   return (
     <div class="split2" data-mobile={mobile}>
       <FilesKeys />
