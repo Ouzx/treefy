@@ -104,6 +104,7 @@ const play = (stage: HTMLElement) => {
   button.hidden = false;
   button.addEventListener("click", () => {
     wanted = !wanted;
+    stage.toggleAttribute("data-held", !wanted);
     button.setAttribute(
       "aria-label",
       (wanted ? button.dataset.pauseLabel : button.dataset.playLabel) ?? ""
@@ -153,7 +154,7 @@ const play = (stage: HTMLElement) => {
     const pane = [
       target.closest<HTMLElement>(".rv-code"),
       target.closest<HTMLElement>(".rv-flow"),
-      q(review, ".rv-body"),
+      target.closest<HTMLElement>(".rv-body"),
     ].find((each) => each && each.scrollHeight > each.clientHeight + 1);
     if (!pane) {
       return;
@@ -256,8 +257,7 @@ const play = (stage: HTMLElement) => {
       step("claude", 2000);
       await sleep(700);
     } else {
-      claude.toggleAttribute("data-hide", true);
-      step("agent", 3400);
+      step("agent", 3200);
       await type(command, commandSaid, 45);
       await sleep(250);
       for (const line of printed) {
@@ -268,7 +268,7 @@ const play = (stage: HTMLElement) => {
       await sleep(400);
       said?.classList.add("on");
       await sleep(900);
-      step("claude", 2600);
+      step("claude", 2800);
       for (const row of rows) {
         row.classList.add("on");
         // oxlint-disable-next-line no-await-in-loop -- the tree draws a row at a time.
@@ -286,7 +286,11 @@ const play = (stage: HTMLElement) => {
   const reviewing = async () => {
     scene.dataset.scene = "app";
     hover();
-    step("app", 17_500);
+    // The flag's answer is written as the cursor reaches it, so it starts unwritten
+    if (answer) {
+      answer.textContent = "";
+    }
+    step("app", 21_000);
     app.classList.remove("opening");
     void app.offsetWidth;
     app.classList.add("opening");
@@ -356,6 +360,8 @@ const play = (stage: HTMLElement) => {
         toggle(row);
       }
     }
+    // Claude's side cleared while it is behind, to play again from its command
+    claude.toggleAttribute("data-hide", true);
     for (const each of [...printed, ...rows]) {
       each.classList.remove("on");
     }

@@ -397,6 +397,11 @@ const tabs = [
     flex: 1;
     min-height: 0;
     background: var(--bg);
+    transition: opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  /* Between plays, the review fades out, goes back to how it came, and fades in */
+  [data-rewind] .st-body {
+    opacity: 0;
   }
   .st-body > .review-demo {
     display: flex;
@@ -577,11 +582,12 @@ const tabs = [
   .st-play[hidden] {
     display: none;
   }
+  /* The button says what it will do, by the visitor's choice (out of view, the stage waits without being paused) */
   .st-play .when-off,
-  [data-paused] .st-play .when-on {
+  [data-held] .st-play .when-on {
     display: none;
   }
-  [data-paused] .st-play .when-off {
+  [data-held] .st-play .when-off {
     display: block;
   }
   /* A narrower stage: Claude's window behind the app's lower left, smaller */
