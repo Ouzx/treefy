@@ -3,7 +3,7 @@ import { expect, test } from "claude-code/testing";
 import type { FoundElement, Mounted } from "claude-code/testing";
 
 import { REVIEW } from "./register";
-import { ACCENT, CHANGE, H, MAX_LINES, OPTION_HUES, SEL } from "./view";
+import { CHANGE, H, MAX_LINES, OPTION_HUES } from "./view";
 
 const SURFACES = ["desktop", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
@@ -101,10 +101,10 @@ const engine = (on: On) =>
     return <Text>engine: {e.props.text}</Text>;
   });
 
-/** The node rows a tree block draws now, by id: each node's name is the Button that marks where you're reading. */
+/** The node rows a tree block draws now, by id. */
 const rows = async (ui: Reply, block = "t0") =>
-  (await ui.findAll({ type: "Button" })).flatMap(
-    (b) => b.key?.match(new RegExp(`^${block}/n:([\\d.]+)$`))?.slice(1) ?? []
+  (await ui.findAll({ type: "Box" })).flatMap(
+    (b) => b.key?.match(new RegExp(`^${block}/r:([\\d.]+)$`))?.slice(1) ?? []
   );
 
 /** A node's name, the first words in its row. */
@@ -121,7 +121,7 @@ const named = async (ui: Reply, id: string, block = "t0") => {
       ? el
       : ((el as FoundElement).children ?? []).map(text).join("");
   const r = await ui.find({ key: `${block}/r:${id}` });
-  // Past the press over the row, the rails and the badges, in the row's words
+  // Past the rails and the badges, in the row's words
   const name = words(r?.children.at(-1) as FoundElement);
   return name && text(name);
 };
@@ -144,17 +144,6 @@ const pics = async (ui: Reply, id: string, block = "t0") =>
 /** The picture of a row's rails and dot. */
 const rails = async (ui: Reply, id: string, block = "t0") =>
   (await pics(ui, id, block))[0];
-/** Where a reader is reading: the row marked, if any. */
-const reading = async (ui: Reply, block = "t0") => {
-  const marked = [];
-  for (const id of await rows(ui, block)) {
-    if ((await row(ui, id, block))?.props.backgroundColor === SEL) {
-      marked.push(id);
-    }
-  }
-  return marked;
-};
-
 /** Every Button in an element, in the order drawn, by key. */
 const presses = (el: unknown): string[] =>
   el && typeof el === "object"
@@ -211,15 +200,13 @@ test("a reply without a tree is left to the engine", async ($, on) => {
   }
 });
 
-test("the gate: the flow tree draws whole, folds by its badges and marks where you read, in the desktop and phone apps", async ($, on) => {
+test("the gate: the flow tree draws whole and folds by its badges, in the desktop and phone apps", async ($, on) => {
   engine(on);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
     expect(await rows(ui)).toHaveLength(40);
     await ui.press({ key: "t0/f:0.2" });
     expect(await rows(ui)).toHaveLength(27);
-    await ui.press({ key: "t0/n:0.3.1.0" });
-    expect(await reading(ui)).toEqual(["0.3.1.0"]);
     expect(
       (await ui.find({ type: "Text", text: /^engine: That is the flow\.$/ }))
         ?.text
@@ -275,7 +262,6 @@ test("only a node's number badge folds it, or its dot when it has no number; a l
     const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
     // The step's badge is its own picture, beside the rails
     expect((await pics(ui, "0.0"))[1]?.alt).toBe("step 1");
-    await ui.press({ key: "t0/n:0.0" });
     expect(await rows(ui)).toContain("0.0.0");
     await ui.press({ key: "t0/f:0.0" });
     expect(await rows(ui)).not.toContain("0.0.0");
@@ -289,27 +275,6 @@ test("only a node's number badge folds it, or its dot when it has no number; a l
     await ui.press({ key: "t0/f:0" });
     expect(await ui.find({ key: "t0/f:0.2" })).toBeUndefined();
     expect(await ui.find({ key: "t0/f:0.1.0" })).toBeUndefined();
-    await ui.unmount();
-  }
-});
-
-test("click a row to mark where you are reading: one marked row a tree, in Claude's clay, a second click clears it", async ($) => {
-  const two = t(fenced(SMALL), fenced(SMALL));
-  for (const surface of SURFACES) {
-    const ui = await $.ui.mount({ ...reply(two), surface });
-    expect(await reading(ui)).toEqual([]);
-    await ui.press({ key: "t0/n:0.0.1" });
-    expect(await reading(ui)).toEqual(["0.0.1"]);
-    expect((await rails(ui, "0.0.1"))?.source).toContain(ACCENT);
-    expect((await rails(ui, "0.0"))?.source).not.toContain(ACCENT);
-    await ui.press({ key: "t0/n:0.1" });
-    expect(await reading(ui)).toEqual(["0.1"]);
-    // Each tree keeps its own place
-    await ui.press({ key: "t1/n:0" });
-    expect(await reading(ui, "t1")).toEqual(["0"]);
-    expect(await reading(ui)).toEqual(["0.1"]);
-    await ui.press({ key: "t0/n:0.1" });
-    expect(await reading(ui)).toEqual([]);
     await ui.unmount();
   }
 });
@@ -441,25 +406,13 @@ test("with a Legend line, its markers are the filters, each named by its legend 
   }
 });
 
-test("the whole row is the press that marks it: a Button over the row's full width, beneath its fold press", async ($) => {
+test("a row is words, not a press: only its badge or its dot folds it, and nothing marks a line", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
-    const r = (await row(ui, "0.0"))!;
-    expect(r.props).toMatchObject({ position: "relative", overflow: "hidden" });
-    const [cover] = r.children as FoundElement[];
-    expect(cover).toMatchObject({
-      type: "Box",
-      props: { position: "absolute", top: 0, left: 0, bottom: 0 },
-    });
-    const press = cover!.children[0] as FoundElement;
-    expect(press).toMatchObject({ type: "Button", props: { key: "t0/n:0.0" } });
-    expect(press.children.join("")).toMatch(/^\u2007{80,}$/);
-    // Drawn first, so the fold press drawn after it sits above it
-    expect(presses(r)).toEqual(["t0/n:0.0", "t0/f:0.0"]);
-    // The name is words, not a press of its own
+    expect(presses(await row(ui, "0.0"))).toEqual(["t0/f:0.0"]);
+    expect(presses(await row(ui, "0.0.0"))).toEqual([]);
+    expect((await row(ui, "0.0"))?.props.hover).toBeUndefined();
     expect(await named(ui, "0.0")).toBe("success");
-    await ui.press({ key: "t0/f:0.0" });
-    expect(await reading(ui)).toEqual([]);
     await ui.unmount();
   }
 });
@@ -529,13 +482,11 @@ test("an option's letter, A. to H. at the start of a node, draws as a chip in it
     expect(step.source).not.toContain(OPTION_HUES[0]);
     await ui.press({ key: "t0/f:0.0" });
     expect(await rows(ui)).not.toContain("0.0.0");
-    await ui.press({ key: "t0/n:0.0" });
-    expect((await pics(ui, "0.0"))[1]?.source).toContain('fill-opacity="1"');
     await ui.unmount();
   }
-  // Every letter its own hue, none of them the diff's green, red or amber, nor Claude's clay
+  // Every letter its own hue, none of them the diff's green, red or amber
   expect(new Set(OPTION_HUES).size).toBe(8);
-  for (const hue of ["#3fa55b", "#e5484d", "#d99a1e", ACCENT]) {
+  for (const hue of ["#3fa55b", "#e5484d", "#d99a1e"]) {
     expect(OPTION_HUES).not.toContain(hue);
   }
 });
@@ -580,7 +531,6 @@ test("the view has no search, depth, path, text, tidy or copy controls", async (
     for (const key of ["t0/q", "t0/open:1", "t0/text", "t0/tidy", "t0/copy"]) {
       expect(await ui.find({ key })).toBeUndefined();
     }
-    await ui.press({ key: "t0/n:0.4" });
     expect(await ui.find({ key: "t0/card" })).toBeUndefined();
     expect(
       (await ui.findAll({ type: "Button" })).filter((b) =>

@@ -10,7 +10,7 @@ import type { Diff, Node, Span } from "../packages/core/src";
 import { opener } from "../packages/core/src/fences";
 import type { View } from "./state";
 
-/** A tree draws whole at first: no line closed, none marked, no filter. */
+/** A tree draws whole at first: no line closed, no filter. */
 export const START: View = { flip: [] };
 
 /** One tree block: its fence as written, opener and closer included, and the key its elements carry. */
@@ -59,23 +59,20 @@ const weight = (el: unknown): number =>
         ? 1 + weight((el as { children?: unknown }).children ?? [])
         : 0;
 
-/** Claude's clay, on the line marked as where you read; the diff's green and red and a change's amber, toned to read on light and dark. */
-export const ACCENT = "#d97757";
+/** The diff's green and red and a change's amber, toned to read on light and dark. */
 const GREEN = "#3fa55b";
 const RED = "#e5484d";
 const AMBER = "#d99a1e";
-/** Tints over the page in either theme: the marked row, a row under the pointer. */
-export const SEL = "#d977571f";
-const HOVER = "#8080800f";
+/** A tint over the page in either theme, under a picked filter. */
 const CHIP = "#80808017";
 /** In a diff tree, an added row and a removed one, in the theme's own diff colors. */
 export const CHANGE: Record<Diff, string> = {
   "+": "diffAddedDimmed",
   "-": "diffRemovedDimmed",
 };
-/** A marker's hue, by its number: none of the diff's green, red or amber, nor the reading mark's clay first. */
+/** A marker's hue, by its number: none of the diff's green, red or amber. */
 const HUES = ["#4f86e0", "#9b6bd6", "#22998c", "#d0608f", "#c9774f", "#7b8798"];
-/** An option's hue, by its letter, A to H: none of the diff's green, red or amber, nor Claude's clay. */
+/** An option's hue, by its letter, A to H: none of the diff's green, red or amber. */
 export const OPTION_HUES = [
   "#4f86e0",
   "#9b6bd6",
@@ -86,8 +83,6 @@ export const OPTION_HUES = [
   "#6b7bd6",
   "#7b8798",
 ];
-/** The press over a whole row: figure spaces, more than the widest row holds, clipped by the row. */
-const SPAN = "\u2007".repeat(160);
 
 /** How marks look in a row: quiet, so the name leads. */
 const QUIET: Partial<Record<Span["kind"], Look>> = {
@@ -290,7 +285,7 @@ type Dot = "root" | "add" | "del" | "node";
 type Rails = {
   w: number;
   h: number;
-  /** The gutter left of the root's column: the marked line's bar, a diff's signs. */
+  /** The gutter left of the root's column: a diff's signs. */
   g: number;
   /** Columns whose line runs top to bottom. */
   pass: number[];
@@ -304,7 +299,6 @@ type Rails = {
   };
   /** The column whose line runs down from the dot (or the top, where there is none) to the bottom. */
   down?: number;
-  at?: boolean;
   sign?: Diff;
 };
 
@@ -383,11 +377,6 @@ function svg(r: Rails): string {
     `<g fill="none" stroke="currentColor" stroke-opacity=".32">${ink.join("")}</g>`,
     dot
   );
-  if (r.at) {
-    out.push(
-      `<rect x="0" y="${r.dot ? 3 : 0}" width="3" height="${r.dot ? r.h - 6 : r.h}" rx="1.5" fill="${ACCENT}"/>`
-    );
-  }
   if (r.sign) {
     out.push(
       `<text x="${r.g / 2}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="${r.sign === "+" ? GREEN : RED}">${r.sign === "+" ? "+" : "−"}</text>`
@@ -396,28 +385,28 @@ function svg(r: Rails): string {
   return picture(r.w, r.h, out.join(""));
 }
 
-/** A step's badge: a rounded square, in Claude's clay on the marked line. */
-const stepSvg = (step: string, at: boolean) => {
+/** A step's badge: a rounded square. */
+const stepSvg = (step: string) => {
   const w = badge(step);
   return picture(
     w,
     BH,
     [
-      `<rect x="0" y="0" width="${w}" height="${BH}" rx="5" fill="${at ? ACCENT : "currentColor"}"${at ? "" : ` fill-opacity=".09"`}/>`,
-      `<text x="${w / 2}" y="${BH / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="${at ? "#fff" : "currentColor"}"${at ? "" : ` fill-opacity=".75"`}>${esc(step)}</text>`,
+      `<rect x="0" y="0" width="${w}" height="${BH}" rx="5" fill="currentColor" fill-opacity=".09"/>`,
+      `<text x="${w / 2}" y="${BH / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="currentColor" fill-opacity=".75">${esc(step)}</text>`,
     ].join("")
   );
 };
 
-/** An option's chip: a square tinted in its letter's hue, the letter in it; solid on the marked line. */
-const optionSvg = (letter: string, at: boolean) => {
+/** An option's chip: a square tinted in its letter's hue, the letter in it. */
+const optionSvg = (letter: string) => {
   const hue = OPTION_HUES[letter.charCodeAt(0) - 65]!;
   return picture(
     BH,
     BH,
     [
-      `<rect x=".5" y=".5" width="${BH - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity="${at ? 1 : 0.16}" stroke="${hue}" stroke-opacity="${at ? 1 : 0.45}"/>`,
-      `<text x="${BH / 2}" y="${BH / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${at ? "#fff" : hue}">${letter}</text>`,
+      `<rect x=".5" y=".5" width="${BH - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity=".16" stroke="${hue}" stroke-opacity=".45"/>`,
+      `<text x="${BH / 2}" y="${BH / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${hue}">${letter}</text>`,
     ].join("")
   );
 };
@@ -614,8 +603,6 @@ export function view(
     const { step } = parts(it.node.spans);
     return railsOf(it, step) + (step === undefined ? 0 : badge(step) + 8);
   };
-  const tint = (it: Item, diffOf?: Diff) =>
-    s.at === it.id ? SEL : diffOf ? CHANGE[diffOf] : undefined;
 
   const nodeRow = (line: Line) => {
     const { it } = line;
@@ -627,7 +614,6 @@ export function view(
     const open = kids && !s.flip.includes(it.id);
     const shut = kids && !open;
     const inside = shut && changed(n);
-    const at = s.at === it.id;
     const kind: Dot =
       n.diff === "+" ? "add" : n.diff === "-" ? "del" : depth ? "node" : "root";
     const w = railsOf(it, p.step);
@@ -653,7 +639,6 @@ export function view(
           ],
           dot: { col: depth, kind, shut, inside },
           down: open ? depth : undefined,
-          at,
           sign: n.diff,
         })}
         alt={alt}
@@ -663,43 +648,19 @@ export function view(
     );
     const step = p.step !== undefined && (
       <Svg
-        source={p.option ? optionSvg(p.step, at) : stepSvg(p.step, at)}
+        source={p.option ? optionSvg(p.step) : stepSvg(p.step)}
         alt={`${p.option ? "option" : "step"} ${p.step}`}
         width={badge(p.step)}
         height={BH}
       />
     );
-    const tinted = tint(it, n.diff);
     return (
       <Box
         key={`${k}/r:${it.id}`}
         flexDirection="row"
         alignItems="center"
-        position="relative"
-        overflow="hidden"
-        backgroundColor={tinted}
-        hover={tinted ? undefined : { backgroundColor: HOVER }}
+        backgroundColor={n.diff && CHANGE[n.diff]}
       >
-        {/* A press anywhere on the row marks it, beneath the fold presses drawn after it, so a badge or a dot still folds. */}
-        <Box
-          position="absolute"
-          top={0}
-          left={0}
-          bottom={0}
-          flexDirection="row"
-          alignItems="stretch"
-        >
-          <Button
-            key={`${k}/n:${it.id}`}
-            label={at ? "Clear the mark" : "Mark as where you read"}
-            plain
-            onPress={() =>
-              act((v) => ({ ...v, at: v.at === it.id ? undefined : it.id }))
-            }
-          >
-            {SPAN}
-          </Button>
-        </Box>
         {/* Only a number folds its node, or the dot of one with none. */}
         {kids && !step
           ? pressable(rails, `${k}/f:${it.id}`, fold, "flex-end")
@@ -802,13 +763,12 @@ export function view(
     const open = it.kids.some(m.shown) && !s.flip.includes(it.id);
     const marks: string[] = [];
     const words = joined(unmarked(note.spans, marks));
-    const tinted = tint(it, note.diff);
     return (
       <Box
         key={`${k}/note:${it.id}:${i}`}
         flexDirection="row"
         alignItems="center"
-        backgroundColor={tinted}
+        backgroundColor={note.diff && CHANGE[note.diff]}
         columnGap={0.5}
       >
         <Svg
@@ -818,7 +778,6 @@ export function view(
             g,
             pass: passing(line.rails),
             down: open ? it.depth : undefined,
-            at: s.at === it.id,
             sign: note.diff,
           })}
           alt="its rails"

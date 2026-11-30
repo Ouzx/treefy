@@ -288,7 +288,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 
 The repository is a Claude Code plugin that does two things:
 
-- **It draws the trees in Claude's replies**, in Claude's desktop and phone apps, as the app draws them: rails and dots, steps and options as badges, code as chips, a diff tree in diff colors. Press a step's badge to fold it, a legend's marker to filter by it, any line to mark where you read. On the desktop, **Review in treefy** beside a tree opens the app at the session's change (`treefy app --review`). The terminal and the editors show the same tree as text.
+- **It draws the trees in Claude's replies**, in Claude's desktop and phone apps, as the app draws them: rails and dots, steps and options as badges, code as chips, a diff tree in diff colors. Press a step's badge to fold it, or a legend's marker to filter by it. On the desktop, **Review in treefy** beside a tree opens the app at the session's change (`treefy app --review`). The terminal and the editors show the same tree as text.
 - **It carries the treefy skill**, which has Claude answer in trees, keep your tree docs true, put the flows in every PR, read your notes with `treefy notes` and resolve each with what it did, and, when you ask, set treefy up in a repo. After long work done on its own, it ends with one tree of the whole session: what it did, what it decided and what is left.
 
 The skill runs the `treefy` command you installed, and tells Claude how to install it when it's missing; its PR step uses the GitHub CLI (`gh`).

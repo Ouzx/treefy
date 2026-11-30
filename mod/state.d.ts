@@ -2,8 +2,6 @@
 export type View = {
   /** Lines closed by hand, by id: every line starts open. */
   flip: string[];
-  /** The line marked as where you are reading, by id. */
-  at?: string;
   /** Only the lines with this marker show, and the lines above them. */
   marker?: string;
   /** The text view, for a tree too long to draw whole: the source as written. */

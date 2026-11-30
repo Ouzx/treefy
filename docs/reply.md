@@ -18,7 +18,6 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   ├── rails and dots ... a picture per row in the host's ink, each dot saying what its node is (mod/view.tsx#svg)
 │   ├── options .......... an option's letter, A. to H., a square tinted in the letter's own hue (mod/view.tsx#optionSvg)
 │   ├── fold ............. every line open at first; a node's number or letter badge folds it, or the dot of one with neither
-│   ├── reading .......... click anywhere on a row: the one line marked as where you read, in Claude's clay; again to clear it
 │   ├── markers .......... a pill in the marker's hue with its number (mod/view.tsx#pillSvg); a Legend line's markers are its filters, by name
 │   │     All first; a marker no line uses has no filter (mod/view.tsx#model)
 │   ├── code ............. a quiet mono chip per reference: its mark, its folder dim, its file, its line or symbol (mod/view.tsx#REF)
@@ -29,7 +28,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 
 ## desktop and phone
 
-Both draw the view from the hook, with the same elements. A `Client` would keep the desktop's state itself, but the desktop draws a Client's buttons as filled native buttons, leaves out its links and draws its pictures without the host's ink; so there is none. What a reader did, the lines folded, the line marked and the filter, lasts for the session, in `$.state`.
+Both draw the view from the hook, with the same elements. A `Client` would keep the desktop's state itself, but the desktop draws a Client's buttons as filled native buttons, leaves out its links and draws its pictures without the host's ink; so there is none. What a reader did, the lines folded and the filter, lasts for the session, in `$.state`.
 
 ## the terminal and the editors
 
@@ -45,19 +44,15 @@ One line of text a row, cut at its end, so every row is as tall as its rails and
 
 ## rails and dots
 
-Each row's rails are a picture of a fixed size, 28 pixels tall for a node: the lines that pass it, the elbow from its parent's line, the line down to its children, and its dot. The dot says what the node is: the root filled, a node a ring, one with its children folded ringed twice, an added one green, a removed one a red ring, a folded one with a change inside amber. A step's badge is a picture of its own beside it, a rounded square, in Claude's clay on the marked line. The desktop draws each picture as an image whose `currentColor` is its text color; the phone draws each in a web view, where the picture picks a color by the color scheme.
+Each row's rails are a picture of a fixed size, 28 pixels tall for a node: the lines that pass it, the elbow from its parent's line, the line down to its children, and its dot. The dot says what the node is: the root filled, a node a ring, one with its children folded ringed twice, an added one green, a removed one a red ring, a folded one with a change inside amber. A step's badge is a picture of its own beside it, a rounded square. The desktop draws each picture as an image whose `currentColor` is its text color; the phone draws each in a web view, where the picture picks a color by the color scheme.
 
 ## options
 
-When a tree lays out choices for a decision, each option's node starts with its letter, `A.` to `H.` (FORMAT.md). The letter draws as a square like a step's badge, but tinted in its own hue with the letter in it, each letter another hue and none of them the diff's green, red or amber, nor Claude's clay; so it reads apart from a step's grey square and from a marker's pill. On the marked line it turns solid. It folds its node as a step's badge does.
+When a tree lays out choices for a decision, each option's node starts with its letter, `A.` to `H.` (FORMAT.md). The letter draws as a square like a step's badge, but tinted in its own hue with the letter in it, each letter another hue and none of them the diff's green, red or amber; so it reads apart from a step's grey square and from a marker's pill. It folds its node as a step's badge does.
 
 ## fold
 
 A tree shows every line when it first draws. A picture can't be pressed, so a press sits over the badge, or over the dot, drawn as nothing but the pointer's tint: a button placed over the picture, its label a figure space. A leaf has neither. A closed line shows how many lines it holds, and `±` when something inside changed.
-
-## reading
-
-A press anywhere on a row marks it as where you are reading, or where you left off: its row tinted in Claude's clay with a bar at its left, its badge in clay. The press is a button laid over the row's whole width, drawn as nothing but the pointer's tint, as the fold presses are; it lies beneath them, so a badge or a dot still folds. One line a tree; a press on the marked line clears it.
 
 ## markers
 
