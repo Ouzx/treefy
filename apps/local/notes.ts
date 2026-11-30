@@ -115,14 +115,18 @@ function migrate(store: string) {
   if (!existsSync(old)) {
     return;
   }
-  edit<Note[]>(fileOf(store, "earlier"), (earlier = []) => {
+  const path = fileOf(store, "earlier");
+  locked(path, () => {
     // Another process may have moved them while this one waited
     if (!existsSync(old)) {
-      return undefined;
+      return;
     }
-    const moved = [...earlier, ...(got(old) as Note[])];
+    // Written before the old file goes, so a failed write loses nothing
+    put(path, [
+      ...((got(path) as Note[] | undefined) ?? []),
+      ...(got(old) as Note[]),
+    ]);
     rmSync(old);
-    return moved;
   });
 }
 
