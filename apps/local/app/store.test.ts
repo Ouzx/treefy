@@ -175,3 +175,21 @@ test("Initialize treefy now leaves your agent a note in the session shown: set t
     notes[0]!.text,
   ]);
 });
+
+test("a project read that another open overtook is dropped: the tour's sample stays, whatever the first read brings late", async () => {
+  const was = store.src.value;
+  let late: (p: Project) => void = () => {};
+  store.src.value = {
+    ...was,
+    project: () => new Promise<Project>((done) => (late = done)),
+  } as Source;
+  const first = store.open("real");
+  const sample = { entries: [] } as unknown as Project;
+  store.src.value = { ...was, project: async () => sample } as Source;
+  await store.open("tea-timer");
+  late({ entries: [entry("branch:real")] } as unknown as Project);
+  await first;
+  expect(store.name.value).toBe("tea-timer");
+  expect(store.project.value).toBe(sample);
+  store.src.value = was;
+});

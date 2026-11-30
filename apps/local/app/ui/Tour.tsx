@@ -7,7 +7,7 @@ import { keysOf, SAMPLE, STEPS } from "../lib/tour";
 import { zoomOf } from "../lib/util";
 import { snapshot } from "../source";
 import {
-  go,
+  replace,
   name,
   names,
   open,
@@ -65,7 +65,13 @@ export async function startTour(at = 0) {
 
 function step(i: number) {
   touring.value = i;
-  go(STEPS[i]!.route);
+  // The card's buttons give up focus, so the Space a step teaches does its work, not press Next again
+  const at = document.activeElement;
+  if (at instanceof HTMLElement && at.closest(".tour-card")) {
+    at.blur();
+  }
+  // In place, not a step of history: back after the tour doesn't walk your repo through the sample's routes
+  replace(STEPS[i]!.route);
 }
 
 /** Ends the tour: your repo back as it was, at the place you left. */
@@ -85,7 +91,7 @@ export async function endTour() {
   } else {
     batch(() => ((name.value = ""), (project.value = undefined)));
   }
-  go(was.route);
+  replace(was.route);
 }
 
 /**

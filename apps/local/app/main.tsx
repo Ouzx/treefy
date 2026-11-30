@@ -107,10 +107,11 @@ void (async () => {
   const last = kept.get<string>("treefy:project", "");
   const first =
     [asked, last].find((n) => names.value.includes(n)) ?? names.value[0];
+  // Listening first: a tour started while the first repo reads swaps the source, and its sample has no events to listen to
+  listen();
   if (first) {
     await open(first);
   }
-  listen();
   // Once the page is idle: the grammars, then the files the review changes, colored ahead in the worker; a grammar's rules turn
   // into regular expressions as code first uses them, so real code readies them as a sample can't, and opening one of these is instant
   setTimeout(async () => {

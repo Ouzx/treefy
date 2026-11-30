@@ -202,6 +202,15 @@ export const fill = (r: Partial<Route>) => {
   }
 };
 export const isFilling = () => filling;
+/** Goes to a route in place of the one on screen: no step of its own to go back to. */
+export const replace = (r: Route) => {
+  filling = true;
+  try {
+    go(r);
+  } finally {
+    filling = false;
+  }
+};
 
 /**
  * A change on disk or in git, as the server tells it: the project, the review on screen and the notes are asked for again, and what
@@ -276,13 +285,21 @@ export async function open(projectName: string) {
     tours.value = new Map();
     failure.value = undefined;
   });
-  kept.set("treefy:project", projectName);
+  // A snapshot's (the tour's sample) isn't kept: a reload opens your repo again
+  if (!src.value.snapshot) {
+    kept.set("treefy:project", projectName);
+  }
   try {
     // The server answers from what it built last; a newer one, when there is, replaces it a moment later
-    project.value = await src.value.project(
+    const read = await src.value.project(
       projectName,
       (p) => name.value === projectName && (project.value = p)
     );
+    // Another open overtook this one while it read (the tour's sample, say): its project stays
+    if (name.value !== projectName) {
+      return;
+    }
+    project.value = read;
     // The change you'll most likely look at is read now, so the Review tab opens on it at once
     const first = active.value;
     if (first) {
