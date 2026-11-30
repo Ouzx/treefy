@@ -15,6 +15,8 @@ export default defineConfig({
     "docs/{change,index,notes,pane,pr,reply,repo,review,tree,web}.md",
     // Orkide's flows, its tree docs
     "docs/flows/**",
+    // The tree docs of treefy's own site
+    "docs/{downloads,landing,pictures,publish-previews,site,try}.md",
     // Written by apps/local/icons.ts, and a table of every emoji GitHub knows
     "apps/local/app/lib/charmed.ts",
     "apps/local/emojis.json",

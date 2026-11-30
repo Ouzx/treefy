@@ -25,6 +25,32 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
       treefy's Markdown left as written: Oxfmt's printer breaks its tables and its fences in fences (./oxfmt.config.ts)
 ```
 
+The app's files that other docs name by symbol only, whole, for a change outside those symbols:
+
+- `apps/local/app/lib/appwin.ts`
+- `apps/local/app/lib/commits.ts`
+- `apps/local/app/lib/editor.ts`
+- `apps/local/app/lib/intent.ts`
+- `apps/local/app/lib/keys.ts`
+- `apps/local/app/lib/layers.ts`
+- `apps/local/app/lib/outline.ts`
+- `apps/local/app/lib/perf.ts`
+- `apps/local/app/lib/prs.ts`
+- `apps/local/app/lib/shiki.ts`
+- `apps/local/app/lib/sound.ts`
+- `apps/local/app/lib/tree.ts`
+- `apps/local/app/lib/weigh.ts`
+- `apps/local/app/lib/words.ts`
+- `apps/local/app/ui/Crumbs.tsx`
+- `apps/local/app/ui/FileSide.tsx`
+- `apps/local/app/ui/Perf.tsx`
+- `apps/local/app/ui/outline.tsx`
+- `apps/local/app/ui/where.ts`
+- `apps/local/assets.ts`
+- `apps/local/build.ts`
+- `apps/local/emoji.ts`
+- `apps/local/open.ts`
+
 ## the CLI
 
 Bun stays the runtime of the CLI and the local server: `bun apps/cli/treefy.ts`, and `bun --hot` in dev. It is not their test runner, and the code calls none of its APIs, so the tests run them on Node through Vitest, and the CLI's own tests start it in Bun.

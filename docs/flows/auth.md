@@ -5,7 +5,7 @@ Sign-in and roles: sign-up is closed, an allow-listed email becomes the owner, a
 ├── 1. signing in → the admin's sign-in page offers GitHub or a passkey → apps/web/src/modules/admin/sign-in.tsx#SignIn
 │   ├── GitHub → OAuth through Better Auth at `/api/auth`; the first sign-in with an address in `ADMIN_EMAILS` creates the account
 │   │   └── sign-up is closed → a new user needs a verified email that is on the allow-list, and becomes an `owner`; anyone else gets a 403 → packages/auth/src/server.ts#auth
-│   ├── passkey → registered later from the Account page, then enough to sign in ← see [[docs/flows/admin]] → apps/web/src/modules/admin/account/account-page.tsx
+│   ├── passkey → enough to sign in once one is registered; the admin has no screen to register one, so none is today
 │   └── the browser client → same origin, so no base URL → packages/auth/src/client.ts#createOrkideAuthClient
 ├── 2. configured once → sessions last 30 days and refresh daily, the cookie is signed and cached for 5 minutes, throttling is the edge's job → packages/auth/src/options.ts#createAuthOptions
 │   └── the environment → the secret, the origin, the GitHub keys and the allow-list are validated when the module loads, so a missing one fails at boot → packages/auth/src/server.ts

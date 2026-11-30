@@ -20,8 +20,7 @@ Types: a table is declared once, and every type, validator, route and client cal
 │   ├── the type → apps/api/src/client.ts#hcWithType
 │   ├── the factory → packages/api-client/src/index.ts#createApiClient
 │   └── the contract test → a type test that stops compiling when a route changes shape → packages/api-client/src/contract.test-d.ts
-└── 6. used → the web app's server calls and the admin's browser calls share it
-    ├── server → over the Service Binding ← see [[docs/flows/reading-content]] → apps/web/src/shared/lib/api.ts#api
+└── 6. used → the admin's browser calls read it; the public pages make no API call of their own
     └── browser → same origin, so the session cookie rides along ← see [[docs/flows/admin]] → apps/web/src/modules/admin/api.ts#api
 ```
 
@@ -34,7 +33,6 @@ Whole files, for a change outside the symbols the nodes name:
 - `apps/api/src/core/responses.ts`
 - `apps/api/src/client.ts`
 - `packages/api-client/src/index.ts`
-- `apps/web/src/shared/lib/api.ts`
 - `apps/web/src/modules/admin/api.ts`
 
 ## models

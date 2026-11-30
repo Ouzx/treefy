@@ -24,6 +24,10 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 └── 5. Claude's desktop and phone apps → the plugin: the skill, and each tree in a reply drawn as a view → mod/register.tsx#register ← see [[docs/reply]]
 ```
 
+Whole files, for a change outside the symbols the nodes name:
+
+- `apps/cli/verbs.ts`
+
 Any agent gets the verbs from `treefy mcp`, named as a server in its MCP settings: for VS Code's agents, `mcp.json` in the repo's `.vscode` folder, or the user's own MCP settings. Each call names its repo, so one server serves every folder. Claude runs the commands, as the skill says, or calls the same server.
 
 ```json
