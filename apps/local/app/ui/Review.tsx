@@ -2204,44 +2204,52 @@ export function ChangeCard({
     >
       <div
         class="ch"
-        title={
-          open
-            ? done
-              ? "Reviewed: press to mark it not reviewed"
-              : "Mark it reviewed"
-            : "Reviewed: press to read it again"
-        }
-        // The whole header is its check, a bigger target than the round one; its other controls keep their own press. Presses in a
-        // row mark and unmark it: none picks its words, as a double or triple click would
+        title={open ? "Fold it to this line" : "Unfold it"}
+        // Two zones: its check's, from the left edge to the file's icon, marks it; the rest, from the path on, folds it, as a
+        // reviewed one folded shut opens to be read again, its mark kept. Its buttons keep their own press. Presses in a row pick no
+        // words, as a double or triple click would
         onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
         onClick={() => {
-          // A reviewed change folded shut opens to be read again, its mark kept; the round check still unmarks it
-          if (!open) {
-            setOpen(true);
-            return;
-          }
-          // A press marks it where it is, as the check does: the view stays where you scrolled it
+          // A press folds it where it is: the view stays where you scrolled it
           if (!sel) {
             quietPick = true;
           }
           onPick();
-          onCheck();
+          setOpen(!open);
         }}
       >
-        <CheckButton
-          state={done ? "done" : "todo"}
-          label="this change"
-          onClick={onCheck}
-        />
-        {h &&
-          review.target.kind === "worktree" &&
-          f.status === "modified" &&
-          !f.binary &&
-          src.value.hunk &&
-          route.value.entry && (
-            <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, h)} />
-          )}
-        <PathIcon path={f.path} size={14} />
+        <span
+          class="chz"
+          title={
+            done
+              ? "Reviewed: press to mark it not reviewed"
+              : "Mark it reviewed"
+          }
+          onClick={(e) => {
+            e.stopPropagation();
+            // A press marks it where it is, as the check does
+            if (!sel) {
+              quietPick = true;
+            }
+            onPick();
+            onCheck();
+          }}
+        >
+          <CheckButton
+            state={done ? "done" : "todo"}
+            label="this change"
+            onClick={onCheck}
+          />
+          {h &&
+            review.target.kind === "worktree" &&
+            f.status === "modified" &&
+            !f.binary &&
+            src.value.hunk &&
+            route.value.entry && (
+              <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, h)} />
+            )}
+          <PathIcon path={f.path} size={14} />
+        </span>
         <span class="fp" title={f.path}>
           <span class="dir">{dir}</span>
           {base}

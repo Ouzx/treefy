@@ -4553,23 +4553,34 @@ button.chip:hover {
 .chg:hover {
   border-color: var(--border-2);
 }
-/* A change's header is its check: hovered, it tints and its check lights as the round one does; pressed, it darkens and the check
-   gives a little. Its other controls keep their own */
-.ch:hover {
-  background: var(--hover);
+/* A change's header in two zones. Its check's, from the left edge to the file's icon, the header's full height: hovered, the check
+   lights as the round one does; pressed, it gives a little. The rest folds the card: it tints, and darkens on a press. Its buttons
+   keep their own */
+.chz {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 -8px -12px;
+  padding: 8px 0 8px 12px;
+  border-radius: var(--radius) 0 0 0;
+  transition: background-color var(--duration-quick) var(--ease-smooth-out);
 }
-.ch:active:not(:has(button:active)) {
-  background: var(--active);
-}
-.ch:hover > .ck:not(.done) {
+.chz:hover > .ck:not(.done) {
   border-color: var(--green);
   color: color-mix(in srgb, var(--green) 60%, transparent);
 }
-.ch:hover > .ck svg path {
+.chz:hover > .ck svg path {
   stroke-dashoffset: 0;
 }
-.ch:active:not(:has(button:active)) > .ck {
+.chz:active:not(:has(button:active)) > .ck {
   transform: scale(var(--press));
+}
+.ch:hover:not(:has(.chz:hover, button:hover)) {
+  background: var(--hover);
+}
+.ch:active:not(:has(.chz:active, button:active)) {
+  background: var(--active);
 }
 .cbody {
   display: grid;
