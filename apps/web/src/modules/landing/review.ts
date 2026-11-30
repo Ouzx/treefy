@@ -1,0 +1,161 @@
+/**
+ * Checks, as the app keeps them (ReviewView.astro): a change is reviewed or not; a node is done once every change it explains is, a
+ * pie while some are. A reviewed change folds to its header. Every change reviewed opens Approve. The section's demo is pressed by
+ * the visitor, the hero's by its drawn cursor (stage.ts), both through these same handlers.
+ */
+type State = "todo" | "part" | "done";
+
+const PRESSED: Record<State, string> = {
+  done: "true",
+  part: "mixed",
+  todo: "false",
+};
+const nodesOf = (change: HTMLElement) =>
+  new Set((change.dataset.nodes ?? "").split(" ").filter(Boolean));
+const stateOf = (done: number, of: number): State => {
+  if (done === of) {
+    return "done";
+  }
+  return done > 0 ? "part" : "todo";
+};
+const setCheck = (check: HTMLElement | null, state: State, share = 0) => {
+  if (!check) {
+    return;
+  }
+  check.classList.remove("todo", "part", "done");
+  check.classList.add(state);
+  check.style.setProperty("--p", String(share));
+  check.setAttribute("aria-pressed", PRESSED[state]);
+};
+const isDone = (change: HTMLElement) => change.classList.contains("done");
+/** A change reviewed, or not: its check, its color, and whether it folds to its header. */
+const mark = (change: HTMLElement, done: boolean) => {
+  change.classList.toggle("done", done);
+  change.classList.toggle("todo", !done && nodesOf(change).size > 0);
+  change.classList.toggle("open", !done);
+  change
+    .querySelector(".ch-fold")
+    ?.setAttribute("aria-expanded", String(!done));
+  setCheck(change.querySelector("[data-check-change]"), done ? "done" : "todo");
+};
+
+/** Binds a review view's checks, picks, folds and Approve; gives back what puts it as it was, for a demo that plays again. */
+export const bindReview = (demo: HTMLElement): { reset: () => void } => {
+  const changes = [...demo.querySelectorAll<HTMLElement>("[data-change]")];
+  const rows = [...demo.querySelectorAll<HTMLElement>(".grp[data-node]")];
+  const changesOf = (id: string) =>
+    changes.filter((change) => nodesOf(change).has(id));
+  const approve = demo.querySelector<HTMLElement>("[data-approve]");
+  const label = approve?.querySelector<HTMLElement>("[data-approve-label]");
+  const approveSaid = label?.textContent ?? "";
+  const turn = demo.querySelector<HTMLElement>("[data-turn]");
+  const turnSaid = turn?.textContent ?? "";
+
+  const draw = () => {
+    for (const row of rows) {
+      const own = changesOf(row.dataset.node ?? "");
+      if (own.length > 0) {
+        const done = own.filter(isDone).length;
+        const state = stateOf(done, own.length);
+        setCheck(row.querySelector(".ck"), state, done / own.length);
+        row.classList.toggle("done", state === "done");
+        row.querySelector(".tm")?.classList.toggle("done", state === "done");
+      }
+    }
+    const reviewed = changes.filter(isDone).length;
+    const all = reviewed === changes.length;
+    const count = demo.querySelector("[data-done]");
+    if (count) {
+      count.textContent = String(reviewed);
+    }
+    demo
+      .querySelector<SVGCircleElement>("[data-ring]")
+      ?.setAttribute(
+        "stroke-dashoffset",
+        String(62.83 * (1 - reviewed / changes.length))
+      );
+    if (approve && turn && !approve.classList.contains("approved")) {
+      approve.toggleAttribute("disabled", !all);
+      approve.classList.toggle("primary", all);
+      turn.classList.toggle("blue", !all);
+      turn.classList.toggle("green", all);
+      turn.textContent = all ? (turn.dataset.ready ?? "") : turnSaid;
+    }
+  };
+
+  const pick = (id: string) => {
+    for (const row of rows) {
+      const on = row.dataset.node === id;
+      row.classList.toggle("sel", on);
+      row.setAttribute("aria-selected", String(on));
+    }
+    for (const change of changes) {
+      change.classList.toggle("sel", id !== "" && nodesOf(change).has(id));
+    }
+  };
+
+  demo.addEventListener("click", (event) => {
+    const target = event.target as Element;
+    const nodeCheck = target.closest<HTMLElement>("[data-check]");
+    const changeCheck = target
+      .closest<HTMLElement>("[data-check-change]")
+      ?.closest<HTMLElement>("[data-change]");
+    const fold = target.closest<HTMLElement>(".ch-fold");
+    const row = target.closest<HTMLElement>(".grp[data-node]");
+    if (target.closest("[data-approve]")) {
+      return;
+    }
+    if (nodeCheck) {
+      const own = changesOf(nodeCheck.dataset.check ?? "");
+      const done = !own.every(isDone);
+      for (const change of own) {
+        mark(change, done);
+      }
+      draw();
+    } else if (changeCheck) {
+      mark(changeCheck, !isDone(changeCheck));
+      draw();
+    } else if (fold) {
+      const change = fold.closest<HTMLElement>("[data-change]");
+      const open = !change?.classList.contains("open");
+      change?.classList.toggle("open", open);
+      fold.setAttribute("aria-expanded", String(open));
+    } else if (row && !target.closest(".tm.can")) {
+      pick(row.dataset.node ?? "");
+    }
+  });
+  demo.addEventListener("keydown", (event) => {
+    const row = event.target as HTMLElement;
+    if (
+      row.matches(".grp[data-node]") &&
+      (event.key === "Enter" || event.key === " ")
+    ) {
+      event.preventDefault();
+      pick(row.dataset.node ?? "");
+    }
+  });
+  approve?.addEventListener("click", () => {
+    if (approve.hasAttribute("disabled")) {
+      return;
+    }
+    approve.classList.add("approved");
+    approve.toggleAttribute("disabled", true);
+    if (label) {
+      label.textContent = label.dataset.doneLabel ?? "";
+    }
+  });
+
+  return {
+    reset: () => {
+      for (const change of changes) {
+        mark(change, false);
+      }
+      pick("");
+      approve?.classList.remove("approved", "primary");
+      if (label) {
+        label.textContent = approveSaid;
+      }
+      draw();
+    },
+  };
+};

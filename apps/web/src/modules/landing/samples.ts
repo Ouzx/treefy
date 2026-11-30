@@ -274,3 +274,125 @@ export const lines = [
   { from: 330, hue: 1, ids: ["s38", "s43"], y: 262 },
   { from: 606, hue: 2, ids: ["thumbs"], y: 40 },
 ];
+
+/**
+ * What each line of the shorter section's trees stands for: by the node's place in its tree (and `flag`, the PR's flag), the parts
+ * of the agent's wall of text it says (the messages short_*_wall, cut at each |). A part no line names is what the tree left out.
+ */
+export const shortened: Record<
+  "reply" | "doc" | "pr",
+  Record<string, number[]>
+> = {
+  doc: { 0: [0], 1: [1], 2: [1], 3: [2], 4: [3], 5: [4] },
+  pr: { 0: [0], 1: [1], 2: [1], 4: [2], flag: [3] },
+  reply: { 0: [0], 1: [1, 2], 2: [3], 3: [4], 4: [5] },
+};
+
+/** One part of the change the demos review (#41), as the core-idea section lays it out three ways. */
+export interface Part {
+  id: string;
+  path: string;
+  /** The lines it covers. */
+  at: string;
+  add: number;
+  del: number;
+  /** The line it is known by, as the diff shows it. */
+  peek: string;
+  /** Its place A to Z, under the flow and on the agent's tour; none, it isn't in that layout (the doc's change is the flow). */
+  az: number;
+  flow?: number;
+  tour?: number;
+  /** How deep it sits under the flow: one deeper than its node. */
+  depth?: number;
+}
+
+/** The change's seven parts, in six files. Places are shared with the headers below: a layout shows both in one order. */
+export const parts: Part[] = [
+  {
+    add: 2,
+    at: "1–7",
+    az: 1,
+    del: 1,
+    id: "doc",
+    path: "docs/retry.md",
+    peek: "+├── 1. wait twice as long each time, 30 s at most",
+    tour: 1,
+  },
+  {
+    add: 2,
+    at: "1–2",
+    az: 2,
+    del: 0,
+    depth: 2,
+    flow: 13,
+    id: "log",
+    path: "src/log.ts",
+    peek: "+export const debug = (...parts: unknown[]) =>",
+    tour: 13,
+  },
+  {
+    add: 6,
+    at: "1–6",
+    az: 3,
+    del: 0,
+    depth: 3,
+    flow: 7,
+    id: "net",
+    path: "src/net.ts",
+    peek: "+export const online = () =>",
+    tour: 7,
+  },
+  {
+    add: 14,
+    at: "1–14",
+    az: 4,
+    del: 0,
+    depth: 2,
+    flow: 11,
+    id: "test",
+    path: "src/retry.test.ts",
+    peek: '+it("doubles the wait, 30 s at most", () => {',
+    tour: 11,
+  },
+  {
+    add: 3,
+    at: "1–3",
+    az: 5,
+    del: 0,
+    depth: 2,
+    flow: 3,
+    id: "delay",
+    path: "src/retry.ts",
+    peek: "+export const delay = (attempt: number) =>",
+    tour: 3,
+  },
+  {
+    add: 1,
+    at: "9–10",
+    az: 6,
+    del: 1,
+    depth: 2,
+    flow: 5,
+    id: "sleep",
+    path: "src/retry.ts",
+    peek: "+    await sleep(delay(attempt));",
+    tour: 5,
+  },
+  {
+    add: 1,
+    at: "12",
+    az: 7,
+    del: 0,
+    depth: 3,
+    flow: 8,
+    id: "upload",
+    path: "src/upload.ts",
+    peek: "+  await online();",
+    tour: 9,
+  },
+];
+
+/** Where each line of the retry flow (review_tree, by its place) sits when the change is laid out by flow. */
+export const flowPlaces = [0, 1, 2, 4, 6, 9];
+/** The tour's steps: each step's place, and the parts it shows after it. */
+export const tourPlaces = [0, 2, 4, 6, 8, 10, 12];

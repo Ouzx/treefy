@@ -1,0 +1,705 @@
+---
+import { parse } from "@treefy/core";
+import type { Span } from "@treefy/core";
+
+import Spans from "@/shared/tree/Spans.astro";
+import { rows } from "@/shared/tree/tree.ts";
+
+import { railsOf } from "./rails.ts";
+
+/**
+ * A tree as the Claude plugin draws it in Claude's replies (mod/view.tsx, docs/reply.md): a line a row, its rails and dot, its step
+ * as a badge, its markers as pills, its name, what it says quieter after a dot, its code as quiet chips; the tree's name above it,
+ * underlined, with Review in treefy at the other end, and a Legend line's markers as filters after All. `live` makes it the plugin's
+ * to use (reply.ts): a step's badge, or the dot of a node with none, folds it; a press anywhere on a row marks it as where you read,
+ * in Claude's clay; a filter keeps its marker's lines and the lines above them. Without it, it is drawn still, for the hero to play.
+ */
+interface Props {
+  src: string;
+  title?: string;
+  /** Review in treefy's words; none, no button. */
+  review?: string;
+  live?: boolean;
+  /** What the filters, and All, are called; what marking and folding a row say, by its name. */
+  labels?: {
+    all: string;
+    filters: string;
+    mark: (name: string) => string;
+    fold: (name: string) => string;
+  };
+  class?: string;
+}
+
+const {
+  src,
+  title,
+  review,
+  live = false,
+  labels,
+  class: extra = "",
+} = Astro.props;
+
+/** A marker's number: ① is 1; its hue one of six by that number, as the plugin picks it. */
+const numberOf = (marker: string) => (marker.codePointAt(0) ?? 0) - 0x24_5f;
+const hueOf = (marker: string) => (numberOf(marker) - 1) % 6;
+const markersIn = (list: Span[]): string[] =>
+  list.flatMap((s) => {
+    if (s.kind === "marker") {
+      return [s.text];
+    }
+    return "spans" in s ? markersIn(s.spans) : [];
+  });
+/** Spans without their markers, which draw as pills; the words after a marker lose the space it left. */
+const unmarked = (list: Span[]): Span[] => {
+  const out: Span[] = [];
+  for (const s of list) {
+    if (s.kind !== "marker") {
+      const kept = "spans" in s ? { ...s, spans: unmarked(s.spans) } : s;
+      out.push(
+        out.length === 0 && kept.kind === "text"
+          ? { ...kept, text: kept.text.trimStart() }
+          : kept
+      );
+    }
+  }
+  return out;
+};
+
+const tree = parse(src);
+const list = rows(src).map((r) => {
+  const marks = [...new Set([...markersIn(r.name), ...markersIn(r.desc)])];
+  return { ...r, desc: unmarked(r.desc), marks, name: unmarked(r.name) };
+});
+const rails = railsOf(list.map((r) => r.depth));
+const used = new Set(list.flatMap((r) => r.marks));
+// A legend's markers some line carries: a filter on one no line uses would blank the tree
+const legend = Object.entries(tree.legend)
+  .filter(([mk]) => used.has(mk))
+  .toSorted(([a], [b]) => (a < b ? -1 : 1));
+const diffs = list.some((r) => r.diff);
+const SIGNS = { "+": "+", "-": "−" } as const;
+const dotOf = (r: (typeof list)[number]) => {
+  if (r.diff === "+") {
+    return "add";
+  }
+  if (r.diff === "-") {
+    return "del";
+  }
+  return r.depth === 0 ? "root" : "node";
+};
+const classes = (...names: (string | false | undefined)[]) =>
+  names.filter(Boolean).join(" ");
+/** A code reference as a chip: its folder quieter than its file, its line or symbol quieter again. */
+const refParts = (text: string) => {
+  const {
+    at = "",
+    dir = "",
+    file = "",
+  } = /^(?<dir>.*\/)?(?<file>[^/#:]*)(?<at>.*)$/u.exec(text)?.groups ?? {};
+  return { at, dir, file };
+};
+---
+
+<div
+  class={classes("rtree", diffs && "diffs", live && "live", extra)}
+  data-reply={live || undefined}
+>
+  {(title || review) && (
+    <div class="rp-h">
+      {title && <span class="rp-title">{title}</span>}
+      {review &&
+        (live ? (
+          <button type="button" class="rp-review" data-review-in>
+            {review}
+          </button>
+        ) : (
+          <span class="rp-review" data-review-in>
+            {review}
+          </span>
+        ))}
+    </div>
+  )}
+  {live && labels && legend.length > 0 && (
+    <div class="rp-filters" role="group" aria-label={labels.filters}>
+      <button type="button" class="rp-f" aria-pressed="true" data-filter="">
+        {labels.all}
+      </button>
+      {legend.map(([mk, name]) => (
+        <button
+          type="button"
+          class="rp-f"
+          aria-pressed="false"
+          data-filter={mk}
+        >
+          <span class={`rp-pill h${hueOf(mk)}`} aria-hidden="true">
+            <i></i>
+            {numberOf(mk)}
+          </span>
+          {name.charAt(0).toUpperCase() + name.slice(1)}
+        </button>
+      ))}
+    </div>
+  )}
+  <div class="rp-rows" role={live ? "list" : undefined}>
+    {list.map((r, i) => {
+      const rail = rails[i] ?? { kids: false, last: true, pass: [] };
+      const folds = live && r.kids;
+      return (
+        <div
+          class={classes(
+            "rp-row",
+            `d${r.depth}`,
+            r.diff === "+" && "add",
+            r.diff === "-" && "del",
+            r.step !== undefined && "stepped"
+          )}
+          role={live ? "listitem" : undefined}
+          data-row={r.id}
+          data-depth={r.depth}
+          data-diff={r.diff}
+          data-markers={r.marks.join(" ") || undefined}
+        >
+          <div class="rp-in">
+            {live && labels && (
+              <button
+                type="button"
+                class="rp-mark"
+                aria-pressed="false"
+                aria-label={labels.mark(r.label)}
+              />
+            )}
+            <span class="rp-rails" aria-hidden="true">
+              {Array.from({ length: Math.max(0, r.depth - 1) }, (_, k) => (
+                <i
+                  class={classes(
+                    "rp-v",
+                    `k${k}`,
+                    rail.pass.includes(k) && "on"
+                  )}
+                />
+              ))}
+              {r.depth > 0 && (
+                <i
+                  class={classes(
+                    "rp-own",
+                    `k${r.depth - 1}`,
+                    !rail.last && "on"
+                  )}
+                />
+              )}
+              {r.depth > 0 && <i class={`rp-e k${r.depth - 1}`} />}
+              <i class={classes("rp-dot", `k${r.depth}`, dotOf(r))} />
+              <i class={classes("rp-down", `k${r.depth}`, rail.kids && "on")} />
+              {r.diff && <span class="rp-sign">{SIGNS[r.diff]}</span>}
+            </span>
+            {r.step !== undefined &&
+              (folds && labels ? (
+                <button
+                  type="button"
+                  class="rp-step rp-fold"
+                  aria-expanded="true"
+                  aria-label={labels.fold(r.label)}
+                >
+                  {r.step}
+                </button>
+              ) : (
+                <span class="rp-step">{r.step}</span>
+              ))}
+            {r.step === undefined && folds && labels && (
+              <button
+                type="button"
+                class={`rp-fold rp-dotfold k${r.depth}`}
+                aria-expanded="true"
+                aria-label={labels.fold(r.label)}
+              />
+            )}
+            {r.marks.length > 0 && (
+              <span class="rp-pills" aria-hidden={live ? undefined : "true"}>
+                {r.marks.map((mk) => (
+                  <span class={`rp-pill h${hueOf(mk)}`}>
+                    <i></i>
+                    {numberOf(mk)}
+                  </span>
+                ))}
+              </span>
+            )}
+            <span class="rp-name">
+              <Spans spans={r.name} />
+            </span>
+            {live && <span class="rp-count" aria-hidden="true" />}
+            {(r.desc.length > 0 || r.refs.length > 0) && (
+              <span class="rp-said">
+                {r.desc.length > 0 && (
+                  <span class="rp-desc">
+                    <span class="rp-dotsep" aria-hidden="true">
+                      ·
+                    </span>
+                    <Spans spans={r.desc} />
+                  </span>
+                )}
+                {r.refs.map((ref) => {
+                  const part = refParts(ref.text);
+                  return (
+                    <span class="rp-ref">
+                      <svg viewBox="0 0 12 12" aria-hidden="true">
+                        <path d="M4.5 3L1.5 6L4.5 9M7.5 3L10.5 6L7.5 9" />
+                      </svg>
+                      {part.dir && <span class="q">{part.dir}</span>}
+                      {part.file}
+                      {part.at && <span class="q">{part.at}</span>}
+                    </span>
+                  );
+                })}
+              </span>
+            )}
+          </div>
+        </div>
+      );
+    })}
+  </div>
+</div>
+
+<style is:global>
+  /* The plugin's view: Claude's clay for the place you read, the diff's own green and red, six marker hues */
+  .rtree {
+    --rh: 1.75rem;
+    --tw: 1.125rem;
+    --tl: 0.5625rem;
+    --g: 0.25rem;
+    --rp-ink: color-mix(in srgb, var(--fg) 32%, transparent);
+    --rp-ring: color-mix(in srgb, var(--fg) 55%, transparent);
+    --rp-clay: #d97757;
+    --rp-green: #3fa55b;
+    --rp-red: #e5484d;
+    --rp-amber: #d99a1e;
+    --rp-tint: color-mix(in srgb, var(--fg) 6%, transparent);
+    --rp-chip: color-mix(in srgb, var(--fg) 7%, transparent);
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    font-size: var(--text-base);
+  }
+  .rtree.diffs {
+    --g: 1rem;
+  }
+  .rp-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+  }
+  .rp-title {
+    overflow: hidden;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--fg) 35%, transparent);
+    text-underline-offset: 0.1875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rp-review {
+    flex: none;
+    padding: 0.125rem 0.375rem;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    color: var(--fg-3);
+    font-size: var(--text-md);
+    white-space: nowrap;
+  }
+  .rp-review:hover,
+  .rp-review.is-hover {
+    background: var(--rp-tint);
+    color: var(--fg);
+  }
+  .rp-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+  .rp-f {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 1.625rem;
+    padding: 0 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--fg-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+  .rp-f:hover {
+    border-color: var(--border-2);
+    color: var(--fg);
+  }
+  .rp-f[aria-pressed="true"] {
+    border-color: var(--fg);
+    color: var(--fg);
+  }
+  .rp-f[aria-pressed="true"] .rp-pill {
+    background: var(--h);
+    color: #fff;
+  }
+  .rp-f[aria-pressed="true"] .rp-pill i {
+    background: #fff;
+  }
+  .rp-rows {
+    display: grid;
+    min-width: 0;
+  }
+  .rp-row.d0 {
+    --d: 0;
+  }
+  .rp-row.d1 {
+    --d: 1;
+  }
+  .rp-row.d2 {
+    --d: 2;
+  }
+  .rp-row.d3 {
+    --d: 3;
+  }
+  .rp-row.d4 {
+    --d: 4;
+  }
+  /* A row folds shut, or out of a filter, by its height */
+  .rp-row {
+    display: grid;
+    grid-template-rows: 1fr;
+    min-width: 0;
+    transition:
+      grid-template-rows var(--duration-medium) var(--ease-smooth-out),
+      opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  .rp-row.gone {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  .rp-in {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    min-height: 0;
+    height: var(--rh);
+    padding-left: calc(var(--g) + (var(--d) + 1) * var(--tw) + 0.375rem);
+    padding-right: 0.5rem;
+    overflow: clip;
+    border-radius: var(--radius-xs);
+    transition: background-color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .rp-row.stepped .rp-in {
+    padding-left: calc(var(--g) + (var(--d) + 1) * var(--tw));
+  }
+  .rp-row.add .rp-in {
+    background: var(--add-bg);
+  }
+  .rp-row.del .rp-in {
+    background: var(--del-bg);
+  }
+  .rtree.live .rp-row:not(.add, .del, .at) .rp-in:hover,
+  .rp-row:not(.add, .del, .at) .rp-in.is-hover {
+    background: var(--rp-tint);
+  }
+  .rp-row.at .rp-in {
+    background: color-mix(in srgb, var(--rp-clay) 12%, transparent);
+  }
+  /* The press that marks a row lies under its words and above nothing else; a badge or a dot that folds lies over it */
+  .rp-mark {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    cursor: pointer;
+  }
+  .rp-mark:focus-visible {
+    outline-offset: -2px;
+  }
+  .rp-in > :not(.rp-mark, .rp-fold, .rp-rails) {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .rp-rails {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .rp-rails i {
+    position: absolute;
+    left: calc(var(--g) + var(--k) * var(--tw) + var(--tl));
+  }
+  .rp-v,
+  .rp-own,
+  .rp-down {
+    width: 1px;
+    background: var(--rp-ink);
+    opacity: 0;
+    transition: opacity var(--duration-quick) var(--ease-smooth-out);
+  }
+  .rp-v,
+  .rp-own {
+    top: 0;
+    bottom: 0;
+  }
+  .rp-down {
+    top: calc(50% + 0.375rem);
+    bottom: 0;
+  }
+  .rp-v.on,
+  .rp-own.on,
+  .rp-down.on {
+    opacity: 1;
+  }
+  .rp-row.shut .rp-down {
+    opacity: 0;
+  }
+  /* The elbow: down its parent's line, round the corner, along to the dot */
+  .rp-e {
+    top: 0;
+    height: 50%;
+    width: calc(var(--tw) - 0.375rem);
+    border: solid var(--rp-ink);
+    border-width: 0 0 1px 1px;
+    border-bottom-left-radius: 0.375rem;
+  }
+  .rp-row.add .rp-e {
+    border-color: var(--rp-green);
+  }
+  .rp-row.del .rp-e {
+    border-color: var(--rp-red);
+  }
+  .rp-dot {
+    top: 50%;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: -0.25rem 0 0 calc(0.5px - 0.25rem);
+    border: 1.5px solid var(--rp-ring);
+    border-radius: 50%;
+    transition:
+      box-shadow var(--duration-fast) var(--ease-smooth-out),
+      transform var(--duration-fast) var(--ease-spring);
+  }
+  .rp-dot.root {
+    width: 0.625rem;
+    height: 0.625rem;
+    margin: -0.3125rem 0 0 calc(0.5px - 0.3125rem);
+    border: 0;
+    background: var(--fg);
+  }
+  .rp-dot.add {
+    border-color: var(--rp-green);
+    background: var(--rp-green);
+  }
+  .rp-dot.del {
+    border-color: var(--rp-red);
+  }
+  .rp-row.shut .rp-dot {
+    box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--fg) 14%, transparent);
+  }
+  .rp-row.shut.inside .rp-dot {
+    border-color: var(--rp-amber);
+    background: var(--rp-amber);
+  }
+  .rp-sign {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: var(--g);
+    translate: 0 -50%;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-align: center;
+  }
+  .rp-row.add .rp-sign {
+    color: var(--rp-green);
+  }
+  .rp-row.del .rp-sign {
+    color: var(--rp-red);
+  }
+  .rp-step {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    margin-right: 0.125rem;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: 0.3125rem;
+    background: color-mix(in srgb, var(--fg) 9%, transparent);
+    color: color-mix(in srgb, var(--fg) 75%, transparent);
+    font: 600 var(--text-xs) / 1 var(--font-sans);
+    transition:
+      background-color var(--duration-quick) var(--ease-smooth-out),
+      color var(--duration-quick) var(--ease-smooth-out),
+      transform var(--duration-fast) var(--ease-spring);
+  }
+  button.rp-step {
+    position: relative;
+    z-index: 1;
+    cursor: pointer;
+  }
+  button.rp-step:hover {
+    background: color-mix(in srgb, var(--fg) 16%, transparent);
+    color: var(--fg);
+  }
+  .rp-row.at .rp-step {
+    background: var(--rp-clay);
+    color: #fff;
+  }
+  /* A node with no badge folds by its dot: a press laid over it, drawn as nothing but the pointer's tint */
+  .rp-dotfold {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--g) + var(--k) * var(--tw) + var(--tl) - 0.5rem);
+    z-index: 1;
+    width: 1rem;
+    height: 1rem;
+    margin-top: -0.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+  .rp-dotfold:hover {
+    background: var(--rp-tint);
+  }
+  .rp-row.at .rp-in::before {
+    content: "";
+    position: absolute;
+    top: 0.1875rem;
+    bottom: 0.1875rem;
+    left: 0;
+    z-index: 1;
+    width: 0.1875rem;
+    border-radius: 0.125rem;
+    background: var(--rp-clay);
+  }
+  .rp-pills {
+    display: inline-flex;
+    flex: none;
+    gap: 0.25rem;
+  }
+  .rp-pill {
+    --h: #4f86e0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 1rem;
+    padding: 0 0.375rem 0 0.3125rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--h) 16%, transparent);
+    color: var(--h);
+    font: 700 0.65625rem / 1 var(--font-sans);
+    transition:
+      background-color var(--duration-quick) var(--ease-smooth-out),
+      color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .rp-pill i {
+    width: 0.3125rem;
+    height: 0.3125rem;
+    border-radius: 50%;
+    background: var(--h);
+  }
+  .rp-pill.h1 {
+    --h: #9b6bd6;
+  }
+  .rp-pill.h2 {
+    --h: #22998c;
+  }
+  .rp-pill.h3 {
+    --h: #d0608f;
+  }
+  .rp-pill.h4 {
+    --h: #c9774f;
+  }
+  .rp-pill.h5 {
+    --h: #7b8798;
+  }
+  .rp-name {
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rp-row.del .rp-name {
+    color: var(--fg-2);
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--rp-red) 60%, transparent);
+  }
+  .rp-count {
+    flex: none;
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .rp-count:empty {
+    display: none;
+  }
+  .rp-count b {
+    margin-left: 0.25rem;
+    color: var(--rp-amber);
+  }
+  /* What it says and its code take the room the name leaves, the code giving way first */
+  .rp-said {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .rp-desc {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--fg-2);
+    text-overflow: ellipsis;
+  }
+  .rp-dotsep {
+    margin-right: 0.375rem;
+    color: var(--fg-3);
+  }
+  .rtree .s-outcome,
+  .rtree .s-xref {
+    color: inherit;
+  }
+  .rp-ref {
+    display: inline-flex;
+    flex: 0 2 auto;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0 0.25rem;
+    border-radius: var(--radius-xs);
+    background: var(--rp-chip);
+    color: var(--fg-2);
+    font: var(--text-sm) / 1.5 var(--font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rp-ref svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-opacity: 0.5;
+    stroke-width: 1.3;
+  }
+  .rp-ref .q {
+    color: var(--fg-3);
+  }
+</style>

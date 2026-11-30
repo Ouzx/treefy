@@ -1,0 +1,223 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import Icon from "@/shared/components/Icon.astro";
+import Said from "@/shared/components/Said.astro";
+import { CODE } from "@/shared/lib/marker.ts";
+
+/*
+ * What a visitor asks before installing, as a tree they open a node at a time: each question a node hanging from the root's line,
+ * its answer the note under it, its dot filling once it is open. Native disclosure (details and summary), so the keyboard and screen
+ * readers get it as they get any; the opening eases where the browser can animate one.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const samples = [
+  { id: "hyper-sync", name: "hyper-sync" },
+  { id: "ouzx-me", name: "ouzx.me" },
+  { id: "treefy", name: "treefy" },
+];
+const questions = [
+  { a: m.q_doc_a({}, options), id: "doc", q: m.q_doc({}, options) },
+  { a: m.q_diff_a({}, options), id: "diff", q: m.q_diff({}, options) },
+  { a: m.q_keep_a({}, options), id: "keep", q: m.q_keep({}, options) },
+  {
+    a: m.q_claude_a({ code: CODE }, options),
+    code: "treefy mcp",
+    id: "claude",
+    q: m.q_claude({}, options),
+  },
+  { a: m.q_data_a({}, options), id: "data", q: m.q_data({}, options) },
+  { a: m.q_systems_a({}, options), id: "systems", q: m.q_systems({}, options) },
+  { a: m.q_github_a({}, options), id: "github", q: m.q_github({}, options) },
+  {
+    a: m.q_languages_a({}, options),
+    id: "languages",
+    q: m.q_languages({}, options),
+  },
+  { a: m.q_try_a({}, options), id: "try", q: m.q_try({}, options) },
+  { a: m.q_cost_a({}, options), id: "cost", q: m.q_cost({}, options) },
+  { a: m.q_warn_a({}, options), id: "warn", q: m.q_warn({}, options) },
+];
+---
+
+<div class="pane glass qa">
+  <p class="qa-root">
+    <span class="qa-rd" aria-hidden="true"></span>
+    {m.questions_root({}, options)}
+  </p>
+  <div class="qa-list">
+    {questions.map((item) => (
+      <details class="qa-item" id={`q-${item.id}`}>
+        <summary>
+          <span class="qa-q">{item.q}</span>
+          <Icon name="arrow" size={14} class="qa-chev" />
+        </summary>
+        <div class="qa-a">
+          <p>{item.code ? <Said text={item.a} code={item.code} /> : item.a}</p>
+          {item.id === "try" && (
+            <p class="qa-links">
+              {samples.map((sample) => (
+                <a
+                  class="btn small"
+                  href={`/try/${sample.id}`}
+                  data-astro-prefetch="false"
+                >
+                  <Icon name="tree" size={14} />
+                  {sample.name}
+                  <Icon name="arrow" size={14} class="go" />
+                </a>
+              ))}
+            </p>
+          )}
+        </div>
+      </details>
+    ))}
+  </div>
+</div>
+
+<style is:global>
+  .qa {
+    --qx: 1.4375rem;
+    padding: 1rem 0 1.25rem;
+    border-radius: var(--radius-xl);
+  }
+  .qa-root {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 1.25rem 0.5rem 1rem;
+    font-weight: 600;
+  }
+  .qa-rd {
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    background: var(--fg);
+  }
+  .qa-list {
+    position: relative;
+    interpolate-size: allow-keywords;
+  }
+  .qa-item {
+    position: relative;
+  }
+  /* The root's line runs past every question but the last, which hangs from its end */
+  .qa-item:not(:last-child) {
+    background: linear-gradient(var(--border-2), var(--border-2)) no-repeat
+      var(--qx) 0 / 1px 100%;
+  }
+  .qa-item summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.25rem 0.5rem calc(var(--qx) + 2.5rem);
+    cursor: pointer;
+    list-style: none;
+    font-weight: 500;
+    transition: background-color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .qa-item summary::-webkit-details-marker {
+    display: none;
+  }
+  .qa-item summary:hover {
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
+  }
+  .qa-item summary:focus-visible {
+    outline-offset: -2px;
+  }
+  /* Its elbow, and its dot: a ring, filled once open */
+  .qa-item summary::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: var(--qx);
+    width: 1.375rem;
+    height: 50%;
+    border: solid var(--border-2);
+    border-width: 0 0 1px 1px;
+    border-bottom-left-radius: 0.5rem;
+  }
+  .qa-item summary::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(var(--qx) + 1.375rem);
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-top: -0.3125rem;
+    border: 1.5px solid var(--fg-3);
+    border-radius: 50%;
+    background: var(--surface);
+    transition:
+      background-color var(--duration-fast) var(--ease-smooth-out),
+      border-color var(--duration-fast) var(--ease-smooth-out),
+      transform var(--duration-fast) var(--ease-spring);
+  }
+  .qa-item summary:hover::after {
+    transform: scale(1.3);
+    border-color: var(--fg-2);
+  }
+  .qa-item[open] summary::after {
+    transform: scale(1.2);
+    border-color: var(--accent-fill);
+    background: var(--accent-fill);
+  }
+  .qa-q {
+    flex: 1;
+    min-width: 0;
+  }
+  .qa-chev {
+    color: var(--fg-3);
+    transition:
+      transform var(--duration-fast) var(--ease-spring),
+      color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .qa-item summary:hover .qa-chev {
+    color: var(--fg);
+  }
+  .qa-item[open] .qa-chev {
+    transform: rotate(90deg);
+  }
+  /* The answer: the note under its node, easing open where the browser animates a disclosure's height */
+  .qa-item::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--duration-medium) var(--ease-smooth-out),
+      content-visibility var(--duration-medium) allow-discrete;
+  }
+  .qa-item[open]::details-content {
+    block-size: auto;
+  }
+  .qa-a {
+    display: grid;
+    gap: 0.625rem;
+    padding: 0 1.25rem 1rem calc(var(--qx) + 2.5rem);
+    color: var(--fg-2);
+    line-height: 1.65;
+    max-width: 52rem;
+    transition:
+      opacity var(--duration-fast) var(--ease-smooth-out),
+      translate var(--duration-fast) var(--ease-smooth-out);
+  }
+  @starting-style {
+    .qa-item[open] .qa-a {
+      opacity: 0;
+      translate: 0 -0.25rem;
+    }
+  }
+  .qa-a code {
+    padding: 0.0625rem 0.375rem;
+    border-radius: var(--radius-xs);
+    background: var(--hover);
+    font-size: 0.875em;
+  }
+  .qa-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+</style>

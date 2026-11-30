@@ -1,0 +1,240 @@
+---
+/*
+ * The hero's backdrop: the atlas of a repo's tree docs, faint, as the app's Docs atlas draws it in its radial shape: the root tree
+ * in the middle, its docs in rings around it, each linked to the one that attaches it, and the path to the doc a change touches lit
+ * (the retry flow the stage reviews). It draws in once from the root outward. The pointer pushes the nodes near it aside and lights
+ * the one it nears with its links, then they settle (graph.ts); with less motion asked for, it only sits there.
+ */
+interface Node {
+  id: string;
+  x: number;
+  y: number;
+  parent?: string;
+  ring: number;
+  /** On the path from the root to the changed doc. */
+  lit?: boolean;
+}
+
+// The rings, out from the root: how many docs each, and the parent each hangs from
+const CX = 1060;
+const CY = 640;
+const rings = [
+  { count: 5, radius: 150, turn: -0.4 },
+  { count: 11, radius: 300, turn: -0.15 },
+  { count: 14, radius: 450, turn: 0.05 },
+];
+/** How far apart two angles are, the short way round. */
+const apart = (a: number, b: number) =>
+  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const angleOf = (node: Node) => Math.atan2(node.y - CY, node.x - CX);
+const nodes: Node[] = [{ id: "n0", ring: 0, x: CX, y: CY }];
+let previous = [nodes[0] as Node];
+for (const [r, ring] of rings.entries()) {
+  const here: Node[] = [];
+  for (let i = 0; i < ring.count; i += 1) {
+    const angle = ring.turn + (i / ring.count) * Math.PI * 2;
+    // Each doc hangs from the doc of the ring inside it whose angle is nearest
+    let parent = previous[0] as Node;
+    for (const each of previous) {
+      if (apart(angleOf(each), angle) < apart(angleOf(parent), angle)) {
+        parent = each;
+      }
+    }
+    // A little unevenness, the same on every load
+    const wobble = Math.sin((r + 1) * 7.3 + i * 2.1) * 26;
+    here.push({
+      id: `n${nodes.length + here.length}`,
+      parent: parent.id,
+      ring: r + 1,
+      x: Math.round(CX + Math.cos(angle) * (ring.radius + wobble)),
+      y: Math.round(CY + Math.sin(angle) * (ring.radius + wobble) * 0.78),
+    });
+  }
+  nodes.push(...here);
+  previous = here;
+}
+const byId = new Map(nodes.map((node) => [node.id, node]));
+// The path to the changed doc: the root, one doc of each ring
+const changed = nodes.find(
+  (node) => node.ring === 2 && node.x < CX - 120 && node.y > CY
+);
+for (
+  let at = changed;
+  at;
+  at = at.parent === undefined ? undefined : byId.get(at.parent)
+) {
+  at.lit = true;
+}
+const links = nodes.flatMap((node) => {
+  const parent = node.parent ? byId.get(node.parent) : undefined;
+  return parent
+    ? [{ from: parent, lit: Boolean(node.lit && parent.lit), to: node }]
+    : [];
+});
+// A few links across, as wikilinks between docs of the same ring
+const across = [
+  [nodes[6], nodes[8]],
+  [nodes[12], nodes[19]],
+  [nodes[3], nodes[14]],
+].flatMap(([a, b]) => (a && b ? [{ from: a, to: b }] : []));
+---
+
+<svg
+  class="hero-graph"
+  viewBox="0 0 1600 1000"
+  preserveAspectRatio="xMidYMin slice"
+  aria-hidden="true"
+  data-graph
+>
+  <g class="hg-links">
+    {links.map((link) => (
+      <line
+        class={`hg-link r${link.to.ring}${link.lit ? " lit" : ""}`}
+        x1={link.from.x}
+        y1={link.from.y}
+        x2={link.to.x}
+        y2={link.to.y}
+        pathLength="1"
+        data-from={link.from.id}
+        data-to={link.to.id}
+      />
+    ))}
+    {across.map((link) => (
+      <line
+        class="hg-link across"
+        x1={link.from.x}
+        y1={link.from.y}
+        x2={link.to.x}
+        y2={link.to.y}
+        data-from={link.from.id}
+        data-to={link.to.id}
+      />
+    ))}
+  </g>
+  <g class="hg-nodes">
+    {nodes.map((node) => (
+      <g
+        class={`hg-node r${node.ring}${node.lit ? " lit" : ""}${node === changed ? " changed" : ""}`}
+        transform={`translate(${node.x} ${node.y})`}
+        data-node={node.id}
+        data-x={node.x}
+        data-y={node.y}
+      >
+        <circle r={node.ring === 0 ? 7 : node.ring === 1 ? 5 : 3.6} />
+      </g>
+    ))}
+  </g>
+</svg>
+
+<style is:global>
+  .hero-graph {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    mask-image:
+      linear-gradient(90deg, transparent 8%, #000 42%),
+      linear-gradient(#000 60%, transparent);
+    mask-composite: intersect;
+    -webkit-mask-image: linear-gradient(90deg, transparent 8%, #000 42%);
+  }
+  .hg-link {
+    stroke: var(--fg);
+    stroke-opacity: 0.1;
+    stroke-width: 1.2;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    transition:
+      stroke-opacity var(--duration-fast) var(--ease-smooth-out),
+      stroke var(--duration-fast) var(--ease-smooth-out);
+  }
+  .hg-link.across {
+    stroke-dasharray: 3 5;
+    stroke-opacity: 0.07;
+  }
+  .hg-link.lit {
+    stroke: var(--accent);
+    stroke-opacity: 0.4;
+    stroke-width: 1.6;
+  }
+  .hg-node circle {
+    fill: var(--fg);
+    fill-opacity: 0.16;
+    transition:
+      fill-opacity var(--duration-fast) var(--ease-smooth-out),
+      fill var(--duration-fast) var(--ease-smooth-out),
+      r var(--duration-fast) var(--ease-spring);
+  }
+  .hg-node.r0 circle {
+    fill-opacity: 0.5;
+  }
+  .hg-node.lit circle {
+    fill: var(--accent);
+    fill-opacity: 0.55;
+  }
+  .hg-node.changed circle {
+    fill: var(--amber-fill);
+    fill-opacity: 0.85;
+    stroke: var(--amber-fill);
+    stroke-opacity: 0.35;
+    stroke-width: 6;
+  }
+  /* Near the pointer: the node and its links light */
+  .hg-node.hot circle {
+    fill: var(--accent);
+    fill-opacity: 0.8;
+    r: 7px;
+  }
+  .hg-link.hot {
+    stroke: var(--accent);
+    stroke-opacity: 0.45;
+  }
+  /* The first time: the links draw out from the root, a ring at a time, and the docs come in after them */
+  @media (prefers-reduced-motion: no-preference) {
+    .hg-link:not(.across) {
+      animation: hg-draw 900ms var(--ease-smooth-out) both;
+    }
+    .hg-link.r2 {
+      animation-delay: 350ms;
+    }
+    .hg-link.r3 {
+      animation-delay: 700ms;
+    }
+    .hg-node {
+      animation: hg-pop 500ms var(--ease-spring) both;
+    }
+    .hg-node.r1 {
+      animation-delay: 300ms;
+    }
+    .hg-node.r2 {
+      animation-delay: 650ms;
+    }
+    .hg-node.r3 {
+      animation-delay: 1000ms;
+    }
+    .hg-link.across {
+      animation: hg-fade 800ms ease 1300ms both;
+    }
+  }
+  @keyframes hg-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes hg-pop {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes hg-fade {
+    from {
+      opacity: 0;
+    }
+  }
+</style>
+
+<script>
+  import "@/modules/landing/graph.ts";
+</script>
