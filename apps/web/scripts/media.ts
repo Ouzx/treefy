@@ -4,16 +4,15 @@
  *
  * - Stable-URL files (the link preview, the email banner) → `public/media/`.
  * - Icons → `public/` (favicon.svg/.ico, apple-touch-icon, PWA icons).
- * - The app's walk on the landing page, light and dark → `src/assets/media/app-tour-<theme>/`: AV1 in WebM, H.264 in MP4 and its
- *   first frame as the poster. The page imports them as URLs, so Vite fingerprints them and they are served immutable.
  * - The README's pictures → `public/media/readme/`: the banner and each view of the app as WebP, and the walk as an animated WebP
- *   (GitHub plays no video in a README), light and dark. GitHub shows them from the repository; the site serves them too.
+ *   (GitHub plays no video in a README), light and dark. GitHub shows them from the repository; the site serves them too. The
+ *   landing page draws the app live instead (Stage.astro), so the walk is the README's alone.
  *
  * The originals come from `pnpm --filter @orkide/web brand` (scripts/brand.ts) and `capture` (scripts/capture.ts).
  * Run: `pnpm --filter @orkide/web media` (needs ffmpeg). Re-running is idempotent.
  */
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import sharp from "sharp";
@@ -21,7 +20,6 @@ import sharp from "sharp";
 const root = path.resolve(import.meta.dirname, "..");
 const incoming = path.resolve(root, "../../design/incoming");
 const publicOut = path.join(root, "public");
-const assetsOut = path.join(root, "src/assets/media");
 const readmeOut = path.join(publicOut, "media/readme");
 const themes = ["light", "dark"] as const;
 
@@ -131,70 +129,39 @@ const buildReadme = async () => {
   );
 };
 
-/** The walk, from where it starts past the page's load (its `.json`): the landing page's video and poster, the README's loop. */
-const buildWalk = async (theme: (typeof themes)[number]) => {
-  const id = `app-tour-${theme}`;
-  const { start } = JSON.parse(await readFile(source(id, "json"), "utf-8")) as {
-    start: number;
-  };
-  const from = ["-ss", String(start), "-i", source(id, "webm"), "-an"];
-  const directory = path.join(assetsOut, id);
-  await mkdir(directory, { recursive: true });
+/**
+ * The README's loop: the walk's frames (scripts/capture.ts), each at its time, at 15 frames a second and 1600 wide, as sharp on a
+ * dense screen at the README's width as its stills; an animated WebP, since GitHub plays no video in a README. Its quality is
+ * picked for the text: a lower one blurs code at this size.
+ */
+const buildWalk = (theme: (typeof themes)[number]) =>
   ffmpeg(
-    ...from,
-    "-c:v",
-    "libx264",
-    "-preset",
-    "slow",
-    "-crf",
-    "26",
-    "-pix_fmt",
-    "yuv420p",
-    "-movflags",
-    "+faststart",
-    path.join(directory, "800.mp4")
-  );
-  ffmpeg(
-    ...from,
-    "-c:v",
-    "libsvtav1",
-    "-preset",
-    "6",
-    "-crf",
-    "40",
-    "-pix_fmt",
-    "yuv420p",
-    path.join(directory, "800.webm")
-  );
-  ffmpeg(
-    ...from,
-    "-frames:v",
-    "1",
-    "-c:v",
-    "libwebp",
-    "-quality",
-    "82",
-    path.join(directory, "poster.webp")
-  );
-  ffmpeg(
-    ...from,
+    "-f",
+    "concat",
+    "-safe",
+    "0",
+    "-i",
+    path.join(incoming, `app-tour-${theme}`, "frames.txt"),
     "-vf",
-    "fps=12",
+    "fps=15,scale=1600:-1:flags=lanczos",
     "-c:v",
     "libwebp_anim",
+    "-lossless",
+    "0",
     "-quality",
-    "70",
+    "80",
+    "-compression_level",
+    "6",
     "-loop",
     "0",
     path.join(readmeOut, `tour-${theme}.webp`)
   );
-};
 
 await Promise.all([buildStable(), buildIcons(), buildReadme()]);
 for (const theme of themes) {
-  // oxlint-disable-next-line no-await-in-loop -- ffmpeg already takes every core it's given; one walk at a time.
-  await buildWalk(theme);
+  // ffmpeg already takes every core it's given: one walk at a time
+  buildWalk(theme);
 }
 process.stdout.write(
-  "media: stable files, icons, the landing page's video and the README's pictures written\n"
+  "media: stable files, icons and the README's pictures written\n"
 );
