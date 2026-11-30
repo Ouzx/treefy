@@ -86,7 +86,7 @@ treefy main, up to v0.4.0, public (MIT)
 │     English only (ADR-037), stats (ADR-038), the web app's skin (ADR-039), one public page (ADR-040)
 │     downloads and /install.sh are counted, then redirected to GitHub releases; /admin only for stats
 ├── Step 2: the samples got tree docs on their real mains → hyper-sync 4da0a98, ouzx-me 67506bc
-│     their sample PRs are in two private scratch repos, Ouzx/treefy-sample-hyper-sync and Ouzx/treefy-sample-ouzx-me, still to delete
+│     their sample PRs are in two private scratch repos, deleted on Nov 30 once the previews were rebuilt
 ├── Step 3: the preview → /try/hyper-sync, /try/ouzx-me, /try/treefy from R2 with their own CSP (ADR-041)
 │     scripts/preview/publish.sh rebuilds and uploads them → docs/operations.md
 ├── The desktop app → built on plain GPUI, then dropped on 2026-11-29 at the user's call, with the VS Code extension (ADR-042)
@@ -118,7 +118,7 @@ Steps 0 to 5 of [the plan](plan.md) are done. What is left, with where to start:
 
 1. **v0.9.0 is out** (Nov 30): tagged, its release built by the workflow, the previews' snapshots rebuilt with it (`scripts/preview/publish.sh --try …`), and again the same evening once every doc was a tree doc (ADR-053). On the owner's machine the CLI is 0.9.0, installed by `install.sh`, and the plugin 0.10.0. The next release bumps `@treefy/cli` and tags it ([docs/release.md](../docs/release.md)).
    - **Not checked in the real Claude apps:** a row's press under its words on the desktop and the phone, the marker pill's tooltip in the desktop's frame, and the 480 px rails picture clipped at each row's bottom on the phone (ADR-044's update of Nov 30).
-   - **The owner's to decide:** the two private scratch repos (`Ouzx/treefy-sample-hyper-sync`, `Ouzx/treefy-sample-ouzx-me`) wait for `gh repo delete`, which needs the `delete_repo` scope (the old `ouzx-me.html` preview was deleted on Nov 30); the repo has no topics on GitHub; the hero's loop has no pause (WCAG 2.2.2, ADR-050).
+   - **The owner's to decide:** the two demo PRs on the work repos stay open until the owner says (the scratch repos and the old `ouzx-me.html` preview were deleted on Nov 30); the repo has no topics on GitHub; the hero's loop has no pause (WCAG 2.2.2, ADR-050).
 2. **Parked by the owner:** the app's title bar drawn in the window's own title bar.
 3. **Buttons still without a key** (ADR-046 gave most of them one; add each to `apps/local/app/lib/keys.ts`, then its `Tip`): the noise filter, Details, the legend, mark all, the rounds' chips, the PR side's actions, the Overview rows' actions, the session's new-session and copy buttons, the flags' Show buttons.
 4. **Not drawn yet:** images in Files, which show as a binary file, by kind and size.
