@@ -100,7 +100,7 @@ if (data) {
     const r = route.value;
     if (!(popping || first || isFilling()) && pushes(last, r)) {
       save(steps.id());
-      steps.push(r);
+      steps.to(r);
     } else {
       steps.replace(r);
     }

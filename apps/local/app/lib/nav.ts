@@ -89,7 +89,7 @@ export async function restore(
   }
 }
 
-/** A history kept in memory, as a snapshot page keeps one: its steps, the one on screen, each with an id its scroll is kept under. */
+/** A history kept in memory, as a snapshot page keeps one: its steps, the one on screen, each with an id its scroll is kept under; `to` goes to a new one, dropping what was ahead. */
 export class Steps<T> {
   private list: { at: T; id: number }[];
   private pos = 0;
@@ -100,7 +100,7 @@ export class Steps<T> {
   id() {
     return this.list[this.pos]!.id;
   }
-  push(at: T) {
+  to(at: T) {
     this.list.splice(this.pos + 1, Infinity, { at, id: this.next++ });
     this.pos++;
   }

@@ -135,13 +135,14 @@ describe("the scroll a history entry keeps, and puts back", () => {
 describe("Steps: the history a snapshot page keeps in memory, its back and forward", () => {
   test("a push drops what was ahead; back and forward walk it; a replace changes the step on screen", () => {
     const s = new Steps<string>("a");
-    s.push("b", "c");
+    s.to("b");
+    s.to("c");
     expect(s.back()).toBe("b");
     expect(s.back()).toBe("a");
     expect(s.back()).toBeUndefined();
     expect(s.forward()).toBe("b");
     s.replace("b2");
-    s.push("d");
+    s.to("d");
     expect(s.forward()).toBeUndefined();
     expect(s.back()).toBe("b2");
   });
@@ -149,7 +150,7 @@ describe("Steps: the history a snapshot page keeps in memory, its back and forwa
   test("each step has an id of its own, the one its scroll is kept under", () => {
     const s = new Steps<string>("a");
     const first = s.id();
-    s.push("b");
+    s.to("b");
     const second = s.id();
     s.back();
     expect(s.id()).toBe(first);
