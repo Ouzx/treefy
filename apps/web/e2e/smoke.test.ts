@@ -157,16 +157,18 @@ test("the theme is the system's until picked, and the pick is kept", async ({
 
 test("checking every change opens Approve", async ({ page }) => {
   await page.goto("/#review");
-  const approve = page.getByRole("button", { name: "Approve" });
+  // The section's own review: the hero plays the same view by itself, with no buttons to press
+  const review = page.locator("#review");
+  const approve = review.getByRole("button", { name: "Approve" });
   await expect(approve).toBeDisabled();
-  for (const check of await page
+  for (const check of await review
     .getByRole("button", { name: /^Mark the change to/u })
     .all()) {
     // oxlint-disable-next-line no-await-in-loop -- one check after another, as a reviewer would.
     await check.click();
   }
   await expect(approve).toBeEnabled();
-  await expect(page.getByText("Ready to merge")).toBeVisible();
+  await expect(review.getByText("Ready to merge")).toBeVisible();
 });
 
 test("the admin sign-in page is reachable without a session", async ({
