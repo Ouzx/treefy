@@ -3,7 +3,7 @@ import { expect, test } from "claude-code/testing";
 import type { FoundElement, Mounted } from "claude-code/testing";
 
 import { REVIEW } from "./register";
-import { CHANGE, H, MAX_LINES, OPTION_HUES } from "./view";
+import { ACCENT, CHANGE, H, MAX_LINES, OPTION_HUES, SEL } from "./view";
 
 const SURFACES = ["desktop", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
@@ -158,6 +158,29 @@ const fromTop = (source: unknown, x: number) =>
       new RegExp(`<line x1="${x}" y1="0"|<path d="M${x} 0[ V]`, "g")
     ),
   ].length;
+/** What an element of this key changes under the pointer, as drawn: beside its props, where a found element has none. */
+const hover = async (ui: Reply, key: string) => {
+  type El = { props?: { key?: string }; hover?: object; children?: unknown[] };
+  const walk = (el: El): El | undefined =>
+    el?.props?.key === key
+      ? el
+      : (el?.children ?? [])
+          .map((c) => (c && typeof c === "object" ? walk(c as El) : undefined))
+          .find(Boolean);
+  return walk((await ui.drawn()) as El)?.hover;
+};
+
+/** The row highlighted in a tree, if any. */
+const lit = async (ui: Reply, block = "t0") => {
+  const out = [];
+  for (const id of await rows(ui, block)) {
+    if ((await row(ui, id, block))?.props.backgroundColor === SEL) {
+      out.push(id);
+    }
+  }
+  return out;
+};
+
 /** Every Button in an element, in the order drawn, by key. */
 const presses = (el: unknown): string[] =>
   el && typeof el === "object"
@@ -214,13 +237,15 @@ test("a reply without a tree is left to the engine", async ($, on) => {
   }
 });
 
-test("the gate: the flow tree draws whole and folds by its badges, in the desktop and phone apps", async ($, on) => {
+test("the gate: the flow tree draws whole, folds by its badges and highlights the row clicked, in the desktop and phone apps", async ($, on) => {
   engine(on);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
     expect(await rows(ui)).toHaveLength(40);
     await ui.press({ key: "t0/f:0.2" });
     expect(await rows(ui)).toHaveLength(27);
+    await ui.press({ key: "t0/n:0.3.1.0" });
+    expect(await lit(ui)).toEqual(["0.3.1.0"]);
     expect(
       (await ui.find({ type: "Text", text: /^engine: That is the flow\.$/ }))
         ?.text
@@ -512,13 +537,64 @@ test("with a Legend line, its markers are the filters, each named by its legend 
   }
 });
 
-test("a row is words, not a press: only its badge or its dot folds it, and nothing marks a line", async ($) => {
+test("a click anywhere on a row highlights it: one row a tree, in Claude's clay, its badge too; a second click clears it", async ($) => {
+  const two = t(fenced(SMALL), fenced(SMALL));
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(two), surface });
+    expect(await lit(ui)).toEqual([]);
+    await ui.press({ key: "t0/n:0.0.1" });
+    expect(await lit(ui)).toEqual(["0.0.1"]);
+    // A clay bar by the row, laid with its lines
+    expect((await lines(ui, "t0/r:0.0.1"))?.source).toContain(ACCENT);
+    expect((await lines(ui, "t0/r:0.0"))?.source).not.toContain(ACCENT);
+    await ui.press({ key: "t0/n:0.0" });
+    expect(await lit(ui)).toEqual(["0.0"]);
+    expect((await pics(ui, "0.0"))[1]?.source).toContain(ACCENT);
+    // Its notes go with it
+    await ui.press({ key: "t0/n:0.1.0" });
+    expect(
+      (await ui.find({ key: "t0/note:0.1.0:0" }))?.props.backgroundColor
+    ).toBe(SEL);
+    expect((await lines(ui, "t0/note:0.1.0:0"))?.source).toContain(ACCENT);
+    // Each tree keeps its own
+    await ui.press({ key: "t1/n:0" });
+    expect(await lit(ui, "t1")).toEqual(["0"]);
+    expect(await lit(ui)).toEqual(["0.1.0"]);
+    await ui.press({ key: "t0/n:0.1.0" });
+    expect(await lit(ui)).toEqual([]);
+    await ui.unmount();
+  }
+});
+
+test("the whole row is the press: a button over its full width, nothing drawn on it, beneath the fold presses; the row tints under the pointer", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
-    expect(presses(await row(ui, "0.0"))).toEqual(["t0/f:0.0"]);
-    expect(presses(await row(ui, "0.0.0"))).toEqual([]);
-    expect((await row(ui, "0.0"))?.props.hover).toBeUndefined();
+    const r = (await row(ui, "0.0"))!;
+    expect(await hover(ui, "t0/r:0.0")).toMatchObject({
+      backgroundColor: expect.any(String),
+    });
+    const cover = (r.children as FoundElement[])[1]!;
+    expect(cover).toMatchObject({
+      type: "Box",
+      props: { position: "absolute", top: 0, left: 0, bottom: 0 },
+    });
+    const press = cover.children[0] as FoundElement;
+    expect(press).toMatchObject({
+      type: "Button",
+      props: { key: "t0/n:0.0", plain: true },
+    });
+    // Nothing to read on it: the desktop draws a Button's label across the row's words, so its label is its blank child
+    expect(press.props.label).toMatch(/^\u2007{80,}$/);
+    // Drawn first, so the fold press drawn after it sits above it
+    expect(presses(r)).toEqual(["t0/n:0.0", "t0/f:0.0"]);
+    expect(presses(await row(ui, "0.0.0"))).toEqual(["t0/n:0.0.0"]);
+    // The name is words, not a press of its own
     expect(await named(ui, "0.0")).toBe("success");
+    await ui.press({ key: "t0/f:0.0" });
+    expect(await lit(ui)).toEqual([]);
+    // A highlighted row keeps its tint under the pointer
+    await ui.press({ key: "t0/n:0.0" });
+    expect(await hover(ui, "t0/r:0.0")).toBeUndefined();
     await ui.unmount();
   }
 });
@@ -590,11 +666,13 @@ test("an option's letter, A. to H. at the start of a node, draws as a chip in it
     expect(step.source).not.toContain(OPTION_HUES[0]);
     await ui.press({ key: "t0/f:0.0" });
     expect(await rows(ui)).not.toContain("0.0.0");
+    await ui.press({ key: "t0/n:0.0" });
+    expect((await pics(ui, "0.0"))[1]?.source).toContain('fill-opacity="1"');
     await ui.unmount();
   }
-  // Every letter its own hue, none of them the diff's green, red or amber
+  // Every letter its own hue, none of them the diff's green, red or amber, nor Claude's clay
   expect(new Set(OPTION_HUES).size).toBe(8);
-  for (const hue of ["#3fa55b", "#e5484d", "#d99a1e"]) {
+  for (const hue of ["#3fa55b", "#e5484d", "#d99a1e", ACCENT]) {
     expect(OPTION_HUES).not.toContain(hue);
   }
 });

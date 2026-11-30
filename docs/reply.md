@@ -19,6 +19,8 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   │     its dot a picture of its own, saying what its node is (mod/view.tsx#dotSvg)
 │   ├── options .......... an option's letter, A. to H., a square tinted in the letter's own hue (mod/view.tsx#optionSvg)
 │   ├── fold ............. every line open at first; a node's number or letter badge folds it, or the dot of one with neither
+│   ├── highlight ........ a click anywhere on a row highlights it, in Claude's clay (mod/view.tsx#SEL); again, to clear it
+│   │     a row tints under the pointer; one row a tree, its notes with it, for the session (mod/state.d.ts)
 │   ├── markers .......... a pill in the marker's hue with its number (mod/view.tsx#pillSvg); a Legend line's markers are its filters, by name
 │   │     All first; a marker no line uses has no filter (mod/view.tsx#model)
 │   ├── code ............. a quiet mono chip per reference: its mark, its folder dim, its file, its line or symbol (mod/view.tsx#REF)
@@ -29,7 +31,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 
 ## desktop and phone
 
-Both draw the view from the hook, with the same elements. A `Client` would keep the desktop's state itself, but the desktop draws a Client's buttons as filled native buttons, leaves out its links and draws its pictures without the host's ink; so there is none. What a reader did, the lines folded and the filter, lasts for the session, in `$.state`.
+Both draw the view from the hook, with the same elements. A `Client` would keep the desktop's state itself, but the desktop draws a Client's buttons as filled native buttons, leaves out its links and draws its pictures without the host's ink; so there is none. What a reader did, the lines folded, the row highlighted and the filter, lasts for the session, in `$.state`.
 
 ## the terminal and the editors
 
@@ -54,6 +56,10 @@ When a tree lays out choices for a decision, each option's node starts with its 
 ## fold
 
 A tree shows every line when it first draws. A picture can't be pressed, so a press sits over the badge, or over the dot, drawn as nothing but the pointer's tint: a button placed over the picture, its label a figure space. A leaf has neither. A closed line shows how many lines it holds, and `±` when something inside changed.
+
+## highlight
+
+A row tints under the pointer, and a click anywhere on it, across its whole width (rails, badge, words, to its end), highlights it: a clay tint over the row and its notes, a clay bar by its rails, its step's badge in clay and an option's letter solid. One row a tree; a click on another moves it, a click on the highlighted row clears it. The press is a button laid over the row's full width beneath the fold presses, so a badge or a dot still folds. Nothing is written on it: the desktop draws a Button's label, so the press has none, and its only child is a run of figure spaces, cut at the row's end. The engine has no other way to name a press without drawing the name, so a screen reader finds it unnamed.
 
 ## markers
 

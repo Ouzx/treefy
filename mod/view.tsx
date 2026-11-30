@@ -10,7 +10,7 @@ import type { Diff, Node, Span } from "../packages/core/src";
 import { opener } from "../packages/core/src/fences";
 import type { View } from "./state";
 
-/** A tree draws whole at first: no line closed, no filter. */
+/** A tree draws whole at first: no line closed, none highlighted, no filter. */
 export const START: View = { flip: [] };
 
 /** One tree block: its fence as written, opener and closer included, and the key its elements carry. */
@@ -61,20 +61,23 @@ const weight = (el: unknown): number =>
         ? 1 + weight((el as { children?: unknown }).children ?? [])
         : 0;
 
-/** The diff's green and red and a change's amber, toned to read on light and dark. */
+/** Claude's clay, on the row highlighted; the diff's green and red and a change's amber, toned to read on light and dark. */
+export const ACCENT = "#d97757";
 const GREEN = "#3fa55b";
 const RED = "#e5484d";
 const AMBER = "#d99a1e";
-/** A tint over the page in either theme, under a picked filter. */
+/** Tints over the page in either theme: the row highlighted, a row under the pointer, a picked filter. */
+export const SEL = "#d977571f";
+const HOVER = "#8080800f";
 const CHIP = "#80808017";
 /** In a diff tree, an added row and a removed one, in the theme's own diff colors. */
 export const CHANGE: Record<Diff, string> = {
   "+": "diffAddedDimmed",
   "-": "diffRemovedDimmed",
 };
-/** A marker's hue, by its number: none of the diff's green, red or amber. */
+/** A marker's hue, by its number: none of the diff's green, red or amber, nor the highlight's clay first. */
 const HUES = ["#4f86e0", "#9b6bd6", "#22998c", "#d0608f", "#c9774f", "#7b8798"];
-/** An option's hue, by its letter, A to H: none of the diff's green, red or amber. */
+/** An option's hue, by its letter, A to H: none of the diff's green, red or amber, nor Claude's clay. */
 export const OPTION_HUES = [
   "#4f86e0",
   "#9b6bd6",
@@ -85,6 +88,8 @@ export const OPTION_HUES = [
   "#6b7bd6",
   "#7b8798",
 ];
+/** The press over a whole row: figure spaces, more than the widest row holds, clipped by the row. */
+const SPAN = "\u2007".repeat(160);
 
 /** How marks look in a row: quiet, so the name leads. */
 const QUIET: Partial<Record<Span["kind"], Look>> = {
@@ -286,7 +291,7 @@ type Rails = {
   w: number;
   /** The row's first line: its dot sits in the middle of it. */
   h: number;
-  /** The gutter left of the root's column: a diff's signs. */
+  /** The gutter left of the root's column: the highlight's bar, a diff's signs. */
   g: number;
   /** Columns whose line runs top to bottom. */
   pass: number[];
@@ -300,6 +305,8 @@ type Rails = {
   };
   /** The column whose line runs down from the dot (or the top, where there is none) to the bottom. */
   down?: number;
+  /** The row highlighted. */
+  on?: boolean;
   sign?: Diff;
 };
 
@@ -364,8 +371,19 @@ function ink(r: Rails, to: number): string {
   return `<g fill="none" stroke="currentColor" opacity=".32">${out.join("")}</g>`;
 }
 
-/** A row's lines as a picture taller than any row, laid under the row and cut at its foot: they run down beside wrapped words. */
-const linesSvg = (r: Rails) => picture(r.w, T, ink(r, T));
+/**
+ * A row's lines as a picture taller than any row, laid under the row and cut at its foot: they run down beside wrapped
+ * words. The highlighted row's clay bar runs beside them.
+ */
+const linesSvg = (r: Rails) =>
+  picture(
+    r.w,
+    T,
+    ink(r, T) +
+      (r.on
+        ? `<rect x="0" y="${r.dot ? 3 : 0}" width="3" height="${T}" rx="1.5" fill="${ACCENT}"/>`
+        : "")
+  );
 
 /** A row's dot and its diff sign, in a picture as tall as its first line. */
 function dotSvg(r: Rails): string {
@@ -400,30 +418,30 @@ function dotSvg(r: Rails): string {
   return picture(r.w, r.h, out.join(""));
 }
 
-/** A step's badge: a rounded square, in the middle of a picture as tall as the row's first line. */
-const stepSvg = (step: string) => {
+/** A step's badge: a rounded square, in the middle of a picture as tall as the row's first line; in clay on the row highlighted. */
+const stepSvg = (step: string, on: boolean) => {
   const w = badge(step);
   const y = (H - BH) / 2;
   return picture(
     w,
     H,
     [
-      `<rect x="0" y="${y}" width="${w}" height="${BH}" rx="5" fill="currentColor" fill-opacity=".09"/>`,
-      `<text x="${w / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="currentColor" fill-opacity=".75">${esc(step)}</text>`,
+      `<rect x="0" y="${y}" width="${w}" height="${BH}" rx="5" fill="${on ? ACCENT : "currentColor"}"${on ? "" : ` fill-opacity=".09"`}/>`,
+      `<text x="${w / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="${on ? "#fff" : "currentColor"}"${on ? "" : ` fill-opacity=".75"`}>${esc(step)}</text>`,
     ].join("")
   );
 };
 
-/** An option's chip: a square tinted in its letter's hue, the letter in it. */
-const optionSvg = (letter: string) => {
+/** An option's chip: a square tinted in its letter's hue, the letter in it; solid on the row highlighted. */
+const optionSvg = (letter: string, on: boolean) => {
   const hue = OPTION_HUES[letter.charCodeAt(0) - 65]!;
   const y = (H - BH) / 2;
   return picture(
     BH,
     H,
     [
-      `<rect x=".5" y="${y + 0.5}" width="${BH - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity=".16" stroke="${hue}" stroke-opacity=".45"/>`,
-      `<text x="${BH / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${hue}">${letter}</text>`,
+      `<rect x=".5" y="${y + 0.5}" width="${BH - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity="${on ? 1 : 0.16}" stroke="${hue}" stroke-opacity="${on ? 1 : 0.45}"/>`,
+      `<text x="${BH / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${on ? "#fff" : hue}">${letter}</text>`,
     ].join("")
   );
 };
@@ -648,6 +666,9 @@ export function view(
     return railsOf(it, step) + (step === undefined ? 0 : badge(step) + 8);
   };
 
+  const tint = (it: Item, diffOf?: Diff) =>
+    s.on === it.id ? SEL : diffOf ? CHANGE[diffOf] : undefined;
+
   const nodeRow = (line: Line) => {
     const { it } = line;
     const n = it.node;
@@ -658,6 +679,7 @@ export function view(
     const open = kids && !s.flip.includes(it.id);
     const shut = kids && !open;
     const inside = shut && changed(n);
+    const on = s.on === it.id;
     const kind: Dot =
       n.diff === "+" ? "add" : n.diff === "-" ? "del" : depth ? "node" : "root";
     const w = railsOf(it, p.step);
@@ -677,14 +699,16 @@ export function view(
       pass: [...passing(line.rails.slice(0, -4)), ...(own ? [depth - 1] : [])],
       dot: { col: depth, kind, shut, inside },
       down: open ? depth : undefined,
+      on,
       sign: n.diff,
     };
+    const tinted = tint(it, n.diff);
     const dot = (
       <Svg source={dotSvg({ ...r, h: H })} alt={alt} width={w} height={H} />
     );
     const step = p.step !== undefined && (
       <Svg
-        source={p.option ? optionSvg(p.step) : stepSvg(p.step)}
+        source={p.option ? optionSvg(p.step, on) : stepSvg(p.step, on)}
         alt={`${p.option ? "option" : "step"} ${p.step}`}
         width={badge(p.step)}
         height={H}
@@ -697,9 +721,30 @@ export function view(
         alignItems="center"
         position="relative"
         overflow="hidden"
-        backgroundColor={n.diff && CHANGE[n.diff]}
+        backgroundColor={tinted}
+        hover={tinted ? undefined : { backgroundColor: HOVER }}
       >
         {under(r)}
+        {/* A click anywhere on the row highlights it, beneath the fold presses drawn after it, so a badge or a dot still folds. */}
+        <Box
+          position="absolute"
+          top={0}
+          left={0}
+          bottom={0}
+          flexDirection="row"
+          alignItems="stretch"
+        >
+          {/* No label: the desktop draws a Button's label, across the row's words */}
+          <Button
+            key={`${k}/n:${it.id}`}
+            plain
+            onPress={() =>
+              act((v) => ({ ...v, on: v.on === it.id ? undefined : it.id }))
+            }
+          >
+            {SPAN}
+          </Button>
+        </Box>
         {/* Only a number folds its node, or the dot of one with none. */}
         {kids && !step ? (
           pressable(dot, `${k}/f:${it.id}`, fold, "flex-end")
@@ -764,6 +809,7 @@ export function view(
       g,
       pass: passing(line.rails),
       down: open ? it.depth : undefined,
+      on: s.on === it.id,
       sign: note.diff,
     };
     return (
@@ -773,7 +819,7 @@ export function view(
         alignItems="center"
         position="relative"
         overflow="hidden"
-        backgroundColor={note.diff && CHANGE[note.diff]}
+        backgroundColor={tint(it, note.diff)}
         columnGap={0.5}
       >
         {under(r)}
