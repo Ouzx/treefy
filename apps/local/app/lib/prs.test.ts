@@ -451,4 +451,29 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     expect(leadEntry(entries, new Map())?.id).toBe("branch:wide");
     expect(leadEntry([entry("commit:abc")], new Map())?.id).toBe("commit:abc");
   });
+
+  test("leadEntry passes over a branch no longer anyone's turn, as the inbox does, unless its PR is open or its worktree has changes", () => {
+    const old = { ...entry("branch:old"), stale: "idle" as const };
+    const commit = entry("commit:abc");
+    expect(leadEntry([old, entry("branch:wide"), commit], new Map())?.id).toBe(
+      "branch:wide"
+    );
+    expect(leadEntry([old, commit], new Map())?.id).toBe("commit:abc");
+    // Nothing else to offer: none, so Overview offers no review
+    expect(leadEntry([old], new Map())).toBeUndefined();
+    // Its PR open, or uncommitted changes in its worktree: still the lead
+    expect(
+      leadEntry(
+        [old, commit],
+        new Map([["branch:old", ghPr(3, "old", "open")]])
+      )?.id
+    ).toBe("branch:old");
+    const busy = { ...old, worktree: "/repo/worktrees/wt-old" };
+    expect(
+      leadEntry(
+        [busy, entry("worktree:/repo/worktrees/wt-old"), commit],
+        new Map()
+      )?.id
+    ).toBe("branch:old");
+  });
 });

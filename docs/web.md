@@ -217,7 +217,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/lib/intent.ts#pointer, apps/local/app/lib/intent.ts#REST)
 │   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
 │   ├── Review → the change, its progress, and three ways to read it → apps/local/app/ui/Review.tsx#ReviewView, apps/local/app/ui/Review.tsx#Workspace
-│   │     its title its PR's, the number and title before the branch; opened on the first change with an open or draft PR, else the first branch (apps/local/app/lib/prs.ts#leadEntry)
+│   │     its title its PR's, the number and title before the branch; opened on the first change with an open or draft PR, else the first branch the inbox doesn't leave out, else a commit (apps/local/app/lib/prs.ts#leadEntry)
 │   │     its progress in files, as its header counts them: a file reviewed once every change in it is marked, a tree doc's no code backs too; the changes pane's the same of what it lists (apps/local/app/lib/marks.ts#filesDone, apps/local/app/lib/marks.ts#filesOf)
 │   │     and the rest of its file, its imports among them (apps/local/app/ui/Review.tsx)
 │   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; PgUp and PgDn open the one above or below (apps/local/app/ui/Prs.tsx#PrStack, apps/local/app/lib/prs.ts#stackOf)

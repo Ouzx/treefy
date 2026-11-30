@@ -2,7 +2,7 @@ import type { Review } from "@treefy/core";
 
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph } from "../types";
-import { byRank, holds } from "./inbox";
+import { benched, byRank, holds } from "./inbox";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -221,17 +221,30 @@ export const titleOf = (e: Entry, pr?: Pr) =>
     ? { title: `#${pr.number} ${pr.title}`, sub: e.label }
     : { title: e.label, sub: e.subject };
 
-/** The change Review opens on with none picked: the first with an open or draft PR, else the first branch or worktree, else the first. */
-export const leadEntry = (
+/**
+ * The change Review opens on with none picked: the first with an open or draft PR, else the first branch or worktree, else the first
+ * commit; never a branch that is no longer anyone's turn, as the inbox leaves it out (`benched`). None when that is all there is.
+ */
+export function leadEntry(
   entries: readonly Entry[],
   by: ReadonlyMap<string, Pr>
-) =>
-  entries.find((e) => {
-    const p = by.get(e.id);
-    return p?.state === "open" || p?.state === "draft";
-  }) ??
-  entries.find((e) => e.target.kind !== "commit") ??
-  entries[0];
+) {
+  const ids = new Set(entries.map((e) => e.id));
+  const due = (e: Entry) =>
+    !benched({
+      stale: e.stale,
+      pr: by.get(e.id),
+      dirty: !!e.worktree && ids.has(`worktree:${e.worktree}`),
+    });
+  return (
+    entries.find((e) => {
+      const p = by.get(e.id);
+      return p?.state === "open" || p?.state === "draft";
+    }) ??
+    entries.find((e) => e.target.kind !== "commit" && due(e)) ??
+    entries.find(due)
+  );
+}
 
 /** Where a view opens: on the change open; Review and the Wizard on the lead change when none is; the PRs on the open change's PR, picked. */
 export function viewOn(
