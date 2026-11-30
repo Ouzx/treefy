@@ -324,6 +324,8 @@ export interface Source {
   readonly snapshot: boolean;
   /** The repos' names; the server's first is the one it started with. */
   projects(): Promise<string[]>;
+  /** The version of treefy it is: the server's, or the one a snapshot page was made with. */
+  version?(): Promise<string | undefined>;
   /**
    * The server only: connects the git repo whose top folder holds a folder, by its absolute path or a GitHub link, and gives the
    * name it's served under, with its submodules checked out and not served yet, to offer as repos of their own.
@@ -475,6 +477,8 @@ export const fileKey = (path: string, at?: { entry: string; side: Side }) =>
 
 /** A page's embedded data, by project name: the project, the reviews, the files and the logs it read. */
 export interface Snapshot {
+  /** The version of treefy that made the page; none in the tour's sample. */
+  version?: string;
   projects: Record<
     string,
     {

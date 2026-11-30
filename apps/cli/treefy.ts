@@ -27,6 +27,7 @@ import {
   sessions,
 } from "@treefy/local/notes";
 
+import { freed, stopApp } from "./aside";
 import { body, quiet, unanswered } from "./body";
 import pkg from "./package.json";
 import { TOOLS } from "./tools";
@@ -195,6 +196,28 @@ async function handOver(
         },
         ...(body && { body: JSON.stringify(body), method: "POST" }),
       });
+    // Another version steps aside for this one, so a launch after an update shows the version installed: asked to, from 0.7.0 on;
+    // one from before, which can't be asked, stopped, when it's yours and a treefy app (aside.ts)
+    // Nothing answering throws, and this starts its own; one from before 0.7.0 answers with no version
+    const said = await ask("version");
+    // One from before has no such route (0.6.0 answers 400, as a route naming no project); a key it refuses (401, a stale key
+    // file beside another config's server) says nothing of its version, and it's left alone
+    const theirs = said.ok
+      ? ((await said.json()) as { version: string }).version
+      : undefined;
+    const older = said.status === 400 || said.status === 404;
+    if ((said.ok || older) && theirs !== pkg.version) {
+      if (
+        theirs
+          ? (await ask("quit", {})).ok && (await freed(port))
+          : await stopApp(port)
+      ) {
+        return undefined;
+      }
+      console.error(
+        `treefy: treefy app ${theirs ?? "of an older version"} serves port ${port} and couldn't be stopped: it opens instead of ${pkg.version}. Stop it, then start treefy app again.`
+      );
+    }
     const took = await ask(
       "projects",
       root === undefined ? undefined : { path: root }

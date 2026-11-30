@@ -23,6 +23,7 @@ import {
   settings,
   src,
   toHash,
+  version,
 } from "./store";
 import type { Route } from "./store";
 import type { Snapshot } from "./types";
@@ -211,6 +212,11 @@ void (async () => {
   for (const type of ["pointerdown", "keydown"]) {
     document.addEventListener(type, () => settings.value.sound && wake(), true);
   }
+  // From the source the page started with: the tour's sample, swapped in later, has none
+  void src.value
+    .version?.()
+    .then((v) => (version.value = v))
+    .catch(() => {});
   render(<Shell />, document.getElementById("app")!);
   // ?perf: each move's time against 100 ms, in a corner
   if (new URLSearchParams(location.search).has("perf")) {

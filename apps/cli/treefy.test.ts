@@ -22,6 +22,8 @@ import { io } from "@treefy/local/io";
 import { activate, notes, saveNote, tour } from "@treefy/local/notes";
 import { afterAll, describe, expect, test } from "vitest";
 
+import pkg from "./package.json";
+
 const samples = `${import.meta.dirname}/../../packages/core/test/samples`;
 
 /** Runs the CLI in a folder; gives back what it prints, errors included. */
@@ -1498,6 +1500,171 @@ test.skipIf(process.platform !== "linux")(
       rmSync(config, { recursive: true, force: true });
       rmSync(bin, { recursive: true, force: true });
     }
+  }
+);
+
+describe.runIf(process.platform === "linux")(
+  "a treefy app of another version steps aside, so a launch after an update shows the version installed",
+  () => {
+    const setup = async () => {
+      const { createServer } = await import("node:net");
+      const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        XDG_CONFIG_HOME: config,
+        XDG_DATA_HOME: config,
+      };
+      const port = await new Promise<number>((done) => {
+        const s = createServer().listen(0, "127.0.0.1", () => {
+          const p = (s.address() as { port: number }).port;
+          s.close(() => done(p));
+        });
+      });
+      const version = async (printed: string) => {
+        const key = readFileSync(`${config}/treefy/keys/${port}`, "utf-8");
+        return (
+          (await (
+            await fetch(new URL("/api/version", printed), {
+              headers: { authorization: `Bearer ${key}` },
+            })
+          ).json()) as { version: string }
+        ).version;
+      };
+      return { config, env, port, version };
+    };
+
+    test("one that can be asked, as from 0.7.0 on, quits when asked, and this one serves", async () => {
+      const { spawn } = await import("node:child_process");
+      const { config, env, port, version } = await setup();
+      const repo = fx.repo({ "src/a.ts": "export const a = 1\n" });
+      // A server of another version: the same code, told it is 0.0.1
+      const older = `${config}/older.ts`;
+      writeFileSync(
+        older,
+        `import { serve } from ${JSON.stringify(`${import.meta.dirname}/../local/server.ts`)};\n` +
+          `const s = await serve({ root: ${JSON.stringify(repo)}, port: ${port}, version: "0.0.1", warm: false });\nconsole.log(s.url);\n`
+      );
+      const old = spawn("bun", [older], { cwd: repo, env });
+      await new Promise((done) => old.stdout.once("data", done));
+      const gone = new Promise((done) => old.once("exit", done));
+      const { printed, server } = await web(
+        repo,
+        ["--no-open", "--port", String(port)],
+        env
+      );
+      try {
+        await gone;
+        expect(await version(printed)).toBe(pkg.version);
+      } finally {
+        server.kill();
+        old.kill();
+        rmSync(config, { recursive: true, force: true });
+      }
+    });
+
+    test("one from before, which can't be asked (0.5.0, 0.6.0), is stopped: the treefy app listening on the port, yours", async () => {
+      const { spawn } = await import("node:child_process");
+      const { config, env, port, version } = await setup();
+      const repo = fx.repo({ "src/a.ts": "export const a = 1\n" });
+      // As 0.6.0 answers: its key kept, and no /api/version, as every route but the project list names a project
+      mkdirSync(`${config}/treefy/keys`, { recursive: true });
+      writeFileSync(`${config}/treefy/keys/${port}`, "old-key");
+      const bin = mkdtempSync(join(tmpdir(), "treefy-old-"));
+      writeFileSync(
+        `${bin}/treefy`,
+        `#!/usr/bin/env node\nrequire("node:http").createServer((q, r) => r.writeHead(400).end("project is required")).listen(${port}, "127.0.0.1", () => console.log("up"));\n`,
+        { mode: 0o755 }
+      );
+      const old = spawn(`${bin}/treefy`, ["app", "--port", String(port)]);
+      await new Promise((done) => old.stdout.once("data", done));
+      const gone = new Promise((done) => old.once("exit", done));
+      const { printed, server } = await web(
+        repo,
+        ["--no-open", "--port", String(port)],
+        env
+      );
+      try {
+        await gone;
+        expect(await version(printed)).toBe(pkg.version);
+      } finally {
+        server.kill();
+        old.kill();
+        rmSync(config, { recursive: true, force: true });
+        rmSync(bin, { recursive: true, force: true });
+      }
+    });
+
+    test("a treefy app that refuses this key (a stale key file, 401) is never stopped: its version is unknown", async () => {
+      const { spawn } = await import("node:child_process");
+      const { config, env, port } = await setup();
+      const repo = fx.repo({ "src/a.ts": "export const a = 1\n" });
+      mkdirSync(`${config}/treefy/keys`, { recursive: true });
+      writeFileSync(`${config}/treefy/keys/${port}`, "stale-key");
+      const bin = mkdtempSync(join(tmpdir(), "treefy-other-config-"));
+      writeFileSync(
+        `${bin}/treefy`,
+        `#!/usr/bin/env node\nrequire("node:http").createServer((q, r) => r.writeHead(401).end()).listen(${port}, "127.0.0.1", () => console.log("up"));\n`,
+        { mode: 0o755 }
+      );
+      const other = spawn(`${bin}/treefy`, ["app", "--port", String(port)]);
+      await new Promise((done) => other.stdout.once("data", done));
+      try {
+        spawnSync(
+          "bun",
+          [
+            `${import.meta.dirname}/treefy.ts`,
+            "app",
+            "--no-open",
+            "--port",
+            String(port),
+          ],
+          { cwd: repo, encoding: "utf-8", env, timeout: 20_000 }
+        );
+        expect(other.exitCode).toBeNull();
+        expect(other.signalCode).toBeNull();
+      } finally {
+        other.kill();
+        rmSync(config, { recursive: true, force: true });
+        rmSync(bin, { recursive: true, force: true });
+      }
+    });
+
+    test("another program on the port is never stopped: it says so, and this one doesn't start", async () => {
+      const { spawn } = await import("node:child_process");
+      const { config, env, port } = await setup();
+      const repo = fx.repo({ "src/a.ts": "export const a = 1\n" });
+      mkdirSync(`${config}/treefy/keys`, { recursive: true });
+      writeFileSync(`${config}/treefy/keys/${port}`, "old-key");
+      const bin = mkdtempSync(join(tmpdir(), "treefy-other-"));
+      writeFileSync(
+        `${bin}/other`,
+        `#!/usr/bin/env node\nrequire("node:http").createServer((q, r) => r.writeHead(400).end()).listen(${port}, "127.0.0.1", () => console.log("up"));\n`,
+        { mode: 0o755 }
+      );
+      const other = spawn(`${bin}/other`, ["app"]);
+      await new Promise((done) => other.stdout.once("data", done));
+      try {
+        const run = spawnSync(
+          "bun",
+          [
+            `${import.meta.dirname}/treefy.ts`,
+            "app",
+            "--no-open",
+            "--port",
+            String(port),
+          ],
+          { cwd: repo, encoding: "utf-8", env, timeout: 20_000 }
+        );
+        expect(run.stderr).toContain(
+          `treefy app of an older version serves port ${port} and couldn't be stopped`
+        );
+        expect(other.exitCode).toBeNull();
+      } finally {
+        other.kill();
+        rmSync(config, { recursive: true, force: true });
+        rmSync(bin, { recursive: true, force: true });
+      }
+    });
   }
 );
 

@@ -1,4 +1,4 @@
-import { symlinkSync } from "node:fs";
+import { readFileSync, symlinkSync } from "node:fs";
 import { basename } from "node:path";
 
 import {
@@ -320,6 +320,21 @@ describe("snapshot", () => {
         delete process.env.TMPDIR;
       }
     }
+  });
+
+  test("holds the version of treefy that made it, which the page's Settings show; the tour's sample, made from the data alone, none", async () => {
+    const cli = JSON.parse(
+      readFileSync(`${import.meta.dirname}/../cli/package.json`, "utf-8")
+    ) as { version: string };
+    const out = data(
+      await snapshot(io, [repo({ "a.ts": "a\n" })], { dist: build() })
+    );
+    expect(out.version).toBe(cli.version);
+    expect(await source(out).version?.()).toBe(cli.version);
+    const sample = JSON.parse(
+      readFileSync(`${import.meta.dirname}/app/sample.json`, "utf-8")
+    ) as Snapshot;
+    expect(sample.version).toBeUndefined();
   });
 
   test("holds several repos, each under its name", async () => {

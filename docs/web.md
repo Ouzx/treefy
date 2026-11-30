@@ -5,6 +5,9 @@ The app: review a change by its flows, from the local server in a window of its 
 ├── 1. treefy app [--port N] [--no-open] [--review] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, shown in a window of its own → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
 │     one already serving that port takes this repo and shows it, and this one ends: one server however often it starts (apps/cli/treefy.ts#handOver)
+│     one of another version steps aside, so a launch after an update shows the version installed: asked by POST /api/quit (apps/local/server.ts#serve)
+│     one from before 0.7.0, which can't be asked, stopped on Linux: the process listening on the port, yours, a treefy app by its command line (apps/cli/aside.ts#stopApp, apps/cli/aside.ts#isTreefyApp)
+│     never treefy mcp, another treefy command or another program; one it can't stop says so, and opens instead (apps/cli/aside.ts#listenerOf)
 │     --review: shown at the change treefy review reads here, a branch's own commits, else the uncommitted changes (apps/cli/treefy.ts)
 │     outside a repo, as from the menu entry the installers make: the running one's app shown, else the repos connected before, or none (apps/cli/treefy.ts#configOf)
 │     with no repo the app asks for one: the switcher's connect form, open (apps/local/app/ui/Shell.tsx#Shell)
@@ -27,6 +30,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → apps/local/server.ts#serve
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
 │   │   │     or a GitHub link: gh clones its repo once into $XDG_DATA_HOME/treefy/repos, else ~/.local/share/treefy/repos, then connects it
+│   │   │     /api/version names the version of treefy it is, @treefy/cli's, built into the binary as from source (apps/local/server.ts#serve)
+│   │   │     POST /api/quit, JSON only, ends it, its key file gone: what a second treefy app of another version asks
 │   │   │     its answer names the submodules checked out inside it and not served yet, by .gitmodules, to connect as repos of their own
 │   │   │     /api/pick opens the OS's own folder dialog and gives the folder picked, null when closed, 501 with none
 │   │   │     /api/open shows the app in its window at a project it serves and a route, else 404 or 400; JSON only (apps/local/server.ts#serve)
@@ -119,6 +124,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         no page in a frame: each sends frame-ancestors 'none', and another site's frame is refused as its other requests are (apps/local/server.ts#serve)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
+│     and the version of treefy that made it; the tour's sample, made from the data alone, none (apps/local/snapshot.ts#snapshotData)
 │     this machine's home and temp folders, and any other as Linux and macOS name them: /home/<name>, /Users/<name>, /tmp, /var/folders/… (apps/local/snapshot.ts)
 │     a committed link out of the repo, as to a key or to a folder (link -> ..), read as no file, so it never reaches the page (apps/local/io.ts#io)
 │     the build's page that holds all in one script, its code colored on the page's own thread: no server to load a worker or a grammar from
@@ -191,7 +197,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; PgUp and PgDn open the one above or below (apps/local/app/ui/Prs.tsx#PrStack, apps/local/app/lib/prs.ts#stackOf)
 │   │   ├── flows → four panels, the flow driving the changes; the line between the flow and the changes drags → apps/local/app/ui/Review.tsx#Panels
 │   │   │     the root tree's panel and the files' off as a review opens; their buttons edged, lit while on, Z and X too
-│   │   │     the flow's tree folds to a strip by its header's button or Shift and Z, the code taking its width; kept in this browser
+│   │   │     the flow's tree folds to a strip by Shift and Z or its edge dragged all the way narrow, the code taking its width; kept in this browser (apps/local/app/lib/util.ts#flowDrag)
+│   │   │     the strip's centred double chevron opens it again, with its tip and key, by the keyboard too; no button of its own in the header
 │   │   │     a pick replaces the step on screen; back and forward go between flows, changes and files, each pane scrolled as you left it (apps/local/app/lib/nav.ts#pushes)
 │   │   │     code no node explains: a button asks your agent, a must-fix note naming its files, to point a node at it or add one; asked once while open (apps/local/app/lib/prs.ts#explainAsk, apps/local/app/lib/prs.ts#asked)
 │   │   │   ├── the root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is → apps/local/app/ui/Review.tsx#RootPane
@@ -201,7 +208,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     its progress with a check for all of it (apps/local/app/ui/Review.tsx#DocState), and a legend of the dots, checks and colors (apps/local/app/ui/Tree.tsx#Legend)
 │   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → apps/local/app/ui/Review.tsx#ChangesPane
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (apps/local/app/ui/Review.tsx#ChangeCard, apps/local/app/ui/Review.tsx#short, apps/local/app/ui/Review.tsx#removedIn)
-│   │   │   │     its header held at the top as its lines scroll by; the whole header its check, a press marks it reviewed or not where it is (a reviewed one folded shut opens instead), its other controls their own
+│   │   │   │     its header held at the top as its lines scroll by, in two zones: its check's, from the left edge to the file's icon, marks it or not
+│   │   │   │     the rest folds or shows it where it is, a reviewed one folded shut too, its mark kept; its buttons their own, each zone its own hover
 │   │   │   │     as wide as its pane, never its widest line: a pane widened and shrunk back, or scrolled through, leaves no card wider (apps/local/app/styles.test.ts)
 │   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (apps/local/app/ui/Review.tsx#Lines, apps/local/app/lib/words.ts#wordMarks)
 │   │   │   │     its lines built only as it nears the view, a box of their height till then, so a list of thousands opens at once (apps/local/app/ui/bits.tsx#Near)
@@ -253,6 +261,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     how you talk to your agent from treefy: its button in the app's blue, T opens it, F adds what you picked (apps/local/app/ui/Session.tsx#SessionDock)
 │   │   └── mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/ui/Mention.tsx
 │   ├── settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check → apps/local/app/ui/Settings.tsx
+│   │     the version of treefy in its header, the server's or the snapshot's, read as the page starts (apps/local/app/store.ts#version, apps/local/app/source.ts#api)
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/lib/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   │     auto by default, by the screen's width: 100% on a laptop's, 120% on a 2560-wide one (apps/local/app/lib/util.ts#autoSize, apps/local/app/lib/util.ts#sizeOf)
 │   │     the code's size in whole pixels, 12 to 15; one kept from before on a half pixel reads as the one above it (apps/local/app/lib/util.ts#codeSize)

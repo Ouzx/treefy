@@ -122,6 +122,7 @@ const start = async (
     show,
     launch,
     warm = false,
+    quit,
   }: {
     config?: string;
     data?: string;
@@ -130,6 +131,7 @@ const start = async (
     show?: (url: string) => void;
     launch?: (path: string) => void;
     warm?: boolean;
+    quit?: () => void;
   } = {}
 ) => {
   process.env.XDG_CONFIG_HOME = config;
@@ -144,6 +146,8 @@ const start = async (
     // Never the OS's opener for real in a test: one that opens nothing, unless a test gives its own
     launch: launch ?? (() => {}),
     warm,
+    // Never this process's own end in a test
+    quit: quit ?? (() => {}),
   });
   servers.push(server);
   const named = (path: string) =>
@@ -982,6 +986,40 @@ describe("projects", () => {
       "app-2",
       git(b, "rev-parse", "HEAD").trim(),
     ]);
+  });
+});
+
+describe("its version, and stepping aside", () => {
+  const cli = JSON.parse(
+    readFileSync(`${import.meta.dirname}/../cli/package.json`, "utf-8")
+  ) as { version: string };
+
+  test("/api/version: the version of treefy it is, @treefy/cli's", async () => {
+    const { json } = await start(fixture());
+    expect(await json("/api/version")).toEqual({ version: cli.version });
+  });
+
+  test("POST /api/quit, JSON only, with the run's key: it answers, then stops listening and ends, its key file gone", async () => {
+    let ended = 0;
+    const config = scratch();
+    const { server, send } = await start(fixture(), {
+      config,
+      quit: () => ended++,
+    });
+    expect((await send("POST", "/api/quit", "{}")).status).toBe(415);
+    expect(
+      (await send("POST", "/api/quit", "{}", { authorization: "" })).status
+    ).toBe(401);
+    const r = await send("POST", "/api/quit", "{}", {
+      "content-type": "application/json",
+    });
+    expect(r.status).toBe(204);
+    await sleep(100);
+    expect(ended).toBe(1);
+    expect(existsSync(`${config}/treefy/keys/${server.port}`)).toBe(false);
+    await expect(
+      ask(`http://127.0.0.1:${server.port}/api/version`, "GET")
+    ).rejects.toThrow();
   });
 });
 

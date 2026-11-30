@@ -34,6 +34,8 @@ export const Logo = (p: P) =>
   );
 export const ChevronDown = (p: P) => svg(<path d="m6 9 6 6 6-6" />, p);
 export const ChevronRight = (p: P) => svg(<path d="m9 6 6 6-6 6" />, p);
+export const ChevronsRight = (p: P) =>
+  svg(<path d="m6 6 6 6-6 6m7-12 6 6-6 6" />, p);
 export const UpDown = (p: P) => svg(<path d="m7 15 5 5 5-5M7 9l5-5 5 5" />, p);
 export const Search = (p: P) =>
   svg(

@@ -29,6 +29,7 @@ import { parseArgs } from "node:util";
 import { patch, review, targetOf } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
+import cli from "../cli/package.json";
 import { opens } from "./app/lib/files";
 import { applied, KINDS_OF_NOTE, merged } from "./app/types";
 import type {
@@ -715,6 +716,8 @@ export async function serve({
   show,
   launch = openFile,
   warm = true,
+  version = cli.version,
+  quit = () => process.exit(0),
 }: {
   root?: string;
   port?: number;
@@ -726,6 +729,10 @@ export async function serve({
   /** Opens a file in the OS's default app (open.ts#openFile); a test gives its own, so none opens for real. */
   launch?: (path: string) => void;
   warm?: boolean;
+  /** The version of treefy it is, @treefy/cli's: a second treefy app of another one asks it to step aside. */
+  version?: string;
+  /** Ends it, once it has stopped: asked to by POST /api/quit; this process's end, but in a test. */
+  quit?: () => void;
 }) {
   if (!dev && !built(dist)) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
@@ -878,6 +885,21 @@ export async function serve({
       case "GET /api/projects": {
         return Response.json([...repos.keys()]);
       }
+      case "GET /api/version": {
+        return Response.json({ version });
+      }
+      case "POST /api/quit": {
+        // JSON only, as every action is: another site's page can't send that without asking first. It answers, then ends
+        if (
+          !/^application\/json\s*(;|$)/i.test(
+            req.headers.get("content-type") ?? ""
+          )
+        ) {
+          return fail(415, "asked as application/json");
+        }
+        setTimeout(end, 0);
+        return new Response(null, { status: 204 });
+      }
       case "GET /api/events": {
         // A stream of the repos that changed, one message each; a comment every few seconds keeps it open. It opens once every repo
         // is watched, so a page that sees it open is told of any change from then on
@@ -903,7 +925,10 @@ export async function serve({
             c.enqueue(line.encode(":\n\n"));
             done = () => {
               clearInterval(beat);
-              listeners.delete(send);
+              // Told twice, as the page's request ends and its stream is cancelled: once is enough
+              if (!listeners.delete(send)) {
+                return;
+              }
               if (!listeners.size) {
                 for (const r of repos.values()) {
                   r.watching(false);
@@ -1970,20 +1995,26 @@ export async function serve({
     /** The page only you can read that opens the app with the key: a browser opened on its path carries no key on its command line. */
     opener,
     open,
-    /** Stops it; forced, it drops the connections still open, as the pages' event streams. */
-    stop(force = false) {
-      rmSync(keyFile, { force: true });
-      rmSync(opener, { force: true });
-      if (force) {
-        server.closeAllConnections();
-      }
-      server.close();
-      void vite?.close();
-      for (const r of repos.values()) {
-        r.watching(false);
-      }
-    },
+    stop,
   };
+  /** Stops it; forced, it drops the connections still open, as the pages' event streams. */
+  function stop(force = false) {
+    rmSync(keyFile, { force: true });
+    rmSync(opener, { force: true });
+    if (force) {
+      server.closeAllConnections();
+    }
+    server.close();
+    void vite?.close();
+    for (const r of repos.values()) {
+      r.watching(false);
+    }
+  }
+  /** Stops it and ends, as POST /api/quit asks. */
+  function end() {
+    stop(true);
+    quit();
+  }
 }
 
 // bun apps/local/server.ts [--port N] [--dev] [--repo <path>]: serves the outermost repo around <path>, or around here, as treefy app does
