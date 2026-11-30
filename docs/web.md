@@ -322,6 +322,7 @@ The app: review a change by its flows, from the local server in a window of its 
       (apps/local/app/lib/derive.ts, apps/local/app/lib/highlight.ts, apps/local/app/lib/md.ts, apps/local/app/lib/util.ts, apps/local/app/env.d.ts)
       a section's HTML shown as text, in a code span or after a tag too, its links only to the web, mail or the page (apps/local/app/lib/md.ts#render)
       code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens (apps/local/app/lib/highlight.ts#useTokens, apps/local/app/worker.ts)
+      a parent's line one weight all the way down: a middle branch leaves it at the turn, and only the branch takes a change's color (apps/local/app/ui/Tree.tsx#Guides)
       once the page is idle, the review's changed files and the first tree docs colored ahead, readying each grammar's rules with real code (apps/local/app/main.tsx)
       each chunk going on from the grammar's state where the last ended; each grammar read the first time a file needs it (apps/local/app/lib/shiki.ts#highlight)
       and its package: the app built by Vite, Preact through Oxc's JSX, its tests on Node (apps/local/package.json, apps/local/vite.config.ts, apps/local/vitest.config.ts, apps/local/tsconfig.json, apps/local/.gitignore)

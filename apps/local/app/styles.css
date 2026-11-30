@@ -3949,6 +3949,12 @@ button.chip:hover {
 }
 .ge.del {
   border-color: color-mix(in srgb, var(--red) 55%, var(--guide));
+  /* A middle branch (├) leaves the parent's line at the turn: the line passes once, at one weight, and the branch draws only its curve
+   and its stretch out, so a change's color stays on the branch. The last (└) draws the line down to its turn itself */
+  .ge.mid {
+    top: max(0px, var(--my) - 8px);
+    height: min(8px, var(--my));
+  }
 }
 .tm {
   --s: 10px;
