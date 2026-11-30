@@ -275,7 +275,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/ui/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/ui/Verdict.tsx#TurnPill)
-│   │   │     a commit already in the integration branch no one's: done, already in it (apps/local/app/lib/inbox.ts#turnFor, apps/local/app/ui/Verdict.tsx#turnIn)
+│   │   │     a commit already in the integration branch no one's: done, already in it, unless changes were asked for or it was approved (apps/local/app/lib/inbox.ts#turnFor, apps/local/app/ui/Verdict.tsx#turnIn)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/ui/Verdict.tsx#useLooked)
 │   │   │     the verdict's and the look's types beside your review's, in the core, so the server needs none of the UI's code (packages/core/src/marks.ts, packages/core/src/marks.ts#Verdict, packages/core/src/marks.ts#Seen, packages/core/src/marks.ts#Reviewed)
 │   │   │     G, anywhere, opens the next branch or worktree whose turn is yours, none the inbox leaves out as no longer anyone's (apps/local/app/ui/Verdict.tsx#nextYours)

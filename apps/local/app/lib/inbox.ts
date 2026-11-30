@@ -208,14 +208,19 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   };
 }
 
-/** Whose turn a change is, as the app says it: a commit already in the integration branch is done, no one's to review; else turnOf's. */
-export const turnFor = (
+/**
+ * Whose turn a change is, as the app says it: turnOf's; but a commit already in the integration branch with nothing asked of it,
+ * no changes requested and no approval, is done, no one's to review. One with changes asked for or approved keeps that state.
+ */
+export function turnFor(
   e: Pick<Entry, "integrated"> | undefined,
   x: Parameters<typeof turnOf>[0]
-) =>
-  e?.integrated
+) {
+  const t = turnOf(x);
+  return e?.integrated && !t.state
     ? { turn: "done" as const, why: `already in ${e.integrated}` }
-    : turnOf(x);
+    : t;
+}
 
 /**
  * The change a lane of where work stands opens, and whose section it shows: its branch's; its worktree's when only uncommitted changes
