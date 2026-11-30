@@ -17,6 +17,7 @@ import {
 } from "../lib/box";
 import type { Recent, Scope } from "../lib/box";
 import type { Action } from "../lib/keys";
+import { changesOf, titleOf } from "../lib/prs";
 import { model, places } from "../lib/tree";
 import { ago, fuzzy, plural, store as kept } from "../lib/util";
 import {
@@ -56,6 +57,7 @@ import {
   Monitor,
   Orbit,
   PathIcon,
+  PullRequest,
   Pulse,
   Search,
   Tree,
@@ -63,9 +65,12 @@ import {
   Wand,
 } from "./icons";
 import { searchCode } from "./Search";
-import { firstEntry, flipMute } from "./Shell";
+import { flipMute, prsHere, viewTo } from "./Shell";
 import { canTour, startTour, toursOpen } from "./Tour";
 import { openInEditor, openOnGitHub } from "./where";
+
+const unmarked = (m?: { score: number } | null | "") =>
+  m ? { score: m.score, hits: [] as number[] } : null;
 
 interface Item {
   group: string;
@@ -81,6 +86,8 @@ interface Item {
   run?: () => void;
   /** The file a place opens. */
   path?: string;
+  /** Another name it's found by, as a PR's branch. */
+  also?: string;
   /** A recent one, as it was kept. */
   kept?: Recent;
 }
@@ -165,22 +172,18 @@ export function Palette() {
         label,
         icon,
         keys: view,
-        route: {
-          view,
-          entry:
-            r.entry ??
-            (view === "review" || view === "wizard"
-              ? firstEntry(p.entries)?.id
-              : undefined),
-        },
+        route: viewTo(view),
       });
     }
-    for (const e of p.entries) {
+    // The changes as the picker lists them: the PRs first, by number and title, then the branches and worktrees, then the commits
+    for (const { entry: e, pr } of changesOf(p.entries, prsHere())) {
+      const t = titleOf(e, pr);
       out.push({
         group: "Changes",
-        label: e.label,
-        hint: e.subject,
-        icon: <EntryIcon entry={e} />,
+        label: t.title,
+        hint: t.sub,
+        ...(pr && { also: e.label }),
+        icon: pr ? <PullRequest /> : <EntryIcon entry={e} />,
         route: { view: "review", entry: e.id },
       });
     }
@@ -439,7 +442,11 @@ export function Palette() {
   const shown = useMemo((): { i: Item; hits: number[] }[] => {
     const match = (pool: Item[], max = 60) =>
       pool
-        .map((i) => ({ i, m: fuzzy(text, i.label) }))
+        .map((i) => ({
+          i,
+          // Found by its other name, its own drawn unmarked
+          m: fuzzy(text, i.label) ?? unmarked(i.also && fuzzy(text, i.also)),
+        }))
         .filter(
           (x): x is { i: Item; m: { score: number; hits: number[] } } => !!x.m
         )

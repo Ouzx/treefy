@@ -76,8 +76,10 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-051 · A change is read as its PR; its branch and commits are how it's made
 ├── Read first, 2026-11-30
 │   └── ADR-052 · Read first: must-read nodes, an agent's doubts and a fresh agent's pre-review; the guard back in the plugin
-└── Every doc a tree doc, 2026-11-30
-    └── ADR-053 · Every doc is a tree doc, converted in place
+├── Every doc a tree doc, 2026-11-30
+│   └── ADR-053 · Every doc is a tree doc, converted in place
+└── Round 6, 2026-12-01
+    └── ADR-054 · A key for every button, images drawn in Files, the PR first in the picker, the box and the PRs tab
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -414,3 +416,9 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** treefy's own flows and Orkide's flows were tree docs, but the records beside them (the decisions, the operations notes, the media prompts, the design history and the hand-off) were plain Markdown. Nothing checked their references, `treefy review` could not tell what a change to them touched, and an agent reading the hand-off or the plan got a wall of text where it should have got a tree. The owner wants treefy used on itself all the way: "100% treefy".
 - **Decision:** every document under `docs/` and `design/` is a tree doc, reached from `docs/index.md`. Each was converted in place, at the same path and under the same title: the tree on top (its root says what the doc is for, its nodes are its parts in its order), the old text below it in `## ` sections headed with their nodes' labels, nothing reworded. `docs/decisions.md` has a node for each date group and one for each ADR, with its section; a new ADR is a node plus a section. The hand-off and the plan keep their order, so agents still start at the top. Where a record named a file that no longer exists, it now names the file alone, with no directory, so the history reads as it did and `treefy review` doesn't flag it as stale. Must-read marks (`①`) sit on what a careless change would cost most: the review's logic, the local server's per-run key and what it serves, notes and tours written into git folders, releasing and the installers, publishing the previews, the downloads counter, the plugin's guard hooks and the day-to-day deploy.
 - **Consequences:** `treefy docs` lists every one, `treefy review` flags a stale reference in them, and the root tree shows the must-reads. Oxfmt ignores `docs/**` (it rewrote trees and broke tables), as it did `design/**`. Orkide's own docs (`docs/flows/`, and its analysis, roadmap, security, deslop and UI kit docs) arrive converted through the next merge from Orkide, and are attached then; they are changed in Orkide, not here.
+
+## ADR-054 · A key for every button, images drawn in Files, the PR first in the picker, the box and the PRs tab
+
+- **Context:** the plan's open items after round 5: buttons ADR-046 left without a key, an image in a change shown as a binary file's size, and the proposals ADR-051 left open: the picker's commits as long as its PRs, the box listing changes by branch, a worktree listed apart from the PR its branch has, and the PRs tab opening on the top of its list whatever change was open.
+- **Decision:** the PR first wherever changes are listed to open. The picker folds its commits behind a Recent commits link, closed unless the change on screen is a commit; C opens and folds it while the picker is open, before the view's own C. A worktree whose branch has a PR is that PR's, listed right after its branch (`withWorktrees`). The box lists the changes in the picker's order (`changesOf`), a PR by its number and title, found by its branch's name too. The PRs tab, its key and the box's Go to open on the PR of the change open, a worktree's its branch's (`viewOn`). The Wizard already opened on the change Review leads with and lists changes only through the picker, so it needed nothing.
+- **Consequences:** the commits are a press or a key further away in the picker; the box still finds a commit by its label. Only the picker, the box and the PRs tab read a worktree's PR through its branch; Review's header and the inbox still read a worktree as its own change.

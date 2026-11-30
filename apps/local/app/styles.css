@@ -3525,6 +3525,36 @@ button.chip:hover {
   padding: 6px 12px 8px;
   color: var(--fg-3);
 }
+/* The picker's commits, behind a link that folds them: its chevron turns as they open */
+.menu .mmore {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    background var(--duration-quick) var(--ease-smooth-out);
+}
+.menu .mmore:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.menu .mmore svg {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
+.menu .mmore[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu .mmore svg {
+    transition: none;
+  }
+}
 .empty-state {
   display: grid;
   place-items: center;

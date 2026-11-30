@@ -92,6 +92,14 @@ describe("the keys, as a game lays them out", () => {
     expect(review.some(([, a]) => a.includes("readFirst"))).toBe(true);
   });
 
+  test("C in the change picker opens or folds its recent commits, and the keys' dialog says so", () => {
+    const picker = HELP.find(([place]) => place === "The change picker")![1];
+    expect(picker).toEqual([
+      ["The recent commits, folded or open", ["commits"]],
+    ]);
+    expect(KEYS.commits).toEqual(["C"]);
+  });
+
   test("every action is in the keys' dialog", () => {
     const shown = new Set(
       HELP.flatMap(([, rows]) => rows.flatMap(([, a]) => a))

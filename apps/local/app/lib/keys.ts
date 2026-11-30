@@ -232,6 +232,7 @@ export const HELP: [
       ["Where it's used", ["uses"]],
     ],
   ],
+  ["The change picker", [["The recent commits, folded or open", ["commits"]]]],
   [
     "Overview",
     [
