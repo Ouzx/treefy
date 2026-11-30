@@ -10,7 +10,7 @@ import {
 
 import { outlineOf } from "../lib/box";
 import { body } from "../lib/derive";
-import { bytes, kindOf, opens } from "../lib/files";
+import { bytes, imageSides, kindOf, opens } from "../lib/files";
 import { escape, paint, useTokens } from "../lib/highlight";
 import { inField, which } from "../lib/keys";
 import { parts } from "../lib/md";
@@ -29,8 +29,8 @@ import {
   src,
   toast,
 } from "../store";
-import { binaryOf } from "../types";
-import type { Blame } from "../types";
+import { binaryOf, IMAGE_CAP, imageType } from "../types";
+import type { Blame, Side } from "../types";
 import { Avatar, Badge, Empty, Loading, Seg, tip as keyTip } from "./bits";
 import { Crumbs } from "./Crumbs";
 import { resolveDoc } from "./Docs";
@@ -74,10 +74,7 @@ export function filterFiles() {
   );
 }
 
-/**
- * A binary file, shown as what it is: its name, kind and size, and, from the local server, a button that opens it in your OS's
- * default app. Only the copy on disk opens: the working tree's, or a worktree's; a snapshot page has no button.
- */
+/** A binary file, shown as what it is: its name, kind and size, and, from the local server, a way to open it on your computer. */
 function BinaryFile({
   path,
   size,
@@ -85,12 +82,8 @@ function BinaryFile({
 }: {
   path: string;
   size?: number;
-  at?: { entry: string; side: "base" | "head" };
+  at?: { entry: string; side: Side };
 }) {
-  const s = src.value;
-  const [busy, setBusy] = useState(false);
-  const onDisk =
-    !at || (at.side === "head" && at.entry.startsWith("worktree:"));
   return (
     <div class="binfile">
       <PathIcon path={path} size={32} />
@@ -101,35 +94,163 @@ function BinaryFile({
           {size !== undefined && size > 0 ? ` · ${bytes(size)}` : ""}
           {at ? ` · the ${at.side} side of this change` : ""}
         </span>
-        {s.launch && !onDisk && (
+        {src.value.launch && !onDisk(at) && (
           <span class="faint">
             The copy on disk is the working tree's, which may differ from this
             side.
           </span>
         )}
       </div>
-      {s.launch && onDisk && opens(path) && (
-        <button
-          type="button"
-          class="btn primary"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            s.launch!(name.value, path, at?.entry)
-              .then(
-                () => toast(`Opened ${path} in your default app`),
-                (e: unknown) =>
-                  toast(
-                    `It didn't open: ${e instanceof Error ? e.message : String(e)}`
-                  )
-              )
-              .finally(() => setBusy(false));
-          }}
-        >
-          <External size={14} /> Open on your computer
-        </button>
-      )}
+      <OpenFile path={path} at={at} />
     </div>
+  );
+}
+
+/** Whether a file shown is the copy on disk: the working tree's, or a worktree's head. */
+const onDisk = (at?: { entry: string; side: Side }) =>
+  !at || (at.side === "head" && at.entry.startsWith("worktree:"));
+
+/**
+ * From the local server, a button that opens a file in your OS's default app. Only the copy on disk opens: the working tree's, or a
+ * worktree's; a snapshot page has none.
+ */
+function OpenFile({
+  path,
+  at,
+}: {
+  path: string;
+  at?: { entry: string; side: Side };
+}) {
+  const s = src.value;
+  const [busy, setBusy] = useState(false);
+  if (!(s.launch && onDisk(at) && opens(path))) {
+    return null;
+  }
+  return (
+    <button
+      type="button"
+      class="btn primary"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        s.launch!(name.value, path, at?.entry)
+          .then(
+            () => toast(`Opened ${path} in your default app`),
+            (e: unknown) =>
+              toast(
+                `It didn't open: ${e instanceof Error ? e.message : String(e)}`
+              )
+          )
+          .finally(() => setBusy(false));
+      }}
+    >
+      <External size={14} /> Open on your computer
+    </button>
+  );
+}
+
+/**
+ * An image drawn, from the local server: before and after side by side for a modified one, its one side when added or deleted. Each
+ * an <img> of the server's bytes, never inlined, so an SVG's script never runs; with its kind, its size and its pixels.
+ */
+function ImageFile({
+  path,
+  from,
+  status,
+  at,
+}: {
+  path: string;
+  from?: string;
+  status?: string;
+  at?: { entry: string; side: Side };
+}) {
+  const sides = imageSides(at && status);
+  return (
+    <div class="imgfile">
+      <div class={`img-sides ${sides.length > 1 ? "two" : ""}`}>
+        {sides.map((side) => (
+          <ImageSide
+            key={side ?? "disk"}
+            path={side === "base" ? (from ?? path) : path}
+            at={at && side && { entry: at.entry, side }}
+            label={
+              side &&
+              (sides.length > 1
+                ? side === "base"
+                  ? "Before"
+                  : "After"
+                : side === "base"
+                  ? "Deleted"
+                  : "Added")
+            }
+          />
+        ))}
+      </div>
+      <OpenFile path={path} at={at} />
+    </div>
+  );
+}
+
+function ImageSide({
+  path,
+  at,
+  label,
+}: {
+  path: string;
+  at?: { entry: string; side: Side };
+  label?: string;
+}) {
+  // Its size from the file's read: a binary's mark, an SVG's text
+  const [text, setText] = useState(() => fileNow(path, at));
+  useEffect(() => {
+    let live = true;
+    setText(fileNow(path, at));
+    void readFile(path, at).then((t) => live && setText(t));
+    return () => {
+      live = false;
+    };
+  }, [path, at?.entry, at?.side]);
+  const [px, setPx] = useState<[number, number]>();
+  const [failed, setFailed] = useState(false);
+  const size =
+    typeof text === "string"
+      ? (binaryOf(text)?.size ?? new TextEncoder().encode(text).length)
+      : undefined;
+  return (
+    <figure class="img-side">
+      {label && <figcaption class="img-label">{label}</figcaption>}
+      <div class="img-stage">
+        {text === null ? (
+          <span class="faint">Reading…</span>
+        ) : text === undefined ? (
+          <span class="faint">Not on this side</span>
+        ) : size !== undefined && size > IMAGE_CAP ? (
+          <span class="faint">
+            Too large to draw here: over {bytes(IMAGE_CAP)}
+          </span>
+        ) : failed ? (
+          <span class="faint">It couldn't be drawn</span>
+        ) : (
+          <img
+            src={src.value.image!(name.value, path, at)}
+            alt={`${path}${label ? `, ${label.toLowerCase()}` : ""}`}
+            class={px ? "in" : ""}
+            onLoad={(e) =>
+              setPx([
+                e.currentTarget.naturalWidth,
+                e.currentTarget.naturalHeight,
+              ])
+            }
+            onError={() => setFailed(true)}
+          />
+        )}
+      </div>
+      <div class="img-meta faint">
+        {kindOf(path)}
+        {size === undefined ? "" : ` · ${bytes(size)}`}
+        {px?.[0] ? ` · ${px[0]} × ${px[1]} px` : ""}
+      </div>
+    </figure>
   );
 }
 
@@ -593,11 +714,19 @@ function Viewer({
   const [view, setView] = useState<"preview" | "source">();
   useEffect(() => setView(undefined), [path]);
   const isMd = /\.(md|markdown)$/i.test(path);
-  const prose =
-    isMd &&
+  const preview =
     !blameOn.value &&
     !step &&
     (view ?? (line || symbol ? "source" : "preview")) === "preview";
+  const prose = isMd && preview;
+  // An image drawn, from the server; an SVG's source a press away
+  const isSvg = /\.svg$/i.test(path) && !!src.value.image;
+  const img =
+    !!imageType(path) &&
+    !!src.value.image &&
+    !blameOn.value &&
+    !step &&
+    (!isSvg || preview);
   const mdParts = useMemo(
     () => (prose && shown ? parts(shown) : []),
     [prose, shown]
@@ -849,9 +978,9 @@ function Viewer({
             <External size={13} /> GitHub
           </button>
         )}
-        {isMd && (
+        {(isMd || isSvg) && (
           <Seg
-            value={prose ? "preview" : "source"}
+            value={prose || (isSvg && img) ? "preview" : "source"}
             onChange={(v) => {
               setView(v);
               if (v === "preview") {
@@ -1012,6 +1141,13 @@ function Viewer({
           {shown === null ? (
             <Loading
               text={step ? "Reading the blame before…" : "Reading the file…"}
+            />
+          ) : img && (shown !== undefined || change) ? (
+            <ImageFile
+              path={path}
+              from={change?.from}
+              status={change?.status}
+              at={at}
             />
           ) : shown === undefined ? (
             <Empty icon={<FileIcon />} title="Not in this snapshot">

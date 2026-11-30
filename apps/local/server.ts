@@ -31,7 +31,13 @@ import type { Hunk, Review } from "@treefy/core";
 
 import cli from "../cli/package.json";
 import { opens } from "./app/lib/files";
-import { applied, KINDS_OF_NOTE, merged } from "./app/types";
+import {
+  applied,
+  IMAGE_CAP,
+  imageType,
+  KINDS_OF_NOTE,
+  merged,
+} from "./app/types";
 import type {
   Note,
   NoteKind,
@@ -43,7 +49,14 @@ import type {
 import { asset, built, embedded } from "./assets";
 import { build, fresh, sources } from "./build";
 import { blame, commitsWith, definitions, files, grep, history } from "./code";
-import { commitsOf, file, log, project as projectOf, safe } from "./data";
+import {
+  commitsOf,
+  file,
+  image,
+  log,
+  project as projectOf,
+  safe,
+} from "./data";
 import { io } from "./io";
 import { lanes as lanesOf } from "./lanes";
 import {
@@ -76,6 +89,30 @@ import { watchRepo, watchReview } from "./watch";
 
 const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
+/**
+ * An image, as Files draws it: its bytes under its own type, never sniffed as another, and a policy that runs nothing, so an SVG's
+ * script never runs, even opened on its own; a larger one than the cap says its size, any other file isn't one.
+ */
+const imageOf = async (path: string, got: Awaited<ReturnType<typeof image>>) =>
+  imageType(path) === undefined
+    ? fail(415, `not an image: ${path}`)
+    : got === undefined
+      ? fail(404, `no image ${path}`)
+      : "size" in got
+        ? fail(
+            413,
+            `${path} is ${got.size} bytes, over the ${IMAGE_CAP} bytes drawn`
+          )
+        : new Response(new Uint8Array(got.bytes), {
+            headers: {
+              "content-type": got.type,
+              "x-content-type-options": "nosniff",
+              "content-security-policy":
+                "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+              "cache-control": "no-store",
+            },
+          });
+
 /** A short name for some text, as a tag or a folder's name. */
 const hashOf = (text: string) =>
   createHash("sha256").update(text).digest("base64url").slice(0, 16);
@@ -1129,7 +1166,9 @@ export async function serve({
     const { store } = repo;
     const path = q("path");
     if (
-      (url.pathname === "/api/file" || url.pathname === "/api/log") &&
+      (url.pathname === "/api/file" ||
+        url.pathname === "/api/image" ||
+        url.pathname === "/api/log") &&
       !safe(path)
     ) {
       return fail(400, `not a path in the repo: ${path}`);
@@ -1148,7 +1187,8 @@ export async function serve({
           return fail(404, message(e));
         }
       }
-      case "GET /api/file": {
+      case "GET /api/file":
+      case "GET /api/image": {
         const [entry, side] = [q("entry"), q("side")];
         if (entry && side !== "base" && side !== "head") {
           return fail(400, "side is base or head");
@@ -1159,12 +1199,11 @@ export async function serve({
         } catch (e) {
           return fail(404, message(e));
         }
-        const text = await file(
-          io,
-          repo.top,
-          path,
-          r && { review: r, side: side as Side }
-        );
+        const at = r && { review: r, side: side as Side };
+        if (url.pathname === "/api/image") {
+          return await imageOf(path, await image(io, repo.top, path, at));
+        }
+        const text = await file(io, repo.top, path, at);
         return text === undefined
           ? fail(404, `no file ${path}`)
           : new Response(text, {

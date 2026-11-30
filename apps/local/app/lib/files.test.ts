@@ -11,7 +11,7 @@ import {
   folderNames,
   svgs,
 } from "./charmed";
-import { bytes, kindOf, fileTree, iconFor, opens } from "./files";
+import { bytes, kindOf, fileTree, iconFor, imageSides, opens } from "./files";
 import type { Dir } from "./files";
 
 /** A folder as an outline: each folder's name with a slash, its files' names, indented by depth. */
@@ -226,4 +226,15 @@ describe("opens: the files treefy hands to the OS's default app", () => {
       expect(opens(p), p).toBe(false);
     }
   });
+});
+
+test("an image in Files: before and after side by side when modified or renamed, one side when added or deleted, the working tree's alone outside a change", () => {
+  expect(imageSides("modified")).toEqual(["base", "head"]);
+  expect(imageSides("renamed")).toEqual(["base", "head"]);
+  expect(imageSides("added")).toEqual(["head"]);
+  expect(imageSides("deleted")).toEqual(["base"]);
+  expect(imageSides()).toEqual([undefined]);
+  expect(kindOf("a.svg")).toBe("SVG image");
+  expect(kindOf("a.avif")).toBe("AVIF image");
+  expect(kindOf("a.bmp")).toBe("BMP image");
 });

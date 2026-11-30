@@ -91,6 +91,9 @@ const KINDS: Record<string, string> = {
   jpeg: "JPEG image",
   gif: "GIF image",
   webp: "WebP image",
+  avif: "AVIF image",
+  bmp: "BMP image",
+  svg: "SVG image",
   ico: "Icon",
   zip: "ZIP archive",
   gz: "Gzip archive",
@@ -120,6 +123,16 @@ export function kindOf(path: string) {
   const ext = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase();
   return ext ? (KINDS[ext] ?? `${ext.toUpperCase()} file`) : "Binary file";
 }
+
+/** The sides an image in Files shows: before and after for a modified or renamed one, its one side when added or deleted; outside a change, the working tree's. */
+export const imageSides = (status?: string): ("base" | "head" | undefined)[] =>
+  status === "added"
+    ? ["head"]
+    : status === "deleted"
+      ? ["base"]
+      : status
+        ? ["base", "head"]
+        : [undefined];
 
 /** A size in bytes as a person reads it. */
 export const bytes = (n: number) =>

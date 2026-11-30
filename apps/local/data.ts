@@ -1,12 +1,13 @@
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { catalog, idOf } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
-import { binaryMark, binaryOf } from "./app/types";
+import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "./app/types";
 import type { Commit, Entry, Project, Side } from "./app/types";
 import { emojify } from "./emoji";
+import { gitBytes, inside } from "./io";
 
 const SEP = "\u001F";
 export const FORMAT = `--format=${["%H", "%h", "%s", "%an", "%aI"].join(SEP)}`;
@@ -175,15 +176,32 @@ async function readSide(
   | { text: string; dir: string; inner: string; rev: string }
   | undefined
 > {
+  const place = placeOf(root, path, at);
+  if (!place) {
+    return undefined;
+  }
+  const { dir, inner, rev } = place;
+  if (!rev) {
+    const text = await io.read(dir, inner);
+    return text === undefined ? undefined : { text, dir, inner };
+  }
+  const text = await io
+    .git(["-C", dir, "show", `${rev}:${inner}`])
+    .catch(() => undefined);
+  return text === undefined ? undefined : { text, dir, inner, rev };
+}
+
+/** Where a file is read: a folder and the path in it, and the commit when git's; undefined for a path that isn't safe, or no side. */
+function placeOf(
+  root: string,
+  path: string,
+  at?: { review: Review; side: Side }
+): { dir: string; inner: string; rev?: string } | undefined {
   if (!safe(path)) {
     return undefined;
   }
-  const disk = async (dir: string, inner: string) => {
-    const text = await io.read(dir, inner);
-    return text === undefined ? undefined : { text, dir, inner };
-  };
   if (!at) {
-    return disk(root, path);
+    return { dir: root, inner: path };
   }
   // The repo the path is in: the longest folder that holds it, the top repo ('') last
   const repo = [...at.review.repos]
@@ -198,13 +216,46 @@ async function readSide(
   // No head is a worktree's working tree: the folder the review read, maybe another worktree than root's
   if (!rev) {
     return at.review.target.kind === "worktree"
-      ? disk(at.review.target.path, inner)
+      ? { dir: at.review.target.path, inner }
       : undefined;
   }
-  const text = await io
-    .git(["-C", dir, "show", `${rev}:${inner}`])
-    .catch(() => undefined);
-  return text === undefined ? undefined : { text, dir, inner, rev };
+  return { dir, inner, rev };
+}
+
+/**
+ * An image's bytes and type, as Files draws it: on one side of a review or in the working tree, as a file is read. Only an image
+ * by its extension; a larger one than IMAGE_CAP reads as its size alone, never read whole. Undefined when there is none.
+ */
+export async function image(
+  io: Io,
+  root: string,
+  path: string,
+  at?: { review: Review; side: Side }
+): Promise<{ type: string; bytes: Buffer } | { size: number } | undefined> {
+  const type = imageType(path);
+  const place = type && placeOf(root, path, at);
+  if (!place) {
+    return undefined;
+  }
+  const { dir, inner, rev } = place;
+  if (!rev) {
+    // On disk: a regular file inside the folder, links resolved, as io reads one
+    const real = await inside(dir, inner);
+    if (!real) {
+      return undefined;
+    }
+    const { size } = await stat(real);
+    return size > IMAGE_CAP ? { size } : { type, bytes: await readFile(real) };
+  }
+  const blob = `${rev}:${inner}`;
+  const size = Number(
+    (await io.git(["-C", dir, "cat-file", "-s", blob]).catch(() => "")) || NaN
+  );
+  return Number.isNaN(size)
+    ? undefined
+    : size > IMAGE_CAP
+      ? { size }
+      : { type, bytes: await gitBytes(["-C", dir, "cat-file", "blob", blob]) };
 }
 
 /** A branch's own commits from its base to its head, oldest first, along its first parents: each one's parent is the one before. */

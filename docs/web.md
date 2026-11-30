@@ -50,6 +50,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
 │   │   │     a working tree's file read only inside the repo's or the worktree's folder, both with links resolved: a link out of it, to a folder too, reads as no file (apps/local/io.ts#io)
 │   │   │     a binary file's bytes never go out, only its size behind the binary mark, as a snapshot keeps it too (apps/local/app/types.ts#binaryMark, apps/local/app/types.ts#binaryOf, apps/local/data.ts)
+│   │   │     an image's go out by /api/image alone
+│   │   ├── /api/image ...... an image's bytes, on one side of a review or in the working tree, for Files to draw → apps/local/data.ts#image, apps/local/server.ts#imageOf
+│   │   │     only png, jpg, jpeg, gif, webp, avif, bmp, ico and svg, by the last extension, else 415 (apps/local/app/types.ts#imageType)
+│   │   │     found as /api/file finds a file: on disk a regular file inside the folder, links resolved, else none (apps/local/io.ts#inside)
+│   │   │     its own type, nosniff, a policy that runs nothing, default-src 'none' and sandbox, so an SVG's script never runs; never cached
+│   │   │     at most 10 MB, its size read first, by stat or git cat-file -s, and never read past it, else 413 (apps/local/app/types.ts#IMAGE_CAP, apps/local/io.ts#gitBytes)
 │   │   ├── /api/launch ..... POST opens a document or media file of the repo, or of a worktree's review, in the OS's default app; never a program → apps/local/server.ts#serve, apps/local/open.ts#openFile, apps/local/app/lib/files.ts#opens
 │   │   │     JSON only; a regular file whose real path, links resolved, is inside that folder, else 404: no .., no link out; xdg-open, open or Explorer, no shell
 │   │   ├── /api/log ........ the commits that changed a path → apps/local/data.ts#log
@@ -349,6 +355,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     in the working tree or either side of the review, its hits by file or by the nodes that name them, each opening at its line
 │   │     a binary file shows what it is, its kind and size, never its bytes; from the server, Open on your computer opens the copy on disk
 │   │     (apps/local/app/ui/Files.tsx#BinaryFile, apps/local/app/lib/files.ts#kindOf, apps/local/app/lib/files.ts#bytes, apps/local/app/source.ts#api)
+│   │     an image drawn instead, from the server: before and after side by side for a modified one, its one side when added or deleted (apps/local/app/ui/Files.tsx#ImageFile, apps/local/app/lib/files.ts#imageSides)
+│   │     each an <img> of /api/image's bytes, never inlined, with its kind, size and pixels; an SVG's source a press away; over 10 MB its size alone
 │   ├── A peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → apps/local/app/ui/Peek.tsx#PeekKeys, apps/local/app/ui/Peek.tsx
 │   │     or See references and uses, in our right-click menu on a name there (apps/local/app/ui/Peek.tsx#peekableAt, apps/local/app/ui/Peek.tsx#peekWord, apps/local/app/ui/Mention.tsx)
 │   │     Shift+F12, or Shift with the click, lists its uses by file, each from three lines above to two below, each line opening in Files (apps/local/app/ui/Peek.tsx#Uses, apps/local/app/lib/lines.ts#runsOf)
@@ -451,6 +459,10 @@ A body checked and found wanting is refused with why, 400, and nothing is writte
 Each time the file changes, whoever wrote it, a page listening on `/api/events` is told `{"project": "<name>", "marks": true}` for each repo of that home the server serves, and reads `GET /api/marks` again, and nothing else: the file is no change of git's or the tracked files', so writing it never builds a review again.
 
 `/api/marks/merge` takes a browser's review, as the app kept it before the server did: every mark of both, the newer of what a mark remembers, of the verdict and of the look, the file's answers kept and the browser's added.
+
+## /api/image
+
+Files draws an image of a change, or of the working tree, from its bytes: a PNG, JPEG, GIF, WebP, AVIF, BMP, icon or SVG, by its last extension (ADR-054). /api/image finds the file as /api/file does (a side of a review in its repo's commit, a worktree's head in its folder, the working tree inside the repo, links resolved and kept inside), and sends it behind the run's key like every `/api` route: the page's cookie, or `?key=` when the page holds the key, as an `<img>` sends no header. It goes out under its own type with `X-Content-Type-Options: nosniff`, so a file named `.png` that holds a page is never read as one, and with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG's script never runs, not even opened on its own in a tab; the app shows an SVG only as an `<img>`, which runs none either, never inlined in the page. Its size is read first, by `stat` on disk or `git cat-file -s` in git, and one over 10 MB is never read: 413, and Files says it is too large to draw, with its size. A snapshot page has no server, so an image there reads as a binary file, as before.
 
 ## A snapshot page
 

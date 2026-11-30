@@ -369,6 +369,15 @@ export interface Source {
     path: string,
     at?: { entry: string; side: Side }
   ): Promise<string | undefined>;
+  /**
+   * The server only: the address of an image's bytes on one side of a review, or in the working tree, for an <img> to load: the
+   * run's key goes as the page's cookie, or in it when the page holds the key.
+   */
+  image?(
+    name: string,
+    path: string,
+    at?: { entry: string; side: Side }
+  ): string;
   /** The commits that changed a path, newest first. */
   log(name: string, path: string): Promise<Commit[]>;
   /** The server only: every file the repo tracks, at most 50,000, and whether there were more. */
@@ -520,3 +529,23 @@ export function binaryOf(text: string): { size?: number } | undefined {
     ? {}
     : undefined;
 }
+
+/** The images Files draws, by extension, each with the type the server sends it as (an SVG only ever as an image). */
+const IMAGES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  bmp: "image/bmp",
+  ico: "image/x-icon",
+  svg: "image/svg+xml",
+};
+
+/** An image's type, by its last extension; undefined for any other file. */
+export const imageType = (path: string) =>
+  IMAGES[/\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? ""];
+
+/** The largest image the server sends and Files draws: 10 MB; a larger one reads as its size. */
+export const IMAGE_CAP = 10 * 1024 * 1024;
