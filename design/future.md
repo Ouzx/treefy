@@ -1,10 +1,9 @@
 # treefy's future
 
-What treefy becomes after the web UI: a desktop app that feels instant, built the way Zed is built; one core under every part; a landing page in your Orkide workspace, with a link that tries treefy on any public repo; and a mod and an extension that match the app. Written on 2026-11-28 as research and a plan: nothing here is built or decided. Every link was read that day, by this session or its research agents, and a source's own date is given where it matters. Each part keeps apart its **findings** (facts, each with its source), its **assumptions** (reasoning nobody checked) and its **recommendation** (proposals). Sizes are as in [the ideas](ideas.md): S one session, M a few, L a round like the web UI's, XL a version like v2.
-
 ```tree
 treefy's next form: PR and codebase management for agentic work, in a desktop app that feels instant, with a page to try it
-├── 1. Zed → take GPUI, which is Apache-2.0; its editor crates are GPL, and its Delta now reviews agents' work too
+├── Where treefy stands → the parts and their sizes on 2026-11-28, the plans as the brief gave them
+├── 1. Zed, and what treefy takes from it → take GPUI, which is Apache-2.0; its editor crates are GPL, and its Delta now reviews agents' work too
 │   ├── Copy → git through the CLI, actions and keymaps, the Git Graph's drawing, watching with notify
 │   ├── Adapt → GPUI Kit's diff and tree, springs for motion, the atlas on a canvas, ACP for agents
 │   └── Avoid → the editor and multibuffer, the extension system, crates.io's gpui 0.2.2
@@ -17,7 +16,7 @@ treefy's next form: PR and codebase management for agentic work, in a desktop ap
 │   ├── 4. GitHub → gh's token, else a GitHub App; GraphQL to list, REST with ETags to poll, async merges for stacks
 │   ├── 5. State → .git/treefy stays the contract with agents, and the review marks move into it
 │   └── 6. Agents → files, the CLI and treefy mcp for any agent; starting agents over ACP comes later
-├── 3. Shipping → each OS built on its own runner; the app shipped as Zed ships, the CLI through dist
+├── 3. Shipping binaries → each OS built on its own runner; the app shipped as Zed ships, the CLI through dist
 │   ├── 1. macOS signed and notarized, Linux tarballs with install.sh → $99 a year
 │   ├── 2. Auto-update with a checked signature, and a Homebrew tap
 │   ├── 3. Windows, signed by the route you pick; winget and Scoop → $0 to $309 a year
@@ -28,10 +27,13 @@ treefy's next form: PR and codebase management for agentic work, in a desktop ap
 │   └── 2. Any public repo → a link that builds a snapshot in a Cloudflare sandbox, kept by its branches' tips
 │       └── No tree docs there → changes, PRs and lanes, every change unexplained ← the samples show the flows
 ├── 5. The mod and the extension → when you say: tools, a band and the session in the mod; flows, threads and tools in VS Code
-└── 6. Phases → decide; the site, the slice and the core side by side; then the app, shipping, any repo, the mod
-    ├── A slice that misses its budget → the app's phase changes toolkit, and the others stand
-    └── A choice this plan can't make → listed at the end, each with my pick
+├── 6. Phases → decide; the site, the slice and the core side by side; then the app, shipping, any repo, the mod
+│   ├── A slice that misses its budget → the app's phase changes toolkit, and the others stand
+│   └── A choice this plan can't make → listed at the end, each with my pick
+└── Decisions waiting on you → nine, each with my pick and the other way
 ```
+
+What treefy becomes after the web UI: a desktop app that feels instant, built the way Zed is built; one core under every part; a landing page in your Orkide workspace, with a link that tries treefy on any public repo; and a mod and an extension that match the app. Written on 2026-11-28 as research and a plan: nothing here is built or decided. Every link was read that day, by this session or its research agents, and a source's own date is given where it matters. Each part keeps apart its **findings** (facts, each with its source), its **assumptions** (reasoning nobody checked) and its **recommendation** (proposals). Sizes are as in [the ideas](ideas.md): S one session, M a few, L a round like the web UI's, XL a version like v2.
 
 ## Where treefy stands
 
@@ -41,7 +43,7 @@ Facts, from the repo on 2026-11-28:
 | --- | --- | --- |
 | Core, `src/` | 1,603 (tests 1,399) | Parse, tidy and diff trees; tree docs, links, symbols; the review over git, through an `Io` that runs git and reads files |
 | CLI, `cli/` | 241 | `treefy diff, files, docs, review, check, web, notes, tour`, on Bun |
-| Server, `web/*.ts` | 1,966 | The API over git and `gh`, the kept copies, the notes store, the snapshot builder |
+| Server, `web/` (`*.ts`) | 1,966 | The API over git and `gh`, the kept copies, the notes store, the snapshot builder |
 | App, `web/app/` | 11,980, and 1,468 of CSS | Preact: Overview, Review, Wizard, PRs, Files, Docs, the box, the review session |
 | Mod, `mod/` | 1,217 | Trees in replies, the review pane, the edit and stop hooks |
 | Extension, `vscode/src/` | 338 | Trees in the Markdown preview, colors in the editor |
@@ -52,7 +54,7 @@ Facts, from the repo on 2026-11-28:
 
 Your plans, as the brief gave them: the web view becomes a preview, for trying treefy on public repos or on a sample; treefy joins `~/Projects/orkide-solutions` as an Orkide project with a landing page, no blog or CMS, and at most a tiny backend for statistics; the mod and the extension catch up with the app; and the main product becomes a Rust desktop app, with Zed as the model.
 
-## 1. Zed, and what treefy takes from it
+## Zed, and what treefy takes from it
 
 ### Findings
 
@@ -108,7 +110,7 @@ Your plans, as the brief gave them: the web view becomes a preview, for trying t
 | The editor, multibuffer, display map and extension system | Avoid | GPL, and an editor's machinery |
 | crates.io's `gpui` 0.2.2 | Avoid | Thirteen months old |
 
-## 2. The desktop app
+## The desktop app
 
 ### Findings: GPUI against the others
 
@@ -224,13 +226,13 @@ The JSON the core writes today (`Catalog`, `Review`, `Flag`) stays the contract,
 
 Uncertain: whether an app may start your logged-in Claude Code for you under the rule on claude.ai logins, and whether `-p` will need an API key once `--bare` is its default.
 
-## 3. Shipping binaries
+## Shipping binaries
 
 ### Findings
 
 **Building** (facts):
 
-- GPUI compiles its Metal shaders with `xcrun metal` only on a Mac, and its HLSL with the Windows SDK only on Windows ([gpui_apple/build.rs](https://github.com/zed-industries/zed/blob/main/crates/gpui_apple/build.rs), [gpui_windows/build.rs](https://github.com/zed-industries/zed/blob/main/crates/gpui_windows/build.rs)), and Apple's SDK may only be used on Apple hardware ([Xcode license](https://www.apple.com/legal/sla/docs/xcode.pdf)). So each OS builds on its own runner, and only architectures cross within one: Zed builds both its DMGs on one Apple-silicon runner ([release.yml](https://github.com/zed-industries/zed/blob/main/.github/workflows/release.yml)).
+- GPUI compiles its Metal shaders with `xcrun metal` only on a Mac, and its HLSL with the Windows SDK only on Windows ([gpui_apple's build.rs](https://github.com/zed-industries/zed/blob/main/crates/gpui_apple/build.rs), [gpui_windows's build.rs](https://github.com/zed-industries/zed/blob/main/crates/gpui_windows/build.rs)), and Apple's SDK may only be used on Apple hardware ([Xcode license](https://www.apple.com/legal/sla/docs/xcode.pdf)). So each OS builds on its own runner, and only architectures cross within one: Zed builds both its DMGs on one Apple-silicon runner ([release.yml](https://github.com/zed-industries/zed/blob/main/.github/workflows/release.yml)).
 - GitHub's runners cover macOS arm64 and x64, Windows x64 and arm64, and Linux x64 and arm64 ([runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)). They are free on a public repo; on a private one a minute costs $0.006 on Linux, $0.010 on Windows and $0.062 on macOS ([pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)).
 - Zed's Linux build needs glibc 2.31 or newer: it bundles on Ubuntu 20.04 and ships the libraries it links, except glibc, ALSA and GLib ([Linux docs](https://github.com/zed-industries/zed/blob/main/docs/src/linux.md), [bundle-linux](https://github.com/zed-industries/zed/blob/main/script/bundle-linux)).
 - macOS 26 is the last release for Intel Macs ([Engadget](https://www.engadget.com/computing/macos-tahoe-is-the-end-of-the-line-for-intel-macs-113036626.html)).
@@ -256,7 +258,7 @@ Uncertain: whether an app may start your logged-in Claude Code for you under the
 - Flathub builds from source, offline; it must approve any escape from its sandbox, which an app running `git` and `gh` needs; and since 2026-09-21 it asks authors to disclose AI-generated code and may reject an app for it ([requirements](https://docs.flathub.org/docs/for-app-authors/requirements), [submission](https://docs.flathub.org/docs/for-app-authors/submission)).
 - AUR packages of prebuilt binaries take the `-bin` suffix ([AUR guidelines](https://wiki.archlinux.org/title/AUR_submission_guidelines)). An AppImage updates itself from a `.zsync` file published beside it ([AppImage updates](https://docs.appimage.org/packaging-guide/optional/updates.html)).
 
-**What Zed does** (facts): a `v*` tag builds every target and drafts a GitHub Release; there are stable, preview a week ahead, and nightly twice a day ([release.yml](https://github.com/zed-industries/zed/blob/main/.github/workflows/release.yml), [nightly](https://github.com/zed-industries/zed/blob/main/.github/workflows/release_nightly.yml)). macOS gets a DMG per architecture with a signed `git` inside; Linux a tarball per architecture that `install.sh` puts in `~/.local` ([install.sh](https://github.com/zed-industries/zed/blob/main/script/install.sh)); Windows, since 2025-10-15, a per-user Inno Setup installer ([Zed for Windows](https://zed.dev/blog/zed-for-windows-is-here)). Zed publishes to winget and, since 2026-11-18, to the Snap Store; others keep the Homebrew cask, Scoop, Flathub, Arch, the AUR and Nix ([after_release.yml](https://github.com/zed-industries/zed/blob/main/.github/workflows/after_release.yml)).
+**What Zed does** (facts): a `v*` tag builds every target and drafts a GitHub Release; there are stable, preview a week ahead, and nightly twice a day ([release.yml](https://github.com/zed-industries/zed/blob/main/.github/workflows/release.yml), [nightly](https://github.com/zed-industries/zed/blob/main/.github/workflows/release_nightly.yml)). macOS gets a DMG per architecture with a signed `git` inside; Linux a tarball per architecture that `install.sh` puts in `.local` under the home folder ([install.sh](https://github.com/zed-industries/zed/blob/main/script/install.sh)); Windows, since 2025-10-15, a per-user Inno Setup installer ([Zed for Windows](https://zed.dev/blog/zed-for-windows-is-here)). Zed publishes to winget and, since 2026-11-18, to the Snap Store; others keep the Homebrew cask, Scoop, Flathub, Arch, the AUR and Nix ([after_release.yml](https://github.com/zed-industries/zed/blob/main/.github/workflows/after_release.yml)).
 
 ### Recommendation
 
@@ -271,7 +273,7 @@ The app ships Zed's way, from scripts of its own; the `treefy` CLI ships through
 
 Files go to GitHub Releases if the repo is public, else to R2 behind the site's `/dl` route, which counts them too (part 4).
 
-## 4. The landing page and the preview
+## The landing page and the preview
 
 ### Findings
 
@@ -294,7 +296,7 @@ Files go to GitHub Releases if the repo is public, else to R2 behind the site's 
 **A preview of a public repo** (facts):
 
 - A Worker has 128 MB, up to 5 minutes of CPU and no `git` ([limits](https://developers.cloudflare.com/workers/platform/limits/), [Node.js APIs](https://developers.cloudflare.com/workers/runtime-apis/nodejs/)). A tarball holds no history, so there is no merge base to review a branch against.
-- treefy's snapshot builder needs real git: `for-each-ref`, `log` over ranges, `show`, `diff`, `merge-tree`, `rev-list` (`web/snapshot.ts`, `web/data.ts`, `web/prs.ts`).
+- treefy's snapshot builder needs real git: `for-each-ref`, `log` over ranges, `show`, `diff`, `merge-tree`, `rev-list` (`apps/local/snapshot.ts`, `apps/local/data.ts`, `apps/local/prs.ts`).
 - Cloudflare's Containers and Sandboxes have been generally available since 2026-04-13 ([changelog](https://developers.cloudflare.com/changelog/post/2026-04-13-containers-sandbox-ga/)). Workers Paid includes 25 GiB-hours of memory and 375 vCPU-minutes a month, then $0.0000025 a GiB-second and $0.000020 a vCPU-second ([pricing](https://developers.cloudflare.com/containers/pricing/)). A sandbox starts in a median 648 ms ([Cloudflare](https://blog.cloudflare.com/faster-agent-sandboxes/), 2026-09-30) and stays awake 10 minutes after its last use unless told otherwise ([options](https://developers.cloudflare.com/sandbox/configuration/sandbox-options/)).
 - `git clone --bare --filter=blob:none` fetches the history without file contents, until they are read ([git-clone](https://git-scm.com/docs/git-clone)). GitHub may ask for a sign-in on public clones during unusual traffic ([changelog](https://github.blog/changelog/2026-10-19-some-git-over-https-may-temporarily-require-authentication), 2026-10-19).
 - GitHub's terms bar its hosted runners from work unrelated to the repo's own project and from use as part of a serverless app ([terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)), so Actions can't build strangers' repos.
@@ -339,13 +341,13 @@ The costs are the research agent's estimates from the prices above.
    Never the IP, the user agent, the full referrer or the query string; repos only in totals, since a repo's name can name a person.
 4. **A salt that dies with its day** (S, in Orkide first, since every product needs it). Today's hash can be recomputed by whoever holds the secret, and it lives three months in Analytics Engine. A random salt kept for one day and then deleted, as Plausible does, or unique visitors counted outside Analytics Engine, makes the numbers anonymous rather than pseudonymous, which is what CNIL's exemption asks.
 5. **The preview, in two steps:**
-   1. *Sample snapshots* (S, about $0): the made-up sample repo and the repos you choose, built with today's `web/snapshot.ts` and served from R2. "Try it" opens one at once, beside the command to run treefy on your own repo.
+   1. *Sample snapshots* (S, about $0): the made-up sample repo and the repos you choose, built with today's `apps/local/snapshot.ts` and served from R2. "Try it" opens one at once, beside the command to run treefy on your own repo.
    2. *Any public repo* (M, about $1.4 per 1,000 fresh builds, under a monthly cap): `treefy.ouzx.me/github.com/<owner>/<repo>`. The Worker asks GitHub, with an app's token, for the repo's branch tips, and serves the snapshot kept for those tips from R2. Otherwise, after Turnstile and a per-IP limit, a queue starts a sandbox that clones `--bare --filter=blob:none`, runs the snapshot builder unchanged within 120 s, writes the page to R2 and is destroyed. Public repos only, a size cap, the newest 30 branches, no hooks, submodules or LFS.
 
    A Worker that builds from GitHub's API waits until builds feel too slow; a live server per visitor and a build in the browser are skipped.
 6. **App telemetry**: none at first. If you want it later: asked at first run, no install ID, a local log of what was sent, and `DO_NOT_TRACK=1` honoured.
 
-## 5. The mod and the extension
+## The mod and the extension
 
 You said on 2026-11-28 that the mod and the extension wait until you say so; this part is the plan for when you do.
 
@@ -369,7 +371,7 @@ You said on 2026-11-28 that the mod and the extension wait until you say so; thi
 | WebAssembly (`$.wasm.compile`, with wasm-bindgen's glue) | The Rust core, inside the mod |
 | Worktrees (`vcs.isolate`, `vcs.list`, `vcs.status`, `vcs.release`) and `vcs.diff` | Agents' worktrees, with their review state |
 
-**The extension today** (facts): it draws trees in the Markdown preview and colors them in the editor, nothing more (`vscode/package.json`).
+**The extension today** (facts): it draws trees in the Markdown preview and colors them in the editor, nothing more (the extension's `package.json`).
 
 **What VS Code offers** (facts):
 

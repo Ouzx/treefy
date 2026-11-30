@@ -1,5 +1,22 @@
 # treefy v2: PR reviews
 
+```tree
+treefy v2: "Make my PR reviews simple": review a branch, a worktree or a commit with its tree docs on one side and its code changes on the other (packages/core/src/review.ts)
+├── Status → v2 built and pushed on 2026-11-25 after eight review rounds ← see [[docs/review]]
+├── The problem → agents write nearly all the code, and reviewing is the bottleneck
+├── The idea → sloth at the core, treefy on top, a PR review tool beside them; a review screen of three columns
+├── Trees as the app's docs → each feature, feature set and ruleset becomes a tree, and changes are made on these ← see [[docs/tree]]
+├── Where it runs first → the Claude Code mod, fully shaped before anything else, checked against its API on 2026-11-24
+├── Decided → flows live as tree docs, scrolling like VS Code's Markdown preview, sloth's source in the treefy repo
+├── Plan → the goal and its five phases, test-first, straight to main
+│   ├── 1. Tree docs → FORMAT.md gains tree docs → packages/core/src/doc.ts#treeDoc
+│   ├── 2. Review model → a git layer shared by the CLI and the mod → packages/core/src/review.ts
+│   ├── 3. Review pane → a slash command opens a pane with the flows, the tree diff and the code changes
+│   ├── 4. Skill → tree docs become the app's docs → skills/treefy/SKILL.md
+│   └── 5. Review and hand-off → a multi-agent review, fixes and this doc updated
+└── Open questions, with a first take → who writes a flow change, whether review effort can follow risk, how to know it helps
+```
+
 Goal: "Make my PR reviews simple." Written down on 2026-11-24 from the first talk about it. Nothing here is decided yet.
 
 ## Status

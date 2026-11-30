@@ -1,7 +1,5 @@
 # What treefy can borrow
 
-What treefy can take from the tools people already manage code in, toward your first aim: effortless PR and codebase management, in an app that feels almost instant. Written on 2026-11-28. Each feature was looked up on the web that day and links to its source. Each row says what the feature does in its own app, how it would look in treefy, why it makes the work easier, and its size, as in [the ideas](ideas.md): S one session, M a few, L a round like the web UI's, XL a version like v2. The ideas aren't repeated here; where a borrowed feature makes one of them concrete, its row says so (ideas A10).
-
 ```tree
 What treefy can borrow: proven features from code tools, so managing PRs and a codebase takes little effort and the app feels instant
 ├── S. Instant by design → a kept copy, prefetching, work off the main thread, live refresh, a speed budget (7)
@@ -9,8 +7,11 @@ What treefy can borrow: proven features from code tools, so managing PRs and a c
 ├── R. Reviewing a PR → since your last review, commits, turns, suggestions, context, moves, noise, order (11)
 ├── P. Many branches and PRs → an inbox, checks, conflicts, stacks, worktrees, merging, a graph (9)
 ├── H. History and blame → blame that skips noise, the history of lines and nodes, history search (3)
-└── K. Keyboard first → GitHub's letters, the next thing that needs you, undo instead of confirm (3)
+├── K. Keyboard first → GitHub's letters, the next thing that needs you, undo instead of confirm (3)
+└── The 10 to take first → the cheap speed wins, then what the PR side needs, then the codebase side
 ```
+
+What treefy can take from the tools people already manage code in, toward your first aim: effortless PR and codebase management, in an app that feels almost instant. Written on 2026-11-28. Each feature was looked up on the web that day and links to its source. Each row says what the feature does in its own app, how it would look in treefy, why it makes the work easier, and its size, as in [the ideas](ideas.md): S one session, M a few, L a round like the web UI's, XL a version like v2. The ideas aren't repeated here; where a borrowed feature makes one of them concrete, its row says so (ideas A10).
 
 What moved in the past year, and shapes the rows below:
 
@@ -84,7 +85,7 @@ Has today: Overview lists each branch, worktree and recent commit with its flows
 | P8 | Merge when ready | [GitHub](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/merging-a-pull-request-with-a-merge-queue), [Graphite](https://graphite.com/docs/graphite-merge-queue) | GitHub's "Merge when ready" puts a PR in the merge queue, or turns on auto-merge when it can't join yet. Graphite's queue takes a stack as one unit | On a reviewed PR, Merge when ready runs `gh pr merge --auto` with the repo's method, after a confirm | From review to merge without leaving the app | S |
 | P9 | A graph of where work stands | [GitKraken](https://support.gitkraken.com/release-notes/current/), [VS Code](https://code.visualstudio.com/docs/sourcecontrol/overview), [GitLens](https://help.gitkraken.com/gitlens/gitlens-release-notes-current/), [Sapling](https://sapling-scm.com/docs/addons/isl) | GitKraken's commit graph and VS Code's Source Control Graph draw branches with incoming and outgoing work. GitLens puts worktrees and agents on its graph. Sapling's Interactive Smartlog rebases a commit and its stack by drag | A lanes view of the base and each branch and worktree, as `git log --graph` draws them, each tip with its review state and whose turn it is | Where each agent's branch left main, and how far behind it is, at a glance | M |
 
-## H. History and blame
+## History and blame
 
 Has today: a file's commits (`/api/log`) and a tree doc's history in Docs. There is no blame.
 

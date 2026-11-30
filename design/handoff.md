@@ -1,5 +1,26 @@
 # treefy hand-off
 
+```tree
+treefy hand-off: where the work stands on 2026-11-30 for the next session, with how to verify it and what to watch out for
+├── Goal → treefy is public at v0.9.0 (CLI and app) and 0.10.0 (plugin); pick up from main
+├── Context and decisions → the user's bottleneck is reviewing what agents write; the rules that hold, each since when
+├── Done so far → the night of Nov 29 to 30 on main after v0.4.0, and before that the plan from a web app to a shipped product
+├── Side sessions → none besides the review fixes; the earlier ones are archived
+├── Remaining work → steps 0 to 5 of the plan are done; what is left, with where to start ← see [[design/plan]]
+│   ├── 1. v0.9.0 is out → the next release bumps `@treefy/cli` and tags it ← see [[docs/release]]
+│   ├── 2. Parked by the owner → the app's title bar drawn in the window's own title bar
+│   ├── 3. Buttons still without a key → each added to apps/local/app/lib/keys.ts, then its `Tip`
+│   ├── 4. Not drawn yet → images in Files
+│   ├── 5. Not checked on real machines → the app window, the folder dialog and the keys on macOS and Windows, `install.ps1`, snap browser detection
+│   ├── 6. Yours to do → a GitHub OAuth app, an `ANALYTICS_API_TOKEN`, the two scratch repos, the two demo PRs ← see [[docs/operations]]
+│   ├── 7. Later, in the plan → telemetry; signing, if ever
+│   ├── 8. Notes the reviews left, not fixed → four writers of the session file can lose a note in a race → apps/local/notes.ts
+│   ├── 9. Older limits, from the web UI's reviews → still open if they bite
+│   └── 10. Parked until you say → a language server, the demo page, prefetch on hover beyond Overview
+├── How to verify → the commands to run from the repo's root ← see [[docs/release]]
+└── Watch out for → worktrees, windows, the per-run key, hot reload, zoom, keys, stylesheets, releases, connected repos, tidy trees
+```
+
 Nov 30, 2026
 
 ## Goal
@@ -97,7 +118,7 @@ Steps 0 to 5 of [the plan](plan.md) are done. What is left, with where to start:
 
 1. **v0.9.0 is out** (Nov 30): tagged, its release built by the workflow, the previews' snapshots rebuilt with it (`scripts/preview/publish.sh --try …`). On the owner's machine the CLI is 0.8.0, installed by `install.sh`, and the plugin 0.9.0. The next release bumps `@treefy/cli` and tags it ([docs/release.md](../docs/release.md)).
    - **Not checked in the real Claude apps:** a row's press under its words on the desktop and the phone, the marker pill's tooltip in the desktop's frame, and the 480 px rails picture clipped at each row's bottom on the phone (ADR-044's update of Nov 30).
-   - **The owner's to decide:** the old `previews/ouzx-me.html` stays in R2 until deleted; the repo has no topics on GitHub; the hero's loop has no pause (WCAG 2.2.2, ADR-050).
+   - **The owner's to decide:** the old `ouzx-me.html` in `previews` stays in R2 until deleted; the repo has no topics on GitHub; the hero's loop has no pause (WCAG 2.2.2, ADR-050).
 2. **Parked by the owner:** the app's title bar drawn in the window's own title bar.
 3. **Buttons still without a key** (ADR-046 gave most of them one; add each to `apps/local/app/lib/keys.ts`, then its `Tip`): the noise filter, Details, the legend, mark all, the rounds' chips, the PR side's actions, the Overview rows' actions, the session's new-session and copy buttons, the flags' Show buttons.
 4. **Not drawn yet:** images in Files, which show as a binary file, by kind and size.
@@ -128,7 +149,7 @@ bun apps/cli/treefy.ts app --no-open        # the local app on 127.0.0.1:8733
 scripts/preview/publish.sh --no-upload ...  # rebuild and check the preview's snapshots (docs/operations.md)
 ```
 
-To look at the web UI in the desktop app's browser pane, `preview_start` with the `treefy-web` entry of `.claude/launch.json`; for the user's screen, emulate 1200x750. The local API now asks every route for a per-run key: a browser gets it by the page `treefy app` opens (a 0600 redirect page); a `curl` needs the key from the key file only you read (Bearer or cookie), or it gets a refusal.
+To look at the web UI in the desktop app's browser pane, `preview_start` with the `treefy-web` entry of `launch.json` in `.claude`; for the user's screen, emulate 1200x750. The local API now asks every route for a per-run key: a browser gets it by the page `treefy app` opens (a 0600 redirect page); a `curl` needs the key from the key file only you read (Bearer or cookie), or it gets a refusal.
 
 ## Watch out for
 
@@ -148,7 +169,7 @@ To look at the web UI in the desktop app's browser pane, `preview_start` with th
 - **treefy inside the workspace.** The outermost repo around treefy is orkide-solutions, so `treefy app` there serves the whole workspace; to see treefy alone, connect its folder with **Browse…** in the project switcher. `treefy review` reviews the repo you're in. treefy keeps its `.git` in its checkout; the overlap check skips the absorbed form, so absorbing it is safe.
 - **Two commits for one change.** Commit and push in `treefy/` (straight to main); the workspace's root records the new pointer with `git add treefy` only when the user asks. The root holds the user's own uncommitted changes; never stage those.
 - **Releases.** A tag `v*` must name the version `@treefy/cli` holds. The preview's snapshots are rebuilt at each release (`scripts/preview/publish.sh`). Nothing is signed. A push to main deploys the Workers.
-- **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos. Their names, branches and PRs never go into this repo, a commit message or a design doc; the repo is public.
+- **Connected repos.** `repos.json` in `~/.config/treefy` lists the work workspace and its repos. Their names, branches and PRs never go into this repo, a commit message or a design doc; the repo is public.
 - **Tidy trees.** A tree in a doc must stay as Tidy draws it, and every code reference must resolve. A change only CSS explains belongs under *the look*, which names `apps/local/app/styles.css`.
 - **Orkide's tooling.** `pnpm fix` leaves treefy's Markdown alone; some oxlint rules are off for treefy's folders because their fixes change behaviour. Run the tests again after a fix. Orkide's apps and packages have no tree docs, so the review flags their changes as no node explaining them.
 - **Don't touch:** the work repos' branches and PRs, the user's installed plugins, the sloth repo, until the user says.

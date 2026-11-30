@@ -1,5 +1,97 @@
 # treefy web UI
 
+```tree
+treefy web UI: the app's rounds of your feedback, each point and what it became (apps/local/app/main.tsx)
+├── Status → where the rounds stand
+├── Your feedback of 2026-11-28, round eight → each point, and what it became in the app
+│   ├── A file dialog to add folders; a GitHub link should connect too.
+│   ├── Folding a file from its header scrolls the view; nothing should move my scroll.
+│   ├── What's this "moved to" thing?
+│   ├── Indent the tree a bit more, and make it a setting.
+│   ├── A moved PR's connections don't follow it in the atlas; fit many PRs in less space.
+│   ├── Render Markdown files in the Files view?
+│   ├── Add Bun's repo to see the app under load, and its Zig-to-Rust port PR.
+│   ├── The decisions, and what I'm still unsure of.
+│   └── A prompt for the landing page's designer, after ouzx.me's last design prompt, before any agent starts.
+├── Your feedback of 2026-11-28, round seven → each point, and what it became in the app
+│   ├── Fix all of the review's findings.
+│   ├── Merge the design branch.
+│   ├── Let the side sessions carry on.
+│   ├── Another full review of the repo, in a new session; fix all seven.
+│   ├── Archive the sessions, update the docs and the hand-off, move treefy into orkide solutions without changing the code, and write the plan as I see it.
+│   ├── The session's round button covers the Wizard's bar; blur the bar's background.
+│   ├── A file's header should stay on top while I scroll it, and a press should fold it to the header.
+│   ├── The shortcuts overflow and don't scroll.
+│   ├── The half check doesn't fill enough; a hovered or picked node loses contrast.
+│   ├── The toast's shortcut looks bad.
+│   ├── Render emoji like GitHub.
+│   └── A hand-off doc, and the docs updated.
+├── Your feedback of 2026-11-28, rounds five and six → each point, and what it became in the app
+│   ├── Labels overlap in the radial and metro shapes; let me move the atlas like Obsidian's graph.
+│   ├── Overview to Review lags; the PR atlas crashed on a repo.
+│   ├── 1.30 line height, the tabs in the order Overview, Review, Wizard, PRs, Files, Docs, clearer checks and icons.
+│   ├── Motion everywhere, from checkboxes up.
+│   ├── Build all of borrow.
+│   ├── A big file isn't highlighted, and coloring takes a second.
+│   ├── 120% zoom feels better on my screen.
+│   ├── Show something when there are no PRs or docs.
+│   ├── Color the branches; connect each PR to the branch it targets.
+│   ├── More lines around a use in the peek; a right-click to open it, in the review's diff too.
+│   ├── The atlas's controls disappear, and a focused node can't be let go.
+│   ├── A setting and a key to center the content.
+│   ├── The composer looks slate; dense and low contrast overall.
+│   ├── A full review of the code, in a session.
+│   ├── Diff colors cut off when I scroll sideways, in the Wizard and the review.
+│   ├── Research Zed; plan treefy under Orkide, with a landing page, the mod and extension, and a Rust desktop app as the main one.
+│   └── No mention popover on the app's own words.
+├── Your feedback of 2026-11-28, round four → each point, and what it became in the app
+│   ├── The chimes are OK.
+│   ├── Add my work workspace, or the repo whose PR already follows treefy; or a tool to connect a folder?
+│   ├── Replace the Docs and Atlas tabs with their own atlases, and drop the Docs page.
+│   ├── I can't switch between the shapes; put them beside the legend, as floating icons.
+│   ├── The file tree shows a loading indicator: a blazing fast UI, real optimizations; the app must be almost instant.
+│   ├── File and folder icons from an icon theme, all over the app; check my VS Code; an open-source pack.
+│   ├── Make the review session more vibrant, with an icon on its button; connect every AI button to it, such as Ask for a tour.
+│   ├── Link or mention anything: a context menu and a popover on a selection that add chips to the session, as Claude's and ChatGPT's apps do; even a few lines in Files.
+│   ├── How hard is Ctrl+click to a definition or the references, as in VS Code? Just asking.
+│   ├── A line height setting, to tweak the spacing.
+│   └── A side session that borrows from VS Code, GitHub Desktop and web, GitKraken and others; the first aim is effortless PR and codebase management.
+├── Your feedback of 2026-11-28, round three → each point, and what it became in the app
+│   ├── Build the guardrail hooks.
+│   ├── Code shows unhighlighted at first.
+│   ├── PRs in the atlas: stacks, mentions, links, states. Two atlases, other shapes, other objects; make all three shapes, or more and pickable for both.
+│   ├── The Docs left panel is still the old style; shared components?
+│   ├── What do Flags and Map do, and how do I use them?
+│   └── Ask Claude should be a floating review session: comment on or refer to anything, write into it, a timeline, copy then clear or keep going, kept locally, read by the agent through a pointer to the session on your screen.
+├── Your feedback of 2026-11-27 → each point, and what it became in the app
+│   ├── When I check the file, fold it.
+│   ├── The dark theme's contrast is hard to read.
+│   ├── The tree is super dense.
+│   ├── Resizing the panels lags, and selects text.
+│   ├── A package for the diff and its highlighting?
+│   ├── A file tree like VS Code's, with folding.
+│   ├── Back and forth with the mouse and the keyboard.
+│   ├── What do empty and filled dots, and red, green, blue and gray, mean? A tooltip?
+│   ├── A different chime per kind of check.
+│   └── A side session to brainstorm, creative mode on.
+├── Your feedback of 2026-11-25 → each point, and what it became in the app
+│   ├── Remove the scroll sync; clicking a node brings its changes into the right panel. Let me drive with the flow.
+│   ├── The map makes sense, but something doesn't click.
+│   ├── A Wizard: agents write a tour to review things in order, with comments, on its own page.
+│   ├── You don't need the old tree symbols; make better ones for the new theme.
+│   ├── Play a chime when I check.
+│   ├── Unchecked and checked changes should look different in the diff list.
+│   ├── A settings dialog.
+│   ├── The files list goes to the right, off by default: four panels.
+│   ├── The left panel always shows the whole tree, with changed subtrees lit; drop "In this change"; a tree whose changes are all checked shows as reviewed.
+│   ├── Leave notes and comments to my agent, outside of the mode too.
+│   ├── What does "hunk" mean?
+│   ├── Node attachments closed by default, but easy to open.
+│   └── Highlighting a node lights only its first line, not the + line under it.
+├── Decided while building the first round → choices to review, none from you
+└── Open → what waits on you, what is parked, stale, unchecked or limited, and what was proposed
+```
+
 ## Status
 
 Your eighth round is built and pushed on 2026-11-28, each commit with `treefy review` showing no flags but worktree overlaps: 156 core and 274 web tests pass. The extension and the mod are untouched since round four, but for the stop hook's fix, as you asked. [The plan](plan.md) holds your decisions of this round; only starting agents from treefy is still open.
@@ -16,7 +108,7 @@ Your eighth round is built and pushed on 2026-11-28, each commit with `treefy re
 | Render Markdown files in the Files view? | They open rendered, as GitHub shows them, their trees drawn as trees. **Source** shows the lines, and a line aimed at, the blame or a search opens on them. |
 | Add Bun's repo to see the app under load, and its Zig-to-Rust port PR. | Cloned to `~/Projects/bun` and connected. The port is PR #30412, fetched as `pr/30412`: 2,188 files and about a million lines over 5,512 commits. The server reads it ahead, so its 45 MB review answers at once; the page draws it in 1.7 s, with 114 MB of heap. Removed after, on your word: it has no tree docs, so hyper-sync and ouzx-me will be the samples. |
 | The decisions, and what I'm still unsure of. | In [the plan](plan.md): plain GPUI (GPUI Kit is Longbridge's), the preview ported into an Orkide project, GitHub releases only, free for good, telemetry later, and the Orkide project first, once you say. Still open: the license, the new project's shape, the domain, the site's languages, the preview's budget and starting agents. |
-| A prompt for the landing page's designer, after ouzx.me's last design prompt, before any agent starts. | Drafted beside the workspace's other briefs, in `worktrees/.prototypes/treefy-landing/prompt.md`; no agent started. |
+| A prompt for the landing page's designer, after ouzx.me's last design prompt, before any agent starts. | Drafted beside the workspace's other briefs, in `prompt.md` in `worktrees/.prototypes/treefy-landing`; no agent started. |
 
 ## Your feedback of 2026-11-28, round seven
 
@@ -64,7 +156,7 @@ All ten points are done, one of them as an answer. Your words are shortened; the
 | You said | What it became |
 | --- | --- |
 | The chimes are OK. | Kept as they are. |
-| Add my work workspace, or the repo whose PR already follows treefy; or a tool to connect a folder? | A tool. The project switcher's **Connect a folder…** takes a folder's absolute path and serves the git repo that holds it, a submodule as a repo of its own. The list is kept for you in `~/.config/treefy/repos.json`, outside any repo, so work repos never enter treefy. Your workspace and that repo are connected on this machine. Built by a side agent in its own worktree, checked and taken onto main. |
+| Add my work workspace, or the repo whose PR already follows treefy; or a tool to connect a folder? | A tool. The project switcher's **Connect a folder…** takes a folder's absolute path and serves the git repo that holds it, a submodule as a repo of its own. The list is kept for you in `repos.json` in `~/.config/treefy`, outside any repo, so work repos never enter treefy. Your workspace and that repo are connected on this machine. Built by a side agent in its own worktree, checked and taken onto main. |
 | Replace the Docs and Atlas tabs with their own atlases, and drop the Docs page. | Docs and PRs are tabs of their own, each its own atlas; a doc opens in the docs atlas's side. |
 | I can't switch between the shapes; put them beside the legend, as floating icons. | The stage took the pointer, so the buttons never got the press; fixed. The four shapes are icon buttons floating beside the legend. |
 | The file tree shows a loading indicator: a blazing fast UI, real optimizations; the app must be almost instant. | Both ends. The app keeps each file it read and draws it at once, reads one as the pointer rests on it, reads the review ahead, draws long files in blocks the browser skips off screen, and shows a spinner only after 250 ms. The server answers a project, a review and the PRs from what it built last and builds again behind it; the app swaps in the new copy when it differs. Every repo is read ahead when the server starts. On the work workspace: the project 260 ms → 2 ms, a branch's review 250 ms → 3 ms, the PRs 7 s → at once. |
@@ -80,7 +172,7 @@ These are choices of this round to review; none came from you.
 - **A copy at once, the truth a moment later.** The server answers from its last build and builds again behind it; the app shows that copy, then the new one if it differs, about a tenth of a second later. A commit's review is built once and kept.
 - **Mentions use one attribute.** Anything with a place carries `data-at`; a selection's lines come from the code rows it covers.
 - **Connected repos live outside every repo.** The repo `treefy web` started in can't be disconnected, and a reload opens the project you were on.
-- **The icons are a generated file.** `web/icons.ts` writes `web/app/lib/material.ts` from the pack, its license at the head; the pack is a dev dependency only.
+- **The icons are a generated file.** `icons.ts` in `web/` writes `material.ts` in `web/app/lib` from the pack, its license at the head; the pack is a dev dependency only.
 
 ## Your feedback of 2026-11-28, round three
 

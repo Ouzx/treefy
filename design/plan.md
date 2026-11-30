@@ -1,9 +1,5 @@
 # treefy's plan
 
-Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md) is the research behind it: what to take from Zed, the desktop app's toolkit, shipping, the site and the preview, each with its sources, its phases and the decisions still yours. This page is the short version: what is decided, what is done, what comes next.
-
-> We are not aiming to be an editor: we want a full PR and codebase management toolset for agentic development, with ease. Speed and simplicity, as Zed aims for.
-
 ```tree
 treefy's plan: PR and codebase management for agentic development, fast and simple
 ├── Its home → orkide-solutions, as the submodule treefy beside Orkide's projects; done on 2026-11-28
@@ -23,12 +19,19 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 ├── 5. Shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
 │     the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes, each with the desktop app's packages too
 │     v0.2.0, the CLI alone; v0.3.0, the CLI and the app installed together (ADR-043); v0.4.0, treefy app --review
-└── 6. Your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0, v0.6.0 after round 3, v0.7.0 after round 4, v0.8.0 after round 5, v0.8.1 for three accuracy fixes and v0.9.0 for read first, on 2026-11-30
-      the app, two rounds: its window an app's (ADR-045), keys as a game's and layers (ADR-046), connecting, the tour, binary files
-      the plugin 0.7.0 to 0.9.0: a view for reading, options A. to H., wrapped rows, a row highlighted by a click; the skill's options and session stories
-      the landing redesigned around a change read by its flows (ADR-047); the mark a t; the README and the docs refreshed
-      round 3: rails of one weight, the app's back and forward with scroll, the landing used not watched (ADR-048 to ADR-050); Orkide's flows as tree docs
+├── 6. Your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0, v0.6.0 after round 3, v0.7.0 after round 4, v0.8.0 after round 5, v0.8.1 for three accuracy fixes and v0.9.0 for read first, on 2026-11-30
+│     the app, two rounds: its window an app's (ADR-045), keys as a game's and layers (ADR-046), connecting, the tour, binary files
+│     the plugin 0.7.0 to 0.9.0: a view for reading, options A. to H., wrapped rows, a row highlighted by a click; the skill's options and session stories
+│     the landing redesigned around a change read by its flows (ADR-047); the mark a t; the README and the docs refreshed
+│     round 3: rails of one weight, the app's back and forward with scroll, the landing used not watched (ADR-048 to ADR-050); Orkide's flows as tree docs
+├── Decided → what is settled, as a table: the aim, the inspiration, the shape, the license, the price, shipping, the plugin, the keys, the landing, read first
+├── Still yours to decide → signing, and telemetry
+└── Next → what is left, none of it urgent: v0.9.0 and the open items
 ```
+
+Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md) is the research behind it: what to take from Zed, the desktop app's toolkit, shipping, the site and the preview, each with its sources, its phases and the decisions still yours. This page is the short version: what is decided, what is done, what comes next.
+
+> We are not aiming to be an editor: we want a full PR and codebase management toolset for agentic development, with ease. Speed and simplicity, as Zed aims for.
 
 ## Decided
 
@@ -45,7 +48,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | The preview's samples | hyper-sync and ouzx-me: each given tree docs and PRs that follow treefy, snapshotted, and those PRs deleted after | 2026-11-28 |
 | The license | MIT, with a `CITATION.cff` that asks for a citation without making it a condition | 2026-11-28 |
 | The site's address and language | `treefy.ouzx.me`, in English only | 2026-11-28 |
-| The site's designer prompt | Approved as drafted, beside the workspace's briefs in `worktrees/.prototypes/treefy-landing/prompt.md` | 2026-11-28 |
+| The site's designer prompt | Approved as drafted, beside the workspace's briefs in `prompt.md` in `worktrees/.prototypes/treefy-landing` | 2026-11-28 |
 | The site | A landing page in the web app's design language, no blog or content management; stats at most, from a small backend | 2026-11-28 |
 | Who builds the site | One Opus 5.5 agent at max effort, after you've read its prompt | 2026-11-28 |
 | The mod | Wait until the web app is as you want it | 2026-11-28 |
@@ -83,4 +86,4 @@ Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), 
 | Later | Telemetry; signing, if ever |
 | Notes the reviews left, not fixed | Four writers of the session file can lose a note in a one-round-trip race |
 
-The phases, with their sizes, are in [future.md](future.md#phases); Homebrew, winget and Flathub are out, so is a sandbox for any repo in the preview.
+The phases, with their sizes, are in [future.md](future.md), under Phases; Homebrew, winget and Flathub are out, so is a sandbox for any repo in the preview.

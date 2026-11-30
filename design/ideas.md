@@ -1,7 +1,5 @@
 # treefy ideas
 
-A brainstorm of what treefy could become, written on 2026-11-27 in full creative mode: wide on purpose, nothing here is decided. Each idea says what it is, why it helps you review what agents write, its size (S one session, M a few, L a round like the web UI's, XL a version like v2) and how wild it is (sane: a known shape; bold: a new habit for you or the agents; wild: may not work, worth a look). The UI round being built now (checked files folding, the dark theme, a lighter tree, smooth resizing, the diff and highlight package, the file tree, back and forward, the legend, a chime per kind) isn't repeated; a few ideas build on it and say so.
-
 ```tree
 treefy ideas: what it could become, so reviewing what agents write takes less of you
 ├── A. Moving through a change → order, depth, noise and decisions inside one review (13)
@@ -13,12 +11,15 @@ treefy ideas: what it could become, so reviewing what agents write takes less of
 ├── G. Every surface → the CLI, the status line, the pane, VS Code, a TUI, the phone (11)
 ├── H. Sharing a review → a page, GitHub, a reviewer's tour, a profile, audio (5)
 ├── I. Delight → a tree that grows, inbox zero, light on the rails, flows in their own key (5)
-└── J. Wild bets → flows you write and agents build, trees that run, a skip lane (6)
+├── J. Wild bets → flows you write and agents build, trees that run, a skip lane (6)
+└── Top 7 to build next → the cheap levers first, then the big ones they feed
 ```
+
+A brainstorm of what treefy could become, written on 2026-11-27 in full creative mode: wide on purpose, nothing here is decided. Each idea says what it is, why it helps you review what agents write, its size (S one session, M a few, L a round like the web UI's, XL a version like v2) and how wild it is (sane: a known shape; bold: a new habit for you or the agents; wild: may not work, worth a look). The UI round being built now (checked files folding, the dark theme, a lighter tree, smooth resizing, the diff and highlight package, the file tree, back and forward, the legend, a chime per kind) isn't repeated; a few ideas build on it and say so.
 
 The top 7 to build next close the page.
 
-## A. Moving through a change
+## Moving through a change
 
 The review itself: what comes first, how deep to read, what to fold away, and what you hand back.
 
@@ -38,7 +39,7 @@ The review itself: what comes first, how deep to read, what to fold away, and wh
 | A12 | The agent's flag answers | The Flags view shows the answers the agent gave (saved when it runs `treefy check`); you accept or reject each | The agent knows why it renamed something; you judge instead of writing | S | sane |
 | A13 | Re-entry card | Switching to a change opens a ten-second card: the task, the tour's intro, your last notes, what changed since | Each switch between agents' tasks costs a context reload; the card does the reload | S | sane |
 
-## B. Many agents at once
+## Many agents at once
 
 The work between reviews: which change is next, which are ready, which collide.
 
@@ -55,7 +56,7 @@ The work between reviews: which change is next, which are ready, which collide.
 | B9 | Review a PR by its URL | `treefy review <url>` fetches the PR into a scratch worktree and reviews it like a local branch | Cloud agents and other machines push branches too; v2 listed "PRs that aren't on this machine" | M | sane |
 | B10 | Notes that travel | Notes, marks and tours kept in git (notes or a ref of their own) that push and fetch with the branch | A note left on one machine reaches the agent that picks the branch up on another; today they stay in one `.git/treefy` | M | bold |
 
-## C. A second pair of eyes
+## A second pair of eyes
 
 Agents on your side of the review, not only on the writing side.
 
@@ -76,7 +77,7 @@ Agents on your side of the review, not only on the writing side.
 | C13 | Debate | On a risky node, one agent defends the change and another attacks it; you read a five-line verdict | Judging two arguments is faster than finding the flaw yourself | L | wild |
 | C14 | Break it | For a changed node, an agent writes inputs meant to break it and runs them as throwaway tests; the results show under the node | Tests the agent's code adversarially without you writing anything | L | wild |
 
-## D. Agents and their tree docs
+## Agents and their tree docs
 
 How agents write, keep and use the docs your reviews lean on.
 
@@ -96,7 +97,7 @@ How agents write, keep and use the docs your reviews lean on.
 | D12 | treefy as tools | The plugin serves docs, review, notes and tours as MCP tools instead of CLI paths in the skill | Agents call tools more reliably than they follow shell recipes, so fewer steps get skipped | M | sane |
 | D13 | Evergreen tours | Tours that explain a flow, not a change, kept in `docs/tours/` and playable any time | You no longer write the code, so you forget it; a two-minute tour reloads a flow before you review a change to it | S | bold |
 
-## E. Seeing flows and impact
+## Seeing flows and impact
 
 Where a change sits, how heavy it is, and what it reaches.
 
@@ -111,7 +112,7 @@ Where a change sits, how heavy it is, and what it reaches.
 | E7 | Live trace | A real run's logs or traces mapped onto the tree: the path a request took lights up, and a changed branch no run reaches is flagged | Shows whether the code you reviewed ever runs, and which branches real use takes | XL | wild |
 | E8 | Galaxy | The Atlas as a 3D sky to fly through: flows as star systems, changes glowing, history as orbits | Mostly joy; a big codebase becomes a place you know your way around | L | wild |
 
-## F. Memory over time
+## Memory over time
 
 What you reviewed, what you still know, and what you can trust.
 
@@ -125,7 +126,7 @@ What you reviewed, what you still know, and what you can trust.
 | F6 | Flow changelog | A weekly page of how the flows changed (the merged tree-doc diffs), read in two minutes | Keeps your picture of the codebase current without reading every review | S | sane |
 | F7 | Spaced flows | Two questions a day on a flow you haven't looked at in a while | Keeps you able to judge agents' changes in code you no longer write | M | wild |
 
-## G. Every surface
+## Every surface
 
 The CLI, the mod and its pane, VS Code, a terminal UI and the phone.
 
@@ -143,7 +144,7 @@ The CLI, the mod and its pane, VS Code, a terminal UI and the phone.
 | G10 | TUI review | `treefy review --tui`: the four panels in a terminal, marks shared with the web app | Review over ssh, on any machine with no browser; v2 listed a TUI | L | bold |
 | G11 | Phone review | The inbox and verdicts on a phone, through a tunnel you set up (the server stays on 127.0.0.1): swipe right ✓, left to send back, up for ? | Short changes fit idle minutes and don't need a desk | M | wild |
 
-## H. Sharing a review
+## Sharing a review
 
 | # | Idea | What it is | Why it helps | Size | Wildness |
 | --- | --- | --- | --- | --- | --- |
