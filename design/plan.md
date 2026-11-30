@@ -63,6 +63,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | The plugin's view | For reading: a tree whole at first, folded by its badges, long lines wrapped, a row highlighted by a click, a legend's markers its filters; options `A.` to `H.` in the format, drawn as letter chips (ADR-044's updates) | 2026-11-30 |
 | The landing | treefy at work in the hero, the page built around a change read by its flows, scaled with the screen, glass where something shows through; no video (ADR-047) | 2026-11-30 |
 | What treefy says it is | A change is read by its flows, in the order the agent's tour gives, not as files A to Z; answers short enough to read; the review session is how you talk to your own agent, not an AI feature | 2026-11-30 |
+| Read first | Review effort follows trust: must-read nodes (a legend's `must read`), the agent's doubts (`treefy doubt`) and a fresh agent's pre-review (`treefy prereview`, ✓ ? ✗) lead, must-read changes checked one at a time; the plugin's guard back, through the installed CLI (ADR-052) | 2026-11-30 |
 
 ## Still yours to decide
 
@@ -71,7 +72,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 
 ## Next
 
-Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin does one thing (ADR-044), and your review of the app, the plugin and the landing is built (step 6), and released as v0.8.1. The rest is yours to call, none of it urgent:
+Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin draws trees and guards the tree docs (ADR-044, ADR-052), and your review of the app, the plugin and the landing is built (step 6), and released as v0.8.1. Read first (ADR-052) is built on main after it, not released yet. The rest is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |

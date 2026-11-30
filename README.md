@@ -80,7 +80,7 @@ Why uploads stall on a train
 | Where | What your agent writes |
 | --- | --- |
 | Its replies | A tree for a flow, a hierarchy or a decision, with a decision's options as `A.`, `B.`, `C.` to answer by letter; the plugin draws it to fold and read |
-| Your repo | Tree docs: one per flow a person would name, each node pointing at its code, read before the code changes and updated with it |
+| Your repo | Tree docs: one per flow a person would name, each node pointing at its code, read before the code changes and updated with it; a legend's `must read` marks the nodes you read first, a change at a time |
 | Each PR | The flows it changes as diff trees, every flag answered, and its changed files as a tree |
 
 ## Install
@@ -148,7 +148,7 @@ Every branch, worktree and PR in one inbox, by whose move it waits on: yours, th
   <img alt="Reviewing a PR: the root tree on the left, the Settings flow as a diff tree with its added Toggle node picked, and the code that node explains on the right" src="apps/web/public/media/readme/review-light.webp">
 </picture>
 
-The root tree, the flow a change touches as a diff tree, and the code changes each node explains. Press a node, check its changes off (a code card's whole header is its check), answer the flags; the PR body the app writes carries the answers. Progress counts files, as GitHub's header does: `1/5 files reviewed`. Code no node explains has an entry of its own under the root tree, with a button that asks your agent to explain it. The flow's tree folds to a strip when the code needs the room. A stacked PR shows its stack, a map draws each flow against the files, and a branch's rounds show what changed since the revision you last marked.
+The root tree, the flow a change touches as a diff tree, and the code changes each node explains. Press a node, check its changes off (a code card's whole header is its check), answer the flags; the PR body the app writes carries the answers. Progress counts files, as GitHub's header does: `1/5 files reviewed`. A row under the header says what to read first: a fresh agent's pre-review calls (`✗` wrong, `?` worth a look), the places your agent doubted, and the must-read changes; `N` goes to the next, and a must-read change is checked on its own, never with its node or flow. Code no node explains has an entry of its own under the root tree, with a button that asks your agent to explain it. The flow's tree folds to a strip when the code needs the room. A stacked PR shows its stack, a map draws each flow against the files, and a branch's rounds show what changed since the revision you last marked.
 
 ### The Wizard: your agent's tour
 
@@ -157,7 +157,7 @@ The root tree, the flow a change touches as a diff tree, and the code changes ea
   <img alt="The Wizard playing an agent's tour of a PR: its steps down the side, the step's words, its node in its flow and the code it changed" src="apps/web/public/media/readme/wizard-light.webp">
 </picture>
 
-The tour your agent wrote with `treefy tour --write`, a step at a time: its words, the node in its flow, and the changes to check. With no tour, the Wizard walks every node with something to review, the core first.
+The tour your agent wrote with `treefy tour --write`, a step at a time: its words, the node in its flow, and the changes to check. With no tour, the Wizard walks every node with something to review: the pre-review's `✗` and `?` first, then doubts and must-read changes, then the core, its `✓` last.
 
 ### The review session: talk to your own agent
 
@@ -268,14 +268,16 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 | `treefy notes [--session <id> \| --all] [--json]` | The open notes of the review session open in the app; `--sessions` lists the sessions |
 | `treefy notes --resolve <id> [--reply <text>]` | Marks a note resolved, with the reply the app shows beside it |
 | `treefy tour [<branch> \| <worktree> \| <commit>] [--write <tour.md>]` | Checks a tour against the change's review and saves it for the Wizard, or prints the one saved |
+| `treefy prereview [<branch> \| <worktree> \| <commit>] [--write <prereview.md>]` | Saves a fresh agent's pre-review, a tour whose every step is a call on its place: `✓` to skim, `?` to look at, `✗` wrong; or prints the one saved |
+| `treefy doubt [<file>:<first>[-<last>] <why> \| --drop <id>]` | Records where the agent was unsure, kept by the lines' words so it follows them into the branch and its PR; with no words, lists the change's |
 | `treefy mcp` | treefy's tools for any MCP client, over stdio |
 | `treefy --version` | The version |
 
-`review` takes a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes (a path, starting with `.` or `/`) or a commit; `commit:<from>..<to>` names a range, as for a stacked PR. `review --body` prints the parts of a PR's body: `## Flow` with each flow's diff tree, `## Flags` to answer, and the `## Changed files` heading `files` writes under. Notes and tours are kept in the outermost repo's git folder, so they reach a workspace's submodules and their worktrees.
+`review` takes a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes (a path, starting with `.` or `/`) or a commit; `commit:<from>..<to>` names a range, as for a stacked PR. `review --body` prints the parts of a PR's body: `## Flow` with each flow's diff tree, `## Flags` to answer, `## Doubts` when the agent recorded any on the change, and the `## Changed files` heading `files` writes under. Notes and tours are kept in the outermost repo's git folder, so they reach a workspace's submodules and their worktrees.
 
 ## Any agent: `treefy mcp`
 
-`treefy mcp` serves five tools to any MCP client over stdio, each call naming its repo: `notes`, `resolve`, `tour`, `review` and `docs`. For VS Code's agents, add it to `.vscode/mcp.json` in the repo, or to your own MCP settings:
+`treefy mcp` serves seven tools to any MCP client over stdio, each call naming its repo: `notes`, `resolve`, `tour`, `review`, `docs`, `doubt` and `prereview`. For VS Code's agents, add it to `.vscode/mcp.json` in the repo, or to your own MCP settings:
 
 ```json
 {
@@ -287,10 +289,11 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 
 ## The Claude Code plugin
 
-The repository is a Claude Code plugin that does two things:
+The repository is a Claude Code plugin that does three things:
 
 - **It draws the trees in Claude's replies**, in Claude's desktop and phone apps, as the app draws them: rails and dots, steps and options as badges, code as chips, a diff tree in diff colors. Long lines wrap, the rails running down beside them. Press a step's badge, or a node's dot, to fold it, click a row to highlight the one you're on, or pick a legend's marker to filter by it (again, to show the whole tree); on the desktop a marker's pill names it when you point at it. On the desktop, **Review in treefy** beside a tree opens the app at the session's change (`treefy app --review`). The terminal and the editors show the same tree as text.
-- **It carries the treefy skill**, which has Claude answer in trees, keep your tree docs true, put the flows in every PR, read your notes with `treefy notes` and resolve each with what it did, and, when you ask, set treefy up in a repo. After long work done on its own, it ends with one tree of the whole session: what it did, what it decided and what is left.
+- **It carries the treefy skill**, which has Claude answer in trees, keep your tree docs true, put the flows in every PR, read your notes with `treefy notes` and resolve each with what it did, and, when you ask, set treefy up in a repo. While it works it records where it guessed (`treefy doubt`), and before your review a fresh agent pre-reviews the change (`treefy prereview`). After long work done on its own, it ends with one tree of the whole session: what it did, what it decided and what is left.
+- **It guards the tree docs**, on every surface: Claude's first edit of a file brings it the tree-doc nodes that name the file (must-read ones asking for doubts), and its stop is held once while the change has open flags. It asks the `treefy` you installed and says nothing without it.
 
 The skill runs the `treefy` command you installed, and tells Claude how to install it when it's missing; its PR step uses the GitHub CLI (`gh`).
 
