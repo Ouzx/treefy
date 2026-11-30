@@ -454,6 +454,11 @@ p {
   color: var(--fg-3);
   flex: none;
 }
+/* An icon keeps its size whatever the words beside it: a long PR title gives way, never the icon */
+.switch > svg,
+.rtitle .l1 > svg {
+  flex: none;
+}
 .avatar {
   width: 20px;
   height: 20px;
