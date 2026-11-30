@@ -99,7 +99,7 @@ irm https://treefy.ouzx.me/install.ps1 | iex
 
 | Way | What you get |
 | --- | --- |
-| One line, above | The `treefy` command on your PATH and the app in your app menu (with a desktop shortcut on macOS and Windows), each file checked against the release's `SHA256SUMS` first |
+| One line, above | The `treefy` command (on Windows, on your PATH; on Linux and macOS in `~/.local/bin`, with the line that adds it to your PATH when it isn't there) and the app in your app menu (with a desktop shortcut on macOS and Windows), each file checked against the release's `SHA256SUMS` first |
 | [A release](https://github.com/Ouzx/treefy/releases/latest), by hand | The binary for your OS alone; the app is inside it: run `treefy app` |
 | From source | `git clone https://github.com/Ouzx/treefy && cd treefy`, `pnpm install`, `pnpm --filter @treefy/cli build:bin host`: the binary is `apps/cli/dist/treefy-cli`. Or run it from the clone, `bun apps/cli/treefy.ts app`. Needs [Bun](https://bun.sh) and [pnpm](https://pnpm.io) |
 
