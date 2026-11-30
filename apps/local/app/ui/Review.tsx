@@ -44,7 +44,7 @@ import type { DocView } from "../lib/derive";
 import { bulk, codeCalls, nodeCalls, readFirst, worst } from "../lib/first";
 import type { First } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
-import { inField, which } from "../lib/keys";
+import { hit, inField, which } from "../lib/keys";
 import { around, numbered, positions } from "../lib/lines";
 import {
   count,
@@ -114,6 +114,7 @@ import {
   Ring,
   Seg,
   Spans,
+  pressKey,
   tip,
   useFold,
 } from "./bits";
@@ -438,7 +439,7 @@ function Workspace({
         "commits",
         "approve",
         "changes",
-        ...(mode === "flags" ? (["up", "down"] as const) : []),
+        ...(mode === "flags" ? (["up", "down", "showFlag"] as const) : []),
       ]);
       if (!k) {
         return;
@@ -449,6 +450,14 @@ function Workspace({
         patch({ mode: MODES[(i + (k === "nextTab" ? 1 : 2)) % 3] });
       } else if (k === "up" || k === "down") {
         nextFlag(review, k === "up");
+      } else if (k === "showFlag") {
+        // The flag at hand: the one W or S went to last, else the first
+        pressKey(
+          k,
+          (lastFlag &&
+            document.querySelector(`[data-flag="${CSS.escape(lastFlag)}"]`)) ||
+            document.querySelector(".flags")
+        );
       } else if (k === "commits") {
         if (entry?.target.kind === "branch") {
           pickerOpen.value = !pickerOpen.value;
@@ -1202,9 +1211,17 @@ function Panels({
         "rightPanel",
         "treePanel",
         "close",
-        ...(control ? [] : (["act", "open"] as const)),
+        "filter",
+        "legend",
+        ...(control ? [] : (["act", "open", "markAll"] as const)),
       ]);
       if (!k) {
+        return;
+      }
+      // The noise filter, the legend and All: their buttons, pressed
+      if (k === "filter" || k === "legend" || k === "markAll") {
+        e.preventDefault();
+        pressKey(k, document);
         return;
       }
       const walk = cur
@@ -2098,7 +2115,10 @@ function ChangesPane({
             <button
               type="button"
               class="btn small ghost"
-              title="Mark every change listed here reviewed; a must-read one only by its own check"
+              {...tip(
+                "Mark every change listed here reviewed; a must-read one only by its own check",
+                "markAll"
+              )}
               onClick={() => check(keys, true, u, titles, "code")}
             >
               <Check size={13} /> All
@@ -3583,6 +3603,7 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                             type="button"
                             class="btn small ghost"
                             onClick={() => jump(f)}
+                            {...tip("Show where it is", "showFlag")}
                           >
                             Show
                           </button>
@@ -3617,11 +3638,19 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                             onInput={(e) =>
                               setAnswer(f.text, e.currentTarget.value)
                             }
-                            onKeyDown={(e) =>
-                              e.key === "Enter" &&
-                              !e.isComposing &&
-                              (e.currentTarget.blur(), nextFlag(review))
-                            }
+                            onKeyDown={(e) => {
+                              if (e.isComposing) {
+                                return;
+                              }
+                              // Shift and Enter shows where it is; Enter goes on to the next
+                              if (hit(e, "showFlag")) {
+                                e.preventDefault();
+                                jump(f);
+                              } else if (e.key === "Enter" && !e.shiftKey) {
+                                e.currentTarget.blur();
+                                nextFlag(review);
+                              }
+                            }}
                             aria-label={`Answer to: ${f.text}`}
                           />
                           {a[f.text]?.trim() && (

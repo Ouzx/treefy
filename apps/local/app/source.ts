@@ -194,6 +194,8 @@ export function api(key?: string): Source {
       );
       return r.ok ? r.text() : undefined;
     },
+    image: (name, path, at) =>
+      `/api/image?${of(name)}&path=${enc(path)}${side(at)}${key ? `&key=${enc(key)}` : ""}`,
     log: (name, path) =>
       json<Commit[]>(`/api/log?${of(name)}&path=${enc(path)}`),
     files: (name) => json(`/api/files?${of(name)}`),

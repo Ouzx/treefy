@@ -234,11 +234,12 @@ export function DetailsToggle() {
       type="button"
       class="btn small ghost"
       aria-pressed={on}
-      title={
+      {...tip(
         on
           ? "Show each node on one line"
-          : "Show every node in full: what it says, and its code"
-      }
+          : "Show every node in full: what it says, and its code",
+        "details"
+      )}
       onClick={() => set({ details: !on })}
     >
       Details
@@ -521,7 +522,7 @@ export function Legend() {
         type="button"
         class="iconbtn"
         popovertarget="dotkey"
-        title="What the dots and colors mean"
+        {...tip("What the dots and colors mean", "legend")}
         aria-label="What the dots and colors mean"
       >
         <Info size={15} />

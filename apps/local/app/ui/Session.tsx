@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { which } from "../lib/keys";
 import { render as md } from "../lib/md";
 import { model } from "../lib/tree";
 import { ago, copy, plural } from "../lib/util";
@@ -301,6 +302,23 @@ function Dock() {
       toast("Copy failed: your browser blocked the clipboard");
     }
   };
+  // Alt and T starts a new session, Mod and Enter copies its open notes, in its field too
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      const k = which(e, ["newSession", "copyNotes"]);
+      if (!k) {
+        return;
+      }
+      e.preventDefault();
+      if (k === "copyNotes") {
+        void copyAll();
+      } else {
+        void openSession().then(() => (setMenu(false), setCopied(0)));
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
   return (
     <section class="dock" role="dialog" aria-label="Review session">
       <header class="dockh">
@@ -323,7 +341,7 @@ function Dock() {
           type="button"
           class="iconbtn"
           onClick={() => void openSession().then(() => setMenu(false))}
-          title="Start a new session"
+          {...tip("Start a new session", "newSession")}
           aria-label="Start a new session"
         >
           <Plus size={15} />
@@ -377,6 +395,7 @@ function Dock() {
             type="button"
             class="btn small"
             onClick={() => void openSession().then(() => setCopied(0))}
+            {...tip("Start a new session", "newSession")}
           >
             New session
           </button>
@@ -479,7 +498,14 @@ function Dock() {
           value={text}
           onInput={(e) => setText(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            // Enter adds the note; Mod and Enter copies the notes instead (copyNotes)
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.ctrlKey &&
+              !e.metaKey &&
+              !e.isComposing
+            ) {
               e.preventDefault();
               void add();
             }
@@ -501,7 +527,10 @@ function Dock() {
             class="btn small vivid"
             disabled={!open.length}
             onClick={() => void copyAll()}
-            title="Copy the open notes as one prompt for your agent"
+            {...tip(
+              "Copy the open notes as one prompt for your agent",
+              "copyNotes"
+            )}
           >
             <CopyIcon size={13} /> Copy review notes
           </button>

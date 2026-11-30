@@ -1,5 +1,6 @@
 import type { Review } from "@treefy/core";
 
+import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph } from "../types";
 import { byRank, holds } from "./inbox";
 
@@ -158,22 +159,46 @@ export function prsByEntry(prs: readonly Pr[]) {
   return out;
 }
 
-/** The change picker's groups: the PRs first, each once, then the branches and worktrees with none, then the commits; each with what it says when it has none. */
+/** Each change's PR: a branch's own, and a worktree's its branch's, the branch checked out in that worktree. */
+export function withWorktrees(
+  entries: readonly Entry[],
+  by: ReadonlyMap<string, Pr>
+) {
+  const out = new Map(by);
+  for (const e of entries) {
+    const at = e.target.kind === "worktree" ? e.target.path : undefined;
+    const b = at && entries.find((x) => x.worktree === at && by.has(x.id));
+    if (b) {
+      out.set(e.id, by.get(b.id)!);
+    }
+  }
+  return out;
+}
+
+/**
+ * The change picker's groups: the PRs first, each once with its worktree right after it, then the branches and worktrees with none,
+ * then the commits; each with what it says when it has none.
+ */
 export function pickerGroups(
   entries: readonly Entry[],
   by: ReadonlyMap<string, Pr>
 ) {
+  const all = withWorktrees(entries, by);
   const rows = (keep: (e: Entry) => boolean) =>
-    entries.filter(keep).map((entry) => ({ entry, pr: by.get(entry.id) }));
+    entries.filter(keep).map((entry) => ({ entry, pr: all.get(entry.id) }));
+  const prs = rows((e) => all.has(e.id));
+  // A PR's rows together, where its first one stands
+  const ids = prs.map((r) => r.pr!.id);
+  const at = (id: string) => ids.indexOf(id);
   return [
     {
       title: "Pull requests",
-      rows: rows((e) => by.has(e.id)),
+      rows: prs.sort((a, b) => at(a.pr!.id) - at(b.pr!.id)),
       empty: "No pull request",
     },
     {
       title: "Branches and worktrees",
-      rows: rows((e) => e.target.kind !== "commit" && !by.has(e.id)),
+      rows: rows((e) => e.target.kind !== "commit" && !all.has(e.id)),
       empty: "No other branch",
     },
     {
@@ -183,6 +208,12 @@ export function pickerGroups(
     },
   ];
 }
+
+/** Every change in the picker's order, as the box lists them: the PRs first, then the branches and worktrees with none, then the commits. */
+export const changesOf = (
+  entries: readonly Entry[],
+  by: ReadonlyMap<string, Pr>
+) => pickerGroups(entries, by).flatMap((g) => g.rows);
 
 /** A change's name as it's read: a PR's number and title, its branch beneath; else its label and its newest commit's subject. */
 export const titleOf = (e: Entry, pr?: Pr) =>
@@ -201,3 +232,22 @@ export const leadEntry = (
   }) ??
   entries.find((e) => e.target.kind !== "commit") ??
   entries[0];
+
+/** Where a view opens: on the change open; Review and the Wizard on the lead change when none is; the PRs on the open change's PR, picked. */
+export function viewOn(
+  view: View,
+  entries: readonly Entry[],
+  by: ReadonlyMap<string, Pr>,
+  open?: string
+): Route {
+  const entry =
+    open ??
+    (view === "review" || view === "wizard"
+      ? leadEntry(entries, by)?.id
+      : undefined);
+  const pr =
+    view === "prs" && entry
+      ? withWorktrees(entries, by).get(entry)?.id
+      : undefined;
+  return { view, ...(entry && { entry }), ...(pr && { pr }) };
+}

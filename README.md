@@ -202,6 +202,8 @@ The keys are laid out as a game's, around the left hand. Letters match by where 
 | `T`, `F` | The review session; add what you picked to it |
 | `R`, `Shift` `R` | Approve; request changes |
 | `G` | The next change whose turn is yours |
+| `Shift` `M`, `Shift` `X`, `Shift` `D` | A PR's merge when ready, clean up, review in a worktree, on the PR side and Overview's rows |
+| `Shift` `F`, `H`, `Shift` `Space` | In Review, the noise filter, the legend, mark every change listed |
 | `⌘` `K` or `/` | The box: any view, change, flow, node, file or command |
 | `.` | Open VS Code at the line you're on |
 

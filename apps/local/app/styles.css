@@ -2803,6 +2803,81 @@ button.chip:hover {
   overflow-wrap: anywhere;
 }
 
+/* An image in Files: before and after side by side, each on a checkerboard that shows its transparency, fading in as it loads */
+.imgfile {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  margin: 24px;
+}
+.img-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+}
+.img-sides.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  .img-sides.two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.img-side {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.img-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.img-stage {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background-color: var(--surface);
+  background-image: conic-gradient(
+    var(--hover) 25%,
+    transparent 0 50%,
+    var(--hover) 0 75%,
+    transparent 0
+  );
+  background-size: 16px 16px;
+  overflow: hidden;
+}
+.img-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(60 * var(--vh));
+  object-fit: contain;
+  opacity: 0;
+  transform: scale(0.98);
+  transition:
+    opacity var(--duration-fast) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-smooth-out);
+}
+.img-stage img.in {
+  opacity: 1;
+  transform: none;
+}
+.img-meta {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .img-stage img {
+    transform: none;
+    transition: none;
+  }
+}
+
 /* Docs and files */
 .split2 {
   height: calc(calc(100 * var(--vh)) - var(--top));
@@ -3524,6 +3599,36 @@ button.chip:hover {
 .menu .mnone {
   padding: 6px 12px 8px;
   color: var(--fg-3);
+}
+/* The picker's commits, behind a link that folds them: its chevron turns as they open */
+.menu .mmore {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    background var(--duration-quick) var(--ease-smooth-out);
+}
+.menu .mmore:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.menu .mmore svg {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
+.menu .mmore[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu .mmore svg {
+    transition: none;
+  }
 }
 .empty-state {
   display: grid;

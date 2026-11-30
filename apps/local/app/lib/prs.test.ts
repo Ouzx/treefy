@@ -7,6 +7,9 @@ import {
   leadEntry,
   pickerGroups,
   prsByEntry,
+  changesOf,
+  viewOn,
+  withWorktrees,
   titleOf,
   asked,
   explainAsk,
@@ -366,6 +369,70 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     expect(
       pickerGroups([entry("commit:abc")], new Map()).map((x) => x.rows.length)
     ).toEqual([0, 0, 1]);
+  });
+
+  test("pickerGroups: a worktree whose branch has a PR is listed under that PR, right after its branch, not on its own", () => {
+    const wt = entry("worktree:/repo/worktrees/wt-pour");
+    const list = [
+      { ...entry("branch:pour"), worktree: "/repo/worktrees/wt-pour" },
+      entry("branch:wide"),
+      entry("branch:steep"),
+      wt,
+      entry("worktree:/repo/worktrees/wt-x"),
+    ];
+    const g = pickerGroups(list, by);
+    expect(g[0]!.rows.map((r) => [r.entry.id, r.pr?.number])).toEqual([
+      ["branch:pour", 12],
+      ["worktree:/repo/worktrees/wt-pour", 12],
+      ["branch:steep", 14],
+    ]);
+    expect(g[1]!.rows.map((r) => r.entry.id)).toEqual([
+      "branch:wide",
+      "worktree:/repo/worktrees/wt-x",
+    ]);
+    expect(withWorktrees(list, by).get(wt.id)?.number).toBe(12);
+    // A worktree whose branch has no PR has none
+    expect(
+      withWorktrees(
+        [{ ...entry("branch:wide"), worktree: "/w" }, entry("worktree:/w")],
+        by
+      ).has("worktree:/w")
+    ).toBe(false);
+  });
+
+  test("changesOf: the box and the Wizard list the changes as the picker does, the PRs first, then branches and worktrees, then commits", () => {
+    expect(changesOf(entries, by).map((r) => r.entry.id)).toEqual([
+      "branch:pour",
+      "branch:steep",
+      "branch:wide",
+      "worktree:/repo/worktrees/wt-x",
+      "commit:abc",
+    ]);
+  });
+
+  test("viewOn: the PRs tab opens on the PR of the change open, a worktree's its branch's; Review and the Wizard on the lead change", () => {
+    const list = [
+      ...entries,
+      { ...entry("branch:steep"), worktree: "/repo/wt-steep" },
+      entry("worktree:/repo/wt-steep"),
+    ];
+    expect(viewOn("prs", list, by, "branch:pour")).toEqual({
+      view: "prs",
+      entry: "branch:pour",
+      pr: "pr:12",
+    });
+    expect(viewOn("prs", list, by, "worktree:/repo/wt-steep").pr).toBe("pr:14");
+    // A change with no PR, or none open: the atlas as it was
+    expect(viewOn("prs", list, by, "branch:wide")).toEqual({
+      view: "prs",
+      entry: "branch:wide",
+    });
+    expect(viewOn("prs", list, by)).toEqual({ view: "prs" });
+    expect(viewOn("review", list, by)).toEqual({
+      view: "review",
+      entry: "branch:pour",
+    });
+    expect(viewOn("files", list, by)).toEqual({ view: "files" });
   });
 
   test("titleOf: a PR's number and title, its branch beneath; else the branch and its newest commit's subject", () => {

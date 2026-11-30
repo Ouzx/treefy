@@ -50,6 +50,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
 │   │   │     a working tree's file read only inside the repo's or the worktree's folder, both with links resolved: a link out of it, to a folder too, reads as no file (apps/local/io.ts#io)
 │   │   │     a binary file's bytes never go out, only its size behind the binary mark, as a snapshot keeps it too (apps/local/app/types.ts#binaryMark, apps/local/app/types.ts#binaryOf, apps/local/data.ts)
+│   │   │     an image's go out by /api/image alone
+│   │   ├── /api/image ...... an image's bytes, on one side of a review or in the working tree, for Files to draw → apps/local/data.ts#image, apps/local/server.ts#imageOf
+│   │   │     only png, jpg, jpeg, gif, webp, avif, bmp, ico and svg, by the last extension, else 415 (apps/local/app/types.ts#imageType)
+│   │   │     found as /api/file finds a file: on disk a regular file inside the folder, links resolved, else none (apps/local/io.ts#inside)
+│   │   │     its own type, nosniff, a policy that runs nothing, default-src 'none' and sandbox, so an SVG's script never runs; never cached
+│   │   │     at most 10 MB, its size read first, by stat or git cat-file -s, and never read past it, else 413 (apps/local/app/types.ts#IMAGE_CAP, apps/local/io.ts#gitBytes)
 │   │   ├── /api/launch ..... POST opens a document or media file of the repo, or of a worktree's review, in the OS's default app; never a program → apps/local/server.ts#serve, apps/local/open.ts#openFile, apps/local/app/lib/files.ts#opens
 │   │   │     JSON only; a regular file whose real path, links resolved, is inside that folder, else 404: no .., no link out; xdg-open, open or Explorer, no shell
 │   │   ├── /api/log ........ the commits that changed a path → apps/local/data.ts#log
@@ -149,6 +155,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a repo connected with submodules checked out asks, in a dialog, which of them to connect as repos of their own
 │   │     the keys as a game's: the number row the views, W A S D or the arrows move, Q and E the tabs, Space the main thing, Enter opens, Esc backs out
 │   │     (apps/local/app/lib/keys.ts#KEYS, apps/local/app/lib/keys.ts#HELP); the rest around the left hand: T the session, F adds to it, R approves, P settings
+│   │     every button with a key: Shift and a letter for a PR's actions, Shift+E every node in full, H the legend, Shift+Space all, Alt+T and Mod+Enter the session's
+│   │     a key whose button is elsewhere presses the first one shown that names it, as a click would (apps/local/app/ui/bits.tsx#pressKey)
 │   │     a letter or digit by where it sits, the rest by what it types; none while typing in a field (apps/local/app/lib/keys.ts#matches, apps/local/app/lib/keys.ts#inField)
 │   │     every key drawn one way, caps as the OS labels them, ⌘ ⌥ ⇧ on a Mac: the keys' dialog, the box, the tour, tooltips, toasts; a bracketed word that names no action stays words (apps/local/app/ui/bits.tsx#Keys, apps/local/app/lib/keys.ts#caps, apps/local/app/lib/keys.ts#keyed)
 │   │     a control with a key says it in its tooltip, on glass, as the pointer rests or the keyboard focuses it (apps/local/app/ui/bits.tsx#Tip, apps/local/app/ui/bits.tsx#tip)
@@ -156,7 +164,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     (apps/local/app/lib/layers.ts#layers, apps/local/app/ui/bits.tsx#useLayer, apps/local/app/ui/bits.tsx#pushLayer)
 │   │     the chime muted beside the theme (apps/local/app/ui/Shell.tsx#flipMute); the files filtered from Files (apps/local/app/ui/Files.tsx#filterFiles)
 │   │     the change switcher: the pull requests first, each its number and title, its branch beneath; then the branches and worktrees with none, then the commits (apps/local/app/lib/prs.ts#pickerGroups)
+│   │     the commits folded behind Recent commits, which C opens too; open when a commit is the change (apps/local/app/ui/Shell.tsx#Picks)
 │   │     each group saying when it has none: "No pull request", "No other branch", "No commit"; a branch with a PR once, under its PR (apps/local/app/lib/prs.ts#prsByEntry)
+│   │     a worktree whose branch has a PR under that PR too, right after its branch (apps/local/app/lib/prs.ts#withWorktrees)
 │   │     a merged or closed PR a branch's only while the branch is where it was; moved on, the branch reads as one with no PR yet (apps/local/app/lib/inbox.ts#holds)
 │   │     one ring, inside the edge, for focus and for what the keys select: a card, a row, a tab (apps/local/app/styles.css)
 │   │     shown only on what a key moved focus to, Tab or W and S down a list; never after a click, a shortcut, or a script's focus (apps/local/app/lib/ring.ts#watchRing)
@@ -167,6 +177,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the scopes in Tab's order, each with its prefix (apps/local/app/lib/box.ts#Scope, apps/local/app/lib/box.ts#SCOPES)
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most (apps/local/app/lib/box.ts#remember)
+│   │     the changes as the picker lists them, a PR by its number and title and found by its branch too (apps/local/app/lib/prs.ts#changesOf)
 │   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (apps/local/app/lib/box.ts#historyOf)
 │   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (apps/local/app/lib/outline.ts#outlineOf, packages/core/src/symbols.ts#symbols, apps/local/app/lib/box.ts)
 │   │     its commands reach into the views it opens, imports and all (apps/local/app/ui/Palette.tsx)
@@ -186,6 +197,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a change the server tells reads its rows' reviews again, a pass at most every three seconds, so an agent writing fast isn't a rebuild a second (apps/local/app/store.ts#listen)
 │   │   │     and the PRs, as often (apps/local/app/ui/Overview.tsx#Overview)
 │   │   │     Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (apps/local/app/ui/Prs.tsx#askMerge, apps/local/app/ui/Prs.tsx#askCleanup, apps/local/app/ui/Prs.tsx#askCheckout)
+│   │   │     their keys the PR side's, Shift+M, Shift+X and Shift+D, on the row W and S focused (apps/local/app/ui/Overview.tsx#Overview)
 │   │   │     no Clean up offered for a branch other PRs merge into (apps/local/app/lib/inbox.ts#Change)
 │   │   │     and the rest of its file, its imports among them (apps/local/app/lib/inbox.ts)
 │   │   │     a change the server tells reads the rows' reviews and the PRs again (apps/local/app/store.ts#reread, apps/local/app/ui/Prs.tsx#readPrs)
@@ -234,7 +246,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     ↑ and ↓ at its edges show twenty more of the lines around it, read from its file after the change; its whole file opens in Files
 │   │   │   │     (apps/local/app/ui/Review.tsx#useMore, apps/local/app/lib/lines.ts#around, apps/local/app/ui/Hunk.tsx#MoreLines, apps/local/app/ui/Hunk.tsx#CtxRows)
 │   │   │   │     a funnel hides the noise, here and in the files: reviewed, tests, generated (lockfiles, linguist-generated) and deleted, with a count
-│   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser (apps/local/app/ui/Noise.tsx#NoiseMenu, apps/local/app/ui/Noise.tsx#hides, apps/local/app/lib/noise.ts#NOISE)
+│   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser; Shift+F opens it (apps/local/app/ui/Noise.tsx#NoiseMenu, apps/local/app/ui/Noise.tsx#hides, apps/local/app/lib/noise.ts#NOISE)
 │   │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (apps/local/app/ui/Noise.tsx#useGenerated, apps/local/app/lib/noise.ts#generated, apps/local/app/lib/noise.ts#tally)
 │   │   │   │     a block lines another hunk lost reads as moved, in violet, saying from where, only its edits marked, as git's --color-moved pairs them
 │   │   │   │     (apps/local/app/lib/moves.ts#moves, apps/local/app/ui/Hunk.tsx#movesIn, apps/local/app/ui/Hunk.tsx#MovedFrom, apps/local/app/lib/lines.ts#numbered)
@@ -253,7 +265,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     (apps/local/app/store.ts#mark, packages/core/src/marks.ts#Marked, apps/local/app/lib/marks.ts#units); the marks and the turn are the core's, shared by the server and the UI (packages/core/src/marks.ts, apps/local/app/lib/marks.ts)
 │   │   │     a hunk that changed since you marked it shows what moved since, lines that came with the base gray, and Whole the rest
 │   │   │     (apps/local/app/ui/Hunk.tsx#priorOf, apps/local/app/ui/Hunk.tsx#SinceLines, packages/core/src/marks.ts#since, packages/core/src/marks.ts#lastReviewed)
-│   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift (apps/local/app/ui/Rounds.tsx#Rounds)
+│   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift; Shift+C the last, then the one before (apps/local/app/ui/Rounds.tsx#Rounds)
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/ui/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/ui/Verdict.tsx#TurnPill)
@@ -266,6 +278,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   └── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/ui/Review.tsx#FlagsView, apps/cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (apps/local/app/ui/Review.tsx#ViewHelp)
 │   │         S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/ui/Review.tsx#nextFlag)
+│   │         Shift+Enter shows where the flag at hand is, as its Show button does, in its box too (apps/local/app/ui/Review.tsx#FlagsView)
 │   │         the PR body as GitHub shows it: each flow's tree as the app draws a diff, its changed sections, the flags answered (apps/local/app/ui/Review.tsx#PrBody)
 │   │         Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/lib/prs.ts#prAsk)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → apps/local/app/ui/Wizard.tsx
@@ -278,6 +291,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     (apps/local/app/ui/Wizard.tsx#autoTour, apps/local/app/lib/weigh.ts#weigh, apps/local/app/lib/weigh.ts#byWeight)
 │   ├── The review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → apps/local/app/ui/Session.tsx ← see [[docs/notes]]
 │   │     how you talk to your agent from treefy: its button in the app's blue, T opens it, F adds what you picked (apps/local/app/ui/Session.tsx#SessionDock)
+│   │     Alt+T starts a new session, Mod+Enter copies its open notes, in its field too, where Enter alone adds a note
 │   │   └── Mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/ui/Mention.tsx
 │   ├── Settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check → apps/local/app/ui/Settings.tsx
 │   │     the version of treefy in its header, the server's or the snapshot's, read as the page starts (apps/local/app/store.ts#version, apps/local/app/source.ts#api)
@@ -312,10 +326,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     W A S D or the arrows move around, Q and E change the shape, = and - zoom, Space fits it all
 │   │     with nothing to draw, it says what's missing and how to get some (apps/local/app/ui/Atlas.tsx#AtlasEmpty)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (apps/local/app/ui/Prs.tsx#PrSide)
+│   │     the tab, its key and the box open on the PR of the change open, a worktree's its branch's (apps/local/app/lib/prs.ts#viewOn, apps/local/app/ui/Shell.tsx#goView)
 │   │     each PR's checks as one glyph, "conflicts" or "behind", and bold when it changed since you looked, which this browser keeps (apps/local/app/ui/Prs.tsx#CheckDot, apps/local/app/ui/Prs.tsx#isNews)
 │   │     a branch here that conflicts with the base or another branch says which, and its card lists the files
 │   │     Merge when ready on one approved on GitHub, or whose every change is marked reviewed here at GitHub's head, with the repo's method (apps/local/app/ui/Prs.tsx#askMerge)
 │   │     each action asks first in one confirm: exactly what will change, a spinner, then a tick or the refusal in place (apps/local/app/ui/Prs.tsx#Confirm)
+│   │     each with a key: Enter reviews it, Shift+M merges when ready, Shift+X cleans up, Shift+D a worktree, Shift+B restacks, Shift+G GitHub, Shift+A a link, F a note, R reads again
 │   │     Restack on a branch whose parent moved on; Clean up for the merged branches still here, or one merged PR's branch and worktree (apps/local/app/ui/Prs.tsx#askRestack, apps/local/app/ui/Prs.tsx#askCleanup)
 │   │     Review in a worktree on an open PR whose branch isn't here, which opens its review; once it merges, its card offers to remove it (apps/local/app/ui/Prs.tsx#askCheckout)
 │   │     and the rest of the PR side's file, its imports among them (apps/local/app/ui/Prs.tsx)
@@ -339,6 +355,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     in the working tree or either side of the review, its hits by file or by the nodes that name them, each opening at its line
 │   │     a binary file shows what it is, its kind and size, never its bytes; from the server, Open on your computer opens the copy on disk
 │   │     (apps/local/app/ui/Files.tsx#BinaryFile, apps/local/app/lib/files.ts#kindOf, apps/local/app/lib/files.ts#bytes, apps/local/app/source.ts#api)
+│   │     an image drawn instead, from the server: before and after side by side for a modified one, its one side when added or deleted (apps/local/app/ui/Files.tsx#ImageFile, apps/local/app/lib/files.ts#imageSides)
+│   │     each an <img> of /api/image's bytes, never inlined, with its kind, size and pixels; an SVG's source a press away; over 10 MB its size alone
 │   ├── A peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → apps/local/app/ui/Peek.tsx#PeekKeys, apps/local/app/ui/Peek.tsx
 │   │     or See references and uses, in our right-click menu on a name there (apps/local/app/ui/Peek.tsx#peekableAt, apps/local/app/ui/Peek.tsx#peekWord, apps/local/app/ui/Mention.tsx)
 │   │     Shift+F12, or Shift with the click, lists its uses by file, each from three lines above to two below, each line opening in Files (apps/local/app/ui/Peek.tsx#Uses, apps/local/app/lib/lines.ts#runsOf)
@@ -442,6 +460,10 @@ Each time the file changes, whoever wrote it, a page listening on `/api/events` 
 
 `/api/marks/merge` takes a browser's review, as the app kept it before the server did: every mark of both, the newer of what a mark remembers, of the verdict and of the look, the file's answers kept and the browser's added.
 
+## /api/image
+
+Files draws an image of a change, or of the working tree, from its bytes: a PNG, JPEG, GIF, WebP, AVIF, BMP, icon or SVG, by its last extension (ADR-054). /api/image finds the file as /api/file does (a side of a review in its repo's commit, a worktree's head in its folder, the working tree inside the repo, links resolved and kept inside), and sends it behind the run's key like every `/api` route: the page's cookie, or `?key=` when the page holds the key, as an `<img>` sends no header. It goes out under its own type with `X-Content-Type-Options: nosniff`, so a file named `.png` that holds a page is never read as one, and with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG's script never runs, not even opened on its own in a tab; the app shows an SVG only as an `<img>`, which runs none either, never inlined in the page. Its size is read first, by `stat` on disk or `git cat-file -s` in git, and one over 10 MB is never read: 413, and Files says it is too large to draw, with its size. A snapshot page has no server, so an image there reads as a binary file, as before.
+
 ## A snapshot page
 
 Build the UI (`pnpm build` in `apps/local/`), then `bun apps/local/snapshot.ts --out page.html <repo>...`. The page holds each repo's reviews (its branches and worktrees, and twelve commits by default: `--commits N`), the files they read, and the tree docs' history. It runs wherever a browser does, a claude.ai artifact included, and reads nothing more. So it colors code on the page's own thread, a chunk of lines a task: with no server, it has no worker or grammar file to load.
@@ -460,11 +482,15 @@ The app's first read of a project's review from the server sends what this brows
 
 The keys are laid out as a game's (ADR-046): the number row picks the view, in the order the tabs show them (1 Overview, 2 Review, 3 Wizard, 4 PRs, 5 Files, 6 Docs); W and S, or ↑ and ↓, move through the list at hand; A and D, or ← and →, go out and in, back and on; Q and E switch the tabs or panes within a view; Space does the main thing where you are; Enter opens; Esc backs out. The rest sit around the left hand where a game puts them: T talks to your agent (the review session) and F adds what you picked to it, R approves and Shift+R requests changes, P opens the settings, G goes to the next change whose turn is yours, L turns the theme and M mutes the chime; ⌘K or /, ?, Alt+← and Alt+→ stay. A letter or digit matches where it sits (`KeyboardEvent.code`), so W A S D stay together on any layout; a mark matches what it types. No key fires while you type in a field. Every key is drawn by one component, as caps, ⌘ ⌥ ⇧ on a Mac and Ctrl Alt Shift elsewhere, in the keys' dialog, the box, the tour, tooltips and help text; a button with a key shows it in its tooltip.
 
+Every button has a key now (ADR-054). A PR's actions take Shift and a letter, the same on the PR side and on Overview's rows: Shift+M merge when ready, Shift+X clean up, Shift+D review in a worktree, Shift+B restack, Shift+G open on GitHub, Shift+A link to another PR; on the PR side Enter reviews the PR picked, F notes it and R reads the PRs again, and on Overview each acts on the row W and S focused. In Review, Shift+F opens the noise filter (as it filters the files in Files), H the legend, Shift+Space marks every change listed as Space marks one, Shift+C diffs your last round with now and each press the one before, and in Flags Shift+Enter shows where the flag at hand is, from its answer's box too. Anywhere, Shift+E draws every node in full or each on one line; in the review session Alt+T starts a new one and Mod+Enter copies its open notes, both in its field too. A key whose button sits in the page presses the first one shown that names it in its tip, as a click would, so the key and the button never part.
+
+The change switcher leads with the pull requests (ADR-051): each PR once, its branch beneath, and a worktree whose branch has that PR listed right after it rather than on its own; then the branches and worktrees with no PR. The recent commits fold behind a Recent commits link (ADR-054), which C opens and closes while the picker is open; it opens by itself when the change on screen is a commit, so the one picked shows.
+
 What floats over the page is a layer, in the order it opened: the tour, a dialog, the settings, the box, a peek, a menu, a popover, the review session. Esc closes the top one alone, and so does a click outside it where it closes so; with none open, Esc is the page's, and backs out of what's picked.
 
 ## The box
 
-⌘K, or `/`, opens one box for everything, on the places and commands you opened from it last. A prefix narrows it, as VS Code's Quick Open does: `>` lists the commands, each with its key, so the box teaches the keys; `@` the symbols of the file open in Files or of the change picked, and `:` a line of it; `#` symbols anywhere: the ones tree docs name match as you type, and a whole name is looked up where the code defines it; a number opens that PR in the PRs atlas; `?` lists the prefixes. `contents:retryOnce path:packages/core/src/` searches the history, as Sublime Merge does: the commits whose added or removed lines held the words, `message:` for the ones whose message did, each opening its review. Tab moves to the next prefix and Shift+Tab back, keeping what you typed.
+⌘K, or `/`, opens one box for everything, on the places and commands you opened from it last. A prefix narrows it, as VS Code's Quick Open does: `>` lists the commands, each with its key, so the box teaches the keys; `@` the symbols of the file open in Files or of the change picked, and `:` a line of it; `#` symbols anywhere: the ones tree docs name match as you type, and a whole name is looked up where the code defines it; a number opens that PR in the PRs atlas; `?` lists the prefixes. `contents:retryOnce path:packages/core/src/` searches the history, as Sublime Merge does: the commits whose added or removed lines held the words, `message:` for the ones whose message did, each opening its review. Tab moves to the next prefix and Shift+Tab back, keeping what you typed. The changes are listed as the picker lists them (ADR-054): the PRs first, each by its number and title with its branch beside it, and found by its branch's name as well as its title; then the branches and worktrees with none; then the commits.
 
 ## The inbox
 
@@ -499,6 +525,8 @@ In radial, force and islands, each branch the PRs merge into (`dev`, `main`) is 
 Each line has a color of its own, as on a subway map: a PR starts a line, and the first PR stacked on it goes on along it in the same color. A PR's color comes from its number, so PRs opened one after another differ, and a branch's from its name; nothing else shown or hidden repaints it. Seven hues, stepped for the light theme and the dark, in an order whose neighbors stay apart for every eye, and none of them red, which says a conflict. The color rings the PR's marker, draws its stack and its spoke, and edges its card in lanes; a merged or closed line recedes. Its state still reads from the marker's middle, its shape and fill: open filled, draft dashed, a branch with no PR hollow, merged with a tick, closed a cross. Around it, its checks' glyph, a red ring when it conflicts with its base or another branch, an amber mark when its parent moved on and it needs a restack, and its name bold when it changed since you looked, measured bold so it fits either way. The legend says all of it.
 
 Force is a live simulation: each link pulls toward its length, every pair of nodes pushes apart and out of each other's labels, a hub harder, so hubs part, and the middle pulls the rest together. It runs from where the nodes stand, cools, and stops, so a still atlas costs nothing; as it's planned, a crowd round a busy hub that cooled tangled is pushed apart, the pulls off, until no name lies over another. A dragged node stays where it's dropped, pinned, in every shape, and the next plan keeps it there, until Unpin lets every node of that shape go back. In force, its neighbors follow through their links while it's held; in metro, its line runs through it, and its joins, its line's end and the edges to it follow it. Where a line leaves another or lands on it keeps across from its own station and level with the other line's station there, whose stretch reaches out to it, so nothing comes loose and nothing else moves. A press that doesn't move picks the node, two open it, and a press on the background pans.
+
+The PRs tab opens on the PR of the change open (ADR-054): a branch's, a worktree's its branch's, from the tab, its key or the box; with no change open, or one with no PR, the atlas opens with nothing picked.
 
 The view fits the whole graph as the atlas opens and as new data changes it; it glides to a node only as you pick one, in the atlas as it is, from the side closer, never for a pick that comes with the address, back and forward, or another page. A press on the background, esc, or the close on the picked card lets the pick go, a step back and forward retrace. The shape picker, the zoom and the legend float over the stage, which is as tall as the window whatever the app's size. With no tree docs, or no PRs and no branches with commits of their own, the stage says what's missing and how to get some; with every PR in a state the side hides, it offers to show them all.
 

@@ -28,6 +28,10 @@ export const KEYS = {
   editor: ["."],
   searchCode: ["Mod+Shift+F"],
   close: ["Escape"],
+  details: ["Shift+E"],
+  // The review session's, in its field too
+  newSession: ["Alt+T"],
+  copyNotes: ["Mod+Enter"],
   // Moving, in the list at hand
   up: ["W", "ArrowUp"],
   down: ["S", "ArrowDown"],
@@ -51,6 +55,18 @@ export const KEYS = {
   stackUp: ["PageUp"],
   stackDown: ["PageDown"],
   readFirst: ["N"],
+  legend: ["H"],
+  markAll: ["Shift+Space"],
+  rounds: ["Shift+C"],
+  showFlag: ["Shift+Enter"],
+  // A PR's actions, on the PR side and on Overview's rows
+  merge: ["Shift+M"],
+  cleanup: ["Shift+X"],
+  checkout: ["Shift+D"],
+  restack: ["Shift+B"],
+  github: ["Shift+G"],
+  link: ["Shift+A"],
+  reread: ["R"],
   // Files and the atlases
   blame: ["B"],
   filter: ["Shift+F"],
@@ -176,9 +192,14 @@ export const HELP: [
       ["Theme: system, light or dark", ["theme"]],
       ["Mute the chime, or let it ring", ["mute"]],
       ["Center the content, or let it fill the pane", ["center"]],
+      ["Every node in full, or each on one line", ["details"]],
       ["Open VS Code at the line you're on", ["editor"]],
       ["Search the code", ["searchCode"]],
       ["These keys", ["help"]],
+      [
+        "In the review session: start a new one; copy its open notes",
+        ["newSession", "copyNotes"],
+      ],
     ],
   ],
   [
@@ -194,6 +215,7 @@ export const HELP: [
         ["out", "in"],
       ],
       ["Mark what you picked reviewed", ["act"]],
+      ["Mark every change listed reviewed", ["markAll"]],
       [
         "The next thing to read first: a ✗ or ? call, a doubt, a must-read change",
         ["readFirst"],
@@ -204,10 +226,14 @@ export const HELP: [
       ["The flow's tree beside the code, folded or back", ["treePanel"]],
       ["The change picked old beside new, or back", ["split"]],
       ["Hide or show whitespace-only changes", ["space"]],
+      ["Hide the noise: reviewed, tests, generated, deleted", ["filter"]],
+      ["What the dots and colors mean", ["legend"]],
       ["Pick the commits to review", ["commits"]],
+      ["Your last round of it, then the one before, against now", ["rounds"]],
       ["Approve the change, or take it back", ["approve"]],
       ["Request changes: a must-fix to write; or take it back", ["changes"]],
       ["Flags: the flag before, or the next with no answer", ["up", "down"]],
+      ["Flags: show where the flag at hand is", ["showFlag"]],
       ["The branch above or below in its stack", ["stackUp", "stackDown"]],
     ],
   ],
@@ -232,11 +258,16 @@ export const HELP: [
       ["Where it's used", ["uses"]],
     ],
   ],
+  ["The change picker", [["The recent commits, folded or open", ["commits"]]]],
   [
     "Overview",
     [
       ["Up or down the rows", ["up", "down"]],
       ["Review the row", ["open"]],
+      [
+        "The row's merge when ready, clean up, review in a worktree",
+        ["merge", "cleanup", "checkout"],
+      ],
     ],
   ],
   [
@@ -246,6 +277,13 @@ export const HELP: [
       ["The shape before or after", ["prevTab", "nextTab"]],
       ["Zoom in or out", ["zoomIn", "zoomOut"]],
       ["Fit the whole map in view", ["act"]],
+      ["Review the PR picked", ["open"]],
+      [
+        "Its merge when ready, clean up, review in a worktree, restack",
+        ["merge", "cleanup", "checkout", "restack"],
+      ],
+      ["Open it on GitHub; link it to another PR", ["github", "link"]],
+      ["Read the PRs again", ["reread"]],
     ],
   ],
 ];

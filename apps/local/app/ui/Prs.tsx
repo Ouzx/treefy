@@ -11,6 +11,7 @@ import { chime } from "../lib/sound";
 import { ago, fuzzy, plural, store as kept } from "../lib/util";
 import {
   go,
+  here,
   loadNotes,
   loadReview,
   marksIn,
@@ -199,6 +200,11 @@ export function PrSide({
       loadReview(pr.entry).catch(() => {});
     }
   }, [pr?.entry]);
+  // F adds the PR picked to the review session
+  useEffect(() => {
+    here.note = pr && (() => writeNote({ pr: pr.id }));
+    return () => void (here.note = undefined);
+  }, [pr?.id]);
   const review = pr?.entry ? reviews.value.get(pr.entry) : undefined;
   const marked = useMemo(() => {
     if (!review || !pr?.entry) {
@@ -321,7 +327,7 @@ export function PrSide({
             type="button"
             class="btn small ghost"
             onClick={() => reload(true)}
-            title="Read the PRs from GitHub again"
+            {...tip("Read the PRs from GitHub again", "reread")}
           >
             Read again
           </button>
@@ -330,7 +336,10 @@ export function PrSide({
               type="button"
               class="btn small ghost pclean"
               onClick={() => void askCleanup(undefined, after)}
-              title="Delete the branches here whose PRs merged, and their worktrees, after a look at exactly what goes"
+              {...tip(
+                "Delete the branches here whose PRs merged, and their worktrees, after a look at exactly what goes",
+                "cleanup"
+              )}
             >
               <Broom /> Clean up <span class="num faint">{merged}</span>
             </button>
@@ -587,6 +596,7 @@ export function PrSide({
                 type="button"
                 class="btn small"
                 onClick={() => go({ view: "review", entry: pr.entry })}
+                {...tip("Open its review", "open")}
               >
                 <Code size={14} /> Review it
               </button>
@@ -599,7 +609,10 @@ export function PrSide({
                   type="button"
                   class="btn small pworktree"
                   onClick={() => void askCheckout(pr, after)}
-                  title="Check it out with gh pr checkout in a worktree of its own, then review it like a branch here"
+                  {...tip(
+                    "Check it out with gh pr checkout in a worktree of its own, then review it like a branch here",
+                    "checkout"
+                  )}
                 >
                   <Code size={14} /> Review in a worktree
                 </button>
@@ -609,7 +622,10 @@ export function PrSide({
                 type="button"
                 class="btn small prestack"
                 onClick={() => void askRestack(pr, after)}
-                title={`Rebase it onto ${pr.base}'s new commits, after a look at exactly what moves`}
+                {...tip(
+                  `Rebase it onto ${pr.base}'s new commits, after a look at exactly what moves`,
+                  "restack"
+                )}
               >
                 <Restack size={14} /> Restack
               </button>
@@ -619,7 +635,10 @@ export function PrSide({
                 type="button"
                 class="btn small ghost pclean"
                 onClick={() => void askCleanup([pr.head], after)}
-                title="Delete its branch here, and its worktree, after a look at exactly what goes"
+                {...tip(
+                  "Delete its branch here, and its worktree, after a look at exactly what goes",
+                  "cleanup"
+                )}
               >
                 <Broom />{" "}
                 {pr.worktree ? "Remove its worktree" : "Delete its branch"}
@@ -635,13 +654,14 @@ export function PrSide({
                   type="button"
                   class="btn small pmerge"
                   disabled={!reviewed}
-                  title={
+                  {...tip(
                     reviewed
                       ? `GitHub merges it with ${WAY[g.method]} once its checks and reviews allow`
                       : marked
                         ? `GitHub's head ${pr.sha.slice(0, 7)} isn't the one reviewed here: fetch it, then look again`
-                        : "Mark every change of it reviewed here, or approve it on GitHub, first"
-                  }
+                        : "Mark every change of it reviewed here, or approve it on GitHub, first",
+                    "merge"
+                  )}
                   onClick={() => askMerge(pr, g.method!, () => reload(true))}
                 >
                   <MergeIcon size={14} /> Merge when ready
@@ -653,6 +673,7 @@ export function PrSide({
                 href={pr.url}
                 target="_blank"
                 rel="noreferrer noopener"
+                {...tip("Open it on GitHub", "github")}
               >
                 <External size={14} /> GitHub
               </a>
@@ -661,6 +682,7 @@ export function PrSide({
               type="button"
               class="btn small ghost"
               onClick={() => writeNote({ pr: pr.id })}
+              {...tip("Add it to the review session", "note")}
             >
               <Message size={14} /> Note
             </button>
@@ -668,7 +690,7 @@ export function PrSide({
               type="button"
               class="btn small ghost"
               onClick={() => setConnecting(pr.id)}
-              title="Draw a link from it to another PR"
+              {...tip("Draw a link from it to another PR", "link")}
             >
               <Link size={14} /> Link to…
             </button>

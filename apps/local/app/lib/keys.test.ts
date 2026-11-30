@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, test } from "vitest";
 
 import { caps, HELP, hit, isMac, keyed, KEYS, matches } from "./keys";
@@ -90,6 +93,107 @@ describe("the keys, as a game lays them out", () => {
     expect(hit(press("n", "KeyN"), "readFirst")).toBe(true);
     const review = HELP.find(([place]) => place === "Review")![1];
     expect(review.some(([, a]) => a.includes("readFirst"))).toBe(true);
+  });
+
+  test("C in the change picker opens or folds its recent commits, and the keys' dialog says so", () => {
+    const picker = HELP.find(([place]) => place === "The change picker")![1];
+    expect(picker).toEqual([
+      ["The recent commits, folded or open", ["commits"]],
+    ]);
+    expect(KEYS.commits).toEqual(["C"]);
+  });
+
+  test("the buttons ADR-046 left without a key have one, each in its place", () => {
+    const at = (place: string) =>
+      HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a);
+    // Anywhere: every node in full, and the review session's new session and copy, which work in its field too
+    expect(KEYS.details).toEqual(["Shift+E"]);
+    expect(KEYS.newSession).toEqual(["Alt+T"]);
+    expect(KEYS.copyNotes).toEqual(["Mod+Enter"]);
+    expect(at("Anywhere")).toEqual(
+      expect.arrayContaining(["details", "newSession", "copyNotes"])
+    );
+    // Review: the noise filter as Files' filter, the legend, mark all as Space marks one, the rounds by the commits, a flag's place
+    expect(KEYS.filter).toEqual(["Shift+F"]);
+    expect(KEYS.legend).toEqual(["H"]);
+    expect(KEYS.markAll).toEqual(["Shift+Space"]);
+    expect(KEYS.rounds).toEqual(["Shift+C"]);
+    expect(KEYS.showFlag).toEqual(["Shift+Enter"]);
+    expect(at("Review")).toEqual(
+      expect.arrayContaining([
+        "filter",
+        "legend",
+        "markAll",
+        "rounds",
+        "showFlag",
+      ])
+    );
+    // A PR's actions, the same keys on the PR side and on Overview's rows
+    expect(KEYS.merge).toEqual(["Shift+M"]);
+    expect(KEYS.cleanup).toEqual(["Shift+X"]);
+    expect(KEYS.checkout).toEqual(["Shift+D"]);
+    expect(KEYS.restack).toEqual(["Shift+B"]);
+    expect(KEYS.github).toEqual(["Shift+G"]);
+    expect(KEYS.link).toEqual(["Shift+A"]);
+    expect(KEYS.reread).toEqual(["R"]);
+    expect(at("PRs and Docs")).toEqual(
+      expect.arrayContaining([
+        "open",
+        "merge",
+        "cleanup",
+        "checkout",
+        "restack",
+        "github",
+        "link",
+        "reread",
+      ])
+    );
+    expect(at("Overview")).toEqual(
+      expect.arrayContaining(["merge", "cleanup", "checkout"])
+    );
+    expect(hit(press(" ", "Space", { shiftKey: true }), "markAll")).toBe(true);
+    expect(hit(press(" ", "Space", { shiftKey: true }), "act")).toBe(false);
+    expect(hit(press("Enter", "Enter", { ctrlKey: true }), "copyNotes")).toBe(
+      true
+    );
+    expect(hit(press("Enter", "Enter", { shiftKey: true }), "showFlag")).toBe(
+      true
+    );
+    expect(hit(press("Enter", "Enter", { shiftKey: true }), "open")).toBe(
+      false
+    );
+    expect(hit(press("†", "KeyT", { altKey: true }), "newSession")).toBe(true);
+    expect(hit(press("t", "KeyT", { altKey: true }), "session")).toBe(false);
+  });
+
+  test("each of those buttons draws its key: the app's source names the action in a tip", () => {
+    const ui = readdirSync(join(import.meta.dirname, "../ui"))
+      .filter((f) => f.endsWith(".tsx"))
+      .map((f) => readFileSync(join(import.meta.dirname, "../ui", f), "utf-8"))
+      .join("\n");
+    for (const a of [
+      "filter",
+      "details",
+      "legend",
+      "markAll",
+      "rounds",
+      "showFlag",
+      "merge",
+      "cleanup",
+      "checkout",
+      "restack",
+      "github",
+      "link",
+      "reread",
+      "newSession",
+      "copyNotes",
+      "note",
+      "open",
+    ]) {
+      expect(ui, a).toMatch(
+        new RegExp(`tip\\((?:(?!tip\\(|\\)\\})[\\s\\S]){0,240}?"${a}"\\s*\\)`)
+      );
+    }
   });
 
   test("every action is in the keys' dialog", () => {

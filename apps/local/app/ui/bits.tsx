@@ -114,6 +114,20 @@ export const tip = (words: string, ...keys: Action[]) => ({
   }),
 });
 
+/** A key's control pressed, as a click would: the first one shown under `root` whose tip names the action; whether there was one. */
+export function pressKey(a: Action, root?: ParentNode | null) {
+  const el = [
+    ...(root?.querySelectorAll<HTMLElement>("[data-keys]") ?? []),
+  ].find(
+    (x) =>
+      x.dataset.keys!.split(",").includes(a) &&
+      !(x as HTMLButtonElement).disabled &&
+      x.getClientRects().length > 0
+  );
+  el?.click();
+  return !!el;
+}
+
 /** The tooltip of whatever the pointer rests on, or the keyboard focuses, that has one: its words and its key, on glass. */
 export function Tip() {
   const [at, setAt] = useState<{ el: HTMLElement; r: DOMRect }>();

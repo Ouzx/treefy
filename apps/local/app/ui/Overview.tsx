@@ -28,7 +28,7 @@ import {
 } from "../store";
 import type { Entry, Lanes, Pr, PrGraph } from "../types";
 import { MiniAtlas } from "./Atlas";
-import { Badge, EntryIcon } from "./bits";
+import { Badge, EntryIcon, pressKey, tip } from "./bits";
 import {
   Alert,
   Arrow,
@@ -114,11 +114,17 @@ export function Overview() {
   const p = project.value!;
   const cat = p.catalog;
   const facts = useMemo(() => factsOf(cat), [cat]);
-  // W and S, or the arrows, walk the inbox's rows; Enter on one opens it, as its button does
+  // W and S, or the arrows, walk the inbox's rows; Enter on one opens it, as its button does; a PR's keys press the focused row's action
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      const k = which(e, ["up", "down"]);
+      const k = which(e, ["up", "down", "merge", "cleanup", "checkout"]);
       if (!k || inField(e) || document.querySelector(".scrim, :popover-open")) {
+        return;
+      }
+      if (k !== "up" && k !== "down") {
+        if (pressKey(k, document.activeElement?.closest(".ix-row"))) {
+          e.preventDefault();
+        }
         return;
       }
       const rows = [...document.querySelectorAll<HTMLElement>(".ix-main")];
@@ -758,7 +764,10 @@ function NextAction({
         onClick={() =>
           askMerge(pr, g.method!, () => readPrs(true).catch(() => {}))
         }
-        title="GitHub merges it once its checks and reviews allow, after a look at exactly what it does"
+        {...tip(
+          "GitHub merges it once its checks and reviews allow, after a look at exactly what it does",
+          "merge"
+        )}
       >
         <MergeIcon size={14} /> Merge when ready
       </button>
@@ -770,7 +779,10 @@ function NextAction({
         type="button"
         class="btn small ghost pclean ix-go"
         onClick={() => void askCleanup([pr.head], after)}
-        title="Delete its branch here, and its worktree, after a look at exactly what goes"
+        {...tip(
+          "Delete its branch here, and its worktree, after a look at exactly what goes",
+          "cleanup"
+        )}
       >
         <Broom /> Clean up
       </button>
@@ -782,7 +794,10 @@ function NextAction({
         type="button"
         class="btn small pworktree ix-go"
         onClick={() => void askCheckout(pr, after)}
-        title="Check it out with gh pr checkout in a worktree of its own, then review it like a branch here"
+        {...tip(
+          "Check it out with gh pr checkout in a worktree of its own, then review it like a branch here",
+          "checkout"
+        )}
       >
         <Code size={14} /> Review in a worktree
       </button>
@@ -792,7 +807,12 @@ function NextAction({
     return null;
   }
   return (
-    <button type="button" class="btn small ix-go" onClick={open}>
+    <button
+      type="button"
+      class="btn small ix-go"
+      onClick={open}
+      {...tip("Open its review, as Enter on its row does", "open")}
+    >
       {sorted.next === "checkout" ? "Open it" : "Review it"}{" "}
       <Arrow size={13} class="ix-arrow" />
     </button>

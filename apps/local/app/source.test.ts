@@ -189,3 +189,17 @@ test("a search asked again drops the one before: its signal aborts the request, 
     globalThis.fetch = real;
   }
 });
+
+test("api: an image's address names its project, path and side, and the run's key when the page holds it, as an <img> sends no header", () => {
+  expect(
+    api("k&1").image!("tea timer", "art/cup #1.png", {
+      entry: "branch:wt/x",
+      side: "base",
+    })
+  ).toBe(
+    "/api/image?project=tea%20timer&path=art%2Fcup%20%231.png&entry=branch%3Awt%2Fx&side=base&key=k%261"
+  );
+  expect(api().image!("tea", "a.svg")).toBe(
+    "/api/image?project=tea&path=a.svg"
+  );
+});

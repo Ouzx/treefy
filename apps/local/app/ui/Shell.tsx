@@ -5,7 +5,14 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { HELP, hit, inField, matches, which } from "../lib/keys";
 import { travel } from "../lib/nav";
-import { leadEntry, pickerGroups, prsByEntry, titleOf } from "../lib/prs";
+import {
+  leadEntry,
+  pickerGroups,
+  prsByEntry,
+  titleOf,
+  viewOn,
+  withWorktrees,
+} from "../lib/prs";
 import {
   cycleTheme,
   failure,
@@ -50,6 +57,7 @@ import {
   Alert,
   Book,
   Branch,
+  ChevronRight,
   Code,
   Columns,
   Folder,
@@ -101,18 +109,12 @@ export const firstEntry = (entries: Entry[]) => leadEntry(entries, prsHere());
 export const prsHere = () =>
   prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []);
 
-/** Goes to a view, on the change open; Review and the Wizard on the first one when none is. */
-export function goView(view: View) {
-  const p = project.value;
-  go({
-    view,
-    entry:
-      route.value.entry ??
-      ((view === "review" || view === "wizard") && p
-        ? firstEntry(p.entries)?.id
-        : undefined),
-  });
-}
+/** Goes to a view, on the change open; Review and the Wizard on the lead one when none is; the PRs on the open change's PR. */
+export const goView = (view: View) => go(viewTo(view));
+
+/** Where a tab, its key or the box goes for a view (viewOn). */
+export const viewTo = (view: View) =>
+  viewOn(view, project.value?.entries ?? [], prsHere(), route.value.entry);
 
 /** The chime muted, or ringing again, from the top bar, the box or its key. */
 export function flipMute() {
@@ -166,6 +168,7 @@ export function Shell() {
               "center",
               "mute",
               "editor",
+              "details",
             ] as const)),
       ]);
       if (!a) {
@@ -200,6 +203,8 @@ export function Shell() {
         void nextYours();
       } else if (a === "theme") {
         cycleTheme();
+      } else if (a === "details") {
+        set({ details: !settings.value.details });
       } else if (a === "center") {
         set({ centered: !settings.value.centered });
       } else if (a === "mute") {
@@ -732,8 +737,8 @@ function EntryMenu({
   current?: Entry;
   onPick: (e: Entry) => void;
 }) {
-  // A PR is what you review; its branch and commits are how it's made
-  const by = prsHere();
+  // A PR is what you review; its branch, its worktree and its commits are how it's made
+  const by = withWorktrees(entries, prsHere());
   const now = current && titleOf(current, by.get(current.id));
   return (
     <Menu
@@ -755,43 +760,96 @@ function EntryMenu({
         </button>
       )}
     >
-      {(close) =>
-        pickerGroups(entries, by).map((g) => (
-          <div key={g.title}>
-            <div class="mg">{g.title}</div>
-            {g.rows.length ? null : <div class="mnone">{g.empty}</div>}
-            {g.rows.map(({ entry: e, pr }) => {
-              const t = titleOf(e, pr);
-              return (
-                <button
-                  key={e.id}
-                  type="button"
-                  class={`mi ${e.id === current?.id ? "on" : ""}`}
-                  onClick={() => {
-                    close();
-                    onPick(e);
-                  }}
-                >
-                  {pr ? <PullRequest size={14} /> : <EntryIcon entry={e} />}
-                  <span style={{ minWidth: 0 }}>
-                    <span
-                      class={pr ? "" : "mono"}
-                      style={{ fontSize: "var(--text-md)" }}
-                    >
-                      {t.title}
-                    </span>
-                    {t.sub && (
-                      <span class={`sub ${pr ? "mono" : ""}`}>{t.sub}</span>
-                    )}
-                  </span>
-                  <span />
-                </button>
-              );
-            })}
-          </div>
-        ))
-      }
+      {(close) => (
+        <Picks
+          entries={entries}
+          current={current}
+          onPick={(e) => (close(), onPick(e))}
+        />
+      )}
     </Menu>
+  );
+}
+
+/** The picker's list: the PRs and the branches and worktrees with none; the commits behind Recent commits, or C, open while one is picked. */
+function Picks({
+  entries,
+  current,
+  onPick,
+}: {
+  entries: Entry[];
+  current?: Entry;
+  onPick: (e: Entry) => void;
+}) {
+  const [commits, setCommits] = useState(current?.target.kind === "commit");
+  // C while the picker is open is its own, before the view's (Review's commits)
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (!inField(e) && hit(e, "commits")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setCommits((x) => !x);
+      }
+    };
+    document.addEventListener("keydown", keys, true);
+    return () => document.removeEventListener("keydown", keys, true);
+  }, []);
+  return (
+    <>
+      {pickerGroups(entries, prsHere()).map((g, i) => {
+        const shut = i === 2 && !commits;
+        return (
+          <div key={g.title}>
+            {i === 2 ? (
+              <button
+                type="button"
+                class="mg mmore"
+                aria-expanded={commits}
+                onClick={() => setCommits(!commits)}
+                {...tip(
+                  commits
+                    ? "Hide the recent commits"
+                    : "Show the recent commits",
+                  "commits"
+                )}
+              >
+                <ChevronRight size={12} />
+                Recent commits
+              </button>
+            ) : (
+              <div class="mg">{g.title}</div>
+            )}
+            {!shut && !g.rows.length && <div class="mnone">{g.empty}</div>}
+            {!shut &&
+              g.rows.map(({ entry: e, pr }) => {
+                const t = titleOf(e, pr);
+                return (
+                  <button
+                    key={e.id}
+                    type="button"
+                    class={`mi ${e.id === current?.id ? "on" : ""}`}
+                    onClick={() => onPick(e)}
+                  >
+                    {pr ? <PullRequest size={14} /> : <EntryIcon entry={e} />}
+                    <span style={{ minWidth: 0 }}>
+                      <span
+                        class={pr ? "" : "mono"}
+                        style={{ fontSize: "var(--text-md)" }}
+                      >
+                        {t.title}
+                      </span>
+                      {t.sub && (
+                        <span class={`sub ${pr ? "mono" : ""}`}>{t.sub}</span>
+                      )}
+                    </span>
+                    <span />
+                  </button>
+                );
+              })}
+          </div>
+        );
+      })}
+    </>
   );
 }
 

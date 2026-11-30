@@ -31,7 +31,7 @@ import {
 } from "@treefy/core/test/fixture";
 import { afterAll, describe, expect, test } from "vitest";
 
-import { binaryMark } from "./app/types";
+import { binaryMark, IMAGE_CAP } from "./app/types";
 import type { Lane, Lanes, Note, Tour } from "./app/types";
 import { io } from "./io";
 import { lanes } from "./lanes";
@@ -404,6 +404,45 @@ describe("API", () => {
     expect(await (await get("/api/file?path=logo.png")).text()).toBe(
       binaryMark(8)
     );
+  });
+
+  test("/api/image: an image's bytes behind the run's key, its own type, nosniff, no script even in an SVG; capped; images only", async () => {
+    const dir = fixture();
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 1, 2]);
+    writeFileSync(`${dir}/logo.png`, png);
+    writeFileSync(
+      `${dir}/mark.svg`,
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    );
+    writeFileSync(`${dir}/big.webp`, Buffer.alloc(IMAGE_CAP + 1));
+    const { get } = await start(dir);
+    const r = await get("/api/image?path=logo.png");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("image/png");
+    expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(r.headers.get("content-security-policy")).toContain(
+      "default-src 'none'"
+    );
+    expect(r.headers.get("content-security-policy")).toContain("sandbox");
+    expect(Buffer.from(await r.arrayBuffer())).toEqual(png);
+    const s = await get("/api/image?path=mark.svg");
+    expect(s.headers.get("content-type")).toBe("image/svg+xml");
+    expect(s.headers.get("content-security-policy")).not.toContain(
+      "script-src"
+    );
+    expect(s.headers.get("x-content-type-options")).toBe("nosniff");
+    // Its side of a review, as /api/file reads it
+    expect(
+      (await get("/api/image?path=logo.png&entry=branch:wt/send&side=head"))
+        .status
+    ).toBe(404);
+    expect((await get("/api/image?path=big.webp")).status).toBe(413);
+    expect((await get("/api/image?path=src/job.ts")).status).toBe(415);
+    expect((await get("/api/image?path=none.png")).status).toBe(404);
+    expect((await get("/api/image?path=../logo.png")).status).toBe(400);
+    expect(
+      (await get("/api/image?path=logo.png", { authorization: "" })).status
+    ).toBe(401);
   });
 
   test("/api/launch: a file of a repo it serves opens in the OS's default app; only JSON, only a real path inside the repo", async () => {

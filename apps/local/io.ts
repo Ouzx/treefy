@@ -65,14 +65,32 @@ export const io: Io = {
   // repo's or a worktree's), both with their links resolved: a link a repo commits to ~/.ssh/id_ed25519, or to a folder out of it
   // (link -> .., even onto another repo), reads as no file; one to a file or folder inside it as that file
   read: async (root, path) => {
-    const [top, real] = await Promise.all(
-      [root, join(root, path)].map((p) => realpath(p).catch(() => undefined))
-    );
-    if (!top || !real?.startsWith(top + sep)) {
-      return undefined;
-    }
-    return (await stat(real).catch(() => undefined))?.isFile()
-      ? readFile(real, "utf-8").catch(() => undefined)
-      : undefined;
+    const real = await inside(root, path);
+    return real ? readFile(real, "utf-8").catch(() => undefined) : undefined;
   },
 };
+
+/** A regular file's real path when it is inside `root`, both with their links resolved; else undefined (io's read). */
+export async function inside(root: string, path: string) {
+  const [top, real] = await Promise.all(
+    [root, join(root, path)].map((p) => realpath(p).catch(() => undefined))
+  );
+  if (!top || !real?.startsWith(top + sep)) {
+    return undefined;
+  }
+  return (await stat(real).catch(() => undefined))?.isFile() ? real : undefined;
+}
+
+/** Git's output as bytes, for a blob that isn't text (an image); its failure rejects with its words. */
+export const gitBytes = (args: string[]) =>
+  new Promise<Buffer>((done, failed) =>
+    execFile(
+      "git",
+      ["-c", "core.fsmonitor=false", ...args],
+      { encoding: "buffer", maxBuffer: Infinity },
+      (err, out, text) =>
+        err
+          ? failed(new Error(text.toString().trim() || err.message))
+          : done(out)
+    )
+  );

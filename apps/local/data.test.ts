@@ -20,8 +20,8 @@ import {
 } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import { binaryMark, binaryOf } from "./app/types";
-import { file, log, project, safe } from "./data";
+import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "./app/types";
+import { file, image, log, project, safe } from "./data";
 import { io } from "./io";
 
 const JOB = t(
@@ -219,6 +219,47 @@ describe("file", () => {
     // One a snapshot took before the mark: its NUL says so, its size unknown
     expect(binaryOf("PNG\0\u0001")).toEqual({});
     expect(await file(io, dir, "src/job.ts")).toBe(JOB);
+  });
+
+  test("image: an image's bytes and type, on disk or on a side of a review; never past the cap, a link out, or another kind of file", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0x0d, 1, 2, 3]);
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"/>';
+    git(dir, "switch", "-qc", "wt/pics");
+    writeFileSync(`${dir}/logo.png`, png);
+    writeFileSync(`${dir}/mark.svg`, svg);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "pics");
+    const big = Buffer.alloc(IMAGE_CAP + 1, 1);
+    writeFileSync(`${dir}/big.png`, big);
+    const outside = write(scratch(), { "key.png": "secret\n" });
+    symlinkSync(`${outside}/key.png`, `${dir}/key.png`);
+    const r = await review(io, dir, { kind: "branch", name: "wt/pics" });
+    const head = { review: r, side: "head" as const };
+    expect(await image(io, dir, "logo.png")).toEqual({
+      type: "image/png",
+      bytes: png,
+    });
+    expect(await image(io, dir, "logo.png", head)).toEqual({
+      type: "image/png",
+      bytes: png,
+    });
+    expect(await image(io, dir, "mark.svg", head)).toEqual({
+      type: "image/svg+xml",
+      bytes: Buffer.from(svg),
+    });
+    // Not on the base side; too large, said with its size; a link out of the repo; not an image; a path out of it
+    expect(
+      await image(io, dir, "logo.png", { review: r, side: "base" })
+    ).toBeUndefined();
+    expect(await image(io, dir, "big.png")).toEqual({ size: big.length });
+    expect(await image(io, dir, "key.png")).toBeUndefined();
+    expect(await image(io, dir, "src/job.ts")).toBeUndefined();
+    expect(await image(io, dir, "../x.png")).toBeUndefined();
+    expect(imageType("a/B.JPG")).toBe("image/jpeg");
+    expect(imageType("a.ico")).toBe("image/x-icon");
+    expect(imageType("a.pdf")).toBeUndefined();
   });
 
   test("reads a worktree's head from its own folder, uncommitted changes included", async () => {
