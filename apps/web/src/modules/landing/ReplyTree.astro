@@ -11,8 +11,8 @@ import { railsOf } from "./rails.ts";
  * A tree as the Claude plugin draws it in Claude's replies (mod/view.tsx, docs/reply.md): a line a row, its rails and dot, its step
  * as a badge, its markers as pills, its name, what it says quieter after a dot, its code as quiet chips; the tree's name above it,
  * underlined, with Review in treefy at the other end, and a Legend line's markers as filters after All. `live` makes it the plugin's
- * to use (reply.ts): a step's badge, or the dot of a node with none, folds it; a press anywhere on a row marks it as where you read,
- * in Claude's clay; a filter keeps its marker's lines and the lines above them. Without it, it is drawn still, for the hero to play.
+ * to use (reply.ts): a step's badge, or the dot of a node with none, folds it; a filter keeps its marker's lines and the lines above
+ * them. Without it, it is drawn still, for the hero to play.
  */
 interface Props {
   src: string;
@@ -20,11 +20,10 @@ interface Props {
   /** Review in treefy's words; none, no button. */
   review?: string;
   live?: boolean;
-  /** What the filters, and All, are called; what marking and folding a row say, by its name. */
+  /** What the filters, and All, are called; what folding a row says, by its name. */
   labels?: {
     all: string;
     filters: string;
-    mark: (name: string) => string;
     fold: (name: string) => string;
   };
   class?: string;
@@ -160,14 +159,6 @@ const refParts = (text: string) => {
           data-markers={r.marks.join(" ") || undefined}
         >
           <div class="rp-in">
-            {live && labels && (
-              <button
-                type="button"
-                class="rp-mark"
-                aria-pressed="false"
-                aria-label={labels.mark(r.label)}
-              />
-            )}
             <span class="rp-rails" aria-hidden="true">
               {Array.from({ length: Math.max(0, r.depth - 1) }, (_, k) => (
                 <i
@@ -260,7 +251,7 @@ const refParts = (text: string) => {
 </div>
 
 <style is:global>
-  /* The plugin's view: Claude's clay for the place you read, the diff's own green and red, six marker hues */
+  /* The plugin's view: the diff's own green and red, six marker hues */
   .rtree {
     --rh: 1.75rem;
     --tw: 1.125rem;
@@ -268,7 +259,6 @@ const refParts = (text: string) => {
     --g: 0.25rem;
     --rp-ink: color-mix(in srgb, var(--fg) 32%, transparent);
     --rp-ring: color-mix(in srgb, var(--fg) 55%, transparent);
-    --rp-clay: #d97757;
     --rp-green: #3fa55b;
     --rp-red: #e5484d;
     --rp-amber: #d99a1e;
@@ -401,31 +391,8 @@ const refParts = (text: string) => {
   .rp-row.del .rp-in {
     background: var(--del-bg);
   }
-  .rtree.live .rp-row:not(.add, .del, .at) .rp-in:hover,
-  .rp-row:not(.add, .del, .at) .rp-in.is-hover {
+  .rp-row:not(.add, .del) .rp-in.is-hover {
     background: var(--rp-tint);
-  }
-  .rp-row.at .rp-in {
-    background: color-mix(in srgb, var(--rp-clay) 12%, transparent);
-  }
-  /* The press that marks a row lies under its words and above nothing else; a badge or a dot that folds lies over it */
-  .rp-mark {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    padding: 0;
-    border: 0;
-    border-radius: inherit;
-    background: none;
-    cursor: pointer;
-  }
-  .rp-mark:focus-visible {
-    outline-offset: -2px;
-  }
-  .rp-in > :not(.rp-mark, .rp-fold, .rp-rails) {
-    position: relative;
-    z-index: 1;
-    pointer-events: none;
   }
   .rp-rails {
     position: absolute;
@@ -551,10 +518,6 @@ const refParts = (text: string) => {
     background: color-mix(in srgb, var(--fg) 16%, transparent);
     color: var(--fg);
   }
-  .rp-row.at .rp-step {
-    background: var(--rp-clay);
-    color: #fff;
-  }
   /* A node with no badge folds by its dot: a press laid over it, drawn as nothing but the pointer's tint */
   .rp-dotfold {
     position: absolute;
@@ -572,17 +535,6 @@ const refParts = (text: string) => {
   }
   .rp-dotfold:hover {
     background: var(--rp-tint);
-  }
-  .rp-row.at .rp-in::before {
-    content: "";
-    position: absolute;
-    top: 0.1875rem;
-    bottom: 0.1875rem;
-    left: 0;
-    z-index: 1;
-    width: 0.1875rem;
-    border-radius: 0.125rem;
-    background: var(--rp-clay);
   }
   .rp-pills {
     display: inline-flex;

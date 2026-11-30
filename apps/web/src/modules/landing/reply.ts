@@ -2,9 +2,8 @@ import { railsOf } from "@/modules/landing/rails.ts";
 
 /**
  * A tree as the Claude plugin lets you use it (ReplyTree.astro, live; docs/reply.md): a step's badge, or the dot of a node with none,
- * folds it, its dot ringed and what it hides counted, ± when a change is inside; a press anywhere on a row marks it as where you
- * read, one row a tree, and again clears it; a filter keeps its marker's lines and the lines above them, open, and All the whole
- * tree. The rails are drawn again for the rows that show, so a line ends at the last of them.
+ * folds it, its dot ringed and what it hides counted, ± when a change is inside; a filter keeps its marker's lines and the lines
+ * above them, open, and All the whole tree. The rails are drawn again for the rows that show, so a line ends at the last of them.
  */
 const depthOf = (row: HTMLElement) => Number(row.dataset.depth);
 const markersOf = (row: HTMLElement) =>
@@ -85,7 +84,6 @@ const bind = (tree: HTMLElement) => {
   tree.addEventListener("click", (event) => {
     const target = event.target as Element;
     const fold = target.closest<HTMLElement>(".rp-fold");
-    const mark = target.closest<HTMLElement>(".rp-mark");
     const pick = target.closest<HTMLElement>("[data-filter]");
     if (fold) {
       const row = fold.closest<HTMLElement>(".rp-row");
@@ -94,16 +92,6 @@ const bind = (tree: HTMLElement) => {
           shut.add(row);
         }
         draw();
-      }
-    } else if (mark) {
-      const row = mark.closest<HTMLElement>(".rp-row");
-      const on = !row?.classList.contains("at");
-      for (const each of rows) {
-        const at = each === row && on;
-        each.classList.toggle("at", at);
-        each
-          .querySelector(".rp-mark")
-          ?.setAttribute("aria-pressed", String(at));
       }
     } else if (pick) {
       const asked = pick.dataset.filter ?? "";
