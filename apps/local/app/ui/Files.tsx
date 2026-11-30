@@ -101,12 +101,12 @@ function BinaryFile({
           {size !== undefined && size > 0 ? ` · ${bytes(size)}` : ""}
           {at ? ` · the ${at.side} side of this change` : ""}
         </span>
-        <span class="faint">
-          A binary file: treefy shows no bytes of it.
-          {s.launch && !onDisk
-            ? " The copy on disk is the working tree's, which may differ from this side."
-            : ""}
-        </span>
+        {s.launch && !onDisk && (
+          <span class="faint">
+            The copy on disk is the working tree's, which may differ from this
+            side.
+          </span>
+        )}
       </div>
       {s.launch && onDisk && opens(path) && (
         <button
