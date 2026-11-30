@@ -12,6 +12,12 @@ export const SECTIONS = [
   "merged",
 ] as const;
 export type Section = (typeof SECTIONS)[number];
+/** What's next, in Overview's order: the sections waiting on someone, then where work stands (each branch against the base), then merged lately. */
+export const OVERVIEW = [
+  ...SECTIONS.filter((s) => s !== "merged"),
+  "lanes",
+  "merged",
+] as const;
 
 /** What a row offers next: its review, Merge when ready, Clean up, or Review in a worktree for a PR whose branch isn't here. */
 export type Next = "review" | "merge" | "cleanup" | "checkout";

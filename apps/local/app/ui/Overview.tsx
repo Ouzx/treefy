@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { docView, factsOf, stats, KINDS, KIND_ORDER } from "../lib/derive";
-import { groupOf, rowsOf, sortOf, SECTIONS } from "../lib/inbox";
+import { groupOf, OVERVIEW, rowsOf, sortOf, SECTIONS } from "../lib/inbox";
 import type { Row, Section, Sorted } from "../lib/inbox";
 import { pointer } from "../lib/intent";
 import { inField, which } from "../lib/keys";
@@ -339,30 +339,59 @@ export function Overview() {
                 </span>
               </div>
               <div class="ix">
-                {groups.map(([s, rows]) => (
-                  <details key={s} class={`card ix-sec ${s}`} open>
-                    <summary class="ix-head">
-                      <span class="ix-dot" />
-                      <b>{SECTION[s].title}</b>
-                      <span key={rows.length} class="ix-count num">
-                        {rows.length}
-                      </span>
-                      <span class="ix-about">{SECTION[s].about}</span>
-                      <ChevronRight size={14} class="ix-chev" />
-                    </summary>
-                    <div class="ix-rows">
-                      {rows.map((row, i) => (
-                        <InboxRow
-                          key={`${s}:${row.id}`}
-                          row={row}
-                          i={i}
-                          g={g}
-                          flows={flowsOf(row)}
-                        />
-                      ))}
-                    </div>
-                  </details>
-                ))}
+                {/* The sections waiting on someone, then where work stands, then merged lately (OVERVIEW) */}
+                {OVERVIEW.map((s) => {
+                  if (s === "lanes") {
+                    return lanes ? (
+                      <LaneGraph
+                        key="lanes"
+                        data={lanes}
+                        dirty={
+                          new Set(
+                            p.entries.flatMap((e) =>
+                              e.target.kind === "worktree"
+                                ? [e.target.path]
+                                : []
+                            )
+                          )
+                        }
+                        sorted={
+                          new Map(
+                            groups.flatMap(([, rows]) =>
+                              rows.map((x) => [x.id, x.sorted])
+                            )
+                          )
+                        }
+                        wip={p.head.dirty && p.head.branch === lanes.base}
+                      />
+                    ) : null;
+                  }
+                  const rows = groups.find(([x]) => x === s)?.[1];
+                  return rows ? (
+                    <details key={s} class={`card ix-sec ${s}`} open>
+                      <summary class="ix-head">
+                        <span class="ix-dot" />
+                        <b>{SECTION[s].title}</b>
+                        <span key={rows.length} class="ix-count num">
+                          {rows.length}
+                        </span>
+                        <span class="ix-about">{SECTION[s].about}</span>
+                        <ChevronRight size={14} class="ix-chev" />
+                      </summary>
+                      <div class="ix-rows">
+                        {rows.map((row, i) => (
+                          <InboxRow
+                            key={`${s}:${row.id}`}
+                            row={row}
+                            i={i}
+                            g={g}
+                            flows={flowsOf(row)}
+                          />
+                        ))}
+                      </div>
+                    </details>
+                  ) : null;
+                })}
                 {!groups.length && (
                   <div class="card muted ix-quiet">
                     Nothing waits on anyone: no branch, worktree or PR has work
@@ -381,26 +410,6 @@ export function Overview() {
                 )}
               </div>
             </div>
-            {lanes && (
-              <LaneGraph
-                data={lanes}
-                dirty={
-                  new Set(
-                    p.entries.flatMap((e) =>
-                      e.target.kind === "worktree" ? [e.target.path] : []
-                    )
-                  )
-                }
-                sorted={
-                  new Map(
-                    groups.flatMap(([, rows]) =>
-                      rows.map((x) => [x.id, x.sorted])
-                    )
-                  )
-                }
-                wip={p.head.dirty && p.head.branch === lanes.base}
-              />
-            )}
             {commits.length > 0 && (
               <div>
                 <div class="section-head">

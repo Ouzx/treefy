@@ -173,6 +173,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     no root tree: Initialize treefy now leaves your agent a note to set treefy up as the skill says, or have you install it (apps/local/app/store.ts#initTreefy)
 │   │   ├── the inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/lib/inbox.ts#sortOf
 │   │   │     a PR read first: its number and title, its branch after; a branch with none, its name and newest commit (apps/local/app/lib/prs.ts#titleOf)
+│   │   │     in Overview's order: the sections waiting on someone, then where work stands, then merged lately (apps/local/app/lib/inbox.ts#OVERVIEW)
 │   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
 │   │   │     Merge when ready only for the head GitHub would merge: the one the review here read, unless GitHub approved it (apps/local/app/lib/prs.ts#headOf)

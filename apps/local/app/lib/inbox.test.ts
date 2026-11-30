@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
 
 import type { Entry, Lane, Note, Pr } from "../types";
-import { groupOf, laneEntry, LATELY, rowsOf, sortOf, WRITING } from "./inbox";
+import {
+  groupOf,
+  laneEntry,
+  OVERVIEW,
+  LATELY,
+  rowsOf,
+  sortOf,
+  WRITING,
+} from "./inbox";
 import type { Change } from "./inbox";
 
 const NOW = Date.parse("2026-11-28T12:00:00.000Z");
@@ -459,5 +467,18 @@ describe("laneEntry: the change a lane of where work stands opens, and whose sec
     expect(
       laneEntry(lane({ ahead: 0, worktree: "/repo/worktrees/wt-c" }), dirty)
     ).toBe("branch:feat-b");
+  });
+});
+
+describe("OVERVIEW: what's next, in the order Overview shows it", () => {
+  test("the sections waiting on someone first, Your turn at the top; then where work stands; then merged lately", () => {
+    expect(OVERVIEW).toEqual([
+      "yours",
+      "agent",
+      "merge",
+      "writing",
+      "lanes",
+      "merged",
+    ]);
   });
 });
