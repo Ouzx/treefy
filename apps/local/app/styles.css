@@ -1592,6 +1592,14 @@ kbd {
   stroke: var(--pr-local);
   stroke-width: 1.8;
 }
+/* A branch with no PR yet: beside the PRs, dimmer, its line too; full again while picked or pointed at */
+.g-node.local:not(.sel, .hot, .dim) {
+  opacity: 0.62;
+}
+.g-line.local,
+.g-join.local {
+  stroke-opacity: 0.55;
+}
 .g-node.merged .gm-pr {
   fill: var(--pr-merged);
 }
@@ -1889,6 +1897,10 @@ kbd {
 }
 .pitem .pdot {
   margin-top: 4px;
+}
+/* A branch with no PR yet, quieter than the PRs beside it */
+.pitem:has(.pdot.local) .nm {
+  color: var(--fg-2);
 }
 .pitem .nm {
   display: block;

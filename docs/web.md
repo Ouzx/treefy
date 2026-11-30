@@ -286,6 +286,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     in radial, force and islands each branch the PRs merge into is a hub they gather around, spokes to it (apps/local/app/lib/graph.ts#hubbed)
 │   │     each line its own color, a branch's whatever else shows: its PRs' rings, its lines, its cards' edges (apps/local/app/lib/graph.ts#hues, apps/local/app/lib/graph.ts#slot)
 │   │     a PR's marker: its state as the shape and fill in its ring; its checks, a conflict, a restack; bold when it's news (apps/local/app/ui/Graph.tsx#Marker)
+│   │     a branch with no PR yet beside the PRs, on its base: by its name, "no PR yet" beneath, dimmer, its line too; a worktree as its branch (apps/local/app/ui/Graph.tsx#prsGraph)
 │   │     each name measured and cut to fit, none over another, the core or a line it can keep off (apps/local/app/lib/graph.ts#fit, apps/local/app/ui/Graph.tsx#measure)
 │   │     force: a simulation that settles, then stops; a crowd still tangled pushed apart (apps/local/app/lib/graph.ts#step, apps/local/app/lib/graph.ts#simulate)
 │   │     metro: columns in time, each line on the free row nearest its trunk, below or above it, a row taken again once its line ends (apps/local/app/lib/graph.ts#metro)

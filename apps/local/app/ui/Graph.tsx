@@ -102,8 +102,16 @@ export function prsGraph(
     const main = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0];
     return {
       id: p.id,
-      label: p.number ? `#${p.number} ${p.title}` : p.title,
-      sub: [p.author, p.head].filter(Boolean).join(" · "),
+      // A branch with no PR yet by its name, said so, its newest commit beneath; drawn dimmer (.g-node.local)
+      label: p.number
+        ? `#${p.number} ${p.title}`
+        : p.state === "local"
+          ? p.head
+          : p.title,
+      sub:
+        p.state === "local"
+          ? `no PR yet · ${p.title}`
+          : [p.author, p.head].filter(Boolean).join(" · "),
       state: p.state,
       ...(on(p) ? { parent: on(p) } : { base: p.base }),
       time: Date.parse(p.created) || 0,

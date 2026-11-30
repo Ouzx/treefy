@@ -289,7 +289,7 @@ export function PrSide({
               aria-pressed={states.has(s)}
               onClick={() => flip(s)}
             >
-              <span class="pdot" /> {s}{" "}
+              <span class="pdot" /> {s === "local" ? "no PR yet" : s}{" "}
               <span class="faint num">
                 {g.prs.filter((p) => p.state === s).length}
               </span>
@@ -687,12 +687,14 @@ export function PrSide({
           >
             <span class={`pdot ${p.state}`} />
             <span class="pbody">
+              {/* A branch with no PR yet by its name, said so; a PR by its number and title, its branch beneath */}
               <span class="nm">
                 {p.number ? `#${p.number} ` : ""}
-                {p.title}
+                {p.state === "local" ? p.head : p.title}
               </span>
               <span class="pth">
-                {p.parent ? <Branch size={11} /> : null} {p.head}
+                {p.parent ? <Branch size={11} /> : null}{" "}
+                {p.state === "local" ? `no PR yet · ${p.title}` : p.head}
                 {p.author ? ` · ${p.author}` : ""}
                 {p.conflicts ? (
                   <span
