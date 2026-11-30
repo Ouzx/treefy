@@ -17,7 +17,7 @@ const defines = (n: string) => ({
     String.raw`^\s*${MOD}(${KEYWORD})\s+(?:\([^)]*\)\s*)?\*?${n}(?![\w$])`
   ),
   typed: new RegExp(
-    String.raw`^\s*(?!void\s+[\w$]+\s*\((?!\s*[\w$.<>[\]]+\s+[\w$]+)(?!.*\{\s*$))${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`
+    String.raw`^\s*(?!void\s+[\w$]+\s*\((?!\s*[\w$.<>[\]]+\s+[\w$]+)(?!.*\{\s*$))${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo|go|defer)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`
   ),
   member: new RegExp(
     String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*([(<=:])`
@@ -25,6 +25,55 @@ const defines = (n: string) => ({
 });
 /** A line that only calls something, as a statement or an item of a list. */
 const CALL = /^\s*[\w$.]+\s*\(.*\)\s*[;,]?\s*$/;
+
+/**
+ * Whether the member-like line at `i` only calls something: on one line, or over several or handed a callback, its parentheses
+ * close with no body (`{`) or type (`:`) after them, on their line or, for a body, the next.
+ */
+function calls(lines: string[], i: number): boolean {
+  if (CALL.test(lines[i]!)) {
+    return true;
+  }
+  // A field or an assignment, `=` or `:` before any parenthesis, calls nothing
+  const open = lines[i]!.search(/[(=:]/);
+  if (open < 0 || lines[i]![open] !== "(") {
+    return false;
+  }
+  let depth = 0;
+  for (let j = i, k = open; j < lines.length; j++, k = 0) {
+    const l = lines[j]!;
+    for (; k < l.length; k++) {
+      depth += l[k] === "(" ? 1 : l[k] === ")" ? -1 : 0;
+      if (depth === 0) {
+        const rest = l.slice(k + 1).trim() || (lines[j + 1] ?? "").trim();
+        return !/^[{:]/.test(rest);
+      }
+    }
+  }
+  return false;
+}
+
+/** Comments, decorators and attributes: what sits right above a definition and belongs to it. */
+const LEAD = /^(?:\/\/|\/\*|\*|#|@|--|\[.*\]$)/;
+
+/** The first line of a definition at `at`, the comments, decorators and attributes right above it at its indent included. */
+function lead(lines: string[], at: number): number {
+  if (/^#{1,6}\s/.test(lines[at]!)) {
+    return at;
+  }
+  let first = at;
+  for (let j = at - 1; j >= 0; j--) {
+    const l = lines[j]!.trim();
+    const mine =
+      indent(lines[j]!) === indent(lines[at]!) ||
+      (l.startsWith("*") && indent(lines[j]!) > indent(lines[at]!));
+    if (!(l && mine && LEAD.test(l))) {
+      break;
+    }
+    first = j;
+  }
+  return first;
+}
 
 /** The line from `from` to `to` that defines `name`, outermost first: after a keyword, else after its type, else as a member, field or assignment at the start of a line, else as a heading. */
 function find(
@@ -37,11 +86,11 @@ function find(
   const { keyword, typed, member } = defines(n);
   const heading = new RegExp(String.raw`^#{1,6}\s+${n}\s*#*\s*$`);
   // The outermost match: a local of the same name inside an earlier block doesn't hide a definition
-  const at = (test: (l: string) => boolean) => {
+  const at = (test: (l: string, i: number) => boolean) => {
     let best: number | undefined;
     for (let i = from; i < to; i++) {
       if (
-        test(lines[i]!) &&
+        test(lines[i]!, i) &&
         (best === undefined || indent(lines[i]!) < indent(lines[best]!))
       ) {
         best = i;
@@ -52,7 +101,7 @@ function find(
   return (
     at((l) => keyword.test(l)) ??
     at((l) => typed.test(l)) ??
-    at((l) => member.test(l) && !CALL.test(l)) ??
+    at((l, i) => member.test(l) && !calls(lines, i)) ??
     at((l) => heading.test(l))
   );
 }
@@ -97,7 +146,7 @@ export function symbolLines(
     }
     [from, to] = [at + 1, end(lines, at) + 1];
   }
-  return [at! + 1, end(lines, at!) + 1];
+  return [lead(lines, at!) + 1, end(lines, at!) + 1];
 }
 
 /** A definition a file holds, as an outline lists it. */
@@ -136,7 +185,7 @@ export function symbols(text: string): Definition[] {
         k || t
           ? undefined
           : up.length
-            ? CALL.test(l)
+            ? calls(lines, i)
               ? undefined
               : ANY.member.exec(l)
             : /^([A-Za-z_$][\w$]*)\s*(=)(?!=)/.exec(l);
@@ -153,7 +202,7 @@ export function symbols(text: string): Definition[] {
           : t || m![2] === "(" || m![2] === "<"
             ? "method"
             : "field",
-        line: i + 1,
+        line: lead(lines, i) + 1,
         end: last + 1,
         depth: up.length,
       });

@@ -3593,9 +3593,10 @@ describe("getting around the code", () => {
       ),
     });
     const { json } = await start(dir);
+    // "top" added the comment right above send, which is part of it
     expect(
       subjects(await json("/api/history?path=src/job.ts&symbol=send"))
-    ).toEqual(["send changes", "base"]);
+    ).toEqual(["top", "send changes", "base"]);
     expect(
       await json("/api/history?path=src/job.ts&symbol=mail")
     ).toMatchObject({ lines: [6, 8], cut: false });
@@ -3612,11 +3613,11 @@ describe("getting around the code", () => {
           "/api/history?path=src/job.ts&symbol=send&entry=branch:wt/send&side=head"
         )
       )
-    ).toEqual(["wt/send", "send changes", "base"]);
+    ).toEqual(["wt/send", "top", "send changes", "base"]);
     const { history, io } = await code();
     expect(
       await history(io, dir, "src/job.ts", { symbol: "send" }, undefined, 1)
-    ).toMatchObject({ commits: [{ subject: "send changes" }], cut: true });
+    ).toMatchObject({ commits: [{ subject: "top" }], cut: true });
   });
 
   test("/api/history refuses a bad request: 400 for a path, lines or symbol amiss; 404 for a symbol not there; lines past the end read to it", async () => {

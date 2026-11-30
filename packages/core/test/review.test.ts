@@ -277,6 +277,49 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ]);
   });
 
+  test("a function moved out of the file its node names is stale, though that file still calls it over several lines", async () => {
+    dir = base();
+    branch(dir, "wt/move", {
+      "src/job.ts": JOB.replace(
+        t(
+          "export function send(batch: string[]) {",
+          "  for (const file of batch) upload(file)",
+          "  return batch.length",
+          "}"
+        ),
+        t(
+          "export function run(batch: string[]) {",
+          "  send(",
+          "    batch,",
+          "  )",
+          "}"
+        )
+      ),
+      "src/send.ts": t(
+        "export function send(batch: string[]) {",
+        "  return batch.length",
+        "}",
+        ""
+      ),
+    });
+    expect(flags(await wt("wt/move"), "stale")).toEqual([
+      "docs/job.md › send it: src/job.ts#send: no send in src/job.ts",
+    ]);
+  });
+
+  test("an edit to the doc comment above a symbol is that symbol's change", async () => {
+    dir = base();
+    branch(dir, "wt/doc", {
+      "src/job.ts": JOB.replace(
+        "export function send",
+        t("/** Sends each file. */", "export function send")
+      ),
+    });
+    const r = await wt("wt/doc");
+    expect(r.links.map((l) => [l.node, l.by])).toEqual([["0.1", "symbol"]]);
+    expect(r.flags).toEqual([]);
+  });
+
   test("a section that names no node", async () => {
     dir = base();
     branch(dir, "wt/sec", {

@@ -353,6 +353,89 @@ describe("symbolLines: where a symbol is defined, to the end of its block", () =
     ).toEqual([3, 5]);
   });
 
+  test("a call over several lines, or handed a callback, is no definition: once its parentheses close, no body or type follows", () => {
+    const mail = t(
+      "export function deliver(to: string) {",
+      "  send(",
+      "    to,",
+      "    body",
+      "  );",
+      "  send(to, () => {",
+      "    done()",
+      "  });",
+      "}"
+    );
+    expect(symbolLines(mail, "send")).toBeUndefined();
+    expect(
+      symbolLines(
+        t(
+          "class Job {",
+          "  send(",
+          "    to: string,",
+          "  ): void {",
+          "    go(to)",
+          "  }",
+          "}"
+        ),
+        "Job.send"
+      )
+    ).toEqual([2, 6]);
+    expect(
+      symbolLines(
+        t("interface Mailer {", "  send(to: string): void;", "}"),
+        "Mailer.send"
+      )
+    ).toEqual([2, 2]);
+    const run = t("func run() {", "\tgo worker(ch)", "\tdefer close(ch)", "}");
+    expect(symbolLines(run, "worker")).toBeUndefined();
+    expect(symbolLines(run, "close")).toBeUndefined();
+  });
+
+  test("the comments, decorators and attributes right above a definition are part of it; a blank line parts them", () => {
+    const ts = t(
+      'import x from "y"',
+      "",
+      "/**",
+      " * Sends a batch.",
+      " */",
+      "@traced()",
+      "export function send(batch) {",
+      "  return 1",
+      "}",
+      "",
+      "// not this one",
+      "",
+      "function pick() {}"
+    );
+    expect(symbolLines(ts, "send")).toEqual([3, 9]);
+    expect(symbolLines(ts, "pick")).toEqual([13, 13]);
+    expect(
+      symbolLines(
+        t(
+          "class Repo:",
+          "    x = 1",
+          "    # the diff",
+          "    @cached",
+          "    def diff(self):",
+          "        return 1"
+        ),
+        "Repo.diff"
+      )
+    ).toEqual([3, 6]);
+    expect(
+      symbolLines(
+        t(
+          "#[derive(Debug)]",
+          "/// A job.",
+          "pub struct Job {",
+          "    id: u32,",
+          "}"
+        ),
+        "Job"
+      )
+    ).toEqual([1, 5]);
+  });
+
   test("a call in a list, a comma after it, is no definition either", () => {
     expect(
       symbolLines(
