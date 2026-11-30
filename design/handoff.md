@@ -12,7 +12,7 @@ treefy hand-off: where the work stands on 2026-11-30 for the next session, with 
 │   ├── 3. Round 6, merged Dec 1, not released → a key for every button, images in Files, the PR first (ADR-054); each repo under its own root, Your turn for live work only, no lost notes (ADR-055)
 │   ├── 4. Found in round 6, not fixed → the change picker runs off a 375 px phone; in treefy's own checkout gh lists Orkide's PRs
 │   ├── 5. Not checked on real machines → the app window, the folder dialog and the keys on macOS and Windows, `install.ps1`, snap browser detection
-│   ├── 6. Yours to do → the GitHub App's email permission, an `ANALYTICS_API_TOKEN` ← see [[docs/operations]]
+│   ├── 6. Yours to do → the sign-in GitHub App's email permission ← see [[docs/operations]]
 │   ├── 7. Later, in the plan → telemetry; signing, if ever
 │   ├── 8. Round 6's calls, the owner's to keep or change → R, Alt+T, the 10 MB image cap, idle after 14 days, stale branches hidden
 │   ├── 9. Older limits, from the web UI's reviews → still open if they bite
@@ -124,8 +124,7 @@ Steps 0 to 5 of [the plan](plan.md) are done. What is left, with where to start:
 4. **Found in round 6, not fixed:** the change picker runs off the right edge at 375 px (it was so before the round); in treefy's own checkout `gh pr list` resolves to the `upstream` remote, so the PR atlas shows Orkide's PRs (`gh repo set-default Ouzx/treefy` in the checkout points it back).
 5. **Not checked on real machines:** the app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on a real Windows; snap browser detection on a real snap.
 6. **Yours to do:**
-   - the sign-in app is a GitHub App (its two secrets set on Dec 1): give it the account permission **Email addresses: read-only**, or `/admin` can't read the verified email it checks (steps in [docs/operations.md](../docs/operations.md));
-   - an `ANALYTICS_API_TOKEN`, so the stats page reads.
+   - the sign-in app is a GitHub App (its two secrets set on Dec 1): give it the account permission **Email addresses: read-only**, or `/admin` can't read the verified email it checks (steps in [docs/operations.md](../docs/operations.md)). The `ANALYTICS_API_TOKEN` is set (Dec 1), so the stats page reads.
 7. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
 8. **Round 6's calls, the owner's to keep or change:** R reads the PRs again on the PR side (it approves in Review); Alt+T starts a new session (it types † on a Mac outside the app); images over 10 MB are not drawn; a branch is idle after 14 days without a commit, counted back from the repo's newest; stale branches are hidden from Overview's sections, not listed apart; with no root doc anywhere the app still marks what the first tree can't reach, while the review flags nothing.
 9. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; ⌘Z undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy app` without naming the file; Shiki's grammars and the icons make the app's script large.
