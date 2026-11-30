@@ -5,17 +5,18 @@ Jobs: work that must not delay a response goes on a queue as a validated message
 ├── 1. enqueued → a service sends one or more jobs; each is parsed against the job schema on the way in → apps/api/src/core/jobs.ts#enqueue
 │   ├── the schema → a discriminated union of every job type, so a message is checked again on the way out → apps/api/src/core/jobs.ts#jobSchema
 │   └── today → `contact.notify-owner`, sent when a message is stored ← see [[docs/flows/contact]]
-├── 2. consumed → the Worker's queue handler takes a batch of up to ten → apps/api/src/queue.ts#queue
+├── 2. a bucket's notice → a snapshot uploaded or deleted under `previews/` arrives on the same queue as the bucket's own message, not a job; the consumer purges the cached preview pages ← see [[docs/publish-previews]] → apps/api/src/modules/preview/preview.service.ts#onUpload
+├── 3. consumed → the Worker's queue handler takes a batch of up to ten → apps/api/src/queue.ts#queue
 │   ├── malformed → logged and acknowledged, never retried
 │   ├── done → acknowledged individually, so one failure never re-runs the rest of the batch
 │   ├── permanent failure → a `PermanentJobError` is acknowledged and logged → apps/api/src/core/jobs.ts#PermanentJobError
 │   └── anything else → retried with exponential backoff, 30 s doubling to an hour → apps/api/src/queue.ts#backoffSeconds
-├── 3. run → each type maps to one module function, exhaustively → apps/api/src/queue.ts
-├── 4. sent → an email is rendered, then handed to the provider with an idempotency key, so a retry never sends twice → apps/api/src/shared/mailer.ts#send
+├── 4. run → each type maps to one module function, exhaustively → apps/api/src/queue.ts
+├── 5. sent → an email is rendered, then handed to the provider with an idempotency key, so a retry never sends twice → apps/api/src/shared/mailer.ts#send
 │   ├── permanent → the provider's rejections that will never succeed become a `PermanentJobError`
 │   └── transient → anything else is retried
-├── 5. failed for good → after five retries the message lands in the dead-letter queue → apps/api/wrangler.jsonc
-└── 6. rendered → the email package turns typed props into a subject, HTML and plain text in the right language
+├── 6. failed for good → after five retries the message lands in the dead-letter queue → apps/api/wrangler.jsonc
+└── 7. rendered → the email package turns typed props into a subject, HTML and plain text in the right language
     ├── the registry → packages/email/src/index.ts#emails
     ├── the shell → a single centred column, pixel-based Tailwind for email clients, the language on `<html lang>` → packages/email/src/layout.tsx#Layout
     └── the notification → name, address, message and a reply button → packages/email/src/templates/contact-notification.tsx#ContactNotification

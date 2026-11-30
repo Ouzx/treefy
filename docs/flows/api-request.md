@@ -18,7 +18,7 @@ A request through the API: the web Worker forwards /api/* over a Service Binding
 │   ├── router → one per module, failing validation as one `validation_failed` problem → apps/api/src/core/factory.ts#createRouter
 │   ├── guard → `requirePermission` checks the role before the handler runs ← see [[docs/flows/auth]] → apps/api/src/core/middleware/auth.ts#requirePermission
 │   ├── handler → the module's service, then its repository → apps/api/src/app.ts
-│   └── modules → system, live, post, project, taxonomy, media, contact, site, stats
+│   └── modules → system, live, post, project, taxonomy, media, contact, site, stats, preview
 ├── 9. answer → the JSON the route's schema describes, or an RFC 9457 problem ← see [[docs/flows/errors]]
 ├── 10. logged → one access line with status and duration, at the level the status asks for ← see [[docs/flows/logging]]
 └── 11. described → the OpenAPI document and its reference page, built once per isolate → apps/api/src/core/openapi.ts#registerOpenApi
@@ -77,12 +77,13 @@ A module owns its routes, its service and its repository, each in a file of its 
 | --- | --- |
 | system (`/health`, `/flags`) | [[docs/flows/feature-flags]] |
 | live | [[docs/flows/live-visitors]] |
-| post, project | [[docs/flows/publishing]], [[docs/flows/reading-content]] |
+| post, project | [[docs/flows/publishing]] |
 | taxonomy | [[docs/flows/taxonomy]] |
 | media | [[docs/flows/media]] |
 | contact | [[docs/flows/contact]] |
 | site | [[docs/flows/site-content]] |
-| stats | [[docs/flows/analytics]] |
+| stats, with the downloads | [[docs/flows/analytics]], [[docs/downloads]] |
+| preview | [[docs/try]] |
 
 ## described
 

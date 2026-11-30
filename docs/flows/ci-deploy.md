@@ -13,8 +13,7 @@ CI and deploy: every push and pull request runs the checks in parallel; a push t
 │   └── size → after the build, the bundle budgets
 ├── 3. deploy → a push to `main` builds each Worker, with watch paths per app; the API build runs the remote migrations first ← see [[docs/flows/database]]
 │   ├── manually → build, then `deploy` in the app → ./turbo.json
-│   ├── Workers → the API has no public address, the web Worker owns the domain ← see [[docs/flows/web-request]] → apps/api/wrangler.jsonc
-│   └── a build's revision → the commit is shown in the site's title block ← see [[docs/flows/pages]]
+│   └── Workers → the API has no public address, the web Worker owns the domain ← see [[docs/flows/web-request]] → apps/api/wrangler.jsonc
 ├── 4. dependencies → Renovate groups the catalog into one pull request, and keeps TypeScript and Vitest majors back until their blockers clear → ./renovate.json
 ├── 5. contributing → the issue forms and the pull request checklist
 │   ├── bug → .github/ISSUE_TEMPLATE/bug.yml

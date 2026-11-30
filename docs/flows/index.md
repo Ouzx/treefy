@@ -17,7 +17,6 @@ Orkide's flows: every process a person would name, grouped by area, each one a t
 │   └── no address is kept → [[docs/flows/visitor-privacy]]
 ├── content
 │   ├── publishing a post or a project → [[docs/flows/publishing]]
-│   ├── reading published content → [[docs/flows/reading-content]]
 │   ├── a document's body → [[docs/flows/rich-text]]
 │   ├── categories and tags → [[docs/flows/taxonomy]]
 │   ├── media upload and serving → [[docs/flows/media]]
@@ -25,14 +24,13 @@ Orkide's flows: every process a person would name, grouped by area, each one a t
 │   └── strings and languages → [[docs/flows/i18n]]
 ├── visitors
 │   ├── a request through the web Worker → [[docs/flows/web-request]]
-│   ├── the public pages → [[docs/flows/pages]]
-│   ├── search, feeds and agents → [[docs/flows/seo-discovery]]
-│   ├── the contact form → [[docs/flows/contact]]
+│   ├── search and agents → [[docs/flows/seo-discovery]]
+│   ├── the contact module → [[docs/flows/contact]]
 │   ├── traffic analytics → [[docs/flows/analytics]]
 │   └── live visitors → [[docs/flows/live-visitors]]
 ├── the admin console → [[docs/flows/admin]]
 ├── the look
-│   ├── the Blueprint skin → [[docs/flows/skin]]
+│   ├── the Blueprint skin, which the dashboard keeps → [[docs/flows/skin]]
 │   └── brand and static media → [[docs/flows/brand-assets]]
 └── building it
     ├── the workspace → [[docs/flows/workspace]]
@@ -42,4 +40,4 @@ Orkide's flows: every process a person would name, grouped by area, each one a t
     └── CI and deploy → [[docs/flows/ci-deploy]]
 ```
 
-These are Orkide's flows. A product derived from Orkide keeps them, and adds its own under a node of its own root tree; a flow it changes is changed here too when every product needs it.
+These are Orkide's flows, as treefy keeps them: the ones for code treefy deleted (the blog, the portfolio, the public pages) are gone. A product derived from Orkide keeps them, and adds its own under a node of its own root tree; a flow it changes is changed here too when every product needs it.
