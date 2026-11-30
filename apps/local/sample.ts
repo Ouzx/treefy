@@ -159,9 +159,12 @@ export async function brew(name: string) {
   ),
 };
 
-/** Writes the made-up repo in a folder, and gives the sample's JSON. */
-export async function sample() {
-  const top = join(mkdtempSync(join(tmpdir(), "treefy-sample-")), "tea-timer");
+/** Writes the made-up repo in a folder, and gives the sample's JSON; given `keep`, the repo is made in that folder and kept. */
+export async function sample(keep?: string) {
+  const top = join(
+    keep ?? mkdtempSync(join(tmpdir(), "treefy-sample-")),
+    "tea-timer"
+  );
   // Made the same way on any machine: its config, author and dates fixed
   const env = {
     ...process.env,
@@ -197,7 +200,7 @@ export async function sample() {
     GIT_CONFIG_NOSYSTEM: "1",
   });
   try {
-    mkdirSync(top);
+    mkdirSync(top, { recursive: true });
     git("init", "-q", "-b", "main");
     commit(CODE, "feat: brew a cup of tea on time");
     commit(TREES, "docs: the flows as tree docs");
@@ -230,7 +233,9 @@ export async function sample() {
     });
     return await snapshotData(io, [top], 4);
   } finally {
-    rmSync(dirname(top), { recursive: true, force: true });
+    if (!keep) {
+      rmSync(dirname(top), { recursive: true, force: true });
+    }
     for (const [k, v] of [
       ["GIT_CONFIG_GLOBAL", was[0]],
       ["GIT_CONFIG_NOSYSTEM", was[1]],

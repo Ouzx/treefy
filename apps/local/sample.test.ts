@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test } from "vitest";
@@ -28,4 +29,14 @@ test("the tour's sample: a small made-up repo in a snapshot's shape, a branch to
 
 test("app/sample.json is what bun apps/local/sample.ts writes", async () => {
   expect(await sample()).toBe(readFileSync(file, "utf-8"));
+});
+
+test("given a folder, the sample's repo is made there and kept, the preview's tea-timer clone", async () => {
+  const keep = mkdtempSync(join(tmpdir(), "treefy-keep-"));
+  try {
+    expect(await sample(keep)).toBe(readFileSync(file, "utf-8"));
+    expect(existsSync(join(keep, "tea-timer", ".git"))).toBe(true);
+  } finally {
+    rmSync(keep, { recursive: true, force: true });
+  }
 });
