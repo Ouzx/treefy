@@ -745,7 +745,10 @@ function EntryMenu({
           ) : (
             <EntryIcon entry={current} />
           )}
-          <span class="label" style={{ fontSize: "var(--text-md)" }}>
+          <span
+            class={`label ${current && by.has(current.id) ? "" : "mono"}`}
+            style={{ fontSize: "var(--text-md)" }}
+          >
             {now?.title ?? "Pick a change"}
           </span>
           <UpDown size={14} class="chev" />
