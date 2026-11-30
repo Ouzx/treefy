@@ -20,7 +20,7 @@
 <p align="center">
   <a href="https://treefy.ouzx.me">Website</a> ·
   <a href="#install">Install</a> ·
-  <a href="https://treefy.ouzx.me/try/hyper-sync">Try it on a sample repo</a> ·
+  <a href="https://treefy.ouzx.me/try">Try it in your browser</a> ·
   <a href="FORMAT.md">The tree format</a> ·
   <a href="docs/index.md">Docs</a>
 </p>
@@ -126,7 +126,7 @@ Then add the Claude Code plugin, at Claude Code's prompt:
 
 3. **Let your agent work.** It reads the tree docs a change touches, updates them with the code and runs `treefy review` before committing. Then review its change in the app, and leave it notes.
 
-Not ready to install? The previews run the real app on public sample repos, in your browser: [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), [ouzx.me](https://treefy.ouzx.me/try/ouzx-me) and [treefy itself](https://treefy.ouzx.me/try/treefy).
+Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real app in your browser, on two sample repos: hyper-sync, and tea-timer, the one its tour uses. [treefy itself](https://treefy.ouzx.me/try/treefy) is there too, every flow of it a tree doc.
 
 ## The app
 
