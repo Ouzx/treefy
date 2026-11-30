@@ -126,11 +126,11 @@ Then add the Claude Code plugin, at Claude Code's prompt:
 
 3. **Let your agent work.** It reads the tree docs a change touches, updates them with the code and runs `treefy review` before committing. Then review its change in the app, and leave it notes.
 
-Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real app in your browser, on two sample repos: hyper-sync, and tea-timer, the one its tour uses. [treefy itself](https://treefy.ouzx.me/try/treefy) is there too, every flow of it a tree doc.
+Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real app in your browser, on two sample repos: hyper-sync, and tea-timer, the one its tour uses. [treefy itself](https://treefy.ouzx.me/try/treefy) is there too, every flow of it a tree doc. It fits a phone's width, too.
 
 ## The app
 
-`treefy app` serves the outermost repo around where it starts (a submodule's or a worktree's workspace) and the repos you connected before, at `http://127.0.0.1:8733`. More join from the project switcher: **Browse…** picks a folder in your system's dialog, **GitHub link…** takes a link that `gh` clones once, and a repo with submodules checked out offers to connect them as repos of their own. The first time, it offers a short tour of itself on a made-up repo. The pictures here are the app on [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), a sample repo.
+`treefy app` serves the outermost repo around where it starts (a submodule's or a worktree's workspace) and the repos you connected before, at `http://127.0.0.1:8733`. More join from the project switcher: **Browse…** picks a folder in your system's dialog, **GitHub link…** takes a link that `gh` clones once, and a repo with submodules checked out offers to connect them as repos of their own. The first time, it offers a short tour of itself on a made-up repo, the review session included. The pictures here are the app on [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), a sample repo.
 
 ### Overview: what waits on you
 
@@ -148,7 +148,7 @@ Every branch, worktree and PR in one inbox, by whose move it waits on: yours, th
   <img alt="Reviewing a PR: the root tree on the left, the Settings flow as a diff tree with its added Toggle node picked, and the code that node explains on the right" src="apps/web/public/media/readme/review-light.webp">
 </picture>
 
-The root tree, the flow a change touches as a diff tree, and the code changes each node explains. Press a node, check its changes off, answer the flags; the PR body the app writes carries the answers. A stacked PR shows its stack, a map draws each flow against the files, and a branch's rounds show what changed since the revision you last marked.
+The root tree, the flow a change touches as a diff tree, and the code changes each node explains. Press a node, check its changes off (a code card's whole header is its check), answer the flags; the PR body the app writes carries the answers. Progress counts files, as GitHub's header does: `1/5 files reviewed`. Code no node explains has an entry of its own under the root tree, with a button that asks your agent to explain it. The flow's tree folds to a strip when the code needs the room. A stacked PR shows its stack, a map draws each flow against the files, and a branch's rounds show what changed since the revision you last marked.
 
 ### The Wizard: your agent's tour
 
@@ -198,6 +198,7 @@ The keys are laid out as a game's, around the left hand. Letters match by where 
 | `Q` `E` | The tabs or panes within a view |
 | `Space` | The main thing where you are: mark what you picked reviewed |
 | `Enter`, `Esc` | Open; back out, closing the top layer first |
+| `Z` `X`, `Shift` `Z` | In Review, fold the root tree, the files' panel, the flow's tree |
 | `T`, `F` | The review session; add what you picked to it |
 | `R`, `Shift` `R` | Approve; request changes |
 | `G` | The next change whose turn is yours |
@@ -288,7 +289,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 
 The repository is a Claude Code plugin that does two things:
 
-- **It draws the trees in Claude's replies**, in Claude's desktop and phone apps, as the app draws them: rails and dots, steps and options as badges, code as chips, a diff tree in diff colors. Long lines wrap, the rails running down beside them. Press a step's badge to fold it, click a row to highlight the one you're on, or pick a legend's marker to filter by it (again, to show the whole tree); on the desktop a marker's pill names it when you point at it. On the desktop, **Review in treefy** beside a tree opens the app at the session's change (`treefy app --review`). The terminal and the editors show the same tree as text.
+- **It draws the trees in Claude's replies**, in Claude's desktop and phone apps, as the app draws them: rails and dots, steps and options as badges, code as chips, a diff tree in diff colors. Long lines wrap, the rails running down beside them. Press a step's badge, or a node's dot, to fold it, click a row to highlight the one you're on, or pick a legend's marker to filter by it (again, to show the whole tree); on the desktop a marker's pill names it when you point at it. On the desktop, **Review in treefy** beside a tree opens the app at the session's change (`treefy app --review`). The terminal and the editors show the same tree as text.
 - **It carries the treefy skill**, which has Claude answer in trees, keep your tree docs true, put the flows in every PR, read your notes with `treefy notes` and resolve each with what it did, and, when you ask, set treefy up in a repo. After long work done on its own, it ends with one tree of the whole session: what it did, what it decided and what is left.
 
 The skill runs the `treefy` command you installed, and tells Claude how to install it when it's missing; its PR step uses the GitHub CLI (`gh`).
@@ -316,7 +317,7 @@ The skill runs the `treefy` command you installed, and tells Claude how to insta
 ## Docs
 
 - [FORMAT.md](FORMAT.md): the tree format, tree docs and the review, rule by rule.
-- [docs/index.md](docs/index.md): treefy's own flows, as tree docs under the root tree: [the app](docs/web.md), [the review](docs/review.md), [notes and tours](docs/notes.md), [a tree in a reply](docs/reply.md), [agents' tools](docs/agents.md), [releasing](docs/release.md).
+- [docs/index.md](docs/index.md): treefy's own flows, as tree docs under the root tree: [the app](docs/web.md), [the review](docs/review.md), [notes and tours](docs/notes.md), [a tree in a reply](docs/reply.md), [agents' tools](docs/agents.md), [releasing](docs/release.md). The site's Workers and packages, as Orkide keeps them, are tree docs too, under [docs/flows/](docs/flows/index.md), so the whole repo is covered.
 - [design/](design/README.md): the plan, the decisions and where the work stands.
 - [CLAUDE.md](CLAUDE.md): where agents working on treefy start.
 
@@ -341,6 +342,7 @@ The pictures in this README are the app on the public preview, captured headless
 - The binaries are unsigned: on Windows, SmartScreen warns the first time (**More info**, then **Run anyway**); on macOS, if one won't run, **System Settings → Privacy & Security → Open Anyway**.
 - The app is checked on Linux; its window, folder dialog and keys haven't been tried on a real Mac or Windows machine yet.
 - A renamed file shows in a PR's changed files as a delete and an add.
+- The app's phone layout is checked in a headless browser at phone widths, not on a real phone.
 
 ## License
 

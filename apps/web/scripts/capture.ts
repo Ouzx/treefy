@@ -7,7 +7,8 @@
  * The preview is the real app on a public sample's data. A made-up review session and a made-up agent tour are added in this
  * headless browser only, so the session and the Wizard have something to show; the page and its policy stay as served.
  *
- * Run: `pnpm --filter @orkide/web capture` (Playwright's Chromium, headless; needs the network).
+ * Run: `pnpm --filter @orkide/web capture` (Playwright's Chromium, headless; needs the network). `TREEFY_PREVIEW=<url>` records
+ * another page of the app instead, such as a snapshot built locally with `scripts/preview/publish.sh --no-upload`.
  */
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -16,7 +17,9 @@ import { chromium } from "@playwright/test";
 import type { Browser, Locator, Page } from "@playwright/test";
 
 const incoming = path.resolve(import.meta.dirname, "../../../design/incoming");
-const preview = "https://treefy.ouzx.me/try/hyper-sync";
+// TREEFY_PREVIEW points it at a local build of the snapshot, to record an app that is not live yet
+const preview =
+  process.env.TREEFY_PREVIEW ?? "https://treefy.ouzx.me/try/hyper-sync";
 const size = { height: 800, width: 1280 };
 const themes = ["light", "dark"] as const;
 
@@ -211,6 +214,9 @@ const glide = async (page: Page, target: Locator) => {
 const pickNode = async (page: Page) => {
   await tab(page, "Review").click();
   await pause(page, 1200);
+  // The root tree's panel is folded at this width: its flows come back beside the flow
+  await page.getByRole("button", { name: "The root tree's panel" }).click();
+  await pause(page, 600);
   await exact(page, "Settings").click();
   await pause(page, 800);
   await exact(page, "Toggle").click();
@@ -248,7 +254,7 @@ const stills: Record<string, (page: Page) => Promise<void>> = {
   review: pickNode,
   session: async (page) => {
     await pickNode(page);
-    await page.getByRole("button", { name: /^Review session/u }).click();
+    await page.getByRole("button", { name: /^Talk to your agent/u }).click();
     await pause(page, 700);
     await page.locator(".dock .dockl").evaluate((list) => list.scrollTo(0, 0));
     await pause(page, 500);
@@ -265,6 +271,11 @@ const walk = async (page: Page) => {
   await pause(page, 1500);
   await glide(page, tab(page, "Review"));
   await pause(page, 1200);
+  await glide(
+    page,
+    page.getByRole("button", { name: "The root tree's panel" })
+  );
+  await pause(page, 700);
   await glide(page, exact(page, "Settings"));
   await pause(page, 800);
   await glide(page, exact(page, "Toggle"));
@@ -280,7 +291,7 @@ const walk = async (page: Page) => {
     page.getByRole("button", { name: /^Mark reviewed, next/u })
   );
   await pause(page, 1500);
-  await glide(page, page.getByRole("button", { name: /^Review session/u }));
+  await glide(page, page.getByRole("button", { name: /^Talk to your agent/u }));
   await pause(page, 700);
   await page.keyboard.type("Add a test for Toggle before any effect ran.", {
     delay: 26,
