@@ -2,41 +2,41 @@
 
 ```tree
 Orkide's flows: every process a person would name, grouped by area, each one a tree doc that names the code it runs
-├── the API
-│   ├── a request through it → [[docs/flows/api-request]]
-│   ├── its errors → [[docs/flows/errors]]
-│   ├── its logs → [[docs/flows/logging]]
-│   ├── types derived from the tables → [[docs/flows/types-contract]]
-│   ├── feature flags → [[docs/flows/feature-flags]]
-│   ├── the cache and its purge → [[docs/flows/http-cache]]
-│   ├── background jobs → [[docs/flows/jobs]]
-│   └── scheduled work → [[docs/flows/scheduled]]
-├── people and data
-│   ├── sign-in and roles → [[docs/flows/auth]]
-│   ├── the database → [[docs/flows/database]]
-│   └── no address is kept → [[docs/flows/visitor-privacy]]
-├── content
-│   ├── publishing a post or a project → [[docs/flows/publishing]]
-│   ├── a document's body → [[docs/flows/rich-text]]
-│   ├── categories and tags → [[docs/flows/taxonomy]]
-│   ├── media upload and serving → [[docs/flows/media]]
-│   ├── the site's own words → [[docs/flows/site-content]]
-│   └── strings and languages → [[docs/flows/i18n]]
-├── visitors
-│   ├── a request through the web Worker → [[docs/flows/web-request]]
-│   ├── search and agents → [[docs/flows/seo-discovery]]
-│   ├── the contact module → [[docs/flows/contact]]
-│   ├── traffic analytics → [[docs/flows/analytics]]
-│   └── live visitors → [[docs/flows/live-visitors]]
-├── the admin console → [[docs/flows/admin]]
-├── the look
-│   ├── the Blueprint skin, which the dashboard keeps → [[docs/flows/skin]]
-│   └── brand and static media → [[docs/flows/brand-assets]]
-└── building it
-    ├── the workspace → [[docs/flows/workspace]]
-    ├── running it locally → [[docs/flows/local-setup]]
-    ├── tests and measurements → [[docs/flows/testing]]
-    ├── before a commit and a push → [[docs/flows/commit-checks]]
+├── The API
+│   ├── A request through it → [[docs/flows/api-request]]
+│   ├── Its errors → [[docs/flows/errors]]
+│   ├── Its logs → [[docs/flows/logging]]
+│   ├── Types derived from the tables → [[docs/flows/types-contract]]
+│   ├── Feature flags → [[docs/flows/feature-flags]]
+│   ├── The cache and its purge → [[docs/flows/http-cache]]
+│   ├── Background jobs → [[docs/flows/jobs]]
+│   └── Scheduled work → [[docs/flows/scheduled]]
+├── People and data
+│   ├── Sign-in and roles → [[docs/flows/auth]]
+│   ├── The database → [[docs/flows/database]]
+│   └── No address is kept → [[docs/flows/visitor-privacy]]
+├── Content
+│   ├── Publishing a post or a project → [[docs/flows/publishing]]
+│   ├── A document's body → [[docs/flows/rich-text]]
+│   ├── Categories and tags → [[docs/flows/taxonomy]]
+│   ├── Media upload and serving → [[docs/flows/media]]
+│   ├── The site's own words → [[docs/flows/site-content]]
+│   └── Strings and languages → [[docs/flows/i18n]]
+├── Visitors
+│   ├── A request through the web Worker → [[docs/flows/web-request]]
+│   ├── Search and agents → [[docs/flows/seo-discovery]]
+│   ├── The contact module → [[docs/flows/contact]]
+│   ├── Traffic analytics → [[docs/flows/analytics]]
+│   └── Live visitors → [[docs/flows/live-visitors]]
+├── The admin console → [[docs/flows/admin]]
+├── The look
+│   ├── The Blueprint skin, which the dashboard keeps → [[docs/flows/skin]]
+│   └── Brand and static media → [[docs/flows/brand-assets]]
+└── Building it
+    ├── The workspace → [[docs/flows/workspace]]
+    ├── Running it locally → [[docs/flows/local-setup]]
+    ├── Tests and measurements → [[docs/flows/testing]]
+    ├── Before a commit and a push → [[docs/flows/commit-checks]]
     └── CI and deploy → [[docs/flows/ci-deploy]]
 ```
 

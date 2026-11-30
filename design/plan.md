@@ -6,24 +6,24 @@ Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md)
 
 ```tree
 treefy's plan: PR and codebase management for agentic development, fast and simple
-├── its home → orkide-solutions, as the submodule treefy beside Orkide's projects; done on 2026-11-28
-├── 0. a project derived from Orkide → done on 2026-11-28 (ADR-036)
+├── Its home → orkide-solutions, as the submodule treefy beside Orkide's projects; done on 2026-11-28
+├── 0. A project derived from Orkide → done on 2026-11-28 (ADR-036)
 │     its own repo with its history; pnpm, Vitest and Ultracite, Bun the runtime only
 │     packages/core, apps/cli, apps/local (was web/), apps/web, apps/api; the mod and skills at the root
-├── 1. the desktop app → built on plain GPUI, then dropped on 2026-11-29 at your call, with the VS Code extension (ADR-042)
+├── 1. The desktop app → built on plain GPUI, then dropped on 2026-11-29 at your call, with the VS Code extension (ADR-042)
 │     47,857 lines of Rust re-drawing a 22,745-line Preact UI, kept in step by fixtures, with its own toolchain, CI and packages for five platforms: more cost than gain
 │     the app's window is a browser's now: treefy app opens a Chromium-family browser's app window, else a default-browser tab
-├── 2. the web view → done on 2026-11-29: a preview only, /try/hyper-sync, /try/ouzx-me and /try/treefy from R2 (ADR-041)
-│   ├── the samples → tree docs on their real mains (hyper-sync 4da0a98, ouzx-me 67506bc); their sample PRs live in two private scratch repos
+├── 2. The web view → done on 2026-11-29: a preview only, /try/hyper-sync, /try/ouzx-me and /try/treefy from R2 (ADR-041)
+│   ├── The samples → tree docs on their real mains (hyper-sync 4da0a98, ouzx-me 67506bc); their sample PRs live in two private scratch repos
 │   └── scripts/preview/publish.sh rebuilds and uploads the snapshots at each release
-├── 3. the landing page → done on 2026-11-29: https://treefy.ouzx.me, English only (ADR-037), in the web app's look (ADR-039), one public page (ADR-040)
+├── 3. The landing page → done on 2026-11-29: https://treefy.ouzx.me, English only (ADR-037), in the web app's look (ADR-039), one public page (ADR-040)
 │     stats from a small backend (ADR-038): downloads and /install.sh are counted, then sent to GitHub releases; /admin only for the stats
-├── 4. the mod → raised to match the app on 2026-11-29 (M1 to M6, M8, M9), then cut down that day to the trees in Claude's desktop and phone apps, and the skill (ADR-044)
+├── 4. The mod → raised to match the app on 2026-11-29 (M1 to M6, M8, M9), then cut down that day to the trees in Claude's desktop and phone apps, and the skill (ADR-044)
 │     the review lives in the app; agents get treefy from the CLI, as the skill says, or from treefy mcp, VS Code's agents and Claude's alike
-├── 5. shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
+├── 5. Shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
 │     the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes, each with the desktop app's packages too
 │     v0.2.0, the CLI alone; v0.3.0, the CLI and the app installed together (ADR-043); v0.4.0, treefy app --review
-└── 6. your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0, v0.6.0 after round 3, v0.7.0 after round 4, v0.8.0 after round 5, v0.8.1 for three accuracy fixes and v0.9.0 for read first, on 2026-11-30
+└── 6. Your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0, v0.6.0 after round 3, v0.7.0 after round 4, v0.8.0 after round 5, v0.8.1 for three accuracy fixes and v0.9.0 for read first, on 2026-11-30
       the app, two rounds: its window an app's (ADR-045), keys as a game's and layers (ADR-046), connecting, the tour, binary files
       the plugin 0.7.0 to 0.9.0: a view for reading, options A. to H., wrapped rows, a row highlighted by a click; the skill's options and session stories
       the landing redesigned around a change read by its flows (ADR-047); the mark a t; the README and the docs refreshed

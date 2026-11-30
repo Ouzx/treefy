@@ -2,18 +2,18 @@
 
 A brainstorm of what treefy could become, written on 2026-11-27 in full creative mode: wide on purpose, nothing here is decided. Each idea says what it is, why it helps you review what agents write, its size (S one session, M a few, L a round like the web UI's, XL a version like v2) and how wild it is (sane: a known shape; bold: a new habit for you or the agents; wild: may not work, worth a look). The UI round being built now (checked files folding, the dark theme, a lighter tree, smooth resizing, the diff and highlight package, the file tree, back and forward, the legend, a chime per kind) isn't repeated; a few ideas build on it and say so.
 
-```text
+```tree
 treefy ideas: what it could become, so reviewing what agents write takes less of you
-├── A. moving through a change → order, depth, noise and decisions inside one review (13)
-├── B. many agents at once → one queue, readiness, collisions, picking between attempts (10)
-├── C. a second pair of eyes → agents on your side: pre-review, doubts, the task, provenance (14)
-├── D. agents and their tree docs → docs that reach the agent, stay true and learn your rules (13)
-├── E. seeing flows and impact → weight, blast radius, history and real runs on the tree (8)
-├── F. memory over time → what you reviewed, what you know, what you can trust (7)
-├── G. every surface → the CLI, the status line, the pane, VS Code, a TUI, the phone (11)
-├── H. sharing a review → a page, GitHub, a reviewer's tour, a profile, audio (5)
-├── I. delight → a tree that grows, inbox zero, light on the rails, flows in their own key (5)
-└── J. wild bets → flows you write and agents build, trees that run, a skip lane (6)
+├── A. Moving through a change → order, depth, noise and decisions inside one review (13)
+├── B. Many agents at once → one queue, readiness, collisions, picking between attempts (10)
+├── C. A second pair of eyes → agents on your side: pre-review, doubts, the task, provenance (14)
+├── D. Agents and their tree docs → docs that reach the agent, stay true and learn your rules (13)
+├── E. Seeing flows and impact → weight, blast radius, history and real runs on the tree (8)
+├── F. Memory over time → what you reviewed, what you know, what you can trust (7)
+├── G. Every surface → the CLI, the status line, the pane, VS Code, a TUI, the phone (11)
+├── H. Sharing a review → a page, GitHub, a reviewer's tour, a profile, audio (5)
+├── I. Delight → a tree that grows, inbox zero, light on the rails, flows in their own key (5)
+└── J. Wild bets → flows you write and agents build, trees that run, a skip lane (6)
 ```
 
 The top 7 to build next close the page.

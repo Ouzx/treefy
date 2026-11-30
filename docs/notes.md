@@ -3,7 +3,7 @@
 ```tree
 Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review and doubts for them, kept where the server and the CLI meet (apps/local/notes.ts)
 │     what every part reads of them, the MCP tools too, in the core (packages/core/src/notes.ts)
-├── 1. the store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
+├── 1. The store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
 │   ├── sessions/<id>.json ... a review session: its notes, oldest first → apps/local/notes.ts#notes
 │   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/notes.ts#active
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/notes.ts#tour
@@ -11,51 +11,51 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/notes.ts#doubts
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/server.ts#keep
-│   └── a write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
-├── 2. review sessions: the person to their agent
-│   ├── 1. written in order in a window floating on every page → POST /api/notes → apps/local/server.ts#serve, apps/local/app/ui/Session.tsx#SessionDock
+│   └── A write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
+├── 2. Review sessions: the person to their agent
+│   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/server.ts#serve, apps/local/app/ui/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
 │   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, or an FYI (apps/local/app/ui/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
 │   │     on lines, Suggest… edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/ui/Session.tsx#Dock)
-│   │   └── not a note → 400, nothing saved → apps/local/server.ts#flaw
+│   │   └── Not a note → 400, nothing saved → apps/local/server.ts#flaw
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
 │   │         a suggestion not on lines of a file; not sent as JSON → 415
-│   ├── 2. saved by id in its session: a new one added, a known one replaced whole → apps/local/notes.ts#saveNote
-│   ├── 3. the session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/notes.ts#activate
+│   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/notes.ts#saveNote
+│   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/notes.ts#activate
 │   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/notes.ts#listing, packages/core/src/notes.ts#noteText
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/notes.ts#sessionList)
-│   ├── 5. acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/notes.ts#resolveNote
+│   ├── 5. Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
 │   │     the note resolved; Ctrl or ⌘+Z takes both back → POST /api/suggestion (apps/local/server.ts#worktreeFile, apps/local/notes.ts#noteById, apps/local/app/ui/Session.tsx#Suggested)
 │   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/server.ts#serve)
-│   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
+│   ├── 6. The app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
 │   │     ⇧T goes where the next open note points, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
 │   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
-│   └── 7. copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
-├── 3. tours: the agent to its reviewer
-│   ├── 1. written as Markdown → treefy tour --write <tour.md> → packages/core/src/notes.ts#tourFor
-│   │   ├── each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
-│   │   └── any problem → every one listed, nothing saved
-│   ├── 2. saved under its entry → apps/local/notes.ts#saveTour
+│   └── 7. Copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
+├── 3. Tours: the agent to its reviewer
+│   ├── 1. Written as Markdown → treefy tour --write <tour.md> → packages/core/src/notes.ts#tourFor
+│   │   ├── Each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
+│   │   └── Any problem → every one listed, nothing saved
+│   ├── 2. Saved under its entry → apps/local/notes.ts#saveTour
 │   ├── 3. treefy tour → printed back, each path from the root, to edit and write again → packages/core/src/notes.ts#tourText
-│   └── 4. the Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
+│   └── 4. The Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
 │         read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
 │         each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/notes.ts#tourIn)
-├── 4. pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md> → apps/cli/verbs.ts#tourOf
-│   ├── a tour whose every step heads its title with ✓ (skim it), ? (look at it) or ✗ (wrong), at: or code: naming its place → packages/core/src/notes.ts#tourFor
-│   ├── saved under its entry, beside the tours → apps/local/notes.ts#savePrereview
-│   └── the app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts
+├── 4. Pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md> → apps/cli/verbs.ts#tourOf
+│   ├── A tour whose every step heads its title with ✓ (skim it), ? (look at it) or ✗ (wrong), at: or code: naming its place → packages/core/src/notes.ts#tourFor
+│   ├── Saved under its entry, beside the tours → apps/local/notes.ts#savePrereview
+│   └── The app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts
 │         its places from the repo's top, as a tour's (apps/local/notes.ts#tourIn) ← see [[docs/review]]
-└── 5. doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs.ts#doubtOf
-    ├── the lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/notes.ts#saveDoubt
-    ├── in a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
+└── 5. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs.ts#doubtOf
+    ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/notes.ts#saveDoubt
+    ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
     ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs.ts#dropOf
-    ├── the PR body → the doubts it holds, after its flags → apps/cli/body.ts#body
-    └── the app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
+    ├── The PR body → the doubts it holds, after its flags → apps/cli/body.ts#body
+    └── The app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
 ```
 
-## the store
+## The store
 
 The home is the outermost repo around a folder, from `git rev-parse --git-common-dir`. A submodule's git folder under `<x>/.git/modules/` makes `<x>` the home, the first one being the outermost; otherwise the common dir's folder is the repo, which for a linked worktree is its main checkout. A submodule that keeps its git folder in its checkout, as adding an existing clone leaves it, is found by `--show-superproject-working-tree`, and its superproject's home is its home. So `treefy app` at a workspace's top and an agent in a submodule, or in a worktree of one under `worktrees/`, use the same store: `.git/treefy` in the home's git folder, which no commit or status shows.
 
@@ -65,7 +65,7 @@ Anchors' paths start at the home's root, which `treefy app` serves.
 
 The session the app shows is the one `treefy notes` reads, so the person never passes an id: opening another session in the app, or a new one, points the agent there. A session is one JSON file in the store's sessions folder, named by its id, which an agent may be given whole; `--session <id>` reads another. A note says where it points, if anywhere, and the change it was written on, if any.
 
-## written as Markdown
+## Written as Markdown
 
 ````markdown
 # <title>
@@ -81,10 +81,10 @@ code: <path>[:<a>[-<b>] | #<symbol>]
 
 The `at:` and `code:` lines are optional, each once, right under the step's heading; `at:` may name a doc alone. A fenced block is words, whatever its lines say, so a `##` in a code sample starts no step.
 
-## each anchor checked against the entry's review and the catalog
+## Each anchor checked against the entry's review and the catalog
 
 A doc is a tree doc of the review or of the catalog's flows, and a node label is one of its nodes' (the review's diff tree holds the removed nodes too). A file is one the review changed or one its head holds. An agent writes paths from its own repo's top: a path is the one that is it, else the one that ends with `/<path>`. Several that end with it are listed, to write one of them from the root; an exact path wins, so a path the top repo has is always the top repo's.
 
-## doubts: where the agent was unsure as it worked, for the reviewer
+## Doubts: where the agent was unsure as it worked, for the reviewer
 
 `treefy doubt <file>:12-14 "I guessed five is the batch's size"` keeps the lines as the file reads them now, from the repo's top, and why. A doubt is matched by its words, not its line numbers: indents and blank lines don't count, so a later edit above it, a commit, or a worktree that becomes a branch keeps it in place. Its lines must be added by the change for the review to show it; on lines the change doesn't add, it is kept and shows once they are.

@@ -2,74 +2,74 @@
 
 ```tree
 Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (packages/core/src/review.ts)
-├── 1. what to review → packages/core/src/review.ts#targetOf
-│   ├── a branch ..... its commits since it left its base, in the repo and each submodule that has it
-│   ├── a worktree ... its uncommitted changes, untracked files included, read without writing its index
+├── 1. What to review → packages/core/src/review.ts#targetOf
+│   ├── A branch ..... its commits since it left its base, in the repo and each submodule that has it
+│   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
-│   ├── a commit ..... against its parent; the first commit against nothing
+│   ├── A commit ..... against its parent; the first commit against nothing
 │   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (packages/core/src/review.ts#idOf, packages/core/src/review.ts#parts)
-│   └── no word → the current branch when it has commits of its own, else the uncommitted changes here
-├── 2. the base → packages/core/src/review.ts#baseOf
-│   └── the newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
-├── 3. the changes, file by file → packages/core/src/git.ts
-├── 4. the tree docs → packages/core/src/review.ts#load
-│   ├── changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
-│   ├── unchanged → kept when a node explains a hunk
+│   └── No word → the current branch when it has commits of its own, else the uncommitted changes here
+├── 2. The base → packages/core/src/review.ts#baseOf
+│   └── The newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
+├── 3. The changes, file by file → packages/core/src/git.ts
+├── 4. The tree docs → packages/core/src/review.ts#load
+│   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
+│   ├── Unchanged → kept when a node explains a hunk
 │   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review.ts#parts)
-│   └── the workspace before and after → its root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
+│   └── The workspace before and after → its root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
 │         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review.ts#around)
-├── 5. links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
-│   ├── by symbol ... a hunk inside the symbol a node or its section names → packages/core/src/symbols.ts
+├── 5. Links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
+│   ├── By symbol ... a hunk inside the symbol a node or its section names → packages/core/src/symbols.ts
 │   │     added lines against the nodes after the change, removed lines against the nodes before it
-│   └── by path ..... else the nodes that name its whole file, or a line in it
-├── 6. flags: what a machine can tell before anyone reads
-│   ├── a change no node explains → packages/core/src/review.ts#unexplained
-│   ├── a node change with no code behind it → packages/core/src/review.ts#unbacked
-│   ├── a stale reference → packages/core/src/review.ts#stale
-│   ├── a section that names no node → packages/core/src/review.ts#orphans
-│   ├── a tree doc the root can't reach → packages/core/src/review.ts#unreachable (the root: packages/core/src/links.ts#rootDoc)
-│   └── two worktrees changing one tree doc → packages/core/src/review.ts#overlaps
-├── 7. what there is to review here → packages/core/src/review.ts#catalog
-│   ├── each branch with changes, across the repo and its submodules
-│   ├── each worktree with uncommitted changes
-│   └── every flow, with its tree, what it attaches and the variants that change it; and the root
+│   └── By path ..... else the nodes that name its whole file, or a line in it
+├── 6. Flags: what a machine can tell before anyone reads
+│   ├── A change no node explains → packages/core/src/review.ts#unexplained
+│   ├── A node change with no code behind it → packages/core/src/review.ts#unbacked
+│   ├── A stale reference → packages/core/src/review.ts#stale
+│   ├── A section that names no node → packages/core/src/review.ts#orphans
+│   ├── A tree doc the root can't reach → packages/core/src/review.ts#unreachable (the root: packages/core/src/links.ts#rootDoc)
+│   └── Two worktrees changing one tree doc → packages/core/src/review.ts#overlaps
+├── 7. What there is to review here → packages/core/src/review.ts#catalog
+│   ├── Each branch with changes, across the repo and its submodules
+│   ├── Each worktree with uncommitted changes
+│   └── Every flow, with its tree, what it attaches and the variants that change it; and the root
 ├── 8. treefy review prints it → apps/cli/treefy.ts#text
 │     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts)
-└── 9. read first: where the person looks before the rest
-    ├── a pre-review's ✗ and ? → a fresh agent's calls on the change's places; its ✓ skimmed → packages/core/src/notes.ts#tourFor ← see [[docs/notes]]
-    ├── doubts → where the agent was unsure, on the hunks that add their lines → packages/core/src/notes.ts#doubtsIn
-    └── must-read changes → each hunk tied to a must-read node, as a doc's legend marks it → packages/core/src/marks.ts#mustReads
+└── 9. Read first: where the person looks before the rest
+    ├── A pre-review's ✗ and ? → a fresh agent's calls on the change's places; its ✓ skimmed → packages/core/src/notes.ts#tourFor ← see [[docs/notes]]
+    ├── Doubts → where the agent was unsure, on the hunks that add their lines → packages/core/src/notes.ts#doubtsIn
+    └── Must-read changes → each hunk tied to a must-read node, as a doc's legend marks it → packages/core/src/marks.ts#mustReads
           read before the rest, and checked one at a time, never with a node's, a flow's or a step's (packages/core/src/view.ts#mustRead)
 ```
 
-## what to review
+## What to review
 
 A word names the target: `branch:`, `worktree:` or `commit:` and its name; else a branch here or in a submodule, a worktree by its folder or the end of it, or a commit, in that order. A `worktree:` folder must be a worktree of this repo or one of its submodules, one that shares its git folder and keeps its own inside it (`.git/worktrees/<name>`, `.git/modules/<name>`): the review runs git there, and a folder of another repo (one a change commits, or one an agent made) has its own config, whose `core.fsmonitor` would run as git reads its status. A folder can also plant a git folder of its own that names this repo's as the one it shares; once this repo turns on `extensions.worktreeConfig`, git reads that planted folder's `config.worktree`, whose `filter.<name>.clean` would run on its files, so it is refused too.
 
-## a branch
+## A branch
 
 A branch name reviews as one group in the repo and every submodule that has a branch by that name, so one task's `wt/<topic>` across repos reads as one change. Paths in a submodule start with the submodule's path.
 
-## by symbol
+## By symbol
 
 A definition opens on its keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const` and the like), after its type (`public int send(`), or on its name at the start of a line, and its block runs while the lines below it are indented deeper, closers at its own indent included. A bare `void` before a name is JavaScript's operator on a call (`void open(n)`) unless typed parameters or a block follow it on its line, and a line that only calls something defines nothing: a `;` or a list's `,` after it, or, over several lines or handed a callback, no body (`{`) or type (`:`) once its parentheses close; nor does Go's `go` or `defer` before a call. The comments, decorators and attributes right above a definition at its indent, no blank line between, are part of it, so an edit to a doc comment is its symbol's change. The same rules list a file's definitions for an outline: what opens on a keyword or after its type at the top, a class's members inside it, never a function's locals. `Job.run` finds `run` inside `Job`. A heuristic across languages: a node that names a symbol it can't find is a stale reference.
 
-## a change no node explains
+## A change no node explains
 
 Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown, `.gitmodules` and a submodule's pointer need no node: a pointer is a change whose lines are all `Subproject commit`, wherever the review runs.
 
-## a node change with no code behind it
+## A node change with no code behind it
 
 A node is backed by a link to it or to a node below it. A node with no code reference below it is backed by its nearest node above that has one. Below a flagged node nothing more is flagged, so a new branch of nodes reads as one flag.
 
-## two worktrees changing one tree doc
+## Two worktrees changing one tree doc
 
 Another worktree's changes are its branch's commits since its base and what it hasn't committed, read without writing its index. A worktree whose head holds the reviewed head (its own branch, or one stacked on it) is not another, and one git can't read is left out. Nor is the repo's own git folder: git lists a submodule whose git folder is absorbed into its superproject's (`.git/modules/<name>`) by that folder, not by its checkout.
 
-## a stale reference
+## A stale reference
 
 A doc the change left alone is checked only where it names a file or a tree doc the change touched, and only for what held before the change: read from main's tip, it may name what main added since the branch left it, which the branch never had.
 
-## a tree doc the root can't reach
+## A tree doc the root can't reach
 
 The root is `index.md`, else `docs/index.md`; it reaches every doc its nodes attach, at any depth. Flagged: a doc the change touched that the root can't reach after it, and one the root reached before the change and can't after. Without a root doc, nothing is flagged: guessing a root from the links alone kept picking a stray doc.

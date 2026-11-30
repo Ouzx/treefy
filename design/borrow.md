@@ -2,14 +2,14 @@
 
 What treefy can take from the tools people already manage code in, toward your first aim: effortless PR and codebase management, in an app that feels almost instant. Written on 2026-11-28. Each feature was looked up on the web that day and links to its source. Each row says what the feature does in its own app, how it would look in treefy, why it makes the work easier, and its size, as in [the ideas](ideas.md): S one session, M a few, L a round like the web UI's, XL a version like v2. The ideas aren't repeated here; where a borrowed feature makes one of them concrete, its row says so (ideas A10).
 
-```text
+```tree
 What treefy can borrow: proven features from code tools, so managing PRs and a codebase takes little effort and the app feels instant
-├── S. instant by design → a kept copy, prefetching, work off the main thread, live refresh, a speed budget (7)
-├── N. getting around a codebase → one box, definitions and references, breadcrumbs, an outline, code search (7)
-├── R. reviewing a PR → since your last review, commits, turns, suggestions, context, moves, noise, order (11)
-├── P. many branches and PRs → an inbox, checks, conflicts, stacks, worktrees, merging, a graph (9)
-├── H. history and blame → blame that skips noise, the history of lines and nodes, history search (3)
-└── K. keyboard first → GitHub's letters, the next thing that needs you, undo instead of confirm (3)
+├── S. Instant by design → a kept copy, prefetching, work off the main thread, live refresh, a speed budget (7)
+├── N. Getting around a codebase → one box, definitions and references, breadcrumbs, an outline, code search (7)
+├── R. Reviewing a PR → since your last review, commits, turns, suggestions, context, moves, noise, order (11)
+├── P. Many branches and PRs → an inbox, checks, conflicts, stacks, worktrees, merging, a graph (9)
+├── H. History and blame → blame that skips noise, the history of lines and nodes, history search (3)
+└── K. Keyboard first → GitHub's letters, the next thing that needs you, undo instead of confirm (3)
 ```
 
 What moved in the past year, and shapes the rows below:

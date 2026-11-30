@@ -2,35 +2,35 @@
 
 What treefy becomes after the web UI: a desktop app that feels instant, built the way Zed is built; one core under every part; a landing page in your Orkide workspace, with a link that tries treefy on any public repo; and a mod and an extension that match the app. Written on 2026-11-28 as research and a plan: nothing here is built or decided. Every link was read that day, by this session or its research agents, and a source's own date is given where it matters. Each part keeps apart its **findings** (facts, each with its source), its **assumptions** (reasoning nobody checked) and its **recommendation** (proposals). Sizes are as in [the ideas](ideas.md): S one session, M a few, L a round like the web UI's, XL a version like v2.
 
-```text
+```tree
 treefy's next form: PR and codebase management for agentic work, in a desktop app that feels instant, with a page to try it
 ├── 1. Zed → take GPUI, which is Apache-2.0; its editor crates are GPL, and its Delta now reviews agents' work too
-│   ├── copy → git through the CLI, actions and keymaps, the Git Graph's drawing, watching with notify
-│   ├── adapt → GPUI Kit's diff and tree, springs for motion, the atlas on a canvas, ACP for agents
-│   └── avoid → the editor and multibuffer, the extension system, crates.io's gpui 0.2.2
-├── 2. the desktop app → GPUI with GPUI Kit, in a Rust workspace beside the TS parts
-│   ├── 1. a slice → one agent branch's review, fed by today's treefy review --json, timed against the web app
-│   │   ├── meets the budget on the beast → the app is built on GPUI
-│   │   └── misses it, or GPUI blocks the work → Tauri wraps today's app, and GPUI waits
-│   ├── 2. the core → ported to Rust behind shared fixtures; WebAssembly for the web preview, the mod and the extension
+│   ├── Copy → git through the CLI, actions and keymaps, the Git Graph's drawing, watching with notify
+│   ├── Adapt → GPUI Kit's diff and tree, springs for motion, the atlas on a canvas, ACP for agents
+│   └── Avoid → the editor and multibuffer, the extension system, crates.io's gpui 0.2.2
+├── 2. The desktop app → GPUI with GPUI Kit, in a Rust workspace beside the TS parts
+│   ├── 1. A slice → one agent branch's review, fed by today's treefy review --json, timed against the web app
+│   │   ├── Meets the budget on the beast → the app is built on GPUI
+│   │   └── Misses it, or GPUI blocks the work → Tauri wraps today's app, and GPUI waits
+│   ├── 2. The core → ported to Rust behind shared fixtures; WebAssembly for the web preview, the mod and the extension
 │   ├── 3. git → the CLI for everything, wrapped as Zed wraps it; gitoxide only for reads that measure hot
 │   ├── 4. GitHub → gh's token, else a GitHub App; GraphQL to list, REST with ETags to poll, async merges for stacks
-│   ├── 5. state → .git/treefy stays the contract with agents, and the review marks move into it
-│   └── 6. agents → files, the CLI and treefy mcp for any agent; starting agents over ACP comes later
-├── 3. shipping → each OS built on its own runner; the app shipped as Zed ships, the CLI through dist
+│   ├── 5. State → .git/treefy stays the contract with agents, and the review marks move into it
+│   └── 6. Agents → files, the CLI and treefy mcp for any agent; starting agents over ACP comes later
+├── 3. Shipping → each OS built on its own runner; the app shipped as Zed ships, the CLI through dist
 │   ├── 1. macOS signed and notarized, Linux tarballs with install.sh → $99 a year
-│   ├── 2. auto-update with a checked signature, and a Homebrew tap
+│   ├── 2. Auto-update with a checked signature, and a Homebrew tap
 │   ├── 3. Windows, signed by the route you pick; winget and Scoop → $0 to $309 a year
 │   └── 4. AUR, Snap, Homebrew's own casks once the repo qualifies; Flathub last
-├── 4. the landing page and the preview → treefy-site, derived from Orkide, at treefy.ouzx.me
-│   ├── stats → Orkide's counts without cookies, named events, and a salt that dies with its day
-│   ├── 1. sample snapshots → served from R2, a click away
-│   └── 2. any public repo → a link that builds a snapshot in a Cloudflare sandbox, kept by its branches' tips
-│       └── no tree docs there → changes, PRs and lanes, every change unexplained ← the samples show the flows
-├── 5. the mod and the extension → when you say: tools, a band and the session in the mod; flows, threads and tools in VS Code
-└── 6. phases → decide; the site, the slice and the core side by side; then the app, shipping, any repo, the mod
-    ├── a slice that misses its budget → the app's phase changes toolkit, and the others stand
-    └── a choice this plan can't make → listed at the end, each with my pick
+├── 4. The landing page and the preview → treefy-site, derived from Orkide, at treefy.ouzx.me
+│   ├── Stats → Orkide's counts without cookies, named events, and a salt that dies with its day
+│   ├── 1. Sample snapshots → served from R2, a click away
+│   └── 2. Any public repo → a link that builds a snapshot in a Cloudflare sandbox, kept by its branches' tips
+│       └── No tree docs there → changes, PRs and lanes, every change unexplained ← the samples show the flows
+├── 5. The mod and the extension → when you say: tools, a band and the session in the mod; flows, threads and tools in VS Code
+└── 6. Phases → decide; the site, the slice and the core side by side; then the app, shipping, any repo, the mod
+    ├── A slice that misses its budget → the app's phase changes toolkit, and the others stand
+    └── A choice this plan can't make → listed at the end, each with my pick
 ```
 
 ## Where treefy stands
@@ -189,7 +189,7 @@ If GPUI meets them, the app is built on it. If it misses them, or blocks the wor
 
 **One Rust workspace, beside the TS parts:**
 
-```text
+```tree
 treefy: one Rust workspace, beside the TS parts that stay
 ├── crates/core → parse, tidy, diff, docs, links, symbols, the review; pure but for an Io of git and files
 ├── crates/git → runs git as Zed does; gitoxide only where a read measures hot

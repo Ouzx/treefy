@@ -2,32 +2,32 @@
 
 ```tree
 The skin: tokens, a stylesheet of component classes, a React kit and one motion layer in packages/ui, so a product restyles by replacing the skin and touching no page (ADR-032); the dashboard keeps it
-├── 1. tokens → one JSON file of W3C design tokens is the source of truth; the blue print is the value, the white print an extension → packages/ui/src/tokens/tokens.json
-│   ├── built → `pnpm --filter @orkide/ui tokens` writes the custom properties, the Tailwind theme, the typed tokens and the contrast table in the design doc → packages/ui/scripts/tokens.ts
-│   ├── generated, never edited → the stylesheet of properties → packages/ui/src/styles/tokens.css
-│   ├── and the typed copy → packages/ui/src/tokens/tokens.ts
-│   └── the design doc → files, utilities, contrast, how to replace the skin → packages/ui/DESIGN_SYSTEM.md
-├── 2. the stylesheet → `globals.css` imports Tailwind, the tokens, the page motion and the kit; the kit sits in `@layer components` so utilities win → packages/ui/src/styles/globals.css
-│   ├── the kit classes → the sheet frame, strip, buttons, switches, index, plates, the title block and the rest, shared by Astro markup and React → packages/ui/src/styles/kit.css
-│   └── page-level motion → sheets slide out and in, back reverses; an opened row morphs into its sheet → packages/ui/src/styles/motion.css
-├── 3. the React kit → Base UI's behaviour with the kit's classes, for islands and the admin ← see [[docs/flows/admin]] → packages/ui/components.md
-│   ├── class merging → packages/ui/src/lib/utils.ts
-│   ├── the parked shadcn set → components that nothing imports yet, kept untouched and ignored by Knip → packages/ui/components.json
-│   └── the web app's shadcn aliases → apps/web/components.json
-├── 4. motion → values and presets for scripts
-│   ├── values → easings, durations, staggers and springs for scripts → packages/ui/src/motion/motion.ts
-│   └── presets → one typed object per effect → packages/ui/src/effects/axo.ts
-└── 5. emails → they copy the white print's colours, as email clients take no custom properties ← see [[docs/flows/jobs]] → packages/email/src/layout.tsx
+├── 1. Tokens → one JSON file of W3C design tokens is the source of truth; the blue print is the value, the white print an extension → packages/ui/src/tokens/tokens.json
+│   ├── Built → `pnpm --filter @orkide/ui tokens` writes the custom properties, the Tailwind theme, the typed tokens and the contrast table in the design doc → packages/ui/scripts/tokens.ts
+│   ├── Generated, never edited → the stylesheet of properties → packages/ui/src/styles/tokens.css
+│   ├── And the typed copy → packages/ui/src/tokens/tokens.ts
+│   └── The design doc → files, utilities, contrast, how to replace the skin → packages/ui/DESIGN_SYSTEM.md
+├── 2. The stylesheet → `globals.css` imports Tailwind, the tokens, the page motion and the kit; the kit sits in `@layer components` so utilities win → packages/ui/src/styles/globals.css
+│   ├── The kit classes → the sheet frame, strip, buttons, switches, index, plates, the title block and the rest, shared by Astro markup and React → packages/ui/src/styles/kit.css
+│   └── Page-level motion → sheets slide out and in, back reverses; an opened row morphs into its sheet → packages/ui/src/styles/motion.css
+├── 3. The React kit → Base UI's behaviour with the kit's classes, for islands and the admin ← see [[docs/flows/admin]] → packages/ui/components.md
+│   ├── Class merging → packages/ui/src/lib/utils.ts
+│   ├── The parked shadcn set → components that nothing imports yet, kept untouched and ignored by Knip → packages/ui/components.json
+│   └── The web app's shadcn aliases → apps/web/components.json
+├── 4. Motion → values and presets for scripts
+│   ├── Values → easings, durations, staggers and springs for scripts → packages/ui/src/motion/motion.ts
+│   └── Presets → one typed object per effect → packages/ui/src/effects/axo.ts
+└── 5. Emails → they copy the white print's colours, as email clients take no custom properties ← see [[docs/flows/jobs]] → packages/email/src/layout.tsx
 ```
 
 Whole files, for a change outside the symbols the nodes name:
 
 
-## tokens
+## Tokens
 
 The skin is three fonts (Archivo with its width axis, Chivo Mono, Shantell Sans for redline notes), the colours of two prints, type and motion scales, and shadows. Utilities such as `bg-paper`, `text-ink-2`, `font-display` and `ease-spring` come from the theme blocks.
 
-## the React kit
+## The React kit
 
 | Kit component | Classes |
 | --- | --- |
@@ -43,7 +43,7 @@ The skin is three fonts (Archivo with its width axis, Chivo Mono, Shantell Sans 
 
 The kit's declaration for the sonner stylesheet is `packages/ui/src/css.d.ts`. The sonner patch (`patches/sonner.patch`) ships its styles as a file instead of a runtime `<style>`, which the hashed CSP would block ([[docs/flows/workspace]]).
 
-## the parked shadcn set
+## The parked shadcn set
 
 Untouched components with their tokens aliased onto the skin in `globals.css`; whatever stays unused is ignored by Knip, not deleted.
 
@@ -71,6 +71,6 @@ Untouched components with their tokens aliased onto the skin in `globals.css`; w
 - `packages/ui/src/shadcn/toggle.tsx`
 - `packages/ui/src/shadcn/tooltip.tsx`
 
-## motion
+## Motion
 
 The pointer-driven effects are `packages/ui/src/effects/cad.ts` (the CAD cursor with its object snap), `packages/ui/src/effects/magnet.ts` (buttons leaning toward the pointer) and `packages/ui/src/effects/plot.ts` (the admin's plot).

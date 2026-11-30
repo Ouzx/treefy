@@ -29,28 +29,28 @@ The night of Nov 29 to 30, on main after v0.4.0 (`34058a1` to `af98fb1`), each r
 
 ```tree The night of Nov 29 to 30
 The night of Nov 29 to 30: the owner's review of the app and the plugin, a new landing, a new mark
-├── 1. the plugin, twice → mod/, docs/reply.md (ADR-044's updates)
+├── 1. The plugin, twice → mod/, docs/reply.md (ADR-044's updates)
 │   ├── 0.7.0 → a view for reading: a tree whole at first, folded by its badges, a line marked as where you read (f4fb726)
 │   │     legend markers its only filters; its fence's name the card's title; Review in treefy beside it on the desktop
 │   └── 0.8.0 → a press anywhere on a row marks it, filters start with All (93069bf)
 │         options A. to H. at the start of a node, in the format, the core, the plugin and the app (5053cb1, dc3d579)
-├── 2. the skill → a decision's options as A., B., C., answered by letter (53034e0)
+├── 2. The skill → a decision's options as A., B., C., answered by letter (53034e0)
 │     after long work done alone, a session story tree, unasked (6d52bb2)
-├── 3. the app, round 1 → merged in 0d19ee0
-│   ├── the app window → no browser menu or browser shortcuts, told by ?app (7e1cec6, ADR-045)
-│   ├── connecting → Browse… in the system's dialog, a GitHub link dialog, submodules offered as repos of their own (5df514b)
-│   ├── no root tree → Initialize treefy now leaves the agent a note to set treefy up (3bc395e)
-│   ├── a name's references and uses from the right-click menu; a peek reads like VS Code's (5b29831)
-│   ├── the tour → an optional walk through the app on tea-timer, a made-up repo bundled with it (37dd683)
-│   └── no text picked by a drag or a header's clicks; the box fits; glass on what floats (7570502)
-├── 4. the app, round 2 → merged in b6f5cb2
-│   ├── keys laid out as a game's, drawn one way; Esc and a click outside on the top layer alone (a9f70b4, ADR-046)
-│   └── a binary file reads as its size; Open on your computer hands the OS documents and media only (111ad68, c7ae48e)
-├── 5. the landing, redesigned → merged in 29afd89 (ADR-047)
+├── 3. The app, round 1 → merged in 0d19ee0
+│   ├── The app window → no browser menu or browser shortcuts, told by ?app (7e1cec6, ADR-045)
+│   ├── Connecting → Browse… in the system's dialog, a GitHub link dialog, submodules offered as repos of their own (5df514b)
+│   ├── No root tree → Initialize treefy now leaves the agent a note to set treefy up (3bc395e)
+│   ├── A name's references and uses from the right-click menu; a peek reads like VS Code's (5b29831)
+│   ├── The tour → an optional walk through the app on tea-timer, a made-up repo bundled with it (37dd683)
+│   └── No text picked by a drag or a header's clicks; the box fits; glass on what floats (7570502)
+├── 4. The app, round 2 → merged in b6f5cb2
+│   ├── Keys laid out as a game's, drawn one way; Esc and a click outside on the top layer alone (a9f70b4, ADR-046)
+│   └── A binary file reads as its size; Open on your computer hands the OS documents and media only (111ad68, c7ae48e)
+├── 5. The landing, redesigned → merged in 29afd89 (ADR-047)
 │     rem that grows with the screen, glass and backdrops (c50556b); treefy at work in the hero, a change read by its flows (633b63b)
 │     the old hero's strings and the video gone (6669599); its tests (953e4a5); the README's walk recorded sharp (5122121)
-├── 6. the mark → reads as a t, its first branch shorter than the second, everywhere it's drawn (af98fb1)
-└── 7. the README and the docs → refreshed for v0.5.0 on wt/docs-refresh
+├── 6. The mark → reads as a t, its first branch shorter than the second, everywhere it's drawn (af98fb1)
+└── 7. The README and the docs → refreshed for v0.5.0 on wt/docs-refresh
       the README leads with the idea, who it's for, short answers and the install; every tree doc's references checked
 ```
 
@@ -58,33 +58,33 @@ Before that, Nov 28 and 29 took the plan from a web app to a shipped product, th
 
 ```tree
 treefy main, up to v0.4.0, public (MIT)
-├── before: the web UI's rounds one to eight, and its full reviews → design/web-ui.md, e1ddf0a to 126f370
-├── step 0: an Orkide-derived pnpm monorepo in its own repo, with its history (ADR-036)
+├── Before: the web UI's rounds one to eight, and its full reviews → design/web-ui.md, e1ddf0a to 126f370
+├── Step 0: an Orkide-derived pnpm monorepo in its own repo, with its history (ADR-036)
 │     packages/core, apps/cli, apps/local (was web/), apps/web, apps/api; mod, skills and docs at the root
-├── step 1: the landing page, https://treefy.ouzx.me → apps/web, apps/api (f0c4cb8, 67f0ff9)
+├── Step 1: the landing page, https://treefy.ouzx.me → apps/web, apps/api (f0c4cb8, 67f0ff9)
 │     English only (ADR-037), stats (ADR-038), the web app's skin (ADR-039), one public page (ADR-040)
 │     downloads and /install.sh are counted, then redirected to GitHub releases; /admin only for stats
-├── step 2: the samples got tree docs on their real mains → hyper-sync 4da0a98, ouzx-me 67506bc
+├── Step 2: the samples got tree docs on their real mains → hyper-sync 4da0a98, ouzx-me 67506bc
 │     their sample PRs are in two private scratch repos, Ouzx/treefy-sample-hyper-sync and Ouzx/treefy-sample-ouzx-me, still to delete
-├── step 3: the preview → /try/hyper-sync, /try/ouzx-me, /try/treefy from R2 with their own CSP (ADR-041)
+├── Step 3: the preview → /try/hyper-sync, /try/ouzx-me, /try/treefy from R2 with their own CSP (ADR-041)
 │     scripts/preview/publish.sh rebuilds and uploads them → docs/operations.md
-├── the desktop app → built on plain GPUI, then dropped on 2026-11-29 at the user's call, with the VS Code extension (ADR-042)
+├── The desktop app → built on plain GPUI, then dropped on 2026-11-29 at the user's call, with the VS Code extension (ADR-042)
 │     it cost more than it gained: 47,857 lines of Rust re-drawing a 22,745-line Preact UI, with its own toolchain, CI and packages for five platforms
 │     the app's window is a browser's app window now, one server however often treefy app starts (1489c82)
-├── the app → named, treefy app, and installed with the CLI: a menu entry, a desktop shortcut on macOS and Windows (ADR-043)
-├── the mod, raised → M1 to M6, M8, M9; treefy mcp, treefy check <word> (20d0db9)
+├── The app → named, treefy app, and installed with the CLI: a menu entry, a desktop shortcut on macOS and Windows (ADR-043)
+├── The mod, raised → M1 to M6, M8, M9; treefy mcp, treefy check <word> (20d0db9)
 │     VS Code's agents, and any MCP client's, get the tools from treefy mcp
 │     then cut down: the trees in Claude's desktop and phone apps, and the skill; the pane, the band, the tools and the hooks deleted (ADR-044)
 │     and redrawn as the app draws them, in Claude's colors (plugin 0.5.0)
 │     with one link back: Review in treefy on the desktop opens the app at the session's change, `treefy app --review` (plugin 0.6.0, CLI 0.4.0)
-├── shipping → docs/release.md
-│   ├── the CLI as one binary for each OS, cross-compiled on one runner; install.sh and install.ps1 with checksums; unsigned
-│   ├── public at v0.1.0, then v0.1.1 to v0.1.3 for the review's fixes; those releases deleted on 2026-11-29
+├── Shipping → docs/release.md
+│   ├── The CLI as one binary for each OS, cross-compiled on one runner; install.sh and install.ps1 with checksums; unsigned
+│   ├── Public at v0.1.0, then v0.1.1 to v0.1.3 for the review's fixes; those releases deleted on 2026-11-29
 │   └── v0.2.0, the CLI alone (02274c9); v0.3.0, the CLI and the app; v0.4.0, treefy app --review
-└── the full review (two reviewers) and three re-review rounds, ending with nothing worth fixing → docs/security.md
-    ├── the local API needs a per-run key: a cookie, a Bearer, a key file only you read; the browser opens through a 0600 redirect page, or the bare address for a snap browser (b7146de, 0de1d75, 4d7ca3c)
-    ├── a working tree's file is read only inside the caller's root, links resolved (283e371); a hunk's line can't smuggle a section; core.fsmonitor is off (32fde08)
-    └── search streams and cancels (a7fbc7d); the watcher keeps folder watches and opens its event stream once they are set (b831df9); the connect panic is fixed (6a5fe05, 8b43db2)
+└── The full review (two reviewers) and three re-review rounds, ending with nothing worth fixing → docs/security.md
+    ├── The local API needs a per-run key: a cookie, a Bearer, a key file only you read; the browser opens through a 0600 redirect page, or the bare address for a snap browser (b7146de, 0de1d75, 4d7ca3c)
+    ├── A working tree's file is read only inside the caller's root, links resolved (283e371); a hunk's line can't smuggle a section; core.fsmonitor is off (32fde08)
+    └── Search streams and cancels (a7fbc7d); the watcher keeps folder watches and opens its event stream once they are set (b831df9); the connect panic is fixed (6a5fe05, 8b43db2)
 ```
 
 ## Side sessions

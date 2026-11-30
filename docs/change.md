@@ -2,18 +2,18 @@
 
 ```tree
 Changing code: the tree docs that cover it are read first and change with it, so they stay the app's docs (skills/treefy/SKILL.md)
-├── 1. read the docs first → the tree docs and nodes that name the files to touch, submodules included → packages/core/src/review.ts#docsNaming
-│   └── no files named → every tree doc, with its title
-├── 2. change them with the code → each node, section and reference the change makes wrong, in the same change
-│   ├── a process touched with no tree doc → one drafted from the code and its old doc
+├── 1. Read the docs first → the tree docs and nodes that name the files to touch, submodules included → packages/core/src/review.ts#docsNaming
+│   └── No files named → every tree doc, with its title
+├── 2. Change them with the code → each node, section and reference the change makes wrong, in the same change
+│   ├── A process touched with no tree doc → one drafted from the code and its old doc
 │   │     attached under a node the root tree reaches
-│   └── a rule more than one flow follows → its own tree doc, linked, not copied
-└── 3. check them → `treefy review` flags what doesn't match → fixed, or answered in the PR ← see [[docs/pr]]
+│   └── A rule more than one flow follows → its own tree doc, linked, not copied
+└── 3. Check them → `treefy review` flags what doesn't match → fixed, or answered in the PR ← see [[docs/pr]]
 ```
 
 The skill tells an agent each step, and each is a command of the installed CLI: `treefy docs <file>...` before the change, `treefy review` after it. An agent on an MCP client calls the same verbs as tools, through `treefy mcp`. So the agent reviews its own change first, and the person then reviews it in the app.
 
-## check them
+## Check them
 
 | Flag | Fix |
 | --- | --- |

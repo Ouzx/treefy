@@ -3,18 +3,18 @@
 ```tree
 The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its apps and packages beside the site's Workers (./pnpm-workspace.yaml)
 │     MIT-licensed, a citation asked for, not required (./LICENSE, ./CITATION.cff); the agents' guide CLAUDE.md, AGENTS.md linking to it
-├── 1. installed → pnpm install: one lock for every package, each outside version from the catalog, the packages linked by workspace:* → ./pnpm-lock.yaml
+├── 1. Installed → pnpm install: one lock for every package, each outside version from the catalog, the packages linked by workspace:* → ./pnpm-lock.yaml
 ├── 2. treefy's parts → in apps/ and packages/; the mod, the hooks and the skills at the root, the plugin's source being the repo ← see [[docs/reply]]
 │     the plugin's manifest: its name, version, license and the mod's state (.claude-plugin/plugin.json)
-│   ├── the core → parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic: git and files come in through its Io → packages/core/package.json
+│   ├── The core → parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic: git and files come in through its Io → packages/core/package.json
 │   │     the code in its own types, no Node's (packages/core/tsconfig.json); its tests on Node, with an Io of their own (packages/core/test/tsconfig.json)
 │   │     each test file's fixture repos removed after it (packages/core/test/clean.ts)
-│   ├── the CLI → the treefy command, run by Bun: bun apps/cli/treefy.ts → apps/cli/package.json
+│   ├── The CLI → the treefy command, run by Bun: bun apps/cli/treefy.ts → apps/cli/package.json
 │   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
 │   │     or one binary for each OS, the app inside it, compiled by Bun: pnpm --filter @treefy/cli build:bin ← see [[docs/release]] → apps/cli/build-bin.ts
-│   └── the app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
+│   └── The app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │         Git and the files on disk, as the server and the CLI reach them (apps/local/io.ts)
-└── 3. tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
+└── 3. Tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
       the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
       the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod (./package.json)
       pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
@@ -51,7 +51,7 @@ The app's files that other docs name by symbol only, whole, for a change outside
 - `apps/local/emoji.ts`
 - `apps/local/open.ts`
 
-## the CLI
+## The CLI
 
 Bun stays the runtime of the CLI and the local server: `bun apps/cli/treefy.ts`, and `bun --hot` in dev. It is not their test runner, and the code calls none of its APIs, so the tests run them on Node through Vitest, and the CLI's own tests start it in Bun.
 

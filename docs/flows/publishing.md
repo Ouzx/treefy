@@ -2,22 +2,22 @@
 
 ```tree
 Publishing: an admin saves a document in one or more languages (through the API; treefy's dashboard has no editor, ADR-040), the API validates and renders it, writes it atomically and purges what readers have cached
-├── 1. sent → `POST /api/admin/posts` to create, `PUT /api/admin/posts/{id}` to replace, the same for projects ← see [[docs/flows/api-request]]
-│   ├── guard → `create` or `update`, and `publish` too when the status is published or scheduled → apps/api/src/modules/post/post.routes.ts#postRoutes
-│   └── the same rules for projects → apps/api/src/modules/project/project.routes.ts#projectRoutes
-├── 2. validated → one translation per locale at least, no locale twice, slugs and lengths in range, a schedule needs a date → packages/validators/src/content.ts#postInputSchema
-├── 3. prepared → the service derives what the client may not send
-│   ├── rendered → each translation's HTML, Markdown and reading time; a node the renderer rejects is a 422 ← see [[docs/flows/rich-text]] → apps/api/src/shared/documents.ts#renderTranslations
-│   ├── publication → publishing stamps `publishedAt` once and keeps it on re-save; scheduling keeps `scheduledAt`; other states clear the schedule → apps/api/src/shared/documents.ts#toPublication
-│   └── permission → publishing and scheduling are a separate permission from editing → apps/api/src/shared/documents.ts#isPublishing
-├── 4. written → the document, its translations and its tags in one D1 batch, which is one transaction → apps/api/src/modules/post/post.repository.ts#create
-│   ├── replace → an update rewrites the translations and tags in the same batch → apps/api/src/modules/post/post.repository.ts#update
-│   ├── a taken slug → a UNIQUE violation answers `conflict` ← see [[docs/flows/errors]]
-│   └── projects → the same shape, with their own columns → apps/api/src/modules/project/project.repository.ts#create
-├── 5. purged → the service calls `purge("posts")` (or `"projects"`) after every write, so readers see it at once ← see [[docs/flows/http-cache]] → apps/api/src/modules/post/post.service.ts#create
-├── 6. read back → the saved record returns, so the editor shows what the server stored → apps/api/src/modules/post/post.service.ts#getById
-├── 7. later → a scheduled document is published by the cron when its time comes ← see [[docs/flows/scheduled]] → apps/api/src/modules/post/post.service.ts#publishDue
-└── 8. deleted → the row goes, its translations and tag links cascade, the cache is purged → apps/api/src/modules/post/post.service.ts#remove
+├── 1. Sent → `POST /api/admin/posts` to create, `PUT /api/admin/posts/{id}` to replace, the same for projects ← see [[docs/flows/api-request]]
+│   ├── Guard → `create` or `update`, and `publish` too when the status is published or scheduled → apps/api/src/modules/post/post.routes.ts#postRoutes
+│   └── The same rules for projects → apps/api/src/modules/project/project.routes.ts#projectRoutes
+├── 2. Validated → one translation per locale at least, no locale twice, slugs and lengths in range, a schedule needs a date → packages/validators/src/content.ts#postInputSchema
+├── 3. Prepared → the service derives what the client may not send
+│   ├── Rendered → each translation's HTML, Markdown and reading time; a node the renderer rejects is a 422 ← see [[docs/flows/rich-text]] → apps/api/src/shared/documents.ts#renderTranslations
+│   ├── Publication → publishing stamps `publishedAt` once and keeps it on re-save; scheduling keeps `scheduledAt`; other states clear the schedule → apps/api/src/shared/documents.ts#toPublication
+│   └── Permission → publishing and scheduling are a separate permission from editing → apps/api/src/shared/documents.ts#isPublishing
+├── 4. Written → the document, its translations and its tags in one D1 batch, which is one transaction → apps/api/src/modules/post/post.repository.ts#create
+│   ├── Replace → an update rewrites the translations and tags in the same batch → apps/api/src/modules/post/post.repository.ts#update
+│   ├── A taken slug → a UNIQUE violation answers `conflict` ← see [[docs/flows/errors]]
+│   └── Projects → the same shape, with their own columns → apps/api/src/modules/project/project.repository.ts#create
+├── 5. Purged → the service calls `purge("posts")` (or `"projects"`) after every write, so readers see it at once ← see [[docs/flows/http-cache]] → apps/api/src/modules/post/post.service.ts#create
+├── 6. Read back → the saved record returns, so the editor shows what the server stored → apps/api/src/modules/post/post.service.ts#getById
+├── 7. Later → a scheduled document is published by the cron when its time comes ← see [[docs/flows/scheduled]] → apps/api/src/modules/post/post.service.ts#publishDue
+└── 8. Deleted → the row goes, its translations and tag links cascade, the cache is purged → apps/api/src/modules/post/post.service.ts#remove
 ```
 
 Whole files, for a change outside the symbols the nodes name:
@@ -30,7 +30,7 @@ Whole files, for a change outside the symbols the nodes name:
 - `apps/api/src/modules/project/project.repository.ts`
 - `apps/api/src/modules/post/post.service.ts`
 
-## validated
+## Validated
 
 | Rule | Where |
 | --- | --- |
@@ -41,7 +41,7 @@ Whole files, for a change outside the symbols the nodes name:
 | Scheduled needs a date | `scheduleRefinement` |
 | Project links must be https | `repositoryUrl`, `websiteUrl` |
 
-## written
+## Written
 
 D1 has no interactive transactions, so a write that spans tables is a `db.batch([...])`, D1's atomic unit. A document's statuses are `draft`, `scheduled`, `published` and `archived` (`packages/db/src/schema/content.ts`).
 

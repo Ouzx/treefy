@@ -2,26 +2,26 @@
 
 ```tree
 HTTP cache: nothing is stored unless a route says so; shared responses carry tags, and every write purges the tags it touched in both Workers
-├── 1. default → every API response is `private, no-store` until a handler marks it otherwise → apps/api/src/core/cache.ts#noStoreByDefault
-├── 2. opted in → a reader route that is identical for every visitor says so with its tags (treefy's only public readers are the site's content and the previews) ← see [[docs/try]] → apps/api/src/core/cache.ts#shareable
-│   ├── tags → `posts`, `previews`, `projects`, `site`, `taxonomy` → apps/api/src/client.ts#CacheTag
-│   ├── lifetime → a minute in the browser, a day in the shared cache, refreshed in the background
-│   ├── a failed response → never marked shareable
-│   └── no explicit `?locale=` → private, because a negotiated language makes it visitor-specific
-├── 3. pages → a rendered page is cached by the web Worker the same way, under the tags of the data it shows → apps/web/src/shared/lib/cache.ts#cachePage
-│   ├── lifetime → 5 minutes fresh, a day stale while revalidating; five minutes is the cadence of the publishing cron, which cannot purge this cache
-│   ├── a page is a pure function of its URL → no cookies or per-visitor data in the HTML; preferences live in the browser ← see [[docs/landing]]
-│   └── provider → Astro's route cache over Workers Cache → apps/web/astro.config.ts
-├── 4. a write → the service calls `purge` with the tags or paths it changed ← see [[docs/flows/publishing]] → apps/api/src/core/cache.ts#purge
-│   ├── the API's own cache → purged in every data center; a failure throws, so a write never reports success over a stale cache
-│   ├── the web Worker's cache → the response carries the targets in a header → apps/api/src/client.ts#PURGE_TAGS_HEADER
-│   └── no tag → a deleted media file is purged by its path prefix ← see [[docs/flows/media]] → apps/api/src/client.ts#purgeOptions
-├── 5. the web Worker → on the way back to the browser it reads the header, purges its own copies and removes the header → apps/web/src/worker.ts
-│   └── why → Workers Cache is scoped per Worker, so the API cannot purge the pages
-├── 6. who writes → posts and projects, taxonomy (also posts and projects), media (posts, projects, and the file), site ← see [[docs/flows/site-content]], and a snapshot uploaded to the bucket (`previews`) ← see [[docs/publish-previews]]
-└── 7. rate limits → a server render whose URL the visitor chose counts against that visitor, the rest do not ← see [[docs/flows/api-request]]
-    ├── forwarding → the visitor's IP is copied onto the forwarded request, never invented → apps/web/src/shared/lib/forward.ts#forwardToApi
-    └── a render for a visitor's slug → apps/web/src/shared/lib/forward.ts#asVisitor
+├── 1. Default → every API response is `private, no-store` until a handler marks it otherwise → apps/api/src/core/cache.ts#noStoreByDefault
+├── 2. Opted in → a reader route that is identical for every visitor says so with its tags (treefy's only public readers are the site's content and the previews) ← see [[docs/try]] → apps/api/src/core/cache.ts#shareable
+│   ├── Tags → `posts`, `previews`, `projects`, `site`, `taxonomy` → apps/api/src/client.ts#CacheTag
+│   ├── Lifetime → a minute in the browser, a day in the shared cache, refreshed in the background
+│   ├── A failed response → never marked shareable
+│   └── No explicit `?locale=` → private, because a negotiated language makes it visitor-specific
+├── 3. Pages → a rendered page is cached by the web Worker the same way, under the tags of the data it shows → apps/web/src/shared/lib/cache.ts#cachePage
+│   ├── Lifetime → 5 minutes fresh, a day stale while revalidating; five minutes is the cadence of the publishing cron, which cannot purge this cache
+│   ├── A page is a pure function of its URL → no cookies or per-visitor data in the HTML; preferences live in the browser ← see [[docs/landing]]
+│   └── Provider → Astro's route cache over Workers Cache → apps/web/astro.config.ts
+├── 4. A write → the service calls `purge` with the tags or paths it changed ← see [[docs/flows/publishing]] → apps/api/src/core/cache.ts#purge
+│   ├── The API's own cache → purged in every data center; a failure throws, so a write never reports success over a stale cache
+│   ├── The web Worker's cache → the response carries the targets in a header → apps/api/src/client.ts#PURGE_TAGS_HEADER
+│   └── No tag → a deleted media file is purged by its path prefix ← see [[docs/flows/media]] → apps/api/src/client.ts#purgeOptions
+├── 5. The web Worker → on the way back to the browser it reads the header, purges its own copies and removes the header → apps/web/src/worker.ts
+│   └── Why → Workers Cache is scoped per Worker, so the API cannot purge the pages
+├── 6. Who writes → posts and projects, taxonomy (also posts and projects), media (posts, projects, and the file), site ← see [[docs/flows/site-content]], and a snapshot uploaded to the bucket (`previews`) ← see [[docs/publish-previews]]
+└── 7. Rate limits → a server render whose URL the visitor chose counts against that visitor, the rest do not ← see [[docs/flows/api-request]]
+    ├── Forwarding → the visitor's IP is copied onto the forwarded request, never invented → apps/web/src/shared/lib/forward.ts#forwardToApi
+    └── A render for a visitor's slug → apps/web/src/shared/lib/forward.ts#asVisitor
 ```
 
 Whole files, for a change outside the symbols the nodes name:
@@ -31,15 +31,15 @@ Whole files, for a change outside the symbols the nodes name:
 - `apps/web/src/shared/lib/cache.ts`
 - `apps/web/src/shared/lib/forward.ts`
 
-## opted in
+## Opted in
 
 The shared header is `public, max-age=60, s-maxage=86400, stale-while-revalidate=604800`. Cookies are not part of the cache key, so opting in is reserved for responses that are identical for every visitor. Tags go in `Cache-Tag`.
 
-## a write
+## A write
 
 The local runtime (Miniflare) does not emulate Workers Cache, so there is nothing to purge there; the header is still set.
 
-## who writes
+## Who writes
 
 | Write | Purges |
 | --- | --- |

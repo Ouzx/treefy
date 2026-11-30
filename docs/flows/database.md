@@ -2,27 +2,27 @@
 
 ```tree
 Database: D1 through Drizzle, tables declared once with shared column helpers, relations declared once, migrations generated and applied by Wrangler
-├── 1. tables → camelCase keys map to snake_case columns, ids are UUIDv7 text, times are milliseconds, translated rows carry a locale and a slug ← see [[docs/flows/types-contract]] → packages/db/src/columns.ts
-│   ├── content → posts, projects and their translations, tags and attachments, the site's blocks → packages/db/src/schema/content.ts
-│   ├── taxonomy → categories (a tree) and tags, each with translations → packages/db/src/schema/taxonomy.ts
-│   ├── media → a content-addressed file and its per-language alt text → packages/db/src/schema/media.ts
-│   ├── engagement → contact messages and the daily page-view roll-up → packages/db/src/schema/engagement.ts
-│   ├── auth → Better Auth's tables, generated ← see [[docs/flows/auth]] → packages/db/src/schema/auth.ts
-│   └── the barrel → packages/db/src/schema/index.ts
-├── 2. relations → one graph for every table, in Drizzle's relational query format → packages/db/src/relations.ts#relations
-├── 3. the client → a Drizzle client over the `DB` binding, importable anywhere because Workers expose bindings at module scope → packages/db/src/client.ts#db
-│   └── ids → every new row takes a time-ordered UUIDv7 → packages/db/src/columns.ts#generateId
-├── 4. queries → each module's repository reads and writes through it
-│   ├── one query for a document and its children → the relational API
-│   ├── writes that span tables → `db.batch([...])`, D1's atomic unit
-│   └── multi-column ordering → the callback form, because key order is sort precedence → apps/api/src/modules/post/post.repository.ts#listPublished
-├── 5. changed → edit the schema, then `pnpm --filter @orkide/db db:generate`; the migration is generated, never edited → packages/db/drizzle.config.ts
-│   ├── the first → packages/db/migrations/20261001132854_init/migration.sql
-│   ├── a snapshot of it → packages/db/migrations/20261001132854_init/snapshot.json
-│   ├── site blocks → packages/db/migrations/20261018113223_site_block/migration.sql
-│   └── and its snapshot → packages/db/migrations/20261018113223_site_block/snapshot.json
-├── 6. applied → locally with `db:migrate:local`, remotely with `db:migrate:remote`; the API build runs it before every deploy ← see [[docs/flows/ci-deploy]] → apps/api/package.json
-└── 7. tested → every API test file gets its own storage, migrated once and emptied before each test ← see [[docs/flows/testing]] → apps/api/vitest.config.ts
+├── 1. Tables → camelCase keys map to snake_case columns, ids are UUIDv7 text, times are milliseconds, translated rows carry a locale and a slug ← see [[docs/flows/types-contract]] → packages/db/src/columns.ts
+│   ├── Content → posts, projects and their translations, tags and attachments, the site's blocks → packages/db/src/schema/content.ts
+│   ├── Taxonomy → categories (a tree) and tags, each with translations → packages/db/src/schema/taxonomy.ts
+│   ├── Media → a content-addressed file and its per-language alt text → packages/db/src/schema/media.ts
+│   ├── Engagement → contact messages and the daily page-view roll-up → packages/db/src/schema/engagement.ts
+│   ├── Auth → Better Auth's tables, generated ← see [[docs/flows/auth]] → packages/db/src/schema/auth.ts
+│   └── The barrel → packages/db/src/schema/index.ts
+├── 2. Relations → one graph for every table, in Drizzle's relational query format → packages/db/src/relations.ts#relations
+├── 3. The client → a Drizzle client over the `DB` binding, importable anywhere because Workers expose bindings at module scope → packages/db/src/client.ts#db
+│   └── Ids → every new row takes a time-ordered UUIDv7 → packages/db/src/columns.ts#generateId
+├── 4. Queries → each module's repository reads and writes through it
+│   ├── One query for a document and its children → the relational API
+│   ├── Writes that span tables → `db.batch([...])`, D1's atomic unit
+│   └── Multi-column ordering → the callback form, because key order is sort precedence → apps/api/src/modules/post/post.repository.ts#listPublished
+├── 5. Changed → edit the schema, then `pnpm --filter @orkide/db db:generate`; the migration is generated, never edited → packages/db/drizzle.config.ts
+│   ├── The first → packages/db/migrations/20261001132854_init/migration.sql
+│   ├── A snapshot of it → packages/db/migrations/20261001132854_init/snapshot.json
+│   ├── Site blocks → packages/db/migrations/20261018113223_site_block/migration.sql
+│   └── And its snapshot → packages/db/migrations/20261018113223_site_block/snapshot.json
+├── 6. Applied → locally with `db:migrate:local`, remotely with `db:migrate:remote`; the API build runs it before every deploy ← see [[docs/flows/ci-deploy]] → apps/api/package.json
+└── 7. Tested → every API test file gets its own storage, migrated once and emptied before each test ← see [[docs/flows/testing]] → apps/api/vitest.config.ts
 ```
 
 Whole files, for a change outside the symbols the nodes name:
@@ -32,7 +32,7 @@ Whole files, for a change outside the symbols the nodes name:
 - `packages/db/src/columns.ts`
 - `apps/api/src/modules/post/post.repository.ts`
 
-## tables
+## Tables
 
 | Table | Holds |
 | --- | --- |
@@ -45,10 +45,10 @@ Whole files, for a change outside the symbols the nodes name:
 | `daily_stat` | views and visitors per day and path |
 | `user`, `session`, `account`, `passkey` and Better Auth's others | sign-in |
 
-## queries
+## Queries
 
 The Drizzle packages are pinned to the v1 release candidate, which is why the generated auth tables are stripped of the old relations helper ([[docs/flows/auth]]).
 
-## changed
+## Changed
 
 The package's manifest and its TypeScript config are `packages/db/package.json` and `packages/db/tsconfig.json`; `models.ts` derives validators from these tables.
