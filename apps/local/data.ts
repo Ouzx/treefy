@@ -111,7 +111,8 @@ async function staleOf(
       tip,
       `refs/heads/${name}`
     );
-    if (merged.split("\n")[0] === tree) {
+    // A clean merge prints its tree alone; a conflict prints a tree, then what conflicts
+    if (merged.trim() === tree) {
       return "merged";
     }
   }

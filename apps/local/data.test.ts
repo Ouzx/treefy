@@ -215,6 +215,17 @@ describe("project", () => {
     });
   });
 
+  test("a branch whose merge into main conflicts is not merged, even when git's conflicted tree keeps main's side", async () => {
+    // A binary changed on both sides: merge-tree exits 1 and its first line is main's own tree
+    const dir = repo({ "logo.png": "PNG\0first\n" });
+    branch(dir, "wt/logo", { "logo.png": "PNG\0branch\n" });
+    commit(dir, { "logo.png": "PNG\0main\n" }, "a new logo on main");
+    const p = await project(io, dir);
+    expect(
+      p.entries.find((e) => e.id === "branch:wt/logo")?.stale
+    ).toBeUndefined();
+  });
+
   test("a commit already in the integration branch says so: main's are, a branch's own aren't", async () => {
     const dir = repo({ "src/job.ts": JOB });
     const first = rev(dir);
