@@ -211,6 +211,7 @@ export function Overview() {
           ...(row.pr && { pr: row.pr }),
           ...(row.entry?.date && { date: row.entry.date }),
           ...(row.dirty && { dirty: true }),
+          ...(row.entry?.stale && { stale: row.entry.stale }),
           ...(id && {
             rev: r && revOf(r),
             head: headOf(r),
@@ -255,10 +256,10 @@ export function Overview() {
   };
 
   const commits = p.entries.filter((e) => e.target.kind === "commit");
-  // What's next: the first change whose turn is yours, else the first branch or worktree
+  // What's next: the first change whose turn is yours, else the first branch or worktree; never a commit already in the integration branch
   const lead =
     groups.find(([s]) => s === "yours")?.[1].find((x) => x.entry)?.entry ??
-    firstEntry(p.entries);
+    firstEntry(p.entries.filter((e) => !e.integrated));
   const latest = lead && reviews.value.get(lead.id);
   const empty = SECTIONS.filter((s) => !groups.some(([x]) => x === s));
   return (
@@ -441,7 +442,7 @@ export function Overview() {
                   title={cat.root ? "Root tree" : "No root tree"}
                 >
                   {cat.root ? (
-                    `${cat.root} reaches ${facts.reached} of ${plural(cat.flows.length, "tree doc")}.`
+                    `${(cat.roots?.length ?? 0) > 1 ? `The root trees of ${cat.roots!.length} repos reach` : `${cat.root} reaches`} ${facts.reached} of ${plural(cat.flows.length, "tree doc")}.`
                   ) : (
                     <>
                       Add docs/index.md that attaches every flow, so reach can

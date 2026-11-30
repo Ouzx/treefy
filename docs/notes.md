@@ -13,6 +13,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/server.ts#keep
 │   └── A write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
+│         a change, read, made and written under the file's lock, so writers in other processes lose nothing → apps/local/notes.ts#locked
 ├── 2. Review sessions: the person to their agent
 │   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/server.ts#serve, apps/local/app/ui/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
@@ -61,6 +62,10 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 The home is the outermost repo around a folder, from `git rev-parse --git-common-dir`. A submodule's git folder under `<x>/.git/modules/` makes `<x>` the home, the first one being the outermost; otherwise the common dir's folder is the repo, which for a linked worktree is its main checkout. A submodule that keeps its git folder in its checkout, as adding an existing clone leaves it, is found by `--show-superproject-working-tree`, and its superproject's home is its home. So `treefy app` at a workspace's top and an agent in a submodule, or in a worktree of one under `worktrees/`, use the same store: `.git/treefy` in the home's git folder, which no commit or status shows.
 
 Anchors' paths start at the home's root, which `treefy app` serves.
+
+## A write
+
+Four kinds of process write the store: the app's server, `treefy notes --resolve`, `treefy mcp` and `treefy doubt`, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links and the doubts runs under the file's lock, `<file>.lock`, made only where none is (`wx`): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a tour, a pre-review, the active session) needs no lock: the last one wins, whole. The files keep their format, and the watcher passes over the locks.
 
 ## treefy notes
 

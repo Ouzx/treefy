@@ -40,6 +40,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → apps/local/data.ts#project
 │   │   │     its folder, its GitHub page when origin is there (apps/local/data.ts#github), and the worktree each branch is checked out in
+│   │   │     a branch no longer anyone's turn says why: in the integration branch already, gone on origin, or idle (apps/local/data.ts#staleOf)
+│   │   │     idle: no commit in the two weeks before the repo's newest (apps/local/data.ts#IDLE, apps/local/data.ts#pulseOf)
+│   │   │     a commit already in the integration branch, as the review finds it, names it (packages/core/src/review.ts#integration)
 │   │   │     git status read without writing the index, so an agent's add or commit there never meets git's lock
 │   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
 │   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (packages/core/src/review.ts#targetOf)
@@ -185,6 +188,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     what's news between two reads (apps/local/app/lib/prs.ts#turns, apps/local/app/lib/prs.ts#answered); its own two falling notes (apps/local/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's health, a small atlas → apps/local/app/ui/Overview.tsx
 │   │     the tree docs in numbers, worked out from the catalog (apps/local/app/lib/derive.ts#factsOf)
+│   │     loose: a doc its own repo's root can't reach, as the review flags it; with no root doc, what the tree shown first can't (apps/local/app/lib/derive.ts#looseOf)
 │   │     no root tree: Initialize treefy now leaves your agent a note to set treefy up as the skill says, or have you install it (apps/local/app/store.ts#initTreefy)
 │   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/lib/inbox.ts#sortOf
 │   │   │     a PR read first: its number and title, its branch after; a branch with none, its name and newest commit (apps/local/app/lib/prs.ts#titleOf)
@@ -193,6 +197,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
 │   │   │     Merge when ready only for the head GitHub would merge: the one the review here read, unless GitHub approved it (apps/local/app/lib/prs.ts#headOf)
 │   │   │     in progress: with no verdict and nothing looked at as it is, a draft, uncommitted changes or a commit in the last five minutes (apps/local/app/lib/inbox.ts#WRITING)
+│   │   │     none: a branch no longer anyone's turn, unless an open PR or its worktree's changes say it's live; it stays in the atlas and the picker
 │   │   │     each branch and worktree here with its PR, then each PR with none (apps/local/app/lib/inbox.ts#rowsOf); the empty sections folded into a line (apps/local/app/lib/inbox.ts#groupOf)
 │   │   │     a change the server tells reads its rows' reviews again, a pass at most every three seconds, so an agent writing fast isn't a rebuild a second (apps/local/app/store.ts#listen)
 │   │   │     and the PRs, as often (apps/local/app/ui/Overview.tsx#Overview)
@@ -269,9 +274,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/ui/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/ui/Verdict.tsx#TurnPill)
+│   │   │     a commit already in the integration branch no one's: done, already in it (apps/local/app/lib/inbox.ts#turnFor, apps/local/app/ui/Verdict.tsx#turnIn)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/ui/Verdict.tsx#useLooked)
 │   │   │     the verdict's and the look's types beside your review's, in the core, so the server needs none of the UI's code (packages/core/src/marks.ts, packages/core/src/marks.ts#Verdict, packages/core/src/marks.ts#Seen, packages/core/src/marks.ts#Reviewed)
-│   │   │     G, anywhere, opens the next branch or worktree whose turn is yours (apps/local/app/ui/Verdict.tsx#nextYours); and the rest of its file (apps/local/app/ui/Verdict.tsx)
+│   │   │     G, anywhere, opens the next branch or worktree whose turn is yours, none the inbox leaves out as no longer anyone's (apps/local/app/ui/Verdict.tsx#nextYours)
+│   │   │     and the rest of its file (apps/local/app/ui/Verdict.tsx)
 │   │   ├── Its commits → a branch's, all, one, or a range with shift, picked by C; the flows and flags of those, the marks, verdict and turn the branch's → apps/local/app/ui/Commits.tsx#Commits
 │   │   │     (apps/local/app/lib/commits.ts#picked, apps/local/app/lib/commits.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
 │   │   ├── Map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → apps/local/app/ui/Review.tsx#MapView
@@ -336,7 +343,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     Review in a worktree on an open PR whose branch isn't here, which opens its review; once it merges, its card offers to remove it (apps/local/app/ui/Prs.tsx#askCheckout)
 │   │     and the rest of the PR side's file, its imports among them (apps/local/app/ui/Prs.tsx)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (apps/local/app/ui/Docs.tsx)
-│   │     docs listed as the root tree draws them, which the review's root tree shares (apps/local/app/ui/outline.tsx#Outline)
+│   │     docs listed as the root tree draws them, then each other repo's root tree, which the review's root tree shares (apps/local/app/ui/outline.tsx#Outline)
 │   ├── Files → every file in the repo as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → apps/local/app/ui/Files.tsx, apps/local/app/lib/files.ts
 │   │     the files no node names shaded; a snapshot, which holds no list, shows the files named and changed (apps/local/app/ui/Files.tsx#useRepoFiles)
 │   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; W A S D or the arrows walk them (apps/local/app/ui/FileTree.tsx, apps/local/app/lib/files.ts#fileTree)
@@ -494,7 +501,7 @@ What floats over the page is a layer, in the order it opened: the tour, a dialog
 
 ## The inbox
 
-Each change sits in one section, the first rule that fits deciding. Merged lately: a merged PR whose branch is still here, and hasn't moved past what merged, offers Clean up; one whose branch is gone stays a week. The agent's turn: a must-fix open or changes requested, as the review's turn says, or GitHub's changes requested for a PR not reviewed here. In progress: a draft not looked at as it is. Ready to merge: approved here or on GitHub, or every change marked reviewed, with no must-fix open; failing checks, or a conflict with its base, send it back to the agent. It offers Merge when ready only when the head reviewed here is the one GitHub would merge, or GitHub approved it: a push from elsewhere not fetched yet, or a review not read again, is never merged on marks made before it. In progress again: no verdict, nothing looked at as it is, and uncommitted changes or a commit in the last five minutes. Your turn: the rest, ready or new since you looked. A PR whose branch isn't here goes by what GitHub says of it, and Review in a worktree checks it out.
+Each change sits in one section, the first rule that fits deciding. Merged lately: a merged PR whose branch is still here, and hasn't moved past what merged, offers Clean up; one whose branch is gone stays a week. No commit already in the integration branch is anyone's turn: Overview's recent commits on main read as done, and none is ever what's next. No section: a branch that is no longer anyone's turn, with no open PR and no uncommitted changes in its worktree: merging it into the integration branch would change nothing (merged, squashed or rebased in), the origin branch it tracked is gone, or its newest commit is more than two weeks older than the repo's newest, on any branch here or origin's. Two weeks before the repo's newest, not before today, so a repo no one touched while you were away still waits on you, and a snapshot reads the same whenever it opens. It still shows in the atlas, the picker and where work stands. The agent's turn: a must-fix open or changes requested, as the review's turn says, or GitHub's changes requested for a PR not reviewed here. In progress: a draft not looked at as it is. Ready to merge: approved here or on GitHub, or every change marked reviewed, with no must-fix open; failing checks, or a conflict with its base, send it back to the agent. It offers Merge when ready only when the head reviewed here is the one GitHub would merge, or GitHub approved it: a push from elsewhere not fetched yet, or a review not read again, is never merged on marks made before it. In progress again: no verdict, nothing looked at as it is, and uncommitted changes or a commit in the last five minutes. Your turn: the rest, ready or new since you looked. A PR whose branch isn't here goes by what GitHub says of it, and Review in a worktree checks it out.
 
 ## Where work stands
 

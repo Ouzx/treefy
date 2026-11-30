@@ -1,10 +1,13 @@
 import {
+  closeSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -38,6 +41,62 @@ export const put = (path: string, data: unknown) =>
 export const got = (path: string) =>
   existsSync(path) ? JSON.parse(readFileSync(path, "utf-8")) : undefined;
 
+/** How old a lock may grow before it is taken as left by a writer that died, and how long a writer waits for one in all. */
+const STALE = 5000;
+const WAIT = 10_000;
+const pause = new Int32Array(new SharedArrayBuffer(4));
+
+/**
+ * Runs `change`, a read, change and write of a file, while no other process changes it: the app's server, treefy notes and treefy mcp
+ * each write the store's files whole. It holds `<path>.lock`, made only where none is; a writer waits for it in steps of a few
+ * milliseconds, and takes over one older than STALE, whose writer died. In one process the calls are synchronous, so they never meet.
+ */
+export function locked<T>(path: string, change: () => T): T {
+  const lock = `${path}.lock`;
+  mkdirSync(dirname(path), { recursive: true });
+  for (const end = Date.now() + WAIT; ;) {
+    try {
+      closeSync(openSync(lock, "wx"));
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+        throw error;
+      }
+    }
+    let age = 0;
+    try {
+      age = Date.now() - statSync(lock).mtimeMs;
+    } catch {
+      continue;
+    }
+    if (age > STALE) {
+      rmSync(lock, { force: true });
+    } else if (Date.now() > end) {
+      throw new Error(`${path} stays locked: another treefy is writing it`);
+    } else {
+      Atomics.wait(pause, 0, 0, 2 + Math.random() * 8);
+    }
+  }
+  try {
+    return change();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
+/** Reads a JSON file and writes back what `change` makes of it, under its lock; nothing written when `change` gives undefined. */
+const edit = <T>(
+  path: string,
+  change: (data: T | undefined) => T | undefined
+) =>
+  locked(path, () => {
+    const next = change(got(path) as T | undefined);
+    if (next !== undefined) {
+      put(path, next);
+    }
+    return next;
+  });
+
 // Review sessions: the notes a person leaves their agent while they review, in the order they write them, each session a file of
 // its own; `active` names the one the app shows, which `treefy notes` reads, so the agent never needs to be told which
 const folder = (store: string) => join(store, "sessions");
@@ -56,19 +115,35 @@ function migrate(store: string) {
   if (!existsSync(old)) {
     return;
   }
-  put(fileOf(store, "earlier"), [
-    ...((got(fileOf(store, "earlier")) ?? []) as Note[]),
-    ...(got(old) as Note[]),
-  ]);
-  rmSync(old);
+  edit<Note[]>(fileOf(store, "earlier"), (earlier = []) => {
+    // Another process may have moved them while this one waited
+    if (!existsSync(old)) {
+      return undefined;
+    }
+    const moved = [...earlier, ...(got(old) as Note[])];
+    rmSync(old);
+    return moved;
+  });
 }
+
+/** A session's notes as its file holds them, oldest first. */
+const own = (notes: Note[] | undefined, session: string) =>
+  (notes ?? []).map((n) => ({ ...n, session })).sort(byDate);
 
 /** A session's notes, oldest first. */
 export function notes(store: string, session: string): Note[] {
   migrate(store);
-  return ((got(fileOf(store, session)) ?? []) as Note[])
-    .map((n) => ({ ...n, session }))
-    .sort(byDate);
+  return own(got(fileOf(store, session)), session);
+}
+
+/** Changes a session's notes, read and written whole under its file's lock, so what another process wrote in between stays. */
+function change(
+  store: string,
+  session: string,
+  fn: (all: Note[]) => Note[] | undefined
+) {
+  migrate(store);
+  return edit<Note[]>(fileOf(store, session), (all) => fn(own(all, session)));
 }
 
 /** Every session that has a file. */
@@ -81,8 +156,8 @@ const ids = (store: string) =>
 
 /** Creates a note in its session, or replaces the one with its id. */
 export function saveNote(store: string, note: Note) {
-  put(fileOf(store, note.session), [
-    ...notes(store, note.session).filter((n) => n.id !== note.id),
+  change(store, note.session, (all) => [
+    ...all.filter((n) => n.id !== note.id),
     note,
   ]);
   return note;
@@ -91,14 +166,14 @@ export function saveNote(store: string, note: Note) {
 /** Removes a note from whichever session holds it: false when none does. */
 export function deleteNote(store: string, id: string) {
   migrate(store);
-  for (const s of ids(store)) {
-    const all = notes(store, s);
-    const kept = all.filter((n) => n.id !== id);
-    if (kept.length < all.length) {
-      return (put(fileOf(store, s), kept), true);
-    }
-  }
-  return false;
+  return ids(store).some(
+    (s) =>
+      change(store, s, (all) =>
+        all.some((n) => n.id === id)
+          ? all.filter((n) => n.id !== id)
+          : undefined
+      ) !== undefined
+  );
 }
 
 /** A note by its id, in whichever session holds it. */
@@ -109,17 +184,25 @@ export function noteById(store: string, id: string) {
     .find((n) => n.id === id);
 }
 
-/** Marks a note resolved now, in whichever session holds it, with the agent's reply. */
+/** Marks a note resolved now, in whichever session holds it, with the agent's reply: the note as its file holds it when the lock is taken. */
 export function resolveNote(store: string, id: string, reply?: string) {
-  const note = noteById(store, id);
-  if (!note) {
+  const found = noteById(store, id);
+  let done: Note | undefined;
+  if (found) {
+    change(store, found.session, (all) => {
+      const note = all.find((n) => n.id === id);
+      done = note && {
+        ...note,
+        resolved: new Date().toISOString(),
+        ...(reply !== undefined && { reply }),
+      };
+      return done && [...all.filter((n) => n.id !== id), done];
+    });
+  }
+  if (!done) {
     throw new Error(`no note ${id}`);
   }
-  return saveNote(store, {
-    ...note,
-    resolved: new Date().toISOString(),
-    ...(reply !== undefined && { reply }),
-  });
+  return done;
 }
 
 /** Sessions with files, newest first: when each began, its first note's first line, how many notes, how many still open. */
@@ -158,20 +241,18 @@ export const links = (store: string): PrLink[] =>
 
 /** Draws a connection: one a pair, a new word replacing the last. */
 export const saveLink = (store: string, l: PrLink) =>
-  put(join(store, "links.json"), [
-    ...links(store).filter((x) => x.from !== l.from || x.to !== l.to),
+  edit<PrLink[]>(join(store, "links.json"), (all = []) => [
+    ...all.filter((x) => x.from !== l.from || x.to !== l.to),
     l,
   ]);
 
 /** Removes a pair's connection: false when there's none. */
-export function deleteLink(store: string, from: string, to: string) {
-  const all = links(store);
-  const kept = all.filter((x) => x.from !== from || x.to !== to);
-  if (kept.length < all.length) {
-    put(join(store, "links.json"), kept);
-  }
-  return kept.length < all.length;
-}
+export const deleteLink = (store: string, from: string, to: string) =>
+  edit<PrLink[]>(join(store, "links.json"), (all = []) =>
+    all.some((x) => x.from === from && x.to === to)
+      ? all.filter((x) => x.from !== from || x.to !== to)
+      : undefined
+  ) !== undefined;
 
 /** Your review of each entry, every app's (`review.json`): by repo, its path from the home's root ("" for the home's own), then by entry. Read whole each time, so what another app wrote shows. */
 const reviewFileOf = (store: string) => {
@@ -184,19 +265,21 @@ const reviewFileOf = (store: string) => {
 export const reviewed = (store: string, repo: string) =>
   reviewFileOf(store).projects[repo]?.entries ?? {};
 
-/** Changes a repo's entries' review, the file read and written whole for each change, so another app's changes in between stay; gives them after. */
+/** Changes a repo's entries' review, the file read and written whole for each change under its lock, so another app's changes stay; gives them after. */
 export function saveReviewed(
   store: string,
   repo: string,
   change: (entries: Record<string, Reviewed>) => Record<string, Reviewed>
 ) {
-  const f = reviewFileOf(store);
-  const entries = change(f.projects[repo]?.entries ?? {});
-  put(join(store, "review.json"), {
-    ...f,
-    projects: { ...f.projects, [repo]: { entries } },
+  return locked(join(store, "review.json"), () => {
+    const f = reviewFileOf(store);
+    const entries = change(f.projects[repo]?.entries ?? {});
+    put(join(store, "review.json"), {
+      ...f,
+      projects: { ...f.projects, [repo]: { entries } },
+    });
+    return entries;
   });
-  return entries;
 }
 
 /** A tour's file, or a pre-review's: its entry encoded, so no entry leads out of the folder. */
@@ -218,16 +301,14 @@ export const savePrereview = (store: string, t: Tour) =>
 const doubtFile = (store: string) => join(store, "doubts.json");
 export const doubts = (store: string): Doubt[] => got(doubtFile(store)) ?? [];
 export const saveDoubt = (store: string, d: Doubt) =>
-  put(doubtFile(store), [...doubts(store), d].slice(-500));
+  edit<Doubt[]>(doubtFile(store), (all = []) => [...all, d].slice(-500));
 export function dropDoubt(store: string, id: string) {
-  const all = doubts(store);
-  if (!all.some((d) => d.id === id)) {
-    throw new Error(`no doubt ${id}`);
-  }
-  put(
-    doubtFile(store),
-    all.filter((d) => d.id !== id)
-  );
+  edit<Doubt[]>(doubtFile(store), (all = []) => {
+    if (!all.some((d) => d.id === id)) {
+      throw new Error(`no doubt ${id}`);
+    }
+    return all.filter((d) => d.id !== id);
+  });
 }
 
 /**

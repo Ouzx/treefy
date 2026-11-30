@@ -1,7 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { catalog, idOf } from "@treefy/core";
+import { catalog, idOf, integration } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
 import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "./app/types";
@@ -39,30 +39,114 @@ export function github(url: string): string | undefined {
   return m ? `https://github.com/${m[1]}/${m[2]}` : undefined;
 }
 
-/** The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest commits). */
+/** How long a branch goes without a commit, before the repo's newest one, until it is no longer anyone's turn. */
+export const IDLE = 14 * 86_400_000;
+
+/** The integration branch's name, from its refs: main, master or origin's default. */
+const nameOf = (ref: string) =>
+  ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
+
+/**
+ * A repo's integration branch, as its tips (its local copy and origin's, once each when they agree) with their trees, and when its
+ * newest commit on any branch, here or origin's, was made (Unix seconds).
+ */
+async function pulseOf(io: Io, dir: string) {
+  const run = (...args: string[]) =>
+    io.git(["-C", dir, ...args]).catch(() => "");
+  const [refs, newest] = await Promise.all([
+    integration(io, dir).catch(() => [] as string[]),
+    run(
+      "for-each-ref",
+      "--sort=-committerdate",
+      "--count=1",
+      "--format=%(committerdate:unix)",
+      "refs/heads",
+      "refs/remotes"
+    ),
+  ]);
+  const tips = new Map<string, string>();
+  for (const ref of refs) {
+    const [tip = "", tree = ""] = (
+      await run("rev-parse", ref, `${ref}^{tree}`)
+    ).split("\n");
+    if (tip && tree) {
+      tips.set(tip, tree);
+    }
+  }
+  return { tips, newest: Number(newest.trim()) || 0 };
+}
+
+/**
+ * Why a branch is no longer anyone's turn, if it isn't: it tracked an origin branch that is gone; its newest commit is more than
+ * IDLE older than the repo's, so a repo no one touched while you were away still waits on you, and a snapshot reads the same
+ * whenever it is opened; or merging it into the integration branch would change nothing (merged, squashed or rebased in).
+ */
+async function staleOf(
+  io: Io,
+  dir: string,
+  name: string,
+  { tips, newest }: Awaited<ReturnType<typeof pulseOf>>
+): Promise<Entry["stale"]> {
+  const run = (...args: string[]) =>
+    io.git(["-C", dir, ...args]).catch(() => "");
+  const [track = "", when = ""] = (
+    await run(
+      "for-each-ref",
+      "--format=%(upstream:track)%00%(committerdate:unix)",
+      `refs/heads/${name}`
+    )
+  )
+    .trim()
+    .split("\0");
+  if (track === "[gone]") {
+    return "gone";
+  }
+  if (when && (newest - Number(when)) * 1000 > IDLE) {
+    return "idle";
+  }
+  for (const [tip, tree] of tips) {
+    const merged = await run(
+      "merge-tree",
+      "--write-tree",
+      tip,
+      `refs/heads/${name}`
+    );
+    if (merged.split("\n")[0] === tree) {
+      return "merged";
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest
+ * commits); a branch that is no longer anyone's turn, and a commit already in the integration branch, say so.
+ */
 export async function project(
   io: Io,
   root: string,
   recent = 20
 ): Promise<Project> {
   const run = (...args: string[]) => io.git(["-C", root, ...args]);
-  const [branch, rev, status, cat, log, origin, trees] = await Promise.all([
-    run("symbolic-ref", "-q", "--short", "HEAD").then(
-      (s) => s.trim() || undefined
-    ),
-    run("rev-parse", "HEAD").then((s) => s.trim()),
-    // Read without writing the index, which would take git's lock from an agent's add or commit there
-    run(
-      "--no-optional-locks",
-      "status",
-      "--porcelain",
-      "--untracked-files=normal"
-    ),
-    catalog(io, root),
-    run("log", `-n${recent}`, FORMAT, "HEAD"),
-    run("remote", "get-url", "origin").catch(() => ""),
-    run("worktree", "list", "--porcelain").catch(() => ""),
-  ]);
+  const [branch, rev, status, cat, log, origin, trees, refs] =
+    await Promise.all([
+      run("symbolic-ref", "-q", "--short", "HEAD").then(
+        (s) => s.trim() || undefined
+      ),
+      run("rev-parse", "HEAD").then((s) => s.trim()),
+      // Read without writing the index, which would take git's lock from an agent's add or commit there
+      run(
+        "--no-optional-locks",
+        "status",
+        "--porcelain",
+        "--untracked-files=normal"
+      ),
+      catalog(io, root),
+      run("log", `-n${recent}`, FORMAT, "HEAD"),
+      run("remote", "get-url", "origin").catch(() => ""),
+      run("worktree", "list", "--porcelain").catch(() => ""),
+      integration(io, root),
+    ]);
   // Each branch checked out in a worktree, and that worktree's folder: where its files are edited
   const checkedOut = new Map(
     trees.split("\n\n").flatMap((w) => {
@@ -72,6 +156,8 @@ export async function project(
     })
   );
   const entries: Entry[] = [];
+  // Each repo's integration refs and newest commit, read once: a workspace's branches live in its submodules too
+  const pulses = new Map<string, ReturnType<typeof pulseOf>>();
   for (const v of cat.variants) {
     // A branch's tip, read in the first repo that has it: a workspace's task branch may live only in its submodules
     const where = join(root, v.repos[0] ?? "");
@@ -92,6 +178,13 @@ export async function project(
         : undefined;
     const worktree =
       v.target.kind === "branch" ? checkedOut.get(v.target.name) : undefined;
+    if (v.target.kind === "branch" && !pulses.has(where)) {
+      pulses.set(where, pulseOf(io, where));
+    }
+    const stale =
+      v.target.kind === "branch"
+        ? await staleOf(io, where, v.target.name, await pulses.get(where)!)
+        : undefined;
     entries.push({
       id: v.id,
       target: v.target,
@@ -100,6 +193,7 @@ export async function project(
       author: tip?.author,
       date: tip?.date,
       ...(worktree && { worktree }),
+      ...(stale && { stale }),
     });
   }
   const here = idOf({ kind: "worktree", path: root });
@@ -110,6 +204,13 @@ export async function project(
       label: `${basename(root)} · uncommitted`,
     });
   }
+  // HEAD's commits not in the integration branch, all of them, so none is missed whatever order dates put them in: the rest are in
+  // it already, reviewed or not, and no one's turn
+  const own = new Set(
+    refs.length
+      ? (await run("rev-list", "HEAD", ...refs.map((r) => `^${r}`))).split("\n")
+      : []
+  );
   for (const c of commits(log)) {
     entries.push({
       id: idOf({ kind: "commit", rev: c.rev }),
@@ -118,6 +219,7 @@ export async function project(
       subject: c.subject,
       author: c.author,
       date: c.date,
+      ...(refs.length && !own.has(c.rev) && { integrated: nameOf(refs[0]!) }),
     });
   }
   return {

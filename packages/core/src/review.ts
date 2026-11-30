@@ -99,11 +99,14 @@ export interface Flow {
   tree: string;
   attach: Attach[];
   variants: string[];
+  /** Its root, its own repo's root doc or the nearest one's around it, can't reach it. */
+  loose?: true;
 }
 
-/** What there is to review here: the root tree doc, the variants, and every flow. */
+/** What there is to review here: the tree shown first, each repo's root doc, the variants, and every flow. */
 export interface Catalog {
   root?: string;
+  roots?: string[];
   variants: Variant[];
   flows: Flow[];
 }
@@ -149,7 +152,7 @@ async function submodules(io: Io, root: string): Promise<[string, string][]> {
 }
 
 /** The integration branch's refs: origin's default branch and its local copy; main or master when origin names none, or one that is gone. */
-async function integration(io: Io, dir: string): Promise<string[]> {
+export async function integration(io: Io, dir: string): Promise<string[]> {
   const run = (...args: string[]) => io.git(["-C", dir, ...args]);
   const remote = (await run("symbolic-ref", "-q", "refs/remotes/origin/HEAD"))
     .trim()
@@ -1020,25 +1023,47 @@ const attachOf = (d: Shelved, paths: string[]): Attach[] =>
   );
 
 /**
- * The tree docs of one version of the workspace: what each doc's nodes attach, the tree a view shows first (`rootOf`), and the
- * root doc by convention (`rootDoc`) with what it reaches; without a root doc, nothing checks reach.
+ * The tree docs of one version of the workspace: what each doc's nodes attach, the tree a view shows first (`rootOf`), and each
+ * repo's root doc by convention (`rootDoc`). A doc's root is its own repo's, else the nearest one's around it that has one; it
+ * reaches the doc or cuts it off. Without a root doc in its repo or around it, nothing checks a doc's reach.
  */
 function shelve(docs: Shelved[]) {
   const paths = docs.map((d) => d.path);
+  const shelf = new Map(docs.map((d) => [d.path, d]));
   const graph = new Map(
     docs.map((d) => [d.path, { attach: attachOf(d, paths) }])
   );
   const edges = new Map(
     [...graph].map(([d, x]) => [d, x.attach.map((a) => a.doc)])
   );
-  const named = rootDoc(paths);
+  const roots = new Map<string, string>();
+  for (const pre of new Set(docs.map((d) => d.prefix))) {
+    const own = rootDoc(
+      docs.filter((d) => d.prefix === pre).map((d) => d.path.slice(pre.length))
+    );
+    if (own) {
+      roots.set(pre, `${pre}${own}`);
+    }
+  }
+  const reached = new Map([...roots.values()].map((r) => [r, reach(r, edges)]));
+  const rootFor = (path: string) => {
+    const pre = shelf.get(path)?.prefix ?? "";
+    return [...roots]
+      .filter(([p]) => pre.startsWith(p))
+      .sort(([a], [b]) => b.length - a.length)[0]?.[1];
+  };
   return {
     paths,
-    shelf: new Map(docs.map((d) => [d.path, d])),
+    shelf,
     graph,
     root: rootOf(edges),
-    named,
-    reached: reach(named, edges),
+    roots: [...roots.values()].sort(),
+    rootFor,
+    /** Whether a doc's root reaches it; false when it has none. */
+    reaches: (path: string) => {
+      const r = rootFor(path);
+      return !!r && reached.get(r)!.has(path);
+    },
   };
 }
 type Workspace = Record<Diff, ReturnType<typeof shelve>>;
@@ -1088,26 +1113,27 @@ async function around(
   }));
 }
 
-/** Tree docs the root doc can't reach after the change: the ones it touched, and the ones it cut off. None without a root doc. */
+/** A doc its root can't reach after the change: one it touched, or one its root reached before; none without a root. */
+function cutOff(ws: Workspace, path: string, touched: boolean): Flag[] {
+  const root = ws["+"].rootFor(path);
+  return root && !ws["+"].reaches(path) && (touched || ws["-"].reaches(path))
+    ? [
+        {
+          kind: "unreachable",
+          doc: path,
+          text: `${path}: the root tree, ${root}, can't reach it`,
+        },
+      ]
+    : [];
+}
+
+/** Tree docs their root doc can't reach after the change: the ones it touched, and the ones it cut off. */
 const unreachable = ({ docs, out }: Loaded, ws: Workspace): Flag[] =>
-  docs.flatMap(({ doc }): Flag[] => {
-    const path = out(doc.path);
-    if (
-      !ws["+"].named ||
-      doc.status === "deleted" ||
-      ws["+"].reached.has(path) ||
-      (doc.status === "unchanged" && !ws["-"].reached.has(path))
-    ) {
-      return [];
-    }
-    return [
-      {
-        kind: "unreachable",
-        doc: path,
-        text: `${path}: the root tree, ${ws["+"].named}, can't reach it`,
-      },
-    ];
-  });
+  docs.flatMap(({ doc }) =>
+    doc.status === "deleted"
+      ? []
+      : cutOff(ws, out(doc.path), doc.status !== "unchanged")
+  );
 
 /** One repo's review: its tree docs and code changes, the links between them, and the flags. */
 async function one(c: Loaded, ws: Workspace, mine: string | undefined) {
@@ -1251,19 +1277,9 @@ export async function review(
     out.links.push(...r.links);
     out.flags.push(...r.flags);
   }
-  // A doc of a repo the review left out, which the root reached before the change and can't after it
+  // A doc of a repo the review left out, which its root reached before the change and can't after it
   for (const { path } of others) {
-    if (
-      ws["+"].named &&
-      ws["-"].reached.has(path) &&
-      !ws["+"].reached.has(path)
-    ) {
-      out.flags.push({
-        kind: "unreachable",
-        doc: path,
-        text: `${path}: the root tree, ${ws["+"].named}, can't reach it`,
-      });
-    }
+    out.flags.push(...cutOff(ws, path, false));
   }
   const order: Flag["kind"][] = [
     "unexplained",
@@ -1420,6 +1436,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
         tree: doc.tree,
         attach: ws.graph.get(path)!.attach,
         variants: [],
+        ...(ws.rootFor(path) && !ws.reaches(path) && { loose: true as const }),
       },
     ])
   );
@@ -1452,6 +1469,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
   }
   return {
     ...(ws.root && { root: ws.root }),
+    ...(ws.roots.length > 0 && { roots: ws.roots }),
     variants,
     flows: [...flows.values()].sort((a, b) => (a.path < b.path ? -1 : 1)),
   };

@@ -84,6 +84,7 @@ export {
   crumbs,
   docsNaming,
   idOf,
+  integration,
   isTest,
   review,
   targetOf,

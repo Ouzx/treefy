@@ -47,6 +47,8 @@ export interface Change {
   news?: boolean;
   /** Other PRs merge into its branch (the base, a dev or main): never one to clean up. */
   into?: boolean;
+  /** A branch no longer anyone's turn, and why (Entry's stale). */
+  stale?: Entry["stale"];
 }
 
 export interface Sorted {
@@ -64,7 +66,8 @@ const live = (p?: Pr) =>
  * open or changes requested, or on GitHub for a PR not reviewed here. Ready to merge: approved here or on GitHub, or every change
  * reviewed, its checks passing or running; failing checks or a conflict with its base make it the agent's again. In progress:
  * still being written, with no verdict and nothing looked at as it is: a draft, uncommitted changes, a commit in the last few
- * minutes. Else yours: ready, or new since you looked.
+ * minutes. Else yours: ready, or new since you looked. A branch that is no longer anyone's turn (in the integration branch already, gone
+ * on origin, or idle) sits in none, but merged lately, unless an open PR or uncommitted changes in its worktree say it's live.
  */
 export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   const p = c.pr;
@@ -92,6 +95,9 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   // A closed or merged PR is no longer the branch's
   const pr = live(p) ? p : undefined;
   if (c.kind === "pr" && !pr) {
+    return undefined;
+  }
+  if (c.stale && pr?.state !== "open" && pr?.state !== "draft" && !c.dirty) {
     return undefined;
   }
   const t =
@@ -197,6 +203,15 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
     next: "review",
   };
 }
+
+/** Whose turn a change is, as the app says it: a commit already in the integration branch is done, no one's to review; else turnOf's. */
+export const turnFor = (
+  e: Pick<Entry, "integrated"> | undefined,
+  x: Parameters<typeof turnOf>[0]
+) =>
+  e?.integrated
+    ? { turn: "done" as const, why: `already in ${e.integrated}` }
+    : turnOf(x);
 
 /**
  * The change a lane of where work stands opens, and whose section it shows: its branch's; its worktree's when only uncommitted changes

@@ -1,7 +1,7 @@
-import { reach } from "@treefy/core";
 import type { Catalog } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 
+import { looseOf } from "../lib/derive";
 import { railsOf } from "../lib/tree";
 import { settings } from "../store";
 import { Guides } from "./Tree";
@@ -16,7 +16,10 @@ export interface OutlineRow {
   loose: boolean;
 }
 
-/** Every tree doc as an outline: the root, what each attaches under it (once, the first place it is reached), then the docs it can't reach. */
+/**
+ * Every tree doc as an outline: the root, what each attaches under it (once, the first place it is reached), then each other repo's
+ * root and what it attaches, then the rest, loose when their root can't reach them.
+ */
 export function outline(cat: Catalog): OutlineRow[] {
   const flows = new Map(cat.flows.map((f) => [f.path, f]));
   const out: OutlineRow[] = [];
@@ -41,13 +44,13 @@ export function outline(cat: Catalog): OutlineRow[] {
       );
     });
   };
-  if (cat.root) {
-    walk(cat.root, "", "", 0);
+  // The tree shown first, then each repo's own root tree, for the docs the first doesn't reach
+  for (const r of [cat.root, ...(cat.roots ?? [])]) {
+    if (r) {
+      walk(r, "", "", 0);
+    }
   }
-  const reached = reach(
-    cat.root,
-    new Map(cat.flows.map((f) => [f.path, f.attach.map((a) => a.doc)]))
-  );
+  const loose = looseOf(cat);
   for (const f of [...cat.flows].sort((a, b) => a.path.localeCompare(b.path))) {
     if (!seen.has(f.path)) {
       seen.add(f.path);
@@ -56,7 +59,7 @@ export function outline(cat: Catalog): OutlineRow[] {
         title: f.title,
         rails: "",
         depth: 0,
-        loose: !!cat.root && !reached.has(f.path),
+        loose: loose.has(f.path),
       });
     }
   }

@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import {
   existsSync,
   readdirSync,
@@ -5,8 +6,16 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { join } from "node:path";
 
-import { commit, git, repo, scratch, write } from "@treefy/core/test/fixture";
+import {
+  commit,
+  git,
+  repo,
+  scratch,
+  t,
+  write,
+} from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import type { Note, Reviewed, Tour } from "./app/types";
@@ -165,6 +174,56 @@ describe("the store", () => {
     expect(deleteNote(store, "late")).toBe(true);
     expect(deleteNote(store, "late")).toBe(false);
     expect(notes(store, "s1").map((n) => n.id)).toEqual(["early"]);
+  });
+
+  test("writers in other processes at once lose nothing: the app's saves and the CLI's resolves, each a change of the whole file under its lock", async () => {
+    const store = `${scratch()}/treefy`;
+    for (let i = 0; i < 40; i++) {
+      saveNote(
+        store,
+        note(
+          `seed-${i}`,
+          "s1",
+          new Date(Date.UTC(2026, 10, 1, 0, 0, i)).toISOString()
+        )
+      );
+    }
+    // Each writer a process of its own, as the app's server, treefy notes --resolve and treefy mcp are; all start at once
+    const writer = `${scratch()}/writer.ts`;
+    writeFileSync(
+      writer,
+      t(
+        `import { resolveNote, saveNote } from ${JSON.stringify(join(import.meta.dirname, "notes.ts"))};`,
+        "const [store, who, at] = process.argv.slice(2);",
+        "while (Date.now() < Number(at)) {}",
+        "for (let i = 0; i < 40; i++) {",
+        '  if (who === "resolver") resolveNote(store, `seed-${i}`, "done");',
+        '  else saveNote(store, { id: `${who}-${i}`, session: "s1", entry: "branch:wt/send", at: {}, text: "a note", created: new Date(Date.UTC(2026, 10, 2, 0, 0, i)).toISOString() });',
+        "}",
+        ""
+      )
+    );
+    const at = String(Date.now() + 1500);
+    await Promise.all(
+      ["a", "b", "c", "resolver"].map(
+        (who) =>
+          new Promise((done, failed) =>
+            execFile("bun", [writer, store, who, at], (err, _out, said) =>
+              err ? failed(new Error(said || err.message)) : done(undefined)
+            )
+          )
+      )
+    );
+    const all = notes(store, "s1");
+    expect(all).toHaveLength(160);
+    expect(
+      all
+        .filter((n) => n.resolved)
+        .map((n) => n.id)
+        .sort()
+    ).toEqual(Array.from({ length: 40 }, (_, i) => `seed-${i}`).sort());
+    // The locks gone with their writers, and no temp file left
+    expect(readdirSync(`${store}/sessions`)).toEqual(["s1.json"]);
   });
 
   test("the active session, the one the app shows and treefy notes reads: as set, else the newest; sessions newest first, with their counts", () => {
