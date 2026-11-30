@@ -28,7 +28,7 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/server.ts#serve)
 │   ├── 6. the app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
-│   │     ⇧O goes where the next open note points, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
+│   │     ⇧T goes where the next open note points, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
 │   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
 │   └── 7. copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
 └── 3. tours: the agent to its reviewer

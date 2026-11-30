@@ -7,6 +7,7 @@ import { docView, factsOf, stats, KINDS, KIND_ORDER } from "../lib/derive";
 import { groupOf, rowsOf, sortOf, SECTIONS } from "../lib/inbox";
 import type { Row, Section, Sorted } from "../lib/inbox";
 import { pointer } from "../lib/intent";
+import { inField, which } from "../lib/keys";
 import { units } from "../lib/marks";
 import { headOf } from "../lib/prs";
 import { ago, plural } from "../lib/util";
@@ -112,6 +113,29 @@ export function Overview() {
   const p = project.value!;
   const cat = p.catalog;
   const facts = useMemo(() => factsOf(cat), [cat]);
+  // W and S, or the arrows, walk the inbox's rows; Enter on one opens it, as its button does
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      const k = which(e, ["up", "down"]);
+      if (!k || inField(e) || document.querySelector(".scrim, :popover-open")) {
+        return;
+      }
+      const rows = [...document.querySelectorAll<HTMLElement>(".ix-main")];
+      if (!rows.length) {
+        return;
+      }
+      e.preventDefault();
+      const i = rows.indexOf(document.activeElement as HTMLElement);
+      const to =
+        i === -1
+          ? 0
+          : Math.max(0, Math.min(rows.length - 1, i + (k === "down" ? 1 : -1)));
+      rows[to]!.focus();
+      rows[to]!.scrollIntoView({ block: "nearest" });
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, []);
 
   // Read each change's review in the background, a few at a time, to fill in its numbers
   useEffect(() => {

@@ -684,6 +684,40 @@ p {
 .kbds {
   display: inline-flex;
   gap: 4px;
+  align-items: center;
+  vertical-align: middle;
+}
+/* A chord's caps sit closer than two keys; "or" between a key's alternatives is quiet */
+.kchord {
+  display: inline-flex;
+  gap: 2px;
+}
+.kor {
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+}
+/* A control's tooltip: its words and its key, on glass, under the control */
+.keytip {
+  position: fixed;
+  z-index: 200;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 320px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  animation: keytip-in var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes keytip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
 }
 kbd {
   display: inline-grid;
@@ -2652,24 +2686,86 @@ button.chip:hover {
   position: sticky;
   top: 0;
 }
-.pr pre {
-  margin: 0;
-  max-height: calc(calc(100 * var(--vh)) - 300px);
-  overflow: auto;
-  padding: 16px;
-  font: var(--text-sm)/1.6 var(--font-mono);
-  white-space: pre-wrap;
-  word-break: break-word;
-  background: var(--bg-2);
-  border-top: 1px solid var(--border);
-  border-bottom-left-radius: var(--radius-l);
-  border-bottom-right-radius: var(--radius-l);
-}
 .pr .ph {
   display: flex;
   gap: 12px;
   align-items: center;
   padding: 12px 16px;
+}
+/* The PR body as GitHub shows it: its headings, each flow's tree drawn as the app draws a tree's diff, the flags answered */
+.prbody {
+  max-height: calc(calc(100 * var(--vh)) - 300px);
+  overflow: auto;
+  padding: 4px 16px 16px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-base);
+}
+.prbody h2 {
+  margin: 16px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.prbody h3 {
+  margin: 12px 0 4px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.prbody h4 {
+  margin: 8px 0 4px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.prbody p {
+  margin: 0;
+}
+.prb-diff {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg-2);
+  font: var(--text-sm)/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.prb-diff .add {
+  display: block;
+  background: var(--add-bg);
+}
+.prb-diff .del {
+  display: block;
+  background: var(--del-bg);
+}
+.prb-flags {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+/* A binary file in Files: what it is, and a button that opens it on your computer */
+.binfile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  margin: 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+.bin-meta {
+  flex: 1;
+  min-width: 200px;
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-md);
+}
+.bin-meta b {
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
 }
 
 /* Docs and files */
@@ -3587,6 +3683,16 @@ button.chip:hover {
 .iconbtn.on {
   background: var(--active);
   color: var(--fg);
+}
+/* A panel's on and off: an edged control in the text's own color, lit in the blue while its panel shows */
+.iconbtn.ptoggle {
+  border-color: var(--border-2);
+  color: var(--fg);
+}
+.iconbtn.ptoggle[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft-2);
+  color: var(--accent);
 }
 .docstate {
   display: inline-flex;
@@ -4772,14 +4878,14 @@ button.mpill:active {
   font-weight: 600;
 }
 
-/* The review session: a window floating at the bottom right of every page, a round button when folded. It keeps its own
-   violet-to-blue colors in either theme, so it reads as the place your agent listens. */
+/* The review session: a window floating at the bottom right of every page, a round button when folded: how you talk to your
+   agent. It wears the app's own blue, deepening across it, dark enough in either theme that white reads on it at 5:1 or more. */
 .dock,
 .dockfab,
 .mpop,
 .mmenu {
-  --rs-a: #7c3aed;
-  --rs-b: #2563eb;
+  --rs-a: var(--accent-fill);
+  --rs-b: color-mix(in srgb, var(--accent-fill) 70%, #000);
   --rs-grad: linear-gradient(135deg, var(--rs-a), var(--rs-b));
   --rs-ink: color-mix(in srgb, var(--rs-a) 60%, var(--fg));
   --rs-soft: color-mix(in srgb, var(--rs-a) 14%, transparent);
@@ -4830,7 +4936,7 @@ button.mpill:active {
   padding: 0 8px;
   border-radius: 999px;
   background: #fff;
-  color: #6d28d9;
+  color: var(--rs-b);
   font: 700 var(--text-xs)/20px var(--font-sans);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
@@ -5013,7 +5119,7 @@ button.mpill:active {
 .dockask span {
   flex: 1 1 100%;
 }
-/* The composer: the session's violet-blue around a field with presence, its edge a gradient that lights up as you write */
+/* The composer: the session's blue around a field with presence, its edge a gradient that lights up as you write */
 .dockc {
   border-top: 1px solid color-mix(in srgb, var(--rs-a) 24%, var(--border));
   padding: 12px;
@@ -8617,7 +8723,8 @@ button.lg-row:active .lg-label {
   }
 }
 
-/* The app's tour: a ring round the part a step points at, a card beside it; offered once beside the review session's button */
+/* The app's tour: a ring that glides to the part a step points at, a card that stays bottom left; offered once beside the review
+   session's button */
 .tour-ring {
   position: fixed;
   z-index: 95;
@@ -8627,15 +8734,17 @@ button.lg-row:active .lg-label {
     0 0 0 6px var(--accent-soft);
   pointer-events: none;
   transition:
-    left var(--duration-fast) var(--ease-smooth-out),
-    top var(--duration-fast) var(--ease-smooth-out),
-    width var(--duration-fast) var(--ease-smooth-out),
-    height var(--duration-fast) var(--ease-smooth-out);
+    left var(--duration-medium) var(--ease-smooth-out),
+    top var(--duration-medium) var(--ease-smooth-out),
+    width var(--duration-medium) var(--ease-smooth-out),
+    height var(--duration-medium) var(--ease-smooth-out);
 }
 .tour-card {
   position: fixed;
   z-index: 96;
-  width: min(340px, calc(calc(100 * var(--vw)) - 16px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: min(360px, calc(calc(100 * var(--vw)) - 32px));
   display: grid;
   gap: 8px;
   padding: 12px 16px;
@@ -8654,6 +8763,28 @@ button.lg-row:active .lg-label {
   color: var(--fg-2);
   font-size: var(--text-base);
   line-height: 1.5;
+}
+/* A step's words change in place, the card still */
+.tour-body {
+  display: grid;
+  gap: 8px;
+  animation: fade-up var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+/* A key the step shows, pressed: noticed, quietly */
+.tour-card .tour-ack {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  color: var(--green);
+  font-size: var(--text-sm);
+  animation: fade-up var(--duration-fast) var(--ease-smooth-out);
 }
 .tour-h,
 .tour-f {
@@ -8744,6 +8875,7 @@ button.lg-row:active .lg-label {
 .mmenu,
 .dock,
 .tip,
+.keytip,
 .tour-card,
 .tour-offer {
   background: var(--glass);

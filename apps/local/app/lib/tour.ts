@@ -1,10 +1,11 @@
 import type { Route } from "../store";
+import { keyed } from "./keys";
 
 /** The made-up repo the tour runs on, bundled with the app (app/sample.json, written by apps/local/sample.ts), and its branch. */
 export const SAMPLE = "tea-timer";
 const BRANCH = "branch:wt/steep-alarm";
 
-/** One stop of the app's tour: where it goes, the part it points at (a selector), and what it says there. */
+/** One stop of the app's tour: where it goes, the part it points at (a selector), and what it says there, its keys written [[action]]. */
 export interface TourStop {
   title: string;
   text: string;
@@ -12,11 +13,15 @@ export interface TourStop {
   target: string;
 }
 
+/** The keys a step shows: pressing one there does what it does in the app, and the tour notices. */
+export const keysOf = (s: TourStop) =>
+  keyed(s.text).flatMap((p) => (typeof p === "string" ? [] : [p.key]));
+
 /** The app's tour, in order: each of its main parts, on the sample. */
 export const STEPS: TourStop[] = [
   {
     title: "What's next",
-    text: "Every branch, worktree and PR, sorted by whose move it waits on: yours, your agent's, ready to merge. Press a row to review it.",
+    text: "Every branch, worktree and PR, sorted by whose move it waits on: yours, your agent's, ready to merge. [[down]] walks the rows, and [[open]] reviews one.",
     route: { view: "overview" },
     target: ".ix",
   },
@@ -28,61 +33,61 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "The views",
-    text: "Overview, Review, Wizard, PRs, Files and Docs: one repo, six ways in. g and a letter goes to each.",
+    text: "Overview, Review, Wizard, PRs, Files and Docs: one repo, six ways in. The number row goes to each, [[overview]] to [[docs]].",
     route: { view: "overview" },
     target: ".tabs",
   },
   {
     title: "Review by the flows",
-    text: "A change is read by the flows it touches: the root tree on the left, the flow in the middle, its node lit where the code changed.",
+    text: "A change is rarely a file or a few lines: you update many places at once, and a tool that lists them A to Z scatters it. treefy groups the changes by the flows they touch, with your agent's idea behind them: press a node, a step of a flow, and you see every change it explains. [[up]] and [[down]] walk the nodes.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane",
   },
   {
     title: "The changes",
-    text: "The code a node explains, beside it. Check a change once you've read it; a node is done once its changes are.",
+    text: "The code a node explains, beside it. Check a change once you've read it, [[act]]; a node is done once its changes are.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },
   {
     title: "Flags",
-    text: "What doesn't match: code no node explains, a node changed with no code behind it. Answer each, and the PR body carries them.",
+    text: "What doesn't match: code no node explains, a node changed with no code behind it. Answer each, and the PR body carries them. [[prevTab]] and [[nextTab]] switch Flows, Map and Flags.",
     route: { view: "review", entry: BRANCH, mode: "flags" },
     target: ".flags",
   },
   {
     title: "The Wizard",
-    text: "The tour your agent wrote for the change, a step at a time; with none, every node with something to review, the core first.",
+    text: "Your agent sets up a tour of the change: which change to read first, and in which order, not a list of files A to Z. A step at a time; with no tour, every node with something to review, the core first. [[act]] marks a step and goes on.",
     route: { view: "wizard", entry: BRANCH },
     target: ".wside",
   },
   {
     title: "Files",
-    text: "Every file, each line under the nodes that name it. Ctrl or ⌘ and a click on a name peeks at where it's defined and used.",
+    text: "Every file, each line under the nodes that name it. [[peek]] on a name peeks at where it's defined, [[uses]] where it's used.",
     route: { view: "files", file: "src/brew.ts" },
     target: ".vmain",
   },
   {
     title: "The atlas",
-    text: "The tree docs as one map, lit along the paths to a change; the PRs have one of their own.",
+    text: "The tree docs as one map, lit along the paths to a change; the PRs have one of their own. [[prevTab]] and [[nextTab]] change its shape.",
     route: { view: "docs" },
     target: ".atlas-stage",
   },
   {
     title: "The box",
-    text: "⌘K: any view, change, flow, node, file or command a few keys away; > lists the commands with their keys.",
+    text: "[[box]]: any view, change, flow, node, file or command a few keys away; type > for the commands, each with its key.",
     route: { view: "overview" },
     target: ".topbar .search",
   },
   {
-    title: "The review session",
-    text: "Notes, questions and must-fixes for your agent, in order; it reads them with treefy notes and answers beside them.",
+    title: "Talk to your agent",
+    text: "Not an AI feature: the review session is how you talk to your agent from treefy. Your notes, questions and references, on code, changes, nodes and flags, go in it; your agent reads them with treefy notes and answers beside them. [[session]] opens it, and [[note]] adds what you picked.",
     route: { view: "overview" },
     target: ".dockfab",
   },
   {
     title: "Settings and keys",
-    text: "The theme, the app's size, how trees and code read; ? lists every key. This tour waits in the box and the keys' dialog.",
+    text: "The theme, the app's size, how trees and code read: [[settings]]. [[theme]] switches the theme, [[mute]] mutes the chime, and [[help]] lists every key. This tour waits in the box and the keys' dialog.",
     route: { view: "overview" },
     target: '.topbar [aria-label="Settings"]',
   },

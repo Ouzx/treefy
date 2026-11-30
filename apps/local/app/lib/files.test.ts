@@ -11,7 +11,7 @@ import {
   folderNames,
   svgs,
 } from "./charmed";
-import { fileTree, iconFor } from "./files";
+import { bytes, kindOf, fileTree, iconFor } from "./files";
 import type { Dir } from "./files";
 
 /** A folder as an outline: each folder's name with a slash, its files' names, indented by depth. */
@@ -165,5 +165,19 @@ describe("iconFor: a path's icon in Charmed Icons, as VS Code picks it", () => {
       }
     }
     expect(svgs.typescript).toContain("var(--ci-blue)");
+  });
+});
+
+describe("kindOf and bytes: what a binary file is, in words", () => {
+  test("a known type by its extension, else the extension; a size as a person reads it", () => {
+    expect(kindOf("docs/plan.pdf")).toBe("PDF document");
+    expect(kindOf("q3.XLSX")).toBe("Excel spreadsheet");
+    expect(kindOf("art/logo.png")).toBe("PNG image");
+    expect(kindOf("bin/tool.wasm")).toBe("WASM file");
+    expect(kindOf("LICENSE")).toBe("Binary file");
+    expect(bytes(0)).toBe("0 bytes");
+    expect(bytes(1)).toBe("1 byte");
+    expect(bytes(2048)).toBe("2.0 KB");
+    expect(bytes(5 * 1024 * 1024 + 1)).toBe("5.0 MB");
   });
 });

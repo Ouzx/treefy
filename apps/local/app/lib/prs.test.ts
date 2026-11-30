@@ -1,7 +1,8 @@
+import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { Note, Pr, PrGraph } from "../types";
-import { answered, headOf, stackOf, turns } from "./prs";
+import { answered, headOf, prAsk, stackOf, turns } from "./prs";
 
 const pr = (id: string, more: Partial<Pr> = {}): Pr => ({
   id,
@@ -161,5 +162,39 @@ describe("headOf: the head a review read in its own repo, which marks and an app
       headOf({ repos: [{ path: "", base: "h0", head: "" }] }),
       headOf(undefined),
     ]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("prAsk: the note that asks your agent to finish the PR body and open or update the PR", () => {
+  const flags = [
+    { kind: "unexplained", text: "src/a.ts changes code no node explains" },
+    { kind: "orphan", text: "docs/b.md › Send changed with no code behind it" },
+  ] as Review["flags"];
+  const r = { flags } as Review;
+
+  test("it names each open flag to answer, carries your answers so far, and asks for the PR as the treefy skill says", () => {
+    const t = prAsk(r, {
+      "src/a.ts changes code no node explains": "a helper, its node next",
+    });
+    expect(t).toContain(
+      "- src/a.ts changes code no node explains → a helper, its node next"
+    );
+    expect(t).toContain("- docs/b.md › Send changed with no code behind it");
+    expect(t).not.toContain(
+      "docs/b.md › Send changed with no code behind it →"
+    );
+    expect(t).toMatch(/treefy review --body/);
+    expect(t).toMatch(/open or update the PR/i);
+    expect(t).toMatch(/treefy skill/);
+  });
+
+  test("with every flag answered, it asks for the PR alone; with none, it says so", () => {
+    expect(
+      prAsk(r, {
+        "src/a.ts changes code no node explains": "x",
+        "docs/b.md › Send changed with no code behind it": "y",
+      })
+    ).toMatch(/every flag is answered/i);
+    expect(prAsk({ flags: [] } as unknown as Review, {})).toMatch(/no flags/i);
   });
 });

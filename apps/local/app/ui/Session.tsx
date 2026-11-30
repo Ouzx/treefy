@@ -29,16 +29,8 @@ import {
   toast,
 } from "../store";
 import type { Anchor, Note, NoteKind } from "../types";
-import {
-  Check,
-  CopyIcon,
-  Message,
-  Minus,
-  Plus,
-  Sparkles,
-  Trash,
-  X,
-} from "./icons";
+import { Keyed, tip, useLayer } from "./bits";
+import { Check, CopyIcon, Message, Minus, Plus, Trash, X } from "./icons";
 
 /** Where a note points, in words. */
 export function anchorWords(a?: Anchor) {
@@ -179,6 +171,11 @@ function asPrompt(id: string, open: Note[]) {
  */
 export function SessionDock() {
   const waiting = notes.value.filter((n) => !n.resolved).length;
+  // A layer while open: Esc folds it when it's on top
+  useLayer(
+    sessionOpen.value && !!project.value,
+    () => (sessionOpen.value = false)
+  );
   if (!project.value) {
     return null;
   }
@@ -188,10 +185,13 @@ export function SessionDock() {
         type="button"
         class="dockfab"
         onClick={() => (sessionOpen.value = true)}
-        title={`Review session${waiting ? `: ${waiting} open` : ""} (N)`}
-        aria-label={`Review session: ${waiting} open`}
+        {...tip(
+          `Talk to your agent: the review session${waiting ? `, ${plural(waiting, "note")} open` : ""}`,
+          "session"
+        )}
+        aria-label={`Talk to your agent: the review session, ${waiting} open`}
       >
-        <Sparkles size={22} />
+        <Message size={22} />
         {waiting > 0 && <span class="count">{waiting}</span>}
       </button>
     );
@@ -209,6 +209,10 @@ function Dock() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(0);
   const [menu, setMenu] = useState(false);
+  // Its sessions' menu, a layer over it
+  const menuBox = useRef<HTMLDivElement>(null);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  useLayer(menu, () => setMenu(false), [menuBox, menuBtn]);
   // A suggested fix for the lines the first chip names: how they read, and as edited here
   const [fix, setFix] = useState<
     { for: string; from: string; to: string } | undefined
@@ -297,6 +301,7 @@ function Dock() {
       <header class="dockh">
         <Message size={15} />
         <button
+          ref={menuBtn}
           type="button"
           class="dockt"
           onClick={() => setMenu(!menu)}
@@ -322,14 +327,14 @@ function Dock() {
           type="button"
           class="iconbtn"
           onClick={() => (sessionOpen.value = false)}
-          title="Fold it away (N)"
+          {...tip("Fold it away", "session")}
           aria-label="Fold the review session"
         >
           <Minus size={15} />
         </button>
       </header>
       {menu && (
-        <div class="dockmenu" role="menu">
+        <div class="dockmenu" role="menu" ref={menuBox}>
           {sessionList.value.map((x) => (
             <button
               type="button"
@@ -352,9 +357,7 @@ function Dock() {
           list.map((n) => <Item key={n.id} n={n} />)
         ) : (
           <p class="dockempty">
-            Your notes, questions and references for your agent, in the order
-            you write them. Press c on a node or a change, a note button, a line
-            number in Files, or write below.
+            <Keyed text="How you talk to your agent from treefy: your notes, questions and references, on code, changes, nodes and flags, in the order you write them. Your agent reads them with treefy notes, and answers beside them. Press [[note]] on what you picked, a note button, a line number, or write below." />
           </p>
         )}
         <div ref={end} />
@@ -538,7 +541,7 @@ function Item({ n }: { n: Note }) {
           <button
             type="button"
             class="iconbtn sm"
-            title="Mark it resolved yourself (⌘Z takes it back)"
+            {...tip("Mark it resolved yourself; undo takes it back", "undo")}
             aria-label="Mark resolved"
             onClick={() =>
               void putNote({ ...n, resolved: new Date().toISOString() }).then(
@@ -553,7 +556,7 @@ function Item({ n }: { n: Note }) {
         <button
           type="button"
           class="iconbtn sm"
-          title="Delete (⌘Z brings it back)"
+          {...tip("Delete; undo brings it back", "undo")}
           aria-label="Delete the note"
           onClick={() =>
             void dropNote(n.id).then(
@@ -644,7 +647,10 @@ function Suggested({ n }: { n: Note }) {
           class={`btn small sugapply ${busy ? "busy" : ""}`}
           disabled={busy}
           onClick={() => void apply()}
-          title="Write it into the worktree's file, if those lines still read as they did; ⌘Z takes it back"
+          {...tip(
+            "Write it into the worktree's file, if those lines still read as they did; undo takes it back",
+            "undo"
+          )}
         >
           <Check size={13} /> Apply to the worktree
         </button>

@@ -23,6 +23,7 @@ import type {
     classList: { toggle() {} },
   },
 };
+(globalThis as { screen?: unknown }).screen = { width: 1440 };
 const store = await import("./store");
 
 /** A made-up repo's source: each review at the head it holds now, and the reviews it was asked for. */

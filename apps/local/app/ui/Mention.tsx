@@ -4,7 +4,8 @@ import { appWindow } from "../lib/appwin";
 import { copy, zoomOf } from "../lib/util";
 import { go, project, route, toast, writeNote } from "../store";
 import type { Anchor } from "../types";
-import { CopyIcon, External, Message, Search, Sparkles } from "./icons";
+import { tip, useLayer } from "./bits";
+import { CopyIcon, External, Message, Search } from "./icons";
 import { peekableAt, peekWord } from "./Peek";
 import { anchorWords } from "./Session";
 
@@ -78,6 +79,19 @@ function picked(): { at: Anchor; rect: DOMRect } | undefined {
   };
 }
 
+/** The words picked that offer to go into the review session, while they do: the key that adds to it adds them first. */
+let wordsPicked: Anchor | undefined;
+
+/** Adds the words picked to the review session, when some are offered; whether it did. */
+export function notePicked() {
+  if (!wordsPicked) {
+    return false;
+  }
+  writeNote(wordsPicked);
+  getSelection()?.removeAllRanges();
+  return true;
+}
+
 /**
  * Mentions, on every page: words picked anywhere offer to go into the review session, as a quote from where they are, and a right-click
  * on anything with a place (a node, a change, lines of code, a file, a doc, a PR) adds it there as a chip, or copies it.
@@ -93,6 +107,9 @@ export function Mention() {
     quote?: string;
     word?: ReturnType<typeof peekableAt>;
   }>();
+  // Each is a layer while it shows: Esc closes it when it's on top
+  useLayer(!!pop || !!menu, () => (setPop(undefined), setMenu(undefined)));
+  wordsPicked = pop?.at;
   useEffect(() => {
     const look = () =>
       setTimeout(() => {
@@ -115,7 +132,6 @@ export function Mention() {
     const away = () => (setPop(undefined), setMenu(undefined));
     const down = (e: PointerEvent) =>
       !(e.target as Element).closest?.(".mmenu") && setMenu(undefined);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && away();
     const ctx = (e: MouseEvent) => {
       const el = e.target as Element;
       if (
@@ -156,7 +172,6 @@ export function Mention() {
     document.addEventListener("selectionchange", gone);
     document.addEventListener("scroll", away, true);
     document.addEventListener("pointerdown", down);
-    document.addEventListener("keydown", key);
     document.addEventListener("contextmenu", ctx);
     addEventListener("blur", away);
     return () => {
@@ -165,7 +180,6 @@ export function Mention() {
       document.removeEventListener("selectionchange", gone);
       document.removeEventListener("scroll", away, true);
       document.removeEventListener("pointerdown", down);
-      document.removeEventListener("keydown", key);
       document.removeEventListener("contextmenu", ctx);
       removeEventListener("blur", away);
     };
@@ -189,9 +203,12 @@ export function Mention() {
           <button
             type="button"
             onClick={done(() => writeNote(pop.at))}
-            title={`Add the words to the review session${pop.at.doc || pop.at.file || pop.at.pr ? `, from ${anchorWords(pop.at)}` : ""}`}
+            {...tip(
+              `Add the words to the review session${pop.at.doc || pop.at.file || pop.at.pr ? `, from ${anchorWords(pop.at)}` : ""}`,
+              "note"
+            )}
           >
-            <Sparkles size={14} /> Add to session
+            <Message size={14} /> Add to session
           </button>
         </div>
       )}
@@ -207,7 +224,11 @@ export function Mention() {
             <button
               type="button"
               onClick={done(() => peekWord(menu.word!))}
-              title={`Where ${menu.word.word} is defined, and where it's used: as Ctrl or ⌘ and a click on it`}
+              {...tip(
+                `Where ${menu.word.word} is defined, and where it's used`,
+                "peek",
+                "uses"
+              )}
             >
               <Search size={14} /> See references and uses
             </button>
@@ -220,7 +241,7 @@ export function Mention() {
               type="button"
               onClick={done(() => writeNote({ ...menu.at, quote: menu.quote }))}
             >
-              <Sparkles size={14} /> Add the selected words
+              <Message size={14} /> Add the selected words
             </button>
           )}
           {menu.at.file && (

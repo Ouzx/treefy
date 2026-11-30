@@ -3,11 +3,13 @@ import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { HELP, hit, inField, matches, which } from "../lib/keys";
 import {
   cycleTheme,
   failure,
   go,
   helpOpen,
+  here,
   name,
   names,
   open,
@@ -23,6 +25,7 @@ import {
   toast,
   toasts,
   undo,
+  writeNote,
 } from "../store";
 import type { View } from "../store";
 import type { Entry } from "../types";
@@ -31,12 +34,16 @@ import {
   Avatar,
   Empty,
   EntryIcon,
+  Keyed,
   Keys,
   Loading,
   Menu,
+  Tip,
+  tip,
+  useLayer,
   useSlide,
 } from "./bits";
-import { Files, filterFiles } from "./Files";
+import { Files } from "./Files";
 import {
   Alert,
   Book,
@@ -50,21 +57,23 @@ import {
   Logo,
   Monitor,
   Moon,
+  Mute,
   Orbit,
   PathIcon,
   Pulse,
   Search,
   Sun,
   UpDown,
+  Volume,
   Wand,
   X,
 } from "./icons";
-import { Mention } from "./Mention";
+import { Mention, notePicked } from "./Mention";
 import { Overview } from "./Overview";
 import { Palette } from "./Palette";
 import { PeekKeys } from "./Peek";
 import { Confirm, TurnBell } from "./Prs";
-import { ReviewView, typing } from "./Review";
+import { ReviewView } from "./Review";
 import { searchCode } from "./Search";
 import { nextNote, SessionDock } from "./Session";
 import { SettingsDialog } from "./Settings";
@@ -86,107 +95,110 @@ const TABS: { view: View; label: string; icon: ComponentChildren }[] = [
 export const firstEntry = (entries: Entry[]) =>
   entries.find((e) => e.target.kind !== "commit") ?? entries[0];
 
+/** Goes to a view, on the change open; Review and the Wizard on the first one when none is. */
+export function goView(view: View) {
+  const p = project.value;
+  go({
+    view,
+    entry:
+      route.value.entry ??
+      ((view === "review" || view === "wizard") && p
+        ? firstEntry(p.entries)?.id
+        : undefined),
+  });
+}
+
+/** The chime muted, or ringing again, from the top bar, the box or its key. */
+export function flipMute() {
+  set({ sound: !settings.value.sound });
+  toast(settings.value.sound ? "The chime rings again" : "The chime is muted");
+}
+
 export function Shell() {
   const p = project.value;
   const r = route.value;
   // The tab underline slides to the view open
   const tabs = useSlide<HTMLElement>(r.view, '[aria-current="page"]');
   useEffect(() => {
-    let g = false;
     const keys = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      // The box and the code's search answer in a field too, as the browser's own Ctrl or ⌘ keys do
+      if (matches(e, "Mod+K")) {
         e.preventDefault();
         paletteOpen.value = !paletteOpen.value;
         return;
       }
-      // Search the code, as VS Code's Ctrl or Cmd+Shift+F: Files' search, its box picked
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === "f"
-      ) {
+      if (hit(e, "searchCode")) {
         e.preventDefault();
         searchCode();
         return;
       }
+      if (inField(e)) {
+        return;
+      }
       // Back and forward, as the browser's own Alt+arrows and the mouse's side buttons go, where the app keeps its place in the address
-      if (
-        e.altKey &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
-        !typing(e) &&
-        !src.value.snapshot
-      ) {
-        e.preventDefault();
-        if (e.key === "ArrowLeft") {
-          history.back();
-        } else {
-          history.forward();
-        }
+      const a = which(e, [
+        "back",
+        "forward",
+        "undo",
+        "help",
+        "settings",
+        ...(document.querySelector(".scrim")
+          ? []
+          : ([
+              "overview",
+              "review",
+              "wizard",
+              "prs",
+              "files",
+              "docs",
+              "box",
+              "session",
+              "nextNote",
+              "note",
+              "yours",
+              "theme",
+              "center",
+              "mute",
+              "editor",
+            ] as const)),
+      ]);
+      if (!a || ((a === "back" || a === "forward") && src.value.snapshot)) {
         return;
       }
-      // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back; in a field it stays the field's own
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        !e.shiftKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === "z" &&
-        !typing(e)
-      ) {
-        e.preventDefault();
+      e.preventDefault();
+      if (a === "back") {
+        history.back();
+      } else if (a === "forward") {
+        history.forward();
+      } else if (a === "undo") {
+        // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back; in a field it stays the field's own
         void undo();
-        return;
-      }
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) {
-        return;
-      }
-      if (e.key === "?") {
+      } else if (a === "help") {
         helpOpen.value = !helpOpen.value;
-      } else if (e.key === "Escape") {
-        ((paletteOpen.value = false),
-          (helpOpen.value = false),
-          (settingsOpen.value = false),
-          (sessionOpen.value = false),
-          (asking.value = undefined),
-          (toursOpen.value = false));
-      } else if (e.key === ",") {
+      } else if (a === "settings") {
         settingsOpen.value = !settingsOpen.value;
-      } else if (e.key === "N") {
-        sessionOpen.value = !sessionOpen.value;
-      } else if (e.key === "L") {
-        set({ centered: !settings.value.centered });
-      } else if (e.key === "O") {
-        nextNote();
-      } else if (e.key === "y" && !g) {
-        void nextYours();
-      } else if (e.key === "/") {
-        e.preventDefault();
+      } else if (a === "box") {
         paletteOpen.value = true;
-      } else if (g) {
-        g = false;
-        const view = (
-          {
-            o: "overview",
-            r: "review",
-            w: "wizard",
-            d: "docs",
-            p: "prs",
-            f: "files",
-          } as Record<string, View>
-        )[e.key];
-        if (view) {
-          go({ view, entry: route.value.entry });
+      } else if (a === "session") {
+        sessionOpen.value = !sessionOpen.value;
+      } else if (a === "nextNote") {
+        nextNote();
+      } else if (a === "note") {
+        if (!notePicked()) {
+          (here.note ?? (() => writeNote()))();
         }
-      } else if (e.key === "g") {
-        g = true;
-        setTimeout(() => (g = false), 900);
-      } else if (e.key === "t") {
-        // GitHub's letter: filter the files; the theme is a command in the box
-        e.preventDefault();
-        filterFiles();
-      } else if (e.key === ".") {
+      } else if (a === "yours") {
+        void nextYours();
+      } else if (a === "theme") {
+        cycleTheme();
+      } else if (a === "center") {
+        set({ centered: !settings.value.centered });
+      } else if (a === "mute") {
+        flipMute();
+      } else if (a === "editor") {
         void openInEditor();
+      } else {
+        goView(a);
       }
     };
     document.addEventListener("keydown", keys);
@@ -254,16 +266,17 @@ export function Shell() {
           >
             <Search size={14} />
             <span class="lbl">Search flows, nodes, files…</span>
-            <Keys keys={["⌘", "K"]} />
+            <Keys chord="Mod+K" />
           </button>
           <TurnBell />
+          <MuteButton />
           <ThemeButton />
           <button
             type="button"
             class="iconbtn"
             onClick={() => (settingsOpen.value = true)}
             aria-label="Settings"
-            title="Settings (,)"
+            {...tip("Settings", "settings")}
           >
             <Gear />
           </button>
@@ -272,7 +285,7 @@ export function Shell() {
             class="iconbtn"
             onClick={() => (helpOpen.value = true)}
             aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts (?)"
+            {...tip("Keyboard shortcuts", "help")}
           >
             <Keyboard />
           </button>
@@ -284,16 +297,8 @@ export function Shell() {
               key={t.view}
               class="tab"
               aria-current={r.view === t.view ? "page" : undefined}
-              onClick={() =>
-                go({
-                  view: t.view,
-                  entry:
-                    r.entry ??
-                    ((t.view === "review" || t.view === "wizard") && p
-                      ? firstEntry(p.entries)?.id
-                      : undefined),
-                })
-              }
+              onClick={() => goView(t.view)}
+              {...tip(t.label, t.view)}
             >
               {t.icon}
               {t.label}
@@ -343,10 +348,11 @@ export function Shell() {
       <Mention />
       <PeekKeys />
       <Confirm />
+      <Tip />
       <div class="toasts" aria-live="polite">
         {toasts.value.map((t) => (
           <div key={t.id} class="toast">
-            {t.text}
+            <Keyed text={t.text} />
           </div>
         ))}
       </div>
@@ -504,12 +510,12 @@ function GitHubLink() {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
   const close = () => !busy && (asking.value = undefined);
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(true, close, box);
   return (
-    <div
-      class="scrim"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
-    >
+    <div class="scrim">
       <div
+        ref={box}
         class="modal pask"
         role="dialog"
         aria-modal="true"
@@ -540,7 +546,7 @@ function GitHubLink() {
             <Link />
             <h2 id="gh-title">Connect a GitHub repo</h2>
             <span class="spacer" />
-            <kbd>esc</kbd>
+            <Keys k="close" />
           </div>
           <div class="connect-gh">
             <p class="faint">
@@ -597,6 +603,8 @@ function Submodules({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; n: number }>();
   const close = () => !busy && (asking.value = undefined);
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(true, close, box);
   const go = async () => {
     setBusy(true);
     setError(undefined);
@@ -620,11 +628,9 @@ function Submodules({
     }
   };
   return (
-    <div
-      class="scrim"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
-    >
+    <div class="scrim">
       <div
+        ref={box}
         class="modal pask"
         role="dialog"
         aria-modal="true"
@@ -634,7 +640,7 @@ function Submodules({
           <Folder />
           <h2 id="subs-title">Load its submodules as separate repos?</h2>
           <span class="spacer" />
-          <kbd>esc</kbd>
+          <Keys k="close" />
         </div>
         <div class="connect-subs">
           <p class="faint">
@@ -784,94 +790,54 @@ function ThemeButton() {
       class="iconbtn"
       onClick={cycleTheme}
       aria-label={`Theme: ${t}. Switch to ${next}`}
-      title={`Theme: ${t}`}
+      {...tip(`Theme: ${t}; switch to ${next}`, "theme")}
     >
       {t === "system" ? <Monitor /> : t === "light" ? <Sun /> : <Moon />}
     </button>
   );
 }
 
-function Help() {
-  const groups: [string, [string, string[]][]][] = [
-    [
-      "Anywhere",
-      [
-        ["Command menu", ["⌘", "K"]],
-        ["Search", ["/"]],
-        ["Shortcuts", ["?"]],
-        ["Settings", [","]],
-        ["Open or fold the review session", ["⇧", "N"]],
-        ["Center the content, or let it fill the pane", ["⇧", "L"]],
-        [
-          "Go to Overview, Review, Wizard, Docs, PRs, Files",
-          ["g", "o r w d p f"],
-        ],
-        ["Back or forward, as the mouse’s side buttons", ["Alt", "←", "→"]],
-        ["The next open note in the session", ["⇧", "O"]],
-        ["The next change whose turn is yours", ["y"]],
-        ["Undo the last mark, resolve, delete or git action", ["⌘", "Z"]],
-      ],
-    ],
-    [
-      "Review",
-      [
-        ["Next or previous node to review", ["j", "k"]],
-        ["Next or previous change", ["n", "p"]],
-        ["Mark what you picked reviewed", ["x"]],
-        ["Open or close its section and flags", ["o"]],
-        ["Add what you picked to the review session", ["c"]],
-        ["Back to the whole flow", ["esc"]],
-        ["Flows, map, flags", ["s", "m", "f"]],
-        ["Hide or show whitespace-only changes", ["w"]],
-        ["The change picked old beside new, or back", ["v"]],
-        ["Approve the change, or take it back", ["r", "a"]],
-        ["Request changes: a must-fix to write", ["r", "n"]],
-        ["The next unanswered flag", ["u"]],
-      ],
-    ],
-    [
-      "Wizard",
-      [
-        ["Next or previous step", ["→", "←"]],
-        ["Mark the step reviewed and go on", ["x"]],
-        ["Add the step to the review session", ["c"]],
-      ],
-    ],
-    [
-      "Code",
-      [
-        ["Filter the files", ["t"]],
-        ["Search the code", ["⇧", "⌘", "F"]],
-        ["Blame: who last changed each line, in Files", ["b"]],
-        ["Open VS Code at the line you’re on", ["."]],
-        ["Where a name is defined, under its line; or ⌘ and a click", ["F12"]],
-        ["Where it’s used", ["⇧", "F12"]],
-        ["Close the peek", ["esc"]],
-      ],
-    ],
-    [
-      "The box",
-      [
-        ["Commands, each with its key", [">"]],
-        ["Symbols in this file, or anywhere", ["@", "#"]],
-        ["A line, or a PR by its number", [":", "123"]],
-        ["History: contents:, message:, path:", ["contents:"]],
-        ["The next or previous kind of search", ["Tab", "⇧ Tab"]],
-      ],
-    ],
-    [
-      "A stacked review",
-      [["Open the branch above or below it in the stack", ["⇧", "J", "K"]]],
-    ],
-  ];
+/** The chime, muted or ringing, beside the theme. */
+function MuteButton() {
+  const on = settings.value.sound;
   return (
-    <div
-      class="scrim"
-      onMouseDown={(e) =>
-        e.target === e.currentTarget && (helpOpen.value = false)
-      }
+    <button
+      type="button"
+      class="iconbtn"
+      onClick={flipMute}
+      aria-pressed={!on}
+      aria-label={on ? "Mute the chime" : "Unmute the chime"}
+      {...tip(
+        on ? "Mute the chime" : "The chime is muted; let it ring",
+        "mute"
+      )}
     >
-      <div class="modal" role="dialog" aria-label="Keyboard shortcuts">
+      {on ? <Volume /> : <Mute />}
+    </button>
+  );
+}
+
+/** The box's prefixes, which narrow what it finds, as written in it. */
+const BOX: [string, string][] = [
+  ["Commands, each with its key", ">"],
+  ["Symbols in this file", "@"],
+  ["Symbols anywhere", "#"],
+  ["A line", ":"],
+  ["History: contents:, message:, path:", "contents:"],
+  ["The next kind of search; Shift for the one before", "Tab"],
+];
+
+function Help() {
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(true, () => (helpOpen.value = false), box);
+  return (
+    <div class="scrim">
+      <div
+        ref={box}
+        class="modal"
+        role="dialog"
+        aria-label="Keyboard shortcuts"
+      >
         <div class="mh">
           <Keyboard />
           <h2>Keyboard shortcuts</h2>
@@ -888,19 +854,26 @@ function Help() {
               <Book size={14} /> Tours
             </button>
           )}
-          <kbd>esc</kbd>
+          <Keys k="close" />
         </div>
         <div class="mb">
-          {groups.map(([title, rows]) => (
+          {HELP.map(([title, rows]) => (
             <Fragment key={title}>
               <h4>{title}</h4>
               {rows.map(([label, keys]) => (
                 <div class="krow" key={label}>
                   <span>{label}</span>
-                  <Keys keys={keys} />
+                  <Keys k={keys} />
                 </div>
               ))}
             </Fragment>
+          ))}
+          <h4>The box</h4>
+          {BOX.map(([label, chord]) => (
+            <div class="krow" key={label}>
+              <span>{label}</span>
+              <Keys chord={chord} />
+            </div>
           ))}
         </div>
       </div>

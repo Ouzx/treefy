@@ -16,6 +16,7 @@ import {
   SCOPES,
 } from "../lib/box";
 import type { Recent, Scope } from "../lib/box";
+import type { Action } from "../lib/keys";
 import { model, places } from "../lib/tree";
 import { ago, fuzzy, plural, store as kept } from "../lib/util";
 import {
@@ -35,7 +36,7 @@ import {
 } from "../store";
 import type { Route, View } from "../store";
 import type { Commit, Def, Pr } from "../types";
-import { EntryIcon, Keys } from "./bits";
+import { EntryIcon, Keys, useLayer } from "./bits";
 import { Kind } from "./Crumbs";
 import { blameOn, filterFiles } from "./Files";
 import {
@@ -57,10 +58,11 @@ import {
   Pulse,
   Search,
   Tree,
+  Volume,
   Wand,
 } from "./icons";
 import { searchCode } from "./Search";
-import { firstEntry } from "./Shell";
+import { firstEntry, flipMute } from "./Shell";
 import { canTour, startTour, toursOpen } from "./Tour";
 import { openInEditor, openOnGitHub } from "./where";
 
@@ -69,7 +71,8 @@ interface Item {
   label: string;
   hint?: string;
   /** A command's keys. */
-  keys?: string[];
+  /** The action whose key does it too, drawn beside it, so the box teaches the keys. */
+  keys?: Action;
   icon: ComponentChildren;
   /** Where a place goes: kept among the recents. */
   route?: Route;
@@ -81,13 +84,13 @@ interface Item {
   kept?: Recent;
 }
 
-const VIEWS: [View, string, ComponentChildren, string][] = [
-  ["overview", "Overview", <Pulse />, "o"],
-  ["review", "Review", <Columns />, "r"],
-  ["wizard", "Wizard", <Wand />, "w"],
-  ["prs", "PRs", <Branch />, "p"],
-  ["files", "Files", <Code />, "f"],
-  ["docs", "Docs", <Orbit />, "d"],
+const VIEWS: [View, string, ComponentChildren][] = [
+  ["overview", "Overview", <Pulse />],
+  ["review", "Review", <Columns />],
+  ["wizard", "Wizard", <Wand />],
+  ["prs", "PRs", <Branch />],
+  ["files", "Files", <Code />],
+  ["docs", "Docs", <Orbit />],
 ];
 
 /** What each scope's query asks for, said in the box while it's empty. */
@@ -145,6 +148,8 @@ export function Palette() {
     kept.get(recentKey, [])
   );
   const close = () => (paletteOpen.value = false);
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(true, close, box);
   const open = useMemo(() => openFile(r), [r, reviewsNow]);
 
   // Everything a word can find: the views, the changes, the flows and their nodes, the files they name, the commands
@@ -153,12 +158,12 @@ export function Palette() {
       return [];
     }
     const out: Item[] = [];
-    for (const [view, label, icon, key] of VIEWS) {
+    for (const [view, label, icon] of VIEWS) {
       out.push({
         group: "Go to",
         label,
         icon,
-        keys: ["g", key],
+        keys: view,
         route: {
           view,
           entry:
@@ -237,18 +242,29 @@ export function Palette() {
       label: string,
       icon: ComponentChildren,
       run: () => void,
-      keys?: string[]
+      keys?: Action
     ) => out.push({ group: "Commands", label, icon, keys, run });
-    act("Switch theme: system, light or dark", <Monitor />, cycleTheme);
-    act("Filter the files", <Code />, filterFiles, ["t"]);
-    act("Settings", <Gear />, () => (settingsOpen.value = true), [","]);
-    act("Write in the review session", <Message />, () => writeNote(), [
-      "⇧",
-      "N",
-    ]);
-    act("Keyboard shortcuts", <Keyboard />, () => (helpOpen.value = true), [
-      "?",
-    ]);
+    act(
+      "Switch theme: system, light or dark",
+      <Monitor />,
+      cycleTheme,
+      "theme"
+    );
+    act("Mute the chime, or let it ring", <Volume />, flipMute, "mute");
+    act("Filter the files", <Code />, filterFiles, "filter");
+    act("Settings", <Gear />, () => (settingsOpen.value = true), "settings");
+    act(
+      "Talk to your agent: the review session",
+      <Message />,
+      () => writeNote(),
+      "session"
+    );
+    act(
+      "Keyboard shortcuts",
+      <Keyboard />,
+      () => (helpOpen.value = true),
+      "help"
+    );
     if (canTour()) {
       act("Take the tour of the app", <Book />, () => void startTour());
       act("Tours: every step of the tour", <Book />, () => {
@@ -260,7 +276,7 @@ export function Palette() {
         "Open in VS Code, at the line you are on",
         <External />,
         () => void openInEditor(),
-        ["."]
+        "editor"
       );
     }
     if (p.github) {
@@ -271,7 +287,7 @@ export function Palette() {
         "Search the code: words, /regex/, path:, symbol:",
         <Search />,
         searchCode,
-        ["⇧", "⌘", "F"]
+        "searchCode"
       );
     }
     if (r.view === "files" && src.value.blame) {
@@ -279,24 +295,16 @@ export function Palette() {
         "Blame: who last changed each line",
         <History />,
         () => (blameOn.value = !blameOn.value),
-        ["b"]
+        "blame"
       );
     }
     if (r.view === "review") {
-      act(
-        "Show the flags and the PR body",
-        <Command />,
-        () => patch({ mode: "flags" }),
-        ["f"]
+      act("Show the flags and the PR body", <Command />, () =>
+        patch({ mode: "flags" })
       );
-      act("Show the coverage map", <Command />, () => patch({ mode: "map" }), [
-        "m",
-      ]);
-      act(
-        "Show flows beside code",
-        <Command />,
-        () => patch({ mode: "split" }),
-        ["s"]
+      act("Show the coverage map", <Command />, () => patch({ mode: "map" }));
+      act("Show flows beside code", <Command />, () =>
+        patch({ mode: "split" })
       );
     }
     return out;
@@ -628,8 +636,6 @@ export function Palette() {
       (e.preventDefault(), shown[at] && pick(shown[at]!.i));
     } else if (e.key === "Tab") {
       (e.preventDefault(), setQ(cycle(q, e.shiftKey)));
-    } else if (e.key === "Escape") {
-      close();
     }
   };
   const asked = historyOf(q);
@@ -653,11 +659,8 @@ export function Palette() {
               : `Nothing matches “${text || q}”.`;
   let last = "";
   return (
-    <div
-      class="scrim"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
-    >
-      <div class="palette" role="dialog" aria-label="Command menu">
+    <div class="scrim">
+      <div ref={box} class="palette" role="dialog" aria-label="Command menu">
         <div class="pin">
           <Search size={18} />
           <input
@@ -668,7 +671,7 @@ export function Palette() {
             placeholder={ASK[scope]}
             aria-label="Search"
           />
-          <kbd>esc</kbd>
+          <Keys k="close" />
         </div>
         <div
           class="box-scopes"
@@ -683,12 +686,12 @@ export function Palette() {
               aria-pressed={scope === s.scope}
               onClick={() => (setQ(s.prefix + text), input.current?.focus())}
             >
-              {s.prefix && <kbd>{s.prefix}</kbd>}
+              {s.prefix && <Keys chord={s.prefix} />}
               {s.label}
             </button>
           ))}
           <span class="box-tab faint">
-            <Keys keys={["Tab"]} /> next
+            <Keys chord="Tab" /> next
           </span>
         </div>
         <div class="plist" ref={list} role="listbox">
@@ -709,7 +712,7 @@ export function Palette() {
                   <span class="pic">{i.icon}</span>
                   <span class="pl">{mark(i.label, hits)}</span>
                   {i.hint && <span class="ph">{i.hint}</span>}
-                  {i.keys && <Keys keys={i.keys} />}
+                  {i.keys && <Keys k={i.keys} />}
                 </div>
               </div>
             );
@@ -717,13 +720,14 @@ export function Palette() {
         </div>
         <div class="pf">
           <span>
-            <Keys keys={["↑", "↓"]} /> move
+            <Keys chord="ArrowUp" />
+            <Keys chord="ArrowDown" /> move
           </span>
           <span>
-            <Keys keys={["↵"]} /> open
+            <Keys chord="Enter" /> open
           </span>
           <span>
-            <Keys keys={["?"]} /> prefixes
+            <Keys chord="?" /> prefixes
           </span>
           <span style={{ marginLeft: "auto" }}>
             {plural(shown.length, "result")}
