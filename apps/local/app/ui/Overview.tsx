@@ -9,7 +9,7 @@ import type { Row, Section, Sorted } from "../lib/inbox";
 import { pointer } from "../lib/intent";
 import { inField, which } from "../lib/keys";
 import { units } from "../lib/marks";
-import { headOf } from "../lib/prs";
+import { headOf, titleOf } from "../lib/prs";
 import { ago, plural } from "../lib/util";
 import {
   changes,
@@ -39,6 +39,7 @@ import {
   Code,
   Info,
   Orbit,
+  PullRequest,
   Sparkles,
 } from "./icons";
 import { LaneGraph } from "./Lanes";
@@ -53,7 +54,7 @@ import {
   MergeIcon,
   readPrs,
 } from "./Prs";
-import { firstEntry } from "./Shell";
+import { firstEntry, prsHere } from "./Shell";
 import { seen, TurnPill, verdicts } from "./Verdict";
 
 /** Each section's name, and what sorts a change into it. */
@@ -299,7 +300,9 @@ export function Overview() {
                 class="btn primary"
                 onClick={() => go({ view: "review", entry: lead.id })}
               >
-                <span class="hero-lead">Review {lead.label}</span>{" "}
+                <span class="hero-lead">
+                  Review {titleOf(lead, prsHere().get(lead.id)).title}
+                </span>{" "}
                 <Arrow size={15} />
               </button>
             )}
@@ -331,7 +334,8 @@ export function Overview() {
               <div class="section-head">
                 <h2>What's next</h2>
                 <span class="aside ix-aside">
-                  every branch, worktree and PR, by whose move it waits on
+                  every PR, then each branch and worktree with none, by whose
+                  move it waits on
                 </span>
               </div>
               <div class="ix">
@@ -624,22 +628,32 @@ function InboxRow({
         }
       >
         <span class="ix-ico">
-          {e ? (
-            <EntryIcon entry={e} />
-          ) : pr?.state === "merged" ? (
+          {pr?.state === "merged" ? (
             <MergeIcon size={14} />
+          ) : pr?.number ? (
+            <PullRequest size={14} />
+          ) : e ? (
+            <EntryIcon entry={e} />
           ) : (
             <Branch size={14} />
           )}
         </span>
         <span class="ix-body">
-          <span class="ix-name">
-            <span class="mono">{e?.label ?? pr?.head}</span>
-            {pr?.number && <span class="ix-num">#{pr.number}</span>}
-            {(e?.subject ?? pr?.title) && (
-              <span class="ix-subj">{e?.subject ?? pr?.title}</span>
-            )}
-          </span>
+          {/* A PR's number and title first, its branch after; a branch with none, its name and newest commit */}
+          {pr?.number ? (
+            <span class="ix-name">
+              <span class="ix-num">#{pr.number}</span>
+              <span class="ix-title">{pr.title}</span>
+              <span class="mono ix-subj">{e?.label ?? pr.head}</span>
+            </span>
+          ) : (
+            <span class="ix-name">
+              <span class="mono">{e?.label ?? pr?.head}</span>
+              {(e?.subject ?? pr?.title) && (
+                <span class="ix-subj">{e?.subject ?? pr?.title}</span>
+              )}
+            </span>
+          )}
           <span key={sorted.why} class="ix-why">
             {sorted.why}
           </span>

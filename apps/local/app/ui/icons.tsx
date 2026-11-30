@@ -55,6 +55,16 @@ export const Branch = (p: P) =>
     </>,
     p
   );
+export const PullRequest = (p: P) =>
+  svg(
+    <>
+      <circle cx="6" cy="5" r="2.2" />
+      <circle cx="6" cy="19" r="2.2" />
+      <circle cx="18" cy="19" r="2.2" />
+      <path d="M6 7.2v9.6M18 16.8V9a3 3 0 0 0-3-3h-4m2-2.5L10.5 6 13 8.5" />
+    </>,
+    p
+  );
 export const Commit = (p: P) =>
   svg(
     <>

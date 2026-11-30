@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { HELP, hit, inField, matches, which } from "../lib/keys";
 import { travel } from "../lib/nav";
+import { leadEntry, pickerGroups, prsByEntry, titleOf } from "../lib/prs";
 import {
   cycleTheme,
   failure,
@@ -62,6 +63,7 @@ import {
   Orbit,
   PathIcon,
   Pulse,
+  PullRequest,
   Search,
   Sun,
   UpDown,
@@ -73,7 +75,7 @@ import { Mention, notePicked } from "./Mention";
 import { Overview } from "./Overview";
 import { Palette } from "./Palette";
 import { PeekKeys } from "./Peek";
-import { Confirm, TurnBell } from "./Prs";
+import { Confirm, graph, TurnBell } from "./Prs";
 import { ReviewView } from "./Review";
 import { searchCode } from "./Search";
 import { nextNote, SessionDock } from "./Session";
@@ -93,8 +95,11 @@ const TABS: { view: View; label: string; icon: ComponentChildren }[] = [
 ];
 
 /** The entry a review opens on when none is picked: the first variant, else the newest commit. */
-export const firstEntry = (entries: Entry[]) =>
-  entries.find((e) => e.target.kind !== "commit") ?? entries[0];
+export const firstEntry = (entries: Entry[]) => leadEntry(entries, prsHere());
+
+/** Each branch here's PR, by its review entry, as the PRs last read say; none before they're read. */
+export const prsHere = () =>
+  prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []);
 
 /** Goes to a view, on the change open; Review and the Wizard on the first one when none is. */
 export function goView(view: View) {
@@ -727,33 +732,34 @@ function EntryMenu({
   current?: Entry;
   onPick: (e: Entry) => void;
 }) {
-  const groups: [string, Entry[]][] = [
-    [
-      "Branches and worktrees",
-      entries.filter((e) => e.target.kind !== "commit"),
-    ],
-    ["Commits", entries.filter((e) => e.target.kind === "commit")],
-  ];
+  // A PR is what you review; its branch and commits are how it's made
+  const by = prsHere();
+  const now = current && titleOf(current, by.get(current.id));
   return (
     <Menu
       label="Switch the change under review"
       trigger={() => (
-        <button type="button" class="switch">
-          <EntryIcon entry={current} />
-          <span class="label mono" style={{ fontSize: "var(--text-md)" }}>
-            {current?.label ?? "Pick a change"}
+        <button type="button" class="switch" title={now?.sub}>
+          {current && by.has(current.id) ? (
+            <PullRequest size={14} />
+          ) : (
+            <EntryIcon entry={current} />
+          )}
+          <span class="label" style={{ fontSize: "var(--text-md)" }}>
+            {now?.title ?? "Pick a change"}
           </span>
           <UpDown size={14} class="chev" />
         </button>
       )}
     >
       {(close) =>
-        groups.map(([title, list], g) =>
-          list.length || g === 0 ? (
-            <div key={title}>
-              <div class="mg">{title}</div>
-              {list.length ? null : <div class="mnone">No other branch</div>}
-              {list.map((e) => (
+        pickerGroups(entries, by).map((g) => (
+          <div key={g.title}>
+            <div class="mg">{g.title}</div>
+            {g.rows.length ? null : <div class="mnone">{g.empty}</div>}
+            {g.rows.map(({ entry: e, pr }) => {
+              const t = titleOf(e, pr);
+              return (
                 <button
                   key={e.id}
                   type="button"
@@ -763,19 +769,24 @@ function EntryMenu({
                     onPick(e);
                   }}
                 >
-                  <EntryIcon entry={e} />
+                  {pr ? <PullRequest size={14} /> : <EntryIcon entry={e} />}
                   <span style={{ minWidth: 0 }}>
-                    <span class="mono" style={{ fontSize: "var(--text-md)" }}>
-                      {e.label}
+                    <span
+                      class={pr ? "" : "mono"}
+                      style={{ fontSize: "var(--text-md)" }}
+                    >
+                      {t.title}
                     </span>
-                    {e.subject && <span class="sub">{e.subject}</span>}
+                    {t.sub && (
+                      <span class={`sub ${pr ? "mono" : ""}`}>{t.sub}</span>
+                    )}
                   </span>
                   <span />
                 </button>
-              ))}
-            </div>
-          ) : null
-        )
+              );
+            })}
+          </div>
+        ))
       }
     </Menu>
   );

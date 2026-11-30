@@ -137,6 +137,7 @@ import {
   Message,
   PanelLeft,
   PanelRight,
+  PullRequest,
   PathIcon,
   X,
 } from "./icons";
@@ -145,7 +146,7 @@ import { Outline, outline } from "./outline";
 import type { OutlineRow } from "./outline";
 import { PrStack } from "./Prs";
 import { Rounds } from "./Rounds";
-import { firstEntry } from "./Shell";
+import { firstEntry, prsHere } from "./Shell";
 import { CheckButton, DetailsToggle, FlowTree, Legend, TreeLine } from "./Tree";
 import type { Decor } from "./Tree";
 import { judge, useLooked, VerdictBar, verdicts } from "./Verdict";
@@ -355,6 +356,8 @@ function Workspace({
     [review]
   );
   const u = useMemo(() => units(review, views), [review, views]);
+  // Its PR, when its branch has one: the title and number first, the branch after
+  const pr = entry && prsHere().get(entry.id);
   const mode: Mode = r.mode ?? "split";
   const st = useMemo(() => stats(review), [review]);
   // Files, as the header counts them (a tree doc whose changes no code backs among them): each one once every change in it is marked
@@ -421,8 +424,20 @@ function Workspace({
       <div class="rhead">
         <div class="rtitle">
           <div class="l1">
-            <EntryIcon entry={entry} size={16} />
-            <span class="mono">{entry?.label ?? what(review)}</span>
+            {pr ? (
+              <>
+                <PullRequest size={16} />
+                <span class="rpr">
+                  <span class="faint">#{pr.number}</span> {pr.title}
+                </span>
+                <span class="mono faint rbranch">{entry?.label}</span>
+              </>
+            ) : (
+              <>
+                <EntryIcon entry={entry} size={16} />
+                <span class="mono">{entry?.label ?? what(review)}</span>
+              </>
+            )}
             {review.target.kind === "worktree" && (
               <Badge tone="amber">uncommitted</Badge>
             )}

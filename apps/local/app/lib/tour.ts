@@ -23,7 +23,7 @@ export const keysOf = (s: TourStop) =>
 export const STEPS: TourStop[] = [
   {
     title: "What's next",
-    text: "Every branch, worktree and PR, sorted by whose move it waits on: yours, your agent's, ready to merge. [[down]] walks the rows, and [[open]] reviews one.",
+    text: "Every PR, then each branch and worktree with none, sorted by whose move it waits on: yours, your agent's, ready to merge. [[down]] walks the rows, and [[open]] reviews one.",
     route: { view: "overview" },
     target: ".ix",
   },

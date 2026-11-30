@@ -2259,6 +2259,17 @@ select.input {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A PR's title first, its number quiet before it; its branch after, quieter, the first to give way */
+.rtitle .l1 .rpr {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rtitle .l1 .rbranch {
+  flex: 0 10 auto;
+  font-size: var(--text-sm);
+}
 .rtitle .l2 {
   display: flex;
   gap: 12px;
@@ -8464,6 +8475,21 @@ a.pfail:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
+}
+/* A PR's row: its title first, as its subject; its branch after, in the quieter place a subject had */
+.ix-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ix-name .ix-subj.mono {
+  flex: 1 1 0;
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
 }
 .ix-num {
   flex: none;

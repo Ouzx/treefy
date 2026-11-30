@@ -1,6 +1,6 @@
 import type { Review } from "@treefy/core";
 
-import type { Note, Pr, PrGraph } from "../types";
+import type { Entry, Note, Pr, PrGraph } from "../types";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -143,3 +143,74 @@ export function prAsk(
     open.length ? pr : pr.replace("Then open", "Open"),
   ].join("\n");
 }
+
+/** How live a PR is, as the change to read: open or draft before merged, merged before closed. */
+const LIVE: Record<Pr["state"], number> = {
+  open: 0,
+  draft: 0,
+  local: 1,
+  merged: 2,
+  closed: 3,
+};
+
+/** Each branch here's PR, by its review entry: an open or draft one before a merged or closed one, the newest first; none for a branch with no PR. */
+export function prsByEntry(prs: readonly Pr[]) {
+  const out = new Map<string, Pr>();
+  for (const p of prs) {
+    const was = p.entry && p.number ? out.get(p.entry) : undefined;
+    if (
+      p.entry &&
+      p.number &&
+      (!was ||
+        LIVE[p.state] < LIVE[was.state] ||
+        (LIVE[p.state] === LIVE[was.state] && p.number > was.number!))
+    ) {
+      out.set(p.entry, p);
+    }
+  }
+  return out;
+}
+
+/** The change picker's groups: the PRs first, each once, then the branches and worktrees with none, then the commits; each with what it says when it has none. */
+export function pickerGroups(
+  entries: readonly Entry[],
+  by: ReadonlyMap<string, Pr>
+) {
+  const rows = (keep: (e: Entry) => boolean) =>
+    entries.filter(keep).map((entry) => ({ entry, pr: by.get(entry.id) }));
+  return [
+    {
+      title: "Pull requests",
+      rows: rows((e) => by.has(e.id)),
+      empty: "No pull request",
+    },
+    {
+      title: "Branches and worktrees",
+      rows: rows((e) => e.target.kind !== "commit" && !by.has(e.id)),
+      empty: "No other branch",
+    },
+    {
+      title: "Commits",
+      rows: rows((e) => e.target.kind === "commit"),
+      empty: "No commit",
+    },
+  ];
+}
+
+/** A change's name as it's read: a PR's number and title, its branch beneath; else its label and its newest commit's subject. */
+export const titleOf = (e: Entry, pr?: Pr) =>
+  pr?.number
+    ? { title: `#${pr.number} ${pr.title}`, sub: e.label }
+    : { title: e.label, sub: e.subject };
+
+/** The change Review opens on with none picked: the first with an open or draft PR, else the first branch or worktree, else the first. */
+export const leadEntry = (
+  entries: readonly Entry[],
+  by: ReadonlyMap<string, Pr>
+) =>
+  entries.find((e) => {
+    const p = by.get(e.id);
+    return p?.state === "open" || p?.state === "draft";
+  }) ??
+  entries.find((e) => e.target.kind !== "commit") ??
+  entries[0];
