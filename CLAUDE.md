@@ -14,7 +14,7 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 ├── apps/local/ → @treefy/local: the app, treefy app: the server over git and gh (server.ts, data.ts, notes.ts, snapshot.ts, io.ts) and the Preact app (app/), shown in a browser's app window (open.ts)
 ├── .claude-plugin/, hooks/, mod/ → the Claude plugin: the trees in Claude's replies, drawn in its desktop and phone apps; the plugin installs from the repo itself
 ├── skills/ → the treefy skill, which the plugin carries
-├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api; the landing page comes here
+├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api: the landing page and the previews at treefy.ouzx.me
 ├── docs/ → treefy's flows as tree docs under the root tree docs/index.md, beside Orkide's docs (decisions.md, operations.md, …)
 └── design/ → treefy's design, version by version; the hand-off; two demo pages
 ```
