@@ -191,17 +191,11 @@ export async function project(
       label: `${basename(root)} · uncommitted`,
     });
   }
-  // HEAD's newest commits not in the integration branch: the rest are in it already, reviewed or not, and no one's turn
+  // HEAD's commits not in the integration branch, all of them, so none is missed whatever order dates put them in: the rest are in
+  // it already, reviewed or not, and no one's turn
   const own = new Set(
     refs.length
-      ? (
-          await run(
-            "rev-list",
-            `-n${recent}`,
-            "HEAD",
-            ...refs.map((r) => `^${r}`)
-          )
-        ).split("\n")
+      ? (await run("rev-list", "HEAD", ...refs.map((r) => `^${r}`))).split("\n")
       : []
   );
   for (const c of commits(log)) {
