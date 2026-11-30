@@ -135,7 +135,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the keys as a game's: the number row the views, W A S D or the arrows move, Q and E the tabs, Space the main thing, Enter opens, Esc backs out
 │   │     (apps/local/app/lib/keys.ts#KEYS, apps/local/app/lib/keys.ts#HELP); the rest around the left hand: T the session, F adds to it, R approves, P settings
 │   │     a letter or digit by where it sits, the rest by what it types; none while typing in a field (apps/local/app/lib/keys.ts#matches, apps/local/app/lib/keys.ts#inField)
-│   │     every key drawn one way, caps as the OS labels them, ⌘ ⌥ ⇧ on a Mac: the keys' dialog, the box, the tour, tooltips (apps/local/app/ui/bits.tsx#Keys, apps/local/app/lib/keys.ts#caps)
+│   │     every key drawn one way, caps as the OS labels them, ⌘ ⌥ ⇧ on a Mac: the keys' dialog, the box, the tour, tooltips, toasts; a bracketed word that names no action stays words (apps/local/app/ui/bits.tsx#Keys, apps/local/app/lib/keys.ts#caps, apps/local/app/lib/keys.ts#keyed)
 │   │     a control with a key says it in its tooltip, on glass, as the pointer rests or the keyboard focuses it (apps/local/app/ui/bits.tsx#Tip, apps/local/app/ui/bits.tsx#tip)
 │   │     Esc and a click outside close the top layer alone, whatever opened it: the tour, a dialog, settings, the box, a peek, a menu, the session
 │   │     (apps/local/app/lib/layers.ts#layers, apps/local/app/ui/bits.tsx#useLayer, apps/local/app/ui/bits.tsx#pushLayer)
