@@ -7,7 +7,7 @@ Operations: how treefy.ouzx.me runs in production, how to run it locally, what w
 ├── Local setup ← see [[docs/flows/local-setup]] → apps/api/.dev.vars.example
 ├── Claude Code on the web → cloud sessions start from the orkide-solutions workspace, whose docs folder has an `agent-setup.md` for them
 ├── Pending production setup → what waits on the owner; none is set to a placeholder, the API starts without them
-│   ├── 1. ① GitHub OAuth app → to sign in to `/admin`, with both secrets set → packages/auth/src/server.ts
+│   ├── 1. ① GitHub sign-in → to sign in to `/admin`: both secrets set on Dec 1, a GitHub App needing the email permission → packages/auth/src/server.ts
 │   ├── 2. ① `ANALYTICS_API_TOKEN` → to read the stats page → apps/api/src/modules/stats/analytics.ts
 │   └── 3. `RESEND_API_KEY` → optional, only if a mail is ever added back (ADR-027) → apps/api/src/shared/mailer.ts
 ├── The preview's snapshots → rebuilt and uploaded at each release by one command ← see [[docs/publish-previews]] → scripts/preview/publish.sh
@@ -53,7 +53,7 @@ Cloud sessions start from the `orkide-solutions` workspace; see the `agent-setup
 
 The site, the stats beacon, the downloads and the preview work without these; each one waits on the owner. None is set to a placeholder: the API starts without them (GitHub sign-in stays off, no mail is sent, stats read as empty).
 
-1. **GitHub OAuth app** (needed to sign in to `/admin`): GitHub -> Settings -> Developer settings -> OAuth Apps -> New. Homepage `https://treefy.ouzx.me`, callback `https://treefy.ouzx.me/api/auth/callback/github` (update both whenever the public origin changes). Then, from `apps/api`:
+1. **GitHub sign-in** (needed to sign in to `/admin`): an OAuth App (GitHub -> Settings -> Developer settings -> OAuth Apps -> New) or, as set up on 2026-12-01, a GitHub App (GitHub Apps -> New), which must also have the account permission **Email addresses: read-only**, since sign-in needs the verified email and a GitHub App shares it only with that permission; no webhook. Homepage `https://treefy.ouzx.me`, callback `https://treefy.ouzx.me/api/auth/callback/github` (update both whenever the public origin changes). Then, from `apps/api`:
    ```bash
    pnpm exec wrangler secret put GITHUB_CLIENT_ID
    pnpm exec wrangler secret put GITHUB_CLIENT_SECRET

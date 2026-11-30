@@ -9,12 +9,12 @@ treefy hand-off: where the work stands on 2026-11-30 for the next session, with 
 ├── Remaining work → steps 0 to 5 of the plan are done; what is left, with where to start ← see [[design/plan]]
 │   ├── 1. v0.9.0 is out → the next release bumps `@treefy/cli` and tags it ← see [[docs/release]]
 │   ├── 2. Parked by the owner → the app's title bar drawn in the window's own title bar
-│   ├── 3. Buttons still without a key → each added to apps/local/app/lib/keys.ts, then its `Tip`
-│   ├── 4. Not drawn yet → images in Files
+│   ├── 3. Round 6, merged Dec 1, not released → a key for every button, images in Files, the PR first (ADR-054); each repo under its own root, Your turn for live work only, no lost notes (ADR-055)
+│   ├── 4. Found in round 6, not fixed → the change picker runs off a 375 px phone; in treefy's own checkout gh lists Orkide's PRs
 │   ├── 5. Not checked on real machines → the app window, the folder dialog and the keys on macOS and Windows, `install.ps1`, snap browser detection
-│   ├── 6. Yours to do → a GitHub OAuth app, an `ANALYTICS_API_TOKEN`, the two scratch repos, the two demo PRs ← see [[docs/operations]]
+│   ├── 6. Yours to do → the GitHub App's email permission, an `ANALYTICS_API_TOKEN` ← see [[docs/operations]]
 │   ├── 7. Later, in the plan → telemetry; signing, if ever
-│   ├── 8. Notes the reviews left, not fixed → four writers of the session file can lose a note in a race → apps/local/notes.ts
+│   ├── 8. Round 6's calls, the owner's to keep or change → R, Alt+T, the 10 MB image cap, idle after 14 days, stale branches hidden
 │   ├── 9. Older limits, from the web UI's reviews → still open if they bite
 │   └── 10. Parked until you say → a language server, the demo page, prefetch on hover beyond Overview
 ├── How to verify → the commands to run from the repo's root ← see [[docs/release]]
@@ -120,14 +120,14 @@ Steps 0 to 5 of [the plan](plan.md) are done. What is left, with where to start:
    - **Not checked in the real Claude apps:** a row's press under its words on the desktop and the phone, the marker pill's tooltip in the desktop's frame, and the 480 px rails picture clipped at each row's bottom on the phone (ADR-044's update of Nov 30).
    - **The owner's to decide:** the repo has no topics on GitHub. Settled: the hero's loop runs with no pause, as the owner wants it (WCAG 2.2.2 knowingly given up, ADR-050); the two demo PRs on the work repos, the scratch repos and the old `ouzx-me.html` preview are gone (closed or deleted on Nov 30).
 2. **Parked by the owner:** the app's title bar drawn in the window's own title bar.
-3. **Buttons still without a key** (ADR-046 gave most of them one; add each to `apps/local/app/lib/keys.ts`, then its `Tip`): the noise filter, Details, the legend, mark all, the rounds' chips, the PR side's actions, the Overview rows' actions, the session's new-session and copy buttons, the flags' Show buttons.
-4. **Not drawn yet:** images in Files, which show as a binary file, by kind and size.
+3. **Round 6, merged on Dec 1, not released:** a key for every button left without one, images drawn in Files (before and after, `/api/image`, capped at 10 MB), and the PR first in the picker, the box and the PRs tab (ADR-054); each repo's docs under its own root tree, stale branches and main's own commits out of Your turn, and one writer of a store file at a time, so no note is lost (ADR-055).
+4. **Found in round 6, not fixed:** the change picker runs off the right edge at 375 px (it was so before the round); in treefy's own checkout `gh pr list` resolves to the `upstream` remote, so the PR atlas shows Orkide's PRs (`gh repo set-default Ouzx/treefy` in the checkout points it back).
 5. **Not checked on real machines:** the app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on a real Windows; snap browser detection on a real snap.
 6. **Yours to do:**
-   - a GitHub OAuth app, with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets, so `/admin` signs in (steps in [docs/operations.md](../docs/operations.md));
+   - the sign-in app is a GitHub App (its two secrets set on Dec 1): give it the account permission **Email addresses: read-only**, or `/admin` can't read the verified email it checks (steps in [docs/operations.md](../docs/operations.md));
    - an `ANALYTICS_API_TOKEN`, so the stats page reads.
 7. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
-8. **Notes the reviews left, not fixed:** four writers of the session file can lose a note in a one-round-trip race.
+8. **Round 6's calls, the owner's to keep or change:** R reads the PRs again on the PR side (it approves in Review); Alt+T starts a new session (it types † on a Mac outside the app); images over 10 MB are not drawn; a branch is idle after 14 days without a commit, counted back from the repo's newest; stale branches are hidden from Overview's sections, not listed apart; with no root doc anywhere the app still marks what the first tree can't reach, while the review flags nothing.
 9. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; ⌘Z undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy app` without naming the file; Shiki's grammars and the icons make the app's script large.
 10. **Parked until you say:** a language server for exact definitions; the demo page [`demos/web.html`](demos/web.html), which still shows the old UI; prefetch on hover beyond Overview.
 
