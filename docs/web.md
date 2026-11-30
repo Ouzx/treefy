@@ -9,6 +9,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │     outside a repo, as from the menu entry the installers make: the running one's app shown, else the repos connected before, or none (apps/cli/treefy.ts#configOf)
 │     with no repo the app asks for one: the switcher's connect form, open (apps/local/app/ui/Shell.tsx#Shell)
 │     the window: a Chromium-family browser's app window, else the default browser's tab (apps/local/open.ts#showApp, apps/local/open.ts#chromium)
+│     on Linux in the Default profile, so its Wayland app id is the one the menu entry names, and the taskbar shows treefy's icon ← see [[docs/release]]
 │     in that window alone, told by ?app: no browser menu, nor its shortcuts but zoom, reload, find and editing (apps/local/app/lib/appwin.ts#appWindow, apps/local/app/lib/appwin.ts#browserKey)
 │     bun apps/local/server.ts --repo <path> serves the one around <path>
 │     in a compiled binary the build is carried inside it, and nothing is built or installed ← see [[docs/release]]

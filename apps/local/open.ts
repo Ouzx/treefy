@@ -114,7 +114,11 @@ export function showApp(
   }
   const browser = chromium();
   if (browser) {
-    return start(browser, [`--app=${inWindow(page)}`]);
+    // In the Default profile, so the window's Wayland app id is the one the menu entry names (scripts/install.sh): its icon then
+    return start(browser, [
+      "--profile-directory=Default",
+      `--app=${inWindow(page)}`,
+    ]);
   }
   return start("xdg-open", [snapBrowser() ? bare : page]);
 }

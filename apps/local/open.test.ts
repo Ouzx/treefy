@@ -10,7 +10,7 @@ describe.runIf(process.platform === "linux")(
   () => {
     afterEach(() => vi.unstubAllEnvs());
 
-    test("a Chromium-family browser's --app window gets ?app on the address, the route kept", () => {
+    test("a Chromium-family browser's --app window gets ?app on the address, the route kept, in the Default profile", () => {
       vi.stubEnv("TREEFY_BROWSER", "/usr/bin/chromium");
       const ran: [string, string[]][] = [];
       showApp(PAGE, BARE, (cmd, args) => ran.push([cmd, args]));
@@ -18,6 +18,8 @@ describe.runIf(process.platform === "linux")(
         [
           "/usr/bin/chromium",
           [
+            // The window's Wayland app id ends in its profile: the one install.sh names in the menu entry's StartupWMClass
+            "--profile-directory=Default",
             "--app=file:///home/u/.config/treefy/keys/8733.html?project=x&app=1#review",
           ],
         ],

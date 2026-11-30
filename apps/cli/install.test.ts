@@ -208,6 +208,11 @@ test("on Linux it installs the app beside the command: a menu entry that runs tr
   );
   expect(entry).toContain(`Exec="${run.dir}/bin/treefy" app\n`);
   expect(entry).toContain("Icon=treefy\n");
+  // Chromium names an --app window's Wayland app id after its page, the opener treefy app opens, in the Default profile:
+  // Plasma's task manager finds the entry, and its icon, by that id
+  expect(entry).toContain(
+    `StartupWMClass=chrome-_${`${run.dir}/.config/treefy/keys/8733.html`.replaceAll("/", "_")}-Default\n`
+  );
   expect(
     readFileSync(
       `${run.dir}/.local/share/icons/hicolor/512x512/apps/treefy.png`,
@@ -217,6 +222,22 @@ test("on Linux it installs the app beside the command: a menu entry that runs tr
   // A Desktop folder there, and still no shortcut in it: the menu is where Linux opens apps
   expect(readdirSync(`${run.dir}/Desktop`)).toEqual([]);
   expect(run.stderr).toContain("installed the app in your app menu\n");
+});
+
+test("the entry's window class follows $XDG_CONFIG_HOME, where treefy app keeps its opener page", async () => {
+  const url = await release({
+    "treefy-cli-linux-x64": "x",
+    SHA256SUMS: `${sum("x")}  treefy-cli-linux-x64\n`,
+  });
+  const run = await install(["Linux", "x86_64"], ({ dir }) => ({
+    TREEFY_BASE_URL: url,
+    XDG_CONFIG_HOME: `${dir}/conf`,
+  }));
+  expect(
+    readFileSync(`${run.dir}/.local/share/applications/treefy.desktop`, "utf-8")
+  ).toContain(
+    `StartupWMClass=chrome-_${`${run.dir}/conf/treefy/keys/8733.html`.replaceAll("/", "_")}-Default\n`
+  );
 });
 
 test("a release with no icon installs the app without one", async () => {
