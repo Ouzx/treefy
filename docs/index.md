@@ -24,7 +24,14 @@ treefy: review what agents change by the flows it touches, kept as plain-text tr
 ├── Records
 │   ├── Decisions, each context, decision and consequence → [[docs/decisions]]
 │   ├── ① Operations: production, local setup, secrets and the day-to-day work → [[docs/operations]]
-│   └── Media: the site's pictures and the README's, and how they are made → [[docs/media-prompts]]
+│   ├── Media: the site's pictures and the README's, and how they are made → [[docs/media-prompts]]
+│   ├── ① Security: the gates in code and at the edge → [[docs/security]]
+│   ├── Analysis log: Lighthouse and accessibility runs → [[docs/analysis]]
+│   ├── Roadmap → [[docs/roadmap]]
+│   ├── Deslop → [[docs/deslop]]
+│   └── The UI kit
+│       ├── Design system → [[packages/ui/DESIGN_SYSTEM]]
+│       └── Components → [[packages/ui/components]]
 └── The design, and why it is so → [[design/README]]
 ```
 

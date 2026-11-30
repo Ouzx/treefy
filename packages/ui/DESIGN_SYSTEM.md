@@ -1,5 +1,45 @@
 # Orkide design system · Blueprint
 
+```tree
+Legend: ① must read
+Blueprint design system: every page is a sheet of a drawing set, and the look is a skin of tokens, three fonts, one motion layer and the brand assets
+├── Files
+│   ├── Tokens → the source of truth, W3C Design Tokens; `$value` is the blue print, `$extensions.light` the white → packages/ui/src/tokens/tokens.json
+│   ├── The token script → builds the two generated files and the contrast table in this document → packages/ui/scripts/tokens.ts
+│   ├── Custom properties → generated, `--o-*` for `:root` and `.light`, and the Tailwind `@theme` blocks → packages/ui/src/styles/tokens.css
+│   ├── Typed tokens → generated, the same values for scripts → packages/ui/src/tokens/tokens.ts
+│   ├── Page-level motion → keyframes, the page-change and print-change transitions → packages/ui/src/styles/motion.css
+│   ├── Motion values → easings, durations, staggers, springs and the plot choreography → packages/ui/src/motion/motion.ts
+│   ├── Effects → one typed preset per effect: `axo`, `cad`, `magnet`, `plot` → packages/ui/src/effects/axo.ts
+│   ├── The kit's classes → `o-*` component classes in `@layer components`, values only from tokens → packages/ui/src/styles/kit.css
+│   ├── The React kit → the shadcn APIs the admin used, on Base UI behaviour and the kit classes → packages/ui/src/kit/button.tsx
+│   ├── The base sheet → grid paper, selection, focus, long-form prose, the reduced-motion rules → packages/ui/src/styles/globals.css
+│   └── The components → every component: anatomy, variants, states, tokens and micro-interactions ← see [[packages/ui/components]]
+├── Using it
+│   ├── Tokens as utilities and custom properties → a table by kind: colour, type, shape, depth, motion, layout
+│   ├── Do → every value from a token, draw with lines, one redline per view, label in mono, a finished resting state first
+│   └── ① Don't → no rounded corners or soft shadows, no `backdrop-filter` over moving parts, no inline `style` in server markup, no second accent
+├── Type
+│   ├── Display and text → Archivo, headings condensed and the wordmark expanded
+│   ├── Mono → Chivo Mono, for labels, sheet numbers, tables, dates and code
+│   ├── Hand → Shantell Sans, for redline notes
+│   └── Font loading → the Astro Fonts API from the Google provider, `latin` and `latin-ext` only → apps/web/astro.config.ts
+├── Motion
+│   ├── Load → the frame draws in, the stack is plotted part by part → packages/ui/src/effects/axo.ts
+│   ├── Pointer → a CAD cursor with object snap, magnetic buttons, linked parts and rows → packages/ui/src/effects/cad.ts, packages/ui/src/effects/magnet.ts
+│   ├── Press → a button drops onto its hatched shadow and springs back → packages/ui/src/styles/kit.css
+│   ├── Scroll → the stack explodes, section A–A follows, sections arrive, plates are plotted by pen → apps/web/src/shared/motion/blueprint.ts, packages/ui/src/effects/plot.ts
+│   ├── Print change → a lamp sweeps across the sheet and exposes the other print → packages/ui/src/styles/motion.css
+│   ├── Page changes → cross-document View Transitions, the frame and status line stay put → packages/ui/src/styles/motion.css
+│   └── Reduced motion → the system setting and the footer switch give the resting state → apps/web/src/shared/motion/motion.ts#motionAllowed
+├── Contrast → WCAG 2.2 ratios computed from the tokens, a table written between markers → packages/ui/scripts/tokens.ts
+└── Replacing the skin
+    ├── 1. Tokens → edit `tokens.json` and run the token script, keeping the names → packages/ui/src/tokens/tokens.json
+    ├── 2. Fonts → replace the three families, or point the `font.family` tokens at new ones → apps/web/astro.config.ts
+    ├── 3. Motion and effects → adjust the presets, or set amplitudes to 0 → packages/ui/src/motion/motion.ts, packages/ui/src/effects/axo.ts
+    └── 4. Brand assets → `brand` draws the favicon, app icon, link previews and email header from the tokens → apps/web/scripts/brand.ts ← see [[docs/flows/brand-assets]]
+```
+
 Every page is a sheet of a drawing set. The home page is the cover sheet (G-001) with the stack drawn as an exploded isometric, the blog is the drawing index (G-002), the portfolio is a set of plates (G-003), contact is a request for information (G-004), posts and projects are detail sheets numbered from their date (`D-YYMMDD`, `P-YYMMDD`), error pages are void sheets (X-404, X-500) and the admin is the drafting table (A-201). Each sheet sits in a frame with zone letters and numbers, a status line and a title block. The look is a **skin**: tokens, three fonts, one motion layer and the brand assets. A product built on Orkide replaces the skin without touching page structure (see [Replacing the skin](#replacing-the-skin)).
 
 - **Prototype:** the Orkide Blueprint artifact, https://claude.ai/artifact/ULaUVPyMDaAjRnX2x4QG6r (October 2026). It is the visual and motion reference for every page.
@@ -15,9 +55,9 @@ Every page is a sheet of a drawing set. The home page is the cover sheet (G-001)
 | `src/tokens/tokens.ts` | Generated. The same values, typed (`tokens.color.blue`, `tokens.color.white`), for scripts. |
 | `src/styles/motion.css` | Page-level keyframes (`o-sheet-out`, `o-sheet-in`, `o-expose`, `o-fade`), the page-change and print-change transitions. |
 | `src/motion/motion.ts` | Easings, durations and staggers (from the tokens), springs, the plot choreography and easing functions for scripts. |
-| `src/effects/*.ts` | One typed preset per effect: `axo` (the cover drawing's camera, explode, packets, purges), `cad` (the cursor), `magnet`, `plot`. |
+| `src/effects/axo.ts`, `src/effects/cad.ts`, `src/effects/magnet.ts`, `src/effects/plot.ts` | One typed preset per effect: `axo` (the cover drawing's camera, explode, packets, purges), `cad` (the cursor), `magnet`, `plot`. |
 | `src/styles/kit.css` | The component classes (`o-frame`, `o-strip`, `o-btn`, `o-switch`, `o-sh`, `o-axo`, `o-index`, `o-plate`, `o-tb`…) in `@layer components`, shared by Astro markup and the React kit. Values come only from tokens. |
-| `src/kit/*.tsx` | The React kit for islands and the admin: the shadcn APIs the admin used, on Base UI behaviour and the kit classes. |
+| `src/kit` | The React kit for islands and the admin: the shadcn APIs the admin used, on Base UI behaviour and the kit classes. |
 | `src/styles/globals.css` | Imports the above; the base sheet (grid paper, selection, focus), long-form prose (`prose-orkide`), the reduced-motion rules; maps shadcn's names (`--background`, `--primary`…) onto the skin for the parked components. |
 | `components.md` | Every component: anatomy, variants, states, tokens and micro-interactions. |
 

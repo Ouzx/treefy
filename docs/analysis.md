@@ -1,5 +1,19 @@
 # Analysis log
 
+```tree
+Analysis log: accessibility and performance runs on request, newest first, each with its code state, results, findings and what waits for the owner
+├── How to run
+│   ├── Accessibility → `pnpm test:a11y`: axe at four widths, in both prints → apps/web/e2e/accessibility.test.ts
+│   └── Performance → `pnpm lighthouse`: Lighthouse CI against the local build → apps/web/lighthouserc.json
+├── 2026-10-20 · The Blueprint redesign (ADR-032)
+├── 2026-10-18 · Spec-font preloads scoped to the blog listings
+├── 2026-10-18 · After the two fixes from the entry below
+├── 2026-10-18 · After the security and performance review (725c8ab)
+├── 2026-10-18 · After the fixes (and the new home sections)
+├── 2026-10-18 · The Instrument redesign (ADR-031)
+└── 2026-10-17 · Baseline when analysis moved out of CI (78dfa19)
+```
+
 Accessibility and performance are analysed on request, not enforced (rule 18 of the workspace `CLAUDE.md`, ADR-028). Each run gets an entry here, newest first: date, code state, how it was run, results, findings, and what is waiting for the owner. Fixes are proposed in the entry and only made once the owner agrees; fixes that change what visitors see are approved one by one.
 
 How to run (after `pnpm build` and `pnpm e2e:prepare`):
@@ -9,7 +23,7 @@ How to run (after `pnpm build` and `pnpm e2e:prepare`):
 
 Blind spot of both: they run in headless Chromium and never move the pointer, so tilt, typing and other motion is measured only as it starts. Check frame rates in headless Firefox too (software compositing, like many Linux browsers).
 
-## 2026-10-20 · The Blueprint redesign (ADR-032)
+## 2026-10-20 · The Blueprint redesign
 
 - **Code:** the Blueprint redesign and its two review-fix commits (`b63f18e`, `f1e71c1`, `5be4748`), local build.
 - **axe (`pnpm test:a11y`), first run on the redesign:** 68 of 72 passing, with no axe violation in either print. The 4 failures were horizontal scroll on the blog post (EN and TR) at 768 px in both prints, 15–20 px: the title strip (wordmark, a long sheet number such as `D-260921`, the navigation and both switches) was wider than the sheet.
@@ -68,7 +82,7 @@ Blind spot of both: they run in headless Chromium and never move the pointer, so
   3. Unchanged: FCP about 2.1 s (the larger inlined document, see the entries below); SEO 0.92 is the deliberate `Content-Signal` directive in `robots.txt`.
 - **Waiting for the owner:** nothing; the owner then approved both fixes (entry above).
 
-## 2026-10-18 · After the fixes (and the new home sections)
+## 2026-10-18 · After the fixes
 
 - **Code:** `feat/redesign` (uncommitted), with the home page's two new sections (`inside`, `derive`) and the fixes approved from the entry below.
 - **Fixes applied:** the language switch's links get 26 × 28 px hit areas (`o-hit`, no visible change); blocks below the fold rise in by moving only, without fading; only the Latin normal cut of the body and display fonts is preloaded (two files instead of the six that `preload` pulled in, which competed with the document). The new install commands wrap instead of scrolling sideways (axe `scrollable-region-focusable`).
@@ -84,7 +98,7 @@ Blind spot of both: they run in headless Chromium and never move the pointer, so
 - **Findings:** FCP is still about 2.1 s against 1.3 s before the redesign; the inlined document is larger (about 31 kB compressed with twenty `@font-face` rules). Not over any threshold.
 - **Waiting for the owner:** nothing.
 
-## 2026-10-18 · The Instrument redesign (ADR-031)
+## 2026-10-18 · The Instrument redesign
 
 - **Code:** branch `feat/redesign` (uncommitted, on top of 1740260), production build served by the local stack in a scratch clone, e2e seed data.
 - **axe (`pnpm test:a11y`):** 8 of 72 passing. Every failure is the same node: `target-size` (WCAG 2.2, 2.5.8) on the language switch in the header, whose two link halves are 22 × 20 px, under the 24 px minimum. No other rule fails, and no page scrolls sideways at any width.

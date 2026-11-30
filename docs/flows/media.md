@@ -1,13 +1,14 @@
 # Media upload and serving
 
 ```tree
+Legend: ① must read
 Media: an admin uploads a file (through the API; treefy's dashboard has no media screen, ADR-040), the API verifies the bytes and stores it by content, and every reader gets a resized, metadata-free variant
-├── 1. Guarded → `upload` permission, the strict rate limit, then the file middleware ← see [[docs/flows/api-request]] → apps/api/src/modules/media/media.routes.ts#mediaRoutes
-├── 2. Verified → before any handler runs; the declared type is ignored, the bytes decide → apps/api/src/core/middleware/upload.ts#uploadedFile
+├── 1. ① Guarded → `upload` permission, the strict rate limit, then the file middleware ← see [[docs/flows/api-request]] → apps/api/src/modules/media/media.routes.ts#mediaRoutes
+├── 2. ① Verified → before any handler runs; the declared type is ignored, the bytes decide → apps/api/src/core/middleware/upload.ts#uploadedFile
 │   ├── Size → the byte ceiling is enforced on the raw body before buffering, and on the file
 │   ├── Type → sniffed from the magic bytes against an allow-list: no SVG, HTML, executables or archives → packages/validators/src/limits.ts#ALLOWED_MEDIA_TYPES
 │   └── Digest → the SHA-256 that names the object and finds duplicates
-├── 3. Stored → the same bytes resolve to the existing item, so storage never duplicates → apps/api/src/modules/media/media.service.ts#upload
+├── 3. ① Stored → the same bytes resolve to the existing item, so storage never duplicates → apps/api/src/modules/media/media.service.ts#upload
 │   ├── Object → R2 key `media/<sha256>.<extension>`, immutable cache headers
 │   ├── Image → an image over 20 MB is refused; the rest get dimensions and a 16 px WebP placeholder, computed once → apps/api/src/modules/media/media.service.ts#describeImage
 │   ├── Row → the item and its per-language alt text and captions in one batch → apps/api/src/modules/media/media.repository.ts#create

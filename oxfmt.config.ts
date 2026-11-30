@@ -13,6 +13,7 @@ export default defineConfig({
     "design/**",
     "skills/**",
     "docs/**",
+    "packages/ui/*.md",
     // Written by apps/local/icons.ts, and a table of every emoji GitHub knows
     "apps/local/app/lib/charmed.ts",
     "apps/local/emojis.json",

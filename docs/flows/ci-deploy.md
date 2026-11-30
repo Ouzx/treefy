@@ -1,7 +1,8 @@
 # CI and deploy
 
 ```tree
-CI and deploy: every push and pull request runs the checks in parallel; a push to main deploys each Worker through Workers Builds
+Legend: ① must read
+① CI and deploy: every push and pull request runs the checks in parallel; a push to main deploys each Worker through Workers Builds
 ├── 1. Setup → one composite action installs the pinned Node and pnpm and the frozen lockfile, shared by every job → .github/actions/setup/action.yml
 ├── 2. Jobs → a workflow runs them at once, cancelling an older run of the same ref, with read-only permissions and an optional Turborepo remote cache → .github/workflows/ci.yml
 │   ├── Lint → Ultracite, Sherif (catalog and range consistency), the i18n build so Knip resolves its output, then Knip for unused files and dependencies

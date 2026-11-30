@@ -1,6 +1,7 @@
 # Traffic analytics
 
 ```tree
+Legend: ① must read
 Analytics: a cookie-less beacon sends page views and Web Vitals, Analytics Engine keeps them, a daily roll-up feeds the admin dashboard
 ├── 1. Sent → every public page starts the beacon after load → apps/web/src/shared/analytics/beacon.ts#startBeacon
 │   ├── A page view → the path, the language and the external referrer, reduced to origin and path
@@ -9,7 +10,7 @@ Analytics: a cookie-less beacon sends page views and Web Vitals, Analytics Engin
 ├── 2. Received → `POST /api/track`, validated, answered 204 whether recorded or ignored ← see [[docs/flows/api-request]] → apps/api/src/modules/stats/stats.routes.ts#statsRoutes
 │   ├── The event → a page view or a vital, as one union → packages/validators/src/stats.ts#trackEventSchema
 │   └── Bots → known crawlers and headless browsers are never counted → apps/api/src/modules/stats/stats.service.ts#track
-├── 3. Anonymised → a visitor is a hash of IP and user agent, salted with a secret and the day ← see [[docs/flows/visitor-privacy]] → apps/api/src/modules/stats/stats.service.ts
+├── 3. ① Anonymised → a visitor is a hash of IP and user agent, salted with a secret and the day ← see [[docs/flows/visitor-privacy]] → apps/api/src/modules/stats/stats.service.ts
 ├── 4. Stored → one Analytics Engine data point; this module is the only place that knows which column holds what → apps/api/src/modules/stats/analytics.ts#writeEvent
 ├── 5. Rolled up → daily, at 00:15 UTC, one UTC day of page views becomes rows of `daily_stat` ← see [[docs/flows/scheduled]] → apps/api/src/modules/stats/stats.service.ts#rollup
 │   ├── Idempotent → a run for the same day overwrites its rows

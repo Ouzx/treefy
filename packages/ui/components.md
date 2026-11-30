@@ -1,5 +1,35 @@
 # Components · Blueprint
 
+```tree
+Components of the Blueprint skin: every part of the kit with its classes, variants, states and micro-interactions
+├── Strategy
+│   ├── Behaviour from Base UI, looks from us → accessible primitives wrapped and styled with the tokens → packages/ui/src/kit/dialog.tsx
+│   ├── Where they live → the class contract, then Astro markup and the React kit on the same classes → packages/ui/src/styles/kit.css
+│   └── Shadcn is parked → untouched, its tokens aliased onto the skin → packages/ui/src/styles/globals.css
+├── Shared states → default, hover, press, focus-visible, disabled, busy, success and error → packages/ui/src/styles/kit.css
+├── Sheet frame and status line → margin bands, zone letters, a status line, a CAD cursor → apps/web/src/shared/components/SheetFrame.astro
+├── Title strip (header) → the brand, the navigation and the tools → apps/web/src/shared/components/SiteHeader.astro
+├── Button → a slip of paper over its hatched shadow → packages/ui/src/kit/button.tsx
+├── Schematic switches → print, motion and language → apps/web/src/shared/theme/ThemeSwitch.astro, apps/web/src/shared/motion/MotionSwitch.astro, apps/web/src/shared/components/LocaleSwitch.astro
+├── Section head → a callout bubble, a rule, a tag, a kicker and the title → apps/web/src/shared/components/SectionHead.astro, apps/web/src/shared/motion/blueprint.ts
+├── Cover drawing → the stack as an exploded isometric, its parts list and info strip → apps/web/src/modules/home/axo.ts, apps/web/src/modules/home/axo-motion.ts
+├── Section A–A, schedule and notes → the request's stages as a section through the stack → apps/web/src/modules/home/Inside.astro
+├── Drawing index → posts as rows of an index → apps/web/src/modules/blog/PostIndex.astro, apps/web/src/modules/blog/PostEntry.astro
+├── Plate → a project as a plate of generated line art over a title block → apps/web/src/modules/portfolio/plate-art.ts, apps/web/src/modules/portfolio/ProjectCard.astro
+├── Assembly steps → the derive steps, each with a command and a copy button → apps/web/src/modules/home/Derive.astro
+├── RFI sheet and fields → the contact form as a request for information ← see [[docs/flows/contact]] → apps/web/src/modules/contact/contact-form.tsx
+├── Stamp and revision cloud → a rotated redline stamp and a scalloped outline → apps/web/src/shared/motion/cloud.ts
+├── Title block (footer) → the wordmark, link groups, cells and the revision table → apps/web/src/shared/components/SiteFooter.astro
+├── Inner pages
+│   ├── Page head → crumbs, the drawing-number block and the title → apps/web/src/shared/components/PageHeader.astro
+│   ├── Detail sheet → a key plan, the body, a scale bar and the pager → apps/web/src/shared/components/DocumentArticle.astro
+│   ├── Empty and error sheets → a NOT ISSUED or VOID stamp → apps/web/src/shared/components/ErrorPanel.astro, apps/web/src/shared/components/EmptyState.astro
+│   └── Load sequence → every sheet's header arrives as the page loads, in CSS
+├── Page changes → cross-document view transitions, directed by the pre-paint head script → packages/ui/src/styles/motion.css, apps/web/src/shared/theme/theme-script.ts
+├── Comparisons, meters and exploded drawings → two-up, case and meter parts → packages/ui/src/styles/kit.css
+└── Admin (the drafting table) → sheets, big mono figures, drawn tables and a palette of tools ← see [[docs/flows/admin]] → apps/web/src/modules/admin/AdminLayout.astro
+```
+
 ## Strategy
 
 - **Behaviour from Base UI, looks from us.** `@base-ui/react` keeps providing the accessible behaviour that is hard to get right: focus traps, dialogs, menus, select, combobox, tooltips, toasts. Our components wrap its primitives and style them with the skin's tokens. Plain controls (links, buttons, fields, switches) are native elements.
@@ -40,7 +70,7 @@ Every interactive part has these states; the notes under each component list onl
 
 The page is a drawing sheet: margin bands, a double border with corner marks, zone letters across the top and bottom (A–M) and numbers down the sides (1–6), a status line in the bottom border (sheet number, the section in view, the cursor's position in millimetres) and, on fine pointers with motion, a CAD cursor with an object snap (`o-cad`, `o-osnap`). The frame's margins are `--o-frame`, `--o-ruler` and `--o-room`; they shrink on tablets and disappear on phones. Decorative parts are `aria-hidden`.
 
-## Title strip (header)
+## Title strip
 
 Three boxes on the sheet's top edge: the brand (orchid mark, wordmark, this sheet's number), the navigation (the current page in `mark-ink`) and the tools (language as `o-seg`, print as `o-switch`). On phones the navigation moves into a native popover (`o-menu`).
 
@@ -64,13 +94,13 @@ A slip of paper over its hatched shadow (`o-btn`): one element, the shadow and t
 
 A callout bubble (section number over the sheet number), a rule and a tag (`o-sh`, `o-bubble`, `o-sh-rule`, `o-sh-tag`), then a kicker and the title. A title's `<em>` is the sheet's one redline accent: redline ink over a red rule (`PageHeader`'s `accent`).
 
-- **Arrival** (a section scrolled into view gets `data-in="arrived"`; one on screen at load is already drawn): the rule draws, the bubble rings in, the kicker's rule extends, the accent's rule is drawn, list parts (notes, rows, stages, quantities, steps, plates, cases, meters, parts-list rows, info cells) arrive one after another (`o-arrive`: a rise behind a wipe, delayed by `--o-i` × `stagger.list`, set by `shared/motion/blueprint.ts` from `arrivals` in `motion/motion.ts`), and badges land like stamps (`o-land`, no fade).
+- **Arrival** (a section scrolled into view gets `data-in="arrived"`; one on screen at load is already drawn): the rule draws, the bubble rings in, the kicker's rule extends, the accent's rule is drawn, list parts (notes, rows, stages, quantities, steps, plates, cases, meters, parts-list rows, info cells) arrive one after another (`o-arrive`: a rise behind a wipe, delayed by `--o-i` × `stagger.list`, set by `shared/motion/blueprint.ts` from `arrivals` in `packages/ui/src/motion/motion.ts`), and badges land like stamps (`o-land`, no fade).
 
 ## Cover drawing
 
 - **Drawing** (`o-axo`): the stack as an exploded isometric (SVG drawn by `modules/home/axo.ts`): fills hide what is behind, edges in `line`, hidden lines dashed, cut parts hatched, labels on the faces, balloons numbered like the parts list. The first plot is CSS (`o-plot`, `o-wash`), so it starts with the first paint.
 - **Parts list** (`o-bom`) and **drawing info** (`o-info`): a bill of materials whose rows light their part in the drawing, and the strip under the cover (stack, languages, plot time).
-- **Micro-interaction:** drag to orbit (`effects/axo.camera`), hover a part or a row to link them, the drawing explodes as the cover scrolls away, a packet travels the route and the cache flashes on purge.
+- **Micro-interaction:** drag to orbit (`effects/axo.ts#camera`), hover a part or a row to link them, the drawing explodes as the cover scrolls away, a packet travels the route and the cache flashes on purge.
 
 ## Section A–A, schedule and notes
 
@@ -98,7 +128,7 @@ The contact form as a request for information (`o-rfi`): a head row (drawing, ti
 - **Stamp** (`o-stamp`): a rotated, double-ruled redline stamp (VOID, NOT ISSUED, SENT); `o-stamp-static` sits in the flow instead of over it. Always `aria-hidden` next to a real status text.
 - **Revision cloud** (`o-cloud`): a scalloped outline with a delta, drawn around the newest entry. Decorative.
 
-## Title block (footer)
+## Title block
 
 The sheet's title block (`o-tb`): the wordmark, link groups, a block of cells (`o-block`: project, drawing number, title, revision, scale, drawn by, date; `data-w` sets a cell's width) and the revision table (the last commits of the build). The base row holds the copyright and the motion switch.
 
@@ -125,6 +155,6 @@ Cross-document view transitions (`styles/motion.css`), directed by the pre-paint
 - **Case** (`o-card o-case`): what happens now, or (`data-was`) what used to happen, dashed and hatched with its text in `ink-2`. Lifts on hover.
 - **Meters** (`o-meters`): a quantity per row as a hatched bar; each bar is an SVG `rect` whose width the server sets (`data-track`, `data-bar`), so it is right without script. With motion the bars grow in when their section arrives.
 
-## Admin (the drafting table)
+## Admin
 
 Cards are sheets (`o-card`, `o-card-title`), statistics are big mono figures (`o-stat`, `o-stat-value`), tables and tabs are drawn (`o-table`, `o-tabs`), the navigation is a palette of tools (`o-palette`, `o-palette-link`, the current one in redline) with an app bar (`o-appbar`) reading "Drafting table A-201". Toasts are transmittal slips (`o-toaster`).

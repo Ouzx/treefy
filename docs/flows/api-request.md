@@ -1,6 +1,7 @@
 # A request through the API
 
 ```tree
+Legend: ① must read
 A request through the API: the web Worker forwards /api/* over a Service Binding, and the API Worker runs it through one middleware stack to a module's handler (apps/api/src/app.ts)
 ├── 1. Arrives → the API has no public address, so every request comes from the web Worker ← see [[docs/flows/web-request]] → apps/api/src/index.ts
 │     the same Worker also exports the queue consumer, the cron handler and the presence Durable Object
@@ -8,11 +9,11 @@ A request through the API: the web Worker forwards /api/* over a Service Binding
 │   ├── Typed → the per-request values handlers read through `c.var`, and the bindings → apps/api/src/core/env.ts#AppEnv
 │   └── Language → `?locale=`, then the `PARAGLIDE_LOCALE` cookie, then Accept-Language, then English ← see [[docs/flows/i18n]]
 ├── 3. no-store by default → a response nobody marked cacheable is `private, no-store` ← see [[docs/flows/http-cache]] → apps/api/src/core/cache.ts#noStoreByDefault
-├── 4. Security → strict headers, an Origin check on writes, a 256 KB body cap → apps/api/src/core/middleware/security.ts#security
+├── 4. ① Security → strict headers, an Origin check on writes, a 256 KB body cap → apps/api/src/core/middleware/security.ts#security
 │   └── Uploads → `/api/admin/media` takes its own, larger cap ← see [[docs/flows/media]]
 ├── 5. ETag → every response but `/api/live/*`, whose stream must not be buffered → apps/api/src/app.ts
-├── 6. Sign-in → `/auth/*` is throttled hard and handed to Better Auth ← see [[docs/flows/auth]] → apps/api/src/app.ts
-├── 7. Throttle and session → the per-IP limit, then the visitor's user and session, or none → apps/api/src/core/middleware/rate-limit.ts#rateLimit
+├── 6. ① Sign-in → `/auth/*` is throttled hard and handed to Better Auth ← see [[docs/flows/auth]] → apps/api/src/app.ts
+├── 7. ① Throttle and session → the per-IP limit, then the visitor's user and session, or none → apps/api/src/core/middleware/rate-limit.ts#rateLimit
 │   └── Session → the cookie cache first, D1 only on a miss → apps/api/src/core/middleware/auth.ts#session
 ├── 8. Route → a module's router matches the path; its schema validates the input
 │   ├── Router → one per module, failing validation as one `validation_failed` problem → apps/api/src/core/factory.ts#createRouter

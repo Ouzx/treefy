@@ -1,7 +1,8 @@
 # The database
 
 ```tree
-Database: D1 through Drizzle, tables declared once with shared column helpers, relations declared once, migrations generated and applied by Wrangler
+Legend: ① must read
+① Database: D1 through Drizzle, tables declared once with shared column helpers, relations declared once, migrations generated and applied by Wrangler
 ├── 1. Tables → camelCase keys map to snake_case columns, ids are UUIDv7 text, times are milliseconds, translated rows carry a locale and a slug ← see [[docs/flows/types-contract]] → packages/db/src/columns.ts
 │   ├── Content → posts, projects and their translations, tags and attachments, the site's blocks → packages/db/src/schema/content.ts
 │   ├── Taxonomy → categories (a tree) and tags, each with translations → packages/db/src/schema/taxonomy.ts

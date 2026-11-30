@@ -7,8 +7,8 @@ Operations: how treefy.ouzx.me runs in production, how to run it locally, what w
 ├── Local setup ← see [[docs/flows/local-setup]] → apps/api/.dev.vars.example
 ├── Claude Code on the web → cloud sessions start from the orkide-solutions workspace, whose docs folder has an `agent-setup.md` for them
 ├── Pending production setup → what waits on the owner; none is set to a placeholder, the API starts without them
-│   ├── 1. GitHub OAuth app → to sign in to `/admin`, with both secrets set → packages/auth/src/server.ts
-│   ├── 2. `ANALYTICS_API_TOKEN` → to read the stats page → apps/api/src/modules/stats/analytics.ts
+│   ├── 1. ① GitHub OAuth app → to sign in to `/admin`, with both secrets set → packages/auth/src/server.ts
+│   ├── 2. ① `ANALYTICS_API_TOKEN` → to read the stats page → apps/api/src/modules/stats/analytics.ts
 │   └── 3. `RESEND_API_KEY` → optional, only if a mail is ever added back (ADR-027) → apps/api/src/shared/mailer.ts
 ├── The preview's snapshots → rebuilt and uploaded at each release by one command ← see [[docs/publish-previews]] → scripts/preview/publish.sh
 ├── ① Day to day → deploys, migrations, secrets and the remote cache
@@ -43,9 +43,7 @@ No Turnstile widget: nothing public takes a form since the contact page went, so
 
 ## Local setup
 
-1. `pnpm install`, then create `.dev.vars` in `apps/api` from `apps/api/.dev.vars.example`. `BETTER_AUTH_SECRET` needs 32+ characters (any value locally); `BETTER_AUTH_URL` is `http://localhost:4321`; GitHub, Resend and Turnstile values may be placeholders unless you exercise those flows (Turnstile's test secret `1x0000000000000000000000000000000AA` always passes). Set `ENVIRONMENT=development` (this also switches the per-IP rate limits off).
-2. `pnpm dev` for the live stack. For the production build: `pnpm build`, `pnpm e2e:prepare` (migrates and seeds the local D1), then `pnpm test:e2e` / `pnpm lighthouse`.
-3. The file is copied into the API build output, so a missing or incomplete `.dev.vars` makes the Worker fail at boot with a ZodError. `pnpm dev` and `pnpm preview` in `apps/api` check it first and say what is missing; builds themselves never need secrets (production secrets live in Cloudflare).
+Copy `apps/api/.dev.vars.example` to `.dev.vars` in `apps/api` and run `pnpm dev`; the steps, the required values and the checks are in [[docs/flows/local-setup]]. treefy adds nothing of its own: the site's Workers run as Orkide's do.
 
 ## Claude Code on the web
 

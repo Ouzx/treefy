@@ -1,5 +1,26 @@
 # Roadmap
 
+```tree
+Legend: ① must read
+Roadmap: planned work that is intentionally out of the first release, each item mirrored as a GitHub issue
+├── Observability & analytics
+│   ├── #1 Sentry → error tracking for both Workers and the web client
+│   ├── #2 PostHog → product analytics and feature flags, behind cookie consent
+│   ├── #3 Datadog → a log drain from Workers Logs, APM through OpenTelemetry
+│   └── #4 Google Analytics 4 and Meta Pixel → marketing analytics, loaded only after consent
+├── ① Payments — Polar.sh (#5)
+│   ├── Billing package → wraps the Polar SDK, the Better Auth Polar plugin and a verified webhook route in the API
+│   ├── Products and prices → configured in Polar, entitlements exposed through RBAC permissions ← see [[docs/flows/auth]]
+│   └── Sandbox first → production keys only through `wrangler secret put`
+└── Platform
+    ├── #6 TypeScript 7.1 and the content mapper → type-check `.astro` files with `tsc` and drop the TypeScript 6 hook → .pnpmfile.cjs
+    ├── #9 `cf` CLI migration → run `cf migrate` once the CLI leaves beta and supports monorepos → apps/api/wrangler.jsonc
+    ├── #10 Custom domain → move off `workers.dev`, enable zone features and a WAF rate-limiting rule → apps/web/wrangler.jsonc
+    ├── #11 Mobile app → `apps/mobile` with Expo, reusing the client, validators and i18n packages
+    ├── #12 NLWeb and MCP endpoint → let AI agents query site content directly
+    └── #16 Lighthouse 100 → SEO held at 92 and the home page's performance at 93 to 97 → apps/web/lighthouserc.json
+```
+
 Planned work that is intentionally out of the first release. Each item is mirrored as a GitHub issue (label `roadmap`) on the [Orkide roadmap board](https://github.com/users/Ouzx/projects/5).
 
 ## Observability & analytics
@@ -9,7 +30,9 @@ Planned work that is intentionally out of the first release. Each item is mirror
 - [#3](https://github.com/Ouzx/orkide/issues/3) **Datadog** — log drain from Workers Logs / Logpush, APM via OpenTelemetry export.
 - [#4](https://github.com/Ouzx/orkide/issues/4) **Google Analytics 4 / Meta Pixel** — marketing analytics, loaded only after consent.
 
-## Payments — Polar.sh ([#5](https://github.com/Ouzx/orkide/issues/5))
+## Payments — Polar.sh
+
+Issue: [#5](https://github.com/Ouzx/orkide/issues/5)
 
 - Add `packages/billing` wrapping `@polar-sh/sdk`, the Better Auth Polar plugin (customer sync on sign-up, checkout, customer portal) and a verified webhook route in `apps/api`.
 - Products and prices configured in Polar; entitlements exposed through RBAC permissions.

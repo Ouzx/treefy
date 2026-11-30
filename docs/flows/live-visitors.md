@@ -1,13 +1,14 @@
 # Live visitors
 
 ```tree
+Legend: ① must read
 Live visitors: each open page holds a WebSocket to one Durable Object, and the admin dashboard reads how many are open
 ├── 1. Joined → a public page opens a socket and never sends or reads a message → apps/web/src/shared/analytics/presence.ts#joinPresence
 │   └── Skipped → where WebSockets are missing or the browser is automated
-├── 2. Upgraded → `GET /api/live`, behind the `live-visitors` flag ← see [[docs/flows/feature-flags]] → apps/api/src/modules/live/live.routes.ts#liveRoutes
+├── 2. ① Upgraded → `GET /api/live`, behind the `live-visitors` flag ← see [[docs/flows/feature-flags]] → apps/api/src/modules/live/live.routes.ts#liveRoutes
 │   ├── Origin → only the site's own pages may join; browsers always send `Origin` on a handshake, and the CSRF check skips GET ← see [[docs/flows/api-request]]
 │   └── Re-wrapped → a Durable Object's response has immutable headers, which the security and cache middleware must still set
-├── 3. Counted → one object for the whole site holds the open sockets, hibernating while idle → apps/api/src/modules/live/live-visitors.ts#LiveVisitors
+├── 3. ① Counted → one object for the whole site holds the open sockets, hibernating while idle → apps/api/src/modules/live/live-visitors.ts#LiveVisitors
 │   ├── A limit per visitor → ten sockets per address, so a script cannot inflate the count → apps/api/src/modules/live/live-visitors.ts#MAX_SOCKETS_PER_VISITOR
 │   ├── Tagged by hash → the address is never kept with the socket ← see [[docs/flows/visitor-privacy]]
 │   └── Nothing to send → joins and leaves cost the same however many visitors are connected

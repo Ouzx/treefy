@@ -1,7 +1,8 @@
 # The contact module
 
 ```tree
-Contact: the module that takes a visitor's message, kept in the API though treefy's site has no contact page (ADR-040); no public route reaches it, and the owner's inbox routes are the part in use
+Legend: ① must read
+① Contact: the module that takes a visitor's message, kept in the API though treefy's site has no contact page (ADR-040); no public route reaches it, and the owner's inbox routes are the part in use
 ├── 1. The call → a product that brings the form back adds `POST /api/contact` again, behind the flag and the strict rate limit ← see [[docs/flows/feature-flags]], [[docs/flows/api-request]]
 │   └── Validated → name, address, subject, a message of 10 to 5000 characters, the language and the token → packages/validators/src/contact.ts#contactInputSchema
 ├── 2. Verified → the token is checked with Cloudflare, and must have been solved on this site's hostname → apps/api/src/shared/turnstile.ts#verifyTurnstile

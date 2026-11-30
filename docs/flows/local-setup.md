@@ -21,6 +21,8 @@ Local stack: both Workers run on Miniflare with local D1, R2 and queues, joined 
 
 Production secrets live in Cloudflare (`wrangler secret put`), never in git. The Vite plugin copies `.dev.vars` into the API's build output, so a build never needs secrets but the preview does.
 
+`BETTER_AUTH_SECRET` needs 32 or more characters (any value locally) and `BETTER_AUTH_URL` is `http://localhost:4321`. GitHub, Resend and Turnstile values may be placeholders unless you exercise those flows; Turnstile's test secret `1x0000000000000000000000000000000AA` always passes.
+
 ## Run
 
-The web Worker's own bindings (the API service, assets, the public origin) are in `apps/web/wrangler.jsonc`; its TypeScript config is `apps/web/tsconfig.json`. `docs/operations.md` has the full local-setup and day-to-day notes.
+The web Worker's own bindings (the API service, assets, the public origin) are in `apps/web/wrangler.jsonc`; its TypeScript config is `apps/web/tsconfig.json`. `docs/operations.md` has the day-to-day notes.

@@ -1,7 +1,8 @@
 # The HTTP cache and its purge
 
 ```tree
-HTTP cache: nothing is stored unless a route says so; shared responses carry tags, and every write purges the tags it touched in both Workers
+Legend: ① must read
+① HTTP cache: nothing is stored unless a route says so; shared responses carry tags, and every write purges the tags it touched in both Workers
 ├── 1. Default → every API response is `private, no-store` until a handler marks it otherwise → apps/api/src/core/cache.ts#noStoreByDefault
 ├── 2. Opted in → a reader route that is identical for every visitor says so with its tags (treefy's only public readers are the site's content and the previews) ← see [[docs/try]] → apps/api/src/core/cache.ts#shareable
 │   ├── Tags → `posts`, `previews`, `projects`, `site`, `taxonomy` → apps/api/src/client.ts#CacheTag
