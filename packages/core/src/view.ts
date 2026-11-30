@@ -48,3 +48,28 @@ export const nodes = (tree: Tree): [string, Node][] => {
   ];
   return tree.roots.flatMap((r, i) => walk(r, `${i}`));
 };
+
+/** A legend's name for the must-read marker: `must read` or `must-read`, in any case, maybe after another name for it. */
+const MUST = /(?:^|·)\s*must[\s-]?read(?![\p{L}\d])/iu;
+
+/**
+ * The ids of a tree's must-read nodes: each whose line or notes carry a marker the legend names must read, and every node under
+ * it. Their changes are read first, and checked one at a time.
+ */
+export function mustRead(tree: Tree): Set<string> {
+  const must = new Set(
+    Object.keys(tree.legend).filter((m) => MUST.test(tree.legend[m]!))
+  );
+  const out = new Set<string>();
+  const walk = (n: Node, id: string, on: boolean) => {
+    const here = on || markers(n).some((m) => must.has(m));
+    if (here) {
+      out.add(id);
+    }
+    n.children.forEach((c, i) => walk(c, `${id}.${i}`, here));
+  };
+  if (must.size) {
+    tree.roots.forEach((r, i) => walk(r, `${i}`, false));
+  }
+  return out;
+}

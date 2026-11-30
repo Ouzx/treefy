@@ -31,6 +31,7 @@ export {
   changeMark,
   hash,
   lastReviewed,
+  mustReads,
   plural,
   priorOf,
   reviewFile,
@@ -97,4 +98,12 @@ export {
 export { textOf, type Place, type Span } from "./spans";
 export { symbolLines, symbols, type Definition } from "./symbols";
 export { tidy } from "./tidy";
-export { changed, count, hits, markers, matches, nodes } from "./view";
+export {
+  changed,
+  count,
+  hits,
+  markers,
+  matches,
+  mustRead,
+  nodes,
+} from "./view";

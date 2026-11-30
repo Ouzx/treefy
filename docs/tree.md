@@ -7,6 +7,7 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
 │   ├── note ........ no branch, indented: more of the node above
 │   ├── gap ......... blank, or only `│`
 │   ├── legend ...... `Legend:` and a marker at the left edge
+│   │   └── a marker it names must read → must-read nodes: each it is on, and every node under it → packages/core/src/view.ts#mustRead
 │   ├── root ........ any other line at the left edge
 │   └── diff mark ... in a diff fence, `+`, `-` or a space before each line
 ├── 2. the marks on each line → packages/core/src/spans.ts

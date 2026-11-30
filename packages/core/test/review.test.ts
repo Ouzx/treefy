@@ -10,7 +10,15 @@ import {
 
 import { describe, expect, test } from "vitest";
 
-import { catalog, docsNaming, idOf, review, targetOf } from "../src";
+import {
+  catalog,
+  changeMark,
+  docsNaming,
+  idOf,
+  mustReads,
+  review,
+  targetOf,
+} from "../src";
 import type { Io, Review } from "../src";
 import {
   branch,
@@ -731,6 +739,37 @@ describe("flags: what a machine can tell before anyone reads", () => {
         text: `docs/job.md: also changed in the worktree ${b} (wt/b)`,
       },
     ]);
+  });
+});
+
+describe("must read: the changes a must-read node explains", () => {
+  test("a hunk a link ties to a must-read node, or one under it, is must-read, by its change's mark; the rest aren't", async () => {
+    const fn = (name: string) =>
+      t(`export function ${name}() {`, "  return 1", "}", "");
+    dir = repo({
+      "src/pay.ts": fn("charge"),
+      "src/log.ts": fn("log"),
+      "docs/pay.md": t(
+        "# Pay",
+        "",
+        "```tree",
+        "Legend: ① must read",
+        "Pay",
+        "├── charge the card ① → src/pay.ts#charge",
+        "└── log it → src/log.ts#log",
+        "```",
+        ""
+      ),
+    });
+    const two = (name: string) => fn(name).replace("1", "2");
+    branch(dir, "wt/two", {
+      "src/pay.ts": two("charge"),
+      "src/log.ts": two("log"),
+    });
+    const r = await wt("wt/two");
+    const pay = r.files.find((f) => f.path === "src/pay.ts")!;
+    expect(r.files).toHaveLength(2);
+    expect([...mustReads(r)]).toEqual([changeMark(pay, 0)]);
   });
 });
 

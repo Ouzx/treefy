@@ -21,7 +21,7 @@ Upload job outcome
 | No branch, indented | A note: a continuation of the deepest open node whose text starts at or left of the note's first character. A note left of every node's text belongs to the root. |
 | Blank, or only `│` | A gap before the next node. A gap followed by a note, a new tree or the end is dropped. |
 | Starts at the left edge | A new tree; the line is its root. Branches before any root line hang on a bare root with no text. |
-| `Legend:` at the left edge, then a marker | Names the markers: `Legend: ① shipped · ② in review`. Each marker outside parentheses starts an entry; trailing `·` `;` `,` `\|` are separators; a marker named twice keeps both names. `Legend:` followed by anything else is an ordinary root. |
+| `Legend:` at the left edge, then a marker | Names the markers: `Legend: ① shipped · ② in review`. Each marker outside parentheses starts an entry; trailing `·` `;` `,` `\|` are separators; a marker named twice keeps both names. `Legend:` followed by anything else is an ordinary root. A marker the legend names `must read` (or `must-read`, any case) marks must-read nodes: each whose line or notes carry it, and every node under them (`mustRead`); a review shows their changes first and checks them one at a time (`mustReads`). |
 | Tabs, no-break spaces, fence lines | Tabs read as 4 spaces and no-break spaces as spaces; fence lines are skipped; trailing spaces don't count. |
 | `+`, `-` or a space before each line, inside a `diff` fence | An added, removed or unchanged line; the rest parses as usual, within its own version (see Diff trees). |
 

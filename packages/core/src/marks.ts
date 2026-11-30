@@ -1,6 +1,8 @@
 import type { FileChange, Hunk } from "./git";
 import type { ReviewNote } from "./notes";
+import { parse } from "./parse";
 import type { Review } from "./review";
+import { mustRead } from "./view";
 
 // Your review of each entry as every part reads it: the server and the app write it (apps/local/notes.ts), the mod reads
 // it; this is what they share, with no file access of its own
@@ -20,6 +22,17 @@ export const hash = (s: string) => {
 /** A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes it doesn't. */
 export const changeMark = (f: FileChange, i: number) =>
   `c:${f.path}:${i < 0 ? f.status : hash(f.hunks[i]!.lines.join("\n"))}`;
+
+/** A review's must-read code changes, as their marks: each hunk a link ties to a must-read node of its doc (`mustRead`). */
+export function mustReads(r: Review): Set<string> {
+  const must = new Map(r.docs.map((d) => [d.path, mustRead(parse(d.tree))]));
+  const files = new Map(r.files.map((f) => [f.path, f]));
+  return new Set(
+    r.links
+      .filter((l) => must.get(l.doc)?.has(l.node) && files.has(l.file))
+      .map((l) => changeMark(files.get(l.file)!, l.hunk))
+  );
+}
 
 /** The lines a hunk spans after the change, for notes and tours; a removal is where it was. */
 export const span = (h: Hunk | undefined): [number, number] | undefined =>

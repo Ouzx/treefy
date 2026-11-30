@@ -33,8 +33,11 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 │   ├── each branch with changes, across the repo and its submodules
 │   ├── each worktree with uncommitted changes
 │   └── every flow, with its tree, what it attaches and the variants that change it; and the root
-└── 8. treefy review prints it → apps/cli/treefy.ts#text
-      `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts)
+├── 8. treefy review prints it → apps/cli/treefy.ts#text
+│     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts)
+└── 9. read first: where the person looks before the rest
+    └── must-read changes → each hunk tied to a must-read node, as a doc's legend marks it → packages/core/src/marks.ts#mustReads
+          read before the rest, and checked one at a time, never with a node's, a flow's or a step's (packages/core/src/view.ts#mustRead)
 ```
 
 ## what to review
