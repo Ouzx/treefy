@@ -247,6 +247,65 @@ describe("project", () => {
     expect(await scans()).toBe(one);
   });
 
+  test("idle counts back from the newest commit here or on origin, never another remote's: an upstream fetched but not merged makes nothing idle", async () => {
+    const at = (dir: string, date: string, ...args: string[]) =>
+      execFileSync(
+        "git",
+        [
+          "-C",
+          dir,
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@t",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        {
+          env: {
+            ...process.env,
+            GIT_AUTHOR_DATE: date,
+            GIT_COMMITTER_DATE: date,
+          },
+        }
+      );
+    const dir = scratch();
+    git(dir, "init", "-qb", "main");
+    write(dir, { "src/job.ts": JOB });
+    git(dir, "add", "-A");
+    at(dir, "2026-11-01T10:00:00Z", "commit", "-qm", "base");
+    git(dir, "checkout", "-qb", "wt/x");
+    write(dir, { "src/x.ts": "x\n" });
+    git(dir, "add", "-A");
+    at(dir, "2026-11-01T11:00:00Z", "commit", "-qm", "x");
+    git(dir, "checkout", "-q", "main");
+    // The template it was derived from moved on a month later
+    const up = scratch();
+    git(up, "init", "-qb", "main");
+    write(up, { "README.md": "template\n" });
+    git(up, "add", "-A");
+    at(up, "2026-12-01T10:00:00Z", "commit", "-qm", "template");
+    git(dir, "remote", "add", "upstream", up);
+    git(dir, "fetch", "-q", "upstream");
+    const stale = async () =>
+      (await project(io, dir)).entries.find((e) => e.id === "branch:wt/x")
+        ?.stale;
+    expect(await stale()).toBeUndefined();
+    // Origin's own newer work does count
+    const origin = scratch();
+    git(origin, "init", "-q", "--bare");
+    git(dir, "remote", "add", "origin", origin);
+    git(dir, "checkout", "-qb", "wt/later");
+    write(dir, { "src/later.ts": "later\n" });
+    git(dir, "add", "-A");
+    at(dir, "2026-11-30T10:00:00Z", "commit", "-qm", "later");
+    git(dir, "push", "-q", "origin", "wt/later");
+    git(dir, "checkout", "-q", "main");
+    git(dir, "branch", "-qD", "wt/later");
+    expect(await stale()).toBe("idle");
+  });
+
   test("a commit already in the integration branch says so: main's are, a branch's own aren't", async () => {
     const dir = repo({ "src/job.ts": JOB });
     const first = rev(dir);

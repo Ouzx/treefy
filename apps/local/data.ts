@@ -48,8 +48,8 @@ const nameOf = (ref: string) =>
 
 /**
  * A repo's integration branch, as its tips (its local copy and origin's, once each when they agree) with their trees; each branch's
- * upstream track and newest commit (Unix seconds), all in one pass; and when its newest commit on any branch, here or a remote's, was
- * made.
+ * upstream track and newest commit (Unix seconds), all in one pass; and when its newest commit here or on origin was made. Another
+ * remote, as a template a product was derived from, isn't its work: its commits make nothing idle.
  */
 async function pulseOf(io: Io, dir: string) {
   const run = (...args: string[]) =>
@@ -60,7 +60,7 @@ async function pulseOf(io: Io, dir: string) {
       "for-each-ref",
       "--format=%(refname)%00%(upstream:track)%00%(committerdate:unix)",
       "refs/heads",
-      "refs/remotes"
+      "refs/remotes/origin"
     ),
   ]);
   const tips = new Map<string, string>();
