@@ -4910,7 +4910,7 @@ button.mpill:active {
   background: var(--rs-grad);
   color: #fff;
   box-shadow:
-    0 10px 28px -6px color-mix(in srgb, var(--rs-a) 70%, transparent),
+    0 6px 16px -6px rgba(0, 0, 0, 0.35),
     0 0 0 1px rgba(255, 255, 255, 0.12) inset;
   transition:
     transform var(--duration-fast) var(--ease-spring),
@@ -4930,7 +4930,7 @@ button.mpill:active {
 .dockfab:hover {
   transform: translateY(-2px) scale(1.04);
   box-shadow:
-    0 14px 34px -6px color-mix(in srgb, var(--rs-a) 80%, transparent),
+    0 10px 22px -6px rgba(0, 0, 0, 0.4),
     0 0 0 1px rgba(255, 255, 255, 0.18) inset;
 }
 .dockfab .count {
@@ -4955,11 +4955,10 @@ button.mpill:active {
   height: min(600px, calc(calc(100 * var(--vh)) - 120px));
   display: flex;
   flex-direction: column;
-  border: 1px solid color-mix(in srgb, var(--rs-a) 40%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--rs-a) 16%, var(--border));
   border-radius: var(--radius-xl);
   background: var(--surface);
-  box-shadow: 0 24px 60px -12px
-    color-mix(in srgb, var(--rs-a) 45%, rgba(0, 0, 0, 0.5));
+  box-shadow: var(--shadow-3);
   overflow: hidden;
   transform-origin: bottom right;
   animation: dock-in var(--duration-medium) var(--ease-spring);
@@ -5125,17 +5124,13 @@ button.mpill:active {
 .dockask span {
   flex: 1 1 100%;
 }
-/* The composer: the session's blue around a field with presence, its edge a gradient that lights up as you write */
+/* The composer: a quiet field whose edge takes the session's blue as you hover and write; no glow */
 .dockc {
-  border-top: 1px solid color-mix(in srgb, var(--rs-a) 24%, var(--border));
+  border-top: 1px solid var(--border);
   padding: 12px;
   display: grid;
   gap: 8px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--rs-a) 7%, var(--bg-2)),
-    color-mix(in srgb, var(--rs-b) 5%, var(--bg-2))
-  );
+  background: var(--bg-2);
 }
 .dockat {
   display: flex;
@@ -5180,36 +5175,19 @@ button.mpill:active {
   min-height: 72px;
   max-height: 160px;
   padding: 12px;
-  border: 1.5px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--rs-a) 45%, var(--border)),
-        color-mix(in srgb, var(--rs-b) 45%, var(--border))
-      )
-      border-box;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--rs-a) 14%, transparent);
+  background: var(--surface);
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
 }
 .dockc textarea:hover {
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--rs-a) 70%, var(--border)),
-        color-mix(in srgb, var(--rs-b) 70%, var(--border))
-      )
-      border-box;
+  border-color: color-mix(in srgb, var(--rs-a) 40%, var(--border));
 }
 .dockc textarea:focus {
-  border-color: transparent;
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    var(--rs-grad) border-box;
-  box-shadow:
-    0 0 0 4px var(--rs-soft),
-    0 10px 24px -14px var(--rs-a);
+  border-color: color-mix(in srgb, var(--rs-a) 70%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
 }
 .dockf {
   display: flex;
@@ -5222,7 +5200,6 @@ button.mpill:active {
   background: var(--rs-grad);
   color: #fff;
   border-color: transparent;
-  box-shadow: 0 6px 16px -8px var(--rs-a);
 }
 .btn.vivid:hover {
   filter: brightness(1.1);

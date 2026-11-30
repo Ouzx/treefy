@@ -308,7 +308,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         one type scale, 11px to 34px, body text at 14px; space on a 4px grid; the colors measured in both themes
 │         text at 4.5:1 and icons at 3:1 or more on every surface, the diff's rows too; a fill that carries white in its own darker color
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/lib/util.ts#hue)
-│         the review session in the app's own blue; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal
+│         the review session in the app's own blue, a quiet emphasis: its header, no glow; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal
 │         one set of motion: controls ease and press, pills slide, checks draw in, folds ease, overlays open from their anchors; still with less motion
 │         (apps/local/app/ui/bits.tsx#useSlide, apps/local/app/ui/bits.tsx#useFold)
 │         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (apps/local/app/lib/charmed.ts, apps/local/icons.ts)
