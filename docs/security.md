@@ -56,7 +56,7 @@ The gates that protect Orkide and every product derived from it: what lives in c
 | Security headers | `apps/web/src/worker.ts` (`secureHeaders`), `apps/api/src/core/middleware/security.ts` | HSTS (2 years, `includeSubDomains`, `preload`), `X-Frame-Options: DENY`, COOP/CORP, `nosniff`, Permissions-Policy; the API sends `default-src 'none'`. |
 | Hashed CSP | Astro `security.csp` (ADR-015) | No inline `style` attributes, no `define:vars` scripts; scripts only from the origin and `challenges.cloudflare.com`. |
 | Auth and roles | `packages/auth` (Better Auth), `requirePermission` on every admin route | GitHub OAuth and passkeys, sign-up closed to `ADMIN_EMAILS`, roles `owner` / `editor` / `viewer`. A product with password sign-in limits attempts in D1 (`rateLimit.customRules`). |
-| CSRF and body size | `apps/api/src/core/middleware/security.ts` | Origin check against `BETTER_AUTH_URL` on state-changing requests; 256 KB body cap. |
+| CSRF and body size | `apps/api/src/core/middleware/security.ts` | Origin (or `Sec-Fetch-Site`) check against `BETTER_AUTH_URL` on form-type writes (urlencoded, multipart, plain text); JSON writes rely on the API sending no CORS headers, so adding CORS needs a CSRF review. 256 KB body cap. |
 | Per-IP rate limits | `apps/api/src/core/middleware/rate-limit.ts` | Workers Rate Limiting bindings, best effort (ADR-026); the zone rule below is the hard limit. |
 | Turnstile | `apps/api/src/shared/turnstile.ts` | Verified on the server, with a hostname check. Widgets list only the custom domain. |
 | Uploads | `apps/api/src/modules/media` | Type from the file's bytes, size limits, images re-encoded, private R2 bucket. |

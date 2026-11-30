@@ -9,7 +9,7 @@ A request through the API: the web Worker forwards /api/* over a Service Binding
 │   ├── Typed → the per-request values handlers read through `c.var`, and the bindings → apps/api/src/core/env.ts#AppEnv
 │   └── Language → `?locale=`, then the `PARAGLIDE_LOCALE` cookie, then Accept-Language, then English ← see [[docs/flows/i18n]]
 ├── 3. no-store by default → a response nobody marked cacheable is `private, no-store` ← see [[docs/flows/http-cache]] → apps/api/src/core/cache.ts#noStoreByDefault
-├── 4. ① Security → strict headers, an Origin check on writes, a 256 KB body cap → apps/api/src/core/middleware/security.ts#security
+├── 4. ① Security → strict headers, an Origin check on form writes (JSON writes rely on no CORS), a 256 KB body cap → apps/api/src/core/middleware/security.ts#security
 │   └── Uploads → `/api/admin/media` takes its own, larger cap ← see [[docs/flows/media]]
 ├── 5. ETag → every response but `/api/live/*`, whose stream must not be buffered → apps/api/src/app.ts
 ├── 6. ① Sign-in → `/auth/*` is throttled hard and handed to Better Auth ← see [[docs/flows/auth]] → apps/api/src/app.ts
@@ -52,7 +52,7 @@ The order matters: the request id comes first (an incoming `x-request-id` is kep
 | Layer | What it does |
 | --- | --- |
 | Secure headers | A CSP that denies everything (the API never serves HTML), `frame-ancestors 'none'`, HSTS, same-site resource policy |
-| CSRF | A write must carry the site's own `Origin` (`BETTER_AUTH_URL`) |
+| CSRF | A form-type write (urlencoded, multipart, plain text) must carry the site's own `Origin` (`BETTER_AUTH_URL`) or `Sec-Fetch-Site: same-origin`; a JSON write is not checked, and is safe only because the API sends no CORS headers, so a cross-site JSON request fails its preflight |
 | Body limit | `DEFAULT_BODY_LIMIT_BYTES` (256 KB) except the upload path, which sets its own |
 
 ## Throttle and session
