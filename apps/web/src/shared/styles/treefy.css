@@ -924,8 +924,11 @@ body::before {
     --glass-strong: var(--surface);
     --blur: none;
   }
-  .topbar {
+  /* :root, to outweigh the header's own background and blur, which come later */
+  :root .topbar {
     background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 /* A file's icon from Charmed Icons */

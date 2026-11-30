@@ -45,9 +45,13 @@ const SAMPLE = 1500;
 
 const time = () => {
   const gaps: number[] = [];
-  let last = performance.now();
-  const end = last + SAMPLE;
+  let last = 0;
+  let end = 0;
   const tick = (now: number) => {
+    // A tab hidden while the sample runs measures nothing: frames wait there, so one gap would read as slow
+    if (document.hidden) {
+      return;
+    }
     gaps.push(now - last);
     last = now;
     if (now < end) {
@@ -55,11 +59,16 @@ const time = () => {
       return;
     }
     const middle = gaps.toSorted((a, b) => a - b)[Math.floor(gaps.length / 2)];
-    if (document.visibilityState === "visible" && (middle ?? 0) > LONG) {
+    if ((middle ?? 0) > LONG) {
       document.documentElement.classList.add("lite");
     }
   };
-  requestAnimationFrame(tick);
+  // The sample starts at the first frame, not the timer: a page opened in a background tab gets none until it is shown
+  requestAnimationFrame((first) => {
+    last = first;
+    end = first + SAMPLE;
+    requestAnimationFrame(tick);
+  });
 };
 
 addEventListener("load", () => setTimeout(time, 700), { once: true });
