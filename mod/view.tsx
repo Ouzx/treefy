@@ -448,11 +448,16 @@ const optionSvg = (letter: string, on: boolean) => {
 
 /** A marker's number: ① is 1. */
 const numberOf = (marker: string) => marker.codePointAt(0)! - 0x24_5f;
-/** A marker's badge: a pill in its hue, a dot and its number; solid when it filters the tree. */
-const PH = 16;
-const pillWidth = (n: number) => 21 + 6 * String(n).length;
-/** In the middle of a picture `h` tall: a row's first line, so it lines up with the row's dot. */
-const pillSvg = (marker: string, on = false, h = PH) => {
+/** A legend's name as the view shows it: its first letter in upper case. */
+const cap = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+/**
+ * A marker's badge: a pill tinted and ringed in its hue, a dot and its number in the host's ink, so it reads in light and
+ * dark; solid when it filters the tree. In the middle of a picture `h` tall: a row's first line, so it lines up with the
+ * row's dot. A `title` is the tooltip a desktop shows over it.
+ */
+const PH = 18;
+const pillWidth = (n: number) => 22 + 7 * String(n).length;
+const pillSvg = (marker: string, on = false, h = PH, title?: string) => {
   const n = numberOf(marker);
   const hue = HUES[(n - 1) % HUES.length]!;
   const w = pillWidth(n);
@@ -461,9 +466,12 @@ const pillSvg = (marker: string, on = false, h = PH) => {
     w,
     h,
     [
-      `<rect x="0" y="${y}" width="${w}" height="${PH}" rx="${PH / 2}" fill="${hue}"${on ? "" : ` fill-opacity=".16"`}/>`,
-      `<circle cx="7.5" cy="${h / 2}" r="2.5" fill="${on ? "#fff" : hue}"/>`,
-      `<text x="${(w + 11) / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="700" fill="${on ? "#fff" : hue}">${n}</text>`,
+      title ? `<title>${esc(title)}</title>` : "",
+      on
+        ? `<rect x="0" y="${y}" width="${w}" height="${PH}" rx="${PH / 2}" fill="${hue}"/>`
+        : `<rect x=".5" y="${y + 0.5}" width="${w - 1}" height="${PH - 1}" rx="${(PH - 1) / 2}" fill="${hue}" fill-opacity=".2" stroke="${hue}" stroke-opacity=".7"/>`,
+      `<circle cx="8" cy="${h / 2}" r="2.5" fill="${on ? "#fff" : hue}"/>`,
+      `<text x="${(w + 12) / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${on ? "#fff" : "currentColor"}">${n}</text>`,
     ].join("")
   );
 };
@@ -519,7 +527,7 @@ export function view(
     press: () => void,
     side: "center" | "flex-end"
   ) => (
-    <Box position="relative" flexShrink={0} alignSelf="flex-start">
+    <Box position="relative" flexShrink={0}>
       {pic}
       <Box
         position="absolute"
@@ -537,20 +545,25 @@ export function view(
       </Box>
     </Box>
   );
-  // `h` is JSX's own: a picture's height is `tall`
+  /**
+   * A marker's pill; in a row, its legend name a tooltip on the desktop, which draws a picture's title only in a frame of
+   * its own (`isInteractive`). `h` is JSX's own: a picture's height is `tall`.
+   */
   const pill = (mk: string, on = false, tall = PH) => {
     const n = numberOf(mk);
     const name = legend.get(mk);
+    const tip = tall !== PH && name !== undefined;
     return (
       <Svg
-        source={pillSvg(mk, on, tall)}
+        source={pillSvg(mk, on, tall, tip ? cap(name) : undefined)}
         alt={`marker ${n}${name ? `: ${name}` : ""}`}
         width={pillWidth(n)}
         height={tall}
+        {...(tip && { isInteractive: true })}
       />
     );
   };
-  /** A row's markers, lined up with its first line. */
+  /** A row's markers, lined up with its first line, above the row's press so the pointer reaches their tooltips. */
   const pills = (marks: string[], tall: number, extra?: object) =>
     marks.length > 0 && (
       <Box
@@ -558,6 +571,7 @@ export function view(
         alignSelf="flex-start"
         flexShrink={0}
         columnGap={0.5}
+        position="relative"
         {...extra}
       >
         {marks.map((mk) => pill(mk, false, tall))}
@@ -746,13 +760,11 @@ export function view(
           </Button>
         </Box>
         {/* Only a number folds its node, or the dot of one with none. */}
-        {kids && !step ? (
-          pressable(dot, `${k}/f:${it.id}`, fold, "flex-end")
-        ) : (
-          <Box alignSelf="flex-start" flexShrink={0}>
-            {dot}
-          </Box>
-        )}
+        <Box alignSelf="flex-start" flexShrink={0}>
+          {kids && !step
+            ? pressable(dot, `${k}/f:${it.id}`, fold, "flex-end")
+            : dot}
+        </Box>
         {step && (
           <Box marginRight={1} flexShrink={0} alignSelf="flex-start">
             {kids ? pressable(step, `${k}/f:${it.id}`, fold, "center") : step}
@@ -935,11 +947,15 @@ export function view(
           columnGap={1.5}
           rowGap={0.5}
         >
-          <Box backgroundColor={s.marker ? undefined : CHIP}>
+          {/* A filter's chip: tinted when picked, under the pointer when not; its names never faded. */}
+          <Box
+            key={`${k}/chip:all`}
+            backgroundColor={s.marker ? undefined : CHIP}
+            hover={s.marker ? { backgroundColor: HOVER } : undefined}
+          >
             <Button
               key={`${k}/m:all`}
               plain
-              dimColor={s.marker !== undefined || undefined}
               onPress={() => act((v) => ({ ...v, marker: undefined }))}
             >
               All
@@ -947,20 +963,22 @@ export function view(
           </Box>
           {m.legend.map(([mk, name]) => (
             <Box
+              key={`${k}/chip:${mk}`}
               flexDirection="row"
               alignItems="center"
               columnGap={0.25}
               paddingLeft={0.5}
               backgroundColor={s.marker === mk ? CHIP : undefined}
+              hover={s.marker === mk ? undefined : { backgroundColor: HOVER }}
             >
-              {pill(mk, s.marker === mk)}
-              <Button
-                key={`${k}/m:${mk}`}
-                plain
-                dimColor={s.marker !== mk || undefined}
-                onPress={() => pick(mk)}
-              >
-                {name.charAt(0).toUpperCase() + name.slice(1)}
+              {pressable(
+                pill(mk, s.marker === mk),
+                `${k}/mp:${mk}`,
+                () => pick(mk),
+                "center"
+              )}
+              <Button key={`${k}/m:${mk}`} plain onPress={() => pick(mk)}>
+                {cap(name)}
               </Button>
             </Box>
           ))}

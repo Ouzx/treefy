@@ -21,8 +21,9 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   ├── fold ............. every line open at first; a node's number or letter badge folds it, or the dot of one with neither
 │   ├── highlight ........ a click anywhere on a row highlights it, in Claude's clay (mod/view.tsx#SEL); again, to clear it
 │   │     a row tints under the pointer; one row a tree, its notes with it, for the session (mod/state.d.ts)
-│   ├── markers .......... a pill in the marker's hue with its number (mod/view.tsx#pillSvg); a Legend line's markers are its filters, by name
-│   │     All first; a marker no line uses has no filter (mod/view.tsx#model)
+│   ├── markers .......... a pill ringed in the marker's hue, its number in the host's ink; in a row, its legend name a tooltip (mod/view.tsx#pillSvg)
+│   │     a Legend line's markers are its filters, by name, All first; the picked one again, back to All (mod/view.tsx#view)
+│   │     a marker no line uses has no filter (mod/view.tsx#model)
 │   ├── code ............. a quiet mono chip per reference: its mark, its folder dim, its file, its line or symbol (mod/view.tsx#REF)
 │   ├── changes .......... in a diff tree, rows in the theme's diff colors, a removed line's words struck through
 │   └── room ............. at most 64 rows and 1,800 elements; the rest a press away as text
@@ -63,7 +64,9 @@ A row tints under the pointer, and a click anywhere on it, across its whole widt
 
 ## markers
 
-The markers ① to ⑳ draw as pills: the marker's number by a dot, in one of six hues by that number (none of them the diff's green, red or amber), so a pill reads apart from a step's grey square. Markers anywhere in a line or a note draw before its words. A tree with a `Legend:` line gets its markers as filters above the rows, each a pill and its legend name, its first letter in upper case (the source stays as written), after **All**, which shows the whole tree and is picked while no marker is. A marker picked keeps only its lines and the lines above them, opening those, and its pill turns solid; again, or All, to show the whole tree. A legend's marker that no line uses gets no filter, as it would leave nothing to show. Without a Legend line, or with none of its markers used, no filters.
+The markers ① to ⑳ draw as pills: a dot in one of six hues by the marker's number (none of them the diff's green, red or amber), the pill tinted and ringed in that hue, and the number in the host's ink, so it reads clearly in light and dark and apart from a step's grey square. Markers anywhere in a line or a note draw before its words, lined up with its first line. With a `Legend:` line, the pointer on a row's pill shows the marker's legend name as a tooltip on the desktop: the desktop draws a picture's title only in a frame of its own (`isInteractive`), so the pills sit above the row's press, and a click on a pill shows its name rather than highlighting the row. The phone has no pointer to hover with.
+
+A tree with a `Legend:` line gets its markers as filters above the rows, each a pill and its legend name, its first letter in upper case (the source stays as written), after **All**, which shows the whole tree and is picked while no marker is. The names are never faded: the picked filter stands apart by its tinted chip and its solid pill, and the others tint under the pointer. A marker picked, by its name or its pill, keeps only its lines and the lines above them, opening those; the picked one again, or All, shows the whole tree. A legend's marker that no line uses gets no filter, as it would leave nothing to show. Without a Legend line, or with none of its markers used, no filters.
 
 ## a view the engine refuses
 

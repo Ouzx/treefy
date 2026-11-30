@@ -599,7 +599,7 @@ test("the whole row is the press: a button over its full width, nothing drawn on
   }
 });
 
-test("the filters: All first, picked when no marker is; legend names with a capital first letter; no chip for a marker no line uses", async ($) => {
+test("the filters: All first, picked when no marker is; legend names with a capital first letter, never faded; no chip for a marker no line uses", async ($) => {
   const tree = t(
     "Legend: ① you decided · ② still yours · ③ never used",
     "Root",
@@ -610,26 +610,57 @@ test("the filters: All first, picked when no marker is; legend names with a capi
   );
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    // Each filter a press on its name, and one on its pill
     expect(presses(await ui.find({ key: "t0/legend" }))).toEqual([
       "t0/m:all",
+      "t0/mp:①",
       "t0/m:①",
+      "t0/mp:②",
       "t0/m:②",
     ]);
     expect((await ui.find({ key: "t0/m:all" }))?.text).toBe("All");
-    expect(
-      (await ui.find({ key: "t0/m:all" }))?.props.dimColor
-    ).toBeUndefined();
     expect((await ui.find({ key: "t0/m:①" }))?.text).toBe("You decided");
     expect((await ui.find({ key: "t0/m:②" }))?.text).toBe("Still yours");
+    /** The filters picked: their chips tinted. */
+    const picked = async () => {
+      const out = [];
+      for (const mk of ["all", "①", "②"]) {
+        if ((await ui.find({ key: `t0/chip:${mk}` }))?.props.backgroundColor) {
+          out.push(mk);
+        }
+      }
+      return out;
+    };
+    /** No filter's name is faded, picked or not, and a filter not picked tints under the pointer. */
+    const clear = async () => {
+      for (const mk of ["all", "①", "②"]) {
+        expect(
+          (await ui.find({ key: `t0/m:${mk}` }))?.props.dimColor
+        ).toBeUndefined();
+        expect(Boolean(await hover(ui, `t0/chip:${mk}`))).toBe(
+          !(await picked()).includes(mk)
+        );
+      }
+    };
+    expect(await picked()).toEqual(["all"]);
+    await clear();
     await ui.press({ key: "t0/m:②" });
     expect(await rows(ui)).toEqual(["0", "0.1", "0.1.0"]);
-    expect((await ui.find({ key: "t0/m:all" }))?.props.dimColor).toBe(true);
-    expect((await ui.find({ key: "t0/m:②" }))?.props.dimColor).toBeUndefined();
+    expect(await picked()).toEqual(["②"]);
+    await clear();
     await ui.press({ key: "t0/m:all" });
     expect(await rows(ui)).toEqual(["0", "0.0", "0.0.0", "0.1", "0.1.0"]);
-    expect(
-      (await ui.find({ key: "t0/m:all" }))?.props.dimColor
-    ).toBeUndefined();
+    expect(await picked()).toEqual(["all"]);
+    // The picked filter again, by its name or its pill, goes back to All
+    await ui.press({ key: "t0/mp:①" });
+    expect(await rows(ui)).toEqual(["0", "0.0"]);
+    expect(await picked()).toEqual(["①"]);
+    await ui.press({ key: "t0/mp:①" });
+    expect(await picked()).toEqual(["all"]);
+    await ui.press({ key: "t0/m:①" });
+    await ui.press({ key: "t0/m:①" });
+    expect(await picked()).toEqual(["all"]);
+    expect(await rows(ui)).toHaveLength(5);
     await ui.unmount();
   }
   // A legend none of whose markers a line uses: no filters at all
@@ -637,6 +668,60 @@ test("the filters: All first, picked when no marker is; legend names with a capi
   const ui = await $.ui.mount({ ...reply(fenced(unused)), surface: "desktop" });
   expect(await ui.find({ key: "t0/legend" })).toBeUndefined();
   await ui.unmount();
+});
+
+test("a marker's pill reads clearly in light and dark: its number in the host's ink on a tint ringed in its hue, solid when picked", async ($) => {
+  const tree = t("Legend: ① you decided", "Root", "└── ① a");
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    const pill = async (key: string) =>
+      pictures(await ui.find({ key }))[0]?.props.source;
+    const [, num] =
+      /<text [^>]*fill="([^"]+)"[^>]*>1<\/text>/.exec(
+        String(await pill("t0/chip:①"))
+      ) ?? [];
+    expect(num).toBe("currentColor");
+    expect(await pill("t0/chip:①")).toMatch(/<rect [^>]*stroke="#4f86e0"/);
+    expect((await pics(ui, "0.0"))[1]?.source).toMatch(
+      /<rect [^>]*stroke="#4f86e0"/
+    );
+    await ui.press({ key: "t0/m:①" });
+    expect(await pill("t0/chip:①")).toMatch(/<text [^>]*fill="#fff"[^>]*>1</);
+    await ui.unmount();
+  }
+});
+
+test("a marker's pill in a row shows its legend name as a tooltip on the desktop, above the row's press so the pointer reaches it", async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(FLOW)), surface });
+    const [, pill] = await pics(ui, "0.2.0.2");
+    expect(pill).toMatchObject({
+      alt: "marker 1: round 1 (fixes #12, #13)",
+      isInteractive: true,
+    });
+    expect(pill?.source).toContain("<title>Round 1 (fixes #12, #13)</title>");
+    const note = pictures(await ui.find({ key: "t0/note:0.1.2:1" })).find(
+      (p) => p.props.alt === "marker 1: round 1 (fixes #12, #13)"
+    );
+    expect(note?.props.isInteractive).toBe(true);
+    // Drawn above the row's press, which is drawn first and laid over the row
+    const group = (await row(ui, "0.2.0.2"))!.children.find(
+      (c): c is FoundElement =>
+        typeof c === "object" &&
+        pictures(c).some((p) => p.props.alt === pill?.alt)
+    );
+    expect(group?.props.position).toBe("relative");
+    await ui.unmount();
+    // With no legend, nothing to tell: a plain picture
+    const bare = await $.ui.mount({
+      ...reply(fenced(t("Root", "└── ① a"))),
+      surface,
+    });
+    const [, plain] = await pics(bare, "0.0");
+    expect(plain?.isInteractive).toBeUndefined();
+    expect(plain?.source).not.toContain("<title>");
+    await bare.unmount();
+  }
 });
 
 test("an option's letter, A. to H. at the start of a node, draws as a chip in its own hue, apart from a step's badge; it folds its node", async ($) => {
