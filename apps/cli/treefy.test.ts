@@ -1397,17 +1397,20 @@ function browsers() {
       { mode: 0o755 }
     );
   }
+  // The pages opened; the window's profile, the same for each (ADR-049), apart in `profiles`
+  const lines = () =>
+    existsSync(`${bin}/opened`)
+      ? readFileSync(`${bin}/opened`, "utf-8").trim().split("\n")
+      : [];
+  const profiles = () => lines().filter((l) => l.startsWith("--profile-"));
   const opened = async (n = 1) => {
-    const read = () =>
-      existsSync(`${bin}/opened`)
-        ? readFileSync(`${bin}/opened`, "utf-8").trim().split("\n")
-        : [];
+    const read = () => lines().filter((l) => !l.startsWith("--profile-"));
     for (let i = 0; i < 100 && read().length < n; i++) {
       await sleep(50);
     }
     return read();
   };
-  return { bin, opened };
+  return { bin, opened, profiles };
 }
 
 test.skipIf(process.platform !== "linux")(
@@ -1415,7 +1418,7 @@ test.skipIf(process.platform !== "linux")(
   async () => {
     const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
     const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
-    const { bin, opened } = browsers();
+    const { bin, opened, profiles } = browsers();
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
@@ -1429,6 +1432,8 @@ test.skipIf(process.platform !== "linux")(
       expect(await opened()).toEqual([
         `--app=${pathToFileURL(page).href}?app=1`,
       ]);
+      // In Chrome's Default profile, so its Wayland app id is the one the menu entry names
+      expect(profiles()).toEqual(["--profile-directory=Default"]);
     } finally {
       server.kill();
       rmSync(config, { recursive: true, force: true });
