@@ -121,8 +121,8 @@ const named = async (ui: Reply, id: string, block = "t0") => {
       ? el
       : ((el as FoundElement).children ?? []).map(text).join("");
   const r = await ui.find({ key: `${block}/r:${id}` });
-  // Past the rails and the badges, in the row's words
-  const name = words(r?.children.at(-1) as FoundElement);
+  // Past the rails and the badges, in the row's words: the name first in them
+  const name = words(r?.children.at(-1) as FoundElement)?.children[0];
   return name && text(name);
 };
 
@@ -138,12 +138,26 @@ const pictures = (el: unknown): Drawn[] =>
         ...((el as FoundElement).children ?? []).flatMap(pictures),
       ]
     : [];
-/** The pictures in a row: its rails and dot first, then its step's badge and its markers. */
+/** A row's lines: one picture laid under the row, taller than it. */
+const LINES = "its lines";
+/** The pictures in a row past its lines: its dot first, then its step's badge and its markers. */
 const pics = async (ui: Reply, id: string, block = "t0") =>
-  pictures(await row(ui, id, block)).map((p) => p.props);
-/** The picture of a row's rails and dot. */
+  pictures(await row(ui, id, block))
+    .map((p) => p.props)
+    .filter((p) => p.alt !== LINES);
+/** The picture of a row's dot. */
 const rails = async (ui: Reply, id: string, block = "t0") =>
   (await pics(ui, id, block))[0];
+/** The picture of a row's lines, by the row's key. */
+const lines = async (ui: Reply, key: string) =>
+  pictures(await ui.find({ key })).find((p) => p.props.alt === LINES)?.props;
+/** The strokes in a picture of lines that start at its top at `x`. */
+const fromTop = (source: unknown, x: number) =>
+  [
+    ...String(source).matchAll(
+      new RegExp(`<line x1="${x}" y1="0"|<path d="M${x} 0[ V]`, "g")
+    ),
+  ].length;
 /** Every Button in an element, in the order drawn, by key. */
 const presses = (el: unknown): string[] =>
   el && typeof el === "object"
@@ -227,7 +241,8 @@ test("a tree shows every line when it first draws", async ($) => {
   }
 });
 
-test("each node is a row of one line: its rails and dot a picture of fixed size, the dot saying what the node is", async ($) => {
+test("each node is a row with room around its words: its dot a picture of fixed size, saying what the node is", async ($) => {
+  expect(H).toBeGreaterThanOrEqual(32);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
     expect(await rails(ui, "0")).toMatchObject({ alt: "the root", height: H });
@@ -240,12 +255,103 @@ test("each node is a row of one line: its rails and dot a picture of fixed size,
     }
     expect(
       (await ui.find({ type: "Text", text: /^mark files copied$/ }))?.props
-    ).toMatchObject({ dimColor: true, maxLines: 1 });
+    ).toMatchObject({ dimColor: true });
     await ui.press({ key: "t0/f:0.0" });
     expect((await rails(ui, "0.0"))?.alt).toBe(
       "a node, step 1, 2 lines folded"
     );
     await ui.unmount();
+  }
+});
+
+test("long text wraps onto the next lines, never cut: names, what they say, notes, code and titles", async ($) => {
+  const long = "word ".repeat(60).trim();
+  const tree = t(
+    `Root ${long}`,
+    `├── 1. step ${long} → said ${long} src/${"deep/".repeat(20)}job.ts:1`,
+    `│     note ${long}`,
+    "└── b"
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({
+      ...reply(t(`\`\`\`tree Title ${long}`, tree, "```")),
+      surface,
+    });
+    const texts = await ui.findAll({ type: "Text" });
+    expect(texts.length).toBeGreaterThan(5);
+    for (const el of texts) {
+      expect(el.props.maxLines).toBeUndefined();
+      expect(el.props.wrap ?? "wrap").toBe("wrap");
+    }
+    await ui.unmount();
+  }
+});
+
+test("the rails run down beside a row's wrapped lines: its lines a picture laid under the row, taller than it, cut at its foot", async ($) => {
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
+    for (const key of ["t0/r:0", "t0/r:0.0", "t0/r:0.0.1", "t0/note:0.1.0:0"]) {
+      const r = (await ui.find({ key }))!;
+      expect(r.props).toMatchObject({
+        position: "relative",
+        overflow: "hidden",
+      });
+      const [under] = r.children as FoundElement[];
+      expect(under).toMatchObject({
+        type: "Box",
+        props: { position: "absolute", top: 0, left: 0 },
+      });
+      expect(pictures(under)[0]?.props.alt).toBe(LINES);
+      expect(Number(pictures(under)[0]?.props.height)).toBeGreaterThan(10 * H);
+    }
+    // An open node's line runs down from its dot to the foot of the picture, and a passing line from top to foot
+    const tall = Number((await lines(ui, "t0/r:0.0"))?.height);
+    expect((await lines(ui, "t0/r:0.0"))?.source).toContain(
+      `<line x1="31.5" y1="${H / 2 + 6}" x2="31.5" y2="${tall}"/>`
+    );
+    expect((await lines(ui, "t0/r:0.0.0"))?.source).toContain(
+      `<line x1="13.5" y1="0" x2="13.5" y2="${tall}"/>`
+    );
+    expect((await lines(ui, "t0/note:0.1.0:0"))?.source).not.toContain(
+      `y2="${H}"`
+    );
+    await ui.unmount();
+  }
+});
+
+test("a parent's line keeps one weight all the way down: a branch draws only its turn and its run to the dot", async ($) => {
+  const diff = t(" Root", "+├── added", " ├── kept", "-└── removed");
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
+    // ├: the passing line alone starts at the top; └: the parent's line ends at the turn
+    for (const id of ["0.0", "0.1", "0.0.0", "0.0.1"]) {
+      const src = (await lines(ui, `t0/r:${id}`))?.source;
+      const xp = 13.5 + 18 * (id.split(".").length - 2);
+      expect(fromTop(src, xp)).toBe(1);
+      expect(src).toContain(`<path d="M${xp} ${H / 2 - 6}A6 6`);
+    }
+    expect((await lines(ui, "t0/r:0.1"))?.source).toContain(
+      `<line x1="13.5" y1="0" x2="13.5" y2="${H / 2 - 6}"/>`
+    );
+    // One weight: the ink is one group, faded as a whole, so where strokes meet they don't add up
+    expect((await lines(ui, "t0/r:0.0"))?.source).toContain('opacity=".32"');
+    expect((await lines(ui, "t0/r:0.0"))?.source).not.toContain(
+      "stroke-opacity"
+    );
+    await ui.unmount();
+    const changed = await $.ui.mount({
+      ...reply(fenced(diff, "diff")),
+      surface,
+    });
+    // A change's colour is its branch's alone: the turn and the run, never the parent's line
+    for (const id of ["0.0", "0.2"]) {
+      const src = String((await lines(changed, `t0/r:${id}`))?.source);
+      const branch = /<path d="([^"]*)" stroke="#/.exec(src)?.[1];
+      expect(branch).toMatch(new RegExp(`^M25\\.5 ${H / 2 - 6}A`));
+      expect(fromTop(src, 25.5)).toBe(1);
+      expect(src).not.toMatch(/<line[^>]*stroke="#/);
+    }
+    await changed.unmount();
   }
 });
 
@@ -319,7 +425,7 @@ test("a code reference is a quiet mono chip: its folder dim, its file, its line 
     expect(
       (await ui.find({ type: "Text", text: /^mod\/register\.tsx#parts$/ }))
         ?.props
-    ).toMatchObject({ mono: true, maxLines: 1 });
+    ).toMatchObject({ mono: true });
     expect(
       (await ui.find({ type: "Text", text: /^mod\/$/ }))?.props
     ).toMatchObject({ dimColor: true });
@@ -329,7 +435,7 @@ test("a code reference is a quiet mono chip: its folder dim, its file, its line 
   }
 });
 
-test("notes draw under their node, quieter, one line each", async ($) => {
+test("notes draw under their node, quieter, each a row of its own", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
     const note = await ui.find({ key: "t0/note:0.1.0:0" });
@@ -341,7 +447,7 @@ test("notes draw under their node, quieter, one line each", async ($) => {
           text: /^\(spare → placeholder; real → requeued\)$/,
         })
       )?.props
-    ).toMatchObject({ dimColor: true, size: "footnote", maxLines: 1 });
+    ).toMatchObject({ dimColor: true, size: "footnote" });
     await ui.unmount();
   }
 });
@@ -362,9 +468,9 @@ test("markers draw as small badges, not their circled digits, in the rows and th
       "marker 1",
     ]);
     // A marker taken out of a sentence leaves one space, not two
-    expect((await ui.find({ key: "t0/r:0.2" }))?.text.replace(/^.*·/, "")).toBe(
-      "held back; saved as a drop"
-    );
+    expect(
+      (await ui.find({ key: "t0/r:0.2" }))?.text.replace(/^.*·/, "").trim()
+    ).toBe("held back; saved as a drop");
     const note = await ui.find({ key: "t0/note:0.1:0" });
     expect(note?.text).toBe("a note with a marker");
     expect(pictures(note).map((p) => p.props.alt)).toContain("marker 1");
@@ -478,7 +584,9 @@ test("an option's letter, A. to H. at the start of a node, draws as a chip in it
     expect(a.source).toContain(OPTION_HUES[0]);
     expect(b.source).toContain(OPTION_HUES[1]);
     expect(a.source).toContain(">A</text>");
-    expect(a.width).toBe(a.height);
+    // A square, in the middle of a picture as tall as the row's first line
+    expect(a.source).toMatch(/<rect [^>]*width="17" height="17"/);
+    expect(a.height).toBe(H);
     expect(step.source).not.toContain(OPTION_HUES[0]);
     await ui.press({ key: "t0/f:0.0" });
     expect(await rows(ui)).not.toContain("0.0.0");
@@ -503,7 +611,7 @@ test("a tree's name is the words after tree on its fence, its title; with none, 
     );
     expect(
       (await ui.find({ type: "Text", text: /^Why uploads retry$/ }))?.props
-    ).toMatchObject({ weight: "semibold", underline: true, maxLines: 1 });
+    ).toMatchObject({ weight: "semibold", underline: true });
     expect(await ui.find({ key: "t1/title" })).toBeUndefined();
     expect(await ui.find({ key: "t2/title" })).toBeUndefined();
     await ui.unmount();

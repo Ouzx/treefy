@@ -14,8 +14,9 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   └── the terminal and the editors → the reply as Claude draws it, its trees plain text
 ├── 3. the view → mod/view.tsx
 │   ├── header ........... the tree's name, the words after tree on its fence line, as its title, underlined (mod/view.tsx#titleOf, mod/view.tsx#header); Review in treefy beside it
-│   ├── a row ............ a line each, cut at its end: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts)
-│   ├── rails and dots ... a picture per row in the host's ink, each dot saying what its node is (mod/view.tsx#svg)
+│   ├── a row ............ a line each, its words wrapped, never cut: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts, mod/view.tsx#view)
+│   ├── rails and dots ... in the host's ink: a row's lines laid under it, run down beside its wrapped words, one weight where they meet (mod/view.tsx#ink)
+│   │     its dot a picture of its own, saying what its node is (mod/view.tsx#dotSvg)
 │   ├── options .......... an option's letter, A. to H., a square tinted in the letter's own hue (mod/view.tsx#optionSvg)
 │   ├── fold ............. every line open at first; a node's number or letter badge folds it, or the dot of one with neither
 │   ├── markers .......... a pill in the marker's hue with its number (mod/view.tsx#pillSvg); a Legend line's markers are its filters, by name
@@ -40,11 +41,11 @@ A tree named on its fence line, ```` ```tree Why uploads retry ````, shows its n
 
 ## a row
 
-One line of text a row, cut at its end, so every row is as tall as its rails and they meet. A row reads as the app's drawn style reads a line: its step or option as a badge, its markers as pills, its name up to its leader dots or first arrow, what a fold hides, then what the line says, quieter, after a `·`, and last its code as chips. What the line says and its code take only the room the name leaves, the code giving way first: in a narrow row the name is cut last. The name is words, not a button, so it keeps its marks' looks on the desktop too. Notes are rows of their own, smaller and quieter, lined up with the name, their markers as pills before their words.
+A row reads as the app's drawn style reads a line: its step or option as a badge, its markers as pills, its name up to its leader dots or first arrow, what a fold hides, then what the line says, quieter, after a `·`, and last its code as chips. Nothing is cut: the name and what it says are one paragraph that wraps onto the next lines, and the code follows them, or takes the line under them when there's no room, a long path wrapping in its chip. The title wraps too. The dot, the badge and the pills line up with the row's first line. The name is words, not a button, so it keeps its marks' looks on the desktop too. Notes are rows of their own, smaller and quieter, lined up with the name, their markers as pills before their words, and wrap as rows do.
 
 ## rails and dots
 
-Each row's rails are a picture of a fixed size, 28 pixels tall for a node: the lines that pass it, the elbow from its parent's line, the line down to its children, and its dot. The dot says what the node is: the root filled, a node a ring, one with its children folded ringed twice, an added one green, a removed one a red ring, a folded one with a change inside amber. A step's badge is a picture of its own beside it, a rounded square. The desktop draws each picture as an image whose `currentColor` is its text color; the phone draws each in a web view, where the picture picks a color by the color scheme.
+A row's first line is 32 pixels tall for a node, 22 for a note, so the rows breathe. Its lines (the lines that pass it, the elbow from its parent's line, the line down to its children) are one picture laid under the row from its top and far taller than any row, cut at the row's foot: however many lines a row's words wrap to, the rails run down beside them and meet the next row's. The ink is one group faded as a whole, so a parent's line keeps one weight all the way down, where a middle branch turns off it too; a branch draws only its turn and its run to the dot, and a change's green or red is on that branch alone, never on its parent's line. The dot is a picture of its own, as tall as the first line, and says what the node is: the root filled, a node a ring, one with its children folded ringed twice, an added one green, a removed one a red ring, a folded one with a change inside amber. A step's badge is a picture of its own beside it, a rounded square. The desktop draws each picture as an image whose `currentColor` is its text color; the phone draws each in a web view, where the picture picks a color by the color scheme.
 
 ## options
 
