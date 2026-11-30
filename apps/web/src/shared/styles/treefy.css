@@ -1849,7 +1849,7 @@ body::before {
   }
 }
 
-/* The hero: open to the page's backdrop, a faint grid fading out from its top left */
+/* The hero: plain behind its words; under a mouse, a faint grid shows around the pointer and fades as it leaves (hero.ts) */
 .hero {
   position: relative;
   overflow: clip;
@@ -1861,20 +1861,41 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    linear-gradient(
+      color-mix(in srgb, var(--fg) 11%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--fg) 11%, transparent) 1px,
+      transparent 1px
+    );
   background-size: 2.75rem 2.75rem;
   background-position: -1px -1px;
+  opacity: 0;
+  transition: opacity 400ms ease;
   mask-image: radial-gradient(
-    ellipse 70% 60% at 20% 0%,
-    #000 30%,
-    transparent 75%
+    14rem circle at var(--gx, 50%) var(--gy, 50%),
+    #000,
+    transparent
   );
   -webkit-mask-image: radial-gradient(
-    ellipse 70% 60% at 20% 0%,
-    #000 30%,
-    transparent 75%
+    14rem circle at var(--gx, 50%) var(--gy, 50%),
+    #000,
+    transparent
   );
+}
+.hero.lit::before {
+  opacity: 1;
+}
+/* A light that follows the pointer is motion; a slow renderer redraws it whole on every move */
+.lite .hero::before {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero::before {
+    display: none;
+  }
 }
 
 /* The footer */

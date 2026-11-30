@@ -3,7 +3,6 @@ import { m } from "@orkide/i18n/messages";
 
 import Icon from "@/shared/components/Icon.astro";
 
-import HeroRails from "./HeroRails.astro";
 import Install from "./Install.astro";
 import Stage from "./Stage.astro";
 
@@ -17,7 +16,6 @@ const options = { locale };
 ---
 
 <section class="hero" aria-labelledby="hero-title">
-  <HeroRails />
   <div class="wrap hero-in">
     <div class="hero-head">
       <span class="hero-root" aria-hidden="true">
@@ -169,3 +167,7 @@ const options = { locale };
     }
   }
 </style>
+
+<script>
+  import "@/modules/landing/hero.ts";
+</script>

@@ -19,6 +19,29 @@ test("the hero plays treefy at work, and each step below it plays on from its st
   await expect(stage.locator('[data-step="agent"]')).toHaveClass(/\bon\b/u);
 });
 
+test("the hero is plain until a mouse moves over it, then its grid shows around the pointer", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const hero = page.locator(".hero");
+  const lit = () =>
+    hero.evaluate((el) => getComputedStyle(el, "::before").opacity);
+  await expect(hero).not.toHaveClass(/\blit\b/u);
+  expect(await lit()).toBe("0");
+  const box = await hero.boundingBox();
+  if (!box) {
+    throw new Error("the hero has no box");
+  }
+  await page.mouse.move(box.x + 120, box.y + 90);
+  await page.mouse.move(box.x + 140, box.y + 100);
+  await expect(hero).toHaveClass(/\blit\b/u);
+  await expect
+    .poll(() => hero.evaluate((el) => el.style.getPropertyValue("--gx")))
+    .toBe("140px");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 400);
+  await expect(hero).not.toHaveClass(/\blit\b/u);
+});
+
 test("with less motion, the hero holds one frame, and the visitor's presses don't change it", async ({
   page,
 }) => {

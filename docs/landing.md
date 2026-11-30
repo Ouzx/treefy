@@ -8,7 +8,7 @@ The landing page: one page at `/` that shows treefy at work, its trees written i
 ├── 2. the hero → what treefy does in a line, the install for the visitor's system, a download and a Try link, then the stage ← see [[docs/downloads]], [[docs/try]] → apps/web/src/modules/landing/Hero.astro
 │   ├── the install line → a shell's for Linux and macOS, PowerShell's for Windows, the three systems named by their marks; a script picks the visitor's first, on their side only → apps/web/src/modules/landing/Install.astro
 │   ├── which system → the visitor's, from their browser; macOS when it says none of the three → apps/web/src/modules/landing/os.ts
-│   ├── the backdrop → faint tree rails drawn once on the server and never moved → apps/web/src/modules/landing/HeroRails.astro
+│   ├── the backdrop → plain; under a mouse, a faint grid shows around the pointer and fades as it leaves → apps/web/src/modules/landing/hero.ts
 │   └── the stage → treefy at work on a made-up repo, played by a drawn cursor → apps/web/src/modules/landing/Stage.astro
 │       ├── what plays → Claude runs `treefy review` (the CLI's own words), its reply draws the change as a tree, Review in treefy brings the app forward, and the cursor reviews the change: picks a node, checks its change, folds a node, answers the flag, approves
 │       ├── the player → glides, hovers and presses through the review's own handlers; the visitor's own presses on the scene never reach it → apps/web/src/modules/landing/stage.ts
