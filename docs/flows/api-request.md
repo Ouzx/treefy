@@ -51,13 +51,13 @@ The order matters: the request id comes first (an incoming `x-request-id` is kep
 
 | Layer | What it does |
 | --- | --- |
-| Secure headers | A CSP that denies everything (the API never serves HTML), `frame-ancestors 'none'`, HSTS, same-site resource policy |
+| Secure headers | A CSP that denies everything (the API's one HTML page, the Scalar reference at `/api/docs`, has its scripts blocked by it and renders blank), `frame-ancestors 'none'`, HSTS, same-site resource policy |
 | CSRF | A form-type write (urlencoded, multipart, plain text) must carry the site's own `Origin` (`BETTER_AUTH_URL`) or `Sec-Fetch-Site: same-origin`; a JSON write is not checked, and is safe only because the API sends no CORS headers, so a cross-site JSON request fails its preflight |
 | Body limit | `DEFAULT_BODY_LIMIT_BYTES` (256 KB) except the upload path, which sets its own |
 
 ## Throttle and session
 
-`rateLimit(binding, scope)` keys a Workers Rate Limiting binding by client IP and scope. Two bindings exist: `RATE_LIMIT_API` for all traffic and `RATE_LIMIT_STRICT` for sign-in, uploads and the contact form (limits in `apps/api/wrangler.jsonc`).
+`rateLimit(binding, scope)` keys a Workers Rate Limiting binding by client IP and scope. Two bindings exist: `RATE_LIMIT_API` for all traffic and `RATE_LIMIT_STRICT` for all of `/api/auth/*` (sign-in, sign-out, passkeys, sessions), uploads and the contact form (limits in `apps/api/wrangler.jsonc`).
 
 | Request | Counted? |
 | --- | --- |

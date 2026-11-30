@@ -22,7 +22,7 @@ Legend: ① must read
 │   ├── A snapshot of it → packages/db/migrations/20261001132854_init/snapshot.json
 │   ├── Site blocks → packages/db/migrations/20261018113223_site_block/migration.sql
 │   └── And its snapshot → packages/db/migrations/20261018113223_site_block/snapshot.json
-├── 6. Applied → locally with `db:migrate:local`, remotely with `db:migrate:remote`; the API build runs it before every deploy ← see [[docs/flows/ci-deploy]] → apps/api/package.json
+├── 6. Applied → locally with `db:migrate:local`, remotely with `db:migrate:remote`; the API's Workers Builds command (set in the dashboard, not in the repo) runs it before every deploy, a manual `deploy` does not ← see [[docs/flows/ci-deploy]] → apps/api/package.json
 └── 7. Tested → every API test file gets its own storage, migrated once and emptied before each test ← see [[docs/flows/testing]] → apps/api/vitest.config.ts
 ```
 

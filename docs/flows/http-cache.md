@@ -17,7 +17,7 @@ Legend: ① must read
 │   ├── The API's own cache → purged in every data center; a failure throws, so a write never reports success over a stale cache
 │   ├── The web Worker's cache → the response carries the targets in a header → apps/api/src/client.ts#PURGE_TAGS_HEADER
 │   └── No tag → a deleted media file is purged by its path prefix ← see [[docs/flows/media]] → apps/api/src/client.ts#purgeOptions
-├── 5. The web Worker → on the way back to the browser it reads the header, purges its own copies and removes the header → apps/web/src/worker.ts
+├── 5. The web Worker → on the way back to the browser it reads and removes the header, and purges its own copies in the background (`waitUntil`), unchecked → apps/web/src/worker.ts
 │   └── Why → Workers Cache is scoped per Worker, so the API cannot purge the pages
 ├── 6. Who writes → posts and projects, taxonomy (also posts and projects), media (posts, projects, and the file), site ← see [[docs/flows/site-content]], and a snapshot uploaded to the bucket (`previews`) ← see [[docs/publish-previews]]
 └── 7. Rate limits → a server render whose URL the visitor chose counts against that visitor, the rest do not ← see [[docs/flows/api-request]]

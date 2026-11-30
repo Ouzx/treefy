@@ -13,7 +13,7 @@ Operations: how treefy.ouzx.me runs in production, how to run it locally, what w
 ├── The preview's snapshots → rebuilt and uploaded at each release by one command ← see [[docs/publish-previews]] → scripts/preview/publish.sh
 ├── ① Day to day → deploys, migrations, secrets and the remote cache
 │   ├── Deploys → from `main` through Workers Builds, one build per Worker; manually the API first, then the web → apps/api/package.json
-│   ├── Remote migrations → the API build runs them before every deploy → apps/api/package.json
+│   ├── Remote migrations → the API's Workers Builds command runs them before every deploy; a manual `deploy` does not → apps/api/package.json
 │   ├── Secrets → `wrangler secret put <NAME>` inside `apps/api`, never in git; the vars are in apps/api/wrangler.jsonc
 │   └── Turborepo Remote Cache → the repo secret `TURBO_TOKEN` and the variable `TURBO_TEAM` → .github/workflows/ci.yml
 └── Rate limiting is approximate → soft abuse damping, not a guarantee → apps/api/src/core/middleware/rate-limit.ts
@@ -78,7 +78,7 @@ It builds the local app, snapshots each repo named last (`apps/local/snapshot.ts
 ## Day to day
 
 - Deploys happen from `main` through Workers Builds (one build per Worker, watch paths per app: `apps/<app>/*`, `packages/*` and the workspace files, never Markdown or `docs/`); other branches upload a version without a public URL. Build `pnpm turbo run build --filter=@orkide/<app>...`; deploy `pnpm --filter @orkide/api run db:migrate:remote && pnpm --filter @orkide/api run deploy` for the API, `pnpm --filter @orkide/web run deploy` for the web. Manual deploy: the same two commands, API first.
-- Remote migrations: `pnpm --filter @orkide/api db:migrate:remote` (the API build runs it before every deploy).
+- Remote migrations: `pnpm --filter @orkide/api db:migrate:remote`. The API's build command in the Workers Builds dashboard runs it before every deploy (ADR-020); `package.json`'s `build` and `deploy` don't, so run it first before a manual deploy.
 - Secrets: `wrangler secret put <NAME>` inside `apps/api`; values never go in git. Set: `BETTER_AUTH_SECRET` (generated at the first deploy; changing it signs everyone out and resets the day's visitor hashes). Pending: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ANALYTICS_API_TOKEN`, optionally `RESEND_API_KEY` (above). `ENVIRONMENT`, `LOG_LEVEL` and `BETTER_AUTH_URL` are vars in `apps/api/wrangler.jsonc`.
 - Turborepo Remote Cache in CI: set repo secret `TURBO_TOKEN` and variable `TURBO_TEAM`.
 

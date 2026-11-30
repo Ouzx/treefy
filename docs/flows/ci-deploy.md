@@ -12,8 +12,8 @@ Legend: ① must read
 │   ├── e2e → after the build, against a local stack, with Playwright's Chromium; a failure uploads its report
 │   │   └── The local stack → throwaway secrets, a forced rebuild so a cached build's missing `.dev.vars` cannot fail it, then migrate and seed → .github/actions/local-stack/action.yml
 │   └── Size → after the build, the bundle budgets
-├── 3. Deploy → a push to `main` builds each Worker, with watch paths per app; the API build runs the remote migrations first ← see [[docs/flows/database]]
-│   ├── Manually → build, then `deploy` in the app → ./turbo.json
+├── 3. Deploy → a push to `main` builds each Worker, with watch paths per app; the API's build command, set in the Workers Builds dashboard (ADR-020), runs the remote migrations first ← see [[docs/flows/database]]
+│   ├── Manually → build, then `deploy` in the app; the API's `deploy` does not migrate, so run `db:migrate:remote` first → ./turbo.json
 │   └── Workers → the API has no public address, the web Worker owns the domain ← see [[docs/flows/web-request]] → apps/api/wrangler.jsonc
 ├── 4. Dependencies → Renovate groups the catalog into one pull request, and keeps TypeScript and Vitest majors back until their blockers clear → ./renovate.json
 ├── 5. Contributing → the issue forms and the pull request checklist

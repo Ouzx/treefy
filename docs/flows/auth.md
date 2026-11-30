@@ -61,7 +61,7 @@ Whole files, for a change outside the symbols the nodes name:
 
 ## Sign-up is closed
 
-The allow-list is only as strong as the provider's proof that the email is owned, so a user is created only when the provider says the email is verified. Further users are invited by an owner.
+The allow-list is only as strong as the provider's proof that the email is owned, so a user is created only when the provider says the email is verified. The same hook runs for every new user, one an owner creates through the admin API included: an address outside `ADMIN_EMAILS` is refused, and an allowed one becomes `owner` whatever role was asked for (`packages/auth/src/server.ts#auth`). An editor or a viewer exists only through a later role change.
 
 ## The schema
 
