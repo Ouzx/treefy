@@ -822,6 +822,46 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(r.files.map((f) => f.path)).toEqual(["src/job.ts"]);
   });
 
+  test("a branch cut before main got its tree docs reads main's: its code links to their nodes", async () => {
+    dir = repo({ "src/job.ts": JOB });
+    branch(dir, "wt/send", { "src/job.ts": SEND });
+    commit(dir, { "docs/job.md": doc(...NODES) });
+    const r = await wt("wt/send");
+    expect(r.links.map((l) => [l.doc, l.node, l.by])).toEqual([
+      ["docs/job.md", "0.1", "symbol"],
+    ]);
+    expect(r.flags).toEqual([]);
+  });
+
+  test("main's docs are read only from a tip that moved past the branch's base, never a local main behind it", async () => {
+    dir = repo({ "src/job.ts": JOB });
+    commit(dir, { "docs/job.md": doc(...NODES) });
+    git(dir, "update-ref", "refs/remotes/origin/main", "main");
+    git(dir, "reset", "-q", "--hard", "main~");
+    git(dir, "checkout", "-qb", "wt/send", "origin/main");
+    commit(dir, { "src/job.ts": SEND });
+    git(dir, "checkout", "-q", "main");
+    expect((await wt("wt/send")).links.map((l) => l.node)).toEqual(["0.1"]);
+  });
+
+  test("a node main added since, naming code the branch never had, is not stale on it; one the branch broke is", async () => {
+    dir = base();
+    branch(dir, "wt/send", {
+      "src/job.ts": SEND.replace("function pick", "function choose"),
+    });
+    commit(dir, {
+      "docs/job.md": doc(
+        NODES[0]!,
+        "├── 2. send it → src/job.ts#send",
+        "└── 3. retry → src/job.ts#retry"
+      ),
+      "src/job.ts": `${JOB}export function retry() {}\n`,
+    });
+    expect(flags(await wt("wt/send"), "stale")).toEqual([
+      "docs/job.md › pick the batch: src/job.ts#pick: no pick in src/job.ts",
+    ]);
+  });
+
   test("a worktree's uncommitted changes, untracked files included", async () => {
     dir = base();
     write(dir, {

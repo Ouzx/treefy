@@ -121,7 +121,7 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 
 | Target | Compares |
 | --- | --- |
-| `{ kind: 'branch', name }` | The branch's head against its base: the newest commit it shares with origin's default branch or its local copy (`main` or `master` when origin names none, or one that is gone). In the repo and every initialized submodule with a branch by that name, as one review; a submodule's paths start with its path. |
+| `{ kind: 'branch', name }` | The branch's head against its base: the newest commit it shares with origin's default branch or its local copy (`main` or `master` when origin names none, or one that is gone). In the repo and every initialized submodule with a branch by that name, as one review; a submodule's paths start with its path. The tree docs it leaves alone are read as the integration branch's tip holds them, when that moved past the base, as a merge would leave them. |
 | `{ kind: 'worktree', path }` | The worktree's files against its `HEAD`: its uncommitted changes, untracked files included. Read without writing its index, where an agent may be committing. |
 | `{ kind: 'commit', rev }` | The commit against its first parent; a first commit against nothing. |
 
@@ -164,7 +164,7 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 | --- | --- | --- |
 | `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, `App.Tests/` too, or a `.test.` or `.spec.` name, in any case), Markdown, `.gitmodules` and a submodule's pointer (a change whose lines are all `Subproject commit`) need none; a file with no hunks counts whole. | `file`, `hunks` |
 | `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
-| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or naming a file or tree doc it touched. | `doc`, `node`, `ref` |
+| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or, in one it left alone, naming a file or tree doc it touched, where it held before the change. | `doc`, `node`, `ref` |
 | `orphan` | A section after the change names no node. | `doc`, `heading` |
 | `unreachable` | The root doc (`index.md`, else `docs/index.md`) can't reach a tree doc after the change: one the change touched, or one the root reached before it. The workspace is the repos reviewed, as they are after the change, and the other initialized repos as their working trees hold them. Without a root doc, none. | `doc` |
 | `overlap` | Another worktree changes a tree doc this change touches: on its branch since its base, or not committed yet. A worktree whose head holds the change's own head (its branch, or one stacked on it) is not another, nor one git can't read. | `doc`, `worktree`, `branch` |

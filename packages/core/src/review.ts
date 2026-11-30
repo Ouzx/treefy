@@ -248,12 +248,16 @@ function untracked(path: string, text = ""): FileChange {
   };
 }
 
-/** One repo's part of a review: its folder, its path in the review, what it compares and what changed. */
+/**
+ * One repo's part of a review: its folder, its path in the review, what it compares and what changed; for a branch main moved
+ * past, main's tip, whose tree docs the branch left alone are read as main holds them, as a merge would leave them.
+ */
 interface Part {
   dir: string;
   prefix: string;
   base: string;
   head: string;
+  tip?: string;
   changes: FileChange[];
 }
 
@@ -327,12 +331,22 @@ async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
     if (!head) {
       continue;
     }
-    const base = await baseOf(io, dir, head);
+    const refs = await integration(io, dir);
+    const base = await baseOf(io, dir, head, refs);
+    // Main's tip, the first of its refs that moved past the base: never a local main behind it
+    let tip: string | undefined;
+    for (const r of base === EMPTY ? [] : refs) {
+      if (Number(await run(dir, "rev-list", "--count", `${base}..${r}`)) > 0) {
+        tip = (await run(dir, "rev-parse", r)).trim();
+        break;
+      }
+    }
     out.push({
       dir,
       prefix,
       base,
       head,
+      ...(tip && { tip }),
       changes: patch(await run(dir, ...DIFF, base, head)),
     });
   }
@@ -493,10 +507,11 @@ async function load(io: Io, p: Part) {
     }
     return cache.get(key)!;
   };
+  const left = p.tip ?? p.head;
   const [after, before, found] = await Promise.all([
     filesAt(io, p.dir, p.head),
     p.base === EMPTY ? new Set<string>() : filesAt(io, p.dir, p.base),
-    docPaths(io, p.dir, p.head),
+    docPaths(io, p.dir, left),
   ]);
   const files: Record<Diff, Set<string>> = { "+": after, "-": before };
 
@@ -537,7 +552,7 @@ async function load(io: Io, p: Part) {
   for (const path of found) {
     const d = changed.has(path)
       ? undefined
-      : treeDoc((await at(p.head, path)) ?? "");
+      : treeDoc((await at(left, path)) ?? "");
     if (d) {
       make(path, undefined, "unchanged", d, d);
     }
@@ -814,15 +829,20 @@ async function stale(
         ...(d.doc.from ? [out(d.doc.from)] : []),
       ])
   );
-  const why = async (r: Ref, from: string): Promise<string | undefined> => {
+  /** Why a reference names nothing in a version, '+' after the change or '-' before it. */
+  const why = async (
+    r: Ref,
+    from: string,
+    side: Diff = "+"
+  ): Promise<string | undefined> => {
     if (r.doc !== undefined) {
-      const to = resolveLink(ws["+"].paths, r.doc, p.prefix);
+      const to = resolveLink(ws[side].paths, r.doc, p.prefix);
       if (!to) {
         return `no tree doc ${r.doc}`;
       }
       if (
         r.node &&
-        !ws["+"].shelf
+        !ws[side].shelf
           .get(to)!
           .all.some(([, n]) => label(n) === r.node!.replaceAll(/\s+/g, " "))
       ) {
@@ -830,14 +850,17 @@ async function stale(
       }
       return undefined;
     }
-    const hit = resolve(files["+"], from, r.path!);
+    const hit = resolve(files[side], from, r.path!);
     if (!hit.length) {
       return "no such file";
     }
     if (hit.length > 1) {
       return `${hit.length} files match`;
     }
-    const text = r.symbol || r.line ? await at(p.head, hit[0]!) : "";
+    const text =
+      r.symbol || r.line
+        ? await at(side === "+" ? p.head : p.base, hit[0]!)
+        : "";
     if (r.symbol && text !== undefined && !symbolLines(text, r.symbol)) {
       return `no ${r.symbol} in ${out(hit[0]!)}`;
     }
@@ -868,7 +891,11 @@ async function stale(
           continue;
         }
         const reason = await why(r, doc.path);
-        if (reason) {
+        // In a doc the change left alone (read from main's tip, it may name what main added since), only what the change broke
+        if (
+          reason &&
+          !(doc.status === "unchanged" && (await why(r, doc.path, "-")))
+        ) {
           flags.push({
             kind: "stale",
             doc: out(doc.path),

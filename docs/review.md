@@ -15,6 +15,7 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 ├── 4. the tree docs → packages/core/src/review.ts#load
 │   ├── changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
 │   ├── unchanged → kept when a node explains a hunk
+│   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review.ts#parts)
 │   └── the workspace before and after → its root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
 │         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review.ts#around)
 ├── 5. links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
@@ -62,7 +63,7 @@ Another worktree's changes are its branch's commits since its base and what it h
 
 ## a stale reference
 
-A doc the change left alone is checked only where it names a file or a tree doc the change touched.
+A doc the change left alone is checked only where it names a file or a tree doc the change touched, and only for what held before the change: read from main's tip, it may name what main added since the branch left it, which the branch never had.
 
 ## a tree doc the root can't reach
 
