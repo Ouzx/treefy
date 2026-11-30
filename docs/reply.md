@@ -30,6 +30,10 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 └── 4. a view the engine refuses → the whole reply as plain text (mod/register.tsx#register)
 ```
 
+Whole files, for a change outside the symbols the nodes name:
+
+- `hooks/hooks.json`
+
 ## desktop and phone
 
 Both draw the view from the hook, with the same elements. A `Client` would keep the desktop's state itself, but the desktop draws a Client's buttons as filled native buttons, leaves out its links and draws its pictures without the host's ink; so there is none. What a reader did, the lines folded, the row highlighted and the filter, lasts for the session, in `$.state`.

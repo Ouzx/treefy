@@ -49,6 +49,7 @@ Whole files, for a change outside the symbols the nodes name:
 - `apps/web/src/shared/theme/theme.ts`
 - `apps/web/src/shared/theme/theme-script.ts`
 - `apps/web/src/shared/tree/tree.ts`
+- `apps/web/src/shared/tree/fold.ts`
 
 ## the look
 

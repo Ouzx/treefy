@@ -29,6 +29,15 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
           the root is index.md, else docs/index.md (packages/core/src/links.ts#rootDoc); a link after ← attaches nothing
 ```
 
+Whole files, for a change outside the symbols the nodes name:
+
+- `packages/core/src/diff.ts`
+- `packages/core/src/doc.ts`
+- `packages/core/src/fences.ts`
+- `packages/core/src/parse.ts`
+- `packages/core/src/tidy.ts`
+- `packages/core/src/view.ts`
+
 FORMAT.md is the spec; every rule there has a test in `packages/core/test/`.
 
 ## the canonical form
