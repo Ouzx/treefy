@@ -47,7 +47,7 @@ import { respaced } from "../lib/moves";
 import type { Move } from "../lib/moves";
 import { tally } from "../lib/noise";
 import type { Noise } from "../lib/noise";
-import { prAsk } from "../lib/prs";
+import { asked, explainAsk, prAsk } from "../lib/prs";
 import { chime } from "../lib/sound";
 import { ancestors, groups, places } from "../lib/tree";
 import { ago, plural, splitPath, store as kept } from "../lib/util";
@@ -72,6 +72,7 @@ import {
   revNow,
   reviews,
   route,
+  sessionOpen,
   setAnswer,
   settings,
   shown,
@@ -1143,6 +1144,7 @@ function Panels({
                 </button>
                 .
               </p>
+              {explainAsk(review) && <ExplainAsk review={review} />}
             </div>
           ) : cur ? (
             <>
@@ -2055,6 +2057,38 @@ export function NamedCode({
         </div>
       )}
     </div>
+  );
+}
+
+/** Asks your agent, in the review session, to explain the code no node explains; the same request, still open, isn't sent twice. */
+function ExplainAsk({ review }: { review: Review }) {
+  const ask = explainAsk(review)!;
+  const entry = route.value.entry ?? "";
+  const sent = asked(notes.value, entry, ask.text);
+  return (
+    <button
+      type="button"
+      class="btn small"
+      {...tip(
+        sent
+          ? "Asked: the note is open in the review session"
+          : "A must-fix note to your agent: point a node at each file, or add one; treefy notes reads it"
+      )}
+      onClick={() =>
+        sent
+          ? (sessionOpen.value = true)
+          : void askAgent(ask.text, {}, ask.kind).then(
+              () => toast("Asked your agent, in the review session"),
+              (e: unknown) =>
+                toast(
+                  `The note wasn't saved: ${e instanceof Error ? e.message : String(e)}`
+                )
+            )
+      }
+    >
+      {sent ? <Check size={14} /> : <Message size={14} />}{" "}
+      {sent ? "Asked your agent" : "Ask your agent to explain it"}
+    </button>
   );
 }
 

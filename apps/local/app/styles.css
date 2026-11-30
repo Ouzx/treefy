@@ -3765,6 +3765,9 @@ button.chip:hover {
   color: var(--fg-2);
   font-size: var(--text-base);
   max-width: 62ch;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
 }
 .linkish {
   border: 0;
