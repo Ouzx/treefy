@@ -23,7 +23,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 ├── 5. shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
 │     the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes, each with the desktop app's packages too
 │     v0.2.0, the CLI alone; v0.3.0, the CLI and the app installed together (ADR-043); v0.4.0, treefy app --review
-└── 6. your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0, v0.6.0 after round 3, v0.7.0 after round 4 and v0.8.0 after round 5, on 2026-11-30
+└── 6. your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0, v0.6.0 after round 3, v0.7.0 after round 4, v0.8.0 after round 5 and v0.8.1 for three accuracy fixes, on 2026-11-30
       the app, two rounds: its window an app's (ADR-045), keys as a game's and layers (ADR-046), connecting, the tour, binary files
       the plugin 0.7.0 to 0.9.0: a view for reading, options A. to H., wrapped rows, a row highlighted by a click; the skill's options and session stories
       the landing redesigned around a change read by its flows (ADR-047); the mark a t; the README and the docs refreshed
@@ -71,11 +71,11 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 
 ## Next
 
-Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin does one thing (ADR-044), and your review of the app, the plugin and the landing is built (step 6), and released as v0.8.0. The rest is yours to call, none of it urgent:
+Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin does one thing (ADR-044), and your review of the app, the plugin and the landing is built (step 6), and released as v0.8.1. The rest is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |
-| v0.8.0 | Out on 2026-11-30 after v0.6.0 (round 3 and Orkide's flows), v0.7.0 (round 4) and round 5, the PR first, tagged and built by the release workflow, the previews rebuilt with `/try` on two samples ([docs/release.md](../docs/release.md)) |
+| v0.8.1 | Out on 2026-11-30 after v0.6.0 (round 3 and Orkide's flows), v0.7.0 (round 4), v0.8.0 (round 5, the PR first) and three accuracy fixes (old branches read main's tree docs, calls over several lines, new folders watched), tagged and built by the release workflow, the previews rebuilt with `/try` on two samples ([docs/release.md](../docs/release.md)) |
 | The app, still open | Its title bar in the window's own title bar, parked; keys for the buttons that still have none (the noise filter, Details, the legend, mark all, the rounds' chips, the PR side's and the Overview rows' actions, the session's new-session and copy, the flags' Show); images drawn in Files |
 | Untested on real machines | The app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on Windows; snap browser detection |
 | Open on your side | A GitHub OAuth app with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for `/admin`; an `ANALYTICS_API_TOKEN`; the two private scratch repos `Ouzx/treefy-sample-hyper-sync` and `Ouzx/treefy-sample-ouzx-me` deleted (`gh auth refresh -s delete_repo` first); the two demo PRs on the work repos from Nov 25, unchanged |
