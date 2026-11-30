@@ -10,7 +10,7 @@ import {
 
 import { outlineOf } from "../lib/box";
 import { body } from "../lib/derive";
-import { bytes, kindOf } from "../lib/files";
+import { bytes, kindOf, opens } from "../lib/files";
 import { escape, paint, useTokens } from "../lib/highlight";
 import { inField, which } from "../lib/keys";
 import { parts } from "../lib/md";
@@ -108,7 +108,7 @@ function BinaryFile({
             : ""}
         </span>
       </div>
-      {s.launch && onDisk && (
+      {s.launch && onDisk && opens(path) && (
         <button
           type="button"
           class="btn primary"

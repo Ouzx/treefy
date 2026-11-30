@@ -426,6 +426,12 @@ describe("API", () => {
     ]) {
       expect((await launch({ path })).status, path).toBeGreaterThanOrEqual(400);
     }
+    // A program or a script in the repo is never handed to the OS, which would run it
+    writeFileSync(`${dir}/setup.exe`, "MZ\0\0");
+    writeFileSync(`${dir}/run.sh`, "#!/bin/sh\n");
+    for (const path of ["setup.exe", "run.sh"]) {
+      expect((await launch({ path })).status, path).toBe(403);
+    }
     expect(
       (await launch({ path: "docs/pics/plan.pdf" }, "text/plain")).status
     ).toBe(415);

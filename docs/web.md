@@ -43,7 +43,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
 │   │   │     a working tree's file read only inside the repo's or the worktree's folder, both with links resolved: a link out of it, to a folder too, reads as no file (apps/local/io.ts#io)
 │   │   │     a binary file's bytes never go out, only its size behind the binary mark, as a snapshot keeps it too (apps/local/app/types.ts#binaryMark, apps/local/app/types.ts#binaryOf, apps/local/data.ts)
-│   │   ├── /api/launch ..... POST opens a file of the repo, or of a worktree's review, in the OS's default app → apps/local/server.ts#serve, apps/local/open.ts#openFile
+│   │   ├── /api/launch ..... POST opens a document or media file of the repo, or of a worktree's review, in the OS's default app; never a program → apps/local/server.ts#serve, apps/local/open.ts#openFile, apps/local/app/lib/files.ts#opens
 │   │   │     JSON only; a regular file whose real path, links resolved, is inside that folder, else 404: no .., no link out; xdg-open, open or Explorer, no shell
 │   │   ├── /api/log ........ the commits that changed a path → apps/local/data.ts#log
 │   │   ├── /api/files ...... every file the repo tracks, its submodules' too, at most 50,000, and whether there were more → apps/local/code.ts#files

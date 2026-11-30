@@ -29,6 +29,7 @@ import { parseArgs } from "node:util";
 import { patch, review, targetOf } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
+import { opens } from "./app/lib/files";
 import { applied, KINDS_OF_NOTE, merged } from "./app/types";
 import type {
   Note,
@@ -1700,6 +1701,12 @@ export async function serve({
           !statSync(real).isFile()
         ) {
           return fail(404, `no file ${b.path} in the repo`);
+        }
+        if (!opens(real)) {
+          return fail(
+            403,
+            `treefy opens documents and media, never a program or a script: ${b.path}`
+          );
         }
         launch(real);
         return Response.json({ opened: b.path });
