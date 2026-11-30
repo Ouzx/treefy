@@ -770,6 +770,18 @@ describe("must read: the changes a must-read node explains", () => {
     const pay = r.files.find((f) => f.path === "src/pay.ts")!;
     expect(r.files).toHaveLength(2);
     expect([...mustReads(r)]).toEqual([changeMark(pay, 0)]);
+    // The nodes that name a file say they're must-read, so an agent about to change it knows
+    expect(
+      (await docsNaming(io, dir, ["src/pay.ts", "src/log.ts"]))[0]!.nodes
+    ).toEqual([
+      {
+        id: "0.0",
+        label: "charge the card",
+        refs: ["src/pay.ts#charge"],
+        must: true,
+      },
+      { id: "0.1", label: "log it", refs: ["src/log.ts#log"] },
+    ]);
   });
 });
 

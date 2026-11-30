@@ -2,6 +2,7 @@ import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
+import { flagsAsk, flagsOf, handOver } from "./guard";
 import { START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
@@ -53,7 +54,7 @@ function parts(md: string) {
 }
 
 // treefy in Claude's apps: each tree in a reply drawn as a view to fold and read, on the desktop and the phone, its state
-// in `$.state`, one per block. The terminal and the editors keep the text, as Claude draws it.
+// in `$.state`, one per block. The terminal and the editors keep the text, as Claude draws it. And the guard, everywhere.
 export const register: Register = (on) => {
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const list = parts(e.props.text);
@@ -104,4 +105,73 @@ export const register: Register = (on) => {
     // A view the engine refuses (a control character in a tree, say) draws the reply as it came, whole:
     // replaying `next` would keep only its last part.
   }).catch(() => ({ type: "engine", ref: 0 }));
+
+  // The guard, on every surface: an edit's file gets its flow once, found while the edit waits (mod/guard.ts); the repos with
+  // tree docs whose files changed since a stop last checked them
+  const found = new Map<string, ReturnType<typeof handOver>>();
+  const told = new Set<string>();
+  const changed = new Set<string>();
+  on(
+    "tool.call",
+    { tool: /^(Edit|MultiEdit|Write|NotebookEdit)$/ },
+    async ($, e, next) => {
+      const file =
+        "notebook_path" in e
+          ? e.notebook_path
+          : "file_path" in e
+            ? e.file_path
+            : undefined;
+      if (typeof file !== "string") {
+        return next(e);
+      }
+      if (!found.has(file)) {
+        found.set(
+          file,
+          handOver($, file).catch(() => ({}))
+        );
+      }
+      const ran = await next(e);
+      // A refused edit changed nothing, and its result can carry nothing: the next try says it
+      if (ran.deny !== undefined || ran.isError) {
+        return ran;
+      }
+      const { root, note } = await found.get(file)!;
+      if (root) {
+        changed.add(root);
+      }
+      if (!note || told.has(file)) {
+        return ran;
+      }
+      told.add(file);
+      return { ...ran, context: [...(ran.context ?? []), note] };
+    }
+  );
+
+  // Before a stop after changes: their open flags hold it once; the stop that follows a hold goes through
+  on("classic.Stop", async ($, e, next) => {
+    if (e.stop_hook_active || !changed.size) {
+      return next(e);
+    }
+    const roots = [...changed];
+    changed.clear();
+    const said: string[] = [];
+    for (const root of roots) {
+      const flags = await flagsOf($, root);
+      if (flags.length) {
+        said.push(flagsAsk(root, flags));
+      }
+    }
+    const r = await next(e);
+    // Another hook's reason stays, ours after it
+    return said.length
+      ? { ...r, block: [r.block, ...said].filter(Boolean).join("\n\n") }
+      : r;
+  });
+  // A /clear goes on under a new session, with no session.start: what this one was told and changed ends with it
+  on("session.end", ($, e, next) => {
+    for (const set of [found, told, changed]) {
+      set.clear();
+    }
+    return next(e);
+  });
 };

@@ -9,7 +9,8 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
 │   ├── a pull request → its body from treefy review --body, every flag answered, checked, then its files linked ← see [[docs/pr]]
 │   ├── a session story → after long work it did on its own, unasked: one tree of the whole session, its decisions and what is left
-│   └── notes and tours → treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
+│   ├── notes and tours → treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
+│   └── doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 ├── 2. the verbs → notes, resolve, tour, review, docs, doubt and prereview, each described once for every surface → apps/cli/tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 ├── 3. a shell → treefy notes, notes --resolve, tour, review, docs, doubt and prereview, in the folder it runs in → apps/cli/treefy.ts
@@ -21,7 +22,12 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── initialize, ping, tools/list and tools/call; a notification → no answer; any other method → -32601
 │   ├── a call → its verb on its repo, an absolute path of any folder in it → apps/cli/verbs.ts#tool
 │   └── a verb that fails → its error is the answer, marked isError, for the model to read
-└── 5. Claude's desktop and phone apps → the plugin: the skill, and each tree in a reply drawn as a view → mod/register.tsx#register ← see [[docs/reply]]
+└── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
+    └── the guard, on every surface: the installed treefy asked, nothing said without it → mod/guard.ts#TREEFY
+        ├── an edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it → mod/guard.ts#handOver
+        │     a repo with no tree docs, or Markdown, or a test: nothing
+        └── a stop after edits → held once while the change has open flags, each to fix or answer in the PR body → mod/guard.ts#flagsOf
+              the stop after a hold goes through (ADR-052)
 ```
 
 Whole files, for a change outside the symbols the nodes name:
@@ -40,7 +46,7 @@ Any agent gets the verbs from `treefy mcp`, named as a server in its MCP setting
 
 ## the skill
 
-The plugin carries it, and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version. The review itself lives in the app: the plugin draws the trees in Claude's replies, and gives an agent no tools of its own.
+The plugin carries it, and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version. The review itself lives in the app: the plugin draws the trees in Claude's replies and gives an agent no tools of its own; its guard hands an agent a file's flow and holds a stop on open flags, through the same installed treefy (ADR-052).
 
 ## setting treefy up in a repo
 

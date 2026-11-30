@@ -1,0 +1,212 @@
+import type { On } from "claude-code";
+import { expect, test } from "claude-code/testing";
+import type { Engine } from "claude-code/testing";
+
+import { TREEFY } from "./guard";
+
+const t = (...lines: string[]) => lines.join("\n");
+
+/**
+ * Where the shop at /shop stands, as the installed treefy answers in it: what `treefy docs <file>` prints for each file, whether it
+ * has tree docs at all, the flags of its change, whether treefy is installed, and why a settings hook holds the stop, if one does.
+ */
+type Shop = {
+  plain?: true;
+  flags?: string[];
+  none?: true;
+  held?: string;
+  /** Every treefy run, its words and folder. */
+  ran?: string[];
+};
+
+const DOCS: Record<string, string> = {
+  "src/upload.ts": t(
+    "docs/upload.md: Uploads",
+    "- pick the batch (src/upload.ts#nextBatch)",
+    "- send it (src/upload.ts#send)",
+    ""
+  ),
+  "src/pay.ts": t(
+    "docs/pay.md: Pay",
+    "- charge the card (src/pay.ts#charge), must read",
+    ""
+  ),
+};
+
+/** Hooks beneath the mod that stand for the engine: git and treefy in the shop, its folders, the tools, a stop and a session's end. */
+function shop(on: On, s: Shop = {}) {
+  on("process.run", (_, e) => {
+    const done = (exitCode: number, stdout = "") => ({
+      value: {
+        exitCode,
+        stdout,
+        stderr: "",
+        isStdoutTruncated: false,
+        isStderrTruncated: false,
+      },
+    });
+    const [cmd, ...rest] = e.argv;
+    if (cmd === "git") {
+      const dir = rest[1]!;
+      return dir === "/shop" || dir.startsWith("/shop/")
+        ? done(
+            0,
+            `/shop\n${dir.slice("/shop/".length)}${dir === "/shop" ? "" : "/"}\n`
+          )
+        : done(128);
+    }
+    if (cmd !== "sh" || rest[1] !== TREEFY) {
+      return done(1);
+    }
+    const words = rest.slice(3);
+    (s.ran ??= []).push(`${words.join(" ")} in ${e.init?.cwd}`);
+    if (s.none) {
+      return done(127);
+    }
+    if (words[0] === "docs") {
+      return done(
+        0,
+        words[1]
+          ? (DOCS[words[1]] ?? "")
+          : s.plain
+            ? ""
+            : "docs/upload.md: Uploads\n"
+      );
+    }
+    return done(
+      0,
+      JSON.stringify({ flags: (s.flags ?? []).map((text) => ({ text })) })
+    );
+  });
+  on("fs.exists", (_, e) => ({
+    value: ["/shop", "/shop/src", "/shop/docs"].includes(e.path),
+  }));
+  on("tool.call", () => ({ result: {} }));
+  on("classic.Stop", () => (s.held ? { block: s.held } : {}));
+  on("session.end", (_, e) => ({ sessionId: e.sessionId }));
+}
+
+const edit = ($: Engine, file_path: string) =>
+  $.tool.call({ tool: "Edit", file_path, old_string: "a", new_string: "b" });
+const stop = ($: Engine, stop_hook_active = false) =>
+  $.classic.Stop({ stop_hook_active });
+
+const HANDED = t(
+  "treefy: tree docs in /shop name src/upload.ts. Read them before you change it further, and update their nodes and sections in the same change:",
+  "docs/upload.md: Uploads",
+  "- pick the batch (src/upload.ts#nextBatch)",
+  "- send it (src/upload.ts#send)"
+);
+const FLAGS = t(
+  'treefy: the change in /shop has open flags. Fix the docs or the code each one points at, or answer it in the PR body as "- <flag> → <answer>":',
+  "- src/log.ts: 1 hunk no node explains"
+);
+
+test("the first edit of a file hands over the tree-doc nodes that name it, once, as the installed treefy lists them", async ($, on) => {
+  const s: Shop = {};
+  shop(on, s);
+  expect((await edit($, "/shop/src/upload.ts")).context).toEqual([HANDED]);
+  expect((await edit($, "/shop/src/upload.ts")).context).toBeUndefined();
+  expect(
+    (
+      await $.tool.call({
+        tool: "Write",
+        file_path: "/shop/src/upload.ts",
+        content: "",
+      })
+    ).context
+  ).toBeUndefined();
+  expect(s.ran).toEqual(["docs src/upload.ts in /shop"]);
+});
+
+for (const [tool, input] of [
+  ["Write", { file_path: "/shop/src/upload.ts", content: "" }],
+  ["MultiEdit", { file_path: "/shop/src/upload.ts", edits: [] }],
+  ["NotebookEdit", { notebook_path: "/shop/src/upload.ts", new_source: "" }],
+] as const) {
+  test(`${tool} hands the nodes over too`, async ($, on) => {
+    shop(on);
+    // MultiEdit is a tool of some builds, not of this one's types: its call goes by name
+    expect(
+      (
+        await $.tool.call({ tool, ...input } as Parameters<
+          typeof $.tool.call
+        >[0])
+      ).context
+    ).toEqual([HANDED]);
+  });
+}
+
+test("a must-read node's file asks for a doubt where the agent guesses", async ($, on) => {
+  shop(on);
+  expect((await edit($, "/shop/src/pay.ts")).context).toEqual([
+    t(
+      "treefy: tree docs in /shop name src/pay.ts. Read them before you change it further, and update their nodes and sections in the same change:",
+      "docs/pay.md: Pay",
+      "- charge the card (src/pay.ts#charge), must read",
+      "Some are must-read: the person reads their changes first, one at a time. Where you guess there, say so with treefy doubt <file>:<first>[-<last>] <why>."
+    ),
+  ]);
+});
+
+test("a file no node names gets a nudge to name it in its flow, once; a new folder's too, but not Markdown or tests", async ($, on) => {
+  shop(on);
+  const nudge = (path: string) =>
+    `treefy: no tree-doc node in /shop names ${path}. If it belongs to a flow, name it in that flow's tree doc.`;
+  expect((await edit($, "/shop/src/log.ts")).context).toEqual([
+    nudge("src/log.ts"),
+  ]);
+  expect((await edit($, "/shop/src/log.ts")).context).toBeUndefined();
+  expect(
+    (
+      await $.tool.call({
+        tool: "Write",
+        file_path: "/shop/src/new/deep.ts",
+        content: "",
+      })
+    ).context
+  ).toEqual([nudge("src/new/deep.ts")]);
+  expect((await edit($, "/shop/docs/notes.md")).context).toBeUndefined();
+  expect((await edit($, "/shop/src/log.test.ts")).context).toBeUndefined();
+});
+
+for (const [what, s] of [
+  ["a repo with no tree docs", { plain: true }],
+  ["no treefy installed", { none: true }],
+] as [string, Shop][]) {
+  test(`${what}: nothing handed over, and no stop held`, async ($, on) => {
+    shop(on, { ...s, flags: ["src/log.ts: 1 hunk no node explains"] });
+    expect((await edit($, "/shop/src/log.ts")).context).toBeUndefined();
+    expect((await stop($)).block).toBeUndefined();
+  });
+}
+
+test("a file outside any repo: nothing handed over, and no stop held", async ($, on) => {
+  shop(on, { flags: ["src/log.ts: 1 hunk no node explains"] });
+  expect((await edit($, "/elsewhere/a.ts")).context).toBeUndefined();
+  expect((await stop($)).block).toBeUndefined();
+});
+
+test("a stop after an edit is held once while the change has open flags, the settings hooks' reason kept first", async ($, on) => {
+  const s: Shop = { flags: ["src/log.ts: 1 hunk no node explains"] };
+  shop(on, s);
+  // No edit yet: nothing to check
+  expect((await stop($)).block).toBeUndefined();
+  await edit($, "/shop/src/log.ts");
+  expect((await stop($)).block).toBe(FLAGS);
+  // The stop that follows a hold goes through, and nothing changed since
+  expect((await stop($, true)).block).toBeUndefined();
+  expect((await stop($)).block).toBeUndefined();
+  expect(s.ran?.filter((r) => r.startsWith("review"))).toEqual([
+    "review --json in /shop",
+  ]);
+  s.held = "Run the tests first.";
+  await edit($, "/shop/src/log.ts");
+  expect((await stop($)).block).toBe(`Run the tests first.\n\n${FLAGS}`);
+});
+
+test("a change with no open flags stops at once", async ($, on) => {
+  shop(on, { flags: [] });
+  await edit($, "/shop/src/upload.ts");
+  expect((await stop($)).block).toBeUndefined();
+});

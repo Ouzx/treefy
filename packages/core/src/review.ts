@@ -9,7 +9,7 @@ import type { Diff, Node } from "./parse";
 import { spans, textOf } from "./spans";
 import type { Span } from "./spans";
 import { symbolLines } from "./symbols";
-import { nodes } from "./view";
+import { mustRead, nodes } from "./view";
 
 /**
  * What to review: a branch's commits since it left its base (in the repo and each submodule that has it), a worktree's uncommitted
@@ -1461,7 +1461,8 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
 export interface Naming {
   path: string;
   title: string;
-  nodes: { id: string; label: string; refs: string[] }[];
+  /** Each node that names a given file, its references that do, and whether it's must-read (`mustRead`). */
+  nodes: { id: string; label: string; refs: string[]; must?: true }[];
 }
 
 /**
@@ -1508,6 +1509,7 @@ export async function docsNaming(
       const hit = resolve(here, path, ref);
       return hit.length === 1 && wanted.has(`${prefix}${hit[0]}`);
     };
+    const must = mustRead(parse(doc.tree));
     const nodes_ = wanted.size
       ? all.flatMap(([id, n]) => {
           const named = [
@@ -1518,7 +1520,16 @@ export async function docsNaming(
                 .map((r) => r.text)
             ),
           ];
-          return named.length ? [{ id, label: name(n), refs: named }] : [];
+          return named.length
+            ? [
+                {
+                  id,
+                  label: name(n),
+                  refs: named,
+                  ...(must.has(id) && { must: true as const }),
+                },
+              ]
+            : [];
         })
       : [];
     if (!paths.length || nodes_.length) {

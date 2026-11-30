@@ -129,7 +129,10 @@ export const docsMarkdown = (found: Naming[]) =>
   found
     .flatMap((d) => [
       `${d.path}: ${d.title}`,
-      ...d.nodes.map((n) => `- ${n.label} (${n.refs.join(", ")})`),
+      ...d.nodes.map(
+        (n) =>
+          `- ${n.label} (${n.refs.join(", ")})${n.must ? ", must read" : ""}`
+      ),
     ])
     .map((l) => `${l}\n`)
     .join("");

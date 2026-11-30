@@ -439,6 +439,25 @@ test("treefy docs lists the tree docs here; given files, the ones whose nodes na
   expect(treefy(["docs", "src/other.ts"], dir)).toBe("");
 });
 
+test("treefy docs <file> says which of the nodes that name it are must-read", () => {
+  const dir = fx.repo({
+    "src/pay.ts": "export function charge() {}\n",
+    "docs/pay.md": t(
+      "# Pay",
+      "",
+      "```tree",
+      "Legend: ① must read",
+      "Pay",
+      "└── charge the card ① → src/pay.ts#charge",
+      "```",
+      ""
+    ),
+  });
+  expect(treefy(["docs", "src/pay.ts"], dir)).toBe(
+    "docs/pay.md: Pay\n- charge the card (src/pay.ts#charge), must read\n"
+  );
+});
+
 describe("treefy review", () => {
   const job =
     "export function send(batch: string[]) {\n  return batch.length\n}\n";

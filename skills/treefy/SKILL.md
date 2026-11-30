@@ -100,6 +100,7 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 - Point at code by file and symbol (`src/upload.ts#send`) or by whole file; line numbers go stale.
 - A rule more than one flow follows gets its own tree doc, linked, not copied.
 - A node whose own words hold `[[path]]` (or `[[path#label]]`, or `[[path|words to show]]`) attaches that tree doc: viewers open it in place under the node. A link after `←` stays a plain link. A node that only attaches trees is navigation and needs no code behind it.
+- Mark what the person can't leave to an agent (money, auth, data, migrations) must-read: a legend line in the tree's fence, `Legend: ① must read`, and `①` on those nodes. Their changes, and those of every node under them, are read first and checked one at a time.
 - The root tree is `docs/index.md` (or `index.md`): create it with a repo's first tree doc. Every tree doc hangs under a node the root reaches: a new one is attached in the same change that adds it. Without a root doc, nothing checks reach.
 
 ### Setting treefy up in a repo
@@ -108,7 +109,7 @@ When the person asks you to set treefy up in a repo, or a repo you work in has n
 
 1. Find the processes a person would name: read the code's ways in (routes, commands, jobs, screens, queues, scheduled work) and list the processes they start. Ask about the ones you can't tell apart.
 2. Start with the few flows that change most, three to seven, not every file: a tree doc each under `docs/`, drafted from the code. Its title, the tree in a `tree` fence, each node pointing at its code by file and symbol, and a section for each node that needs more words. A doc the repo already has for a process becomes its tree doc, and the old one goes.
-3. Write the root tree, `docs/index.md`: the repo in a few areas, each node attaching its tree docs (`[[docs/upload]]`), so every doc hangs under it.
+3. Write the root tree, `docs/index.md`: the repo in a few areas, each node attaching its tree docs (`[[docs/upload]]`), so every doc hangs under it. Ask the person which nodes are must-read, and mark them.
 4. Run `treefy docs` (every tree doc, with its title) and `treefy review` until no flag is left but the ones you'd answer, then commit the docs on their own.
 5. Add a line to the repo's agent instructions (`CLAUDE.md`, `AGENTS.md`) so every agent keeps them true: "The flows under docs/ are tree docs: read the ones that name a file before changing it, update them in the same change, and run `treefy review` before committing."
 6. Tell the person they can open it with `treefy app`, which shows the repo's flows and every change by them.
@@ -119,6 +120,7 @@ When you change code:
 
 1. Before: `treefy docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc.
 2. In the same change, update the nodes, sections and references it makes wrong. A process you touch that has no tree doc gets one, drafted from the code (and from its old doc, which the tree doc replaces). A typo or a version bump touches no process.
+   Where you guess as you go (an assumption, a choice you couldn't check, a case you didn't try), say so: `treefy doubt <file>:<first>[-<last>] "<why>"`. The person reads it first, on the change that adds those lines, and the PR body carries it. `treefy doubt` lists the change's; `treefy doubt --drop <id>` removes one you've since settled. Always in must-read code.
 3. After: `treefy review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
    - a change no node explains → point the node that explains it at the code, or add that node
    - a node change with no code behind it → point the node at its code
@@ -127,6 +129,8 @@ When you change code:
    - a tree doc the root can't reach → attach it under a node
 
    What is right as it is (a rename, a doc catching up with old code, another worktree changing the same doc) is answered in the PR body.
+
+With the treefy plugin installed, your first edit of a file brings these nodes to you, and your stop is held once while the change has open flags.
 
 ## Pull requests
 
@@ -156,6 +160,7 @@ In the treefy app (`treefy app`) the person reviews in a session: notes, questio
 
 - When you start or continue work, and whenever the person says they reviewed, run `treefy notes`: the open notes of the session they have open, oldest first, with where each points (`--session <id>` reads one they name; its file is `.git/treefy/sessions/<id>.json`). Act on each in order, then resolve it with what you did, which they read beside their note: `treefy notes --resolve <id> --reply "<what you did>"`.
 - When a change is ready for review, after you open its PR, write a tour in a scratch file and save it with `treefy tour --write /path/to/tour.md`. Walk the reviewer through the change in flow order, one step per node or change worth reading: why it is there, and what to check.
+- Then have it pre-reviewed by a fresh agent, one that didn't make it (a subagent where you can start one): it reads the change by its flows (`treefy review`, the tree docs, the code) and judges each changed node, and code no node explains, as a tour step headed `## ✓ <title>` (fine to skim), `## ? <title>` (worth a look) or `## ✗ <title>` (wrong), its place in `at:` or `code:` under it and why in a sentence or two, the whole change judged in the `# title`. It saves it with `treefy prereview --write /path/to/prereview.md`. The person reads the ✗ and ? first and skims the ✓. Fix what is ✗ and pre-review again, or leave it with why.
 
 ````markdown
 # Send only full batches
