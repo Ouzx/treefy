@@ -7,7 +7,8 @@ import type { State } from "../lib/marks";
 import { groups, parts } from "../lib/tree";
 import type { Group } from "../lib/tree";
 import { set, settings } from "../store";
-import { Spans, tip } from "./bits";
+import type { Call } from "../types";
+import { CallMark, Spans, tip } from "./bits";
 import { Check, Flag, Info, Message } from "./icons";
 
 /** What a node shows beside its words. */
@@ -29,6 +30,10 @@ export interface Decor {
   notes?: number;
   /** The nodes a fold hides under it. */
   hidden?: number;
+  /** A must-read node: its changes read first, each checked on its own. */
+  must?: boolean;
+  /** The pre-review's call on it, the worst of them; pressed, its why opens under it. */
+  call?: Call;
 }
 
 type Place = { path: string; line?: number; symbol?: string };
@@ -387,6 +392,25 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
   const open = d.section || d.flags;
   return (
     <span class="gside">
+      {d.must ? (
+        <span
+          class="chip must"
+          title="Must read: its changes come first, each checked on its own"
+        >
+          must read
+        </span>
+      ) : null}
+      {d.call ? (
+        <CallMark
+          call={d.call}
+          onClick={p.onOpen && (() => p.onOpen!(g.id))}
+          title={
+            p.onOpen
+              ? `The pre-review's call: press for why${d.open ? "" : " (o)"}`
+              : undefined
+          }
+        />
+      ) : null}
       {open ? (
         <button
           type="button"

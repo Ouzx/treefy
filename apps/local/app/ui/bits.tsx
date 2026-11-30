@@ -8,7 +8,7 @@ import type { Action } from "../lib/keys";
 import { layers } from "../lib/layers";
 import type { Layer } from "../lib/layers";
 import { hue, zoomOf } from "../lib/util";
-import type { Entry } from "../types";
+import type { Call, Entry } from "../types";
 import { Branch, Commit, Worktree } from "./icons";
 
 export const Badge = ({
@@ -24,6 +24,41 @@ export const Badge = ({
     {children}
   </span>
 );
+
+/** What a pre-review's call says, in words, and its color's class. */
+export const CALL_WORDS: Record<Call, [words: string, cls: string]> = {
+  "✗": ["wrong", "x"],
+  "?": ["worth a look", "q"],
+  "✓": ["fine to skim", "ok"],
+};
+
+/** A pre-review's call on a place, as a small round mark: ✗ red, ? amber, ✓ green; pressed, what it opens. */
+export function CallMark({
+  call,
+  onClick,
+  title,
+}: {
+  call: Call;
+  onClick?: () => void;
+  title?: string;
+}) {
+  const say = title ?? `The pre-review: ${CALL_WORDS[call][0]}`;
+  return onClick ? (
+    <button
+      type="button"
+      class={`call ${CALL_WORDS[call][1]}`}
+      title={say}
+      aria-label={say}
+      onClick={(e) => (e.stopPropagation(), onClick())}
+    >
+      {call}
+    </button>
+  ) : (
+    <span class={`call ${CALL_WORDS[call][1]}`} title={say} aria-label={say}>
+      {call}
+    </span>
+  );
+}
 
 const MAC = isMac();
 

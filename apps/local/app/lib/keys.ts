@@ -50,6 +50,7 @@ export const KEYS = {
   changes: ["Shift+R"],
   stackUp: ["PageUp"],
   stackDown: ["PageDown"],
+  readFirst: ["N"],
   // Files and the atlases
   blame: ["B"],
   filter: ["Shift+F"],
@@ -193,6 +194,10 @@ export const HELP: [
         ["out", "in"],
       ],
       ["Mark what you picked reviewed", ["act"]],
+      [
+        "The next thing to read first: a ✗ or ? call, a doubt, a must-read change",
+        ["readFirst"],
+      ],
       ["Open or close its section and flags", ["open"]],
       ["The flow before or after", ["prevFlow", "nextFlow"]],
       ["The root tree's panel, the files' panel", ["leftPanel", "rightPanel"]],

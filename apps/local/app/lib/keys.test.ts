@@ -86,6 +86,12 @@ describe("the keys, as a game lays them out", () => {
     expect(review.some(([, a]) => a.includes("treePanel"))).toBe(true);
   });
 
+  test("N goes to the next thing to read first, in Review", () => {
+    expect(hit(press("n", "KeyN"), "readFirst")).toBe(true);
+    const review = HELP.find(([place]) => place === "Review")![1];
+    expect(review.some(([, a]) => a.includes("readFirst"))).toBe(true);
+  });
+
   test("every action is in the keys' dialog", () => {
     const shown = new Set(
       HELP.flatMap(([, rows]) => rows.flatMap(([, a]) => a))

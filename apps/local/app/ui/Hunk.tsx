@@ -194,6 +194,12 @@ export interface More {
   grow: (up: number, down: number) => void;
 }
 
+/** Whether a line after the change is one an agent doubted. */
+export const inDoubt = (
+  n: number | undefined,
+  doubted: readonly [number, number][] | undefined
+) => n !== undefined && !!doubted?.some(([a, b]) => n >= a && n <= b);
+
 /**
  * A hunk old beside new: the lines before the change on the left, after it on the right, each removed run beside the added run after
  * it, words marked as in one column, moved lines in violet; more of the file around it the same way.
@@ -203,11 +209,14 @@ export function Split({
   h,
   more,
   moved,
+  doubted,
 }: {
   path: string;
   h: Hunk;
   more?: More;
   moved?: Map<number, Move>;
+  /** The lines an agent doubted, first and last after the change: tinted on the new side. */
+  doubted?: readonly [number, number][];
 }) {
   const lines = body(h.lines);
   const before = useTokens(
@@ -239,7 +248,7 @@ export function Split({
     const mv = moved?.get(i);
     return (
       <div
-        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${mv ? "mv" : ""}`}
+        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${mv ? "mv" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""}`}
         data-pos={pos[i]}
         data-line={side === "+" ? r.new : undefined}
       >

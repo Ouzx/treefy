@@ -23,6 +23,7 @@ import {
   cycleTheme,
   go,
   helpOpen,
+  here,
   name,
   paletteOpen,
   patch,
@@ -305,6 +306,12 @@ export function Palette() {
       act("Show the coverage map", <Command />, () => patch({ mode: "map" }));
       act("Show flows beside code", <Command />, () =>
         patch({ mode: "split" })
+      );
+      act(
+        "Read first: the next call, doubt or must-read change",
+        <Command />,
+        () => here.first?.(),
+        "readFirst"
       );
     }
     return out;

@@ -9109,3 +9109,204 @@ button.lg-row:active .lg-label {
     backdrop-filter: none;
   }
 }
+
+/* ── Read first: the pre-review's calls, the agent's doubts and must-read changes, before the rest ── */
+.call {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font: 700 11px/1 var(--font-sans);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+  transition: transform var(--duration-quick) var(--ease-smooth-out);
+}
+.call.x {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.call.q {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.call.ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+button.call {
+  cursor: pointer;
+}
+button.call:hover {
+  transform: scale(1.15);
+}
+button.call:active {
+  transform: scale(0.9);
+}
+.chip.must {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.callnote,
+.doubt {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 12px;
+  border-radius: var(--radius-s);
+  font: var(--text-md)/20px var(--font-sans);
+  color: var(--fg);
+}
+.callnote b {
+  font-weight: 600;
+}
+.callnote .prose {
+  margin-top: 2px;
+}
+.callnote .prose > :first-child {
+  margin-top: 0;
+}
+.callnote .call {
+  margin-top: 1px;
+}
+.callnote.x {
+  background: var(--red-soft);
+}
+.callnote.q {
+  background: var(--amber-soft);
+}
+.callnote.ok {
+  background: var(--green-soft);
+}
+.doubt {
+  background: var(--amber-soft);
+}
+.doubt svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--amber);
+}
+.doubt b {
+  font-weight: 600;
+}
+.chg .callnote,
+.chg .doubt {
+  margin: 8px 12px 0;
+}
+.chg .cx + .callnote,
+.chg .cx + .doubt {
+  margin-top: 8px;
+}
+/* The lines an agent doubted: amber, a stripe at their edge */
+.cl.dbt {
+  background: color-mix(in srgb, var(--amber-fill) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--amber-fill);
+}
+.cl.dbt .ln {
+  background: color-mix(in srgb, var(--amber-fill) 22%, transparent);
+}
+.chg.flash {
+  animation: flash 1.1s ease-out;
+}
+.wi:has(.call) {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+.wi .call {
+  margin-top: 3px;
+}
+/* A row of its own at the foot of the review's header */
+.rfirst {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-top: -4px;
+}
+.rfh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font: 600 var(--text-sm) var(--font-sans);
+  color: var(--fg-2);
+}
+/* Its width the header's, never its items': they scroll in it */
+.rfl {
+  flex: 1 1 0;
+  contain: inline-size;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 2px;
+}
+.rfi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 26px;
+  max-width: 280px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 500 var(--text-sm) var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  animation: pop-in var(--duration-fast) var(--ease-spring) both;
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.rfi:hover {
+  border-color: var(--border-2);
+  transform: translateY(-1px);
+}
+.rfi:active {
+  transform: scale(0.96);
+}
+.rfi.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft-2);
+}
+.rfk {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font: 600 11px/18px var(--font-sans);
+}
+.rfk-d {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.rfk-m {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.rfirst > .btn {
+  flex: none;
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rfi,
+  .chg.flash {
+    animation: none;
+  }
+  .rfi:hover,
+  .rfi:active,
+  button.call:hover,
+  button.call:active {
+    transform: none;
+  }
+}

@@ -202,6 +202,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its progress in files, as its header counts them: a file reviewed once every change in it is marked, a tree doc's no code backs too; the changes pane's the same of what it lists (apps/local/app/lib/marks.ts#filesDone, apps/local/app/lib/marks.ts#filesOf)
 │   │     and the rest of its file, its imports among them (apps/local/app/ui/Review.tsx)
 │   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; PgUp and PgDn open the one above or below (apps/local/app/ui/Prs.tsx#PrStack, apps/local/app/lib/prs.ts#stackOf)
+│   │   ├── read first → a row under its header: the pre-review's ✗ calls, its ?, then the agent's doubts and the must-read changes on changes not yet checked → apps/local/app/ui/Review.tsx#ReadFirst, apps/local/app/lib/first.ts#readFirst ← see [[docs/review]]
+│   │   │     each opens what it points at, N the next, from the box too; none, no row; no pre-review, a button asks your agent for one (apps/local/app/ui/Review.tsx#openFirst, apps/local/app/ui/Review.tsx#askPrereview)
+│   │   │     the pre-review and the doubts read as the tours are, again as the server tells a change (apps/local/app/store.ts#loadPrereview, apps/local/app/store.ts#loadDoubts)
 │   │   ├── flows → four panels, the flow driving the changes; the line between the flow and the changes drags → apps/local/app/ui/Review.tsx#Panels
 │   │   │     the root tree's panel and the files' off as a review opens; their buttons edged, lit while on, Z and X too
 │   │   │     the flow's tree folds to a strip by Shift and Z or its edge dragged all the way narrow, the code taking its width; kept in this browser (apps/local/app/lib/util.ts#flowDrag)
@@ -215,8 +218,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   ├── the flow → its tree; a node pressed is picked, its section and flags open under it on § → apps/local/app/ui/Review.tsx#FlowPane
 │   │   │   │     a section read as text, or as its diff (apps/local/app/ui/Review.tsx#Section)
 │   │   │   │     its progress with a check for all of it (apps/local/app/ui/Review.tsx#DocState), and a legend of the dots, checks and colors (apps/local/app/ui/Tree.tsx#Legend)
+│   │   │   │     a must-read node says so, and the pre-review's call on a node shows as ✓ ? ✗, its why under it with its section (apps/local/app/ui/Tree.tsx#Decor, apps/local/app/ui/Review.tsx#CallLine)
 │   │   │   ├── the changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → apps/local/app/ui/Review.tsx#ChangesPane
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (apps/local/app/ui/Review.tsx#ChangeCard, apps/local/app/ui/Review.tsx#short, apps/local/app/ui/Review.tsx#removedIn)
+│   │   │   │     a must-read one says so; the agent's doubt on it, its lines tinted; the pre-review's calls on its code (apps/local/app/ui/Review.tsx#doubtsOf, apps/local/app/lib/first.ts#codeCalls)
+│   │   │   │     all of them, the must-read ones first
 │   │   │   │     its header held at the top as its lines scroll by, in two zones: its check's, from the left edge to the file's icon, marks it or not
 │   │   │   │     the rest folds or shows it where it is, a reviewed one folded shut too, its mark kept; its buttons their own, each zone its own hover
 │   │   │   │     as wide as its pane, never its widest line: a pane widened and shrunk back, or scrolled through, leaves no card wider (apps/local/app/styles.test.ts)
@@ -241,6 +247,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → apps/local/app/lib/marks.ts#units, apps/local/app/ui/Review.tsx#check, apps/local/app/lib/sound.ts#chime
 │   │   │     it rings on the click: a press wakes the sound's way out first, kept awake a minute after the last one (apps/local/app/lib/sound.ts#wake, apps/local/app/main.tsx)
 │   │   │     each check a step that undoes instead of asking first, quietly: Ctrl or ⌘+Z takes it back (apps/local/app/store.ts#step, apps/local/app/store.ts#undo)
+│   │   │     a check of many leaves the must-read changes out, each marked by its own, and says so; their node or flow stays part done (apps/local/app/lib/first.ts#bulk)
 │   │   │     each mark remembers when, at what revision, and a code change's lines, the newest 400, in your review beside the marks
 │   │   │     (apps/local/app/store.ts#mark, packages/core/src/marks.ts#Marked, apps/local/app/lib/marks.ts#units); the marks and the turn are the core's, shared by the server and the UI (packages/core/src/marks.ts, apps/local/app/lib/marks.ts)
 │   │   │     a hunk that changed since you marked it shows what moved since, lines that came with the base gray, and Whole the rest
@@ -264,6 +271,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)
 │   │     back and next at a step's top, and its bar held at the bottom of the screen; a step picked shows at once (apps/local/app/styles.css)
 │   │     A and D, or W and S, step back and on; Space marks the step and goes on; F adds it to the session
+│   │     the pre-review's ✗, then its ?, then doubts and must-read changes, then by weight, its ✓ last (apps/local/app/lib/first.ts#byReading)
+│   │     an agent's tour keeps its order, the calls on its steps shown; no pre-review, a button asks for one (apps/local/app/ui/Wizard.tsx#firstOf)
 │   │     by weight: the core first, the node whose code changed most first, then docs alone, wiring and tests, each step saying why
 │   │     (apps/local/app/ui/Wizard.tsx#autoTour, apps/local/app/lib/weigh.ts#weigh, apps/local/app/lib/weigh.ts#byWeight)
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → apps/local/app/ui/Session.tsx ← see [[docs/notes]]
@@ -478,7 +487,7 @@ Each flow is drawn as its tree, with only the nodes the change touches and the o
 
 ## Wizard
 
-An agent writes a tour with `treefy tour --write`: steps in the order to read, each at a node or some lines, with what to check. The Wizard plays it a step at a time: the agent's words, the node in its flow, its section, and its changes, each step done once its marks are. Without a tour it walks every node with something to review, and the code no node explains, by weight: the core first, the node whose code changed most first among it, counting no imports, blank lines or lines only re-indented; then nodes changed in their docs alone, then wiring (imports, exports, config, whitespace), then tests. Each step says in a line why it sits where it does, and ties keep the flows' order.
+An agent writes a tour with `treefy tour --write`: steps in the order to read, each at a node or some lines, with what to check. The Wizard plays it a step at a time: the agent's words, the node in its flow, its section, and its changes, each step done once its marks are. Without a tour it walks every node with something to review, and the code no node explains, by weight: the core first, the node whose code changed most first among it, counting no imports, blank lines or lines only re-indented; then nodes changed in their docs alone, then wiring (imports, exports, config, whitespace), then tests. Each step says in a line why it sits where it does, and ties keep the flows' order. Before the weights come what the person should read first: the pre-review's ✗ steps, then its ?, then the steps holding a doubt or a must-read change; its ✓ steps come last. An agent's own tour keeps its order, the reading order it chose, and only shows the calls on its steps.
 
 ## Docs and PRs
 

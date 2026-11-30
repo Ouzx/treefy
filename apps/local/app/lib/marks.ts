@@ -1,4 +1,4 @@
-import { changeMark, hash, span, textOf } from "@treefy/core";
+import { changeMark, hash, mustReads, span, textOf } from "@treefy/core";
 import type { FileChange, Hunk, Review } from "@treefy/core";
 
 import { hk } from "./derive";
@@ -32,6 +32,8 @@ export interface Units {
   lines: Map<string, { file: string; lines: string[] }>;
   /** Each changed file's marks, by its path: a code file's changes, a tree doc's changes no code backs. Review's progress counts these. */
   files: Map<string, string[]>;
+  /** The must-read code changes' marks: each checked by its own check alone (lib/first.ts#bulk). */
+  must: Set<string>;
 }
 
 export function units(r: Review, views: DocView[]): Units {
@@ -85,6 +87,7 @@ export function units(r: Review, views: DocView[]): Units {
     all: [...new Set([...change.values(), ...[...node.values()].flat()])],
     lines,
     files,
+    must: mustReads(r),
   };
 }
 

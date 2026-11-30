@@ -5,13 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { docView, hk } from "../lib/derive";
 import type { DocView } from "../lib/derive";
+import { byReading, codeCalls, nodeCalls, worst } from "../lib/first";
 import { which } from "../lib/keys";
 import { stateOf, units } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
 import { ancestors } from "../lib/tree";
 import { store as kept } from "../lib/util";
-import { byWeight, weigh } from "../lib/weigh";
+import { weigh } from "../lib/weigh";
 import type { Weight } from "../lib/weigh";
 import {
   askAgent,
@@ -19,11 +20,13 @@ import {
   fill,
   go,
   here,
+  loadPrereview,
   loadReview,
   loadTour,
   marks,
   name,
   patch,
+  prereviews,
   project,
   revNow,
   reviews,
@@ -32,15 +35,25 @@ import {
   tours,
   writeNote,
 } from "../store";
-import type { Anchor, Entry, Tour } from "../types";
-import { Empty, EntryIcon, Loading, Ring, tip, useSlide } from "./bits";
+import type { Anchor, Call, Doubted, Entry, Tour } from "../types";
+import {
+  CallMark,
+  Empty,
+  EntryIcon,
+  Loading,
+  Ring,
+  tip,
+  useSlide,
+} from "./bits";
 import { useWidth } from "./Hunk";
 import { Alert, Arrow, ArrowLeft, Check, Message, Wand } from "./icons";
 import {
+  askPrereview,
   ChangeCard,
   changesFor,
   check,
   docRows,
+  doubtsOf,
   NamedCode,
   NodeCard,
   short,
@@ -66,10 +79,44 @@ interface Step {
   place?: { path: string; line?: number; symbol?: string };
   /** The chapter it reads under, when it's not its flow's: in a walk by weight, the core, docs alone, wiring or tests. */
   group?: string;
+  /** The pre-review's call on it: on its node, else the worst on its changes. */
+  call?: Call;
+}
+
+/** A step's read-first marks: the pre-review's call on its node or its changes, a doubt in them, a must-read change among them. */
+function firstOf(
+  items: Item[],
+  keys: string[],
+  u: Units,
+  pre: Tour | null | undefined,
+  doubted: Doubted[],
+  node?: { doc: string; label: string }
+) {
+  const own = node ? nodeCalls(pre, node.doc, node.label) : [];
+  return {
+    call: worst(
+      (own.length
+        ? own
+        : items.flatMap((x) =>
+            codeCalls(pre, x.f.path, x.i >= 0 ? x.f.hunks[x.i] : undefined)
+          )
+      ).map((c) => c.call)
+    ),
+    doubt: items.some((x) =>
+      doubted.some((d) => d.file === x.f.path && d.hunk === x.i)
+    ),
+    must: keys.some((k) => u.must.has(k)),
+  };
 }
 
 /** A tour's steps against the review: each one's node and changes, found by the node's label and the file's lines. */
-function fromTour(t: Tour, r: Review, views: DocView[], u: Units): Step[] {
+function fromTour(
+  t: Tour,
+  r: Review,
+  views: DocView[],
+  u: Units,
+  pre: Tour | null | undefined
+): Step[] {
   return t.steps.map((s) => {
     const v = s.at.doc ? views.find((x) => x.doc.path === s.at.doc) : undefined;
     const node =
@@ -105,6 +152,16 @@ function fromTour(t: Tour, r: Review, views: DocView[], u: Units): Step[] {
       items,
       keys,
       place,
+      call: firstOf(
+        items,
+        keys,
+        u,
+        pre,
+        [],
+        v && s.at.node !== undefined
+          ? { doc: v.doc.path, label: s.at.node }
+          : undefined
+      ).call,
     };
   });
 }
@@ -115,6 +172,24 @@ const GROUPS: Record<Weight, string> = {
   wiring: "Wiring and whitespace",
   tests: "Tests",
 };
+/** The chapters that come before the weights, and after them: what the pre-review, a doubt or a must-read node sends first. */
+const FIRST = {
+  "✗": "Wrong, says the pre-review",
+  "?": "Worth a look, says the pre-review",
+  must: "Doubts and must-read",
+  "✓": "Fine to skim, says the pre-review",
+};
+const chapterOf = (
+  s: { call?: Call; doubt: boolean; must: boolean },
+  w: Weight
+) =>
+  s.call === "✗" || s.call === "?"
+    ? FIRST[s.call]
+    : s.doubt || s.must
+      ? FIRST.must
+      : s.call === "✓"
+        ? FIRST["✓"]
+        : GROUPS[w];
 /** The hunks a step's changes hold, each with its file's path. */
 const hunksOf = (items: Item[]) =>
   items.flatMap((x) =>
@@ -122,17 +197,25 @@ const hunksOf = (items: Item[]) =>
   );
 
 /**
- * With no tour written (R11): every node with something to review, and the code no node explains by file, walked by weight: the core
- * first, the step whose code changed most first among it, then nodes changed in their docs alone, wiring and tests; each step says
- * why it sits where it does. Ties keep the flows' order, as the root tree draws them.
+ * With no tour written (R11): every node with something to review, and the code no node explains by file. The pre-review's ✗ first,
+ * then its ?, then the steps with a doubt or a must-read change, then the rest by weight (the core, the step whose code changed most
+ * first among it, then nodes changed in their docs alone, wiring and tests), its ✓ last (lib/first.ts#byReading); each step says why
+ * it sits where it does. Ties keep the flows' order, as the root tree draws them.
  */
 function autoTour(
   r: Review,
   views: DocView[],
   u: Units,
-  rank: Map<string, number>
+  rank: Map<string, number>,
+  pre: Tour | null | undefined,
+  doubted: Doubted[]
 ): Step[] {
-  const out: (Step & { kind: Weight; weight: number })[] = [];
+  const out: (Step & {
+    kind: Weight;
+    weight: number;
+    doubt: boolean;
+    must: boolean;
+  })[] = [];
   for (const v of [...views].sort(
     (a, b) => (rank.get(a.doc.path) ?? 1e9) - (rank.get(b.doc.path) ?? 1e9)
   )) {
@@ -144,6 +227,10 @@ function autoTour(
       const label = v.m.names.get(id) ?? id;
       const items = changesFor("node", r, v, id, undefined);
       const w = weigh(hunksOf(items), !items.length);
+      const first = firstOf(items, keys, u, pre, doubted, {
+        doc: v.doc.path,
+        label,
+      });
       out.push({
         title: short(label),
         text: w.why,
@@ -152,8 +239,9 @@ function autoTour(
         node: id,
         items,
         keys,
-        group: GROUPS[w.kind],
+        group: chapterOf(first, w.kind),
         ...w,
+        ...first,
       });
     }
   }
@@ -162,17 +250,20 @@ function autoTour(
     (x) => x.f.path
   )) {
     const w = weigh(hunksOf(items), false);
+    const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
+    const first = firstOf(items, keys, u, pre, doubted);
     out.push({
       title: `${path.split("/").pop()}: code no node explains`,
       text: `${w.why} No tree doc names this code: decide whether a node should, or answer its flag in the review.`,
       at: { file: path },
       items,
-      keys: items.flatMap((x) => u.change.get(x.key) ?? []),
-      group: GROUPS[w.kind === "doc" ? "wiring" : w.kind],
+      keys,
+      group: chapterOf(first, w.kind === "doc" ? "wiring" : w.kind),
       ...w,
+      ...first,
     });
   }
-  return out.sort(byWeight);
+  return out.sort(byReading);
 }
 
 const ASK =
@@ -193,6 +284,7 @@ export function Wizard() {
     }
     loadReview(id).catch(() => {});
     void loadTour(id);
+    void loadPrereview(id);
   }, [id]);
   if (!id) {
     return (
@@ -204,6 +296,8 @@ export function Wizard() {
   const review = reviews.value.get(id);
   const err = errors.value.get(id);
   const tour = tours.value.get(id);
+  // The walk waits for the pre-review too, so its calls don't reorder it once open
+  const pre = prereviews.value.get(id);
   if (!review && err) {
     return (
       <Empty icon={<Alert />} title="This change can't be read">
@@ -211,7 +305,7 @@ export function Wizard() {
       </Empty>
     );
   }
-  if (!review || tour === undefined) {
+  if (!review || tour === undefined || pre === undefined) {
     return <Loading text="Reading the tour…" />;
   }
   return (
@@ -249,12 +343,14 @@ function Walk({
     () => new Map(docRows(p.catalog, review).map((x, i) => [x.path, i])),
     [p, review]
   );
+  const pre = prereviews.value.get(id);
+  const doubted = doubtsOf(review);
   const steps = useMemo(
     () =>
       tour
-        ? fromTour(tour, review, views, u)
-        : autoTour(review, views, u, rank),
-    [tour, review, views, u, rank]
+        ? fromTour(tour, review, views, u, pre)
+        : autoTour(review, views, u, rank, pre, doubted),
+    [tour, review, views, u, rank, pre, doubted]
   );
   const seenKey = `treefy:seen:${name.value}:${id}`;
   const [seen, setSeen] = useState<ReadonlySet<number>>(
@@ -377,10 +473,21 @@ function Walk({
           {!tour && (
             <div class="wnone">
               No agent wrote a tour for this change yet, so this one walks every
-              node with something to review by weight: the core first, the most
-              changed first, then docs alone, wiring and tests.
+              node with something to review: the pre-review's ✗ and ? first,
+              then doubts and must-read changes, then by weight (the core, the
+              most changed first, then docs alone, wiring and tests), its ✓
+              last.
               <button type="button" class="btn small" onClick={ask}>
                 <Message size={13} /> Ask for a tour
+              </button>
+            </div>
+          )}
+          {pre === null && (
+            <div class="wnone">
+              No pre-review yet: a fresh agent's call on each place, ✗ wrong, ?
+              worth a look, ✓ fine to skim, so the risky parts come first.
+              <button type="button" class="btn small" onClick={askPrereview}>
+                <Message size={13} /> Ask for a pre-review
               </button>
             </div>
           )}
@@ -410,6 +517,7 @@ function Walk({
                       {doneAt(k) ? <Check size={11} /> : k + 1}
                     </span>
                     <span class="wt">{s.title}</span>
+                    {s.call && <CallMark call={s.call} />}
                   </button>
                 </li>
               </Fragment>
@@ -611,7 +719,12 @@ function Context({
     }
     return out;
   }, [v]);
+  const pre = prereviews.value.get(route.value.entry ?? "");
   const decor = (x: string): Decor => ({
+    must: v.must.has(x),
+    call: worst(
+      nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x).map((c) => c.call)
+    ),
     state: stateOf(u.node.get(`${v.doc.path}#${x}`), m),
     changed: v.changed.includes(x),
     codes: codes.get(x)?.size,

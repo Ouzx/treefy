@@ -1,5 +1,6 @@
 import {
   docDiff,
+  doubtsIn,
   leads,
   nodes,
   parse,
@@ -10,11 +11,14 @@ import {
 import type {
   Catalog,
   DocChange,
+  Doubt,
+  Doubted,
   FileChange,
   Flag,
   Hunk,
   Link,
   Review,
+  TourStep,
 } from "@treefy/core";
 import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
@@ -37,6 +41,8 @@ import {
   stats,
 } from "../lib/derive";
 import type { DocView } from "../lib/derive";
+import { bulk, codeCalls, nodeCalls, readFirst, worst } from "../lib/first";
+import type { First } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
 import { inField, which } from "../lib/keys";
 import { around, numbered, positions } from "../lib/lines";
@@ -62,12 +68,15 @@ import { ancestors, groups, places } from "../lib/tree";
 import { ago, flowDrag, plural, splitPath, store as kept } from "../lib/util";
 import { wordMarks } from "../lib/words";
 import {
+  active,
   answers,
   askAgent,
+  doubts,
   errors,
   fill,
   go,
   here,
+  loadPrereview,
   loadReview,
   mark,
   marked,
@@ -76,6 +85,7 @@ import {
   notes,
   notesOn,
   patch,
+  prereviews,
   project,
   readFile,
   revNow,
@@ -94,8 +104,11 @@ import type { Mode } from "../store";
 import type { Entry } from "../types";
 import {
   Badge,
+  CALL_WORDS,
+  CallMark,
   Empty,
   EntryIcon,
+  Keys,
   Loading,
   Near,
   Ring,
@@ -111,6 +124,7 @@ import {
   CtxRows,
   dragLines,
   flipSide,
+  inDoubt,
   MoreLines,
   MovedFrom,
   movesIn,
@@ -169,6 +183,38 @@ function removedIn(r: Review) {
 }
 
 /** A node's name short enough for a chip or a title: a root's sentence is cut at its colon, anything else at 60 characters. */
+const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
+/** The doubts a review holds, each on the hunk that adds its lines; found again once the project's doubts are read again. */
+export function doubtsOf(r: Review): Doubted[] {
+  const all = doubts.value;
+  const hit = doubtsSeen.get(r);
+  if (hit?.[0] === all) {
+    return hit[1];
+  }
+  const out = doubtsIn(r.files, [...all]);
+  doubtsSeen.set(r, [all, out]);
+  return out;
+}
+
+/** A pre-review's call on a place, with its title and why: on a change's card, under a node, on a Wizard step. */
+export const CallLine = ({ step: c }: { step: TourStep }) => (
+  <div class={`callnote ${CALL_WORDS[c.call!][1]}`}>
+    <CallMark call={c.call!} />
+    <div>
+      <b>
+        {c.title}{" "}
+        <span class="faint">· the pre-review: {CALL_WORDS[c.call!][0]}</span>
+      </b>
+      {c.text && (
+        <div
+          class="prose small"
+          dangerouslySetInnerHTML={{ __html: md(c.text) }}
+        />
+      )}
+    </div>
+  </div>
+);
+
 export function short(name: string) {
   if (name.length <= 60) {
     return name;
@@ -281,16 +327,17 @@ export function subtree(rows: OutlineRow[], u: Units) {
 
 /**
  * Marks these reviewed or not, a step ⌘Z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
- * finishes a flow or the whole change.
+ * finishes a flow or the whole change. Marking many leaves the must-read changes to their own check (lib/first.ts#bulk).
  */
 export function check(
-  keys: readonly string[],
+  asked: readonly string[],
   on: boolean,
   u: Units,
   titles: ReadonlyMap<string, string>,
   kind: "tree" | "code"
 ) {
   const before = marks.value;
+  const { keys, held } = bulk(asked, on, u.must, before);
   mark(keys, on, (k) => u.lines.get(k));
   const after = marks.value;
   const all =
@@ -319,16 +366,21 @@ export function check(
       false
     )
   );
-  step(
-    all
-      ? "Everything in this change is reviewed"
-      : flow
-        ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}`
-        : `${on ? "Marked" : "Unmarked"} ${plural(keys.length, kind === "code" ? "change" : "mark")} reviewed`,
-    back
-  );
+  const said = all
+    ? "Everything in this change is reviewed"
+    : flow
+      ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}`
+      : keys.length || !held
+        ? `${on ? "Marked" : "Unmarked"} ${plural(keys.length, kind === "code" ? "change" : "mark")} reviewed`
+        : "Nothing marked";
+  const text = held ? `${said} · ${held} must-read to check one by one` : said;
+  step(text, back);
+  // Steps are quiet; one that left must-read changes open says so
+  if (held) {
+    toast(text);
+  }
   const s = settings.value;
-  if (on && s.sound) {
+  if (on && s.sound && keys.length) {
     chime(all ? "all" : flow ? "flow" : kind, s.volume);
   }
 }
@@ -367,6 +419,7 @@ function Workspace({
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
   const whole = r.commits ? full : review;
   useLooked(id, whole);
+  useEffect(() => void loadPrereview(id), [id]);
   // Marks made now remember this revision: the branch's, whatever commits of it are picked
   useEffect(
     () => void (revNow.value = revOf(whole ?? review)),
@@ -511,6 +564,7 @@ function Workspace({
             />
           </span>
         </div>
+        <ReadFirst review={review} u={u} id={id} />
       </div>
       {mode === "map" ? (
         <MapView review={review} views={views} u={u} />
@@ -518,6 +572,207 @@ function Workspace({
         <FlagsView review={review} views={views} />
       ) : (
         <Panels review={review} views={views} u={u} />
+      )}
+    </div>
+  );
+}
+
+const PRE_ASK =
+  "Have a fresh agent, one that didn't write this change, pre-review it as the treefy skill says: it reads the change and writes `treefy prereview --write <prereview.md>`, each step's title headed ✓ (skim it), ? (look at it) or ✗ (wrong), with `at:` or `code:` naming its place and why.";
+/** Asks your agent for a pre-review, as a note in the review session. */
+export const askPrereview = () =>
+  void askAgent(PRE_ASK).catch((e: unknown) =>
+    toast(`The ask wasn't saved: ${e instanceof Error ? e.message : String(e)}`)
+  );
+
+/** Opens a change in the flows: under the first node that explains it, else with the code no node explains. */
+function openChange(r: Review, file: string, hunk: number) {
+  const l = r.links.find((x) => x.file === file && x.hunk === hunk);
+  patch({ mode: "split", doc: l?.doc ?? LOOSE, node: l?.node, file, hunk });
+  // What it went to glows a moment, once drawn
+  setTimeout(() => {
+    const el = document.querySelector(
+      `[data-hunk="${CSS.escape(hk(file, hunk))}"]`
+    );
+    el?.classList.remove("flash");
+    void (el as HTMLElement | null)?.offsetWidth;
+    el?.classList.add("flash");
+  }, 80);
+}
+
+/** Opens what a read-first item points at: a node, a change, or code the change left alone, in Files. */
+function openFirst(x: First, r: Review, entry: string) {
+  if (x.kind === "doubt") {
+    return openChange(r, x.d.file, x.d.hunk);
+  }
+  if (x.kind === "must") {
+    return openChange(r, x.file, x.hunk);
+  }
+  const at = x.step.at;
+  if (at.doc) {
+    return patch({
+      mode: "split",
+      doc: at.doc,
+      node: at.node === undefined ? undefined : nodeId(r, at.doc, at.node),
+      file: undefined,
+      hunk: undefined,
+    });
+  }
+  for (const f of r.files) {
+    for (const [i, h] of f.hunks.entries()) {
+      if (codeCalls({ ...EMPTY, steps: [x.step] }, f.path, h).length) {
+        return openChange(r, f.path, i);
+      }
+    }
+  }
+  go({
+    view: "files",
+    file: at.file,
+    line: at.lines?.[0],
+    symbol: at.symbol,
+    entry,
+    side: "head",
+  });
+}
+const EMPTY = { entry: "", title: "", steps: [], written: "" };
+/** What a read-first item is, kept as the list changes. */
+const firstKey = (x: First) =>
+  x.kind === "doubt"
+    ? `d:${x.d.doubt.id}`
+    : x.kind === "must"
+      ? x.mark
+      : `${x.kind}:${x.step.title}:${JSON.stringify(x.step.at)}`;
+/** A node's id in a doc of the review, by its label. */
+const nodeId = (r: Review, doc: string, label: string) => {
+  const d = r.docs.find((x) => x.path === doc);
+  const v = d && docView(r, d);
+  return v
+    ? ([...v.m.names].find(([, n]) => n === label)?.[0] ?? undefined)
+    : undefined;
+};
+
+/**
+ * Read first: one line of what to read before the rest, in order: the pre-review's ✗ calls, its ? calls, the agent's doubts, the
+ * must-read changes not yet checked; each opens what it points at, and N goes to the next. Nothing when there's nothing.
+ */
+function ReadFirst({
+  review,
+  u,
+  id,
+}: {
+  review: Review;
+  u: Units;
+  id: string;
+}) {
+  const pre = prereviews.value.get(id);
+  const list = readFirst(
+    pre,
+    doubtsOf(review),
+    review.files,
+    u.must,
+    marks.value
+  );
+  // The one opened last, by what it is and where it was: one checked since leaves the list, and the next takes its place
+  const [last, setLast] = useState({ key: "", k: -1 });
+  const open = (k: number) => {
+    const x = list[k];
+    if (x) {
+      setLast({ key: firstKey(x), k });
+      openFirst(x, review, id);
+    }
+  };
+  const at = list.findIndex((x) => firstKey(x) === last.key);
+  useEffect(() => {
+    here.first = list.length
+      ? () =>
+          open(
+            at === -1
+              ? Math.max(0, last.k) % list.length
+              : (at + 1) % list.length
+          )
+      : undefined;
+    const keys = (e: KeyboardEvent) => {
+      if (
+        typing(e) ||
+        document.querySelector(".scrim, :popover-open") ||
+        !which(e, ["readFirst"])
+      ) {
+        return;
+      }
+      e.preventDefault();
+      here.first?.();
+    };
+    document.addEventListener("keydown", keys);
+    return () => {
+      here.first = undefined;
+      document.removeEventListener("keydown", keys);
+    };
+  });
+  if (!list.length) {
+    return null;
+  }
+  const byName = (p: string) => p.split("/").pop() ?? p;
+  return (
+    <div class="rfirst" role="navigation" aria-label="Read first">
+      <span
+        class="rfh"
+        {...tip("Read these before the rest; the next one", "readFirst")}
+      >
+        Read first <Keys k="readFirst" />
+      </span>
+      <div class="rfl">
+        {list.map((x, k) => {
+          const f =
+            x.kind === "must"
+              ? review.files.find((y) => y.path === x.file)
+              : undefined;
+          return (
+            <button
+              type="button"
+              key={firstKey(x)}
+              class={`rfi ${k === at ? "on" : ""}`}
+              onClick={() => open(k)}
+              title={
+                x.kind === "doubt"
+                  ? `Your agent's doubt: ${x.d.doubt.why}`
+                  : x.kind === "must"
+                    ? "A must-read change not checked yet"
+                    : `The pre-review: ${CALL_WORDS[x.kind][0]}. ${x.step.text}`
+              }
+            >
+              {x.kind === "doubt" ? (
+                <>
+                  <span class="rfk rfk-d">doubt</span>
+                  {byName(x.d.file)}:{x.d.lines[0]}
+                  {x.d.lines[1] === x.d.lines[0] ? "" : `–${x.d.lines[1]}`}
+                </>
+              ) : x.kind === "must" ? (
+                <>
+                  <span class="rfk rfk-m">must read</span>
+                  {byName(x.file)} ·{" "}
+                  {f ? where(f.hunks[x.hunk], f).toLowerCase() : ""}
+                </>
+              ) : (
+                <>
+                  <CallMark call={x.kind} />
+                  {short(x.step.title)}
+                </>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {pre === null && (
+        <button
+          type="button"
+          class="btn small ghost"
+          onClick={askPrereview}
+          {...tip(
+            "Add a note asking your agent for a fresh agent's ✓ ? ✗ on each place"
+          )}
+        >
+          <Message size={13} /> Ask for a pre-review
+        </button>
       )}
     </div>
   );
@@ -721,10 +976,12 @@ function Panels({
           : selNode === undefined
             ? "flow"
             : "node";
-  const baseItems = useMemo(
-    () => changesFor(base, review, cur, selNode, picked),
-    [base, review, cur, selNode, picked]
-  );
+  // All of them: the must-read ones first, then by file
+  const baseItems = useMemo(() => {
+    const got = changesFor(base, review, cur, selNode, picked);
+    const must = (x: Item) => +u.must.has(u.change.get(x.key) ?? "");
+    return base === "all" ? got.sort((a, b) => must(b) - must(a)) : got;
+  }, [base, review, cur, selNode, picked, u]);
   const stray =
     selChange !== undefined &&
     (base === "node" || base === "flow") &&
@@ -793,7 +1050,17 @@ function Panels({
   };
   const pressNode = (id: string) => {
     lastPick.current = "node";
-    if (selNode === id && cur && (cur.sections.has(id) || cur.flags.has(id))) {
+    if (
+      selNode === id &&
+      cur &&
+      (cur.sections.has(id) ||
+        cur.flags.has(id) ||
+        nodeCalls(
+          prereviews.value.get(active.value ?? ""),
+          cur.doc.path,
+          cur.m.names.get(id) ?? id
+        ).length)
+    ) {
       setOpened((o) => toggle(o, id));
     }
     setClosed((c) => {
@@ -1514,9 +1781,18 @@ function FlowPane({
     }
     return out;
   }, [v]);
+  const pre = prereviews.value.get(active.value ?? "");
   const decor = (id: string): Decor => {
     const sec = v.sections.get(id);
+    const keys = u.node.get(`${v.doc.path}#${id}`);
     return {
+      // Must read: shown where it starts, and on each node under it with something to review
+      must:
+        v.must.has(id) &&
+        (!!keys || !v.must.has(id.split(".").slice(0, -1).join("."))),
+      call: worst(
+        nodeCalls(pre, v.doc.path, v.m.names.get(id) ?? id).map((c) => c.call)
+      ),
       state: stateOf(u.node.get(`${v.doc.path}#${id}`), m),
       share: shareOf(u.node.get(`${v.doc.path}#${id}`), m),
       changed: changed.has(id),
@@ -1603,8 +1879,16 @@ function Attachments({
 }) {
   const s = v.sections.get(id);
   const flags = v.flags.get(id) ?? [];
+  const calls = nodeCalls(
+    prereviews.value.get(active.value ?? ""),
+    v.doc.path,
+    v.m.names.get(id) ?? id
+  );
   return (
     <div class="attach">
+      {calls.map((c) => (
+        <CallLine key={c.title} step={c} />
+      ))}
       {flags.map((f) => (
         <div class="flagline" key={f.text}>
           <FlagIcon size={14} />
@@ -1782,7 +2066,9 @@ function ChangesPane({
                   ? "every change in this file"
                   : scope === "loose"
                     ? "changes no tree doc names"
-                    : "every change, by file"}
+                    : u.must.size
+                      ? "every change, must-read first, then by file"
+                      : "every change, by file"}
             {items.length > 0 &&
               ` · ${done}/${plural(byFile.size, "file")} reviewed`}
           </div>
@@ -1812,7 +2098,7 @@ function ChangesPane({
             <button
               type="button"
               class="btn small ghost"
-              title="Mark every change listed here reviewed"
+              title="Mark every change listed here reviewed; a must-read one only by its own check"
               onClick={() => check(keys, true, u, titles, "code")}
             >
               <Check size={13} /> All
@@ -1906,6 +2192,11 @@ export function NodeCard({
   const n = v.m.byId.get(id);
   const s = v.sections.get(id);
   const flags = v.flags.get(id) ?? [];
+  const calls = nodeCalls(
+    prereviews.value.get(active.value ?? ""),
+    v.doc.path,
+    v.m.names.get(id) ?? id
+  );
   const crumbs = ancestors(id).map((a) => v.m.names.get(a) ?? a);
   const named = useMemo(() => {
     const seen = new Map<
@@ -1948,6 +2239,9 @@ export function NodeCard({
           ))}
         </div>
       )}
+      {calls.map((c) => (
+        <CallLine key={c.title} step={c} />
+      ))}
       {flags.map((f) => (
         <div class="flagline" key={f.text}>
           <FlagIcon size={14} />
@@ -1980,14 +2274,19 @@ export function NodeCard({
           ))}
         </div>
       )}
-      {!bare && !has && !named.length && !s && !flags.length && (
-        <div
-          class="faint"
-          style={{ fontSize: "var(--text-md)", padding: "4px 2px" }}
-        >
-          This node names no code and has no section.
-        </div>
-      )}
+      {!bare &&
+        !has &&
+        !named.length &&
+        !s &&
+        !flags.length &&
+        !calls.length && (
+          <div
+            class="faint"
+            style={{ fontSize: "var(--text-md)", padding: "4px 2px" }}
+          >
+            This node names no code and has no section.
+          </div>
+        )}
     </div>
   );
 }
@@ -2171,6 +2470,13 @@ export function ChangeCard({
   const { f, i } = it;
   const h = i >= 0 ? f.hunks[i] : undefined;
   const done = marks.value.has(u.change.get(it.key) ?? "");
+  // Read first: a must-read node explains it, the agent doubted lines of it, a pre-review called it
+  const must = u.must.has(u.change.get(it.key) ?? "");
+  const doubted = doubtsOf(review).filter(
+    (d) => d.file === f.path && d.hunk === i
+  );
+  const calls = codeCalls(prereviews.value.get(active.value ?? ""), f.path, h);
+  const call = worst(calls.map((c) => c.call));
   const fold = settings.value.fold;
   const [open, setOpen] = useState(!(done && fold));
   // Reviewed, its body eases shut; opened again, it eases open
@@ -2305,6 +2611,20 @@ export function ChangeCard({
             changed since your review
           </Badge>
         )}
+        {must && (
+          <Badge
+            tone="red"
+            title="A must-read node explains it: read it, and check it on its own"
+          >
+            must read
+          </Badge>
+        )}
+        {doubted.length > 0 && (
+          <Badge tone="amber" title="Your agent was unsure here">
+            doubt
+          </Badge>
+        )}
+        {call && <CallMark call={call} />}
         <span class="spacer" />
         {h && (
           <span class="num counts">
@@ -2394,6 +2714,24 @@ export function ChangeCard({
                 </span>
               )}
             </div>
+            {calls.map((c) => (
+              <CallLine key={c.title} step={c} />
+            ))}
+            {doubted.map((d) => (
+              <div class="doubt" key={d.doubt.id}>
+                <Alert size={13} />
+                <span>
+                  <b>
+                    Your agent's doubt,{" "}
+                    {d.lines[0] === d.lines[1]
+                      ? `line ${d.lines[0]}`
+                      : `lines ${d.lines[0]}–${d.lines[1]}`}
+                    :
+                  </b>{" "}
+                  {d.doubt.why}
+                </span>
+              </div>
+            ))}
             {h && (
               // Its lines are built as it nears the view: a change list can hold tens of thousands
               <Near
@@ -2408,6 +2746,7 @@ export function ChangeCard({
                       h={h}
                       more={more}
                       moved={movesIn(review).get(it.key)}
+                      doubted={doubted.map((d) => d.lines)}
                     />
                   ) : (
                     <Lines
@@ -2419,6 +2758,7 @@ export function ChangeCard({
                       }
                       more={more}
                       moved={movesIn(review).get(it.key)}
+                      doubted={doubted.map((d) => d.lines)}
                     />
                   )
                 }
@@ -2438,12 +2778,14 @@ function Lines({
   focus,
   more,
   moved,
+  doubted,
 }: {
   path: string;
   h: Hunk;
   focus?: { side: "+" | "-"; first: number; last: number };
   more?: More;
   moved?: Map<number, Move>;
+  doubted?: readonly [number, number][];
 }) {
   const lines = body(h.lines);
   const before = useTokens(
@@ -2492,7 +2834,7 @@ function Lines({
           <Fragment key={i}>
             {mv?.head && <MovedFrom m={mv} />}
             <div
-              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${mv ? "mv" : ""} ${hit ? "hl" : ""}`}
+              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${mv ? "mv" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""}`}
               data-line={r.new}
               data-pos={pos[i]}
             >

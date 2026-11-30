@@ -5,6 +5,7 @@ import { codeSize, sizeOf, store as kept } from "./lib/util";
 import { applied } from "./types";
 import type {
   Anchor,
+  Doubt,
   Marked,
   Note,
   NoteKind,
@@ -265,10 +266,14 @@ export function listen() {
         .catch(() => {});
     }
     void loadNotes(true);
-    // And each tour read here: one the agent wrote since, as asked, shows
+    // And each tour and pre-review read here, and the doubts: one the agent wrote since, as asked, shows
     for (const t of tours.value.keys()) {
       void loadTour(t, true);
     }
+    for (const t of prereviews.value.keys()) {
+      void loadPrereview(t, true);
+    }
+    void loadDoubts();
     const wait = PASS - (Date.now() - lastPass);
     if (wait <= 0) {
       pass();
@@ -286,6 +291,8 @@ export async function open(projectName: string) {
     reviews.value = new Map();
     errors.value = new Map();
     tours.value = new Map();
+    prereviews.value = new Map();
+    doubts.value = [];
     failure.value = undefined;
   });
   // A snapshot's (the tour's sample) isn't kept: a reload opens your repo again
@@ -303,6 +310,7 @@ export async function open(projectName: string) {
       return;
     }
     project.value = read;
+    void loadDoubts();
     // The change you'll most likely look at is read now, so the Review tab opens on it at once
     const first = active.value;
     if (first) {
@@ -575,8 +583,11 @@ export async function loadNotes(force = false) {
 }
 effect(() => void (name.value, loadNotes()));
 
-/** What the key that adds to the review session adds where you are: the view sets it (the pick in Review, the step in the Wizard). */
-export const here: { note?: () => void } = {};
+/**
+ * What the key that adds to the review session adds where you are: the view sets it (the pick in Review, the step in the Wizard); and
+ * where the key for the next thing to read first goes, while Review shows a list of them.
+ */
+export const here: { note?: () => void; first?: () => void } = {};
 
 /** Opens the session's window; a place given joins the next note's chips, once. */
 export function writeNote(at?: Anchor) {
@@ -667,6 +678,34 @@ export async function loadTour(entry: string, again = false) {
   if (name.value === at) {
     tours.value = new Map(tours.value).set(entry, t ?? null);
   }
+}
+
+/** The pre-review a fresh agent wrote for each entry, once read; null when there is none. */
+export const prereviews = signal<ReadonlyMap<string, Tour | null>>(new Map());
+export async function loadPrereview(entry: string, again = false) {
+  if (!again && prereviews.value.has(entry)) {
+    return;
+  }
+  const at = name.value;
+  let t: Tour | undefined;
+  try {
+    t = await src.value.prereview(at, entry);
+  } catch {}
+  if (name.value === at) {
+    prereviews.value = new Map(prereviews.value).set(entry, t ?? null);
+  }
+}
+
+/** Every doubt the agents recorded in the project, read as it opens and as the server tells a change; each review finds its own (doubtsIn). */
+export const doubts = signal<readonly Doubt[]>([]);
+export async function loadDoubts() {
+  const at = name.value;
+  try {
+    const d = await src.value.doubts(at);
+    if (name.value === at) {
+      doubts.value = d;
+    }
+  } catch {}
 }
 
 /** A route as a page hash (`#review?entry=…&doc=…`), and back. Only the local app keeps routes in its address. */

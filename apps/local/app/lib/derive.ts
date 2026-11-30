@@ -1,4 +1,4 @@
-import { reach } from "@treefy/core";
+import { mustRead, reach } from "@treefy/core";
 import type {
   Catalog,
   DocChange,
@@ -71,6 +71,8 @@ export interface DocView {
   flags: Map<string, Flag[]>;
   docFlags: Flag[];
   links: Link[];
+  /** Its must-read nodes' ids: a marker the legend names must read, and every node under it. */
+  must: Set<string>;
 }
 
 export function docView(r: Review, doc: DocChange): DocView {
@@ -104,6 +106,7 @@ export function docView(r: Review, doc: DocChange): DocView {
     flags,
     docFlags,
     links: r.links.filter((l) => l.doc === doc.path),
+    must: mustRead(m.tree),
   };
 }
 
