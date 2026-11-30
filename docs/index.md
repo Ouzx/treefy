@@ -1,7 +1,7 @@
 # treefy
 
 ```tree
-treefy: the plain-text trees Claude writes, read, drawn in replies, and used to review a change
+treefy: review what agents change by the flows it touches, kept as plain-text trees beside the code
 ├── reading a tree → [[docs/tree]]
 ├── a tree in a reply → [[docs/reply]]
 ├── changing code → [[docs/change]]

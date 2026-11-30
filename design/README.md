@@ -9,7 +9,7 @@ The design: why treefy is built the way it is, version by version
 ├── borrow → what treefy can take from the tools people manage code in, each with its source → design/borrow.md
 ├── the plan → where you want treefy to go, and what is done: the preview, the landing page, shipping; the desktop app built and dropped → design/plan.md
 ├── future → after the web UI: a desktop app built as Zed is, one core, a page to try treefy, and how it ships → design/future.md
-├── the hand-off → where the work stands, for the next session (v0.1.3, public; v0.2.0 next) → design/handoff.md
+├── the hand-off → where the work stands, for the next session (the CLI 0.4.0 and the plugin 0.8.0 out; v0.5.0 next) → design/handoff.md
 └── demos → pages that run in a browser, with no server
     ├── treefy Web → the web UI on treefy and a made-up shop, before the four panels → design/demos/web.html
     └── the review pane → the v2 pane's own code on real review output → design/demos/review-pane.html

@@ -6,9 +6,9 @@
 </h1>
 
 <p align="center">
-  <b>PR and codebase review for agentic development.</b><br>
+  <b>Review what your agents change, flow by flow.</b><br>
   Each repo keeps its flows as plain-text trees beside the code they explain,<br>
-  and a review starts from the flow a change touches, not from a wall of diffs.
+  and a review reads a change by the flows it touches, not as files A to Z.
 </p>
 
 <p align="center">
@@ -30,9 +30,58 @@
   <img alt="A walk through the app on hyper-sync, a sample repo: the inbox, a change read by its flows with a node's code beside it, the PR atlas, the atlas of tree docs, an agent's tour, and a note left in the review session" src="apps/web/public/media/readme/tour-light.webp">
 </picture>
 
-treefy is the `treefy` command and the app, installed together. A repo keeps its flows as **tree docs**, Markdown files whose first block is a plain-text tree (`├──`, `└──`, `│`) whose nodes name the code behind each step. `treefy review` reads a change beside the tree docs that explain it and flags what doesn't match: code no node explains, a node changed with no code behind it, a reference gone stale. The app shows it all in a window of its own: what waits on you, each change by its flows, the PRs as a map, your agent's tour and the notes you leave it.
+treefy is a review toolset for code your agents write: the `treefy` command and an app on your machine, installed together, and a Claude Code plugin. A repo keeps its flows as **tree docs**, Markdown files whose first block is a plain-text tree (`├──`, `└──`, `│`) whose nodes name the code behind each step. treefy reads every change by those flows, flags what doesn't match, and keeps what your agent tells you short enough to read. Free under the MIT license, and it runs on your machine.
 
-The Claude Code plugin draws the trees in Claude's replies, and its skill keeps your repo's tree docs; any other agent gets treefy's tools from `treefy mcp`. Everything runs on your machine, on your repos, free under the MIT license. The app and the CLI collect no data: no telemetry, no account, nothing sent to us.
+## The idea
+
+A change isn't a list of files. Adding a feature touches several places at once: a rule here, its caller there, a helper, a test. A review tool lists them file by file, A to Z, and leaves you to work out which belong together and why:
+
+```text
+src/log.ts · src/net.ts · src/retry.test.ts · src/retry.ts · src/upload.ts
+```
+
+treefy puts each change under the step of the flow it changes, with your agent's reasons beside it:
+
+```tree The same change, by its flow
+Retries: a failed send waits, then tries again
+├── 1. Wait twice as long each time, 30 s at most → src/retry.ts#delay
+│     delay() added; retry() sleeps for delay(attempt), not a second
+├── 2. Try again → src/retry.ts#retry
+│   └── Offline → wait for the network first → src/net.ts#online
+│         online() added; send() waits for it before its first try
+└── 3. Give up after five tries → src/upload.ts#send
+```
+
+Press a node and every change it explains comes up, in whatever file it sits; check them off and the node is reviewed. The test needs no node. The line in `src/log.ts` that no node explains is flagged, so nothing slips through unread. In the Wizard, your agent's tour sets the order: which change to read first, and why.
+
+## Who it's for
+
+```tree Who treefy is for
+Who writes the code, and who reads it?
+├── Your agent writes it, and you don't read it → the Claude plugin: what it did and why, as trees
+├── Your agent writes it, and you review it → the app, with the plugin
+└── You write it yourself → you don't need treefy
+```
+
+Agents rarely slip on syntax or logic now, so reading every line at the rate they write is the wrong job. What's left to check is the shape: what changed, in which flow, and why. Your agent keeps the flows up to date as it writes the code.
+
+## Answers you can read
+
+Agents write a lot: replies that run for paragraphs, docs nobody opens, PR descriptions nobody reads to the end. treefy's skill has your agent lead with a tree and a few brief notes, the shape first and the details under each step:
+
+```tree A reply, as a tree
+Why uploads stall on a train
+├── 1. The network drops mid-send → five tries spent in seconds, the batch failed
+├── 2. Fixed here → each try waits twice as long, 30 s at most
+│   └── Offline → wait for the network, spend no try
+└── 3. Next PR → keep failed batches queued, resume where one stopped
+```
+
+| Where | What your agent writes |
+| --- | --- |
+| Its replies | A tree for a flow, a hierarchy or a decision, with a decision's options as `A.`, `B.`, `C.` to answer by letter; the plugin draws it to fold and mark |
+| Your repo | Tree docs: one per flow a person would name, each node pointing at its code, read before the code changes and updated with it |
+| Each PR | The flows it changes as diff trees, every flag answered, and its changed files as a tree |
 
 ## Install
 
@@ -48,43 +97,40 @@ On Windows, in PowerShell:
 irm https://treefy.ouzx.me/install.ps1 | iex
 ```
 
-One install puts in the CLI and the app together: the `treefy` command, and the app in your app menu (with a desktop shortcut on macOS and Windows). The command goes in `~/.local/bin` on Linux and macOS, and in `%LOCALAPPDATA%\Programs\treefy` on Windows, on your PATH; the app is a menu entry on Linux, `treefy.app` in `~/Applications` on macOS and a Start menu entry on Windows. Each file is checked against the release's `SHA256SUMS` before anything is installed. `TREEFY_VERSION` installs another version, and `TREEFY_INSTALL` puts the command in another folder. The [latest release](https://github.com/Ouzx/treefy/releases/latest) holds the binary for every OS, to install by hand.
+| Way | What you get |
+| --- | --- |
+| One line, above | The `treefy` command on your PATH and the app in your app menu (with a desktop shortcut on macOS and Windows), each file checked against the release's `SHA256SUMS` first |
+| [A release](https://github.com/Ouzx/treefy/releases/latest), by hand | The binary for your OS alone; the app is inside it: run `treefy app` |
+| From source | `git clone https://github.com/Ouzx/treefy && cd treefy`, `pnpm install`, `pnpm --filter @treefy/cli build:bin host`: the binary is `apps/cli/dist/treefy-cli`. Or run it from the clone, `bun apps/cli/treefy.ts app`. Needs [Bun](https://bun.sh) and [pnpm](https://pnpm.io) |
 
-No Chrome, Edge or Brave? The app opens in your default browser instead.
+The command goes in `~/.local/bin` on Linux and macOS (`TREEFY_INSTALL` picks another folder) and `%LOCALAPPDATA%\Programs\treefy` on Windows; `TREEFY_VERSION` installs another version. The app opens in a window of its own through Chrome, Edge, Brave, Chromium or Vivaldi, else in your default browser.
 
-## Who it's for
+Then add the Claude Code plugin, at Claude Code's prompt:
 
-```tree Who treefy is for
-Who writes the code, and who reads it?
-├── Your agent writes it, and you don't read it → the Claude plugin: what it did and why, as trees
-├── Your agent writes it, and you review it → the app, with the plugin
-└── You write it yourself → you don't need treefy
+```text
+/plugin install treefy --marketplace Ouzx/treefy
 ```
 
-Building with agents? If you don't read the code, the Claude plugin draws what your agent did, and the decisions you made on the way, as trees you read in a minute. If you still review it, the app shows each change by the flows it touches: agents rarely slip on syntax or logic now, so reading every line at the rate they write is the wrong job. Your agent keeps those flows up to date as it writes the code.
+## Start
 
-## Quick start
-
-1. **Open the app** from your app menu. With no repo connected yet, it asks for one: a folder on your machine, or a GitHub repo by its link. Or start it in a repo:
+1. **Open the app** from your app menu, or in a repo:
 
    ```bash
    cd your-repo
    treefy app
    ```
 
-   Run it again in another repo and the app already running takes that repo and shows it: one app, however often you start it.
+   With no repo connected yet, it asks for one: a folder, or a GitHub repo by its link. Run it again in another repo and the app already open takes that one too.
 
-2. **Add the Claude Code plugin** at Claude Code's prompt, for the trees in Claude's replies and the skill that keeps your tree docs:
+2. **No tree docs yet?** The Overview's **Initialize treefy now** leaves your agent a note in the review session to set treefy up, as the skill says: a tree doc for each of the three to seven flows that change most, and the root tree that reaches them. Or ask your agent to set treefy up.
 
-   ```text
-   /plugin install treefy --marketplace Ouzx/treefy
-   ```
+3. **Let your agent work.** It reads the tree docs a change touches, updates them with the code and runs `treefy review` before committing. Then review its change in the app, and leave it notes.
 
-Not ready to install? The previews run the real app on public sample repos: [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), [ouzx.me](https://treefy.ouzx.me/try/ouzx-me) and [treefy itself](https://treefy.ouzx.me/try/treefy).
+Not ready to install? The previews run the real app on public sample repos, in your browser: [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), [ouzx.me](https://treefy.ouzx.me/try/ouzx-me) and [treefy itself](https://treefy.ouzx.me/try/treefy).
 
 ## The app
 
-`treefy app` serves the outermost repo around the folder it starts in (a submodule's or a worktree's workspace) at `http://127.0.0.1:8733`. Opened from the app menu, outside any repo, it serves the repos you connected before; with none yet, it opens on the form that connects one. More join from the project switcher: **Browse…** picks a folder in your system's dialog, and **GitHub link…** takes a link that `gh` clones once; a repo with submodules checked out offers to connect them as repos of their own. The repos you connect are kept in `~/.config/treefy/repos.json` (`$XDG_CONFIG_HOME/treefy` when that is set), so the next `treefy app` serves them too. `⌘K` searches everything, `?` lists the keys and `P` opens the settings; the keys are laid out as a game's: the number row for the views, W A S D to move, Space to mark. The pictures here are the app on [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), a sample repo.
+`treefy app` serves the outermost repo around where it starts (a submodule's or a worktree's workspace) and the repos you connected before, at `http://127.0.0.1:8733`. More join from the project switcher: **Browse…** picks a folder in your system's dialog, **GitHub link…** takes a link that `gh` clones once, and a repo with submodules checked out offers to connect them as repos of their own. The first time, it offers a short tour of itself on a made-up repo. The pictures here are the app on [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), a sample repo.
 
 ### Overview: what waits on you
 
@@ -93,34 +139,16 @@ Not ready to install? The previews run the real app on public sample repos: [hyp
   <img alt="The Overview of hyper-sync: the tree docs in numbers, an inbox of PRs by whose turn it is, each with its flows, lines and flags, and the repo's health" src="apps/web/public/media/readme/overview-light.webp">
 </picture>
 
-Every branch, worktree and PR in one inbox, by whose move it waits on: your turn, the agent's, ready to merge, in progress, merged lately. Each row says why it sits there and offers what's next. Beside it, the repo's health (the tree docs the root tree reaches, the flows changed in more than one place) and a small atlas.
+Every branch, worktree and PR in one inbox, by whose move it waits on: yours, the agent's, ready to merge, in progress, merged lately. Each row says why it sits there and offers what's next.
 
-### Review a change by its flows
+### Review: a change by its flows
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/review-dark.webp">
   <img alt="Reviewing a PR: the root tree on the left, the Settings flow as a diff tree with its added Toggle node picked, and the code that node explains on the right" src="apps/web/public/media/readme/review-light.webp">
 </picture>
 
-The root tree, every doc's review state in it; the flow a change touches as a diff tree; and the code changes each node explains. Press a node and its changes come up; check each one off. Code no node explains is flagged, so nothing slips through unread. A stacked PR shows its stack above, a map draws each flow's nodes against the files, and each flag takes an answer: the PR body the app writes carries them, and passes `treefy check` once every flag has one.
-
-### The PR atlas
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/prs-dark.webp">
-  <img alt="The PR atlas: five PRs as colored lines off main, two of them stacked, each with its checks" src="apps/web/public/media/readme/prs-light.webp">
-</picture>
-
-Open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map draws them, with their checks, conflicts and restacks. **Merge when ready**, **Restack** and **Clean up** each ask first and say exactly what will change.
-
-### Files
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">
-  <img alt="Files: src/daemon/ipc.rs as a PR leaves it, its lines under the nodes that name them, with the file's outline beside it" src="apps/web/public/media/readme/files-light.webp">
-</picture>
-
-Every file as VS Code's explorer lists them, and a file with each line under the nodes whose symbol holds it. Blame, a line's history, where a name is defined and where it's used, and a search of the code and its history are a key away.
+The root tree, the flow a change touches as a diff tree, and the code changes each node explains. Press a node, check its changes off, answer the flags; the PR body the app writes carries the answers. A stacked PR shows its stack, a map draws each flow against the files, and a branch's rounds show what changed since the revision you last marked.
 
 ### The Wizard: your agent's tour
 
@@ -129,25 +157,63 @@ Every file as VS Code's explorer lists them, and a file with each line under the
   <img alt="The Wizard playing an agent's tour of a PR: its steps down the side, the step's words, its node in its flow and the code it changed" src="apps/web/public/media/readme/wizard-light.webp">
 </picture>
 
-The tour your agent wrote with `treefy tour --write`, a step at a time: its words, the node in its flow, and the changes to check. With no tour written, the Wizard walks every node with something to review, the core first.
+The tour your agent wrote with `treefy tour --write`, a step at a time: its words, the node in its flow, and the changes to check. With no tour, the Wizard walks every node with something to review, the core first.
 
-### The review session
+### The review session: talk to your own agent
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/session-dark.webp">
   <img alt="The review session floating over a review: a question the agent answered, a must-fix and an FYI, each on its place in the change" src="apps/web/public/media/readme/session-light.webp">
 </picture>
 
-Notes for your agent, in the order you write them: on a node, a change, some lines or nothing, each a must-fix, a question or an FYI. The session floats on every page; press `c` on what you picked, or write straight in. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and resolves each note with a reply the app shows beside yours. A must-fix keeps the change from approval while it's open.
+treefy runs no model of its own. The review session is how you talk to the agent you already use, from where you review: a must-fix, a question or an FYI on a node, a change, some lines, a flag, or nothing at all. Press `T` to open it and `F` to add what you picked. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and answers each note beside yours. A must-fix keeps the change from approval while it's open.
 
-## How tree docs work
+### The PR atlas, Files and Docs
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/prs-dark.webp">
+  <img alt="The PR atlas: five PRs as colored lines off main, two of them stacked, each with its checks" src="apps/web/public/media/readme/prs-light.webp">
+</picture>
+
+| View | What it shows |
+| --- | --- |
+| PRs | Open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map draws them, with their checks and conflicts. **Merge when ready**, **Restack** and **Clean up** each ask first and say exactly what will change |
+| Files | Every file as VS Code's explorer lists them, each line under the nodes whose symbol holds it; blame, a line's history, a peek at a definition and its uses, and a search of the code and its history |
+| Docs | The tree docs as an atlas around the root tree, lit along the paths to a change |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">
+  <img alt="Files: src/daemon/ipc.rs as a PR leaves it, its lines under the nodes that name them, with the file's outline beside it" src="apps/web/public/media/readme/files-light.webp">
+</picture>
+
+### Keys
+
+The keys are laid out as a game's, around the left hand. Letters match by where they sit, so W A S D stay together on AZERTY or Dvorak. `?` in the app lists every key by where it works.
+
+| Key | Does |
+| --- | --- |
+| `1` to `6` | Overview, Review, Wizard, PRs, Files, Docs |
+| `W` `S`, or `↑` `↓` | Up and down the list at hand: nodes, changes, steps, files, flags |
+| `A` `D`, or `←` `→` | Out and in, back and on |
+| `Q` `E` | The tabs or panes within a view |
+| `Space` | The main thing where you are: mark what you picked reviewed |
+| `Enter`, `Esc` | Open; back out, closing the top layer first |
+| `T`, `F` | The review session; add what you picked to it |
+| `R`, `Shift` `R` | Approve; request changes |
+| `G` | The next change whose turn is yours |
+| `⌘` `K` or `/` | The box: any view, change, flow, node, file or command |
+| `.` | Open VS Code at the line you're on |
+
+`⌘` is `Ctrl` outside a Mac.
+
+## Tree docs and the review
 
 A tree doc is a Markdown file whose first block after its title is a tree. A node names the code behind it, a file, a symbol or a line; a `[[wikilink]]` opens another tree doc in place under the node; a `## ` section holds the words a node needs, headed by its label.
 
 ````markdown
 # Uploads
 
-```text
+```tree
 Upload job: send each batch before its window closes
 ├── 1. pick the batch → src/upload.ts#nextBatch
 └── 2. send it → src/upload.ts#send ← see [[retry rules]]
@@ -158,14 +224,14 @@ Upload job: send each batch before its window closes
 Up to 5 uploads at once; a failure retries by the rules in the other doc.
 ````
 
-The root tree, `docs/index.md` (or `index.md`), reaches every other doc; the app's Docs tab draws them as an atlas, lit along the paths to a change.
+The root tree, `docs/index.md` (or `index.md`), reaches every other doc.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/docs-dark.webp">
   <img alt="The atlas of hyper-sync's tree docs: the root tree in the middle, the docs a PR changes ringed, the paths to them lit, and the one doc the root can't reach marked" src="apps/web/public/media/readme/docs-light.webp">
 </picture>
 
-A review links each hunk to the nodes whose code it changes, by symbol or by path, and draws each flow the change touches as a diff tree:
+`treefy review` links each hunk to the nodes whose code it changes, by symbol or by path, draws each flow the change touches as a diff tree:
 
 ```diff
  Upload job: send each batch before its window closes
@@ -175,7 +241,7 @@ A review links each hunk to the nodes whose code it changes, by symbol or by pat
 +└── 3. mark them sent → src/upload.ts#markSent
 ```
 
-Then it flags what doesn't match:
+and flags what doesn't match:
 
 | Flag | When |
 | --- | --- |
@@ -186,7 +252,7 @@ Then it flags what doesn't match:
 | unreachable | The root tree can't reach a tree doc |
 | overlap | Another worktree changes a tree doc this change touches |
 
-The format, the review and every rule, each with its test, are in [FORMAT.md](FORMAT.md).
+A flag that points at a mistake gets fixed; the rest are answered in the PR body, and `treefy check` fails a body that leaves one unanswered. The format, the review and every rule, each with its test, are in [FORMAT.md](FORMAT.md).
 
 ## The CLI
 
@@ -204,9 +270,9 @@ The format, the review and every rule, each with its test, are in [FORMAT.md](FO
 | `treefy mcp` | treefy's tools for any MCP client, over stdio |
 | `treefy --version` | The version |
 
-`review` takes a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes (a path, starting with `.` or `/`) or a commit; `commit:<from>..<to>` names a range, as for a stacked PR. `review --body` prints the parts of a PR's body: `## Flow` with each flow's diff tree, `## Flags` to answer, and the `## Changed files` heading `files` writes under. Notes and tours are kept in the outermost repo, so they reach a workspace's submodules and their worktrees.
+`review` takes a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes (a path, starting with `.` or `/`) or a commit; `commit:<from>..<to>` names a range, as for a stacked PR. `review --body` prints the parts of a PR's body: `## Flow` with each flow's diff tree, `## Flags` to answer, and the `## Changed files` heading `files` writes under. Notes and tours are kept in the outermost repo's git folder, so they reach a workspace's submodules and their worktrees.
 
-## Give any agent treefy's tools
+## Any agent: `treefy mcp`
 
 `treefy mcp` serves five tools to any MCP client over stdio, each call naming its repo: `notes`, `resolve`, `tour`, `review` and `docs`. For VS Code's agents, add it to `.vscode/mcp.json` in the repo, or to your own MCP settings:
 
@@ -220,15 +286,38 @@ The format, the review and every rule, each with its test, are in [FORMAT.md](FO
 
 ## The Claude Code plugin
 
-The repository is a Claude Code plugin: it draws the trees in Claude's replies, and its `treefy` skill keeps your repo's tree docs. At the prompt, `/plugin install treefy --marketplace Ouzx/treefy`, then `y` to add the marketplace and a scope; from a shell, `claude plugin install treefy --marketplace Ouzx/treefy`; in Claude's desktop app, **+** by the prompt box, **Plugins**, **Add marketplace** with `Ouzx/treefy`, then **Add plugin**. To try it for one session without installing: `claude --plugin-dir /path/to/treefy`.
+The repository is a Claude Code plugin that does two things:
 
-The skill teaches Claude the tree format and to keep a repo's flows as tree docs, read before the code they cover changes and updated with it, and writes each PR's body from them: the flows it changes with their changes marked, every flag answered, and its changed files. Its commands run the `treefy` command, which it tells the agent to install when it's missing, and its PR step the GitHub CLI (`gh`). When you ask, it also sets treefy up in a repo: tree docs for the flows that change most, the root tree, and a line in the repo's agent instructions.
+- **It draws the trees in Claude's replies**, in Claude's desktop and phone apps, as the app draws them: rails and dots, steps and options as badges, code as chips, a diff tree in diff colors. Press a step's badge to fold it, a legend's marker to filter by it, any line to mark where you read. On the desktop, **Review in treefy** beside a tree opens the app at the session's change (`treefy app --review`). The terminal and the editors show the same tree as text.
+- **It carries the treefy skill**, which has Claude answer in trees, keep your tree docs true, put the flows in every PR, read your notes with `treefy notes` and resolve each with what it did, and, when you ask, set treefy up in a repo. After long work done on its own, it ends with one tree of the whole session: what it did, what it decided and what is left.
+
+The skill runs the `treefy` command you installed, and tells Claude how to install it when it's missing; its PR step uses the GitHub CLI (`gh`).
+
+| From | Install |
+| --- | --- |
+| Claude Code's prompt | `/plugin install treefy --marketplace Ouzx/treefy`, then `y` to add the marketplace and pick a scope |
+| A shell | `claude plugin install treefy --marketplace Ouzx/treefy` |
+| Claude's desktop app | **+** by the prompt box, **Plugins**, **Add marketplace** with `Ouzx/treefy`, then **Add plugin** |
+| One session, to try it | `claude --plugin-dir /path/to/treefy` |
+
+## Questions
+
+| Question | Answer |
+| --- | --- |
+| Is it an editor? | No. treefy reads and reviews; `.` opens VS Code at the line you're on, and the box opens it on GitHub |
+| Who keeps the tree docs up to date? | Your agent, as it writes the code: the skill has it read the tree docs a change touches first, update them in the same change, and run `treefy review` before committing |
+| Do I need Claude? | No. The app and the CLI work on any repo, whoever wrote the code; any agent can run the CLI or use `treefy mcp`. The plugin and its skill are Claude Code's |
+| Does it send my code anywhere? | No. The app and the CLI run on your machine and collect no data: no telemetry, no account. They read your repos with git; PRs come through GitHub's own CLI, `gh`, signed in as you |
+| Does it need GitHub? | Only for PRs: their checks, reviews and merging. Branches, worktrees and commits review with git alone |
+| Which languages? | Any. A node names a file, a line or a symbol, and treefy finds a symbol the way most languages define one: `function`, `def`, `fn`, `func`, `class`, `const` and their like |
+| Which systems? | macOS on Apple silicon and Intel, Linux on x64 and ARM64, Windows on x64 |
+| What does it cost? | Nothing, now or later: MIT, no account, no plan |
 
 ## Docs
 
 - [FORMAT.md](FORMAT.md): the tree format, tree docs and the review, rule by rule.
-- [docs/index.md](docs/index.md): treefy's own flows, as tree docs under the root tree: [the app](docs/web.md), [the review](docs/review.md), [notes and tours](docs/notes.md), [agents' tools](docs/agents.md), [releasing](docs/release.md).
-- [design/](design/README.md): the plan, the decisions and the status.
+- [docs/index.md](docs/index.md): treefy's own flows, as tree docs under the root tree: [the app](docs/web.md), [the review](docs/review.md), [notes and tours](docs/notes.md), [a tree in a reply](docs/reply.md), [agents' tools](docs/agents.md), [releasing](docs/release.md).
+- [design/](design/README.md): the plan, the decisions and where the work stands.
 - [CLAUDE.md](CLAUDE.md): where agents working on treefy start.
 
 ## Develop
@@ -243,13 +332,14 @@ pnpm build
 bun apps/cli/treefy.ts app
 ```
 
-The repository is an [Orkide](https://github.com/Ouzx/orkide) monorepo, Orkide its `upstream`: pnpm workspaces, turbo, Vitest and Ultracite. treefy's parts are `packages/core` (the core every part runs on, to the spec in FORMAT.md), `apps/cli`, `apps/local` (the app and its server) and the mod at the root, beside the site's Workers, `apps/web` and `apps/api`. `pnpm test` runs every package's tests and `pnpm test:mod` the mod's, with `claude plugin test` on every surface. Bun runs the CLI and the local server from a plain clone, with no packages installed; it isn't the test runner. From source, the first `treefy app` installs the UI's packages with [pnpm](https://pnpm.io) where they're missing and builds it into `apps/local/dist` with Vite. A snapshot page holds the app and a repo's reviews in one HTML file, as the previews do: `cd apps/local && bun run build`, then `bun apps/local/snapshot.ts --out page.html <repo>`. How a release is made is in [docs/release.md](docs/release.md).
+The repository is an [Orkide](https://github.com/Ouzx/orkide) monorepo, Orkide its `upstream`: pnpm workspaces, turbo, Vitest and Ultracite. treefy's parts are `packages/core` (the core every part runs on, to the spec in FORMAT.md), `apps/cli`, `apps/local` (the app and its server) and the plugin at the root (`mod/`, `skills/`), beside the site's Workers, `apps/web` and `apps/api`. `pnpm test` runs every package's tests and `pnpm test:mod` the plugin's, through `claude plugin test`. Bun runs the CLI and the local server from a plain clone, with no packages installed; it isn't the test runner. From source, the first `treefy app` installs the UI's packages with pnpm where they're missing and builds it into `apps/local/dist` with Vite. A snapshot page holds the app and a repo's reviews in one HTML file, as the previews do: `cd apps/local && bun run build`, then `bun apps/local/snapshot.ts --out page.html <repo>`. How a release is made is in [docs/release.md](docs/release.md).
 
 The pictures in this README are the app on the public preview, captured headless with `pnpm --filter @orkide/web capture`, then encoded with `pnpm --filter @orkide/web media` ([docs/media-prompts.md](docs/media-prompts.md)).
 
 ## Limits
 
 - The binaries are unsigned: on Windows, SmartScreen warns the first time (**More info**, then **Run anyway**); on macOS, if one won't run, **System Settings → Privacy & Security → Open Anyway**.
+- The app is checked on Linux; its window, folder dialog and keys haven't been tried on a real Mac or Windows machine yet.
 - A renamed file shows in a PR's changed files as a delete and an add.
 
 ## License

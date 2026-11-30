@@ -20,9 +20,13 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 │     stats from a small backend (ADR-038): downloads and /install.sh are counted, then sent to GitHub releases; /admin only for the stats
 ├── 4. the mod → raised to match the app on 2026-11-29 (M1 to M6, M8, M9), then cut down that day to the trees in Claude's desktop and phone apps, and the skill (ADR-044)
 │     the review lives in the app; agents get treefy from the CLI, as the skill says, or from treefy mcp, VS Code's agents and Claude's alike
-└── 5. shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
-      the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes, each with the desktop app's packages too
-      v0.2.0, the CLI alone, on 2026-11-29
+├── 5. shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
+│     the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes, each with the desktop app's packages too
+│     v0.2.0, the CLI alone; v0.3.0, the CLI and the app installed together (ADR-043); v0.4.0, treefy app --review
+└── 6. your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0
+      the app, two rounds: its window an app's (ADR-045), keys as a game's and layers (ADR-046), connecting, the tour, binary files
+      the plugin 0.7.0 and 0.8.0: a view for reading, options A. to H.; the skill's options and session stories
+      the landing redesigned around a change read by its flows (ADR-047); the mark a t; the README and the docs refreshed
 ```
 
 ## Decided
@@ -52,7 +56,12 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | Public | The repo is public at v0.1.0 (MIT); nothing is signed, and the README says so | 2026-11-29 |
 | The mod | Raised to match the app (M1 to M6, M8, M9), then cut down to two things: the trees in Claude's replies, drawn in its desktop and phone apps, and the skill. The review lives in the app; agents use the CLI or `treefy mcp`; trees are fenced as `tree` (ADR-044) | 2026-11-29 |
 | Starting agents from treefy | Out of the plan: treefy reviews what agents write; Claude's apps, VS Code and Zed start them | 2026-11-29 |
-| The app | Named "the app", opened by `treefy app`, and installed with the CLI: a menu entry and a desktop shortcut on Linux and macOS (`install.sh`) and Windows (`install.ps1`); the app and the CLI collect no data (ADR-043) | 2026-11-29 |
+| The app | Named "the app", opened by `treefy app`, and installed with the CLI: a menu entry on Linux, macOS and Windows, with a desktop shortcut on macOS and Windows (`install.sh`, `install.ps1`); the app and the CLI collect no data (ADR-043) | 2026-11-29 |
+| The app window | The app's own menus and keys only, in the window `treefy app` opens; a browser's tab and the previews keep the browser's (ADR-045) | 2026-11-29 |
+| The keys | One keymap laid out as a game's: the number row for the views, W A S D to move, Q and E the tabs, Space the main thing, the rest around the left hand; every key drawn one way; Esc closes the top layer alone (ADR-046) | 2026-11-30 |
+| The plugin's view | For reading: a tree whole at first, folded by its badges, a line marked as where you read, a legend's markers its filters; options `A.` to `H.` in the format, drawn as letter chips (ADR-044's updates) | 2026-11-30 |
+| The landing | treefy at work in the hero, the page built around a change read by its flows, scaled with the screen, glass where something shows through; no video (ADR-047) | 2026-11-30 |
+| What treefy says it is | A change is read by its flows, in the order the agent's tour gives, not as files A to Z; answers short enough to read; the review session is how you talk to your own agent, not an AI feature | 2026-11-30 |
 
 ## Still yours to decide
 
@@ -61,13 +70,15 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 
 ## Next
 
-Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin does one thing (ADR-044), and v0.3.0, the CLI and the app, is out. The rest is yours to call, none of it urgent:
+Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin does one thing (ADR-044), and your review of the app, the plugin and the landing is built (step 6). v0.5.0 is yours to release. The rest is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |
+| v0.5.0 | The night's work, released: the version bumped and tagged, the previews rebuilt ([docs/release.md](../docs/release.md)) |
+| The app, still open | Its title bar in the window's own title bar, parked; keys for the buttons that still have none (the noise filter, Details, the legend, mark all, the rounds' chips, the PR side's and the Overview rows' actions, the session's new-session and copy, the flags' Show); images drawn in Files |
+| Untested on real machines | The app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on Windows; snap browser detection |
 | Open on your side | A GitHub OAuth app with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for `/admin`; an `ANALYTICS_API_TOKEN`; the two private scratch repos `Ouzx/treefy-sample-hyper-sync` and `Ouzx/treefy-sample-ouzx-me` deleted (`gh auth refresh -s delete_repo` first); the two demo PRs on the work repos from Nov 25, unchanged |
 | Later | Telemetry; signing, if ever |
 | Notes the reviews left, not fixed | Four writers of the session file can lose a note in a one-round-trip race |
-| Untested on real hardware | Snap browser detection |
 
 The phases, with their sizes, are in [future.md](future.md#phases); Homebrew, winget and Flathub are out, so is a sandbox for any repo in the preview.
