@@ -260,3 +260,11 @@ export function groupOf<T extends { sorted: Sorted; date?: string }>(
     return mine.length ? [[s, mine] as [Section, T[]]] : [];
   });
 }
+
+/** The Review tab's badge: the reviews waiting on you, Your turn's rows, and its tip; none waiting, no badge. */
+export function waiting(rows: readonly { sorted: Sorted }[]) {
+  const n = rows.filter((r) => r.sorted.section === "yours").length;
+  return n
+    ? { n, tip: `${n} ${n === 1 ? "review" : "reviews"} waiting on you` }
+    : undefined;
+}

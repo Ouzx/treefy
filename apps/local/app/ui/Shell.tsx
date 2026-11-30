@@ -3,6 +3,7 @@ import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { waiting } from "../lib/inbox";
 import { HELP, hit, inField, matches, which } from "../lib/keys";
 import {
   cycleTheme,
@@ -69,10 +70,10 @@ import {
   X,
 } from "./icons";
 import { Mention, notePicked } from "./Mention";
-import { Overview } from "./Overview";
+import { Overview, sortedRows } from "./Overview";
 import { Palette } from "./Palette";
 import { PeekKeys } from "./Peek";
-import { Confirm, TurnBell } from "./Prs";
+import { Confirm, graph, TurnBell } from "./Prs";
 import { ReviewView } from "./Review";
 import { searchCode } from "./Search";
 import { nextNote, SessionDock } from "./Session";
@@ -206,6 +207,16 @@ export function Shell() {
   }, []);
 
   const entry = p?.entries.find((e) => e.id === r.entry);
+  // The Review tab's badge: the reviews waiting on you, as Overview's Your turn lists them
+  const wait =
+    p &&
+    waiting(
+      sortedRows(
+        p,
+        graph.value?.at === name.value ? graph.value.g : undefined,
+        Date.now()
+      )
+    );
   return (
     <div>
       <header class="topbar">
@@ -296,17 +307,20 @@ export function Shell() {
               type="button"
               key={t.view}
               class="tab"
-              aria-label={t.label}
+              aria-label={
+                t.view === "review" && wait
+                  ? `${t.label}, ${wait.tip}`
+                  : t.label
+              }
               aria-current={r.view === t.view ? "page" : undefined}
               onClick={() => goView(t.view)}
               {...tip(t.label, t.view)}
             >
               {t.icon}
               <span class="tlbl">{t.label}</span>
-              {t.view === "review" && p && (
-                <span class="count">
-                  {p.entries.filter((e) => e.target.kind !== "commit").length ||
-                    p.entries.length}
+              {t.view === "review" && wait && (
+                <span class="count" {...tip(wait.tip)}>
+                  {wait.n}
                 </span>
               )}
             </button>

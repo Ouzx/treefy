@@ -1,8 +1,16 @@
 import { describe, expect, test } from "vitest";
 
 import type { Entry, Lane, Note, Pr } from "../types";
-import { groupOf, laneEntry, LATELY, rowsOf, sortOf, WRITING } from "./inbox";
-import type { Change } from "./inbox";
+import {
+  groupOf,
+  laneEntry,
+  LATELY,
+  rowsOf,
+  sortOf,
+  waiting,
+  WRITING,
+} from "./inbox";
+import type { Change, Sorted } from "./inbox";
 
 const NOW = Date.parse("2026-11-28T12:00:00.000Z");
 const before = (ms: number) => new Date(NOW - ms).toISOString();
@@ -459,5 +467,34 @@ describe("laneEntry: the change a lane of where work stands opens, and whose sec
     expect(
       laneEntry(lane({ ahead: 0, worktree: "/repo/worktrees/wt-c" }), dirty)
     ).toBe("branch:feat-b");
+  });
+});
+
+describe("waiting: the Review tab's badge, the reviews waiting on you", () => {
+  const row = (section: Sorted["section"]) => ({
+    sorted: { section, why: "" },
+  });
+
+  test("it counts the rows of Your turn alone, and says so", () => {
+    expect(
+      waiting([
+        row("yours"),
+        row("agent"),
+        row("yours"),
+        row("merge"),
+        row("writing"),
+        row("merged"),
+        row("yours"),
+      ])
+    ).toEqual({ n: 3, tip: "3 reviews waiting on you" });
+    expect(waiting([row("yours")])).toEqual({
+      n: 1,
+      tip: "1 review waiting on you",
+    });
+  });
+
+  test("with none waiting, no badge", () => {
+    expect(waiting([row("agent"), row("merge")])).toBeUndefined();
+    expect(waiting([])).toBeUndefined();
   });
 });
