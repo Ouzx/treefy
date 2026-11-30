@@ -138,7 +138,9 @@ export const inField = (e: KeyboardEvent) => {
 export const keyed = (text: string): (string | { key: Action })[] =>
   text
     .split(/\[\[(\w+)\]\]/)
-    .map((s, i) => (i % 2 ? { key: s as Action } : s))
+    .map((s, i) =>
+      i % 2 === 0 ? s : s in KEYS ? { key: s as Action } : `[[${s}]]`
+    )
     .filter((s) => s !== "");
 
 /**

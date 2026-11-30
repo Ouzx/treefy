@@ -183,7 +183,7 @@ describe("kindOf and bytes: what a binary file is, in words", () => {
 });
 
 describe("opens: the files treefy hands to the OS's default app", () => {
-  test("documents, sheets, decks, images, audio, video, archives and fonts", () => {
+  test("documents, sheets, decks, images, audio, video and fonts", () => {
     for (const p of [
       "docs/plan.pdf",
       "a/b.XLSX",
@@ -191,14 +191,13 @@ describe("opens: the files treefy hands to the OS's default app", () => {
       "pic.png",
       "clip.mp4",
       "song.mp3",
-      "pack.zip",
       "f.woff2",
     ]) {
       expect(opens(p), p).toBe(true);
     }
   });
 
-  test("never a program or a script, which the OS would run: by any case, after any other dot, or with no extension", () => {
+  test("never a program or a script, which the OS would run, nor an archive or a legacy Office file, which can carry them: by any case, after any other dot, or with no extension", () => {
     for (const p of [
       "setup.exe",
       "run.BAT",
@@ -217,6 +216,12 @@ describe("opens: the files treefy hands to the OS's default app", () => {
       "plan.pdf.exe",
       "Makefile",
       "bin/tool",
+      "old.doc",
+      "old.xls",
+      "old.ppt",
+      "x.rtf",
+      "pack.zip",
+      "a.tar.gz",
     ]) {
       expect(opens(p), p).toBe(false);
     }

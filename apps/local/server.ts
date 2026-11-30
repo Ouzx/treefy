@@ -627,7 +627,7 @@ async function pickFolder(): Promise<string | undefined> {
                 "-NoProfile",
                 "-STA",
                 "-Command",
-                `Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = "${title}"; if ($d.ShowDialog() -eq "OK") { $d.SelectedPath }`,
+                `[Console]::OutputEncoding = [Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = "${title}"; if ($d.ShowDialog() -eq "OK") { $d.SelectedPath }`,
               ],
             ],
           ]

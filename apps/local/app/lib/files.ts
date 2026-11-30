@@ -101,11 +101,12 @@ const KINDS: Record<string, string> = {
 };
 
 /**
- * The files treefy hands to the OS's default app: documents, sheets, decks, images, audio, video, archives and fonts, which a viewer
- * opens. Never a program or a script, which Windows and macOS would run: an allowlist, by the last extension alone.
+ * The files treefy hands to the OS's default app: documents, sheets, decks, images, audio, video and fonts, which a viewer opens.
+ * Never a program or a script, which Windows and macOS would run, nor an archive or a legacy Office file (.doc, .xls, .ppt, .rtf),
+ * which can carry one or, from a clone, open outside Protected View: an allowlist, by the last extension alone.
  */
 const OPENS = new Set(
-  "pdf doc docx xls xlsx ppt pptx odt ods odp rtf epub png jpg jpeg gif webp avif bmp tif tiff ico heic mp3 wav ogg flac m4a aac mp4 mov webm mkv avi zip gz tgz tar 7z ttf otf woff woff2".split(
+  "pdf docx xlsx pptx odt ods odp epub png jpg jpeg gif webp avif bmp tif tiff ico heic mp3 wav ogg flac m4a aac mp4 mov webm mkv avi ttf otf woff woff2".split(
     " "
   )
 );

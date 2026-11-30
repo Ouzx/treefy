@@ -99,6 +99,15 @@ describe("the keys, as a game lays them out", () => {
     expect(isMac("Win32")).toBe(false);
   });
 
+  test("keyed: a [[word]] that names no action stays as written, as a PR title or an agent's reply in a toast may hold one", () => {
+    expect(keyed("handle [[wip]] marker, [[box]]")).toEqual([
+      "handle ",
+      "[[wip]]",
+      " marker, ",
+      { key: "box" },
+    ]);
+  });
+
   test("a sentence's keys come apart from its words, to draw as caps", () => {
     expect(keyed("Press [[review]] to review, [[box]].")).toEqual([
       "Press ",
