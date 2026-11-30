@@ -141,6 +141,25 @@ export function stats(r: Review) {
 }
 
 /**
+ * The docs their root can't reach: each repo's root doc decides for its docs, as the core marks them (`Flow.loose`); with no root
+ * doc anywhere, or a catalog from before each repo had one, the tree shown first decides for every doc.
+ */
+export function looseOf(cat: Catalog): Set<string> {
+  if (cat.roots) {
+    return new Set(cat.flows.flatMap((f) => (f.loose ? [f.path] : [])));
+  }
+  const reached = reach(
+    cat.root,
+    new Map(cat.flows.map((f) => [f.path, f.attach.map((a) => a.doc)]))
+  );
+  return new Set(
+    cat.root
+      ? cat.flows.flatMap((f) => (reached.has(f.path) ? [] : [f.path]))
+      : []
+  );
+}
+
+/**
  * The tree docs in numbers, as Overview shows them: their nodes, the code places they name and in how many files, each file's flows
  * (where a PR whose branch isn't here sits), the docs the root tree reaches, the ones it can't, and the flows changed in more than one
  * place.
@@ -162,11 +181,14 @@ export function factsOf(cat: Catalog) {
       }
     }
   }
-  const reached = reach(
-    cat.root,
-    new Map(cat.flows.map((f) => [f.path, f.attach.map((a) => a.doc)]))
+  const edges = new Map(
+    cat.flows.map((f) => [f.path, f.attach.map((a) => a.doc)])
   );
-  const loose = cat.root ? cat.flows.filter((f) => !reached.has(f.path)) : [];
+  const reached = new Set(
+    [cat.root, ...(cat.roots ?? [])].flatMap((r) => [...reach(r, edges)])
+  );
+  const cut = looseOf(cat);
+  const loose = cat.flows.filter((f) => cut.has(f.path));
   const overlaps = cat.flows.filter((f) => f.variants.length > 1);
   return {
     nodes,

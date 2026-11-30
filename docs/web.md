@@ -174,6 +174,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     what's news between two reads (apps/local/app/lib/prs.ts#turns, apps/local/app/lib/prs.ts#answered); its own two falling notes (apps/local/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's health, a small atlas → apps/local/app/ui/Overview.tsx
 │   │     the tree docs in numbers, worked out from the catalog (apps/local/app/lib/derive.ts#factsOf)
+│   │     loose: a doc its own repo's root can't reach, as the review flags it; with no root doc, what the tree shown first can't (apps/local/app/lib/derive.ts#looseOf)
 │   │     no root tree: Initialize treefy now leaves your agent a note to set treefy up as the skill says, or have you install it (apps/local/app/store.ts#initTreefy)
 │   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/lib/inbox.ts#sortOf
 │   │   │     a PR read first: its number and title, its branch after; a branch with none, its name and newest commit (apps/local/app/lib/prs.ts#titleOf)
@@ -320,7 +321,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     Review in a worktree on an open PR whose branch isn't here, which opens its review; once it merges, its card offers to remove it (apps/local/app/ui/Prs.tsx#askCheckout)
 │   │     and the rest of the PR side's file, its imports among them (apps/local/app/ui/Prs.tsx)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (apps/local/app/ui/Docs.tsx)
-│   │     docs listed as the root tree draws them, which the review's root tree shares (apps/local/app/ui/outline.tsx#Outline)
+│   │     docs listed as the root tree draws them, then each other repo's root tree, which the review's root tree shares (apps/local/app/ui/outline.tsx#Outline)
 │   ├── Files → every file in the repo as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → apps/local/app/ui/Files.tsx, apps/local/app/lib/files.ts
 │   │     the files no node names shaded; a snapshot, which holds no list, shows the files named and changed (apps/local/app/ui/Files.tsx#useRepoFiles)
 │   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; W A S D or the arrows walk them (apps/local/app/ui/FileTree.tsx, apps/local/app/lib/files.ts#fileTree)

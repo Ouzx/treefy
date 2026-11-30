@@ -99,8 +99,11 @@ function Doc({
   );
   const crumbs = useMemo(() => {
     const parent = new Map<string, { doc: string; node: string }>();
-    const queue = cat.root ? [cat.root] : [];
-    const seen = new Set(queue);
+    // From the tree shown first, then each repo's own root
+    const seen = new Set(
+      [cat.root, ...(cat.roots ?? [])].filter((r): r is string => !!r)
+    );
+    const queue = [...seen];
     while (queue.length) {
       const at = queue.shift()!;
       for (const a of cat.flows.find((f) => f.path === at)?.attach ?? []) {

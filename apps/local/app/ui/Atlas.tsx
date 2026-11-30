@@ -8,6 +8,7 @@ import {
   useState,
 } from "preact/hooks";
 
+import { looseOf } from "../lib/derive";
 import { hubbed, plan, SHAPES } from "../lib/graph";
 import type { GNode, Shape } from "../lib/graph";
 import { which as keyOf } from "../lib/keys";
@@ -232,7 +233,8 @@ function layout(cat: Catalog, lit: ReturnType<typeof lighting>) {
   }
   const deepest = Math.max(0, ...[...stars.values()].map((s) => s.depth));
   const rest = [...flows.keys()].filter((p) => !stars.has(p)).sort();
-  // Docs the root can't reach: an outer ring of their own (all of them when there is no root)
+  const loose = looseOf(cat);
+  // Docs the root shown first doesn't reach, another repo's or loose: an outer ring of their own (all of them when there is no root)
   rest.forEach((p, i) => {
     const angle =
       rest.length === 1
@@ -257,7 +259,7 @@ function layout(cat: Catalog, lit: ReturnType<typeof lighting>) {
       r,
       depth: deepest + 1,
       root: false,
-      loose: !!cat.root,
+      loose: loose.has(p),
       nodes: nodes.length,
       dots,
     });

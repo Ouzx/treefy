@@ -435,7 +435,7 @@ export function Overview() {
                   title={cat.root ? "Root tree" : "No root tree"}
                 >
                   {cat.root ? (
-                    `${cat.root} reaches ${facts.reached} of ${plural(cat.flows.length, "tree doc")}.`
+                    `${(cat.roots?.length ?? 0) > 1 ? `The root trees of ${cat.roots!.length} repos reach` : `${cat.root} reaches`} ${facts.reached} of ${plural(cat.flows.length, "tree doc")}.`
                   ) : (
                     <>
                       Add docs/index.md that attaches every flow, so reach can
