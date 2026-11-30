@@ -45,24 +45,34 @@ export const IDLE = 14 * 86_400_000;
 const nameOf = (ref: string) =>
   ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
 
-/** A repo's integration refs, and when its newest commit on any branch, here or origin's, was made (Unix seconds). */
+/**
+ * A repo's integration branch, as its tips (its local copy and origin's, once each when they agree) with their trees, and when its
+ * newest commit on any branch, here or origin's, was made (Unix seconds).
+ */
 async function pulseOf(io: Io, dir: string) {
+  const run = (...args: string[]) =>
+    io.git(["-C", dir, ...args]).catch(() => "");
   const [refs, newest] = await Promise.all([
     integration(io, dir).catch(() => [] as string[]),
-    io
-      .git([
-        "-C",
-        dir,
-        "for-each-ref",
-        "--sort=-committerdate",
-        "--count=1",
-        "--format=%(committerdate:unix)",
-        "refs/heads",
-        "refs/remotes",
-      ])
-      .catch(() => ""),
+    run(
+      "for-each-ref",
+      "--sort=-committerdate",
+      "--count=1",
+      "--format=%(committerdate:unix)",
+      "refs/heads",
+      "refs/remotes"
+    ),
   ]);
-  return { refs, newest: Number(newest.trim()) || 0 };
+  const tips = new Map<string, string>();
+  for (const ref of refs) {
+    const [tip = "", tree = ""] = (
+      await run("rev-parse", ref, `${ref}^{tree}`)
+    ).split("\n");
+    if (tip && tree) {
+      tips.set(tip, tree);
+    }
+  }
+  return { tips, newest: Number(newest.trim()) || 0 };
 }
 
 /**
@@ -74,7 +84,7 @@ async function staleOf(
   io: Io,
   dir: string,
   name: string,
-  { refs, newest }: Awaited<ReturnType<typeof pulseOf>>
+  { tips, newest }: Awaited<ReturnType<typeof pulseOf>>
 ): Promise<Entry["stale"]> {
   const run = (...args: string[]) =>
     io.git(["-C", dir, ...args]).catch(() => "");
@@ -93,12 +103,14 @@ async function staleOf(
   if (when && (newest - Number(when)) * 1000 > IDLE) {
     return "idle";
   }
-  for (const ref of refs) {
-    const [merged, tree] = await Promise.all([
-      run("merge-tree", "--write-tree", ref, `refs/heads/${name}`),
-      run("rev-parse", `${ref}^{tree}`),
-    ]);
-    if (tree.trim() && merged.split("\n")[0] === tree.trim()) {
+  for (const [tip, tree] of tips) {
+    const merged = await run(
+      "merge-tree",
+      "--write-tree",
+      tip,
+      `refs/heads/${name}`
+    );
+    if (merged.split("\n")[0] === tree) {
       return "merged";
     }
   }
