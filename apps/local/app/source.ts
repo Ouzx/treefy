@@ -142,6 +142,8 @@ export function api(key?: string): Source {
   return {
     snapshot: false,
     projects: () => json<string[]>("/api/projects"),
+    version: async () =>
+      (await json<{ version: string }>("/api/version")).version,
     connect: (path) =>
       json("/api/projects", {
         method: "POST",
@@ -379,6 +381,7 @@ export function snapshot(s: Snapshot): Source {
   return {
     snapshot: true,
     projects: async () => Object.keys(s.projects),
+    version: async () => s.version,
     project: async (name) => p(name).project,
     async review(name, entry) {
       const r = p(name).reviews[entry];

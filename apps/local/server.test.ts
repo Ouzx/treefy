@@ -985,6 +985,17 @@ describe("projects", () => {
   });
 });
 
+describe("its version, and stepping aside", () => {
+  const cli = JSON.parse(
+    readFileSync(`${import.meta.dirname}/../cli/package.json`, "utf-8")
+  ) as { version: string };
+
+  test("/api/version: the version of treefy it is, @treefy/cli's", async () => {
+    const { json } = await start(fixture());
+    expect(await json("/api/version")).toEqual({ version: cli.version });
+  });
+});
+
 describe("notes and tours", () => {
   test("/api/notes: GET lists a session's notes oldest first, POST creates or replaces one by id, DELETE removes one", async () => {
     const dir = fixture();

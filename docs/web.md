@@ -27,6 +27,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → apps/local/server.ts#serve
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
 │   │   │     or a GitHub link: gh clones its repo once into $XDG_DATA_HOME/treefy/repos, else ~/.local/share/treefy/repos, then connects it
+│   │   │     /api/version names the version of treefy it is, @treefy/cli's, built into the binary as from source (apps/local/server.ts#serve)
 │   │   │     its answer names the submodules checked out inside it and not served yet, by .gitmodules, to connect as repos of their own
 │   │   │     /api/pick opens the OS's own folder dialog and gives the folder picked, null when closed, 501 with none
 │   │   │     /api/open shows the app in its window at a project it serves and a route, else 404 or 400; JSON only (apps/local/server.ts#serve)
@@ -119,6 +120,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         no page in a frame: each sends frame-ancestors 'none', and another site's frame is refused as its other requests are (apps/local/server.ts#serve)
 ├── 2. a snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
 │     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
+│     and the version of treefy that made it; the tour's sample, made from the data alone, none (apps/local/snapshot.ts#snapshotData)
 │     this machine's home and temp folders, and any other as Linux and macOS name them: /home/<name>, /Users/<name>, /tmp, /var/folders/… (apps/local/snapshot.ts)
 │     a committed link out of the repo, as to a key or to a folder (link -> ..), read as no file, so it never reaches the page (apps/local/io.ts#io)
 │     the build's page that holds all in one script, its code colored on the page's own thread: no server to load a worker or a grammar from
@@ -253,6 +255,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     how you talk to your agent from treefy: its button in the app's blue, T opens it, F adds what you picked (apps/local/app/ui/Session.tsx#SessionDock)
 │   │   └── mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/ui/Mention.tsx
 │   ├── settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check → apps/local/app/ui/Settings.tsx
+│   │     the version of treefy in its header, the server's or the snapshot's, read as the page starts (apps/local/app/store.ts#version, apps/local/app/source.ts#api)
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/lib/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   │     auto by default, by the screen's width: 100% on a laptop's, 120% on a 2560-wide one (apps/local/app/lib/util.ts#autoSize, apps/local/app/lib/util.ts#sizeOf)
 │   │     the code's size in whole pixels, 12 to 15; one kept from before on a half pixel reads as the one above it (apps/local/app/lib/util.ts#codeSize)

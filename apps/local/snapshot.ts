@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { nodes, parse, review } from "@treefy/core";
 import type { Io, Review, Span } from "@treefy/core";
 
+import cli from "../cli/package.json";
 import { fileKey } from "./app/types";
 import type { Commit, Snapshot, Tour } from "./app/types";
 import { file, log, project } from "./data";
@@ -153,8 +154,13 @@ function page(dist: string, data: string) {
 }
 
 /** A snapshot of each repo, with its newest `commits` commits, as JSON a script can hold: what a page holds, and the app's tour sample. */
-export async function snapshotData(io: Io, roots: string[], commits = 12) {
-  const data: Snapshot = { projects: {} };
+export async function snapshotData(
+  io: Io,
+  roots: string[],
+  commits = 12,
+  version?: string
+) {
+  const data: Snapshot = { ...(version && { version }), projects: {} };
   for (const root of roots) {
     const name = basename(root);
     if (data.projects[name]) {
@@ -174,7 +180,8 @@ export async function snapshot(
   if (!existsSync(join(dist, "index.html"))) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
   }
-  return page(dist, await snapshotData(io, roots, commits));
+  // The version of treefy that made it, which the page's Settings show
+  return page(dist, await snapshotData(io, roots, commits, cli.version));
 }
 
 // bun apps/local/snapshot.ts --out <file.html> [--commits N] <repo>...

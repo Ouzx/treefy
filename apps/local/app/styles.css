@@ -5371,6 +5371,11 @@ button.mpill:active {
   font-weight: 500;
   color: var(--fg-3);
 }
+/* The version of treefy, quiet in Settings' header */
+.sver {
+  font-size: var(--text-sm);
+  margin-right: 8px;
+}
 .srow {
   display: flex;
   align-items: center;

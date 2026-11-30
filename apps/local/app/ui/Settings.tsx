@@ -13,6 +13,7 @@ import {
   settings,
   settingsOpen,
   toast,
+  version,
 } from "../store";
 import type { Settings } from "../store";
 import { Keyed, Keys, Seg, useLayer } from "./bits";
@@ -79,6 +80,11 @@ export function SettingsDialog() {
           <Gear />
           <h2>Settings</h2>
           <span class="spacer" />
+          {version.value && (
+            <span class="faint mono sver" title="The version of treefy">
+              treefy {version.value}
+            </span>
+          )}
           <Keys k="close" />
         </div>
         <div class="sbody2">

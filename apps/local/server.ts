@@ -29,6 +29,7 @@ import { parseArgs } from "node:util";
 import { patch, review, targetOf } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
+import cli from "../cli/package.json";
 import { opens } from "./app/lib/files";
 import { applied, KINDS_OF_NOTE, merged } from "./app/types";
 import type {
@@ -715,6 +716,7 @@ export async function serve({
   show,
   launch = openFile,
   warm = true,
+  version = cli.version,
 }: {
   root?: string;
   port?: number;
@@ -726,6 +728,8 @@ export async function serve({
   /** Opens a file in the OS's default app (open.ts#openFile); a test gives its own, so none opens for real. */
   launch?: (path: string) => void;
   warm?: boolean;
+  /** The version of treefy it is, @treefy/cli's: Settings show it. */
+  version?: string;
 }) {
   if (!dev && !built(dist)) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
@@ -877,6 +881,9 @@ export async function serve({
     switch (`${req.method} ${url.pathname}`) {
       case "GET /api/projects": {
         return Response.json([...repos.keys()]);
+      }
+      case "GET /api/version": {
+        return Response.json({ version });
       }
       case "GET /api/events": {
         // A stream of the repos that changed, one message each; a comment every few seconds keeps it open. It opens once every repo

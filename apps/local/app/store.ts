@@ -58,6 +58,8 @@ export const reviews = signal<ReadonlyMap<string, Review>>(new Map());
 export const loading = signal<ReadonlySet<string>>(new Set());
 export const errors = signal<ReadonlyMap<string, string>>(new Map());
 export const paletteOpen = signal(false);
+/** The version of treefy the app is, as its server or snapshot says: Settings show it. */
+export const version = signal<string | undefined>(undefined);
 export const helpOpen = signal(false);
 export const settingsOpen = signal(false);
 export const toasts = signal<{ id: number; text: string }[]>([]);
