@@ -126,7 +126,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs (apps/local/app/source.ts#api)
 │     a change the server tells has the project, the review on screen and the notes asked for again (apps/local/app/store.ts#listen)
 │     and, whatever the view, every other branch's and worktree's review read here, a pass at most every three seconds, so none stays as it was
-│   ├── where it stands → the view, the change, the selection, each move a step back and forward retrace; settings and the project open last kept in this browser, your review in the repo; a project's reviews and tours never shown in another → apps/local/app/store.ts
+│   ├── where it stands → the view, the change, the selection, each move that goes somewhere a step back and forward retrace; settings and the project open last kept in this browser, your review in the repo; a project's reviews and tours never shown in another → apps/local/app/store.ts
+│   │     going somewhere: another view, change, flow, doc, PR, tab or Wizard step, in Files another file or a definition; a pick, a line, a side, the commits shown or a search typed replaces the step (apps/local/app/lib/nav.ts#pushes)
+│   │     each step keeps the scroll of the panes it shows, put back as you return to it while what it shows draws, until you scroll or press yourself (apps/local/app/lib/nav.ts#spotsOf, apps/local/app/lib/nav.ts#restore, apps/local/app/main.tsx)
+│   │     back and forward: Alt and the arrows, the browser's own, and the mouse's side buttons, which Chromium takes as their mouseup's default (apps/local/app/lib/nav.ts#travel)
+│   │     a snapshot page's steps in memory, its frame's history untouched: the keys and the side buttons walk them there (apps/local/app/lib/nav.ts#Steps)
 │   │     your review: each entry's marks, what each remembers, its answers, verdict and look, read through the Source as the project opens and as its file changes (apps/local/app/store.ts#reviewed, apps/local/app/store.ts#loadMarks)
 │   │     a change shows at once, then goes to the Source, each in turn; a read that a change here overtook is dropped (apps/local/app/store.ts#changeReview)
 │   │     the server's first read of a project sends what this browser kept of its review before, once, merged in, then gone from the browser; a snapshot keeps it there
@@ -188,6 +192,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── flows → four panels, the flow driving the changes; the line between the flow and the changes drags → apps/local/app/ui/Review.tsx#Panels
 │   │   │     the root tree's panel and the files' off as a review opens; their buttons edged, lit while on, Z and X too
 │   │   │     the flow's tree folds to a strip by its header's button or Shift and Z, the code taking its width; kept in this browser
+│   │   │     a pick replaces the step on screen; back and forward go between flows, changes and files, each pane scrolled as you left it (apps/local/app/lib/nav.ts#pushes)
 │   │   │     code no node explains: a button asks your agent, a must-fix note naming its files, to point a node at it or add one; asked once while open (apps/local/app/lib/prs.ts#explainAsk, apps/local/app/lib/prs.ts#asked)
 │   │   │   ├── the root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is → apps/local/app/ui/Review.tsx#RootPane
 │   │   │   │     in the root tree's order, each with what it attaches (apps/local/app/ui/Review.tsx#docRows, apps/local/app/ui/Review.tsx#subtree), then the code no node explains (apps/local/app/ui/Review.tsx#LOOSE)
@@ -442,7 +447,7 @@ Each lane is a branch here, from `/api/lanes`: git's merge-base with the base is
 
 ## flows
 
-Pressing a node picks it and opens it in full, its code as chips: the changes panel lists the code changes it explains, else the ones the nodes under it explain, and when none changed, the code it names. A node's block holds its notes, so whatever marks it covers them too. § opens its section and flags under it; they start closed. Pressing a change lights the nodes that explain it. W and S (or ↑ and ↓) walk the nodes with something to review; D goes into the picked node's changes, where W and S walk them, and A goes back out to the node, then to the whole flow, as Esc does. Space marks what was picked last, Enter opens its section, F adds it to the review session, and Shift with W or S changes flows. Each pick is a step in the browser's history, so back and forward (Alt+← and Alt+→, or the mouse's side buttons) retrace them.
+Pressing a node picks it and opens it in full, its code as chips: the changes panel lists the code changes it explains, else the ones the nodes under it explain, and when none changed, the code it names. A node's block holds its notes, so whatever marks it covers them too. § opens its section and flags under it; they start closed. Pressing a change lights the nodes that explain it. W and S (or ↑ and ↓) walk the nodes with something to review; D goes into the picked node's changes, where W and S walk them, and A goes back out to the node, then to the whole flow, as Esc does. Space marks what was picked last, Enter opens its section, F adds it to the review session, and Shift with W or S changes flows. A pick replaces the step on screen rather than making one: back and forward (Alt+← and Alt+→, or the mouse's side buttons) go between the places you went, a flow, a change, a file, each with its panes scrolled as you left them.
 
 ## review marks
 

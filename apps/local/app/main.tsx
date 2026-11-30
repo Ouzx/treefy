@@ -3,6 +3,8 @@ import { render } from "preact";
 
 import { appWindow, browserKey } from "./lib/appwin";
 import { color, warm } from "./lib/highlight";
+import { pushes, restore, spotsOf, Steps, travel } from "./lib/nav";
+import type { Spots } from "./lib/nav";
 import { watchRing } from "./lib/ring";
 import { wake } from "./lib/sound";
 import { store as kept } from "./lib/util";
@@ -22,6 +24,7 @@ import {
   src,
   toHash,
 } from "./store";
+import type { Route } from "./store";
 import type { Snapshot } from "./types";
 import { Shell } from "./ui/Shell";
 
@@ -68,26 +71,102 @@ if (appWindow(location.search, !!data)) {
   });
 }
 
-// The local app keeps its place in the address, each move a step of the browser's history; a snapshot page (an artifact) keeps it in memory
-if (!data) {
+// Where you are is a step of history: in the address for the local app, each move that goes somewhere a step back and forward
+// retrace; a snapshot page (an artifact, a preview) keeps its steps in memory, as its frame's history isn't its own. Each step keeps
+// the scroll of the panes it shows, put back as you return to it, while what it shows draws (lib/nav.ts)
+const spots = new Map<number, Spots>();
+const find = (s: string) => document.querySelector<HTMLElement>(s);
+const save = (id: number) => spots.set(id, spotsOf(find));
+// Scrolling, pressing or typing yourself ends a step's scroll being put back
+let moved = 0;
+for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+  addEventListener(type, () => moved++, { capture: true, passive: true });
+}
+const putBack = (id: number) => {
+  const at = moved;
+  void restore(
+    spots.get(id) ?? {},
+    find,
+    () => new Promise((done) => requestAnimationFrame(done)),
+    { stop: () => moved !== at }
+  );
+};
+let last = route.value;
+let first = true;
+if (data) {
+  const steps = new Steps(route.value);
+  let popping = false;
+  effect(() => {
+    const r = route.value;
+    if (!(popping || first || isFilling()) && pushes(last, r)) {
+      save(steps.id());
+      steps.push(r);
+    } else {
+      steps.replace(r);
+    }
+    last = r;
+    first = false;
+  });
+  const walk = (to: Route | undefined) => {
+    if (to) {
+      popping = true;
+      route.value = to;
+      popping = false;
+      putBack(steps.id());
+    }
+  };
+  travel.back = () => (save(steps.id()), walk(steps.back()));
+  travel.forward = () => (save(steps.id()), walk(steps.forward()));
+  // The mouse's side buttons go back and forward in a page's history as their mouseup's default; here they walk its own steps
+  addEventListener("mouseup", (e) => {
+    if (e.button === 3 || e.button === 4) {
+      e.preventDefault();
+      (e.button === 3 ? travel.back : travel.forward)();
+    }
+  });
+} else {
   const start = fromHash(location.hash);
   if (start) {
     route.value = start;
   }
-  let first = true;
+  // Each step's id, in its history state: what its scroll is kept under
+  let made = Date.now();
+  let at: number = history.state?.id ?? made++;
+  history.replaceState({ id: at }, "");
   effect(() => {
-    const h = toHash(route.value);
+    const r = route.value;
+    const h = toHash(r);
     if (h !== location.hash) {
-      history[first || isFilling() ? "replaceState" : "pushState"](null, "", h);
+      if (!(first || isFilling()) && pushes(last, r)) {
+        // The page still shows the step it leaves: its scroll kept before the next draws
+        save(at);
+        history.pushState({ id: (at = made++) }, "", h);
+      } else {
+        history.replaceState({ id: at }, "", h);
+      }
     }
+    last = r;
     first = false;
   });
   const back = () => {
+    // A step back fires popstate, and hashchange after it: the step is taken once
+    const id: number | undefined = history.state?.id;
+    if (id === at) {
+      return;
+    }
+    save(at);
+    at = id ?? made++;
+    if (id === undefined) {
+      // A hash typed by hand: a step of its own, with an id now
+      history.replaceState({ id: at }, "");
+    }
     const r = fromHash(location.hash);
     if (r && toHash(r) !== toHash(route.value)) {
       route.value = r;
     }
+    putBack(at);
   };
+  // Alt and the arrows, the browser's own buttons and the mouse's side buttons (Chromium's default on their mouseup) all come here
   addEventListener("popstate", back);
   addEventListener("hashchange", back);
 }
