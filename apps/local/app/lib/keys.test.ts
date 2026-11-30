@@ -100,6 +100,7 @@ describe("the keys, as a game lays them out", () => {
   });
 
   test("keyed: a [[word]] that names no action stays as written, as a PR title or an agent's reply in a toast may hold one", () => {
+    expect(keyed("[[constructor]]")).toEqual(["[[constructor]]"]);
     expect(keyed("handle [[wip]] marker, [[box]]")).toEqual([
       "handle ",
       "[[wip]]",
