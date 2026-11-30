@@ -143,7 +143,6 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     (apps/local/app/lib/layers.ts#layers, apps/local/app/ui/bits.tsx#useLayer, apps/local/app/ui/bits.tsx#pushLayer)
 │   │     the chime muted beside the theme (apps/local/app/ui/Shell.tsx#flipMute); the files filtered from Files (apps/local/app/ui/Files.tsx#filterFiles)
 │   │     the change switcher: branches and worktrees above the commits, saying "No other branch" when there are none (apps/local/app/ui/Shell.tsx)
-│   │     the Review tab's badge: the reviews waiting on you, Overview's Your turn, its tip saying so; none waiting, none (apps/local/app/lib/inbox.ts#waiting, apps/local/app/ui/Overview.tsx#sortedRows)
 │   │     one ring, inside the edge, for focus and for what the keys select: a card, a row, a tab (apps/local/app/styles.css)
 │   │     shown only on what a key moved focus to, Tab or W and S down a list; never after a click, a shortcut, or a script's focus (apps/local/app/lib/ring.ts#watchRing)
 │   │     and the layers and keys of the commits' picker, the rounds, the tour and its steps, their imports among them

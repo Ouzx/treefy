@@ -26,7 +26,7 @@ import {
   src,
   toast,
 } from "../store";
-import type { Entry, Lanes, Pr, PrGraph, Project } from "../types";
+import type { Entry, Lanes, Pr, PrGraph } from "../types";
 import { MiniAtlas } from "./Atlas";
 import { Badge, EntryIcon } from "./bits";
 import {
@@ -108,46 +108,6 @@ function markedAll(entry: string, r: Review) {
 const PASS = 3000;
 let lastPass = 0;
 let queued: ReturnType<typeof setTimeout> | undefined;
-
-/** Every row of the inbox, sorted into its section: Overview's sections, and the Review tab's badge, count the same rows. */
-export function sortedRows(p: Project, g: PrGraph | undefined, now: number) {
-  return rowsOf(p.entries, g?.prs ?? []).flatMap((row): Sorting[] => {
-    const id = row.entry?.id;
-    const r = id ? reviews.value.get(id) : undefined;
-    const sorted = sortOf(
-      {
-        kind: row.entry
-          ? (row.entry.target.kind as "branch" | "worktree")
-          : "pr",
-        ...(row.pr && { pr: row.pr }),
-        ...(row.entry?.date && { date: row.entry.date }),
-        ...(row.dirty && { dirty: true }),
-        ...(id && {
-          rev: r && revOf(r),
-          head: headOf(r),
-          notes: notes.value.filter((n) => n.entry === id),
-          seen: seen.value[id],
-          verdict: verdicts.value[id],
-          marked: !!r && markedAll(id, r),
-        }),
-        ...(!row.entry && g && row.pr && { news: isNews(g, row.pr) }),
-        ...(g &&
-          row.pr &&
-          (row.pr.head === g.base ||
-            g.prs.some((q) => q.base === row.pr!.head)) && { into: true }),
-      },
-      now
-    );
-    if (!sorted) {
-      return [];
-    }
-    const date =
-      sorted.section === "merged"
-        ? row.pr?.closed
-        : (row.entry?.date ?? row.pr?.updated ?? row.pr?.created);
-    return [{ ...row, sorted, ...(date && { date }) }];
-  });
-}
 
 export function Overview() {
   const p = project.value!;
@@ -231,7 +191,45 @@ export function Overview() {
     return () => clearInterval(t);
   }, []);
 
-  const groups = groupOf(sortedRows(p, g, Date.now()));
+  const now = Date.now();
+  const groups = groupOf(
+    rowsOf(p.entries, g?.prs ?? []).flatMap((row): Sorting[] => {
+      const id = row.entry?.id;
+      const r = id ? reviews.value.get(id) : undefined;
+      const sorted = sortOf(
+        {
+          kind: row.entry
+            ? (row.entry.target.kind as "branch" | "worktree")
+            : "pr",
+          ...(row.pr && { pr: row.pr }),
+          ...(row.entry?.date && { date: row.entry.date }),
+          ...(row.dirty && { dirty: true }),
+          ...(id && {
+            rev: r && revOf(r),
+            head: headOf(r),
+            notes: notes.value.filter((n) => n.entry === id),
+            seen: seen.value[id],
+            verdict: verdicts.value[id],
+            marked: !!r && markedAll(id, r),
+          }),
+          ...(!row.entry && g && row.pr && { news: isNews(g, row.pr) }),
+          ...(g &&
+            row.pr &&
+            (row.pr.head === g.base ||
+              g.prs.some((q) => q.base === row.pr!.head)) && { into: true }),
+        },
+        now
+      );
+      if (!sorted) {
+        return [];
+      }
+      const date =
+        sorted.section === "merged"
+          ? row.pr?.closed
+          : (row.entry?.date ?? row.pr?.updated ?? row.pr?.created);
+      return [{ ...row, sorted, ...(date && { date }) }];
+    })
+  );
   const flowsOf = (row: Row): string[] => {
     const r = row.entry && reviews.value.get(row.entry.id);
     if (r) {
