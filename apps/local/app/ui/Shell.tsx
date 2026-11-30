@@ -749,10 +749,11 @@ function EntryMenu({
       )}
     >
       {(close) =>
-        groups.map(([title, list]) =>
-          list.length ? (
+        groups.map(([title, list], g) =>
+          list.length || g === 0 ? (
             <div key={title}>
               <div class="mg">{title}</div>
+              {list.length ? null : <div class="mnone">No other branch</div>}
               {list.map((e) => (
                 <button
                   key={e.id}

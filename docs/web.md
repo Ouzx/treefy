@@ -140,6 +140,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     Esc and a click outside close the top layer alone, whatever opened it: the tour, a dialog, settings, the box, a peek, a menu, the session
 │   │     (apps/local/app/lib/layers.ts#layers, apps/local/app/ui/bits.tsx#useLayer, apps/local/app/ui/bits.tsx#pushLayer)
 │   │     the chime muted beside the theme (apps/local/app/ui/Shell.tsx#flipMute); the files filtered from Files (apps/local/app/ui/Files.tsx#filterFiles)
+│   │     the change switcher: branches and worktrees above the commits, saying "No other branch" when there are none (apps/local/app/ui/Shell.tsx)
 │   │     and the layers and keys of the commits' picker, the rounds, the tour and its steps, their imports among them
 │   │     (apps/local/app/ui/Commits.tsx, apps/local/app/ui/Rounds.tsx, apps/local/app/ui/Tour.tsx, apps/local/app/lib/tour.ts)
 │   ├── the box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/local/app/ui/Palette.tsx#Palette

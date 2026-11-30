@@ -3487,6 +3487,11 @@ button.chip:hover {
   font-size: var(--text-sm);
   color: var(--fg-3);
 }
+/* A group with nothing in it says so, so the menu keeps its shape */
+.menu .mnone {
+  padding: 6px 12px 8px;
+  color: var(--fg-3);
+}
 .empty-state {
   display: grid;
   place-items: center;
