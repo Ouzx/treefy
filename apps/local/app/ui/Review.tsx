@@ -1042,27 +1042,42 @@ function Panels({
       chgRef.current?.getBoundingClientRect().right ??
       el.getBoundingClientRect().right;
     let fr = flowFr;
-    let fold = false;
+    // Folded or not as the drag goes: past the snap, the tree takes its strip while the button is held, and back out undoes it
+    let fold = flowShut;
+    let eased: ReturnType<typeof setTimeout> | undefined;
+    const snap = (on: boolean) => {
+      fold = on;
+      // The tree eases to its strip and back; a plain move of the line doesn't
+      el.classList.add("snapmove");
+      clearTimeout(eased);
+      eased = setTimeout(() => el.classList.remove("snapmove"), 400);
+      el.classList.toggle("snapping", on);
+      if (!on) {
+        el.classList.remove("noflow");
+      }
+    };
     const move = (mv: PointerEvent) => {
       const to = flowDrag(mv.clientX - left, right - mv.clientX);
-      if (to.fr) {
+      if (to.fold && !fold) {
+        snap(true);
+      } else if (to.fr) {
+        if (fold) {
+          snap(false);
+        }
         el.style.setProperty("--flow", `${(fr = to.fr)}fr`);
-      }
-      // Dragged all the way narrow, the tree snaps to its strip: the line it was dragged by goes, and the drag ends there
-      if (to.fold) {
-        fold = true;
-        el.classList.add("noflow");
       }
     };
     const up = () => {
       bar.removeEventListener("pointermove", move);
       bar.removeEventListener("lostpointercapture", up);
       document.documentElement.classList.remove("resizing");
+      el.classList.remove("snapping");
+      kept.set("treefy:flow-shut", fold);
+      setFlowShut(fold);
       if (fold) {
         // It opens again as wide as it was before the drag
         el.style.setProperty("--flow", `${flowFr}fr`);
-        kept.set("treefy:flow-shut", true);
-        setFlowShut(true);
+        el.classList.add("noflow");
       } else {
         setFlowFr(fr);
         kept.set("treefy:flow-fr", fr);
@@ -1152,17 +1167,16 @@ function Panels({
               )}
             </div>
           </div>
-          {flowShut && (
-            <button
-              type="button"
-              class="flowopen"
-              onClick={flipFlow}
-              aria-label="Show the flow's tree"
-              {...tip("Show the flow's tree", "treePanel")}
-            >
-              <ChevronsRight size={16} />
-            </button>
-          )}
+          {/* Drawn only while the tree is folded, or snapping to it as its edge is dragged (the stylesheet) */}
+          <button
+            type="button"
+            class="flowopen"
+            onClick={flipFlow}
+            aria-label="Show the flow's tree"
+            {...tip("Show the flow's tree", "treePanel")}
+          >
+            <ChevronsRight size={16} />
+          </button>
           {path === LOOSE ? (
             <div class="loosehelp">
               <p>

@@ -44,6 +44,10 @@ describe("flowDrag: where Review's line between the flow's tree and the code goe
     expect(flowDrag(300, 900)).toEqual({ fr: 1 / 3 });
   });
 
+  test("from its strip, the edge dragged back out opens it at that width, as any drag past the tree's least width does", () => {
+    expect(flowDrag(44 + 300, 1000)).toEqual({ fr: 344 / 1000 });
+  });
+
   test("dragged all the way narrow, it snaps to the folded strip", () => {
     expect(flowDrag(120, 1100)).toEqual({ fold: true });
     expect(flowDrag(0, 1200)).toEqual({ fold: true });

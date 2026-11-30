@@ -3635,25 +3635,27 @@ button.chip:hover {
   --t-files: 260px;
 }
 /* The flow's tree folded, by Shift+Z or its edge dragged all the way narrow: a strip whose double chevron, centred, opens it again,
-   the code taking the width; a phone shows one pane at a time instead */
+   the code taking the width; its edge stays, to drag it back out to any width. While the edge is dragged past the snap it takes the
+   strip at once (.snapping), easing there and back (.snapmove); a phone shows one pane at a time instead */
 .flowopen {
   display: none;
 }
 @media (min-width: 901px) {
-  .panes4.noflow {
-    --t-flow: 44px;
-    --t-split: 0;
+  .panes4.snapmove {
+    transition: grid-template-columns var(--duration-medium)
+      var(--ease-smooth-out);
   }
-  .panes4.noflow > .splitter,
-  .panes4.noflow > .flowpane > :not(.flowopen) {
+  .panes4:is(.noflow, .snapping) {
+    --t-flow: minmax(44px, 0fr);
+  }
+  .panes4:is(.noflow, .snapping) > .flowpane > :not(.flowopen) {
     display: none;
   }
-  .panes4.noflow > .flowpane {
+  .panes4:is(.noflow, .snapping) > .flowpane {
     display: grid;
     place-items: center;
-    border-right: 1px solid var(--border);
   }
-  .panes4.noflow .flowopen {
+  .panes4:is(.noflow, .snapping) .flowopen {
     display: grid;
     place-items: center;
     width: 32px;
@@ -3662,26 +3664,33 @@ button.chip:hover {
     border-radius: 50%;
     background: var(--surface);
     color: var(--fg-2);
+    animation: flowopen-in var(--duration-medium) var(--ease-smooth-out) both;
     transition:
       transform var(--duration-fast) var(--ease-spring),
       background-color var(--duration-quick) var(--ease-smooth-out),
       border-color var(--duration-quick) var(--ease-smooth-out),
       color var(--duration-quick) var(--ease-smooth-out);
   }
-  .panes4.noflow .flowopen svg {
+  .panes4:is(.noflow, .snapping) .flowopen svg {
     transition: transform var(--duration-fast) var(--ease-spring);
   }
-  .panes4.noflow .flowopen:hover {
+  .panes4:is(.noflow, .snapping) .flowopen:hover {
     background: var(--hover);
     border-color: var(--border-2);
     color: var(--fg);
   }
-  .panes4.noflow .flowopen:hover svg {
+  .panes4:is(.noflow, .snapping) .flowopen:hover svg {
     transform: translateX(2px);
   }
-  .panes4.noflow .flowopen:active {
+  .panes4:is(.noflow, .snapping) .flowopen:active {
     transform: scale(var(--press));
     transition-duration: var(--duration-micro);
+  }
+}
+@keyframes flowopen-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
   }
 }
 .rootpane {
