@@ -193,7 +193,7 @@ export function Tour() {
         />
       )}
       <div
-        class="tour-card"
+        class={`tour-card ${r && (r.y + r.h / 2) * z > innerHeight / 2 ? "up" : ""}`}
         role="dialog"
         aria-label={`The app's tour: ${stop.title}`}
       >

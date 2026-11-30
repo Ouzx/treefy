@@ -218,7 +218,7 @@ export function Shell() {
             aria-label="treefy, overview"
           >
             <Logo class="brand-mark" />
-            treefy
+            <span class="brand-word">treefy</span>
           </button>
           {names.value.length > 0 && <span class="slash">/</span>}
           {names.value.length > 0 && (
@@ -282,7 +282,7 @@ export function Shell() {
           </button>
           <button
             type="button"
-            class="iconbtn"
+            class="iconbtn roomy"
             onClick={() => (helpOpen.value = true)}
             aria-label="Keyboard shortcuts"
             {...tip("Keyboard shortcuts", "help")}
@@ -301,7 +301,7 @@ export function Shell() {
               {...tip(t.label, t.view)}
             >
               {t.icon}
-              {t.label}
+              <span class="tlbl">{t.label}</span>
               {t.view === "review" && p && (
                 <span class="count">
                   {p.entries.filter((e) => e.target.kind !== "commit").length ||
@@ -788,7 +788,7 @@ function ThemeButton() {
   return (
     <button
       type="button"
-      class="iconbtn"
+      class="iconbtn roomy"
       onClick={cycleTheme}
       aria-label={`Theme: ${t}. Switch to ${next}`}
       {...tip(`Theme: ${t}; switch to ${next}`, "theme")}
@@ -804,7 +804,7 @@ function MuteButton() {
   return (
     <button
       type="button"
-      class="iconbtn"
+      class="iconbtn roomy"
       onClick={flipMute}
       aria-pressed={!on}
       aria-label={on ? "Mute the chime" : "Unmute the chime"}

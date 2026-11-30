@@ -320,6 +320,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (apps/local/app/lib/charmed.ts, apps/local/icons.ts)
 │         glass: the bars, dialogs, menus, popovers and the review session let the page show through, blurred; solid with less transparency asked for
 │         the Wizard's bar clear of the session's button; a dialog fits the window, its list scrolling inside, the box's chips wrapping
+│         a phone, 375 px up, and a small window: no page scrolls sideways and no control is cut (apps/local/app/styles.css)
+│         at 560 px and less the top bar keeps the switchers and the box, the tabs their icons with the open one named; heads, bars and settings wrap
+│         Files switches between the files and the file (apps/local/app/ui/Files.tsx#Files); a doc read or a PR picked opens over the map below 1180 px (apps/local/app/ui/Atlas.tsx)
+│         code scrolls inside its own view to a line's end; the tour's card moves up while the part it points at is low (apps/local/app/ui/Tour.tsx#Tour)
 └── 4. trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → apps/local/app/lib/tree.ts#groups, apps/local/app/lib/tree.ts#Group, apps/local/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (apps/local/app/lib/tree.ts#parts)
       its check empty, a pie filled as far as its changes are reviewed, or done (apps/local/app/ui/Tree.tsx#CheckButton, apps/local/app/lib/marks.ts#shareOf)

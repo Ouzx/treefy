@@ -813,7 +813,18 @@ kbd {
 .hero .actions {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+}
+/* A long branch's name ends in an ellipsis rather than past the screen's edge */
+.hero .actions .btn {
+  max-width: 100%;
+}
+.hero-lead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .grid-2 {
   display: grid;
@@ -2693,6 +2704,7 @@ button.chip:hover {
 }
 .pr .ph {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   padding: 12px 16px;
@@ -3135,7 +3147,10 @@ button.chip:hover {
 .fl.covered .cov {
   background: var(--accent-fill);
 }
+/* As wide as its longest line, so the view scrolls to a line's end: its paint containment would clip it at the pane's edge */
 .fchunk {
+  width: max-content;
+  min-width: 100%;
   content-visibility: auto;
   contain-intrinsic-size: auto calc(2000px * var(--space, 1));
 }
@@ -4423,6 +4438,7 @@ button.chip:hover {
 /* Changes: cards, unreviewed with a blue edge, reviewed green and folded */
 .chglist {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 16px 16px calc(40 * var(--vh));
 }
@@ -4506,6 +4522,7 @@ button.chip:hover {
 }
 .cbody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   transition:
     grid-template-rows var(--duration-medium) var(--ease-smooth-out),
@@ -5662,6 +5679,25 @@ button.mpill:active {
   .atlas-side {
     display: none;
   }
+  /* A doc being read or a PR picked: its panel over the map, from the right, the whole width on a phone */
+  .atlas-wrap.reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlas-wrap.side-open > .atlas-side {
+    display: flex;
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 5;
+    width: min(480px, 100%);
+    box-shadow: var(--shadow-3);
+    animation: side-in var(--duration-medium) var(--ease-smooth-out);
+  }
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
 }
 @media (max-width: 900px) {
   .mbar {
@@ -5708,6 +5744,7 @@ button.mpill:active {
   }
   .wcard {
     padding: 20px 16px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .notesbtn .lbl {
     display: none;
@@ -5725,6 +5762,17 @@ button.mpill:active {
   .split2 > .side {
     display: none;
   }
+  /* Files on a phone: its bar switches between the files and the file */
+  .split2 {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .split2[data-mobile="list"] > aside.side:not(.right) {
+    display: flex;
+    border-right: 0;
+  }
+  .split2[data-mobile="list"] > :not(aside.side, .mbar) {
+    display: none;
+  }
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -5735,7 +5783,7 @@ button.mpill:active {
     border-bottom: 1px solid var(--border);
   }
   .flags-in {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .modal .mb {
     grid-template-columns: 1fr;
@@ -5752,6 +5800,58 @@ button.mpill:active {
   }
   .hero h1 {
     font-size: var(--text-2xl);
+  }
+}
+/* A phone: the top bar keeps the switchers and the box; the theme, the chime and the keys wait in the box and Settings */
+@media (max-width: 560px) {
+  .brand-word,
+  .topbar .roomy {
+    display: none;
+  }
+  .slash {
+    margin: 0;
+  }
+  .topbar .search {
+    flex: none;
+  }
+  /* The tabs fit without scrolling: each an icon, the one open with its name too */
+  .tab {
+    padding: 0 10px;
+  }
+  .tab:not([aria-current]) .tlbl {
+    display: none;
+  }
+  /* A pane's head: its title keeps room to read, its tools wrap under it */
+  .phead {
+    flex-wrap: wrap;
+  }
+  .phead .pt {
+    flex-basis: 160px;
+  }
+  /* The tour's card goes to the top while the part it points at is low on the screen, as the review session is */
+  .tour-card.up {
+    top: max(16px, env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+  /* The map's shapes and legend sit above the session's button */
+  .atlas-float {
+    bottom: 84px;
+  }
+  /* A setting's control goes under its words, and a long row of choices wraps */
+  .srow {
+    flex-wrap: wrap;
+  }
+  .srow .sc {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .srow .sc .seg {
+    flex-wrap: wrap;
+  }
+  /* The Wizard's bar wraps, still clear of the session's button */
+  .wnav {
+    flex-wrap: wrap;
+    padding: 12px 80px 12px 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -7163,6 +7263,7 @@ button.mpill:active {
 /* R3 Dispositions and whose turn: a pill per change (your turn in blue, the agent's in amber, changes requested in red, approved in green) that pops when it changes; a note's kind as a tag */
 .verdict {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }

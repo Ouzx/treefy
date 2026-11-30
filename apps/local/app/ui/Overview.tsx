@@ -299,7 +299,8 @@ export function Overview() {
                 class="btn primary"
                 onClick={() => go({ view: "review", entry: lead.id })}
               >
-                Review {lead.label} <Arrow size={15} />
+                <span class="hero-lead">Review {lead.label}</span>{" "}
+                <Arrow size={15} />
               </button>
             )}
           </div>
