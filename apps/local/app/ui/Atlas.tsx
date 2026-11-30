@@ -1329,7 +1329,7 @@ function GraphLegend({ prs, hubs }: { prs: boolean; hubs: boolean }) {
   return (
     <div class="legend" aria-label="Legend">
       <span title="A PR's state reads from its marker's middle: its shape and fill">
-        {mk("open")} open {mk("draft")} draft {mk("local")} branch{" "}
+        {mk("open")} open {mk("draft")} draft {mk("local")} no PR yet{" "}
         {mk("merged")} merged {mk("closed")} closed
       </span>
       <span title="Each line has a color of its own, as on a subway map: a PR's ring, its lines and its card's edge">

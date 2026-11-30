@@ -152,7 +152,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     Esc and a click outside close the top layer alone, whatever opened it: the tour, a dialog, settings, the box, a peek, a menu, the session
 │   │     (apps/local/app/lib/layers.ts#layers, apps/local/app/ui/bits.tsx#useLayer, apps/local/app/ui/bits.tsx#pushLayer)
 │   │     the chime muted beside the theme (apps/local/app/ui/Shell.tsx#flipMute); the files filtered from Files (apps/local/app/ui/Files.tsx#filterFiles)
-│   │     the change switcher: branches and worktrees above the commits, saying "No other branch" when there are none (apps/local/app/ui/Shell.tsx)
+│   │     the change switcher: the pull requests first, each its number and title, its branch beneath; then the branches and worktrees with none, then the commits (apps/local/app/lib/prs.ts#pickerGroups)
+│   │     each group saying when it has none: "No pull request", "No other branch", "No commit"; a branch with a PR once, under its PR (apps/local/app/lib/prs.ts#prsByEntry)
+│   │     a merged or closed PR a branch's only while the branch is where it was; moved on, the branch reads as one with no PR yet (apps/local/app/lib/inbox.ts#holds)
 │   │     one ring, inside the edge, for focus and for what the keys select: a card, a row, a tab (apps/local/app/styles.css)
 │   │     shown only on what a key moved focus to, Tab or W and S down a list; never after a click, a shortcut, or a script's focus (apps/local/app/lib/ring.ts#watchRing)
 │   │     and the layers and keys of the commits' picker, the rounds, the tour and its steps, their imports among them
@@ -171,6 +173,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the tree docs in numbers, worked out from the catalog (apps/local/app/lib/derive.ts#factsOf)
 │   │     no root tree: Initialize treefy now leaves your agent a note to set treefy up as the skill says, or have you install it (apps/local/app/store.ts#initTreefy)
 │   │   ├── the inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/lib/inbox.ts#sortOf
+│   │   │     a PR read first: its number and title, its branch after; a branch with none, its name and newest commit (apps/local/app/lib/prs.ts#titleOf)
+│   │   │     in Overview's order: the sections waiting on someone, then where work stands, then merged lately (apps/local/app/lib/inbox.ts#OVERVIEW)
 │   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
 │   │   │     Merge when ready only for the head GitHub would merge: the one the review here read, unless GitHub approved it (apps/local/app/lib/prs.ts#headOf)
@@ -192,6 +196,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/lib/intent.ts#pointer, apps/local/app/lib/intent.ts#REST)
 │   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
 │   ├── Review → the change, its progress, and three ways to read it → apps/local/app/ui/Review.tsx#ReviewView, apps/local/app/ui/Review.tsx#Workspace
+│   │     its title its PR's, the number and title before the branch; opened on the first change with an open or draft PR, else the first branch (apps/local/app/lib/prs.ts#leadEntry)
 │   │     its progress in files, as its header counts them: a file reviewed once every change in it is marked, a tree doc's no code backs too; the changes pane's the same of what it lists (apps/local/app/lib/marks.ts#filesDone, apps/local/app/lib/marks.ts#filesOf)
 │   │     and the rest of its file, its imports among them (apps/local/app/ui/Review.tsx)
 │   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; PgUp and PgDn open the one above or below (apps/local/app/ui/Prs.tsx#PrStack, apps/local/app/lib/prs.ts#stackOf)
@@ -199,6 +204,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the root tree's panel and the files' off as a review opens; their buttons edged, lit while on, Z and X too
 │   │   │     the flow's tree folds to a strip by Shift and Z or its edge dragged all the way narrow, the code taking its width; kept in this browser (apps/local/app/lib/util.ts#flowDrag)
 │   │   │     the strip's centred double chevron opens it again, with its tip and key, by the keyboard too; no button of its own in the header
+│   │   │     the snap shows as the edge is dragged, the button still held: the tree eases to its strip, the chevron sliding in; back out undoes it
+│   │   │     the strip keeps its edge, to drag it back out to any width
 │   │   │     a pick replaces the step on screen; back and forward go between flows, changes and files, each pane scrolled as you left it (apps/local/app/lib/nav.ts#pushes)
 │   │   │     code no node explains: a button asks your agent, a must-fix note naming its files, to point a node at it or add one; asked once while open (apps/local/app/lib/prs.ts#explainAsk, apps/local/app/lib/prs.ts#asked)
 │   │   │   ├── the root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is → apps/local/app/ui/Review.tsx#RootPane
@@ -282,6 +289,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     in radial, force and islands each branch the PRs merge into is a hub they gather around, spokes to it (apps/local/app/lib/graph.ts#hubbed)
 │   │     each line its own color, a branch's whatever else shows: its PRs' rings, its lines, its cards' edges (apps/local/app/lib/graph.ts#hues, apps/local/app/lib/graph.ts#slot)
 │   │     a PR's marker: its state as the shape and fill in its ring; its checks, a conflict, a restack; bold when it's news (apps/local/app/ui/Graph.tsx#Marker)
+│   │     a branch with no PR yet beside the PRs, on its base: by its name, "no PR yet" beneath, dimmer beside a PR, its line too; a worktree as its branch (apps/local/app/ui/Graph.tsx#prsGraph)
 │   │     each name measured and cut to fit, none over another, the core or a line it can keep off (apps/local/app/lib/graph.ts#fit, apps/local/app/ui/Graph.tsx#measure)
 │   │     force: a simulation that settles, then stops; a crowd still tangled pushed apart (apps/local/app/lib/graph.ts#step, apps/local/app/lib/graph.ts#simulate)
 │   │     metro: columns in time, each line on the free row nearest its trunk, below or above it, a row taken again once its line ends (apps/local/app/lib/graph.ts#metro)

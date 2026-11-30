@@ -1,9 +1,13 @@
 import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import type { Note, Pr, PrGraph } from "../types";
+import type { Entry, Note, Pr, PrGraph } from "../types";
 import {
   answered,
+  leadEntry,
+  pickerGroups,
+  prsByEntry,
+  titleOf,
   asked,
   explainAsk,
   headOf,
@@ -270,5 +274,114 @@ describe("explainAsk: the note that asks your agent to explain the code no node 
         explainAsk(flags("src/a.ts", "src/c.ts"))!.text
       )
     ).toBe(false);
+  });
+});
+
+describe("PR-first: a change is read as its PR, its branch and commits how it's made", () => {
+  const entry = (id: string, subject = "a commit"): Entry => ({
+    id,
+    target: id.startsWith("commit:")
+      ? { kind: "commit", rev: id.slice(7) }
+      : id.startsWith("worktree:")
+        ? { kind: "worktree", path: id.slice(9) }
+        : { kind: "branch", name: id.slice(7) },
+    label: id.startsWith("branch:") ? id.slice(7) : id,
+    subject,
+  });
+  const ghPr = (
+    number: number | undefined,
+    head: string,
+    state: Pr["state"],
+    title = `PR ${number}`
+  ): Pr => ({
+    id: number ? `pr:${number}` : `branch:${head}`,
+    ...(number && { number }),
+    title,
+    state,
+    base: "main",
+    head,
+    created: "2026-11-30T10:00:00Z",
+    additions: 1,
+    deletions: 0,
+    files: [],
+    mentions: [],
+    entry: `branch:${head}`,
+  });
+  const entries = [
+    entry("branch:wide", "feat: wider"),
+    entry("branch:pour", "feat: pour twice"),
+    entry("worktree:/repo/worktrees/wt-x"),
+    entry("branch:steep"),
+    entry("commit:abc"),
+  ];
+  const prs = [
+    ghPr(9, "pour", "closed"),
+    ghPr(12, "pour", "open", "Pour a second cup"),
+    ghPr(14, "steep", "draft"),
+    ghPr(undefined, "wide", "local", "feat: wider"),
+    ghPr(7, "gone", "merged"),
+  ];
+  const by = prsByEntry(prs);
+
+  test("prsByEntry: each branch here's PR, an open or draft one before a merged or closed, the newest first; a branch with none has none", () => {
+    expect(Object.fromEntries([...by].map(([e, p]) => [e, p.number]))).toEqual(
+      Object.fromEntries([
+        ["branch:pour", 12],
+        ["branch:steep", 14],
+        ["branch:gone", 7],
+      ])
+    );
+  });
+
+  test("prsByEntry: a merged or closed PR counts only while its branch here is where it was; moved on, the branch has none", () => {
+    const moved = {
+      ...ghPr(3, "dev", "merged"),
+      sha: "a".repeat(40),
+      tip: "b".repeat(40),
+    };
+    const still = {
+      ...ghPr(4, "fix", "closed"),
+      sha: "c".repeat(40),
+      tip: "c".repeat(40),
+    };
+    const m = prsByEntry([moved, still]);
+    expect(m.has("branch:dev")).toBe(false);
+    expect(m.get("branch:fix")?.number).toBe(4);
+  });
+
+  test("pickerGroups: the PRs first, each once, then the branches and worktrees with none, then the commits; each says when it has none", () => {
+    const g = pickerGroups(entries, by);
+    expect(
+      g.map((x) => [x.title, x.rows.map((r) => r.entry.id), x.empty])
+    ).toEqual([
+      ["Pull requests", ["branch:pour", "branch:steep"], "No pull request"],
+      [
+        "Branches and worktrees",
+        ["branch:wide", "worktree:/repo/worktrees/wt-x"],
+        "No other branch",
+      ],
+      ["Commits", ["commit:abc"], "No commit"],
+    ]);
+    expect(g[0]!.rows[0]!.pr?.number).toBe(12);
+    expect(
+      pickerGroups([entry("commit:abc")], new Map()).map((x) => x.rows.length)
+    ).toEqual([0, 0, 1]);
+  });
+
+  test("titleOf: a PR's number and title, its branch beneath; else the branch and its newest commit's subject", () => {
+    expect(titleOf(entries[1]!, by.get("branch:pour"))).toEqual({
+      title: "#12 Pour a second cup",
+      sub: "pour",
+    });
+    expect(titleOf(entries[0]!, undefined)).toEqual({
+      title: "wide",
+      sub: "feat: wider",
+    });
+  });
+
+  test("leadEntry: Review opens on the first change with an open or draft PR, else the first branch or worktree, else the first", () => {
+    expect(leadEntry(entries, by)?.id).toBe("branch:pour");
+    expect(leadEntry(entries, new Map())?.id).toBe("branch:wide");
+    expect(leadEntry([entry("commit:abc")], new Map())?.id).toBe("commit:abc");
   });
 });

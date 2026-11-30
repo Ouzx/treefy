@@ -454,6 +454,11 @@ p {
   color: var(--fg-3);
   flex: none;
 }
+/* An icon keeps its size whatever the words beside it: a long PR title gives way, never the icon */
+.switch > svg,
+.rtitle .l1 > svg {
+  flex: none;
+}
 .avatar {
   width: 20px;
   height: 20px;
@@ -1592,6 +1597,16 @@ kbd {
   stroke: var(--pr-local);
   stroke-width: 1.8;
 }
+/* A branch with no PR yet: beside the PRs, dimmer, its line too; full again while picked or pointed at. With no PR in the atlas at
+   all (no GitHub, no gh), every node is a branch, and none is dimmed */
+svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
+  .g-node.local:not(.sel, .hot, .dim) {
+  opacity: 0.62;
+}
+svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
+  :is(.g-line, .g-join).local {
+  stroke-opacity: 0.55;
+}
 .g-node.merged .gm-pr {
   fill: var(--pr-merged);
 }
@@ -1889,6 +1904,10 @@ kbd {
 }
 .pitem .pdot {
   margin-top: 4px;
+}
+/* A branch with no PR yet, quieter than the PRs beside it */
+.pitem:has(.pdot.local) .nm {
+  color: var(--fg-2);
 }
 .pitem .nm {
   display: block;
@@ -2258,6 +2277,17 @@ select.input {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* A PR's title first, its number quiet before it; its branch after, quieter, the first to give way */
+.rtitle .l1 .rpr {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rtitle .l1 .rbranch {
+  flex: 0 10 auto;
+  font-size: var(--text-sm);
 }
 .rtitle .l2 {
   display: flex;
@@ -3612,25 +3642,27 @@ button.chip:hover {
   --t-files: 260px;
 }
 /* The flow's tree folded, by Shift+Z or its edge dragged all the way narrow: a strip whose double chevron, centred, opens it again,
-   the code taking the width; a phone shows one pane at a time instead */
+   the code taking the width; its edge stays, to drag it back out to any width. While the edge is dragged past the snap it takes the
+   strip at once (.snapping), easing there and back (.snapmove); a phone shows one pane at a time instead */
 .flowopen {
   display: none;
 }
 @media (min-width: 901px) {
-  .panes4.noflow {
-    --t-flow: 44px;
-    --t-split: 0;
+  .panes4.snapmove {
+    transition: grid-template-columns var(--duration-medium)
+      var(--ease-smooth-out);
   }
-  .panes4.noflow > .splitter,
-  .panes4.noflow > .flowpane > :not(.flowopen) {
+  .panes4:is(.noflow, .snapping) {
+    --t-flow: minmax(44px, 0fr);
+  }
+  .panes4:is(.noflow, .snapping) > .flowpane > :not(.flowopen) {
     display: none;
   }
-  .panes4.noflow > .flowpane {
+  .panes4:is(.noflow, .snapping) > .flowpane {
     display: grid;
     place-items: center;
-    border-right: 1px solid var(--border);
   }
-  .panes4.noflow .flowopen {
+  .panes4:is(.noflow, .snapping) .flowopen {
     display: grid;
     place-items: center;
     width: 32px;
@@ -3639,26 +3671,33 @@ button.chip:hover {
     border-radius: 50%;
     background: var(--surface);
     color: var(--fg-2);
+    animation: flowopen-in var(--duration-medium) var(--ease-smooth-out) both;
     transition:
       transform var(--duration-fast) var(--ease-spring),
       background-color var(--duration-quick) var(--ease-smooth-out),
       border-color var(--duration-quick) var(--ease-smooth-out),
       color var(--duration-quick) var(--ease-smooth-out);
   }
-  .panes4.noflow .flowopen svg {
+  .panes4:is(.noflow, .snapping) .flowopen svg {
     transition: transform var(--duration-fast) var(--ease-spring);
   }
-  .panes4.noflow .flowopen:hover {
+  .panes4:is(.noflow, .snapping) .flowopen:hover {
     background: var(--hover);
     border-color: var(--border-2);
     color: var(--fg);
   }
-  .panes4.noflow .flowopen:hover svg {
+  .panes4:is(.noflow, .snapping) .flowopen:hover svg {
     transform: translateX(2px);
   }
-  .panes4.noflow .flowopen:active {
+  .panes4:is(.noflow, .snapping) .flowopen:active {
     transform: scale(var(--press));
     transition-duration: var(--duration-micro);
+  }
+}
+@keyframes flowopen-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
   }
 }
 .rootpane {
@@ -8464,6 +8503,21 @@ a.pfail:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
+}
+/* A PR's row: its title first, as its subject; its branch after, in the quieter place a subject had */
+.ix-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ix-name .ix-subj.mono {
+  flex: 1 1 0;
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
 }
 .ix-num {
   flex: none;

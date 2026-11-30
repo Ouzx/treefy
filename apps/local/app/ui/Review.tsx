@@ -137,6 +137,7 @@ import {
   Message,
   PanelLeft,
   PanelRight,
+  PullRequest,
   PathIcon,
   X,
 } from "./icons";
@@ -145,7 +146,7 @@ import { Outline, outline } from "./outline";
 import type { OutlineRow } from "./outline";
 import { PrStack } from "./Prs";
 import { Rounds } from "./Rounds";
-import { firstEntry } from "./Shell";
+import { firstEntry, prsHere } from "./Shell";
 import { CheckButton, DetailsToggle, FlowTree, Legend, TreeLine } from "./Tree";
 import type { Decor } from "./Tree";
 import { judge, useLooked, VerdictBar, verdicts } from "./Verdict";
@@ -355,6 +356,8 @@ function Workspace({
     [review]
   );
   const u = useMemo(() => units(review, views), [review, views]);
+  // Its PR, when its branch has one: the title and number first, the branch after
+  const pr = entry && prsHere().get(entry.id);
   const mode: Mode = r.mode ?? "split";
   const st = useMemo(() => stats(review), [review]);
   // Files, as the header counts them (a tree doc whose changes no code backs among them): each one once every change in it is marked
@@ -421,8 +424,20 @@ function Workspace({
       <div class="rhead">
         <div class="rtitle">
           <div class="l1">
-            <EntryIcon entry={entry} size={16} />
-            <span class="mono">{entry?.label ?? what(review)}</span>
+            {pr ? (
+              <>
+                <PullRequest size={16} />
+                <span class="rpr">
+                  <span class="faint">#{pr.number}</span> {pr.title}
+                </span>
+                <span class="mono faint rbranch">{entry?.label}</span>
+              </>
+            ) : (
+              <>
+                <EntryIcon entry={entry} size={16} />
+                <span class="mono">{entry?.label ?? what(review)}</span>
+              </>
+            )}
             {review.target.kind === "worktree" && (
               <Badge tone="amber">uncommitted</Badge>
             )}
@@ -1027,27 +1042,42 @@ function Panels({
       chgRef.current?.getBoundingClientRect().right ??
       el.getBoundingClientRect().right;
     let fr = flowFr;
-    let fold = false;
+    // Folded or not as the drag goes: past the snap, the tree takes its strip while the button is held, and back out undoes it
+    let fold = flowShut;
+    let eased: ReturnType<typeof setTimeout> | undefined;
+    const snap = (on: boolean) => {
+      fold = on;
+      // The tree eases to its strip and back; a plain move of the line doesn't
+      el.classList.add("snapmove");
+      clearTimeout(eased);
+      eased = setTimeout(() => el.classList.remove("snapmove"), 400);
+      el.classList.toggle("snapping", on);
+      if (!on) {
+        el.classList.remove("noflow");
+      }
+    };
     const move = (mv: PointerEvent) => {
       const to = flowDrag(mv.clientX - left, right - mv.clientX);
-      if (to.fr) {
+      if (to.fold && !fold) {
+        snap(true);
+      } else if (to.fr) {
+        if (fold) {
+          snap(false);
+        }
         el.style.setProperty("--flow", `${(fr = to.fr)}fr`);
-      }
-      // Dragged all the way narrow, the tree snaps to its strip: the line it was dragged by goes, and the drag ends there
-      if (to.fold) {
-        fold = true;
-        el.classList.add("noflow");
       }
     };
     const up = () => {
       bar.removeEventListener("pointermove", move);
       bar.removeEventListener("lostpointercapture", up);
       document.documentElement.classList.remove("resizing");
+      el.classList.remove("snapping");
+      kept.set("treefy:flow-shut", fold);
+      setFlowShut(fold);
       if (fold) {
         // It opens again as wide as it was before the drag
         el.style.setProperty("--flow", `${flowFr}fr`);
-        kept.set("treefy:flow-shut", true);
-        setFlowShut(true);
+        el.classList.add("noflow");
       } else {
         setFlowFr(fr);
         kept.set("treefy:flow-fr", fr);
@@ -1137,17 +1167,16 @@ function Panels({
               )}
             </div>
           </div>
-          {flowShut && (
-            <button
-              type="button"
-              class="flowopen"
-              onClick={flipFlow}
-              aria-label="Show the flow's tree"
-              {...tip("Show the flow's tree", "treePanel")}
-            >
-              <ChevronsRight size={16} />
-            </button>
-          )}
+          {/* Drawn only while the tree is folded, or snapping to it as its edge is dragged (the stylesheet) */}
+          <button
+            type="button"
+            class="flowopen"
+            onClick={flipFlow}
+            aria-label="Show the flow's tree"
+            {...tip("Show the flow's tree", "treePanel")}
+          >
+            <ChevronsRight size={16} />
+          </button>
           {path === LOOSE ? (
             <div class="loosehelp">
               <p>

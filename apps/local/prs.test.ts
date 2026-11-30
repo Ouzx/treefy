@@ -154,6 +154,24 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
     ]);
   });
 
+  test("a branch that moved past its merged or closed PR shows its new work as a branch with no PR yet, beside that PR", async () => {
+    const dir = repo({ "src/job.ts": "job\n" });
+    branch(dir, "dev", { "src/job.ts": "first\n" });
+    const merged = git(dir, "rev-parse", "dev").trim();
+    git(dir, "checkout", "-q", "dev");
+    commit(dir, { "src/job.ts": "after\n" }, "new work");
+    git(dir, "checkout", "-q", "main");
+    const g = await prGraph(
+      io,
+      dir,
+      gh([pr(3, "dev", "main", { state: "MERGED", headRefOid: merged })])
+    );
+    expect(g.prs.map((p) => [p.id, p.state])).toEqual([
+      ["pr:3", "merged"],
+      ["branch:dev", "local"],
+    ]);
+  });
+
   test("with no gh, or a repo GitHub doesn't know, the branches alone", async () => {
     const dir = repo({ "src/job.ts": "job\n" });
     branch(dir, "retry", { "src/job.ts": "retry\n" });

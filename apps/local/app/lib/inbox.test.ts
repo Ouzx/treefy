@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
 
 import type { Entry, Lane, Note, Pr } from "../types";
-import { groupOf, laneEntry, LATELY, rowsOf, sortOf, WRITING } from "./inbox";
+import {
+  groupOf,
+  laneEntry,
+  OVERVIEW,
+  LATELY,
+  rowsOf,
+  sortOf,
+  WRITING,
+} from "./inbox";
 import type { Change } from "./inbox";
 
 const NOW = Date.parse("2026-11-28T12:00:00.000Z");
@@ -459,5 +467,46 @@ describe("laneEntry: the change a lane of where work stands opens, and whose sec
     expect(
       laneEntry(lane({ ahead: 0, worktree: "/repo/worktrees/wt-c" }), dirty)
     ).toBe("branch:feat-b");
+  });
+});
+
+describe("OVERVIEW: what's next, in the order Overview shows it", () => {
+  test("the sections waiting on someone first, Your turn at the top; then where work stands; then merged lately", () => {
+    expect(OVERVIEW).toEqual([
+      "yours",
+      "agent",
+      "merge",
+      "writing",
+      "lanes",
+      "merged",
+    ]);
+  });
+});
+
+describe("rowsOf and a branch that moved past its PR", () => {
+  test("a merged or closed PR is a branch's only while the branch is where it was; moved on, its row is the branch's alone", () => {
+    const e: Entry = {
+      id: "branch:dev",
+      target: { kind: "branch", name: "dev" },
+      label: "dev",
+    };
+    const merged = (tip: string): Pr => ({
+      id: "pr:3",
+      number: 3,
+      title: "PR 3",
+      state: "merged",
+      base: "main",
+      head: "dev",
+      created: "2026-11-30T10:00:00Z",
+      additions: 1,
+      deletions: 0,
+      files: [],
+      mentions: [],
+      entry: "branch:dev",
+      sha: "a".repeat(40),
+      tip,
+    });
+    expect(rowsOf([e], [merged("a".repeat(40))])[0]!.pr?.number).toBe(3);
+    expect(rowsOf([e], [merged("b".repeat(40))])[0]!.pr).toBeUndefined();
   });
 });

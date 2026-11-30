@@ -12,6 +12,12 @@ export const SECTIONS = [
   "merged",
 ] as const;
 export type Section = (typeof SECTIONS)[number];
+/** What's next, in Overview's order: the sections waiting on someone, then where work stands (each branch against the base), then merged lately. */
+export const OVERVIEW = [
+  ...SECTIONS.filter((s) => s !== "merged"),
+  "lanes",
+  "merged",
+] as const;
 
 /** What a row offers next: its review, Merge when ready, Clean up, or Review in a worktree for a PR whose branch isn't here. */
 export type Next = "review" | "merge" | "cleanup" | "checkout";
@@ -218,6 +224,14 @@ const RANK: Record<Pr["state"], number> = {
   closed: 3,
 };
 
+/** Whether a PR is the one its branch here reads as: open or draft, or merged or closed while the branch is where it was then. */
+export const holds = (p: Pr) =>
+  (p.state !== "merged" && p.state !== "closed") || !p.sha || p.tip === p.sha;
+
+/** A branch's PRs in the order it takes the first: an open or draft one, then merged, then closed, the newest first. */
+export const byRank = (a: Pr, b: Pr) =>
+  RANK[a.state] - RANK[b.state] || (b.number ?? 0) - (a.number ?? 0);
+
 /**
  * Every branch and worktree here, a branch with its PR (an open or draft one first, then the newest), then each PR whose branch
  * has no row: not here, or here with no change of its own left. A branch with no PR is its own row only; a commit is none.
@@ -232,11 +246,8 @@ export function rowsOf(entries: Entry[], prs: Pr[]): Row[] {
     }
     const name = e.target.kind === "branch" ? e.target.name : undefined;
     const pr = prs
-      .filter((p) => p.head === name && p.entry === e.id)
-      .sort(
-        (a, b) =>
-          RANK[a.state] - RANK[b.state] || (b.number ?? 0) - (a.number ?? 0)
-      )[0];
+      .filter((p) => p.head === name && p.entry === e.id && holds(p))
+      .sort(byRank)[0];
     const dirty = !!e.worktree && ids.has(`worktree:${e.worktree}`);
     return [{ id: e.id, entry: e, ...(pr && { pr }), ...(dirty && { dirty }) }];
   });

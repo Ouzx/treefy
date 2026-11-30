@@ -13,6 +13,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import type { Io } from "@treefy/core";
 
+import { holds } from "./app/lib/inbox";
 import type {
   CheckoutPlan,
   Checks,
@@ -300,7 +301,8 @@ export async function prGraph(
       was.set(c, [...(was.get(c) ?? []), h]);
     }
   }
-  const fromPr = new Set(prs.map((p) => p.head));
+  // A branch that moved past its merged or closed PR has new work of its own: it shows as a branch with no PR yet too
+  const fromPr = new Set(prs.filter(holds).map((p) => p.head));
   for (const b of heads.filter((h) => h !== base && !fromPr.has(h)).sort()) {
     // A branch git can't read is left out, not the atlas
     try {
