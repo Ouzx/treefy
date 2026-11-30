@@ -1,4 +1,29 @@
 let ctx: AudioContext | undefined;
+let sleep: ReturnType<typeof setTimeout> | undefined;
+
+/** How long the sound's way out stays awake after the last press. */
+const AWAKE = 60_000;
+
+/**
+ * Wakes the sound's way out as a press starts, so the chime its click brings rings on the click. Left silent, the browser hands the
+ * audio to a stand-in and the system puts the device to sleep, and the first sound after waits for them both to wake. So while you work
+ * it plays a level far under hearing, and a minute after the last press it lets the device sleep; the next press wakes it again.
+ */
+export function wake() {
+  try {
+    if (!ctx) {
+      ctx = new AudioContext();
+      const keep = ctx.createConstantSource();
+      keep.offset.value = 1e-5;
+      keep.connect(ctx.destination);
+      keep.start();
+    } else if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
+    clearTimeout(sleep);
+    sleep = setTimeout(() => void ctx?.suspend(), AWAKE);
+  } catch {}
+}
 
 // A struck sound's partials, as [multiple of the note, loudness, how long it rings]: glass rings long and inharmonic; wood, like a
 // marimba bar, has a fourth-octave partial that dies fast, so it knocks
@@ -39,11 +64,8 @@ const SOUNDS = {
  */
 export function chime(kind: keyof typeof SOUNDS, volume = 0.6) {
   try {
-    ctx ??= new AudioContext();
-    if (ctx.state === "suspended") {
-      void ctx.resume();
-    }
-    const a = ctx;
+    wake();
+    const a = ctx!;
     const t0 = a.currentTime + 0.02;
     const out = a.createGain();
     out.gain.value = Math.max(0, Math.min(1, volume)) * 0.22;

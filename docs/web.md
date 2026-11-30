@@ -211,6 +211,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     and the rest of their files, their imports among them (apps/local/app/lib/lines.ts, apps/local/app/lib/moves.ts, apps/local/app/lib/noise.ts, apps/local/app/ui/Hunk.tsx, apps/local/app/ui/Noise.tsx)
 │   │   │   └── the files → off until asked for; folders that fold, as in the Files view; a file pressed lists its changes → apps/local/app/ui/Review.tsx#FilesPane
 │   │   ├── review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → apps/local/app/lib/marks.ts#units, apps/local/app/ui/Review.tsx#check, apps/local/app/lib/sound.ts#chime
+│   │   │     it rings on the click: a press wakes the sound's way out first, kept awake a minute after the last one (apps/local/app/lib/sound.ts#wake, apps/local/app/main.tsx)
 │   │   │     each check a step that undoes instead of asking first, quietly: Ctrl or ⌘+Z takes it back (apps/local/app/store.ts#step, apps/local/app/store.ts#undo)
 │   │   │     each mark remembers when, at what revision, and a code change's lines, the newest 400, in your review beside the marks
 │   │   │     (apps/local/app/store.ts#mark, packages/core/src/marks.ts#Marked, apps/local/app/lib/marks.ts#units); the marks and the turn are the core's, shared by the server and the UI (packages/core/src/marks.ts, apps/local/app/lib/marks.ts)
@@ -321,11 +322,11 @@ The app: review a change by its flows, from the local server in a window of its 
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (apps/local/app/lib/tree.ts#parts)
       its check empty, a pie filled as far as its changes are reviewed, or done (apps/local/app/ui/Tree.tsx#CheckButton, apps/local/app/lib/marks.ts#shareOf)
       hover and the pick tint its rows under the words, a bar at its left on top; on a diff's green, the words in the text's own color
+      a parent's line one weight all the way down: a middle branch leaves it at the turn, and only the branch takes a change's color (apps/local/app/ui/Tree.tsx#Guides)
       laid out as Tidy draws them (apps/local/app/lib/tree.ts#layout); sections as safe Markdown, code colored by Shiki off the page's thread, and the rest of the app's helpers
       (apps/local/app/lib/derive.ts, apps/local/app/lib/highlight.ts, apps/local/app/lib/md.ts, apps/local/app/lib/util.ts, apps/local/app/env.d.ts)
       a section's HTML shown as text, in a code span or after a tag too, its links only to the web, mail or the page (apps/local/app/lib/md.ts#render)
       code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens (apps/local/app/lib/highlight.ts#useTokens, apps/local/app/worker.ts)
-      a parent's line one weight all the way down: a middle branch leaves it at the turn, and only the branch takes a change's color (apps/local/app/ui/Tree.tsx#Guides)
       once the page is idle, the review's changed files and the first tree docs colored ahead, readying each grammar's rules with real code (apps/local/app/main.tsx)
       each chunk going on from the grammar's state where the last ended; each grammar read the first time a file needs it (apps/local/app/lib/shiki.ts#highlight)
       and its package: the app built by Vite, Preact through Oxc's JSX, its tests on Node (apps/local/package.json, apps/local/vite.config.ts, apps/local/vitest.config.ts, apps/local/tsconfig.json, apps/local/.gitignore)
