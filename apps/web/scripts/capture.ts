@@ -1,15 +1,15 @@
 /**
  * Records the app's pictures from the public preview of a sample repo (https://treefy.ouzx.me/try/hyper-sync) into
- * `design/incoming/`: each view as a still (`app-<view>-<theme>.png`, 2560×1600) and a walk through the app as a video
- * (`app-tour-<theme>.webm`, 1280×800, with `.json` saying where the walk starts), light and dark. `pnpm --filter @orkide/web media`
- * turns them into the README's pictures and the landing page's video.
+ * `design/incoming/`: each view as a still (`app-<view>-<theme>.png`, 2560×1600) and a walk through the app as the frames Chromium
+ * paints, twice as dense (`app-tour-<theme>/`, 2560×1600 JPEGs and `frames.txt`, saying how long each shows), light and dark.
+ * `pnpm --filter @orkide/web media` turns them into the README's pictures and its animated walk.
  *
  * The preview is the real app on a public sample's data. A made-up review session and a made-up agent tour are added in this
  * headless browser only, so the session and the Wizard have something to show; the page and its policy stay as served.
  *
  * Run: `pnpm --filter @orkide/web capture` (Playwright's Chromium, headless; needs the network).
  */
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
@@ -310,31 +310,54 @@ const shoot = async (browser: Browser, theme: (typeof themes)[number]) => {
   await context.close();
 };
 
+/**
+ * The walk, as the frames Chromium paints it (its screencast), at twice the density: each frame as it was painted, and how long it
+ * stayed, so the encoder places each at its time. A recorded video would be smaller, but its encoder smears text.
+ */
 const record = async (browser: Browser, theme: (typeof themes)[number]) => {
+  const dir = path.join(incoming, `app-tour-${theme}`);
+  await rm(dir, { force: true, recursive: true });
+  await mkdir(dir, { recursive: true });
   const context = await browser.newContext({
     colorScheme: theme,
-    recordVideo: { dir: incoming, size },
+    deviceScaleFactor: 2,
     viewport: size,
   });
   await context.addInitScript(stage, { notes, tour });
   await context.addInitScript(pointer);
   const page = await context.newPage();
-  const born = Date.now();
   await load(page);
-  const start = (Date.now() - born) / 1000;
+  const cdp = await context.newCDPSession(page);
+  const frames: { file: string; at: number }[] = [];
+  const saving: Promise<void>[] = [];
+  cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+    const file = `${String(frames.length).padStart(5, "0")}.jpg`;
+    frames.push({ at: metadata.timestamp ?? Date.now() / 1000, file });
+    saving.push(writeFile(path.join(dir, file), Buffer.from(data, "base64")));
+    void cdp.send("Page.screencastFrameAck", { sessionId });
+  });
+  await cdp.send("Page.startScreencast", {
+    everyNthFrame: 1,
+    format: "jpeg",
+    maxHeight: size.height * 2,
+    maxWidth: size.width * 2,
+    quality: 92,
+  });
   await walk(page);
-  const video = page.video();
+  const end = Date.now() / 1000;
+  await cdp.send("Page.stopScreencast");
+  await Promise.all(saving);
   await context.close();
-  if (video) {
-    await rename(
-      await video.path(),
-      path.join(incoming, `app-tour-${theme}.webm`)
-    );
-    await writeFile(
-      path.join(incoming, `app-tour-${theme}.json`),
-      `${JSON.stringify({ start })}\n`
-    );
-  }
+  // ffconcat: each frame for as long as it stayed; the last one twice, so its duration counts
+  const lines = frames.flatMap((frame, i) => [
+    `file '${frame.file}'`,
+    `duration ${((frames[i + 1]?.at ?? end) - frame.at).toFixed(4)}`,
+  ]);
+  const last = frames.at(-1);
+  await writeFile(
+    path.join(dir, "frames.txt"),
+    `ffconcat version 1.0\n${[...lines, last ? `file '${last.file}'` : ""].join("\n")}\n`
+  );
 };
 
 await mkdir(incoming, { recursive: true });

@@ -12,8 +12,8 @@ const systemOf = (agent: string) =>
 
 /*
  * Each OS switch on the page ([data-os-switch]): a control whose buttons name the systems each is for (data-os, one or more), and
- * the panels the button picked shows (data-for, its data-os). The visitor's OS is picked first, on their side only: the page itself
- * is the same for everyone.
+ * the panels each shows (data-for: the systems a panel serves, one or more). The visitor's OS is picked first, on their side only:
+ * the page itself is the same for everyone.
  */
 const mine = systemOf(navigator.userAgent);
 for (const box of document.querySelectorAll<HTMLElement>("[data-os-switch]")) {
@@ -24,7 +24,10 @@ for (const box of document.querySelectorAll<HTMLElement>("[data-os-switch]")) {
   const show = (button: HTMLElement) => {
     pick(seg, button);
     for (const panel of box.querySelectorAll<HTMLElement>("[data-for]")) {
-      panel.hidden = panel.dataset.for !== button.dataset.os;
+      const systems = new Set(button.dataset.os?.split(" "));
+      panel.hidden = !panel.dataset.for
+        ?.split(" ")
+        .some((system) => systems.has(system));
     }
   };
   const first = [...seg.querySelectorAll<HTMLElement>("[data-os]")].find(

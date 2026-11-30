@@ -1,0 +1,432 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import FileIcon from "@/shared/components/FileIcon.astro";
+import Icon from "@/shared/components/Icon.astro";
+import Tree from "@/shared/tree/Tree.astro";
+import { rows } from "@/shared/tree/tree.ts";
+
+import Code from "./Code.astro";
+import { reviewChanges } from "./samples.ts";
+
+/**
+ * A change reviewed node by node, as the app's Review shows it: the bar with whose turn it is and how far it is reviewed, the flow
+ * as a diff tree, and each code change under the nodes that explain it (review.ts plays the checks). Laid out by its own width, so
+ * it fits the section and the hero's window alike. `still` draws it for looking at: its controls are spans, with no focus, and
+ * the hero's script presses them.
+ */
+interface Props {
+  still?: boolean;
+}
+
+const { still = false } = Astro.props;
+const { locale } = Astro.locals;
+const options = { locale };
+const reviewTree = m.review_tree({}, options);
+const tree = rows(reviewTree);
+// Each node with changes to review gets a check and a count; the change's totals for the header.
+const checked: Record<number, "todo"> = {};
+const counts: Record<number, number> = {};
+for (const change of reviewChanges) {
+  for (const id of change.nodes) {
+    checked[id] = "todo";
+    counts[id] = (counts[id] ?? 0) + 1;
+  }
+}
+const names = new Map(tree.map((row) => [row.id, row.label]));
+const total = reviewChanges.length;
+const marks = { "+": 0, "-": 0 };
+for (const line of reviewChanges.flatMap((change) => change.lines)) {
+  if (line.mark) {
+    marks[line.mark] += 1;
+  }
+}
+// A control: a button to use, or, still, a span the hero's script presses
+const Press = still ? "span" : "button";
+const press = (label: string) =>
+  still ? {} : { "aria-label": label, type: "button" as const };
+---
+
+<div
+  class="pane review-demo"
+  data-review
+  data-still={still || undefined}
+  data-total={total}
+>
+  <div class="rv-bar">
+    <div class="rv-what">
+      <Icon name="branch" size={15} />
+      <b class="mono">wt/backoff</b>
+      <span class="badge outline">#41</span>
+      <span class="rv-title">{m.review_pr_title({}, options)}</span>
+      <span class="rv-meta">
+        <span>{m.review_flows({}, options)}</span>
+        <span>{m.review_files({ count: String(total) }, options)}</span>
+        <span class="num">
+          <span class="plus">+{marks["+"]}</span>{" "}
+          <span class="minus">−{marks["-"]}</span>
+        </span>
+      </span>
+    </div>
+    <div class="rv-act">
+      <span
+        class="badge blue"
+        data-turn
+        data-ready={m.review_ready({}, options)}
+      >
+        {m.review_turn({}, options)}
+      </span>
+      <span class="rv-progress">
+        <svg class="ring" viewBox="0 0 26 26" aria-hidden="true">
+          <circle class="bg" cx="13" cy="13" r="10"></circle>
+          <circle
+            class="fg"
+            cx="13"
+            cy="13"
+            r="10"
+            stroke-dasharray="62.83"
+            stroke-dashoffset="62.83"
+            data-ring
+          ></circle>
+        </svg>
+        <span class="num" aria-live={still ? undefined : "polite"}>
+          <span data-done>0</span>/{total} {m.review_reviewed({}, options)}
+        </span>
+      </span>
+      <Press
+        class="btn small"
+        data-approve
+        disabled
+        {...(still ? {} : { type: "button" })}
+      >
+        <Icon name="check" size={14} />
+        <span
+          data-approve-label
+          data-done-label={m.review_approved({}, options)}
+        >
+          {m.review_approve({}, options)}
+        </span>
+      </Press>
+    </div>
+  </div>
+  <div class="rv-body">
+    <div class="rv-flow">
+      <div class="pane-h">
+        <FileIcon path="docs/retry.md" />
+        <div class="title">
+          <b>{m.review_doc_title({}, options)}</b>
+          <span>docs/retry.md</span>
+        </div>
+        <span class="badge amber">{m.review_modified({}, options)}</span>
+      </div>
+      <Tree
+        src={reviewTree}
+        label={m.review_tree_label({}, options)}
+        press
+        fold={still}
+        still={still}
+        refs={false}
+        kinds={{ 3: "code" }}
+        counts={counts}
+        checks={checked}
+        checkLabel={(name) => m.review_check_node({ name }, options)}
+      />
+    </div>
+    <div class="rv-code" data-changes>
+      {reviewChanges.map((change) => (
+        <article
+          class={`chg open ${change.nodes.length ? "todo" : "flagged"}`}
+          data-change={change.id}
+          data-nodes={change.nodes.join(" ")}
+        >
+          <div class="ch">
+            <Press
+              class="ck todo"
+              aria-pressed={still ? undefined : "false"}
+              data-check-change
+              {...press(m.review_check_change({ path: change.path }, options))}
+            >
+              <Icon name="check" size={11} />
+            </Press>
+            <Press
+              class="ch-fold"
+              aria-expanded={still ? undefined : "true"}
+              {...press(m.review_fold({ path: change.path }, options))}
+            >
+              <FileIcon path={change.path} />
+              <span class="fp">
+                <span class="dir">
+                  {change.path.slice(0, change.path.lastIndexOf("/") + 1)}
+                </span>
+                {change.path.slice(change.path.lastIndexOf("/") + 1)}
+              </span>
+              <span class="where">
+                {m.review_lines({ at: change.at }, options)}
+              </span>
+            </Press>
+            <span class="counts num">
+              <span class="plus">
+                +{change.lines.filter((l) => l.mark === "+").length}
+              </span>
+              <span class="minus">
+                −{change.lines.filter((l) => l.mark === "-").length}
+              </span>
+            </span>
+          </div>
+          <div class="cbody">
+            <div>
+              <div class="cx">
+                {change.nodes.length > 0 ? (
+                  change.nodes.map((id) => (
+                    <span class="chip link">→ {names.get(id)}</span>
+                  ))
+                ) : (
+                  <>
+                    <span class="chip flag" data-flag>
+                      <Icon name="flag" size={11} />
+                      {m.review_flag({}, options)}
+                    </span>
+                    <span class="answer" data-answer>
+                      → {m.review_answer({}, options)}
+                    </span>
+                  </>
+                )}
+              </div>
+              <Code lines={change.lines} two />
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .review-demo {
+    display: grid;
+    container-type: inline-size;
+  }
+  .rv-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .rv-what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    min-width: 0;
+    flex: 1 1 22.5rem;
+  }
+  .rv-what b {
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+  .rv-title {
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .rv-meta {
+    display: flex;
+    gap: 0.75rem;
+    flex-basis: 100%;
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  .rv-act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .rv-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .rv-act [data-turn] {
+    transition:
+      background-color var(--duration-fast) var(--ease-smooth-out),
+      color var(--duration-fast) var(--ease-smooth-out);
+  }
+  .rv-act [data-turn].green {
+    animation: badge-in var(--duration-fast) var(--ease-spring);
+  }
+  @keyframes badge-in {
+    from {
+      transform: scale(0.85);
+    }
+  }
+  .rv-act [data-approve].approved {
+    opacity: 1;
+    background: var(--green-fill);
+    border-color: var(--green-fill);
+    color: #fff;
+    cursor: default;
+  }
+  .rv-act [data-approve].primary {
+    animation: badge-in var(--duration-fast) var(--ease-spring);
+  }
+  .rv-body {
+    display: grid;
+    background: var(--bg-2);
+  }
+  .rv-flow {
+    min-width: 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .rv-flow .ftree {
+    padding: 0.5rem 0 0.75rem;
+  }
+  .rv-code {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.75rem;
+  }
+  .chg {
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: clip;
+    box-shadow: var(--shadow-1);
+    transition:
+      border-color var(--duration-quick) var(--ease-smooth-out),
+      box-shadow var(--duration-quick) var(--ease-smooth-out);
+  }
+  .chg.todo {
+    box-shadow:
+      inset 0.1875rem 0 0 var(--accent-fill),
+      var(--shadow-1);
+  }
+  .chg.flagged {
+    box-shadow:
+      inset 0.1875rem 0 0 var(--amber-fill),
+      var(--shadow-1);
+  }
+  .chg.sel {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    box-shadow:
+      0 0 0 0.1875rem var(--accent-soft),
+      inset 0.1875rem 0 0 var(--accent-fill);
+  }
+  .chg.done {
+    box-shadow: var(--shadow-1);
+  }
+  .chg.done.sel {
+    box-shadow: 0 0 0 0.1875rem var(--green-soft);
+    border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+  }
+  .chg:hover {
+    border-color: var(--border-2);
+  }
+  .ch {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.75rem;
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-md);
+    transition: background-color var(--duration-fast) var(--ease-smooth-out);
+  }
+  .chg:not(.open) > .ch {
+    border-bottom-color: transparent;
+  }
+  .chg.done > .ch {
+    background: color-mix(in srgb, var(--green) 7%, var(--bg-2));
+  }
+  .ch-fold {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+    height: 2rem;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    text-align: left;
+  }
+  .ch-fold:hover {
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
+  }
+  .ch .fp {
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .ch .fp .dir {
+    color: var(--fg-3);
+  }
+  .chg.done .fp {
+    color: var(--fg-2);
+  }
+  .ch .where {
+    font-size: var(--text-sm);
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+  .ch .counts {
+    display: inline-flex;
+    gap: 0.25rem;
+    font-size: var(--text-sm);
+  }
+  .cx {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-sm);
+  }
+  .cx .answer {
+    color: var(--fg-2);
+  }
+  .cbody {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows var(--duration-medium) var(--ease-smooth-out),
+      opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  .cbody > div {
+    min-height: 0;
+    overflow: clip;
+  }
+  .chg:not(.open) .cbody {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  .chg.done .lines {
+    opacity: 0.6;
+  }
+  .rv-code .lines {
+    padding: 0.25rem 0;
+  }
+  /* Side by side once the view is wide enough for both, wherever it sits */
+  @container (min-width: 50rem) {
+    .rv-body {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+    .rv-flow {
+      border-bottom: 0;
+      border-right: 1px solid var(--border);
+    }
+  }
+</style>

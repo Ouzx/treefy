@@ -1,9 +1,13 @@
 ---
 /**
  * The web app's icons (apps/local/app/ui/icons.tsx), drawn the same way: 24-unit paths, a 1.6 stroke, round ends, the text's color.
- * The download arrow, the terminal, play and pause are the site's own, drawn to match.
+ * The download arrow, the terminal, play and pause are the site's own, drawn to match. The three systems' marks are filled: Apple's
+ * after Simple Icons' (CC0), Windows' four panes and a Tux drawn for the site. An icon's size is a class (i-16), so it scales with
+ * the page's root, as its text does.
  */
 const paths = {
+  apple:
+    '<path fill="currentColor" stroke="none" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
   branch:
@@ -17,6 +21,8 @@ const paths = {
   flag: '<path d="M5 21V4"/><path d="M5 4.5c4-2.5 7 2.5 11 0 1-.6 2-.8 3-.5v9.5c-1-.3-2-.1-3 .5-4 2.5-7-2.5-11 0"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  linux:
+    '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1.5c-2.6 0-3.9 2.1-3.9 4.7 0 1.4-.5 2.4-1.3 3.6-1.2 1.8-2.2 3.6-2.2 5.8 0 1.6.6 2.7 1.6 3.3h11.6c1-.6 1.6-1.7 1.6-3.3 0-2.2-1-4-2.2-5.8-.8-1.2-1.3-2.2-1.3-3.6 0-2.6-1.3-4.7-3.9-4.7ZM12 9.6c-2 0-3.4 2.3-3.4 5 0 2 1.3 3.3 3.4 3.3s3.4-1.3 3.4-3.3c0-2.7-1.4-5-3.4-5ZM9.55 5.6a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0-2.1 0ZM12.35 5.6a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0-2.1 0ZM10.4 5.85a.45.45 0 1 0 .9 0a.45.45 0 1 0-.9 0ZM12.7 5.85a.45.45 0 1 0 .9 0a.45.45 0 1 0-.9 0ZM10.5 7.35c.9-.55 2.1-.55 3 0-.35 1.05-.9 1.5-1.5 1.5s-1.15-.45-1.5-1.5Z"/><path fill="currentColor" stroke="none" d="M5.3 18.3c-1.1.2-1.7 1-1.4 1.8.4 1 2.4 1.4 4.5 1.4 1.5 0 2-.8 1.5-1.6l-1.2-1.6ZM18.7 18.3c1.1.2 1.7 1 1.4 1.8-.4 1-2.4 1.4-4.5 1.4-1.5 0-2-.8-1.5-1.6l1.2-1.6Z"/>',
   message:
     '<path d="M20 15.5a2.5 2.5 0 0 1-2.5 2.5H9l-4.5 3.5V18H6.5A2.5 2.5 0 0 1 4 15.5v-9A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5z"/>',
   monitor:
@@ -33,12 +39,15 @@ const paths = {
     '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9.5 3 2.5-3 2.5M12.5 15H17"/>',
   tree: '<path d="M5 4v16M5 9h7M5 16h7"/><circle cx="15" cy="9" r="2.2"/><circle cx="15" cy="16" r="2.2"/>',
   wand: '<path d="m4 20 11-11M14 4v3M19 9h-3M17.5 5.5l-1.5 1.5M10 4l.6 1.4L12 6l-1.4.6L10 8l-.6-1.4L8 6l1.4-.6zM19 14l.6 1.4 1.4.6-1.4.6L19 18l-.6-1.4L17 16l1.4-.6z"/>',
+  windows:
+    '<path fill="currentColor" stroke="none" d="M3 3h8.4v8.4H3zM12.6 3H21v8.4h-8.4zM3 12.6h8.4V21H3zM12.6 12.6H21V21h-8.4z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
 } as const;
 
 interface Props {
   name: keyof typeof paths;
-  size?: number;
+  /** Its size at 16px a rem: a class of that name (treefy.css) scales it with the root. */
+  size?: 9 | 11 | 14 | 15 | 16 | 18 | 20;
   class?: string;
 }
 
@@ -46,7 +55,7 @@ const { name, size = 16, class: className } = Astro.props;
 ---
 
 <svg
-  class={className}
+  class={[`i-${size}`, className].filter(Boolean).join(" ")}
   width={size}
   height={size}
   viewBox="0 0 24 24"

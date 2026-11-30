@@ -1,14 +1,17 @@
 ---
 import { m } from "@orkide/i18n/messages";
 
-import AppVideo from "@/modules/landing/AppVideo.astro";
 import AtlasDemo from "@/modules/landing/AtlasDemo.astro";
+import ClaudeDemo from "@/modules/landing/ClaudeDemo.astro";
 import Download from "@/modules/landing/Download.astro";
 import FlowDemo from "@/modules/landing/FlowDemo.astro";
+import Grouped from "@/modules/landing/Grouped.astro";
 import Hero from "@/modules/landing/Hero.astro";
+import Questions from "@/modules/landing/Questions.astro";
 import ReviewDemo from "@/modules/landing/ReviewDemo.astro";
 import Section from "@/modules/landing/Section.astro";
 import SessionDemo from "@/modules/landing/SessionDemo.astro";
+import Shorter from "@/modules/landing/Shorter.astro";
 import Icon from "@/shared/components/Icon.astro";
 import Said from "@/shared/components/Said.astro";
 import BaseLayout from "@/shared/layouts/BaseLayout.astro";
@@ -41,6 +44,16 @@ const samples = [
   <Hero />
 
   <div class="wrap rail">
+    <Section id="grouped" title={m.grouped_title({}, options)}>
+      <p slot="text">{m.grouped_text({}, options)}</p>
+      <Grouped />
+    </Section>
+
+    <Section id="shorter" title={m.short_title({}, options)}>
+      <p slot="text">{m.short_text({}, options)}</p>
+      <Shorter />
+    </Section>
+
     <Section id="who" title={m.who_title({}, options)}>
       <p slot="text">{m.who_text({}, options)}</p>
       <div class="pane audience">
@@ -51,13 +64,6 @@ const samples = [
           wrap
         />
       </div>
-    </Section>
-
-    <Section id="app" title={m.app_title({}, options)}>
-      <p slot="text">
-        <Said text={m.app_text({ code: CODE }, options)} code="treefy app" />
-      </p>
-      <AppVideo />
     </Section>
 
     <Section id="flows" title={m.flows_title({}, options)}>
@@ -83,6 +89,11 @@ const samples = [
         />
       </p>
       <SessionDemo />
+    </Section>
+
+    <Section id="claude" title={m.claude_title({}, options)}>
+      <p slot="text">{m.claude_text({}, options)}</p>
+      <ClaudeDemo />
     </Section>
 
     <Section id="parts" title={m.parts_title({}, options)}>
@@ -129,6 +140,11 @@ const samples = [
       <Download />
     </Section>
 
+    <Section id="questions" title={m.questions_title({}, options)}>
+      <p slot="text">{m.questions_text({}, options)}</p>
+      <Questions />
+    </Section>
+
     <Section id="free" title={m.free_title({}, options)}>
       <p slot="text">{m.free_text({}, options)}</p>
       <div class="pane free">
@@ -162,35 +178,35 @@ const samples = [
 <style is:global>
   .parts .ftree,
   .audience .ftree {
-    padding: 12px 0;
+    padding: 0.75rem 0;
   }
   .audience {
-    max-width: 680px;
+    max-width: 42.5rem;
   }
   .try {
     display: grid;
-    gap: 8px;
-    padding: 20px;
+    gap: 0.5rem;
+    padding: 1.25rem;
   }
   .try .da-t span {
     color: var(--fg-2);
   }
   .try-any {
-    margin-top: 8px;
+    margin-top: 0.5rem;
     color: var(--fg-3);
     font-size: var(--text-md);
   }
   .free {
-    max-width: 680px;
-    margin-bottom: 16px;
+    max-width: 42.5rem;
+    margin-bottom: 1rem;
   }
   .free .ftree {
-    padding: 12px 0;
+    padding: 0.75rem 0;
   }
   .free-links {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 0.5rem;
   }
   .sec-head .node .tm:not(.done) svg {
     display: none;
@@ -198,6 +214,7 @@ const samples = [
 </style>
 
 <script>
+  import "@/modules/landing/glass.ts";
   import "@/modules/landing/rail.ts";
   import "@/shared/tree/fold.ts";
   import "@/shared/tree/keys.ts";

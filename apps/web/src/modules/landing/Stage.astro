@@ -1,0 +1,629 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import Icon from "@/shared/components/Icon.astro";
+import Logo from "@/shared/components/Logo.astro";
+import Said from "@/shared/components/Said.astro";
+import { CODE } from "@/shared/lib/marker.ts";
+
+import ReplyTree from "./ReplyTree.astro";
+import ReviewView from "./ReviewView.astro";
+
+/*
+ * The hero's stage: treefy at work on shoebox, a made-up repo, played by a drawn cursor (stage.ts). On the left, Claude: it ran
+ * `treefy review` on the change it made (the CLI's own words), and its reply draws that change as a tree, as the plugin draws it,
+ * with Review in treefy. Pressed, the app comes to the front at that change, the same review view as the section below, and the
+ * cursor reviews it: picks a node, checks its change, folds a node, answers the flag, approves. The visitor can hover it; their
+ * presses never change it. It plays only in view, pauses on the button, and holds still with less motion asked for. The scene is
+ * hidden from screen readers, which read the steps and the description instead.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const reviewTree = m.review_tree({}, options);
+// The review as the CLI prints it (apps/cli/body.ts#reviewMarkdown), the flow's diff tree without its fence
+const tree = reviewTree.split("\n").filter((line) => !line.startsWith("```"));
+const out = [
+  "Review of the branch wt/backoff, since 3f2a1c9",
+  "",
+  "## docs/retry.md: Retries (modified)",
+  "",
+  ...tree,
+  "",
+  "## Flags",
+  "",
+  "- src/log.ts changes code no node explains",
+];
+const tone = (line: string) => {
+  if (line.startsWith("+")) {
+    return "add";
+  }
+  if (line.startsWith("-") && !line.startsWith("- ")) {
+    return "del";
+  }
+  return line.startsWith("##") ? "head" : "";
+};
+const tabs = [
+  m.app_tab_overview({}, options),
+  m.app_tab_review({}, options),
+  m.app_tab_wizard({}, options),
+  m.app_tab_prs({}, options),
+  m.app_tab_files({}, options),
+  m.app_tab_docs({}, options),
+];
+---
+
+<figure class="stage" data-stage aria-labelledby="stage-title">
+  <div class="st-scene" data-scene="claude" aria-hidden="true">
+    <div class="st-claude glass" data-claude>
+      <div class="st-ch">
+        <span class="st-mark">
+          <Icon name="sparkles" size={16} />
+        </span>
+        <b>Claude</b>
+        <span class="st-sub mono">~/shoebox</span>
+      </div>
+      <div class="st-chat">
+        <p class="st-user">{m.stage_user({}, options)}</p>
+        <div class="st-tool">
+          <div class="st-tool-h">
+            <Icon name="terminal" size={14} />
+            {m.stage_ran({}, options)}
+            <code data-cmd>treefy review</code>
+          </div>
+          <pre class="st-out" data-out>{out.map((line) => (
+            <span class={tone(line)}>{line || " "}</span>
+          ))}</pre>
+        </div>
+        <p class="st-said" data-said>
+          {m.stage_said({}, options)}
+        </p>
+        <div class="st-card">
+          <ReplyTree
+            src={reviewTree}
+            title={m.stage_reply_title({}, options)}
+            review={m.stage_review_in({}, options)}
+          />
+        </div>
+      </div>
+    </div>
+    <div class="st-app glass" data-app>
+      <div class="st-wh">
+        <span class="st-dots">
+          <i></i>
+          <i></i>
+          <i></i>
+        </span>
+        <span class="st-wt">{m.stage_window({}, options)}</span>
+      </div>
+      <div class="st-shell">
+        <span class="st-brand">
+          <Logo size={18} />
+          treefy
+        </span>
+        <span class="st-slash">/</span>
+        <span class="st-proj">shoebox</span>
+        <span class="st-tabs">
+          {tabs.map((tab, i) => (
+            <span class={i === 1 ? "on" : undefined}>
+              {tab}
+              {i === 1 && <span class="badge">3</span>}
+            </span>
+          ))}
+        </span>
+        <span class="st-search">
+          {m.stage_search({}, options)}
+          <kbd>⌘K</kbd>
+        </span>
+      </div>
+      <div class="st-body" data-body>
+        <ReviewView still />
+      </div>
+    </div>
+    <span class="st-cursor" data-cursor>
+      <svg viewBox="0 0 24 24">
+        <path d="M5 3l14 8-6.2 1.6L9.6 19z"></path>
+      </svg>
+    </span>
+    <span class="st-press" data-press></span>
+  </div>
+  <figcaption class="st-cap">
+    <span class="sr" id="stage-title">
+      {m.stage_title({}, options)}
+    </span>
+    <ol class="st-steps">
+      <li class="st-step" data-step="agent">
+        <span class="st-n">1</span>
+        <span>
+          <Said
+            text={m.stage_step_agent({ code: CODE }, options)}
+            code="treefy review"
+          />
+        </span>
+        <i class="st-bar"></i>
+      </li>
+      <li class="st-step" data-step="claude">
+        <span class="st-n">2</span>
+        <span>{m.stage_step_claude({}, options)}</span>
+        <i class="st-bar"></i>
+      </li>
+      <li class="st-step" data-step="app">
+        <span class="st-n">3</span>
+        <span>{m.stage_step_app({}, options)}</span>
+        <i class="st-bar"></i>
+      </li>
+    </ol>
+    <span class="sr">{m.stage_desc({}, options)}</span>
+    <button
+      type="button"
+      class="btn small ghost st-play"
+      data-play
+      hidden
+      data-pause-label={m.stage_pause({}, options)}
+      data-play-label={m.stage_play({}, options)}
+      aria-label={m.stage_pause({}, options)}
+    >
+      <Icon name="pause" size={14} class="when-on" />
+      <Icon name="play" size={14} class="when-off" />
+    </button>
+  </figcaption>
+</figure>
+
+<style is:global>
+  .stage {
+    position: relative;
+    margin: 0;
+    container: stage / inline-size;
+  }
+  .st-scene {
+    position: relative;
+    height: 36rem;
+    isolation: isolate;
+  }
+  /* Two windows, overlapping: Claude's on the left, the app's on the right; the one in use comes to the front */
+  .st-claude,
+  .st-app {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: var(--radius-l);
+    overflow: clip;
+    transition:
+      transform var(--duration-medium) var(--ease-spring),
+      opacity var(--duration-medium) var(--ease-smooth-out),
+      box-shadow var(--duration-medium) var(--ease-smooth-out);
+  }
+  .st-claude {
+    top: 2rem;
+    bottom: 2rem;
+    left: 0;
+    z-index: 3;
+    width: 42%;
+  }
+  .st-app {
+    inset: 0 0 0 auto;
+    z-index: 2;
+    width: 74%;
+  }
+  [data-scene="app"] .st-claude {
+    z-index: 1;
+    transform: translate(-0.75rem, 0.5rem) scale(0.97);
+    opacity: 0.86;
+  }
+  [data-scene="claude"] .st-app {
+    transform: translate(0.75rem, -0.5rem) scale(0.985);
+  }
+  /* Claude: its words in the page's type, the command it ran in a block of its own */
+  .st-ch,
+  .st-wh {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.5rem;
+    padding: 0 0.875rem;
+    border-bottom: 1px solid var(--glass-edge);
+    font-size: var(--text-md);
+  }
+  .st-mark {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-s);
+    background: color-mix(in srgb, #d97757 16%, transparent);
+    color: #d97757;
+  }
+  .st-sub {
+    margin-left: auto;
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  .st-chat {
+    display: grid;
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 0.625rem;
+    min-height: 0;
+    padding: 0.75rem 0.875rem;
+    overflow: hidden;
+    font-size: var(--text-md);
+  }
+  .st-user {
+    justify-self: end;
+    max-width: 88%;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius) var(--radius) 0.25rem var(--radius);
+    background: var(--hover);
+    color: var(--fg);
+  }
+  .st-tool {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--bg-2) 80%, transparent);
+    overflow: hidden;
+  }
+  .st-tool-h {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.625rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--fg-2);
+    font-size: var(--text-sm);
+  }
+  .st-tool-h code {
+    color: var(--fg);
+  }
+  .st-out {
+    display: grid;
+    max-height: 5.25rem;
+    margin: 0;
+    padding: 0.5rem 0.625rem;
+    overflow: hidden;
+    color: var(--fg-2);
+    font: var(--text-xs) / 1.55 var(--font-mono);
+    white-space: pre;
+    mask-image: linear-gradient(#000 78%, transparent);
+  }
+  .st-out .head {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .st-out .add {
+    color: var(--green);
+  }
+  .st-out .del {
+    color: var(--red);
+  }
+  .st-said {
+    color: var(--fg);
+    line-height: 1.55;
+  }
+  .st-card {
+    padding: 0.625rem 0.5rem 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .st-card .rtree {
+    --rh: 1.5rem;
+    font-size: var(--text-md);
+  }
+  .st-card .rp-h {
+    padding: 0 0.25rem 0 0.375rem;
+  }
+  /* The app's window: its title, its shell's tabs, and the review */
+  .st-dots {
+    display: flex;
+    gap: 0.375rem;
+  }
+  .st-dots i {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--fg) 16%, transparent);
+  }
+  .st-wt {
+    flex: 1;
+    margin-right: 3rem;
+    color: var(--fg-2);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+  .st-shell {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.75rem;
+    padding: 0 0.875rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    font-size: var(--text-md);
+    white-space: nowrap;
+  }
+  .st-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .st-slash {
+    color: var(--fg-3);
+  }
+  .st-proj {
+    font-weight: 500;
+  }
+  .st-tabs {
+    display: flex;
+    gap: 0.125rem;
+    margin-left: 0.75rem;
+    overflow: hidden;
+  }
+  .st-tabs > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 1.75rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-s);
+    color: var(--fg-2);
+  }
+  .st-tabs > .on {
+    background: var(--hover);
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .st-tabs .badge {
+    height: 1.125rem;
+    padding: 0 0.375rem;
+    font-size: var(--text-xs);
+  }
+  .st-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+    height: 1.75rem;
+    padding: 0 0.375rem 0 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  .st-body {
+    flex: 1;
+    min-height: 0;
+    background: var(--bg);
+    transition: opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  /* Between plays, the review fades out, goes back to how it came, and fades in */
+  [data-rewind] .st-body {
+    opacity: 0;
+  }
+  .st-body > .review-demo {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .st-body .rv-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .st-body .rv-flow,
+  .st-body .rv-code {
+    overflow: hidden;
+  }
+  .st-app.opening .st-body {
+    animation: view-in var(--duration-medium) var(--ease-smooth-out);
+  }
+  /* What the visitor's own pointer does in the windows, the drawn one does too (is-hover) */
+  .st-scene .grp.press.is-hover .gl {
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, var(--fg) 4%, transparent);
+  }
+  .st-scene .ck.is-hover {
+    border-color: var(--green);
+    color: color-mix(in srgb, var(--green) 60%, transparent);
+  }
+  .st-scene .ck.is-hover svg path {
+    stroke-dashoffset: 0;
+  }
+  .st-scene .tm.can.is-hover {
+    transform: scale(1.45);
+    background: var(--surface);
+    border-color: var(--fg-2);
+  }
+  .st-scene .tm.can.is-hover .chev {
+    display: block;
+  }
+  .st-scene .btn.is-hover:not([disabled]) {
+    opacity: 0.88;
+  }
+  .st-scene .chip.flag.is-hover {
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, currentColor 50%, transparent);
+  }
+  .st-scene .is-press {
+    transform: scale(var(--press));
+    transition-duration: var(--duration-micro);
+  }
+  /* The drawn pointer, and the ring a press leaves */
+  .st-cursor,
+  .st-press {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .st-cursor {
+    width: 1.375rem;
+    height: 1.375rem;
+    margin: -0.1875rem 0 0 -0.25rem;
+    opacity: 0;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
+    transition: opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  .st-cursor svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: #16161a;
+    stroke: #fff;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+  }
+  [data-live] .st-cursor {
+    opacity: 1;
+  }
+  .st-press {
+    width: 2.125rem;
+    height: 2.125rem;
+    margin: -1.0625rem 0 0 -1.0625rem;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    opacity: 0;
+  }
+  /* Playing: Claude's run prints line by line, its reply appears, then its tree draws in, a row at a time */
+  [data-live] .st-out > span,
+  [data-live] .st-said,
+  [data-live] .st-card .rp-row {
+    transition:
+      opacity var(--duration-fast) var(--ease-smooth-out),
+      translate var(--duration-fast) var(--ease-smooth-out);
+  }
+  [data-live] [data-hide] .st-out > span:not(.on),
+  [data-live] [data-hide] .st-said:not(.on),
+  [data-live] [data-hide] .st-card .rp-row:not(.on) {
+    opacity: 0;
+    translate: 0 0.25rem;
+  }
+  /* The steps: the one playing lit, its bar filling as it goes */
+  .st-cap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    margin-top: 1.25rem;
+  }
+  .st-steps {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+  }
+  .st-step {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-bottom: 0.375rem;
+    color: var(--fg-3);
+    font-size: var(--text-md);
+    transition: color var(--duration-fast) var(--ease-smooth-out);
+  }
+  .st-step code {
+    padding: 0 0.25rem;
+    border-radius: var(--radius-xs);
+    background: var(--hover);
+    font-size: 0.92em;
+  }
+  .st-n {
+    display: inline-grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--radius-s);
+    background: var(--hover);
+    color: var(--fg-2);
+    font: 600 var(--text-sm) / 1 var(--font-sans);
+    transition:
+      background-color var(--duration-fast) var(--ease-smooth-out),
+      color var(--duration-fast) var(--ease-smooth-out);
+  }
+  .st-step.on {
+    color: var(--fg);
+  }
+  .st-step.on .st-n {
+    background: var(--accent-fill);
+    color: #fff;
+  }
+  .st-bar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    opacity: 0;
+  }
+  .st-step.on .st-bar {
+    opacity: 1;
+    animation: st-fill var(--dur, 4s) linear forwards;
+  }
+  [data-paused] .st-step.on .st-bar {
+    animation-play-state: paused;
+  }
+  @keyframes st-fill {
+    to {
+      transform: none;
+    }
+  }
+  .st-play[hidden] {
+    display: none;
+  }
+  /* The button says what it will do, by the visitor's choice (out of view, the stage waits without being paused) */
+  .st-play .when-off,
+  [data-held] .st-play .when-on {
+    display: none;
+  }
+  [data-held] .st-play .when-off {
+    display: block;
+  }
+  /* A narrower stage: Claude's window behind the app's lower left, smaller */
+  @container stage (max-width: 62rem) {
+    .st-claude {
+      top: auto;
+      bottom: 0;
+      width: 46%;
+      height: 70%;
+    }
+    .st-app {
+      width: 80%;
+      height: 92%;
+    }
+  }
+  /* A phone: the app alone, its review stacked; the steps below say what plays */
+  @container stage (max-width: 40rem) {
+    .st-scene {
+      height: 31rem;
+    }
+    .st-claude {
+      display: none;
+    }
+    .st-app {
+      width: 100%;
+      height: 100%;
+      transform: none;
+    }
+    .st-wt,
+    .st-tabs > span:not(.on),
+    .st-search {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import "@/modules/landing/stage.ts";
+</script>

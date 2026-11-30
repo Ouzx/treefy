@@ -1,0 +1,209 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import CopyLine from "@/shared/components/CopyLine.astro";
+import Icon from "@/shared/components/Icon.astro";
+import Said from "@/shared/components/Said.astro";
+import { CODE } from "@/shared/lib/marker.ts";
+import { project } from "@/shared/site.ts";
+import Tree from "@/shared/tree/Tree.astro";
+
+import ReplyTree from "./ReplyTree.astro";
+
+/*
+ * The Claude plugin and its skill: a reply in Claude's desktop app, its tree drawn as the plugin draws it and as usable (reply.ts):
+ * fold a step, filter by the legend, mark your place, and Review in treefy, which on the visitor's machine opens the app at the
+ * change (here it says so). Beside it, what the skill has Claude do, and the three ways to install it.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+---
+
+<div class="claude-demo">
+  <div class="cd-chat glass">
+    <div class="st-ch">
+      <span class="st-mark">
+        <Icon name="sparkles" size={16} />
+      </span>
+      <b>Claude</b>
+      <span class="st-sub mono">~/shoebox</span>
+    </div>
+    <div class="cd-body">
+      <p class="st-user">{m.claude_user({}, options)}</p>
+      <p class="cd-said">{m.claude_said({}, options)}</p>
+      <div class="cd-card" data-claude-card>
+        <ReplyTree
+          src={m.claude_tree({}, options)}
+          title={m.claude_tree_title({}, options)}
+          review={m.stage_review_in({}, options)}
+          live
+          labels={{
+            all: m.claude_all({}, options),
+            filters: m.claude_filters({}, options),
+            fold: (name) => m.claude_fold({ name }, options),
+            mark: (name) => m.claude_mark({ name }, options),
+          }}
+        />
+        <p class="cd-note" data-review-note hidden role="status">
+          <Icon name="monitor" size={14} />
+          <span>
+            <Said
+              text={m.claude_review_note({ code: CODE }, options)}
+              code="treefy app --review"
+            />
+          </span>
+        </p>
+      </div>
+      <p class="cd-hint">{m.claude_hint({}, options)}</p>
+    </div>
+  </div>
+  <div class="cd-side">
+    <div class="pane cd-skill">
+      <h3>{m.claude_skill({}, options)}</h3>
+      <Tree
+        src={m.claude_skill_tree({}, options)}
+        label={m.claude_skill_label({}, options)}
+        wrap
+        dense
+      />
+    </div>
+    <div class="pane cd-install">
+      <h3>{m.claude_install({}, options)}</h3>
+      <p>
+        <Said
+          text={m.claude_install_prompt({ code: CODE }, options)}
+          code="y"
+        />
+      </p>
+      <CopyLine
+        command={project.plugin}
+        id="plugin"
+        prompt=">"
+        label={m.copy_plugin({}, options)}
+      />
+      <p>
+        <Said
+          text={m.claude_install_shell({ code: CODE }, options)}
+          code="claude plugin install treefy --marketplace Ouzx/treefy"
+        />
+      </p>
+      <p>{m.claude_install_desktop({}, options)}</p>
+      <p class="cd-where">{m.claude_where({}, options)}</p>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .claude-demo {
+    display: grid;
+    gap: 1rem;
+  }
+  .cd-chat {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: var(--radius-xl);
+    overflow: clip;
+  }
+  .cd-body {
+    display: grid;
+    gap: 0.875rem;
+    padding: 1.25rem;
+    font-size: var(--text-base);
+  }
+  .cd-said {
+    line-height: 1.6;
+  }
+  .cd-card {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.875rem 0.625rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+  }
+  .cd-card .rp-h,
+  .cd-card .rp-filters {
+    padding: 0 0.375rem;
+  }
+  .cd-note {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0.375rem 0.25rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, #d97757 10%, transparent);
+    color: var(--fg-2);
+    font-size: var(--text-md);
+    animation: view-in var(--duration-fast) var(--ease-smooth-out);
+  }
+  .cd-note[hidden] {
+    display: none;
+  }
+  .cd-note code {
+    padding: 0 0.25rem;
+    border-radius: var(--radius-xs);
+    background: var(--hover);
+    font-size: 0.92em;
+  }
+  .cd-hint,
+  .cd-where {
+    color: var(--fg-3);
+    font-size: var(--text-md);
+  }
+  .cd-side {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+    min-width: 0;
+  }
+  .cd-skill,
+  .cd-install {
+    display: grid;
+    gap: 0.625rem;
+    padding: 1rem 1.25rem 1.125rem;
+  }
+  .cd-side h3 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .cd-skill .ftree {
+    margin-inline: -1.25rem;
+    padding: 0;
+  }
+  .cd-install p {
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .cd-install code {
+    padding: 0.0625rem 0.375rem;
+    border-radius: var(--radius-xs);
+    background: var(--hover);
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 1000px) {
+    .claude-demo {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+</style>
+
+<script>
+  import "@/modules/landing/reply.ts";
+
+  // Review in treefy, on a page with no app to open: it says what it opens on the visitor's machine
+  for (const card of document.querySelectorAll<HTMLElement>(
+    "[data-claude-card]"
+  )) {
+    const note = card.querySelector<HTMLElement>("[data-review-note]");
+    card.querySelector("[data-review-in]")?.addEventListener("click", () => {
+      if (note) {
+        note.hidden = !note.hidden;
+      }
+    });
+  }
+</script>

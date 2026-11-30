@@ -2,26 +2,37 @@
 import { m } from "@orkide/i18n/messages";
 
 import CopyLine from "@/shared/components/CopyLine.astro";
+import Icon from "@/shared/components/Icon.astro";
 import Said from "@/shared/components/Said.astro";
 import { CODE } from "@/shared/lib/marker.ts";
 import { project } from "@/shared/site.ts";
 
 /*
- * The line that installs the CLI and the app, for the visitor's OS: a shell's on Linux and macOS, PowerShell's on Windows. The
- * control switches between the two, and a script picks the visitor's OS first (os.ts).
+ * The line that installs the CLI and the app, for the visitor's system: a shell's on Linux and macOS, PowerShell's on Windows. The
+ * control names the three systems by their marks; a script picks the visitor's first (os.ts).
  */
 const { locale } = Astro.locals;
 const options = { locale };
+const systems = [
+  { icon: "linux", id: "linux", label: "Linux" },
+  { icon: "apple", id: "macos", label: "macOS" },
+  { icon: "windows", id: "windows", label: "Windows" },
+] as const;
 ---
 
 <div class="install" data-os-switch>
-  <div class="seg" role="group" aria-label={m.dl_os({}, options)} data-os-seg>
-    <button type="button" aria-pressed="true" data-os="linux macos">
-      {m.install_unix({}, options)}
-    </button>
-    <button type="button" aria-pressed="false" data-os="windows">
-      Windows
-    </button>
+  <div
+    class="seg os-seg"
+    role="group"
+    aria-label={m.dl_os({}, options)}
+    data-os-seg
+  >
+    {systems.map((system, i) => (
+      <button type="button" aria-pressed={i === 0} data-os={system.id}>
+        <Icon name={system.icon} size={15} />
+        {system.label}
+      </button>
+    ))}
   </div>
   <div data-for="linux macos">
     <CopyLine
@@ -46,7 +57,7 @@ const options = { locale };
 <style is:global>
   .install {
     display: grid;
-    gap: 10px;
+    gap: 0.625rem;
   }
   .install > .seg {
     justify-self: start;
@@ -59,10 +70,30 @@ const options = { locale };
     font-size: var(--text-md);
   }
   .install-what code {
-    padding: 1px 6px;
+    padding: 0.0625rem 0.375rem;
     border-radius: var(--radius-xs);
     background: var(--hover);
     font-size: 0.875em;
+  }
+  /* A system's mark lifts as it is picked */
+  .os-seg button svg {
+    transition:
+      transform var(--duration-fast) var(--ease-spring),
+      opacity var(--duration-quick) var(--ease-smooth-out);
+    opacity: 0.7;
+  }
+  .os-seg button:hover svg {
+    opacity: 1;
+    transform: translateY(-1px);
+  }
+  .os-seg button[aria-pressed="true"] svg {
+    opacity: 1;
+    animation: mark-pop var(--duration-medium) var(--ease-spring);
+  }
+  @keyframes mark-pop {
+    from {
+      transform: scale(0.6) rotate(-8deg);
+    }
   }
 </style>
 

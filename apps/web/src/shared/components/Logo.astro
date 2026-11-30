@@ -1,12 +1,14 @@
 ---
 /** treefy's mark, as the web app draws it: a root, its rail, and two branches ending in nodes, one filled and one open. */
 interface Props {
-  size?: number;
+  /** Its size at 16px a rem, as a class (treefy.css), so it scales with the root. */
+  size?: 18 | 22;
 }
 const { size = 22 } = Astro.props;
 ---
 
 <svg
+  class={`i-${size}`}
   width={size}
   height={size}
   viewBox="0 0 24 24"

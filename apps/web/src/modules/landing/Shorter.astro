@@ -1,0 +1,286 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import Icon from "@/shared/components/Icon.astro";
+import Tree from "@/shared/tree/Tree.astro";
+
+import { shortened } from "./samples.ts";
+
+/*
+ * What agents write, and the same as a tree: a reply, a doc and a PR, each as an agent tends to write it beside the tree treefy's
+ * skill asks for, with both their word counts. Pointing at a line of the tree (or moving to it with the keys) lights the words it
+ * stands for and dims the rest, so what the tree left out shows as what it is.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const samples = [
+  {
+    id: "reply",
+    map: shortened.reply,
+    tab: m.short_tab_reply({}, options),
+    tree: m.short_reply_tree({}, options),
+    wall: m.short_reply_wall({}, options),
+  },
+  {
+    id: "doc",
+    map: shortened.doc,
+    tab: m.short_tab_doc({}, options),
+    tree: m.short_doc_tree({}, options),
+    wall: m.short_doc_wall({}, options),
+  },
+  {
+    id: "pr",
+    map: shortened.pr,
+    tab: m.short_tab_pr({}, options),
+    tree: m.short_pr_tree({}, options),
+    wall: m.short_pr_wall({}, options),
+  },
+];
+/** Words as a reader counts them: runs of letters or digits; box drawing and marks don't count. */
+const wordsIn = (text: string) =>
+  text.match(/[\p{L}\p{N}][\p{L}\p{N}'’._/#-]*/gu)?.length ?? 0;
+---
+
+<div class="shorter" data-shorter>
+  <div
+    class="seg"
+    role="group"
+    aria-label={m.short_tabs({}, options)}
+    data-shorter-seg
+  >
+    {samples.map((sample, i) => (
+      <button type="button" aria-pressed={i === 0} data-sample={sample.id}>
+        {sample.tab}
+      </button>
+    ))}
+  </div>
+  {samples.map((sample, i) => {
+    const parts = sample.wall.split("|");
+    return (
+      <div
+        class="sh-pair"
+        data-pair={sample.id}
+        data-map={JSON.stringify(sample.map)}
+        hidden={i !== 0}
+      >
+        <div class="pane sh-wall">
+          <div class="sh-h">
+            <span>{m.short_wall({}, options)}</span>
+            <span class="badge num">
+              {m.short_words({ count: String(wordsIn(sample.wall)) }, options)}
+            </span>
+          </div>
+          <p class="sh-text">
+            {parts.map((part, j) => (
+              <span data-seg={j}>{`${part} `}</span>
+            ))}
+          </p>
+        </div>
+        <span class="sh-arrow" aria-hidden="true">
+          <Icon name="arrow" size={20} />
+        </span>
+        <div class="pane glass sh-tree">
+          <div class="sh-h">
+            <span>{m.short_tree({}, options)}</span>
+            <span class="badge green num">
+              {m.short_words(
+                {
+                  count: String(
+                    wordsIn(
+                      sample.tree.replaceAll(/```\w*/gu, "") +
+                        (sample.id === "pr"
+                          ? ` ${m.short_pr_flag({}, options)} ${m.short_pr_answer({}, options)}`
+                          : "")
+                    )
+                  ),
+                },
+                options
+              )}
+            </span>
+          </div>
+          <Tree
+            src={sample.tree}
+            label={m.short_tree_label({}, options)}
+            press
+            wrap
+          />
+          {sample.id === "pr" && (
+            <p class="sh-flag" data-node="flag">
+              <span class="chip flag">
+                <Icon name="flag" size={11} />
+                {m.short_pr_flag({}, options)}
+              </span>
+              <span>→ {m.short_pr_answer({}, options)}</span>
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  })}
+  <p class="sh-hint">{m.short_hint({}, options)}</p>
+</div>
+
+<style is:global>
+  .shorter {
+    display: grid;
+    gap: 1rem;
+  }
+  .shorter > .seg {
+    justify-self: start;
+  }
+  .sh-pair {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+    animation: view-in var(--duration-fast) var(--ease-smooth-out);
+  }
+  .sh-pair[hidden] {
+    display: none;
+  }
+  .sh-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--fg-2);
+    font-size: var(--text-md);
+    font-weight: 500;
+  }
+  .sh-text {
+    padding: 1rem 1.125rem 1.25rem;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+    line-height: 1.7;
+    white-space: pre-line;
+  }
+  .sh-text span {
+    border-radius: var(--radius-xs);
+    transition:
+      background-color var(--duration-fast) var(--ease-smooth-out),
+      color var(--duration-fast) var(--ease-smooth-out),
+      opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  /* Pointing at a line: the words it stands for lit, the rest faded */
+  .sh-pair.pointing .sh-text span {
+    opacity: 0.32;
+  }
+  .sh-pair.pointing .sh-text span.lit {
+    opacity: 1;
+    background: var(--accent-soft);
+    color: var(--fg);
+  }
+  .sh-arrow {
+    display: none;
+    place-self: center;
+    color: var(--fg-3);
+  }
+  .sh-tree .ftree {
+    padding: 0.625rem 0 0.75rem;
+  }
+  /* The tree draws in as its sample opens, a row at a time */
+  .sh-pair:not([hidden]) .sh-tree .grp {
+    animation: grow-in var(--duration-fast) var(--ease-smooth-out) both;
+  }
+  .sh-tree .grp:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .sh-tree .grp:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .sh-tree .grp:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  .sh-tree .grp:nth-child(5) {
+    animation-delay: 240ms;
+  }
+  .sh-tree .grp:nth-child(6) {
+    animation-delay: 300ms;
+  }
+  .sh-tree .grp:nth-child(7) {
+    animation-delay: 360ms;
+  }
+  .sh-flag {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 1rem 1rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius);
+    background: var(--bg-2);
+    color: var(--fg-2);
+    font-size: var(--text-sm);
+    transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+  }
+  .sh-flag:hover,
+  .sh-flag.lit {
+    box-shadow: inset 0 0 0 1px var(--amber-fill);
+  }
+  .sh-hint {
+    color: var(--fg-3);
+    font-size: var(--text-md);
+  }
+  @media (min-width: 900px) {
+    .sh-pair {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+    .sh-arrow {
+      display: grid;
+    }
+  }
+</style>
+
+<script>
+  import { pick } from "@/shared/lib/seg.ts";
+
+  /** The node a pointer or focus is on: a line of the tree, or the PR's flag. */
+  const nodeOf = (event: Event) =>
+    (event.target as Element).closest<HTMLElement>("[data-node]")?.dataset.node;
+
+  // A sample picked shows its pair; pointing at a tree's line, or moving to it with the keys, lights the words it stands for.
+  for (const box of document.querySelectorAll<HTMLElement>("[data-shorter]")) {
+    const seg = box.querySelector<HTMLElement>("[data-shorter-seg]");
+    const pairs = [...box.querySelectorAll<HTMLElement>("[data-pair]")];
+    seg?.addEventListener("click", (event) => {
+      const button = (event.target as Element).closest<HTMLElement>(
+        "[data-sample]"
+      );
+      if (!button) {
+        return;
+      }
+      pick(seg, button);
+      for (const pair of pairs) {
+        pair.hidden = pair.dataset.pair !== button.dataset.sample;
+      }
+    });
+    if (seg) {
+      const first = seg.querySelector<HTMLElement>("[aria-pressed='true']");
+      if (first) {
+        pick(seg, first);
+      }
+    }
+    for (const pair of pairs) {
+      const map = JSON.parse(pair.dataset.map ?? "{}") as Record<
+        string,
+        number[]
+      >;
+      const segs = [...pair.querySelectorAll<HTMLElement>("[data-seg]")];
+      const light = (node?: string) => {
+        const lit = new Set(node === undefined ? [] : (map[node] ?? []));
+        pair.classList.toggle("pointing", node !== undefined);
+        for (const part of segs) {
+          part.classList.toggle("lit", lit.has(Number(part.dataset.seg)));
+        }
+        pair
+          .querySelector(".sh-flag")
+          ?.classList.toggle("lit", node === "flag");
+      };
+      pair.addEventListener("pointerover", (event) => light(nodeOf(event)));
+      pair.addEventListener("pointerleave", () => light());
+      pair.addEventListener("focusin", (event) => light(nodeOf(event)));
+      pair.addEventListener("focusout", () => light());
+    }
+  }
+</script>

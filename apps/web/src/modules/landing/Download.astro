@@ -8,18 +8,20 @@ import Said from "@/shared/components/Said.astro";
 import { CODE } from "@/shared/lib/marker.ts";
 import { project } from "@/shared/site.ts";
 
+import Install from "./Install.astro";
+
 /*
- * Where to get treefy: the CLI and the app, installed together by one line for each OS, the binary alone besides; and the plugin for
- * Claude Code. Every file link goes through the site (`/install.sh`, `/install.ps1`, `/dl/<what>/<os>/<arch>`), which counts it
- * and redirects to the latest GitHub release. The page names every build; a script picks the visitor's OS in the control, on their
- * side only (os.ts).
+ * Where to get treefy, as a tree: three ways off one root. One line installs the CLI and the app together; a release holds the
+ * binary alone for each system; and the source builds it for your own machine. Every file link goes through the site
+ * (`/install.sh`, `/install.ps1`, `/dl/<what>/<os>/<arch>`), which counts it and redirects to the latest GitHub release. A script
+ * picks the visitor's system in each switch, on their side only (os.ts).
  */
 const { locale } = Astro.locals;
 const options = { locale };
 const systems = [
-  { id: "macos", label: "macOS" },
-  { id: "windows", label: "Windows" },
-  { id: "linux", label: "Linux" },
+  { icon: "linux", id: "linux", label: "Linux" },
+  { icon: "apple", id: "macos", label: "macOS" },
+  { icon: "windows", id: "windows", label: "Windows" },
 ] as const;
 const archLabel = {
   arm64: {
@@ -59,166 +61,212 @@ const builds = (
         ]
       : [];
   });
+const source = [
+  `git clone ${project.repo} && cd treefy`,
+  "pnpm install",
+  "pnpm --filter @treefy/cli build:bin host",
+].join("\n");
 ---
 
-<div class="dl">
-  <div class="pane dl-card" data-os-switch>
-    <div class="dl-h">
-      <Icon name="download" size={18} />
-      <div>
-        <h3>{m.dl_cli({}, options)}</h3>
-        <p>{m.dl_cli_text({}, options)}</p>
-      </div>
-    </div>
-    <ul class="dl-gets">
-      <li>
-        <Icon name="terminal" size={16} />
-        <span>
-          <b>
-            <Said text={m.dl_get_cli({ code: CODE }, options)} code="treefy" />
-          </b>
-          {m.dl_get_cli_text({}, options)}
-        </span>
-      </li>
-      <li>
-        <Icon name="monitor" size={16} />
-        <span>
-          <b>{m.dl_get_app({}, options)}</b>
-          {m.dl_get_app_text({}, options)}
-        </span>
-      </li>
-    </ul>
-    <div class="seg" role="group" aria-label={m.dl_os({}, options)} data-os-seg>
-      {systems.map((system, i) => (
-        <button type="button" aria-pressed={i === 0} data-os={system.id}>
-          {system.label}
-        </button>
-      ))}
-    </div>
-    {systems.map((system, i) => (
-      <div class="dl-files" data-for={system.id} hidden={i !== 0}>
-        {system.id === "windows" ? (
-          <CopyLine
-            command={project.installWindows}
-            id="install-ps1"
-            prompt="PS>"
-            label={m.copy_install({}, options)}
-          />
-        ) : (
-          <CopyLine
-            command={project.install}
-            id="install"
-            label={m.copy_install({}, options)}
-          />
-        )}
-        <p class="dl-or">{m.dl_cli_files({}, options)}</p>
-        {builds("cli", system.id).map((build) => (
-          <a class="dl-asset" href={build.href}>
-            <Icon name="download" />
-            <span class="da-t">
-              <b>{build.label}</b>
-              <span class="mono">{kind(build.file)}</span>
-            </span>
-            <Icon name="arrow" size={14} class="go" />
-          </a>
-        ))}
-        <p class="dl-note">{unsigned[system.id]}</p>
-      </div>
-    ))}
-    <p class="dl-note dl-browser">{m.dl_browser({}, options)}</p>
-  </div>
-  <div class="pane dl-card">
-    <div class="dl-h">
-      <Icon name="sparkles" size={18} />
-      <div>
-        <h3>{m.dl_mod({}, options)}</h3>
-        <p>{m.dl_mod_text({}, options)}</p>
-      </div>
-    </div>
-    <CopyLine
-      command={project.plugin}
-      id="plugin"
-      prompt=">"
-      label={m.copy_plugin({}, options)}
-    />
-  </div>
-  <p class="dl-all">
-    <a
-      class="link"
-      href={project.releases}
-      data-event="repo"
-      data-detail="releases"
-    >
-      {m.dl_all({}, options)}
-    </a>
+<div class="get">
+  <p class="get-root">
+    <span class="get-dot" aria-hidden="true"></span>
+    {m.get_root({}, options)}
   </p>
+  <ol class="get-ways">
+    <li class="get-way">
+      <div class="pane glass get-card first">
+        <h3>
+          <span class="get-n">1</span>
+          {m.get_line({}, options)}
+        </h3>
+        <p class="get-lead">{m.get_line_text({}, options)}</p>
+        <Install />
+        <p class="dl-note">{m.dl_browser({}, options)}</p>
+      </div>
+    </li>
+    <li class="get-way">
+      <div class="pane get-card" data-os-switch>
+        <h3>
+          <span class="get-n">2</span>
+          {m.get_release({}, options)}
+        </h3>
+        <p class="get-lead">{m.get_release_text({}, options)}</p>
+        <div
+          class="seg os-seg"
+          role="group"
+          aria-label={m.dl_os({}, options)}
+          data-os-seg
+        >
+          {systems.map((system, i) => (
+            <button
+              type="button"
+              aria-pressed={i === 0}
+              data-os={system.id}
+              aria-label={system.label}
+              title={system.label}
+            >
+              <Icon name={system.icon} size={15} />
+            </button>
+          ))}
+        </div>
+        {systems.map((system, i) => (
+          <div class="dl-files" data-for={system.id} hidden={i !== 0}>
+            {builds("cli", system.id).map((build) => (
+              <a class="dl-asset" href={build.href}>
+                <Icon name={system.icon} />
+                <span class="da-t">
+                  <b>
+                    {system.label} · {build.label}
+                  </b>
+                  <span class="mono">{kind(build.file)}</span>
+                </span>
+                <Icon name="download" size={15} class="go" />
+              </a>
+            ))}
+            <p class="dl-note">{unsigned[system.id]}</p>
+          </div>
+        ))}
+        <a
+          class="link get-all"
+          href={project.releases}
+          data-event="repo"
+          data-detail="releases"
+        >
+          {m.dl_all({}, options)}
+          <Icon name="external" size={14} />
+        </a>
+      </div>
+    </li>
+    <li class="get-way">
+      <div class="pane get-card get-src">
+        <h3>
+          <span class="get-n">3</span>
+          {m.get_source({}, options)}
+        </h3>
+        <p class="get-lead">{m.get_source_text({}, options)}</p>
+        <CopyLine
+          command={source}
+          id="build"
+          label={m.get_source_label({}, options)}
+        />
+        <p class="dl-note">
+          <Said
+            text={m.get_source_out({ code: CODE }, options)}
+            code="apps/cli/dist/treefy-cli"
+          />
+        </p>
+        <p class="dl-note">
+          <Said
+            text={m.get_source_run({ code: CODE }, options)}
+            code="bun apps/cli/treefy.ts app"
+          />
+        </p>
+      </div>
+    </li>
+  </ol>
 </div>
 
 <style is:global>
-  .dl {
+  .get {
+    --gx: 0.4375rem;
+    position: relative;
     display: grid;
-    gap: 16px;
+    gap: 0.75rem;
   }
-  .dl-card {
+  /* The root, and each way hanging from its line on an elbow */
+  .get-root {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+    font-weight: 500;
+  }
+  .get-dot {
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    background: var(--fg);
+  }
+  .get-ways {
+    position: relative;
+    display: grid;
+    gap: 1rem;
+    padding-left: 2rem;
+  }
+  .get-ways::before {
+    content: "";
+    position: absolute;
+    top: -0.75rem;
+    bottom: 2.5rem;
+    left: var(--gx);
+    width: 1px;
+    background: var(--border-2);
+  }
+  .get-way {
+    position: relative;
+    min-width: 0;
+  }
+  .get-way::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: calc(var(--gx) - 2rem);
+    width: 1.5rem;
+    height: 1.75rem;
+    border: solid var(--border-2);
+    border-width: 0 0 1px 1px;
+    border-bottom-left-radius: 0.625rem;
+  }
+  .get-card {
     display: grid;
     align-content: start;
-    align-self: start;
-    gap: 16px;
-    padding: 20px;
+    gap: 0.875rem;
+    height: 100%;
+    padding: 1.125rem 1.25rem 1.25rem;
   }
-  .dl-h {
+  .get-card h3 {
     display: flex;
-    gap: 12px;
-    align-items: flex-start;
-  }
-  .dl-h > svg {
-    margin-top: 2px;
-    color: var(--fg-2);
-  }
-  .dl-h h3 {
+    align-items: center;
+    gap: 0.625rem;
     font-size: var(--text-lg);
     font-weight: 600;
     letter-spacing: -0.02em;
   }
-  .dl-h p {
-    margin-top: 2px;
+  .get-n {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.375rem;
+    height: 1.375rem;
+    border-radius: var(--radius-s);
+    background: var(--hover);
+    color: var(--fg-2);
+    font: 600 var(--text-sm) / 1 var(--font-sans);
+  }
+  .get-card.first .get-n {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .get-lead {
     color: var(--fg-2);
   }
-  .dl-card > .seg {
+  .get-card > .seg {
     justify-self: start;
   }
-  .dl-gets {
-    display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  .get-src .cmd code {
+    white-space: pre-line;
   }
-  .dl-gets li {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    color: var(--fg-2);
-  }
-  .dl-gets li > svg {
-    flex: none;
-    margin-top: 3px;
-    color: var(--fg-3);
-  }
-  .dl-gets b {
-    margin-right: 4px;
-    color: var(--fg);
-    font-weight: 500;
-  }
-  .dl-gets code {
-    padding: 1px 6px;
-    border-radius: var(--radius-xs);
-    background: var(--hover);
-    font-size: 0.875em;
+  .get-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    justify-self: start;
+    font-size: var(--text-md);
   }
   .dl-files {
     display: grid;
-    gap: 8px;
+    gap: 0.5rem;
     animation: view-in var(--duration-fast) var(--ease-smooth-out);
   }
   .dl-files[hidden] {
@@ -227,9 +275,9 @@ const builds = (
   .dl-asset {
     display: flex;
     align-items: center;
-    gap: 12px;
-    min-height: 52px;
-    padding: 8px 14px;
+    gap: 0.75rem;
+    min-height: 3.25rem;
+    padding: 0.5rem 0.875rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
@@ -239,7 +287,7 @@ const builds = (
     background: var(--hover);
   }
   .dl-asset:hover .go {
-    transform: translateX(3px);
+    transform: translateY(2px);
   }
   .dl-asset .go {
     margin-left: auto;
@@ -256,31 +304,46 @@ const builds = (
     color: var(--fg-3);
     font-size: var(--text-sm);
   }
-  .dl-note,
-  .dl-or {
+  .dl-note {
     color: var(--fg-3);
     font-size: var(--text-md);
   }
-  .dl-files .dl-or {
-    margin-top: 6px;
+  .dl-note code {
+    padding: 0.0625rem 0.375rem;
+    border-radius: var(--radius-xs);
+    background: var(--hover);
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
   }
-  .dl-browser {
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
-  }
-  .dl-all {
-    font-size: var(--text-md);
-  }
-  @media (min-width: 900px) {
-    .dl {
-      grid-template-columns: 1fr 1fr;
+  /* Wide: the three ways side by side, the root's line running across their tops, each way dropping from it */
+  @media (min-width: 1100px) {
+    .get-ways {
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+      padding: 1.75rem 0 0;
     }
-    .dl-all {
-      grid-column: 1 / -1;
+    .get-ways::before {
+      display: none;
+    }
+    .get-way::before {
+      top: -1.75rem;
+      left: var(--gx);
+      width: 1px;
+      height: 1.75rem;
+      border: 0;
+      background: var(--border-2);
+    }
+    .get-way:first-child::before {
+      top: -2.5rem;
+      height: 2.5rem;
+    }
+    .get-way:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: -1.75rem;
+      left: var(--gx);
+      width: calc(100% + 1rem);
+      height: 1px;
+      background: var(--border-2);
     }
   }
 </style>
-
-<script>
-  import "@/modules/landing/os.ts";
-</script>

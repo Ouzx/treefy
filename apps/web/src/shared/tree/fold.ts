@@ -4,7 +4,8 @@
  */
 const depthOf = (row: HTMLElement) => Number(row.dataset.depth);
 
-const toggle = (row: HTMLElement) => {
+/** Folds a row's children shut, or opens them again. */
+export const toggle = (row: HTMLElement): void => {
   const open = row.getAttribute("aria-expanded") !== "true";
   row.setAttribute("aria-expanded", String(open));
   row.classList.toggle("shut", !open);
@@ -28,7 +29,10 @@ const toggle = (row: HTMLElement) => {
   }
 };
 
-for (const tree of document.querySelectorAll<HTMLElement>(".ftree.folds")) {
+// A still tree (the hero's) folds only as its own script says
+for (const tree of document.querySelectorAll<HTMLElement>(
+  ".ftree.folds:not(.still)"
+)) {
   tree.addEventListener("click", (event) => {
     const row = (event.target as Element).closest<HTMLElement>(
       "[aria-expanded]"

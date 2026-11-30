@@ -1,0 +1,403 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import FileIcon from "@/shared/components/FileIcon.astro";
+import Spans from "@/shared/tree/Spans.astro";
+import { rows } from "@/shared/tree/tree.ts";
+
+import { flowPlaces, parts, tourPlaces } from "./samples.ts";
+
+/*
+ * The idea treefy is built around: a change touches many places at once, and reads best by what it changes. The same seven parts of
+ * one change, three ways: A to Z by file, as a review tool lists them; under the steps of the flow they change; and on the tour the
+ * agent wrote, in the order to read them, each step with its why. The parts move from one layout to the next (grouped.ts); the
+ * first time the section comes into view, it moves from A to Z into the flow by itself. The page renders it by flow.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const flow = rows(m.review_tree({}, options));
+const steps = [
+  { title: m.grouped_t1({}, options), why: m.grouped_t1_why({}, options) },
+  { title: m.grouped_t2({}, options), why: m.grouped_t2_why({}, options) },
+  { title: m.grouped_t3({}, options), why: m.grouped_t3_why({}, options) },
+  { title: m.grouped_t4({}, options), why: m.grouped_t4_why({}, options) },
+  { title: m.grouped_t5({}, options), why: m.grouped_t5_why({}, options) },
+  { title: m.grouped_t6({}, options), why: m.grouped_t6_why({}, options) },
+  { title: m.grouped_t7({}, options), why: m.grouped_t7_why({}, options) },
+];
+const files = new Set(parts.map((part) => part.path)).size;
+/** How many parts hang under a line of the flow: the ones placed after it, before the next line. */
+const under = (place: number) => {
+  const next = [...flowPlaces, 10].find((each) => each > place) ?? 99;
+  return parts.filter(
+    (part) => part.flow !== undefined && part.flow > place && part.flow < next
+  ).length;
+};
+const SIGNS = { "+": "+", "-": "−" } as const;
+// Every item in the order the page shows them, by flow; the rest after, hidden until another layout shows them
+type Item =
+  | { kind: "node"; place: number; row: (typeof flow)[number] }
+  | { kind: "group"; place: number; group: "tests" | "flag" }
+  | { kind: "step"; place: number; step: number }
+  | { kind: "part"; place: number; part: (typeof parts)[number] };
+const items: Item[] = [
+  ...flow.map((row, i) => ({
+    kind: "node" as const,
+    place: flowPlaces[i] ?? 0,
+    row,
+  })),
+  { group: "tests" as const, kind: "group" as const, place: 10 },
+  { group: "flag" as const, kind: "group" as const, place: 12 },
+  ...parts.map((part) => ({
+    kind: "part" as const,
+    part,
+    place: part.flow ?? 100,
+  })),
+  ...steps.map((_, step) => ({
+    kind: "step" as const,
+    place: 200 + step,
+    step,
+  })),
+].toSorted((a, b) => a.place - b.place);
+---
+
+<div class="grouped" data-grouped data-mode="flow">
+  <div class="gp-bar">
+    <div
+      class="seg"
+      role="group"
+      aria-label={m.grouped_modes({}, options)}
+      data-gp-seg
+    >
+      <button type="button" aria-pressed="false" data-mode="az">
+        {m.grouped_az({}, options)}
+      </button>
+      <button type="button" aria-pressed="true" data-mode="flow">
+        {m.grouped_flow({}, options)}
+      </button>
+      <button type="button" aria-pressed="false" data-mode="tour">
+        {m.grouped_tour({}, options)}
+      </button>
+    </div>
+    <span class="gp-what">
+      <b class="mono">#41</b>
+      {m.review_pr_title({}, options)}
+      <span class="faint">
+        ·{" "}
+        {m.grouped_count(
+          { count: String(parts.length), files: String(files) },
+          options
+        )}
+      </span>
+    </span>
+  </div>
+  <ol class="pane glass gp-list">
+    {items.map((item) => {
+      if (item.kind === "node") {
+        const { row } = item;
+        return (
+          <li
+            class={`gp-node d${row.depth}${row.diff === "+" ? " add" : ""}${row.diff === "-" ? " del" : ""}`}
+            data-flow={item.place}
+          >
+            <span class="gp-sign" aria-hidden="true">
+              {row.diff ? SIGNS[row.diff] : ""}
+            </span>
+            <span
+              class={`gp-dot${row.depth === 0 ? " root" : ""}`}
+              aria-hidden="true"
+            />
+            {row.step && <span class="s-step">{row.step}</span>}
+            <span class="gp-name">
+              <Spans spans={row.name} />
+            </span>
+            {row.depth > 0 &&
+              row.diff !== "-" &&
+              (under(item.place) > 0 ? (
+                <span class="chip link">{under(item.place)}</span>
+              ) : (
+                <span class="gp-none">{m.grouped_none({}, options)}</span>
+              ))}
+          </li>
+        );
+      }
+      if (item.kind === "group") {
+        return (
+          <li class={`gp-node d1 gp-${item.group}`} data-flow={item.place}>
+            <span class="gp-sign" aria-hidden="true" />
+            <span class="gp-dot" aria-hidden="true" />
+            {item.group === "tests" ? (
+              <span class="gp-name">
+                {m.grouped_tests({}, options)}
+                <span class="gp-none">{m.grouped_tests_note({}, options)}</span>
+              </span>
+            ) : (
+              <span class="chip flag">{m.review_flag({}, options)}</span>
+            )}
+          </li>
+        );
+      }
+      if (item.kind === "step") {
+        const step = steps[item.step];
+        return (
+          <li class="gp-step" data-tour={tourPlaces[item.step]} hidden>
+            <span class="gp-sn">{item.step + 1}</span>
+            <span class="gp-st">
+              <b>{step?.title}</b>
+              <span>{step?.why}</span>
+            </span>
+          </li>
+        );
+      }
+      const { part } = item;
+      const slash = part.path.lastIndexOf("/") + 1;
+      return (
+        <li
+          class={`gp-part${part.id === "log" ? " flagged" : ""}`}
+          data-part={part.id}
+          data-az={part.az}
+          data-flow={part.flow}
+          data-tour={part.tour}
+          data-depth={part.depth}
+          hidden={part.flow === undefined}
+        >
+          <span class="gp-file">
+            <FileIcon path={part.path} />
+            <span class="fp">
+              <span class="dir">{part.path.slice(0, slash)}</span>
+              {part.path.slice(slash)}
+            </span>
+            <span class="where">
+              {m.review_lines({ at: part.at }, options)}
+            </span>
+            <span class="counts num">
+              <span class="plus">+{part.add}</span>
+              <span class="minus">−{part.del}</span>
+            </span>
+          </span>
+          <code class="gp-peek">{part.peek}</code>
+        </li>
+      );
+    })}
+  </ol>
+  <p class="gp-hint">{m.grouped_hint({}, options)}</p>
+</div>
+
+<style is:global>
+  .grouped {
+    display: grid;
+    gap: 1rem;
+  }
+  .gp-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+  }
+  .gp-what {
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .gp-what b {
+    margin-right: 0.375rem;
+    color: var(--fg);
+  }
+  .gp-list {
+    --step: 1.5rem;
+    display: grid;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 1rem;
+    border-radius: var(--radius-xl);
+    list-style: none;
+  }
+  .gp-list > [hidden] {
+    display: none;
+  }
+  /* A line of the flow: its dot, its step, its name, and how many parts hang under it */
+  .gp-node {
+    --d: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0 0.5rem 0 calc(1.5rem + var(--d) * var(--step));
+    border-radius: var(--radius-s);
+    font-size: var(--text-base);
+  }
+  .gp-node.d1 {
+    --d: 1;
+  }
+  .gp-node.d2 {
+    --d: 2;
+  }
+  .gp-node.add {
+    background: var(--add-bg);
+  }
+  .gp-node.del {
+    background: var(--del-bg);
+  }
+  .gp-node.del .gp-name {
+    color: var(--fg-2);
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--red) 50%, transparent);
+  }
+  .gp-sign {
+    position: absolute;
+    left: 0.375rem;
+    font: 600 var(--text-sm) / 1 var(--font-mono);
+  }
+  .add > .gp-sign {
+    color: var(--green);
+  }
+  .del > .gp-sign {
+    color: var(--red);
+  }
+  .gp-dot {
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 1.5px solid var(--fg-3);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+  .gp-dot.root {
+    border-color: var(--fg);
+    background: var(--fg);
+  }
+  .add > .gp-dot {
+    border-color: var(--green);
+    background: var(--green);
+  }
+  .del > .gp-dot {
+    border-color: var(--red);
+  }
+  .gp-node .s-step {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.25rem;
+    border-radius: var(--radius-s);
+    background: var(--hover);
+    color: var(--fg-2);
+    font: 600 var(--text-sm) / 1 var(--font-sans);
+  }
+  .gp-name {
+    display: inline-flex;
+    gap: 0.5rem;
+    min-width: 0;
+    font-weight: 500;
+  }
+  .gp-none {
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+  /* A part of the change: its file, its lines, and the line it is known by */
+  .gp-part {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+    margin-left: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
+    transition:
+      margin-left var(--duration-medium) var(--ease-smooth-out),
+      border-color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .gp-part:hover {
+    border-color: var(--border-2);
+  }
+  .gp-part.flagged {
+    box-shadow:
+      inset 0.1875rem 0 0 var(--amber-fill),
+      var(--shadow-1);
+  }
+  .gp-file {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    font-size: var(--text-md);
+  }
+  .gp-file .fp {
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gp-file .dir {
+    color: var(--fg-3);
+  }
+  .gp-file .where {
+    color: var(--fg-2);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .gp-file .counts {
+    display: inline-flex;
+    gap: 0.25rem;
+    margin-left: auto;
+    font-size: var(--text-sm);
+  }
+  .gp-peek {
+    overflow: hidden;
+    color: var(--green);
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: pre;
+  }
+  /* By flow, a part hangs under its line, a step deeper, on a rail */
+  [data-mode="flow"] .gp-part {
+    margin-left: calc(1.5rem + (var(--pd, 1) - 0.5) * var(--step));
+  }
+  [data-mode="flow"] .gp-part[data-depth="2"] {
+    --pd: 2;
+  }
+  [data-mode="flow"] .gp-part[data-depth="3"] {
+    --pd: 3;
+  }
+  /* On the tour, each step with its why, its parts under it */
+  .gp-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.5rem 0.25rem 0.25rem;
+  }
+  .gp-sn {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--accent-fill);
+    color: #fff;
+    font: 600 var(--text-sm) / 1 var(--font-sans);
+  }
+  .gp-st {
+    display: grid;
+    gap: 0.125rem;
+  }
+  .gp-st span {
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  [data-mode="tour"] .gp-part {
+    margin-left: 2.25rem;
+  }
+  .gp-hint {
+    color: var(--fg-3);
+    font-size: var(--text-md);
+  }
+</style>
+
+<script>
+  import "@/modules/landing/grouped.ts";
+</script>
