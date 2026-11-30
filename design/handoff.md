@@ -125,9 +125,7 @@ Steps 0 to 5 of [the plan](plan.md) are done. What is left, with where to start:
 5. **Not checked on real machines:** the app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on a real Windows; snap browser detection on a real snap.
 6. **Yours to do:**
    - a GitHub OAuth app, with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets, so `/admin` signs in (steps in [docs/operations.md](../docs/operations.md));
-   - an `ANALYTICS_API_TOKEN`, so the stats page reads;
-   - delete the two scratch repos (`gh auth refresh -s delete_repo`, then `gh repo delete`);
-   - the two demo PRs on the work repos from Nov 25, unchanged.
+   - an `ANALYTICS_API_TOKEN`, so the stats page reads.
 7. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
 8. **Notes the reviews left, not fixed:** four writers of the session file can lose a note in a one-round-trip race.
 9. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; ⌘Z undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy app` without naming the file; Shiki's grammars and the icons make the app's script large.
