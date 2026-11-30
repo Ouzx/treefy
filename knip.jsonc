@@ -19,9 +19,14 @@
   // the desktop's, which treefy app asks what opens an HTML file; `ffmpeg` the system's, which the site's media script runs.
   "ignoreBinaries": ["app", "check", "ffmpeg", "mcp", "mktemp", "xdg-mime"],
   "workspaces": {
-    // The mod: Claude Code loads it from hooks/hooks.json, its tests through claude plugin test (pnpm test:mod).
+    // The mod: Claude Code loads it from hooks/hooks.json, its tests through claude plugin test (pnpm test:mod). The preview's
+    // tea-timer clone is made by hand with bun (docs/operations.md).
     ".": {
-      "entry": ["mod/register.tsx", "mod/*.test.{ts,tsx}"],
+      "entry": [
+        "mod/register.tsx",
+        "mod/*.test.{ts,tsx}",
+        "scripts/preview/tea-timer.ts",
+      ],
     },
     "packages/auth": {
       "entry": ["auth.cli.ts"],
