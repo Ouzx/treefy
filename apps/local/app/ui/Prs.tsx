@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { docView } from "../lib/derive";
+import { which } from "../lib/keys";
 import { units } from "../lib/marks";
 import { answered, headOf, stackOf, turns } from "../lib/prs";
 import { chime } from "../lib/sound";
@@ -36,7 +37,7 @@ import type {
   Restacked,
   RestackPlan,
 } from "../types";
-import { Badge } from "./bits";
+import { Badge, Keys, tip, useLayer } from "./bits";
 import {
   Branch,
   Check,
@@ -359,7 +360,7 @@ export function PrSide({
             <button
               type="button"
               class="iconbtn sm pclose"
-              title="Close the card (Esc)"
+              {...tip("Close the card", "close")}
               aria-label="Close the card"
               onClick={() => patch({ pr: undefined })}
             >
@@ -765,18 +766,11 @@ export function PrStack({ entry }: { entry?: string }) {
       return;
     }
     const keys = (e: KeyboardEvent) => {
-      if (
-        !e.shiftKey ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        (e.key !== "J" && e.key !== "K") ||
-        typing(e) ||
-        document.querySelector(".scrim, :popover-open")
-      ) {
+      const k = which(e, ["stackUp", "stackDown"]);
+      if (!k || typing(e) || document.querySelector(".scrim, :popover-open")) {
         return;
       }
-      const next = chain[at + (e.key === "J" ? 1 : -1)];
+      const next = chain[at + (k === "stackUp" ? 1 : -1)];
       if (!next) {
         return;
       }
@@ -815,7 +809,7 @@ export function PrStack({ entry }: { entry?: string }) {
         </Fragment>
       ))}
       <span class="pstk-keys faint">
-        <kbd>⇧K</kbd> down <kbd>⇧J</kbd> up
+        <Keys k="stackDown" /> down <Keys k="stackUp" /> up
       </span>
     </nav>
   );
@@ -1120,15 +1114,8 @@ export function Confirm() {
     setState("closing");
     setTimeout(() => asking.value === a && (asking.value = undefined), 150);
   };
-  useEffect(() => {
-    if (!a) {
-      return;
-    }
-    const esc = (e: KeyboardEvent) =>
-      e.key === "Escape" && state !== "busy" && (e.stopPropagation(), close());
-    document.addEventListener("keydown", esc, true);
-    return () => document.removeEventListener("keydown", esc, true);
-  }, [a, state]);
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(!!a, () => state === "ask" && close(), box);
   if (!a) {
     return null;
   }
@@ -1149,13 +1136,9 @@ export function Confirm() {
     }
   };
   return (
-    <div
-      class={`scrim pask-scrim ${state === "closing" ? "closing" : ""}`}
-      onMouseDown={(e) =>
-        e.target === e.currentTarget && state === "ask" && close()
-      }
-    >
+    <div class={`scrim pask-scrim ${state === "closing" ? "closing" : ""}`}>
       <div
+        ref={box}
         class={`modal pask ${state}`}
         role="alertdialog"
         aria-modal="true"
@@ -1164,7 +1147,7 @@ export function Confirm() {
         <div class="mh">
           <h2 id="pask-title">{a.title}</h2>
           <span class="spacer" />
-          <kbd>esc</kbd>
+          <Keys k="close" />
         </div>
         <ul class="pask-list">
           {a.lines.map((l, i) => (

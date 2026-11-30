@@ -26,7 +26,7 @@ import {
   useState,
 } from "preact/hooks";
 
-import { body as prBody, quiet, unanswered } from "../../../cli/body";
+import { body as prBody, quiet, unanswered, WORD } from "../../../cli/body";
 import {
   body,
   docView,
@@ -38,6 +38,7 @@ import {
 } from "../lib/derive";
 import type { DocView } from "../lib/derive";
 import { paint, useTokens } from "../lib/highlight";
+import { inField, which } from "../lib/keys";
 import { around, numbered, positions } from "../lib/lines";
 import { count, shareOf, span, stateOf, units, where } from "../lib/marks";
 import type { Units } from "../lib/marks";
@@ -46,15 +47,18 @@ import { respaced } from "../lib/moves";
 import type { Move } from "../lib/moves";
 import { tally } from "../lib/noise";
 import type { Noise } from "../lib/noise";
+import { prAsk } from "../lib/prs";
 import { chime } from "../lib/sound";
 import { ancestors, groups, places } from "../lib/tree";
-import { ago, copy, plural, splitPath, store as kept } from "../lib/util";
+import { ago, plural, splitPath, store as kept } from "../lib/util";
 import { wordMarks } from "../lib/words";
 import {
   answers,
+  askAgent,
   errors,
   fill,
   go,
+  here,
   loadReview,
   mark,
   marked,
@@ -87,6 +91,7 @@ import {
   Ring,
   Seg,
   Spans,
+  tip,
   useFold,
 } from "./bits";
 import { Commits, pickerOpen } from "./Commits";
@@ -114,7 +119,6 @@ import {
   Book,
   Check,
   Columns,
-  CopyIcon,
   External,
   FileIcon,
   Flag as FlagIcon,
@@ -214,10 +218,11 @@ export function ReviewView() {
   );
 }
 
-/** The last key the review saw, to read r then a letter as one verb, but not the r of g r. */
-let last = { key: "", at: 0, after: false };
 /** A change picked by a press on its own header: it is in view already, so picking it moves nothing. */
 let quietPick = false;
+
+/** The review's tabs, in the order Q and E go through them. */
+const MODES: Mode[] = ["split", "map", "flags"];
 
 export const what = (r: Review) =>
   r.target.kind === "branch"
@@ -227,13 +232,7 @@ export const what = (r: Review) =>
       : `the commit ${r.target.rev}`;
 
 /** Whether a key press belongs to a field, not to the page's shortcuts. */
-export const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null;
-  return (
-    !!t &&
-    (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))
-  );
-};
+export const typing = inField;
 
 /** Every tree doc as the root tree attaches them, then the ones only the review has (a doc the change deletes). */
 export function docRows(cat: Catalog, r: Review): OutlineRow[] {
@@ -358,74 +357,52 @@ function Workspace({
     () => void (revNow.value = revOf(whole ?? review)),
     [whole, review]
   );
+  // Q and E switch the tabs; in Flags, W and S go to the flag before, or the next with no answer; R approves, Shift and R asks for
+  // changes, each pressed again taking it back
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        typing(e) ||
-        document.querySelector(".scrim, :popover-open")
-      ) {
+      if (typing(e) || document.querySelector(".scrim, :popover-open")) {
         return;
       }
-      if (e.key === "s") {
-        patch({ mode: "split" });
-      } else if (e.key === "m") {
-        patch({ mode: "map" });
-      } else if (e.key === "f") {
-        patch({ mode: "flags" });
-      } else if (e.key === "u") {
-        nextFlag(review);
-      } else if (e.key === "C" && entry?.target.kind === "branch") {
-        pickerOpen.value = !pickerOpen.value;
+      const k = which(e, [
+        "prevTab",
+        "nextTab",
+        "commits",
+        "approve",
+        "changes",
+        ...(mode === "flags" ? (["up", "down"] as const) : []),
+      ]);
+      if (!k) {
+        return;
+      }
+      e.preventDefault();
+      if (k === "prevTab" || k === "nextTab") {
+        const i = MODES.indexOf(mode);
+        patch({ mode: MODES[(i + (k === "nextTab" ? 1 : 2)) % 3] });
+      } else if (k === "up" || k === "down") {
+        nextFlag(review, k === "up");
+      } else if (k === "commits") {
+        if (entry?.target.kind === "branch") {
+          pickerOpen.value = !pickerOpen.value;
+        }
+      } else if (whole) {
+        const v = verdicts.value[id];
+        judge(
+          id,
+          whole,
+          k === "approve"
+            ? v?.kind === "approved" && v.rev === revOf(whole)
+              ? undefined
+              : "approved"
+            : v?.kind === "changes"
+              ? undefined
+              : "changes"
+        );
       }
     };
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
-  // r then a letter says what you make of the change: a approves it, n asks for changes; each pressed again takes it back
-  useEffect(() => {
-    const verbs = (e: KeyboardEvent) => {
-      if (
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        typing(e) ||
-        document.querySelector(".scrim, :popover-open")
-      ) {
-        return;
-      }
-      const now = Date.now();
-      const afterG = last.key === "g" && now - last.at < 900;
-      const armed = last.key === "r" && !last.after && now - last.at < 1200;
-      last = { key: e.key, at: now, after: afterG };
-      if (!armed || (e.key !== "a" && e.key !== "n")) {
-        return;
-      }
-      // The letter is the verb's, not the page's: n is no next change here
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      last = { key: "", at: 0, after: false };
-      const v = verdicts.value[id];
-      if (!whole) {
-        return;
-      }
-      if (e.key === "a") {
-        judge(
-          id,
-          whole,
-          v?.kind === "approved" && v.rev === revOf(whole)
-            ? undefined
-            : "approved"
-        );
-      } else {
-        judge(id, whole, v?.kind === "changes" ? undefined : "changes");
-      }
-    };
-    document.addEventListener("keydown", verbs, true);
-    return () => document.removeEventListener("keydown", verbs, true);
-  }, [id, whole]);
   return (
     <div class="review">
       <PrStack entry={entry?.id} />
@@ -469,39 +446,41 @@ function Workspace({
               {done}/{u.all.length} reviewed
             </span>
           </span>
-          <Seg<Mode>
-            value={mode}
-            onChange={(m) => patch({ mode: m })}
-            options={[
-              {
-                value: "split",
-                label: (
-                  <>
-                    <Columns size={14} /> Flows
-                  </>
-                ),
-              },
-              {
-                value: "map",
-                label: (
-                  <>
-                    <Grid size={14} /> Map
-                  </>
-                ),
-              },
-              {
-                value: "flags",
-                label: (
-                  <>
-                    <FlagIcon size={14} /> Flags{" "}
-                    {review.flags.length ? (
-                      <Badge tone="amber">{review.flags.length}</Badge>
-                    ) : null}
-                  </>
-                ),
-              },
-            ]}
-          />
+          <span {...tip("Flows, Map or Flags", "prevTab", "nextTab")}>
+            <Seg<Mode>
+              value={mode}
+              onChange={(m) => patch({ mode: m })}
+              options={[
+                {
+                  value: "split",
+                  label: (
+                    <>
+                      <Columns size={14} /> Flows
+                    </>
+                  ),
+                },
+                {
+                  value: "map",
+                  label: (
+                    <>
+                      <Grid size={14} /> Map
+                    </>
+                  ),
+                },
+                {
+                  value: "flags",
+                  label: (
+                    <>
+                      <FlagIcon size={14} /> Flags{" "}
+                      {review.flags.length ? (
+                        <Badge tone="amber">{review.flags.length}</Badge>
+                      ) : null}
+                    </>
+                  ),
+                },
+              ]}
+            />
+          </span>
         </div>
       </div>
       {mode === "map" ? (
@@ -656,8 +635,10 @@ function Panels({
       ? undefined
       : (views.find((v) => v.doc.path === path) ?? other);
 
-  const [showRoot, setShowRoot] = useState(() => kept.get("treefy:root", true));
-  const [showFiles, setShowFiles] = useState(s.files);
+  // The root tree's panel and the files' are off as a review opens, there for the asking
+  const [showRoot, setShowRoot] = useState(false);
+  const [showFiles, setShowFiles] = useState(false);
+  useEffect(() => (setShowRoot(false), setShowFiles(false)), [r.entry]);
   const [wide, setWide] = useState(false);
   const [picked, setPicked] = useState<string | undefined>();
   // Going back or forward to a place without the file picked lets go of it
@@ -889,80 +870,116 @@ function Panels({
     }
   };
 
+  // F, anywhere, adds what was picked here to the review session
+  useEffect(() => {
+    here.note = comment;
+    return () => void (here.note = undefined);
+  });
+  // W and S walk the list at hand, the nodes or, once in them, the changes; D goes into a node's changes, A back out to it, then to
+  // the whole flow; Space marks what was picked; Enter opens its section; Shift and W or S changes flows
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (
-        typing(e) ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        document.querySelector(".scrim, :popover-open")
-      ) {
+      if (typing(e) || document.querySelector(".scrim, :popover-open")) {
+        return;
+      }
+      // Space and Enter on a focused control are the control's
+      const t = e.target as HTMLElement;
+      const control = t.closest?.("button, a, [role=button], summary");
+      const k = which(e, [
+        "up",
+        "down",
+        "out",
+        "in",
+        "prevFlow",
+        "nextFlow",
+        "split",
+        "space",
+        "leftPanel",
+        "rightPanel",
+        "close",
+        ...(control ? [] : (["act", "open"] as const)),
+      ]);
+      if (!k) {
         return;
       }
       const walk = cur
         ? cur.m.order.filter((id) => u.node.has(`${cur.doc.path}#${id}`))
         : [];
       const nodes = walk.length ? walk : (cur?.m.order ?? []);
-      if (e.key === "j" || e.key === "k") {
+      const inChanges = lastPick.current === "change" && selItem;
+      if ((k === "up" || k === "down") && !inChanges) {
         const i = nodes.indexOf(selNode ?? "");
         const next =
           nodes[
             i === -1
               ? 0
-              : (i + (e.key === "j" ? 1 : nodes.length - 1)) % nodes.length
+              : (i + (k === "down" ? 1 : nodes.length - 1)) % nodes.length
           ];
         if (next !== undefined) {
           pressNode(next);
         }
-      } else if (e.key === "n" || e.key === "p") {
+      } else if (k === "up" || k === "down" || k === "in") {
         const i = items.findIndex((x) => x.key === selChange);
         const next =
-          items[
-            i === -1
-              ? 0
-              : (i + (e.key === "n" ? 1 : items.length - 1)) % items.length
-          ];
+          k === "in"
+            ? inChanges
+              ? undefined
+              : items[0]
+            : items[
+                i === -1
+                  ? 0
+                  : (i + (k === "down" ? 1 : items.length - 1)) % items.length
+              ];
         if (next) {
           pickChange(next);
         }
-      } else if (e.key === "x") {
+      } else if (k === "act") {
         if (lastPick.current === "change" && selItem) {
           checkChange(selItem);
         } else if (selNode !== undefined) {
           checkNode(selNode);
         }
-      } else if (e.key === "o" && selNode !== undefined) {
-        setOpened((o) => toggle(o, selNode));
-      } else if (e.key === "c") {
-        comment();
-      } else if (e.key === "v" && selItem && selItem.i >= 0) {
-        flipSide(selItem.key, selItem.f.hunks[selItem.i]!);
-      } else if (e.key === "w") {
+      } else if (k === "open") {
+        if (selNode !== undefined) {
+          setOpened((o) => toggle(o, selNode));
+        }
+      } else if (k === "split") {
+        if (selItem && selItem.i >= 0) {
+          flipSide(selItem.key, selItem.f.hunks[selItem.i]!);
+        }
+      } else if (k === "space") {
         flip("space");
         toast(
           hidden.value.includes("space")
-            ? "Whitespace-only changes hidden (w)"
-            : "Whitespace changes shown (w)"
+            ? "Whitespace-only changes hidden"
+            : "Whitespace changes shown"
         );
-      } else if (e.key === "]" || e.key === "[") {
+      } else if (k === "prevFlow" || k === "nextFlow") {
         const list = order.length ? order : rows.map((x) => x.path);
         const i = list.indexOf(path ?? "");
         const next =
           list[
             i === -1
               ? 0
-              : (i + (e.key === "]" ? 1 : list.length - 1)) % list.length
+              : (i + (k === "nextFlow" ? 1 : list.length - 1)) % list.length
           ];
         if (next) {
           openDoc(next);
         }
-      } else if (e.key === "Escape") {
+      } else if (k === "leftPanel") {
+        flipRoot();
+      } else if (k === "rightPanel") {
+        setShowFiles(!showFiles);
+      } else if (k === "out" && inChanges && selNode !== undefined) {
+        // Out of the changes, back to the node they're under
+        lastPick.current = "node";
+        patch({ file: undefined, hunk: undefined });
+      } else {
+        // Out of the node, or Esc: back to the whole flow
+        lastPick.current = "node";
         setPicked(undefined);
         setWide(false);
         patch({ node: undefined, file: undefined, hunk: undefined });
-      } else {
-        return;
       }
       e.preventDefault();
     };
@@ -1006,10 +1023,7 @@ function Panels({
     bar.addEventListener("pointermove", move);
     bar.addEventListener("lostpointercapture", up);
   };
-  const flipRoot = () => (
-    setShowRoot(!showRoot),
-    kept.set("treefy:root", !showRoot)
-  );
+  const flipRoot = () => setShowRoot(!showRoot);
 
   return (
     <div class="panesbox">
@@ -1045,12 +1059,16 @@ function Panels({
           <div class="phead">
             <button
               type="button"
-              class="iconbtn"
+              class="iconbtn ptoggle"
               onClick={flipRoot}
-              aria-label={
-                showRoot ? "Hide the root tree" : "Show the root tree"
-              }
-              title="Root tree"
+              aria-pressed={showRoot}
+              aria-label="The root tree's panel"
+              {...tip(
+                showRoot
+                  ? "The root tree's panel is on: hide it"
+                  : "Show the root tree's panel: every flow",
+                "leftPanel"
+              )}
             >
               <PanelLeft />
             </button>
@@ -1695,7 +1713,7 @@ function ChangesPane({
               type="button"
               class="btn small ghost"
               onClick={onBack}
-              title="Back to what the flow picked (esc)"
+              {...tip("Back to what the flow picked", "close")}
             >
               Back
             </button>
@@ -1723,10 +1741,16 @@ function ChangesPane({
           <NoiseMenu counts={noise.counts} off={noise.off} what="changes" />
           <button
             type="button"
-            class={`iconbtn ${showFiles ? "on" : ""}`}
+            class="iconbtn ptoggle"
             onClick={onFiles}
-            aria-label={showFiles ? "Hide the files" : "Show the files"}
-            title="Changed files"
+            aria-pressed={showFiles}
+            aria-label="The changed files' panel"
+            {...tip(
+              showFiles
+                ? "The changed files' panel is on: hide it"
+                : "Show the changed files' panel",
+              "rightPanel"
+            )}
           >
             <PanelRight />
           </button>
@@ -2158,7 +2182,7 @@ export function ChangeCard({
         <button
           type="button"
           class={`cm ${n ? "has" : ""}`}
-          title="Add this change to the review session (c)"
+          {...tip("Add this change to the review session", "note")}
           aria-label="Add this change to the review session"
           onClick={(e) => (e.stopPropagation(), writeNote(at))}
         >
@@ -2170,7 +2194,7 @@ export function ChangeCard({
             type="button"
             class={`cm sidebtn ${side ? "on" : ""}`}
             aria-pressed={side}
-            title={side ? "One column (v)" : "Old beside new (v)"}
+            {...tip(side ? "One column" : "Old beside new", "split")}
             aria-label={
               side ? "Show it in one column" : "Show it old beside new"
             }
@@ -2845,15 +2869,112 @@ function ViewHelp({
   );
 }
 
+/** The PR body as GitHub shows it: each flow's tree as the app draws a tree's diff, its changed sections, and the flags answered. */
+function PrBody({
+  review,
+  views,
+  answers: a,
+  names,
+}: {
+  review: Review;
+  views: DocView[];
+  answers: Record<string, string>;
+  names: Map<string, Map<string, string>>;
+}) {
+  return (
+    <div class="prbody">
+      {review.docs.length > 0 && <h2>Flow</h2>}
+      {review.docs.map((d) => {
+        const v = views.find((x) => x.doc.path === d.path);
+        return (
+          <section key={d.path} class="prb-flow">
+            <h3>
+              <span class="mono">{d.path}</span>: {d.title}{" "}
+              <span class="faint">
+                ({d.status}
+                {d.from ? ` from ${d.from}` : ""})
+              </span>
+            </h3>
+            {v && (
+              <FlowTree
+                tree={v.m.tree}
+                doc={d.path}
+                decor={(x) => ({ changed: v.changed.includes(x) })}
+                dense
+              />
+            )}
+            {d.sections
+              .filter((x) => x.change)
+              .map((x) => (
+                <Fragment key={x.heading}>
+                  <h4>
+                    {x.heading || "(under the tree)"}{" "}
+                    <span class="faint">({WORD[x.change!]})</span>
+                  </h4>
+                  <pre class="prb-diff">
+                    {x.lines.map((l, i) => (
+                      <span
+                        key={i}
+                        class={l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""}
+                      >
+                        {l}
+                        {"\n"}
+                      </span>
+                    ))}
+                  </pre>
+                </Fragment>
+              ))}
+          </section>
+        );
+      })}
+      <h2>Flags</h2>
+      {review.flags.length ? (
+        <ul class="prb-flags">
+          {review.flags.map((f) => {
+            const said = a[f.text]?.trim();
+            return (
+              <li key={f.text}>
+                {flagWords(f, "doc" in f ? names.get(f.doc) : undefined)}
+                {said ? (
+                  <>
+                    {" "}
+                    → <b>{said}</b>
+                  </>
+                ) : (
+                  <>
+                    {" "}
+                    <Badge tone="amber">unanswered</Badge>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p>None.</p>
+      )}
+      <h2>Changed files</h2>
+      <p class="faint">
+        <span class="mono">treefy files</span> fills it in once the PR is open:
+        the files as a tree, each linked to its hunk.
+      </p>
+    </div>
+  );
+}
+
 let lastFlag = "";
 /** The next flag with no answer, after the one gone to last: shown in Flags, its answer box focused, with a glow; else a word that none is left. */
-export function nextFlag(r: Review) {
-  const open = r.flags.filter((f) => !answers.value[f.text]?.trim());
+export function nextFlag(r: Review, back = false) {
+  // Back: the flag before, answered or not, to read or change its answer
+  const open = back
+    ? r.flags
+    : r.flags.filter((f) => !answers.value[f.text]?.trim());
   if (!open.length) {
-    return toast("Every flag is answered");
+    return toast(back ? "No flags" : "Every flag is answered");
   }
+  const at = open.findIndex((x) => x.text === lastFlag);
   const f =
-    open[(open.findIndex((x) => x.text === lastFlag) + 1) % open.length]!;
+    open[back ? (at <= 0 ? open.length - 1 : at - 1) : (at + 1) % open.length]!;
   lastFlag = f.text;
   patch({ mode: "flags" });
   setTimeout(() => {
@@ -2931,9 +3052,10 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
             in a line: why it's fine, or what will fix it.
           </>,
           <>
-            Copy the PR body: it carries the flows and your answers.{" "}
-            <span class="mono">treefy check</span> passes it once every flag is
-            answered.
+            Add the PR body to the review session: your agent answers what's
+            still open, keeping your answers, and opens or updates the PR with
+            it. <span class="mono">treefy check</span> passes it once every flag
+            is answered.
           </>,
         ]}
       />
@@ -3016,7 +3138,7 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                           <span class="arrow">→</span>
                           <input
                             class="input"
-                            placeholder="Your answer: why it's fine, or what will fix it; Enter goes to the next one (u)"
+                            placeholder="Your answer: why it's fine, or what will fix it; Enter goes to the next one"
                             value={a[f.text] ?? ""}
                             onInput={(e) =>
                               setAnswer(f.text, e.currentTarget.value)
@@ -3057,29 +3179,34 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
               type="button"
               class="btn small"
               style={{ marginLeft: "auto" }}
+              {...tip(
+                "A note to your agent: answer the open flags, keeping yours, and open or update the PR with this body"
+              )}
               onClick={() =>
-                void copy(text).then((ok) =>
-                  toast(
-                    ok
-                      ? "PR body copied"
-                      : "Copy failed: your browser blocked the clipboard"
-                  )
+                void askAgent(prAsk(review, a)).then(
+                  () =>
+                    toast(
+                      "Added to the review session: your agent reads it with treefy notes"
+                    ),
+                  (e: unknown) =>
+                    toast(
+                      `The note wasn't saved: ${e instanceof Error ? e.message : String(e)}`
+                    )
                 )
               }
             >
-              <CopyIcon size={14} /> Copy
+              <Message size={14} /> Add to the review session
             </button>
           </div>
           <div
             class="muted"
             style={{ padding: "0 16px 12px", fontSize: "var(--text-md)" }}
           >
-            The flows, their changed sections and the flags with your answers,
-            as <span class="mono">treefy review --body</span> writes them.{" "}
-            <span class="mono">treefy files</span> fills in{" "}
-            <span class="mono">## Changed files</span>.
+            As GitHub shows it: the flows with their changes marked, their
+            changed sections, and the flags with your answers, as{" "}
+            <span class="mono">treefy review --body</span> writes them.
           </div>
-          <pre>{text}</pre>
+          <PrBody review={review} views={views} answers={a} names={names} />
         </div>
       </div>
     </div>

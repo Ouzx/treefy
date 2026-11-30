@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { body } from "../lib/derive";
 import { ago, plural } from "../lib/util";
 import { marked, name, revNow, route, src } from "../store";
+import { useLayer } from "./bits";
 import { X } from "./icons";
 
 /** The revisions of a branch you marked at, oldest first, each with when you last marked at it, the one on screen apart. */
@@ -104,13 +105,11 @@ function Interdiff({
       (d) => live && setGot(d),
       (e: unknown) => live && setGot(e instanceof Error ? e.message : String(e))
     );
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
     return () => {
       live = false;
-      document.removeEventListener("keydown", esc);
     };
   }, [from, to]);
+  useLayer(true, onClose);
   const base = useMemo(
     () => new Set(typeof got === "object" ? got.base : []),
     [got]

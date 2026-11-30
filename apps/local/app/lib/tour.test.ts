@@ -5,7 +5,8 @@ import { describe, expect, test } from "vitest";
 
 import { fileKey } from "../types";
 import type { Snapshot } from "../types";
-import { SAMPLE, STEPS } from "./tour";
+import { keyed, KEYS } from "./keys";
+import { keysOf, SAMPLE, STEPS } from "./tour";
 
 const data = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "sample.json"), "utf-8")
@@ -40,5 +41,46 @@ describe("the app's tour: a few steps over its main parts, on the sample", () =>
         expect(Object.keys(sample.files), title).toContain(fileKey(route.file));
       }
     }
+  });
+});
+
+describe("the tour's words: keys drawn as keys, and the idea treefy is built on", () => {
+  test("a key in a step is written as its action, never as a bare letter or a modifier's name", () => {
+    for (const s of STEPS) {
+      const prose = keyed(s.text)
+        .filter((p) => typeof p === "string")
+        .join("");
+      expect(prose, s.title).not.toMatch(/⌘|⇧|⌥|\bCtrl\b|\bShift\b|\besc\b/);
+      // "press a node" is an article, "press x" a key
+      expect(prose, s.title).not.toMatch(
+        /\b(?:press|key|keys)\s+(?:[A-Z0-9]|[b-z])\b/
+      );
+      expect(prose, s.title).not.toMatch(/\b[a-z] (?:and|then) (?:a )?[a-z]\b/);
+      for (const p of keyed(s.text)) {
+        if (typeof p !== "string") {
+          expect(Object.keys(KEYS), s.title).toContain(p.key);
+        }
+      }
+    }
+  });
+
+  test("a step's keys are the ones it shows, so pressing one there is noticed; the tour's own keys are no step's", () => {
+    const views = STEPS.find((s) => s.title === "The views")!;
+    expect(keysOf(views)).toEqual(expect.arrayContaining(["overview", "docs"]));
+    for (const s of STEPS) {
+      expect(keysOf(s), s.title).not.toContain("out");
+      expect(keysOf(s), s.title).not.toContain("in");
+      expect(keysOf(s), s.title).not.toContain("close");
+    }
+  });
+
+  test("a step for the review session says it's how you talk to your agent; Review and the Wizard carry the idea", () => {
+    const session = STEPS.find((s) => s.target === ".dockfab")!;
+    expect(session.text).toMatch(/talk to your agent/i);
+    expect(session.text).toMatch(/treefy notes/);
+    const review = STEPS.find((s) => s.target === ".flowpane")!;
+    expect(review.text).toMatch(/A to Z|alphabetical/i);
+    const wizard = STEPS.find((s) => s.target === ".wside")!;
+    expect(wizard.text).toMatch(/which change to read first/i);
   });
 });

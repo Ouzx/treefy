@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -29,6 +30,7 @@ import {
 } from "@treefy/core/test/fixture";
 import { afterAll, describe, expect, test } from "vitest";
 
+import { binaryMark } from "./app/types";
 import type { Lane, Lanes, Note, Tour } from "./app/types";
 import { io } from "./io";
 import { lanes } from "./lanes";
@@ -118,6 +120,7 @@ const start = async (
     gh,
     pick,
     show,
+    launch,
     warm = false,
   }: {
     config?: string;
@@ -125,6 +128,7 @@ const start = async (
     gh?: Gh;
     pick?: () => Promise<string | undefined>;
     show?: (url: string) => void;
+    launch?: (path: string) => void;
     warm?: boolean;
   } = {}
 ) => {
@@ -137,6 +141,8 @@ const start = async (
     gh,
     pick,
     show,
+    // Never the OS's opener for real in a test: one that opens nothing, unless a test gives its own
+    launch: launch ?? (() => {}),
     warm,
   });
   servers.push(server);
@@ -373,6 +379,100 @@ describe("API", () => {
       [404, "application/json", '{"error":"no file README.md"}']
     );
     expect((await get("/api/file?path=src/none.ts")).status).toBe(404);
+  });
+
+  test("/api/file: a binary file's bytes never go out, only its size behind the binary mark", async () => {
+    const dir = fixture();
+    writeFileSync(
+      `${dir}/logo.png`,
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 1, 2])
+    );
+    const { get } = await start(dir);
+    expect(await (await get("/api/file?path=logo.png")).text()).toBe(
+      binaryMark(8)
+    );
+  });
+
+  test("/api/launch: a file of a repo it serves opens in the OS's default app; only JSON, only a real path inside the repo", async () => {
+    const dir = fixture();
+    const outside = write(scratch(), { "key.txt": "secret\n" });
+    symlinkSync(`${outside}/key.txt`, `${dir}/key-link.txt`);
+    symlinkSync(outside, `${dir}/out`);
+    mkdirSync(`${dir}/docs/pics`, { recursive: true });
+    writeFileSync(`${dir}/docs/pics/plan.pdf`, "%PDF-1.7\n");
+    symlinkSync(`${dir}/docs/pics/plan.pdf`, `${dir}/plan-link.pdf`);
+    const opened: string[] = [];
+    const { send } = await start(dir, { launch: (p) => opened.push(p) });
+    const launch = (body: unknown, type = "application/json") =>
+      send("POST", "/api/launch", JSON.stringify(body), {
+        "content-type": type,
+      });
+    const real = realpathSync(dir);
+    expect((await launch({ path: "docs/pics/plan.pdf" })).status).toBe(200);
+    // A link that stays inside opens the file it names
+    expect((await launch({ path: "plan-link.pdf" })).status).toBe(200);
+    expect(opened).toEqual([
+      `${real}/docs/pics/plan.pdf`,
+      `${real}/docs/pics/plan.pdf`,
+    ]);
+    // Out of the repo, by a link to a file or a folder, by .., by an absolute path, a folder or no file: refused, nothing opened
+    for (const path of [
+      "key-link.txt",
+      "out/key.txt",
+      "../x",
+      `${outside}/key.txt`,
+      "docs",
+      "none.pdf",
+    ]) {
+      expect((await launch({ path })).status, path).toBeGreaterThanOrEqual(400);
+    }
+    // A program or a script in the repo is never handed to the OS, which would run it
+    writeFileSync(`${dir}/setup.exe`, "MZ\0\0");
+    writeFileSync(`${dir}/run.sh`, "#!/bin/sh\n");
+    for (const path of ["setup.exe", "run.sh"]) {
+      expect((await launch({ path })).status, path).toBe(403);
+    }
+    expect(
+      (await launch({ path: "docs/pics/plan.pdf" }, "text/plain")).status
+    ).toBe(415);
+    expect((await launch({ path: "docs/pics/plan.pdf", more: 1 })).status).toBe(
+      400
+    );
+    expect(
+      (await send("GET", "/api/launch?path=docs/pics/plan.pdf")).status
+    ).toBe(404);
+    // No key, no open
+    expect(
+      (
+        await send(
+          "POST",
+          "/api/launch",
+          JSON.stringify({ path: "docs/pics/plan.pdf" }),
+          {
+            "content-type": "application/json",
+            authorization: "",
+          }
+        )
+      ).status
+    ).toBe(401);
+    expect(opened).toHaveLength(2);
+  });
+
+  test("/api/launch: a worktree's review opens the file in that worktree's folder", async () => {
+    const dir = fixture();
+    const wt = `${dir}/worktrees/wt-x`;
+    git(dir, "worktree", "add", "-q", "-b", "wt/x", wt);
+    writeFileSync(`${wt}/sheet.xlsx`, Buffer.from([0x50, 0x4b, 3, 4, 0]));
+    const opened: string[] = [];
+    const { send } = await start(dir, { launch: (p) => opened.push(p) });
+    const r = await send(
+      "POST",
+      "/api/launch",
+      JSON.stringify({ path: "sheet.xlsx", entry: `worktree:${wt}` }),
+      { "content-type": "application/json" }
+    );
+    expect(r.status).toBe(200);
+    expect(opened).toEqual([`${realpathSync(wt)}/sheet.xlsx`]);
   });
 
   test("/api/log: the commits that changed a path", async () => {

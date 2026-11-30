@@ -10,25 +10,22 @@ import {
 
 import { hubbed, plan, SHAPES } from "../lib/graph";
 import type { GNode, Shape } from "../lib/graph";
+import { which as keyOf } from "../lib/keys";
 import { links as linksOf, model, places, touched } from "../lib/tree";
 import { fuzzy, plural, store as kept, zoomOf } from "../lib/util";
 import {
   go,
-  helpOpen,
   loadReview,
   name,
-  paletteOpen,
   patch,
   project,
   reviews,
   route,
-  sessionOpen,
-  settingsOpen,
   src,
   toast,
 } from "../store";
 import type { Pr, PrGraph, PrLink } from "../types";
-import { Badge, EntryIcon } from "./bits";
+import { Badge, EntryIcon, tip as keyTip } from "./bits";
 import { DocPanel } from "./Docs";
 import {
   ArrowDef,
@@ -695,29 +692,66 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       center(picked, how === "side");
     }
   }, [picked]);
-  // Esc lets the pick go, or the link being drawn, once nothing over the page takes it first
+  // Esc lets the pick go, or the link being drawn, once no layer over the page took it first (ui/bits.tsx#useLayer). The camera's keys:
+  // W A S D or the arrows move around, Q and E change the shape, = and - zoom, Space fits it all, as a game's camera re-centers
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => {
+    const keys = (e: KeyboardEvent) => {
+      if (typing(e) || document.querySelector(".scrim, :popover-open")) {
+        return;
+      }
+      const k = keyOf(e, [
+        "close",
+        "up",
+        "down",
+        "out",
+        "in",
+        "prevTab",
+        "nextTab",
+        "zoomIn",
+        "zoomOut",
+        "act",
+      ]);
+      if (!k) {
+        return;
+      }
+      if (k === "close") {
+        if (connecting) {
+          setConnecting(undefined);
+        } else if (picked || focus) {
+          drop();
+        }
+        return;
+      }
       if (
-        e.key !== "Escape" ||
-        typing(e) ||
-        paletteOpen.value ||
-        helpOpen.value ||
-        settingsOpen.value ||
-        sessionOpen.value ||
-        document.querySelector(".scrim, :popover-open, .menu")
+        k === "act" &&
+        (e.target as HTMLElement).closest?.("button, a, [role=button]")
       ) {
         return;
       }
-      if (connecting) {
-        setConnecting(undefined);
-      } else if (picked || focus) {
-        drop();
+      e.preventDefault();
+      const v = aim.current ?? cam.current;
+      const step = 120;
+      if (k === "prevTab" || k === "nextTab") {
+        const i = SHAPES.findIndex((x) => x.value === shape);
+        pickShape(
+          SHAPES[
+            (i + (k === "nextTab" ? 1 : SHAPES.length - 1)) % SHAPES.length
+          ]!.value
+        );
+      } else if (k === "zoomIn" || k === "zoomOut") {
+        zoom(k === "zoomIn" ? 1.25 : 0.8);
+      } else if (k === "act") {
+        fit();
+      } else {
+        glide({
+          k: v.k,
+          x: v.x + (k === "out" ? step : k === "in" ? -step : 0),
+          y: v.y + (k === "up" ? step : k === "down" ? -step : 0),
+        });
       }
     };
-    // Before the page's own keys close what Esc closes
-    document.addEventListener("keydown", esc, true);
-    return () => document.removeEventListener("keydown", esc, true);
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
   });
   const zoom = (
     f: number,
@@ -918,6 +952,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             class="btn small"
             onClick={() => zoom(1.25)}
             aria-label="Zoom in"
+            {...keyTip("Zoom in", "zoomIn")}
           >
             <Plus size={14} />
           </button>
@@ -926,10 +961,16 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             class="btn small"
             onClick={() => zoom(0.8)}
             aria-label="Zoom out"
+            {...keyTip("Zoom out", "zoomOut")}
           >
             <Minus size={14} />
           </button>
-          <button type="button" class="btn small" onClick={() => fit()}>
+          <button
+            type="button"
+            class="btn small"
+            onClick={() => fit()}
+            {...keyTip("Fit the whole map in view", "act")}
+          >
             <Fit size={14} /> Fit
           </button>
           {pins.size > 0 && (
@@ -1014,7 +1055,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           <button
             type="button"
             class="iconbtn sm atlas-close"
-            title="Close the doc (Esc)"
+            {...keyTip("Close the doc", "close")}
             aria-label="Close the doc"
             onClick={() => patch({ doc: undefined, node: undefined })}
           >

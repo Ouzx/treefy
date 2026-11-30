@@ -7,7 +7,7 @@ import type { State } from "../lib/marks";
 import { groups, parts } from "../lib/tree";
 import type { Group } from "../lib/tree";
 import { set, settings } from "../store";
-import { Spans } from "./bits";
+import { Spans, tip } from "./bits";
 import { Check, Flag, Info, Message } from "./icons";
 
 /** What a node shows beside its words. */
@@ -414,7 +414,7 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
         <button
           type="button"
           class={`cm ${d.notes ? "has" : ""}`}
-          title="Add it to the review session (c)"
+          {...tip("Add it to the review session", "note")}
           aria-label="Add it to the review session"
           onClick={(e) => (e.stopPropagation(), p.onComment!(g.id))}
         >
@@ -462,13 +462,14 @@ export function CheckButton({
           ? `Reviewed: mark ${label} not reviewed`
           : `Mark ${label} reviewed`
       }
-      title={
+      {...tip(
         state === "done"
-          ? "Reviewed (x to undo)"
+          ? "Reviewed: press to undo"
           : state === "part"
-            ? "Partly reviewed: mark the rest (x)"
-            : "Mark reviewed (x)"
-      }
+            ? "Partly reviewed: mark the rest"
+            : "Mark reviewed",
+        "act"
+      )}
       onClick={(e) => (e.stopPropagation(), onClick())}
     >
       <Check size={Math.round(size * 0.62)} />

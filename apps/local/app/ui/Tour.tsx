@@ -1,7 +1,9 @@
 import { batch, signal } from "@preact/signals";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
-import { SAMPLE, STEPS } from "../lib/tour";
+import { which } from "../lib/keys";
+import type { Action } from "../lib/keys";
+import { keysOf, SAMPLE, STEPS } from "../lib/tour";
 import { zoomOf } from "../lib/util";
 import { snapshot } from "../source";
 import {
@@ -17,7 +19,8 @@ import {
 } from "../store";
 import type { Route } from "../store";
 import type { Snapshot } from "../types";
-import { Book, X } from "./icons";
+import { Keyed, Keys, tip, useLayer } from "./bits";
+import { Book, Check, X } from "./icons";
 import { typing } from "./Review";
 
 /** The tour's step on screen, while it runs; and the Tours dialog, which lists every step. */
@@ -85,13 +88,17 @@ export async function endTour() {
   go(was.route);
 }
 
-/** The tour on screen: a ring round the part a step points at, and a card beside it with back, next and close. */
+/**
+ * The tour on screen: a ring that moves to the part a step points at, and a card that stays in one place, bottom left, with back,
+ * next and close and their keys. A key a step shows works there as in the app, and the card notices it quietly.
+ */
 export function Tour() {
   const i = touring.value;
-  const card = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<DOMRect>();
-  const [size, setSize] = useState({ w: 340, h: 160 });
+  const [tried, setTried] = useState<Action>();
   const stop = i === undefined ? undefined : STEPS[i];
+  useLayer(i !== undefined, () => void endTour());
+  useEffect(() => setTried(undefined), [i]);
   // The part it points at, wherever it is as the page draws and scrolls
   useEffect(() => {
     if (!stop) {
@@ -112,31 +119,33 @@ export function Tour() {
     look();
     return () => cancelAnimationFrame(f);
   }, [stop]);
-  useLayoutEffect(() => {
-    const c = card.current;
-    if (c && (c.offsetWidth !== size.w || c.offsetHeight !== size.h)) {
-      setSize({ w: c.offsetWidth, h: c.offsetHeight });
-    }
-  });
   useEffect(() => {
-    if (i === undefined) {
+    if (i === undefined || !stop) {
       return;
     }
+    const shown = keysOf(stop);
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) {
+      // A dialog over the tour, or a field, keeps its keys
+      if (typing(e) || document.querySelector(".scrim")) {
         return;
       }
-      const to =
-        e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -2;
-      if (e.key === "Escape") {
-        void endTour();
-      } else if (to >= 0 && to < STEPS.length) {
-        step(to);
-      } else {
+      const k = which(e, ["out", "in"]);
+      if (k) {
+        const to = k === "in" ? i + 1 : i - 1;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (to >= STEPS.length) {
+          void endTour();
+        } else if (to >= 0) {
+          step(to);
+        }
         return;
       }
-      e.preventDefault();
-      e.stopImmediatePropagation();
+      // The step's own keys go on to the app, which does what they do; the card only notices
+      const own = which(e, shown);
+      if (own) {
+        setTried(own);
+      }
     };
     addEventListener("keydown", keys, true);
     return () => removeEventListener("keydown", keys, true);
@@ -144,27 +153,15 @@ export function Tour() {
   if (i === undefined || !stop) {
     return null;
   }
-  // In the page's own pixels, as the app's size zooms it; the card below the part, else above it, else inside its foot
+  // In the page's own pixels, as the app's size zooms it
   const z = zoomOf();
-  const [vw, vh] = [innerWidth / z, innerHeight / z];
   const r = box && {
     x: box.x / z,
     y: box.y / z,
     w: box.width / z,
     h: box.height / z,
   };
-  const gap = 12;
-  const top = r
-    ? r.y + r.h + gap + size.h <= vh - 8
-      ? r.y + r.h + gap
-      : r.y - gap - size.h >= 8
-        ? r.y - gap - size.h
-        : Math.min(r.y + r.h, vh) - size.h - 16
-    : vh / 2 - size.h / 2;
-  const left = Math.max(
-    8,
-    Math.min(r ? r.x : vw / 2 - size.w / 2, vw - size.w - 8)
-  );
+  const last = i + 1 === STEPS.length;
   return (
     <>
       {r && (
@@ -180,12 +177,9 @@ export function Tour() {
         />
       )}
       <div
-        ref={card}
-        key={i}
         class="tour-card"
         role="dialog"
         aria-label={`The app's tour: ${stop.title}`}
-        style={{ left: `${left}px`, top: `${Math.max(8, top)}px` }}
       >
         <div class="tour-h">
           <span class="tour-n">
@@ -197,14 +191,24 @@ export function Tour() {
             type="button"
             class="iconbtn sm"
             aria-label="Close the tour"
-            title="Close the tour (esc)"
+            {...tip("Close the tour", "close")}
             onClick={() => void endTour()}
           >
             <X size={14} />
           </button>
         </div>
-        <h3>{stop.title}</h3>
-        <p>{stop.text}</p>
+        <div class="tour-body" key={i}>
+          <h3>{stop.title}</h3>
+          <p>
+            <Keyed text={stop.text} />
+          </p>
+          {tried && (
+            <p class="tour-ack" role="status">
+              <Check size={12} /> That's <Keys k={tried} />: it works here as
+              anywhere in the app.
+            </p>
+          )}
+        </div>
         <div class="tour-f">
           <button
             type="button"
@@ -219,6 +223,7 @@ export function Tour() {
               type="button"
               class="btn small ghost"
               onClick={() => step(i - 1)}
+              {...tip("The step before", "out")}
             >
               Back
             </button>
@@ -226,11 +231,11 @@ export function Tour() {
           <button
             type="button"
             class="btn small primary"
-            onClick={() =>
-              i + 1 < STEPS.length ? step(i + 1) : void endTour()
-            }
+            onClick={() => (last ? void endTour() : step(i + 1))}
+            {...tip(last ? "End the tour" : "The next step", "in")}
           >
-            {i + 1 < STEPS.length ? "Next" : "Done"}
+            {last ? "Done" : "Next"}
+            <Keys k="in" />
           </button>
         </div>
       </div>
@@ -252,7 +257,7 @@ export function TourOffer() {
   if (later) {
     return (
       <div class="tour-offer" role="status">
-        You can find it later in the box (⌘K) and under the keys (?): Tours.
+        <Keyed text="You can find it later in the box, [[box]], and under the keys, [[help]]: Tours." />
       </div>
     );
   }
@@ -284,21 +289,20 @@ export function TourOffer() {
 /** Every step of the tour by its title, as a docs section: each starts the tour there. */
 export function ToursDialog() {
   const close = () => (toursOpen.value = false);
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(true, close, box);
   const go = (i: number) => {
     close();
     void startTour(i);
   };
   return (
-    <div
-      class="scrim"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
-    >
-      <div class="modal" role="dialog" aria-label="Tours">
+    <div class="scrim">
+      <div ref={box} class="modal" role="dialog" aria-label="Tours">
         <div class="mh">
           <Book />
           <h2>Tours</h2>
           <span class="spacer" />
-          <kbd>esc</kbd>
+          <Keys k="close" />
         </div>
         <div class="mb">
           <p class="faint tours-intro">
@@ -313,7 +317,9 @@ export function ToursDialog() {
                   <span class="tour-n">{i + 1}</span>
                   <span>
                     <b>{s.title}</b>
-                    <span class="faint">{s.text}</span>
+                    <span class="faint">
+                      <Keyed text={s.text} />
+                    </span>
                   </span>
                 </button>
               </li>

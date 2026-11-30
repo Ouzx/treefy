@@ -20,6 +20,7 @@ import {
 } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
+import { binaryMark, binaryOf } from "./app/types";
 import { file, log, project, safe } from "./data";
 import { io } from "./io";
 
@@ -186,6 +187,38 @@ describe("file", () => {
     ).toBeUndefined();
     expect(await file(io, dir, "src/job.ts")).toBe("on disk\n");
     expect(await file(io, dir, "src/none.ts")).toBeUndefined();
+  });
+
+  test("a binary file is never read out: its size alone, behind the binary mark, on disk and on a side of a review", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    // A PNG's first bytes hold a NUL, as git tells binary; a PDF's body bytes that aren't text
+    const png = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 1, 2, 3,
+    ]);
+    const pdf = Buffer.concat([
+      Buffer.from("%PDF-1.7\n"),
+      Buffer.from(Array.from({ length: 600 }, (_, i) => 0x80 + (i % 120))),
+    ]);
+    git(dir, "switch", "-qc", "wt/pics");
+    writeFileSync(`${dir}/logo.png`, png);
+    writeFileSync(`${dir}/doc.pdf`, pdf);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "pics");
+    git(dir, "switch", "-q", "main");
+    writeFileSync(`${dir}/logo.png`, png);
+    const r = await review(io, dir, { kind: "branch", name: "wt/pics" });
+    expect(await file(io, dir, "logo.png")).toBe(binaryMark(png.length));
+    expect(await file(io, dir, "logo.png", { review: r, side: "head" })).toBe(
+      binaryMark(png.length)
+    );
+    expect(await file(io, dir, "doc.pdf", { review: r, side: "head" })).toBe(
+      binaryMark(pdf.length)
+    );
+    expect(binaryOf(binaryMark(42))).toEqual({ size: 42 });
+    expect(binaryOf(JOB)).toBeUndefined();
+    // One a snapshot took before the mark: its NUL says so, its size unknown
+    expect(binaryOf("PNG\0\u0001")).toEqual({});
+    expect(await file(io, dir, "src/job.ts")).toBe(JOB);
   });
 
   test("reads a worktree's head from its own folder, uncommitted changes included", async () => {

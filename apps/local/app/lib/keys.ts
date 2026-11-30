@@ -1,0 +1,238 @@
+/**
+ * The app's keys, as a game lays them out: the number row picks the view, W A S D (and the arrows) move, Q and E switch the tabs or
+ * panes within a view, Space does the main thing where you are, Enter opens and Esc backs out; the rest sit where a game puts them,
+ * around the left hand. Letters and digits match by where they sit (KeyboardEvent.code), so W A S D stay together on any layout;
+ * the rest by what they type (KeyboardEvent.key). Each key is written as a chord: "Mod+K", "Shift+R", "Space", "ArrowLeft".
+ */
+export const KEYS = {
+  // Anywhere
+  overview: ["1"],
+  review: ["2"],
+  wizard: ["3"],
+  prs: ["4"],
+  files: ["5"],
+  docs: ["6"],
+  box: ["Mod+K", "/"],
+  help: ["?"],
+  settings: ["P"],
+  session: ["T"],
+  nextNote: ["Shift+T"],
+  note: ["F"],
+  yours: ["G"],
+  theme: ["L"],
+  center: ["Shift+L"],
+  mute: ["M"],
+  back: ["Alt+ArrowLeft"],
+  forward: ["Alt+ArrowRight"],
+  undo: ["Mod+Z"],
+  editor: ["."],
+  searchCode: ["Mod+Shift+F"],
+  close: ["Escape"],
+  // Moving, in the list at hand
+  up: ["W", "ArrowUp"],
+  down: ["S", "ArrowDown"],
+  out: ["A", "ArrowLeft"],
+  in: ["D", "ArrowRight"],
+  prevTab: ["Q"],
+  nextTab: ["E"],
+  act: ["Space"],
+  open: ["Enter"],
+  // A review
+  prevFlow: ["Shift+W"],
+  nextFlow: ["Shift+S"],
+  leftPanel: ["Z"],
+  rightPanel: ["X"],
+  split: ["V"],
+  space: ["Shift+V"],
+  commits: ["C"],
+  approve: ["R"],
+  changes: ["Shift+R"],
+  stackUp: ["PageUp"],
+  stackDown: ["PageDown"],
+  // Files and the atlases
+  blame: ["B"],
+  filter: ["Shift+F"],
+  peek: ["F12"],
+  uses: ["Shift+F12"],
+  zoomIn: ["="],
+  zoomOut: ["-"],
+} as const satisfies Record<string, readonly string[]>;
+export type Action = keyof typeof KEYS;
+
+/** Whether the app runs on a Mac (or an iPad), where ⌘ ⌥ ⇧ are drawn and ⌘ is the key Mod means. */
+export const isMac = (
+  platform = typeof navigator === "undefined"
+    ? ""
+    : ((navigator as { userAgentData?: { platform?: string } }).userAgentData
+        ?.platform ?? navigator.platform)
+) => /mac|iphone|ipad/i.test(platform);
+
+const NAMES: Record<string, [mac: string, other: string]> = {
+  Mod: ["⌘", "Ctrl"],
+  Shift: ["⇧", "Shift"],
+  Alt: ["⌥", "Alt"],
+  ArrowLeft: ["←", "←"],
+  ArrowRight: ["→", "→"],
+  ArrowUp: ["↑", "↑"],
+  ArrowDown: ["↓", "↓"],
+  Escape: ["Esc", "Esc"],
+  Enter: ["Return", "Enter"],
+  Space: ["Space", "Space"],
+  PageUp: ["PgUp", "PgUp"],
+  PageDown: ["PgDn", "PgDn"],
+};
+
+/** A chord's caps, in the order pressed, as the keyboard of this OS labels them: Mod+Shift+F is ⌘ ⇧ F on a Mac, Ctrl Shift F elsewhere. */
+export const caps = (chord: string, mac = isMac()) =>
+  parts(chord).map((p) => NAMES[p]?.[mac ? 0 : 1] ?? p);
+
+/** "Mod+K" as its parts; a chord of "+" alone, or ending in it, keeps it as its key. */
+const parts = (chord: string) => {
+  const ps = chord.split("+");
+  return ps.at(-1) === "" ? [...ps.slice(0, -2), "+"] : ps;
+};
+
+/** Whether a key press is the chord: its modifiers exactly, its letter or digit where it sits, any other key by what it types. */
+export function matches(e: KeyboardEvent, chord: string) {
+  const ps = parts(chord);
+  const key = ps.at(-1)!;
+  const mods = new Set(ps.slice(0, -1));
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod !== mods.has("Mod") || e.altKey !== mods.has("Alt")) {
+    return false;
+  }
+  if (/^[A-Z]$/.test(key)) {
+    return e.shiftKey === mods.has("Shift") && e.code === `Key${key}`;
+  }
+  if (/^[0-9]$/.test(key)) {
+    return e.shiftKey === mods.has("Shift") && e.code === `Digit${key}`;
+  }
+  // A mark one types with Shift (?, >) matches whatever Shift says; a named key wants Shift only when the chord says so
+  if (key.length === 1) {
+    return e.key.toLowerCase() === key.toLowerCase();
+  }
+  return (
+    e.shiftKey === mods.has("Shift") &&
+    (key === "Space" ? e.key === " " : e.key === key)
+  );
+}
+
+/** Whether a key press is the action's, by any of its keys. */
+export const hit = (e: KeyboardEvent, a: Action) =>
+  KEYS[a].some((c) => matches(e, c));
+
+/** The first action of `of` the key press is, if any. */
+export const which = <A extends Action>(e: KeyboardEvent, of: readonly A[]) =>
+  of.find((a) => hit(e, a));
+
+/** A key press in a field (text, a list box, editable text) is the field's: no key of the app's fires there. */
+export const inField = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null;
+  return (
+    !!t &&
+    (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))
+  );
+};
+
+/** A sentence's keys, written [[action]] in it: the words between them, and each action, in order. */
+export const keyed = (text: string): (string | { key: Action })[] =>
+  text
+    .split(/\[\[(\w+)\]\]/)
+    .map((s, i) => (i % 2 ? { key: s as Action } : s))
+    .filter((s) => s !== "");
+
+/**
+ * The keys' dialog: each place's keys, a row each, the actions on it drawn in its order. A place holds the keys that work there,
+ * beside the ones that work anywhere; what the moving keys do there is its row's words.
+ */
+export const HELP: [
+  place: string,
+  rows: [label: string, actions: Action[]][],
+][] = [
+  [
+    "Anywhere",
+    [
+      [
+        "Overview, Review, Wizard, PRs, Files, Docs",
+        ["overview", "review", "wizard", "prs", "files", "docs"],
+      ],
+      ["The box: anything a few keys away", ["box"]],
+      ["Talk to your agent: open or fold the review session", ["session"]],
+      ["Add what you picked to the review session", ["note"]],
+      ["The next open note in the session", ["nextNote"]],
+      ["The next change whose turn is yours", ["yours"]],
+      ["Close what's on top; else back out", ["close"]],
+      ["Back or forward, as the mouse's side buttons", ["back", "forward"]],
+      ["Undo the last mark, resolve, delete or git action", ["undo"]],
+      ["Settings", ["settings"]],
+      ["Theme: system, light or dark", ["theme"]],
+      ["Mute the chime, or let it ring", ["mute"]],
+      ["Center the content, or let it fill the pane", ["center"]],
+      ["Open VS Code at the line you're on", ["editor"]],
+      ["Search the code", ["searchCode"]],
+      ["These keys", ["help"]],
+    ],
+  ],
+  [
+    "Review",
+    [
+      ["Flows, Map, Flags", ["prevTab", "nextTab"]],
+      [
+        "Up or down the list at hand: nodes, or changes once in them",
+        ["up", "down"],
+      ],
+      [
+        "Out to the node, then the whole flow; or into its changes",
+        ["out", "in"],
+      ],
+      ["Mark what you picked reviewed", ["act"]],
+      ["Open or close its section and flags", ["open"]],
+      ["The flow before or after", ["prevFlow", "nextFlow"]],
+      ["The root tree's panel, the files' panel", ["leftPanel", "rightPanel"]],
+      ["The change picked old beside new, or back", ["split"]],
+      ["Hide or show whitespace-only changes", ["space"]],
+      ["Pick the commits to review", ["commits"]],
+      ["Approve the change, or take it back", ["approve"]],
+      ["Request changes: a must-fix to write; or take it back", ["changes"]],
+      ["Flags: the flag before, or the next with no answer", ["up", "down"]],
+      ["The branch above or below in its stack", ["stackUp", "stackDown"]],
+    ],
+  ],
+  [
+    "Wizard",
+    [
+      ["The step before or after", ["out", "in"]],
+      ["Up or down the steps", ["up", "down"]],
+      ["Mark the step reviewed and go on", ["act"]],
+    ],
+  ],
+  [
+    "Files",
+    [
+      ["Up or down the files", ["up", "down"]],
+      ["Fold a folder, or open it", ["out", "in"]],
+      ["The files, or the search", ["prevTab", "nextTab"]],
+      ["Filter the files", ["filter"]],
+      ["The outline and history panel", ["rightPanel"]],
+      ["Blame: who last changed each line", ["blame"]],
+      ["Where a name is defined, under its line", ["peek"]],
+      ["Where it's used", ["uses"]],
+    ],
+  ],
+  [
+    "Overview",
+    [
+      ["Up or down the rows", ["up", "down"]],
+      ["Review the row", ["open"]],
+    ],
+  ],
+  [
+    "PRs and Docs",
+    [
+      ["Move around the map", ["up", "out", "down", "in"]],
+      ["The shape before or after", ["prevTab", "nextTab"]],
+      ["Zoom in or out", ["zoomIn", "zoomOut"]],
+      ["Fit the whole map in view", ["act"]],
+    ],
+  ],
+];

@@ -3,11 +3,12 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { escape, paint, useTokens } from "../lib/highlight";
+import { hit } from "../lib/keys";
 import { runsOf } from "../lib/lines";
 import { plural, splitPath } from "../lib/util";
 import { fileNow, go, name, readFile, route, src } from "../store";
 import type { Def, Hit, Side } from "../types";
-import { Seg } from "./bits";
+import { pushLayer, Seg, tip } from "./bits";
 import { External, PathIcon, X } from "./icons";
 import { typing } from "./Review";
 
@@ -83,7 +84,7 @@ function wordAt(x: number, y: number) {
   return r ? wordIn(r.startContainer, r.startOffset) : undefined;
 }
 
-let peeked: { box: HTMLElement; ask: Ask } | undefined;
+let peeked: { box: HTMLElement; ask: Ask; off: () => void } | undefined;
 
 /** Where a row of code is: its file and line, and the side of the review it's on; a change's removed line is on its base. */
 function placeOf(row: HTMLElement): Omit<Ask, "word" | "mode"> | undefined {
@@ -142,6 +143,7 @@ export function closePeek() {
     return;
   }
   peeked = undefined;
+  p.off();
   p.box.classList.add("out");
   setTimeout(() => {
     render(null, p.box);
@@ -170,7 +172,8 @@ function openPeek(row: HTMLElement, ask: Ask) {
     `${Math.max(280, row.closest<HTMLElement>(".lines, .vbody")?.clientWidth ?? 640)}px`
   );
   row.append(box);
-  peeked = { box, ask };
+  // A layer: Esc closes it when it's on top
+  peeked = { box, ask, off: pushLayer({ close: closePeek }) };
   render(<Peek ask={ask} />, box);
 }
 
@@ -215,16 +218,12 @@ export function PeekKeys() {
       }
     };
     const down = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && peeked) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        closePeek();
-      } else if (e.key === "Control" || e.key === "Meta") {
+      if (e.key === "Control" || e.key === "Meta") {
         ready(true);
         if (last) {
           lit(wordAt(last.x, last.y)?.range);
         }
-      } else if (e.key === "F12" && !typing(e)) {
+      } else if ((hit(e, "peek") || hit(e, "uses")) && !typing(e)) {
         // The word picked, else the one under the pointer
         const s = getSelection();
         const w =
@@ -368,7 +367,7 @@ function Peek({ ask }: { ask: Ask }) {
           type="button"
           class="iconbtn sm"
           aria-label="Close"
-          title="Close (esc)"
+          {...tip("Close", "close")}
           onClick={closePeek}
         >
           <X size={14} />

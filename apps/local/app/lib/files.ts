@@ -77,3 +77,53 @@ export function fileTree(paths: readonly string[]): Dir {
   };
   return tidy(root);
 }
+
+/** The kinds of binary file people meet most, by extension, in words. */
+const KINDS: Record<string, string> = {
+  pdf: "PDF document",
+  xlsx: "Excel spreadsheet",
+  xls: "Excel spreadsheet",
+  docx: "Word document",
+  doc: "Word document",
+  pptx: "PowerPoint deck",
+  png: "PNG image",
+  jpg: "JPEG image",
+  jpeg: "JPEG image",
+  gif: "GIF image",
+  webp: "WebP image",
+  ico: "Icon",
+  zip: "ZIP archive",
+  gz: "Gzip archive",
+  mp4: "MP4 video",
+  mp3: "MP3 audio",
+  woff2: "Web font",
+  ttf: "Font",
+};
+
+/**
+ * The files treefy hands to the OS's default app: documents, sheets, decks, images, audio, video, archives and fonts, which a viewer
+ * opens. Never a program or a script, which Windows and macOS would run: an allowlist, by the last extension alone.
+ */
+const OPENS = new Set(
+  "pdf doc docx xls xlsx ppt pptx odt ods odp rtf epub png jpg jpeg gif webp avif bmp tif tiff ico heic mp3 wav ogg flac m4a aac mp4 mov webm mkv avi zip gz tgz tar 7z ttf otf woff woff2".split(
+    " "
+  )
+);
+
+/** Whether treefy opens this file in the OS's default app (OPENS). */
+export const opens = (path: string) =>
+  OPENS.has(/\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? "");
+
+/** What a binary file is, by its extension: a known kind, else its extension's file. */
+export function kindOf(path: string) {
+  const ext = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase();
+  return ext ? (KINDS[ext] ?? `${ext.toUpperCase()} file`) : "Binary file";
+}
+
+/** A size in bytes as a person reads it. */
+export const bytes = (n: number) =>
+  n < 1024
+    ? `${n} byte${n === 1 ? "" : "s"}`
+    : n < 1024 * 1024
+      ? `${(n / 1024).toFixed(1)} KB`
+      : `${(n / 1024 / 1024).toFixed(1)} MB`;

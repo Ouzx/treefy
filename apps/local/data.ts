@@ -1,8 +1,10 @@
+import { stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { catalog, idOf } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
+import { binaryMark, binaryOf } from "./app/types";
 import type { Commit, Entry, Project, Side } from "./app/types";
 import { emojify } from "./emoji";
 
@@ -137,11 +139,51 @@ export async function file(
   path: string,
   at?: { review: Review; side: Side }
 ): Promise<string | undefined> {
+  const read = await readSide(io, root, path, at);
+  // A binary's bytes never go out, only its size: on disk the file's, in git the blob's
+  if (read && binaryOf(read.text)) {
+    const size =
+      "rev" in read
+        ? Number(
+            await io
+              .git([
+                "-C",
+                read.dir,
+                "cat-file",
+                "-s",
+                `${read.rev}:${read.inner}`,
+              ])
+              .catch(() => "")
+          )
+        : await stat(join(read.dir, read.inner)).then(
+            (s) => s.size,
+            () => Number.NaN
+          );
+    return Number.isNaN(size) ? binaryMark(0) : binaryMark(size);
+  }
+  return read?.text;
+}
+
+/** A file's text on one side of a review, or in the working tree, with where it was read: a folder, and a commit when git's. */
+async function readSide(
+  io: Io,
+  root: string,
+  path: string,
+  at?: { review: Review; side: Side }
+): Promise<
+  | { text: string; dir: string; inner: string }
+  | { text: string; dir: string; inner: string; rev: string }
+  | undefined
+> {
   if (!safe(path)) {
     return undefined;
   }
+  const disk = async (dir: string, inner: string) => {
+    const text = await io.read(dir, inner);
+    return text === undefined ? undefined : { text, dir, inner };
+  };
   if (!at) {
-    return io.read(root, path);
+    return disk(root, path);
   }
   // The repo the path is in: the longest folder that holds it, the top repo ('') last
   const repo = [...at.review.repos]
@@ -156,10 +198,13 @@ export async function file(
   // No head is a worktree's working tree: the folder the review read, maybe another worktree than root's
   if (!rev) {
     return at.review.target.kind === "worktree"
-      ? io.read(at.review.target.path, inner)
+      ? disk(at.review.target.path, inner)
       : undefined;
   }
-  return io.git(["-C", dir, "show", `${rev}:${inner}`]).catch(() => undefined);
+  const text = await io
+    .git(["-C", dir, "show", `${rev}:${inner}`])
+    .catch(() => undefined);
+  return text === undefined ? undefined : { text, dir, inner, rev };
 }
 
 /** A branch's own commits from its base to its head, oldest first, along its first parents: each one's parent is the one before. */

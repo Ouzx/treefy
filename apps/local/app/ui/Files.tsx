@@ -10,7 +10,9 @@ import {
 
 import { outlineOf } from "../lib/box";
 import { body } from "../lib/derive";
+import { bytes, kindOf, opens } from "../lib/files";
 import { escape, paint, useTokens } from "../lib/highlight";
+import { inField, which } from "../lib/keys";
 import { parts } from "../lib/md";
 import { model, places } from "../lib/tree";
 import { ago, fuzzy, plural, store as kept } from "../lib/util";
@@ -25,9 +27,11 @@ import {
   reviews,
   route,
   src,
+  toast,
 } from "../store";
+import { binaryOf } from "../types";
 import type { Blame } from "../types";
-import { Avatar, Badge, Empty, Loading, Seg } from "./bits";
+import { Avatar, Badge, Empty, Loading, Seg, tip as keyTip } from "./bits";
 import { Crumbs } from "./Crumbs";
 import { resolveDoc } from "./Docs";
 import { CodeHistory, Outline } from "./FileSide";
@@ -40,6 +44,7 @@ import {
   FileIcon,
   History,
   PanelRight,
+  PathIcon,
   Search,
 } from "./icons";
 import { typing } from "./Review";
@@ -69,7 +74,99 @@ export function filterFiles() {
   );
 }
 
-/** Whether Files shows who last changed each line: `b` flips it, for every file, until the page reloads. */
+/**
+ * A binary file, shown as what it is: its name, kind and size, and, from the local server, a button that opens it in your OS's
+ * default app. Only the copy on disk opens: the working tree's, or a worktree's; a snapshot page has no button.
+ */
+function BinaryFile({
+  path,
+  size,
+  at,
+}: {
+  path: string;
+  size?: number;
+  at?: { entry: string; side: "base" | "head" };
+}) {
+  const s = src.value;
+  const [busy, setBusy] = useState(false);
+  const onDisk =
+    !at || (at.side === "head" && at.entry.startsWith("worktree:"));
+  return (
+    <div class="binfile">
+      <PathIcon path={path} size={32} />
+      <div class="bin-meta">
+        <b class="mono">{path.split("/").at(-1)}</b>
+        <span class="faint">
+          {kindOf(path)}
+          {size !== undefined && size > 0 ? ` · ${bytes(size)}` : ""}
+          {at ? ` · the ${at.side} side of this change` : ""}
+        </span>
+        <span class="faint">
+          A binary file: treefy shows no bytes of it.
+          {s.launch && !onDisk
+            ? " The copy on disk is the working tree's, which may differ from this side."
+            : ""}
+        </span>
+      </div>
+      {s.launch && onDisk && opens(path) && (
+        <button
+          type="button"
+          class="btn primary"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            s.launch!(name.value, path, at?.entry)
+              .then(
+                () => toast(`Opened ${path} in your default app`),
+                (e: unknown) =>
+                  toast(
+                    `It didn't open: ${e instanceof Error ? e.message : String(e)}`
+                  )
+              )
+              .finally(() => setBusy(false));
+          }}
+        >
+          <External size={14} /> Open on your computer
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Files' moving keys: Q and E switch the sidebar between the files and the search; W, A, S, D and the arrows walk the files' tree,
+ * from the file open, or the first, once the tree isn't focused yet.
+ */
+function FilesKeys() {
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (inField(e) || document.querySelector(".scrim, :popover-open")) {
+        return;
+      }
+      const k = which(e, ["prevTab", "nextTab", "up", "down", "out", "in"]);
+      const tree = document.querySelector<HTMLElement>(".split2 .xtree");
+      if (!k || (k !== "prevTab" && k !== "nextTab" && !tree)) {
+        return;
+      }
+      e.preventDefault();
+      if (k === "prevTab" || k === "nextTab") {
+        const r = route.value;
+        patch({ find: r.find === undefined ? "" : undefined });
+      } else if (!tree!.contains(document.activeElement)) {
+        tree!
+          .querySelector<HTMLElement>(
+            "[data-path][aria-selected=true], [data-path]"
+          )
+          ?.focus();
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, []);
+  return null;
+}
+
+/** Whether Files shows who last changed each line: its key flips it, for every file, until the page reloads. */
 export const blameOn = signal(false);
 
 /** The repo's files as the server last listed them, by project: shown at once, and read again each time Files opens. */
@@ -160,9 +257,13 @@ export function Files() {
     });
   return (
     <div class="split2">
+      <FilesKeys />
       <aside class="side">
         {/* The sidebar lists the files, or searches the code, as VS Code's explorer and search views */}
-        <div class="sx-mode">
+        <div
+          class="sx-mode"
+          {...keyTip("The files, or the search", "prevTab", "nextTab")}
+        >
           <Seg
             value={r.find === undefined ? "files" : "search"}
             onChange={(v) =>
@@ -382,17 +483,20 @@ function Viewer({
   }, [blameOn.value, path, at?.entry, at?.side, step?.rev, step?.path]);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (
-        e.key !== "b" ||
-        typing(e) ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        document.querySelector(".scrim, :popover-open")
-      ) {
+      if (typing(e) || document.querySelector(".scrim, :popover-open")) {
         return;
       }
-      blameOn.value = !blameOn.value;
+      const k = which(e, ["blame", "filter", "rightPanel"]);
+      if (k) {
+        e.preventDefault();
+        if (k === "blame") {
+          blameOn.value = !blameOn.value;
+        } else if (k === "rightPanel") {
+          setPanel((x) => ({ ...x, open: !x.open }));
+        } else {
+          filterFiles();
+        }
+      }
     };
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
@@ -404,8 +508,10 @@ function Viewer({
       ? bl.lines.map((l) => l.text).join("\n")
       : null
     : text;
+  // A binary file's bytes never show: what it is, and a way to open it on your computer
+  const bin = shown ? binaryOf(shown) : undefined;
   const lines = useMemo(
-    () => (shown ?? "").replace(/\n$/, "").split("\n"),
+    () => (bin ? "" : (shown ?? "")).replace(/\n$/, "").split("\n"),
     [shown]
   );
   const cover = useMemo(() => {
@@ -711,7 +817,7 @@ function Viewer({
           <button
             type="button"
             class="btn small ghost vact"
-            title="Open in VS Code at the line you're on (.)"
+            {...keyTip("Open in VS Code at the line you're on", "editor")}
             onClick={() => void openInEditor()}
           >
             <External size={13} /> VS Code
@@ -746,7 +852,7 @@ function Viewer({
           type="button"
           class="btn small ghost"
           aria-pressed={blameOn.value}
-          title="Who last changed each line (b)"
+          {...keyTip("Who last changed each line", "blame")}
           onClick={() => (blameOn.value = !blameOn.value)}
         >
           <History size={13} /> Blame
@@ -755,7 +861,7 @@ function Viewer({
           type="button"
           class={`iconbtn sm ${panel.open ? "on" : ""}`}
           aria-pressed={panel.open}
-          title="The file's outline and history"
+          {...keyTip("The file's outline and history", "rightPanel")}
           aria-label="The file's outline and history"
           onClick={() => setPanel({ ...panel, open: !panel.open })}
         >
@@ -897,6 +1003,8 @@ function Viewer({
               {at ? `the ${at.side} side of this change` : "disk"}
               {src.value.snapshot ? ", or this page didn’t keep it" : ""}.
             </Empty>
+          ) : bin ? (
+            <BinaryFile path={path} size={bin.size} at={at} />
           ) : prose ? (
             <div
               class="article prose mdv"

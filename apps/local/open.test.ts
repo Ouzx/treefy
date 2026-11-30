@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { showApp } from "./open";
+import { openFile, showApp } from "./open";
 
 const PAGE = "file:///home/u/.config/treefy/keys/8733.html?project=x#review";
 const BARE = "http://127.0.0.1:8733/";
@@ -31,6 +31,19 @@ describe.runIf(process.platform === "linux")(
       expect(ran).toHaveLength(1);
       expect(ran[0]![0]).toBe("xdg-open");
       expect(ran[0]![1][0]).not.toContain("app=");
+    });
+  }
+);
+
+describe.runIf(process.platform === "linux")(
+  "openFile: a file in the OS's default app",
+  () => {
+    test("xdg-open on Linux, the path one argument as it is, no shell between", () => {
+      const ran: [string, string[]][] = [];
+      openFile("/home/u/repo/a b;$(x).pdf", (cmd, args) =>
+        ran.push([cmd, args])
+      );
+      expect(ran).toEqual([["xdg-open", ["/home/u/repo/a b;$(x).pdf"]]]);
     });
   }
 );

@@ -42,6 +42,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     its review file told apart, {"project", "marks": true}, whoever wrote it, so a page reads your review alone again (apps/local/watch.ts#watchReview)
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
 │   │   │     a working tree's file read only inside the repo's or the worktree's folder, both with links resolved: a link out of it, to a folder too, reads as no file (apps/local/io.ts#io)
+│   │   │     a binary file's bytes never go out, only its size behind the binary mark, as a snapshot keeps it too (apps/local/app/types.ts#binaryMark, apps/local/app/types.ts#binaryOf, apps/local/data.ts)
+│   │   ├── /api/launch ..... POST opens a document or media file of the repo, or of a worktree's review, in the OS's default app; never a program → apps/local/server.ts#serve, apps/local/open.ts#openFile, apps/local/app/lib/files.ts#opens
+│   │   │     JSON only; a regular file whose real path, links resolved, is inside that folder, else 404: no .., no link out; xdg-open, open or Explorer, no shell
 │   │   ├── /api/log ........ the commits that changed a path → apps/local/data.ts#log
 │   │   ├── /api/files ...... every file the repo tracks, its submodules' too, at most 50,000, and whether there were more → apps/local/code.ts#files
 │   │   ├── /api/grep ....... the lines that hold a pattern, by git grep: a string or a regular expression, words, case, some paths → apps/local/code.ts#grep
@@ -126,10 +129,19 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a change shows at once, then goes to the Source, each in turn; a read that a change here overtook is dropped (apps/local/app/store.ts#changeReview)
 │   │     the server's first read of a project sends what this browser kept of its review before, once, merged in, then gone from the browser; a snapshot keeps it there
 │   │     (apps/local/app/source.ts#api, apps/local/app/source.ts#snapshot, apps/local/app/source.ts#keptReview)
-│   ├── the shell → the project and change switchers, the tabs, ⌘K, settings and the shortcuts, Alt+← and Alt+→ among them → apps/local/app/ui/Shell.tsx
+│   ├── the shell → the project and change switchers, the tabs, the box, settings, the theme and the chime's buttons, and the keys → apps/local/app/ui/Shell.tsx
 │   │     the project switcher connects a folder picked in the system's dialog (Browse…) or a GitHub link in a dialog of its own, the reason shown in place when refused, and disconnects one
 │   │     a repo connected with submodules checked out asks, in a dialog, which of them to connect as repos of their own
-│   │     GitHub's letters: t filters the files, . opens VS Code, b blames in Files; the theme turns from its button or the box (apps/local/app/ui/Files.tsx#filterFiles)
+│   │     the keys as a game's: the number row the views, W A S D or the arrows move, Q and E the tabs, Space the main thing, Enter opens, Esc backs out
+│   │     (apps/local/app/lib/keys.ts#KEYS, apps/local/app/lib/keys.ts#HELP); the rest around the left hand: T the session, F adds to it, R approves, P settings
+│   │     a letter or digit by where it sits, the rest by what it types; none while typing in a field (apps/local/app/lib/keys.ts#matches, apps/local/app/lib/keys.ts#inField)
+│   │     every key drawn one way, caps as the OS labels them, ⌘ ⌥ ⇧ on a Mac: the keys' dialog, the box, the tour, tooltips (apps/local/app/ui/bits.tsx#Keys, apps/local/app/lib/keys.ts#caps)
+│   │     a control with a key says it in its tooltip, on glass, as the pointer rests or the keyboard focuses it (apps/local/app/ui/bits.tsx#Tip, apps/local/app/ui/bits.tsx#tip)
+│   │     Esc and a click outside close the top layer alone, whatever opened it: the tour, a dialog, settings, the box, a peek, a menu, the session
+│   │     (apps/local/app/lib/layers.ts#layers, apps/local/app/ui/bits.tsx#useLayer, apps/local/app/ui/bits.tsx#pushLayer)
+│   │     the chime muted beside the theme (apps/local/app/ui/Shell.tsx#flipMute); the files filtered from Files (apps/local/app/ui/Files.tsx#filterFiles)
+│   │     and the layers and keys of the commits' picker, the rounds, the tour and its steps, their imports among them
+│   │     (apps/local/app/ui/Commits.tsx, apps/local/app/ui/Rounds.tsx, apps/local/app/ui/Tour.tsx, apps/local/app/lib/tour.ts)
 │   ├── the box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/local/app/ui/Palette.tsx#Palette
 │   │     > commands, each with its key; @ the open file's symbols; # symbols anywhere; : a line; a number a PR; ? the prefixes; Tab cycles them (apps/local/app/lib/box.ts#read, apps/local/app/lib/box.ts#cycle)
 │   │     the scopes in Tab's order, each with its prefix (apps/local/app/lib/box.ts#Scope, apps/local/app/lib/box.ts#SCOPES)
@@ -166,8 +178,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
 │   ├── Review → the change, its progress, and three ways to read it → apps/local/app/ui/Review.tsx#ReviewView, apps/local/app/ui/Review.tsx#Workspace
 │   │     and the rest of its file, its imports among them (apps/local/app/ui/Review.tsx)
-│   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; Shift+J and Shift+K open the one above or below (apps/local/app/ui/Prs.tsx#PrStack, apps/local/app/lib/prs.ts#stackOf)
+│   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; PgUp and PgDn open the one above or below (apps/local/app/ui/Prs.tsx#PrStack, apps/local/app/lib/prs.ts#stackOf)
 │   │   ├── flows → four panels, the flow driving the changes; the line between the flow and the changes drags → apps/local/app/ui/Review.tsx#Panels
+│   │   │     the root tree's panel and the files' off as a review opens; their buttons edged, lit while on, Z and X too
 │   │   │   ├── the root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is → apps/local/app/ui/Review.tsx#RootPane
 │   │   │   │     in the root tree's order, each with what it attaches (apps/local/app/ui/Review.tsx#docRows, apps/local/app/ui/Review.tsx#subtree), then the code no node explains (apps/local/app/ui/Review.tsx#LOOSE)
 │   │   │   ├── the flow → its tree; a node pressed is picked, its section and flags open under it on § → apps/local/app/ui/Review.tsx#FlowPane
@@ -187,8 +200,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (apps/local/app/ui/Noise.tsx#useGenerated, apps/local/app/lib/noise.ts#generated, apps/local/app/lib/noise.ts#tally)
 │   │   │   │     a block lines another hunk lost reads as moved, in violet, saying from where, only its edits marked, as git's --color-moved pairs them
 │   │   │   │     (apps/local/app/lib/moves.ts#moves, apps/local/app/ui/Hunk.tsx#movesIn, apps/local/app/ui/Hunk.tsx#MovedFrom, apps/local/app/lib/lines.ts#numbered)
-│   │   │   │     w hides changes of whitespace alone, and a line only re-indented reads as unchanged (apps/local/app/lib/moves.ts#spaceOnly, apps/local/app/lib/moves.ts#respaced)
-│   │   │   │     v turns the change picked old beside new, and back; a mostly rewritten one opens so where its pane is 900 pixels wide
+│   │   │   │     ⇧V hides changes of whitespace alone, and a line only re-indented reads as unchanged (apps/local/app/lib/moves.ts#spaceOnly, apps/local/app/lib/moves.ts#respaced)
+│   │   │   │     V turns the change picked old beside new, and back; a mostly rewritten one opens so where its pane is 900 pixels wide
 │   │   │   │     (apps/local/app/ui/Hunk.tsx#Split, apps/local/app/ui/Hunk.tsx#sideOf, apps/local/app/ui/Hunk.tsx#useWidth, apps/local/app/lib/lines.ts#sideRows, apps/local/app/lib/lines.ts#rewritten)
 │   │   │   │     on a worktree's review, an arrow beside a change's check undoes it there and tells the agent in the session; Ctrl or ⌘+Z puts it back
 │   │   │   │     (apps/local/app/ui/Hunk.tsx#UndoHunk, apps/local/app/ui/Hunk.tsx#revertHunk, apps/local/app/store.ts#reread)
@@ -202,29 +215,36 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     (apps/local/app/ui/Hunk.tsx#priorOf, apps/local/app/ui/Hunk.tsx#SinceLines, packages/core/src/marks.ts#since, packages/core/src/marks.ts#lastReviewed)
 │   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift (apps/local/app/ui/Rounds.tsx#Rounds)
 │   │   ├── its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/ui/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
-│   │   │     r a approves it at its revision, r n asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
+│   │   │     R approves it at its revision, ⇧R asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/ui/Verdict.tsx#TurnPill)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/ui/Verdict.tsx#useLooked)
 │   │   │     the verdict's and the look's types beside your review's, in the core, so the server needs none of the UI's code (packages/core/src/marks.ts, packages/core/src/marks.ts#Verdict, packages/core/src/marks.ts#Seen, packages/core/src/marks.ts#Reviewed)
-│   │   │     y, anywhere, opens the next branch or worktree whose turn is yours (apps/local/app/ui/Verdict.tsx#nextYours); and the rest of its file (apps/local/app/ui/Verdict.tsx)
-│   │   ├── its commits → a branch's, all, one, or a range with shift, picked by ⇧C; the flows and flags of those, the marks, verdict and turn the branch's → apps/local/app/ui/Commits.tsx#Commits
+│   │   │     G, anywhere, opens the next branch or worktree whose turn is yours (apps/local/app/ui/Verdict.tsx#nextYours); and the rest of its file (apps/local/app/ui/Verdict.tsx)
+│   │   ├── its commits → a branch's, all, one, or a range with shift, picked by C; the flows and flags of those, the marks, verdict and turn the branch's → apps/local/app/ui/Commits.tsx#Commits
 │   │   │     (apps/local/app/lib/commits.ts#picked, apps/local/app/lib/commits.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
 │   │   ├── map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → apps/local/app/ui/Review.tsx#MapView
 │   │   └── flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/ui/Review.tsx#FlagsView, apps/cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (apps/local/app/ui/Review.tsx#ViewHelp)
-│   │         u goes to the next flag with no answer, its box focused, and Enter in one goes on to the next (apps/local/app/ui/Review.tsx#nextFlag)
+│   │         S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/ui/Review.tsx#nextFlag)
+│   │         the PR body as GitHub shows it: each flow's tree as the app draws a diff, its changed sections, the flags answered (apps/local/app/ui/Review.tsx#PrBody)
+│   │         Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/lib/prs.ts#prAsk)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → apps/local/app/ui/Wizard.tsx
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)
 │   │     back and next at a step's top, and its bar held at the bottom of the screen; a step picked shows at once (apps/local/app/styles.css)
+│   │     A and D, or W and S, step back and on; Space marks the step and goes on; F adds it to the session
 │   │     by weight: the core first, the node whose code changed most first, then docs alone, wiring and tests, each step saying why
 │   │     (apps/local/app/ui/Wizard.tsx#autoTour, apps/local/app/lib/weigh.ts#weigh, apps/local/app/lib/weigh.ts#byWeight)
 │   ├── the review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → apps/local/app/ui/Session.tsx ← see [[docs/notes]]
+│   │     how you talk to your agent from treefy: its button in the app's blue, T opens it, F adds what you picked (apps/local/app/ui/Session.tsx#SessionDock)
 │   │   └── mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/ui/Mention.tsx
 │   ├── settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check → apps/local/app/ui/Settings.tsx
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/lib/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
+│   │     auto by default, by the screen's width: 100% on a laptop's, 120% on a 2560-wide one (apps/local/app/lib/util.ts#autoSize, apps/local/app/lib/util.ts#sizeOf)
 │   │     the code's size in whole pixels, 12 to 15; one kept from before on a half pixel reads as the one above it (apps/local/app/lib/util.ts#codeSize)
 │   ├── the tour → a few steps over the app's main parts, each pointing at its part, on tea-timer, a made-up repo bundled with the app → apps/local/app/ui/Tour.tsx#startTour, apps/local/app/lib/tour.ts#STEPS
 │   │     offered once beside the review session's button; turned down, it says where to find it, and the settings keep that it was offered (apps/local/app/ui/Tour.tsx#TourOffer)
+│   │     its card held bottom left, its ring gliding to each part; A and D or the arrows step, Esc ends it when it's the top layer (apps/local/app/ui/Tour.tsx#Tour)
+│   │     a key a step shows works there as in the app, and the card notices it quietly (apps/local/app/lib/tour.ts#keysOf)
 │   │     Tours lists every step by title, each starting it there: from the box and the keys' dialog (apps/local/app/ui/Tour.tsx#ToursDialog)
 │   │     the sample a snapshot's data, read as a snapshot page reads it, in a chunk of its own; never in a snapshot page (apps/local/app/sample.json, apps/local/app/lib/tour.ts#SAMPLE)
 │   │     written by a script from a repo it makes with fixed dates and author (apps/local/sample.ts#sample, apps/local/snapshot.ts#snapshotData)
@@ -243,6 +263,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a drag pans or moves a node, and never picks the names it passes as text (apps/local/app/styles.css)
 │   │     the view fits the whole graph as it opens and as the data changes; it glides to a pick only as you make one, and to the wheel
 │   │     a press on the background, esc or the picked card's close lets the pick go; its controls stay in the window at any size
+│   │     W A S D or the arrows move around, Q and E change the shape, = and - zoom, Space fits it all
 │   │     with nothing to draw, it says what's missing and how to get some (apps/local/app/ui/Atlas.tsx#AtlasEmpty)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (apps/local/app/ui/Prs.tsx#PrSide)
 │   │     each PR's checks as one glyph, "conflicts" or "behind", and bold when it changed since you looked, which this browser keeps (apps/local/app/ui/Prs.tsx#CheckDot, apps/local/app/ui/Prs.tsx#isNews)
@@ -256,20 +277,22 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     docs listed as the root tree draws them, which the review's root tree shares (apps/local/app/ui/outline.tsx#Outline)
 │   ├── Files → every file in the repo as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → apps/local/app/ui/Files.tsx, apps/local/app/lib/files.ts
 │   │     the files no node names shaded; a snapshot, which holds no list, shows the files named and changed (apps/local/app/ui/Files.tsx#useRepoFiles)
-│   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; the arrow keys walk them (apps/local/app/ui/FileTree.tsx, apps/local/app/lib/files.ts#fileTree)
+│   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; W A S D or the arrows walk them (apps/local/app/ui/FileTree.tsx, apps/local/app/lib/files.ts#fileTree)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn in blocks skipped out of sight (apps/local/app/store.ts#readFile)
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (apps/local/app/lib/files.ts#iconFor, apps/local/app/ui/icons.tsx#PathIcon)
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (apps/local/app/ui/Crumbs.tsx#Crumbs)
 │   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope
 │   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit (apps/local/app/ui/FileSide.tsx#Outline)
-│   │     b: who last changed each line, a run of one commit's lines under its subject, warmer the newer (apps/local/app/ui/Files.tsx#blameOn)
+│   │     B: who last changed each line, a run of one commit's lines under its subject, warmer the newer (apps/local/app/ui/Files.tsx#blameOn)
 │   │     a Markdown file reads as it renders, its trees drawn as trees; Source, a line aimed at or the blame shows its lines (apps/local/app/lib/md.ts#parts)
 │   │     a commit opens its review, with its flows; a step goes to the blame before it, the file as the commit before left it
 │   │     its history beside it: the commits of the lines picked, else of the symbol aimed at, else of the file (apps/local/app/ui/FileSide.tsx#CodeHistory)
 │   │     a node in Docs shows the commits that changed the symbols and lines it names, each opening its review
-│   │     its sidebar searches the code instead, as VS Code's search view: Ctrl or Cmd+Shift+F, the query kept in the page's address (apps/local/app/ui/Search.tsx#SearchPane)
+│   │     its sidebar searches the code instead, as VS Code's search view: Ctrl or Cmd+Shift+F, or Q and E, the query kept in the page's address (apps/local/app/ui/Search.tsx#SearchPane)
 │   │     words as written, /regex/, path: and symbol:, a capital telling case apart (apps/local/app/lib/box.ts#search, apps/local/app/lib/box.ts#finder)
 │   │     in the working tree or either side of the review, its hits by file or by the nodes that name them, each opening at its line
+│   │     a binary file shows what it is, its kind and size, never its bytes; from the server, Open on your computer opens the copy on disk
+│   │     (apps/local/app/ui/Files.tsx#BinaryFile, apps/local/app/lib/files.ts#kindOf, apps/local/app/lib/files.ts#bytes, apps/local/app/source.ts#api)
 │   ├── a peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → apps/local/app/ui/Peek.tsx#PeekKeys, apps/local/app/ui/Peek.tsx
 │   │     or See references and uses, in our right-click menu on a name there (apps/local/app/ui/Peek.tsx#peekableAt, apps/local/app/ui/Peek.tsx#peekWord, apps/local/app/ui/Mention.tsx)
 │   │     Shift+F12, or Shift with the click, lists its uses by file, each from three lines above to two below, each line opening in Files (apps/local/app/ui/Peek.tsx#Uses, apps/local/app/lib/lines.ts#runsOf)
@@ -285,7 +308,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         one type scale, 11px to 34px, body text at 14px; space on a 4px grid; the colors measured in both themes
 │         text at 4.5:1 and icons at 3:1 or more on every surface, the diff's rows too; a fill that carries white in its own darker color
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/lib/util.ts#hue)
-│         the review session in its own violet and blue; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal
+│         the review session in the app's own blue; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal
 │         one set of motion: controls ease and press, pills slide, checks draw in, folds ease, overlays open from their anchors; still with less motion
 │         (apps/local/app/ui/bits.tsx#useSlide, apps/local/app/ui/bits.tsx#useFold)
 │         the files' and folders' icons: Charmed Icons under its license, a set common repos meet, in Charmed Light's colors in the light theme and Charmed's in the dark; written by a script from a copy of the pack (apps/local/app/lib/charmed.ts, apps/local/icons.ts)
@@ -382,6 +405,12 @@ Your review of each entry is read through the Source as a project opens, and aga
 
 The app's first read of a project's review from the server sends what this browser kept of it before, under `treefy:marks:<project>:<entry>`, `treefy:marked:<project>:<entry>`, `treefy:answers:<project>:<entry>`, `treefy:verdicts:<project>` and `treefy:seen-at:<project>`, to `/api/marks/merge`, once: every mark of both, the newer of what a mark remembers, of the verdict and of the look, the file's answers kept and the browser's added. Once merged, those keys are removed; refused, they stay, for the next load to send. A snapshot page has no server, so it keeps your review under those keys still, each change writing only the keys it touched.
 
+## the shell
+
+The keys are laid out as a game's (ADR-046): the number row picks the view, in the order the tabs show them (1 Overview, 2 Review, 3 Wizard, 4 PRs, 5 Files, 6 Docs); W and S, or ↑ and ↓, move through the list at hand; A and D, or ← and →, go out and in, back and on; Q and E switch the tabs or panes within a view; Space does the main thing where you are; Enter opens; Esc backs out. The rest sit around the left hand where a game puts them: T talks to your agent (the review session) and F adds what you picked to it, R approves and Shift+R requests changes, P opens the settings, G goes to the next change whose turn is yours, L turns the theme and M mutes the chime; ⌘K or /, ?, Alt+← and Alt+→ stay. A letter or digit matches where it sits (`KeyboardEvent.code`), so W A S D stay together on any layout; a mark matches what it types. No key fires while you type in a field. Every key is drawn by one component, as caps, ⌘ ⌥ ⇧ on a Mac and Ctrl Alt Shift elsewhere, in the keys' dialog, the box, the tour, tooltips and help text; a button with a key shows it in its tooltip.
+
+What floats over the page is a layer, in the order it opened: the tour, a dialog, the settings, the box, a peek, a menu, a popover, the review session. Esc closes the top one alone, and so does a click outside it where it closes so; with none open, Esc is the page's, and backs out of what's picked.
+
 ## the box
 
 ⌘K, or `/`, opens one box for everything, on the places and commands you opened from it last. A prefix narrows it, as VS Code's Quick Open does: `>` lists the commands, each with its key, so the box teaches the keys; `@` the symbols of the file open in Files or of the change picked, and `:` a line of it; `#` symbols anywhere: the ones tree docs name match as you type, and a whole name is looked up where the code defines it; a number opens that PR in the PRs atlas; `?` lists the prefixes. `contents:retryOnce path:packages/core/src/` searches the history, as Sublime Merge does: the commits whose added or removed lines held the words, `message:` for the ones whose message did, each opening its review. Tab moves to the next prefix and Shift+Tab back, keeping what you typed.
@@ -396,7 +425,7 @@ Each lane is a branch here, from `/api/lanes`: git's merge-base with the base is
 
 ## flows
 
-Pressing a node picks it and opens it in full, its code as chips: the changes panel lists the code changes it explains, else the ones the nodes under it explain, and when none changed, the code it names. A node's block holds its notes, so whatever marks it covers them too. § opens its section and flags under it; they start closed. Pressing a change lights the nodes that explain it. `j` and `k` walk the nodes with something to review, `n` and `p` the changes, `x` marks what was picked last, `o` opens the section, `c` adds what was picked to the review session, `[` and `]` change flows, and `esc` goes back to the whole flow. Each pick is a step in the browser's history, so back and forward (Alt+← and Alt+→, or the mouse's side buttons) retrace them.
+Pressing a node picks it and opens it in full, its code as chips: the changes panel lists the code changes it explains, else the ones the nodes under it explain, and when none changed, the code it names. A node's block holds its notes, so whatever marks it covers them too. § opens its section and flags under it; they start closed. Pressing a change lights the nodes that explain it. W and S (or ↑ and ↓) walk the nodes with something to review; D goes into the picked node's changes, where W and S walk them, and A goes back out to the node, then to the whole flow, as Esc does. Space marks what was picked last, Enter opens its section, F adds it to the review session, and Shift with W or S changes flows. Each pick is a step in the browser's history, so back and forward (Alt+← and Alt+→, or the mouse's side buttons) retrace them.
 
 ## review marks
 
@@ -426,7 +455,7 @@ Hovering a node lights it, its neighbors and the lines between them, and dims th
 
 ## the tour
 
-The app offers a short tour once, in a small popover beside the review session's button: Yes starts it; No says for three seconds where to find it later (the box, ⌘K, and the keyboard shortcuts' dialog, ?), and the settings this browser keeps remember it was offered (`toured`), so it never shows again, a reset of the settings included. The tour runs on tea-timer, a small made-up repo bundled with the app as a snapshot's data (`apps/local/app/sample.json`, about 19 KB, in a chunk the app loads only when a tour starts): while it runs, the app reads the sample as a snapshot page does, with no server, and when it ends the app goes back to your repo and the place you left. Each step goes to a view of the sample and rings the part it speaks of, with a card beside it: back, next, close, ← and →, esc. The Tours dialog lists every step by its title and words, as a docs section, and each starts the tour there. The tour runs in the app `treefy app` serves, never in a snapshot page, whose build leaves the sample out.
+The app offers a short tour once, in a small popover beside the review session's button: Yes starts it; No says for three seconds where to find it later (the box, and the keyboard shortcuts' dialog), and the settings this browser keeps remember it was offered (`toured`), so it never shows again, a reset of the settings included. The tour runs on tea-timer, a small made-up repo bundled with the app as a snapshot's data (`apps/local/app/sample.json`, about 19 KB, in a chunk the app loads only when a tour starts): while it runs, the app reads the sample as a snapshot page does, with no server, and when it ends the app goes back to your repo and the place you left. Each step goes to a view of the sample, and a ring glides to the part it speaks of; the card stays in one place, bottom left, so you never follow it: back, next and close, A and D or ← and →, and Esc, each key drawn on its button or in its tooltip. When a step shows a key, the key works right there, as it does in the app, and the card notices with a quiet line. Esc ends the tour only when it is the top layer: Settings opened during it closes first. The steps carry the idea treefy is built on: Review groups a change by the flows it touches, with the agent's idea behind it, rather than listing files A to Z, and in the Wizard the agent sets up the order to read it in; a step on the review session says it is how you talk to your agent. The Tours dialog lists every step by its title and words, as a docs section, and each starts the tour there. The tour runs in the app `treefy app` serves, never in a snapshot page, whose build leaves the sample out.
 
 `bun apps/local/sample.ts` writes the sample: it makes the repo in a temporary folder, its config, author and dates fixed, with a branch and the tour its agent wrote, snapshots it as `snapshot.ts` does, and removes it; a test checks the file is what it writes.
 
@@ -446,7 +475,7 @@ The tokens on `:root` in `apps/local/app/styles.css` are the whole system: a rul
 
 What floats over the page is glass (`--glass`, `--glass-bg` and `--blur`): the top bar, the Wizard's bar, the box and the dialogs, the menus, the popovers and the review session let the page show through a little, their surface at 85% (the bars' at 78%), blurred 20px and saturated, so their own text keeps its contrast; behind a dialog, the scrim blurs the page 10px. A bar's glass is drawn behind it, not on it, as an element with a backdrop filter holds its children's blur to what's inside it. Where the system asks for less transparency (`prefers-reduced-transparency`), each is solid and nothing is blurred.
 
-The review session keeps its own violet-to-blue colors in either theme, dark enough that white reads on them at 5:1 or more. Its composer wears them: a tinted band, and a field whose edge is the gradient, brighter as the pointer nears and whole while you write. A note's kind is a chip in its color, must-fix red, question blue and FYI teal: a dot at rest, filled with a check once picked; on a written note, a quiet tag of the same color.
+The review session wears the app's own blue, deepening across it, in either theme, dark enough that white reads on it at 5:1 or more: it is how you talk to your agent, part of the app, not an add-on. Its composer wears them: a tinted band, and a field whose edge is the gradient, brighter as the pointer nears and whole while you write. A note's kind is a chip in its color, must-fix red, question blue and FYI teal: a dot at rest, filled with a check once picked; on a written note, a quiet tag of the same color.
 
 Motion has one set of tokens too, transitions.dev's: 150ms for a hover or a press, 250ms for a state that changes, 350ms for a surface that opens, an ease-out curve, and a spring sampled from a damped one, its one overshoot 8%. Every control eases its color, edge and shadow, gives a little under a press and springs back; a row darkens instead. A pill slides to the option picked in a segmented control, to the view open under the tabs and to the step open in the Wizard (`useSlide` in `apps/local/app/ui/bits.tsx`). A check draws its mark in, and ripples once when made; a reviewed change's body eases shut, and open again (`useFold`); the nodes or files an unfold shows grow in, a beat apart. A menu opens from its trigger, the box from the top, a dialog where it stands, the review session out of its button's corner and a toast from below; a view fades up as it mounts; a Wizard step shows at once. `--pr-ease` and `--pr-pop`, the names the PR rules first gave two of these, stay as theirs for the rules written with them. Only transform and opacity move, but for a fold's height; the code's rows only change color, and the atlases keep their own motion. With less motion asked for, every duration and delay is nothing.
 

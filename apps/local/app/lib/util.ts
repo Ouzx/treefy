@@ -123,3 +123,11 @@ export const CODE_SIZES = [12, 13, 14, 15];
 /** A code size kept from before, on the scale: a half pixel reads as the whole one above it, a size out of range as its nearer end. */
 export const codeSize = (px: number) =>
   Math.min(Math.max(Math.round(px), CODE_SIZES[0]!), CODE_SIZES.at(-1)!);
+
+/** The app's size on a screen this wide, in CSS pixels, at 100% zoom: a laptop's at 100%, a 27-inch 2560-wide one at 120%. */
+export const autoSize = (width: number) =>
+  width < 1800 ? 1 : width < 2200 ? 1.1 : width < 3000 ? 1.2 : 1.4;
+
+/** The size the settings ask for: the one picked, else auto by the screen's width. */
+export const sizeOf = (size: number | "auto", width: number) =>
+  size === "auto" ? autoSize(width) : size;

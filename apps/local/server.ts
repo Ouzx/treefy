@@ -7,6 +7,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -28,6 +29,7 @@ import { parseArgs } from "node:util";
 import { patch, review, targetOf } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
+import { opens } from "./app/lib/files";
 import { applied, KINDS_OF_NOTE, merged } from "./app/types";
 import type {
   Note,
@@ -63,7 +65,7 @@ import {
   sessions,
   tour,
 } from "./notes";
-import { showApp } from "./open";
+import { openFile, showApp } from "./open";
 import { act, gh as ghCli, prGraph, Refusal } from "./prs";
 import type { Gh } from "./prs";
 import { watchRepo, watchReview } from "./watch";
@@ -710,6 +712,7 @@ export async function serve({
   gh = ghCli,
   pick = pickFolder,
   show,
+  launch = openFile,
   warm = true,
 }: {
   root?: string;
@@ -719,6 +722,8 @@ export async function serve({
   gh?: Gh;
   pick?: () => Promise<string | undefined>;
   show?: (page: string) => void;
+  /** Opens a file in the OS's default app (open.ts#openFile); a test gives its own, so none opens for real. */
+  launch?: (path: string) => void;
   warm?: boolean;
 }) {
   if (!dev && !built(dist)) {
@@ -1643,6 +1648,68 @@ export async function serve({
         return Response.json({
           hunks: after.files.find((x) => x.path === ask.file)?.hunks ?? [],
         });
+      }
+      case "POST /api/launch": {
+        // A file of this repo, or of a worktree's review, opened in the OS's default app: one an image, a PDF or a sheet the page
+        // can't show. JSON only, and only a regular file whose real path, links resolved, is inside that folder
+        if (
+          !/^application\/json\s*(;|$)/i.test(
+            req.headers.get("content-type") ?? ""
+          )
+        ) {
+          return fail(415, "a file to open is sent as application/json");
+        }
+        const body: unknown = await req.json().catch(() => undefined);
+        const b = body as { path: unknown; entry?: unknown };
+        if (
+          typeof body !== "object" ||
+          body === null ||
+          Array.isArray(body) ||
+          !Object.keys(body).every((k) => k === "path" || k === "entry") ||
+          typeof b.path !== "string" ||
+          !safe(b.path) ||
+          (b.entry !== undefined && typeof b.entry !== "string")
+        ) {
+          return fail(
+            400,
+            'send {"path": "<a path in the repo>", "entry"?: "<a worktree\'s review>"}'
+          );
+        }
+        let dir = repo.top;
+        if (typeof b.entry === "string") {
+          try {
+            const t = await targetOf(io, repo.top, b.entry);
+            if (t.kind === "worktree") {
+              dir = t.path;
+            }
+          } catch (e) {
+            return fail(404, message(e));
+          }
+        }
+        const top = realpathSync(dir);
+        let real: string;
+        try {
+          real = realpathSync(join(dir, b.path));
+        } catch {
+          return fail(404, `no file ${b.path}`);
+        }
+        const rel = relative(top, real);
+        if (
+          !rel ||
+          rel.startsWith("..") ||
+          isAbsolute(rel) ||
+          !statSync(real).isFile()
+        ) {
+          return fail(404, `no file ${b.path} in the repo`);
+        }
+        if (!opens(real)) {
+          return fail(
+            403,
+            `treefy opens documents and media, never a program or a script: ${b.path}`
+          );
+        }
+        launch(real);
+        return Response.json({ opened: b.path });
       }
       case "POST /api/suggestion": {
         // A note's suggestion applied to its worktree's file, or undone: JSON only, and only while those lines read as it expects

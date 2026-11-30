@@ -9,6 +9,7 @@ import {
 
 import { fileTree } from "../lib/files";
 import type { Dir } from "../lib/files";
+import { which } from "../lib/keys";
 import { ChevronRight, FoldAll, PathIcon, UpDown } from "./icons";
 
 interface Row {
@@ -145,17 +146,19 @@ export function FileTree({
     }
     const to = (k: number) =>
       list[Math.max(0, Math.min(list.length - 1, k))]?.focus();
-    if (e.key === "ArrowDown") {
+    // W A S D walk it as the arrows do
+    const key = which(e, ["up", "down", "out", "in"]);
+    if (key === "down") {
       to(i + 1);
-    } else if (e.key === "ArrowUp") {
+    } else if (key === "up") {
       to(i - 1);
     } else if (e.key === "Home") {
       to(0);
     } else if (e.key === "End") {
       to(list.length - 1);
-    } else if (e.key === "ArrowRight" && row.dir) {
+    } else if (key === "in" && row.dir) {
       row.open ? to(i + 1) : flip(row.path);
-    } else if (e.key === "ArrowLeft") {
+    } else if (key === "out") {
       if (row.dir && row.open && !all) {
         flip(row.path);
       } else {

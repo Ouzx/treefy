@@ -85,3 +85,35 @@ export const answered = (before: Note[], after: Note[]) =>
       (n.reply || n.resolved) &&
       before.some((b) => b.id === n.id && !b.reply && !b.resolved)
   );
+
+/**
+ * The note the PR body's panel adds to the review session: your agent answers the flags still open, keeping your answers, and opens
+ * the change's PR, or updates it, with the body treefy writes, as the treefy skill's pull-request steps say.
+ */
+export function prAsk(
+  r: Pick<Review, "flags">,
+  answers: Record<string, string>
+) {
+  const said = r.flags.filter((f) => answers[f.text]?.trim());
+  const open = r.flags.filter((f) => !answers[f.text]?.trim());
+  const pr =
+    "Then open or update the PR for this change with the body treefy writes, as the treefy skill's pull-request steps say: `treefy review --body`, each flag answered on its line, `treefy check`, then `treefy files` under `## Changed files`.";
+  if (!r.flags.length) {
+    return `This change has no flags. ${pr.replace("Then open", "Open")}`;
+  }
+  return [
+    open.length
+      ? `Answer the open flags of this change in its PR body, or fix what they point at: ${open.length === 1 ? "one is" : `${open.length} are`} still open.`
+      : "Every flag is answered.",
+    ...(open.length ? ["", "Open:", ...open.map((f) => `- ${f.text}`)] : []),
+    ...(said.length
+      ? [
+          "",
+          "My answers so far, to keep:",
+          ...said.map((f) => `- ${f.text} → ${answers[f.text]!.trim()}`),
+        ]
+      : []),
+    "",
+    open.length ? pr : pr.replace("Then open", "Open"),
+  ].join("\n");
+}

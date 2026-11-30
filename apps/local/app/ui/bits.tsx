@@ -1,8 +1,13 @@
 import type { Span } from "@treefy/core";
-import type { ComponentChildren, JSX } from "preact";
+import { Fragment } from "preact";
+import type { ComponentChildren, JSX, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { hue } from "../lib/util";
+import { caps, isMac, keyed, KEYS } from "../lib/keys";
+import type { Action } from "../lib/keys";
+import { layers } from "../lib/layers";
+import type { Layer } from "../lib/layers";
+import { hue, zoomOf } from "../lib/util";
 import type { Entry } from "../types";
 import { Branch, Commit, Worktree } from "./icons";
 
@@ -20,13 +25,188 @@ export const Badge = ({
   </span>
 );
 
-export const Keys = ({ keys }: { keys: string[] }) => (
-  <span class="kbds">
-    {keys.map((k) => (
-      <kbd key={k}>{k}</kbd>
-    ))}
-  </span>
+const MAC = isMac();
+
+/**
+ * Keys, drawn one way everywhere, as this OS labels them: an action's (or a row of actions') keys as caps, a chord's caps joined
+ * (Ctrl K), its other keys after a quiet "or" (W S or ↑ ↓); or a chord given as written ("Tab", "Mod+K").
+ */
+export function Keys({ k, chord }: { k?: Action | Action[]; chord?: string }) {
+  const acts = k === undefined ? [] : Array.isArray(k) ? k : [k];
+  const alts: string[][] = chord
+    ? [[chord]]
+    : Array.from(
+        { length: Math.max(...acts.map((a) => KEYS[a].length)) },
+        (_, i) => acts.flatMap((a) => KEYS[a][i] ?? [])
+      ).filter((x) => x.length);
+  return (
+    <span class="kbds">
+      {alts.map((chords, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span class="kor">or</span>}
+          {chords.map((c) => (
+            <span class="kchord" key={c}>
+              {caps(c, MAC).map((cap) => (
+                <kbd key={cap}>{cap}</kbd>
+              ))}
+            </span>
+          ))}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** A sentence with keys in it, written [[action]]: its words, each key drawn as caps. */
+export const Keyed = ({ text }: { text: string }) => (
+  <>
+    {keyed(text).map((p, i) =>
+      typeof p === "string" ? p : <Keys key={i} k={p.key} />
+    )}
+  </>
 );
+
+/** A control's tooltip, with its key: the words, and the actions whose keys it draws (ui/bits.tsx#Tip). */
+export const tip = (words: string, ...keys: Action[]) => ({
+  "data-tip": words,
+  ...(keys.length && {
+    "data-keys": keys.join(","),
+    "aria-keyshortcuts": keys
+      .flatMap((a) =>
+        KEYS[a].map((c) => c.replace("Mod", MAC ? "Meta" : "Control"))
+      )
+      .join(" "),
+  }),
+});
+
+/** The tooltip of whatever the pointer rests on, or the keyboard focuses, that has one: its words and its key, on glass. */
+export function Tip() {
+  const [at, setAt] = useState<{ el: HTMLElement; r: DOMRect }>();
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let t = 0;
+    let warm = 0;
+    const show = (el: HTMLElement | null | undefined) => {
+      clearTimeout(t);
+      if (!el) {
+        return setAt(undefined);
+      }
+      // Shown at once while one showed a moment ago, else once the pointer rests
+      t = window.setTimeout(
+        () => (
+          (warm = Date.now()),
+          setAt({ el, r: el.getBoundingClientRect() })
+        ),
+        Date.now() - warm < 600 ? 0 : 450
+      );
+    };
+    const over = (e: Event) =>
+      show((e.target as Element | null)?.closest?.<HTMLElement>("[data-tip]"));
+    const focus = (e: FocusEvent) =>
+      (e.target as Element).matches?.(":focus-visible") && over(e);
+    const hide = () => (clearTimeout(t), setAt(undefined));
+    addEventListener("pointerover", over, true);
+    addEventListener("focusin", focus, true);
+    addEventListener("focusout", hide, true);
+    for (const ev of ["pointerdown", "keydown", "scroll", "blur"]) {
+      addEventListener(ev, hide, true);
+    }
+    return () => {
+      clearTimeout(t);
+      removeEventListener("pointerover", over, true);
+      removeEventListener("focusin", focus, true);
+      removeEventListener("focusout", hide, true);
+      for (const ev of ["pointerdown", "keydown", "scroll", "blur"]) {
+        removeEventListener(ev, hide, true);
+      }
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const b = box.current;
+    if (b && (b.offsetWidth !== size.w || b.offsetHeight !== size.h)) {
+      setSize({ w: b.offsetWidth, h: b.offsetHeight });
+    }
+  });
+  if (!at?.el.isConnected) {
+    return null;
+  }
+  // In the page's own pixels, as the app's size zooms it: under the control, else over it, kept in the window
+  const z = zoomOf();
+  const r = {
+    x: at.r.x / z,
+    y: at.r.y / z,
+    w: at.r.width / z,
+    h: at.r.height / z,
+  };
+  const [vw, vh] = [innerWidth / z, innerHeight / z];
+  const below = r.y + r.h + 8 + size.h <= vh - 8;
+  const keys = at.el.dataset.keys?.split(",") as Action[] | undefined;
+  return (
+    <div
+      ref={box}
+      class="keytip"
+      aria-hidden="true"
+      style={{
+        left: `${Math.max(8, Math.min(r.x + r.w / 2 - size.w / 2, vw - size.w - 8))}px`,
+        top: `${below ? r.y + r.h + 8 : r.y - 8 - size.h}px`,
+      }}
+    >
+      <span>{at.el.dataset.tip}</span>
+      {keys && <Keys k={keys} />}
+    </div>
+  );
+}
+
+/** The app's layers, what floats over the page in the order it opened: Esc and a click outside act on the top one alone (lib/layers.ts). */
+const LAYERS = layers();
+if (typeof window !== "undefined") {
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || e.isComposing) {
+        return;
+      }
+      // A native popover is on top of all, as it closes on any other press: the browser closes it, and nothing else does
+      if (document.querySelector(":popover-open")) {
+        return e.stopImmediatePropagation();
+      }
+      if (LAYERS.esc()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true
+  );
+  addEventListener("pointerdown", (e) => LAYERS.outside(e.target), true);
+}
+
+/** Puts a layer on top, for what opens outside a component's life (a peek); the function returned takes it off. */
+export const pushLayer = (l: Layer) => LAYERS.open(l);
+
+/**
+ * Puts what floats on the layers while `open`: Esc closes it when it's on top, and so does a press outside `ref`'s element (or
+ * elements: a menu and its trigger), when given. Whatever opened later sits above it.
+ */
+export function useLayer(
+  open: boolean,
+  close: () => void,
+  ref?: RefObject<Element | null> | RefObject<Element | null>[]
+) {
+  const c = useRef(close);
+  c.current = close;
+  // On the layers as it renders, and off as it goes, before anything else can press Esc: never one a frame late
+  useLayoutEffect(() => {
+    const refs = ref && (Array.isArray(ref) ? ref : [ref]);
+    return open
+      ? LAYERS.open({
+          close: () => c.current(),
+          holds:
+            refs && ((t) => refs.some((r) => !!r.current?.contains(t as Node))),
+        })
+      : undefined;
+  }, [open]);
+}
 
 export const Avatar = ({ name }: { name: string }) => (
   <span class="avatar" style={{ background: hue(name) }} aria-hidden="true">
@@ -211,7 +391,7 @@ export function Ring({ done, total }: { done: number; total: number }) {
   );
 }
 
-/** A popover menu under its trigger: closes on a click outside or Escape. */
+/** A popover menu under its trigger: closes on a click outside or Escape, when it's the top layer. */
 export function Menu({
   trigger,
   children,
@@ -225,20 +405,7 @@ export function Menu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const off = (e: MouseEvent) =>
-      !ref.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", off);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", off);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+  useLayer(open, () => setOpen(false), ref);
   return (
     <div
       ref={ref}

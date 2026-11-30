@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
+import { useRef } from "preact/hooks";
 
 import { chime } from "../lib/sound";
-import { CODE_SIZES } from "../lib/util";
+import { autoSize, CODE_SIZES } from "../lib/util";
 import {
   active,
   DEFAULTS,
@@ -14,7 +15,7 @@ import {
   toast,
 } from "../store";
 import type { Settings } from "../store";
-import { Seg } from "./bits";
+import { Keyed, Keys, Seg, useLayer } from "./bits";
 import { Gear, Volume } from "./icons";
 
 /** A switch: on or off. */
@@ -47,7 +48,7 @@ function Row({
   children,
 }: {
   label: string;
-  hint?: string;
+  hint?: ComponentChildren;
   children: ComponentChildren;
 }) {
   return (
@@ -69,17 +70,16 @@ export function SettingsDialog() {
     <Toggle on={!!s[key]} label={label} onChange={(v) => set({ [key]: v })} />
   );
   const entry = project.value?.entries.find((e) => e.id === active.value);
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(true, close, box);
   return (
-    <div
-      class="scrim"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
-    >
-      <div class="modal settings" role="dialog" aria-label="Settings">
+    <div class="scrim">
+      <div ref={box} class="modal settings" role="dialog" aria-label="Settings">
         <div class="mh">
           <Gear />
           <h2>Settings</h2>
           <span class="spacer" />
-          <kbd>esc</kbd>
+          <Keys k="close" />
         </div>
         <div class="sbody2">
           <h4>Look</h4>
@@ -125,15 +125,22 @@ export function SettingsDialog() {
           </Row>
           <Row
             label="Size"
-            hint="The whole app, as the browser's zoom makes it; on a large screen, 120% reads easier."
+            hint="The whole app, as the browser's zoom makes it; auto by the screen's width."
           >
             <Seg
-              value={String(s.size)}
-              onChange={(v) => set({ size: Number(v) })}
-              options={["0.9", "1", "1.1", "1.2", "1.3", "1.4"].map((v) => ({
-                value: v,
-                label: `${Math.round(Number(v) * 100)}%`,
-              }))}
+              value={String(s.scale)}
+              onChange={(v) =>
+                set({ scale: v === "auto" ? "auto" : Number(v) })
+              }
+              options={["auto", "0.9", "1", "1.1", "1.2", "1.3", "1.4"].map(
+                (v) => ({
+                  value: v,
+                  label:
+                    v === "auto"
+                      ? `Auto, ${Math.round(autoSize(screen.width) * 100)}%`
+                      : `${Math.round(Number(v) * 100)}%`,
+                })
+              )}
             />
           </Row>
           <Row
@@ -172,7 +179,9 @@ export function SettingsDialog() {
           </Row>
           <Row
             label="Center the content"
-            hint="Code, changes, the Wizard and trees in a column of readable width; off, they use the pane's whole width. ⇧L anywhere."
+            hint={
+              <Keyed text="Code, changes, the Wizard and trees in a column of readable width; off, they use the pane's whole width. [[center]] anywhere." />
+            }
           >
             {on("centered", "Center the content")}
           </Row>
@@ -229,12 +238,11 @@ export function SettingsDialog() {
           </Row>
           <Row
             label="Open changed sections"
-            hint="Under their nodes, when a flow opens. Off: press § or o."
+            hint={
+              <Keyed text="Under their nodes, when a flow opens. Off: press § or [[open]]." />
+            }
           >
             {on("sections", "Open changed sections")}
-          </Row>
-          <Row label="Show the files panel">
-            {on("files", "Show the files panel")}
           </Row>
           <h4>Start over</h4>
           <Row

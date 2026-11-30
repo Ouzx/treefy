@@ -5,6 +5,7 @@ import { pickOf, picked } from "../lib/commits";
 import { ago } from "../lib/util";
 import { name, patch, route, src } from "../store";
 import type { Commit } from "../types";
+import { tip, useLayer } from "./bits";
 import { Check, Commit as CommitIcon, UpDown } from "./icons";
 
 /** Whether the commit picker is open: Shift+C, or its button. */
@@ -33,21 +34,11 @@ export function Commits({ entry }: { entry: string }) {
       live = false;
     };
   }, [key]);
+  useLayer(open, () => (pickerOpen.value = false), box);
   useEffect(() => {
-    if (!open) {
-      return;
+    if (open) {
+      box.current?.querySelector<HTMLElement>(".cpick.on, .cpick")?.focus();
     }
-    const off = (e: MouseEvent) =>
-      !box.current?.contains(e.target as Node) && (pickerOpen.value = false);
-    const esc = (e: KeyboardEvent) =>
-      e.key === "Escape" && (pickerOpen.value = false);
-    document.addEventListener("mousedown", off);
-    document.addEventListener("keydown", esc);
-    box.current?.querySelector<HTMLElement>(".cpick.on, .cpick")?.focus();
-    return () => {
-      document.removeEventListener("mousedown", off);
-      document.removeEventListener("keydown", esc);
-    };
   }, [open]);
   useEffect(() => () => void (pickerOpen.value = false), []);
   if (!got || got.commits.length < 2) {
@@ -84,7 +75,7 @@ export function Commits({ entry }: { entry: string }) {
         class={`btn small ghost cbtn ${sel ? "on" : ""}`}
         aria-expanded={open}
         onClick={() => (pickerOpen.value = !open)}
-        title="Pick the commits to review (⇧C)"
+        {...tip("Pick the commits to review", "commits")}
       >
         <CommitIcon size={13} /> {label} <UpDown size={12} />
       </button>

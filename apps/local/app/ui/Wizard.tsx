@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { docView, hk } from "../lib/derive";
 import type { DocView } from "../lib/derive";
+import { which } from "../lib/keys";
 import { stateOf, units } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
@@ -17,6 +18,7 @@ import {
   errors,
   fill,
   go,
+  here,
   loadReview,
   loadTour,
   marks,
@@ -31,7 +33,7 @@ import {
   writeNote,
 } from "../store";
 import type { Anchor, Entry, Tour } from "../types";
-import { Empty, EntryIcon, Loading, Ring, useSlide } from "./bits";
+import { Empty, EntryIcon, Loading, Ring, tip, useSlide } from "./bits";
 import { useWidth } from "./Hunk";
 import { Alert, Arrow, ArrowLeft, Check, Message, Wand } from "./icons";
 import {
@@ -290,25 +292,33 @@ function Walk({
     }
     next();
   };
+  // F, anywhere, adds the step to the review session
+  useEffect(() => {
+    here.note = step && (() => writeNote(step.at));
+    return () => void (here.note = undefined);
+  });
+  // A and D, or W and S, go to the step before or after; Space marks it reviewed and goes on
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (
-        typing(e) ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        document.querySelector(".scrim")
-      ) {
+      if (typing(e) || document.querySelector(".scrim")) {
         return;
       }
-      if (e.key === "ArrowRight" || e.key === "l") {
+      const control = (e.target as HTMLElement).closest?.(
+        "button, a, [role=button], summary"
+      );
+      const k = which(e, [
+        "in",
+        "down",
+        "out",
+        "up",
+        ...(control ? [] : (["act"] as const)),
+      ]);
+      if (k === "in" || k === "down") {
         next();
-      } else if (e.key === "ArrowLeft" || e.key === "h") {
+      } else if (k === "out" || k === "up") {
         to(i - 1);
-      } else if (e.key === "x") {
+      } else if (k === "act") {
         finish();
-      } else if (e.key === "c" && step) {
-        writeNote(step.at);
       } else {
         return;
       }
@@ -424,7 +434,7 @@ function Walk({
                   class="iconbtn sm"
                   disabled={i === 0}
                   onClick={() => to(i - 1)}
-                  title="Previous step (←)"
+                  {...tip("Previous step", "out")}
                   aria-label="Previous step"
                 >
                   <ArrowLeft size={14} />
@@ -434,7 +444,7 @@ function Walk({
                   class="iconbtn sm"
                   disabled={i === steps.length - 1}
                   onClick={() => to(i + 1)}
-                  title="Next step (→)"
+                  {...tip("Next step", "in")}
                   aria-label="Next step"
                 >
                   <Arrow size={14} />
@@ -524,6 +534,7 @@ function Walk({
               class="btn"
               disabled={i === 0}
               onClick={() => to(i - 1)}
+              {...tip("The step before", "out")}
             >
               <ArrowLeft size={15} /> Back
             </button>
@@ -531,7 +542,7 @@ function Walk({
               type="button"
               class="btn ghost"
               onClick={() => writeNote(step.at)}
-              title="Add this step to the review session (c)"
+              {...tip("Add this step to the review session", "note")}
             >
               <Message size={15} /> Note
             </button>
@@ -541,7 +552,7 @@ function Walk({
                 type="button"
                 class="btn ghost"
                 onClick={next}
-                title="Next step (→)"
+                {...tip("Skip to the next step", "in")}
               >
                 Skip
               </button>
@@ -550,7 +561,7 @@ function Walk({
               type="button"
               class="btn primary"
               onClick={finish}
-              title="Mark it reviewed and go on (x)"
+              {...tip("Mark it reviewed and go on", "act")}
             >
               <Check size={14} />{" "}
               {step.keys.length

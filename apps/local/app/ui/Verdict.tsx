@@ -16,6 +16,7 @@ import {
   sessionOpen,
   toast,
 } from "../store";
+import { tip } from "./bits";
 import { Check, Message } from "./icons";
 import { nextKind } from "./Session";
 
@@ -64,7 +65,7 @@ export function judge(
   }
   toast(
     kind === "approved"
-      ? "Approved: nothing waits on the agent (r a to take it back)"
+      ? "Approved: nothing waits on the agent; [[approve]] takes it back"
       : kind === "changes"
         ? "Changes requested: write each must-fix in the session"
         : "Verdict taken back"
@@ -156,7 +157,7 @@ export function TurnPill({
   );
 }
 
-/** The review's verdict: its turn, and Approve and Request changes (r a, r n), each pressed again to take it back. */
+/** The review's verdict: its turn, and Approve and Request changes, each with its key, each pressed again to take it back. */
 export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
   const v = verdicts.value[entry];
   const approved = v?.kind === "approved" && v.rev === revOf(r);
@@ -167,11 +168,10 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
         type="button"
         class={`btn small vbtn ok ${approved ? "on" : ""}`}
         aria-pressed={approved}
-        title={
-          approved
-            ? "Approved: press to take it back (r a)"
-            : "Approve this change (r a)"
-        }
+        {...tip(
+          approved ? "Approved: press to take it back" : "Approve this change",
+          "approve"
+        )}
         onClick={() => judge(entry, r, approved ? undefined : "approved")}
       >
         <Check size={13} /> {approved ? "Approved" : "Approve"}
@@ -180,11 +180,12 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
         type="button"
         class={`btn small vbtn ask ${v?.kind === "changes" ? "on" : ""}`}
         aria-pressed={v?.kind === "changes"}
-        title={
+        {...tip(
           v?.kind === "changes"
-            ? "Changes requested: press to take it back (r n)"
-            : "Request changes: write each must-fix in the session (r n)"
-        }
+            ? "Changes requested: press to take it back"
+            : "Request changes: write each must-fix in the session",
+          "changes"
+        )}
         onClick={() =>
           judge(entry, r, v?.kind === "changes" ? undefined : "changes")
         }

@@ -32,6 +32,7 @@ import {
   toast,
 } from "../store";
 import type { Marked, Note } from "../types";
+import { tip } from "./bits";
 
 export const PICK =
   "Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one";
@@ -434,7 +435,10 @@ export function UndoHunk({ onUndo }: { onUndo: () => Promise<unknown> }) {
       type="button"
       class={`ckundo ${busy ? "busy" : ""}`}
       disabled={busy}
-      title="Undo this change in the worktree; the agent is told, and ⌘Z puts it back"
+      {...tip(
+        "Undo this change in the worktree; the agent is told, and undo puts it back",
+        "undo"
+      )}
       aria-label="Undo this change in the worktree"
       onClick={(e) => {
         e.stopPropagation();

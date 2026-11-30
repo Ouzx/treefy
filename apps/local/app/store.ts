@@ -1,7 +1,7 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
 
-import { codeSize, store as kept } from "./lib/util";
+import { codeSize, sizeOf, store as kept } from "./lib/util";
 import { applied } from "./types";
 import type {
   Anchor,
@@ -74,8 +74,6 @@ export interface Settings {
   advance: boolean;
   /** Reviewed changes show as one line until opened. */
   fold: boolean;
-  /** The files panel shows when a review opens. */
-  files: boolean;
   /** A node's section opens under it when its text changed. */
   sections: boolean;
   wrap: boolean;
@@ -85,8 +83,11 @@ export interface Settings {
   space: number;
   /** How far a tree's level steps in, a multiple of the usual: flows, the root tree and the file trees. */
   indent: number;
-  /** The whole app's size, as the browser's zoom would make it: 1 is 100%. */
-  size: number;
+  /**
+   * The whole app's size, as the browser's zoom would make it: 1 is 100%; auto by the screen's width. A new name for the size kept
+   * before, which was 100% unless picked, so every browser starts on auto.
+   */
+  scale: number | "auto";
   /** Code, changes, the Wizard and trees in a column of readable width in the middle, not the pane's whole width. */
   centered: boolean;
   /** The app's tour was offered once: taken, or turned down. */
@@ -100,13 +101,12 @@ export const DEFAULTS: Settings = {
   volume: 0.6,
   advance: true,
   fold: true,
-  files: false,
   sections: false,
   wrap: false,
   code: 13,
   space: 1.3,
   indent: 1.25,
-  size: 1,
+  scale: "auto",
   centered: false,
   toured: false,
 };
@@ -135,8 +135,9 @@ effect(() => {
   root.style.setProperty("--code-size", `${s.code}px`);
   root.style.setProperty("--space", String(s.space));
   root.style.setProperty("--indent", String(s.indent));
-  root.style.zoom = s.size === 1 ? "" : String(s.size);
-  root.style.setProperty("--zoom", String(s.size));
+  const size = sizeOf(s.scale, screen.width);
+  root.style.zoom = size === 1 ? "" : String(size);
+  root.style.setProperty("--zoom", String(size));
   root.classList.toggle("centered", s.centered);
   root.classList.toggle("wrap-code", s.wrap);
 });
@@ -553,6 +554,9 @@ export async function loadNotes(force = false) {
   } catch {}
 }
 effect(() => void (name.value, loadNotes()));
+
+/** What the key that adds to the review session adds where you are: the view sets it (the pick in Review, the step in the Wizard). */
+export const here: { note?: () => void } = {};
 
 /** Opens the session's window; a place given joins the next note's chips, once. */
 export function writeNote(at?: Anchor) {
