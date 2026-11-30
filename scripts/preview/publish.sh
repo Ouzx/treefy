@@ -32,7 +32,7 @@ publish() {
   bun apps/local/snapshot.ts --out "$file" "$@"
   # Nothing of this machine: no home or temp folder, no token (GitHub, Resend), no secret's value.
   # (treefy's own CI workflow holds a made-up BETTER_AUTH_SECRET, the one value let through)
-  leak=$(grep -oE "$HOME|/tmp/|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|re_[A-Za-z0-9]{24,}|BETTER_AUTH_SECRET=[^\\\"[:space:]]+" "$file" || true)
+  leak=$(grep -oE "$HOME|/tmp/|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|re_[A-Za-z0-9]{24,}|BETTER_AUTH_SECRET=[A-Za-z0-9_+/=-]{8,}" "$file" || true)
   if [[ -n $(grep -vxF "BETTER_AUTH_SECRET=ci-only-secret-ci-only-secret-0000" <<<"$leak") ]]; then
     echo "treefy: $file holds a path or a secret of this machine; not uploaded" >&2
     exit 1
