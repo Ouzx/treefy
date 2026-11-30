@@ -170,6 +170,28 @@ describe("snapshot", () => {
     ).toBeUndefined();
   });
 
+  test("a submodule's snapshot holds its tours' places from its own top, as the CLI wrote them from the workspace's", async () => {
+    const top = repo({ "README.md": "workspace\n" });
+    git(top, "submodule", "add", "-q", repo({ "src/job.ts": JOB }), "lib");
+    git(top, "commit", "-qm", "add lib");
+    const lib = `${top}/lib`;
+    git(lib, "switch", "-qc", "wt/send");
+    commit(lib, { "src/job.ts": SEND }, "send a full batch");
+    git(lib, "switch", "-q", "-");
+    const at = { file: "lib/src/job.ts", lines: [1, 1] as [number, number] };
+    saveTour(`${top}/.git/treefy`, {
+      entry: "branch:wt/send",
+      title: "Send",
+      steps: [{ title: "The send", at, text: "Check it." }],
+      written: "2026-11-25T10:00:00.000Z",
+    });
+    const out = data(await snapshot(io, [lib], { commits: 1, dist: build() }));
+    expect(out.projects.lib!.tours!["branch:wt/send"]!.steps[0]!.at).toEqual({
+      ...at,
+      file: "src/job.ts",
+    });
+  });
+
   test("the app's Source keeps a snapshot's review sessions in this browser, in memory where there is no storage", async () => {
     const { dir } = fixture();
     const name = basename(dir);

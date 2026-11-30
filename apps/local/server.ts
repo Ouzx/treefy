@@ -64,6 +64,7 @@ import {
   saveReviewed,
   sessions,
   tour,
+  tourIn,
 } from "./notes";
 import { openFile, showApp } from "./open";
 import { act, gh as ghCli, prGraph, Refusal } from "./prs";
@@ -1795,7 +1796,10 @@ export async function serve({
       }
       case "GET /api/tour": {
         const t = tour(await store(), q("entry"));
-        return t ? Response.json(t) : fail(404, `no tour for ${q("entry")}`);
+        // Its places from this repo's top: the CLI writes them from the home's, a submodule's under its path
+        return t
+          ? Response.json(tourIn(t, (await repo.path()).replaceAll("\\", "/")))
+          : fail(404, `no tour for ${q("entry")}`);
       }
     }
     return fail(404, `no ${req.method} ${url.pathname}`);

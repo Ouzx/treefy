@@ -39,6 +39,7 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
     ├── 3. treefy tour → printed back, each path from the root, to edit and write again → packages/core/src/notes.ts#tourText
     └── 4. the Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
           read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
+          each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/notes.ts#tourIn)
 ```
 
 ## the store
