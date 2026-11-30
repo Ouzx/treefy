@@ -4,9 +4,15 @@ import { toggle } from "@/shared/tree/fold.ts";
 /**
  * The hero's stage (Stage.astro), played by a drawn cursor: it glides to a control, hovers it as a pointer would, and presses it,
  * the press handled by the review's own handlers (review.ts), as the visitor's would be in the section below. The visitor's own
- * presses never reach it. Time runs only while the stage is in view, the tab is shown and the visitor hasn't paused it; with less
- * motion asked for, it holds one still frame: the app in front, a node picked and its change reviewed.
+ * presses never reach it. Time runs only while the stage is in view and the tab is shown. The steps below it are the visitor's: a
+ * press stops the play where it is and goes on from that step's start, back or forward, the loop playing on from there. With
+ * less motion asked for, it holds one still frame, the app in front, a node picked and its change reviewed, and a step shows its
+ * window.
  */
+type Phase = "agent" | "claude" | "app";
+/** Thrown through a play when the visitor picks a step: it ends where it is, and the loop starts again from that step. */
+const JUMP = new Error("jump");
+
 const ease = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
 const frame = () =>
   // oxlint-disable-next-line promise/avoid-new -- a frame has no promise-returning platform API.
@@ -24,8 +30,7 @@ const play = (stage: HTMLElement) => {
   const review = stage.querySelector<HTMLElement>("[data-review]");
   const cursor = stage.querySelector<HTMLElement>("[data-cursor]");
   const ring = stage.querySelector<HTMLElement>("[data-press]");
-  const button = stage.querySelector<HTMLButtonElement>("[data-play]");
-  if (!(scene && app && claude && review && cursor && ring && button)) {
+  if (!(scene && app && claude && review && cursor && ring)) {
     return;
   }
   const { reset } = bindReview(review);
@@ -47,6 +52,20 @@ const play = (stage: HTMLElement) => {
   const answer = q(review, "[data-answer]");
   const answerSaid = answer?.textContent ?? "";
 
+  // The steps below the stage: the one playing lit, its bar filling over about as long as it plays
+  const steps = [...stage.querySelectorAll<HTMLElement>("[data-step]")];
+  const step = (name: Phase, ms: number) => {
+    stage.style.setProperty("--dur", `${ms}ms`);
+    for (const each of steps) {
+      each.classList.remove("on");
+    }
+    // A frame's layout between, so a step picked again fills its bar from the start
+    void stage.offsetWidth;
+    for (const each of steps) {
+      each.classList.toggle("on", each.dataset.step === name);
+    }
+  };
+
   /** The one still frame: the app in front, the first node picked and its change reviewed, as a visitor would leave it. */
   const still = () => {
     scene.dataset.scene = "app";
@@ -55,16 +74,28 @@ const play = (stage: HTMLElement) => {
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     still();
+    for (const each of steps) {
+      each.addEventListener("click", () => {
+        const phase = each.dataset.step as Phase;
+        scene.dataset.scene = phase === "app" ? "app" : "claude";
+        step(phase, 0);
+      });
+    }
     return;
   }
 
-  // The clock: it runs while the stage is in view, its tab shown and the visitor hasn't paused it
-  let wanted = true;
+  // The clock: it runs while the stage is in view and its tab is shown; a step pressed ends the play in hand (JUMP)
   let seen = false;
   let playing = false;
+  let asked: Phase | undefined;
   let wake: (() => void) | undefined;
+  const jumped = () => {
+    if (asked) {
+      throw JUMP;
+    }
+  };
   const sync = () => {
-    playing = wanted && seen && !document.hidden;
+    playing = seen && !document.hidden;
     stage.toggleAttribute("data-paused", !playing);
     if (playing && wake) {
       wake();
@@ -87,6 +118,7 @@ const play = (stage: HTMLElement) => {
       const t = performance.now();
       // oxlint-disable-next-line no-await-in-loop -- as above.
       await frame();
+      jumped();
       if (playing) {
         left -= performance.now() - t;
       }
@@ -101,25 +133,16 @@ const play = (stage: HTMLElement) => {
     { threshold: 0.2 }
   ).observe(scene);
   document.addEventListener("visibilitychange", sync);
-  button.hidden = false;
-  button.addEventListener("click", () => {
-    wanted = !wanted;
-    stage.toggleAttribute("data-held", !wanted);
-    button.setAttribute(
-      "aria-label",
-      (wanted ? button.dataset.pauseLabel : button.dataset.playLabel) ?? ""
+  stage.querySelector(".st-steps")?.addEventListener("click", (event) => {
+    const picked = (event.target as Element).closest<HTMLElement>(
+      "[data-step]"
     );
-    sync();
-  });
-
-  // The steps below the stage: the one playing lit, its bar filling over about as long as it plays
-  const steps = [...stage.querySelectorAll<HTMLElement>("[data-step]")];
-  const step = (name: string, ms: number) => {
-    stage.style.setProperty("--dur", `${ms}ms`);
-    for (const each of steps) {
-      each.classList.toggle("on", each.dataset.step === name);
+    if (picked) {
+      asked = picked.dataset.step as Phase;
+      wake?.();
+      wake = undefined;
     }
-  };
+  });
 
   // The drawn pointer, where it is in the scene, and what it rests on
   let at = { x: 0, y: 0 };
@@ -187,6 +210,7 @@ const play = (stage: HTMLElement) => {
       const t = performance.now();
       // oxlint-disable-next-line no-await-in-loop -- as above.
       await frame();
+      jumped();
       if (playing) {
         gone += performance.now() - t;
         const k = ease(Math.min(1, gone / ms));
@@ -248,26 +272,30 @@ const play = (stage: HTMLElement) => {
   ];
   const said = q(claude, "[data-said]");
   const rows = [...claude.querySelectorAll<HTMLElement>(".rp-row")];
-  const shown = () => claude.offsetParent !== null;
 
-  /** Claude's side: it runs treefy review, says what it did, and its tree draws in; the pointer presses Review in treefy. */
-  const agent = async (first: boolean) => {
+  /**
+   * Claude's side: it runs treefy review and says what it did (agent), and its tree draws in (claude); the pointer presses Review in
+   * treefy. The first play starts with the tree drawn.
+   */
+  const agent = async (phase: Phase, first: boolean) => {
     scene.dataset.scene = "claude";
     if (first) {
       step("claude", 2000);
       await sleep(700);
     } else {
-      step("agent", 3200);
-      await type(command, commandSaid, 45);
-      await sleep(250);
-      for (const line of printed) {
-        line.classList.add("on");
-        // oxlint-disable-next-line no-await-in-loop -- the output prints a line at a time.
-        await sleep(60);
+      if (phase === "agent") {
+        step("agent", 3200);
+        await type(command, commandSaid, 45);
+        await sleep(250);
+        for (const line of printed) {
+          line.classList.add("on");
+          // oxlint-disable-next-line no-await-in-loop -- the output prints a line at a time.
+          await sleep(60);
+        }
+        await sleep(400);
+        said?.classList.add("on");
+        await sleep(900);
       }
-      await sleep(400);
-      said?.classList.add("on");
-      await sleep(900);
       step("claude", 2800);
       for (const row of rows) {
         row.classList.add("on");
@@ -348,11 +376,12 @@ const play = (stage: HTMLElement) => {
     await sleep(2400);
   };
 
-  /** Back to the start for the next play: the review as it came, Claude's side to replay. */
-  const rewind = async () => {
+  /**
+   * The scene as a step starts: the review as it came, and Claude's side from its command (agent), with its tree to draw (claude),
+   * or whole, behind the app (app).
+   */
+  const lay = (phase: Phase) => {
     hover();
-    stage.toggleAttribute("data-rewind", true);
-    await sleep(320);
     reset();
     if (node(3)?.getAttribute("aria-expanded") === "false") {
       const row = node(3);
@@ -360,40 +389,59 @@ const play = (stage: HTMLElement) => {
         toggle(row);
       }
     }
-    // Claude's side cleared while it is behind, to play again from its command
-    claude.toggleAttribute("data-hide", true);
-    for (const each of [...printed, ...rows]) {
-      each.classList.remove("on");
-    }
-    said?.classList.remove("on");
-    if (command) {
-      command.textContent = "";
-    }
     for (const pane of review.querySelectorAll<HTMLElement>(
       ".rv-code, .rv-flow, .rv-body"
     )) {
       pane.scrollTop = 0;
     }
-    stage.toggleAttribute("data-rewind", false);
+    claude.toggleAttribute("data-hide", phase !== "app");
+    if (command) {
+      command.textContent = phase === "agent" ? "" : commandSaid;
+    }
+    for (const line of printed) {
+      line.classList.toggle("on", phase !== "agent");
+    }
+    said?.classList.toggle("on", phase !== "agent");
+    for (const row of rows) {
+      row.classList.remove("on");
+    }
   };
 
   const run = async () => {
     stage.toggleAttribute("data-live", true);
     const box = scene.getBoundingClientRect();
     place(box.width * 0.62, box.height + 24);
-    for (let first = true; ; first = false) {
-      if (!first) {
-        // oxlint-disable-next-line no-await-in-loop -- each play waits for the last.
-        await rewind();
-      }
-      if (shown()) {
+    let from: Phase = "claude";
+    let first = true;
+    for (;;) {
+      try {
+        if (!first) {
+          // Between plays the review fades out, is put back as it came, and fades in
+          stage.toggleAttribute("data-rewind", true);
+          // oxlint-disable-next-line no-await-in-loop -- each play waits for the last.
+          await sleep(320);
+          lay(from);
+          stage.toggleAttribute("data-rewind", false);
+        }
+        if (from !== "app") {
+          // oxlint-disable-next-line no-await-in-loop -- as above.
+          await agent(from, first);
+        }
+        first = false;
         // oxlint-disable-next-line no-await-in-loop -- as above.
-        await agent(first);
+        await reviewing();
+        // oxlint-disable-next-line no-await-in-loop -- as above.
+        await glide(app.querySelector<HTMLElement>(".st-wh"), 900);
+        from = "agent";
+      } catch (error) {
+        if (error !== JUMP) {
+          throw error;
+        }
+        from = asked ?? "agent";
+        asked = undefined;
+        first = false;
+        stage.toggleAttribute("data-rewind", false);
       }
-      // oxlint-disable-next-line no-await-in-loop -- as above.
-      await reviewing();
-      // oxlint-disable-next-line no-await-in-loop -- as above.
-      await glide(app.querySelector<HTMLElement>(".st-wh"), 900);
     }
   };
   sync();

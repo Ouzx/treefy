@@ -184,8 +184,9 @@ const source = [
     font-weight: 500;
   }
   .get-dot {
-    width: 0.875rem;
-    height: 0.875rem;
+    width: var(--node-root);
+    height: var(--node-root);
+    margin-left: calc(var(--gx) + 0.5px - var(--node-root) / 2);
     border-radius: 50%;
     background: var(--fg);
   }
@@ -199,7 +200,7 @@ const source = [
     content: "";
     position: absolute;
     top: -0.75rem;
-    bottom: 2.5rem;
+    height: 0.75rem;
     left: var(--gx);
     width: 1px;
     background: var(--border-2);
@@ -217,7 +218,23 @@ const source = [
     height: 1.75rem;
     border: solid var(--border-2);
     border-width: 0 0 1px 1px;
-    border-bottom-left-radius: 0.625rem;
+    border-bottom-left-radius: var(--turn);
+  }
+  /* Narrow: the root's line passes each way but the last, which hangs from its end; off it, only each way's turn */
+  @media (max-width: 1099px) {
+    .get-way:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: -1rem;
+      left: calc(var(--gx) - 2rem);
+      width: 1px;
+      background: var(--border-2);
+    }
+    .get-way:not(:last-child)::before {
+      top: calc(1.75rem - var(--turn));
+      height: var(--turn);
+    }
   }
   .get-card {
     display: grid;

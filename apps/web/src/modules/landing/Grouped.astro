@@ -2,20 +2,19 @@
 import { m } from "@orkide/i18n/messages";
 
 import FileIcon from "@/shared/components/FileIcon.astro";
-import Spans from "@/shared/tree/Spans.astro";
-import { rows } from "@/shared/tree/tree.ts";
+import Icon from "@/shared/components/Icon.astro";
 
-import { flowPlaces, parts, tourPlaces } from "./samples.ts";
+import Code from "./Code.astro";
+import ReviewView from "./ReviewView.astro";
+import { flowChanges, parts } from "./samples.ts";
 
 /*
- * The idea treefy is built around: a change touches many places at once, and reads best by what it changes. The same seven parts of
- * one change, three ways: A to Z by file, as a review tool lists them; under the steps of the flow they change; and on the tour the
- * agent wrote, in the order to read them, each step with its why. The parts move from one layout to the next (grouped.ts); the
- * first time the section comes into view, it moves from A to Z into the flow by itself. The page renders it by flow.
+ * One change, three ways to read it, each the visitor's to use: A to Z by file, as a diff lists it; by the flow it changes, as the
+ * app's Review shows it (ReviewView: fold, pick, check, open); and on the tour the agent wrote, as the app's Wizard walks it, a
+ * step at a time (tour.ts). Nothing moves by itself; the page opens by flow.
  */
 const { locale } = Astro.locals;
 const options = { locale };
-const flow = rows(m.review_tree({}, options));
 const steps = [
   { title: m.grouped_t1({}, options), why: m.grouped_t1_why({}, options) },
   { title: m.grouped_t2({}, options), why: m.grouped_t2_why({}, options) },
@@ -26,39 +25,20 @@ const steps = [
   { title: m.grouped_t7({}, options), why: m.grouped_t7_why({}, options) },
 ];
 const files = new Set(parts.map((part) => part.path)).size;
-/** How many parts hang under a line of the flow: the ones placed after it, before the next line. */
-const under = (place: number) => {
-  const next = [...flowPlaces, 10].find((each) => each > place) ?? 99;
-  return parts.filter(
-    (part) => part.flow !== undefined && part.flow > place && part.flow < next
-  ).length;
-};
-const SIGNS = { "+": "+", "-": "−" } as const;
-// Every item in the order the page shows them, by flow; the rest after, hidden until another layout shows them
-type Item =
-  | { kind: "node"; place: number; row: (typeof flow)[number] }
-  | { kind: "group"; place: number; group: "tests" | "flag" }
-  | { kind: "step"; place: number; step: number }
-  | { kind: "part"; place: number; part: (typeof parts)[number] };
-const items: Item[] = [
-  ...flow.map((row, i) => ({
-    kind: "node" as const,
-    place: flowPlaces[i] ?? 0,
-    row,
-  })),
-  { group: "tests" as const, kind: "group" as const, place: 10 },
-  { group: "flag" as const, kind: "group" as const, place: 12 },
-  ...parts.map((part) => ({
-    kind: "part" as const,
-    part,
-    place: part.flow ?? 100,
-  })),
-  ...steps.map((_, step) => ({
-    kind: "step" as const,
-    place: 200 + step,
-    step,
-  })),
-].toSorted((a, b) => a.place - b.place);
+const byName = parts.toSorted((a, b) => a.az - b.az);
+// The tour shows the parts in its own order, one a step
+const onTour = parts
+  .filter((part) => part.tour !== undefined)
+  .toSorted((a, b) => (a.tour ?? 0) - (b.tour ?? 0));
+const slashOf = (path: string) => path.lastIndexOf("/") + 1;
+const lineOf = (part: (typeof parts)[number]) => [
+  {
+    mark: "+" as const,
+    n: part.n,
+    nodes: [],
+    text: part.peek.slice(1),
+  },
+];
 ---
 
 <div class="grouped" data-grouped data-mode="flow">
@@ -91,95 +71,141 @@ const items: Item[] = [
       </span>
     </span>
   </div>
-  <ol class="pane glass gp-list">
-    {items.map((item) => {
-      if (item.kind === "node") {
-        const { row } = item;
-        return (
-          <li
-            class={`gp-node d${row.depth}${row.diff === "+" ? " add" : ""}${row.diff === "-" ? " del" : ""}`}
-            data-flow={item.place}
-          >
-            <span class="gp-sign" aria-hidden="true">
-              {row.diff ? SIGNS[row.diff] : ""}
-            </span>
-            <span
-              class={`gp-dot${row.depth === 0 ? " root" : ""}`}
-              aria-hidden="true"
-            />
-            {row.step && <span class="s-step">{row.step}</span>}
-            <span class="gp-name">
-              <Spans spans={row.name} />
-            </span>
-            {row.depth > 0 &&
-              row.diff !== "-" &&
-              (under(item.place) > 0 ? (
-                <span class="chip link">{under(item.place)}</span>
-              ) : (
-                <span class="gp-none">{m.grouped_none({}, options)}</span>
-              ))}
-          </li>
-        );
-      }
-      if (item.kind === "group") {
-        return (
-          <li class={`gp-node d1 gp-${item.group}`} data-flow={item.place}>
-            <span class="gp-sign" aria-hidden="true" />
-            <span class="gp-dot" aria-hidden="true" />
-            {item.group === "tests" ? (
-              <span class="gp-name">
-                {m.grouped_tests({}, options)}
-                <span class="gp-none">{m.grouped_tests_note({}, options)}</span>
-              </span>
-            ) : (
-              <span class="chip flag">{m.review_flag({}, options)}</span>
-            )}
-          </li>
-        );
-      }
-      if (item.kind === "step") {
-        const step = steps[item.step];
-        return (
-          <li class="gp-step" data-tour={tourPlaces[item.step]} hidden>
-            <span class="gp-sn">{item.step + 1}</span>
-            <span class="gp-st">
-              <b>{step?.title}</b>
-              <span>{step?.why}</span>
-            </span>
-          </li>
-        );
-      }
-      const { part } = item;
-      const slash = part.path.lastIndexOf("/") + 1;
-      return (
-        <li
-          class={`gp-part${part.id === "log" ? " flagged" : ""}`}
-          data-part={part.id}
-          data-az={part.az}
-          data-flow={part.flow}
-          data-tour={part.tour}
-          data-depth={part.depth}
-          hidden={part.flow === undefined}
-        >
-          <span class="gp-file">
-            <FileIcon path={part.path} />
-            <span class="fp">
-              <span class="dir">{part.path.slice(0, slash)}</span>
-              {part.path.slice(slash)}
-            </span>
-            <span class="where">
-              {m.review_lines({ at: part.at }, options)}
-            </span>
-            <span class="counts num">
-              <span class="plus">+{part.add}</span>
-              <span class="minus">−{part.del}</span>
-            </span>
+
+  <ol class="pane gp-list" data-view="az" hidden>
+    {byName.map((part) => (
+      <li
+        class={`gp-part${part.id === "log" ? " flagged" : ""}`}
+        data-part={part.id}
+      >
+        <span class="gp-file">
+          <FileIcon path={part.path} />
+          <span class="fp">
+            <span class="dir">{part.path.slice(0, slashOf(part.path))}</span>
+            {part.path.slice(slashOf(part.path))}
           </span>
-          <code class="gp-peek">{part.peek}</code>
-        </li>
-      );
-    })}
+          <span class="where">{m.review_lines({ at: part.at }, options)}</span>
+          <span class="counts num">
+            <span class="plus">+{part.add}</span>
+            <span class="minus">−{part.del}</span>
+          </span>
+        </span>
+        <code class="gp-peek">{part.peek}</code>
+      </li>
+    ))}
   </ol>
+
+  <div class="gp-flow" data-view="flow">
+    <ReviewView changes={flowChanges} bar={false} />
+  </div>
+
+  <div class="pane wz" data-view="tour" data-tour hidden>
+    <aside class="wz-side">
+      <p class="wz-kick">
+        <Icon name="wand" size={14} />
+        {m.tour_from({}, options)}
+      </p>
+      <h3>{m.review_pr_title({}, options)}</h3>
+      <p class="wz-branch mono">
+        <Icon name="branch" size={14} />
+        wt/backoff
+      </p>
+      <p class="wz-intro">{m.tour_intro({}, options)}</p>
+      <p class="wz-progress">
+        <svg class="ring" viewBox="0 0 26 26" aria-hidden="true">
+          <circle class="bg" cx="13" cy="13" r="10"></circle>
+          <circle
+            class="fg"
+            cx="13"
+            cy="13"
+            r="10"
+            stroke-dasharray="62.83"
+            stroke-dashoffset="62.83"
+            data-tour-ring
+          ></circle>
+        </svg>
+        <span class="num" aria-live="polite">
+          <span data-tour-done>0</span>/{steps.length}{" "}
+          {m.tour_done({}, options)}
+        </span>
+      </p>
+      <ol class="wz-steps" aria-label={m.tour_steps({}, options)}>
+        {steps.map((step, i) => (
+          <li>
+            <button
+              type="button"
+              class="wz-s"
+              data-go={i}
+              aria-current={i === 0 ? "step" : undefined}
+            >
+              <span class="wz-n">
+                <span>{i + 1}</span>
+                <Icon name="check" size={11} />
+              </span>
+              {step.title}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </aside>
+    <div class="wz-main">
+      {steps.map((step, i) => {
+        const part = onTour[i];
+        return (
+          <section class="wz-step" data-step={i} hidden={i !== 0}>
+            <p class="wz-where">
+              {m.tour_step(
+                { n: String(i + 1), total: String(steps.length) },
+                options
+              )}
+              {part && ` · ${part.path.slice(slashOf(part.path))}`}
+            </p>
+            <h4>{step.title}</h4>
+            <p class="wz-why">{step.why}</p>
+            {part && (
+              <article class="chg open">
+                <div class="ch">
+                  <span class="ch-fold">
+                    <FileIcon path={part.path} />
+                    <span class="fp">
+                      <span class="dir">
+                        {part.path.slice(0, slashOf(part.path))}
+                      </span>
+                      {part.path.slice(slashOf(part.path))}
+                    </span>
+                    <span class="where">
+                      {m.review_lines({ at: part.at }, options)}
+                    </span>
+                  </span>
+                  <span class="counts num">
+                    <span class="plus">+{part.add}</span>
+                    <span class="minus">−{part.del}</span>
+                  </span>
+                </div>
+                <Code lines={lineOf(part)} />
+              </article>
+            )}
+          </section>
+        );
+      })}
+      <div class="wz-foot">
+        <button type="button" class="btn small" data-back disabled>
+          <Icon name="arrow" size={14} class="back" />
+          {m.tour_back({}, options)}
+        </button>
+        <button
+          type="button"
+          class="btn small primary"
+          data-next
+          data-last={m.tour_last({}, options)}
+        >
+          <Icon name="check" size={14} />
+          <span data-next-label>{m.tour_next({}, options)}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <p class="gp-hint">{m.grouped_hint({}, options)}</p>
 </div>
 
@@ -187,6 +213,14 @@ const items: Item[] = [
   .grouped {
     display: grid;
     gap: 1rem;
+    container-type: inline-size;
+  }
+  .grouped [data-view][hidden],
+  .wz-step[hidden] {
+    display: none;
+  }
+  .grouped [data-view] {
+    animation: view-in var(--duration-fast) var(--ease-smooth-out);
   }
   .gp-bar {
     display: flex;
@@ -202,8 +236,8 @@ const items: Item[] = [
     margin-right: 0.375rem;
     color: var(--fg);
   }
+  /* A to Z: a part a card, its file, its lines, and the line it is known by */
   .gp-list {
-    --step: 1.5rem;
     display: grid;
     gap: 0.375rem;
     margin: 0;
@@ -211,104 +245,16 @@ const items: Item[] = [
     border-radius: var(--radius-xl);
     list-style: none;
   }
-  .gp-list > [hidden] {
-    display: none;
-  }
-  /* A line of the flow: its dot, its step, its name, and how many parts hang under it */
-  .gp-node {
-    --d: 0;
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2rem;
-    padding: 0 0.5rem 0 calc(1.5rem + var(--d) * var(--step));
-    border-radius: var(--radius-s);
-    font-size: var(--text-base);
-  }
-  .gp-node.d1 {
-    --d: 1;
-  }
-  .gp-node.d2 {
-    --d: 2;
-  }
-  .gp-node.add {
-    background: var(--add-bg);
-  }
-  .gp-node.del {
-    background: var(--del-bg);
-  }
-  .gp-node.del .gp-name {
-    color: var(--fg-2);
-    text-decoration: line-through;
-    text-decoration-color: color-mix(in srgb, var(--red) 50%, transparent);
-  }
-  .gp-sign {
-    position: absolute;
-    left: 0.375rem;
-    font: 600 var(--text-sm) / 1 var(--font-mono);
-  }
-  .add > .gp-sign {
-    color: var(--green);
-  }
-  .del > .gp-sign {
-    color: var(--red);
-  }
-  .gp-dot {
-    flex: none;
-    width: 0.625rem;
-    height: 0.625rem;
-    border: 1.5px solid var(--fg-3);
-    border-radius: 50%;
-    background: var(--surface);
-  }
-  .gp-dot.root {
-    border-color: var(--fg);
-    background: var(--fg);
-  }
-  .add > .gp-dot {
-    border-color: var(--green);
-    background: var(--green);
-  }
-  .del > .gp-dot {
-    border-color: var(--red);
-  }
-  .gp-node .s-step {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.25rem;
-    height: 1.25rem;
-    padding: 0 0.25rem;
-    border-radius: var(--radius-s);
-    background: var(--hover);
-    color: var(--fg-2);
-    font: 600 var(--text-sm) / 1 var(--font-sans);
-  }
-  .gp-name {
-    display: inline-flex;
-    gap: 0.5rem;
-    min-width: 0;
-    font-weight: 500;
-  }
-  .gp-none {
-    color: var(--fg-3);
-    font-size: var(--text-sm);
-    font-weight: 400;
-  }
-  /* A part of the change: its file, its lines, and the line it is known by */
   .gp-part {
     display: grid;
     gap: 0.25rem;
     min-width: 0;
-    margin-left: 0;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
     box-shadow: var(--shadow-1);
-    transition:
-      margin-left var(--duration-medium) var(--ease-smooth-out),
-      border-color var(--duration-quick) var(--ease-smooth-out);
+    transition: border-color var(--duration-quick) var(--ease-smooth-out);
   }
   .gp-part:hover {
     border-color: var(--border-2);
@@ -353,44 +299,185 @@ const items: Item[] = [
     text-overflow: ellipsis;
     white-space: pre;
   }
-  /* By flow, a part hangs under its line, a step deeper, on a rail */
-  [data-mode="flow"] .gp-part {
-    margin-left: calc(1.5rem + (var(--pd, 1) - 0.5) * var(--step));
+  /* The tour, as the app's Wizard walks it: the steps on the side, the one you read beside them, Back and Mark reviewed below */
+  .wz {
+    display: grid;
+    overflow: clip;
+    border-radius: var(--radius-xl);
   }
-  [data-mode="flow"] .gp-part[data-depth="2"] {
-    --pd: 2;
+  .wz-side {
+    display: grid;
+    align-content: start;
+    gap: 0.625rem;
+    padding: 1.25rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-2);
   }
-  [data-mode="flow"] .gp-part[data-depth="3"] {
-    --pd: 3;
-  }
-  /* On the tour, each step with its why, its parts under it */
-  .gp-step {
+  .wz-kick {
     display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 0.5rem 0.25rem 0.25rem;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--purple);
+    font-size: var(--text-sm);
+    font-weight: 500;
   }
-  .gp-sn {
+  .wz-side h3 {
+    font-size: var(--text-xl);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .wz-branch {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--fg-2);
+    font-size: var(--text-sm);
+  }
+  .wz-intro {
+    color: var(--fg-2);
+    font-size: var(--text-md);
+    line-height: 1.6;
+  }
+  .wz-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .wz-steps {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0.25rem -0.375rem 0;
+    padding: 0;
+    list-style: none;
+  }
+  .wz-s {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-quick) var(--ease-smooth-out),
+      border-color var(--duration-quick) var(--ease-smooth-out),
+      color var(--duration-quick) var(--ease-smooth-out),
+      transform var(--duration-fast) var(--ease-spring);
+  }
+  .wz-s:hover {
+    background: var(--hover);
+    color: var(--fg);
+  }
+  .wz-s:active {
+    transform: scale(var(--press));
+  }
+  .wz-s[aria-current="step"] {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--fg);
+    box-shadow: var(--shadow-1);
+  }
+  .wz-n {
     display: inline-grid;
     flex: none;
     place-items: center;
     width: 1.5rem;
     height: 1.5rem;
+    border: var(--node-line) solid var(--border-2);
     border-radius: 50%;
-    background: var(--accent-fill);
-    color: #fff;
     font: 600 var(--text-sm) / 1 var(--font-sans);
+    transition:
+      background-color var(--duration-fast) var(--ease-smooth-out),
+      border-color var(--duration-fast) var(--ease-smooth-out),
+      transform var(--duration-fast) var(--ease-spring);
   }
-  .gp-st {
+  .wz-n > * {
+    grid-area: 1 / 1;
+  }
+  .wz-n svg,
+  .wz-s.done .wz-n span {
+    display: none;
+  }
+  .wz-s.done .wz-n svg {
+    display: block;
+  }
+  .wz-s[aria-current="step"] .wz-n {
+    border-color: var(--fg);
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .wz-s.done .wz-n {
+    border-color: var(--green-fill);
+    background: var(--green-fill);
+    color: #fff;
+    animation: badge-in var(--duration-fast) var(--ease-spring);
+  }
+  .wz-main {
     display: grid;
-    gap: 0.125rem;
+    grid-template-rows: 1fr auto;
+    min-width: 0;
+    background: var(--surface);
   }
-  .gp-st span {
-    color: var(--fg-2);
-    font-size: var(--text-md);
+  .wz-step {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 1.25rem;
+    animation: view-in var(--duration-fast) var(--ease-smooth-out);
   }
-  [data-mode="tour"] .gp-part {
-    margin-left: 2.25rem;
+  .wz-where {
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  .wz-step h4 {
+    font-size: var(--text-xl);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .wz-why {
+    color: var(--fg);
+    line-height: 1.6;
+  }
+  .wz-step .chg {
+    margin-top: 0.25rem;
+  }
+  .wz-step .ch-fold {
+    cursor: default;
+  }
+  .wz-step .ch-fold:hover {
+    background: none;
+  }
+  .wz-step .lines {
+    padding: 0.25rem 0;
+  }
+  .wz-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+  .wz-foot .back {
+    transform: rotate(180deg);
+  }
+  @container (min-width: 46rem) {
+    .wz {
+      grid-template-columns: minmax(14rem, 0.38fr) minmax(0, 1fr);
+    }
+    .wz-side {
+      border-bottom: 0;
+      border-right: 1px solid var(--border);
+    }
   }
   .gp-hint {
     color: var(--fg-3);

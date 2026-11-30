@@ -205,44 +205,49 @@ const refParts = (text: string) => {
               />
             )}
             {r.marks.length > 0 && (
-              <span class="rp-pills" aria-hidden={live ? undefined : "true"}>
+              <span class="rp-pills">
                 {r.marks.map((mk) => (
-                  <span class={`rp-pill h${hueOf(mk)}`}>
+                  <span
+                    class={`rp-pill h${hueOf(mk)}`}
+                    data-tip={tree.legend[mk]}
+                    data-marker={mk}
+                  >
                     <i></i>
                     {numberOf(mk)}
+                    {tree.legend[mk] && (
+                      <span class="sr">{tree.legend[mk]}</span>
+                    )}
                   </span>
                 ))}
               </span>
             )}
-            <span class="rp-name">
-              <Spans spans={r.name} />
-            </span>
-            {live && <span class="rp-count" aria-hidden="true" />}
-            {(r.desc.length > 0 || r.refs.length > 0) && (
-              <span class="rp-said">
-                {r.desc.length > 0 && (
-                  <span class="rp-desc">
-                    <span class="rp-dotsep" aria-hidden="true">
-                      ·
-                    </span>
-                    <Spans spans={r.desc} />
-                  </span>
-                )}
-                {r.refs.map((ref) => {
-                  const part = refParts(ref.text);
-                  return (
-                    <span class="rp-ref">
-                      <svg viewBox="0 0 12 12" aria-hidden="true">
-                        <path d="M4.5 3L1.5 6L4.5 9M7.5 3L10.5 6L7.5 9" />
-                      </svg>
-                      {part.dir && <span class="q">{part.dir}</span>}
-                      {part.file}
-                      {part.at && <span class="q">{part.at}</span>}
-                    </span>
-                  );
-                })}
+            <span class="rp-text">
+              <span class="rp-name">
+                <Spans spans={r.name} />
               </span>
-            )}
+              {live && <span class="rp-count" aria-hidden="true" />}
+              {r.desc.length > 0 && (
+                <span class="rp-desc">
+                  <span class="rp-dotsep" aria-hidden="true">
+                    ·
+                  </span>
+                  <Spans spans={r.desc} />
+                </span>
+              )}
+              {r.refs.map((ref) => {
+                const part = refParts(ref.text);
+                return (
+                  <span class="rp-ref">
+                    <svg viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M4.5 3L1.5 6L4.5 9M7.5 3L10.5 6L7.5 9" />
+                    </svg>
+                    {part.dir && <span class="q">{part.dir}</span>}
+                    {part.file}
+                    {part.at && <span class="q">{part.at}</span>}
+                  </span>
+                );
+              })}
+            </span>
           </div>
         </div>
       );
@@ -251,14 +256,17 @@ const refParts = (text: string) => {
 </div>
 
 <style is:global>
-  /* The plugin's view: the diff's own green and red, six marker hues */
+  /* The plugin's view: Claude's clay for the row you highlight, the diff's own green and red, six marker hues */
   .rtree {
-    --rh: 1.75rem;
+    position: relative;
+    --rh: 2rem;
+    --my: calc(var(--rh) / 2);
+    --lh: 1.375rem;
     --tw: 1.125rem;
     --tl: 0.5625rem;
     --g: 0.25rem;
-    --rp-ink: color-mix(in srgb, var(--fg) 32%, transparent);
-    --rp-ring: color-mix(in srgb, var(--fg) 55%, transparent);
+    --rp-ink: var(--border-2);
+    --rp-clay: #d97757;
     --rp-green: #3fa55b;
     --rp-red: #e5484d;
     --rp-amber: #d99a1e;
@@ -274,19 +282,18 @@ const refParts = (text: string) => {
   }
   .rp-h {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
     gap: 1rem;
     min-width: 0;
   }
   .rp-title {
-    overflow: hidden;
+    min-width: 0;
     font-weight: 600;
     text-decoration: underline;
     text-decoration-color: color-mix(in srgb, var(--fg) 35%, transparent);
     text-underline-offset: 0.1875rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .rp-review {
     flex: none;
@@ -308,28 +315,41 @@ const refParts = (text: string) => {
     flex-wrap: wrap;
     gap: 0.375rem;
   }
+  /* A filter reads as a choice: the picked one solid, the others outlined and quiet */
   .rp-f {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    height: 1.625rem;
-    padding: 0 0.625rem;
+    height: 1.75rem;
+    padding: 0 0.75rem;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--surface);
-    color: var(--fg-2);
+    color: var(--fg);
     font-size: var(--text-sm);
     font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-quick) var(--ease-smooth-out),
+      border-color var(--duration-quick) var(--ease-smooth-out),
+      color var(--duration-quick) var(--ease-smooth-out),
+      transform var(--duration-fast) var(--ease-spring);
   }
   .rp-f:hover {
     border-color: var(--border-2);
+    background: var(--rp-tint);
     color: var(--fg);
   }
+  .rp-f:active {
+    transform: scale(var(--press));
+  }
   .rp-f[aria-pressed="true"] {
-    border-color: var(--fg);
+    border-color: var(--border-2);
+    background: color-mix(in srgb, var(--fg) 9%, transparent);
     color: var(--fg);
   }
   .rp-f[aria-pressed="true"] .rp-pill {
+    border-color: var(--h);
     background: var(--h);
     color: #fff;
   }
@@ -371,16 +391,17 @@ const refParts = (text: string) => {
   .rp-in {
     position: relative;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.375rem;
     min-width: 0;
     min-height: 0;
-    height: var(--rh);
     padding-left: calc(var(--g) + (var(--d) + 1) * var(--tw) + 0.375rem);
     padding-right: 0.5rem;
     overflow: clip;
     border-radius: var(--radius-xs);
-    transition: background-color var(--duration-quick) var(--ease-smooth-out);
+    transition:
+      background-color var(--duration-quick) var(--ease-smooth-out),
+      box-shadow var(--duration-quick) var(--ease-smooth-out);
   }
   .rp-row.stepped .rp-in {
     padding-left: calc(var(--g) + (var(--d) + 1) * var(--tw));
@@ -391,8 +412,37 @@ const refParts = (text: string) => {
   .rp-row.del .rp-in {
     background: var(--del-bg);
   }
-  .rp-row:not(.add, .del) .rp-in.is-hover {
-    background: var(--rp-tint);
+  /* The pointer tints a row over its own colour; a press anywhere on it highlights it in Claude's clay, with a bar */
+  .rtree.live .rp-in {
+    cursor: pointer;
+  }
+  .rtree.live .rp-in:hover,
+  .rp-in.is-hover {
+    box-shadow: inset 0 0 0 100vmax var(--rp-tint);
+  }
+  .rp-row.at .rp-in {
+    background: color-mix(in srgb, var(--rp-clay) 13%, transparent);
+  }
+  .rp-row.at .rp-in::before {
+    content: "";
+    position: absolute;
+    top: 0.1875rem;
+    bottom: 0.1875rem;
+    left: 0;
+    width: 0.1875rem;
+    border-radius: 0.125rem;
+    background: var(--rp-clay);
+    animation: rp-bar var(--duration-fast) var(--ease-spring);
+  }
+  @keyframes rp-bar {
+    from {
+      transform: scaleY(0.2);
+      opacity: 0;
+    }
+  }
+  .rp-row.at .rp-step {
+    background: var(--rp-clay);
+    color: #fff;
   }
   .rp-rails {
     position: absolute;
@@ -417,25 +467,31 @@ const refParts = (text: string) => {
     bottom: 0;
   }
   .rp-down {
-    top: calc(50% + 0.375rem);
+    top: calc(var(--my) + 0.375rem);
     bottom: 0;
   }
   .rp-v.on,
-  .rp-own.on,
+  .rp-own,
   .rp-down.on {
     opacity: 1;
+  }
+  /* A last branch (└): its parent's line runs down to its turn, and ends there */
+  .rp-own:not(.on) {
+    bottom: auto;
+    height: calc(var(--my) - var(--turn));
   }
   .rp-row.shut .rp-down {
     opacity: 0;
   }
-  /* The elbow: down its parent's line, round the corner, along to the dot */
+  /* The branch: the turn off its parent's line and the run to its dot. The parent's line is drawn once, by .rp-own, so it keeps
+     one weight, and only the branch takes a change's colour */
   .rp-e {
-    top: 0;
-    height: 50%;
+    top: calc(var(--my) - var(--turn));
+    height: var(--turn);
     width: calc(var(--tw) - 0.375rem);
     border: solid var(--rp-ink);
     border-width: 0 0 1px 1px;
-    border-bottom-left-radius: 0.375rem;
+    border-bottom-left-radius: var(--turn);
   }
   .rp-row.add .rp-e {
     border-color: var(--rp-green);
@@ -444,20 +500,21 @@ const refParts = (text: string) => {
     border-color: var(--rp-red);
   }
   .rp-dot {
-    top: 50%;
-    width: 0.5rem;
-    height: 0.5rem;
-    margin: -0.25rem 0 0 calc(0.5px - 0.25rem);
-    border: 1.5px solid var(--rp-ring);
+    top: var(--my);
+    width: var(--node);
+    height: var(--node);
+    margin: calc(var(--node) / -2) 0 0 calc(0.5px - var(--node) / 2);
+    border: var(--node-line) solid var(--fg-3);
     border-radius: 50%;
+    background: var(--surface);
     transition:
       box-shadow var(--duration-fast) var(--ease-smooth-out),
       transform var(--duration-fast) var(--ease-spring);
   }
   .rp-dot.root {
-    width: 0.625rem;
-    height: 0.625rem;
-    margin: -0.3125rem 0 0 calc(0.5px - 0.3125rem);
+    width: var(--node-root);
+    height: var(--node-root);
+    margin: calc(var(--node-root) / -2) 0 0 calc(0.5px - var(--node-root) / 2);
     border: 0;
     background: var(--fg);
   }
@@ -477,7 +534,7 @@ const refParts = (text: string) => {
   }
   .rp-sign {
     position: absolute;
-    top: 50%;
+    top: var(--my);
     left: 0;
     width: var(--g);
     translate: 0 -50%;
@@ -497,7 +554,7 @@ const refParts = (text: string) => {
     place-items: center;
     min-width: 1.125rem;
     height: 1.125rem;
-    margin-right: 0.125rem;
+    margin: calc(var(--my) - 0.5625rem) 0.125rem 0 0;
     padding: 0 0.25rem;
     border: 0;
     border-radius: 0.3125rem;
@@ -521,7 +578,7 @@ const refParts = (text: string) => {
   /* A node with no badge folds by its dot: a press laid over it, drawn as nothing but the pointer's tint */
   .rp-dotfold {
     position: absolute;
-    top: 50%;
+    top: var(--my);
     left: calc(var(--g) + var(--k) * var(--tw) + var(--tl) - 0.5rem);
     z-index: 1;
     width: 1rem;
@@ -540,7 +597,9 @@ const refParts = (text: string) => {
     display: inline-flex;
     flex: none;
     gap: 0.25rem;
+    margin-top: calc(var(--my) - 0.5rem);
   }
+  /* A marker's pill: tinted and outlined in its hue, its number in the text's colour; solid where it filters */
   .rp-pill {
     --h: #4f86e0;
     display: inline-flex;
@@ -548,9 +607,10 @@ const refParts = (text: string) => {
     gap: 0.25rem;
     height: 1rem;
     padding: 0 0.375rem 0 0.3125rem;
+    border: 1px solid color-mix(in srgb, var(--h) 45%, transparent);
     border-radius: 999px;
     background: color-mix(in srgb, var(--h) 16%, transparent);
-    color: var(--h);
+    color: var(--fg);
     font: 700 0.65625rem / 1 var(--font-sans);
     transition:
       background-color var(--duration-quick) var(--ease-smooth-out),
@@ -577,12 +637,13 @@ const refParts = (text: string) => {
   .rp-pill.h5 {
     --h: #7b8798;
   }
-  .rp-name {
-    flex: none;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* The words wrap under each other, the first line beside the dot */
+  .rp-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-block: calc(var(--my) - var(--lh) / 2);
+    line-height: var(--lh);
+    overflow-wrap: anywhere;
   }
   .rp-row.del .rp-name {
     color: var(--fg-2);
@@ -590,7 +651,7 @@ const refParts = (text: string) => {
     text-decoration-color: color-mix(in srgb, var(--rp-red) 60%, transparent);
   }
   .rp-count {
-    flex: none;
+    margin-left: 0.375rem;
     color: var(--fg-3);
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
@@ -602,48 +663,35 @@ const refParts = (text: string) => {
     margin-left: 0.25rem;
     color: var(--rp-amber);
   }
-  /* What it says and its code take the room the name leaves, the code giving way first */
-  .rp-said {
-    display: flex;
-    flex: 1 1 0;
-    align-items: center;
-    gap: 0.375rem;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-  }
   .rp-desc {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
     color: var(--fg-2);
-    text-overflow: ellipsis;
   }
   .rp-dotsep {
-    margin-right: 0.375rem;
+    margin: 0 0.375rem;
     color: var(--fg-3);
   }
   .rtree .s-outcome,
   .rtree .s-xref {
     color: inherit;
   }
+  /* A chip goes to the next line whole, and breaks only when a line can't hold it */
   .rp-ref {
-    display: inline-flex;
-    flex: 0 2 auto;
-    align-items: center;
-    gap: 0.25rem;
-    min-width: 0;
+    display: inline-block;
+    max-width: 100%;
+    margin-left: 0.375rem;
     padding: 0 0.25rem;
+    vertical-align: 0.0625rem;
     border-radius: var(--radius-xs);
     background: var(--rp-chip);
     color: var(--fg-2);
     font: var(--text-sm) / 1.5 var(--font-mono);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .rp-ref svg {
     width: 0.75rem;
     height: 0.75rem;
+    margin-right: 0.25rem;
+    vertical-align: -0.0625rem;
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;
@@ -653,5 +701,30 @@ const refParts = (text: string) => {
   }
   .rp-ref .q {
     color: var(--fg-3);
+  }
+  /* A marker's number names its legend under the pointer (reply.ts places it) */
+  .rtree.live .rp-row .rp-pill {
+    cursor: pointer;
+  }
+  .rp-tip {
+    position: absolute;
+    z-index: 5;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-s);
+    background: var(--fg);
+    color: var(--bg);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    pointer-events: none;
+    translate: -50% calc(-100% - 0.375rem);
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity var(--duration-quick) var(--ease-smooth-out),
+      scale var(--duration-fast) var(--ease-spring);
+  }
+  .rp-tip.on {
+    opacity: 1;
+    scale: 1;
   }
 </style>

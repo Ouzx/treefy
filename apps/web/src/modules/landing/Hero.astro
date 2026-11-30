@@ -3,7 +3,7 @@ import { m } from "@orkide/i18n/messages";
 
 import Icon from "@/shared/components/Icon.astro";
 
-import HeroGraph from "./HeroGraph.astro";
+import HeroRails from "./HeroRails.astro";
 import Install from "./Install.astro";
 import Stage from "./Stage.astro";
 
@@ -17,7 +17,7 @@ const options = { locale };
 ---
 
 <section class="hero" aria-labelledby="hero-title">
-  <HeroGraph />
+  <HeroRails />
   <div class="wrap hero-in">
     <div class="hero-head">
       <span class="hero-root" aria-hidden="true">
@@ -35,7 +35,8 @@ const options = { locale };
         </a>
         <a
           class="btn large"
-          href="/try/hyper-sync"
+          href="/try"
+          target="_blank"
           data-astro-prefetch="false"
           aria-label={m.hero_try_label({}, options)}
         >
@@ -132,7 +133,7 @@ const options = { locale };
       height: 3.5rem;
     }
     .hero-root .tm {
-      --s: 0.875rem;
+      --s: var(--node-root);
       left: calc(0.4375rem + 0.5px - var(--s) / 2);
       top: calc(1.75rem - var(--s) / 2);
     }

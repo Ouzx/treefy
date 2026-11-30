@@ -95,6 +95,7 @@ const classes = (...names: (string | false | undefined)[]) =>
       dense && "dense",
       wrap && "wrap",
       fold && "folds",
+      fold && press && "picks",
       still && "still",
       extra
     )}
@@ -178,7 +179,9 @@ const classes = (...names: (string | false | undefined)[]) =>
           </div>
           <span class="guides" aria-hidden="true">
             {r.guides.map((on, k) => on && <i class={`gv k${k}`} />)}
-            {r.depth > 0 && !r.last && <i class={`gv k${r.depth - 1}`} />}
+            {r.depth > 0 && (
+              <i class={classes("gv", `k${r.depth - 1}`, r.last && "end")} />
+            )}
             {r.depth > 0 && (
               <i class={classes("ge", `k${r.depth - 1}`, tone(r.diff))} />
             )}

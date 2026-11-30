@@ -72,19 +72,25 @@ test("Try it opens a sample's snapshot, under its own policy, with no console er
   });
   page.on("pageerror", (error) => keep(error.message));
   await page.goto("/#try");
-  // The Try section's own links: the app's walk above it links to a preview too.
+  // The Try section's own links, each opening its sample in a tab of its own
   const samples = page.locator("#try");
-  await expect(
-    samples.getByRole("link", { name: /ouzx\.me/u })
-  ).toHaveAttribute("href", "/try/ouzx-me");
+  await expect(samples.getByRole("link")).toHaveCount(3);
   await expect(
     samples.getByRole("link", { name: /treefy itself/u })
   ).toHaveAttribute("href", "/try/treefy");
+  const hyperSync = samples.getByRole("link", { name: /hyper-sync/u });
+  await expect(hyperSync).toHaveAttribute("target", "_blank");
 
-  const [response] = await Promise.all([
-    page.waitForResponse((each) => each.url().endsWith("/try/hyper-sync")),
-    samples.getByRole("link", { name: /hyper-sync/u }).click(),
+  const [response, preview] = await Promise.all([
+    page
+      .context()
+      .waitForEvent("response", (each) =>
+        each.url().endsWith("/try/hyper-sync")
+      ),
+    page.waitForEvent("popup"),
+    hyperSync.click(),
   ]);
+  preview.on("pageerror", (error) => keep(error.message));
 
   const headers = response.headers();
   expect(response.status()).toBe(200);
@@ -96,8 +102,24 @@ test("Try it opens a sample's snapshot, under its own policy, with no console er
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["treefy-preview-csp"]).toBeUndefined();
   // Its own scripts ran: the policy allows exactly them.
-  await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
+  await expect(preview.locator("body")).toHaveAttribute("data-ready", "yes");
   expect(problems).toEqual([]);
+});
+
+test("the hero's Try opens the samples' page, /try, in a new tab", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const [preview] = await Promise.all([
+    page.waitForEvent("popup"),
+    page
+      .locator(".hero")
+      .getByRole("link", { name: /Try treefy/u })
+      .click(),
+  ]);
+  await expect(preview).toHaveURL(/\/try$/u);
+  await expect(preview.locator("body")).toHaveAttribute("data-ready", "yes");
+  await expect(page).toHaveURL(/\/$/u);
 });
 
 test("a preview opens under a banner that says it's a demo, closed for the rest of the session", async ({

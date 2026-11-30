@@ -1,6 +1,6 @@
 /**
  * Folding, as the web app's trees fold: pressing a node with children (or Enter or Space on it) eases them shut, its dot ringed,
- * and open again. Rows are flat, so a node's children are the rows after it that sit deeper; a child folded on its own stays shut.
+ * and open again. In a tree whose rows are picked by a press (`picks`, the review's), only the dot folds. Rows are flat, so a node's children are the rows after it that sit deeper; a child folded on its own stays shut.
  */
 const depthOf = (row: HTMLElement) => Number(row.dataset.depth);
 
@@ -34,9 +34,11 @@ for (const tree of document.querySelectorAll<HTMLElement>(
   ".ftree.folds:not(.still)"
 )) {
   tree.addEventListener("click", (event) => {
-    const row = (event.target as Element).closest<HTMLElement>(
-      "[aria-expanded]"
-    );
+    const target = event.target as Element;
+    const row = target.closest<HTMLElement>("[aria-expanded]");
+    if (tree.classList.contains("picks") && !target.closest(".tm")) {
+      return;
+    }
     if (row && tree.contains(row)) {
       toggle(row);
     }
@@ -45,7 +47,8 @@ for (const tree of document.querySelectorAll<HTMLElement>(
     const row = event.target as HTMLElement;
     if (
       (event.key === "Enter" || event.key === " ") &&
-      row.hasAttribute("aria-expanded")
+      row.hasAttribute("aria-expanded") &&
+      !tree.classList.contains("picks")
     ) {
       event.preventDefault();
       toggle(row);

@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "types": "tsc -p tsconfig.types.json",
-    "db:seed:e2e": "wrangler d1 execute DB --local --file seed/e2e.sql && wrangler r2 object put treefy-media/previews/hyper-sync.html --local --file seed/preview.html --content-type text/html"
+    "db:seed:e2e": "wrangler d1 execute DB --local --file seed/e2e.sql && wrangler r2 object put treefy-media/previews/hyper-sync.html --local --file seed/preview.html --content-type text/html && wrangler r2 object put treefy-media/previews/try.html --local --file seed/preview.html --content-type text/html"
   },
   "dependencies": {
     "@hono/zod-openapi": "catalog:",
