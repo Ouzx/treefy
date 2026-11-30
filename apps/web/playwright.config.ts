@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const WEB_PORT = 4322;
-const API_PORT = 8788;
+// Ports of their own when another checkout runs its e2e at the same time
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 4322);
+const API_PORT = Number(process.env.E2E_API_PORT ?? 8788);
 
 /** Widths the layouts are verified at: phone, tablet, laptop and large desktop. */
 export const viewports = [375, 768, 1440, 2560] as const;

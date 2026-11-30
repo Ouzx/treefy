@@ -92,8 +92,9 @@ app.use(
     xFrameOptions: "DENY",
   })
 );
-app.get("/try/:sample", async (c, next) => {
-  const sample = c.req.param("sample");
+// `/try` itself is the snapshot named `try`: the samples the hero opens, in one page, switched inside the app
+app.get("/try/:sample?", async (c, next) => {
+  const sample = c.req.param("sample") ?? "try";
   if (!previewSampleSchema.safeParse(sample).success) {
     return next();
   }

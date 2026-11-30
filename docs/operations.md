@@ -45,16 +45,16 @@ The site, the stats beacon, the downloads and the preview work without these; ea
 
 ## The preview's snapshots
 
-`https://treefy.ouzx.me/try/<sample>` serves `treefy-media/previews/<sample>.html` (ADR-041); the samples are whatever is uploaded there: `hyper-sync`, `ouzx-me` and, since v0.1.0, `treefy` itself. At each release, rebuild and upload them with one command from the repo's root, naming the sample repos' clones (each a scratch clone with its tree docs and PRs; their snapshots are kept beside them, never in git):
+`https://treefy.ouzx.me/try/<sample>` serves `treefy-media/previews/<sample>.html` (ADR-041); the samples are whatever is uploaded there: `hyper-sync` and, since v0.1.0, `treefy` itself, which the landing's examples open. `/try` itself serves `previews/try.html`, the page the hero's Try opens: `hyper-sync` and `tea-timer` (the app's tour sample) in one snapshot, switched inside the app (ADR-050). `ouzx-me` is no longer linked; its old upload stays until it is deleted (below). At each release, rebuild and upload them with one command from the repo's root, naming the sample repos' clones (each a scratch clone with its tree docs and PRs; their snapshots are kept beside them, never in git):
 
 ```bash
-scripts/preview/publish.sh <out-dir> <clone>...
-# today: scripts/preview/publish.sh ../.prototypes/treefy-samples/snapshots ../.prototypes/treefy-samples/hyper-sync ../.prototypes/treefy-samples/ouzx-me ../.prototypes/treefy-samples/treefy
-# (paths from a worktree in the workspace's worktrees/; treefy is a fresh clone of the public repo, gh repo clone Ouzx/treefy,
-# made again at each release; --no-upload builds and checks only)
+scripts/preview/publish.sh [--no-upload] [--try <clone>]... <out-dir> <clone>...
+# today, from a worktree in the workspace's worktrees/, with S=../.prototypes/treefy-samples:
+# scripts/preview/publish.sh --try $S/hyper-sync --try $S/tea-timer $S/snapshots $S/hyper-sync $S/treefy
+# (treefy is a fresh clone of the public repo, gh repo clone Ouzx/treefy, made again at each release; --no-upload builds and checks only)
 ```
 
-It builds the local app, snapshots each repo (`apps/local/snapshot.ts`, its PRs read through `gh`), refuses a page that holds a path or a token of the machine, and uploads it as `previews/<repo folder>.html`. The upload alone purges the cached preview pages, within seconds (the bucket's event notification reaches the API's queue consumer, which purges the `previews` tag; it logs `preview snapshot changed`). A new sample is a new upload; its link on the landing page is a code change. To take one down: `pnpm exec wrangler r2 object delete treefy-media/previews/<sample>.html --remote` from `apps/api`.
+It builds the local app, snapshots each repo named last (`apps/local/snapshot.ts`, its PRs read through `gh`) and the `--try` repos together, refuses a page that holds a path or a token of the machine, and uploads each as `previews/<repo folder>.html`, the `--try` page as `previews/try.html`. The tea-timer clone is the app's tour sample made as a repo: `bun scripts/preview/tea-timer.ts ../.prototypes/treefy-samples` makes it (once; it loads `apps/local/sample.ts` and keeps the folder that script deletes), its agent's tour in its git folder. The upload alone purges the cached preview pages, within seconds (the bucket's event notification reaches the API's queue consumer, which purges the `previews` tag; it logs `preview snapshot changed`). A new sample is a new upload; its link on the landing page is a code change. To take one down: `pnpm exec wrangler r2 object delete treefy-media/previews/<sample>.html --remote` from `apps/api`.
 
 ## Day to day
 
