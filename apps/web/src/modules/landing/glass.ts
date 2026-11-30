@@ -6,8 +6,8 @@
  *
  * It blurs only where frames keep up. A blurred backdrop is cheap on a graphics card and dear where the browser draws in software
  * (Firefox on Linux often does): there, glass over the hero's moving stage drops the page to a few frames a second. So once the
- * page has loaded, a moment of its frames is timed while the stage plays, and when they run long the page takes `lite` glass:
- * translucent, unblurred, every motion kept.
+ * page has loaded, a moment of its frames is timed once the stage plays (a page opened lower down waits for it), and when they
+ * run long the page takes `lite` glass: solid, unblurred, every motion kept.
  */
 let queued: PointerEvent | undefined;
 
@@ -71,4 +71,25 @@ const time = () => {
   });
 };
 
-addEventListener("load", () => setTimeout(time, 700), { once: true });
+// The stage marks itself paused while out of view or in a hidden tab (stage.ts); frames timed then say nothing of it playing
+addEventListener(
+  "load",
+  () => {
+    const stage = document.querySelector("[data-stage]");
+    if (!stage) {
+      return;
+    }
+    const begin = () => {
+      if (Object.hasOwn(stage.dataset, "paused")) {
+        return false;
+      }
+      setTimeout(time, 700);
+      return true;
+    };
+    if (!begin()) {
+      const watch = new MutationObserver(() => begin() && watch.disconnect());
+      watch.observe(stage, { attributeFilter: ["data-paused"] });
+    }
+  },
+  { once: true }
+);
