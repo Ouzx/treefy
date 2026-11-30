@@ -1,13 +1,13 @@
 import {
   closeSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -63,9 +63,10 @@ export function locked<T>(path: string, change: () => T): T {
         throw error;
       }
     }
+    // The lock itself, never what it may link to: a link to nothing is a lock as old as the link
     let age = 0;
     try {
-      age = Date.now() - statSync(lock).mtimeMs;
+      age = Date.now() - lstatSync(lock).mtimeMs;
     } catch {
       continue;
     }

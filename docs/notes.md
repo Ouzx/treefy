@@ -65,7 +65,7 @@ Anchors' paths start at the home's root, which `treefy app` serves.
 
 ## A write
 
-Four kinds of process write the store: the app's server, `treefy notes --resolve`, `treefy mcp` and `treefy doubt`, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links and the doubts runs under the file's lock, `<file>.lock`, made only where none is (`wx`): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a tour, a pre-review, the active session) needs no lock: the last one wins, whole. The files keep their format, and the watcher passes over the locks.
+Four kinds of process write the store: the app's server, `treefy notes --resolve`, `treefy mcp` and `treefy doubt`, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links and the doubts runs under the file's lock, `<file>.lock`, made only where none is (`wx`): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. A lock's age is its own, never what it links to: a link to nothing left there is taken over too, never waited on forever. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a tour, a pre-review, the active session) needs no lock: the last one wins, whole. The files keep their format, and the watcher passes over the locks.
 
 ## treefy notes
 
