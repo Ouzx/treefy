@@ -82,7 +82,7 @@ Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), 
 | v0.9.0 | Out on 2026-11-30 after v0.6.0 (round 3 and Orkide's flows), v0.7.0 (round 4), v0.8.0 (round 5, the PR first), v0.8.1 (three accuracy fixes: old branches read main's tree docs, calls over several lines, new folders watched) and read first (must-read nodes, doubts, a fresh agent's pre-review, the guard back; plugin 0.10.0), tagged and built by the release workflow, the previews rebuilt with `/try` on two samples ([docs/release.md](../docs/release.md)) |
 | The app, still open | Its title bar in the window's own title bar, parked; keys for the buttons that still have none (the noise filter, Details, the legend, mark all, the rounds' chips, the PR side's and the Overview rows' actions, the session's new-session and copy, the flags' Show); images drawn in Files |
 | Untested on real machines | The app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on Windows; snap browser detection |
-| Open on your side | A GitHub OAuth app with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for `/admin`; an `ANALYTICS_API_TOKEN`; the two demo PRs on the work repos from Nov 25, unchanged |
+| Open on your side | A GitHub OAuth app with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` for `/admin`; an `ANALYTICS_API_TOKEN`; the two demo PRs on the work repos from Nov 25 were closed on Nov 30 |
 | Later | Telemetry; signing, if ever |
 | Notes the reviews left, not fixed | Four writers of the session file can lose a note in a one-round-trip race |
 
