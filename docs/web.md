@@ -250,7 +250,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its card held bottom left, its ring gliding to each part; A and D or the arrows step, Esc ends it when it's the top layer (apps/local/app/ui/Tour.tsx#Tour)
 │   │     a key a step shows works there as in the app, and the card notices it quietly (apps/local/app/lib/tour.ts#keysOf)
 │   │     the review session walked open, part by part: a session, its notes, a note's kinds, the field, the copy; folded again after, as it was (apps/local/app/lib/tour.ts#TourStop)
-│   │     its field not focused while the tour walks it, so the tour's keys stay the tour's (apps/local/app/ui/Session.tsx#SessionDock)
+│   │     its field not focused while the tour walks it, so the tour's keys stay the tour's (apps/local/app/ui/Session.tsx#Dock)
 │   │     Tours lists every step by title, each starting it there: from the box and the keys' dialog (apps/local/app/ui/Tour.tsx#ToursDialog)
 │   │     the sample a snapshot's data, read as a snapshot page reads it, in a chunk of its own; never in a snapshot page (apps/local/app/sample.json, apps/local/app/lib/tour.ts#SAMPLE)
 │   │     written by a script from a repo it makes with fixed dates and author (apps/local/sample.ts#sample, apps/local/snapshot.ts#snapshotData)
