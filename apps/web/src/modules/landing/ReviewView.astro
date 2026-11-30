@@ -8,18 +8,22 @@ import { rows } from "@/shared/tree/tree.ts";
 
 import Code from "./Code.astro";
 import { reviewChanges } from "./samples.ts";
+import type { Change } from "./samples.ts";
 
 /**
  * A change reviewed node by node, as the app's Review shows it: the bar with whose turn it is and how far it is reviewed, the flow
- * as a diff tree, and each code change under the nodes that explain it (review.ts plays the checks). Laid out by its own width, so
- * it fits the section and the hero's window alike. `still` draws it for looking at: its controls are spans, with no focus, and
- * the hero's script presses them.
+ * as a diff tree, and each code change under the nodes that explain it (review.ts plays the checks); under the tree, as in the app,
+ * the code no node explains, with a check of its own, so checking every node leaves nothing unreviewed. Laid out by its own width,
+ * so it fits a section and the hero's window alike. `still` draws it for looking at: its controls are spans, with no focus, and the
+ * hero's script presses them. `changes` are what it reviews; `bar` the bar above, with Approve.
  */
 interface Props {
   still?: boolean;
+  changes?: Change[];
+  bar?: boolean;
 }
 
-const { still = false } = Astro.props;
+const { still = false, changes = reviewChanges, bar = true } = Astro.props;
 const { locale } = Astro.locals;
 const options = { locale };
 const reviewTree = m.review_tree({}, options);
@@ -27,16 +31,20 @@ const tree = rows(reviewTree);
 // Each node with changes to review gets a check and a count; the change's totals for the header.
 const checked: Record<number, "todo"> = {};
 const counts: Record<number, number> = {};
-for (const change of reviewChanges) {
+for (const change of changes) {
   for (const id of change.nodes) {
     checked[id] = "todo";
     counts[id] = (counts[id] ?? 0) + 1;
   }
 }
 const names = new Map(tree.map((row) => [row.id, row.label]));
-const total = reviewChanges.length;
+const total = changes.length;
+const countOf = (change: Change, mark: "+" | "-") =>
+  change.counts?.[mark === "+" ? "add" : "del"] ??
+  change.lines.filter((line) => line.mark === mark).length;
+const loose = changes.filter((change) => change.nodes.length === 0).length;
 const marks = { "+": 0, "-": 0 };
-for (const line of reviewChanges.flatMap((change) => change.lines)) {
+for (const line of changes.flatMap((change) => change.lines)) {
   if (line.mark) {
     marks[line.mark] += 1;
   }
@@ -53,62 +61,64 @@ const press = (label: string) =>
   data-still={still || undefined}
   data-total={total}
 >
-  <div class="rv-bar">
-    <div class="rv-what">
-      <Icon name="branch" size={15} />
-      <b class="mono">wt/backoff</b>
-      <span class="badge outline">#41</span>
-      <span class="rv-title">{m.review_pr_title({}, options)}</span>
-      <span class="rv-meta">
-        <span>{m.review_flows({}, options)}</span>
-        <span>{m.review_files({ count: String(total) }, options)}</span>
-        <span class="num">
-          <span class="plus">+{marks["+"]}</span>{" "}
-          <span class="minus">−{marks["-"]}</span>
+  {bar && (
+    <div class="rv-bar">
+      <div class="rv-what">
+        <Icon name="branch" size={15} />
+        <b class="mono">wt/backoff</b>
+        <span class="badge outline">#41</span>
+        <span class="rv-title">{m.review_pr_title({}, options)}</span>
+        <span class="rv-meta">
+          <span>{m.review_flows({}, options)}</span>
+          <span>{m.review_files({ count: String(total) }, options)}</span>
+          <span class="num">
+            <span class="plus">+{marks["+"]}</span>{" "}
+            <span class="minus">−{marks["-"]}</span>
+          </span>
         </span>
-      </span>
-    </div>
-    <div class="rv-act">
-      <span
-        class="badge blue"
-        data-turn
-        data-ready={m.review_ready({}, options)}
-      >
-        {m.review_turn({}, options)}
-      </span>
-      <span class="rv-progress">
-        <svg class="ring" viewBox="0 0 26 26" aria-hidden="true">
-          <circle class="bg" cx="13" cy="13" r="10"></circle>
-          <circle
-            class="fg"
-            cx="13"
-            cy="13"
-            r="10"
-            stroke-dasharray="62.83"
-            stroke-dashoffset="62.83"
-            data-ring
-          ></circle>
-        </svg>
-        <span class="num" aria-live={still ? undefined : "polite"}>
-          <span data-done>0</span>/{total} {m.review_reviewed({}, options)}
-        </span>
-      </span>
-      <Press
-        class="btn small"
-        data-approve
-        disabled
-        {...(still ? {} : { type: "button" })}
-      >
-        <Icon name="check" size={14} />
+      </div>
+      <div class="rv-act">
         <span
-          data-approve-label
-          data-done-label={m.review_approved({}, options)}
+          class="badge blue"
+          data-turn
+          data-ready={m.review_ready({}, options)}
         >
-          {m.review_approve({}, options)}
+          {m.review_turn({}, options)}
         </span>
-      </Press>
+        <span class="rv-progress">
+          <svg class="ring" viewBox="0 0 26 26" aria-hidden="true">
+            <circle class="bg" cx="13" cy="13" r="10"></circle>
+            <circle
+              class="fg"
+              cx="13"
+              cy="13"
+              r="10"
+              stroke-dasharray="62.83"
+              stroke-dashoffset="62.83"
+              data-ring
+            ></circle>
+          </svg>
+          <span class="num" aria-live={still ? undefined : "polite"}>
+            <span data-done>0</span>/{total} {m.review_reviewed({}, options)}
+          </span>
+        </span>
+        <Press
+          class="btn small"
+          data-approve
+          disabled
+          {...(still ? {} : { type: "button" })}
+        >
+          <Icon name="check" size={14} />
+          <span
+            data-approve-label
+            data-done-label={m.review_approved({}, options)}
+          >
+            {m.review_approve({}, options)}
+          </span>
+        </Press>
+      </div>
     </div>
-  </div>
+  )}
   <div class="rv-body">
     <div class="rv-flow">
       <div class="pane-h">
@@ -123,7 +133,8 @@ const press = (label: string) =>
         src={reviewTree}
         label={m.review_tree_label({}, options)}
         press
-        fold={still}
+        fold
+        wrap
         still={still}
         refs={false}
         kinds={{ 3: "code" }}
@@ -131,11 +142,51 @@ const press = (label: string) =>
         checks={checked}
         checkLabel={(name) => m.review_check_node({ name }, options)}
       />
+      {loose > 0 && (
+        <div
+          class="ftree modern dense rv-loose"
+          role="tree"
+          aria-label={m.review_loose_label({}, options)}
+        >
+          <div
+            class="grp d0 press"
+            data-node="loose"
+            role="treeitem"
+            aria-level="1"
+            aria-selected={still ? undefined : "false"}
+            tabindex={still ? undefined : 0}
+          >
+            <div class="gi">
+              <div class="gl">
+                <span class="gt">
+                  <span class="nm">{m.review_loose({}, options)}</span>
+                </span>
+                <span class="gside">
+                  <span class="chip link">{loose}</span>
+                  <Press
+                    class="ck todo"
+                    data-check="loose"
+                    aria-pressed={still ? undefined : "false"}
+                    {...press(m.review_check_loose({}, options))}
+                  >
+                    <Icon name="check" size={11} />
+                  </Press>
+                </span>
+              </div>
+              <span class="guides" aria-hidden="true">
+                <span class="tm k0 chg">
+                  <Icon name="check" size={9} class="tick" />
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
     <div class="rv-code" data-changes>
-      {reviewChanges.map((change) => (
+      {changes.map((change) => (
         <article
-          class={`chg open ${change.nodes.length ? "todo" : "flagged"}`}
+          class={`chg open ${change.nodes.length || change.tests ? "todo" : "flagged"}`}
           data-change={change.id}
           data-nodes={change.nodes.join(" ")}
         >
@@ -165,22 +216,24 @@ const press = (label: string) =>
               </span>
             </Press>
             <span class="counts num">
-              <span class="plus">
-                +{change.lines.filter((l) => l.mark === "+").length}
-              </span>
-              <span class="minus">
-                −{change.lines.filter((l) => l.mark === "-").length}
-              </span>
+              <span class="plus">+{countOf(change, "+")}</span>
+              <span class="minus">−{countOf(change, "-")}</span>
             </span>
           </div>
           <div class="cbody">
             <div>
               <div class="cx">
-                {change.nodes.length > 0 ? (
+                {change.nodes.length > 0 &&
                   change.nodes.map((id) => (
                     <span class="chip link">→ {names.get(id)}</span>
-                  ))
-                ) : (
+                  ))}
+                {change.tests && (
+                  <span class="chip">
+                    {m.grouped_tests({}, options)} ·{" "}
+                    {m.grouped_tests_note({}, options)}
+                  </span>
+                )}
+                {change.nodes.length === 0 && !change.tests && (
                   <>
                     <span class="chip flag" data-flag>
                       <Icon name="flag" size={11} />
@@ -430,3 +483,14 @@ const press = (label: string) =>
     }
   }
 </style>
+
+<script>
+  import { bindReview } from "@/modules/landing/review.ts";
+
+  // Each one the visitor presses; the hero's (still) its own script plays
+  for (const demo of document.querySelectorAll<HTMLElement>(
+    "[data-review]:not([data-still])"
+  )) {
+    bindReview(demo);
+  }
+</script>

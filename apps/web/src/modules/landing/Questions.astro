@@ -14,7 +14,6 @@ const { locale } = Astro.locals;
 const options = { locale };
 const samples = [
   { id: "hyper-sync", name: "hyper-sync" },
-  { id: "ouzx-me", name: "ouzx.me" },
   { id: "treefy", name: "treefy" },
 ];
 const questions = [
@@ -61,6 +60,7 @@ const questions = [
                 <a
                   class="btn small"
                   href={`/try/${sample.id}`}
+                  target="_blank"
                   data-astro-prefetch="false"
                 >
                   <Icon name="tree" size={14} />
@@ -86,12 +86,12 @@ const questions = [
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0 1.25rem 0.5rem 1rem;
+    padding: 0 1.25rem 0.5rem calc(var(--qx) + 0.5px - var(--node-root) / 2);
     font-weight: 600;
   }
   .qa-rd {
-    width: 0.875rem;
-    height: 0.875rem;
+    width: var(--node-root);
+    height: var(--node-root);
     border-radius: 50%;
     background: var(--fg);
   }
@@ -138,17 +138,22 @@ const questions = [
     height: 50%;
     border: solid var(--border-2);
     border-width: 0 0 1px 1px;
-    border-bottom-left-radius: 0.5rem;
+    border-bottom-left-radius: var(--turn);
+  }
+  /* Off the line that passes on to the next question, only the turn */
+  .qa-item:not(:last-child) summary::before {
+    top: calc(50% - var(--turn));
+    height: var(--turn);
   }
   .qa-item summary::after {
     content: "";
     position: absolute;
     top: 50%;
     left: calc(var(--qx) + 1.375rem);
-    width: 0.625rem;
-    height: 0.625rem;
-    margin-top: -0.3125rem;
-    border: 1.5px solid var(--fg-3);
+    width: var(--node);
+    height: var(--node);
+    margin-top: calc(var(--node) / -2);
+    border: var(--node-line) solid var(--fg-3);
     border-radius: 50%;
     background: var(--surface);
     transition:

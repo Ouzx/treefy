@@ -8,7 +8,7 @@ import FlowDemo from "@/modules/landing/FlowDemo.astro";
 import Grouped from "@/modules/landing/Grouped.astro";
 import Hero from "@/modules/landing/Hero.astro";
 import Questions from "@/modules/landing/Questions.astro";
-import ReviewDemo from "@/modules/landing/ReviewDemo.astro";
+import ReviewView from "@/modules/landing/ReviewView.astro";
 import Section from "@/modules/landing/Section.astro";
 import SessionDemo from "@/modules/landing/SessionDemo.astro";
 import Shorter from "@/modules/landing/Shorter.astro";
@@ -27,10 +27,10 @@ const options = { locale };
 
 cachePage(Astro);
 
-// The samples the preview holds, each a snapshot at `/try/<id>` (no prefetch: a page is a few MB, and opening one is counted).
+// The samples the preview holds, each a snapshot at `/try/<id>`, opened in a tab of its own (no prefetch: a page is a few MB, and
+// opening one is counted)
 const samples = [
   { id: "hyper-sync", name: "hyper-sync", text: m.try_hyper_sync({}, options) },
-  { id: "ouzx-me", name: "ouzx.me", text: m.try_ouzx_me({}, options) },
   { id: "treefy", name: "treefy", text: m.try_treefy({}, options) },
 ];
 ---
@@ -60,7 +60,6 @@ const samples = [
         <Tree
           src={m.who_tree({}, options)}
           label={m.who_tree_label({}, options)}
-          kinds={{ 1: "done", 2: "done" }}
           wrap
         />
       </div>
@@ -73,7 +72,7 @@ const samples = [
 
     <Section id="review" title={m.review_title({}, options)}>
       <p slot="text">{m.review_text({}, options)}</p>
-      <ReviewDemo />
+      <ReviewView />
     </Section>
 
     <Section id="atlas" title={m.atlas_heading({}, options)}>
@@ -116,6 +115,7 @@ const samples = [
           <a
             class="dl-asset"
             href={`/try/${sample.id}`}
+            target="_blank"
             data-astro-prefetch="false"
           >
             <Icon name="tree" />
@@ -151,7 +151,6 @@ const samples = [
         <Tree
           src={m.free_tree({}, options)}
           label={m.free_tree_label({}, options)}
-          kinds={{ 1: "done", 2: "done", 3: "done", 4: "done", 5: "done" }}
           wrap
         />
       </div>

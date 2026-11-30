@@ -1,3 +1,5 @@
+import { toggle } from "./fold.ts";
+
 /**
  * A tree is one tab stop, as the ARIA tree pattern has it: the arrows move between its rows (ArrowDown and ArrowUp, Home and End),
  * and in a tree that folds, ArrowRight unfolds a row and ArrowLeft folds it or goes to its parent. Each demo handles Enter itself.
@@ -51,12 +53,12 @@ for (const tree of document.querySelectorAll<HTMLElement>(".ftree")) {
     if (MOVES.has(event.key)) {
       event.preventDefault();
       focus(tree, next(rows, row, event.key));
-    } else if (event.key === "ArrowRight" && open === "false") {
+    } else if (
+      (event.key === "ArrowRight" && open === "false") ||
+      (event.key === "ArrowLeft" && open === "true")
+    ) {
       event.preventDefault();
-      row.click();
-    } else if (event.key === "ArrowLeft" && open === "true") {
-      event.preventDefault();
-      row.click();
+      toggle(row);
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();
       focus(tree, parentOf(rows, row));

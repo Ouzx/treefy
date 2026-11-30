@@ -1,0 +1,99 @@
+---
+import { railsOf } from "./rails.ts";
+
+/*
+ * The hero's backdrop: faint tree rails, as treefy draws them (├── └── │, a turn and a dot a node), as if the page were one big tree
+ * running on behind it. Drawn once on the server, a path for the lines and one for the dots, and never moved: an animated SVG this
+ * wide repaints all of itself on every frame in a software renderer.
+ */
+const ROW = 44;
+const TAB = 44;
+const TURN = 8;
+const DOT = 4;
+const ROWS = 23;
+/** The same unevenness on every load: a small linear congruential generator. */
+let seed = 7;
+const next = () => {
+  seed = (seed * 48_271) % 2_147_483_647;
+  return seed / 2_147_483_647;
+};
+// Three trees across, each a run of rows whose depth steps in by one at most and back out by any
+const trees = [22, 470, 1060].map((left) => {
+  const depths = [0];
+  for (let i = 1; i < ROWS; i += 1) {
+    const last = depths.at(-1) ?? 0;
+    const roll = next();
+    depths.push(
+      roll < 0.45
+        ? Math.min(last + 1, 4)
+        : Math.max(1, last - Math.floor(roll * 3))
+    );
+  }
+  return { depths, left };
+});
+const lines: string[] = [];
+const dots: string[] = [];
+for (const { depths, left } of trees) {
+  const x = (k: number) => left + k * TAB;
+  for (const [i, rail] of railsOf(depths).entries()) {
+    const depth = depths[i] ?? 0;
+    const top = i * ROW;
+    const cy = top + ROW / 2;
+    for (const k of rail.pass) {
+      lines.push(`M${x(k)} ${top}V${top + ROW}`);
+    }
+    if (depth > 0) {
+      const parent = x(depth - 1);
+      lines.push(
+        `M${parent} ${top}V${rail.last ? cy - TURN : top + ROW}`,
+        `M${parent} ${cy - TURN}A${TURN} ${TURN} 0 0 0 ${parent + TURN} ${cy}H${x(depth) - DOT}`
+      );
+    }
+    if (rail.kids) {
+      lines.push(`M${x(depth)} ${cy + DOT}V${top + ROW}`);
+    }
+    const r = depth === 0 ? DOT + 1 : DOT;
+    dots.push(
+      `M${x(depth) - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`
+    );
+  }
+}
+---
+
+<svg
+  class="hero-rails"
+  viewBox={`0 0 1600 ${ROWS * ROW}`}
+  preserveAspectRatio="xMinYMin slice"
+  aria-hidden="true"
+>
+  <path class="hr-lines" d={lines.join("")}></path>
+  <path class="hr-dots" d={dots.join("")}></path>
+</svg>
+
+<style is:global>
+  .hero-rails {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    mask-image: radial-gradient(
+      ellipse 75% 70% at 60% 30%,
+      #000 20%,
+      transparent 80%
+    );
+  }
+  .hr-lines {
+    fill: none;
+    stroke: var(--fg);
+    stroke-opacity: 0.07;
+    stroke-width: 1;
+  }
+  .hr-dots {
+    fill: var(--bg);
+    stroke: var(--fg);
+    stroke-opacity: 0.11;
+    stroke-width: 1.2;
+  }
+</style>

@@ -93,9 +93,12 @@ export interface Change {
   path: string;
   /** The lines it covers, as the app names a change: "Lines 1–9". */
   at: string;
-  /** The nodes that explain it; none for code no node explains, which is flagged. */
+  /** The nodes that explain it; none for code no node explains, which is flagged, or for tests, which need none. */
   nodes: number[];
   lines: CodeLine[];
+  tests?: true;
+  /** Its lines added and removed, when `lines` shows only some of them. */
+  counts?: { add: number; del: number };
 }
 
 const hunk = (
@@ -305,6 +308,11 @@ export interface Part {
   tour?: number;
   /** How deep it sits under the flow: one deeper than its node. */
   depth?: number;
+  /** The nodes of the flow (review_tree) that explain it; none, no node does: tests, or code that is flagged. */
+  nodes?: number[];
+  /** The number of the line it is known by. */
+  n?: number;
+  tests?: true;
 }
 
 /** The change's seven parts, in six files. Places are shared with the headers below: a layout shows both in one order. */
@@ -315,6 +323,7 @@ export const parts: Part[] = [
     az: 1,
     del: 1,
     id: "doc",
+    n: 4,
     path: "docs/retry.md",
     peek: "+├── 1. wait twice as long each time, 30 s at most",
     tour: 1,
@@ -327,6 +336,8 @@ export const parts: Part[] = [
     depth: 2,
     flow: 13,
     id: "log",
+    n: 1,
+    nodes: [],
     path: "src/log.ts",
     peek: "+export const debug = (...parts: unknown[]) =>",
     tour: 13,
@@ -339,6 +350,8 @@ export const parts: Part[] = [
     depth: 3,
     flow: 7,
     id: "net",
+    n: 1,
+    nodes: [4],
     path: "src/net.ts",
     peek: "+export const online = () =>",
     tour: 7,
@@ -351,8 +364,11 @@ export const parts: Part[] = [
     depth: 2,
     flow: 11,
     id: "test",
+    n: 1,
+    nodes: [],
     path: "src/retry.test.ts",
     peek: '+it("doubles the wait, 30 s at most", () => {',
+    tests: true,
     tour: 11,
   },
   {
@@ -363,6 +379,8 @@ export const parts: Part[] = [
     depth: 2,
     flow: 3,
     id: "delay",
+    n: 1,
+    nodes: [2],
     path: "src/retry.ts",
     peek: "+export const delay = (attempt: number) =>",
     tour: 3,
@@ -375,6 +393,8 @@ export const parts: Part[] = [
     depth: 2,
     flow: 5,
     id: "sleep",
+    n: 10,
+    nodes: [3],
     path: "src/retry.ts",
     peek: "+    await sleep(delay(attempt));",
     tour: 5,
@@ -387,6 +407,8 @@ export const parts: Part[] = [
     depth: 3,
     flow: 8,
     id: "upload",
+    n: 12,
+    nodes: [4],
     path: "src/upload.ts",
     peek: "+  await online();",
     tour: 9,
@@ -397,3 +419,17 @@ export const parts: Part[] = [
 export const flowPlaces = [0, 1, 2, 4, 6, 9];
 /** The tour's steps: each step's place, and the parts it shows after it. */
 export const tourPlaces = [0, 2, 4, 6, 8, 10, 12];
+
+/** The change's parts by flow, as the app's review lists them: each a change, its one known line, under the nodes that explain it. */
+export const flowChanges: Change[] = parts
+  .filter((part) => part.flow !== undefined)
+  .toSorted((a, b) => (a.flow ?? 0) - (b.flow ?? 0))
+  .map((part) => ({
+    at: part.at,
+    counts: { add: part.add, del: part.del },
+    id: part.id,
+    lines: hunk([["+", undefined, part.n, part.peek.slice(1)]]),
+    nodes: part.nodes ?? [],
+    path: part.path,
+    tests: part.tests,
+  }));

@@ -1,6 +1,10 @@
 ---
+import { m } from "@orkide/i18n/messages";
+
 /**
- * A part of the page, hung from the page's rail as a node from its root: an elbow and a dot, then its title and what it says. The dot is checked once you have read the part (rail.ts), as the app checks a node once its changes are reviewed.
+ * A part of the page, hung from the page's rail as a node from its root: an elbow and a dot, then its title and what it says. The
+ * dot is checked as you pass the part (rail.ts), as the app checks a node once its changes are reviewed, and it is a button: the
+ * visitor checks and unchecks it by hand.
  */
 interface Props {
   id: string;
@@ -9,12 +13,18 @@ interface Props {
 }
 
 const { id, title, class: extra = "" } = Astro.props;
+const { locale } = Astro.locals;
 ---
 
 <section id={id} class={`sec ${extra}`} aria-labelledby={`${id}-title`}>
   <div class="sec-head">
-    <span class="node" aria-hidden="true" data-rail>
-      <span class="tm k0">
+    <span class="node" data-rail>
+      <button
+        type="button"
+        class="tm k0"
+        aria-pressed="false"
+        aria-label={m.rail_read({ title }, { locale })}
+      >
         <svg
           width="10"
           height="10"
@@ -24,10 +34,11 @@ const { id, title, class: extra = "" } = Astro.props;
           stroke-width="2.6"
           stroke-linecap="round"
           stroke-linejoin="round"
+          aria-hidden="true"
         >
           <path d="m5 12.5 4.5 4.5L19 7.5"></path>
         </svg>
-      </span>
+      </button>
     </span>
     <h2 id={`${id}-title`}>{title}</h2>
     <slot name="text" />

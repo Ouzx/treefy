@@ -1,6 +1,7 @@
 /**
  * Checks, as the app keeps them (ReviewView.astro): a change is reviewed or not; a node is done once every change it explains is, a
- * pie while some are. A reviewed change folds to its header. Every change reviewed opens Approve. The section's demo is pressed by
+ * pie while some are, and its check marks them all reviewed, or, once they all are, none. The code no node explains is a row of
+ * its own (`loose`), checked the same way. A reviewed change folds to its header. Every change reviewed opens Approve. The section's demo is pressed by
  * the visitor, the hero's by its drawn cursor (stage.ts), both through these same handlers.
  */
 type State = "todo" | "part" | "done";
@@ -31,7 +32,10 @@ const isDone = (change: HTMLElement) => change.classList.contains("done");
 /** A change reviewed, or not: its check, its color, and whether it folds to its header. */
 const mark = (change: HTMLElement, done: boolean) => {
   change.classList.toggle("done", done);
-  change.classList.toggle("todo", !done && nodesOf(change).size > 0);
+  change.classList.toggle(
+    "todo",
+    !(done || change.classList.contains("flagged"))
+  );
   change.classList.toggle("open", !done);
   change
     .querySelector(".ch-fold")
@@ -43,8 +47,11 @@ const mark = (change: HTMLElement, done: boolean) => {
 export const bindReview = (demo: HTMLElement): { reset: () => void } => {
   const changes = [...demo.querySelectorAll<HTMLElement>("[data-change]")];
   const rows = [...demo.querySelectorAll<HTMLElement>(".grp[data-node]")];
+  /** A node's changes; the loose row's, the ones no node explains. */
   const changesOf = (id: string) =>
-    changes.filter((change) => nodesOf(change).has(id));
+    changes.filter((change) =>
+      id === "loose" ? nodesOf(change).size === 0 : nodesOf(change).has(id)
+    );
   const approve = demo.querySelector<HTMLElement>("[data-approve]");
   const label = approve?.querySelector<HTMLElement>("[data-approve-label]");
   const approveSaid = label?.textContent ?? "";
@@ -89,8 +96,9 @@ export const bindReview = (demo: HTMLElement): { reset: () => void } => {
       row.classList.toggle("sel", on);
       row.setAttribute("aria-selected", String(on));
     }
+    const picked = new Set(id ? changesOf(id) : []);
     for (const change of changes) {
-      change.classList.toggle("sel", id !== "" && nodesOf(change).has(id));
+      change.classList.toggle("sel", picked.has(change));
     }
   };
 
