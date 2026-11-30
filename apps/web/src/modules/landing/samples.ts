@@ -1,7 +1,8 @@
 /**
- * The page's made-up repo, `shoebox`: a photo backup app whose agents send batches, retry and resume. Its tree docs are messages
- * (hero_tree, flow_tree, review_tree, parts_tree), written in the treefy format and drawn by treefy's own core; here are its code,
- * which nodes each line belongs to (by the nodes' order in those trees), and its PRs. Nothing here comes from real work.
+ * The page's made-up repo, `shoebox`: a photo backup app whose agents send batches, retry and resume. Its trees are messages
+ * (flow_tree, review_tree, parts_tree, claude_tree, short_*_tree), written in the treefy format and drawn by treefy's own core;
+ * here are its code, which nodes each line belongs to (by the nodes' order in those trees), the parts of one change, and its PRs.
+ * Nothing here comes from real work.
  */
 
 export interface CodeLine {
