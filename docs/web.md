@@ -1,6 +1,7 @@
 # The app
 
 ```tree
+Legend: ① must read
 The app: review a change by its flows, from the local server in a window of its own, or a snapshot page (apps/local/app/main.tsx, apps/local/app/index.html)
 ├── 1. treefy app [--port N] [--no-open] [--review] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, shown in a window of its own → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
@@ -18,7 +19,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │     in a compiled binary the build is carried inside it, and nothing is built or installed ← see [[docs/release]]
 │   ├── No build made from the code as it is → the UI's packages installed by pnpm, then built by Vite into apps/local/dist → apps/local/server.ts#ensureBuild, apps/local/build.ts#build
 │   │     none yet, or one from before a pull changed the app: each build stamped with a hash of what it's made from (apps/local/build.ts#source, apps/local/build.ts#fresh)
-│   ├── The server → the build, and an API over git through the core; each repo its own store, reviews and PRs → apps/local/server.ts#serve
+│   ├── ① The server → the build, and an API over git through the core; each repo its own store, reviews and PRs → apps/local/server.ts#serve
 │   │     git run with core.fsmonitor off, so a repo's own config runs no program on git status (apps/local/io.ts#io)
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (apps/local/server.ts#keep)
@@ -114,7 +115,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     kept, with why: one an open PR still comes from, your own checkout's, one holding a commit the merged head didn't, or with uncommitted changes
 │   │   └── /api/prs/checkout an open PR whose branch isn't here, checked out by gh pr checkout in worktrees/wt-<repo>-pr-<n>, after a dry run → apps/local/prs.ts#checkoutPlan, apps/local/prs.ts#checkout
 │   │         that folder ignored there through the repo's own .git/info/exclude when git doesn't ignore it yet; then its branch is here, reviewed as any other
-│   └── Another machine's, another site's or another user's request → refused: 127.0.0.1 only, its own Host, same-origin, the run's key; no path leaves the repo (apps/local/data.ts#safe)
+│   └── ① Another machine's, another site's or another user's request → refused: 127.0.0.1 only, its own Host, same-origin, the run's key; no path leaves the repo (apps/local/data.ts#safe)
 │         the key: random each run, asked for on every /api/ route, else 401: as Authorization: Bearer, the page's cookie for this port, or ?key= (apps/local/server.ts#serve)
 │         a page gets it from its link once: ?key= sets the cookie, HttpOnly, SameSite=Strict; treefy app opens a page only you can read that sends the browser there
 │         that page, a file, comes in as another site's: its top-level navigation to / with the key let through, nothing else (apps/local/server.ts#serve)

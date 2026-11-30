@@ -1,18 +1,19 @@
 # Releasing treefy
 
 ```tree
+Legend: ① must read
 Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each OS, the installers, the app's icon and their checksums (.github/workflows/release.yml)
-├── 1. A tag v* is pushed → the workflow runs; a manual run (workflow_dispatch) builds all of it, keeps the files as artifacts and publishes nothing
+├── 1. ① A tag v* is pushed → the workflow runs; a manual run (workflow_dispatch) builds all of it, keeps the files as artifacts and publishes nothing
 │     the tag must name the version @treefy/cli holds, or the CLI job stops (apps/cli/package.json)
 ├── 2. The CLI binary → five cross-compiled on one Linux runner, after the local app is built → apps/cli/build-bin.ts#compile
 │     treefy-cli-linux-x64, -linux-arm64, -macos-x64, -macos-arm64 and -windows-x64.exe, each a Bun runtime with the CLI and the built app inside
 │   ├── The app's files imported into a generated entry as files to embed, handed to the server before the CLI loads → apps/local/assets.ts#embedded
 │   └── The Linux binary run once, as `--version` → apps/cli/treefy.ts
-├── 3. The checksums → only for a tag: the five binaries, install.sh, install.ps1 and the icon gathered, SHA256SUMS over them
+├── 3. ① The checksums → only for a tag: the five binaries, install.sh, install.ps1 and the icon gathered, SHA256SUMS over them
 │     treefy.png the site's mark (apps/web/public/icon-512.png), treefy.ico its sizes for Windows, PNGs packed in one file (scripts/treefy.ico)
-├── 4. The release → one made from the tag with generated notes, holding them all
+├── 4. ① The release → one made from the tag with generated notes, holding them all
 │     a tag with a dash in it (v0.2.0-rc.1) is a pre-release, never the latest
-├── 5. Installing → the CLI and the app together: the treefy command, and the app in the menu and on the desktop
+├── 5. ① Installing → the CLI and the app together: the treefy command, and the app in the menu and on the desktop
 │   ├── Linux and macOS → curl -fsSL https://treefy.ouzx.me/install.sh | sh, the site sending it to the latest release's → scripts/install.sh
 │   │   ├── The OS and the CPU, from uname → macos or linux, x64 or arm64
 │   │   │   └── Anything else → an error saying what is covered; on Windows, install.ps1

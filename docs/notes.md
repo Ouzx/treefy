@@ -1,9 +1,10 @@
 # Notes and tours
 
 ```tree
+Legend: ① must read
 Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review and doubts for them, kept where the server and the CLI meet (apps/local/notes.ts)
 │     what every part reads of them, the MCP tools too, in the core (packages/core/src/notes.ts)
-├── 1. The store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
+├── 1. ① The store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
 │   ├── sessions/<id>.json ... a review session: its notes, oldest first → apps/local/notes.ts#notes
 │   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/notes.ts#active
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/notes.ts#tour
@@ -24,7 +25,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/notes.ts#activate
 │   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/notes.ts#listing, packages/core/src/notes.ts#noteText
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/notes.ts#sessionList)
-│   ├── 5. Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/notes.ts#resolveNote
+│   ├── 5. ① Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
 │   │     the note resolved; Ctrl or ⌘+Z takes both back → POST /api/suggestion (apps/local/server.ts#worktreeFile, apps/local/notes.ts#noteById, apps/local/app/ui/Session.tsx#Suggested)
 │   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/server.ts#serve)

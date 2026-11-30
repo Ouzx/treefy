@@ -1,7 +1,8 @@
 # Reviewing a change
 
 ```tree
-Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (packages/core/src/review.ts)
+Legend: ① must read
+① Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (packages/core/src/review.ts)
 ├── 1. What to review → packages/core/src/review.ts#targetOf
 │   ├── A branch ..... its commits since it left its base, in the repo and each submodule that has it
 │   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index

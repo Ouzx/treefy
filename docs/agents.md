@@ -1,6 +1,7 @@
 # Agents' tools
 
 ```tree
+Legend: ① must read
 Agents' tools: the skill that tells an agent what to run, and the verbs it runs on the repo it names, from a shell or an MCP client (skills/treefy/SKILL.md, apps/cli/tools.ts)
 ├── 1. The skill → how to draw a tree, keep tree docs, open a pull request and answer a review, its steps run as treefy commands → skills/treefy/SKILL.md
 │     the installed treefy command; not installed → the one-line install, the app beside it
@@ -23,7 +24,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── A call → its verb on its repo, an absolute path of any folder in it → apps/cli/verbs.ts#tool
 │   └── A verb that fails → its error is the answer, marked isError, for the model to read
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
-    └── The guard, on every surface: the installed treefy asked, nothing said without it → mod/guard.ts#TREEFY
+    └── ① The guard, on every surface: the installed treefy asked, nothing said without it → mod/guard.ts#TREEFY
         ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it → mod/guard.ts#handOver
         │     a repo with no tree docs, or Markdown, or a test: nothing
         └── A stop after edits → held once while the change has open flags, each to fix or answer in the PR body → mod/guard.ts#flagsOf
