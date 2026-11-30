@@ -117,8 +117,11 @@ export class Steps<T> {
   }
 }
 
-/** Back and forward, as Alt and the arrows and the mouse's side buttons go: the browser's history, or a snapshot page's in memory. */
+/**
+ * Back and forward, as Alt and the arrows and the mouse's side buttons go: the browser's history, or a snapshot page's in memory.
+ * Each says whether it took the step; one it didn't is left to the browser, as at a snapshot's first step.
+ */
 export const travel = {
-  back: () => history.back(),
-  forward: () => history.forward(),
+  back: (): boolean => (history.back(), true),
+  forward: (): boolean => (history.forward(), true),
 };

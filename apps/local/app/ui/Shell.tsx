@@ -166,12 +166,15 @@ export function Shell() {
       if (!a) {
         return;
       }
+      // A step not taken here (a preview's first) is the browser's: its own back goes on
+      if (a === "back" || a === "forward") {
+        if ((a === "back" ? travel.back : travel.forward)()) {
+          e.preventDefault();
+        }
+        return;
+      }
       e.preventDefault();
-      if (a === "back") {
-        travel.back();
-      } else if (a === "forward") {
-        travel.forward();
-      } else if (a === "undo") {
+      if (a === "undo") {
         // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back; in a field it stays the field's own
         void undo();
       } else if (a === "help") {

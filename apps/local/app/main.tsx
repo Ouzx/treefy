@@ -74,9 +74,26 @@ if (appWindow(location.search, !!data)) {
 // Where you are is a step of history: in the address for the local app, each move that goes somewhere a step back and forward
 // retrace; a snapshot page (an artifact, a preview) keeps its steps in memory, as its frame's history isn't its own. Each step keeps
 // the scroll of the panes it shows, put back as you return to it, while what it shows draws (lib/nav.ts)
+// Kept in the tab's session storage too, so a step reloaded still finds its scroll (where storage is refused, in memory alone)
 const spots = new Map<number, Spots>();
+const KEPT = "treefy:spots:";
 const find = (s: string) => document.querySelector<HTMLElement>(s);
-const save = (id: number) => spots.set(id, spotsOf(find));
+const save = (id: number) => {
+  const at = spotsOf(find);
+  spots.set(id, at);
+  try {
+    sessionStorage.setItem(KEPT + id, JSON.stringify(at));
+  } catch {
+    // no storage: memory holds it for this page
+  }
+};
+const stored = (id: number): Spots => {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEPT + id) ?? "{}") as Spots;
+  } catch {
+    return {};
+  }
+};
 // Scrolling, pressing or typing yourself ends a step's scroll being put back
 let moved = 0;
 for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
@@ -85,7 +102,7 @@ for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
 const putBack = (id: number) => {
   const at = moved;
   void restore(
-    spots.get(id) ?? {},
+    spots.get(id) ?? stored(id),
     find,
     () => new Promise((done) => requestAnimationFrame(done)),
     { stop: () => moved !== at }
@@ -115,13 +132,22 @@ if (data) {
       putBack(steps.id());
     }
   };
-  travel.back = () => (save(steps.id()), walk(steps.back()));
-  travel.forward = () => (save(steps.id()), walk(steps.forward()));
+  // Past its first or last step, a page opened on its own (a preview at /try) lets the browser go on to the page before; in a frame
+  // (an artifact) the history is its host's, never walked from here
+  const framed = self !== top;
+  const take = (to: Route | undefined) => {
+    walk(to);
+    return to !== undefined || framed;
+  };
+  travel.back = () => (save(steps.id()), take(steps.back()));
+  travel.forward = () => (save(steps.id()), take(steps.forward()));
   // The mouse's side buttons go back and forward in a page's history as their mouseup's default; here they walk its own steps
   addEventListener("mouseup", (e) => {
-    if (e.button === 3 || e.button === 4) {
+    if (
+      (e.button === 3 || e.button === 4) &&
+      (e.button === 3 ? travel.back : travel.forward)()
+    ) {
       e.preventDefault();
-      (e.button === 3 ? travel.back : travel.forward)();
     }
   });
 } else {
