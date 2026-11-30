@@ -14,12 +14,16 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   └── the terminal and the editors → the reply as Claude draws it, its trees plain text
 ├── 3. the view → mod/view.tsx
 │   ├── header ........... the tree's name, the words after tree on its fence line, as its title, underlined (mod/view.tsx#titleOf, mod/view.tsx#header); Review in treefy beside it
-│   ├── a row ............ a line each, cut at its end: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts)
-│   ├── rails and dots ... a picture per row in the host's ink, each dot saying what its node is (mod/view.tsx#svg)
+│   ├── a row ............ a line each, its words wrapped, never cut: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts, mod/view.tsx#view)
+│   ├── rails and dots ... in the host's ink: a row's lines laid under it, run down beside its wrapped words, one weight where they meet (mod/view.tsx#ink)
+│   │     its dot a picture of its own, saying what its node is (mod/view.tsx#dotSvg)
 │   ├── options .......... an option's letter, A. to H., a square tinted in the letter's own hue (mod/view.tsx#optionSvg)
 │   ├── fold ............. every line open at first; a node's number or letter badge folds it, or the dot of one with neither
-│   ├── markers .......... a pill in the marker's hue with its number (mod/view.tsx#pillSvg); a Legend line's markers are its filters, by name
-│   │     All first; a marker no line uses has no filter (mod/view.tsx#model)
+│   ├── highlight ........ a click anywhere on a row highlights it, in Claude's clay (mod/view.tsx#SEL); again, to clear it
+│   │     a row tints under the pointer; one row a tree, its notes with it, for the session (mod/state.d.ts)
+│   ├── markers .......... a pill ringed in the marker's hue, its number in the host's ink; in a row, its legend name a tooltip (mod/view.tsx#pillSvg)
+│   │     a Legend line's markers are its filters, by name, All first; the picked one again, back to All (mod/view.tsx#view)
+│   │     a marker no line uses has no filter (mod/view.tsx#model)
 │   ├── code ............. a quiet mono chip per reference: its mark, its folder dim, its file, its line or symbol (mod/view.tsx#REF)
 │   ├── changes .......... in a diff tree, rows in the theme's diff colors, a removed line's words struck through
 │   └── room ............. at most 64 rows and 1,800 elements; the rest a press away as text
@@ -28,7 +32,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 
 ## desktop and phone
 
-Both draw the view from the hook, with the same elements. A `Client` would keep the desktop's state itself, but the desktop draws a Client's buttons as filled native buttons, leaves out its links and draws its pictures without the host's ink; so there is none. What a reader did, the lines folded and the filter, lasts for the session, in `$.state`.
+Both draw the view from the hook, with the same elements. A `Client` would keep the desktop's state itself, but the desktop draws a Client's buttons as filled native buttons, leaves out its links and draws its pictures without the host's ink; so there is none. What a reader did, the lines folded, the row highlighted and the filter, lasts for the session, in `$.state`.
 
 ## the terminal and the editors
 
@@ -40,11 +44,11 @@ A tree named on its fence line, ```` ```tree Why uploads retry ````, shows its n
 
 ## a row
 
-One line of text a row, cut at its end, so every row is as tall as its rails and they meet. A row reads as the app's drawn style reads a line: its step or option as a badge, its markers as pills, its name up to its leader dots or first arrow, what a fold hides, then what the line says, quieter, after a `·`, and last its code as chips. What the line says and its code take only the room the name leaves, the code giving way first: in a narrow row the name is cut last. The name is words, not a button, so it keeps its marks' looks on the desktop too. Notes are rows of their own, smaller and quieter, lined up with the name, their markers as pills before their words.
+A row reads as the app's drawn style reads a line: its step or option as a badge, its markers as pills, its name up to its leader dots or first arrow, what a fold hides, then what the line says, quieter, after a `·`, and last its code as chips. Nothing is cut: the name and what it says are one paragraph that wraps onto the next lines, and the code follows them, or takes the line under them when there's no room, a long path wrapping in its chip. The title wraps too. The dot, the badge and the pills line up with the row's first line. The name is words, not a button, so it keeps its marks' looks on the desktop too. Notes are rows of their own, smaller and quieter, lined up with the name, their markers as pills before their words, and wrap as rows do.
 
 ## rails and dots
 
-Each row's rails are a picture of a fixed size, 28 pixels tall for a node: the lines that pass it, the elbow from its parent's line, the line down to its children, and its dot. The dot says what the node is: the root filled, a node a ring, one with its children folded ringed twice, an added one green, a removed one a red ring, a folded one with a change inside amber. A step's badge is a picture of its own beside it, a rounded square. The desktop draws each picture as an image whose `currentColor` is its text color; the phone draws each in a web view, where the picture picks a color by the color scheme.
+A row's first line is 32 pixels tall for a node, 22 for a note, so the rows breathe. Its lines (the lines that pass it, the elbow from its parent's line, the line down to its children) are one picture laid under the row from its top and far taller than any row, cut at the row's foot: however many lines a row's words wrap to, the rails run down beside them and meet the next row's. The ink is one group faded as a whole, so a parent's line keeps one weight all the way down, where a middle branch turns off it too; a branch draws only its turn and its run to the dot, and a change's green or red is on that branch alone, never on its parent's line. The dot is a picture of its own, as tall as the first line, and says what the node is: the root filled, a node a ring, one with its children folded ringed twice, an added one green, a removed one a red ring, a folded one with a change inside amber. A step's badge is a picture of its own beside it, a rounded square. The desktop draws each picture as an image whose `currentColor` is its text color; the phone draws each in a web view, where the picture picks a color by the color scheme.
 
 ## options
 
@@ -54,9 +58,15 @@ When a tree lays out choices for a decision, each option's node starts with its 
 
 A tree shows every line when it first draws. A picture can't be pressed, so a press sits over the badge, or over the dot, drawn as nothing but the pointer's tint: a button placed over the picture, its label a figure space. A leaf has neither. A closed line shows how many lines it holds, and `±` when something inside changed.
 
+## highlight
+
+A row tints under the pointer, and a click anywhere on it, across its whole width (rails, badge, words, to its end), highlights it: a clay tint over the row and its notes, a clay bar by its rails, its step's badge in clay and an option's letter solid. One row a tree; a click on another moves it, a click on the highlighted row clears it. The press is a button laid over the row's full width beneath the fold presses, so a badge or a dot still folds. Nothing is written on it: the desktop draws a Button's label, so the press has none, and its only child is a run of figure spaces, cut at the row's end. The engine has no other way to name a press without drawing the name, so a screen reader finds it unnamed.
+
 ## markers
 
-The markers ① to ⑳ draw as pills: the marker's number by a dot, in one of six hues by that number (none of them the diff's green, red or amber), so a pill reads apart from a step's grey square. Markers anywhere in a line or a note draw before its words. A tree with a `Legend:` line gets its markers as filters above the rows, each a pill and its legend name, its first letter in upper case (the source stays as written), after **All**, which shows the whole tree and is picked while no marker is. A marker picked keeps only its lines and the lines above them, opening those, and its pill turns solid; again, or All, to show the whole tree. A legend's marker that no line uses gets no filter, as it would leave nothing to show. Without a Legend line, or with none of its markers used, no filters.
+The markers ① to ⑳ draw as pills: a dot in one of six hues by the marker's number (none of them the diff's green, red or amber), the pill tinted and ringed in that hue, and the number in the host's ink, so it reads clearly in light and dark and apart from a step's grey square. Markers anywhere in a line or a note draw before its words, lined up with its first line. With a `Legend:` line, the pointer on a row's pill shows the marker's legend name as a tooltip on the desktop: the desktop draws a picture's title only in a frame of its own (`isInteractive`), so the pills sit above the row's press, and a click on a pill shows its name rather than highlighting the row. The phone has no pointer to hover with.
+
+A tree with a `Legend:` line gets its markers as filters above the rows, each a pill and its legend name, its first letter in upper case (the source stays as written), after **All**, which shows the whole tree and is picked while no marker is. The names are never faded: the picked filter stands apart by its tinted chip and its solid pill, and the others tint under the pointer. A marker picked, by its name or its pill, keeps only its lines and the lines above them, opening those; the picked one again, or All, shows the whole tree. A legend's marker that no line uses gets no filter, as it would leave nothing to show. Without a Legend line, or with none of its markers used, no filters.
 
 ## a view the engine refuses
 

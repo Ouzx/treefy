@@ -25,7 +25,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 │     v0.2.0, the CLI alone; v0.3.0, the CLI and the app installed together (ADR-043); v0.4.0, treefy app --review
 └── 6. your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0 on 2026-11-30
       the app, two rounds: its window an app's (ADR-045), keys as a game's and layers (ADR-046), connecting, the tour, binary files
-      the plugin 0.7.0 and 0.8.0: a view for reading, options A. to H.; the skill's options and session stories
+      the plugin 0.7.0 to 0.9.0: a view for reading, options A. to H., wrapped rows, a row highlighted by a click; the skill's options and session stories
       the landing redesigned around a change read by its flows (ADR-047); the mark a t; the README and the docs refreshed
 ```
 
@@ -59,7 +59,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 | The app | Named "the app", opened by `treefy app`, and installed with the CLI: a menu entry on Linux, macOS and Windows, with a desktop shortcut on macOS and Windows (`install.sh`, `install.ps1`); the app and the CLI collect no data (ADR-043) | 2026-11-29 |
 | The app window | The app's own menus and keys only, in the window `treefy app` opens; a browser's tab and the previews keep the browser's (ADR-045) | 2026-11-29 |
 | The keys | One keymap laid out as a game's: the number row for the views, W A S D to move, Q and E the tabs, Space the main thing, the rest around the left hand; every key drawn one way; Esc closes the top layer alone (ADR-046) | 2026-11-30 |
-| The plugin's view | For reading: a tree whole at first, folded by its badges, a legend's markers its filters; options `A.` to `H.` in the format, drawn as letter chips (ADR-044's updates) | 2026-11-30 |
+| The plugin's view | For reading: a tree whole at first, folded by its badges, long lines wrapped, a row highlighted by a click, a legend's markers its filters; options `A.` to `H.` in the format, drawn as letter chips (ADR-044's updates) | 2026-11-30 |
 | The landing | treefy at work in the hero, the page built around a change read by its flows, scaled with the screen, glass where something shows through; no video (ADR-047) | 2026-11-30 |
 | What treefy says it is | A change is read by its flows, in the order the agent's tour gives, not as files A to Z; answers short enough to read; the review session is how you talk to your own agent, not an AI feature | 2026-11-30 |
 

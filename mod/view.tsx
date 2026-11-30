@@ -10,7 +10,7 @@ import type { Diff, Node, Span } from "../packages/core/src";
 import { opener } from "../packages/core/src/fences";
 import type { View } from "./state";
 
-/** A tree draws whole at first: no line closed, no filter. */
+/** A tree draws whole at first: no line closed, none highlighted, no filter. */
 export const START: View = { flip: [] };
 
 /** One tree block: its fence as written, opener and closer included, and the key its elements carry. */
@@ -33,11 +33,13 @@ type Look = Pick<
 type Run = { text: string; look: Look };
 type Ref = Extract<Span, { kind: "coderef" }>;
 
-/** A node row's height in CSS pixels: taller than a line of text, so each row's rails meet the next row's. */
-export const H = 28;
-/** A note row's height, and a gap's. */
-const HN = 20;
+/** A node row's first line in CSS pixels, its dot in the middle: room around a line of text. */
+export const H = 32;
+/** A note row's first line, and a gap's height. */
+const HN = 22;
 const HG = 10;
+/** How far a row's lines run down: past the tallest row a wrapped line makes, cut at the row's foot. */
+const T = 480;
 /** One level's indent, and where its line runs within it. */
 const TW = 18;
 const TL = 9;
@@ -59,20 +61,23 @@ const weight = (el: unknown): number =>
         ? 1 + weight((el as { children?: unknown }).children ?? [])
         : 0;
 
-/** The diff's green and red and a change's amber, toned to read on light and dark. */
+/** Claude's clay, on the row highlighted; the diff's green and red and a change's amber, toned to read on light and dark. */
+export const ACCENT = "#d97757";
 const GREEN = "#3fa55b";
 const RED = "#e5484d";
 const AMBER = "#d99a1e";
-/** A tint over the page in either theme, under a picked filter. */
+/** Tints over the page in either theme: the row highlighted, a row under the pointer, a picked filter. */
+export const SEL = "#d977571f";
+const HOVER = "#8080800f";
 const CHIP = "#80808017";
 /** In a diff tree, an added row and a removed one, in the theme's own diff colors. */
 export const CHANGE: Record<Diff, string> = {
   "+": "diffAddedDimmed",
   "-": "diffRemovedDimmed",
 };
-/** A marker's hue, by its number: none of the diff's green, red or amber. */
+/** A marker's hue, by its number: none of the diff's green, red or amber, nor the highlight's clay first. */
 const HUES = ["#4f86e0", "#9b6bd6", "#22998c", "#d0608f", "#c9774f", "#7b8798"];
-/** An option's hue, by its letter, A to H: none of the diff's green, red or amber. */
+/** An option's hue, by its letter, A to H: none of the diff's green, red or amber, nor Claude's clay. */
 export const OPTION_HUES = [
   "#4f86e0",
   "#9b6bd6",
@@ -83,14 +88,14 @@ export const OPTION_HUES = [
   "#6b7bd6",
   "#7b8798",
 ];
+/** The press over a whole row: figure spaces, more than the widest row holds, clipped by the row. */
+const SPAN = "\u2007".repeat(160);
 
 /** How marks look in a row: quiet, so the name leads. */
 const QUIET: Partial<Record<Span["kind"], Look>> = {
   code: { mono: true, size: "footnote", italic: false },
   xref: { italic: true },
 };
-/** One line, cut at its end: a row never grows taller than its rails. */
-const ONE = { wrap: "end", maxLines: 1 } as const;
 
 const item = (node: Node, id: string, depth: number): Item => ({
   id,
@@ -281,11 +286,12 @@ function parts(spans: Span[]) {
 
 /** What a node's dot is. */
 type Dot = "root" | "add" | "del" | "node";
-/** One row's rails and dot, as the picture draws them; columns count from the root's. */
+/** One row's rails and dot, as the pictures draw them; columns count from the root's. */
 type Rails = {
   w: number;
+  /** The row's first line: its dot sits in the middle of it. */
   h: number;
-  /** The gutter left of the root's column: a diff's signs. */
+  /** The gutter left of the root's column: the highlight's bar, a diff's signs. */
   g: number;
   /** Columns whose line runs top to bottom. */
   pass: number[];
@@ -299,6 +305,8 @@ type Rails = {
   };
   /** The column whose line runs down from the dot (or the top, where there is none) to the bottom. */
   down?: number;
+  /** The row highlighted. */
+  on?: boolean;
   sign?: Diff;
 };
 
@@ -329,30 +337,62 @@ const picture = (w: number, h: number, body: string) =>
     "</svg>",
   ].join("");
 
-/** A row's rails and dot as SVG. */
-function svg(r: Rails): string {
+/**
+ * A row's lines, from its top down to `to`: those that pass it, the elbow from its parent's line, the line down to its
+ * children. One group faded as a whole, so a line keeps one weight where strokes meet; a change's colour is on its branch
+ * alone, the turn and the run to the dot, never on the parent's line.
+ */
+function ink(r: Rails, to: number): string {
   const cy = r.h / 2;
   const x = (col: number) => r.g + col * TW + TL + 0.5;
   const v = (col: number, y1: number, y2: number) =>
     `<line x1="${x(col)}" y1="${y1}" x2="${x(col)}" y2="${y2}"/>`;
-  const out: string[] = [];
-  const ink = r.pass.map((c) => v(c, 0, r.h));
-  let dot = "";
+  const out = r.pass.map((c) => v(c, 0, to));
   if (r.dot) {
-    const { col, kind, shut, inside } = r.dot;
-    const rad = kind === "root" ? 5 : 4;
-    const edge = rad + 2;
+    const { col, kind } = r.dot;
+    const edge = (kind === "root" ? 5 : 4) + 2;
     if (col > 0) {
-      // The elbow: down its parent's line, round the corner, along to the dot.
+      // A last branch's parent line ends at its turn; a middle one's passes, drawn once above
+      if (!r.pass.includes(col - 1)) {
+        out.push(v(col - 1, 0, cy - 6));
+      }
       const xp = x(col - 1);
-      const color = r.sign && ` stroke="${r.sign === "+" ? GREEN : RED}"`;
-      ink.push(
-        `<path d="M${xp} 0V${cy - 6}A6 6 0 0 0 ${xp + 6} ${cy}H${x(col) - edge}"${color || ""}/>`
+      const color = r.sign ? ` stroke="${r.sign === "+" ? GREEN : RED}"` : "";
+      out.push(
+        `<path d="M${xp} ${cy - 6}A6 6 0 0 0 ${xp + 6} ${cy}H${x(col) - edge}"${color}/>`
       );
     }
     if (r.down !== undefined) {
-      ink.push(v(r.down, cy + edge, r.h));
+      out.push(v(r.down, cy + edge, to));
     }
+  } else if (r.down !== undefined) {
+    out.push(v(r.down, 0, to));
+  }
+  return `<g fill="none" stroke="currentColor" opacity=".32">${out.join("")}</g>`;
+}
+
+/**
+ * A row's lines as a picture taller than any row, laid under the row and cut at its foot: they run down beside wrapped
+ * words. The highlighted row's clay bar runs beside them.
+ */
+const linesSvg = (r: Rails) =>
+  picture(
+    r.w,
+    T,
+    ink(r, T) +
+      (r.on
+        ? `<rect x="0" y="${r.dot ? 3 : 0}" width="3" height="${T}" rx="1.5" fill="${ACCENT}"/>`
+        : "")
+  );
+
+/** A row's dot and its diff sign, in a picture as tall as its first line. */
+function dotSvg(r: Rails): string {
+  const cy = r.h / 2;
+  const out: string[] = [];
+  if (r.dot) {
+    const { col, kind, shut, inside } = r.dot;
+    const cx = r.g + col * TW + TL + 0.5;
+    const rad = kind === "root" ? 5 : 4;
     const fill =
       kind === "root"
         ? `fill="currentColor"`
@@ -363,20 +403,13 @@ function svg(r: Rails): string {
             : inside
               ? `fill="${AMBER}"`
               : `fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.5"`;
-    dot = [
-      shut &&
-        `<circle cx="${x(col)}" cy="${cy}" r="${rad + 3.5}" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/>`,
-      `<circle cx="${x(col)}" cy="${cy}" r="${rad}" ${fill}/>`,
-    ]
-      .filter(Boolean)
-      .join("");
-  } else if (r.down !== undefined) {
-    ink.push(v(r.down, 0, r.h));
+    if (shut) {
+      out.push(
+        `<circle cx="${cx}" cy="${cy}" r="${rad + 3.5}" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/>`
+      );
+    }
+    out.push(`<circle cx="${cx}" cy="${cy}" r="${rad}" ${fill}/>`);
   }
-  out.push(
-    `<g fill="none" stroke="currentColor" stroke-opacity=".32">${ink.join("")}</g>`,
-    dot
-  );
   if (r.sign) {
     out.push(
       `<text x="${r.g / 2}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="${r.sign === "+" ? GREEN : RED}">${r.sign === "+" ? "+" : "−"}</text>`
@@ -385,48 +418,60 @@ function svg(r: Rails): string {
   return picture(r.w, r.h, out.join(""));
 }
 
-/** A step's badge: a rounded square. */
-const stepSvg = (step: string) => {
+/** A step's badge: a rounded square, in the middle of a picture as tall as the row's first line; in clay on the row highlighted. */
+const stepSvg = (step: string, on: boolean) => {
   const w = badge(step);
+  const y = (H - BH) / 2;
   return picture(
     w,
-    BH,
+    H,
     [
-      `<rect x="0" y="0" width="${w}" height="${BH}" rx="5" fill="currentColor" fill-opacity=".09"/>`,
-      `<text x="${w / 2}" y="${BH / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="currentColor" fill-opacity=".75">${esc(step)}</text>`,
+      `<rect x="0" y="${y}" width="${w}" height="${BH}" rx="5" fill="${on ? ACCENT : "currentColor"}"${on ? "" : ` fill-opacity=".09"`}/>`,
+      `<text x="${w / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="${on ? "#fff" : "currentColor"}"${on ? "" : ` fill-opacity=".75"`}>${esc(step)}</text>`,
     ].join("")
   );
 };
 
-/** An option's chip: a square tinted in its letter's hue, the letter in it. */
-const optionSvg = (letter: string) => {
+/** An option's chip: a square tinted in its letter's hue, the letter in it; solid on the row highlighted. */
+const optionSvg = (letter: string, on: boolean) => {
   const hue = OPTION_HUES[letter.charCodeAt(0) - 65]!;
+  const y = (H - BH) / 2;
   return picture(
     BH,
-    BH,
+    H,
     [
-      `<rect x=".5" y=".5" width="${BH - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity=".16" stroke="${hue}" stroke-opacity=".45"/>`,
-      `<text x="${BH / 2}" y="${BH / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${hue}">${letter}</text>`,
+      `<rect x=".5" y="${y + 0.5}" width="${BH - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity="${on ? 1 : 0.16}" stroke="${hue}" stroke-opacity="${on ? 1 : 0.45}"/>`,
+      `<text x="${BH / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${on ? "#fff" : hue}">${letter}</text>`,
     ].join("")
   );
 };
 
 /** A marker's number: ① is 1. */
 const numberOf = (marker: string) => marker.codePointAt(0)! - 0x24_5f;
-/** A marker's badge: a pill in its hue, a dot and its number; solid when it filters the tree. */
-const PH = 16;
-const pillWidth = (n: number) => 21 + 6 * String(n).length;
-const pillSvg = (marker: string, on = false) => {
+/** A legend's name as the view shows it: its first letter in upper case. */
+const cap = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+/**
+ * A marker's badge: a pill tinted and ringed in its hue, a dot and its number in the host's ink, so it reads in light and
+ * dark; solid when it filters the tree. In the middle of a picture `h` tall: a row's first line, so it lines up with the
+ * row's dot. A `title` is the tooltip a desktop shows over it.
+ */
+const PH = 18;
+const pillWidth = (n: number) => 22 + 7 * String(n).length;
+const pillSvg = (marker: string, on = false, h = PH, title?: string) => {
   const n = numberOf(marker);
   const hue = HUES[(n - 1) % HUES.length]!;
   const w = pillWidth(n);
+  const y = (h - PH) / 2;
   return picture(
     w,
-    PH,
+    h,
     [
-      `<rect x="0" y="0" width="${w}" height="${PH}" rx="${PH / 2}" fill="${hue}"${on ? "" : ` fill-opacity=".16"`}/>`,
-      `<circle cx="7.5" cy="${PH / 2}" r="2.5" fill="${on ? "#fff" : hue}"/>`,
-      `<text x="${(w + 11) / 2}" y="${PH / 2}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="700" fill="${on ? "#fff" : hue}">${n}</text>`,
+      title ? `<title>${esc(title)}</title>` : "",
+      on
+        ? `<rect x="0" y="${y}" width="${w}" height="${PH}" rx="${PH / 2}" fill="${hue}"/>`
+        : `<rect x=".5" y="${y + 0.5}" width="${w - 1}" height="${PH - 1}" rx="${(PH - 1) / 2}" fill="${hue}" fill-opacity=".2" stroke="${hue}" stroke-opacity=".7"/>`,
+      `<circle cx="8" cy="${h / 2}" r="2.5" fill="${on ? "#fff" : hue}"/>`,
+      `<text x="${(w + 12) / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${on ? "#fff" : "currentColor"}">${n}</text>`,
     ].join("")
   );
 };
@@ -500,18 +545,49 @@ export function view(
       </Box>
     </Box>
   );
-  const pill = (mk: string, on = false) => {
+  /**
+   * A marker's pill; in a row, its legend name a tooltip on the desktop, which draws a picture's title only in a frame of
+   * its own (`isInteractive`). `h` is JSX's own: a picture's height is `tall`.
+   */
+  const pill = (mk: string, on = false, tall = PH) => {
     const n = numberOf(mk);
     const name = legend.get(mk);
+    const tip = tall !== PH && name !== undefined;
     return (
       <Svg
-        source={pillSvg(mk, on)}
+        source={pillSvg(mk, on, tall, tip ? cap(name) : undefined)}
         alt={`marker ${n}${name ? `: ${name}` : ""}`}
         width={pillWidth(n)}
-        height={PH}
+        height={tall}
+        {...(tip && { isInteractive: true })}
       />
     );
   };
+  /** A row's markers, lined up with its first line, above the row's press so the pointer reaches their tooltips. */
+  const pills = (marks: string[], tall: number, extra?: object) =>
+    marks.length > 0 && (
+      <Box
+        flexDirection="row"
+        alignSelf="flex-start"
+        flexShrink={0}
+        columnGap={0.5}
+        position="relative"
+        {...extra}
+      >
+        {marks.map((mk) => pill(mk, false, tall))}
+      </Box>
+    );
+  /** A row's lines, laid under it from its top and cut at its foot. */
+  const under = (r: Omit<Rails, "h">) => (
+    <Box position="absolute" top={0} left={0}>
+      <Svg
+        source={linesSvg({ ...r, h: H })}
+        alt="its lines"
+        width={r.w}
+        height={T}
+      />
+    </Box>
+  );
   /** A code reference: its mark, then its path in mono, the folder and the line or symbol quieter than the file. */
   const chip = (r: Ref, key: string) => {
     const [, dir = "", file = "", at = ""] =
@@ -527,7 +603,7 @@ export function view(
         backgroundColor={CHIP}
       >
         <Svg source={REF} alt="code reference" width={12} height={12} />
-        <Text mono size="caption" {...ONE}>
+        <Text mono size="caption">
           {dir && <Text dimColor>{dir}</Text>}
           <Text>{file}</Text>
           {at && <Text dimColor>{at}</Text>}
@@ -549,7 +625,7 @@ export function view(
           <Box />
         ) : (
           <Box key={`${k}/title`} flexShrink={1} minWidth={0}>
-            <Text weight="semibold" underline {...ONE}>
+            <Text weight="semibold" underline>
               {title}
             </Text>
           </Box>
@@ -604,6 +680,9 @@ export function view(
     return railsOf(it, step) + (step === undefined ? 0 : badge(step) + 8);
   };
 
+  const tint = (it: Item, diffOf?: Diff) =>
+    s.on === it.id ? SEL : diffOf ? CHANGE[diffOf] : undefined;
+
   const nodeRow = (line: Line) => {
     const { it } = line;
     const n = it.node;
@@ -614,6 +693,7 @@ export function view(
     const open = kids && !s.flip.includes(it.id);
     const shut = kids && !open;
     const inside = shut && changed(n);
+    const on = s.on === it.id;
     const kind: Dot =
       n.diff === "+" ? "add" : n.diff === "-" ? "del" : depth ? "node" : "root";
     const w = railsOf(it, p.step);
@@ -627,31 +707,25 @@ export function view(
       .join(", ");
     const gone = n.diff === "-" ? { strikethrough: true } : {};
     const fold = () => act((v) => ({ ...v, flip: toggled(v.flip, it.id) }));
-    const rails = (
-      <Svg
-        source={svg({
-          w,
-          h: H,
-          g,
-          pass: [
-            ...passing(line.rails.slice(0, -4)),
-            ...(own ? [depth - 1] : []),
-          ],
-          dot: { col: depth, kind, shut, inside },
-          down: open ? depth : undefined,
-          sign: n.diff,
-        })}
-        alt={alt}
-        width={w}
-        height={H}
-      />
+    const r = {
+      w,
+      g,
+      pass: [...passing(line.rails.slice(0, -4)), ...(own ? [depth - 1] : [])],
+      dot: { col: depth, kind, shut, inside },
+      down: open ? depth : undefined,
+      on,
+      sign: n.diff,
+    };
+    const tinted = tint(it, n.diff);
+    const dot = (
+      <Svg source={dotSvg({ ...r, h: H })} alt={alt} width={w} height={H} />
     );
     const step = p.step !== undefined && (
       <Svg
-        source={p.option ? optionSvg(p.step) : stepSvg(p.step)}
+        source={p.option ? optionSvg(p.step, on) : stepSvg(p.step, on)}
         alt={`${p.option ? "option" : "step"} ${p.step}`}
         width={badge(p.step)}
-        height={BH}
+        height={H}
       />
     );
     return (
@@ -659,99 +733,78 @@ export function view(
         key={`${k}/r:${it.id}`}
         flexDirection="row"
         alignItems="center"
-        backgroundColor={n.diff && CHANGE[n.diff]}
+        position="relative"
+        overflow="hidden"
+        backgroundColor={tinted}
+        hover={tinted ? undefined : { backgroundColor: HOVER }}
       >
+        {under(r)}
+        {/* A click anywhere on the row highlights it, beneath the fold presses drawn after it, so a badge or a dot still folds. */}
+        <Box
+          position="absolute"
+          top={0}
+          left={0}
+          bottom={0}
+          flexDirection="row"
+          alignItems="stretch"
+        >
+          {/* No label: the desktop draws a Button's label, across the row's words */}
+          <Button
+            key={`${k}/n:${it.id}`}
+            plain
+            onPress={() =>
+              act((v) => ({ ...v, on: v.on === it.id ? undefined : it.id }))
+            }
+          >
+            {SPAN}
+          </Button>
+        </Box>
         {/* Only a number folds its node, or the dot of one with none. */}
-        {kids && !step
-          ? pressable(rails, `${k}/f:${it.id}`, fold, "flex-end")
-          : rails}
+        <Box alignSelf="flex-start" flexShrink={0}>
+          {kids && !step
+            ? pressable(dot, `${k}/f:${it.id}`, fold, "flex-end")
+            : dot}
+        </Box>
         {step && (
-          <Box marginRight={1} flexShrink={0}>
+          <Box marginRight={1} flexShrink={0} alignSelf="flex-start">
             {kids ? pressable(step, `${k}/f:${it.id}`, fold, "center") : step}
           </Box>
         )}
+        {pills(p.marks, H, {
+          marginLeft: step ? 0 : 0.25,
+          marginRight: 0.75,
+        })}
+        {/* The words wrap, the rails running down beside them; code follows them, or the line under them when there's no room. */}
         <Box
           flexDirection="row"
+          flexWrap="wrap"
           alignItems="center"
           flexGrow={1}
           flexShrink={1}
           minWidth={0}
-          columnGap={0.75}
-          overflow="hidden"
+          columnGap={1.25}
+          rowGap={0.25}
+          paddingY={0.25}
         >
-          {p.marks.length > 0 && (
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              flexShrink={0}
-              columnGap={0.5}
-              marginLeft={step ? 0 : 0.25}
-            >
-              {p.marks.map((mk) => pill(mk))}
-            </Box>
-          )}
-          <Text {...ONE} {...gone}>
-            {texts(runs(p.name, QUIET))}
-          </Text>
-          {/* What a fold hides sits by the name and never gives way, so a narrow row keeps it. */}
-          {shut && (
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              flexShrink={0}
-              columnGap={0.5}
-            >
-              <Text dimColor size="footnote" tabular>
-                {`+${count(n)}`}
+          <Text>
+            <Text {...gone}>{texts(runs(p.name, QUIET))}</Text>
+            {/* What a fold hides sits by the name. */}
+            {shut && (
+              <Text dimColor size="footnote" tabular>{` +${count(n)}`}</Text>
+            )}
+            {inside && (
+              <Text color="warning" weight="semibold">
+                {" ±"}
               </Text>
-              {inside && (
-                <Text color="warning" weight="semibold">
-                  ±
-                </Text>
-              )}
-            </Box>
-          )}
-          {/* What it says and its code take only the room the name and its count leave: the name gives way last. */}
-          {(p.desc.length > 0 || p.refs.length > 0) && (
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              width={0}
-              flexGrow={1}
-              minWidth={0}
-              overflow="hidden"
-              columnGap={0.75}
-            >
-              {p.desc.length > 0 && (
-                <Box
-                  flexDirection="row"
-                  alignItems="center"
-                  flexShrink={10}
-                  minWidth={0}
-                  columnGap={0.75}
-                >
-                  <Text dimColor>·</Text>
-                  <Text dimColor {...ONE} {...gone}>
-                    {texts(runs(p.desc, QUIET))}
-                  </Text>
-                </Box>
-              )}
-              {/* Code goes last and gives way first: what the line says matters more than where it lives. */}
-              {p.refs.length > 0 && (
-                <Box
-                  flexDirection="row"
-                  alignItems="center"
-                  flexShrink={100}
-                  minWidth={0}
-                  overflow="hidden"
-                  columnGap={1.25}
-                  marginLeft={0.5}
-                >
-                  {p.refs.map((r, i) => chip(r, `${k}/c:${it.id}:${i}`))}
-                </Box>
-              )}
-            </Box>
-          )}
+            )}
+            {p.desc.length > 0 && <Text dimColor>{" · "}</Text>}
+            {p.desc.length > 0 && (
+              <Text dimColor {...gone}>
+                {texts(runs(p.desc, QUIET))}
+              </Text>
+            )}
+          </Text>
+          {p.refs.map((ref, i) => chip(ref, `${k}/c:${it.id}:${i}`))}
         </Box>
       </Box>
     );
@@ -763,36 +816,43 @@ export function view(
     const open = it.kids.some(m.shown) && !s.flip.includes(it.id);
     const marks: string[] = [];
     const words = joined(unmarked(note.spans, marks));
+    const r = {
+      w: indent(it),
+      g,
+      pass: passing(line.rails),
+      down: open ? it.depth : undefined,
+      on: s.on === it.id,
+      sign: note.diff,
+    };
     return (
       <Box
         key={`${k}/note:${it.id}:${i}`}
         flexDirection="row"
         alignItems="center"
-        backgroundColor={note.diff && CHANGE[note.diff]}
+        position="relative"
+        overflow="hidden"
+        backgroundColor={tint(it, note.diff)}
         columnGap={0.5}
       >
-        <Svg
-          source={svg({
-            w: indent(it),
-            h: HN,
-            g,
-            pass: passing(line.rails),
-            down: open ? it.depth : undefined,
-            sign: note.diff,
-          })}
-          alt="its rails"
-          width={indent(it)}
-          height={HN}
-        />
-        {marks.map((mk) => pill(mk))}
-        <Text
-          dimColor
-          size="footnote"
-          {...ONE}
-          {...(note.diff === "-" && { strikethrough: true })}
-        >
-          {texts(runs(words, QUIET))}
-        </Text>
+        {under(r)}
+        <Box alignSelf="flex-start" flexShrink={0}>
+          <Svg
+            source={dotSvg({ ...r, h: HN })}
+            alt="its rails"
+            width={r.w}
+            height={HN}
+          />
+        </Box>
+        {pills(marks, HN)}
+        <Box flexGrow={1} flexShrink={1} minWidth={0} paddingY={0.125}>
+          <Text
+            dimColor
+            size="footnote"
+            {...(note.diff === "-" && { strikethrough: true })}
+          >
+            {texts(runs(words, QUIET))}
+          </Text>
+        </Box>
       </Box>
     );
   };
@@ -800,12 +860,19 @@ export function view(
   const gapRow = (line: Line) =>
     line.rails ? (
       <Svg
-        source={svg({
-          w: g + line.it.depth * TW,
-          h: HG,
-          g,
-          pass: passing(`${line.rails.slice(0, -1)}│   `),
-        })}
+        source={picture(
+          g + line.it.depth * TW,
+          HG,
+          ink(
+            {
+              w: 0,
+              h: HG,
+              g,
+              pass: passing(`${line.rails.slice(0, -1)}│   `),
+            },
+            HG
+          )
+        )}
         alt="its rails"
         width={g + line.it.depth * TW}
         height={HG}
@@ -880,11 +947,15 @@ export function view(
           columnGap={1.5}
           rowGap={0.5}
         >
-          <Box backgroundColor={s.marker ? undefined : CHIP}>
+          {/* A filter's chip: tinted when picked, under the pointer when not; its names never faded. */}
+          <Box
+            key={`${k}/chip:all`}
+            backgroundColor={s.marker ? undefined : CHIP}
+            hover={s.marker ? { backgroundColor: HOVER } : undefined}
+          >
             <Button
               key={`${k}/m:all`}
               plain
-              dimColor={s.marker !== undefined || undefined}
               onPress={() => act((v) => ({ ...v, marker: undefined }))}
             >
               All
@@ -892,20 +963,22 @@ export function view(
           </Box>
           {m.legend.map(([mk, name]) => (
             <Box
+              key={`${k}/chip:${mk}`}
               flexDirection="row"
               alignItems="center"
               columnGap={0.25}
               paddingLeft={0.5}
               backgroundColor={s.marker === mk ? CHIP : undefined}
+              hover={s.marker === mk ? undefined : { backgroundColor: HOVER }}
             >
-              {pill(mk, s.marker === mk)}
-              <Button
-                key={`${k}/m:${mk}`}
-                plain
-                dimColor={s.marker !== mk || undefined}
-                onPress={() => pick(mk)}
-              >
-                {name.charAt(0).toUpperCase() + name.slice(1)}
+              {pressable(
+                pill(mk, s.marker === mk),
+                `${k}/mp:${mk}`,
+                () => pick(mk),
+                "center"
+              )}
+              <Button key={`${k}/m:${mk}`} plain onPress={() => pick(mk)}>
+                {cap(name)}
               </Button>
             </Box>
           ))}

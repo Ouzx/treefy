@@ -1,6 +1,6 @@
 {
   "name": "treefy",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "treefy for Claude: the trees in Claude's replies drawn as the treefy app draws them, in lines and dots, to read and fold in Claude's desktop and phone apps, changes marked; and the treefy skill, which keeps a repo's flows as tree docs.",
   "author": {
     "name": "Ouzx"
