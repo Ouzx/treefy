@@ -33,6 +33,8 @@ interface Props {
   checkLabel?: (name: string) => string;
   /** Show each node's code as chips after its words. */
   refs?: boolean;
+  /** Drawn for looking, not using: no focus or presses (the hero's demo, played by its own script). */
+  still?: boolean;
   class?: string;
 }
 
@@ -50,6 +52,7 @@ const {
   checks = {},
   checkLabel = (name: string) => name,
   refs = true,
+  still = false,
   class: extra = "",
 } = Astro.props;
 
@@ -92,6 +95,7 @@ const classes = (...names: (string | false | undefined)[]) =>
       dense && "dense",
       wrap && "wrap",
       fold && "folds",
+      still && "still",
       extra
     )}
     role="tree"
@@ -112,9 +116,11 @@ const classes = (...names: (string | false | undefined)[]) =>
         data-name={r.label}
         role="treeitem"
         aria-level={r.depth + 1}
-        aria-selected={press ? sel === r.id : undefined}
+        aria-selected={press && !still ? sel === r.id : undefined}
         aria-expanded={fold && r.kids ? true : undefined}
-        tabindex={press || fold ? (r.id === entry ? 0 : -1) : undefined}
+        tabindex={
+          (press || fold) && !still ? (r.id === entry ? 0 : -1) : undefined
+        }
       >
         <div class="gi">
           <div class={classes("gl", tone(r.diff))}>
@@ -151,17 +157,22 @@ const classes = (...names: (string | false | undefined)[]) =>
                     {counts[r.id]}
                   </span>
                 )}
-                {checks[r.id] && (
-                  <button
-                    type="button"
-                    class={`ck ${checks[r.id]}`}
-                    aria-pressed={checks[r.id] === "done"}
-                    aria-label={checkLabel(r.label)}
-                    data-check={r.id}
-                  >
-                    <Icon name="check" size={11} />
-                  </button>
-                )}
+                {checks[r.id] &&
+                  (still ? (
+                    <span class={`ck ${checks[r.id]}`} data-check={r.id}>
+                      <Icon name="check" size={11} />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      class={`ck ${checks[r.id]}`}
+                      aria-pressed={checks[r.id] === "done"}
+                      aria-label={checkLabel(r.label)}
+                      data-check={r.id}
+                    >
+                      <Icon name="check" size={11} />
+                    </button>
+                  ))}
               </span>
             )}
           </div>
@@ -185,7 +196,12 @@ const classes = (...names: (string | false | undefined)[]) =>
                 <Icon name="check" size={9} class="tick" />
               )}
               {fold && r.kids && (
-                <svg class="chev open" width="9" height="9" viewBox="0 0 10 10">
+                <svg
+                  class="chev open i-9"
+                  width="9"
+                  height="9"
+                  viewBox="0 0 10 10"
+                >
                   <path
                     d="M3.5 2 6.5 5 3.5 8"
                     fill="none"

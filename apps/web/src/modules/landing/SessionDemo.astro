@@ -32,7 +32,7 @@ const reply = m.session_reply_one({}, options);
 >
   <div class="dock" role="group" aria-label={m.session_label({}, options)}>
     <div class="dockh">
-      <Icon name="sparkles" size={17} />
+      <Icon name="sparkles" size={18} />
       <div class="dockt">
         <b>{m.session_title({}, options)}</b>
         <span>
@@ -133,7 +133,7 @@ const reply = m.session_reply_one({}, options);
 <style is:global>
   .session-demo {
     display: grid;
-    gap: 16px;
+    gap: 1rem;
   }
   .dock {
     display: flex;
@@ -142,15 +142,15 @@ const reply = m.session_reply_one({}, options);
     border: 1px solid color-mix(in srgb, var(--rs-a) 40%, var(--border));
     border-radius: var(--radius-xl);
     background: var(--surface);
-    box-shadow: 0 24px 60px -24px
+    box-shadow: 0 1.5rem 3.75rem -1.5rem
       color-mix(in srgb, var(--rs-a) 45%, rgba(0, 0, 0, 0.5));
     overflow: clip;
   }
   .dockh {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
     background: var(--rs-grad);
     color: #fff;
   }
@@ -169,16 +169,16 @@ const reply = m.session_reply_one({}, options);
   .dockl {
     display: grid;
     align-content: start;
-    gap: 12px;
-    padding: 12px;
-    min-height: 196px;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    min-height: 12.25rem;
   }
   .dnote {
     display: grid;
-    gap: 4px;
-    padding: 8px 12px;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
-    border-left: 3px solid var(--rs-a);
+    border-left: 0.1875rem solid var(--rs-a);
     border-radius: var(--radius);
     background: var(--bg);
     font-size: var(--text-md);
@@ -192,7 +192,7 @@ const reply = m.session_reply_one({}, options);
   @keyframes note-in {
     from {
       opacity: 0;
-      transform: translateY(8px) scale(0.98);
+      transform: translateY(0.5rem) scale(0.98);
     }
   }
   .dnote.resolved {
@@ -205,11 +205,11 @@ const reply = m.session_reply_one({}, options);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 0.5rem;
     font-size: var(--text-sm);
   }
   .dnh .anchor {
-    padding: 0 6px;
+    padding: 0 0.375rem;
     border-radius: var(--radius-xs);
     background: var(--rs-soft);
     color: var(--rs-ink);
@@ -228,9 +228,9 @@ const reply = m.session_reply_one({}, options);
   }
   .reply {
     display: flex;
-    gap: 8px;
-    margin-top: 4px;
-    padding-top: 6px;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+    padding-top: 0.375rem;
     border-top: 1px dashed var(--border);
     color: var(--fg);
   }
@@ -244,8 +244,8 @@ const reply = m.session_reply_one({}, options);
   }
   .dockc {
     display: grid;
-    gap: 8px;
-    padding: 12px;
+    gap: 0.5rem;
+    padding: 0.75rem;
     border-top: 1px solid color-mix(in srgb, var(--rs-a) 24%, var(--border));
     background: linear-gradient(
       180deg,
@@ -256,15 +256,15 @@ const reply = m.session_reply_one({}, options);
   .kinds {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 0.375rem;
   }
   .kind {
     --k: var(--fg-3);
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 26px;
-    padding: 0 10px 0 6px;
+    gap: 0.375rem;
+    height: 1.625rem;
+    padding: 0 0.625rem 0 0.375rem;
     border: 1px solid color-mix(in srgb, var(--k) 35%, var(--border));
     border-radius: 999px;
     background: var(--surface);
@@ -291,8 +291,8 @@ const reply = m.session_reply_one({}, options);
   .kd {
     display: grid;
     place-items: center;
-    width: 14px;
-    height: 14px;
+    width: 0.875rem;
+    height: 0.875rem;
     border-radius: 50%;
     background: var(--k);
     color: #fff;
@@ -317,10 +317,10 @@ const reply = m.session_reply_one({}, options);
   }
   .dockc textarea {
     width: 100%;
-    min-height: 64px;
-    padding: 10px 12px;
+    min-height: 4rem;
+    padding: 0.625rem 0.75rem;
     resize: none;
-    border: 1.5px solid transparent;
+    border: 0.09375rem solid transparent;
     border-radius: var(--radius);
     outline: none;
     background:
@@ -331,7 +331,7 @@ const reply = m.session_reply_one({}, options);
           color-mix(in srgb, var(--rs-b) 45%, var(--border))
         )
         border-box;
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--rs-a) 14%, transparent);
+    box-shadow: 0 1px 0.125rem color-mix(in srgb, var(--rs-a) 14%, transparent);
     font-size: var(--text-base);
   }
   .dockc textarea:hover {
@@ -349,15 +349,15 @@ const reply = m.session_reply_one({}, options);
       linear-gradient(var(--surface), var(--surface)) padding-box,
       var(--rs-grad) border-box;
     box-shadow:
-      0 0 0 4px var(--rs-soft),
-      0 10px 24px -14px var(--rs-a);
+      0 0 0 0.25rem var(--rs-soft),
+      0 0.625rem 1.5rem -0.875rem var(--rs-a);
   }
   .dockf {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 0.5rem;
     font-size: var(--text-sm);
   }
   .dockf code {
@@ -372,15 +372,15 @@ const reply = m.session_reply_one({}, options);
     flex: 1;
     display: grid;
     align-content: start;
-    gap: 2px;
-    min-height: 300px;
-    padding: 12px 16px 16px;
+    gap: 0.125rem;
+    min-height: 18.75rem;
+    padding: 0.75rem 1rem 1rem;
     background: var(--bg-2);
     font: var(--text-sm) / 1.6 var(--font-mono);
     overflow-wrap: anywhere;
   }
   .term-body .cmdl {
-    margin-top: 8px;
+    margin-top: 0.5rem;
     color: var(--fg);
   }
   .term-body .cmdl:first-child {
@@ -400,14 +400,14 @@ const reply = m.session_reply_one({}, options);
   @keyframes fade-up {
     from {
       opacity: 0;
-      transform: translateY(3px);
+      transform: translateY(0.1875rem);
     }
   }
   .term-body .caret {
     display: inline-block;
     width: 0.6em;
     height: 1.1em;
-    margin-left: 2px;
+    margin-left: 0.125rem;
     vertical-align: -0.2em;
     background: var(--fg-3);
     animation: blink 1s steps(1) infinite;
@@ -420,7 +420,7 @@ const reply = m.session_reply_one({}, options);
   .session-foot {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.5rem;
     color: var(--fg-3);
     font-size: var(--text-sm);
   }

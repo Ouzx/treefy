@@ -2,39 +2,46 @@
  * treefy's skin for the site: the web app's own look (apps/local/app/styles.css), so the page reads as the product it sells.
  * The tokens below are the app's, value for value: one type scale in whole pixels, a 4px grid, colors measured to AA in both
  * themes, and transitions.dev's motion. Change them with the app's, never apart. The site adds only what a page needs that the app
- * has no use for: a display size for the hero, the page's width and its rail.
+ * has no use for: a display size for the hero, the page's width and its rail, glass, and the backdrops behind it.
+ *
+ * Every length is in rem, 16px to 1rem up to 1440px wide, so the app's pixel values read as written there. Wider, the root grows
+ * with the window, to 1.4 times at 2560px, as a 2K screen zoomed to 140% reads: the type, the space and the page's width together.
+ * Hairlines stay 1px. Inside an SVG's viewBox, sizes stay in its own units.
  */
+html {
+  font-size: clamp(1rem, 0.4857rem + 0.5714vw, 1.6rem);
+}
 :root {
   --font-sans:
     var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, sans-serif;
   --font-mono:
     var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* Type: whole pixels, a step apart, nothing under 11px; body 14px */
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-md: 13px;
-  --text-base: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
-  --text-2xl: 26px;
-  --text-3xl: 34px;
+  /* Type: whole pixels at 16px a rem, a step apart, nothing under 11px; body 14px */
+  --text-xs: 0.6875rem;
+  --text-sm: 0.75rem;
+  --text-md: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.625rem;
+  --text-3xl: 2.125rem;
   /* The site's one addition to the scale: the hero's line, once a page */
-  --text-display: 40px;
+  --text-display: 2.5rem;
   /* Space: a 4px grid, 2px only for a hairline nudge */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 20px;
-  --sp-6: 24px;
-  --sp-8: 32px;
-  --sp-10: 40px;
-  --radius-xs: 4px;
-  --radius-s: 6px;
-  --radius: 8px;
-  --radius-l: 12px;
-  --radius-xl: 16px;
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+  --sp-10: 2.5rem;
+  --radius-xs: 0.25rem;
+  --radius-s: 0.375rem;
+  --radius: 0.5rem;
+  --radius-l: 0.75rem;
+  --radius-xl: 1rem;
   /* Motion (transitions.dev's scale): quick for hovers and presses, fast for a state that changes, medium for a surface that opens */
   --duration-stagger: 40ms;
   --duration-micro: 80ms;
@@ -65,9 +72,9 @@
   );
   --press: 0.96;
   /* The page: its width, its gutter and the rail its sections hang from */
-  --page: 1240px;
-  --gutter: max(16px, env(safe-area-inset-left, 0px));
-  --bar: 56px;
+  --page: 77.5rem;
+  --gutter: max(1rem, env(safe-area-inset-left, 0px));
+  --bar: 3.5rem;
 
   --bg: #ffffff;
   --bg-2: #f6f6f8;
@@ -103,11 +110,13 @@
   --del-strong: #f9d2d2;
   --add-word: rgba(26, 127, 55, 0.22);
   --del-word: rgba(207, 34, 46, 0.18);
-  --shadow-1: 0 1px 2px rgba(16, 16, 24, 0.05);
+  --shadow-1: 0 1px 0.125rem rgba(16, 16, 24, 0.05);
   --shadow-2:
-    0 1px 2px rgba(16, 16, 24, 0.06), 0 4px 12px rgba(16, 16, 24, 0.07);
+    0 1px 0.125rem rgba(16, 16, 24, 0.06),
+    0 0.25rem 0.75rem rgba(16, 16, 24, 0.07);
   --shadow-3:
-    0 24px 60px rgba(16, 16, 24, 0.16), 0 6px 18px rgba(16, 16, 24, 0.08);
+    0 1.5rem 3.75rem rgba(16, 16, 24, 0.16),
+    0 0.375rem 1.125rem rgba(16, 16, 24, 0.08);
   /* The review session's violet-to-blue, the same in either theme: the place your agent listens */
   --rs-a: #7c3aed;
   --rs-b: #2563eb;
@@ -136,6 +145,16 @@
   --ci-orange: #ee6b41;
   --ci-gray: #9595ac;
   --ci-yellow-folder: #ff9b20;
+  /* Glass: a surface over the page's backdrops lets them through, blurred, under a hairline and a lit top edge */
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 86%, transparent);
+  --glass-edge: rgba(22, 22, 26, 0.1);
+  --glass-lit: rgba(255, 255, 255, 0.85);
+  --blur: blur(1.25rem) saturate(1.6);
+  /* The backdrops' light: the accent, the review session's violet, the green of a change reviewed */
+  --glow-a: rgba(0, 104, 224, 0.11);
+  --glow-b: rgba(124, 58, 237, 0.09);
+  --glow-c: rgba(26, 127, 55, 0.07);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -174,10 +193,11 @@
     --del-strong: rgba(248, 81, 73, 0.24);
     --add-word: rgba(63, 185, 80, 0.36);
     --del-word: rgba(248, 81, 73, 0.34);
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
+    --shadow-1: 0 1px 0.125rem rgba(0, 0, 0, 0.3);
+    --shadow-2:
+      0 1px 0.125rem rgba(0, 0, 0, 0.35), 0 0.25rem 0.875rem rgba(0, 0, 0, 0.3);
     --shadow-3:
-      0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      0 1.5rem 5rem rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
     --line-0: #3987e5;
     --line-1: #d95926;
     --line-2: #199e70;
@@ -195,6 +215,11 @@
     --ci-teal: #5cbafd;
     --ci-green: #84d877;
     --ci-orange: #ff845b;
+    --glass-edge: rgba(255, 255, 255, 0.09);
+    --glass-lit: rgba(255, 255, 255, 0.07);
+    --glow-a: rgba(57, 135, 229, 0.16);
+    --glow-b: rgba(124, 58, 237, 0.16);
+    --glow-c: rgba(35, 134, 54, 0.1);
     color-scheme: dark;
   }
 }
@@ -233,10 +258,11 @@
   --del-strong: rgba(248, 81, 73, 0.24);
   --add-word: rgba(63, 185, 80, 0.36);
   --del-word: rgba(248, 81, 73, 0.34);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --shadow-1: 0 1px 0.125rem rgba(0, 0, 0, 0.3);
+  --shadow-2:
+    0 1px 0.125rem rgba(0, 0, 0, 0.35), 0 0.25rem 0.875rem rgba(0, 0, 0, 0.3);
   --shadow-3:
-    0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    0 1.5rem 5rem rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
   --line-0: #3987e5;
   --line-1: #d95926;
   --line-2: #199e70;
@@ -254,6 +280,11 @@
   --ci-teal: #5cbafd;
   --ci-green: #84d877;
   --ci-orange: #ff845b;
+  --glass-edge: rgba(255, 255, 255, 0.09);
+  --glass-lit: rgba(255, 255, 255, 0.07);
+  --glow-a: rgba(57, 135, 229, 0.16);
+  --glow-b: rgba(124, 58, 237, 0.16);
+  --glow-c: rgba(35, 134, 54, 0.1);
   color-scheme: dark;
 }
 
@@ -265,7 +296,7 @@
 }
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--bar) + 24px);
+  scroll-padding-top: calc(var(--bar) + 1.5rem);
   -webkit-text-size-adjust: 100%;
 }
 body {
@@ -327,16 +358,49 @@ ol {
 svg {
   flex: none;
 }
+/* An icon's size, by its name at 16px a rem (Icon.astro, Logo.astro) */
+.i-9 {
+  width: 0.5625rem;
+  height: 0.5625rem;
+}
+.i-11 {
+  width: 0.6875rem;
+  height: 0.6875rem;
+}
+.i-14 {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.i-15 {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+.i-16 {
+  width: 1rem;
+  height: 1rem;
+}
+.i-18 {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.i-20 {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.i-22 {
+  width: 1.375rem;
+  height: 1.375rem;
+}
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 0.125rem solid var(--accent);
+  outline-offset: 0.125rem;
   border-radius: var(--radius-xs);
   animation: ring-in var(--duration-fast) var(--ease-smooth-out);
 }
 @keyframes ring-in {
   from {
     outline-color: transparent;
-    outline-offset: 6px;
+    outline-offset: 0.375rem;
   }
 }
 .sr {
@@ -349,8 +413,8 @@ svg {
 }
 .skip {
   position: fixed;
-  top: 12px;
-  left: 12px;
+  top: 0.75rem;
+  left: 0.75rem;
   z-index: 100;
   transform: translateY(-160%);
 }
@@ -399,7 +463,7 @@ textarea {
 @keyframes view-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(0.375rem);
   }
 }
 /* Pages change with a quiet cross-fade */
@@ -412,9 +476,9 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 12px;
+  gap: 0.5rem;
+  height: 2rem;
+  padding: 0 0.75rem;
   border-radius: var(--radius-s);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -446,12 +510,12 @@ textarea {
   color: var(--fg);
 }
 .btn.small {
-  height: 28px;
+  height: 1.75rem;
   font-size: var(--text-md);
 }
 .btn.large {
-  height: 40px;
-  padding: 0 16px;
+  height: 2.5rem;
+  padding: 0 1rem;
   border-radius: var(--radius);
 }
 .btn[disabled] {
@@ -462,7 +526,7 @@ textarea {
   background: var(--rs-grad);
   color: #fff;
   border-color: transparent;
-  box-shadow: 0 6px 16px -8px var(--rs-a);
+  box-shadow: 0 0.375rem 1rem -0.5rem var(--rs-a);
 }
 .btn.vivid:hover {
   filter: brightness(1.1);
@@ -478,7 +542,7 @@ textarea {
   transition: transform var(--duration-fast) var(--ease-spring);
 }
 .btn:hover .go {
-  transform: translateX(2px);
+  transform: translateX(0.125rem);
 }
 .btn:hover .go.up {
   transform: translate(1px, -1px);
@@ -486,8 +550,8 @@ textarea {
 .iconbtn {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   padding: 0;
   border-radius: var(--radius-s);
   border: 1px solid transparent;
@@ -501,9 +565,9 @@ textarea {
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
+  gap: 0.25rem;
+  height: 1.375rem;
+  padding: 0 0.5rem;
   border-radius: 999px;
   font-size: var(--text-sm);
   font-weight: 500;
@@ -541,8 +605,8 @@ textarea {
   border: 1px solid var(--border);
 }
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 999px;
   background: var(--fg-3);
   flex: none;
@@ -550,9 +614,9 @@ textarea {
 kbd {
   display: inline-grid;
   place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.25rem;
   border-radius: var(--radius-xs);
   border: 1px solid var(--border);
   border-bottom-color: var(--border-2);
@@ -564,11 +628,11 @@ kbd {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 20px;
-  padding: 0 8px;
+  gap: 0.25rem;
+  height: 1.25rem;
+  padding: 0 0.5rem;
   border-radius: 999px;
-  font: 500 var(--text-sm) / 20px var(--font-sans);
+  font: 500 var(--text-sm) / 1.25rem var(--font-sans);
   background: var(--hover);
   color: var(--fg-2);
   border: 0;
@@ -602,26 +666,26 @@ button.chip:hover {
   position: relative;
   isolation: isolate;
   display: inline-flex;
-  padding: 2px;
+  padding: 0.125rem;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--bg-2);
-  gap: 2px;
+  gap: 0.125rem;
 }
 .seg button {
-  height: 28px;
-  padding: 0 12px;
+  height: 1.75rem;
+  padding: 0 0.75rem;
   border-radius: var(--radius-s);
   border: 0;
   background: none;
   color: var(--fg-2);
   font-size: var(--text-md);
   display: inline-flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
 }
 .seg.icons button {
-  width: 28px;
+  width: 1.75rem;
   padding: 0;
   justify-content: center;
 }
@@ -632,8 +696,8 @@ button.chip:hover {
   content: "";
   position: absolute;
   z-index: -1;
-  top: 2px;
-  bottom: 2px;
+  top: 0.125rem;
+  bottom: 0.125rem;
   left: 0;
   width: var(--w, 0px);
   transform: translateX(var(--x, 0px));
@@ -662,10 +726,10 @@ button.chip:hover {
   flex: none;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   border-radius: 50%;
-  border: 1.5px solid var(--fg-3);
+  border: 0.09375rem solid var(--fg-3);
   background: var(--surface);
   color: transparent;
   padding: 0;
@@ -713,7 +777,8 @@ button.chip:hover {
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--green-fill) 45%, transparent);
   }
   to {
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--green-fill) 0%, transparent);
+    box-shadow: 0 0 0 0.5rem
+      color-mix(in srgb, var(--green-fill) 0%, transparent);
   }
 }
 @keyframes ck-draw {
@@ -723,8 +788,8 @@ button.chip:hover {
 }
 /* A progress ring for done of total */
 .ring {
-  width: 22px;
-  height: 22px;
+  width: 1.375rem;
+  height: 1.375rem;
   transform: rotate(-90deg);
 }
 .ring circle {
@@ -752,9 +817,9 @@ button.chip:hover {
 .pane-h {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 8px 12px 8px 16px;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -775,12 +840,88 @@ button.chip:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Glass: a surface the backdrops behind it show through, blurred, with a hairline and a lit top edge. Only a surface over
+   something worth blurring takes it, so the page never blurs much at once */
+.glass {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass);
+  box-shadow:
+    inset 0 1px 0 var(--glass-lit),
+    var(--shadow-3);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+}
+/* Under the pointer, glass lights where it is, and its edge nearest it (glow.ts sets --mx and --my) */
+.pane.glass {
+  position: relative;
+}
+.glass::before,
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-medium) var(--ease-smooth-out);
+}
+.glass::before {
+  z-index: -1;
+  background: radial-gradient(
+    30rem circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 6%, transparent),
+    transparent 45%
+  );
+}
+.glass::after {
+  padding: 1px;
+  background: radial-gradient(
+    16rem circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    transparent 70%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+}
+@media (hover: hover) {
+  .glass:hover::before,
+  .glass:hover::after {
+    opacity: 1;
+  }
+}
+/* The page's backdrop: three soft lights behind everything, fixed, so glass passing over them changes as you scroll */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48rem 32rem at 92% -6%, var(--glow-a), transparent 70%),
+    radial-gradient(40rem 30rem at -8% 38%, var(--glow-b), transparent 70%),
+    radial-gradient(44rem 30rem at 70% 108%, var(--glow-c), transparent 70%);
+}
+/* Less transparency asked for: solid surfaces, nothing blurred */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+    --blur: none;
+  }
+  .topbar {
+    background: var(--bg);
+  }
+}
 /* A file's icon from Charmed Icons */
 .ficon {
   display: inline-grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   flex: none;
 }
 .ficon svg {
@@ -790,20 +931,20 @@ button.chip:hover {
 
 /* Trees: a block a node with its notes, the levels' lines, a dot a node (the app's FlowTree, drawn on the server) */
 .ftree {
-  --gut: 20px;
-  --tw: 20px;
-  --tl: 8px;
-  --lh: 30px;
-  --my: 15px;
+  --gut: 1.25rem;
+  --tw: 1.25rem;
+  --tl: 0.5rem;
+  --lh: 1.875rem;
+  --my: 0.9375rem;
   --guide: var(--border-2);
   font: var(--text-base) / var(--lh) var(--font-sans);
-  padding: 8px 0;
+  padding: 0.5rem 0;
 }
 .ftree.dense {
-  --gut: 8px;
-  --tw: 16px;
-  --lh: 28px;
-  --my: 14px;
+  --gut: 0.5rem;
+  --tw: 1rem;
+  --lh: 1.75rem;
+  --my: 0.875rem;
   font-size: var(--text-md);
 }
 .grp {
@@ -831,9 +972,9 @@ button.chip:hover {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 0.5rem;
   min-height: var(--lh);
-  padding: 0 12px 0 calc(var(--gut) + (var(--d) + 1) * var(--tw) + 3px);
+  padding: 0 0.75rem 0 calc(var(--gut) + (var(--d) + 1) * var(--tw) + 0.1875rem);
   transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
 }
 .gt {
@@ -846,8 +987,8 @@ button.chip:hover {
 .ftree.wrap .gt {
   white-space: normal;
   overflow-wrap: anywhere;
-  line-height: 21px;
-  padding: calc(var(--my) - 10.5px) 0 4px;
+  line-height: 1.3125rem;
+  padding: calc(var(--my) - 0.65625rem) 0 0.25rem;
 }
 .gm {
   position: absolute;
@@ -903,7 +1044,8 @@ button.chip:hover {
     color-mix(in srgb, var(--accent) 5%, transparent);
 }
 .grp.linked::after {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+  box-shadow: inset 0.125rem 0 0
+    color-mix(in srgb, var(--accent) 50%, transparent);
 }
 .grp.sel .gl,
 .grp.sel.press:hover .gl {
@@ -911,7 +1053,7 @@ button.chip:hover {
     color-mix(in srgb, var(--accent) 9%, transparent);
 }
 .grp.sel::after {
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 0.1875rem 0 0 var(--accent);
 }
 .grp.done .gl .gt {
   color: var(--fg-2);
@@ -957,10 +1099,10 @@ button.chip:hover {
   top: 0;
   height: var(--my);
   left: calc(var(--gut) + var(--k) * var(--tw) + var(--tl));
-  width: calc(var(--tw) - 4px);
+  width: calc(var(--tw) - 0.25rem);
   border: solid var(--guide);
   border-width: 0 0 1px 1px;
-  border-bottom-left-radius: 8px;
+  border-bottom-left-radius: 0.5rem;
 }
 .ge.add {
   border-color: color-mix(in srgb, var(--green) 65%, var(--guide));
@@ -969,7 +1111,7 @@ button.chip:hover {
   border-color: color-mix(in srgb, var(--red) 55%, var(--guide));
 }
 .tm {
-  --s: 10px;
+  --s: 0.625rem;
   position: absolute;
   left: calc(
     var(--gut) + var(--k) * var(--tw) + var(--tl) + 0.5px - var(--s) / 2
@@ -978,7 +1120,7 @@ button.chip:hover {
   width: var(--s);
   height: var(--s);
   border-radius: 50%;
-  border: 1.5px solid var(--fg-3);
+  border: 0.09375rem solid var(--fg-3);
   background: var(--bg);
   padding: 0;
   display: grid;
@@ -1011,7 +1153,7 @@ button.chip:hover {
   transform: rotate(90deg);
 }
 .tm.root {
-  --s: 12px;
+  --s: 0.75rem;
   background: var(--fg);
   border-color: var(--fg);
 }
@@ -1035,7 +1177,7 @@ button.chip:hover {
   border-color: var(--red);
 }
 .tm.done {
-  --s: 14px;
+  --s: 0.875rem;
   border-color: var(--green-fill);
   background: var(--green-fill);
 }
@@ -1049,7 +1191,7 @@ button.chip:hover {
     var(--duration-micro) both;
 }
 .tm.shut {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg-3) 28%, transparent);
+  box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--fg-3) 28%, transparent);
 }
 .tm.can {
   cursor: pointer;
@@ -1071,7 +1213,7 @@ button.chip:hover {
 @keyframes grow-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-0.25rem);
   }
 }
 /* Folding: a row with children folds them shut and open again, its dot ringed while they hide (fold.ts) */
@@ -1094,18 +1236,18 @@ button.chip:hover {
   opacity: 0;
 }
 .grp.shut .tm {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg-3) 28%, transparent);
+  box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--fg-3) 28%, transparent);
 }
 .grp.shut .tm .chev {
   transform: none;
 }
 .grp:focus-visible {
-  outline-offset: -2px;
+  outline-offset: -0.125rem;
 }
 .gside {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.25rem;
   flex: none;
   min-height: var(--lh);
 }
@@ -1116,14 +1258,14 @@ button.chip:hover {
 .modern .s-step {
   display: inline-grid;
   place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  margin-right: 8px;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.25rem;
+  margin-right: 0.5rem;
   border-radius: var(--radius-s);
   background: var(--hover);
   color: var(--fg-2);
-  font: 600 var(--text-sm) / 20px var(--font-sans);
+  font: 600 var(--text-sm) / 1.25rem var(--font-sans);
   vertical-align: 1px;
 }
 .grp.sel .gl .s-step {
@@ -1139,7 +1281,7 @@ button.chip:hover {
 }
 .s-sep {
   color: var(--fg-3);
-  margin: 0 8px;
+  margin: 0 0.5rem;
 }
 /* On one line, what a node says is quieter than its name, its outcome too (the app's short rows) */
 .desc,
@@ -1167,7 +1309,7 @@ button.chip:hover {
 .s-code {
   background: var(--hover);
   border-radius: var(--radius-xs);
-  padding: 0 4px;
+  padding: 0 0.25rem;
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
@@ -1177,33 +1319,33 @@ button.chip:hover {
   font-size: 0.9em;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  text-underline-offset: 3px;
+  text-underline-offset: 0.1875rem;
 }
 .s-wiki {
   color: var(--purple);
   text-decoration: underline dotted;
-  text-underline-offset: 3px;
+  text-underline-offset: 0.1875rem;
 }
 .refs {
   display: inline-flex;
-  gap: 4px;
-  margin-left: 8px;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
   vertical-align: 1px;
 }
 .refs .s-coderef {
   display: inline-block;
-  height: 20px;
-  padding: 0 8px;
+  height: 1.25rem;
+  padding: 0 0.5rem;
   border-radius: var(--radius-s);
   background: var(--accent-soft);
   text-decoration: none;
-  font: 500 var(--text-sm) / 20px var(--font-mono);
+  font: 500 var(--text-sm) / 1.25rem var(--font-mono);
   white-space: nowrap;
 }
 /* The same tree as text rails, as the doc holds it (the app's classic style) */
 .ftree.classic {
-  font: var(--text-md) / 24px var(--font-mono);
-  --lh: 24px;
+  font: var(--text-md) / 1.5rem var(--font-mono);
+  --lh: 1.5rem;
 }
 .ftree.classic .gl {
   display: flex;
@@ -1227,7 +1369,7 @@ button.chip:hover {
 }
 .cl {
   display: grid;
-  grid-template-columns: 40px 22px max-content;
+  grid-template-columns: 2.5rem 1.375rem max-content;
   min-width: 100%;
   font: var(--text-md) / 1.6 var(--font-mono);
   transition:
@@ -1237,7 +1379,7 @@ button.chip:hover {
 .cl .ln {
   color: var(--fg-3);
   text-align: right;
-  padding-right: 12px;
+  padding-right: 0.75rem;
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
@@ -1248,7 +1390,7 @@ button.chip:hover {
 }
 .cl .src {
   white-space: pre;
-  padding-right: 24px;
+  padding-right: 1.5rem;
 }
 .cl.add {
   background: var(--add-bg);
@@ -1271,11 +1413,11 @@ button.chip:hover {
   color: var(--red);
 }
 .cl.hl {
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 0.1875rem 0 0 var(--accent);
   background-color: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 .lines.two .cl {
-  grid-template-columns: 36px 36px 22px max-content;
+  grid-template-columns: 2.25rem 2.25rem 1.375rem max-content;
 }
 /* On a phone, code wraps rather than scrolling sideways (the app's Wrap setting) */
 @media (max-width: 599px) {
@@ -1283,28 +1425,28 @@ button.chip:hover {
     grid-template-columns: minmax(0, 1fr);
   }
   .cl {
-    grid-template-columns: 32px 18px minmax(0, 1fr);
+    grid-template-columns: 2rem 1.125rem minmax(0, 1fr);
     min-width: 0;
   }
   .lines.two .cl {
-    grid-template-columns: 30px 30px 18px minmax(0, 1fr);
+    grid-template-columns: 1.875rem 1.875rem 1.125rem minmax(0, 1fr);
   }
   .cl .src {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    padding-right: 12px;
+    padding-right: 0.75rem;
   }
   .cl .ln {
-    padding-right: 8px;
+    padding-right: 0.5rem;
   }
 }
 .cl.add .wd {
   background: var(--add-word);
-  border-radius: 2px;
+  border-radius: 0.125rem;
 }
 .cl.del .wd {
   background: var(--del-word);
-  border-radius: 2px;
+  border-radius: 0.125rem;
 }
 .tk-k {
   color: var(--tk-k);
@@ -1329,9 +1471,9 @@ button.chip:hover {
 .cmd {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 6px 6px 14px;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.375rem 0.375rem 0.875rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -1346,7 +1488,7 @@ button.chip:hover {
 }
 .cmd:has(.copy.done) {
   border-color: color-mix(in srgb, var(--green) 45%, var(--border));
-  box-shadow: 0 0 0 3px var(--green-soft);
+  box-shadow: 0 0 0 0.1875rem var(--green-soft);
 }
 .cmd code {
   flex: 1;
@@ -1355,10 +1497,10 @@ button.chip:hover {
 }
 .cmd .pr {
   align-self: flex-start;
-  line-height: 32px;
+  line-height: 2rem;
 }
 .cmd code {
-  padding-block: 6px;
+  padding-block: 0.375rem;
 }
 .cmd .copy {
   align-self: flex-start;
@@ -1376,8 +1518,8 @@ button.chip:hover {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-s);
@@ -1417,17 +1559,17 @@ button.chip:hover {
 }
 .copy .said {
   position: absolute;
-  right: calc(100% + 6px);
+  right: calc(100% + 0.375rem);
   top: 50%;
   translate: 0 -50%;
-  padding: 2px 8px;
+  padding: 0.125rem 0.5rem;
   border-radius: 999px;
   background: var(--green-soft);
   color: var(--green);
-  font: 500 var(--text-sm) / 18px var(--font-sans);
+  font: 500 var(--text-sm) / 1.125rem var(--font-sans);
   white-space: nowrap;
   opacity: 0;
-  transform: translateX(4px);
+  transform: translateX(0.25rem);
   pointer-events: none;
   transition:
     opacity var(--duration-quick) var(--ease-smooth-out),
@@ -1444,8 +1586,8 @@ button.chip:hover {
   top: 0;
   z-index: 40;
   background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: saturate(180%) blur(14px);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(0.875rem);
+  -webkit-backdrop-filter: saturate(180%) blur(0.875rem);
   border-bottom: 1px solid var(--border);
 }
 .bar {
@@ -1454,16 +1596,16 @@ button.chip:hover {
   height: var(--bar);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-inline: var(--gutter) max(16px, env(safe-area-inset-right, 0px));
+  gap: 0.5rem;
+  padding-inline: var(--gutter) max(1rem, env(safe-area-inset-right, 0px));
 }
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 6px;
-  margin-left: -6px;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding: 0 0.375rem;
+  margin-left: -0.375rem;
   border-radius: var(--radius-s);
   font-weight: 600;
   letter-spacing: -0.03em;
@@ -1481,17 +1623,17 @@ button.chip:hover {
 .tabs {
   position: relative;
   display: flex;
-  gap: 2px;
+  gap: 0.125rem;
   height: var(--bar);
   align-items: stretch;
-  margin-left: 16px;
+  margin-left: 1rem;
 }
 .tab {
   position: relative;
   isolation: isolate;
   display: inline-flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 0.75rem;
   color: var(--fg-2);
   font-size: var(--text-base);
   white-space: nowrap;
@@ -1502,7 +1644,7 @@ button.chip:hover {
 .tab::before {
   content: "";
   position: absolute;
-  inset: 12px 2px;
+  inset: 0.75rem 0.125rem;
   border-radius: var(--radius-s);
   z-index: -1;
   background: var(--hover);
@@ -1524,11 +1666,11 @@ button.chip:hover {
   position: absolute;
   left: 0;
   bottom: -1px;
-  width: max(0px, calc(var(--w, 0px) - 24px));
-  height: 2px;
-  border-radius: 2px;
+  width: max(0px, calc(var(--w, 0px) - 1.5rem));
+  height: 0.125rem;
+  border-radius: 0.125rem;
   background: var(--fg);
-  transform: translateX(calc(var(--x, 0px) + 12px));
+  transform: translateX(calc(var(--x, 0px) + 0.75rem));
   opacity: var(--o, 0);
   pointer-events: none;
 }
@@ -1539,7 +1681,7 @@ button.chip:hover {
     opacity var(--duration-fast) var(--ease-smooth-out);
 }
 .bar .gh {
-  gap: 6px;
+  gap: 0.375rem;
 }
 @media (max-width: 959px) {
   .tabs {
@@ -1551,7 +1693,7 @@ button.chip:hover {
     display: none;
   }
   .bar .gh {
-    width: 32px;
+    width: 2rem;
     padding: 0;
   }
 }
@@ -1560,16 +1702,16 @@ button.chip:hover {
 .wrap {
   max-width: var(--page);
   margin: 0 auto;
-  padding-inline: var(--gutter) max(16px, env(safe-area-inset-right, 0px));
+  padding-inline: var(--gutter) max(1rem, env(safe-area-inset-right, 0px));
 }
 .sec {
   position: relative;
-  padding-block: 72px 8px;
+  padding-block: 4.5rem 0.5rem;
 }
 .sec-head {
   position: relative;
-  max-width: 680px;
-  margin-bottom: 32px;
+  max-width: 42.5rem;
+  margin-bottom: 2rem;
 }
 .sec-head h2 {
   position: relative;
@@ -1579,28 +1721,28 @@ button.chip:hover {
   letter-spacing: -0.035em;
 }
 .sec-head p {
-  margin-top: 12px;
+  margin-top: 0.75rem;
   font-size: var(--text-lg);
   line-height: 1.6;
   color: var(--fg-2);
 }
 .sec-head p code {
-  padding: 1px 6px;
+  padding: 1px 0.375rem;
   border-radius: var(--radius-xs);
   background: var(--hover);
   font-size: 0.875em;
 }
 @media (min-width: 768px) {
   .sec {
-    padding-block: 104px 8px;
+    padding-block: 6.5rem 0.5rem;
   }
   .sec-head h2 {
     font-size: var(--text-3xl);
   }
   /* The rail: the root's line runs down the gutter; each section's dot hangs from it on an elbow */
   .rail {
-    --rx: 7px;
-    --ri: 56px;
+    --rx: 0.4375rem;
+    --ri: 3.5rem;
     position: relative;
   }
   .rail > .sec {
@@ -1617,14 +1759,14 @@ button.chip:hover {
   }
   .rail > .sec:last-child::before {
     bottom: auto;
-    height: calc(104px + 17px);
+    height: calc(6.5rem + 1.0625rem);
   }
   .sec-head .node {
     position: absolute;
     left: calc(var(--ri) * -1);
     top: 0;
     width: var(--ri);
-    height: 34px;
+    height: 2.125rem;
     pointer-events: none;
   }
   /* The elbow from the rail to the dot */
@@ -1632,21 +1774,21 @@ button.chip:hover {
     content: "";
     position: absolute;
     left: var(--rx);
-    top: -16px;
-    width: 20px;
-    height: 33px;
+    top: -1rem;
+    width: 1.25rem;
+    height: 2.0625rem;
     border: solid var(--border-2);
     border-width: 0 0 1px 1px;
-    border-bottom-left-radius: 10px;
+    border-bottom-left-radius: 0.625rem;
   }
   .sec-head .node .tm {
-    --s: 12px;
-    left: calc(var(--rx) + 20px + 0.5px - var(--s) / 2);
-    top: calc(17px - var(--s) / 2);
+    --s: 0.75rem;
+    left: calc(var(--rx) + 1.25rem + 0.5px - var(--s) / 2);
+    top: calc(1.0625rem - var(--s) / 2);
     background: var(--bg);
   }
   .sec-head .node .tm.done {
-    --s: 16px;
+    --s: 1rem;
     background: var(--green-fill);
   }
 }
@@ -1656,30 +1798,29 @@ button.chip:hover {
   }
 }
 
-/* The hero: the app's Overview band, its grid fading out from the top left */
+/* The hero: open to the page's backdrop, a faint grid fading out from its top left */
 .hero {
   position: relative;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-2);
   overflow: clip;
 }
 .hero::before {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
   background-image:
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 44px 44px;
+  background-size: 2.75rem 2.75rem;
   background-position: -1px -1px;
   mask-image: radial-gradient(
-    ellipse 70% 90% at 20% 0%,
+    ellipse 70% 60% at 20% 0%,
     #000 30%,
     transparent 75%
   );
   -webkit-mask-image: radial-gradient(
-    ellipse 70% 90% at 20% 0%,
+    ellipse 70% 60% at 20% 0%,
     #000 30%,
     transparent 75%
   );
@@ -1687,18 +1828,18 @@ button.chip:hover {
 
 /* The footer */
 .foot {
-  margin-top: 128px;
+  margin-top: 8rem;
   border-top: 1px solid var(--border);
   background: var(--bg-2);
 }
 .foot-in {
   max-width: var(--page);
   margin: 0 auto;
-  padding: 32px max(16px, env(safe-area-inset-right, 0px))
-    max(32px, env(safe-area-inset-bottom, 0px)) var(--gutter);
+  padding: 2rem max(1rem, env(safe-area-inset-right, 0px))
+    max(2rem, env(safe-area-inset-bottom, 0px)) var(--gutter);
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 32px;
+  gap: 1rem 2rem;
   align-items: center;
   color: var(--fg-2);
   font-size: var(--text-md);
@@ -1709,7 +1850,7 @@ button.chip:hover {
 .foot-in nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 0.25rem;
   margin-left: auto;
 }
 .foot-in .note {
@@ -1721,7 +1862,7 @@ button.chip:hover {
   color: var(--fg-2);
   text-decoration: underline;
   text-decoration-color: var(--border-2);
-  text-underline-offset: 3px;
+  text-underline-offset: 0.1875rem;
 }
 .foot-in .note a:hover {
   color: var(--fg);
@@ -1731,7 +1872,7 @@ button.chip:hover {
   color: var(--accent);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  text-underline-offset: 3px;
+  text-underline-offset: 0.1875rem;
 }
 .link:hover {
   text-decoration-color: var(--accent);

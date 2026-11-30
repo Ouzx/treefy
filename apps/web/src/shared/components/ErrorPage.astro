@@ -44,8 +44,8 @@ const { code, title, body, tree, treeLabel, broken, tone, action } =
   .err {
     display: grid;
     justify-items: start;
-    gap: 16px;
-    padding-block: 72px 32px;
+    gap: 1rem;
+    padding-block: 4.5rem 2rem;
     animation: view-in var(--duration-medium) var(--ease-smooth-out) both;
   }
   .err-code {
@@ -64,31 +64,31 @@ const { code, title, body, tree, treeLabel, broken, tone, action } =
     font-size: var(--text-lg);
   }
   .err-tree {
-    width: min(100%, 640px);
-    margin-block: 8px;
+    width: min(100%, 40rem);
+    margin-block: 0.5rem;
   }
   .err-tree .ftree {
-    padding: 12px 0;
+    padding: 0.75rem 0;
   }
   .tm.warn {
     border-color: var(--amber-fill);
     background: var(--amber-soft);
   }
   .err-tree.warn .grp.sel::after {
-    box-shadow: inset 3px 0 0 var(--amber-fill);
+    box-shadow: inset 0.1875rem 0 0 var(--amber-fill);
   }
   .err-tree.warn .grp.sel .gl {
     box-shadow: inset 0 0 0 100vmax var(--amber-soft);
   }
   .err-tree.del .grp.sel::after {
-    box-shadow: inset 3px 0 0 var(--red);
+    box-shadow: inset 0.1875rem 0 0 var(--red);
   }
   .err-tree.del .grp.sel .gl {
     box-shadow: inset 0 0 0 100vmax var(--red-soft);
   }
   @media (min-width: 768px) {
     .err {
-      padding-block: 112px 48px;
+      padding-block: 7rem 3rem;
     }
   }
 </style>
