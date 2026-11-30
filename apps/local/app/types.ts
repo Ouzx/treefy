@@ -547,9 +547,11 @@ const IMAGES: Record<string, string> = {
   svg: "image/svg+xml",
 };
 
-/** An image's type, by its last extension; undefined for any other file. */
-export const imageType = (path: string) =>
-  IMAGES[/\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? ""];
+/** An image's type, by its last extension; undefined for any other file, one named as an object's own key (`constructor`) too. */
+export function imageType(path: string): string | undefined {
+  const ext = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
+  return Object.hasOwn(IMAGES, ext) ? IMAGES[ext] : undefined;
+}
 
 /** The largest image the server sends and Files draws: 10 MB; a larger one reads as its size. */
 export const IMAGE_CAP = 10 * 1024 * 1024;

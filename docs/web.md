@@ -56,7 +56,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a binary file's bytes never go out, only its size behind the binary mark, as a snapshot keeps it too (apps/local/app/types.ts#binaryMark, apps/local/app/types.ts#binaryOf, apps/local/data.ts)
 │   │   │     an image's go out by /api/image alone
 │   │   ├── /api/image ...... an image's bytes, on one side of a review or in the working tree, for Files to draw → apps/local/data.ts#image, apps/local/server.ts#imageOf
-│   │   │     only png, jpg, jpeg, gif, webp, avif, bmp, ico and svg, by the last extension, else 415 (apps/local/app/types.ts#imageType)
+│   │   │     only png, jpg, jpeg, gif, webp, avif, bmp, ico and svg, by the last extension, never an object's own key as constructor, else 415 (apps/local/app/types.ts#imageType)
 │   │   │     found as /api/file finds a file: on disk a regular file inside the folder, links resolved, else none (apps/local/io.ts#inside)
 │   │   │     its own type, nosniff, a policy that runs nothing, default-src 'none' and sandbox, so an SVG's script never runs; never cached
 │   │   │     at most 10 MB, its size read first, by stat or git cat-file -s, and never read past it, else 413 (apps/local/app/types.ts#IMAGE_CAP, apps/local/io.ts#gitBytes)

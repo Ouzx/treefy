@@ -430,6 +430,15 @@ describe("file", () => {
     expect(imageType("a/B.JPG")).toBe("image/jpeg");
     expect(imageType("a.ico")).toBe("image/x-icon");
     expect(imageType("a.pdf")).toBeUndefined();
+    // An object's own names are no extensions
+    for (const name of [
+      "a.constructor",
+      "a.__proto__",
+      "a.toString",
+      "a.hasOwnProperty",
+    ]) {
+      expect(imageType(name)).toBeUndefined();
+    }
   });
 
   test("reads a worktree's head from its own folder, uncommitted changes included", async () => {
