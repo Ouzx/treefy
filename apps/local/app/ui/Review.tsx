@@ -649,6 +649,14 @@ function Panels({
   }, [r.file]);
   const [mobile, setMobile] = useState<"root" | "flow" | "changes">("flow");
   const [flowFr, setFlowFr] = useState(() => kept.get("treefy:flow-fr", 0.85));
+  // The flow's tree folded to a strip, the code taking its width; kept, as the panes' widths are
+  const [flowShut, setFlowShut] = useState(() =>
+    kept.get("treefy:flow-shut", false)
+  );
+  const flipFlow = () => {
+    kept.set("treefy:flow-shut", !flowShut);
+    setFlowShut(!flowShut);
+  };
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
@@ -896,6 +904,7 @@ function Panels({
         "space",
         "leftPanel",
         "rightPanel",
+        "treePanel",
         "close",
         ...(control ? [] : (["act", "open"] as const)),
       ]);
@@ -970,6 +979,8 @@ function Panels({
         flipRoot();
       } else if (k === "rightPanel") {
         setShowFiles(!showFiles);
+      } else if (k === "treePanel") {
+        flipFlow();
       } else if (k === "out" && inChanges && selNode !== undefined) {
         // Out of the changes, back to the node they're under
         lastPick.current = "node";
@@ -1040,7 +1051,7 @@ function Panels({
       </div>
       <div
         ref={panes}
-        class={`panes4 ${showRoot ? "" : "noroot"} ${showFiles ? "withfiles" : ""}`}
+        class={`panes4 ${showRoot ? "" : "noroot"} ${showFiles ? "withfiles" : ""} ${flowShut ? "noflow" : ""}`}
         style={{ "--flow": `${flowFr}fr` }}
         data-mobile={mobile}
       >
@@ -1102,6 +1113,21 @@ function Panels({
                 </button>
               )}
             </div>
+            <button
+              type="button"
+              class="iconbtn ptoggle ftoggle"
+              onClick={flipFlow}
+              aria-pressed={!flowShut}
+              aria-label="The flow's tree"
+              {...tip(
+                flowShut
+                  ? "Show the flow's tree beside the code"
+                  : "Fold the flow's tree: the code takes its width",
+                "treePanel"
+              )}
+            >
+              <PanelLeft />
+            </button>
           </div>
           {path === LOOSE ? (
             <div class="loosehelp">

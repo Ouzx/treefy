@@ -3605,31 +3605,47 @@ button.chip:hover {
 .mbar {
   display: none;
 }
+/* Five tracks, each panel's own: the root tree, the flow's tree, the splitter, the code, the files; a panel folded sets its track */
 .panes4 {
+  --t-root: var(--root-w, 264px);
+  --t-flow: minmax(240px, var(--flow, 0.85fr));
+  --t-split: 7px;
+  --t-files: 0;
   display: grid;
   min-height: 0;
-  grid-template-columns: var(--root-w, 264px) minmax(
-      240px,
-      var(--flow, 0.85fr)
-    ) 7px minmax(300px, 1fr) 0;
+  grid-template-columns:
+    var(--t-root) var(--t-flow) var(--t-split) minmax(300px, 1fr)
+    var(--t-files);
 }
 .panes4.noroot {
-  grid-template-columns: 0 minmax(240px, var(--flow, 0.85fr)) 7px minmax(
-      300px,
-      1fr
-    ) 0;
+  --t-root: 0;
 }
 .panes4.withfiles {
-  grid-template-columns: var(--root-w, 264px) minmax(
-      240px,
-      var(--flow, 0.85fr)
-    ) 7px minmax(300px, 1fr) 260px;
+  --t-files: 260px;
 }
-.panes4.noroot.withfiles {
-  grid-template-columns: 0 minmax(240px, var(--flow, 0.85fr)) 7px minmax(
-      300px,
-      1fr
-    ) 260px;
+/* The flow's tree folded: a strip with its toggle, the code taking the width; a phone shows one pane at a time instead */
+@media (min-width: 901px) {
+  .panes4.noflow {
+    --t-flow: 44px;
+    --t-split: 0;
+  }
+  .panes4.noflow > .splitter,
+  .panes4.noflow > .flowpane > :not(.phead),
+  .panes4.noflow > .flowpane > .phead > :not(.ftoggle) {
+    display: none;
+  }
+  .panes4.noflow > .flowpane > .phead {
+    justify-content: center;
+    padding: 8px 0;
+  }
+  .panes4.noflow > .flowpane {
+    border-right: 1px solid var(--border);
+  }
+}
+@media (max-width: 900px) {
+  .ftoggle {
+    display: none;
+  }
 }
 .rootpane {
   grid-column: 1;
