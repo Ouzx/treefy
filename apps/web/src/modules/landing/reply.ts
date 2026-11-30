@@ -3,10 +3,10 @@ import { railsOf } from "@/modules/landing/rails.ts";
 /**
  * A tree as the Claude plugin lets you use it (ReplyTree.astro, live; docs/reply.md): a step's badge, or the dot of a node with none,
  * folds it, its dot ringed and what it hides counted, ± when a change is inside; a press anywhere else on a row highlights it, one
- * row a tree, and a press on it again clears it; a filter keeps its marker's lines and the lines above them, open, All the whole
- * tree, and the picked filter pressed again is All. A marker's pill on a row filters by it too, and names its legend under the
- * pointer (mod/view.tsx, the plugin round of 2026-11-30). The rails are
- * drawn again for the rows that show, so a line ends at the last of them.
+ * row a tree, and a press on it again clears it; a filter keeps its marker's lines and the lines above them, opened when it is
+ * picked, folds held as in the plugin; All is the whole tree, and the picked filter pressed again is All. A marker's pill on a row
+ * filters by it too, and names its legend under the pointer (mod/view.tsx, the plugin round of 2026-11-30). The rails are drawn
+ * again for the rows that show, so a line ends at the last of them.
  */
 const depthOf = (row: HTMLElement) => Number(row.dataset.depth);
 const markersOf = (row: HTMLElement) =>
@@ -45,9 +45,12 @@ const bind = (tree: HTMLElement) => {
   const draw = () => {
     const hits = rows.filter((row) => markersOf(row).has(filter));
     const hidden = new Set([...shut].flatMap(under));
-    const shown = filter
-      ? new Set([...hits, ...hits.flatMap(above)])
-      : new Set(rows.filter((row) => !hidden.has(row)));
+    // A fold holds under a filter too, as in the plugin: picking one opens only the lines above its hits
+    const shown = new Set(
+      (filter ? [...hits, ...hits.flatMap(above)] : rows).filter(
+        (row) => !hidden.has(row)
+      )
+    );
     for (const row of rows) {
       const on = shown.has(row);
       row.classList.toggle("gone", !on);
@@ -60,7 +63,7 @@ const bind = (tree: HTMLElement) => {
       if (!rail) {
         continue;
       }
-      const closed = !filter && shut.has(row);
+      const closed = shut.has(row);
       const changed = closed && under(row).some((each) => each.dataset.diff);
       const pass = new Set(rail.pass);
       for (const line of row.querySelectorAll<HTMLElement>(".rp-v")) {
@@ -103,6 +106,11 @@ const bind = (tree: HTMLElement) => {
     } else if (pick || pill) {
       const asked = pick?.dataset.filter ?? pill?.dataset.marker ?? "";
       filter = asked === filter ? "" : asked;
+      for (const hit of rows.filter((row) => markersOf(row).has(filter))) {
+        for (const up of above(hit)) {
+          shut.delete(up);
+        }
+      }
       for (const each of tree.querySelectorAll<HTMLElement>("[data-filter]")) {
         each.setAttribute(
           "aria-pressed",

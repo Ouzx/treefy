@@ -248,8 +248,12 @@ const play = (stage: HTMLElement) => {
       { duration: 450, easing: "ease-out" }
     );
     target.classList.add("is-press");
-    await sleep(110);
-    target.classList.remove("is-press");
+    // A step pressed meanwhile ends the play here (JUMP): the control comes back up all the same
+    try {
+      await sleep(110);
+    } finally {
+      target.classList.remove("is-press");
+    }
     act();
   };
   /** Types words into an element, a few keys a frame. */
