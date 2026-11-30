@@ -36,6 +36,8 @@ Reviewing a change: the flows it touches beside its code, each hunk tied to the 
 ├── 8. treefy review prints it → apps/cli/treefy.ts#text
 │     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts)
 └── 9. read first: where the person looks before the rest
+    ├── a pre-review's ✗ and ? → a fresh agent's calls on the change's places; its ✓ skimmed → packages/core/src/notes.ts#tourFor ← see [[docs/notes]]
+    ├── doubts → where the agent was unsure, on the hunks that add their lines → packages/core/src/notes.ts#doubtsIn
     └── must-read changes → each hunk tied to a must-read node, as a doc's legend marks it → packages/core/src/marks.ts#mustReads
           read before the rest, and checked one at a time, never with a node's, a flow's or a step's (packages/core/src/view.ts#mustRead)
 ```

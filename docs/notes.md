@@ -1,12 +1,14 @@
 # Notes and tours
 
 ```tree
-Notes and tours: the person's review sessions for their agent, and the agent's walk through a change for them, kept where the server and the CLI meet (apps/local/notes.ts)
+Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review and doubts for them, kept where the server and the CLI meet (apps/local/notes.ts)
 │     what every part reads of them, the MCP tools too, in the core (packages/core/src/notes.ts)
 ├── 1. the store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
 │   ├── sessions/<id>.json ... a review session: its notes, oldest first → apps/local/notes.ts#notes
 │   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/notes.ts#active
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/notes.ts#tour
+│   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/notes.ts#prereview
+│   ├── doubts.json .......... every doubt, the newest 500 → apps/local/notes.ts#doubts
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/server.ts#keep
 │   └── a write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
@@ -31,15 +33,26 @@ Notes and tours: the person's review sessions for their agent, and the agent's w
 │   │     ⇧T goes where the next open note points, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
 │   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
 │   └── 7. copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
-└── 3. tours: the agent to its reviewer
-    ├── 1. written as Markdown → treefy tour --write <tour.md> → packages/core/src/notes.ts#tourFor
-    │   ├── each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
-    │   └── any problem → every one listed, nothing saved
-    ├── 2. saved under its entry → apps/local/notes.ts#saveTour
-    ├── 3. treefy tour → printed back, each path from the root, to edit and write again → packages/core/src/notes.ts#tourText
-    └── 4. the Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
-          read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
-          each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/notes.ts#tourIn)
+├── 3. tours: the agent to its reviewer
+│   ├── 1. written as Markdown → treefy tour --write <tour.md> → packages/core/src/notes.ts#tourFor
+│   │   ├── each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
+│   │   └── any problem → every one listed, nothing saved
+│   ├── 2. saved under its entry → apps/local/notes.ts#saveTour
+│   ├── 3. treefy tour → printed back, each path from the root, to edit and write again → packages/core/src/notes.ts#tourText
+│   └── 4. the Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
+│         read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
+│         each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/notes.ts#tourIn)
+├── 4. pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md> → apps/cli/verbs.ts#tourOf
+│   ├── a tour whose every step heads its title with ✓ (skim it), ? (look at it) or ✗ (wrong), at: or code: naming its place → packages/core/src/notes.ts#tourFor
+│   ├── saved under its entry, beside the tours → apps/local/notes.ts#savePrereview
+│   └── the app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts
+│         its places from the repo's top, as a tour's (apps/local/notes.ts#tourIn) ← see [[docs/review]]
+└── 5. doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs.ts#doubtOf
+    ├── the lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/notes.ts#saveDoubt
+    ├── in a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
+    ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs.ts#dropOf
+    ├── the PR body → the doubts it holds, after its flags → apps/cli/body.ts#body
+    └── the app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
 ```
 
 ## the store
@@ -71,3 +84,7 @@ The `at:` and `code:` lines are optional, each once, right under the step's head
 ## each anchor checked against the entry's review and the catalog
 
 A doc is a tree doc of the review or of the catalog's flows, and a node label is one of its nodes' (the review's diff tree holds the removed nodes too). A file is one the review changed or one its head holds. An agent writes paths from its own repo's top: a path is the one that is it, else the one that ends with `/<path>`. Several that end with it are listed, to write one of them from the root; an exact path wins, so a path the top repo has is always the top repo's.
+
+## doubts: where the agent was unsure as it worked, for the reviewer
+
+`treefy doubt src/job.ts:12-14 "I guessed five is the batch's size"` keeps the lines as the file reads them now, from the repo's top, and why. A doubt is matched by its words, not its line numbers: indents and blank lines don't count, so a later edit above it, a commit, or a worktree that becomes a branch keeps it in place. Its lines must be added by the change for the review to show it; on lines the change doesn't add, it is kept and shows once they are.

@@ -16,6 +16,7 @@ import type {
   Snapshot,
   Source,
   Tour,
+  Doubt,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -253,6 +254,16 @@ export function api(key?: string): Source {
         ? undefined
         : ((await ok(r)).json() as Promise<Tour>);
     },
+    async prereview(name, entry) {
+      const r = await fetch(`/api/prereview?${of(name)}&entry=${enc(entry)}`);
+      return r.status === 404
+        ? undefined
+        : ((await ok(r)).json() as Promise<Tour>);
+    },
+    doubts: async (name) =>
+      (await ok(await fetch(`/api/doubts?${of(name)}`))).json() as Promise<
+        Doubt[]
+      >,
     async reviewed(name) {
       // What this browser kept of the project's review before the server did goes to it once, merged in, and then from here
       if (!moved.has(name)) {
@@ -419,6 +430,8 @@ export function snapshot(s: Snapshot): Source {
         kept(name).filter((n) => n.id !== id)
       ),
     tour: async (name, entry) => p(name).tours?.[entry],
+    prereview: async (name, entry) => p(name).prereviews?.[entry],
+    doubts: async (name) => p(name).doubts ?? [],
     reviewed: async (name) => review(name),
     async saveReview(name, c: ReviewChange) {
       const e = c.entry;

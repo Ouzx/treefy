@@ -18,6 +18,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
 
+import type { Doubt } from "@treefy/core";
 import {
   branch,
   commit,
@@ -34,7 +35,15 @@ import { binaryMark } from "./app/types";
 import type { Lane, Lanes, Note, Tour } from "./app/types";
 import { io } from "./io";
 import { lanes } from "./lanes";
-import { named, notes, saveReviewed, saveTour, tourFor } from "./notes";
+import {
+  named,
+  notes,
+  saveDoubt,
+  savePrereview,
+  saveReviewed,
+  saveTour,
+  tourFor,
+} from "./notes";
 import type { Gh } from "./prs";
 import { keep, serve } from "./server";
 
@@ -1373,6 +1382,42 @@ describe("notes and tours", () => {
     saveTour(`${dir}/.git/treefy`, tour);
     expect(await json("/api/tour?entry=branch%3Awt%2Fsend")).toEqual(tour);
     expect((await get("/api/tour?entry=branch%3Aother")).status).toBe(404);
+  });
+
+  test("/api/prereview: the pre-review the store holds for an entry, else 404; /api/doubts: every doubt the store holds", async () => {
+    const dir = fixture();
+    const { get, json } = await start(dir);
+    const pre: Tour = {
+      entry: "branch:wt/send",
+      title: "Fine but for the guard",
+      steps: [
+        {
+          title: "The guard",
+          call: "✗",
+          at: { doc: "docs/job.md", node: "send it" },
+          text: "A batch of one is sent.",
+        },
+      ],
+      written: "2026-11-25T10:00:00.000Z",
+    };
+    const none = await get("/api/prereview?entry=branch%3Awt%2Fsend");
+    expect([none.status, (await none.json()).error]).toEqual([
+      404,
+      "no pre-review for branch:wt/send",
+    ]);
+    savePrereview(`${dir}/.git/treefy`, pre);
+    expect(await json("/api/prereview?entry=branch%3Awt%2Fsend")).toEqual(pre);
+    expect(await json("/api/doubts")).toEqual([]);
+    const doubt: Doubt = {
+      id: "d1",
+      file: "src/job.ts",
+      line: 2,
+      lines: ["  return batch.length > 0"],
+      why: "A guess.",
+      created: "2026-11-25T10:00:00.000Z",
+    };
+    saveDoubt(`${dir}/.git/treefy`, doubt);
+    expect(await json("/api/doubts")).toEqual([doubt]);
   });
 
   test("other methods on the API are refused", async () => {

@@ -64,6 +64,8 @@ import {
   saveNote,
   saveReviewed,
   sessions,
+  doubts,
+  prereview,
   tour,
   tourIn,
 } from "./notes";
@@ -1819,12 +1821,18 @@ export async function serve({
           ? new Response(null, { status: 204 })
           : fail(404, `no link from ${q("from")} to ${q("to")}`);
       }
-      case "GET /api/tour": {
-        const t = tour(await store(), q("entry"));
+      case "GET /api/tour":
+      case "GET /api/prereview": {
+        const pre = url.pathname === "/api/prereview";
+        const t = (pre ? prereview : tour)(await store(), q("entry"));
         // Its places from this repo's top: the CLI writes them from the home's, a submodule's under its path
         return t
           ? Response.json(tourIn(t, (await repo.path()).replaceAll("\\", "/")))
-          : fail(404, `no tour for ${q("entry")}`);
+          : fail(404, `no ${pre ? "pre-review" : "tour"} for ${q("entry")}`);
+      }
+      // Every doubt the home holds: each from its own repo's top, which a review's path is or ends with (packages/core/src/notes.ts#doubtsIn)
+      case "GET /api/doubts": {
+        return Response.json(doubts(await store()));
       }
     }
     return fail(404, `no ${req.method} ${url.pathname}`);

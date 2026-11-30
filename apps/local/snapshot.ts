@@ -3,7 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 
-import { nodes, parse, review } from "@treefy/core";
+import { doubtsIn, nodes, parse, review } from "@treefy/core";
 import type { Io, Review, Span } from "@treefy/core";
 
 import cli from "../cli/package.json";
@@ -11,7 +11,7 @@ import { fileKey } from "./app/types";
 import type { Commit, Snapshot, Tour } from "./app/types";
 import { file, log, project } from "./data";
 import { io } from "./io";
-import { home, tour, tourIn } from "./notes";
+import { doubts, home, prereview, tour, tourIn } from "./notes";
 import { prGraph } from "./prs";
 
 /** The paths the code references in spans name. */
@@ -31,7 +31,7 @@ const lines = (tree: string) =>
     ...n.notes.map((x) => x.spans),
   ]);
 
-/** One repo, as a page holds it: the project, a review of each entry and its tour, the files those read, the flows and the files they name, the flows' logs, and its PRs. */
+/** One repo, as a page holds it: the project, a review of each entry with its tour, pre-review and doubts, the files those read, the flows and the files they name, the flows' logs, and its PRs. */
 async function gather(
   io: Io,
   root: string,
@@ -43,6 +43,7 @@ async function gather(
   const path = relative(top, root).replaceAll("\\", "/");
   const reviews: Record<string, Review> = {};
   const tours: Record<string, Tour> = {};
+  const prereviews: Record<string, Tour> = {};
   const files: Record<string, string> = {};
   const logs: Record<string, Commit[]> = {};
   const keep = (key: string, text: string | undefined) => {
@@ -55,6 +56,10 @@ async function gather(
     const t = tour(store, id);
     if (t) {
       tours[id] = tourIn(t, path);
+    }
+    const pre = prereview(store, id);
+    if (pre) {
+      prereviews[id] = tourIn(pre, path);
     }
     for (const f of r.files.filter((f) => !f.binary)) {
       keep(
@@ -76,6 +81,13 @@ async function gather(
   for (const f of p.catalog.flows) {
     logs[f.path] = await log(io, root, f.path);
   }
+  // The doubts its reviews hold, and none other: a page carries no words of a change it doesn't hold
+  const all = doubts(store);
+  const held = new Set(
+    Object.values(reviews).flatMap((r) =>
+      doubtsIn(r.files, all).map((x) => x.doubt.id)
+    )
+  );
   // The PRs where they can be read; a page holds none rather than failing for them
   return {
     project: p,
@@ -83,6 +95,8 @@ async function gather(
     files,
     logs,
     tours,
+    prereviews,
+    doubts: all.filter((d) => held.has(d.id)),
     prs: await prGraph(io, root).catch(() => undefined),
   };
 }

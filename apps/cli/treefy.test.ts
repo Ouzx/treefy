@@ -19,7 +19,14 @@ import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import type { Note } from "@treefy/local/app/types";
 import { io } from "@treefy/local/io";
-import { activate, notes, saveNote, tour } from "@treefy/local/notes";
+import {
+  activate,
+  doubts,
+  notes,
+  prereview,
+  saveNote,
+  tour,
+} from "@treefy/local/notes";
 import { afterAll, describe, expect, test } from "vitest";
 
 import pkg from "./package.json";
@@ -1121,6 +1128,162 @@ describe("treefy notes and treefy tour", () => {
     );
   });
 
+  test("treefy doubt <file>:<lines> <why> keeps the lines as they read and why; treefy doubt lists the change's; --drop removes one", () => {
+    const { wt, store } = workspace();
+    expect(run(["doubt"], wt)).toEqual([0, "No doubts in branch:wt/send.\n"]);
+    // The words after the place are why, quoted or not
+    const said = run(
+      [
+        "doubt",
+        "src/job.ts:2",
+        "I",
+        "guessed an empty batch is the only bad one",
+      ],
+      wt
+    );
+    expect(said).toEqual([
+      0,
+      expect.stringMatching(/^Saved the doubt \S+\.\n$/),
+    ]);
+    const [d] = doubts(store);
+    expect(d).toEqual({
+      id: expect.stringMatching(/^[\w-]+$/),
+      file: "src/job.ts",
+      line: 2,
+      lines: ["  return batch.length > 0"],
+      why: "I guessed an empty batch is the only bad one",
+      created: expect.stringMatching(ISO),
+    });
+    expect(said[1]).toContain(d!.id);
+    expect(run(["doubt"], wt)).toEqual([
+      0,
+      t(
+        "Doubts in branch:wt/send:",
+        `- ${d!.id} lib/src/job.ts:2: I guessed an empty batch is the only bad one`,
+        ""
+      ),
+    ]);
+    // Lines the change doesn't add are kept, and it says where they'll show
+    expect(run(["doubt", "./src/job.ts:1", "the shape"], wt)[1]).toMatch(
+      /^Saved the doubt \S+\. The change doesn't add those lines, so its review shows it once it does\.\n$/
+    );
+    expect(doubts(store)[1]).toMatchObject({
+      line: 1,
+      lines: ["export function send(batch: string[]) {"],
+    });
+    // The PR body carries the ones the change adds, for whoever reviews it on GitHub
+    expect(run(["review", "--body"], wt)[1]).toContain(
+      t(
+        "## Doubts",
+        "",
+        "- `src/job.ts:2`: I guessed an empty batch is the only bad one",
+        "",
+        "## Changed files"
+      )
+    );
+    expect(run(["doubt", "--drop", d!.id], wt)).toEqual([
+      0,
+      `Dropped the doubt ${d!.id}.\n`,
+    ]);
+    expect(doubts(store).map((x) => x.id)).not.toContain(d!.id);
+    expect(run(["doubt", "--drop", "nope"], wt)).toEqual([
+      1,
+      "treefy: no doubt nope\n",
+    ]);
+    expect(run(["doubt", "src/nope.ts:1", "why"], wt)).toEqual([
+      1,
+      "treefy: no file src/nope.ts\n",
+    ]);
+    expect(run(["doubt", "src/job.ts:2-9", "why"], wt)).toEqual([
+      1,
+      "treefy: src/job.ts has 3 lines: lines run first-last from 1, not 2-9\n",
+    ]);
+    expect(run(["doubt", "src/job.ts:2"], wt)).toEqual([
+      1,
+      "treefy: say where and why: treefy doubt <file>:<first>[-<last>] <why>\n",
+    ]);
+    expect(run(["doubt", "../x.ts:1", "why"], wt)).toEqual([
+      1,
+      "treefy: ../x.ts is outside the repo\n",
+    ]);
+  });
+
+  const PRE = t(
+    "# Ready but for the guard",
+    "",
+    "## ✗ The guard",
+    "at: docs/job.md › send it",
+    "",
+    "A batch of one is still sent.",
+    "",
+    "## ? The return",
+    "code: src/job.ts#send",
+    "",
+    "Callers read a count.",
+    ""
+  );
+
+  test("treefy prereview --write saves a pre-review, a tour whose every step judges its place ✓, ? or ✗; treefy prereview prints it back", () => {
+    const { wt, store } = workspace();
+    expect(run(["prereview"], wt)).toEqual([
+      1,
+      "treefy: no pre-review for branch:wt/send: write one with treefy prereview --write <prereview.md>\n",
+    ]);
+    const file = `${fx.scratch()}/pre.md`;
+    writeFileSync(file, PRE);
+    expect(run(["prereview", "--write", file], wt)).toEqual([0, ""]);
+    expect(prereview(store, "branch:wt/send")).toEqual({
+      entry: "branch:wt/send",
+      title: "Ready but for the guard",
+      steps: [
+        {
+          title: "The guard",
+          call: "✗",
+          at: { doc: "lib/docs/job.md", node: "send it" },
+          text: "A batch of one is still sent.",
+        },
+        {
+          title: "The return",
+          call: "?",
+          at: { file: "lib/src/job.ts", symbol: "send" },
+          text: "Callers read a count.",
+        },
+      ],
+      written: expect.stringMatching(ISO),
+    });
+    expect(tour(store, "branch:wt/send")).toBeUndefined();
+    expect(run(["prereview"], wt)).toEqual([
+      0,
+      PRE.replace("docs/job.md ›", "lib/docs/job.md ›").replace(
+        "code: src/",
+        "code: lib/src/"
+      ),
+    ]);
+    writeFileSync(
+      file,
+      t(
+        "# Two faults",
+        "",
+        "## The guard",
+        "at: docs/job.md › send it",
+        "",
+        "## ✓ All of it",
+        "",
+        "Fine.",
+        ""
+      )
+    );
+    expect(run(["prereview", "--write", file], wt)).toEqual([
+      1,
+      t(
+        "treefy: the pre-review has problems, so it isn't saved:",
+        "- step 1 (The guard): no ✓, ? or ✗ before its title",
+        "- step 2 (All of it): no at: or code: line for the place it judges",
+        ""
+      ),
+    ]);
+  });
+
   test("treefy mcp serves the same verbs over stdio, each on the repo it names: notes, resolve, tour, review and docs", () => {
     const { ws, wt, store } = workspace();
     saveNote(store, note("n-1", "s1", 1, { text: "Say why." }));
@@ -1137,6 +1300,8 @@ describe("treefy notes and treefy tour", () => {
       ["docs", { repo: `${wt}/src` }],
       ["nope", { repo: wt }],
       ["notes", {}],
+      ["doubt", { repo: wt }],
+      ["prereview", { repo: wt, markdown: PRE }],
     ];
     const lines = [
       {
@@ -1185,6 +1350,8 @@ describe("treefy notes and treefy tour", () => {
       "tour",
       "review",
       "docs",
+      "doubt",
+      "prereview",
     ]);
     const text = (i: number) => out[i + 2].result.content[0].text as string;
     const failed = (i: number) => out[i + 2].result.isError === true;
@@ -1224,6 +1391,8 @@ describe("treefy notes and treefy tour", () => {
       true,
       "repo: the absolute path of a folder in a repo",
     ]);
+    expect(text(11)).toBe("No doubts in branch:wt/send.\n");
+    expect(text(12)).toBe("Saved the pre-review for branch:wt/send.");
     expect(out.at(-1).error.code).toBe(-32_601);
   });
 });

@@ -10,6 +10,7 @@ import {
   blocks,
   catalog,
   diff,
+  doubtsIn,
   idOf,
   isTree,
   parse,
@@ -20,6 +21,7 @@ import {
 import { io } from "@treefy/local/io";
 import {
   active,
+  doubts,
   home,
   notes,
   resolveNote,
@@ -40,6 +42,8 @@ import {
   tool,
   topOf,
   tourOf,
+  doubtOf,
+  dropOf,
 } from "./verbs";
 
 const [command, ...args] = process.argv.slice(2);
@@ -331,7 +335,9 @@ try {
         `${JSON.stringify({ ...(await of()), ...(await catalog(io, root)) }, null, 2)}\n`
       );
     } else if (args.includes("--body")) {
-      process.stdout.write(body(await of()));
+      const r = await of();
+      const { store } = await home(io, root);
+      process.stdout.write(body(r, doubtsIn(r.files, doubts(store))));
     } else {
       process.stdout.write(await reviewText(".", word));
     }
@@ -438,6 +444,39 @@ try {
     if (values.write === undefined) {
       process.stdout.write(out);
     }
+  } else if (command === "prereview") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { write: { type: "string" } },
+    });
+    if (positionals.length > 1) {
+      throw new Error(`too many words: ${positionals.slice(1).join(" ")}`);
+    }
+    const out = await tourOf(
+      ".",
+      positionals[0],
+      values.write === undefined
+        ? undefined
+        : readFileSync(values.write, "utf-8"),
+      true
+    );
+    if (values.write === undefined) {
+      process.stdout.write(out);
+    }
+  } else if (command === "doubt") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { drop: { type: "string" } },
+    });
+    // The words after the place are why, quoted or not
+    const [place, ...why] = positionals;
+    process.stdout.write(
+      values.drop
+        ? await dropOf(".", values.drop)
+        : await doubtOf(".", place, place && why.join(" "))
+    );
   } else if (command === "mcp" && !args.length) {
     await mcp();
   } else {
@@ -454,7 +493,9 @@ try {
         "       treefy notes --sessions",
         "       treefy notes --resolve <id> [--reply <text>]",
         "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md>]",
-        "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review and docs, each on the repo it names)",
+        "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md>]   (a fresh agent's ✓ ? ✗ on each place)",
+        "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
+        "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt and prereview, each on the repo it names)",
       ].join("\n")
     );
     process.exit(2);

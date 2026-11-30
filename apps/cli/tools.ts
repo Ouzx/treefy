@@ -93,6 +93,38 @@ export const TOOLS = [
       required: ["repo"],
     },
   },
+  {
+    name: "doubt",
+    description:
+      "Records where you were unsure as you worked, for the person who reviews the change: a guess, an assumption, a choice you couldn't check. Give place, a file from the repo's top with its lines, <file>:<first>[-<last>], and why, in a sentence. The lines are kept as they read, so the doubt follows them into the branch and its PR, and the review shows it on the change that adds them, before the rest. Without place, lists the doubts the change holds, each with its id; drop, an id, removes one you've since settled.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        place: {
+          type: "string",
+          description: "<file>:<first>[-<last>], from the repo's top.",
+        },
+        why: { type: "string", description: "What you guessed, and why." },
+        drop: { type: "string", description: "A doubt's id, to remove it." },
+      },
+      required: ["repo"],
+    },
+  },
+  {
+    name: "prereview",
+    description:
+      'Saves a pre-review of a change, or, without markdown, gives back the one saved. Write it as a fresh reviewer who didn\'t make the change: read it by its flows (treefy\'s review tool, the tree docs, the code), then judge each changed node, or code no node explains, as a tour step headed "## ✓ <title>" (fine to skim), "## ? <title>" (worth a look) or "## ✗ <title>" (wrong), with "at: <tree doc path> › <node label>" or "code: <path>[:<first>-<last> | #<symbol>]" right under it and why in a few sentences. Start with "# <title>", the whole change judged in a line. The person reads the ✗ and ? first and skims the ✓. Every anchor is checked against the change; any problem is listed, and nothing is saved.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        target,
+        markdown: { type: "string", description: "The pre-review, to save." },
+      },
+      required: ["repo"],
+    },
+  },
 ] as const;
 
 /** A tool's input, as its schema reads it: every value optional but the repo, which each schema requires. */
@@ -105,4 +137,7 @@ export type ToolInput = {
   target?: string;
   markdown?: string;
   paths?: string[];
+  place?: string;
+  why?: string;
+  drop?: string;
 };

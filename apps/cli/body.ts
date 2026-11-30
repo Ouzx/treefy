@@ -1,5 +1,5 @@
 import { label, nodes, parse } from "../../packages/core/src";
-import type { Hunk, Naming, Review } from "../../packages/core/src";
+import type { Doubted, Hunk, Naming, Review } from "../../packages/core/src";
 
 // No Node imports and the core by its path: the web UI imports this too, and the mod, which Claude Code loads with no packages
 
@@ -49,9 +49,26 @@ export const flagged = (r: Review, q = (x: string) => x) => [
   "",
 ];
 
-/** A PR body's parts: the flows under `## Flow` (none when the change touches no flow), the flags to answer, and the heading `treefy files` writes under. */
-export const body = (r: Review) =>
-  `${[...(r.docs.length ? ["## Flow", "", ...flows(r, "###", quiet)] : []), ...flagged(r, quiet), "## Changed files"].join("\n")}\n`;
+/** Where the agent was unsure, one a line: its place and why. */
+const doubted = (list: Doubted[]) =>
+  list.length
+    ? [
+        "## Doubts",
+        "",
+        ...list.map(
+          ({ file, lines: [a, b], doubt }) =>
+            `- \`${file}:${b > a ? `${a}-${b}` : a}\`: ${quiet(doubt.why)}`
+        ),
+        "",
+      ]
+    : [];
+
+/**
+ * A PR body's parts: the flows under `## Flow` (none when the change touches no flow), the flags to answer, the doubts it holds,
+ * and the heading `treefy files` writes under.
+ */
+export const body = (r: Review, doubts: Doubted[] = []) =>
+  `${[...(r.docs.length ? ["## Flow", "", ...flows(r, "###", quiet)] : []), ...flagged(r, quiet), ...doubted(doubts), "## Changed files"].join("\n")}\n`;
 
 /** The flags a PR body leaves unanswered: each must be a line of it, `- <flag> → <answer>`, the flag written as the body writes it. */
 export const unanswered = (r: Review, body: string) => {

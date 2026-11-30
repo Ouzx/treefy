@@ -10,9 +10,9 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── a pull request → its body from treefy review --body, every flag answered, checked, then its files linked ← see [[docs/pr]]
 │   ├── a session story → after long work it did on its own, unasked: one tree of the whole session, its decisions and what is left
 │   └── notes and tours → treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
-├── 2. the verbs → notes, resolve, tour, review and docs, each described once for every surface → apps/cli/tools.ts
+├── 2. the verbs → notes, resolve, tour, review, docs, doubt and prereview, each described once for every surface → apps/cli/tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
-├── 3. a shell → treefy notes, notes --resolve, tour, review and docs, in the folder it runs in → apps/cli/treefy.ts
+├── 3. a shell → treefy notes, notes --resolve, tour, review, docs, doubt and prereview, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md)
 │     the same functions as the tools, each on a folder, for every surface on Node (apps/cli/verbs.ts#notesText, apps/cli/verbs.ts#tourOf, apps/cli/verbs.ts#reviewText, apps/cli/verbs.ts#docs)
 │     what the review and the docs print, to a shell and an MCP client alike (apps/cli/body.ts#reviewMarkdown, apps/cli/body.ts#docsMarkdown)

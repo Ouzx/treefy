@@ -1,6 +1,7 @@
 import { readFileSync, symlinkSync } from "node:fs";
 import { basename } from "node:path";
 
+import type { Doubt } from "@treefy/core";
 import {
   branch,
   commit,
@@ -16,7 +17,7 @@ import { snapshot as source } from "./app/source";
 import { fileKey } from "./app/types";
 import type { Note, Snapshot, Tour } from "./app/types";
 import { io } from "./io";
-import { saveTour } from "./notes";
+import { saveDoubt, savePrereview, saveTour } from "./notes";
 import { snapshot } from "./snapshot";
 
 const JOB = t(
@@ -168,6 +169,45 @@ describe("snapshot", () => {
         `worktree:${other.replace(/^\/(home\/[^/]+|tmp)\//, "~/")}`
       )
     ).toBeUndefined();
+  });
+
+  test("holds each entry's pre-review, and only the doubts its reviews hold; the app's Source reads them", async () => {
+    const { dir } = fixture();
+    const name = basename(dir);
+    const store = `${dir}/.git/treefy`;
+    const pre: Tour = {
+      entry: "branch:wt/send",
+      title: "Fine",
+      steps: [
+        {
+          title: "send it",
+          call: "✓",
+          at: { doc: "docs/job.md", node: "send it" },
+          text: "Fine.",
+        },
+      ],
+      written: "2026-11-25T10:00:00.000Z",
+    };
+    savePrereview(store, pre);
+    const sent = SEND.split("\n").find((l) => l.includes("> 0"))!;
+    const held: Doubt = {
+      id: "d1",
+      file: "src/job.ts",
+      line: 2,
+      lines: [sent],
+      why: "A guess.",
+      created: "2026-11-25T10:00:00.000Z",
+    };
+    // Another change's words stay out of a page that doesn't hold that change
+    saveDoubt(store, held);
+    saveDoubt(store, { ...held, id: "d2", lines: ["not in any change"] });
+    const out = data(await snapshot(io, [dir], { commits: 1, dist: build() }));
+    expect(out.projects[name]!.prereviews).toEqual({ "branch:wt/send": pre });
+    expect(out.projects[name]!.doubts).toEqual([held]);
+    const src = source(out);
+    expect(await src.prereview(name, "branch:wt/send")).toEqual(pre);
+    expect(await src.prereview(name, "branch:gone")).toBeUndefined();
+    expect(await src.doubts(name)).toEqual([held]);
   });
 
   test("a submodule's snapshot holds its tours' places from its own top, as the CLI wrote them from the workspace's", async () => {

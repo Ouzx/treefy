@@ -1,5 +1,6 @@
 import type {
   Catalog,
+  Doubt,
   FileChange,
   Hunk,
   Marked,
@@ -19,6 +20,9 @@ export {
   newestFirst,
   summary,
   type Anchor,
+  type Call,
+  type Doubt,
+  type Doubted,
   type NoteKind,
   type ReviewNote as Note,
   type Session,
@@ -416,6 +420,10 @@ export interface Source {
   deleteNote(name: string, id: string): Promise<void>;
   /** The tour an agent wrote for an entry, if any. */
   tour(name: string, entry: string): Promise<Tour | undefined>;
+  /** The pre-review a fresh agent wrote for an entry, if any: a tour whose every step is a call, ✓, ? or ✗, on its place. */
+  prereview(name: string, entry: string): Promise<Tour | undefined>;
+  /** Where the agents were unsure, every doubt the home holds: each review finds its own (doubtsIn). */
+  doubts(name: string): Promise<Doubt[]>;
   /**
    * Your review of each entry, by entry: the server's file, which every app shares, its first read sending what this browser kept
    * before; a snapshot keeps it in this browser.
@@ -487,6 +495,8 @@ export interface Snapshot {
       files: Record<string, string>;
       logs: Record<string, Commit[]>;
       tours?: Record<string, Tour>;
+      prereviews?: Record<string, Tour>;
+      doubts?: Doubt[];
       prs?: PrGraph;
     }
   >;

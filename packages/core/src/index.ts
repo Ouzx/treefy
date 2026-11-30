@@ -48,6 +48,7 @@ export {
   type Verdict,
 } from "./marks";
 export {
+  doubtsIn,
   ID,
   listing,
   named,
@@ -58,6 +59,9 @@ export {
   tourFor,
   tourText,
   type Anchor,
+  type Call,
+  type Doubt,
+  type Doubted,
   type NoteKind,
   type ReviewNote,
   type Session,

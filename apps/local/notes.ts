@@ -16,7 +16,7 @@ import {
   reviewFile,
   summary,
 } from "@treefy/core";
-import type { ReviewNote as Note, Session, Tour } from "@treefy/core";
+import type { Doubt, ReviewNote as Note, Session, Tour } from "@treefy/core";
 
 import type { PrLink, Reviewed } from "./app/types";
 
@@ -199,13 +199,36 @@ export function saveReviewed(
   return entries;
 }
 
-/** A tour's file: its entry encoded, so no entry leads out of the folder. */
-const tourFile = (store: string, entry: string) =>
-  join(store, "tours", `${encodeURIComponent(entry)}.json`);
+/** A tour's file, or a pre-review's: its entry encoded, so no entry leads out of the folder. */
+const tourFile = (store: string, entry: string, kind = "tours") =>
+  join(store, kind, `${encodeURIComponent(entry)}.json`);
 
 /** The tour an agent wrote for an entry, if any. */
 export const tour = (store: string, entry: string): Tour | undefined =>
   got(tourFile(store, entry));
+
+/** The pre-review a fresh agent wrote for an entry, if any: a tour whose every step is a call on its place. */
+export const prereview = (store: string, entry: string): Tour | undefined =>
+  got(tourFile(store, entry, "prereviews"));
+
+export const savePrereview = (store: string, t: Tour) =>
+  put(tourFile(store, t.entry, "prereviews"), t);
+
+// Doubts: where agents were unsure as they worked, one file for the home, the newest 500 kept
+const doubtFile = (store: string) => join(store, "doubts.json");
+export const doubts = (store: string): Doubt[] => got(doubtFile(store)) ?? [];
+export const saveDoubt = (store: string, d: Doubt) =>
+  put(doubtFile(store), [...doubts(store), d].slice(-500));
+export function dropDoubt(store: string, id: string) {
+  const all = doubts(store);
+  if (!all.some((d) => d.id === id)) {
+    throw new Error(`no doubt ${id}`);
+  }
+  put(
+    doubtFile(store),
+    all.filter((d) => d.id !== id)
+  );
+}
 
 /**
  * A tour as a repo served at `path` from its home's root reads it. The CLI writes a tour's places from the home's top, so a submodule

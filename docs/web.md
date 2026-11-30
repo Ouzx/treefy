@@ -71,6 +71,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → apps/local/server.ts#flaw ← see [[docs/notes]]
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → apps/local/notes.ts#tour
 │   │   │     its places from this repo's top: written from the home's, a submodule served on its own takes its path off them (apps/local/notes.ts#tourIn)
+│   │   ├── /api/prereview  the pre-review a fresh agent wrote for an entry, its places as a tour's → apps/local/notes.ts#prereview
+│   │   ├── /api/doubts ..... every doubt the agents recorded, which each review finds its own among → apps/local/notes.ts#doubts
 │   │   ├── /api/marks ...... your review of each entry, the same in every app: GET reads it, POST changes an entry's → apps/local/notes.ts#reviewed, apps/local/notes.ts#saveReviewed
 │   │   │     in the store's review.json, versioned, beside the notes; each repo of the home under its path from the home's root ← see [[docs/notes]]
 │   │   │     read and written whole for each change, through a rename, so another app's server writing it too loses nothing

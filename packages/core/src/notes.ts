@@ -1,6 +1,6 @@
 import { label } from "./doc";
 import { blocks } from "./fences";
-import type { Io } from "./git";
+import type { FileChange, Io } from "./git";
 import { parse } from "./parse";
 import { catalog, idOf, review, targetOf } from "./review";
 import type { Review, Target } from "./review";
@@ -78,15 +78,22 @@ export const newestFirst = (a: Session, b: Session) =>
   (b.started ? Date.parse(b.started) : Infinity) -
   (a.started ? Date.parse(a.started) : Infinity);
 
-/** One stop of a tour: what to look at, and the agent's words on it. */
+/** What a pre-review says of a place: fine to skim, worth a look, or wrong. */
+export type Call = "✓" | "?" | "✗";
+
+/** One stop of a tour: what to look at, and the agent's words on it; in a pre-review, its call on that place. */
 export interface TourStep {
   title: string;
   at: Anchor;
   /** Markdown. */
   text: string;
+  call?: Call;
 }
 
-/** A walk through a review entry that an agent wrote for its reviewer (`treefy tour --write`), in the order to read it. */
+/**
+ * A walk through a review entry that an agent wrote for its reviewer (`treefy tour --write`), in the order to read it. A pre-review
+ * (`treefy prereview --write`) is one too, written by a fresh agent, each step a call on its place.
+ */
 export interface Tour {
   entry: string;
   title: string;
@@ -94,6 +101,74 @@ export interface Tour {
   steps: TourStep[];
   /** ISO 8601. */
   written: string;
+}
+
+/**
+ * Where an agent was unsure as it worked, recorded for its reviewer (`treefy doubt`): a file's lines as they read then, and why.
+ * Kept by their words, not their place, so a doubt follows its lines from the uncommitted changes to the branch and its PR.
+ */
+export interface Doubt {
+  /** Made when it's written: unique, URL-safe. */
+  id: string;
+  /** The file's path from its repo's top: a submodule's or a worktree's own. */
+  file: string;
+  /** Its first line, when it was written. */
+  line: number;
+  lines: string[];
+  why: string;
+  /** ISO 8601. */
+  created: string;
+}
+
+/** A doubt in a change: the file and hunk whose new side holds its lines, and where they are after the change. */
+export interface Doubted {
+  doubt: Doubt;
+  file: string;
+  hunk: number;
+  lines: [number, number];
+}
+
+/**
+ * Each doubt in a change: in the file whose path is its own or ends with it, the first hunk whose new side holds its lines in order,
+ * one of them added; indents and blank lines don't count. A doubt whose lines the change left alone, or no longer holds, is in none.
+ */
+export function doubtsIn(files: FileChange[], doubts: Doubt[]): Doubted[] {
+  const words = (l: string) => l.trim();
+  return doubts.flatMap((d) => {
+    const want = d.lines.flatMap((l) => words(l) || []);
+    for (const f of want.length ? files : []) {
+      if (f.path !== d.file && !f.path.endsWith(`/${d.file}`)) {
+        continue;
+      }
+      for (const [i, h] of f.hunks.entries()) {
+        let n = h.new;
+        const side = h.lines.flatMap((l) =>
+          l[0] === "+" || l[0] === " "
+            ? [{ text: words(l.slice(1)), added: l[0] === "+", n: n++ }]
+            : []
+        );
+        const kept = side.filter((x) => x.text);
+        for (let at = 0; at + want.length <= kept.length; at++) {
+          const run = kept.slice(at, at + want.length);
+          if (
+            run.length === want.length &&
+            run.every((x, k) => x.text === want[k]) &&
+            run.some((x) => x.added)
+          ) {
+            return [
+              {
+                doubt: d,
+                file: f.path,
+                hunk: i,
+                lines: [run[0]!.n, run.at(-1)!.n],
+              },
+            ];
+          }
+        }
+      }
+    }
+    return [];
+  });
 }
 
 /** The target a word names in the home, as `treefy review` takes one; a commit by its whole hash, as the app names its entries. */
@@ -262,12 +337,14 @@ async function heads(io: Io, root: string, r: Review): Promise<string[]> {
 /**
  * A tour from its Markdown, for a target in the home at `root`. Each anchor is checked against the target's review and the home's
  * catalog, and its paths resolved there: a path from a submodule's top is the one that ends with it. Throws with every problem.
+ * A pre-review's (`pre`) steps each head their title with a call, ✓, ? or ✗, and name the place it's on.
  */
 export async function tourFor(
   io: Io,
   root: string,
   target: Target,
-  md: string
+  md: string,
+  pre = false
 ): Promise<Tour> {
   const draft = cut(md);
   const problems: string[] = [];
@@ -297,8 +374,18 @@ export async function tourFor(
     ...(await heads(io, root, r)),
   ]);
   const steps = draft.steps.map((s, i): TourStep => {
+    // A pre-review's step heads its title with its call
+    const [, call, title = s.title] = pre
+      ? (/^([✓?✗])[ \t]+(.+)$/.exec(s.title) ?? [])
+      : [];
     const fault = (what: string) =>
-      problems.push(`step ${i + 1} (${s.title}): ${what}`);
+      problems.push(`step ${i + 1} (${title}): ${what}`);
+    if (pre && !call) {
+      fault("no ✓, ? or ✗ before its title");
+    }
+    if (pre && !s.meta.length) {
+      fault("no at: or code: line for the place it judges");
+    }
     const at: Anchor = {};
     const seen = new Set<string>();
     for (const line of s.meta) {
@@ -358,11 +445,16 @@ export async function tourFor(
         }
       }
     }
-    return { title: s.title, at, text: trim(s.text) };
+    return {
+      title,
+      ...(call && { call: call as Call }),
+      at,
+      text: trim(s.text),
+    };
   });
   if (problems.length) {
     throw new Error(
-      `the tour has problems, so it isn't saved:\n${problems.map((p) => `- ${p}`).join("\n")}`
+      `the ${pre ? "pre-review" : "tour"} has problems, so it isn't saved:\n${problems.map((p) => `- ${p}`).join("\n")}`
     );
   }
   const intro = trim(draft.intro);
@@ -379,7 +471,7 @@ export async function tourFor(
 export function tourText(t: Tour) {
   const step = (s: TourStep) =>
     [
-      `## ${s.title}`,
+      `## ${s.call ? `${s.call} ` : ""}${s.title}`,
       ...(s.at.doc ? [`at: ${docAt(s.at)}`] : []),
       ...(s.at.file ? [`code: ${codeAt(s.at)}`] : []),
       ...(s.text ? ["", s.text] : []),
