@@ -54,6 +54,8 @@ export interface Entry {
   date?: string;
   /** A branch checked out in a worktree: that worktree's folder, where its files are edited. */
   worktree?: string;
+  /** A commit already in the integration branch: that branch's name. */
+  integrated?: string;
 }
 
 /** A repo as the UI opens it: where HEAD is, its tree docs and variants, and what there is to review. */

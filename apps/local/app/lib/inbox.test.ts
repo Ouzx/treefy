@@ -8,6 +8,7 @@ import {
   LATELY,
   rowsOf,
   sortOf,
+  turnFor,
   WRITING,
 } from "./inbox";
 import type { Change } from "./inbox";
@@ -508,5 +509,20 @@ describe("rowsOf and a branch that moved past its PR", () => {
     });
     expect(rowsOf([e], [merged("a".repeat(40))])[0]!.pr?.number).toBe(3);
     expect(rowsOf([e], [merged("b".repeat(40))])[0]!.pr).toBeUndefined();
+  });
+});
+
+describe("turnFor: whose turn a change is, as the app says it", () => {
+  test("a commit already in the integration branch is no one's to review: done, in it already", () => {
+    const x = { rev: "c1", notes: [] };
+    expect(turnFor({ integrated: "main" }, x)).toEqual({
+      turn: "done",
+      why: "already in main",
+    });
+    expect(turnFor({}, x)).toEqual({ turn: "yours", why: "not reviewed yet" });
+    expect(turnFor(undefined, x)).toEqual({
+      turn: "yours",
+      why: "not reviewed yet",
+    });
   });
 });

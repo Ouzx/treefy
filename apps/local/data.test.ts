@@ -159,6 +159,29 @@ describe("project", () => {
     expect(existsSync(ran)).toBe(false);
   });
 
+  test("a commit already in the integration branch says so: main's are, a branch's own aren't", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    const first = rev(dir);
+    git(dir, "checkout", "-qb", "wt/send");
+    const own = commit(dir, { "src/job.ts": SEND }, "send");
+    const of = async () =>
+      Object.fromEntries(
+        (await project(io, dir)).entries
+          .filter((e) => e.target.kind === "commit")
+          .map((e) => [e.id, e.integrated])
+      );
+    expect(await of()).toEqual({
+      [`commit:${own}`]: undefined,
+      [`commit:${first}`]: "main",
+    });
+    git(dir, "checkout", "-q", "main");
+    git(dir, "merge", "-q", "--ff-only", "wt/send");
+    expect(await of()).toEqual({
+      [`commit:${own}`]: "main",
+      [`commit:${first}`]: "main",
+    });
+  });
+
   test("a clean repo has no uncommitted entry", async () => {
     const dir = repo({ "a.ts": "a\n" });
     const p = await project(io, dir);

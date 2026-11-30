@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { catalog, idOf } from "@treefy/core";
+import { catalog, idOf, integration } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
 import { binaryMark, binaryOf } from "./app/types";
@@ -38,30 +38,39 @@ export function github(url: string): string | undefined {
   return m ? `https://github.com/${m[1]}/${m[2]}` : undefined;
 }
 
-/** The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest commits). */
+/** The integration branch's name, from its refs: main, master or origin's default. */
+const nameOf = (ref: string) =>
+  ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
+
+/**
+ * The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest
+ * commits); a commit already in the integration branch says so.
+ */
 export async function project(
   io: Io,
   root: string,
   recent = 20
 ): Promise<Project> {
   const run = (...args: string[]) => io.git(["-C", root, ...args]);
-  const [branch, rev, status, cat, log, origin, trees] = await Promise.all([
-    run("symbolic-ref", "-q", "--short", "HEAD").then(
-      (s) => s.trim() || undefined
-    ),
-    run("rev-parse", "HEAD").then((s) => s.trim()),
-    // Read without writing the index, which would take git's lock from an agent's add or commit there
-    run(
-      "--no-optional-locks",
-      "status",
-      "--porcelain",
-      "--untracked-files=normal"
-    ),
-    catalog(io, root),
-    run("log", `-n${recent}`, FORMAT, "HEAD"),
-    run("remote", "get-url", "origin").catch(() => ""),
-    run("worktree", "list", "--porcelain").catch(() => ""),
-  ]);
+  const [branch, rev, status, cat, log, origin, trees, refs] =
+    await Promise.all([
+      run("symbolic-ref", "-q", "--short", "HEAD").then(
+        (s) => s.trim() || undefined
+      ),
+      run("rev-parse", "HEAD").then((s) => s.trim()),
+      // Read without writing the index, which would take git's lock from an agent's add or commit there
+      run(
+        "--no-optional-locks",
+        "status",
+        "--porcelain",
+        "--untracked-files=normal"
+      ),
+      catalog(io, root),
+      run("log", `-n${recent}`, FORMAT, "HEAD"),
+      run("remote", "get-url", "origin").catch(() => ""),
+      run("worktree", "list", "--porcelain").catch(() => ""),
+      integration(io, root),
+    ]);
   // Each branch checked out in a worktree, and that worktree's folder: where its files are edited
   const checkedOut = new Map(
     trees.split("\n\n").flatMap((w) => {
@@ -109,6 +118,19 @@ export async function project(
       label: `${basename(root)} · uncommitted`,
     });
   }
+  // HEAD's newest commits not in the integration branch: the rest are in it already, reviewed or not, and no one's turn
+  const own = new Set(
+    refs.length
+      ? (
+          await run(
+            "rev-list",
+            `-n${recent}`,
+            "HEAD",
+            ...refs.map((r) => `^${r}`)
+          )
+        ).split("\n")
+      : []
+  );
   for (const c of commits(log)) {
     entries.push({
       id: idOf({ kind: "commit", rev: c.rev }),
@@ -117,6 +139,7 @@ export async function project(
       subject: c.subject,
       author: c.author,
       date: c.date,
+      ...(refs.length && !own.has(c.rev) && { integrated: nameOf(refs[0]!) }),
     });
   }
   return {

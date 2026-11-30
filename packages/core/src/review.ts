@@ -152,7 +152,7 @@ async function submodules(io: Io, root: string): Promise<[string, string][]> {
 }
 
 /** The integration branch's refs: origin's default branch and its local copy; main or master when origin names none, or one that is gone. */
-async function integration(io: Io, dir: string): Promise<string[]> {
+export async function integration(io: Io, dir: string): Promise<string[]> {
   const run = (...args: string[]) => io.git(["-C", dir, ...args]);
   const remote = (await run("symbolic-ref", "-q", "refs/remotes/origin/HEAD"))
     .trim()

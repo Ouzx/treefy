@@ -1,8 +1,9 @@
 import { computed } from "@preact/signals";
-import { revOf, turnOf } from "@treefy/core";
+import { revOf } from "@treefy/core";
 import type { Review, Seen, Verdict } from "@treefy/core";
 import { useEffect } from "preact/hooks";
 
+import { turnFor } from "../lib/inbox";
 import {
   changeReview,
   go,
@@ -36,14 +37,17 @@ export const seen = computed<Readonly<Record<string, Seen>>>(() =>
   )
 );
 
-/** A change's state and whose turn it is now. */
+/** A change's state and whose turn it is now: no one's for a commit already in the integration branch. */
 export const turnIn = (entry: string, r: Review) =>
-  turnOf({
-    rev: revOf(r),
-    notes: notes.value.filter((n) => n.entry === entry),
-    seen: seen.value[entry],
-    verdict: verdicts.value[entry],
-  });
+  turnFor(
+    project.value?.entries.find((e) => e.id === entry),
+    {
+      rev: revOf(r),
+      notes: notes.value.filter((n) => n.entry === entry),
+      seen: seen.value[entry],
+      verdict: verdicts.value[entry],
+    }
+  );
 
 /** Says a change is approved at its revision, or takes it back; or asks for changes, a must-fix to write in the session. */
 export function judge(

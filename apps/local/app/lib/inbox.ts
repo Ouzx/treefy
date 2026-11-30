@@ -198,6 +198,15 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   };
 }
 
+/** Whose turn a change is, as the app says it: a commit already in the integration branch is done, no one's to review; else turnOf's. */
+export const turnFor = (
+  e: Pick<Entry, "integrated"> | undefined,
+  x: Parameters<typeof turnOf>[0]
+) =>
+  e?.integrated
+    ? { turn: "done" as const, why: `already in ${e.integrated}` }
+    : turnOf(x);
+
 /**
  * The change a lane of where work stands opens, and whose section it shows: its branch's; its worktree's when only uncommitted changes
  * there show it, as a fresh agent's worktree has, since its branch has none of its own to review.
