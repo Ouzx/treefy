@@ -25,7 +25,7 @@ import {
   toast,
 } from "../store";
 import type { Pr, PrGraph, PrLink } from "../types";
-import { Badge, EntryIcon, tip as keyTip } from "./bits";
+import { Badge, EntryIcon, tip as keyTip, pressKey } from "./bits";
 import { DocPanel } from "./Docs";
 import {
   ArrowDef,
@@ -710,8 +710,20 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
         "zoomIn",
         "zoomOut",
         "act",
+        ...(which === "prs" ? PR_KEYS : []),
       ]);
       if (!k) {
+        return;
+      }
+      // A PR's actions: the picked card's button, else the side's own (Read again, Clean up); Enter on a control is the control's
+      if ((PR_KEYS as readonly string[]).includes(k)) {
+        if (
+          (k !== "open" || !(e.target as HTMLElement).closest?.("button, a")) &&
+          (pressKey(k, document.querySelector(".pcard")) ||
+            pressKey(k, document.querySelector(".prside")))
+        ) {
+          e.preventDefault();
+        }
         return;
       }
       if (k === "close") {
@@ -1244,6 +1256,18 @@ const SHAPE_ICONS: Record<Shape, preact.JSX.Element> = {
     </>
   ),
 };
+
+/** The PR side's actions, each its button's key (lib/keys.ts#KEYS). */
+const PR_KEYS = [
+  "open",
+  "merge",
+  "cleanup",
+  "checkout",
+  "restack",
+  "github",
+  "link",
+  "reread",
+] as const;
 
 /** The shapes an atlas can take, as icons beside its legend; the one picked lit by a pill that slides to it. */
 function ShapePicker({

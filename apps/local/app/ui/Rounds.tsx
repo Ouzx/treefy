@@ -2,9 +2,10 @@ import type { FileChange, Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { body } from "../lib/derive";
+import { hit, inField } from "../lib/keys";
 import { ago, plural } from "../lib/util";
 import { marked, name, revNow, route, src } from "../store";
-import { useLayer } from "./bits";
+import { tip, useLayer } from "./bits";
 import { X } from "./icons";
 
 /** The revisions of a branch you marked at, oldest first, each with when you last marked at it, the one on screen apart. */
@@ -32,6 +33,27 @@ export function Rounds({ review }: { review: Review }) {
   const rounds = roundsOf(now);
   const [pair, setPair] = useState<[string, string] | undefined>();
   const [first, setFirst] = useState<string | undefined>();
+  // Shift and C: your last round against now, then the one before it, and on round
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (
+        inField(e) ||
+        !hit(e, "rounds") ||
+        !rounds.length ||
+        review.target.kind !== "branch" ||
+        !src.value.interdiff
+      ) {
+        return;
+      }
+      e.preventDefault();
+      const i = rounds.findIndex(([rev]) => rev === pair?.[0]);
+      const [rev] = rounds[(i <= 0 ? rounds.length : i) - 1]!;
+      setPair([rev, now]);
+      setFirst(rev);
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
   if (
     review.target.kind !== "branch" ||
     !rounds.length ||
@@ -65,6 +87,10 @@ export function Rounds({ review }: { review: Review }) {
           key={rev}
           class={`round ${pair?.includes(rev) ? "on" : ""}`}
           onClick={(e) => press(rev, e.shiftKey)}
+          {...tip(
+            "What changed since this round; shift and press another to diff the two",
+            "rounds"
+          )}
         >
           <span class="rdot" />
           {ago(at)} <span class="mono">{rev.slice(0, 7)}</span>

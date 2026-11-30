@@ -168,6 +168,7 @@ export function Shell() {
               "center",
               "mute",
               "editor",
+              "details",
             ] as const)),
       ]);
       if (!a) {
@@ -202,6 +203,8 @@ export function Shell() {
         void nextYours();
       } else if (a === "theme") {
         cycleTheme();
+      } else if (a === "details") {
+        set({ details: !settings.value.details });
       } else if (a === "center") {
         set({ centered: !settings.value.centered });
       } else if (a === "mute") {

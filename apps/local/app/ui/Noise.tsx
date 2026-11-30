@@ -6,7 +6,7 @@ import { generated, NOISE, noiseOf } from "../lib/noise";
 import type { Noise } from "../lib/noise";
 import { plural, store as kept } from "../lib/util";
 import { readFile, shown } from "../store";
-import { Menu } from "./bits";
+import { Menu, tip } from "./bits";
 import { Check } from "./icons";
 
 /** What the changes and files panels hide, the same in both, kept in this browser. */
@@ -89,7 +89,10 @@ export function NoiseMenu({
         <button
           type="button"
           class={`btn small ghost nfilt ${hide.length ? "on" : ""} ${open ? "open" : ""}`}
-          title={`Hide the noise: reviewed ${what}, tests, generated and deleted files`}
+          {...tip(
+            `Hide the noise: reviewed ${what}, tests, generated and deleted files`,
+            "filter"
+          )}
         >
           <Funnel />
           {off > 0 && (

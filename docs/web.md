@@ -149,6 +149,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a repo connected with submodules checked out asks, in a dialog, which of them to connect as repos of their own
 │   │     the keys as a game's: the number row the views, W A S D or the arrows move, Q and E the tabs, Space the main thing, Enter opens, Esc backs out
 │   │     (apps/local/app/lib/keys.ts#KEYS, apps/local/app/lib/keys.ts#HELP); the rest around the left hand: T the session, F adds to it, R approves, P settings
+│   │     every button with a key: Shift and a letter for a PR's actions, Shift+E every node in full, H the legend, Shift+Space all, Alt+T and Mod+Enter the session's
+│   │     a key whose button is elsewhere presses the first one shown that names it, as a click would (apps/local/app/ui/bits.tsx#pressKey)
 │   │     a letter or digit by where it sits, the rest by what it types; none while typing in a field (apps/local/app/lib/keys.ts#matches, apps/local/app/lib/keys.ts#inField)
 │   │     every key drawn one way, caps as the OS labels them, ⌘ ⌥ ⇧ on a Mac: the keys' dialog, the box, the tour, tooltips, toasts; a bracketed word that names no action stays words (apps/local/app/ui/bits.tsx#Keys, apps/local/app/lib/keys.ts#caps, apps/local/app/lib/keys.ts#keyed)
 │   │     a control with a key says it in its tooltip, on glass, as the pointer rests or the keyboard focuses it (apps/local/app/ui/bits.tsx#Tip, apps/local/app/ui/bits.tsx#tip)
@@ -189,6 +191,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a change the server tells reads its rows' reviews again, a pass at most every three seconds, so an agent writing fast isn't a rebuild a second (apps/local/app/store.ts#listen)
 │   │   │     and the PRs, as often (apps/local/app/ui/Overview.tsx#Overview)
 │   │   │     Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (apps/local/app/ui/Prs.tsx#askMerge, apps/local/app/ui/Prs.tsx#askCleanup, apps/local/app/ui/Prs.tsx#askCheckout)
+│   │   │     their keys the PR side's, Shift+M, Shift+X and Shift+D, on the row W and S focused (apps/local/app/ui/Overview.tsx#Overview)
 │   │   │     no Clean up offered for a branch other PRs merge into (apps/local/app/lib/inbox.ts#Change)
 │   │   │     and the rest of its file, its imports among them (apps/local/app/lib/inbox.ts)
 │   │   │     a change the server tells reads the rows' reviews and the PRs again (apps/local/app/store.ts#reread, apps/local/app/ui/Prs.tsx#readPrs)
@@ -237,7 +240,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     ↑ and ↓ at its edges show twenty more of the lines around it, read from its file after the change; its whole file opens in Files
 │   │   │   │     (apps/local/app/ui/Review.tsx#useMore, apps/local/app/lib/lines.ts#around, apps/local/app/ui/Hunk.tsx#MoreLines, apps/local/app/ui/Hunk.tsx#CtxRows)
 │   │   │   │     a funnel hides the noise, here and in the files: reviewed, tests, generated (lockfiles, linguist-generated) and deleted, with a count
-│   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser (apps/local/app/ui/Noise.tsx#NoiseMenu, apps/local/app/ui/Noise.tsx#hides, apps/local/app/lib/noise.ts#NOISE)
+│   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser; Shift+F opens it (apps/local/app/ui/Noise.tsx#NoiseMenu, apps/local/app/ui/Noise.tsx#hides, apps/local/app/lib/noise.ts#NOISE)
 │   │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (apps/local/app/ui/Noise.tsx#useGenerated, apps/local/app/lib/noise.ts#generated, apps/local/app/lib/noise.ts#tally)
 │   │   │   │     a block lines another hunk lost reads as moved, in violet, saying from where, only its edits marked, as git's --color-moved pairs them
 │   │   │   │     (apps/local/app/lib/moves.ts#moves, apps/local/app/ui/Hunk.tsx#movesIn, apps/local/app/ui/Hunk.tsx#MovedFrom, apps/local/app/lib/lines.ts#numbered)
@@ -256,7 +259,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     (apps/local/app/store.ts#mark, packages/core/src/marks.ts#Marked, apps/local/app/lib/marks.ts#units); the marks and the turn are the core's, shared by the server and the UI (packages/core/src/marks.ts, apps/local/app/lib/marks.ts)
 │   │   │     a hunk that changed since you marked it shows what moved since, lines that came with the base gray, and Whole the rest
 │   │   │     (apps/local/app/ui/Hunk.tsx#priorOf, apps/local/app/ui/Hunk.tsx#SinceLines, packages/core/src/marks.ts#since, packages/core/src/marks.ts#lastReviewed)
-│   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift (apps/local/app/ui/Rounds.tsx#Rounds)
+│   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift; Shift+C the last, then the one before (apps/local/app/ui/Rounds.tsx#Rounds)
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/ui/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/ui/Verdict.tsx#judge)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/ui/Verdict.tsx#TurnPill)
@@ -269,6 +272,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   └── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/ui/Review.tsx#FlagsView, apps/cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (apps/local/app/ui/Review.tsx#ViewHelp)
 │   │         S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/ui/Review.tsx#nextFlag)
+│   │         Shift+Enter shows where the flag at hand is, as its Show button does, in its box too (apps/local/app/ui/Review.tsx#FlagsView)
 │   │         the PR body as GitHub shows it: each flow's tree as the app draws a diff, its changed sections, the flags answered (apps/local/app/ui/Review.tsx#PrBody)
 │   │         Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/lib/prs.ts#prAsk)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → apps/local/app/ui/Wizard.tsx
@@ -281,6 +285,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     (apps/local/app/ui/Wizard.tsx#autoTour, apps/local/app/lib/weigh.ts#weigh, apps/local/app/lib/weigh.ts#byWeight)
 │   ├── The review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → apps/local/app/ui/Session.tsx ← see [[docs/notes]]
 │   │     how you talk to your agent from treefy: its button in the app's blue, T opens it, F adds what you picked (apps/local/app/ui/Session.tsx#SessionDock)
+│   │     Alt+T starts a new session, Mod+Enter copies its open notes, in its field too, where Enter alone adds a note
 │   │   └── Mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/ui/Mention.tsx
 │   ├── Settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check → apps/local/app/ui/Settings.tsx
 │   │     the version of treefy in its header, the server's or the snapshot's, read as the page starts (apps/local/app/store.ts#version, apps/local/app/source.ts#api)
@@ -320,6 +325,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a branch here that conflicts with the base or another branch says which, and its card lists the files
 │   │     Merge when ready on one approved on GitHub, or whose every change is marked reviewed here at GitHub's head, with the repo's method (apps/local/app/ui/Prs.tsx#askMerge)
 │   │     each action asks first in one confirm: exactly what will change, a spinner, then a tick or the refusal in place (apps/local/app/ui/Prs.tsx#Confirm)
+│   │     each with a key: Enter reviews it, Shift+M merges when ready, Shift+X cleans up, Shift+D a worktree, Shift+B restacks, Shift+G GitHub, Shift+A a link, F a note, R reads again
 │   │     Restack on a branch whose parent moved on; Clean up for the merged branches still here, or one merged PR's branch and worktree (apps/local/app/ui/Prs.tsx#askRestack, apps/local/app/ui/Prs.tsx#askCleanup)
 │   │     Review in a worktree on an open PR whose branch isn't here, which opens its review; once it merges, its card offers to remove it (apps/local/app/ui/Prs.tsx#askCheckout)
 │   │     and the rest of the PR side's file, its imports among them (apps/local/app/ui/Prs.tsx)
@@ -463,6 +469,8 @@ The app's first read of a project's review from the server sends what this brows
 ## The shell
 
 The keys are laid out as a game's (ADR-046): the number row picks the view, in the order the tabs show them (1 Overview, 2 Review, 3 Wizard, 4 PRs, 5 Files, 6 Docs); W and S, or ↑ and ↓, move through the list at hand; A and D, or ← and →, go out and in, back and on; Q and E switch the tabs or panes within a view; Space does the main thing where you are; Enter opens; Esc backs out. The rest sit around the left hand where a game puts them: T talks to your agent (the review session) and F adds what you picked to it, R approves and Shift+R requests changes, P opens the settings, G goes to the next change whose turn is yours, L turns the theme and M mutes the chime; ⌘K or /, ?, Alt+← and Alt+→ stay. A letter or digit matches where it sits (`KeyboardEvent.code`), so W A S D stay together on any layout; a mark matches what it types. No key fires while you type in a field. Every key is drawn by one component, as caps, ⌘ ⌥ ⇧ on a Mac and Ctrl Alt Shift elsewhere, in the keys' dialog, the box, the tour, tooltips and help text; a button with a key shows it in its tooltip.
+
+Every button has a key now (ADR-054). A PR's actions take Shift and a letter, the same on the PR side and on Overview's rows: Shift+M merge when ready, Shift+X clean up, Shift+D review in a worktree, Shift+B restack, Shift+G open on GitHub, Shift+A link to another PR; on the PR side Enter reviews the PR picked, F notes it and R reads the PRs again, and on Overview each acts on the row W and S focused. In Review, Shift+F opens the noise filter (as it filters the files in Files), H the legend, Shift+Space marks every change listed as Space marks one, Shift+C diffs your last round with now and each press the one before, and in Flags Shift+Enter shows where the flag at hand is, from its answer's box too. Anywhere, Shift+E draws every node in full or each on one line; in the review session Alt+T starts a new one and Mod+Enter copies its open notes, both in its field too. A key whose button sits in the page presses the first one shown that names it in its tip, as a click would, so the key and the button never part.
 
 The change switcher leads with the pull requests (ADR-051): each PR once, its branch beneath, and a worktree whose branch has that PR listed right after it rather than on its own; then the branches and worktrees with no PR. The recent commits fold behind a Recent commits link (ADR-054), which C opens and closes while the picker is open; it opens by itself when the change on screen is a commit, so the one picked shows.
 
