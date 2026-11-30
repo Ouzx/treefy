@@ -26,8 +26,8 @@ export const Logo = (p: P) =>
   svg(
     <>
       <circle cx="6" cy="5" r="2.4" fill="currentColor" stroke="none" />
-      <path d="M6 7.6V19M6 11.5h6.5M6 19h6.5" />
-      <circle cx="15.4" cy="11.5" r="2.4" fill="currentColor" stroke="none" />
+      <path d="M6 7.6V19M6 11.5H10M6 19h6.5" />
+      <circle cx="12.9" cy="11.5" r="2.4" fill="currentColor" stroke="none" />
       <circle cx="15.4" cy="19" r="2.4" />
     </>,
     { size: 22, ...p }
