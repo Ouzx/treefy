@@ -79,7 +79,7 @@ Why uploads stall on a train
 
 | Where | What your agent writes |
 | --- | --- |
-| Its replies | A tree for a flow, a hierarchy or a decision, with a decision's options as `A.`, `B.`, `C.` to answer by letter; the plugin draws it to fold and mark |
+| Its replies | A tree for a flow, a hierarchy or a decision, with a decision's options as `A.`, `B.`, `C.` to answer by letter; the plugin draws it to fold and read |
 | Your repo | Tree docs: one per flow a person would name, each node pointing at its code, read before the code changes and updated with it |
 | Each PR | The flows it changes as diff trees, every flag answered, and its changed files as a tree |
 
@@ -288,7 +288,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 
 The repository is a Claude Code plugin that does two things:
 
-- **It draws the trees in Claude's replies**, in Claude's desktop and phone apps, as the app draws them: rails and dots, steps and options as badges, code as chips, a diff tree in diff colors. Press a step's badge to fold it, or a legend's marker to filter by it. On the desktop, **Review in treefy** beside a tree opens the app at the session's change (`treefy app --review`). The terminal and the editors show the same tree as text.
+- **It draws the trees in Claude's replies**, in Claude's desktop and phone apps, as the app draws them: rails and dots, steps and options as badges, code as chips, a diff tree in diff colors. Long lines wrap, the rails running down beside them. Press a step's badge to fold it, click a row to highlight the one you're on, or pick a legend's marker to filter by it (again, to show the whole tree); on the desktop a marker's pill names it when you point at it. On the desktop, **Review in treefy** beside a tree opens the app at the session's change (`treefy app --review`). The terminal and the editors show the same tree as text.
 - **It carries the treefy skill**, which has Claude answer in trees, keep your tree docs true, put the flows in every PR, read your notes with `treefy notes` and resolve each with what it did, and, when you ask, set treefy up in a repo. After long work done on its own, it ends with one tree of the whole session: what it did, what it decided and what is left.
 
 The skill runs the `treefy` command you installed, and tells Claude how to install it when it's missing; its PR step uses the GitHub CLI (`gh`).
