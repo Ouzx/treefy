@@ -1,10 +1,10 @@
 # treefy hand-off
 
-Nov 29, 2026
+Nov 30, 2026
 
 ## Goal
 
-The goal is met: treefy is public at v0.1.3, with its landing page at https://treefy.ouzx.me, the preview, the CLI as one binary, and the mod raised. Later on 2026-11-29 the user dropped the desktop app and the VS Code extension (ADR-042): the app's window is a browser's app window that `treefy app` opens. v0.2.0, the CLI alone, and the plugin 0.3.0 are released, and the README and the landing page show the app (ADR-042's update). Then the app got its name and its place: `treefy app` (no more `treefy web`), installed with the CLI with a menu entry and a desktop shortcut on Linux, macOS and Windows (`install.ps1`); started from a menu with no repo it asks for one; the v0.1.x releases are deleted (ADR-043, v0.3.0 and the plugin 0.4.0). Last, the Claude plugin was cut down to two things, the trees in Claude's replies drawn in its desktop and phone apps, and the skill: the review lives in the app, and agents get treefy from the CLI or `treefy mcp` (ADR-044). Pick up from main. Done for the next session means whatever the user picks from [the plan](plan.md)'s Next, built, checked and pushed.
+treefy is public, at v0.4.0 for the CLI and the app and 0.8.0 for the Claude plugin, with its landing page at https://treefy.ouzx.me and the previews. The night of Nov 29 to 30 brought two rounds of the owner's review of the app, two of the plugin, a redesigned landing page and a new mark, then a refresh of the README and the docs; the next step is v0.5.0, which the owner releases. Pick up from main. Done for the next session means whatever the owner picks from [the plan](plan.md)'s Next, or from the open items below, built, checked and pushed.
 
 treefy is `~/Projects/orkide-solutions/treefy`, the submodule `treefy` of the private workspace Ouzx/orkide-solutions; its own repo is Ouzx/treefy, public. Start at the workspace's root, as its `CLAUDE.md` asks, and work inside `treefy/`; or start in `treefy/` itself. [CLAUDE.md](../CLAUDE.md) maps the repo, its commands and its rules. Where it is going is [the plan](plan.md); the decisions and status are in `design/` ([its index](README.md)).
 
@@ -25,10 +25,39 @@ The user's bottleneck is reviewing what agents write. treefy answers it with flo
 
 ## Done so far
 
-main holds v0.1.3 (`17a6e58`), then the browser's app window and the drop of the desktop app and the extension. Nov 28 and 29 took the plan from a web app to a shipped product, then down to one app:
+The night of Nov 29 to 30, on main after v0.4.0 (`34058a1` to `af98fb1`), each round merged into main:
+
+```tree The night of Nov 29 to 30
+The night of Nov 29 to 30: the owner's review of the app and the plugin, a new landing, a new mark
+├── 1. the plugin, twice → mod/, docs/reply.md (ADR-044's updates)
+│   ├── 0.7.0 → a view for reading: a tree whole at first, folded by its badges, a line marked as where you read (f4fb726)
+│   │     legend markers its only filters; its fence's name the card's title; Review in treefy beside it on the desktop
+│   └── 0.8.0 → a press anywhere on a row marks it, filters start with All (93069bf)
+│         options A. to H. at the start of a node, in the format, the core, the plugin and the app (5053cb1, dc3d579)
+├── 2. the skill → a decision's options as A., B., C., answered by letter (53034e0)
+│     after long work done alone, a session story tree, unasked (6d52bb2)
+├── 3. the app, round 1 → merged in 0d19ee0
+│   ├── the app window → no browser menu or browser shortcuts, told by ?app (7e1cec6, ADR-045)
+│   ├── connecting → Browse… in the system's dialog, a GitHub link dialog, submodules offered as repos of their own (5df514b)
+│   ├── no root tree → Initialize treefy now leaves the agent a note to set treefy up (3bc395e)
+│   ├── a name's references and uses from the right-click menu; a peek reads like VS Code's (5b29831)
+│   ├── the tour → an optional walk through the app on tea-timer, a made-up repo bundled with it (37dd683)
+│   └── no text picked by a drag or a header's clicks; the box fits; glass on what floats (7570502)
+├── 4. the app, round 2 → merged in b6f5cb2
+│   ├── keys laid out as a game's, drawn one way; Esc and a click outside on the top layer alone (a9f70b4, ADR-046)
+│   └── a binary file reads as its size; Open on your computer hands the OS documents and media only (111ad68, c7ae48e)
+├── 5. the landing, redesigned → merged in 29afd89 (ADR-047)
+│     rem that grows with the screen, glass and backdrops (c50556b); treefy at work in the hero, a change read by its flows (633b63b)
+│     the old hero's strings and the video gone (6669599); its tests (953e4a5); the README's walk recorded sharp (5122121)
+├── 6. the mark → reads as a t, its first branch shorter than the second, everywhere it's drawn (af98fb1)
+└── 7. the README and the docs → refreshed for v0.5.0 on wt/docs-refresh
+      the README leads with the idea, who it's for, short answers and the install; every tree doc's references checked
+```
+
+Before that, Nov 28 and 29 took the plan from a web app to a shipped product, then down to one app:
 
 ```tree
-treefy main, after v0.1.3, public (MIT)
+treefy main, up to v0.4.0, public (MIT)
 ├── before: the web UI's rounds one to eight, and its full reviews → design/web-ui.md, e1ddf0a to 126f370
 ├── step 0: an Orkide-derived pnpm monorepo in its own repo, with its history (ADR-036)
 │     packages/core, apps/cli, apps/local (was web/), apps/web, apps/api; mod, skills and docs at the root
@@ -41,16 +70,17 @@ treefy main, after v0.1.3, public (MIT)
 │     scripts/preview/publish.sh rebuilds and uploads them → docs/operations.md
 ├── the desktop app → built on plain GPUI, then dropped on 2026-11-29 at the user's call, with the VS Code extension (ADR-042)
 │     it cost more than it gained: 47,857 lines of Rust re-drawing a 22,745-line Preact UI, with its own toolchain, CI and packages for five platforms
-│     the app's window is a browser's app window now, one server however often treefy app starts (1489c82); the mod's Open in treefy asks that server (ebb42f4)
-├── the mod, raised → M1 to M6, M8, M9; marks in the pane (1d3aa40); treefy mcp, treefy check <word> (20d0db9)
+│     the app's window is a browser's app window now, one server however often treefy app starts (1489c82)
+├── the app → named, treefy app, and installed with the CLI: a menu entry, a desktop shortcut on macOS and Windows (ADR-043)
+├── the mod, raised → M1 to M6, M8, M9; treefy mcp, treefy check <word> (20d0db9)
 │     VS Code's agents, and any MCP client's, get the tools from treefy mcp
 │     then cut down: the trees in Claude's desktop and phone apps, and the skill; the pane, the band, the tools and the hooks deleted (ADR-044)
-│     and redrawn as the app draws them, in Claude's colors: rails and dots, step badges, code chips, diffs in the theme's own colors (plugin 0.5.0)
+│     and redrawn as the app draws them, in Claude's colors (plugin 0.5.0)
 │     with one link back: Review in treefy on the desktop opens the app at the session's change, `treefy app --review` (plugin 0.6.0, CLI 0.4.0)
 ├── shipping → docs/release.md
-│   ├── the CLI as one binary for each OS, cross-compiled on one runner; install.sh with checksums; unsigned
-│   ├── public at v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the review's fixes (cbde1a7, cc28469, 17a6e58), each with the desktop app's packages too
-│   └── v0.2.0, the CLI alone (02274c9), with the plugin at 0.3.0
+│   ├── the CLI as one binary for each OS, cross-compiled on one runner; install.sh and install.ps1 with checksums; unsigned
+│   ├── public at v0.1.0, then v0.1.1 to v0.1.3 for the review's fixes; those releases deleted on 2026-11-29
+│   └── v0.2.0, the CLI alone (02274c9); v0.3.0, the CLI and the app; v0.4.0, treefy app --review
 └── the full review (two reviewers) and three re-review rounds, ending with nothing worth fixing → docs/security.md
     ├── the local API needs a per-run key: a cookie, a Bearer, a key file only you read; the browser opens through a 0600 redirect page, or the bare address for a snap browser (b7146de, 0de1d75, 4d7ca3c)
     ├── a working tree's file is read only inside the caller's root, links resolved (283e371); a hunk's line can't smuggle a section; core.fsmonitor is off (32fde08)
@@ -59,24 +89,26 @@ treefy main, after v0.1.3, public (MIT)
 
 ## Side sessions
 
-None are running. The earlier ones (reviews, design system, Zed research, borrow, ideas) are archived; their results are in [web-ui.md](web-ui.md), [future.md](future.md), [borrow.md](borrow.md) and [ideas.md](ideas.md).
+None besides the review fixes landing in the main checkout as this was written. The earlier ones (reviews, design system, Zed research, borrow, ideas) are archived; their results are in [web-ui.md](web-ui.md), [future.md](future.md), [borrow.md](borrow.md) and [ideas.md](ideas.md).
 
 ## Remaining work
 
-Steps 0 to 5 of [the plan](plan.md) are done, and the desktop app and the extension are dropped. Nothing else is in flight. What is left:
+Steps 0 to 5 of [the plan](plan.md) are done. What is left, with where to start:
 
-1. **Released on 2026-11-29:** v0.2.0, the CLI alone, then v0.3.0, the CLI and the app with their installers; the v0.1.x releases and tags are deleted. On the user's machine, the CLI 0.2.0 replaced the desktop app (its menu entry now runs `treefy app`, its `treefy://` handler is gone), the VS Code extension is uninstalled and the plugin is 0.3.0.
-2. **Yours to do:**
+1. **Next: v0.5.0.** The owner bumps `@treefy/cli` and tags it ([docs/release.md](../docs/release.md)), and rebuilds the previews' snapshots (`scripts/preview/publish.sh`). On the owner's machine the CLI is 0.4.0 and the plugin 0.8.0.
+2. **Parked by the owner:** the app's title bar drawn in the window's own title bar.
+3. **Buttons still without a key** (ADR-046 gave most of them one; add each to `apps/local/app/lib/keys.ts`, then its `Tip`): the noise filter, Details, the legend, mark all, the rounds' chips, the PR side's actions, the Overview rows' actions, the session's new-session and copy buttons, the flags' Show buttons.
+4. **Not drawn yet:** images in Files, which show as a binary file, by kind and size.
+5. **Not checked on real machines:** the app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on a real Windows; snap browser detection on a real snap.
+6. **Yours to do:**
    - a GitHub OAuth app, with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as secrets, so `/admin` signs in (steps in [docs/operations.md](../docs/operations.md));
    - an `ANALYTICS_API_TOKEN`, so the stats page reads;
    - delete the two scratch repos (`gh auth refresh -s delete_repo`, then `gh repo delete`);
-   - the two demo PRs on the work repos from Nov 25, unchanged;
-   - the plugin on your machine, which keeps the pane and the tools until it is updated (an agent asks before updating it).
-3. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
-4. **Notes the reviews left, not fixed:** four writers of the session file can lose a note in a one-round-trip race.
-5. **Untested on a real snap:** snap browser detection.
-6. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; `z` undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy app` without naming the file; Shiki's grammars and the icons make the app's script large.
-7. **Parked until you say:** a language server for exact definitions; the demo page [`demos/web.html`](demos/web.html), which still shows the old UI; prefetch on hover beyond Overview.
+   - the two demo PRs on the work repos from Nov 25, unchanged.
+7. **Later, in the plan:** telemetry; signing, if ever. Starting agents from treefy is out of the plan.
+8. **Notes the reviews left, not fixed:** four writers of the session file can lose a note in a one-round-trip race.
+9. **Older limits, from the web UI's reviews,** still open if they bite: a parent moved forward with `reset --hard` drops its child from the stack; branches named `docs`, `web` or `test` drop out of the PR atlas; a repo with no commit shows only an error; ⌘Z undoes in whatever repo is open; a branch made with `git branch part1 feat~2` still draws on top of `feat`; a hand-broken `repos.json` stops `treefy app` without naming the file; Shiki's grammars and the icons make the app's script large.
+10. **Parked until you say:** a language server for exact definitions; the demo page [`demos/web.html`](demos/web.html), which still shows the old UI; prefetch on hover beyond Overview.
 
 ## How to verify
 
@@ -104,13 +136,14 @@ To look at the web UI in the desktop app's browser pane, `preview_start` with th
 - **The baseline.** `worktrees/treefy-baseline` is the tested version (126f370) kept runnable to set the web app beside; leave it until the user says.
 - **Hot reload misses server modules.** `bun --hot` often keeps an old copy of a module the server imports. After a server change, restart the preview server (`preview_stop`, then `preview_start`).
 - **The app's size is CSS zoom.** `vh` and `vw` don't follow zoom, so use `calc(N * var(--vh))` and `var(--vw)`. Divide a place taken from the pointer by `zoomOf()`.
+- **Keys.** One keymap, `apps/local/app/lib/keys.ts` (ADR-046): a key moves there and every drawing follows. Prose writes a key as `[[action]]`, never a bare letter, and `Keys` draws it; a control with a key says it in its `Tip`. Something that floats is a layer (`useLayer`, or `pushLayer` outside a component), so Esc closes it alone.
 - **Sticky inside a card.** `overflow: hidden` on an ancestor stops `position: sticky`; `.chg` uses `overflow: clip`.
 - **A hidden pane pauses `requestAnimationFrame`.** Code that must run after a render uses `setTimeout`.
 - **Playwright's browser is shared** with side sessions. Never close pages you didn't open, and never await a click or a wait without a timeout.
 - **A kept copy first.** The server answers from what it built last and builds again behind it, so a `curl` right after a change shows the old answer; ask again with `after=<x-treefy-tag>`.
 - **A branch's own review.** Once a branch has commits, `treefy review` with no argument reviews the committed ones; check a commit with `review commit:HEAD~1..HEAD` after it.
 - **One global stylesheet.** A new class can collide with an old one; search before naming a class. The server serves `apps/local/dist`: rebuild after a UI change and reload with a new query string (`?v=N`).
-- **treefy inside the workspace.** The outermost repo around treefy is orkide-solutions, so `treefy app` there serves the whole workspace; to see treefy alone, connect its folder with **Connect a folder**. `treefy review` reviews the repo you're in. treefy keeps its `.git` in its checkout; the overlap check skips the absorbed form, so absorbing it is safe.
+- **treefy inside the workspace.** The outermost repo around treefy is orkide-solutions, so `treefy app` there serves the whole workspace; to see treefy alone, connect its folder with **Browse…** in the project switcher. `treefy review` reviews the repo you're in. treefy keeps its `.git` in its checkout; the overlap check skips the absorbed form, so absorbing it is safe.
 - **Two commits for one change.** Commit and push in `treefy/` (straight to main); the workspace's root records the new pointer with `git add treefy` only when the user asks. The root holds the user's own uncommitted changes; never stage those.
 - **Releases.** A tag `v*` must name the version `@treefy/cli` holds. The preview's snapshots are rebuilt at each release (`scripts/preview/publish.sh`). Nothing is signed. A push to main deploys the Workers.
 - **Connected repos.** `~/.config/treefy/repos.json` lists the work workspace and its repos. Their names, branches and PRs never go into this repo, a commit message or a design doc; the repo is public.
