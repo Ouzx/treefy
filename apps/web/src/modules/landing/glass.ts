@@ -1,0 +1,65 @@
+/**
+ * Glass (treefy.css's .glass), on this page.
+ *
+ * It answers the pointer: over a glass surface, a soft light follows it, and the edge nearest it lights (drawn from --mx and --my,
+ * the pointer's place in the surface). A frame at most per move; nothing runs while the pointer is elsewhere, or for touch.
+ *
+ * It blurs only where frames keep up. A blurred backdrop is cheap on a graphics card and dear where the browser draws in software
+ * (Firefox on Linux often does): there, glass over the hero's moving stage drops the page to a few frames a second. So once the
+ * page has loaded, a moment of its frames is timed while the stage plays, and when they run long the page takes `lite` glass:
+ * translucent, unblurred, every motion kept.
+ */
+let queued: PointerEvent | undefined;
+
+const place = () => {
+  const event = queued;
+  queued = undefined;
+  const glass = (event?.target as Element | null)?.closest<HTMLElement>(
+    ".glass"
+  );
+  if (!(event && glass)) {
+    return;
+  }
+  const box = glass.getBoundingClientRect();
+  glass.style.setProperty("--mx", `${event.clientX - box.left}px`);
+  glass.style.setProperty("--my", `${event.clientY - box.top}px`);
+};
+
+addEventListener(
+  "pointermove",
+  (event) => {
+    if (event.pointerType !== "mouse") {
+      return;
+    }
+    if (!queued) {
+      requestAnimationFrame(place);
+    }
+    queued = event;
+  },
+  { passive: true }
+);
+
+/** How long frames may run, at the middle of a sample, before the glass stops blurring: a 60 Hz frame and a little. */
+const LONG = 22;
+const SAMPLE = 1500;
+
+const time = () => {
+  const gaps: number[] = [];
+  let last = performance.now();
+  const end = last + SAMPLE;
+  const tick = (now: number) => {
+    gaps.push(now - last);
+    last = now;
+    if (now < end) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    const middle = gaps.toSorted((a, b) => a - b)[Math.floor(gaps.length / 2)];
+    if (document.visibilityState === "visible" && (middle ?? 0) > LONG) {
+      document.documentElement.classList.add("lite");
+    }
+  };
+  requestAnimationFrame(tick);
+};
+
+addEventListener("load", () => setTimeout(time, 700), { once: true });

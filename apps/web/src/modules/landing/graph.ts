@@ -1,7 +1,8 @@
 /**
  * The hero's atlas (HeroGraph.astro), alive under the pointer: the docs near it are pushed aside and spring back, the one it nears
- * lights with its links, as the app's atlas lights a node and its neighbors. Frames run only while something moves, and only while
- * the hero is in view; with less motion asked for, the atlas only sits there.
+ * lights with its links, as the app's atlas lights a node and its neighbors. Frames run only while something moves, only while the
+ * hero is in view, and only where the page draws fast enough to keep its glass (glass.ts); with less motion asked for, the atlas
+ * only sits there.
  */
 interface Body {
   el: SVGGElement;
@@ -11,6 +12,10 @@ interface Body {
   y: number;
   vx: number;
   vy: number;
+  /** Where it was last drawn, and whether it moved this frame: only what moved is written, so only its part of the drawing
+   * is painted again. */
+  drawn: { x: number; y: number };
+  moved: boolean;
 }
 
 const REACH = 190;
@@ -26,9 +31,11 @@ const alive = (svg: SVGSVGElement, area: HTMLElement) => {
     const x = Number(el.dataset.x);
     const y = Number(el.dataset.y);
     return {
+      drawn: { x, y },
       el,
       home: { x, y },
       id: el.dataset.node ?? "",
+      moved: false,
       vx: 0,
       vy: 0,
       x,
@@ -91,13 +98,18 @@ const alive = (svg: SVGSVGElement, area: HTMLElement) => {
       if (Math.abs(body.vx) + Math.abs(body.vy) > 0.02) {
         moving = true;
       }
-      body.el.setAttribute(
-        "transform",
-        `translate(${body.x.toFixed(1)} ${body.y.toFixed(1)})`
-      );
+      body.moved =
+        Math.abs(body.x - body.drawn.x) + Math.abs(body.y - body.drawn.y) > 0.1;
+      if (body.moved) {
+        body.drawn = { x: body.x, y: body.y };
+        body.el.setAttribute(
+          "transform",
+          `translate(${body.x.toFixed(1)} ${body.y.toFixed(1)})`
+        );
+      }
     }
     for (const { el, from, to } of links) {
-      if (from && to) {
+      if (from && to && (from.moved || to.moved)) {
         el.setAttribute("x1", from.x.toFixed(1));
         el.setAttribute("y1", from.y.toFixed(1));
         el.setAttribute("x2", to.x.toFixed(1));
@@ -111,8 +123,13 @@ const alive = (svg: SVGSVGElement, area: HTMLElement) => {
       running = false;
     }
   };
+  // Where the page drew glass in software and took it lite (glass.ts), the atlas rests: any change to it repaints it whole
   const wake = () => {
-    if (!running && seen) {
+    if (
+      !running &&
+      seen &&
+      !document.documentElement.classList.contains("lite")
+    ) {
       running = true;
       requestAnimationFrame(tick);
     }

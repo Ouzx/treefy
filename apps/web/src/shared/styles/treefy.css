@@ -905,6 +905,18 @@ body::before {
     radial-gradient(40rem 30rem at -8% 38%, var(--glow-b), transparent 70%),
     radial-gradient(44rem 30rem at 70% 108%, var(--glow-c), transparent 70%);
 }
+/* Where frames ran long with blurred glass (glass.ts): translucent glass, unblurred */
+.lite .glass,
+.lite .topbar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.lite .glass {
+  background: var(--glass-strong);
+}
+.lite .topbar {
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
+}
 /* Less transparency asked for: solid surfaces, nothing blurred */
 @media (prefers-reduced-transparency: reduce) {
   :root {
