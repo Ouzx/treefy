@@ -13,6 +13,8 @@ export default defineConfig({
     "design/**",
     "skills/**",
     "docs/{change,index,notes,pane,pr,reply,repo,review,tree,web}.md",
+    // Orkide's flows, its tree docs
+    "docs/flows/**",
     // Written by apps/local/icons.ts, and a table of every emoji GitHub knows
     "apps/local/app/lib/charmed.ts",
     "apps/local/emojis.json",

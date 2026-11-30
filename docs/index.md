@@ -11,6 +11,7 @@ treefy: review what agents change by the flows it touches, kept as plain-text tr
 ├── notes and tours → [[docs/notes]]
 ├── agents' tools: the skill, the CLI and treefy mcp → [[docs/agents]]
 ├── the repo, its parts and their tooling → [[docs/repo]]
+├── the site's Workers and packages, as Orkide keeps them → [[docs/flows/index]]
 ├── releasing: the CLI as one binary, the install script → [[docs/release]]
 └── the design, and why it is so → [[design/README]]
 ```

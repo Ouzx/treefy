@@ -15,7 +15,7 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 ├── .claude-plugin/, hooks/, mod/ → the Claude plugin: the trees in Claude's replies, drawn in its desktop and phone apps; the plugin installs from the repo itself
 ├── skills/ → the treefy skill, which the plugin carries
 ├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api: the landing page and the previews at treefy.ouzx.me
-├── docs/ → treefy's flows as tree docs under the root tree docs/index.md, beside Orkide's docs (decisions.md, operations.md, …)
+├── docs/ → treefy's flows as tree docs under the root tree docs/index.md, Orkide's in docs/flows/, beside Orkide's docs (decisions.md, operations.md, …)
 └── design/ → treefy's design, version by version; the hand-off; two demo pages
 ```
 
@@ -48,7 +48,7 @@ Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.
 
 ## Rules
 
-- The tree docs under `docs/` are treefy's docs. Read the ones that cover the code before you change it, change their nodes and sections in the same commit, and commit only once `bun apps/cli/treefy.ts review` lists no flags on treefy's code (Orkide's apps and packages have no tree docs; their changes are flagged as no node explains them). A tree in a doc stays as Tidy draws it, and each code reference names a file and symbol that exist.
+- The tree docs under `docs/` are treefy's docs, and Orkide's flows under `docs/flows/` cover the site's Workers and packages (Orkide ADR-036; change them in Orkide when the change is Orkide's, here when it is treefy's own). Read the ones that cover the code before you change it, change their nodes and sections in the same commit, and commit only once `bun apps/cli/treefy.ts review` lists no flags. A tree in a doc stays as Tidy draws it, and each code reference names a file and symbol that exist.
 - Test first: each rule of the format or of the review gets a test.
 - Commit straight to `main` and push each finished piece; no pull requests. The `pre-push` hook runs typecheck and tests.
 - Nothing from the user's work projects goes in this repo: no names, PR numbers or code. Samples are made up. `~/.config/treefy/repos.json` lists work repos: never copy from it.
