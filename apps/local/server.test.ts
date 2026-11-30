@@ -123,7 +123,6 @@ const start = async (
     launch,
     warm = false,
     quit,
-    idle,
   }: {
     config?: string;
     data?: string;
@@ -133,7 +132,6 @@ const start = async (
     launch?: (path: string) => void;
     warm?: boolean;
     quit?: () => void;
-    idle?: number;
   } = {}
 ) => {
   process.env.XDG_CONFIG_HOME = config;
@@ -150,7 +148,6 @@ const start = async (
     warm,
     // Never this process's own end in a test
     quit: quit ?? (() => {}),
-    idle,
   });
   servers.push(server);
   const named = (path: string) =>
@@ -1023,26 +1020,6 @@ describe("its version, and stepping aside", () => {
     await expect(
       ask(`http://127.0.0.1:${server.port}/api/version`, "GET")
     ).rejects.toThrow();
-  });
-
-  test("it ends a while after its last page closes, never before a page opened, and not while one came back in time", async () => {
-    let ended = 0;
-    const { get } = await start(fixture(), {
-      quit: () => ended++,
-      idle: 300,
-    });
-    await sleep(500);
-    expect(ended).toBe(0);
-    const first = await get("/api/events");
-    await first.body!.cancel();
-    await sleep(100);
-    // A reload: the page back before the time is up
-    const again = await get("/api/events");
-    await sleep(400);
-    expect(ended).toBe(0);
-    await again.body!.cancel();
-    await sleep(500);
-    expect(ended).toBe(1);
   });
 });
 

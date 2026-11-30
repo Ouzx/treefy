@@ -200,10 +200,13 @@ async function handOver(
     // one from before, which can't be asked, stopped, when it's yours and a treefy app (aside.ts)
     // Nothing answering throws, and this starts its own; one from before 0.7.0 answers with no version
     const said = await ask("version");
+    // One from before has no such route (0.6.0 answers 400, as a route naming no project); a key it refuses (401, a stale key
+    // file beside another config's server) says nothing of its version, and it's left alone
     const theirs = said.ok
       ? ((await said.json()) as { version: string }).version
       : undefined;
-    if (theirs !== pkg.version) {
+    const older = said.status === 400 || said.status === 404;
+    if ((said.ok || older) && theirs !== pkg.version) {
       if (
         theirs
           ? (await ask("quit", {})).ok && (await freed(port))
@@ -375,13 +378,7 @@ try {
       const { ensureBuild, serve } = await import("@treefy/local/server");
       await ensureBuild();
       // Outside a repo, the repos connected before, which the server adds; with none, the app asks for one
-      // It ends 15 minutes after its last window closes: long enough for a reload or a laptop's sleep, and a launch later starts
-      // the version installed then, not one left running for days
-      const { url, key, open } = await serve({
-        port,
-        root: here,
-        idle: 15 * 60_000,
-      });
+      const { url, key, open } = await serve({ port, root: here });
       // Its address with the run's key, for you; the app opens through a page only you can read, as a browser's command line is
       // there for others on this machine to read: in a Chromium-family browser's window of its own, else a tab (apps/local/open.ts)
       process.stdout.write(`${url}?key=${key}\n`);

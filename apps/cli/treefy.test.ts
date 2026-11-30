@@ -1594,6 +1594,41 @@ describe.runIf(process.platform === "linux")(
       }
     });
 
+    test("a treefy app that refuses this key (a stale key file, 401) is never stopped: its version is unknown", async () => {
+      const { spawn } = await import("node:child_process");
+      const { config, env, port } = await setup();
+      const repo = fx.repo({ "src/a.ts": "export const a = 1\n" });
+      mkdirSync(`${config}/treefy/keys`, { recursive: true });
+      writeFileSync(`${config}/treefy/keys/${port}`, "stale-key");
+      const bin = mkdtempSync(join(tmpdir(), "treefy-other-config-"));
+      writeFileSync(
+        `${bin}/treefy`,
+        `#!/usr/bin/env node\nrequire("node:http").createServer((q, r) => r.writeHead(401).end()).listen(${port}, "127.0.0.1", () => console.log("up"));\n`,
+        { mode: 0o755 }
+      );
+      const other = spawn(`${bin}/treefy`, ["app", "--port", String(port)]);
+      await new Promise((done) => other.stdout.once("data", done));
+      try {
+        spawnSync(
+          "bun",
+          [
+            `${import.meta.dirname}/treefy.ts`,
+            "app",
+            "--no-open",
+            "--port",
+            String(port),
+          ],
+          { cwd: repo, encoding: "utf-8", env, timeout: 20_000 }
+        );
+        expect(other.exitCode).toBeNull();
+        expect(other.signalCode).toBeNull();
+      } finally {
+        other.kill();
+        rmSync(config, { recursive: true, force: true });
+        rmSync(bin, { recursive: true, force: true });
+      }
+    });
+
     test("another program on the port is never stopped: it says so, and this one doesn't start", async () => {
       const { spawn } = await import("node:child_process");
       const { config, env, port } = await setup();

@@ -8,7 +8,6 @@ The app: review a change by its flows, from the local server in a window of its 
 │     one of another version steps aside, so a launch after an update shows the version installed: asked by POST /api/quit (apps/local/server.ts#serve)
 │     one from before 0.7.0, which can't be asked, stopped on Linux: the process listening on the port, yours, a treefy app by its command line (apps/cli/aside.ts#stopApp, apps/cli/aside.ts#isTreefyApp)
 │     never treefy mcp, another treefy command or another program; one it can't stop says so, and opens instead (apps/cli/aside.ts#listenerOf)
-│     the server ends 15 minutes after its last window closes, never before one opened (apps/local/server.ts#serve)
 │     --review: shown at the change treefy review reads here, a branch's own commits, else the uncommitted changes (apps/cli/treefy.ts)
 │     outside a repo, as from the menu entry the installers make: the running one's app shown, else the repos connected before, or none (apps/cli/treefy.ts#configOf)
 │     with no repo the app asks for one: the switcher's connect form, open (apps/local/app/ui/Shell.tsx#Shell)

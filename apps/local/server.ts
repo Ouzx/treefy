@@ -718,7 +718,6 @@ export async function serve({
   warm = true,
   version = cli.version,
   quit = () => process.exit(0),
-  idle,
 }: {
   root?: string;
   port?: number;
@@ -732,10 +731,8 @@ export async function serve({
   warm?: boolean;
   /** The version of treefy it is, @treefy/cli's: a second treefy app of another one asks it to step aside. */
   version?: string;
-  /** Ends it, once it has stopped: asked to by POST /api/quit, or once it idled; this process's end, but in a test. */
+  /** Ends it, once it has stopped: asked to by POST /api/quit; this process's end, but in a test. */
   quit?: () => void;
-  /** How long after its last page closes it ends, in ms; never, by default. */
-  idle?: number;
 }) {
   if (!dev && !built(dist)) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
@@ -839,7 +836,6 @@ export async function serve({
 
   // The pages listening for changes, each told the name of a repo that changed, and whether only its review file did
   const listeners = new Set<(project: string, marks: boolean) => void>();
-  let idling: ReturnType<typeof setTimeout> | undefined;
   const tell = (project: string, marks = false) => {
     for (const l of listeners) {
       l(project, marks);
@@ -923,7 +919,6 @@ export async function serve({
               8000
             );
             listeners.add(send);
-            clearTimeout(idling);
             for (const r of repos.values()) {
               ready.push(r.watching(true));
             }
@@ -937,11 +932,6 @@ export async function serve({
               if (!listeners.size) {
                 for (const r of repos.values()) {
                   r.watching(false);
-                }
-                // Its last page closed: it ends a while after, unless one comes back, as a reload's does
-                if (idle !== undefined) {
-                  clearTimeout(idling);
-                  idling = setTimeout(end, idle);
                 }
               }
             };
@@ -2009,7 +1999,6 @@ export async function serve({
   };
   /** Stops it; forced, it drops the connections still open, as the pages' event streams. */
   function stop(force = false) {
-    clearTimeout(idling);
     rmSync(keyFile, { force: true });
     rmSync(opener, { force: true });
     if (force) {
@@ -2021,7 +2010,7 @@ export async function serve({
       r.watching(false);
     }
   }
-  /** Stops it and ends: asked to, or idle. */
+  /** Stops it and ends, as POST /api/quit asks. */
   function end() {
     stop(true);
     quit();
