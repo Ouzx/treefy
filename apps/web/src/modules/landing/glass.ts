@@ -75,7 +75,7 @@ const time = () => {
 addEventListener(
   "load",
   () => {
-    const stage = document.querySelector("[data-stage]");
+    const stage = document.querySelector<HTMLElement>("[data-stage]");
     if (!stage) {
       return;
     }
