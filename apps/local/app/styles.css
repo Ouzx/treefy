@@ -1597,12 +1597,14 @@ kbd {
   stroke: var(--pr-local);
   stroke-width: 1.8;
 }
-/* A branch with no PR yet: beside the PRs, dimmer, its line too; full again while picked or pointed at */
-.g-node.local:not(.sel, .hot, .dim) {
+/* A branch with no PR yet: beside the PRs, dimmer, its line too; full again while picked or pointed at. With no PR in the atlas at
+   all (no GitHub, no gh), every node is a branch, and none is dimmed */
+svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
+  .g-node.local:not(.sel, .hot, .dim) {
   opacity: 0.62;
 }
-.g-line.local,
-.g-join.local {
+svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
+  :is(.g-line, .g-join).local {
   stroke-opacity: 0.55;
 }
 .g-node.merged .gm-pr {
