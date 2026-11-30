@@ -40,7 +40,16 @@ import type { DocView } from "../lib/derive";
 import { paint, useTokens } from "../lib/highlight";
 import { inField, which } from "../lib/keys";
 import { around, numbered, positions } from "../lib/lines";
-import { count, shareOf, span, stateOf, units, where } from "../lib/marks";
+import {
+  count,
+  filesDone,
+  filesOf,
+  shareOf,
+  span,
+  stateOf,
+  units,
+  where,
+} from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
 import { respaced } from "../lib/moves";
@@ -347,7 +356,8 @@ function Workspace({
   const u = useMemo(() => units(review, views), [review, views]);
   const mode: Mode = r.mode ?? "split";
   const st = useMemo(() => stats(review), [review]);
-  const done = count(u.all, marks.value);
+  // Files, as the header and GitHub count them: each one once every change in it is marked
+  const done = filesDone(u.files, marks.value);
   const repo = review.repos[0];
   const id = r.entry ?? entry?.id ?? "";
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
@@ -440,11 +450,13 @@ function Workspace({
           {id && whole && <VerdictBar entry={id} r={whole} />}
           <span
             class="progress"
-            title="What you marked reviewed: each code change, and each doc change no code backs"
+            {...tip(
+              "Files reviewed: a file counts once every change in it is marked, a tree doc's changes no code backs included"
+            )}
           >
-            <Ring done={done} total={u.all.length} />
+            <Ring done={done} total={u.files.size} />
             <span class="num">
-              {done}/{u.all.length} reviewed
+              {done}/{u.files.size} files reviewed
             </span>
           </span>
           <span {...tip("Flows, Map or Flags", "prevTab", "nextTab")}>
@@ -1697,7 +1709,11 @@ function ChangesPane({
 }) {
   const m = marks.value;
   const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
-  const done = count(keys, m);
+  // Files, as the header counts them: the changes listed here, by file, a file done once each of them is
+  const byFile = filesOf(
+    items.map((x) => ({ path: x.f.path, mark: u.change.get(x.key) }))
+  );
+  const done = filesDone(byFile, m);
   const label =
     node === undefined ? undefined : short(cur?.m.names.get(node) ?? node);
   const title =
@@ -1732,7 +1748,8 @@ function ChangesPane({
                   : scope === "loose"
                     ? "changes no tree doc names"
                     : "every change, by file"}
-            {items.length > 0 && ` · ${done}/${items.length} reviewed`}
+            {items.length > 0 &&
+              ` · ${done}/${plural(byFile.size, "file")} reviewed`}
           </div>
         </div>
         <div class="r">
