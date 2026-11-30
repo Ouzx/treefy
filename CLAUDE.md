@@ -15,14 +15,14 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 ├── .claude-plugin/, hooks/, mod/ → the Claude plugin: the trees in Claude's replies, drawn in its desktop and phone apps; the plugin installs from the repo itself
 ├── skills/ → the treefy skill, which the plugin carries
 ├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api: the landing page and the previews at treefy.ouzx.me
-├── docs/ → treefy's flows as tree docs under the root tree docs/index.md, Orkide's in docs/flows/, beside Orkide's docs (decisions.md, operations.md, …)
-└── design/ → treefy's design, version by version; the hand-off; two demo pages
+├── docs/ → every doc is a tree doc under the root tree docs/index.md: treefy's flows, Orkide's in docs/flows/, and the records (decisions.md, operations.md, media-prompts.md, …)
+└── design/ → treefy's design history as tree docs, version by version, attached by design/README.md; the hand-off; two demo pages
 ```
 
 ## Which rules hold where
 
 - **`apps/web`, `apps/api` and Orkide's packages** follow the workspace root's `CLAUDE.md`: its stack and its rules (feature modules, derived types, Paraglide strings, RFC 9457 errors, opt-in HTTP caching, `@orkide/logger`, pages a pure function of their URL, the hashed CSP, analysis on request). Keep their layout and `@orkide/*` names so Orkide's fixes keep merging: `git fetch upstream`, merge `upstream/main` into an integration branch, a merge commit, never a squash or a rebase. treefy's Cloudflare resources are its own, listed in `docs/operations.md`; never point a binding at Orkide's, ouzx.me's or AbanTCon's. `main` deploys through Workers Builds; run a `--remote` wrangler command only when the owner asks for that change. The site is in English only, without a prefix (ADR-037).
-- **treefy's parts** (`packages/core`, `apps/cli`, `apps/local`, `mod/`, `skills/`) keep treefy's own rules, below. Orkide's Paraglide, CSP, edge-caching and logger rules don't apply to them: the CLI writes to the console, the local app has its own strings, stylesheet and server. Ultracite lints and formats them with the Orkide rules that don't fit turned off for their folders, each with its reason (`oxlint.config.ts`); treefy's Markdown (the tree docs, `FORMAT.md`, `design/`, `skills/`) is left as written (`oxfmt.config.ts`).
+- **treefy's parts** (`packages/core`, `apps/cli`, `apps/local`, `mod/`, `skills/`) keep treefy's own rules, below. Orkide's Paraglide, CSP, edge-caching and logger rules don't apply to them: the CLI writes to the console, the local app has its own strings, stylesheet and server. Ultracite lints and formats them with the Orkide rules that don't fit turned off for their folders, each with its reason (`oxlint.config.ts`); treefy's Markdown (the tree docs under `docs/` and `design/`, `FORMAT.md`, `skills/`) is left as written (`oxfmt.config.ts`).
 - **Everything** uses the workspace's tooling: pnpm with the strict catalog (outside versions in `pnpm-workspace.yaml`, internal ones `"@treefy/core": "workspace:*"` by hand), Vitest, turbo, Ultracite, Conventional Commits through commitlint (scopes: the package names, as `core`, `cli`, `local`, `web`, `api`, plus `agents`, `ci`, `deps`, `docs`, `mod`, `release`, `repo`).
 
 ## Bun's role
@@ -48,7 +48,7 @@ Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.
 
 ## Rules
 
-- The tree docs under `docs/` are treefy's docs, and Orkide's flows under `docs/flows/` cover the site's Workers and packages (Orkide ADR-036; change them in Orkide when the change is Orkide's, here when it is treefy's own). Read the ones that cover the code before you change it, change their nodes and sections in the same commit, and commit only once `bun apps/cli/treefy.ts review` lists no flags. A tree in a doc stays as Tidy draws it, and each code reference names a file and symbol that exist.
+- Every doc under `docs/` and `design/` is a tree doc, reached from the root tree `docs/index.md`. They are treefy's docs, and Orkide's flows under `docs/flows/` (with Orkide's other docs) cover the site's Workers and packages (Orkide ADR-036; change them in Orkide when the change is Orkide's, here when it is treefy's own). Read the ones that name a file before you change it, change their nodes and sections in the same commit, and commit only once `bun apps/cli/treefy.ts review` lists no flags. A new process or record gets a tree doc, or a node and a section in the right one: a new ADR is a node plus a section in `docs/decisions.md` (ADR-053). A tree in a doc stays as Tidy draws it, and each code reference names a file and symbol that exist.
 - Test first: each rule of the format or of the review gets a test.
 - Commit straight to `main` and push each finished piece; no pull requests. The `pre-push` hook runs typecheck and tests.
 - Nothing from the user's work projects goes in this repo: no names, PR numbers or code. Samples are made up. `~/.config/treefy/repos.json` lists work repos: never copy from it.
