@@ -10,6 +10,7 @@ import {
 import { basename, relative } from "node:path";
 
 import { review, targetOf } from "@treefy/core";
+import type { Io } from "@treefy/core";
 import {
   branch,
   commit,
@@ -224,6 +225,26 @@ describe("project", () => {
     expect(
       p.entries.find((e) => e.id === "branch:wt/logo")?.stale
     ).toBeUndefined();
+  });
+
+  test("whether each branch is stale is read in one pass a repo: as many for-each-ref calls for one branch as for six", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    branch(dir, "wt/a", { "src/a.ts": "a\n" });
+    const calls: string[][] = [];
+    const spy: Io = {
+      ...io,
+      git: (args) => (calls.push(args), io.git(args)),
+    };
+    const scans = async () => {
+      calls.length = 0;
+      await project(spy, dir);
+      return calls.filter((a) => a.includes("for-each-ref")).length;
+    };
+    const one = await scans();
+    for (const b of ["b", "c", "d", "e", "f"]) {
+      branch(dir, `wt/${b}`, { [`src/${b}.ts`]: `${b}\n` });
+    }
+    expect(await scans()).toBe(one);
   });
 
   test("a commit already in the integration branch says so: main's are, a branch's own aren't", async () => {

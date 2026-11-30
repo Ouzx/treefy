@@ -47,19 +47,18 @@ const nameOf = (ref: string) =>
   ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
 
 /**
- * A repo's integration branch, as its tips (its local copy and origin's, once each when they agree) with their trees, and when its
- * newest commit on any branch, here or origin's, was made (Unix seconds).
+ * A repo's integration branch, as its tips (its local copy and origin's, once each when they agree) with their trees; each branch's
+ * upstream track and newest commit (Unix seconds), all in one pass; and when its newest commit on any branch, here or a remote's, was
+ * made.
  */
 async function pulseOf(io: Io, dir: string) {
   const run = (...args: string[]) =>
     io.git(["-C", dir, ...args]).catch(() => "");
-  const [refs, newest] = await Promise.all([
+  const [refs, list] = await Promise.all([
     integration(io, dir).catch(() => [] as string[]),
     run(
       "for-each-ref",
-      "--sort=-committerdate",
-      "--count=1",
-      "--format=%(committerdate:unix)",
+      "--format=%(refname)%00%(upstream:track)%00%(committerdate:unix)",
       "refs/heads",
       "refs/remotes"
     ),
@@ -73,50 +72,57 @@ async function pulseOf(io: Io, dir: string) {
       tips.set(tip, tree);
     }
   }
-  return { tips, newest: Number(newest.trim()) || 0 };
+  const branches = new Map<string, { track: string; when: number }>();
+  let newest = 0;
+  for (const line of list.split("\n").filter(Boolean)) {
+    const [ref = "", track = "", when = ""] = line.split("\0");
+    newest = Math.max(newest, Number(when) || 0);
+    if (ref.startsWith("refs/heads/")) {
+      branches.set(ref.slice("refs/heads/".length), {
+        track,
+        when: Number(when) || 0,
+      });
+    }
+  }
+  return { tips, branches, newest };
 }
 
 /**
  * Why a branch is no longer anyone's turn, if it isn't: it tracked an origin branch that is gone; its newest commit is more than
  * IDLE older than the repo's, so a repo no one touched while you were away still waits on you, and a snapshot reads the same
- * whenever it is opened; or merging it into the integration branch would change nothing (merged, squashed or rebased in).
+ * whenever it is opened; or merging it into the integration branch would change nothing (merged, squashed or rebased in), the
+ * merges with each of main's tips side by side.
  */
 async function staleOf(
   io: Io,
   dir: string,
   name: string,
-  { tips, newest }: Awaited<ReturnType<typeof pulseOf>>
+  { tips, branches, newest }: Awaited<ReturnType<typeof pulseOf>>
 ): Promise<Entry["stale"]> {
-  const run = (...args: string[]) =>
-    io.git(["-C", dir, ...args]).catch(() => "");
-  const [track = "", when = ""] = (
-    await run(
-      "for-each-ref",
-      "--format=%(upstream:track)%00%(committerdate:unix)",
-      `refs/heads/${name}`
-    )
-  )
-    .trim()
-    .split("\0");
-  if (track === "[gone]") {
+  const b = branches.get(name);
+  if (b?.track === "[gone]") {
     return "gone";
   }
-  if (when && (newest - Number(when)) * 1000 > IDLE) {
+  if (b?.when && (newest - b.when) * 1000 > IDLE) {
     return "idle";
   }
-  for (const [tip, tree] of tips) {
-    const merged = await run(
-      "merge-tree",
-      "--write-tree",
-      tip,
-      `refs/heads/${name}`
-    );
-    // A clean merge prints its tree alone; a conflict prints a tree, then what conflicts
-    if (merged.trim() === tree) {
-      return "merged";
-    }
-  }
-  return undefined;
+  const merged = await Promise.all(
+    [...tips].map(async ([tip, tree]) => {
+      const out = await io
+        .git([
+          "-C",
+          dir,
+          "merge-tree",
+          "--write-tree",
+          tip,
+          `refs/heads/${name}`,
+        ])
+        .catch(() => "");
+      // A clean merge prints its tree alone; a conflict prints a tree, then what conflicts
+      return out.trim() === tree;
+    })
+  );
+  return merged.includes(true) ? "merged" : undefined;
 }
 
 /**
@@ -157,8 +163,25 @@ export async function project(
     })
   );
   const entries: Entry[] = [];
-  // Each repo's integration refs and newest commit, read once: a workspace's branches live in its submodules too
+  // Each repo's integration tips and branches, read once: a workspace's branches live in its submodules too; each branch read in the
+  // first repo that has it, eight at a time
   const pulses = new Map<string, ReturnType<typeof pulseOf>>();
+  const stale = new Map<string, Entry["stale"]>();
+  const named = cat.variants.flatMap((v) =>
+    v.target.kind === "branch"
+      ? [{ id: v.id, name: v.target.name, where: join(root, v.repos[0] ?? "") }]
+      : []
+  );
+  for (let i = 0; i < named.length; i += 8) {
+    await Promise.all(
+      named.slice(i, i + 8).map(async ({ id, name, where }) => {
+        if (!pulses.has(where)) {
+          pulses.set(where, pulseOf(io, where));
+        }
+        stale.set(id, await staleOf(io, where, name, await pulses.get(where)!));
+      })
+    );
+  }
   for (const v of cat.variants) {
     // A branch's tip, read in the first repo that has it: a workspace's task branch may live only in its submodules
     const where = join(root, v.repos[0] ?? "");
@@ -179,13 +202,6 @@ export async function project(
         : undefined;
     const worktree =
       v.target.kind === "branch" ? checkedOut.get(v.target.name) : undefined;
-    if (v.target.kind === "branch" && !pulses.has(where)) {
-      pulses.set(where, pulseOf(io, where));
-    }
-    const stale =
-      v.target.kind === "branch"
-        ? await staleOf(io, where, v.target.name, await pulses.get(where)!)
-        : undefined;
     entries.push({
       id: v.id,
       target: v.target,
@@ -194,7 +210,7 @@ export async function project(
       author: tip?.author,
       date: tip?.date,
       ...(worktree && { worktree }),
-      ...(stale && { stale }),
+      ...(stale.get(v.id) && { stale: stale.get(v.id) }),
     });
   }
   const here = idOf({ kind: "worktree", path: root });

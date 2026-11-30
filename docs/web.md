@@ -41,6 +41,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → apps/local/data.ts#project
 │   │   │     its folder, its GitHub page when origin is there (apps/local/data.ts#github), and the worktree each branch is checked out in
 │   │   │     a branch no longer anyone's turn says why: in the integration branch already, gone on origin, or idle (apps/local/data.ts#staleOf)
+│   │   │     every branch's track and newest commit read in one pass a repo, the merges with main eight branches at a time (apps/local/data.ts#project)
 │   │   │     idle: no commit in the two weeks before the repo's newest (apps/local/data.ts#IDLE, apps/local/data.ts#pulseOf)
 │   │   │     a commit already in the integration branch, as the review finds it, names it (packages/core/src/review.ts#integration)
 │   │   │     git status read without writing the index, so an agent's add or commit there never meets git's lock
