@@ -59,7 +59,7 @@ import type { Noise } from "../lib/noise";
 import { asked, explainAsk, prAsk } from "../lib/prs";
 import { chime } from "../lib/sound";
 import { ancestors, groups, places } from "../lib/tree";
-import { ago, plural, splitPath, store as kept } from "../lib/util";
+import { ago, flowDrag, plural, splitPath, store as kept } from "../lib/util";
 import { wordMarks } from "../lib/words";
 import {
   answers,
@@ -128,6 +128,7 @@ import {
   Alert,
   Book,
   Check,
+  ChevronsRight,
   Columns,
   External,
   FileIcon,
@@ -1026,22 +1027,31 @@ function Panels({
       chgRef.current?.getBoundingClientRect().right ??
       el.getBoundingClientRect().right;
     let fr = flowFr;
+    let fold = false;
     const move = (mv: PointerEvent) => {
-      const a = mv.clientX - left;
-      const b = right - mv.clientX;
-      if (a > 220 && b > 280) {
-        el.style.setProperty(
-          "--flow",
-          `${(fr = Math.min(3, Math.max(0.3, a / b)))}fr`
-        );
+      const to = flowDrag(mv.clientX - left, right - mv.clientX);
+      if (to.fr) {
+        el.style.setProperty("--flow", `${(fr = to.fr)}fr`);
+      }
+      // Dragged all the way narrow, the tree snaps to its strip: the line it was dragged by goes, and the drag ends there
+      if (to.fold) {
+        fold = true;
+        el.classList.add("noflow");
       }
     };
     const up = () => {
       bar.removeEventListener("pointermove", move);
       bar.removeEventListener("lostpointercapture", up);
       document.documentElement.classList.remove("resizing");
-      setFlowFr(fr);
-      kept.set("treefy:flow-fr", fr);
+      if (fold) {
+        // It opens again as wide as it was before the drag
+        el.style.setProperty("--flow", `${flowFr}fr`);
+        kept.set("treefy:flow-shut", true);
+        setFlowShut(true);
+      } else {
+        setFlowFr(fr);
+        kept.set("treefy:flow-fr", fr);
+      }
     };
     document.documentElement.classList.add("resizing");
     bar.addEventListener("pointermove", move);
@@ -1126,22 +1136,18 @@ function Panels({
                 </button>
               )}
             </div>
+          </div>
+          {flowShut && (
             <button
               type="button"
-              class="iconbtn ptoggle ftoggle"
+              class="flowopen"
               onClick={flipFlow}
-              aria-pressed={!flowShut}
-              aria-label="The flow's tree"
-              {...tip(
-                flowShut
-                  ? "Show the flow's tree beside the code"
-                  : "Fold the flow's tree: the code takes its width",
-                "treePanel"
-              )}
+              aria-label="Show the flow's tree"
+              {...tip("Show the flow's tree", "treePanel")}
             >
-              <PanelLeft />
+              <ChevronsRight size={16} />
             </button>
-          </div>
+          )}
           {path === LOOSE ? (
             <div class="loosehelp">
               <p>

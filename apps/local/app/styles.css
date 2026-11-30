@@ -3611,28 +3611,54 @@ button.chip:hover {
 .panes4.withfiles {
   --t-files: 260px;
 }
-/* The flow's tree folded: a strip with its toggle, the code taking the width; a phone shows one pane at a time instead */
+/* The flow's tree folded, by Shift+Z or its edge dragged all the way narrow: a strip whose double chevron, centred, opens it again,
+   the code taking the width; a phone shows one pane at a time instead */
+.flowopen {
+  display: none;
+}
 @media (min-width: 901px) {
   .panes4.noflow {
     --t-flow: 44px;
     --t-split: 0;
   }
   .panes4.noflow > .splitter,
-  .panes4.noflow > .flowpane > :not(.phead),
-  .panes4.noflow > .flowpane > .phead > :not(.ftoggle) {
+  .panes4.noflow > .flowpane > :not(.flowopen) {
     display: none;
-  }
-  .panes4.noflow > .flowpane > .phead {
-    justify-content: center;
-    padding: 8px 0;
   }
   .panes4.noflow > .flowpane {
+    display: grid;
+    place-items: center;
     border-right: 1px solid var(--border);
   }
-}
-@media (max-width: 900px) {
-  .ftoggle {
-    display: none;
+  .panes4.noflow .flowopen {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--fg-2);
+    transition:
+      transform var(--duration-fast) var(--ease-spring),
+      background-color var(--duration-quick) var(--ease-smooth-out),
+      border-color var(--duration-quick) var(--ease-smooth-out),
+      color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .panes4.noflow .flowopen svg {
+    transition: transform var(--duration-fast) var(--ease-spring);
+  }
+  .panes4.noflow .flowopen:hover {
+    background: var(--hover);
+    border-color: var(--border-2);
+    color: var(--fg);
+  }
+  .panes4.noflow .flowopen:hover svg {
+    transform: translateX(2px);
+  }
+  .panes4.noflow .flowopen:active {
+    transform: scale(var(--press));
+    transition-duration: var(--duration-micro);
   }
 }
 .rootpane {
