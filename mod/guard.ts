@@ -77,16 +77,24 @@ export async function handOver(
   };
 }
 
-/** The open flags of the change in a repo, as `treefy review` reads it with no word: the branch's own commits, else the uncommitted changes. */
+/**
+ * The open flags of the change in a repo, as `treefy review` reads it with no word (the branch's own commits, else the uncommitted
+ * changes): `treefy check` on an empty body lists each one unanswered, a line each, whatever the size of the change's diff.
+ */
 export async function flagsOf($: EngineInterface, root: string) {
-  const out = await treefy($, root, "review", "--json");
-  try {
-    return (JSON.parse(out ?? "") as { flags: { text: string }[] }).flags.map(
-      (f) => f.text
-    );
-  } catch {
+  const ran = await $.process
+    .run(["sh", "-c", TREEFY, "treefy", "check", "/dev/null"], { cwd: root })
+    .catch(() => undefined);
+  if (
+    ran?.exitCode !== 1 ||
+    !ran.stderr.includes(" leaves these flags unanswered")
+  ) {
     return [];
   }
+  return ran.stderr
+    .split("\n")
+    .slice(1)
+    .flatMap((l) => (l.startsWith("- ") ? [l.slice(2)] : []));
 }
 
 /** What open flags ask of the agent before it stops. */

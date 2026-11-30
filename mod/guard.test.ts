@@ -73,10 +73,19 @@ function shop(on: On, s: Shop = {}) {
             : "docs/upload.md: Uploads\n"
       );
     }
-    return done(
-      0,
-      JSON.stringify({ flags: (s.flags ?? []).map((text) => ({ text })) })
-    );
+    // treefy check on an empty body: every flag unanswered, on stderr, else nothing
+    const open = s.flags ?? [];
+    return open.length
+      ? {
+          value: {
+            exitCode: 1,
+            stdout: "",
+            stderr: `treefy: /dev/null leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open.map((f) => `- ${f}`).join("\n")}\n`,
+            isStdoutTruncated: false,
+            isStderrTruncated: false,
+          },
+        }
+      : done(0);
   });
   on("fs.exists", (_, e) => ({
     value: ["/shop", "/shop/src", "/shop/docs"].includes(e.path),
@@ -197,8 +206,8 @@ test("a stop after an edit is held once while the change has open flags, the set
   // The stop that follows a hold goes through, and nothing changed since
   expect((await stop($, true)).block).toBeUndefined();
   expect((await stop($)).block).toBeUndefined();
-  expect(s.ran?.filter((r) => r.startsWith("review"))).toEqual([
-    "review --json in /shop",
+  expect(s.ran?.filter((r) => r.startsWith("check"))).toEqual([
+    "check /dev/null in /shop",
   ]);
   s.held = "Run the tests first.";
   await edit($, "/shop/src/log.ts");
