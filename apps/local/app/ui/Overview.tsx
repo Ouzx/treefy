@@ -205,6 +205,7 @@ export function Overview() {
           ...(row.pr && { pr: row.pr }),
           ...(row.entry?.date && { date: row.entry.date }),
           ...(row.dirty && { dirty: true }),
+          ...(row.entry?.stale && { stale: row.entry.stale }),
           ...(id && {
             rev: r && revOf(r),
             head: headOf(r),

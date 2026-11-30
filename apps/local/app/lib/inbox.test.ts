@@ -325,6 +325,36 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
     });
   });
 
+  test("a branch no longer anyone's turn (in main already, gone on origin, idle) sits in no section, unless an open PR or its worktree says otherwise", () => {
+    for (const stale of ["merged", "gone", "idle"] as const) {
+      expect(sort(branch({ stale }))).toBeUndefined();
+      // A branch with no PR on GitHub has the atlas's own, as a branch with no PR yet
+      expect(
+        sort(branch({ stale, pr: pr("branch:wt/x", { state: "local" }) }))
+      ).toBeUndefined();
+    }
+    expect(sort(branch({ stale: "idle", pr: pr("pr:4") }))).toEqual({
+      section: "yours",
+      why: "not reviewed yet",
+      next: "review",
+    });
+    expect(sort(branch({ stale: "idle", dirty: true }))?.section).toBe(
+      "writing"
+    );
+    // Its PR merged and its branch still where it was: merged lately, its clean-up offered
+    const merged = pr("pr:3", {
+      state: "merged",
+      entry: "branch:pr:3",
+      tip: "c1",
+      sha: "c1",
+    });
+    expect(sort(branch({ stale: "gone", pr: merged }))).toEqual({
+      section: "merged",
+      why: "merged; its branch is still here",
+      next: "cleanup",
+    });
+  });
+
   test("a PR whose branch isn't here: yours when it's open, in progress as a draft, none once closed", () => {
     expect(sort({ kind: "pr", pr: pr("pr:8") })).toEqual({
       section: "yours",

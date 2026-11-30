@@ -38,13 +38,76 @@ export function github(url: string): string | undefined {
   return m ? `https://github.com/${m[1]}/${m[2]}` : undefined;
 }
 
+/** How long a branch goes without a commit, before the repo's newest one, until it is no longer anyone's turn. */
+export const IDLE = 14 * 86_400_000;
+
 /** The integration branch's name, from its refs: main, master or origin's default. */
 const nameOf = (ref: string) =>
   ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
 
+/** A repo's integration refs, and when its newest commit on any branch, here or origin's, was made (Unix seconds). */
+async function pulseOf(io: Io, dir: string) {
+  const [refs, newest] = await Promise.all([
+    integration(io, dir).catch(() => [] as string[]),
+    io
+      .git([
+        "-C",
+        dir,
+        "for-each-ref",
+        "--sort=-committerdate",
+        "--count=1",
+        "--format=%(committerdate:unix)",
+        "refs/heads",
+        "refs/remotes",
+      ])
+      .catch(() => ""),
+  ]);
+  return { refs, newest: Number(newest.trim()) || 0 };
+}
+
+/**
+ * Why a branch is no longer anyone's turn, if it isn't: it tracked an origin branch that is gone; its newest commit is more than
+ * IDLE older than the repo's, so a repo no one touched while you were away still waits on you, and a snapshot reads the same
+ * whenever it is opened; or merging it into the integration branch would change nothing (merged, squashed or rebased in).
+ */
+async function staleOf(
+  io: Io,
+  dir: string,
+  name: string,
+  { refs, newest }: Awaited<ReturnType<typeof pulseOf>>
+): Promise<Entry["stale"]> {
+  const run = (...args: string[]) =>
+    io.git(["-C", dir, ...args]).catch(() => "");
+  const [track = "", when = ""] = (
+    await run(
+      "for-each-ref",
+      "--format=%(upstream:track)%00%(committerdate:unix)",
+      `refs/heads/${name}`
+    )
+  )
+    .trim()
+    .split("\0");
+  if (track === "[gone]") {
+    return "gone";
+  }
+  if (when && (newest - Number(when)) * 1000 > IDLE) {
+    return "idle";
+  }
+  for (const ref of refs) {
+    const [merged, tree] = await Promise.all([
+      run("merge-tree", "--write-tree", ref, `refs/heads/${name}`),
+      run("rev-parse", `${ref}^{tree}`),
+    ]);
+    if (tree.trim() && merged.split("\n")[0] === tree.trim()) {
+      return "merged";
+    }
+  }
+  return undefined;
+}
+
 /**
  * The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest
- * commits); a commit already in the integration branch says so.
+ * commits); a branch that is no longer anyone's turn, and a commit already in the integration branch, say so.
  */
 export async function project(
   io: Io,
@@ -80,6 +143,8 @@ export async function project(
     })
   );
   const entries: Entry[] = [];
+  // Each repo's integration refs and newest commit, read once: a workspace's branches live in its submodules too
+  const pulses = new Map<string, ReturnType<typeof pulseOf>>();
   for (const v of cat.variants) {
     // A branch's tip, read in the first repo that has it: a workspace's task branch may live only in its submodules
     const where = join(root, v.repos[0] ?? "");
@@ -100,6 +165,13 @@ export async function project(
         : undefined;
     const worktree =
       v.target.kind === "branch" ? checkedOut.get(v.target.name) : undefined;
+    if (v.target.kind === "branch" && !pulses.has(where)) {
+      pulses.set(where, pulseOf(io, where));
+    }
+    const stale =
+      v.target.kind === "branch"
+        ? await staleOf(io, where, v.target.name, await pulses.get(where)!)
+        : undefined;
     entries.push({
       id: v.id,
       target: v.target,
@@ -108,6 +180,7 @@ export async function project(
       author: tip?.author,
       date: tip?.date,
       ...(worktree && { worktree }),
+      ...(stale && { stale }),
     });
   }
   const here = idOf({ kind: "worktree", path: root });

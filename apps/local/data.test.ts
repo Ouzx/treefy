@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   rmSync,
@@ -157,6 +158,61 @@ describe("project", () => {
     await project(io, dir);
     await review(io, dir, await targetOf(io, dir, `worktree:${dir}`));
     expect(existsSync(ran)).toBe(false);
+  });
+
+  test("a branch no longer anyone's turn says why: all of it in main already, gone on origin, or no commit in the two weeks before the repo's newest", async () => {
+    const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
+    const origin = scratch();
+    git(origin, "init", "-q", "--bare");
+    git(dir, "remote", "add", "origin", origin);
+    git(dir, "push", "-q", "origin", "main");
+    // Squashed into main: merging it again changes nothing
+    branch(dir, "wt/squashed", { "src/job.ts": SEND });
+    git(dir, "merge", "-q", "--squash", "wt/squashed");
+    git(dir, "commit", "-qm", "send only full batches (#1)");
+    // Pushed, then deleted on origin once its PR merged, and pruned here
+    branch(dir, "wt/gone", { "src/gone.ts": "gone\n" });
+    git(dir, "push", "-q", "-u", "origin", "wt/gone");
+    git(origin, "branch", "-qD", "wt/gone");
+    git(dir, "fetch", "-q", "--prune", "origin");
+    // Its last commit weeks before the others, committed now
+    git(dir, "checkout", "-qb", "wt/old", "main");
+    write(dir, { "src/old.ts": "old\n" });
+    git(dir, "add", "-A");
+    execFileSync(
+      "git",
+      [
+        "-C",
+        dir,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-qm",
+        "old",
+      ],
+      {
+        env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-01T10:00:00Z" },
+      }
+    );
+    git(dir, "checkout", "-q", "main");
+    branch(dir, "wt/live", { "src/live.ts": "live\n" });
+    const p = await project(io, dir);
+    expect(
+      Object.fromEntries(
+        p.entries
+          .filter((e) => e.target.kind === "branch")
+          .map((e) => [e.id, e.stale])
+      )
+    ).toEqual({
+      "branch:wt/gone": "gone",
+      "branch:wt/live": undefined,
+      "branch:wt/old": "idle",
+      "branch:wt/squashed": "merged",
+    });
   });
 
   test("a commit already in the integration branch says so: main's are, a branch's own aren't", async () => {

@@ -99,10 +99,13 @@ export function useLooked(entry: string, r: Review | undefined) {
   }, [entry, r]);
 }
 
-/** Opens the next branch or worktree whose turn is yours, after the one open, each review read first if it wasn't; else says none is. */
+/**
+ * Opens the next branch or worktree whose turn is yours, after the one open, each review read first if it wasn't; else says none is.
+ * A branch that is no longer anyone's turn is skipped, as the inbox leaves it out.
+ */
 export async function nextYours() {
   const list = (project.value?.entries ?? []).filter(
-    (e) => e.target.kind !== "commit"
+    (e) => e.target.kind !== "commit" && !e.stale
   );
   await Promise.all(list.map((e) => loadReview(e.id).catch(() => undefined)));
   const at = list.findIndex((e) => e.id === route.value.entry);

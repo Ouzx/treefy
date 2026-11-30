@@ -56,6 +56,8 @@ export interface Entry {
   worktree?: string;
   /** A commit already in the integration branch: that branch's name. */
   integrated?: string;
+  /** A branch that is no longer anyone's turn: all of it in the integration branch already, gone on origin, or no commit in two weeks. */
+  stale?: "merged" | "gone" | "idle";
 }
 
 /** A repo as the UI opens it: where HEAD is, its tree docs and variants, and what there is to review. */
