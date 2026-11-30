@@ -27,6 +27,7 @@ import {
   sessions,
 } from "@treefy/local/notes";
 
+import { freed, stopApp } from "./aside";
 import { body, quiet, unanswered } from "./body";
 import pkg from "./package.json";
 import { TOOLS } from "./tools";
@@ -195,6 +196,25 @@ async function handOver(
         },
         ...(body && { body: JSON.stringify(body), method: "POST" }),
       });
+    // Another version steps aside for this one, so a launch after an update shows the version installed: asked to, from 0.7.0 on;
+    // one from before, which can't be asked, stopped, when it's yours and a treefy app (aside.ts)
+    // Nothing answering throws, and this starts its own; one from before 0.7.0 answers with no version
+    const said = await ask("version");
+    const theirs = said.ok
+      ? ((await said.json()) as { version: string }).version
+      : undefined;
+    if (theirs !== pkg.version) {
+      if (
+        theirs
+          ? (await ask("quit", {})).ok && (await freed(port))
+          : await stopApp(port)
+      ) {
+        return undefined;
+      }
+      console.error(
+        `treefy: treefy app ${theirs ?? "of an older version"} serves port ${port} and couldn't be stopped: it opens instead of ${pkg.version}. Stop it, then start treefy app again.`
+      );
+    }
     const took = await ask(
       "projects",
       root === undefined ? undefined : { path: root }
@@ -355,7 +375,13 @@ try {
       const { ensureBuild, serve } = await import("@treefy/local/server");
       await ensureBuild();
       // Outside a repo, the repos connected before, which the server adds; with none, the app asks for one
-      const { url, key, open } = await serve({ port, root: here });
+      // It ends 15 minutes after its last window closes: long enough for a reload or a laptop's sleep, and a launch later starts
+      // the version installed then, not one left running for days
+      const { url, key, open } = await serve({
+        port,
+        root: here,
+        idle: 15 * 60_000,
+      });
       // Its address with the run's key, for you; the app opens through a page only you can read, as a browser's command line is
       // there for others on this machine to read: in a Chromium-family browser's window of its own, else a tab (apps/local/open.ts)
       process.stdout.write(`${url}?key=${key}\n`);

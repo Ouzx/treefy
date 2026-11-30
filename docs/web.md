@@ -5,6 +5,10 @@ The app: review a change by its flows, from the local server in a window of its 
 ├── 1. treefy app [--port N] [--no-open] [--review] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, shown in a window of its own → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
 │     one already serving that port takes this repo and shows it, and this one ends: one server however often it starts (apps/cli/treefy.ts#handOver)
+│     one of another version steps aside, so a launch after an update shows the version installed: asked by POST /api/quit (apps/local/server.ts#serve)
+│     one from before 0.7.0, which can't be asked, stopped on Linux: the process listening on the port, yours, a treefy app by its command line (apps/cli/aside.ts#stopApp, apps/cli/aside.ts#isTreefyApp)
+│     never treefy mcp, another treefy command or another program; one it can't stop says so, and opens instead (apps/cli/aside.ts#listenerOf)
+│     the server ends 15 minutes after its last window closes, never before one opened (apps/local/server.ts#serve)
 │     --review: shown at the change treefy review reads here, a branch's own commits, else the uncommitted changes (apps/cli/treefy.ts)
 │     outside a repo, as from the menu entry the installers make: the running one's app shown, else the repos connected before, or none (apps/cli/treefy.ts#configOf)
 │     with no repo the app asks for one: the switcher's connect form, open (apps/local/app/ui/Shell.tsx#Shell)
@@ -28,6 +32,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
 │   │   │     or a GitHub link: gh clones its repo once into $XDG_DATA_HOME/treefy/repos, else ~/.local/share/treefy/repos, then connects it
 │   │   │     /api/version names the version of treefy it is, @treefy/cli's, built into the binary as from source (apps/local/server.ts#serve)
+│   │   │     POST /api/quit, JSON only, ends it, its key file gone: what a second treefy app of another version asks
 │   │   │     its answer names the submodules checked out inside it and not served yet, by .gitmodules, to connect as repos of their own
 │   │   │     /api/pick opens the OS's own folder dialog and gives the folder picked, null when closed, 501 with none
 │   │   │     /api/open shows the app in its window at a project it serves and a route, else 404 or 400; JSON only (apps/local/server.ts#serve)
