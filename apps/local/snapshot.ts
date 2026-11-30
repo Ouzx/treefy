@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 
 import { nodes, parse, review } from "@treefy/core";
@@ -10,7 +10,7 @@ import { fileKey } from "./app/types";
 import type { Commit, Snapshot, Tour } from "./app/types";
 import { file, log, project } from "./data";
 import { io } from "./io";
-import { home, tour } from "./notes";
+import { home, tour, tourIn } from "./notes";
 import { prGraph } from "./prs";
 
 /** The paths the code references in spans name. */
@@ -37,7 +37,9 @@ async function gather(
   commits: number
 ): Promise<Snapshot["projects"][string]> {
   const p = await project(io, root, commits);
-  const { store } = await home(io, root);
+  const { root: top, store } = await home(io, root);
+  // Its tours' places from its own top: the CLI writes them from the home's
+  const path = relative(top, root).replaceAll("\\", "/");
   const reviews: Record<string, Review> = {};
   const tours: Record<string, Tour> = {};
   const files: Record<string, string> = {};
@@ -51,7 +53,7 @@ async function gather(
     const r = (reviews[id] = await review(io, root, target));
     const t = tour(store, id);
     if (t) {
-      tours[id] = t;
+      tours[id] = tourIn(t, path);
     }
     for (const f of r.files.filter((f) => !f.binary)) {
       keep(

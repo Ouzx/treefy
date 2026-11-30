@@ -267,16 +267,21 @@ pre,
 .mono {
   font-family: var(--font-mono);
 }
+/* One look for focus and for what the keys select, a card, a row or a tab: a blue ring inside its edge, so no list or tab bar
+   clips it. It shows only on what a key moved focus to (lib/ring.ts sets .kb), never after a click or a shortcut */
 :focus-visible {
+  outline: none;
+}
+.kb :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
   animation: ring-in var(--duration-fast) var(--ease-smooth-out);
 }
 @keyframes ring-in {
   from {
     outline-color: transparent;
-    outline-offset: 6px;
+    outline-offset: 2px;
   }
 }
 /* Motion: each control eases its color, edge and shadow, gives a little under a press and springs back; a row darkens instead.
@@ -561,18 +566,6 @@ p {
     transform var(--duration-fast) var(--ease-smooth-out),
     width var(--duration-fast) var(--ease-smooth-out);
 }
-.tab .count {
-  min-width: 20px;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  text-align: center;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--hover);
-  color: var(--fg-2);
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
-}
 
 /* Buttons, badges, keys */
 .btn {
@@ -808,7 +801,18 @@ kbd {
 .hero .actions {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+}
+/* A long branch's name ends in an ellipsis rather than past the screen's edge */
+.hero .actions .btn {
+  max-width: 100%;
+}
+.hero-lead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .grid-2 {
   display: grid;
@@ -2688,6 +2692,7 @@ button.chip:hover {
 }
 .pr .ph {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   padding: 12px 16px;
@@ -3030,11 +3035,6 @@ button.chip:hover {
   background: var(--hover);
   color: var(--fg);
 }
-.xr:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: -1px;
-  border-radius: 0;
-}
 .xr.on {
   background: var(--accent-soft);
   color: var(--fg);
@@ -3135,7 +3135,10 @@ button.chip:hover {
 .fl.covered .cov {
   background: var(--accent-fill);
 }
+/* As wide as its longest line, so the view scrolls to a line's end: its paint containment would clip it at the pane's edge */
 .fchunk {
+  width: max-content;
+  min-width: 100%;
   content-visibility: auto;
   contain-intrinsic-size: auto calc(2000px * var(--space, 1));
 }
@@ -3487,6 +3490,11 @@ button.chip:hover {
   font-size: var(--text-sm);
   color: var(--fg-3);
 }
+/* A group with nothing in it says so, so the menu keeps its shape */
+.menu .mnone {
+  padding: 6px 12px 8px;
+  color: var(--fg-3);
+}
 .empty-state {
   display: grid;
   place-items: center;
@@ -3585,31 +3593,47 @@ button.chip:hover {
 .mbar {
   display: none;
 }
+/* Five tracks, each panel's own: the root tree, the flow's tree, the splitter, the code, the files; a panel folded sets its track */
 .panes4 {
+  --t-root: var(--root-w, 264px);
+  --t-flow: minmax(240px, var(--flow, 0.85fr));
+  --t-split: 7px;
+  --t-files: 0;
   display: grid;
   min-height: 0;
-  grid-template-columns: var(--root-w, 264px) minmax(
-      240px,
-      var(--flow, 0.85fr)
-    ) 7px minmax(300px, 1fr) 0;
+  grid-template-columns:
+    var(--t-root) var(--t-flow) var(--t-split) minmax(300px, 1fr)
+    var(--t-files);
 }
 .panes4.noroot {
-  grid-template-columns: 0 minmax(240px, var(--flow, 0.85fr)) 7px minmax(
-      300px,
-      1fr
-    ) 0;
+  --t-root: 0;
 }
 .panes4.withfiles {
-  grid-template-columns: var(--root-w, 264px) minmax(
-      240px,
-      var(--flow, 0.85fr)
-    ) 7px minmax(300px, 1fr) 260px;
+  --t-files: 260px;
 }
-.panes4.noroot.withfiles {
-  grid-template-columns: 0 minmax(240px, var(--flow, 0.85fr)) 7px minmax(
-      300px,
-      1fr
-    ) 260px;
+/* The flow's tree folded: a strip with its toggle, the code taking the width; a phone shows one pane at a time instead */
+@media (min-width: 901px) {
+  .panes4.noflow {
+    --t-flow: 44px;
+    --t-split: 0;
+  }
+  .panes4.noflow > .splitter,
+  .panes4.noflow > .flowpane > :not(.phead),
+  .panes4.noflow > .flowpane > .phead > :not(.ftoggle) {
+    display: none;
+  }
+  .panes4.noflow > .flowpane > .phead {
+    justify-content: center;
+    padding: 8px 0;
+  }
+  .panes4.noflow > .flowpane {
+    border-right: 1px solid var(--border);
+  }
+}
+@media (max-width: 900px) {
+  .ftoggle {
+    display: none;
+  }
 }
 .rootpane {
   grid-column: 1;
@@ -3741,6 +3765,9 @@ button.chip:hover {
   color: var(--fg-2);
   font-size: var(--text-base);
   max-width: 62ch;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
 }
 .linkish {
   border: 0;
@@ -3943,6 +3970,12 @@ button.chip:hover {
   border: solid var(--guide);
   border-width: 0 0 1px 1px;
   border-bottom-left-radius: 8px;
+}
+/* A middle branch (├) leaves the parent's line at the turn: the line passes once, at one weight, and the branch draws only its curve
+   and its stretch out, so a change's color stays on the branch. The last (└) draws the line down to its turn itself */
+.ge.mid {
+  top: max(0px, var(--my) - 8px);
+  height: min(8px, var(--my));
 }
 .ge.add {
   border-color: color-mix(in srgb, var(--green) 65%, var(--guide));
@@ -4412,6 +4445,7 @@ button.chip:hover {
 /* Changes: cards, unreviewed with a blue edge, reviewed green and folded */
 .chglist {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 16px 16px calc(40 * var(--vh));
 }
@@ -4493,8 +4527,27 @@ button.chip:hover {
 .chg:hover {
   border-color: var(--border-2);
 }
+/* A change's header is its check: hovered, it tints and its check lights as the round one does; pressed, it darkens and the check
+   gives a little. Its other controls keep their own */
+.ch:hover {
+  background: var(--hover);
+}
+.ch:active:not(:has(button:active)) {
+  background: var(--active);
+}
+.ch:hover > .ck:not(.done) {
+  border-color: var(--green);
+  color: color-mix(in srgb, var(--green) 60%, transparent);
+}
+.ch:hover > .ck svg path {
+  stroke-dashoffset: 0;
+}
+.ch:active:not(:has(button:active)) > .ck {
+  transform: scale(var(--press));
+}
 .cbody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   transition:
     grid-template-rows var(--duration-medium) var(--ease-smooth-out),
@@ -4904,7 +4957,7 @@ button.mpill:active {
   background: var(--rs-grad);
   color: #fff;
   box-shadow:
-    0 10px 28px -6px color-mix(in srgb, var(--rs-a) 70%, transparent),
+    0 6px 16px -6px rgba(0, 0, 0, 0.35),
     0 0 0 1px rgba(255, 255, 255, 0.12) inset;
   transition:
     transform var(--duration-fast) var(--ease-spring),
@@ -4924,7 +4977,7 @@ button.mpill:active {
 .dockfab:hover {
   transform: translateY(-2px) scale(1.04);
   box-shadow:
-    0 14px 34px -6px color-mix(in srgb, var(--rs-a) 80%, transparent),
+    0 10px 22px -6px rgba(0, 0, 0, 0.4),
     0 0 0 1px rgba(255, 255, 255, 0.18) inset;
 }
 .dockfab .count {
@@ -4949,11 +5002,10 @@ button.mpill:active {
   height: min(600px, calc(calc(100 * var(--vh)) - 120px));
   display: flex;
   flex-direction: column;
-  border: 1px solid color-mix(in srgb, var(--rs-a) 40%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--rs-a) 16%, var(--border));
   border-radius: var(--radius-xl);
   background: var(--surface);
-  box-shadow: 0 24px 60px -12px
-    color-mix(in srgb, var(--rs-a) 45%, rgba(0, 0, 0, 0.5));
+  box-shadow: var(--shadow-3);
   overflow: hidden;
   transform-origin: bottom right;
   animation: dock-in var(--duration-medium) var(--ease-spring);
@@ -5119,17 +5171,13 @@ button.mpill:active {
 .dockask span {
   flex: 1 1 100%;
 }
-/* The composer: the session's blue around a field with presence, its edge a gradient that lights up as you write */
+/* The composer: a quiet field whose edge takes the session's blue as you hover and write; no glow */
 .dockc {
-  border-top: 1px solid color-mix(in srgb, var(--rs-a) 24%, var(--border));
+  border-top: 1px solid var(--border);
   padding: 12px;
   display: grid;
   gap: 8px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--rs-a) 7%, var(--bg-2)),
-    color-mix(in srgb, var(--rs-b) 5%, var(--bg-2))
-  );
+  background: var(--bg-2);
 }
 .dockat {
   display: flex;
@@ -5174,36 +5222,19 @@ button.mpill:active {
   min-height: 72px;
   max-height: 160px;
   padding: 12px;
-  border: 1.5px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--rs-a) 45%, var(--border)),
-        color-mix(in srgb, var(--rs-b) 45%, var(--border))
-      )
-      border-box;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--rs-a) 14%, transparent);
+  background: var(--surface);
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
 }
 .dockc textarea:hover {
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--rs-a) 70%, var(--border)),
-        color-mix(in srgb, var(--rs-b) 70%, var(--border))
-      )
-      border-box;
+  border-color: color-mix(in srgb, var(--rs-a) 40%, var(--border));
 }
 .dockc textarea:focus {
-  border-color: transparent;
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    var(--rs-grad) border-box;
-  box-shadow:
-    0 0 0 4px var(--rs-soft),
-    0 10px 24px -14px var(--rs-a);
+  border-color: color-mix(in srgb, var(--rs-a) 70%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
 }
 .dockf {
   display: flex;
@@ -5216,7 +5247,6 @@ button.mpill:active {
   background: var(--rs-grad);
   color: #fff;
   border-color: transparent;
-  box-shadow: 0 6px 16px -8px var(--rs-a);
 }
 .btn.vivid:hover {
   filter: brightness(1.1);
@@ -5674,6 +5704,25 @@ button.mpill:active {
   .atlas-side {
     display: none;
   }
+  /* A doc being read or a PR picked: its panel over the map, from the right, the whole width on a phone */
+  .atlas-wrap.reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlas-wrap.side-open > .atlas-side {
+    display: flex;
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 5;
+    width: min(480px, 100%);
+    box-shadow: var(--shadow-3);
+    animation: side-in var(--duration-medium) var(--ease-smooth-out);
+  }
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
 }
 @media (max-width: 900px) {
   .mbar {
@@ -5720,6 +5769,7 @@ button.mpill:active {
   }
   .wcard {
     padding: 20px 16px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .notesbtn .lbl {
     display: none;
@@ -5737,6 +5787,17 @@ button.mpill:active {
   .split2 > .side {
     display: none;
   }
+  /* Files on a phone: its bar switches between the files and the file */
+  .split2 {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .split2[data-mobile="list"] > aside.side:not(.right) {
+    display: flex;
+    border-right: 0;
+  }
+  .split2[data-mobile="list"] > :not(aside.side, .mbar) {
+    display: none;
+  }
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -5747,7 +5808,7 @@ button.mpill:active {
     border-bottom: 1px solid var(--border);
   }
   .flags-in {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .modal .mb {
     grid-template-columns: 1fr;
@@ -5764,6 +5825,58 @@ button.mpill:active {
   }
   .hero h1 {
     font-size: var(--text-2xl);
+  }
+}
+/* A phone: the top bar keeps the switchers and the box; the theme, the chime and the keys wait in the box and Settings */
+@media (max-width: 560px) {
+  .brand-word,
+  .topbar .roomy {
+    display: none;
+  }
+  .slash {
+    margin: 0;
+  }
+  .topbar .search {
+    flex: none;
+  }
+  /* The tabs fit without scrolling: each an icon, the one open with its name too */
+  .tab {
+    padding: 0 10px;
+  }
+  .tab:not([aria-current]) .tlbl {
+    display: none;
+  }
+  /* A pane's head: its title keeps room to read, its tools wrap under it */
+  .phead {
+    flex-wrap: wrap;
+  }
+  .phead .pt {
+    flex-basis: 160px;
+  }
+  /* The tour's card goes to the top while the part it points at is low on the screen, as the review session is */
+  .tour-card.up {
+    top: max(16px, env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+  /* The map's shapes and legend sit above the session's button */
+  .atlas-float {
+    bottom: 84px;
+  }
+  /* A setting's control goes under its words, and a long row of choices wraps */
+  .srow {
+    flex-wrap: wrap;
+  }
+  .srow .sc {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .srow .sc .seg {
+    flex-wrap: wrap;
+  }
+  /* The Wizard's bar wraps, still clear of the session's button */
+  .wnav {
+    flex-wrap: wrap;
+    padding: 12px 80px 12px 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -7175,6 +7288,7 @@ button.mpill:active {
 /* R3 Dispositions and whose turn: a pill per change (your turn in blue, the agent's in amber, changes requested in red, approved in green) that pops when it changes; a note's kind as a tag */
 .verdict {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -8243,9 +8357,17 @@ a.pfail:hover {
 .ix-row:hover {
   background: var(--bg-2);
 }
-.ix-row:hover::before,
-.ix-row:focus-within::before {
+.ix-row:hover::before {
   transform: scaleY(1);
+}
+/* The keys select the whole row: the ring is the row's (its own rule: a list with :has() would raise the ring's weight everywhere) */
+.kb .ix-main:focus-visible {
+  outline: none;
+}
+.kb .ix-row:has(> .ix-main:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
 }
 .ix-main {
   display: grid;

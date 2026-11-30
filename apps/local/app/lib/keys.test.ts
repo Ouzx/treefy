@@ -78,6 +78,14 @@ describe("the keys, as a game lays them out", () => {
     }
   });
 
+  test("Z and X fold Review's side panels; Shift and Z the tree beside the code, and the keys' dialog says so", () => {
+    expect(KEYS.treePanel).toEqual(["Shift+Z"]);
+    expect(hit(press("Z", "KeyZ", { shiftKey: true }), "treePanel")).toBe(true);
+    expect(hit(press("z", "KeyZ"), "treePanel")).toBe(false);
+    const review = HELP.find(([place]) => place === "Review")![1];
+    expect(review.some(([, a]) => a.includes("treePanel"))).toBe(true);
+  });
+
   test("every action is in the keys' dialog", () => {
     const shown = new Set(
       HELP.flatMap(([, rows]) => rows.flatMap(([, a]) => a))

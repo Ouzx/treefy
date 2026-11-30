@@ -101,12 +101,12 @@ function BinaryFile({
           {size !== undefined && size > 0 ? ` · ${bytes(size)}` : ""}
           {at ? ` · the ${at.side} side of this change` : ""}
         </span>
-        <span class="faint">
-          A binary file: treefy shows no bytes of it.
-          {s.launch && !onDisk
-            ? " The copy on disk is the working tree's, which may differ from this side."
-            : ""}
-        </span>
+        {s.launch && !onDisk && (
+          <span class="faint">
+            The copy on disk is the working tree's, which may differ from this
+            side.
+          </span>
+        )}
       </div>
       {s.launch && onDisk && opens(path) && (
         <button
@@ -245,6 +245,9 @@ export function Files() {
       : hits.map((h) => h.x);
   }, [q, all]);
   const path = r.file ?? known[0] ?? all[0];
+  // A phone shows the files or the file, one at a time; a file opened, from the list or anywhere, shows the file
+  const [mobile, setMobile] = useState<"list" | "file">("file");
+  useEffect(() => setMobile("file"), [r.file]);
   // A file opens on the side of the review it's in, else in the working tree
   const open = (f: string) =>
     go({
@@ -256,8 +259,18 @@ export function Files() {
       side: changed.has(f) ? (r.side ?? "head") : undefined,
     });
   return (
-    <div class="split2">
+    <div class="split2" data-mobile={mobile}>
       <FilesKeys />
+      <div class="mbar">
+        <Seg
+          value={mobile}
+          onChange={setMobile}
+          options={[
+            { value: "list", label: "Files" },
+            { value: "file", label: path?.split("/").at(-1) ?? "The file" },
+          ]}
+        />
+      </div>
       <aside class="side">
         {/* The sidebar lists the files, or searches the code, as VS Code's explorer and search views */}
         <div

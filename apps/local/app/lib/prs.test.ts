@@ -2,7 +2,15 @@ import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { Note, Pr, PrGraph } from "../types";
-import { answered, headOf, prAsk, stackOf, turns } from "./prs";
+import {
+  answered,
+  asked,
+  explainAsk,
+  headOf,
+  prAsk,
+  stackOf,
+  turns,
+} from "./prs";
 
 const pr = (id: string, more: Partial<Pr> = {}): Pr => ({
   id,
@@ -196,5 +204,71 @@ describe("prAsk: the note that asks your agent to finish the PR body and open or
       })
     ).toMatch(/every flag is answered/i);
     expect(prAsk({ flags: [] } as unknown as Review, {})).toMatch(/no flags/i);
+  });
+});
+
+describe("explainAsk: the note that asks your agent to explain the code no node explains", () => {
+  const flags = (...files: string[]): Pick<Review, "flags"> => ({
+    flags: [
+      ...files.map((file) => ({
+        kind: "unexplained" as const,
+        file,
+        hunks: [0],
+        text: `${file}: 1 hunk no node explains`,
+      })),
+      {
+        kind: "unbacked" as const,
+        doc: "docs/a.md",
+        node: "0",
+        text: "docs/a.md › A: added, with no code change behind it",
+      },
+    ],
+  });
+
+  test("a must-fix that names each file once, sorted, and asks for a node pointed at it or added", () => {
+    const ask = explainAsk(flags("src/b.ts", "src/a.ts", "src/b.ts"))!;
+    expect(ask.kind).toBe("must-fix");
+    expect(ask.text).toMatch(/point a tree doc's node at it, or add the node/i);
+    expect(ask.text).toContain("treefy review");
+    expect(ask.text.split("\n").filter((l) => l.startsWith("- "))).toEqual([
+      "- src/a.ts",
+      "- src/b.ts",
+    ]);
+    expect(ask.text).not.toContain("docs/a.md");
+  });
+
+  test("none when every change has a node", () => {
+    expect(explainAsk(flags())).toBeUndefined();
+  });
+
+  test("asked: the same request, open in this change's notes, is not sent twice; another change's, or one resolved, is no matter", () => {
+    const ask = explainAsk(flags("src/a.ts"))!;
+    const note = (more: Partial<Note>): Note => ({
+      id: "n1",
+      session: "s1",
+      entry: "branch:x",
+      at: {},
+      text: ask.text,
+      created: "2026-11-30T10:00:00.000Z",
+      ...more,
+    });
+    expect(asked([note({})], "branch:x", ask.text)).toBe(true);
+    expect(asked([note({ entry: "branch:y" })], "branch:x", ask.text)).toBe(
+      false
+    );
+    expect(
+      asked(
+        [note({ resolved: "2026-11-30T11:00:00.000Z" })],
+        "branch:x",
+        ask.text
+      )
+    ).toBe(false);
+    expect(
+      asked(
+        [note({})],
+        "branch:x",
+        explainAsk(flags("src/a.ts", "src/c.ts"))!.text
+      )
+    ).toBe(false);
   });
 });

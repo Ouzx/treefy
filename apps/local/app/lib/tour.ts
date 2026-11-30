@@ -11,6 +11,8 @@ export interface TourStop {
   text: string;
   route: Route;
   target: string;
+  /** The review session open for this step, as it points at a part of it; folded for the others. */
+  session?: boolean;
 }
 
 /** The keys a step shows: pressing one there does what it does in the app, and the tour notices. */
@@ -84,6 +86,41 @@ export const STEPS: TourStop[] = [
     text: "Not an AI feature: the review session is how you talk to your agent from treefy. Your notes, questions and references, on code, changes, nodes and flags, go in it; your agent reads them with treefy notes and answers beside them. [[session]] opens it, and [[note]] adds what you picked.",
     route: { view: "overview" },
     target: ".dockfab",
+  },
+  {
+    title: "A session",
+    text: "One conversation with your agent, from its first note until you start the next. Its title lists your sessions, the plus starts a new one, and [[session]] folds it away.",
+    route: { view: "overview" },
+    target: ".dockh",
+    session: true,
+  },
+  {
+    title: "Your notes, in order",
+    text: "Each note in the order you wrote it, with the places it's about; your agent's answer shows under it, and comes in while the session is open. Mark one resolved once it's settled.",
+    route: { view: "overview" },
+    target: ".dockl",
+    session: true,
+  },
+  {
+    title: "What a note asks",
+    text: "A must-fix keeps the change from approval while it's open; a question wants an answer; an FYI just tells. Pick one before you write.",
+    route: { view: "overview" },
+    target: ".nkinds",
+    session: true,
+  },
+  {
+    title: "Write it",
+    text: "What you picked comes along as a reference above the field: a node, a change, lines, words. [[note]] adds what you picked anywhere in the app, and the field takes your words.",
+    route: { view: "overview" },
+    target: ".dockc textarea",
+    session: true,
+  },
+  {
+    title: "Copy review notes",
+    text: "Your agent reads the session with treefy notes. For one that can't run it, this copies every open note as one prompt to paste.",
+    route: { view: "overview" },
+    target: ".dockf .vivid",
+    session: true,
   },
   {
     title: "Settings and keys",

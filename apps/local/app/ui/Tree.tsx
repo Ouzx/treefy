@@ -355,7 +355,10 @@ export function Guides({
         <i class="gv" style={{ "--k": g.depth - 1 }} />
       )}
       {g.depth > 0 && (
-        <i class={`ge ${tone(g.diff)}`} style={{ "--k": g.depth - 1 }} />
+        <i
+          class={`ge ${tone(g.diff)}${g.last ? "" : " mid"}`}
+          style={{ "--k": g.depth - 1 }}
+        />
       )}
       {g.kids && g.open && <i class="gd" style={{ "--k": g.depth }} />}
       {can ? (

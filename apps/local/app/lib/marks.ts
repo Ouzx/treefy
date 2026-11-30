@@ -30,14 +30,20 @@ export interface Units {
   all: string[];
   /** Each code change's file and lines, by its mark: what a mark remembers of what it marked. */
   lines: Map<string, { file: string; lines: string[] }>;
+  /** Each changed file's marks, by its path: a code file's changes, a tree doc's changes no code backs. Review's progress counts these. */
+  files: Map<string, string[]>;
 }
 
 export function units(r: Review, views: DocView[]): Units {
   const change = new Map<string, string>();
   const lines = new Map<string, { file: string; lines: string[] }>();
+  const files = new Map<string, string[]>();
+  const put = (path: string, key: string) =>
+    files.set(path, [...(files.get(path) ?? []), key]);
   for (const f of r.files) {
     for (const i of f.hunks.length ? f.hunks.map((_, i) => i) : [-1]) {
       change.set(hk(f.path, i), changeMark(f, i));
+      put(f.path, changeMark(f, i));
       if (i >= 0) {
         lines.set(changeMark(f, i), { file: f.path, lines: f.hunks[i]!.lines });
       }
@@ -57,6 +63,7 @@ export function units(r: Review, views: DocView[]): Units {
       ];
       if (!keys.length && v.changed.includes(id)) {
         keys.push(nodeMark(v, id));
+        put(v.doc.path, keys[0]!);
       }
       if (!keys.length) {
         continue;
@@ -77,6 +84,7 @@ export function units(r: Review, views: DocView[]): Units {
     loose,
     all: [...new Set([...change.values(), ...[...node.values()].flat()])],
     lines,
+    files,
   };
 }
 
@@ -97,6 +105,23 @@ export const stateOf = (
 
 export const count = (keys: readonly string[], marks: ReadonlySet<string>) =>
   keys.reduce((n, k) => n + (marks.has(k) ? 1 : 0), 0);
+
+/** A list's changes by file, each with its mark: what a pane listing some of them counts as files. */
+export function filesOf(changes: readonly { path: string; mark?: string }[]) {
+  const out = new Map<string, string[]>();
+  for (const { path, mark } of changes) {
+    if (mark) {
+      out.set(path, [...(out.get(path) ?? []), mark]);
+    }
+  }
+  return out;
+}
+
+/** How many of these files are reviewed: each one once every change in it is marked. */
+export const filesDone = (
+  files: ReadonlyMap<string, readonly string[]>,
+  marks: ReadonlySet<string>
+) => [...files.values()].filter((ks) => ks.every((k) => marks.has(k))).length;
 
 /** How much of a list marks cover, 0 to 1. */
 export const shareOf = (

@@ -40,14 +40,23 @@ import type { DocView } from "../lib/derive";
 import { paint, useTokens } from "../lib/highlight";
 import { inField, which } from "../lib/keys";
 import { around, numbered, positions } from "../lib/lines";
-import { count, shareOf, span, stateOf, units, where } from "../lib/marks";
+import {
+  count,
+  filesDone,
+  filesOf,
+  shareOf,
+  span,
+  stateOf,
+  units,
+  where,
+} from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
 import { respaced } from "../lib/moves";
 import type { Move } from "../lib/moves";
 import { tally } from "../lib/noise";
 import type { Noise } from "../lib/noise";
-import { prAsk } from "../lib/prs";
+import { asked, explainAsk, prAsk } from "../lib/prs";
 import { chime } from "../lib/sound";
 import { ancestors, groups, places } from "../lib/tree";
 import { ago, plural, splitPath, store as kept } from "../lib/util";
@@ -72,6 +81,7 @@ import {
   revNow,
   reviews,
   route,
+  sessionOpen,
   setAnswer,
   settings,
   shown,
@@ -346,7 +356,8 @@ function Workspace({
   const u = useMemo(() => units(review, views), [review, views]);
   const mode: Mode = r.mode ?? "split";
   const st = useMemo(() => stats(review), [review]);
-  const done = count(u.all, marks.value);
+  // Files, as the header and GitHub count them: each one once every change in it is marked
+  const done = filesDone(u.files, marks.value);
   const repo = review.repos[0];
   const id = r.entry ?? entry?.id ?? "";
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
@@ -439,11 +450,13 @@ function Workspace({
           {id && whole && <VerdictBar entry={id} r={whole} />}
           <span
             class="progress"
-            title="What you marked reviewed: each code change, and each doc change no code backs"
+            {...tip(
+              "Files reviewed: a file counts once every change in it is marked, a tree doc's changes no code backs included"
+            )}
           >
-            <Ring done={done} total={u.all.length} />
+            <Ring done={done} total={u.files.size} />
             <span class="num">
-              {done}/{u.all.length} reviewed
+              {done}/{u.files.size} files reviewed
             </span>
           </span>
           <span {...tip("Flows, Map or Flags", "prevTab", "nextTab")}>
@@ -649,6 +662,14 @@ function Panels({
   }, [r.file]);
   const [mobile, setMobile] = useState<"root" | "flow" | "changes">("flow");
   const [flowFr, setFlowFr] = useState(() => kept.get("treefy:flow-fr", 0.85));
+  // The flow's tree folded to a strip, the code taking its width; kept, as the panes' widths are
+  const [flowShut, setFlowShut] = useState(() =>
+    kept.get("treefy:flow-shut", false)
+  );
+  const flipFlow = () => {
+    kept.set("treefy:flow-shut", !flowShut);
+    setFlowShut(!flowShut);
+  };
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
@@ -896,6 +917,7 @@ function Panels({
         "space",
         "leftPanel",
         "rightPanel",
+        "treePanel",
         "close",
         ...(control ? [] : (["act", "open"] as const)),
       ]);
@@ -970,6 +992,8 @@ function Panels({
         flipRoot();
       } else if (k === "rightPanel") {
         setShowFiles(!showFiles);
+      } else if (k === "treePanel") {
+        flipFlow();
       } else if (k === "out" && inChanges && selNode !== undefined) {
         // Out of the changes, back to the node they're under
         lastPick.current = "node";
@@ -1040,7 +1064,7 @@ function Panels({
       </div>
       <div
         ref={panes}
-        class={`panes4 ${showRoot ? "" : "noroot"} ${showFiles ? "withfiles" : ""}`}
+        class={`panes4 ${showRoot ? "" : "noroot"} ${showFiles ? "withfiles" : ""} ${flowShut ? "noflow" : ""}`}
         style={{ "--flow": `${flowFr}fr` }}
         data-mobile={mobile}
       >
@@ -1102,6 +1126,21 @@ function Panels({
                 </button>
               )}
             </div>
+            <button
+              type="button"
+              class="iconbtn ptoggle ftoggle"
+              onClick={flipFlow}
+              aria-pressed={!flowShut}
+              aria-label="The flow's tree"
+              {...tip(
+                flowShut
+                  ? "Show the flow's tree beside the code"
+                  : "Fold the flow's tree: the code takes its width",
+                "treePanel"
+              )}
+            >
+              <PanelLeft />
+            </button>
           </div>
           {path === LOOSE ? (
             <div class="loosehelp">
@@ -1117,6 +1156,7 @@ function Panels({
                 </button>
                 .
               </p>
+              {explainAsk(review) && <ExplainAsk review={review} />}
             </div>
           ) : cur ? (
             <>
@@ -1669,7 +1709,11 @@ function ChangesPane({
 }) {
   const m = marks.value;
   const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
-  const done = count(keys, m);
+  // Files, as the header counts them: the changes listed here, by file, a file done once each of them is
+  const byFile = filesOf(
+    items.map((x) => ({ path: x.f.path, mark: u.change.get(x.key) }))
+  );
+  const done = filesDone(byFile, m);
   const label =
     node === undefined ? undefined : short(cur?.m.names.get(node) ?? node);
   const title =
@@ -1704,7 +1748,8 @@ function ChangesPane({
                   : scope === "loose"
                     ? "changes no tree doc names"
                     : "every change, by file"}
-            {items.length > 0 && ` · ${done}/${items.length} reviewed`}
+            {items.length > 0 &&
+              ` · ${done}/${plural(byFile.size, "file")} reviewed`}
           </div>
         </div>
         <div class="r">
@@ -2032,6 +2077,38 @@ export function NamedCode({
   );
 }
 
+/** Asks your agent, in the review session, to explain the code no node explains; the same request, still open, isn't sent twice. */
+function ExplainAsk({ review }: { review: Review }) {
+  const ask = explainAsk(review)!;
+  const entry = route.value.entry ?? "";
+  const sent = asked(notes.value, entry, ask.text);
+  return (
+    <button
+      type="button"
+      class="btn small"
+      {...tip(
+        sent
+          ? "Asked: the note is open in the review session"
+          : "A must-fix note to your agent: point a node at each file, or add one; treefy notes reads it"
+      )}
+      onClick={() =>
+        sent
+          ? (sessionOpen.value = true)
+          : void askAgent(ask.text, {}, ask.kind).then(
+              () => toast("Asked your agent, in the review session"),
+              (e: unknown) =>
+                toast(
+                  `The note wasn't saved: ${e instanceof Error ? e.message : String(e)}`
+                )
+            )
+      }
+    >
+      {sent ? <Check size={14} /> : <Message size={14} />}{" "}
+      {sent ? "Asked your agent" : "Ask your agent to explain it"}
+    </button>
+  );
+}
+
 /** One code change: its file and lines, the nodes that explain it, its check; folded to its header once reviewed. */
 export function ChangeCard({
   it,
@@ -2121,16 +2198,19 @@ export function ChangeCard({
     >
       <div
         class="ch"
-        title={open ? "Fold it to this line" : "Unfold it"}
-        // Presses in a row fold and unfold it: none picks its words, as a double or triple click would
+        title={
+          done ? "Reviewed: press to mark it not reviewed" : "Mark it reviewed"
+        }
+        // The whole header is its check, a bigger target than the round one; its other controls keep their own press. Presses in a
+        // row mark and unmark it: none picks its words, as a double or triple click would
         onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
         onClick={() => {
-          // A press folds it where it is, as a check does: the view stays where you scrolled it
+          // A press marks it where it is, as the check does: the view stays where you scrolled it
           if (!sel) {
             quietPick = true;
           }
           onPick();
-          setOpen(!open);
+          onCheck();
         }}
       >
         <CheckButton

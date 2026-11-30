@@ -21,6 +21,7 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
 │   │   │   ├── they match → the binary moved over $TREEFY_INSTALL/treefy, $HOME/.local/bin by default; a folder not on the PATH → the line that adds it
 │   │   │   └── one doesn't, or the binary has no line → an error, nothing installed, an older treefy left as it was
 │   │   ├── the app on Linux → treefy.desktop running `treefy app` in the menu, the icon in hicolor; no desktop shortcut, as Linux opens apps from its menu
+│   │   │     its StartupWMClass the window's Wayland app id, as Chromium names an --app window from its page and profile, so Plasma shows its icon
 │   │   └── the app on macOS → treefy.app in ~/Applications that starts `treefy app` and steps aside, its .icns made by sips and iconutil; a link on the desktop
 │   │         tested against a local server of made-up files, a uname that lies, and a curl that only says what it was asked: no test reaches GitHub (apps/cli/install.test.ts)
 │   └── Windows → irm https://treefy.ouzx.me/install.ps1 | iex, the site sending it to the latest release's → scripts/install.ps1

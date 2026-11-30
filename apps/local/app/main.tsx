@@ -3,6 +3,8 @@ import { render } from "preact";
 
 import { appWindow, browserKey } from "./lib/appwin";
 import { color, warm } from "./lib/highlight";
+import { watchRing } from "./lib/ring";
+import { wake } from "./lib/sound";
 import { store as kept } from "./lib/util";
 import { api, snapshot } from "./source";
 import {
@@ -16,6 +18,7 @@ import {
   project,
   readFile,
   route,
+  settings,
   src,
   toHash,
 } from "./store";
@@ -97,6 +100,11 @@ void (async () => {
     document.getElementById("app")!.textContent =
       `treefy couldn't reach its server: ${e instanceof Error ? e.message : String(e)}`;
     return;
+  }
+  watchRing(document);
+  // The chime's way out wakes as a press starts, so the chime a click brings rings on it
+  for (const type of ["pointerdown", "keydown"]) {
+    document.addEventListener(type, () => settings.value.sound && wake(), true);
   }
   render(<Shell />, document.getElementById("app")!);
   // ?perf: each move's time against 100 ms, in a corner

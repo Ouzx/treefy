@@ -823,7 +823,9 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   };
 
   return (
-    <div class={`atlas-wrap ${which === "docs" && r.doc ? "reading" : ""}`}>
+    <div
+      class={`atlas-wrap ${which === "docs" && r.doc ? "reading" : ""} ${(which === "docs" && r.doc) || (which === "prs" && r.pr) ? "side-open" : ""}`}
+    >
       <div
         ref={stage}
         class="atlas-stage"

@@ -207,6 +207,28 @@ const tourFile = (store: string, entry: string) =>
 export const tour = (store: string, entry: string): Tour | undefined =>
   got(tourFile(store, entry));
 
+/**
+ * A tour as a repo served at `path` from its home's root reads it. The CLI writes a tour's places from the home's top, so a submodule
+ * served as a repo of its own reads them from its own: its prefix taken off. A place outside it stays as written, and reads as none.
+ */
+export function tourIn(t: Tour, path: string): Tour {
+  const own = (p: string | undefined) =>
+    p?.startsWith(`${path}/`) ? p.slice(path.length + 1) : p;
+  return path
+    ? {
+        ...t,
+        steps: t.steps.map((s) => ({
+          ...s,
+          at: {
+            ...s.at,
+            ...(s.at.file && { file: own(s.at.file) }),
+            ...(s.at.doc && { doc: own(s.at.doc) }),
+          },
+        })),
+      }
+    : t;
+}
+
 export const saveTour = (store: string, t: Tour) =>
   put(tourFile(store, t.entry), t);
 

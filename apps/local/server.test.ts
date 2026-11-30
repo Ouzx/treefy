@@ -34,7 +34,7 @@ import { binaryMark } from "./app/types";
 import type { Lane, Lanes, Note, Tour } from "./app/types";
 import { io } from "./io";
 import { lanes } from "./lanes";
-import { notes, saveReviewed, saveTour } from "./notes";
+import { named, notes, saveReviewed, saveTour, tourFor } from "./notes";
 import type { Gh } from "./prs";
 import { keep, serve } from "./server";
 
@@ -1607,6 +1607,44 @@ describe("your review, kept for every app", () => {
       )
     ).toEqual({ "": ["branch:x"], lib: ["branch:y"] });
     expect(existsSync(`${top}/.git/modules/lib/treefy`)).toBe(false);
+  });
+
+  test("a tour written from the workspace's top reads in a submodule served as a repo of its own: its paths from the submodule's top", async () => {
+    const top = repo({ "README.md": "workspace\n" });
+    const lib = repo({ "src/job.ts": "export const send = () => 1\n" });
+    git(lib, "switch", "-qc", "wt/send");
+    writeFileSync(`${lib}/src/job.ts`, "export const send = () => 2\n");
+    git(lib, "commit", "-qam", "send two");
+    git(lib, "switch", "-q", "main");
+    git(top, "submodule", "add", "-q", lib, "lib");
+    git(`${top}/lib`, "fetch", "-q", "origin", "wt/send:wt/send");
+    git(top, "commit", "-qm", "add lib");
+    // As treefy tour --write saves it, from the workspace's top: the agent named the file from there
+    saveTour(
+      `${top}/.git/treefy`,
+      await tourFor(
+        io,
+        top,
+        await named(io, top, "wt/send"),
+        "# Send two\n\n## The send\ncode: lib/src/job.ts:1\n\nCheck it.\n"
+      )
+    );
+    const { json, get, connect } = await start(top);
+    await connect({ path: `${top}/lib` });
+    const entry = "branch%3Awt%2Fsend";
+    const t = (await json(`/api/tour?project=lib&entry=${entry}`)) as Tour;
+    expect(t.steps[0]!.at).toEqual({ file: "src/job.ts", lines: [1, 1] });
+    const file = await get(
+      `/api/file?project=lib&path=${encodeURIComponent(t.steps[0]!.at.file!)}&entry=${entry}&side=head`
+    );
+    expect([file.status, await file.text()]).toEqual([
+      200,
+      "export const send = () => 2\n",
+    ]);
+    // The workspace's own app reads it as written, from its top
+    expect(
+      ((await json(`/api/tour?entry=${entry}`)) as Tour).steps[0]!.at.file
+    ).toBe("lib/src/job.ts");
   });
 
   test("a file of another version, or not JSON, is neither read nor written over", async () => {

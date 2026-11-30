@@ -7,6 +7,7 @@ import type {
   Anchor,
   Marked,
   Note,
+  NoteKind,
   Project,
   ReviewChange,
   Reviewed,
@@ -588,7 +589,7 @@ export function writeNote(at?: Anchor) {
 }
 
 /** Asks your agent something in the session shown, as a note of its own, and shows it: the app's AI buttons go through here. */
-export async function askAgent(text: string, at: Anchor = {}) {
+export async function askAgent(text: string, at: Anchor = {}, kind?: NoteKind) {
   const session = (sessionId.value ??= newSessionId());
   const entry = route.value.entry;
   await putNote({
@@ -596,6 +597,7 @@ export async function askAgent(text: string, at: Anchor = {}) {
     session,
     ...(entry && { entry }),
     at,
+    ...(kind && { kind }),
     text,
     created: new Date().toISOString(),
   });
