@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Entry, Lane, Note, Pr } from "../types";
 import {
+  benched,
   groupOf,
   laneEntry,
   OVERVIEW,
@@ -323,6 +324,19 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
       why: "not reviewed yet",
       next: "review",
     });
+  });
+
+  test("benched: the one rule for a branch no longer anyone's turn, which the inbox and G both follow", () => {
+    const open = { state: "open" } as Pr;
+    const draft = { state: "draft" } as Pr;
+    const merged = { state: "merged" } as Pr;
+    expect(benched({})).toBe(false);
+    expect(benched({ stale: "idle" })).toBe(true);
+    expect(benched({ stale: "idle", pr: merged })).toBe(true);
+    // An open or draft PR, or uncommitted changes in its worktree, keep it someone's turn
+    expect(benched({ stale: "idle", pr: open })).toBe(false);
+    expect(benched({ stale: "gone", pr: draft })).toBe(false);
+    expect(benched({ stale: "merged", dirty: true })).toBe(false);
   });
 
   test("a branch no longer anyone's turn (in main already, gone on origin, idle) sits in no section, unless an open PR or its worktree says otherwise", () => {

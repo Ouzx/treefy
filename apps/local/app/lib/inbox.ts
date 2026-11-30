@@ -51,6 +51,10 @@ export interface Change {
   stale?: Entry["stale"];
 }
 
+/** A branch no longer anyone's turn sits out of the inbox and G, unless its PR is open or draft, or its worktree has uncommitted changes. */
+export const benched = (c: Pick<Change, "stale" | "pr" | "dirty">) =>
+  !!c.stale && c.pr?.state !== "open" && c.pr?.state !== "draft" && !c.dirty;
+
 export interface Sorted {
   section: Section;
   why: string;
@@ -97,7 +101,7 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   if (c.kind === "pr" && !pr) {
     return undefined;
   }
-  if (c.stale && pr?.state !== "open" && pr?.state !== "draft" && !c.dirty) {
+  if (benched({ stale: c.stale, pr, dirty: c.dirty })) {
     return undefined;
   }
   const t =

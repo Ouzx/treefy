@@ -3,7 +3,7 @@ import { revOf } from "@treefy/core";
 import type { Review, Seen, Verdict } from "@treefy/core";
 import { useEffect } from "preact/hooks";
 
-import { turnFor } from "../lib/inbox";
+import { benched, rowsOf, turnFor } from "../lib/inbox";
 import {
   changeReview,
   go,
@@ -19,6 +19,7 @@ import {
 } from "../store";
 import { tip } from "./bits";
 import { Check, Message } from "./icons";
+import { graph } from "./Prs";
 import { nextKind } from "./Session";
 
 /** What you said of each change, and when you last looked at it, by entry: a part of your review of each (`reviewed`). */
@@ -101,11 +102,22 @@ export function useLooked(entry: string, r: Review | undefined) {
 
 /**
  * Opens the next branch or worktree whose turn is yours, after the one open, each review read first if it wasn't; else says none is.
- * A branch that is no longer anyone's turn is skipped, as the inbox leaves it out.
+ * A branch that is no longer anyone's turn is skipped where the inbox leaves it out (benched).
  */
 export async function nextYours() {
-  const list = (project.value?.entries ?? []).filter(
-    (e) => e.target.kind !== "commit" && !e.stale
+  const entries = project.value?.entries ?? [];
+  const prs = graph.value?.at === name.value ? graph.value.g.prs : [];
+  const rows = new Map(
+    rowsOf(entries, prs).flatMap((r) => (r.entry ? [[r.entry.id, r]] : []))
+  );
+  const list = entries.filter(
+    (e) =>
+      e.target.kind !== "commit" &&
+      !benched({
+        stale: e.stale,
+        pr: rows.get(e.id)?.pr,
+        dirty: rows.get(e.id)?.dirty,
+      })
   );
   await Promise.all(list.map((e) => loadReview(e.id).catch(() => undefined)));
   const at = list.findIndex((e) => e.id === route.value.entry);
