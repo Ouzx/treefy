@@ -68,6 +68,16 @@ describe("watchRepo", () => {
     expect(await w.told(2)).toBe(true);
   });
 
+  test("a new folder git doesn't track yet is watched once a file is in it: that file's later edits are told", async () => {
+    const dir = repo({ "src/job.ts": "a\n" });
+    const w = watched(dir);
+    await w.ready;
+    write(dir, { "lib/new.ts": "a\n" });
+    expect(await w.told(1)).toBe(true);
+    write(dir, { "lib/new.ts": "b\n" });
+    expect(await w.told(2)).toBe(true);
+  });
+
   test("a ref moved twice is told twice: git replaces its file each time", async () => {
     const dir = repo({ "src/job.ts": "a\n" });
     commit(dir, { "src/job.ts": "b\n" });

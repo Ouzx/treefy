@@ -44,7 +44,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (packages/core/src/review.ts#targetOf)
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → apps/local/watch.ts
 │   │   │     opened once its repos are watched, so a change from then on is told (apps/local/server.ts#serve)
-│   │   │     each folder of git's and each holding tracked files watched, not each file, as git replaces a ref's; found again once changes settle, the ones that stay kept, then the change told (apps/local/watch.ts#watchRepo)
+│   │   │     each folder of git's, each holding tracked or new unignored files and the folders above them watched, not each file, as git replaces a ref's; found again once changes settle, the ones that stay kept, then the change told (apps/local/watch.ts#watchRepo)
 │   │   │     its review file told apart, {"project", "marks": true}, whoever wrote it, so a page reads your review alone again (apps/local/watch.ts#watchReview)
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
 │   │   │     a working tree's file read only inside the repo's or the worktree's folder, both with links resolved: a link out of it, to a folder too, reads as no file (apps/local/io.ts#io)

@@ -11,9 +11,9 @@ const QUIET =
 
 /**
  * Watches a repo for what a review would show: each folder of its git folder (refs, HEAD, its worktrees' and submodules' own, the
- * review sessions in .git/treefy), but for its objects, logs, index and locks; and each folder its tracked files sit in, in it, its
- * worktrees and its submodules. Folders, not files: git replaces a ref's file each time it moves it, and a file's watch would stay
- * on the one replaced. Once things settle, `wait` ms after the last change, it finds the folders again, as worktrees, submodules and
+ * review sessions in .git/treefy), but for its objects, logs, index and locks; and each folder its files sit in, tracked or new and
+ * not ignored, and the folders above them, in it, its worktrees and its submodules. Folders, not files: git replaces a ref's file
+ * each time it moves it, and a file's watch would stay on the one replaced. Once things settle, `wait` ms after the last change, it finds the folders again, as worktrees, submodules and
  * folders come and go, watches the new ones and drops the gone, keeping the rest, so no change is lost while it does; then calls
  * `changed`. `ready` is kept once the first folders are watched; `stop` stops it.
  */
@@ -52,10 +52,14 @@ export function watchRepo(
       const want = new Map<string, (file: string) => boolean>();
       for (const t of [...trees, ...subs]) {
         for (const f of (
-          await io.git(["-C", t, "ls-files", "-z"]).catch(() => "")
+          await io
+            .git(["-C", t, "ls-files", "-z", "-co", "--exclude-standard"])
+            .catch(() => "")
         ).split("\0")) {
-          if (f) {
-            want.set(join(t, dirname(f)), () => true);
+          // Its folder and those above it, where a new folder shows up
+          for (let d = f && dirname(f); d && !want.has(join(t, d));) {
+            want.set(join(t, d), () => true);
+            d = d === "." ? "" : dirname(d);
           }
         }
       }
