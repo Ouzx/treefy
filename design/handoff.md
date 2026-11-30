@@ -4,7 +4,7 @@ Nov 30, 2026
 
 ## Goal
 
-treefy is public, at v0.4.0 for the CLI and the app and 0.8.0 for the Claude plugin, with its landing page at https://treefy.ouzx.me and the previews. The night of Nov 29 to 30 brought two rounds of the owner's review of the app, two of the plugin, a redesigned landing page and a new mark, then a refresh of the README and the docs; the next step is v0.5.0, which the owner releases. Pick up from main. Done for the next session means whatever the owner picks from [the plan](plan.md)'s Next, or from the open items below, built, checked and pushed.
+treefy is public, at v0.5.0 for the CLI and the app and 0.8.0 for the Claude plugin, with its landing page at https://treefy.ouzx.me and the previews. The night of Nov 29 to 30 brought two rounds of the owner's review of the app, two of the plugin, a redesigned landing page and a new mark, then a refresh of the README and the docs, a review loop over all of it, and v0.5.0, released on Nov 30 with the previews rebuilt. Pick up from main. Done for the next session means whatever the owner picks from [the plan](plan.md)'s Next, or from the open items below, built, checked and pushed.
 
 treefy is `~/Projects/orkide-solutions/treefy`, the submodule `treefy` of the private workspace Ouzx/orkide-solutions; its own repo is Ouzx/treefy, public. Start at the workspace's root, as its `CLAUDE.md` asks, and work inside `treefy/`; or start in `treefy/` itself. [CLAUDE.md](../CLAUDE.md) maps the repo, its commands and its rules. Where it is going is [the plan](plan.md); the decisions and status are in `design/` ([its index](README.md)).
 
@@ -95,7 +95,7 @@ None besides the review fixes landing in the main checkout as this was written. 
 
 Steps 0 to 5 of [the plan](plan.md) are done. What is left, with where to start:
 
-1. **Next: v0.5.0.** The owner bumps `@treefy/cli` and tags it ([docs/release.md](../docs/release.md)), and rebuilds the previews' snapshots (`scripts/preview/publish.sh`). On the owner's machine the CLI is 0.4.0 and the plugin 0.8.0.
+1. **v0.5.0 is out** (Nov 30): tagged, its release built by the workflow, the previews' snapshots rebuilt (`scripts/preview/publish.sh`). On the owner's machine the CLI is 0.5.0, installed by `install.sh`, and the plugin 0.8.0. The next release bumps `@treefy/cli` and tags it ([docs/release.md](../docs/release.md)).
 2. **Parked by the owner:** the app's title bar drawn in the window's own title bar.
 3. **Buttons still without a key** (ADR-046 gave most of them one; add each to `apps/local/app/lib/keys.ts`, then its `Tip`): the noise filter, Details, the legend, mark all, the rounds' chips, the PR side's actions, the Overview rows' actions, the session's new-session and copy buttons, the flags' Show buttons.
 4. **Not drawn yet:** images in Files, which show as a binary file, by kind and size.
