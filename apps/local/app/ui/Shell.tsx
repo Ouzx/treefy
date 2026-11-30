@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { HELP, hit, inField, matches, which } from "../lib/keys";
+import { travel } from "../lib/nav";
 import {
   cycleTheme,
   failure,
@@ -162,14 +163,14 @@ export function Shell() {
               "editor",
             ] as const)),
       ]);
-      if (!a || ((a === "back" || a === "forward") && src.value.snapshot)) {
+      if (!a) {
         return;
       }
       e.preventDefault();
       if (a === "back") {
-        history.back();
+        travel.back();
       } else if (a === "forward") {
-        history.forward();
+        travel.forward();
       } else if (a === "undo") {
         // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back; in a field it stays the field's own
         void undo();
