@@ -116,7 +116,7 @@ None besides the review fixes landing in the main checkout as this was written. 
 
 Steps 0 to 5 of [the plan](plan.md) are done. What is left, with where to start:
 
-1. **v0.10.0 is out** (Dec 1, round 6): tagged, its release built by the workflow, the previews' snapshots rebuilt with it (`scripts/preview/publish.sh --try …`). Before it, v0.9.0 on Nov 30. On the owner's machine the CLI is 0.10.0, installed by `install.sh`, and the plugin 0.10.0. The next release bumps `@treefy/cli` and tags it ([docs/release.md](../docs/release.md)).
+1. **v0.10.0 is out** (Dec 1, round 6): tagged, its release built by the workflow; of the previews only `/try/treefy` was rebuilt with it (`scripts/preview/publish.sh <out> <treefy clone>`). `/try` and `/try/hyper-sync` keep v0.9.0's snapshots: hyper-sync's sample PRs lived in a scratch repo deleted on Nov 30, so a rebuild would show none until new sample PRs exist. Before it, v0.9.0 on Nov 30. On the owner's machine the CLI is 0.10.0, installed by `install.sh`, and the plugin 0.10.0. The next release bumps `@treefy/cli` and tags it ([docs/release.md](../docs/release.md)).
    - **Not checked in the real Claude apps:** a row's press under its words on the desktop and the phone, the marker pill's tooltip in the desktop's frame, and the 480 px rails picture clipped at each row's bottom on the phone (ADR-044's update of Nov 30).
    - **The owner's to decide:** the repo has no topics on GitHub. Settled: the hero's loop runs with no pause, as the owner wants it (WCAG 2.2.2 knowingly given up, ADR-050); the two demo PRs on the work repos, the scratch repos and the old `ouzx-me.html` preview are gone (closed or deleted on Nov 30).
 2. **Parked by the owner:** the app's title bar drawn in the window's own title bar.
