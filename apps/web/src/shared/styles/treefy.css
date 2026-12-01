@@ -728,6 +728,7 @@ button.chip:hover {
   initial-value: 0.5;
 }
 .ck {
+  position: relative;
   flex: none;
   display: grid;
   place-items: center;
@@ -745,6 +746,15 @@ button.chip:hover {
     color var(--duration-fast) var(--ease-smooth-out),
     transform var(--duration-fast) var(--ease-spring),
     --p var(--duration-medium) var(--ease-spring);
+}
+/* The hit area reaches 24px (1.5rem) around the 18px check, without changing how it looks: the inset counts from inside its
+   1.5px border */
+.ck::before {
+  position: absolute;
+  z-index: 1;
+  inset: -0.28125rem;
+  border-radius: 50%;
+  content: "";
 }
 .ck svg path {
   stroke-dasharray: 21;
