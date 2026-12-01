@@ -51,7 +51,7 @@ test("a workspace's repos each hang under their own root tree: only a doc its ro
   ]);
 });
 
-test("a catalog with no root doc, or from before roots, keeps the one root it shows first: what it can't reach is loose", () => {
+test("a catalog with no root doc has no loose doc, as the review flags none: the tree shown first still leads, the rest follow, and nothing counts reach", () => {
   const cat: Catalog = {
     root: "docs/uploads.md",
     variants: [],
@@ -64,7 +64,19 @@ test("a catalog with no root doc, or from before roots, keeps the one root it sh
   expect(outline(cat).map((r) => [r.path, r.depth, r.loose])).toEqual([
     ["docs/uploads.md", 0, false],
     ["docs/retry.md", 1, false],
-    ["docs/adr.md", 0, true],
+    ["docs/adr.md", 0, false],
   ]);
-  expect(factsOf(cat).loose.map((f) => f.path)).toEqual(["docs/adr.md"]);
+  const facts = factsOf(cat);
+  expect([facts.rooted, facts.reached, facts.loose]).toEqual([false, 0, []]);
+});
+
+test("a workspace's reach is counted only once a repo has a root doc", () => {
+  const cat: Catalog = {
+    root: "docs/index.md",
+    roots: ["docs/index.md"],
+    variants: [],
+    flows: [flow("docs/index.md", ["docs/job.md"]), flow("docs/job.md")],
+  };
+  const facts = factsOf(cat);
+  expect([facts.rooted, facts.reached]).toEqual([true, 2]);
 });

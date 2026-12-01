@@ -182,6 +182,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the scopes in Tab's order, each with its prefix (apps/local/app/lib/box.ts#Scope, apps/local/app/lib/box.ts#SCOPES)
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most (apps/local/app/lib/box.ts#remember)
+│   │     a menu, the change picker's too, stays a gutter inside the screen on a phone: its width capped, and slid back when its trigger sits far along the bar (apps/local/app/ui/bits.tsx#Menu, apps/local/app/lib/util.ts#inView)
 │   │     the changes as the picker lists them, a PR by its number and title and found by its branch too (apps/local/app/lib/prs.ts#changesOf)
 │   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (apps/local/app/lib/box.ts#historyOf)
 │   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (apps/local/app/lib/outline.ts#outlineOf, packages/core/src/symbols.ts#symbols, apps/local/app/lib/box.ts)
@@ -190,7 +191,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     what's news between two reads (apps/local/app/lib/prs.ts#turns, apps/local/app/lib/prs.ts#answered); its own two falling notes (apps/local/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's health, a small atlas → apps/local/app/ui/Overview.tsx
 │   │     the tree docs in numbers, worked out from the catalog (apps/local/app/lib/derive.ts#factsOf)
-│   │     loose: a doc its own repo's root can't reach, as the review flags it; with no root doc, what the tree shown first can't (apps/local/app/lib/derive.ts#looseOf)
+│   │     loose: a doc its own repo's root can't reach, as the review flags it; with no root doc, none is loose, and Overview's health counts no reach (apps/local/app/lib/derive.ts#looseOf)
 │   │     no root tree: Initialize treefy now leaves your agent a note to set treefy up as the skill says, or have you install it (apps/local/app/store.ts#initTreefy)
 │   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/lib/inbox.ts#sortOf
 │   │   │     a PR read first: its number and title, its branch after; a branch with none, its name and newest commit (apps/local/app/lib/prs.ts#titleOf)

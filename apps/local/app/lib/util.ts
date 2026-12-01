@@ -143,3 +143,14 @@ export function flowDrag(a: number, b: number): { fr?: number; fold?: true } {
   }
   return a > 220 && b > 280 ? { fr: Math.min(3, Math.max(0.3, a / b)) } : {};
 }
+
+/** How far a menu `width` wide, its left edge at `left`, moves sideways to sit a `gutter` inside both edges of a screen `view` wide; the left gutter wins when it can't fit. */
+export function inView(
+  left: number,
+  width: number,
+  view: number,
+  gutter: number
+) {
+  const shift = Math.min(0, view - gutter - (left + width));
+  return Math.max(shift, gutter - left);
+}

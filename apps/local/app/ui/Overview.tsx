@@ -321,7 +321,7 @@ export function Overview() {
           <Stat
             k="Tree docs"
             v={cat.flows.length}
-            sub={cat.root ? `${facts.reached} reached` : undefined}
+            sub={facts.rooted ? `${facts.reached} reached` : undefined}
           />
           <Stat k="Nodes" v={facts.nodes} />
           <Stat
@@ -438,10 +438,10 @@ export function Overview() {
               </div>
               <div class="card-pad health" style={{ paddingTop: 0 }}>
                 <Health
-                  ok={!!cat.root}
-                  title={cat.root ? "Root tree" : "No root tree"}
+                  ok={facts.rooted}
+                  title={facts.rooted ? "Root tree" : "No root tree"}
                 >
-                  {cat.root ? (
+                  {facts.rooted ? (
                     `${(cat.roots?.length ?? 0) > 1 ? `The root trees of ${cat.roots!.length} repos reach` : `${cat.root} reaches`} ${facts.reached} of ${plural(cat.flows.length, "tree doc")}.`
                   ) : (
                     <>
@@ -463,18 +463,20 @@ export function Overview() {
                     </>
                   )}
                 </Health>
-                <Health
-                  ok={!facts.loose.length}
-                  title={
-                    facts.loose.length
-                      ? `${plural(facts.loose.length, "doc")} the root can't reach`
-                      : "Every doc is reachable"
-                  }
-                >
-                  {facts.loose.length
-                    ? facts.loose.map((f) => f.path).join(", ")
-                    : "Every tree doc hangs under the root tree."}
-                </Health>
+                {facts.rooted && (
+                  <Health
+                    ok={!facts.loose.length}
+                    title={
+                      facts.loose.length
+                        ? `${plural(facts.loose.length, "doc")} the root can't reach`
+                        : "Every doc is reachable"
+                    }
+                  >
+                    {facts.loose.length
+                      ? facts.loose.map((f) => f.path).join(", ")
+                      : "Every tree doc hangs under the root tree."}
+                  </Health>
+                )}
                 <Health
                   ok={!facts.overlaps.length}
                   warn
