@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { autoSize, CODE_SIZES, codeSize, flowDrag, sizeOf } from "./util";
+import {
+  autoSize,
+  CODE_SIZES,
+  codeSize,
+  flowDrag,
+  inView,
+  sizeOf,
+} from "./util";
 
 describe("codeSize: the code size a kept setting reads as, on the type scale", () => {
   test("the sizes the settings offer are whole pixels, and each stays as it is", () => {
@@ -56,5 +63,25 @@ describe("flowDrag: where Review's line between the flow's tree and the code goe
   test("between the snap and the tree's least width, and past the code's least width, it stays where it was", () => {
     expect(flowDrag(180, 1000)).toEqual({});
     expect(flowDrag(1000, 200)).toEqual({});
+  });
+});
+
+describe("inView: how far a menu moves sideways to sit inside the screen, a gutter from each edge", () => {
+  test("a menu that fits stays where it is", () => {
+    expect(inView(100, 250, 375, 16)).toBe(0);
+    expect(inView(16, 343, 375, 16)).toBe(0);
+  });
+
+  test("one running past the right edge moves left by what ran past, plus the gutter", () => {
+    expect(inView(165, 260, 375, 16)).toBe(-66);
+    expect(inView(194, 260, 430, 16)).toBe(-40);
+  });
+
+  test("one wider than the screen allows still starts a gutter from the left", () => {
+    expect(inView(137, 260, 250, 16)).toBe(-121);
+  });
+
+  test("one starting left of the gutter moves right to it", () => {
+    expect(inView(4, 200, 375, 16)).toBe(12);
   });
 });

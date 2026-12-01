@@ -17,3 +17,8 @@ test("a list of code cards, and a card's body, size their column to the pane, ne
     expect(rule(s), s).toContain("grid-template-columns: minmax(0, 1fr);");
   }
 });
+
+test("a menu is never wider than the screen less a gutter each side, so a phone never scrolls it off", () => {
+  expect(rule(".menu")).toContain("max-width: min(380px, calc(100vw - 32px));");
+  expect(rule(".menu")).toContain("min-width: min(260px, calc(100vw - 32px));");
+});

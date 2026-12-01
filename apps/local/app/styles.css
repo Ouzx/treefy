@@ -3544,8 +3544,8 @@ button.chip:hover {
 .menu {
   position: absolute;
   z-index: 60;
-  min-width: 260px;
-  max-width: 380px;
+  min-width: min(260px, calc(100vw - 32px));
+  max-width: min(380px, calc(100vw - 32px));
   max-height: 420px;
   overflow: auto;
   padding: 8px;

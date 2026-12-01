@@ -7,7 +7,7 @@ import { caps, isMac, keyed, KEYS } from "../lib/keys";
 import type { Action } from "../lib/keys";
 import { layers } from "../lib/layers";
 import type { Layer } from "../lib/layers";
-import { hue, zoomOf } from "../lib/util";
+import { hue, inView, zoomOf } from "../lib/util";
 import type { Call, Entry } from "../types";
 import { Branch, Commit, Worktree } from "./icons";
 
@@ -454,7 +454,25 @@ export function Menu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   useLayer(open, () => setOpen(false), ref);
+  // A trigger far along the bar (a phone's second switcher) leaves the menu running past the screen: slide it back in, a gutter from the edge
+  useLayoutEffect(() => {
+    const at = ref.current?.getBoundingClientRect();
+    const m = box.current;
+    if (open && at && m) {
+      m.style.translate = "";
+      const [w, z] = [m.offsetWidth, zoomOf()];
+      const x = inView(
+        (align === "right" ? at.right : at.left) / z -
+          (align === "right" ? w : 0),
+        w,
+        innerWidth / z,
+        16
+      );
+      m.style.translate = x ? `${x}px` : "";
+    }
+  }, [open, align]);
   return (
     <div
       ref={ref}
@@ -471,6 +489,7 @@ export function Menu({
       </span>
       {open && (
         <div
+          ref={box}
           class="menu"
           data-align={align}
           style={
