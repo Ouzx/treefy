@@ -182,6 +182,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the scopes in Tab's order, each with its prefix (apps/local/app/lib/box.ts#Scope, apps/local/app/lib/box.ts#SCOPES)
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most (apps/local/app/lib/box.ts#remember)
+│   │     a menu, the change picker's too, stays a gutter inside the screen on a phone: its width capped, and slid back when its trigger sits far along the bar (apps/local/app/ui/bits.tsx#Menu, apps/local/app/lib/util.ts#inView)
 │   │     the changes as the picker lists them, a PR by its number and title and found by its branch too (apps/local/app/lib/prs.ts#changesOf)
 │   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (apps/local/app/lib/box.ts#historyOf)
 │   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (apps/local/app/lib/outline.ts#outlineOf, packages/core/src/symbols.ts#symbols, apps/local/app/lib/box.ts)
