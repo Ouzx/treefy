@@ -25,7 +25,7 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 │     the landing redesigned around a change read by its flows (ADR-047); the mark a t; the README and the docs refreshed
 │     round 3: rails of one weight, the app's back and forward with scroll, the landing used not watched (ADR-048 to ADR-050); Orkide's flows as tree docs
 ├── Decided → what is settled, as a table: the aim, the inspiration, the shape, the license, the price, shipping, the plugin, the keys, the landing, read first
-├── Still yours to decide → signing, and telemetry
+├── Decided on Dec 1 → signing, telemetry, topics, the title bar, macOS and Windows, round 6's calls
 └── Next → what is left, none of it urgent: v0.10.0 and the open items
 ```
 
@@ -54,7 +54,7 @@ Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md)
 | The mod | Wait until the web app is as you want it | 2026-11-28 |
 | The price | Free, now and always | 2026-11-28 |
 | Shipping | The CLI built for each OS and put on GitHub releases, nowhere else; the site and the preview deployed | 2026-11-29 |
-| Telemetry | Planned, later | 2026-11-28 |
+| Telemetry | None in the app or the CLI: they collect no data (ADR-043); the site's counts of visits and downloads are enough | 2026-12-01 |
 | For now | The web app only, local-first | 2026-11-28 |
 | The desktop app and the extension | Dropped: they cost more than they gained. The app's window is a browser's; VS Code's agents get the tools from `treefy mcp` (ADR-042) | 2026-11-29 |
 | Public | The repo is public at v0.1.0 (MIT); nothing is signed, and the README says so | 2026-11-29 |
@@ -68,10 +68,16 @@ Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md)
 | What treefy says it is | A change is read by its flows, in the order the agent's tour gives, not as files A to Z; answers short enough to read; the review session is how you talk to your own agent, not an AI feature | 2026-11-30 |
 | Read first | Review effort follows trust: must-read nodes (a legend's `must read`), the agent's doubts (`treefy doubt`) and a fresh agent's pre-review (`treefy prereview`, ✓ ? ✗) lead, must-read changes checked one at a time; the plugin's guard back, through the installed CLI (ADR-052) | 2026-11-30 |
 
-## Still yours to decide
+## Decided on Dec 1
 
-1. **Signing.** The Mac and Windows binaries are unsigned. Apple's and Microsoft's certificates cost money and time; skip them unless the warnings turn people away.
-2. **Telemetry.** Planned, later: the site counts visits and downloads, the apps count nothing.
+The owner left these calls to the agent; each as decided:
+
+1. **Signing.** None: macOS and Windows are out of scope for now, and their certificates cost money and time. The binaries stay unsigned, as the README says.
+2. **Telemetry.** None in the app or the CLI; the site's counts of visits and downloads are enough.
+3. **GitHub topics.** None, as the owner said.
+4. **The app's title bar in the window's own title bar.** Dropped: `treefy app` opens a browser's app window, which can't draw into its title bar (only an installed web app can, through the window-controls overlay).
+5. **macOS and Windows.** Out of scope for now: the app window, the folder dialog, the keys and `install.ps1` stay untested there.
+6. **Round 6's calls.** Kept as built: R reads the PRs again on the PR side, Alt+T starts a new session, images over 10 MB aren't drawn, a branch is idle after 14 days, stale branches are hidden from Overview's sections. With no root doc anywhere, the app now marks nothing loose, as the review flags nothing.
 
 ## Next
 
@@ -80,10 +86,10 @@ Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), 
 | What | Where it stands |
 | --- | --- |
 | v0.10.0 | Out on 2026-12-01 with round 6: a key for every button, images in Files, the PR first in the picker, the box and the PRs tab (ADR-054); each repo under its own root, Your turn for live work only, no lost notes (ADR-055). Before it, v0.9.0 on 2026-11-30 after v0.6.0 (round 3 and Orkide's flows), v0.7.0 (round 4), v0.8.0 (round 5, the PR first), v0.8.1 (three accuracy fixes: old branches read main's tree docs, calls over several lines, new folders watched) and read first (must-read nodes, doubts, a fresh agent's pre-review, the guard back; plugin 0.10.0), tagged and built by the release workflow, the previews rebuilt with `/try` on two samples ([docs/release.md](../docs/release.md)) |
-| The app, still open | Its title bar in the window's own title bar, parked; the change picker at a phone's width |
-| Untested on real machines | The app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on Windows; snap browser detection |
+| The app, still open | The change picker at a phone's width, being fixed |
+| Untested on real machines | macOS and Windows out of scope for now; snap browser detection on a real snap |
 | Open on your side | Nothing for `/admin`: its OAuth App and the `ANALYTICS_API_TOKEN` are set (Dec 1); the two demo PRs on the work repos from Nov 25 were closed on Nov 30 |
-| Later | Telemetry; signing, if ever |
+| Later | Nothing planned: no telemetry, no signing (decided Dec 1) |
 | Notes the reviews left, not fixed | None: the session file's race is fixed (ADR-055) |
 
 The phases, with their sizes, are in [future.md](future.md), under Phases; Homebrew, winget and Flathub are out, so is a sandbox for any repo in the preview.
