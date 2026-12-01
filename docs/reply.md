@@ -40,7 +40,7 @@ Both draw the view from the hook, with the same elements. A `Client` would keep 
 
 ## The terminal and the editors
 
-The plugin draws only where Claude's apps show a reply, the desktop and the phone. The terminal and the editors, VS Code among them, keep the reply as Claude writes it: a tree reads there as the text in its fence.
+The plugin draws only where Claude's apps show a reply, the desktop and the phone. The phone doesn't ask yet: over Remote Control, Claude's mobile app attaches no drawing surface (checked on 2026-12-01: `$.session.surfaces()` is empty and no render asks), so a reply there reads as its text until the app asks. The terminal and the editors, VS Code among them, keep the reply as Claude writes it: a tree reads there as the text in its fence.
 
 ## Header
 
