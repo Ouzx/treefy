@@ -81,12 +81,12 @@ The owner left these calls to the agent; each as decided:
 
 ## Next
 
-Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin draws trees and guards the tree docs (ADR-044, ADR-052), and your review of the app, the plugin and the landing is built (step 6), then read first (ADR-052), released as v0.9.0, and round 6 (ADR-054, ADR-055), released as v0.10.0. The rest is yours to call, none of it urgent:
+Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin draws trees and guards the tree docs (ADR-044, ADR-052), and your review of the app, the plugin and the landing is built (step 6), then read first (ADR-052), released as v0.9.0, and round 6 (ADR-054, ADR-055), released as v0.10.0, then its fixes as v0.10.1. The rest is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |
 | v0.10.0 | Out on 2026-12-01 with round 6: a key for every button, images in Files, the PR first in the picker, the box and the PRs tab (ADR-054); each repo under its own root, Your turn for live work only, no lost notes (ADR-055). Before it, v0.9.0 on 2026-11-30 after v0.6.0 (round 3 and Orkide's flows), v0.7.0 (round 4), v0.8.0 (round 5, the PR first), v0.8.1 (three accuracy fixes: old branches read main's tree docs, calls over several lines, new folders watched) and read first (must-read nodes, doubts, a fresh agent's pre-review, the guard back; plugin 0.10.0), tagged and built by the release workflow, the previews rebuilt with `/try` on two samples ([docs/release.md](../docs/release.md)) |
-| The app, still open | Nothing: the change picker fits a phone's screen (Dec 1, on main, not released) |
+| The app, still open | Nothing: the change picker fits a phone's screen (v0.10.1) |
 | Untested on real machines | macOS and Windows out of scope for now; snap browser detection on a real snap |
 | Open on your side | Nothing for `/admin`: its OAuth App and the `ANALYTICS_API_TOKEN` are set (Dec 1); the two demo PRs on the work repos from Nov 25 were closed on Nov 30 |
 | Later | Nothing planned: no telemetry, no signing (decided Dec 1) |
