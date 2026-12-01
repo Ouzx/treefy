@@ -259,6 +259,18 @@ export async function file(
   path: string,
   at?: { review: Review; side: Side }
 ): Promise<string | undefined> {
+  // An image is never read for its size: its size alone, but for an SVG under the cap, whose source is text
+  const type = imageType(path);
+  if (type) {
+    const place = placeOf(root, path, at);
+    const found = place && (await sizeAt(io, place));
+    if (!found) {
+      return undefined;
+    }
+    if (type !== "image/svg+xml" || found.size > IMAGE_CAP) {
+      return binaryMark(found.size);
+    }
+  }
   const read = await readSide(io, root, path, at);
   // A binary's bytes never go out, only its size: on disk the file's, in git the blob's
   if (read && binaryOf(read.text)) {
@@ -341,6 +353,23 @@ function placeOf(
   return { dir, inner, rev };
 }
 
+/** A file's size where it is read, never reading it: on disk a regular file inside its folder, links resolved, as io reads one; in git its blob's. */
+async function sizeAt(
+  io: Io,
+  { dir, inner, rev }: { dir: string; inner: string; rev?: string }
+): Promise<{ size: number; real?: string } | undefined> {
+  if (!rev) {
+    const real = await inside(dir, inner);
+    return real ? { size: (await stat(real)).size, real } : undefined;
+  }
+  const size = Number(
+    (await io
+      .git(["-C", dir, "cat-file", "-s", `${rev}:${inner}`])
+      .catch(() => "")) || Number.NaN
+  );
+  return Number.isNaN(size) ? undefined : { size };
+}
+
 /**
  * An image's bytes and type, as Files draws it: on one side of a review or in the working tree, as a file is read. Only an image
  * by its extension; a larger one than IMAGE_CAP reads as its size alone, never read whole. Undefined when there is none.
@@ -356,25 +385,20 @@ export async function image(
   if (!place) {
     return undefined;
   }
-  const { dir, inner, rev } = place;
-  if (!rev) {
-    // On disk: a regular file inside the folder, links resolved, as io reads one
-    const real = await inside(dir, inner);
-    if (!real) {
-      return undefined;
-    }
-    const { size } = await stat(real);
-    return size > IMAGE_CAP ? { size } : { type, bytes: await readFile(real) };
+  const found = await sizeAt(io, place);
+  if (!found) {
+    return undefined;
   }
-  const blob = `${rev}:${inner}`;
-  const size = Number(
-    (await io.git(["-C", dir, "cat-file", "-s", blob]).catch(() => "")) || NaN
-  );
-  return Number.isNaN(size)
-    ? undefined
-    : size > IMAGE_CAP
-      ? { size }
-      : { type, bytes: await gitBytes(["-C", dir, "cat-file", "blob", blob]) };
+  if (found.size > IMAGE_CAP) {
+    return { size: found.size };
+  }
+  const { dir, inner, rev } = place;
+  return {
+    type,
+    bytes: found.real
+      ? await readFile(found.real)
+      : await gitBytes(["-C", dir, "cat-file", "blob", `${rev}:${inner}`]),
+  };
 }
 
 /** A branch's own commits from its base to its head, oldest first, along its first parents: each one's parent is the one before. */

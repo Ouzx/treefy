@@ -391,6 +391,43 @@ describe("file", () => {
     expect(await file(io, dir, "src/job.ts")).toBe(JOB);
   });
 
+  test("file: an image is never read for its size, on disk or in git; an SVG under the cap reads as its source", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0x0d, 1, 2, 3]);
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"/>';
+    git(dir, "switch", "-qc", "wt/pics");
+    writeFileSync(`${dir}/logo.png`, png);
+    writeFileSync(`${dir}/mark.svg`, svg);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "pics");
+    const huge = `<svg xmlns="http://www.w3.org/2000/svg">${" ".repeat(IMAGE_CAP)}</svg>`;
+    writeFileSync(`${dir}/huge.svg`, huge);
+    const r = await review(io, dir, { kind: "branch", name: "wt/pics" });
+    const reads: string[] = [];
+    const spy: Io = {
+      git: (args) => (reads.push(args.join(" ")), io.git(args)),
+      read: (root, path) => (reads.push(`read ${path}`), io.read(root, path)),
+    };
+    expect(await file(spy, dir, "logo.png")).toBe(binaryMark(png.length));
+    expect(await file(spy, dir, "logo.png", { review: r, side: "head" })).toBe(
+      binaryMark(png.length)
+    );
+    // Its head and length only, whatever comes: a 10 MB string's diff takes minutes
+    const big = await file(spy, dir, "huge.svg");
+    expect([big?.slice(0, 64), big?.length]).toEqual([
+      binaryMark(Buffer.byteLength(huge)),
+      binaryMark(Buffer.byteLength(huge)).length,
+    ]);
+    expect(
+      reads.filter((x) => /^read |\bshow\b|cat-file blob/.test(x))
+    ).toEqual([]);
+    expect(await file(spy, dir, "mark.svg", { review: r, side: "head" })).toBe(
+      svg
+    );
+    expect(await file(spy, dir, "gone.png")).toBeUndefined();
+  });
+
   test("image: an image's bytes and type, on disk or on a side of a review; never past the cap, a link out, or another kind of file", async () => {
     const dir = repo({ "src/job.ts": JOB });
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0x0d, 1, 2, 3]);
