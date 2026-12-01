@@ -82,7 +82,7 @@ Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), 
 | v0.10.0 | Out on 2026-12-01 with round 6: a key for every button, images in Files, the PR first in the picker, the box and the PRs tab (ADR-054); each repo under its own root, Your turn for live work only, no lost notes (ADR-055). Before it, v0.9.0 on 2026-11-30 after v0.6.0 (round 3 and Orkide's flows), v0.7.0 (round 4), v0.8.0 (round 5, the PR first), v0.8.1 (three accuracy fixes: old branches read main's tree docs, calls over several lines, new folders watched) and read first (must-read nodes, doubts, a fresh agent's pre-review, the guard back; plugin 0.10.0), tagged and built by the release workflow, the previews rebuilt with `/try` on two samples ([docs/release.md](../docs/release.md)) |
 | The app, still open | Its title bar in the window's own title bar, parked; the change picker at a phone's width |
 | Untested on real machines | The app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on Windows; snap browser detection |
-| Open on your side | The sign-in GitHub App's account permission Email addresses: read-only, for `/admin` (its secrets and the `ANALYTICS_API_TOKEN` are set, Dec 1); the two demo PRs on the work repos from Nov 25 were closed on Nov 30 |
+| Open on your side | Nothing for `/admin`: its OAuth App and the `ANALYTICS_API_TOKEN` are set (Dec 1); the two demo PRs on the work repos from Nov 25 were closed on Nov 30 |
 | Later | Telemetry; signing, if ever |
 | Notes the reviews left, not fixed | None: the session file's race is fixed (ADR-055) |
 
