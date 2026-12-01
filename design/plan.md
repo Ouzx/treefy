@@ -19,14 +19,14 @@ treefy's plan: PR and codebase management for agentic development, fast and simp
 ├── 5. Shipping → done on 2026-11-29: the CLI as one binary for each OS, install.sh with checksums, unsigned, on GitHub releases (docs/release.md)
 │     the repo went public (MIT, CITATION.cff); v0.1.0, then v0.1.1, v0.1.2 and v0.1.3 for the full review's fixes, each with the desktop app's packages too
 │     v0.2.0, the CLI alone; v0.3.0, the CLI and the app installed together (ADR-043); v0.4.0, treefy app --review
-├── 6. Your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0, v0.6.0 after round 3, v0.7.0 after round 4, v0.8.0 after round 5, v0.8.1 for three accuracy fixes and v0.9.0 for read first, on 2026-11-30
+├── 6. Your review of what shipped → the night of 2026-11-29 to 30, then v0.5.0, v0.6.0 after round 3, v0.7.0 after round 4, v0.8.0 after round 5, v0.8.1 for three accuracy fixes and v0.9.0 for read first, on 2026-11-30; v0.10.0 for round 6 on 2026-12-01
 │     the app, two rounds: its window an app's (ADR-045), keys as a game's and layers (ADR-046), connecting, the tour, binary files
 │     the plugin 0.7.0 to 0.9.0: a view for reading, options A. to H., wrapped rows, a row highlighted by a click; the skill's options and session stories
 │     the landing redesigned around a change read by its flows (ADR-047); the mark a t; the README and the docs refreshed
 │     round 3: rails of one weight, the app's back and forward with scroll, the landing used not watched (ADR-048 to ADR-050); Orkide's flows as tree docs
 ├── Decided → what is settled, as a table: the aim, the inspiration, the shape, the license, the price, shipping, the plugin, the keys, the landing, read first
 ├── Still yours to decide → signing, and telemetry
-└── Next → what is left, none of it urgent: v0.9.0 and the open items
+└── Next → what is left, none of it urgent: v0.10.0 and the open items
 ```
 
 Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md) is the research behind it: what to take from Zed, the desktop app's toolkit, shipping, the site and the preview, each with its sources, its phases and the decisions still yours. This page is the short version: what is decided, what is done, what comes next.
@@ -75,12 +75,12 @@ Where you want treefy to go, as you put it on 2026-11-28. [future.md](future.md)
 
 ## Next
 
-Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin draws trees and guards the tree docs (ADR-044, ADR-052), and your review of the app, the plugin and the landing is built (step 6), then read first (ADR-052), released as v0.9.0. The rest is yours to call, none of it urgent:
+Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin draws trees and guards the tree docs (ADR-044, ADR-052), and your review of the app, the plugin and the landing is built (step 6), then read first (ADR-052), released as v0.9.0, and round 6 (ADR-054, ADR-055), released as v0.10.0. The rest is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |
-| v0.9.0 | Out on 2026-11-30 after v0.6.0 (round 3 and Orkide's flows), v0.7.0 (round 4), v0.8.0 (round 5, the PR first), v0.8.1 (three accuracy fixes: old branches read main's tree docs, calls over several lines, new folders watched) and read first (must-read nodes, doubts, a fresh agent's pre-review, the guard back; plugin 0.10.0), tagged and built by the release workflow, the previews rebuilt with `/try` on two samples ([docs/release.md](../docs/release.md)) |
-| The app, still open | Its title bar in the window's own title bar, parked; the change picker at a phone's width; round 6 (every button's key, images in Files, the PR first, each repo under its own root, Your turn for live work, no lost notes) merged, not released |
+| v0.10.0 | Out on 2026-12-01 with round 6: a key for every button, images in Files, the PR first in the picker, the box and the PRs tab (ADR-054); each repo under its own root, Your turn for live work only, no lost notes (ADR-055). Before it, v0.9.0 on 2026-11-30 after v0.6.0 (round 3 and Orkide's flows), v0.7.0 (round 4), v0.8.0 (round 5, the PR first), v0.8.1 (three accuracy fixes: old branches read main's tree docs, calls over several lines, new folders watched) and read first (must-read nodes, doubts, a fresh agent's pre-review, the guard back; plugin 0.10.0), tagged and built by the release workflow, the previews rebuilt with `/try` on two samples ([docs/release.md](../docs/release.md)) |
+| The app, still open | Its title bar in the window's own title bar, parked; the change picker at a phone's width |
 | Untested on real machines | The app window, the folder dialog and the keys on macOS and Windows; `install.ps1` on Windows; snap browser detection |
 | Open on your side | The sign-in GitHub App's account permission Email addresses: read-only, for `/admin` (its secrets and the `ANALYTICS_API_TOKEN` are set, Dec 1); the two demo PRs on the work repos from Nov 25 were closed on Nov 30 |
 | Later | Telemetry; signing, if ever |
