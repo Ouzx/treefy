@@ -1,0 +1,74 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import BaseLayout from "@/shared/layouts/BaseLayout.astro";
+import { cachePage } from "@/shared/lib/cache.ts";
+import { pageAlternates } from "@/shared/lib/i18n.ts";
+import { project } from "@/shared/site.ts";
+import Tree from "@/shared/tree/Tree.astro";
+
+/*
+ * The privacy notes, read whole as the license is: what the site keeps in short as a tree, then each part in words, then where to
+ * ask. Every word is a message.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const notes = [
+  [m.privacy_browser_title, m.privacy_browser_body],
+  [m.privacy_stats_title, m.privacy_stats_body],
+  [m.privacy_live_title, m.privacy_live_body],
+  [m.privacy_signin_title, m.privacy_signin_body],
+  [m.privacy_hosting_title, m.privacy_hosting_body],
+  [m.privacy_tools_title, m.privacy_tools_body],
+] as const;
+cachePage(Astro);
+---
+
+<BaseLayout
+  title={m.privacy_title({}, options)}
+  description={m.privacy_description({}, options)}
+  alternates={pageAlternates("/privacy")}
+>
+  <article class="wrap doc">
+    <h1>{m.privacy_title({}, options)}</h1>
+    <p class="doc-lead">{m.privacy_description({}, options)}</p>
+    <div class="pane">
+      <Tree
+        src={m.privacy_tree({}, options)}
+        label={m.privacy_tree_label({}, options)}
+        wrap
+      />
+    </div>
+    {notes.map(([title, body]) => (
+      <section class="doc-part">
+        <h2>{title({}, options)}</h2>
+        <p>{body({}, options)}</p>
+      </section>
+    ))}
+    <p class="doc-note">
+      <a href={`${project.repo}/issues`}>{m.privacy_questions({}, options)}</a>
+    </p>
+  </article>
+</BaseLayout>
+
+<style>
+  .doc-part {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+  .doc-part h2 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .doc-part p {
+    color: var(--fg-2);
+    font-size: var(--text-base);
+    line-height: 1.65;
+  }
+  .doc-note a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+</style>

@@ -19,7 +19,8 @@
     "@tiptap/extension-image": "catalog:",
     "@tiptap/pm": "catalog:",
     "@tiptap/starter-kit": "catalog:",
-    "@tiptap/static-renderer": "catalog:"
+    "@tiptap/static-renderer": "catalog:",
+    "highlight.js": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",

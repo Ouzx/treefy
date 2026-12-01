@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { CODE_LANGUAGES } from "./extensions.ts";
+import { isHighlightable } from "./highlight.ts";
 import { readingTime, renderDocument } from "./render.ts";
 import { slugify } from "./slug.ts";
 
@@ -78,6 +80,56 @@ describe(renderDocument, () => {
     });
 
     expect(html).not.toContain("<script>");
+  });
+});
+
+const codeBlock = (text: string, language?: string | null) =>
+  renderDocument({
+    content: [
+      {
+        attrs: { language },
+        content: [{ text, type: "text" }],
+        type: "codeBlock",
+      },
+    ],
+    type: "doc",
+  });
+
+describe("code blocks", () => {
+  it("highlights a known language with classes, never inline styles", () => {
+    const { html, markdown } = codeBlock("const answer = 42;", "typescript");
+
+    expect(html).toMatch(/^<pre><code class="language-typescript">/u);
+    expect(html).toContain('<span class="hljs-keyword">const</span>');
+    expect(html).toContain('<span class="hljs-number">42</span>');
+    expect(html).not.toContain("style=");
+    expect(markdown).toBe("```typescript\nconst answer = 42;\n```");
+  });
+
+  it("resolves aliases", () => {
+    expect(codeBlock("echo hi", "shell").html).toContain("hljs-built_in");
+    expect(codeBlock("<p>x</p>", "html").html).toContain("hljs-tag");
+  });
+
+  it.each([undefined, null, "cobol", '"><script>'])(
+    "renders %j as a plain escaped block",
+    (language) => {
+      expect(codeBlock("a < b && c", language).html).toBe(
+        "<pre><code>a &lt; b &amp;&amp; c</code></pre>"
+      );
+    }
+  );
+
+  it("escapes code inside a highlighted block", () => {
+    const { html } = codeBlock('"</code><script>alert(1)</script>"', "js");
+
+    expect(html).not.toContain("<script>");
+  });
+
+  it("has a grammar for every language the editor offers", () => {
+    expect(
+      Object.keys(CODE_LANGUAGES).filter((id) => !isHighlightable(id))
+    ).toStrictEqual([]);
   });
 });
 

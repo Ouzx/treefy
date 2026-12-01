@@ -24,6 +24,28 @@ export const isSafeHref = (href: unknown): boolean => {
 };
 
 /**
+ * Languages a code block can name, by the id stored on the block. The server highlights them
+ * (`highlight.ts`); this list stays apart so the editor can offer it without the grammars.
+ */
+export const CODE_LANGUAGES = {
+  bash: "Bash",
+  css: "CSS",
+  diff: "Diff",
+  html: "HTML",
+  javascript: "JavaScript",
+  json: "JSON",
+  jsx: "JSX",
+  markdown: "Markdown",
+  python: "Python",
+  rust: "Rust",
+  sql: "SQL",
+  toml: "TOML",
+  tsx: "TSX",
+  typescript: "TypeScript",
+  yaml: "YAML",
+} as const;
+
+/**
  * Image node backed by the media library: besides `src`/`alt` it keeps the `mediaId` so renders
  * can resolve responsive variants and localized alt text, plus intrinsic dimensions to avoid CLS.
  */

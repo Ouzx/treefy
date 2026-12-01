@@ -8,7 +8,8 @@ Legend: ① must read
 ├── 3. Analytics → IP and user agent, salted with the secret and the day: unique visitors per day, unlinkable across days ← see [[docs/flows/analytics]] → apps/api/src/modules/stats/stats.service.ts
 ├── 4. Presence → a short unsalted tag of the IP on each socket, held only while it is open, for the per-visitor limit only (reversible for IPv4, so never stored) ← see [[docs/flows/live-visitors]] → apps/api/src/modules/live/live-visitors.ts
 ├── 5. Logs → no address is a log field, and cookies and authorization headers are redacted ← see [[docs/flows/logging]]
-└── 6. A signed-in admin → Better Auth's session row keeps the admin's IP and user agent, unhashed; visitors never sign in ← see [[docs/flows/auth]] → packages/db/src/schema/auth.ts
+├── 6. A signed-in admin → Better Auth's session row keeps the admin's IP and user agent, unhashed; visitors never sign in ← see [[docs/flows/auth]] → packages/db/src/schema/auth.ts
+└── 7. Told → the privacy page says all of this, with what treefy's site adds (previews, downloads, the CLI and the app); a change here changes its messages too ← see [[docs/site]] → apps/web/src/pages/privacy.astro
 ```
 
 Whole files, for a change outside the symbols the nodes name:

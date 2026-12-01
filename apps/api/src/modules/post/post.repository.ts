@@ -26,6 +26,7 @@ export interface ListPublishedParams {
   readonly cursor?: Cursor;
   readonly category?: string;
   readonly tag?: string;
+  readonly project?: string;
 }
 
 /** Published posts available in `locale`, newest first, keyset-paginated (`limit + 1` rows). */
@@ -35,6 +36,7 @@ export const listPublished = ({
   cursor,
   category,
   tag,
+  project,
 }: ListPublishedParams) =>
   db.query.post.findMany({
     limit: limit + 1,
@@ -47,6 +49,14 @@ export const listPublished = ({
         ? { category: { translations: { locale, slug: category } } }
         : {}),
       ...(tag ? { tags: { translations: { locale, slug: tag } } } : {}),
+      ...(project
+        ? {
+            project: {
+              status: "published",
+              translations: { locale, slug: project },
+            },
+          }
+        : {}),
       ...(cursor
         ? {
             OR: [
@@ -74,6 +84,16 @@ export const findPublishedBySlug = async (locale: Locale, slug: string) => {
         ...publicRelations(locale),
         attachments: { with: localized(locale) },
         author: { columns: { image: true, name: true } },
+        project: {
+          columns: { status: true },
+          with: {
+            cover: { with: localized(locale) },
+            translations: {
+              columns: { locale: true, slug: true, summary: true, title: true },
+              where: { locale },
+            },
+          },
+        },
       },
     }),
     db.query.postTranslation.findFirst({

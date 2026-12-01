@@ -3,6 +3,7 @@ import { renderToHTMLString } from "@tiptap/static-renderer/pm/html-string";
 import { renderToMarkdown } from "@tiptap/static-renderer/pm/markdown";
 
 import { contentExtensions } from "./extensions.ts";
+import { renderCodeBlock } from "./highlight.ts";
 
 /** Average adult silent reading speed for technical prose. */
 const WORDS_PER_MINUTE = 220;
@@ -29,6 +30,12 @@ export const renderDocument = (
   const html = renderToHTMLString({
     content: document,
     extensions: contentExtensions,
+    options: {
+      nodeMapping: {
+        codeBlock: ({ node }) =>
+          renderCodeBlock(node.textContent, node.attrs.language),
+      },
+    },
   });
   const markdown = renderToMarkdown({
     content: document,

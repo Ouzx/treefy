@@ -61,6 +61,8 @@ const recordTimestamps = {
 const postFieldsSchema = models.insert.post.pick({ status: true }).extend({
   categoryId: idSchema.nullish(),
   coverMediaId: idSchema.nullish(),
+  /** The project the post is about. */
+  projectId: idSchema.nullish(),
   scheduledAt: z.coerce.date().nullish(),
   tagIds: z.array(idSchema).max(20).default([]),
   translations: translationsSchema,
@@ -93,6 +95,7 @@ export const postRecordSchema = postFieldsSchema.extend({
   ...recordTimestamps,
   categoryId: idSchema.nullable(),
   coverMediaId: idSchema.nullable(),
+  projectId: idSchema.nullable(),
   status: models.select.post.shape.status,
 });
 
@@ -132,6 +135,14 @@ export const documentDetailSchema = documentSummarySchema.extend({
   updatedAt: isoDateSchema,
 });
 
+/** The project a post is about, as the post's page links to it. */
+export const projectCardSchema = documentSummarySchema.pick({
+  cover: true,
+  slug: true,
+  summary: true,
+  title: true,
+});
+
 export const postSummarySchema = documentSummarySchema.extend({
   category: termSchema.nullable(),
 });
@@ -141,6 +152,8 @@ export const postDetailSchema = documentDetailSchema.extend({
     .object({ image: z.string().nullable(), name: z.string() })
     .nullable(),
   category: termSchema.nullable(),
+  /** The published project the post is about, in the same locale; `null` when there is none. */
+  project: projectCardSchema.nullable(),
 });
 
 export const projectSummarySchema = documentSummarySchema.extend({
@@ -159,6 +172,8 @@ export const projectDetailSchema = documentDetailSchema.extend({
 /** Public listing filters. */
 export const postListQuerySchema = z.object({
   category: slugSchema.optional(),
+  /** Posts about the project with this localized slug. */
+  project: slugSchema.optional(),
   tag: slugSchema.optional(),
 });
 
@@ -171,5 +186,6 @@ export type DocumentTranslationInput = z.infer<
 export type ProjectInput = z.infer<typeof projectInputSchema>;
 export type PostSummary = z.infer<typeof postSummarySchema>;
 export type PostDetail = z.infer<typeof postDetailSchema>;
+export type ProjectCard = z.infer<typeof projectCardSchema>;
 export type ProjectSummary = z.infer<typeof projectSummarySchema>;
 export type ProjectDetail = z.infer<typeof projectDetailSchema>;

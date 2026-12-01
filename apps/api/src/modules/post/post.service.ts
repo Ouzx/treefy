@@ -4,6 +4,7 @@ import type {
   PostInput,
   PostRecord,
   PostSummary,
+  ProjectCard,
 } from "@orkide/validators/content";
 
 import { purge } from "../../core/cache.ts";
@@ -53,11 +54,28 @@ const toSummary = (
   };
 };
 
+/** The project a post is about, when it is published in the reader's locale. */
+const toProjectCard = (
+  project: DetailRow["project"],
+  locale: Locale
+): ProjectCard | null => {
+  const translation = project?.translations[0];
+  return project?.status === "published" && translation
+    ? {
+        cover: project.cover ? toMedia(project.cover, locale) : null,
+        slug: translation.slug,
+        summary: translation.summary,
+        title: translation.title,
+      }
+    : null;
+};
+
 const toRecord = (row: AdminRow): PostRecord => ({
   categoryId: row.categoryId,
   coverMediaId: row.coverMediaId,
   createdAt: row.createdAt.toISOString(),
   id: row.id,
+  projectId: row.projectId,
   publishedAt: toIso(row.publishedAt),
   scheduledAt: toIso(row.scheduledAt),
   status: row.status,
@@ -72,6 +90,7 @@ export interface ListParams {
   readonly cursor?: string;
   readonly category?: string;
   readonly tag?: string;
+  readonly project?: string;
 }
 
 /** Published posts for readers (shared-cached by the route, purged on every write). */
@@ -107,6 +126,7 @@ export const getPublished = async (
     author: row.author,
     html: row.body.html,
     markdown: row.body.markdown,
+    project: toProjectCard(row.project, locale),
     seoDescription: translation.seoDescription,
     seoTitle: translation.seoTitle,
     updatedAt: translation.updatedAt.toISOString(),
@@ -130,6 +150,7 @@ const toWrite = (input: PostInput, previous?: PostRecord) => ({
   ...toPublication(input, previous),
   categoryId: input.categoryId ?? null,
   coverMediaId: input.coverMediaId ?? null,
+  projectId: input.projectId ?? null,
   tagIds: input.tagIds,
   translations: renderTranslations(input.translations),
 });

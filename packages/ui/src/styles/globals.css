@@ -362,6 +362,65 @@
       tab-size: 2;
     }
 
+    /*
+     * Highlighted code (highlight.js classes, rendered on the server): redline keywords, the
+     * print's green and amber for values, comments in the secondary ink. Every colour is a token,
+     * so both prints follow.
+     */
+    & pre :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-section) {
+      color: var(--o-mark-ink);
+    }
+
+    & pre :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-selector-attr) {
+      color: var(--o-ok);
+    }
+
+    &
+      pre
+      :is(
+        .hljs-number,
+        .hljs-literal,
+        .hljs-symbol,
+        .hljs-bullet,
+        .hljs-variable.language_
+      ) {
+      color: var(--o-warn);
+    }
+
+    &
+      pre
+      :is(
+        .hljs-title,
+        .hljs-name,
+        .hljs-type,
+        .hljs-built_in,
+        .hljs-selector-class,
+        .hljs-selector-id
+      ) {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    & pre :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-meta) {
+      color: var(--o-ink-2);
+    }
+
+    & pre :is(.hljs-comment, .hljs-quote) {
+      color: var(--o-ink-2);
+      font-style: italic;
+    }
+
+    & pre .hljs-deletion {
+      color: var(--o-danger);
+    }
+
+    & pre .hljs-emphasis {
+      font-style: italic;
+    }
+
+    & pre .hljs-strong {
+      font-weight: var(--font-weight-bold);
+    }
+
     & hr {
       height: 4px;
       margin-block: 3em;

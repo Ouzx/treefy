@@ -1734,6 +1734,35 @@ body::before {
   margin: 0 auto;
   padding-inline: var(--gutter) max(1rem, env(safe-area-inset-right, 0px));
 }
+
+/* A page read whole, as the app's Docs view reads a doc: the license, the privacy notes */
+.doc {
+  display: grid;
+  gap: 1rem;
+  max-width: calc(47.5rem + 2rem);
+  padding-block: 4.5rem 0;
+  animation: view-in var(--duration-medium) var(--ease-smooth-out) both;
+}
+.doc h1 {
+  font-size: var(--text-3xl);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.doc-lead {
+  color: var(--fg-2);
+  font-size: var(--text-lg);
+}
+.doc .pane .ftree {
+  padding: 0.75rem 0;
+}
+.doc-note {
+  color: var(--fg-3);
+  font-size: var(--text-md);
+}
+.doc-note code {
+  font-size: var(--text-sm);
+}
 .sec {
   position: relative;
   padding-block: 4.5rem 0.5rem;
