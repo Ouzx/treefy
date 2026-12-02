@@ -1804,7 +1804,7 @@ test.skipIf(process.platform !== "linux")(
 );
 
 test.skipIf(process.platform !== "linux")(
-  "treefy draw given a path, or a lone tree its fence names by a path, opens the app at that file: a tree doc in Docs, any other in Files; a path to no file draws the tree",
+  "treefy draw given a path, or a lone tree its fence names by a path or as review, opens the app there: a tree doc in Docs, any other file in Files, a change in Review; a name that points at nothing draws the tree",
   async () => {
     const { createServer } = await import("node:net");
     const doc = t(
@@ -1820,6 +1820,7 @@ test.skipIf(process.platform !== "linux")(
       "src/a.ts": "export const a = 1\n",
       "docs/up.md": doc,
     });
+    fx.branch(dir, "wt/send", { "src/a.ts": "export const a = 2\n" });
     mkdirSync(`${dir}/src/deep`, { recursive: true });
     const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
     const { bin, opened } = browsers();
@@ -1879,6 +1880,25 @@ test.skipIf(process.platform !== "linux")(
         t("```tree docs/gone.md", "Root", "└── a", "```", "")
       );
       expect(plain.stdout.trim()).toMatch(/#draw\?id=[\w-]{16}$/);
+      // A tree named review: the change treefy review reads here, its review in the app; review and a word: that branch's, worktree's or commit's
+      const review = (name: string) =>
+        draw(
+          [],
+          t(`\`\`\`tree ${name}`, "Root", "└── a", "```", "")
+        ).stdout.trim();
+      expect(review("review")).toBe(
+        `${printed}#review?entry=${encodeURIComponent(`worktree:${dir}`)}`
+      );
+      expect(review("review wt/send")).toBe(
+        `${printed}#review?entry=branch%3Awt%2Fsend`
+      );
+      expect((await opened(5)).slice(3)).toEqual([
+        `--app=${page}?project=${name}&app=1#review?entry=${encodeURIComponent(`worktree:${dir}`)}`,
+        `--app=${page}?project=${name}&app=1#review?entry=branch%3Awt%2Fsend`,
+      ]);
+      // A word that names no change is a title too, and so is Review with a capital: a name as people write one
+      expect(review("review nosuch")).toMatch(/#draw\?id=[\w-]{16}$/);
+      expect(review("Review wt/send")).toMatch(/#draw\?id=[\w-]{16}$/);
     } finally {
       server.kill();
       rmSync(config, { recursive: true, force: true });

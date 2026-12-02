@@ -229,7 +229,7 @@ async function appAt(
 
 /**
  * The file a word names, as a path from here, from this repo's top or from its home's: that home (a submodule's or a worktree's
- * workspace), the file's path from it, and whether it is a tree doc. None outside a repo, or when there is no such file.
+ * workspace) and the app's route to the file. None outside a repo, or when there is no such file.
  */
 async function fileOf(word: string) {
   const root = await home(io, ".").then(
@@ -248,12 +248,36 @@ async function fileOf(word: string) {
   if (!path || path.startsWith("../") || isAbsolute(path)) {
     return undefined;
   }
+  // A tree doc on its page in Docs, any other file in Files
+  const doc =
+    /\.md$/i.test(path) && treeDoc(readFileSync(at, "utf-8")) !== undefined;
   return {
     root,
-    path,
-    doc:
-      /\.md$/i.test(path) && treeDoc(readFileSync(at, "utf-8")) !== undefined,
+    route: `${doc ? "docs?doc=" : "files?file="}${encodeURIComponent(path)}`,
   };
+}
+
+/**
+ * The change a tree's name points at: `review`, the one treefy review reads here, or `review <branch | worktree | commit>`, as it
+ * reads that word. Its home and the app's route to its review; none for any other name, or a word that names no change.
+ */
+async function changeOf(name: string) {
+  const word = /^review(?:\s+(\S+))?$/.exec(name);
+  const root =
+    word &&
+    (await home(io, ".").then(
+      (h) => h.root,
+      () => undefined
+    ));
+  const target =
+    root &&
+    (await targetOf(io, topOf("."), folder(word[1])).catch(() => undefined));
+  return target
+    ? {
+        root,
+        route: `review?entry=${encodeURIComponent(idOf(target))}`,
+      }
+    : undefined;
 }
 
 /**
@@ -460,23 +484,24 @@ try {
     // A file, else what comes in: a reply's Markdown, or a tree on its own
     const text = readFileSync(positionals[0] ?? 0, "utf-8");
     const trees = treesIn(text);
-    // A path opens that file in the app: the one given, else the one a lone tree's fence names; one in no repo here draws its trees
-    const word =
-      positionals[0] ?? (trees.length === 1 ? titleOf(trees[0]!) : undefined);
-    const file = word === undefined ? undefined : await fileOf(word);
-    if (!(file || trees.length)) {
+    // A path opens that file in the app: the one given, else the one a lone tree's fence names, or the change it names as review;
+    // a file in no repo here, or a name that points at nothing, draws the trees
+    const name = trees.length === 1 ? titleOf(trees[0]!) : undefined;
+    const at =
+      positionals[0] === undefined
+        ? name === undefined
+          ? undefined
+          : ((await changeOf(name)) ?? (await fileOf(name)))
+        : await fileOf(positionals[0]);
+    if (!(at || trees.length)) {
       throw new Error(
         "no tree in it: a tree's lines start with ├── or └──, fenced or not"
       );
     }
     const port = values.port === undefined ? 8733 : Number(values.port);
-    if (file) {
-      // A tree doc on its page in Docs, any other file in Files
-      const route = file.doc
-        ? `docs?doc=${encodeURIComponent(file.path)}`
-        : `files?file=${encodeURIComponent(file.path)}`;
-      const { url } = await appAt(port, file.root, true, route);
-      process.stdout.write(`${url}#${route}\n`);
+    if (at) {
+      const { url } = await appAt(port, at.root, true, at.route);
+      process.stdout.write(`${url}#${at.route}\n`);
     } else {
       // A plain tree: given to the app, served with no repo when none runs, and shown on a page of its own
       const app = await appAt(port, undefined, false);
@@ -584,7 +609,7 @@ try {
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
         "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
         "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
-        "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or one a lone tree's fence names, opened in the app)",
+        "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or the file or review a lone tree's fence names, opened in the app)",
         "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
         "       treefy notes --sessions",
         "       treefy notes --resolve <id> [--reply <text>]",
