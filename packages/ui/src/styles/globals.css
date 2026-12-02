@@ -127,6 +127,78 @@
     );
   }
 
+  /*
+   * Opt-in big-screen scale (`html.o-scale`, ADR-048; `scaleUp` in apps/web/src/shared/site.ts):
+   * past 1440px the whole sheet grows with the window, 1 + (width - 1440) / 2800, so 1.4 times at
+   * 2560px and at most 1.6, the curve treefy's root font size follows. The skin is drawn in px, so
+   * `zoom` scales it, as the browser's own zoom would; `zoom` takes no viewport units, hence steps.
+   */
+  @media (width >= 1600px) {
+    html.o-scale {
+      zoom: 1.06;
+    }
+  }
+
+  @media (width >= 1760px) {
+    html.o-scale {
+      zoom: 1.11;
+    }
+  }
+
+  @media (width >= 1920px) {
+    html.o-scale {
+      zoom: 1.17;
+    }
+  }
+
+  @media (width >= 2080px) {
+    html.o-scale {
+      zoom: 1.23;
+    }
+  }
+
+  @media (width >= 2240px) {
+    html.o-scale {
+      zoom: 1.29;
+    }
+  }
+
+  @media (width >= 2400px) {
+    html.o-scale {
+      zoom: 1.34;
+    }
+  }
+
+  @media (width >= 2560px) {
+    html.o-scale {
+      zoom: 1.4;
+    }
+  }
+
+  @media (width >= 2720px) {
+    html.o-scale {
+      zoom: 1.46;
+    }
+  }
+
+  @media (width >= 2880px) {
+    html.o-scale {
+      zoom: 1.51;
+    }
+  }
+
+  @media (width >= 3040px) {
+    html.o-scale {
+      zoom: 1.57;
+    }
+  }
+
+  @media (width >= 3200px) {
+    html.o-scale {
+      zoom: 1.6;
+    }
+  }
+
   /* The drawing sheet: an 8 px grid with a major line every 40 px, a little brighter at the top. */
   body {
     min-height: 100dvh;
@@ -362,6 +434,71 @@
       tab-size: 2;
     }
 
+    /* A code block takes focus so a keyboard can scroll it; it shows the sheet's focus ring. */
+    & pre:focus-visible {
+      outline: 2px solid var(--o-focus);
+      outline-offset: 3px;
+    }
+
+    /*
+     * Highlighted code (highlight.js classes, rendered on the server): redline keywords, the
+     * print's green and amber for values, comments in the secondary ink. Every colour is a token,
+     * so both prints follow.
+     */
+    & pre :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-section) {
+      color: var(--o-mark-ink);
+    }
+
+    & pre :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-selector-attr) {
+      color: var(--o-ok);
+    }
+
+    &
+      pre
+      :is(
+        .hljs-number,
+        .hljs-literal,
+        .hljs-symbol,
+        .hljs-bullet,
+        .hljs-variable.language_
+      ) {
+      color: var(--o-warn);
+    }
+
+    &
+      pre
+      :is(
+        .hljs-title,
+        .hljs-name,
+        .hljs-type,
+        .hljs-built_in,
+        .hljs-selector-class,
+        .hljs-selector-id
+      ) {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    & pre :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-meta) {
+      color: var(--o-ink-2);
+    }
+
+    & pre :is(.hljs-comment, .hljs-quote) {
+      color: var(--o-ink-2);
+      font-style: italic;
+    }
+
+    & pre .hljs-deletion {
+      color: var(--o-danger);
+    }
+
+    & pre .hljs-emphasis {
+      font-style: italic;
+    }
+
+    & pre .hljs-strong {
+      font-weight: var(--font-weight-bold);
+    }
+
     & hr {
       height: 4px;
       margin-block: 3em;
@@ -397,6 +534,198 @@
       border-bottom: 1px solid var(--o-line-3);
       vertical-align: top;
     }
+
+    & :is(td, th) > p {
+      margin: 0;
+    }
+
+    /* A wide table scrolls inside its own frame; the sheet never scrolls sideways. */
+    & .table-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    /*
+     * Callouts read as the general notes of a drawing: a ruled box with a symbol in a circle,
+     * `i` for a note and `!` in the amber of the print for a warning.
+     */
+    & .callout {
+      position: relative;
+      padding: 14px 16px 14px 52px;
+      border: 1px solid var(--o-line-2);
+      border-left: 2px solid var(--o-ink-2);
+      background: var(--o-paper-2);
+    }
+
+    & .callout::before {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border: 1.5px solid currentcolor;
+      border-radius: 50%;
+      content: "i";
+      font: var(--font-weight-bold) 12px / 1 var(--o-font-mono);
+    }
+
+    & .callout-warning {
+      border-left-color: var(--o-warn);
+    }
+
+    & .callout-warning::before {
+      color: var(--o-warn);
+      content: "!";
+    }
+
+    & .callout > * + * {
+      margin-top: 0.8em;
+    }
+
+    /* A collapsible section: a ruled strip whose plus turns into a cross when it opens. */
+    & :is(details, [data-details]) {
+      border-block: 1px solid var(--o-line-2);
+    }
+
+    & :is(summary, [data-details-summary]) {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding-block: 10px;
+      font: var(--font-weight-semibold) var(--text-sm) / 1.4 var(--o-font-mono);
+      letter-spacing: var(--tracking-wide);
+      list-style: none;
+      text-transform: uppercase;
+    }
+
+    & summary {
+      cursor: pointer;
+    }
+
+    & summary::-webkit-details-marker {
+      display: none;
+    }
+
+    & :is(summary, [data-details-summary])::before {
+      flex: none;
+      color: var(--o-mark);
+      content: "+";
+      font-size: 1.25em;
+      line-height: 1;
+      transition: rotate var(--o-dur-hover) var(--o-ease-out);
+    }
+
+    & details[open] > summary::before {
+      rotate: 45deg;
+    }
+
+    & summary:hover {
+      color: var(--o-mark-ink);
+    }
+
+    & :is(details, [data-details]) > :not(summary, [data-details-summary]) {
+      margin-block: 0 1em;
+    }
+
+    /* An embedded video: a 16:9 frame drawn like a figure on the sheet. */
+    & .embed {
+      margin-inline: 0;
+      border: 1px solid var(--o-line-2);
+      aspect-ratio: 16 / 9;
+      background: var(--o-paper-2);
+    }
+
+    & .embed iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    /* Before it is pressed, a video is its title and a play mark on the sheet: a link to it, which
+       the page's script turns into the player. Nothing loads from the video's host until then. */
+    & .embed-facade {
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 12px;
+      height: 100%;
+      padding: 24px;
+      background: none;
+      color: var(--o-ink);
+      text-align: center;
+    }
+
+    & .embed-play {
+      display: grid;
+      place-items: center;
+      width: 64px;
+      height: 64px;
+      border: 1.5px solid var(--o-line);
+      border-radius: 50%;
+      transition:
+        border-color var(--o-dur-hover) var(--o-ease-out),
+        color var(--o-dur-hover) var(--o-ease-out);
+    }
+
+    /* The play triangle, drawn with borders in the text colour. */
+    & .embed-play::before {
+      margin-left: 5px;
+      border-block: 11px solid transparent;
+      border-left: 18px solid currentcolor;
+      content: "";
+    }
+
+    & .embed-facade:is(:hover, :focus-visible) .embed-play {
+      border-color: var(--o-mark);
+      color: var(--o-mark-ink);
+    }
+
+    & .embed-title {
+      max-width: 36ch;
+      font: var(--font-weight-semibold) var(--text-base) / 1.35
+        var(--o-font-text);
+      text-wrap: balance;
+    }
+
+    & .embed-provider {
+      color: var(--o-ink-2);
+      font: var(--font-weight-semibold) var(--text-xs) / 1 var(--o-font-mono);
+      letter-spacing: var(--tracking-wide);
+      text-transform: uppercase;
+    }
+
+    /* Footnotes: a callout number in the line, the notes listed under a rule at the end. */
+    & .footnote-ref {
+      line-height: 0;
+    }
+
+    & .footnote-ref a,
+    & .footnotes a {
+      padding: 0 2px;
+      background: none;
+      color: var(--o-mark-ink);
+      font: var(--font-weight-semibold) 0.75em var(--o-font-mono);
+    }
+
+    & .footnote-ref a:hover,
+    & .footnotes a:hover {
+      text-decoration: underline;
+    }
+
+    & .footnotes {
+      margin-top: 3em;
+      padding-top: 1em;
+      border-top: 1px solid var(--o-line);
+      color: var(--o-ink-2);
+      font-size: var(--text-sm);
+    }
+
+    & .footnotes li:target {
+      color: var(--o-ink);
+    }
   }
 }
 
@@ -410,8 +739,25 @@
     content: attr(data-placeholder);
   }
 
-  .tiptap img.ProseMirror-selectednode {
+  .tiptap :is(img, .embed, sup[data-footnote]).ProseMirror-selectednode {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  /* Footnotes are numbered in the editor as they will be on the page. The editor is also
+     .prose-orkide, so its section counter is reset here too, or this rule would replace it. */
+  .tiptap {
+    counter-reset: o-h2 o-footnote;
+  }
+
+  .tiptap sup[data-footnote] {
+    counter-increment: o-footnote;
+    color: var(--o-mark-ink);
+    cursor: help;
+    font: var(--font-weight-semibold) 0.75em var(--o-font-mono);
+  }
+
+  .tiptap sup[data-footnote]::after {
+    content: counter(o-footnote);
   }
 }

@@ -32,7 +32,10 @@ catalog:
   "@tanstack/react-query": ^5.104.0
   "@tanstack/react-router": ^1.170.40
   "@tiptap/core": ^3.31.4
+  "@tiptap/extension-code-block": ^3.31.4
   "@tiptap/extension-image": ^3.31.4
+  "@tiptap/extension-table": ^3.35.1
+  "@tiptap/markdown": ^3.35.1
   "@tiptap/pm": ^3.31.4
   "@tiptap/starter-kit": ^3.31.4
   "@tiptap/static-renderer": ^3.31.4
@@ -49,6 +52,7 @@ catalog:
   drizzle-kit: 1.0.0-rc.4
   drizzle-orm: 1.0.0-rc.4
   file-type: ^22.1.1
+  highlight.js: ^11.12.0
   hono: ^4.13.12
   knip: ^6.39.0
   lefthook: ^2.1.15

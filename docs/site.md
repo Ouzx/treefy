@@ -11,7 +11,7 @@ The site's parts: the layout, the header and footer, the look, the theme, the tr
 │   ├── The mark → a root, its rail, and two branches ending in nodes → apps/web/src/shared/components/Logo.astro
 │   ├── A sliding pill → one place and size set on a segmented control, eased from the frame after its first → apps/web/src/shared/lib/seg.ts#pick
 │   └── The source link → counted as a `repo` click, with where it was pressed ← see [[docs/downloads]]
-├── 3. The footer → the line, the repository, the releases, the license → apps/web/src/shared/components/SiteFooter.astro
+├── 3. The footer → the line, the repository, the releases, the license, the privacy notes → apps/web/src/shared/components/SiteFooter.astro
 ├── 4. The look → the web app's tokens, value for value, in one stylesheet, with the site's additions: one display size, the page's rail and width, glass, the backdrops → apps/web/src/shared/styles/treefy.css
 │   ├── Units → every length in rem, 16px at 1440px and below, growing to 1.4 times at 2560px; hairlines stay 1px
 │   ├── Glass → blurred only where something shows through, and solid with less transparency or no support
@@ -33,6 +33,8 @@ The site's parts: the layout, the header and footer, the look, the theme, the tr
 │   ├── A sentence with a command → one message, the command shown where `{code}` falls, so translators keep one sentence → apps/web/src/shared/components/Said.astro
 │   └── The marker → where a command falls in a sentence → apps/web/src/shared/lib/marker.ts
 ├── 8. The license → what it says in short as a tree, then the repository's LICENSE word for word, and how to cite treefy → apps/web/src/pages/license.astro
+│   ├── Read whole → its layout, shared with the privacy notes → apps/web/src/shared/styles/treefy.css
+│   └── The privacy notes → what the site keeps, in short as a tree, then each part in words: the browser's storage, the counts, the live socket, the owner's sign-in, the hosting and the tools on your machine; no consent banner, since nothing asks for consent ← see [[docs/flows/visitor-privacy]] → apps/web/src/pages/privacy.astro
 ├── 9. Errors → a 404 and a 500 in the same voice: the code, what happened as a tree whose broken node is the address, and the way back to the root → apps/web/src/shared/components/ErrorPage.astro
 │   ├── Not found → apps/web/src/pages/404.astro
 │   └── Server error → apps/web/src/pages/500.astro

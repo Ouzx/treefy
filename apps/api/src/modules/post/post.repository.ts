@@ -4,7 +4,10 @@ import type { Locale } from "@orkide/i18n";
 import { and, eq, lte, sql } from "drizzle-orm";
 
 import type { Cursor } from "../../shared/cursor.ts";
-import type { renderTranslations } from "../../shared/documents.ts";
+import type {
+  DetailMatch,
+  renderTranslations,
+} from "../../shared/documents.ts";
 
 type RenderedTranslation = ReturnType<typeof renderTranslations>[number];
 
@@ -26,6 +29,7 @@ export interface ListPublishedParams {
   readonly cursor?: Cursor;
   readonly category?: string;
   readonly tag?: string;
+  readonly project?: string;
 }
 
 /** Published posts available in `locale`, newest first, keyset-paginated (`limit + 1` rows). */
@@ -35,6 +39,7 @@ export const listPublished = ({
   cursor,
   category,
   tag,
+  project,
 }: ListPublishedParams) =>
   db.query.post.findMany({
     limit: limit + 1,
@@ -47,6 +52,14 @@ export const listPublished = ({
         ? { category: { translations: { locale, slug: category } } }
         : {}),
       ...(tag ? { tags: { translations: { locale, slug: tag } } } : {}),
+      ...(project
+        ? {
+            project: {
+              status: "published",
+              translations: { locale, slug: project },
+            },
+          }
+        : {}),
       ...(cursor
         ? {
             OR: [
@@ -63,22 +76,63 @@ export const listPublished = ({
   });
 
 /**
- * A published post by its localized slug, with everything a reader page needs. The body (HTML
- * and Markdown) is read for the requested translation only, in the same round trip.
+ * A post with everything a reader page needs. The body (HTML and Markdown) is read for the
+ * requested translation only, in the same round trip.
  */
-export const findPublishedBySlug = async (locale: Locale, slug: string) => {
+export const findDetail = async (locale: Locale, match: DetailMatch) => {
   const [row, body] = await db.batch([
     db.query.post.findFirst({
-      where: { status: "published", translations: { locale, slug } },
+      where:
+        "slug" in match
+          ? { status: "published", translations: { locale, slug: match.slug } }
+          : { id: match.id, translations: { locale } },
       with: {
         ...publicRelations(locale),
         attachments: { with: localized(locale) },
         author: { columns: { image: true, name: true } },
+        previews: { columns: { key: true }, where: { locale } },
+        project: {
+          columns: { status: true },
+          with: {
+            cover: { with: localized(locale) },
+            translations: {
+              columns: { locale: true, slug: true, summary: true, title: true },
+              where: { locale },
+            },
+          },
+        },
+        series: {
+          columns: {},
+          with: {
+            // Published parts in reading order; one not translated into `locale` is left out.
+            posts: {
+              columns: { id: true },
+              orderBy: (table, { asc }) => [
+                asc(table.seriesPosition),
+                asc(table.publishedAt),
+              ],
+              where: { status: "published" },
+              with: {
+                translations: {
+                  columns: { slug: true, title: true },
+                  where: { locale },
+                },
+              },
+            },
+            translations: {
+              columns: { slug: true, title: true },
+              where: { locale },
+            },
+          },
+        },
       },
     }),
     db.query.postTranslation.findFirst({
       columns: { html: true, markdown: true },
-      where: { locale, slug },
+      where:
+        "slug" in match
+          ? { locale, slug: match.slug }
+          : { locale, postId: match.id },
     }),
   ]);
   return row && body ? { ...row, body } : undefined;

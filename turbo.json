@@ -6,7 +6,7 @@
   "globalPassThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"],
   "tasks": {
     "cf-typegen": {
-      "inputs": ["wrangler.jsonc"],
+      "inputs": ["wrangler.jsonc", ".dev.vars.example"],
       "outputs": ["worker-configuration.d.ts"]
     },
     "build": {
@@ -17,7 +17,7 @@
         "!**/*.test.tsx",
         "!e2e/**"
       ],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", ".wrangler/deploy/**"]
     },
     "typecheck": {
       "dependsOn": ["^build", "cf-typegen", "^types"],

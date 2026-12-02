@@ -27,6 +27,39 @@ describe("taxonomy", () => {
     expect(created.status).toBe(201);
     expect(removed.status).toBe(403);
   });
+
+  it("keeps a series with a title per language for the admin", async () => {
+    const { cookie } = await signInAs("owner");
+    const created = await jsonRequest(
+      "/api/admin/taxonomy/series",
+      "POST",
+      {
+        translations: [
+          { locale: "en", slug: "in-parts", title: "In parts" },
+          { locale: "tr", slug: "bolumler", title: "Bölümler" },
+        ],
+      },
+      { cookie }
+    );
+    const { id } = await created.json<{ id: string }>();
+    const updated = await jsonRequest(
+      `/api/admin/taxonomy/series/${id}`,
+      "PUT",
+      { translations: [{ locale: "en", slug: "renamed", title: "Renamed" }] },
+      { cookie }
+    );
+    const list = await request("/api/admin/taxonomy", { headers: { cookie } });
+
+    expect([created.status, updated.status]).toStrictEqual([201, 204]);
+    await expect(list.json()).resolves.toMatchObject({
+      series: [
+        {
+          id,
+          translations: [{ locale: "en", slug: "renamed", title: "Renamed" }],
+        },
+      ],
+    });
+  });
 });
 
 describe("taxonomy RBAC", () => {

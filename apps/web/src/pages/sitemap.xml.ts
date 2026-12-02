@@ -3,8 +3,8 @@ import type { APIRoute } from "astro";
 import { cachePage } from "@/shared/lib/cache.ts";
 import { absoluteUrl } from "@/shared/site.ts";
 
-/** The site's pages: the landing page and the license. */
-const PAGES = ["/", "/license"] as const;
+/** The site's pages: the landing page, the license and the privacy notes. */
+const PAGES = ["/", "/license", "/privacy"] as const;
 
 export const GET: APIRoute = (context) => {
   cachePage(context);

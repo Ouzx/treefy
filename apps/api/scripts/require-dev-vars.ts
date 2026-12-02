@@ -9,12 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-const required = [
-  "BETTER_AUTH_SECRET",
-  "BETTER_AUTH_URL",
-  "GITHUB_CLIENT_ID",
-  "GITHUB_CLIENT_SECRET",
-] as const;
+const required = ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL"] as const;
 
 const file = path.resolve(
   process.argv[2] ?? path.resolve(import.meta.dirname, "../.dev.vars")
@@ -22,7 +17,7 @@ const file = path.resolve(
 
 const fail = (reason: string): never => {
   process.stderr.write(
-    `${reason}\nCreate apps/api/.dev.vars from apps/api/.dev.vars.example (BETTER_AUTH_SECRET needs 32+ characters; any value works locally, GitHub and Resend values may be placeholders) and rebuild with \`pnpm build\`. See docs/operations.md, "Local setup".\n`
+    `${reason}\nCreate apps/api/.dev.vars from apps/api/.dev.vars.example (BETTER_AUTH_SECRET needs 32+ characters; any value works locally, GitHub values may be left empty, Resend values may be placeholders) and rebuild with \`pnpm build\`. See docs/operations.md, "Local setup".\n`
   );
   process.exit(1);
 };

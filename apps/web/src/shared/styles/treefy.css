@@ -138,7 +138,7 @@ html {
   --line-6: #008300;
   /* Code, in GitHub's colors as the app's Shiki theme draws it */
   --tk-k: #cf222e;
-  --tk-f: #8250df;
+  --tk-f: #8050dc;
   --tk-s: #0a3069;
   --tk-n: #0550ae;
   --tk-c: #6e7781;
@@ -727,24 +727,42 @@ button.chip:hover {
   inherits: false;
   initial-value: 0.5;
 }
+/* The button is 24px (1.5rem), a target big enough to press, and takes the 18px of its circle in a row (a negative margin); the
+   circle is its ::before, so the ring is a border as before, and the states set its colours */
 .ck {
+  --ring: var(--fg-3);
+  --fill: var(--surface);
+  position: relative;
   flex: none;
   display: grid;
   place-items: center;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.1875rem;
+  border: 0;
   border-radius: 50%;
-  border: 0.09375rem solid var(--fg-3);
-  background: var(--surface);
+  background: none;
   color: transparent;
   padding: 0;
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--green-fill) 45%, transparent);
   transition:
-    background-color var(--duration-fast) var(--ease-smooth-out),
-    border-color var(--duration-fast) var(--ease-smooth-out),
     color var(--duration-fast) var(--ease-smooth-out),
     transform var(--duration-fast) var(--ease-spring),
     --p var(--duration-medium) var(--ease-spring);
+}
+.ck::before {
+  position: absolute;
+  inset: 0.1875rem;
+  border-radius: 50%;
+  border: 0.09375rem solid var(--ring);
+  background: var(--fill);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--green-fill) 45%, transparent);
+  content: "";
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth-out),
+    border-color var(--duration-fast) var(--ease-smooth-out);
+}
+.ck svg {
+  position: relative;
 }
 .ck svg path {
   stroke-dasharray: 21;
@@ -758,20 +776,22 @@ button.chip:hover {
     var(--duration-micro);
 }
 .ck:hover {
-  border-color: var(--green);
+  --ring: var(--green);
   color: color-mix(in srgb, var(--green) 60%, transparent);
 }
 .ck.part {
-  border-color: var(--green-fill);
-  background: conic-gradient(
+  --ring: var(--green-fill);
+  --fill: conic-gradient(
     var(--green-fill) calc(min(max(var(--p), 0.12), 0.88) * 1turn),
     color-mix(in srgb, var(--green-fill) 14%, var(--surface)) 0
   );
 }
 .ck.done {
-  background: var(--green-fill);
-  border-color: var(--green-fill);
+  --ring: var(--green-fill);
+  --fill: var(--green-fill);
   color: #fff;
+}
+.ck.done::before {
   animation: ck-ripple var(--duration-medium) var(--ease-smooth-out);
 }
 .ck:active {
@@ -1733,6 +1753,35 @@ body::before {
   max-width: var(--page);
   margin: 0 auto;
   padding-inline: var(--gutter) max(1rem, env(safe-area-inset-right, 0px));
+}
+
+/* A page read whole, as the app's Docs view reads a doc: the license, the privacy notes */
+.doc {
+  display: grid;
+  gap: 1rem;
+  max-width: calc(47.5rem + 2rem);
+  padding-block: 4.5rem 0;
+  animation: view-in var(--duration-medium) var(--ease-smooth-out) both;
+}
+.doc h1 {
+  font-size: var(--text-3xl);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.doc-lead {
+  color: var(--fg-2);
+  font-size: var(--text-lg);
+}
+.doc .pane .ftree {
+  padding: 0.75rem 0;
+}
+.doc-note {
+  color: var(--fg-3);
+  font-size: var(--text-md);
+}
+.doc-note code {
+  font-size: var(--text-sm);
 }
 .sec {
   position: relative;

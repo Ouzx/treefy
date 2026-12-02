@@ -9,6 +9,7 @@
     "./contact": "./src/contact.ts",
     "./content": "./src/content.ts",
     "./limits": "./src/limits.ts",
+    "./search": "./src/search.ts",
     "./media": "./src/media.ts",
     "./preview": "./src/preview.ts",
     "./site": "./src/site.ts",

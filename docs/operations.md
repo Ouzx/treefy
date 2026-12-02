@@ -14,7 +14,9 @@ Operations: how treefy.ouzx.me runs in production, how to run it locally, what w
 ├── ① Day to day → deploys, migrations, secrets and the remote cache
 │   ├── Deploys → from `main` through Workers Builds, one build per Worker; manually the API first, then the web → apps/api/package.json
 │   ├── Remote migrations → the API's Workers Builds command runs them before every deploy; a manual `deploy` does not → apps/api/package.json
+│   ├── ① Backups → `wrangler d1 export` refuses the database once the search migration's FTS5 table exists; the restore path is D1 Time Travel, which rolls back the whole database → packages/db/migrations/20261202015933_search/migration.sql
 │   ├── Secrets → `wrangler secret put <NAME>` inside `apps/api`, never in git; the vars are in apps/api/wrangler.jsonc
+│   ├── Content in and out as Markdown → `pnpm content:import <dir>` and `pnpm content:export <dir>`, local unless `--remote` (Orkide's ADR-042); treefy keeps no documents, so it has nothing to move today → apps/api/scripts/content.ts
 │   └── Turborepo Remote Cache → the repo secret `TURBO_TOKEN` and the variable `TURBO_TEAM` → .github/workflows/ci.yml
 └── Rate limiting is approximate → soft abuse damping, not a guarantee → apps/api/src/core/middleware/rate-limit.ts
 ```
@@ -78,6 +80,7 @@ It builds the local app, snapshots each repo named last (`apps/local/snapshot.ts
 ## Day to day
 
 - Deploys happen from `main` through Workers Builds (one build per Worker, watch paths per app: `apps/<app>/*`, `packages/*` and the workspace files, never Markdown or `docs/`); other branches upload a version without a public URL. Build `pnpm turbo run build --filter=@orkide/<app>...`; deploy `pnpm --filter @orkide/api run db:migrate:remote && pnpm --filter @orkide/api run deploy` for the API, `pnpm --filter @orkide/web run deploy` for the web. Manual deploy: the same two commands, API first.
+- Backups: from the deploy that applies `20261202015933_search`, `wrangler d1 export` refuses treefy's database (D1 cannot export a database holding an FTS5 virtual table). Restoring is D1 Time Travel (`wrangler d1 time-travel restore`), which rolls back the whole database to a point in time.
 - Remote migrations: `pnpm --filter @orkide/api db:migrate:remote`. The API's build command in the Workers Builds dashboard runs it before every deploy (ADR-020); `package.json`'s `build` and `deploy` don't, so run it first before a manual deploy.
 - Secrets: `wrangler secret put <NAME>` inside `apps/api`; values never go in git. Set: `BETTER_AUTH_SECRET` (generated at the first deploy; changing it signs everyone out and resets the day's visitor hashes). `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` (an OAuth App's) and `ANALYTICS_API_TOKEN` since 2026-12-01. Pending: optionally `RESEND_API_KEY` (above). `ENVIRONMENT`, `LOG_LEVEL` and `BETTER_AUTH_URL` are vars in `apps/api/wrangler.jsonc`.
 - Turborepo Remote Cache in CI: set repo secret `TURBO_TOKEN` and variable `TURBO_TEAM`.

@@ -78,9 +78,12 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-052 · Read first: must-read nodes, an agent's doubts and a fresh agent's pre-review; the guard back in the plugin
 ├── Every doc a tree doc, 2026-11-30
 │   └── ADR-053 · Every doc is a tree doc, converted in place
-└── Round 6, 2026-12-01
-    ├── ADR-054 · A key for every button, images drawn in Files, the PR first in the picker, the box and the PRs tab
-    └── ADR-055 · Each repo under its own root; your turn only for live work; one writer of a store file at a time
+├── Round 6, 2026-12-01
+│   ├── ADR-054 · A key for every button, images drawn in Files, the PR first in the picker, the box and the PRs tab
+│   └── ADR-055 · Each repo under its own root; your turn only for live work; one writer of a store file at a time
+└── Orkide's platform rounds, 2026-12-02
+    ├── ADR-056 · Orkide's content features as data and API only; a privacy page of treefy's own → apps/web/src/pages/privacy.astro
+    └── ADR-057 · Orkide's big-screen zoom, not taken: treefy's root font-size curve stays
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -436,3 +439,16 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, stale branches:** a branch is no longer anyone's turn when merging it into the integration branch would change nothing (merged, squashed or rebased in: `git merge-tree` against each integration ref), when the origin branch it tracked is gone (pruned once its PR merged), or when its newest commit is more than two weeks older than the repo's newest, on any branch here or origin's (another remote, as the upstream a product derives from, never counts) (`staleOf`, `IDLE`). Two weeks before the repo's newest, not before today: a repo no one touched while you were away still waits on you, and a snapshot of a made-up repo dated in the past reads the same whenever it opens. Such a branch sits in no inbox section, G skips it, and neither Overview's what's next nor Review opened with no change picked leads with it, unless an open or draft PR or uncommitted changes in its worktree say it is live; a merged PR still puts it in merged lately, with Clean up. It stays in the atlas, the picker and where work stands.
 - **Decision, the store's writers:** every read, change and write of a store file (a session's notes, the review file, the PR links, the doubts) runs under an exclusive lock file beside it, `<file>.lock` made with `wx`, waited for in short steps, taken over once it is five seconds old, given up after ten (`locked`); the write stays a temp file renamed over the old one. A merge on write was the other way, but each file would need its own merge, and a lock serves them all with the format unchanged.
 - **Consequences:** a workspace reads as its repos, each under its own root tree; a submodule with no root tree of its own still hangs under its superproject's, as the review always flagged it. A catalog from before `roots` (an older snapshot page) marks nothing loose. Overview's recent commits on main no longer each say "Your turn". The project reads a few more git calls a branch (one for-each-ref, and a merge-tree for each integration ref unless the branch is gone or idle first); git before 2.38 has no `merge-tree --write-tree`, so there no branch reads as merged. A branch in several repos of a workspace goes by the first that has it, as its tip does. Two writers in other processes no longer lose a note; one that dies holding a lock costs the next writer five seconds. Two waiters that both take over the same dead lock at once could still both write, a window only a crash opens.
+
+## ADR-056 · Orkide's content features as data and API only; a privacy page of treefy's own
+
+- **Context:** Orkide's platform rounds of 2026-12-02 brought a privacy page, server-side code highlighting and a post's project (Orkide's ADR-038 and ADR-039), then rich-text blocks with a click-to-load video (ADR-040 there), series (041), content import and export as Markdown (042), a first owner from a setup token (043), draft preview (044), the MIT licence with `pnpm derive` (045), site search (046) and drawn link-preview cards (047). treefy's site shows no posts or projects (ADR-040 here) and keeps Orkide's tables so its fixes keep merging.
+- **Decision:** treefy takes the data and the API as Orkide has them: the content package, the schema and the migrations (post_project, link_preview, search, series), series in the API, Orkide's search module (kept but not mounted: every hit would link nowhere, and it would be the site's only public read of published content, against ADR-040), the content script. It takes no reader or editor UI and nothing that only a document page uses: no draft preview, no video CSP, no editor or draft guard, `/search` redirects to the landing page, and no link preview is ever queued or drawn, so `link_preview` stays empty (Orkide's card and its repository would also sit in `apps/api/src/modules/preview/`, which is treefy's `/try` module). The setup token is not taken: the owner signs in with GitHub. treefy's own LICENSE and README stay. `/privacy` is treefy's page, read like the license: what the site keeps in short as a tree, then each part, and that the CLI and the app keep everything on the user's machine.
+- **Consequences:** a later Orkide change to these features merges in the API and the schema; a change to their pages, the editor or the card arrives as a modify/delete conflict or a collision in `modules/preview`, and treefy's side stands. Showing documents later starts from Orkide's ADRs.
+
+## ADR-057 · Orkide's big-screen zoom, not taken: treefy's root font-size curve stays
+
+- **Context:** Orkide's ADR-048 grows its Blueprint sheet past 1440px with CSS `zoom` on the root (`html.o-scale`, switched by `scaleUp` in its `site.ts`), the same curve treefy's site already follows by sizing every length in rem and growing the root font size (ADR-039).
+- **Decision:** not taken: treefy's `site.ts` and `BaseLayout` stay its own, with no `scaleUp` and no `o-scale` class, so Orkide's `o-scale` rules in `packages/ui/src/styles/globals.css` never apply. Orkide's code-block focus (`tabindex` on rendered `<pre>`) comes in with `@orkide/content`; treefy shows no documents, so it has nothing to style.
+- **Consequences:** big screens keep treefy's own scaling; the dashboard, which keeps Orkide's Blueprint kit, stays at its pixel size.
+

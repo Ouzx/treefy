@@ -117,5 +117,5 @@ createServer((incoming, outgoing) => {
 }).listen(edgePort);
 
 await waitFor(`http://localhost:${apiPort}/api/health`);
-await waitFor(`http://localhost:${edgePort}/en`);
+await waitFor(`http://localhost:${edgePort}/`);
 process.stdout.write("stack ready\n");

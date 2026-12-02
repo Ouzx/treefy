@@ -2,6 +2,7 @@
   "name": "treefy",
   "version": "0.11.3",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "turbo run build",
@@ -12,6 +13,8 @@
     "fix": "ultracite fix",
     "commit": "cz",
     "prepare": "lefthook install",
+    "content:import": "pnpm --filter @orkide/api content:import",
+    "content:export": "pnpm --filter @orkide/api content:export",
     "e2e:prepare": "pnpm --filter @orkide/api db:migrate:local && pnpm --filter @orkide/api db:seed:e2e",
     "test:e2e": "pnpm --filter @orkide/web test:e2e",
     "test:a11y": "pnpm --filter @orkide/web test:a11y",

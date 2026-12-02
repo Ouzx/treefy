@@ -1958,6 +1958,14 @@
     opacity: 1;
   }
 
+  /* The words sit on a clear panel of the sheet, so the cut's hatching never runs behind text. */
+  .o-stage-text {
+    position: relative;
+    margin-inline: -8px;
+    padding: 8px;
+    background: var(--o-paper);
+  }
+
   .o-stage-icon {
     display: block;
     width: 64px;
@@ -2343,6 +2351,12 @@
       box-shadow var(--o-dur-spring) var(--o-ease-spring);
   }
 
+  /* The featured plate is itself a link (pointer only; its copy carries the keyboard's link). */
+  a.o-plate {
+    color: inherit;
+    text-decoration: none;
+  }
+
   /* Plates and cases lift off the sheet like a slip of paper. */
   .o-plate:hover {
     box-shadow: var(--o-shadow-slip);
@@ -2618,6 +2632,14 @@
   [data-dim-on] > .o-dims > span {
     opacity: 1;
     transform: none;
+  }
+
+  /* Under 720px the sheet's margin (16px) is narrower than the side dimension (22px), which would
+     reach past the page and let it scroll sideways (Firefox); the width above the part stays. */
+  @media (width < 720px) {
+    .o-dims > span:last-child {
+      display: none;
+    }
   }
 
   /* ── Assembly (deriving a product) ──────────────────────────────────────────────────────── */
@@ -3619,24 +3641,71 @@
     padding-block: 18px 40px;
   }
 
+  /*
+   * The side column of a detail sheet: what the page adds (a referenced plate), then the key plan,
+   * which stays in view while the column runs the height of the body.
+   */
+  .o-docside {
+    display: flex;
+    flex-direction: column;
+    grid-column: 1 / span 3;
+    gap: 32px;
+  }
+
   .o-keyplan {
     position: sticky;
     top: calc(
       env(safe-area-inset-top, 0px) + var(--o-frame) + var(--o-ruler) +
         var(--o-header) + 52px
     );
-    grid-column: 1 / span 3;
-    align-self: start;
   }
 
-  .o-keyplan ol {
+  /* A document the sheet refers to, as a small plate: its drawing, title and summary. */
+  .o-docref a {
+    display: block;
+    border: 1.5px solid var(--o-line);
+    background: var(--o-paper);
+    color: inherit;
+    text-decoration: none;
+    transition:
+      transform var(--o-dur-spring) var(--o-ease-spring),
+      box-shadow var(--o-dur-spring) var(--o-ease-spring);
+  }
+
+  .o-docref a:hover {
+    box-shadow: var(--o-shadow-slip);
+    transform: translate(-2px, -2px);
+  }
+
+  .o-docref .o-plate-art {
+    border-bottom: 1px solid var(--o-line-2);
+  }
+
+  .o-docref b {
+    display: block;
+    padding: 10px 12px 4px;
+    font: var(--font-weight-semibold) var(--text-base) / 1.2
+      var(--o-font-display);
+    font-stretch: var(--o-stretch-semi);
+  }
+
+  .o-docref span {
+    display: block;
+    padding: 0 12px 12px;
+    color: var(--o-ink-2);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+  }
+
+  /* The parts of the post's series share the key plan's list; the part being read is marked. */
+  :is(.o-keyplan, .o-series) ol {
     margin: 0;
     padding: 0;
     border-left: 1px solid var(--o-line-2);
     list-style: none;
   }
 
-  .o-keyplan a {
+  :is(.o-keyplan, .o-series) a {
     position: relative;
     display: grid;
     grid-template-columns: 26px minmax(0, 1fr);
@@ -3652,7 +3721,7 @@
     transition: color var(--o-dur-hover);
   }
 
-  .o-keyplan a::before {
+  :is(.o-keyplan, .o-series) a::before {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -3664,7 +3733,7 @@
     transition: transform var(--o-dur-spring) var(--o-ease-spring);
   }
 
-  .o-keyplan a span {
+  :is(.o-keyplan, .o-series) a span {
     display: grid;
     place-items: center;
     width: 24px;
@@ -3678,19 +3747,29 @@
       border-color var(--o-dur-hover);
   }
 
-  .o-keyplan a:hover,
-  .o-keyplan a[data-on] {
+  :is(.o-keyplan, .o-series) a:is(:hover, [data-on], [aria-current]) {
     color: var(--o-ink);
   }
 
-  .o-keyplan a[data-on]::before {
+  :is(.o-keyplan, .o-series) a:is([data-on], [aria-current])::before {
     transform: none;
   }
 
-  .o-keyplan a[data-on] span {
+  :is(.o-keyplan, .o-series) a:is([data-on], [aria-current]) span {
     border-color: var(--o-mark-fill);
     background: var(--o-mark-fill);
     color: var(--o-on-mark);
+  }
+
+  .o-series p {
+    margin: 0 0 10px;
+  }
+
+  .o-series b {
+    display: block;
+    font: var(--font-weight-semibold) var(--text-base) / 1.2
+      var(--o-font-display);
+    font-stretch: var(--o-stretch-semi);
   }
 
   .o-docbody {
@@ -4438,6 +4517,15 @@
     .o-docbody,
     .o-pager {
       grid-column: 1 / -1;
+    }
+
+    .o-docside {
+      grid-column: 1 / -1;
+    }
+
+    /* With the key plan hidden, a side column holding nothing else would only add a row gap. */
+    .o-docside:not(:has(.o-docref, .o-series)) {
+      display: none;
     }
 
     .o-keyplan {
