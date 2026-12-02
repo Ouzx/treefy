@@ -41,4 +41,4 @@ highlight.js with only the bundled grammars (TypeScript, JavaScript, JSON, Bash,
 
 ## Re-rendered
 
-`pnpm --filter @orkide/api db:rerender --local` (or `--remote`) re-renders every post and project translation from its JSON and writes only the rows whose output changed. treefy shows none of them, so it has nothing to re-render today.
+`pnpm --filter @orkide/api db:rerender --local` (or `--remote`) re-renders every post and project translation from its JSON and writes only the rows whose output changed and that were not saved again since it read them (`updated_at` unchanged). treefy shows none of them, so it has nothing to re-render today.

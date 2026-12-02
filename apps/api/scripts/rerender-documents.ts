@@ -1,7 +1,8 @@
 /**
  * Re-derives every stored body (`html`, `markdown`, `reading_time_minutes`) from its Tiptap JSON,
  * for when the renderer changes (syntax highlighting, ADR-038). Only rows whose output changed
- * are written. Run it from apps/api after the change is merged:
+ * are written, and only if the row was not saved again since it was read (`updated_at` unchanged),
+ * so an admin edit made while the script runs is never overwritten. Run it from apps/api:
  *
  *   node scripts/rerender-documents.ts --local    # the Miniflare database
  *   node scripts/rerender-documents.ts --remote   # production, then purge `posts` and `projects`
@@ -39,6 +40,7 @@ interface Row {
   readonly html: string;
   readonly markdown: string;
   readonly reading_time_minutes: number;
+  readonly updated_at: number;
 }
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -49,7 +51,7 @@ const statements = (["post", "project"] as const).flatMap((kind) => {
     wrangler(
       "--json",
       "--command",
-      `SELECT ${kind}_id AS id, locale, content, html, markdown, reading_time_minutes FROM ${table}`
+      `SELECT ${kind}_id AS id, locale, content, html, markdown, reading_time_minutes, updated_at FROM ${table}`
     )
   ) as [{ results: Row[] }];
   return result.results.flatMap((row) => {
@@ -61,16 +63,29 @@ const statements = (["post", "project"] as const).flatMap((kind) => {
     return unchanged
       ? []
       : [
-          `UPDATE ${table} SET html = ${quote(next.html)}, markdown = ${quote(next.markdown)}, reading_time_minutes = ${next.readingTimeMinutes} WHERE ${kind}_id = ${quote(row.id)} AND locale = ${quote(row.locale)};`,
+          `UPDATE ${table} SET html = ${quote(next.html)}, markdown = ${quote(next.markdown)}, reading_time_minutes = ${next.readingTimeMinutes} WHERE ${kind}_id = ${quote(row.id)} AND locale = ${quote(row.locale)} AND updated_at = ${row.updated_at} RETURNING 1 AS written;`,
         ];
   });
 });
 
-if (statements.length > 0) {
-  const folder = mkdtempSync(path.join(tmpdir(), "rerender-"));
-  const file = path.join(folder, "rerender.sql");
-  writeFileSync(file, statements.join("\n"));
-  wrangler("--file", file);
-  rmSync(folder, { recursive: true });
+if (statements.length === 0) {
+  process.stdout.write("Every translation is up to date.\n");
+  process.exit(0);
 }
-process.stdout.write(`Re-rendered ${statements.length} translation(s).\n`);
+const folder = mkdtempSync(path.join(tmpdir(), "rerender-"));
+const file = path.join(folder, "rerender.sql");
+writeFileSync(file, statements.join("\n"));
+const results = JSON.parse(wrangler("--json", "--file", file)) as {
+  results: unknown[];
+}[];
+rmSync(folder, { recursive: true });
+// The local runtime answers per statement; the remote import may only answer with a summary.
+const written =
+  results.length === statements.length
+    ? results.filter((result) => result.results.length > 0).length
+    : undefined;
+process.stdout.write(
+  written === undefined
+    ? `Sent ${statements.length} update(s); rows saved meanwhile were skipped.\n`
+    : `Re-rendered ${written} translation(s); skipped ${statements.length - written} saved meanwhile.\n`
+);
