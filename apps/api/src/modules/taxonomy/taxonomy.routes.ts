@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { idSchema } from "@orkide/validators/common";
 import {
   categoryInputSchema,
+  seriesInputSchema,
   tagInputSchema,
   taxonomyRecordSchema,
 } from "@orkide/validators/taxonomy";
@@ -13,6 +14,7 @@ import * as service from "./taxonomy.service.ts";
 
 const CategoryInput = categoryInputSchema.openapi("CategoryInput");
 const TagInput = tagInputSchema.openapi("TagInput");
+const SeriesInput = seriesInputSchema.openapi("SeriesInput");
 const TaxonomyRecord = taxonomyRecordSchema.openapi("TaxonomyRecord");
 
 const created = json(z.object({ id: idSchema }), "Created");
@@ -22,6 +24,10 @@ const categoryBody = {
 };
 const tagBody = {
   content: { "application/json": { schema: TagInput } },
+  required: true,
+};
+const seriesBody = {
+  content: { "application/json": { schema: SeriesInput } },
   required: true,
 };
 const admin = { security: [{ session: [] }], tags: ["Admin · Taxonomy"] };
@@ -104,6 +110,39 @@ const removeTag = createRoute({
   summary: "Delete a tag",
 });
 
+const createSeries = createRoute({
+  ...admin,
+  method: "post",
+  middleware: [requirePermission({ taxonomy: ["create"] })] as const,
+  path: "/admin/taxonomy/series",
+  request: { body: seriesBody },
+  responses: { 201: created, ...problems(401, 403, 409, 422) },
+  summary: "Create a series",
+});
+
+const updateSeries = createRoute({
+  ...admin,
+  method: "put",
+  middleware: [requirePermission({ taxonomy: ["update"] })] as const,
+  path: "/admin/taxonomy/series/{id}",
+  request: { body: seriesBody, params: idParams },
+  responses: {
+    204: { description: "Updated" },
+    ...problems(401, 403, 409, 422),
+  },
+  summary: "Replace a series",
+});
+
+const removeSeries = createRoute({
+  ...admin,
+  method: "delete",
+  middleware: [requirePermission({ taxonomy: ["delete"] })] as const,
+  path: "/admin/taxonomy/series/{id}",
+  request: { params: idParams },
+  responses: { 204: { description: "Deleted" }, ...problems(401, 403, 404) },
+  summary: "Delete a series",
+});
+
 export const taxonomyRoutes = createRouter()
   .openapi(adminList, async (c) => c.json(await service.listEditable(), 200))
   .openapi(createCategory, async (c) =>
@@ -126,5 +165,16 @@ export const taxonomyRoutes = createRouter()
   })
   .openapi(removeTag, async (c) => {
     await service.removeTag(c.req.valid("param").id);
+    return c.body(null, 204);
+  })
+  .openapi(createSeries, async (c) =>
+    c.json({ id: await service.createSeries(c.req.valid("json")) }, 201)
+  )
+  .openapi(updateSeries, async (c) => {
+    await service.updateSeries(c.req.valid("param").id, c.req.valid("json"));
+    return c.body(null, 204);
+  })
+  .openapi(removeSeries, async (c) => {
+    await service.removeSeries(c.req.valid("param").id);
     return c.body(null, 204);
   });

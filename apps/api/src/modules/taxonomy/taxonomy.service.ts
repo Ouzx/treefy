@@ -1,6 +1,7 @@
 import type { Locale } from "@orkide/i18n";
 import type {
   CategoryInput,
+  SeriesInput,
   TagInput,
   TaxonomyTerm,
 } from "@orkide/validators/taxonomy";
@@ -10,7 +11,7 @@ import { ApiError } from "../../core/errors.ts";
 import { toAlternates, toTerm } from "../../shared/documents.ts";
 import * as repository from "./taxonomy.repository.ts";
 
-/** Terms are embedded in post and project payloads, so their caches are purged too. */
+/** Terms (and a post's series) are embedded in post and project payloads, so those caches are purged too. */
 const invalidateAll = () => purge("taxonomy", "posts", "projects");
 
 const toTaxonomyTerms = (
@@ -39,11 +40,12 @@ export const listPublic = async (
 
 /** Every term with all translations, for the admin taxonomy manager. */
 export const listEditable = async () => {
-  const [categories, tags] = await Promise.all([
+  const [categories, series, tags] = await Promise.all([
     repository.listCategories(),
+    repository.listSeries(),
     repository.listTags(),
   ]);
-  return { categories, tags };
+  return { categories, series, tags };
 };
 
 export const createCategory = async (input: CategoryInput) => {
@@ -77,6 +79,24 @@ export const updateTag = async (id: string, input: TagInput) => {
 
 export const removeTag = async (id: string) => {
   if (!(await repository.removeTag(id))) {
+    throw new ApiError("not_found");
+  }
+  await invalidateAll();
+};
+
+export const createSeries = async (input: SeriesInput) => {
+  const id = await repository.createSeries(input);
+  await invalidateAll();
+  return id;
+};
+
+export const updateSeries = async (id: string, input: SeriesInput) => {
+  await repository.updateSeries(id, input);
+  await invalidateAll();
+};
+
+export const removeSeries = async (id: string) => {
+  if (!(await repository.removeSeries(id))) {
     throw new ApiError("not_found");
   }
   await invalidateAll();

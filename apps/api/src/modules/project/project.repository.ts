@@ -3,7 +3,10 @@ import { project, projectTag, projectTranslation } from "@orkide/db/schema";
 import type { Locale } from "@orkide/i18n";
 import { and, eq, lte, sql } from "drizzle-orm";
 
-import type { renderTranslations } from "../../shared/documents.ts";
+import type {
+  DetailMatch,
+  renderTranslations,
+} from "../../shared/documents.ts";
 
 type RenderedTranslation = ReturnType<typeof renderTranslations>[number];
 
@@ -29,16 +32,25 @@ export const listPublished = (locale: Locale) =>
     with: publicRelations(locale),
   });
 
-/** A published project by its localized slug; the body is read for that translation only. */
-export const findPublishedBySlug = async (locale: Locale, slug: string) => {
+/** A project for a reader page; the body is read for that translation only. */
+export const findDetail = async (locale: Locale, match: DetailMatch) => {
   const [row, body] = await db.batch([
     db.query.project.findFirst({
-      where: { status: "published", translations: { locale, slug } },
-      with: publicRelations(locale),
+      where:
+        "slug" in match
+          ? { status: "published", translations: { locale, slug: match.slug } }
+          : { id: match.id, translations: { locale } },
+      with: {
+        ...publicRelations(locale),
+        previews: { columns: { key: true }, where: { locale } },
+      },
     }),
     db.query.projectTranslation.findFirst({
       columns: { html: true, markdown: true },
-      where: { locale, slug },
+      where:
+        "slug" in match
+          ? { locale, slug: match.slug }
+          : { locale, projectId: match.id },
     }),
   ]);
   return row && body ? { ...row, body } : undefined;

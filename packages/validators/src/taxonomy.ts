@@ -43,6 +43,21 @@ export const tagInputSchema = z.object({
     .refine(uniqueLocales, "Duplicate locale."),
 });
 
+const seriesTranslationInputSchema = models.insert.seriesTranslation
+  .pick({ title: true })
+  .extend({
+    locale: localeSchema,
+    slug: slugSchema,
+    title: z.string().trim().min(1).max(TEXT_MAX.title),
+  });
+
+export const seriesInputSchema = z.object({
+  translations: z
+    .array(seriesTranslationInputSchema)
+    .min(1)
+    .refine(uniqueLocales, "Duplicate locale."),
+});
+
 /** Localized taxonomy term as served to readers. */
 export const termSchema = z.object({
   id: idSchema,
@@ -64,10 +79,12 @@ export const taxonomyRecordSchema = z.object({
       position: z.number().int(),
     })
   ),
+  series: z.array(seriesInputSchema.extend({ id: idSchema })),
   tags: z.array(tagInputSchema.extend({ id: idSchema })),
 });
 
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
+export type SeriesInput = z.infer<typeof seriesInputSchema>;
 export type TagInput = z.infer<typeof tagInputSchema>;
 export type Term = z.infer<typeof termSchema>;
 export type TaxonomyTerm = z.infer<typeof taxonomyTermSchema>;

@@ -19,6 +19,8 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "db:rerender": "node scripts/rerender-documents.ts",
+    "content:import": "node scripts/content.ts import",
+    "content:export": "node scripts/content.ts export",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "types": "tsc -p tsconfig.types.json",

@@ -49,6 +49,34 @@ describe("rich text link safety", () => {
   );
 });
 
+const embedIn = (attrs: Record<string, unknown>) => ({
+  content: [{ content: [{ attrs, type: "embed" }], type: "details" }],
+  type: "doc" as const,
+});
+
+describe("rich text embeds", () => {
+  it("accepts a video from an allowed host, at any depth", () => {
+    expect(
+      safeRichTextDocumentSchema.safeParse(
+        embedIn({ provider: "vimeo", title: "Demo", videoId: "76979871" })
+      ).success
+    ).toBeTruthy();
+  });
+
+  it.each([
+    { provider: "evil", videoId: "dQw4w9WgXcQ" },
+    { provider: "youtube", videoId: '"><script>' },
+    { provider: "constructor", videoId: "1" },
+    {},
+  ])("rejects %j", (attrs) => {
+    const result = safeRichTextDocumentSchema.safeParse(embedIn(attrs));
+
+    expect(result.error?.issues[0]?.message).toBe(
+      "Videos must come from YouTube or Vimeo."
+    );
+  });
+});
+
 describe("post input", () => {
   it("requires a date for scheduled posts", () => {
     const result = postInputSchema.safeParse({

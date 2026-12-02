@@ -13,6 +13,8 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 
+import { escapeHtml } from "./extensions.ts";
+
 /**
  * Server-side highlighting for code blocks. Only these grammars are bundled, which keeps the
  * Worker small; their aliases (`ts`, `tsx`, `jsx`, `sh`, `html`, `toml`, `yml`, `py`, `rs`, …)
@@ -43,9 +45,6 @@ highlighter.registerAliases(["shell"], { languageName: "bash" });
 export const isHighlightable = (language: unknown): language is string =>
   typeof language === "string" &&
   highlighter.getLanguage(language) !== undefined;
-
-const escapeHtml = (text: string) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 /** A code block as HTML: highlighted when its language is known, otherwise plain escaped text. */
 export const renderCodeBlock = (code: string, language: unknown): string =>

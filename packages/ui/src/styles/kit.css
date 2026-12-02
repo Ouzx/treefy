@@ -3675,14 +3675,15 @@
     line-height: 1.45;
   }
 
-  .o-keyplan ol {
+  /* The parts of the post's series share the key plan's list; the part being read is marked. */
+  :is(.o-keyplan, .o-series) ol {
     margin: 0;
     padding: 0;
     border-left: 1px solid var(--o-line-2);
     list-style: none;
   }
 
-  .o-keyplan a {
+  :is(.o-keyplan, .o-series) a {
     position: relative;
     display: grid;
     grid-template-columns: 26px minmax(0, 1fr);
@@ -3698,7 +3699,7 @@
     transition: color var(--o-dur-hover);
   }
 
-  .o-keyplan a::before {
+  :is(.o-keyplan, .o-series) a::before {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -3710,7 +3711,7 @@
     transition: transform var(--o-dur-spring) var(--o-ease-spring);
   }
 
-  .o-keyplan a span {
+  :is(.o-keyplan, .o-series) a span {
     display: grid;
     place-items: center;
     width: 24px;
@@ -3724,19 +3725,29 @@
       border-color var(--o-dur-hover);
   }
 
-  .o-keyplan a:hover,
-  .o-keyplan a[data-on] {
+  :is(.o-keyplan, .o-series) a:is(:hover, [data-on], [aria-current]) {
     color: var(--o-ink);
   }
 
-  .o-keyplan a[data-on]::before {
+  :is(.o-keyplan, .o-series) a:is([data-on], [aria-current])::before {
     transform: none;
   }
 
-  .o-keyplan a[data-on] span {
+  :is(.o-keyplan, .o-series) a:is([data-on], [aria-current]) span {
     border-color: var(--o-mark-fill);
     background: var(--o-mark-fill);
     color: var(--o-on-mark);
+  }
+
+  .o-series p {
+    margin: 0 0 10px;
+  }
+
+  .o-series b {
+    display: block;
+    font: var(--font-weight-semibold) var(--text-base) / 1.2
+      var(--o-font-display);
+    font-stretch: var(--o-stretch-semi);
   }
 
   .o-docbody {
@@ -4491,7 +4502,7 @@
     }
 
     /* With the key plan hidden, a side column holding nothing else would only add a row gap. */
-    .o-docside:not(:has(.o-docref)) {
+    .o-docside:not(:has(.o-docref, .o-series)) {
       display: none;
     }
 

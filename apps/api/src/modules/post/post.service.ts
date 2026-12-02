@@ -3,6 +3,7 @@ import type {
   PostDetail,
   PostInput,
   PostRecord,
+  PostSeries,
   PostSummary,
   ProjectCard,
 } from "@orkide/validators/content";
@@ -10,12 +11,14 @@ import type {
 import { purge } from "../../core/cache.ts";
 import { ApiError } from "../../core/errors.ts";
 import { decodeCursor, paginate } from "../../shared/cursor.ts";
+import type { DetailMatch } from "../../shared/documents.ts";
 import {
   pickTranslation,
   renderTranslations,
   toAlternates,
   toIso,
   toMedia,
+  toPreview,
   toPublication,
   toRecordTranslations,
   toTerm,
@@ -26,9 +29,7 @@ import * as repository from "./post.repository.ts";
 type PublishedRow = Awaited<
   ReturnType<typeof repository.listPublished>
 >[number];
-type DetailRow = NonNullable<
-  Awaited<ReturnType<typeof repository.findPublishedBySlug>>
->;
+type DetailRow = NonNullable<Awaited<ReturnType<typeof repository.findDetail>>>;
 type AdminRow = NonNullable<Awaited<ReturnType<typeof repository.findById>>>;
 
 const toSummary = (
@@ -70,6 +71,34 @@ const toProjectCard = (
     : null;
 };
 
+/**
+ * The series a post is a part of, in the reader's locale: its published parts there, numbered in
+ * reading order (stored positions may have gaps, drafts or untranslated parts in between).
+ */
+const toSeries = (
+  series: DetailRow["series"],
+  postId: string
+): PostSeries | null => {
+  const translation = series?.translations[0];
+  const parts = (series?.posts ?? []).flatMap((part) =>
+    part.translations[0] ? [{ id: part.id, ...part.translations[0] }] : []
+  );
+  const position = parts.findIndex((part) => part.id === postId) + 1;
+  return translation && position > 0
+    ? {
+        parts: parts.map(({ slug, title }, index) => ({
+          position: index + 1,
+          slug,
+          title,
+        })),
+        position,
+        slug: translation.slug,
+        title: translation.title,
+        total: parts.length,
+      }
+    : null;
+};
+
 const toRecord = (row: AdminRow): PostRecord => ({
   categoryId: row.categoryId,
   coverMediaId: row.coverMediaId,
@@ -78,6 +107,8 @@ const toRecord = (row: AdminRow): PostRecord => ({
   projectId: row.projectId,
   publishedAt: toIso(row.publishedAt),
   scheduledAt: toIso(row.scheduledAt),
+  seriesId: row.seriesId,
+  seriesPosition: row.seriesPosition,
   status: row.status,
   tagIds: row.tags.map((tag) => tag.id),
   translations: toRecordTranslations(row.translations),
@@ -108,11 +139,12 @@ export const listPublished = async ({ cursor, ...params }: ListParams) => {
   };
 };
 
-export const getPublished = async (
+/** A reader page's post: published by slug, or any status by id for a preview (ADR-044). */
+export const getDetail = async (
   locale: Locale,
-  slug: string
+  match: DetailMatch
 ): Promise<PostDetail> => {
-  const row = await repository.findPublishedBySlug(locale, slug);
+  const row = await repository.findDetail(locale, match);
   const summary = row ? toSummary(row, locale) : null;
   const translation = row
     ? pickTranslation(row.translations, locale)
@@ -126,9 +158,11 @@ export const getPublished = async (
     author: row.author,
     html: row.body.html,
     markdown: row.body.markdown,
+    preview: toPreview(row.previews),
     project: toProjectCard(row.project, locale),
     seoDescription: translation.seoDescription,
     seoTitle: translation.seoTitle,
+    series: toSeries(row.series, row.id),
     updatedAt: translation.updatedAt.toISOString(),
   };
 };
@@ -151,6 +185,9 @@ const toWrite = (input: PostInput, previous?: PostRecord) => ({
   categoryId: input.categoryId ?? null,
   coverMediaId: input.coverMediaId ?? null,
   projectId: input.projectId ?? null,
+  seriesId: input.seriesId ?? null,
+  // A part's place only means something inside a series; the first part when none is given.
+  seriesPosition: input.seriesId ? (input.seriesPosition ?? 1) : null,
   tagIds: input.tagIds,
   translations: renderTranslations(input.translations),
 });
@@ -159,7 +196,8 @@ export const create = async (
   input: PostInput,
   authorId: string
 ): Promise<PostRecord> => {
-  const id = await repository.create({ ...toWrite(input), authorId });
+  const write = toWrite(input);
+  const id = await repository.create({ ...write, authorId });
   await purge("posts");
   return getById(id);
 };
@@ -169,7 +207,8 @@ export const update = async (
   input: PostInput
 ): Promise<PostRecord> => {
   const previous = await getById(id);
-  await repository.update(id, toWrite(input, previous));
+  const write = toWrite(input, previous);
+  await repository.update(id, write);
   await purge("posts");
   return getById(id);
 };

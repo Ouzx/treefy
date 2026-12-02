@@ -64,6 +64,9 @@ const postFieldsSchema = models.insert.post.pick({ status: true }).extend({
   /** The project the post is about. */
   projectId: idSchema.nullish(),
   scheduledAt: z.coerce.date().nullish(),
+  /** The series the post is a part of, and its place in it (parts are read in this order). */
+  seriesId: idSchema.nullish(),
+  seriesPosition: z.number().int().min(1).max(999).nullish(),
   tagIds: z.array(idSchema).max(20).default([]),
   translations: translationsSchema,
 });
@@ -96,6 +99,8 @@ export const postRecordSchema = postFieldsSchema.extend({
   categoryId: idSchema.nullable(),
   coverMediaId: idSchema.nullable(),
   projectId: idSchema.nullable(),
+  seriesId: idSchema.nullable(),
+  seriesPosition: z.number().int().nullable(),
   status: models.select.post.shape.status,
 });
 
@@ -130,6 +135,8 @@ export const documentDetailSchema = documentSummarySchema.extend({
   html: z.string(),
   /** The same content as Markdown, for `.md` alternates, feeds and AI agents. */
   markdown: z.string(),
+  /** URL of the drawn link-preview image (1200×630); `null` until it is drawn. */
+  preview: z.string().nullable(),
   seoDescription: z.string().nullable(),
   seoTitle: z.string().nullable(),
   updatedAt: isoDateSchema,
@@ -143,6 +150,19 @@ export const projectCardSchema = documentSummarySchema.pick({
   title: true,
 });
 
+/** A published part of a series, numbered from 1 in reading order. */
+export const seriesPartSchema = z.object({
+  position: z.number().int().positive(),
+  slug: slugSchema,
+  title: z.string(),
+});
+
+/** The series a post is a part of: where the post stands and every published part, in one language. */
+export const postSeriesSchema = seriesPartSchema.extend({
+  parts: z.array(seriesPartSchema),
+  total: z.number().int().positive(),
+});
+
 export const postSummarySchema = documentSummarySchema.extend({
   category: termSchema.nullable(),
 });
@@ -154,6 +174,8 @@ export const postDetailSchema = documentDetailSchema.extend({
   category: termSchema.nullable(),
   /** The published project the post is about, in the same locale; `null` when there is none. */
   project: projectCardSchema.nullable(),
+  /** The series the post is a part of (`position` is this post's), in the same locale; else `null`. */
+  series: postSeriesSchema.nullable(),
 });
 
 export const projectSummarySchema = documentSummarySchema.extend({
@@ -187,5 +209,6 @@ export type ProjectInput = z.infer<typeof projectInputSchema>;
 export type PostSummary = z.infer<typeof postSummarySchema>;
 export type PostDetail = z.infer<typeof postDetailSchema>;
 export type ProjectCard = z.infer<typeof projectCardSchema>;
+export type PostSeries = z.infer<typeof postSeriesSchema>;
 export type ProjectSummary = z.infer<typeof projectSummarySchema>;
 export type ProjectDetail = z.infer<typeof projectDetailSchema>;

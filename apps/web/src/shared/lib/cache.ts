@@ -17,3 +17,12 @@ export const cachePage = (
 ): void => {
   astro.cache.set({ ...PAGE_CACHE, tags });
 };
+
+/**
+ * Marks a draft preview (ADR-044): stored by no cache, so it never stands in for the published
+ * page, and never indexed.
+ */
+export const previewPage = (astro: Pick<AstroGlobal, "response">): void => {
+  astro.response.headers.set("cache-control", "private, no-store");
+  astro.response.headers.set("x-robots-tag", "noindex");
+};

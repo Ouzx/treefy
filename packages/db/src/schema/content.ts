@@ -18,7 +18,7 @@ import {
 import type { RichTextDocument } from "../rich-text.ts";
 import { user } from "./auth.ts";
 import { media } from "./media.ts";
-import { category, tag } from "./taxonomy.ts";
+import { category, series, tag } from "./taxonomy.ts";
 
 /** Lifecycle of publishable content. `scheduled` rows are published by a cron trigger. */
 export const publicationStatuses = [
@@ -80,6 +80,9 @@ export const post = defineTable(
     coverMediaId: ref().references(() => media.id, { onDelete: "set null" }),
     /** The project this post is about, if any. */
     projectId: ref().references(() => project.id, { onDelete: "set null" }),
+    /** The series the post is a part of, if any, and its place in it (1 is the first part). */
+    seriesId: ref().references(() => series.id, { onDelete: "set null" }),
+    seriesPosition: integer(),
     ...publication(),
     ...timestamps(),
   },
@@ -87,6 +90,7 @@ export const post = defineTable(
     index("post_status_published_idx").on(table.status, table.publishedAt),
     index("post_category_idx").on(table.categoryId),
     index("post_project_idx").on(table.projectId),
+    index("post_series_idx").on(table.seriesId, table.seriesPosition),
   ]
 );
 
@@ -181,4 +185,22 @@ export const siteBlock = defineTable(
   (table) => [
     uniqueIndex("site_block_locale_key_idx").on(table.locale, table.key),
   ]
+);
+
+/**
+ * The link-preview image drawn for one translation of a published post or project (ADR-047).
+ * `documentId` is the post's or project's id (UUIDv7, unique across both). A row without a `key` is
+ * queued and not drawn yet; `hash` digests the card that was drawn, so an unchanged card is never
+ * drawn twice. `key` is the content-addressed R2 object, served like any uploaded image.
+ */
+export const linkPreview = defineTable(
+  "link_preview",
+  {
+    documentId: ref().notNull(),
+    locale: locale(),
+    hash: text(),
+    key: text(),
+    ...timestamps(),
+  },
+  (table) => [primaryKey({ columns: [table.documentId, table.locale] })]
 );

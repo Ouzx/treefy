@@ -2,10 +2,16 @@ import { db, generateId } from "@orkide/db";
 import {
   category,
   categoryTranslation,
+  series,
+  seriesTranslation,
   tag,
   tagTranslation,
 } from "@orkide/db/schema";
-import type { CategoryInput, TagInput } from "@orkide/validators/taxonomy";
+import type {
+  CategoryInput,
+  SeriesInput,
+  TagInput,
+} from "@orkide/validators/taxonomy";
 import { eq } from "drizzle-orm";
 
 export const listCategories = () =>
@@ -99,5 +105,51 @@ export const removeTag = async (id: string): Promise<boolean> => {
     .delete(tag)
     .where(eq(tag.id, id))
     .returning({ id: tag.id });
+  return deleted.length > 0;
+};
+
+export const listSeries = () =>
+  db.query.series.findMany({
+    columns: { id: true },
+    orderBy: (table, { asc }) => [asc(table.createdAt)],
+    with: { translations: { columns: { seriesId: false } } },
+  });
+
+export const createSeries = async ({
+  translations,
+}: SeriesInput): Promise<string> => {
+  const id = generateId();
+  await db.batch([
+    db.insert(series).values({ id }),
+    db
+      .insert(seriesTranslation)
+      .values(
+        translations.map((translation) => ({ ...translation, seriesId: id }))
+      ),
+  ]);
+  return id;
+};
+
+export const updateSeries = async (
+  id: string,
+  { translations }: SeriesInput
+) => {
+  await db.batch([
+    db.update(series).set({ updatedAt: new Date() }).where(eq(series.id, id)),
+    db.delete(seriesTranslation).where(eq(seriesTranslation.seriesId, id)),
+    db
+      .insert(seriesTranslation)
+      .values(
+        translations.map((translation) => ({ ...translation, seriesId: id }))
+      ),
+  ]);
+};
+
+/** Deletes a series; its posts stay, outside any series. */
+export const removeSeries = async (id: string): Promise<boolean> => {
+  const deleted = await db
+    .delete(series)
+    .where(eq(series.id, id))
+    .returning({ id: series.id });
   return deleted.length > 0;
 };

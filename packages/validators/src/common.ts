@@ -1,4 +1,4 @@
-import { isSafeHref } from "@orkide/content/extensions";
+import { isSafeEmbed, isSafeHref } from "@orkide/content/extensions";
 import { SLUG_MAX_LENGTH, SLUG_PATTERN } from "@orkide/content/slug";
 import type { RichTextNode } from "@orkide/db/rich-text";
 import { richTextDocumentSchema } from "@orkide/db/rich-text";
@@ -24,22 +24,38 @@ export const alternateSchema = z.object({
 /** ISO-8601 timestamp on the wire; `Date` in the database. */
 export const isoDateSchema = z.iso.datetime({ offset: true });
 
-const unsafeLinks = (nodes: readonly RichTextNode[] | undefined): boolean =>
-  (nodes ?? []).some(
-    (node) =>
-      (node.marks ?? []).some(
-        (mark) => mark.type === "link" && !isSafeHref(mark.attrs?.href)
-      ) || unsafeLinks(node.content)
-  );
+/** Whether any node of the tree, at any depth, passes `test`. */
+const someNode = (
+  nodes: readonly RichTextNode[] | undefined,
+  test: (node: RichTextNode) => boolean
+): boolean =>
+  (nodes ?? []).some((node) => test(node) || someNode(node.content, test));
 
-/** A Tiptap document whose links only use allowed protocols (no `javascript:`/`data:` URLs). */
-export const safeRichTextDocumentSchema = richTextDocumentSchema.refine(
-  (document) => !unsafeLinks(document.content),
-  {
-    message: "Links must use http, https, mailto or a relative URL.",
-    path: ["content"],
-  }
-);
+/**
+ * A Tiptap document whose links only use allowed protocols (no `javascript:`/`data:` URLs) and
+ * whose embeds only play from the allowed video hosts.
+ */
+export const safeRichTextDocumentSchema = richTextDocumentSchema
+  .refine(
+    (document) =>
+      !someNode(document.content, (node) =>
+        (node.marks ?? []).some(
+          (mark) => mark.type === "link" && !isSafeHref(mark.attrs?.href)
+        )
+      ),
+    {
+      message: "Links must use http, https, mailto or a relative URL.",
+      path: ["content"],
+    }
+  )
+  .refine(
+    (document) =>
+      !someNode(
+        document.content,
+        (node) => node.type === "embed" && !isSafeEmbed(node.attrs)
+      ),
+    { message: "Videos must come from YouTube or Vimeo.", path: ["content"] }
+  );
 
 /** Keyset pagination: opaque cursor + page size. */
 export const pageQuerySchema = z.object({

@@ -61,3 +61,25 @@ export const tagTranslation = defineTable(
     uniqueIndex("tag_translation_slug_idx").on(table.locale, table.slug),
   ]
 );
+
+/** An ordered run of posts, such as a tutorial in parts; a post belongs to at most one. */
+export const series = defineTable("series", {
+  id: id(),
+  ...timestamps(),
+});
+
+export const seriesTranslation = defineTable(
+  "series_translation",
+  {
+    seriesId: ref()
+      .notNull()
+      .references(() => series.id, { onDelete: "cascade" }),
+    locale: locale(),
+    slug: slug(),
+    title: text().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.seriesId, table.locale] }),
+    uniqueIndex("series_translation_slug_idx").on(table.locale, table.slug),
+  ]
+);
