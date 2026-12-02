@@ -18,9 +18,26 @@ import type {
   Tour,
 } from "./types";
 
-export type View = "overview" | "review" | "wizard" | "docs" | "prs" | "files";
+export type View =
+  | "overview"
+  | "review"
+  | "wizard"
+  | "docs"
+  | "prs"
+  | "files"
+  | "draw";
+/** The views with a tab and a key: all but a drawn tree's page, which is reached by a paste or a link. */
+export type Tab = Exclude<View, "draw">;
 export type Mode = "split" | "map" | "flags";
-const VIEWS: View[] = ["overview", "review", "wizard", "prs", "files", "docs"];
+const VIEWS: View[] = [
+  "overview",
+  "review",
+  "wizard",
+  "prs",
+  "files",
+  "docs",
+  "draw",
+];
 
 /** Where the app stands: the view, and what it shows. */
 export interface Route {
@@ -47,6 +64,8 @@ export interface Route {
   pr?: string;
   /** Review: the branch's commits shown, one (<rev>) or a range (<from>..<to>); all of them when left out. */
   commits?: string;
+  /** Draw: the text whose trees it draws, by the id the server or the page keeps it under. */
+  id?: string;
 }
 
 export const src = signal<Source>(null as unknown as Source);
@@ -192,6 +211,20 @@ export async function undo() {
 }
 
 export const go = (r: Route) => (route.value = r);
+
+/** The texts drawn in this page, by id: the server's as read, and a snapshot page's own, which has no server to keep them. */
+const drawings = new Map<string, string>();
+/** Draws a text's trees on a page of their own: kept by the server for its run, else by the page; a step of its own. */
+export async function draw(text: string) {
+  const id = src.value.draw
+    ? await src.value.draw(text)
+    : `page-${drawings.size + 1}`;
+  drawings.set(id, text);
+  go({ view: "draw", id });
+}
+/** A drawn text by its id: this page's, else the server's; undefined once neither holds it. */
+export const drawing = async (id: string) =>
+  drawings.get(id) ?? (await src.value.drawn?.(id));
 export const patch = (r: Partial<Route>) =>
   (route.value = { ...route.value, ...r });
 // Each move is a step that back and forward retrace, except a page filling in its defaults

@@ -36,7 +36,7 @@ import {
   undo,
   writeNote,
 } from "../store";
-import type { View } from "../store";
+import type { Tab, View } from "../store";
 import type { Entry } from "../types";
 import { Atlas } from "./Atlas";
 import {
@@ -52,6 +52,7 @@ import {
   useLayer,
   useSlide,
 } from "./bits";
+import { Draw, pasted } from "./Draw";
 import { Files } from "./Files";
 import {
   Alert,
@@ -93,7 +94,7 @@ import { nextYours } from "./Verdict";
 import { openInEditor } from "./where";
 import { Wizard } from "./Wizard";
 
-const TABS: { view: View; label: string; icon: ComponentChildren }[] = [
+const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
   { view: "overview", label: "Overview", icon: <Pulse size={15} /> },
   { view: "review", label: "Review", icon: <Columns size={15} /> },
   { view: "wizard", label: "Wizard", icon: <Wand size={15} /> },
@@ -216,9 +217,23 @@ export function Shell() {
       }
     };
     document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
+    // A tree pasted anywhere outside a field draws on a page of its own
+    const paste = (e: ClipboardEvent) => {
+      if (!inField(e)) {
+        pasted(e);
+      }
+    };
+    document.addEventListener("paste", paste);
+    return () => {
+      document.removeEventListener("keydown", keys);
+      document.removeEventListener("paste", paste);
+    };
   }, []);
 
+  // A drawn tree's page is its own: treefy's mark and the tree, no header
+  if (r.view === "draw") {
+    return <Draw />;
+  }
   const entry = p?.entries.find((e) => e.id === r.entry);
   return (
     <div>

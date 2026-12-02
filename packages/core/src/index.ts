@@ -72,6 +72,8 @@ export {
   isTree,
   lines,
   parse,
+  titleOf,
+  treesIn,
   type Diff,
   type Gap,
   type Line,

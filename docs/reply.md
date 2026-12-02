@@ -13,7 +13,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   │     the installed treefy, on the PATH or where its installer puts it; none → how to install it (mod/register.tsx#REVIEW)
 │   └── The terminal and the editors → the reply as Claude draws it, its trees plain text
 ├── 3. The view → mod/view.tsx
-│   ├── Header ........... the tree's name, the words after tree on its fence line, as its title, underlined (mod/view.tsx#titleOf, mod/view.tsx#header); Review in treefy beside it
+│   ├── Header ........... the tree's name, the words after tree on its fence line, as its title, underlined (packages/core/src/parse.ts#titleOf, mod/view.tsx#header); Review in treefy beside it
 │   ├── A row ............ a line each, its words wrapped, never cut: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts, mod/view.tsx#view)
 │   ├── Rails and dots ... in the host's ink: a row's lines laid under it, run down beside its wrapped words, one weight where they meet (mod/view.tsx#ink)
 │   │     its dot a picture of its own, saying what its node is (mod/view.tsx#dotSvg)

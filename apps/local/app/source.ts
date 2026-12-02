@@ -159,6 +159,20 @@ export function api(key?: string): Source {
           body: "{}",
         })
       ).path,
+    draw: async (text) =>
+      (
+        await json<{ id: string }>("/api/draw", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text }),
+        })
+      ).id,
+    drawn: async (id) => {
+      const r = await fetch(`/api/draw?id=${enc(id)}`);
+      return r.status === 404
+        ? undefined
+        : ((await (await ok(r)).json()) as { text: string }).text;
+    },
     async launch(name, path, entry) {
       await json(`/api/launch?${of(name)}`, {
         method: "POST",

@@ -193,3 +193,33 @@ test("a project read that another open overtook is dropped: the tour's sample st
   expect(store.project.value).toBe(sample);
   store.src.value = was;
 });
+
+test("a tree drawn goes to the server, which keeps it for its run, and the page opens on it, a step of its own; a snapshot page keeps it itself", async () => {
+  const was = store.src.value;
+  const kept = new Map<string, string>();
+  store.src.value = {
+    ...was,
+    draw: async (text: string) => (kept.set("k1", text), "k1"),
+    drawn: async (id: string) => kept.get(id),
+  };
+  await store.draw("Root\n└── a");
+  expect(store.route.value).toEqual({ view: "draw", id: "k1" });
+  expect(store.toHash(store.route.value)).toBe("#draw?id=k1");
+  expect(store.fromHash("#draw?id=k1")).toEqual({ view: "draw", id: "k1" });
+  expect(await store.drawing("k1")).toBe("Root\n└── a");
+  kept.set("k2", "Other\n└── b");
+  expect(await store.drawing("k2")).toBe("Other\n└── b");
+  expect(await store.drawing("k3")).toBeUndefined();
+  // A snapshot page has no server: the page keeps the tree for as long as it's open
+  store.src.value = {
+    ...was,
+    snapshot: true,
+    draw: undefined,
+    drawn: undefined,
+  };
+  await store.draw("Third\n└── c");
+  const { id } = store.route.value;
+  expect(id).toBeTruthy();
+  expect(await store.drawing(id!)).toBe("Third\n└── c");
+  store.src.value = was;
+});

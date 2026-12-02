@@ -343,6 +343,10 @@ export interface Source {
   ): Promise<{ name: string; submodules: { path: string; folder: string }[] }>;
   /** The server only: opens the OS's folder dialog, and gives the folder picked, or null when it was closed. */
   pick?(): Promise<string | null>;
+  /** The server only: keeps a text that holds a tree for its run, to draw on a page of its own, and gives its id. */
+  draw?(text: string): Promise<string>;
+  /** The server only: a text kept to draw, by its id; undefined once the server holds it no longer. */
+  drawn?(id: string): Promise<string | undefined>;
   /**
    * The server only: opens a file of the repo, or of a worktree's review, in the OS's default app, as for a binary file the page
    * can't show.

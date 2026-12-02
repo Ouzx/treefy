@@ -5,9 +5,8 @@ import type {
   TextProps,
 } from "claude-code";
 
-import { changed, count, markers, parse } from "../packages/core/src";
+import { changed, count, markers, parse, titleOf } from "../packages/core/src";
 import type { Diff, Node, Span } from "../packages/core/src";
-import { opener } from "../packages/core/src/fences";
 import type { View } from "./state";
 
 /** A tree draws whole at first: no line closed, none highlighted, no filter. */
@@ -523,9 +522,6 @@ const hunk = (text: string) => {
     list.filter((l) => l[0] === " " || l[0] === mark).length;
   return [`@@ -1,${n("-")} +1,${n("+")} @@`, ...list].join("\n");
 };
-/** A tree's name: the words after `tree` on its fence line (FORMAT.md). */
-const titleOf = (src: string) =>
-  /^tree\s+(.+)$/.exec(opener(src.split("\n")[0] ?? "")?.info ?? "")?.[1];
 
 /**
  * A tree block as an interactive view, as much of it as the reply's room has left, which it takes; `review` opens the treefy app

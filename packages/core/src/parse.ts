@@ -1,4 +1,4 @@
-import { closes, opener } from "./fences";
+import { blocks, closes, opener } from "./fences";
 import type { Fence } from "./fences";
 import { spans, textOf } from "./spans";
 import type { Span } from "./spans";
@@ -67,6 +67,18 @@ export function isTree(text: string) {
   }
   return body.some((line) => /^[-+ ]?[ │]*[├└]──/.test(line));
 }
+
+/** The trees in a text, as pasted: each fenced block that holds one, fence lines and all, else the whole text when it is one. */
+export function treesIn(text: string) {
+  const fenced = blocks(text).flatMap((b) =>
+    b.code !== undefined && isTree(b.code) ? [b.code] : []
+  );
+  return fenced.length || !isTree(text) ? fenced : [text];
+}
+
+/** A tree's name: the words after `tree` on its fence line (FORMAT.md). */
+export const titleOf = (src: string) =>
+  /^tree\s+(.+)$/.exec(opener(src.split(/\r?\n/)[0] ?? "")?.info ?? "")?.[1];
 
 /** Every source line of a block, classified. */
 export function lines(src: string): Line[] {

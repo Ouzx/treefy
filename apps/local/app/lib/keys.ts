@@ -144,7 +144,7 @@ export const which = <A extends Action>(e: KeyboardEvent, of: readonly A[]) =>
   of.find((a) => hit(e, a));
 
 /** A key press in a field (text, a list box, editable text) is the field's: no key of the app's fires there. */
-export const inField = (e: KeyboardEvent) => {
+export const inField = (e: Event) => {
   const t = e.target as HTMLElement | null;
   return (
     !!t &&

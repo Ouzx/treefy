@@ -26,7 +26,7 @@ import {
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { patch, review, targetOf } from "@treefy/core";
+import { patch, review, targetOf, treesIn } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
 import cli from "../cli/package.json";
@@ -889,6 +889,8 @@ export async function serve({
   );
   const listed = (): string[] => got(list) ?? [];
   const repos = new Map<string, ReturnType<typeof repoAt>>();
+  // The trees handed over to draw on a page of their own (treefy draw, a paste), by a hash of their text: the newest 50, for this run
+  const drawn = new Map<string, string>();
   /** Serves the repo at a top folder, unless it is already: under the folder's name, a number after it when another has that name. */
   const add = (top: string) => {
     const known = [...repos].find(([, r]) => r.top === top);
@@ -1137,6 +1139,43 @@ export async function serve({
         }
         open(wanted as string | undefined, route as string | undefined);
         return new Response(null, { status: 204 });
+      }
+      case "POST /api/draw": {
+        // JSON only, as every action is: another site's page can't send that without asking first
+        if (
+          !/^application\/json\s*(;|$)/i.test(
+            req.headers.get("content-type") ?? ""
+          )
+        ) {
+          return fail(415, "asked as application/json");
+        }
+        const { text } = ((await req.json().catch(() => undefined)) ??
+          {}) as Record<string, unknown>;
+        if (typeof text === "string" && text.length > 1024 * 1024) {
+          return fail(413, "a tree of at most 1 MB");
+        }
+        if (typeof text !== "string" || !treesIn(text).length) {
+          return fail(400, 'a text that holds a tree, as {"text": "…"}');
+        }
+        const id = hashOf(text);
+        drawn.delete(id);
+        drawn.set(id, text);
+        for (const old of drawn.keys()) {
+          if (drawn.size <= 50) {
+            break;
+          }
+          drawn.delete(old);
+        }
+        return Response.json({ id });
+      }
+      case "GET /api/draw": {
+        const text = drawn.get(q("id"));
+        return text === undefined
+          ? fail(
+              404,
+              `no tree ${q("id")}: treefy keeps a tree only while it runs`
+            )
+          : Response.json({ text });
       }
       case "DELETE /api/projects": {
         const gone = repos.get(q("name"));

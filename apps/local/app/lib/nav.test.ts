@@ -11,7 +11,7 @@ describe("pushes: a move that goes somewhere is a step back retraces; a small mo
     mode: "split",
   };
 
-  test("another view, change, flow or doc, PR, tab or Wizard step goes somewhere", () => {
+  test("another view, change, flow or doc, PR, tab, Wizard step or drawn tree goes somewhere", () => {
     for (const to of [
       { ...at, view: "files" },
       { ...at, entry: "branch:y" },
@@ -28,6 +28,9 @@ describe("pushes: a move that goes somewhere is a step back retraces; a small mo
     expect(
       pushes({ view: "wizard", step: 1 }, { view: "wizard", step: 2 })
     ).toBe(true);
+    expect(pushes({ view: "draw", id: "a" }, { view: "draw", id: "b" })).toBe(
+      true
+    );
   });
 
   test("in Files, another file or a symbol's definition goes somewhere", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { blocks, isTree, parse } from "../src";
+import { blocks, isTree, parse, titleOf, treesIn } from "../src";
 import { shapes, t } from "./shape";
 
 describe("fences, as CommonMark reads them", () => {
@@ -91,5 +91,30 @@ describe("fences, as CommonMark reads them", () => {
     expect(shapes(parse(t("~~~diff", " Root", "+└── a", "~~~")))).toEqual([
       { text: "Root", children: [{ text: "a", diff: "+" }] },
     ]);
+  });
+
+  test("the trees in a text, as pasted: each fenced tree, else the whole text when it is one; none in prose or other code", () => {
+    const a = t("```tree Why uploads retry", "Root", "└── a", "```");
+    const b = t("~~~text", "Other", "└── b", "~~~");
+    expect(treesIn(t("Here:", "", a, "", "and", "", b, ""))).toEqual([a, b]);
+    expect(treesIn(t("Root", "├── a", "└── b"))).toEqual([
+      t("Root", "├── a", "└── b"),
+    ]);
+    expect(treesIn("Root\r\n└── a\r\n")).toEqual(["Root\r\n└── a\r\n"]);
+    expect(treesIn(t("```ts", "const a = 1", "```"))).toEqual([]);
+    expect(treesIn("just words")).toEqual([]);
+    expect(treesIn("")).toEqual([]);
+  });
+
+  test("a tree's name is the words after tree on its fence line; with none, or no fence, no name", () => {
+    expect(titleOf(t("```tree Why uploads retry", "Root", "```"))).toBe(
+      "Why uploads retry"
+    );
+    expect(titleOf(t("~~~tree  Two  spaces", "Root", "~~~"))).toBe(
+      "Two  spaces"
+    );
+    expect(titleOf(t("```tree", "Root", "```"))).toBeUndefined();
+    expect(titleOf(t("```text A text", "Root", "```"))).toBeUndefined();
+    expect(titleOf(t("Root", "└── a"))).toBeUndefined();
   });
 });

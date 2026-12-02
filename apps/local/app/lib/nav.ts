@@ -8,7 +8,9 @@ import type { Route } from "../store";
 export function pushes(from: Route, to: Route) {
   const moved = (k: keyof Route) => from[k] !== to[k];
   return (
-    (["view", "entry", "doc", "pr", "mode", "step"] as const).some(moved) ||
+    (["view", "entry", "doc", "pr", "mode", "step", "id"] as const).some(
+      moved
+    ) ||
     (to.view === "files" && (moved("file") || moved("symbol")))
   );
 }

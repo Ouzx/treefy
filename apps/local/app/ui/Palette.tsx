@@ -36,7 +36,7 @@ import {
   src,
   writeNote,
 } from "../store";
-import type { Route, View } from "../store";
+import type { Route, Tab } from "../store";
 import type { Commit, Def, Pr } from "../types";
 import { EntryIcon, Keys, useLayer } from "./bits";
 import { Kind } from "./Crumbs";
@@ -92,7 +92,7 @@ interface Item {
   kept?: Recent;
 }
 
-const VIEWS: [View, string, ComponentChildren][] = [
+const VIEWS: [Tab, string, ComponentChildren][] = [
   ["overview", "Overview", <Pulse />],
   ["review", "Review", <Columns />],
   ["wizard", "Wizard", <Wand />],
@@ -268,6 +268,11 @@ export function Palette() {
       <Keyboard />,
       () => (helpOpen.value = true),
       "help"
+    );
+    act(
+      "Draw a tree: paste one to read it on a page of its own",
+      <Tree />,
+      () => go({ view: "draw" })
     );
     if (canTour()) {
       act("Take the tour of the app", <Book />, () => void startTour());

@@ -57,6 +57,8 @@ export interface TreeProps {
   onRef?: (p: Place) => void;
   onWiki?: (l: { doc: string; node?: string }) => void;
   dense?: boolean;
+  /** Every node in full, whatever Details says. */
+  full?: boolean;
 }
 
 /**
@@ -120,7 +122,7 @@ function Block({
   const d = p.decor?.(g.id) ?? {};
   const pressable = !!p.onPress;
   // Modern draws a node on one line, its name first; the picked one, or all of them with Details on, in full
-  const full = classic || p.sel === g.id || settings.value.details;
+  const full = classic || p.full || p.sel === g.id || settings.value.details;
   const cls = [
     "grp",
     g.gap && "gap",

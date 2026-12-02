@@ -38,6 +38,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     /api/open shows the app in its window at a project it serves and a route, else 404 or 400; JSON only (apps/local/server.ts#serve)
 │   │   │     DELETE disconnects one, never the one it started with, and stops watching it
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
+│   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/server.ts#serve
+│   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/ui/Draw.tsx#Draw)
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → apps/local/data.ts#project
 │   │   │     its folder, its GitHub page when origin is there (apps/local/data.ts#github), and the worktree each branch is checked out in
 │   │   │     a branch no longer anyone's turn says why: in the integration branch already, gone on origin, or idle (apps/local/data.ts#staleOf)
@@ -189,6 +191,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its commands reach into the views it opens, imports and all (apps/local/app/ui/Palette.tsx)
 │   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and notify (apps/local/app/ui/Prs.tsx#TurnBell)
 │   │     what's news between two reads (apps/local/app/lib/prs.ts#turns, apps/local/app/lib/prs.ts#answered); its own two falling notes (apps/local/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
+│   ├── Draw → a text's trees on a page of their own: treefy's mark, then each tree in full, no header → apps/local/app/ui/Draw.tsx#Draw
+│   │     a tree pasted anywhere outside a field opens it, as does the box's Draw a tree; each a step of history (apps/local/app/ui/Draw.tsx#pasted, apps/local/app/store.ts#draw)
+│   │     kept by the server for its run, so a reload keeps it; a snapshot page keeps a paste in the page (apps/local/app/store.ts#drawing)
+│   │     none, or one the server no longer keeps: a box to paste one in
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's health, a small atlas → apps/local/app/ui/Overview.tsx
 │   │     the tree docs in numbers, worked out from the catalog (apps/local/app/lib/derive.ts#factsOf)
 │   │     loose: a doc its own repo's root can't reach, as the review flags it; with no root doc, none is loose, and Overview's health counts no reach (apps/local/app/lib/derive.ts#looseOf)
@@ -501,6 +507,10 @@ What floats over the page is a layer, in the order it opened: the tour, a dialog
 ## The box
 
 ⌘K, or `/`, opens one box for everything, on the places and commands you opened from it last. A prefix narrows it, as VS Code's Quick Open does: `>` lists the commands, each with its key, so the box teaches the keys; `@` the symbols of the file open in Files or of the change picked, and `:` a line of it; `#` symbols anywhere: the ones tree docs name match as you type, and a whole name is looked up where the code defines it; a number opens that PR in the PRs atlas; `?` lists the prefixes. `contents:retryOnce path:packages/core/src/` searches the history, as Sublime Merge does: the commits whose added or removed lines held the words, `message:` for the ones whose message did, each opening its review. Tab moves to the next prefix and Shift+Tab back, keeping what you typed. The changes are listed as the picker lists them (ADR-054): the PRs first, each by its number and title with its branch beside it, and found by its branch's name as well as its title; then the branches and worktrees with none; then the commits.
+
+## Draw
+
+A tree read in Claude is often cut short, or drawn where it can't be folded. Pasted anywhere in the app outside a field, or into the paste box that **Draw a tree** in the command box opens, its text goes to a page of its own: treefy's mark at the top, which goes back to the app, then each tree in the text, fenced or bare, every node in full, its name from its fence line as its title. A badge or a dot folds a node, a press highlights it; Shift+E and the other keys still work. The server keeps the text for its run, the newest 50 by a hash of each, so the page reloads and back and forward retrace the trees drawn; a snapshot page has no server and keeps a paste for as long as it is open. Code references draw as chips and open nothing, as the text may come from any repo.
 
 ## The inbox
 
