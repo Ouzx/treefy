@@ -81,7 +81,7 @@ The owner left these calls to the agent; each as decided:
 
 ## Next
 
-Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin draws trees and guards the tree docs (ADR-044, ADR-052), and your review of the app, the plugin and the landing is built (step 6), then read first (ADR-052), released as v0.9.0, and round 6 (ADR-054, ADR-055), released as v0.10.0, then its fixes as v0.10.1, and the Dec 2 round (the plugin's room, Open in treefy, the Draw page, `treefy draw`, session stories) as v0.11.0, then markers as pills and the Draw page's filters as v0.11.1. The rest is yours to call, none of it urgent:
+Steps 0 to 5 are done, the desktop app and the extension are dropped (ADR-042), the plugin draws trees and guards the tree docs (ADR-044, ADR-052), and your review of the app, the plugin and the landing is built (step 6), then read first (ADR-052), released as v0.9.0, and round 6 (ADR-054, ADR-055), released as v0.10.0, then its fixes as v0.10.1, and the Dec 2 round (the plugin's room, Open in treefy, the Draw page, `treefy draw`, session stories) as v0.11.0, then markers as pills and the Draw page's filters as v0.11.1, and a tree named by a file's path opening that file as v0.11.2. The rest is yours to call, none of it urgent:
 
 | What | Where it stands |
 | --- | --- |
