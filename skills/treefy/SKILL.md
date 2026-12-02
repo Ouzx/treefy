@@ -1,6 +1,6 @@
 ---
 name: treefy
-description: Rules for the plain-text trees (├── └── │) that explain flows, hierarchies and decisions; for tree docs, the Markdown files that hold a repo's flows as its docs, read before the code they cover changes and updated with it; and for pull requests, whose body carries the flows a change touches, their changes marked, with every flag answered. Use whenever you explain something complex (a flow, a hierarchy, how parts fit, a decision), whenever you draw a tree in a reply or a doc, before you change code, when the person asks to set treefy up in a repo, and every time you open a pull request.
+description: Rules for the plain-text trees (├── └── │) that explain flows, hierarchies and decisions; for tree docs, the Markdown files that hold a repo's flows as its docs, read before the code they cover changes and updated with it; and for pull requests, whose body carries the flows a change touches, their changes marked, with every flag answered. Use whenever you explain something complex (a flow, a hierarchy, how parts fit, a decision), whenever you draw a tree in a reply or a doc, when you finish a task that took more than a quick answer (its session story), before you change code, when the person asks to set treefy up in a repo, and every time you open a pull request.
 ---
 
 # treefy
@@ -70,13 +70,13 @@ To show how a tree changed, don't mark lines by hand: write both versions to scr
 
 ## Session stories
 
-When you finish long work the person left you to do on your own (a list of tasks, hours of work, the person away from the screen), end your last report with a session story, unasked: one tree, named on its fence (```` ```tree Session story ````), of the whole session from its start.
+When you finish a task that took more than a quick answer (you changed files, fixed or tracked down a problem, worked through several steps), end your report with a session story, unasked: one tree, named on its fence (```` ```tree Session story ````), of the work since the person asked for it. Skip it for a question answered from what you know, a lookup or a one-line change. After long work the person left you to do on your own (a list of tasks, hours of work, the person away from the screen), tell the whole session from its start.
 
 - What was asked, then what you did, in order, each step with its outcome.
 - The decisions made along the way and why, the person's and yours, and what failed and how it was fixed.
 - What is left: what isn't done or checked, and the decisions that are still theirs, laid out as options (`A.`, `B.`) or marked with a legend marker they can filter by (`Legend: ① decided · ② still yours`).
 
-Tell it from what happened, not from the plan: check what was committed or changed before you say it's done.
+Keep it as long as the work: a few lines for a small fix, more for a long session. Tell it from what happened, not from the plan: check what was committed or changed before you say it's done. It is the story of the work, not the repo's flows: bring a tree doc's tree in only when the person asks for it or the work changed it.
 
 ## Tree docs
 
