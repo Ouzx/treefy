@@ -48,7 +48,7 @@ Blind spot of both: they run in headless Chromium and never move the pointer, so
 
 - **Asked by:** the owner, before shipping.
 - **Code:** `main` at 037c142 (the before column) against `wt/privacy` at bfa5173 (the privacy page, the Orkide `wt/platform` merges, the 24 px hit area on the review demo's checks). The entries below are Orkide's, from before treefy had its own landing, so `main` was run too.
-- **How:** Lighthouse CI in throwaway detached worktrees: production build (`pnpm build --force`: a cached build left out `apps/api/.wrangler/deploy/config.json` and the API preview would not start), e2e fixture data (`pnpm e2e:prepare`), Lighthouse CI's default mobile profile (throttled), 3 runs per URL. Not run: axe.
+- **How:** Lighthouse CI in throwaway detached worktrees: production build (`pnpm build --force`: a cached build left out the API's Wrangler deploy config and the API preview would not start), e2e fixture data (`pnpm e2e:prepare`), Lighthouse CI's default mobile profile (throttled), 3 runs per URL. Not run: axe.
 - **`pnpm lighthouse` does not run as committed:** `scripts/preview-stack.ts` waits for `/en`, which treefy answers with 404, so "stack ready" never prints and the stack exits after 120 s mid-run; and `lighthouserc.json` lists `/blog` and `/blog/edge-first-architecture`, which treefy does not have. For this run an untracked copy of the script waiting for `/` was passed as `startServerCommand`, with the URLs `/`, `/try`, `/license` and (branch only) `/privacy` on the command line. Nothing was committed.
 
 | URL | Performance (3 runs), `main` → branch | Accessibility | Best practices | SEO | Best run, branch |
