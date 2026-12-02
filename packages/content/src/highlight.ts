@@ -46,8 +46,11 @@ export const isHighlightable = (language: unknown): language is string =>
   typeof language === "string" &&
   highlighter.getLanguage(language) !== undefined;
 
-/** A code block as HTML: highlighted when its language is known, otherwise plain escaped text. */
+/**
+ * A code block as HTML: highlighted when its language is known, otherwise plain escaped text.
+ * Focusable, so a keyboard can scroll a line wider than the sheet (like `.table-scroll`).
+ */
 export const renderCodeBlock = (code: string, language: unknown): string =>
   isHighlightable(language)
-    ? `<pre><code class="language-${language}">${highlighter.highlight(code, { ignoreIllegals: true, language }).value}</code></pre>`
-    : `<pre><code>${escapeHtml(code)}</code></pre>`;
+    ? `<pre tabindex="0"><code class="language-${language}">${highlighter.highlight(code, { ignoreIllegals: true, language }).value}</code></pre>`
+    : `<pre tabindex="0"><code>${escapeHtml(code)}</code></pre>`;

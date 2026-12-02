@@ -106,7 +106,10 @@ describe("code blocks", () => {
   it("highlights a known language with classes, never inline styles", () => {
     const { html, markdown } = codeBlock("const answer = 42;", "typescript");
 
-    expect(html).toMatch(/^<pre><code class="language-typescript">/u);
+    // Focusable, so a keyboard can scroll a wide block (axe `scrollable-region-focusable`).
+    expect(html).toMatch(
+      /^<pre tabindex="0"><code class="language-typescript">/u
+    );
     expect(html).toContain('<span class="hljs-keyword">const</span>');
     expect(html).toContain('<span class="hljs-number">42</span>');
     expect(html).not.toContain("style=");
@@ -133,7 +136,7 @@ describe("code blocks", () => {
     "renders %j as a plain escaped block",
     (language) => {
       expect(codeBlock("a < b && c", language).html).toBe(
-        "<pre><code>a &lt; b &amp;&amp; c</code></pre>"
+        '<pre tabindex="0"><code>a &lt; b &amp;&amp; c</code></pre>'
       );
     }
   );

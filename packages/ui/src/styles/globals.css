@@ -127,6 +127,78 @@
     );
   }
 
+  /*
+   * Opt-in big-screen scale (`html.o-scale`, ADR-048; `scaleUp` in apps/web/src/shared/site.ts):
+   * past 1440px the whole sheet grows with the window, 1 + (width - 1440) / 2800, so 1.4 times at
+   * 2560px and at most 1.6, the curve treefy's root font size follows. The skin is drawn in px, so
+   * `zoom` scales it, as the browser's own zoom would; `zoom` takes no viewport units, hence steps.
+   */
+  @media (width >= 1600px) {
+    html.o-scale {
+      zoom: 1.06;
+    }
+  }
+
+  @media (width >= 1760px) {
+    html.o-scale {
+      zoom: 1.11;
+    }
+  }
+
+  @media (width >= 1920px) {
+    html.o-scale {
+      zoom: 1.17;
+    }
+  }
+
+  @media (width >= 2080px) {
+    html.o-scale {
+      zoom: 1.23;
+    }
+  }
+
+  @media (width >= 2240px) {
+    html.o-scale {
+      zoom: 1.29;
+    }
+  }
+
+  @media (width >= 2400px) {
+    html.o-scale {
+      zoom: 1.34;
+    }
+  }
+
+  @media (width >= 2560px) {
+    html.o-scale {
+      zoom: 1.4;
+    }
+  }
+
+  @media (width >= 2720px) {
+    html.o-scale {
+      zoom: 1.46;
+    }
+  }
+
+  @media (width >= 2880px) {
+    html.o-scale {
+      zoom: 1.51;
+    }
+  }
+
+  @media (width >= 3040px) {
+    html.o-scale {
+      zoom: 1.57;
+    }
+  }
+
+  @media (width >= 3200px) {
+    html.o-scale {
+      zoom: 1.6;
+    }
+  }
+
   /* The drawing sheet: an 8 px grid with a major line every 40 px, a little brighter at the top. */
   body {
     min-height: 100dvh;
@@ -360,6 +432,12 @@
       color: var(--o-ink);
       font: var(--font-weight-medium) var(--text-sm) / 1.65 var(--o-font-mono);
       tab-size: 2;
+    }
+
+    /* A code block takes focus so a keyboard can scroll it; it shows the sheet's focus ring. */
+    & pre:focus-visible {
+      outline: 2px solid var(--o-focus);
+      outline-offset: 3px;
     }
 
     /*
