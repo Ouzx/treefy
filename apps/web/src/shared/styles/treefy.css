@@ -138,7 +138,7 @@ html {
   --line-6: #008300;
   /* Code, in GitHub's colors as the app's Shiki theme draws it */
   --tk-k: #cf222e;
-  --tk-f: #8250df;
+  --tk-f: #8050dc;
   --tk-s: #0a3069;
   --tk-n: #0550ae;
   --tk-c: #6e7781;
@@ -727,34 +727,30 @@ button.chip:hover {
   inherits: false;
   initial-value: 0.5;
 }
+/* The button is 24px (1.5rem), a target big enough to press; its 18px circle is drawn inside: a transparent 3px border clips
+   the background to the circle, an inset shadow draws its ring, and a negative margin keeps the 18px it takes in a row */
 .ck {
-  position: relative;
+  --ring: var(--fg-3);
   flex: none;
   display: grid;
   place-items: center;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.1875rem;
   border-radius: 50%;
-  border: 0.09375rem solid var(--fg-3);
-  background: var(--surface);
+  border: 0.1875rem solid transparent;
+  background: var(--surface) padding-box;
   color: transparent;
   padding: 0;
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--green-fill) 45%, transparent);
+  box-shadow:
+    inset 0 0 0 0.09375rem var(--ring),
+    0 0 0 0 color-mix(in srgb, var(--green-fill) 45%, transparent);
   transition:
     background-color var(--duration-fast) var(--ease-smooth-out),
-    border-color var(--duration-fast) var(--ease-smooth-out),
+    box-shadow var(--duration-fast) var(--ease-smooth-out),
     color var(--duration-fast) var(--ease-smooth-out),
     transform var(--duration-fast) var(--ease-spring),
     --p var(--duration-medium) var(--ease-spring);
-}
-/* The hit area reaches 24px (1.5rem) around the 18px check, without changing how it looks: the inset counts from inside its
-   1.5px border */
-.ck::before {
-  position: absolute;
-  z-index: 1;
-  inset: -0.28125rem;
-  border-radius: 50%;
-  content: "";
 }
 .ck svg path {
   stroke-dasharray: 21;
@@ -768,19 +764,20 @@ button.chip:hover {
     var(--duration-micro);
 }
 .ck:hover {
-  border-color: var(--green);
+  --ring: var(--green);
   color: color-mix(in srgb, var(--green) 60%, transparent);
 }
 .ck.part {
-  border-color: var(--green-fill);
+  --ring: var(--green-fill);
   background: conic-gradient(
-    var(--green-fill) calc(min(max(var(--p), 0.12), 0.88) * 1turn),
-    color-mix(in srgb, var(--green-fill) 14%, var(--surface)) 0
-  );
+      var(--green-fill) calc(min(max(var(--p), 0.12), 0.88) * 1turn),
+      color-mix(in srgb, var(--green-fill) 14%, var(--surface)) 0
+    )
+    padding-box;
 }
 .ck.done {
-  background: var(--green-fill);
-  border-color: var(--green-fill);
+  --ring: var(--green-fill);
+  background: var(--green-fill) padding-box;
   color: #fff;
   animation: ck-ripple var(--duration-medium) var(--ease-smooth-out);
 }
@@ -789,11 +786,14 @@ button.chip:hover {
 }
 @keyframes ck-ripple {
   from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--green-fill) 45%, transparent);
+    box-shadow:
+      inset 0 0 0 0.09375rem var(--ring),
+      0 0 0 -0.1875rem color-mix(in srgb, var(--green-fill) 45%, transparent);
   }
   to {
-    box-shadow: 0 0 0 0.5rem
-      color-mix(in srgb, var(--green-fill) 0%, transparent);
+    box-shadow:
+      inset 0 0 0 0.09375rem var(--ring),
+      0 0 0 0.3125rem color-mix(in srgb, var(--green-fill) 0%, transparent);
   }
 }
 @keyframes ck-draw {
