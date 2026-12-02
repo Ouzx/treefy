@@ -15,6 +15,7 @@ Operations: how treefy.ouzx.me runs in production, how to run it locally, what w
 │   ├── Deploys → from `main` through Workers Builds, one build per Worker; manually the API first, then the web → apps/api/package.json
 │   ├── Remote migrations → the API's Workers Builds command runs them before every deploy; a manual `deploy` does not → apps/api/package.json
 │   ├── Secrets → `wrangler secret put <NAME>` inside `apps/api`, never in git; the vars are in apps/api/wrangler.jsonc
+│   ├── Content in and out as Markdown → `pnpm content:import <dir>` and `pnpm content:export <dir>`, local unless `--remote` (Orkide's ADR-042); treefy keeps no documents, so it has nothing to move today → apps/api/scripts/content.ts
 │   └── Turborepo Remote Cache → the repo secret `TURBO_TOKEN` and the variable `TURBO_TEAM` → .github/workflows/ci.yml
 └── Rate limiting is approximate → soft abuse damping, not a guarantee → apps/api/src/core/middleware/rate-limit.ts
 ```
