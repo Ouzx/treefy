@@ -43,8 +43,8 @@ const mark = (change: HTMLElement, done: boolean) => {
   setCheck(change.querySelector("[data-check-change]"), done ? "done" : "todo");
 };
 
-/** Binds a review view's checks, picks, folds and Approve; gives back what puts it as it was, for a demo that plays again. */
-export const bindReview = (demo: HTMLElement): { reset: () => void } => {
+/** Binds a review view's checks, picks, folds and Approve. */
+export const bindReview = (demo: HTMLElement): void => {
   const changes = [...demo.querySelectorAll<HTMLElement>("[data-change]")];
   const rows = [...demo.querySelectorAll<HTMLElement>(".grp[data-node]")];
   /** A node's changes; the loose row's, the ones no node explains. */
@@ -54,7 +54,6 @@ export const bindReview = (demo: HTMLElement): { reset: () => void } => {
     );
   const approve = demo.querySelector<HTMLElement>("[data-approve]");
   const label = approve?.querySelector<HTMLElement>("[data-approve-label]");
-  const approveSaid = label?.textContent ?? "";
   const turn = demo.querySelector<HTMLElement>("[data-turn]");
   const turnSaid = turn?.textContent ?? "";
 
@@ -152,18 +151,4 @@ export const bindReview = (demo: HTMLElement): { reset: () => void } => {
       label.textContent = label.dataset.doneLabel ?? "";
     }
   });
-
-  return {
-    reset: () => {
-      for (const change of changes) {
-        mark(change, false);
-      }
-      pick("");
-      approve?.classList.remove("approved", "primary");
-      if (label) {
-        label.textContent = approveSaid;
-      }
-      draw();
-    },
-  };
 };

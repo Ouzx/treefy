@@ -1,13 +1,11 @@
-import { bindReview } from "@/modules/landing/review.ts";
 import { toggle } from "@/shared/tree/fold.ts";
 
 /**
- * The hero's stage (Stage.astro), played by a drawn cursor: it glides to a control, hovers it as a pointer would, and presses it,
- * the press handled by the review's own handlers (review.ts), as the visitor's would be in the section below. The visitor's own
- * presses never reach it. Time runs only while the stage is in view and the tab is shown. The steps below it are the visitor's: a
- * press stops the play where it is and goes on from that step's start, back or forward, the loop playing on from there. With
- * less motion asked for, it holds one still frame, the app in front, a node picked and its change reviewed, and a step shows its
- * window.
+ * The hero's stage (Stage.astro), played by a drawn cursor: it glides to a control, hovers it as a pointer would, and presses it:
+ * Open in treefy, then, on the app's Draw page, a node's dot to fold it and open it again, and a row to highlight it. The visitor's
+ * own presses never reach it. Time runs only while the stage is in view and the tab is shown. The steps below it are the visitor's:
+ * a press stops the play where it is and goes on from that step's start, back or forward, the loop playing on from there. With
+ * less motion asked for, it holds one still frame, the app in front with a row highlighted, and a step shows its window.
  */
 type Phase = "agent" | "claude" | "app";
 /** Thrown through a play when the visitor picks a step: it ends where it is, and the loop starts again from that step. */
@@ -27,13 +25,12 @@ const play = (stage: HTMLElement) => {
   const scene = stage.querySelector<HTMLElement>(".st-scene");
   const app = stage.querySelector<HTMLElement>("[data-app]");
   const claude = stage.querySelector<HTMLElement>("[data-claude]");
-  const review = stage.querySelector<HTMLElement>("[data-review]");
+  const drawn = stage.querySelector<HTMLElement>("[data-body] .ftree");
   const cursor = stage.querySelector<HTMLElement>("[data-cursor]");
   const ring = stage.querySelector<HTMLElement>("[data-press]");
-  if (!(scene && app && claude && review && cursor && ring)) {
+  if (!(scene && app && claude && drawn && cursor && ring)) {
     return;
   }
-  const { reset } = bindReview(review);
 
   // The visitor's own presses never change the demo; hovering it still shows (the drawn cursor's presses aren't trusted)
   scene.addEventListener(
@@ -47,10 +44,13 @@ const play = (stage: HTMLElement) => {
     true
   );
 
-  const node = (id: number) => q(review, `.grp[data-node="${id}"]`);
-  const change = (id: string) => q(review, `[data-change="${id}"]`);
-  const answer = q(review, "[data-answer]");
-  const answerSaid = answer?.textContent ?? "";
+  const node = (id: number) => q(drawn, `.grp[data-node="${id}"]`);
+  /** Highlights a row, as a press on it does in the app; none, no row. */
+  const pick = (id?: number) => {
+    for (const row of drawn.querySelectorAll<HTMLElement>(".grp")) {
+      row.classList.toggle("sel", row.dataset.node === String(id));
+    }
+  };
 
   // The steps below the stage: the one playing lit, its bar filling over about as long as it plays
   const steps = [...stage.querySelectorAll<HTMLElement>("[data-step]")];
@@ -66,11 +66,10 @@ const play = (stage: HTMLElement) => {
     }
   };
 
-  /** The one still frame: the app in front, the first node picked and its change reviewed, as a visitor would leave it. */
+  /** The one still frame: the app in front, the row the change rewrote highlighted, as a visitor would leave it. */
   const still = () => {
     scene.dataset.scene = "app";
-    node(2)?.querySelector<HTMLElement>(".nm")?.click();
-    change("delay")?.querySelector<HTMLElement>("[data-check-change]")?.click();
+    pick(2);
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     still();
@@ -172,35 +171,11 @@ const play = (stage: HTMLElement) => {
       each.classList.add("is-hover");
     }
   };
-  /** Scrolls the pane a target sits in until it shows, as a wheel would. */
-  const into = async (target: HTMLElement) => {
-    const pane = [
-      target.closest<HTMLElement>(".rv-code"),
-      target.closest<HTMLElement>(".rv-flow"),
-      target.closest<HTMLElement>(".rv-body"),
-    ].find((each) => each && each.scrollHeight > each.clientHeight + 1);
-    if (!pane) {
-      return;
-    }
-    const view = pane.getBoundingClientRect();
-    const rect = target.getBoundingClientRect();
-    const by =
-      rect.bottom > view.bottom - 16
-        ? rect.bottom - view.bottom + 48
-        : Math.min(0, rect.top - view.top - 48);
-    const from = pane.scrollTop;
-    for (let t = 0; t <= 1; t += 1 / 18) {
-      pane.scrollTop = from + by * ease(t);
-      // oxlint-disable-next-line no-await-in-loop -- a scroll eases a frame at a time.
-      await sleep(16);
-    }
-  };
   /** Moves the pointer onto a target, along a slight arc, as a hand would, following it if it moves; then rests on it. */
   const glide = async (target: HTMLElement | null, ms = 800) => {
     if (!target) {
       return;
     }
-    await into(target);
     hover();
     const from = { ...at };
     let gone = 0;
@@ -268,7 +243,7 @@ const play = (stage: HTMLElement) => {
     }
   };
 
-  const reviewIn = q(claude, "[data-review-in]");
+  const openIn = q(claude, "[data-open-in]");
   const command = q(claude, "[data-cmd]");
   const commandSaid = command?.textContent ?? "";
   const printed = [
@@ -278,7 +253,7 @@ const play = (stage: HTMLElement) => {
   const rows = [...claude.querySelectorAll<HTMLElement>(".rp-row")];
 
   /**
-   * Claude's side: it runs treefy review and says what it did (agent), and its tree draws in (claude); the pointer presses Review in
+   * Claude's side: it runs treefy review and says what it did (agent), and its tree draws in (claude); the pointer presses Open in
    * treefy. The first play starts with the tree drawn.
    */
   const agent = async (phase: Phase, first: boolean) => {
@@ -308,45 +283,22 @@ const play = (stage: HTMLElement) => {
       }
       await sleep(500);
     }
-    await glide(reviewIn, 950);
+    await glide(openIn, 950);
     await sleep(380);
-    await press(reviewIn);
+    await press(openIn);
     await sleep(200);
   };
 
-  /** The app's side: the review, node by node, to Approve. */
-  const reviewing = async () => {
+  /** The app's side, its Draw page: the tree whole; the pointer folds a node and opens it again, then highlights a row. */
+  const reading = async () => {
     scene.dataset.scene = "app";
     hover();
-    // The flag's answer is written as the cursor reaches it, so it starts unwritten
-    if (answer) {
-      answer.textContent = "";
-    }
-    step("app", 21_000);
+    step("app", 9000);
     app.classList.remove("opening");
     void app.offsetWidth;
     app.classList.add("opening");
-    await sleep(700);
-    // Pick the first node: its change lights
-    await glide(node(2)?.querySelector<HTMLElement>(".nm") ?? null, 850);
-    await sleep(450);
-    await press(node(2)?.querySelector<HTMLElement>(".nm") ?? null);
-    await sleep(800);
-    // Review its change: the check draws in, the change folds to its header
-    const delay =
-      change("delay")?.querySelector<HTMLElement>("[data-check-change]") ??
-      null;
-    await glide(delay, 800);
-    await sleep(450);
-    await press(delay);
     await sleep(900);
-    // Check the offline node: its one change with it
-    const offline = q(review, '[data-check="4"]');
-    await glide(offline, 750);
-    await sleep(400);
-    await press(offline);
-    await sleep(800);
-    // Fold the node above it, and open it again
+    // Fold the node with a child under it, and open it again
     const dot = node(3)?.querySelector<HTMLElement>(".tm") ?? null;
     const fold = () => {
       const row = node(3);
@@ -354,49 +306,32 @@ const play = (stage: HTMLElement) => {
         toggle(row);
       }
     };
-    await glide(dot, 700);
+    await glide(dot, 850);
     await sleep(500);
     await press(dot, fold);
-    await sleep(1000);
+    await sleep(1100);
     await press(dot, fold);
-    await sleep(600);
-    // The code no node explains: its flag, answered, then reviewed
-    const log = change("log");
-    await glide(log?.querySelector<HTMLElement>("[data-flag]") ?? null, 800);
-    await sleep(300);
-    await type(answer, answerSaid, 22);
-    await sleep(500);
-    const check =
-      log?.querySelector<HTMLElement>("[data-check-change]") ?? null;
-    await glide(check, 700);
-    await sleep(350);
-    await press(check);
-    await sleep(900);
-    // Every change reviewed: approve it
-    const approve = q(review, "[data-approve]");
-    await glide(approve, 900);
-    await sleep(500);
-    await press(approve);
-    await sleep(2400);
+    await sleep(700);
+    // Highlight the row the change rewrote
+    const name = node(2)?.querySelector<HTMLElement>(".nm") ?? null;
+    await glide(name, 800);
+    await sleep(400);
+    await press(name, () => pick(2));
+    await sleep(2600);
   };
 
   /**
-   * The scene as a step starts: the review as it came, and Claude's side from its command (agent), with its tree to draw (claude),
-   * or whole, behind the app (app).
+   * The scene as a step starts: the Draw page as it came, and Claude's side from its command (agent), with its tree to draw
+   * (claude), or whole, behind the app (app).
    */
   const lay = (phase: Phase) => {
     hover();
-    reset();
+    pick();
     if (node(3)?.getAttribute("aria-expanded") === "false") {
       const row = node(3);
       if (row) {
         toggle(row);
       }
-    }
-    for (const pane of review.querySelectorAll<HTMLElement>(
-      ".rv-code, .rv-flow, .rv-body"
-    )) {
-      pane.scrollTop = 0;
     }
     claude.toggleAttribute("data-hide", phase !== "app");
     if (command) {
@@ -420,7 +355,7 @@ const play = (stage: HTMLElement) => {
     for (;;) {
       try {
         if (!first) {
-          // Between plays the review fades out, is put back as it came, and fades in
+          // Between plays the page fades out, is put back as it came, and fades in
           stage.toggleAttribute("data-rewind", true);
           // oxlint-disable-next-line no-await-in-loop -- each play waits for the last.
           await sleep(320);
@@ -433,7 +368,7 @@ const play = (stage: HTMLElement) => {
         }
         first = false;
         // oxlint-disable-next-line no-await-in-loop -- as above.
-        await reviewing();
+        await reading();
         // oxlint-disable-next-line no-await-in-loop -- as above.
         await glide(app.querySelector<HTMLElement>(".st-wh"), 900);
         from = "agent";

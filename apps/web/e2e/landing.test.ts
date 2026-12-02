@@ -9,7 +9,7 @@ test("the hero plays treefy at work, and each step below it plays on from its st
   await expect(stage).toHaveAttribute("data-live", "");
   await expect(stage.getByRole("button", { name: /Pause/u })).toHaveCount(0);
   // Forward, by the pointer
-  await stage.getByRole("button", { name: /You review it/u }).click();
+  await stage.getByRole("button", { name: /You open it whole/u }).click();
   await expect(scene).toHaveAttribute("data-scene", "app");
   await expect(stage.locator('[data-step="app"]')).toHaveClass(/\bon\b/u);
   // Back, by the keyboard
@@ -48,15 +48,17 @@ test("with less motion, the hero holds one frame, and the visitor's presses don'
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const stage = page.locator("[data-stage]");
-  // The app in front, the first node picked and its change reviewed
+  // The app in front, on its Draw page, the row the change rewrote highlighted
   await expect(stage.locator(".st-scene")).toHaveAttribute("data-scene", "app");
   await expect(stage).not.toHaveAttribute("data-live");
-  await expect(stage.locator('[data-change="delay"]')).toHaveClass(/\bdone\b/u);
-  // A press of the visitor's own on the hero's review reaches nothing
-  const offline = stage.locator('[data-check="4"]');
-  await offline.click();
-  await expect(stage.locator('[data-change="online"]')).not.toHaveClass(
-    /\bdone\b/u
+  const drawn = stage.locator("[data-body]");
+  await expect(drawn.locator('.grp[data-node="2"]')).toHaveClass(/\bsel\b/u);
+  // A press of the visitor's own on the hero's tree reaches nothing
+  const tryAgain = drawn.locator('.grp[data-node="3"]');
+  await tryAgain.locator(".tm").click();
+  await expect(tryAgain).toHaveAttribute("aria-expanded", "true");
+  await expect(drawn.locator('.grp[data-node="4"]')).not.toHaveClass(
+    /\bgone\b/u
   );
 });
 

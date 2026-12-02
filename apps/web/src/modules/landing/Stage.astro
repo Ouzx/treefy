@@ -5,15 +5,15 @@ import Icon from "@/shared/components/Icon.astro";
 import Logo from "@/shared/components/Logo.astro";
 import Said from "@/shared/components/Said.astro";
 import { CODE } from "@/shared/lib/marker.ts";
+import Tree from "@/shared/tree/Tree.astro";
 
 import ReplyTree from "./ReplyTree.astro";
-import ReviewView from "./ReviewView.astro";
 
 /*
  * The hero's stage: treefy at work on shoebox, a made-up repo, played by a drawn cursor (stage.ts). On the left, Claude: it ran
  * `treefy review` on the change it made (the CLI's own words), and its reply draws that change as a tree, as the plugin draws it,
- * with Review in treefy. Pressed, the app comes to the front at that change, the same review view as the section below, and the
- * cursor reviews it: picks a node, checks its change, folds a node, answers the flag, approves. The visitor can hover it; their
+ * with Open in treefy. Pressed, the app comes to the front on its Draw page (apps/local/app/ui/Draw.tsx), treefy's mark and that
+ * tree alone, in full, no header, and the cursor folds a node, opens it again and highlights a row. The visitor can hover it; their
  * presses never change it. The three steps below it are buttons: each plays the loop on from its start, back or forward. It plays
  * only in view, and holds still with less motion asked for. The scene is hidden from screen readers, which read the steps and the
  * description instead.
@@ -43,14 +43,6 @@ const tone = (line: string) => {
   }
   return line.startsWith("##") ? "head" : "";
 };
-const tabs = [
-  m.app_tab_overview({}, options),
-  m.app_tab_review({}, options),
-  m.app_tab_wizard({}, options),
-  m.app_tab_prs({}, options),
-  m.app_tab_files({}, options),
-  m.app_tab_docs({}, options),
-];
 ---
 
 <figure class="stage" data-stage aria-labelledby="stage-title">
@@ -82,7 +74,7 @@ const tabs = [
           <ReplyTree
             src={reviewTree}
             title={m.stage_reply_title({}, options)}
-            review={m.stage_review_in({}, options)}
+            open={m.stage_open_in({}, options)}
           />
         </div>
       </div>
@@ -96,28 +88,22 @@ const tabs = [
         </span>
         <span class="st-wt">{m.stage_window({}, options)}</span>
       </div>
-      <div class="st-shell">
+      <div class="st-body" data-body>
         <span class="st-brand">
-          <Logo size={18} />
+          <Logo size={22} />
           treefy
         </span>
-        <span class="st-slash">/</span>
-        <span class="st-proj">shoebox</span>
-        <span class="st-tabs">
-          {tabs.map((tab, i) => (
-            <span class={i === 1 ? "on" : undefined}>
-              {tab}
-              {i === 1 && <span class="badge">3</span>}
-            </span>
-          ))}
-        </span>
-        <span class="st-search">
-          {m.stage_search({}, options)}
-          <kbd>⌘K</kbd>
-        </span>
-      </div>
-      <div class="st-body" data-body>
-        <ReviewView still />
+        <div class="st-drawn">
+          <b class="st-dtitle">{m.stage_reply_title({}, options)}</b>
+          <Tree
+            src={reviewTree}
+            label={m.review_tree_label({}, options)}
+            press
+            fold
+            wrap
+            still
+          />
+        </div>
       </div>
     </div>
     <span class="st-cursor" data-cursor>
@@ -308,7 +294,7 @@ const tabs = [
   .st-card .rp-h {
     padding: 0 0.25rem 0 0.375rem;
   }
-  /* The app's window: its title, its shell's tabs, and the review */
+  /* The app's window: its title, and its Draw page as the app lays it out (apps/local/app/styles.css, .drawpage): treefy's mark, then the tree's card */
   .st-dots {
     display: flex;
     gap: 0.375rem;
@@ -326,94 +312,42 @@ const tabs = [
     font-size: var(--text-sm);
     text-align: center;
   }
-  .st-shell {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 0.5rem;
-    height: 2.75rem;
-    padding: 0 0.875rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-    font-size: var(--text-md);
-    white-space: nowrap;
+  .st-body {
+    flex: 1;
+    min-height: 0;
+    padding: 1.25rem 1rem;
+    overflow: hidden;
+    background: var(--bg);
+    transition: opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  /* Between plays, the page fades out, goes back to how it came, and fades in */
+  [data-rewind] .st-body {
+    opacity: 0;
   }
   .st-brand {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-  .st-slash {
-    color: var(--fg-3);
-  }
-  .st-proj {
-    font-weight: 500;
-  }
-  .st-tabs {
-    display: flex;
-    gap: 0.125rem;
-    margin-left: 0.75rem;
-    overflow: hidden;
-  }
-  .st-tabs > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    height: 1.75rem;
-    padding: 0 0.625rem;
-    border-radius: var(--radius-s);
-    color: var(--fg-2);
-  }
-  .st-tabs > .on {
-    background: var(--hover);
-    color: var(--fg);
-    font-weight: 500;
-  }
-  .st-tabs .badge {
-    height: 1.125rem;
-    padding: 0 0.375rem;
-    font-size: var(--text-xs);
-  }
-  .st-search {
-    display: inline-flex;
-    align-items: center;
     gap: 0.5rem;
-    margin-left: auto;
-    height: 1.75rem;
-    padding: 0 0.375rem 0 0.625rem;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .st-drawn {
+    margin-top: 1.75rem;
     border: 1px solid var(--border);
-    border-radius: var(--radius-s);
-    color: var(--fg-3);
-    font-size: var(--text-sm);
-  }
-  .st-body {
-    flex: 1;
-    min-height: 0;
-    background: var(--bg);
-    transition: opacity var(--duration-fast) var(--ease-smooth-out);
-  }
-  /* Between plays, the review fades out, goes back to how it came, and fades in */
-  [data-rewind] .st-body {
-    opacity: 0;
-  }
-  .st-body > .review-demo {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .st-body .rv-body {
-    flex: 1;
-    min-height: 0;
+    border-radius: var(--radius-l);
+    background: var(--bg-2);
     overflow: hidden;
   }
-  .st-body .rv-flow,
-  .st-body .rv-code {
-    overflow: hidden;
+  .st-dtitle {
+    display: block;
+    padding: 0.875rem 1rem 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .st-drawn .ftree {
+    padding: 0.5rem 0 0.75rem;
   }
   .st-app.opening .st-body {
     animation: view-in var(--duration-medium) var(--ease-smooth-out);
@@ -423,13 +357,6 @@ const tabs = [
     box-shadow: inset 0 0 0 100vmax
       color-mix(in srgb, var(--fg) 4%, transparent);
   }
-  .st-scene .ck.is-hover {
-    border-color: var(--green);
-    color: color-mix(in srgb, var(--green) 60%, transparent);
-  }
-  .st-scene .ck.is-hover svg path {
-    stroke-dashoffset: 0;
-  }
   .st-scene .tm.can.is-hover {
     transform: scale(1.45);
     background: var(--surface);
@@ -437,13 +364,6 @@ const tabs = [
   }
   .st-scene .tm.can.is-hover .chev {
     display: block;
-  }
-  .st-scene .btn.is-hover:not([disabled]) {
-    opacity: 0.88;
-  }
-  .st-scene .chip.flag.is-hover {
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, currentColor 50%, transparent);
   }
   .st-scene .is-press {
     transform: scale(var(--press));
@@ -604,7 +524,7 @@ const tabs = [
       height: 92%;
     }
   }
-  /* A phone: one window at a time, the whole stage wide, Claude's while it works and the app's while you review */
+  /* A phone: one window at a time, the whole stage wide, Claude's while it works and the app's while you read */
   @container stage (max-width: 50rem) {
     .st-scene {
       height: 31rem;
@@ -630,10 +550,12 @@ const tabs = [
         opacity var(--duration-fast) var(--ease-smooth-out),
         visibility 0s var(--duration-fast);
     }
-    .st-wt,
-    .st-tabs > span:not(.on),
-    .st-search {
-      display: none;
+    /* The Draw page closer together, so the whole tree shows */
+    .st-body {
+      padding: 0.875rem 0.75rem;
+    }
+    .st-drawn {
+      margin-top: 1rem;
     }
   }
 </style>
