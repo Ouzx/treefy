@@ -26,7 +26,8 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   │     a marker no line uses has no filter (mod/view.tsx#model)
 │   ├── Code ............. a quiet mono chip per reference: its mark, its folder dim, its file, its line or symbol (mod/view.tsx#REF)
 │   ├── Changes .......... in a diff tree, rows in the theme's diff colors, a removed line's words struck through
-│   └── Room ............. at most 64 rows and 1,800 elements; the rest a press away as text
+│   └── Room ............. as many rows as the reply's room holds, its trees taking it in order; the rest a press away as text (mod/view.tsx#ROOM)
+│         the room is what Claude's apps draw: 20,000 elements and 100,000 characters a drawing, some kept for the rest of the reply
 └── 4. A view the engine refuses → the whole reply as plain text (mod/register.tsx#register)
 ```
 
@@ -71,6 +72,10 @@ A row tints under the pointer, and a click anywhere on it, across its whole widt
 The markers ① to ⑳ draw as pills: a dot in one of six hues by the marker's number (none of them the diff's green, red or amber), the pill tinted and ringed in that hue, and the number in the host's ink, so it reads clearly in light and dark and apart from a step's grey square. Markers anywhere in a line or a note draw before its words, lined up with its first line. With a `Legend:` line, the pointer on a row's pill shows the marker's legend name as a tooltip on the desktop: the desktop draws a picture's title only in a frame of its own (`isInteractive`), so the pills sit above the row's press, and a click on a pill shows its name rather than highlighting the row. The phone has no pointer to hover with.
 
 A tree with a `Legend:` line gets its markers as filters above the rows, each a pill and its legend name, its first letter in upper case (the source stays as written), after **All**, which shows the whole tree and is picked while no marker is. The names are never faded: the picked filter stands apart by its tinted chip and its solid pill, and the others tint under the pointer. A marker picked, by its name or its pill, keeps only its lines and the lines above them, opening those; the picked one again, or All, shows the whole tree. A legend's marker that no line uses gets no filter, as it would leave nothing to show. Without a Legend line, or with none of its markers used, no filters.
+
+## Room
+
+Claude's apps refuse a drawing of more than 20,000 elements and strings, and cut its texts past 100,000 characters: its strings, a button's label, a picture's alt, a code block's source and a box's key all count. A reply's trees share that room, in order, with 1,000 elements and 5,000 characters kept for the rest of the reply. A tree takes its header and filters first, then rows while the room lasts, and says how many lines are left, with Read them as text. Characters run out first: a row's press across its whole width is 160 figure spaces, about three quarters of a plain row's. That comes to about 450 rows of short lines, 340 of a flow's usual ones, 300 of lines full of marks and code. A tree after a long one draws what is left. Folding a node gives its lines' room back.
 
 ## A view the engine refuses
 

@@ -46,20 +46,52 @@ const TL = 9;
 /** The room between a dot and the name after it, in its rails' picture: a note lines up with the name. */
 const NAME = 6;
 /**
- * At most this many lines draw as rows, and at most this many elements and strings: a surface draws a tree of at most
- * 2,000, and the rest of the view takes some.
+ * The room one reply's drawing has, its trees taking it in order: Claude's apps refuse a drawing of more than 20,000 elements
+ * and strings, and cut its texts (labels and alts too) past 100,000 characters; some of each stays for the rest of the reply.
  */
-export const MAX_LINES = 64;
-const BUDGET = 1800;
-/** How many elements and strings a drawing holds, as a surface counts them. */
-const weight = (el: unknown): number =>
-  typeof el === "string"
-    ? 1
-    : Array.isArray(el)
-      ? el.reduce((n: number, c) => n + weight(c), 0)
-      : el && typeof el === "object"
-        ? 1 + weight((el as { children?: unknown }).children ?? [])
-        : 0;
+export const ROOM = { nodes: 19_000, chars: 95_000 };
+export type Room = typeof ROOM;
+/**
+ * What a drawing takes of the room, as a surface counts it: its elements and strings, and the characters of its texts, labels,
+ * alts, a Code's source and a Box's key, which is carried whole or not at all.
+ */
+const cost = (el: unknown): Room => {
+  if (typeof el === "string") {
+    return { nodes: 1, chars: el.length };
+  }
+  if (Array.isArray(el)) {
+    return el.map(cost).reduce(sum, { nodes: 0, chars: 0 });
+  }
+  if (!el || typeof el !== "object") {
+    return { nodes: 0, chars: 0 };
+  }
+  const {
+    type,
+    props = {},
+    children = [],
+  } = el as {
+    type?: string;
+    props?: Record<string, unknown>;
+    children?: unknown[];
+  };
+  const own = [
+    props.label,
+    props.alt,
+    type === "Code" && props.source,
+    type === "Box" && props.key,
+  ].reduce((n: number, v) => n + (typeof v === "string" ? v.length : 0), 0);
+  return sum({ nodes: 1, chars: own }, cost(children));
+};
+const sum = (a: Room, b: Room) => ({
+  nodes: a.nodes + b.nodes,
+  chars: a.chars + b.chars,
+});
+/** Takes a drawing's cost from the room. */
+const spend = (room: Room, el: unknown) => {
+  const c = cost(el);
+  room.nodes -= c.nodes;
+  room.chars -= c.chars;
+};
 
 /** Claude's clay, on the row highlighted; the diff's green and red and a change's amber, toned to read on light and dark. */
 export const ACCENT = "#d97757";
@@ -495,12 +527,16 @@ const hunk = (text: string) => {
 const titleOf = (src: string) =>
   /^tree\s+(.+)$/.exec(opener(src.split("\n")[0] ?? "")?.info ?? "")?.[1];
 
-/** A tree block as an interactive view; `review` opens the treefy app at the session's change, where it can. */
+/**
+ * A tree block as an interactive view, as much of it as the reply's room has left, which it takes; `review` opens the treefy app
+ * at the session's change, where it can.
+ */
 export function view(
   els: Els,
   { src, k }: Block,
   s: View,
   act: Act,
+  room: Room,
   review?: () => unknown
 ): RenderElement {
   const { Box, Text, Button, Svg, Code } = els;
@@ -648,7 +684,7 @@ export function view(
 
   // A tree too long to draw whole reads as its text: Claude's own code block, a diff tree as a diff.
   if (s.text) {
-    return (
+    const whole = (
       <Box flexDirection="column" rowGap={0.5}>
         {header(
           <Button
@@ -667,6 +703,8 @@ export function view(
         )}
       </Box>
     );
+    spend(room, whole);
+    return whole;
   }
 
   /** How wide a node's rails are: its levels. */
@@ -881,27 +919,86 @@ export function view(
       <Text> </Text>
     );
 
-  // Rows until the lines or the room run out: whatever is left is a press away as text.
+  /** A legend's marker as a filter: it keeps its lines and opens the lines above them. */
+  const pick = (mk: string) =>
+    act((v) => {
+      const marker = v.marker === mk ? undefined : mk;
+      const up = marker ? model(src, { ...v, marker }).up : new Set<string>();
+      return { ...v, marker, flip: v.flip.filter((id) => !up.has(id)) };
+    });
+
+  const head = header();
+  const filters = m.legend.length > 0 && (
+    <Box
+      key={`${k}/legend`}
+      flexDirection="row"
+      flexWrap="wrap"
+      alignItems="center"
+      columnGap={1.5}
+      rowGap={0.5}
+    >
+      {/* A filter's chip: tinted when picked, under the pointer when not; its names never faded. */}
+      <Box
+        key={`${k}/chip:all`}
+        backgroundColor={s.marker ? undefined : CHIP}
+        hover={s.marker ? { backgroundColor: HOVER } : undefined}
+      >
+        <Button
+          key={`${k}/m:all`}
+          plain
+          onPress={() => act((v) => ({ ...v, marker: undefined }))}
+        >
+          All
+        </Button>
+      </Box>
+      {m.legend.map(([mk, name]) => (
+        <Box
+          key={`${k}/chip:${mk}`}
+          flexDirection="row"
+          alignItems="center"
+          columnGap={0.25}
+          paddingLeft={0.5}
+          backgroundColor={s.marker === mk ? CHIP : undefined}
+          hover={s.marker === mk ? undefined : { backgroundColor: HOVER }}
+        >
+          {pressable(
+            pill(mk, s.marker === mk),
+            `${k}/mp:${mk}`,
+            () => pick(mk),
+            "center"
+          )}
+          <Button key={`${k}/m:${mk}`} plain onPress={() => pick(mk)}>
+            {cap(name)}
+          </Button>
+        </Box>
+      ))}
+    </Box>
+  );
+
+  // The header and the filters take their room first, and some stays for the line that says what is left. Then rows while the
+  // room lasts: the rest is a press away as text.
+  spend(room, [head, filters]);
+  const keep = { nodes: 8, chars: 40 };
   const body: RenderChildren[] = [];
-  let used = 0;
-  let drawn = 0;
-  for (const line of m.lines.slice(0, MAX_LINES)) {
+  for (const line of m.lines) {
     const row = line.gap
       ? gapRow(line)
       : line.note === undefined
         ? nodeRow(line)
         : noteRow(line, line.note);
-    const cost = weight(row);
-    if (used + cost > BUDGET) {
+    const c = cost(row);
+    if (
+      c.nodes > room.nodes - keep.nodes ||
+      c.chars > room.chars - keep.chars
+    ) {
       break;
     }
-    used += cost;
-    drawn++;
+    spend(room, row);
     body.push(row);
   }
-  const rest = m.lines.length - drawn;
+  const rest = m.lines.length - body.length;
   if (rest > 0) {
-    body.push(
+    const more = (
       <Box
         key={`${k}/rest`}
         flexDirection="row"
@@ -919,15 +1016,9 @@ export function view(
         </Button>
       </Box>
     );
+    spend(room, more);
+    body.push(more);
   }
-
-  /** A legend's marker as a filter: it keeps its lines and opens the lines above them. */
-  const pick = (mk: string) =>
-    act((v) => {
-      const marker = v.marker === mk ? undefined : mk;
-      const up = marker ? model(src, { ...v, marker }).up : new Set<string>();
-      return { ...v, marker, flip: v.flip.filter((id) => !up.has(id)) };
-    });
 
   return (
     <Box
@@ -937,53 +1028,8 @@ export function view(
       paddingY={1}
       rowGap={1}
     >
-      {header()}
-      {m.legend.length > 0 && (
-        <Box
-          key={`${k}/legend`}
-          flexDirection="row"
-          flexWrap="wrap"
-          alignItems="center"
-          columnGap={1.5}
-          rowGap={0.5}
-        >
-          {/* A filter's chip: tinted when picked, under the pointer when not; its names never faded. */}
-          <Box
-            key={`${k}/chip:all`}
-            backgroundColor={s.marker ? undefined : CHIP}
-            hover={s.marker ? { backgroundColor: HOVER } : undefined}
-          >
-            <Button
-              key={`${k}/m:all`}
-              plain
-              onPress={() => act((v) => ({ ...v, marker: undefined }))}
-            >
-              All
-            </Button>
-          </Box>
-          {m.legend.map(([mk, name]) => (
-            <Box
-              key={`${k}/chip:${mk}`}
-              flexDirection="row"
-              alignItems="center"
-              columnGap={0.25}
-              paddingLeft={0.5}
-              backgroundColor={s.marker === mk ? CHIP : undefined}
-              hover={s.marker === mk ? undefined : { backgroundColor: HOVER }}
-            >
-              {pressable(
-                pill(mk, s.marker === mk),
-                `${k}/mp:${mk}`,
-                () => pick(mk),
-                "center"
-              )}
-              <Button key={`${k}/m:${mk}`} plain onPress={() => pick(mk)}>
-                {cap(name)}
-              </Button>
-            </Box>
-          ))}
-        </Box>
-      )}
+      {head}
+      {filters}
       <Box flexDirection="column">{body}</Box>
     </Box>
   );

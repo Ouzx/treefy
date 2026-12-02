@@ -3,7 +3,7 @@ import { expect, test } from "claude-code/testing";
 import type { FoundElement, Mounted } from "claude-code/testing";
 
 import { REVIEW } from "./register";
-import { ACCENT, CHANGE, H, MAX_LINES, OPTION_HUES, SEL } from "./view";
+import { ACCENT, CHANGE, H, OPTION_HUES, SEL } from "./view";
 
 const SURFACES = ["desktop", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
@@ -199,6 +199,23 @@ const size = (el: unknown): number =>
     : 1 +
       (((el as { children?: unknown[] }).children ?? []) as unknown[]).reduce(
         (n: number, c) => n + size(c),
+        0
+      );
+
+/** The characters a drawing's texts hold, as the apps count them: its strings, each element's label and alt, and a Box's key. */
+const chars = (el: unknown): number =>
+  typeof el === "string"
+    ? el.length
+    : [
+        "label",
+        "alt",
+        ...((el as { type?: string }).type === "Box" ? ["key"] : []),
+      ].reduce((n, k) => {
+        const v = (el as { props?: Record<string, unknown> }).props?.[k];
+        return n + (typeof v === "string" ? v.length : 0);
+      }, 0) +
+      (((el as { children?: unknown[] }).children ?? []) as unknown[]).reduce(
+        (n: number, c) => n + chars(c),
         0
       );
 
@@ -901,7 +918,7 @@ test("Review in treefy, on the desktop, sits in the header and opens the treefy 
   await ui.unmount();
 });
 
-test("a tree too long to draw whole draws its first lines, and the rest is a press away as text", async ($) => {
+test("a tree too long for one drawing draws as many rows as Claude's apps take, and the rest is a press away as text", async ($) => {
   const long = t(
     "Root",
     "└── a",
@@ -913,26 +930,30 @@ test("a tree too long to draw whole draws its first lines, and the rest is a pre
   );
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(long)), surface });
-    expect(await rows(ui)).toHaveLength(MAX_LINES);
-    expect(size(await ui.drawn())).toBeLessThan(2000);
+    const drawn = (await rows(ui)).length;
+    // Seven times the 64 rows it drew before: the room is the apps' own, 20,000 elements and 100,000 characters
+    expect(drawn).toBeGreaterThan(64 * 7);
+    expect(size(await ui.drawn())).toBeLessThan(20_000);
+    expect(chars(await ui.drawn())).toBeLessThan(100_000);
+    // Nothing cut by the engine: the last words, the count, read whole
     expect((await ui.find({ type: "Text", text: /more lines/ }))?.text).toBe(
-      `${1503 - MAX_LINES} more lines`
+      `${1503 - drawn} more lines`
     );
     await ui.press({ key: "t0/more" });
     expect((await ui.find({ type: "Code" }))?.props.source).toBe(long);
     expect(await rows(ui)).toEqual([]);
     await ui.press({ key: "t0/tree" });
-    expect(await rows(ui)).toHaveLength(MAX_LINES);
+    expect(await rows(ui)).toHaveLength(drawn);
     await ui.unmount();
   }
-  // Lines rich in marks draw fewer rows: the room counts elements, not lines.
+  // Lines rich in marks draw fewer rows: the room counts elements and characters, not lines. Still ten times the 29 they drew before
   const rich = t(
     "Legend: ② two",
     "Root",
     "└── a",
     "    └── b",
     ...Array.from(
-      { length: 300 },
+      { length: 640 },
       (_, i) =>
         `        ├── ② line \`a\` \`b\` ${i} → \`c\` "d" (e) src/a${i}.ts:3 lib/b.ts:4 ← see \`f\``
     )
@@ -940,11 +961,48 @@ test("a tree too long to draw whole draws its first lines, and the rest is a pre
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(rich)), surface });
     const drawn = (await rows(ui)).length;
-    expect(drawn).toBeLessThan(MAX_LINES);
-    expect(size(await ui.drawn())).toBeLessThan(2000);
+    expect(drawn).toBeGreaterThan(29 * 7);
+    expect(drawn).toBeLessThan(643);
+    expect(size(await ui.drawn())).toBeLessThan(20_000);
+    expect(chars(await ui.drawn())).toBeLessThan(100_000);
     expect((await ui.find({ type: "Text", text: /more lines/ }))?.text).toBe(
-      `${303 - drawn} more lines`
+      `${643 - drawn} more lines`
     );
+    await ui.unmount();
+  }
+});
+
+test("a reply's trees share its room, in order: a tree after a long one draws what is left, and the reply still draws", async ($) => {
+  const long = t(
+    "Root",
+    ...Array.from({ length: 1500 }, (_, i) => `├── line ${i} → outcome ${i}`),
+    "└── last"
+  );
+  const text = t(
+    "Two trees:",
+    "",
+    "```tree",
+    long,
+    "```",
+    "",
+    "```tree",
+    SMALL,
+    "```"
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(text), surface });
+    expect((await rows(ui, "t0")).length).toBeGreaterThan(64 * 7);
+    expect(size(await ui.drawn())).toBeLessThan(20_000);
+    expect(chars(await ui.drawn())).toBeLessThan(100_000);
+    const left = (await rows(ui, "t1")).length;
+    expect(
+      (await ui.findAll({ type: "Text", text: /more lines/ })).map(
+        (x) => x.text
+      )
+    ).toEqual([
+      `${1502 - (await rows(ui, "t0")).length} more lines`,
+      `${7 - left} more lines`,
+    ]);
     await ui.unmount();
   }
 });
@@ -952,7 +1010,7 @@ test("a tree too long to draw whole draws its first lines, and the rest is a pre
 test("a long diff tree reads as a diff in its text", async ($) => {
   const diff = t(
     " Root",
-    ...Array.from({ length: 80 }, (_, i) => `+├── line ${i} → outcome`),
+    ...Array.from({ length: 1500 }, (_, i) => `+├── line ${i} → outcome`),
     " └── kept"
   );
   for (const surface of SURFACES) {
@@ -960,7 +1018,7 @@ test("a long diff tree reads as a diff in its text", async ($) => {
     await ui.press({ key: "t0/more" });
     expect((await ui.find({ type: "Code" }))?.props).toMatchObject({
       format: "diff",
-      source: t("@@ -1,2 +1,82 @@", diff),
+      source: t("@@ -1,2 +1,1502 @@", diff),
     });
     await ui.unmount();
   }

@@ -3,7 +3,7 @@ import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
 import { flagsAsk, flagsOf, handOver } from "./guard";
-import { START, view } from "./view";
+import { ROOM, START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
 
@@ -66,6 +66,8 @@ export const register: Register = (on) => {
     }
     const els = $.ui.resolve(e);
     const out: RenderElement[] = [];
+    // The reply's room, its trees taking it in order
+    const room = { ...ROOM };
     let n = 0;
     for (const [i, p] of list.entries()) {
       if (!p.tree) {
@@ -90,6 +92,7 @@ export const register: Register = (on) => {
           { src: p.text, k },
           s,
           (fn) => void update($, ref, fn),
+          room,
           // The desktop alone: on the phone it would open a window on the computer
           e.surface === "desktop" ? () => reviewIn($) : undefined
         )
