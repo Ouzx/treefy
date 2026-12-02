@@ -12,8 +12,8 @@ import ReplyTree from "./ReplyTree.astro";
 
 /*
  * The Claude plugin and its skill: a reply in Claude's desktop app, its tree drawn as the plugin draws it and as usable (reply.ts):
- * fold a step, filter by the legend, highlight a line, and Review in treefy, which on the visitor's machine opens the app at the
- * change (here it says so). Beside it, what the skill has Claude do, and the three ways to install it.
+ * fold a step, filter by the legend, highlight a line, and Open in treefy, which on the visitor's machine shows the tree on a page
+ * of its own in the app (here it says so). Beside it, what the skill has Claude do, and the three ways to install it.
  */
 const { locale } = Astro.locals;
 const options = { locale };
@@ -35,7 +35,7 @@ const options = { locale };
         <ReplyTree
           src={m.claude_tree({}, options)}
           title={m.claude_tree_title({}, options)}
-          review={m.stage_review_in({}, options)}
+          open={m.stage_open_in({}, options)}
           live
           labels={{
             all: m.claude_all({}, options),
@@ -43,12 +43,12 @@ const options = { locale };
             fold: (name) => m.claude_fold({ name }, options),
           }}
         />
-        <p class="cd-note" data-review-note hidden role="status">
+        <p class="cd-note" data-open-note hidden role="status">
           <Icon name="monitor" size={14} />
           <span>
             <Said
-              text={m.claude_review_note({ code: CODE }, options)}
-              code="treefy app --review"
+              text={m.claude_open_note({ code: CODE }, options)}
+              code="treefy draw"
             />
           </span>
         </p>
@@ -194,12 +194,12 @@ const options = { locale };
 <script>
   import "@/modules/landing/reply.ts";
 
-  // Review in treefy, on a page with no app to open: it says what it opens on the visitor's machine
+  // Open in treefy, on a page with no app to open: it says what it does on the visitor's machine
   for (const card of document.querySelectorAll<HTMLElement>(
     "[data-claude-card]"
   )) {
-    const note = card.querySelector<HTMLElement>("[data-review-note]");
-    card.querySelector("[data-review-in]")?.addEventListener("click", () => {
+    const note = card.querySelector<HTMLElement>("[data-open-note]");
+    card.querySelector("[data-open-in]")?.addEventListener("click", () => {
       if (note) {
         note.hidden = !note.hidden;
       }

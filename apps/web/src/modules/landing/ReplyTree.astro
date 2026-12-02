@@ -10,15 +10,15 @@ import { railsOf } from "./rails.ts";
 /**
  * A tree as the Claude plugin draws it in Claude's replies (mod/view.tsx, docs/reply.md): a line a row, its rails and dot, its step
  * as a badge, its markers as pills, its name, what it says quieter after a dot, its code as quiet chips; the tree's name above it,
- * underlined, with Review in treefy at the other end, and a Legend line's markers as filters after All. `live` makes it the plugin's
+ * underlined, with Open in treefy at the other end, and a Legend line's markers as filters after All. `live` makes it the plugin's
  * to use (reply.ts): a step's badge, or the dot of a node with none, folds it; a filter keeps its marker's lines and the lines above
  * them. Without it, it is drawn still, for the hero to play.
  */
 interface Props {
   src: string;
   title?: string;
-  /** Review in treefy's words; none, no button. */
-  review?: string;
+  /** Open in treefy's words; none, no button. */
+  open?: string;
   live?: boolean;
   /** What the filters, and All, are called; what folding a row says, by its name. */
   labels?: {
@@ -32,7 +32,7 @@ interface Props {
 const {
   src,
   title,
-  review,
+  open,
   live = false,
   labels,
   class: extra = "",
@@ -103,17 +103,17 @@ const refParts = (text: string) => {
   class={classes("rtree", diffs && "diffs", live && "live", extra)}
   data-reply={live || undefined}
 >
-  {(title || review) && (
+  {(title || open) && (
     <div class="rp-h">
       {title && <span class="rp-title">{title}</span>}
-      {review &&
+      {open &&
         (live ? (
-          <button type="button" class="rp-review" data-review-in>
-            {review}
+          <button type="button" class="rp-open" data-open-in>
+            {open}
           </button>
         ) : (
-          <span class="rp-review" data-review-in>
-            {review}
+          <span class="rp-open" data-open-in>
+            {open}
           </span>
         ))}
     </div>
@@ -295,7 +295,7 @@ const refParts = (text: string) => {
     text-underline-offset: 0.1875rem;
     overflow-wrap: anywhere;
   }
-  .rp-review {
+  .rp-open {
     flex: none;
     padding: 0.125rem 0.375rem;
     border: 0;
@@ -305,8 +305,8 @@ const refParts = (text: string) => {
     font-size: var(--text-md);
     white-space: nowrap;
   }
-  .rp-review:hover,
-  .rp-review.is-hover {
+  .rp-open:hover,
+  .rp-open.is-hover {
     background: var(--rp-tint);
     color: var(--fg);
   }

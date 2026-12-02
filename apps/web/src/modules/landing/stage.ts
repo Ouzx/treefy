@@ -268,7 +268,7 @@ const play = (stage: HTMLElement) => {
     }
   };
 
-  const reviewIn = q(claude, "[data-review-in]");
+  const openIn = q(claude, "[data-open-in]");
   const command = q(claude, "[data-cmd]");
   const commandSaid = command?.textContent ?? "";
   const printed = [
@@ -278,7 +278,7 @@ const play = (stage: HTMLElement) => {
   const rows = [...claude.querySelectorAll<HTMLElement>(".rp-row")];
 
   /**
-   * Claude's side: it runs treefy review and says what it did (agent), and its tree draws in (claude); the pointer presses Review in
+   * Claude's side: it runs treefy review and says what it did (agent), and its tree draws in (claude); the pointer presses Open in
    * treefy. The first play starts with the tree drawn.
    */
   const agent = async (phase: Phase, first: boolean) => {
@@ -308,9 +308,9 @@ const play = (stage: HTMLElement) => {
       }
       await sleep(500);
     }
-    await glide(reviewIn, 950);
+    await glide(openIn, 950);
     await sleep(380);
-    await press(reviewIn);
+    await press(openIn);
     await sleep(200);
   };
 

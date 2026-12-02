@@ -10,7 +10,7 @@ The landing page: one page at `/` that shows treefy at work, its trees written i
 │   ├── Which system → the visitor's, from their browser; macOS when it says none of the three → apps/web/src/modules/landing/os.ts
 │   ├── The backdrop → plain; under a mouse, a faint grid shows around the pointer and fades as it leaves → apps/web/src/modules/landing/hero.ts
 │   └── The stage → treefy at work on a made-up repo, played by a drawn cursor → apps/web/src/modules/landing/Stage.astro
-│       ├── What plays → Claude runs `treefy review` (the CLI's own words), its reply draws the change as a tree, Review in treefy brings the app forward, and the cursor reviews the change: picks a node, checks its change, folds a node, answers the flag, approves
+│       ├── What plays → Claude runs `treefy review` (the CLI's own words), its reply draws the change as a tree, Open in treefy brings the app forward, and the cursor reviews the change: picks a node, checks its change, folds a node, answers the flag, approves
 │       ├── The player → glides, hovers and presses through the review's own handlers; the visitor's own presses on the scene never reach it → apps/web/src/modules/landing/stage.ts
 │       ├── The steps → buttons under the scene: a press ends the play in hand and the loop goes on from that step's start, back or forward
 │       └── When → only in view and with the tab shown; with less motion asked for it holds one still frame

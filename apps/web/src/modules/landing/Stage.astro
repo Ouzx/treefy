@@ -12,7 +12,7 @@ import ReviewView from "./ReviewView.astro";
 /*
  * The hero's stage: treefy at work on shoebox, a made-up repo, played by a drawn cursor (stage.ts). On the left, Claude: it ran
  * `treefy review` on the change it made (the CLI's own words), and its reply draws that change as a tree, as the plugin draws it,
- * with Review in treefy. Pressed, the app comes to the front at that change, the same review view as the section below, and the
+ * with Open in treefy. Pressed, the app comes to the front at that change, the same review view as the section below, and the
  * cursor reviews it: picks a node, checks its change, folds a node, answers the flag, approves. The visitor can hover it; their
  * presses never change it. The three steps below it are buttons: each plays the loop on from its start, back or forward. It plays
  * only in view, and holds still with less motion asked for. The scene is hidden from screen readers, which read the steps and the
@@ -82,7 +82,7 @@ const tabs = [
           <ReplyTree
             src={reviewTree}
             title={m.stage_reply_title({}, options)}
-            review={m.stage_review_in({}, options)}
+            open={m.stage_open_in({}, options)}
           />
         </div>
       </div>
