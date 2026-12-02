@@ -8,22 +8,34 @@ import { ROOM, START, view } from "./view";
 const VIEWS = { plugin: "treefy", key: "views" } as const;
 
 /**
- * Opens the treefy app at the change `treefy review` reads in the session's folder: the installed treefy, found on the PATH or
- * where its installer puts it, started in the background so it outlives the session, or handed the repo when it already runs.
- * Exit 127 when there's none. Its output goes nowhere, so the call returns at once.
+ * Draws a tree on a page of its own in the treefy app: the installed treefy, found on the PATH or where its installer puts it, given
+ * the tree on its input and started in the background, so the app it starts when none runs outlives the session. Exit 126 when that
+ * treefy is too old to draw (its usage names no treefy draw), 127 when there's none. Its output goes nowhere, so the call returns at
+ * once; its input is kept as fd 3, as sh gives a job in the background /dev/null for its own.
  */
-export const REVIEW = `for t in treefy "$HOME/.local/bin/treefy"; do
-  if command -v "$t" >/dev/null 2>&1; then nohup "$t" app --review >/dev/null 2>&1 & exit 0; fi
+export const DRAW = `for t in treefy "$HOME/.local/bin/treefy"; do
+  if command -v "$t" >/dev/null 2>&1; then
+    "$t" </dev/null 2>&1 | grep -q "treefy draw" || exit 126
+    exec 3<&0
+    nohup "$t" draw <&3 >/dev/null 2>&1 &
+    exit 0
+  fi
 done
 exit 127`;
 
-/** Review in treefy: the app at this session's change, or how to install it. */
-async function reviewIn($: EngineInterface) {
-  const done = await $.process.run(["sh", "-c", REVIEW]).catch(() => undefined);
+const INSTALL = "curl -fsSL https://treefy.ouzx.me/install.sh | sh";
+
+/** Open in treefy: the tree on a page of its own in the app, or how to install or update treefy. */
+async function openIn($: EngineInterface, src: string) {
+  const done = await $.process
+    .run(["sh", "-c", DRAW], { stdin: src })
+    .catch(() => undefined);
   $.ui.toast(
     done?.exitCode === 0
-      ? "Opening the change in treefy…"
-      : "treefy isn't installed: install it with curl -fsSL https://treefy.ouzx.me/install.sh | sh"
+      ? "Opening the tree in treefy…"
+      : done?.exitCode === 126
+        ? `This treefy can't draw a tree yet: update it with ${INSTALL}`
+        : `treefy isn't installed: install it with ${INSTALL}`
   );
 }
 
@@ -94,7 +106,7 @@ export const register: Register = (on) => {
           (fn) => void update($, ref, fn),
           room,
           // The desktop alone: on the phone it would open a window on the computer
-          e.surface === "desktop" ? () => reviewIn($) : undefined
+          e.surface === "desktop" ? () => openIn($, p.text) : undefined
         )
       );
     }

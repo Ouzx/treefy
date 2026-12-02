@@ -524,8 +524,8 @@ const hunk = (text: string) => {
 };
 
 /**
- * A tree block as an interactive view, as much of it as the reply's room has left, which it takes; `review` opens the treefy app
- * at the session's change, where it can.
+ * A tree block as an interactive view, as much of it as the reply's room has left, which it takes; `open` draws it on a page of
+ * its own in the treefy app, where it can.
  */
 export function view(
   els: Els,
@@ -533,7 +533,7 @@ export function view(
   s: View,
   act: Act,
   room: Room,
-  review?: () => unknown
+  open?: () => unknown
 ): RenderElement {
   const { Box, Text, Button, Svg, Code } = els;
   const m = model(src, s);
@@ -645,7 +645,7 @@ export function view(
   };
 
   const header = (extra?: RenderElement) =>
-    (title !== undefined || review || extra) && (
+    (title !== undefined || open || extra) && (
       <Box
         key={`${k}/head`}
         flexDirection="row"
@@ -669,9 +669,9 @@ export function view(
           columnGap={1}
         >
           {extra}
-          {review && (
-            <Button key={`${k}/review`} plain dimColor onPress={() => review()}>
-              Review in treefy
+          {open && (
+            <Button key={`${k}/open`} plain dimColor onPress={() => open()}>
+              Open in treefy
             </Button>
           )}
         </Box>

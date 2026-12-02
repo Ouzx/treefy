@@ -2,7 +2,7 @@ import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { FoundElement, Mounted } from "claude-code/testing";
 
-import { REVIEW } from "./register";
+import { DRAW } from "./register";
 import { ACCENT, CHANGE, H, OPTION_HUES, SEL } from "./view";
 
 const SURFACES = ["desktop", "mobile"] as const;
@@ -876,12 +876,12 @@ test("in the terminal and the editors a reply keeps Claude's own text: the trees
   }
 });
 
-test("Review in treefy, on the desktop, sits in the header and opens the treefy app at the change here: the installed treefy started in the background, or how to install it", async ($, on) => {
-  const ran: (readonly string[])[] = [];
+test("Open in treefy, on the desktop, sits in the header and hands the tree, its fence and name with it, to the installed treefy, which draws it on a page of its own; or says how to install or update it", async ($, on) => {
+  const ran: { argv: readonly string[]; stdin?: string }[] = [];
   const toasts: string[] = [];
   let code = 0;
   on("process.run", (_, e) => {
-    ran.push(e.argv);
+    ran.push({ argv: e.argv, stdin: e.init?.stdin });
     return {
       value: {
         exitCode: code,
@@ -898,20 +898,26 @@ test("Review in treefy, on the desktop, sits in the header and opens the treefy 
     surface: "mobile",
   });
   // On the phone it would open a window on the computer, not the phone
-  expect(await phone.find({ key: "t0/review" })).toBeUndefined();
+  expect(await phone.find({ key: "t0/open" })).toBeUndefined();
   await phone.unmount();
+  const block = t("```tree Upload job", SMALL, "```");
   const ui = await $.ui.mount({
-    ...reply(t("```tree Upload job", SMALL, "```")),
+    ...reply(t("Words first.", "", block)),
     surface: "desktop",
   });
   const head = await ui.find({ key: "t0/head" });
-  expect(head?.text).toBe("Upload jobReview in treefy");
-  expect((await ui.find({ key: "t0/review" }))?.text).toBe("Review in treefy");
-  await ui.press({ key: "t0/review" });
-  expect(ran).toEqual([["sh", "-c", REVIEW]]);
-  expect(toasts).toEqual(["Opening the change in treefy…"]);
+  expect(head?.text).toBe("Upload jobOpen in treefy");
+  expect((await ui.find({ key: "t0/open" }))?.text).toBe("Open in treefy");
+  await ui.press({ key: "t0/open" });
+  expect(ran).toEqual([{ argv: ["sh", "-c", DRAW], stdin: block }]);
+  expect(toasts).toEqual(["Opening the tree in treefy…"]);
+  code = 126;
+  await ui.press({ key: "t0/open" });
+  expect(toasts.at(-1)).toBe(
+    "This treefy can't draw a tree yet: update it with curl -fsSL https://treefy.ouzx.me/install.sh | sh"
+  );
   code = 127;
-  await ui.press({ key: "t0/review" });
+  await ui.press({ key: "t0/open" });
   expect(toasts.at(-1)).toBe(
     "treefy isn't installed: install it with curl -fsSL https://treefy.ouzx.me/install.sh | sh"
   );
