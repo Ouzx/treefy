@@ -14,16 +14,14 @@ import type { Change } from "./samples.ts";
  * A change reviewed node by node, as the app's Review shows it: the bar with whose turn it is and how far it is reviewed, the flow
  * as a diff tree, and each code change under the nodes that explain it (review.ts plays the checks); under the tree, as in the app,
  * the code no node explains, with a check of its own, so checking every node leaves nothing unreviewed. Laid out by its own width,
- * so it fits a section and the hero's window alike. `still` draws it for looking at: its controls are spans, with no focus, and the
- * hero's script presses them. `changes` are what it reviews; `bar` the bar above, with Approve.
+ * so it fits a section and a narrow column alike. `changes` are what it reviews; `bar` the bar above, with Approve.
  */
 interface Props {
-  still?: boolean;
   changes?: Change[];
   bar?: boolean;
 }
 
-const { still = false, changes = reviewChanges, bar = true } = Astro.props;
+const { changes = reviewChanges, bar = true } = Astro.props;
 const { locale } = Astro.locals;
 const options = { locale };
 const reviewTree = m.review_tree({}, options);
@@ -49,18 +47,13 @@ for (const line of changes.flatMap((change) => change.lines)) {
     marks[line.mark] += 1;
   }
 }
-// A control: a button to use, or, still, a span the hero's script presses
-const Press = still ? "span" : "button";
-const press = (label: string) =>
-  still ? {} : { "aria-label": label, type: "button" as const };
+const press = (label: string) => ({
+  "aria-label": label,
+  type: "button" as const,
+});
 ---
 
-<div
-  class="pane review-demo"
-  data-review
-  data-still={still || undefined}
-  data-total={total}
->
+<div class="pane review-demo" data-review data-total={total}>
   {bar && (
     <div class="rv-bar">
       <div class="rv-what">
@@ -98,16 +91,11 @@ const press = (label: string) =>
               data-ring
             ></circle>
           </svg>
-          <span class="num" aria-live={still ? undefined : "polite"}>
+          <span class="num" aria-live="polite">
             <span data-done>0</span>/{total} {m.review_reviewed({}, options)}
           </span>
         </span>
-        <Press
-          class="btn small"
-          data-approve
-          disabled
-          {...(still ? {} : { type: "button" })}
-        >
+        <button class="btn small" data-approve disabled type="button">
           <Icon name="check" size={14} />
           <span
             data-approve-label
@@ -115,7 +103,7 @@ const press = (label: string) =>
           >
             {m.review_approve({}, options)}
           </span>
-        </Press>
+        </button>
       </div>
     </div>
   )}
@@ -135,7 +123,6 @@ const press = (label: string) =>
         press
         fold
         wrap
-        still={still}
         refs={false}
         kinds={{ 3: "code" }}
         counts={counts}
@@ -153,8 +140,8 @@ const press = (label: string) =>
             data-node="loose"
             role="treeitem"
             aria-level="1"
-            aria-selected={still ? undefined : "false"}
-            tabindex={still ? undefined : 0}
+            aria-selected="false"
+            tabindex={0}
           >
             <div class="gi">
               <div class="gl">
@@ -163,14 +150,14 @@ const press = (label: string) =>
                 </span>
                 <span class="gside">
                   <span class="chip link">{loose}</span>
-                  <Press
+                  <button
                     class="ck todo"
                     data-check="loose"
-                    aria-pressed={still ? undefined : "false"}
+                    aria-pressed="false"
                     {...press(m.review_check_loose({}, options))}
                   >
                     <Icon name="check" size={11} />
-                  </Press>
+                  </button>
                 </span>
               </div>
               <span class="guides" aria-hidden="true">
@@ -191,17 +178,17 @@ const press = (label: string) =>
           data-nodes={change.nodes.join(" ")}
         >
           <div class="ch">
-            <Press
+            <button
               class="ck todo"
-              aria-pressed={still ? undefined : "false"}
+              aria-pressed="false"
               data-check-change
               {...press(m.review_check_change({ path: change.path }, options))}
             >
               <Icon name="check" size={11} />
-            </Press>
-            <Press
+            </button>
+            <button
               class="ch-fold"
-              aria-expanded={still ? undefined : "true"}
+              aria-expanded="true"
               {...press(m.review_fold({ path: change.path }, options))}
             >
               <FileIcon path={change.path} />
@@ -214,7 +201,7 @@ const press = (label: string) =>
               <span class="where">
                 {m.review_lines({ at: change.at }, options)}
               </span>
-            </Press>
+            </button>
             <span class="counts num">
               <span class="plus">+{countOf(change, "+")}</span>
               <span class="minus">−{countOf(change, "-")}</span>
@@ -487,10 +474,7 @@ const press = (label: string) =>
 <script>
   import { bindReview } from "@/modules/landing/review.ts";
 
-  // Each one the visitor presses; the hero's (still) its own script plays
-  for (const demo of document.querySelectorAll<HTMLElement>(
-    "[data-review]:not([data-still])"
-  )) {
+  for (const demo of document.querySelectorAll<HTMLElement>("[data-review]")) {
     bindReview(demo);
   }
 </script>

@@ -179,7 +179,7 @@ test("the theme is the system's until picked, and the pick is kept", async ({
 
 test("checking every change opens Approve", async ({ page }) => {
   await page.goto("/#review");
-  // The section's own review: the hero plays the same view by itself, with no buttons to press
+  // The section's own review, its controls the visitor's to press
   const review = page.locator("#review");
   const approve = review.getByRole("button", { name: "Approve" });
   await expect(approve).toBeDisabled();

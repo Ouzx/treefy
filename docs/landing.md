@@ -10,8 +10,8 @@ The landing page: one page at `/` that shows treefy at work, its trees written i
 │   ├── Which system → the visitor's, from their browser; macOS when it says none of the three → apps/web/src/modules/landing/os.ts
 │   ├── The backdrop → plain; under a mouse, a faint grid shows around the pointer and fades as it leaves → apps/web/src/modules/landing/hero.ts
 │   └── The stage → treefy at work on a made-up repo, played by a drawn cursor → apps/web/src/modules/landing/Stage.astro
-│       ├── What plays → Claude runs `treefy review` (the CLI's own words), its reply draws the change as a tree, Open in treefy brings the app forward, and the cursor reviews the change: picks a node, checks its change, folds a node, answers the flag, approves
-│       ├── The player → glides, hovers and presses through the review's own handlers; the visitor's own presses on the scene never reach it → apps/web/src/modules/landing/stage.ts
+│       ├── What plays → Claude runs `treefy review` (the CLI's own words), its reply draws the change as a tree, and Open in treefy brings the app forward on its Draw page, treefy's mark and that tree alone, in full: the cursor folds a node, opens it again and highlights a row
+│       ├── The player → glides, hovers and presses, folding with the trees' own fold; the visitor's own presses on the scene never reach it → apps/web/src/modules/landing/stage.ts
 │       ├── The steps → buttons under the scene: a press ends the play in hand and the loop goes on from that step's start, back or forward
 │       └── When → only in view and with the tab shown; with less motion asked for it holds one still frame
 ├── 3. One change, three ways → A to Z by file, by the flow it changes, and on the agent's tour, each the visitor's to use; the page opens by flow → apps/web/src/modules/landing/Grouped.astro
@@ -21,8 +21,7 @@ The landing page: one page at `/` that shows treefy at work, its trees written i
 ├── 5. Who it is for → a tree of the audience, in messages ← see [[docs/flows/i18n]]
 ├── 6. A flow beside its code → pick a node and the lines of the symbols it names light; pick a line and the nodes that explain it light → apps/web/src/modules/landing/FlowDemo.astro
 ├── 7. A review → a change read node by node as the app's Review shows it: the bar, the flow as a diff tree, each change under the nodes that explain it, and the code no node explains with a check of its own → apps/web/src/modules/landing/ReviewView.astro
-│   ├── The checks → a change is reviewed or not; a node is done once every change it explains is, a pie while some are; every change reviewed opens Approve → apps/web/src/modules/landing/review.ts
-│   └── Drawn still → the same view is the hero's window, where its controls are spans pressed by the player
+│   └── The checks → a change is reviewed or not; a node is done once every change it explains is, a pie while some are; every change reviewed opens Approve → apps/web/src/modules/landing/review.ts
 ├── 8. The map of PRs → the app's metro shape: main as a trunk, each PR a station on a line of its own; pointing at a station or its row lights its line → apps/web/src/modules/landing/AtlasDemo.astro
 ├── 9. Notes to an agent → the app's review session, and the agent reading them with `treefy notes` and answering with `--resolve`; a note added here stays in the browser → apps/web/src/modules/landing/SessionDemo.astro
 ├── 10. The Claude plugin → a reply with its tree drawn as the plugin draws it, usable, beside what the skill has Claude do and the three ways to install it → apps/web/src/modules/landing/ClaudeDemo.astro
@@ -41,7 +40,7 @@ The landing page: one page at `/` that shows treefy at work, its trees written i
     ├── Glass → a surface answers the pointer, and blurs only where frames keep up → apps/web/src/modules/landing/glass.ts
     ├── Folding and keys → the shared tree scripts ← see [[docs/site]]
     ├── rows' rails → the lines of a row as Tidy draws them, for the server and the browser → apps/web/src/modules/landing/rails.ts#railsOf
-    └── The review's and the app's looks → copies of the app's and the plugin's, changed by hand when they change
+    └── The review's, the Draw page's and the app's looks → copies of the app's and the plugin's, changed by hand when they change
 ```
 
 Whole files, for a change outside the symbols the nodes name:
@@ -50,11 +49,11 @@ Whole files, for a change outside the symbols the nodes name:
 
 ## The stage
 
-Three phases play in a loop: the agent, Claude, the app. Time runs only while the stage is in view, and below a 50rem stage one window shows at a time. The scene is hidden from screen readers, which read the steps and the description instead. The visitor's own control in the section below is the same view, which they press themselves.
+Three phases play in a loop: the agent, Claude, the app. Time runs only while the stage is in view, and below a 50rem stage one window shows at a time. The scene is hidden from screen readers, which read the steps and the description instead. The app's window is its Draw page as `apps/local/app/styles.css` lays it out (`.drawpage`), the tree drawn still by the site's own `Tree.astro`; the stage's tree has no Legend line, so it shows no filters.
 
 ## A review
 
-The review's sample is the stage's: a change to `samples.ts` or to the review messages shows in both. The app's Preact components are not imported: the page draws their look by hand.
+The review's tree is the stage's: a change to the `review_tree` message shows in both. The app's Preact components are not imported: the page draws their look by hand.
 
 ## The made-up repo
 
