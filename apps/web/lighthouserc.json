@@ -10,8 +10,9 @@
       "startServerReadyTimeout": 120000,
       "url": [
         "http://localhost:4323/",
-        "http://localhost:4323/blog",
-        "http://localhost:4323/blog/edge-first-architecture"
+        "http://localhost:4323/license",
+        "http://localhost:4323/privacy",
+        "http://localhost:4323/try"
       ]
     },
     "assert": {
@@ -46,7 +47,7 @@
           }
         },
         {
-          "matchingUrlPattern": ".*/blog.*",
+          "matchingUrlPattern": ".*/(license|privacy)$",
           "assertions": {
             "categories:accessibility": [
               "error",

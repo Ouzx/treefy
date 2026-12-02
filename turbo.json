@@ -17,7 +17,7 @@
         "!**/*.test.tsx",
         "!e2e/**"
       ],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", ".wrangler/deploy/**"]
     },
     "typecheck": {
       "dependsOn": ["^build", "cf-typegen", "^types"],
