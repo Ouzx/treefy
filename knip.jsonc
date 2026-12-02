@@ -1,7 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // shadcn is parked for later use (packages/ui/components.md): components nobody imports are kept, not reported.
-  "ignore": ["packages/ui/src/shadcn/**"],
+  // shadcn is parked for later use (packages/ui/components.md): components nobody imports are kept, not reported. Orkide's
+  // search module is kept unmounted so its search merges cleanly (ADR-056).
+  "ignore": ["packages/ui/src/shadcn/**", "apps/api/src/modules/search/**"],
   // claude-code is the module Claude Code gives its mods at run time.
   "ignoreDependencies": [
     "claude-code",

@@ -17,7 +17,6 @@ import { mediaRoutes } from "./modules/media/media.routes.ts";
 import { postRoutes } from "./modules/post/post.routes.ts";
 import { previewRoutes } from "./modules/preview/preview.routes.ts";
 import { projectRoutes } from "./modules/project/project.routes.ts";
-import { searchRoutes } from "./modules/search/search.routes.ts";
 import { siteRoutes } from "./modules/site/site.routes.ts";
 import { statsRoutes } from "./modules/stats/stats.routes.ts";
 import { systemRoutes } from "./modules/system/system.routes.ts";
@@ -42,7 +41,6 @@ const routes = app
   .route("/", liveRoutes)
   .route("/", postRoutes)
   .route("/", projectRoutes)
-  .route("/", searchRoutes)
   .route("/", taxonomyRoutes)
   .route("/", mediaRoutes)
   .route("/", contactRoutes)
