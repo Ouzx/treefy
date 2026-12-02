@@ -1892,7 +1892,14 @@ test.skipIf(process.platform !== "linux")(
       expect(review("review wt/send")).toBe(
         `${printed}#review?entry=branch%3Awt%2Fsend`
       );
-      expect((await opened(5)).slice(3)).toEqual([
+      // A diff tree too, named after diff
+      expect(
+        draw(
+          [],
+          t("```diff review wt/send", " Root", "+└── a", "```", "")
+        ).stdout.trim()
+      ).toBe(`${printed}#review?entry=branch%3Awt%2Fsend`);
+      expect((await opened(6)).slice(3, 5)).toEqual([
         `--app=${page}?project=${name}&app=1#review?entry=${encodeURIComponent(`worktree:${dir}`)}`,
         `--app=${page}?project=${name}&app=1#review?entry=branch%3Awt%2Fsend`,
       ]);

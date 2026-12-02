@@ -106,7 +106,7 @@ describe("fences, as CommonMark reads them", () => {
     expect(treesIn("")).toEqual([]);
   });
 
-  test("a tree's name is the words after tree on its fence line; with none, or no fence, no name", () => {
+  test("a tree's name is the words after tree on its fence line, a diff tree's after diff; with none, or no fence, no name", () => {
     expect(titleOf(t("```tree Why uploads retry", "Root", "```"))).toBe(
       "Why uploads retry"
     );
@@ -116,5 +116,10 @@ describe("fences, as CommonMark reads them", () => {
     expect(titleOf(t("```tree", "Root", "```"))).toBeUndefined();
     expect(titleOf(t("```text A text", "Root", "```"))).toBeUndefined();
     expect(titleOf(t("Root", "└── a"))).toBeUndefined();
+    // A diff tree is named after diff, the language a reader's highlighter still sees first
+    expect(
+      titleOf(t("```diff review wt/upload", " Root", "+└── a", "```"))
+    ).toBe("review wt/upload");
+    expect(titleOf(t("```diff", " Root", "+└── a", "```"))).toBeUndefined();
   });
 });

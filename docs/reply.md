@@ -15,7 +15,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   │     one named review, or review and a branch, worktree or commit → that change's review in the app
 │   └── The terminal and the editors → the reply as Claude draws it, its trees plain text
 ├── 3. The view → mod/view.tsx
-│   ├── Header ........... the tree's name, the words after tree on its fence line, as its title, underlined (packages/core/src/parse.ts#titleOf, mod/view.tsx#header); Open in treefy beside it
+│   ├── Header ........... the tree's name, the words after tree on its fence line (a diff tree's after diff), as its title, underlined (packages/core/src/parse.ts#titleOf, mod/view.tsx#header); Open in treefy beside it
 │   ├── A row ............ a line each, its words wrapped, never cut: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts, mod/view.tsx#view)
 │   ├── Rails and dots ... in the host's ink: a row's lines laid under it, run down beside its wrapped words, one weight where they meet (mod/view.tsx#ink)
 │   │     its dot a picture of its own, saying what its node is (mod/view.tsx#dotSvg)
@@ -47,7 +47,7 @@ The plugin draws only where Claude's apps show a reply, the desktop and the phon
 
 ## Header
 
-A tree named on its fence line, ```` ```tree Why uploads retry ````, shows its name as the title of its card, underlined; with no name, no title. On the desktop **Open in treefy** sits at the header's other end: it hands the tree, its fence and name with it, to `treefy draw`, which shows it on a page of its own in the treefy app, treefy's mark and the tree in full, starting the app when none runs. A tree named by a file's path from the repo's top, as an agent names a tree doc's tree it copies (```` ```tree docs/upload.md ````), opens that file in the app instead, in the session's repo: a tree doc on its page in Docs, any other file in Files. A tree named `review`, or `review` and a branch, a worktree or a commit, as an agent names the tree of a change, opens that change's review: the change `treefy review` reads in the session's folder, else the one the word names. A treefy too old to draw says to update it. A tree with neither has no header.
+A tree named on its fence line, ```` ```tree Why uploads retry ````, shows its name as the title of its card, underlined; a diff tree is named after `diff` (```` ```diff review wt/upload ````); with no name, no title. On the desktop **Open in treefy** sits at the header's other end: it hands the tree, its fence and name with it, to `treefy draw`, which shows it on a page of its own in the treefy app, treefy's mark and the tree in full, starting the app when none runs. A tree named by a file's path from the repo's top, as an agent names a tree doc's tree it copies (```` ```tree docs/upload.md ````), opens that file in the app instead, in the session's repo: a tree doc on its page in Docs, any other file in Files. A tree named `review`, or `review` and a branch, a worktree or a commit, as an agent names the tree of a change, opens that change's review: the change `treefy review` reads in the session's folder, else the one the word names. A treefy too old to draw says to update it. A tree with neither has no header.
 
 ## A row
 

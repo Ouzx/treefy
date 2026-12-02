@@ -76,9 +76,11 @@ export function treesIn(text: string) {
   return fenced.length || !isTree(text) ? fenced : [text];
 }
 
-/** A tree's name: the words after `tree` on its fence line (FORMAT.md). */
+/** A tree's name: the words after `tree` on its fence line, a diff tree's after `diff` (FORMAT.md). */
 export const titleOf = (src: string) =>
-  /^tree\s+(.+)$/.exec(opener(src.split(/\r?\n/)[0] ?? "")?.info ?? "")?.[1];
+  /^(?:tree|diff)\s+(.+)$/.exec(
+    opener(src.split(/\r?\n/)[0] ?? "")?.info ?? ""
+  )?.[1];
 
 /** Every source line of a block, classified. */
 export function lines(src: string): Line[] {

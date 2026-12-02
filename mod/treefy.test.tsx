@@ -779,7 +779,7 @@ test("an option's letter, A. to H. at the start of a node, draws as a chip in it
   }
 });
 
-test("a tree's name is the words after tree on its fence, its title; with none, no title", async ($) => {
+test("a tree's name is the words after tree on its fence, a diff tree's after diff, its title; with none, no title", async ($) => {
   const named = t("```tree Why uploads retry", SMALL, "```");
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({
@@ -794,6 +794,16 @@ test("a tree's name is the words after tree on its fence, its title; with none, 
     ).toMatchObject({ weight: "semibold", underline: true });
     expect(await ui.find({ key: "t1/title" })).toBeUndefined();
     expect(await ui.find({ key: "t2/title" })).toBeUndefined();
+    await ui.unmount();
+  }
+  // A diff tree is named after diff, and still draws as a diff
+  const diff = t("```diff review wt/upload", " Root", "+└── a", "```");
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(diff), surface });
+    expect((await ui.find({ key: "t0/title" }))?.text).toBe("review wt/upload");
+    expect((await ui.find({ key: "t0/r:0.0" }))?.props.backgroundColor).toBe(
+      CHANGE["+"]
+    );
     await ui.unmount();
   }
 });
