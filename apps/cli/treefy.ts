@@ -17,6 +17,7 @@ import {
   review,
   targetOf,
   tidy,
+  treesIn,
 } from "@treefy/core";
 import { io } from "@treefy/local/io";
 import {
@@ -178,6 +179,16 @@ function into(body: string, tree: string) {
 const configOf = () =>
   join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "treefy");
 
+/** Asks the treefy app on a port, by the key its run keeps in the file only you can read: a GET, or a POST of JSON with a body. */
+const askApp = (port: number, path: string, body?: object) =>
+  fetch(`http://127.0.0.1:${port}/api/${path}`, {
+    headers: {
+      authorization: `Bearer ${readFileSync(join(configOf(), "keys", String(port)), "utf-8")}`,
+      ...(body && { "content-type": "application/json" }),
+    },
+    ...(body && { body: JSON.stringify(body), method: "POST" }),
+  });
+
 /**
  * Hands a repo to the treefy app already serving a port, by the key that run keeps for it, or with none only asks it to show its app:
  * that run's address with its key once it answered (and showed the app, when asked); none when nothing answers there with that key,
@@ -192,14 +203,7 @@ async function handOver(
   const url = `http://127.0.0.1:${port}/`;
   try {
     const key = readFileSync(join(configOf(), "keys", String(port)), "utf-8");
-    const ask = (path: string, body?: object) =>
-      fetch(`${url}api/${path}`, {
-        headers: {
-          authorization: `Bearer ${key}`,
-          ...(body && { "content-type": "application/json" }),
-        },
-        ...(body && { body: JSON.stringify(body), method: "POST" }),
-      });
+    const ask = (path: string, body?: object) => askApp(port, path, body);
     // Another version steps aside for this one, so a launch after an update shows the version installed: asked to, from 0.7.0 on;
     // one from before, which can't be asked, stopped, when it's yours and a treefy app (aside.ts)
     // Nothing answering throws, and this starts its own; one from before 0.7.0 answers with no version
@@ -393,6 +397,39 @@ try {
         open(route && here ? basename(here) : undefined, route);
       }
     }
+  } else if (command === "draw") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { port: { type: "string" } },
+    });
+    if (positionals.length > 1) {
+      throw new Error(`too many words: ${positionals.slice(1).join(" ")}`);
+    }
+    // A file, else what comes in: a reply's Markdown, or a tree on its own
+    const text = readFileSync(positionals[0] ?? 0, "utf-8");
+    if (!treesIn(text).length) {
+      throw new Error(
+        "no tree in it: a tree's lines start with ├── or └──, fenced or not"
+      );
+    }
+    // The treefy app on that port draws it, else this one serves the app, as treefy app does with no repo, and draws it
+    let port = values.port === undefined ? 8733 : Number(values.port);
+    let url = port ? await handOver(port, undefined, false) : undefined;
+    if (!url) {
+      const { ensureBuild, serve } = await import("@treefy/local/server");
+      await ensureBuild();
+      const run = await serve({ port, root: undefined });
+      port = run.port;
+      url = `${run.url}?key=${run.key}`;
+    }
+    const drawn = await askApp(port, "draw", { text });
+    if (!drawn.ok) {
+      throw new Error(((await drawn.json()) as { error: string }).error);
+    }
+    const { id } = (await drawn.json()) as { id: string };
+    await askApp(port, "open", { route: `draw?id=${id}` });
+    process.stdout.write(`${url}#draw?id=${id}\n`);
   } else if (command === "notes") {
     const { values, positionals } = parseArgs({
       args,
@@ -489,6 +526,7 @@ try {
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
         "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
         "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
+        "       treefy draw [<file>] [--port N]   (the trees in a file, or in what comes in, on a page of their own in treefy app)",
         "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
         "       treefy notes --sessions",
         "       treefy notes --resolve <id> [--reply <text>]",

@@ -1691,6 +1691,116 @@ test.skipIf(process.platform !== "linux")(
   }
 );
 
+test.skipIf(process.platform !== "linux")(
+  "treefy draw hands a tree, from a file or what comes in, to the treefy app serving the port, which shows it on a page of its own; with none, it serves the app itself",
+  async () => {
+    const { createServer } = await import("node:net");
+    const { spawn } = await import("node:child_process");
+    const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
+    const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+    const { bin, opened } = browsers();
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      XDG_CONFIG_HOME: config,
+      XDG_DATA_HOME: config,
+    };
+    delete env.TREEFY_BROWSER;
+    const free = () =>
+      new Promise<number>((done) => {
+        const s = createServer().listen(0, "127.0.0.1", () => {
+          const p = (s.address() as { port: number }).port;
+          s.close(() => done(p));
+        });
+      });
+    const tree = t("```tree Why uploads retry", "Root", "└── a", "```", "");
+    const draw = (port: number, args: string[] = [], input = tree) =>
+      spawnSync(
+        "bun",
+        [
+          `${import.meta.dirname}/treefy.ts`,
+          "draw",
+          ...args,
+          "--port",
+          String(port),
+        ],
+        { cwd: dir, encoding: "utf-8", env, input, timeout: 20_000 }
+      );
+    const textOf = async (port: number, printed: string) => {
+      const key = readFileSync(`${config}/treefy/keys/${port}`, "utf-8");
+      const id = /#draw\?id=([\w-]+)$/.exec(printed)![1]!;
+      return (
+        (await (
+          await fetch(`http://127.0.0.1:${port}/api/draw?id=${id}`, {
+            headers: { authorization: `Bearer ${key}` },
+          })
+        ).json()) as { text: string }
+      ).text;
+    };
+    // No tree in it: nothing starts
+    const none = draw(await free(), [], "just words\n");
+    expect([none.status, none.stderr.trim()]).toEqual([
+      1,
+      "treefy: no tree in it: a tree's lines start with ├── or └──, fenced or not",
+    ]);
+    const port = await free();
+    const { printed, server } = await web(
+      dir,
+      ["--no-open", "--port", String(port)],
+      env
+    );
+    try {
+      // One serving the port takes it, shows it, and this one ends, printing where it is
+      const handed = draw(port);
+      expect(handed.status).toBe(0);
+      expect(handed.stdout.trim()).toMatch(
+        new RegExp(
+          `^${printed.replaceAll(/[.?]/g, "\\$&")}#draw\\?id=[\\w-]{16}$`
+        )
+      );
+      expect(await textOf(port, handed.stdout.trim())).toBe(tree);
+      const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
+      const id = handed.stdout.trim().split("#draw?id=")[1];
+      expect(await opened()).toEqual([`--app=${page}?app=1#draw?id=${id}`]);
+      // A file too
+      writeFileSync(`${dir}/reply.md`, t("Words", "", tree));
+      const file = draw(port, ["reply.md"], "");
+      expect(await textOf(port, file.stdout.trim())).toBe(t("Words", "", tree));
+    } finally {
+      server.kill();
+    }
+    // None serving it: this one serves the app, shows the tree and stays
+    const other = await free();
+    const own = spawn(
+      "bun",
+      [`${import.meta.dirname}/treefy.ts`, "draw", "--port", String(other)],
+      { cwd: dir, env }
+    );
+    try {
+      own.stdin.end(tree);
+      const line = await new Promise<string>((done, fail) => {
+        let out = "";
+        own.stdout.on("data", (d: Buffer) => {
+          out += d.toString();
+          if (out.includes("\n")) {
+            done(out.trim());
+          }
+        });
+        own.on("exit", (code) => fail(new Error(`exited ${code}`)));
+      });
+      expect(await textOf(other, line)).toBe(tree);
+      const page = pathToFileURL(`${config}/treefy/keys/${other}.html`).href;
+      expect((await opened(3)).at(-1)).toBe(
+        `--app=${page}?app=1#draw?id=${line.split("#draw?id=")[1]}`
+      );
+    } finally {
+      own.kill();
+      rmSync(config, { recursive: true, force: true });
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }
+);
+
 describe.runIf(process.platform === "linux")(
   "a treefy app of another version steps aside, so a launch after an update shows the version installed",
   () => {
