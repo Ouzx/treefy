@@ -2,7 +2,7 @@ import { parse } from "@treefy/core";
 import type { Span } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import { parts } from "./tree";
+import { filtered, model, parts, unmarked } from "./tree";
 
 const node = (line: string) =>
   parse(`root\n└── ${line}`).roots[0]!.children[0]!.spans;
@@ -76,5 +76,43 @@ describe("parts: a node read as its name, what it says about it, and the code it
     expect(words(p.name)).toBe("a note");
     expect(words(p.desc)).toBe("saved → listed ← see [[docs/notes]]");
     expect(p.refs).toEqual([]);
+  });
+});
+
+describe("markers: drawn as pills before a line's words, and a legend's filters", () => {
+  test("a line's markers come out of its name and what it says, in order, wherever they were written", () => {
+    const p = parts(node("① Timeout → retry the batch ② (3 tries)"));
+    expect(p.marks).toEqual(["①", "②"]);
+    expect(words(p.name)).toBe("Timeout");
+    expect(words(p.desc)).toBe("retry the batch (3 tries)");
+    expect(parts(node("plain → words")).marks).toEqual([]);
+  });
+
+  test("a note's markers come out too", () => {
+    const n = parse("root\n└── a\n      ② its note").roots[0]!.children[0]!;
+    const out = unmarked(n.notes[0]!.spans);
+    expect(out.marks).toEqual(["②"]);
+    expect(words(out.spans).trim()).toBe("its note");
+  });
+
+  test("the legend's filters are the markers some line uses, in order; a marker picked keeps its lines and the lines above them", () => {
+    const m = model(
+      [
+        "Legend: ② second · ① first · ③ unused",
+        "Root",
+        "├── a",
+        "│   └── ② b",
+        "├── c",
+        "│     ① its note",
+        "└── d",
+      ].join("\n")
+    );
+    expect(filtered(m).legend).toEqual([
+      ["①", "first"],
+      ["②", "second"],
+    ]);
+    expect(filtered(m).shown).toBeUndefined();
+    expect([...filtered(m, "②").shown!].sort()).toEqual(["0", "0.0", "0.0.0"]);
+    expect([...filtered(m, "①").shown!].sort()).toEqual(["0", "0.1"]);
   });
 });

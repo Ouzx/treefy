@@ -191,11 +191,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its commands reach into the views it opens, imports and all (apps/local/app/ui/Palette.tsx)
 │   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and notify (apps/local/app/ui/Prs.tsx#TurnBell)
 │   │     what's news between two reads (apps/local/app/lib/prs.ts#turns, apps/local/app/lib/prs.ts#answered); its own two falling notes (apps/local/app/lib/sound.ts#SOUNDS); the browser asked to notify only on a press of the bell
-│   ├── Draw → a text's trees on a page of their own: treefy's mark, then each tree in full, no header → apps/local/app/ui/Draw.tsx#Draw
+│   ├── Draw → a text's trees on a page of their own: treefy's mark, then each tree in full, no header → apps/local/app/ui/Draw.tsx
 │   │     a tree pasted anywhere outside a field opens it, as does the box's Draw a tree; each a step of history (apps/local/app/ui/Draw.tsx#pasted, apps/local/app/store.ts#draw)
 │   │     treefy draw [<file>] [--port N] hands a file's trees, or what comes in, to the app on the port, else serves one as treefy app does (apps/cli/treefy.ts#askApp)
 │   │     kept by the server for its run, so a reload keeps it; a snapshot page keeps a paste in the page (apps/local/app/store.ts#drawing)
 │   │     none, or one the server no longer keeps: a box to paste one in
+│   │     its legend's markers as filters, as the plugin's: All, then each a line uses; one picked keeps its lines and the lines above them, opened (apps/local/app/lib/tree.ts#filtered, apps/local/app/ui/Draw.tsx#Drawn)
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's health, a small atlas → apps/local/app/ui/Overview.tsx
 │   │     the tree docs in numbers, worked out from the catalog (apps/local/app/lib/derive.ts#factsOf)
 │   │     loose: a doc its own repo's root can't reach, as the review flags it; with no root doc, none is loose, and Overview's health counts no reach (apps/local/app/lib/derive.ts#looseOf)
@@ -401,6 +402,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         code scrolls inside its own view to a line's end; the tour's card moves up while the part it points at is low (apps/local/app/ui/Tour.tsx#Tour)
 └── 4. Trees as blocks, a node with its notes: lines and dots, each dot saying what it is, or the text rails → apps/local/app/lib/tree.ts#groups, apps/local/app/lib/tree.ts#Group, apps/local/app/ui/Tree.tsx
       a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full, its code as chips (apps/local/app/lib/tree.ts#parts)
+      its markers as the Claude plugin draws them: pills in their hue before its words, a note's before the note's; the legend's name their tooltip (apps/local/app/ui/bits.tsx#Pill, apps/local/app/lib/tree.ts#unmarked)
       its check empty, a pie filled as far as its changes are reviewed, or done (apps/local/app/ui/Tree.tsx#CheckButton, apps/local/app/lib/marks.ts#shareOf)
       hover and the pick tint its rows under the words, a bar at its left on top; on a diff's green, the words in the text's own color
       a parent's line one weight all the way down: a middle branch leaves it at the turn, and only the branch takes a change's color (apps/local/app/ui/Tree.tsx#Guides)
@@ -511,7 +513,7 @@ What floats over the page is a layer, in the order it opened: the tour, a dialog
 
 ## Draw
 
-A tree read in Claude is often cut short, or drawn where it can't be folded. Pasted anywhere in the app outside a field, or into the paste box that **Draw a tree** in the command box opens, or handed over by `treefy draw [<file>]` (a file, else what comes in, so `pbpaste | treefy draw` works too, to the app on the port, else one it starts), its text goes to a page of its own: treefy's mark at the top, which goes back to the app, then each tree in the text, fenced or bare, every node in full, its name from its fence line as its title. A badge or a dot folds a node, a press highlights it; Shift+E and the other keys still work. The server keeps the text for its run, the newest 50 by a hash of each, so the page reloads and back and forward retrace the trees drawn; a snapshot page has no server and keeps a paste for as long as it is open. Code references draw as chips and open nothing, as the text may come from any repo.
+A tree read in Claude is often cut short, or drawn where it can't be folded. Pasted anywhere in the app outside a field, or into the paste box that **Draw a tree** in the command box opens, or handed over by `treefy draw [<file>]` (a file, else what comes in, so `pbpaste | treefy draw` works too, to the app on the port, else one it starts), its text goes to a page of its own: treefy's mark at the top, which goes back to the app, then each tree in the text, fenced or bare, every node in full, its name from its fence line as its title. A badge or a dot folds a node, a press highlights it; Shift+E and the other keys still work. A tree with a `Legend:` line gets its markers as filters above it, as the Claude plugin draws them: **All**, then each marker some line carries, its pill and its legend name; one picked keeps only its lines and the lines above them, opening those, and picked again, or All, shows the whole tree. Markers draw as the plugin's pills everywhere in the app, before a line's words (in the classic style, where they were written). The server keeps the text for its run, the newest 50 by a hash of each, so the page reloads and back and forward retrace the trees drawn; a snapshot page has no server and keeps a paste for as long as it is open. Code references draw as chips and open nothing, as the text may come from any repo.
 
 ## The inbox
 

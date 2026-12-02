@@ -1,8 +1,9 @@
 import { titleOf, treesIn } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { model } from "../lib/tree";
+import { filtered, model } from "../lib/tree";
 import { draw, drawing, go, route } from "../store";
+import { Pill } from "./bits";
 import { Logo } from "./icons";
 import { FlowTree } from "./Tree";
 
@@ -71,19 +72,53 @@ export function Draw() {
   );
 }
 
-/** One tree, every node in full: a node's badge or dot folds it, a press highlights it. */
+/** One tree, every node in full: a node's badge or dot folds it, a press highlights it; its legend's markers are its filters. */
 function Drawn({ src }: { src: string }) {
   const m = useMemo(() => model(src), [src]);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [sel, setSel] = useState<string>();
+  const [marker, setMarker] = useState<string>();
   const title = titleOf(src);
+  const { legend, shown } = filtered(m, marker);
+  // A marker picked keeps its lines and the lines above them, which it opens; picked again, or All, the whole tree
+  const pick = (mk?: string) => {
+    const next = mk === marker ? undefined : mk;
+    setMarker(next);
+    const up = next ? filtered(m, next).shown! : new Set<string>();
+    setClosed((c) => new Set([...c].filter((id) => !up.has(id))));
+  };
   return (
     <section class="treecard drawcard" aria-label={title ?? "A tree"}>
       {title && <h1 class="drawtitle">{title}</h1>}
+      {legend.length > 0 && (
+        <div class="drawfilters" role="group" aria-label="Filter by marker">
+          <button
+            type="button"
+            class="drawchip"
+            aria-pressed={!marker}
+            onClick={() => pick()}
+          >
+            All
+          </button>
+          {legend.map(([mk, name]) => (
+            <button
+              type="button"
+              key={mk}
+              class="drawchip"
+              aria-pressed={marker === mk}
+              onClick={() => pick(mk)}
+            >
+              <Pill mark={mk} on={marker === mk} />
+              {name.charAt(0).toUpperCase() + name.slice(1)}
+            </button>
+          ))}
+        </div>
+      )}
       <FlowTree
         tree={m.tree}
         full
         closed={closed}
+        keep={shown && ((id) => shown.has(id))}
         sel={sel}
         decor={(id) => ({
           hidden: closed.has(id)

@@ -1,4 +1,4 @@
-import { label, nodes, parse, textOf } from "@treefy/core";
+import { label, markers, nodes, parse, textOf } from "@treefy/core";
 import type { Diff, Node, Span, Tree } from "@treefy/core";
 
 /** A node with its id (root index, then child indexes joined by dots), its depth and its children. */
@@ -290,11 +290,59 @@ const trimEnd = (list: Span[]): Span[] => {
  * A node's line read as three parts: its name, up to its leader dots or its first arrow; what it says about it, after them; and the
  * code it names, taken out of both, with the brackets, commas and arrows that only held code. A name that is only code stays code.
  */
-export function parts(spans: Span[]): {
+/**
+ * Spans with their markers taken out, which draw as pills before a line's words, in the order written; a group left with no
+ * words goes, and a marker taken out between two spaces leaves one, as the plugin does (mod/view.tsx#unmarked).
+ */
+export function unmarked(list: Span[], marks: string[] = []) {
+  const out: Span[] = [];
+  let cut = false;
+  for (const s of list) {
+    if (s.kind === "marker") {
+      marks.push(s.text);
+      cut = true;
+      continue;
+    }
+    const prev = out.at(-1);
+    const after =
+      cut && (!prev || (!("spans" in prev) && /\s$/.test(prev.text)));
+    cut = false;
+    if ("spans" in s) {
+      const inner = unmarked(s.spans, marks).spans;
+      if (!inner.every((x) => !("spans" in x) && !x.text.trim())) {
+        out.push({ ...s, spans: inner });
+      }
+      continue;
+    }
+    const text = after ? s.text.replace(/^\s+/, "") : s.text;
+    if (text) {
+      out.push({ ...s, text });
+    }
+  }
+  return { marks, spans: out };
+}
+
+/** A tree's legend as filters, the markers some line uses, in order; and, a marker picked, the nodes it keeps: its own and those above them. */
+export function filtered(m: TreeModel, marker?: string) {
+  const used = new Set(m.order.flatMap((id) => markers(m.byId.get(id)!)));
+  const hits = marker
+    ? m.order.filter((id) => markers(m.byId.get(id)!).includes(marker))
+    : [];
+  return {
+    legend: Object.entries(m.tree.legend)
+      .filter(([mk]) => used.has(mk))
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+    shown: marker ? new Set([...hits, ...hits.flatMap(ancestors)]) : undefined,
+  };
+}
+
+export function parts(all: Span[]): {
   name: Span[];
   desc: Span[];
   refs: Ref[];
+  marks: string[];
 } {
+  const { marks, spans } = unmarked(all);
   const strip = (list: Span[], refs: Ref[]): Span[] =>
     list.flatMap((s): Span[] => {
       if (s.kind === "coderef") {
@@ -327,5 +375,6 @@ export function parts(spans: Span[]): {
     name: trimEnd(keep ? head : named),
     desc: bare(said) ? [] : said,
     refs,
+    marks,
   };
 }

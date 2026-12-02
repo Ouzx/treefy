@@ -2543,11 +2543,55 @@ button.chip:hover {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
+/* A marker as the Claude plugin draws it: a pill tinted and ringed in its hue, one of six by its number, a dot and the number in
+   the text's ink; solid when its filter is picked. None of the hues is the diff's green, red or amber */
 .s-marker {
-  display: inline-grid;
-  place-items: center;
-  color: var(--accent);
-  font-weight: 600;
+  --mk: #4f86e0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 7px 0 6px;
+  margin-right: 6px;
+  border: 1px solid color-mix(in srgb, var(--mk) 70%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--mk) 20%, transparent);
+  color: var(--fg);
+  font: 700 11px/1 var(--font-sans);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.s-marker::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--mk);
+}
+.s-marker.on {
+  border-color: var(--mk);
+  background: var(--mk);
+  color: #fff;
+}
+.s-marker.on::before {
+  background: #fff;
+}
+.s-marker[data-h="2"] {
+  --mk: #9b6bd6;
+}
+.s-marker[data-h="3"] {
+  --mk: #22998c;
+}
+.s-marker[data-h="4"] {
+  --mk: #d0608f;
+}
+.s-marker[data-h="5"] {
+  --mk: #c9774f;
+}
+.s-marker[data-h="6"] {
+  --mk: #7b8798;
 }
 
 /* Code pane */
@@ -9436,6 +9480,40 @@ button.call:active {
   font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+/* Its legend's markers as filters, as the Claude plugin draws them: All first, a marker's pill and name; the picked one tinted */
+.drawfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 10px 12px 2px;
+}
+.drawchip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--fg);
+  font: 500 var(--text-sm) var(--font-sans);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.drawchip:first-child {
+  padding-inline: 10px;
+}
+.drawchip:hover {
+  background: var(--hover);
+}
+.drawchip[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+.drawchip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .drawpaste {
   display: block;

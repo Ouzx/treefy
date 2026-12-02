@@ -4,11 +4,11 @@ import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
 
 import type { State } from "../lib/marks";
-import { groups, parts } from "../lib/tree";
+import { groups, parts, unmarked } from "../lib/tree";
 import type { Group } from "../lib/tree";
 import { set, settings } from "../store";
 import type { Call } from "../types";
-import { CallMark, Spans, tip } from "./bits";
+import { CallMark, Pill, Spans, tip } from "./bits";
 import { Check, Flag, Info, Message } from "./icons";
 
 /** What a node shows beside its words. */
@@ -138,6 +138,8 @@ function Block({
   const words = (spans: Span[]) => (
     <Spans spans={spans} onRef={p.onRef} onWiki={p.onWiki} />
   );
+  const pills = (marks: string[]) =>
+    marks.map((mk) => <Pill key={mk} mark={mk} name={p.tree.legend[mk]} />);
   const extra = p.under?.(g.id);
   return (
     <div
@@ -162,7 +164,7 @@ function Block({
           {classic ? (
             words(g.lead)
           ) : (
-            <Words spans={g.spans} words={words} full={full} />
+            <Words spans={g.spans} words={words} pills={pills} full={full} />
           )}
         </span>
         <Side g={g} d={d} p={p} />
@@ -172,7 +174,13 @@ function Block({
           <div key={i} class={`gn ${tone(n.diff)}`}>
             <span class="gm">{sign(n.diff)}</span>
             {classic && <span class="rails">{n.rails}</span>}
-            <span class="gt">{words(n.spans)}</span>
+            <span class="gt">
+              {classic
+                ? words(n.spans)
+                : (({ marks, spans }) => [pills(marks), words(spans)])(
+                    unmarked(n.spans)
+                  )}
+            </span>
           </div>
         ))}
       {extra && (
@@ -186,16 +194,19 @@ function Block({
 }
 
 /**
- * A node's words, modern: its step or option as a badge, then its name; on one line, what it says follows a dot, quieter, and its code is left
+ * A node's words, modern: its step or option as a badge, its markers as pills, then its name; on one line, what it says follows a dot, quieter, and its code is left
  * for when it opens; in full, what it says is a line of its own and its code a row of chips under it.
  */
 function Words({
   spans,
   words,
+  pills = (marks) => marks.map((mk) => <Pill key={mk} mark={mk} />),
   full = true,
 }: {
   spans: Span[];
   words: (s: Span[]) => ComponentChildren;
+  /** Its markers as pills, named by the tree's legend where the tree is at hand. */
+  pills?: (marks: string[]) => ComponentChildren;
   full?: boolean;
 }) {
   const fix = (list: Span[]) =>
@@ -208,10 +219,17 @@ function Words({
           ? []
           : [s]
     );
-  const { name, desc, refs } = parts(spans);
+  const { name, desc, refs, marks } = parts(spans);
+  // Its step or option, then its markers, then its name, as the plugin draws a row
+  const named = fix(name);
+  const lead = named[0]?.kind === "step" || named[0]?.kind === "option" ? 1 : 0;
   return (
     <>
-      <span class="nm">{words(fix(name))}</span>
+      <span class="nm">
+        {words(named.slice(0, lead))}
+        {pills(marks)}
+        {words(named.slice(lead))}
+      </span>
       {desc.length > 0 &&
         (full ? (
           <span class="desc">{words(desc)}</span>

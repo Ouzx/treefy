@@ -517,6 +517,32 @@ export function useReveal<T extends HTMLElement>(on: boolean) {
 }
 
 /** Spans in their looks: code references and wikilinks are buttons that go where they point. */
+/**
+ * A marker as the Claude plugin draws it: a pill tinted and ringed in its hue, one of six by its number, a dot and the number in
+ * the text's ink; solid when its filter is picked. Its legend name, when there is one, is its tooltip.
+ */
+export const Pill = ({
+  mark,
+  name,
+  on = false,
+}: {
+  mark: string;
+  name?: string;
+  on?: boolean;
+}) => {
+  const n = mark.codePointAt(0)! - 0x24_5f;
+  return (
+    <span
+      class={`s-marker${on ? " on" : ""}`}
+      data-h={((n - 1) % 6) + 1}
+      title={name}
+      aria-label={`marker ${n}${name ? `: ${name}` : ""}`}
+    >
+      {n}
+    </span>
+  );
+};
+
 export function Spans({
   spans,
   onRef,
@@ -535,6 +561,9 @@ export function Spans({
               <Spans spans={s.spans} onRef={onRef} onWiki={onWiki} />
             </span>
           );
+        }
+        if (s.kind === "marker") {
+          return <Pill key={i} mark={s.text} />;
         }
         if (s.kind === "coderef" || (s.kind === "code" && s.path)) {
           const place = { path: s.path!, line: s.line, symbol: s.symbol };
