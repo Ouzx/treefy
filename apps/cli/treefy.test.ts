@@ -1762,10 +1762,12 @@ test.skipIf(process.platform !== "linux")(
       const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
       const id = handed.stdout.trim().split("#draw?id=")[1];
       expect(await opened()).toEqual([`--app=${page}?app=1#draw?id=${id}`]);
-      // A file too
-      writeFileSync(`${dir}/reply.md`, t("Words", "", tree));
-      const file = draw(port, ["reply.md"], "");
+      // A file outside any repo too: its trees draw
+      const away = mkdtempSync(join(tmpdir(), "treefy-reply-"));
+      writeFileSync(`${away}/reply.md`, t("Words", "", tree));
+      const file = draw(port, [`${away}/reply.md`], "");
       expect(await textOf(port, file.stdout.trim())).toBe(t("Words", "", tree));
+      rmSync(away, { recursive: true, force: true });
     } finally {
       server.kill();
     }
@@ -1795,6 +1797,90 @@ test.skipIf(process.platform !== "linux")(
       );
     } finally {
       own.kill();
+      rmSync(config, { recursive: true, force: true });
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }
+);
+
+test.skipIf(process.platform !== "linux")(
+  "treefy draw given a path, or a lone tree its fence names by a path, opens the app at that file: a tree doc in Docs, any other in Files; a path to no file draws the tree",
+  async () => {
+    const { createServer } = await import("node:net");
+    const doc = t(
+      "# Uploads",
+      "",
+      "```tree",
+      "Upload job",
+      "└── send it",
+      "```",
+      ""
+    );
+    const dir = fx.repo({
+      "src/a.ts": "export const a = 1\n",
+      "docs/up.md": doc,
+    });
+    mkdirSync(`${dir}/src/deep`, { recursive: true });
+    const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+    const { bin, opened } = browsers();
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      XDG_CONFIG_HOME: config,
+      XDG_DATA_HOME: config,
+    };
+    delete env.TREEFY_BROWSER;
+    const port = await new Promise<number>((done) => {
+      const s = createServer().listen(0, "127.0.0.1", () => {
+        const p = (s.address() as { port: number }).port;
+        s.close(() => done(p));
+      });
+    });
+    const draw = (args: string[], input = "", cwd = dir) =>
+      spawnSync(
+        "bun",
+        [
+          `${import.meta.dirname}/treefy.ts`,
+          "draw",
+          ...args,
+          "--port",
+          String(port),
+        ],
+        { cwd, encoding: "utf-8", env, input, timeout: 20_000 }
+      );
+    const { printed, server } = await web(
+      dir,
+      ["--no-open", "--port", String(port)],
+      env
+    );
+    try {
+      const page = pathToFileURL(`${config}/treefy/keys/${port}.html`).href;
+      const name = encodeURIComponent(dir.split("/").at(-1)!);
+      // A lone tree named by a tree doc's path, from a folder below the repo's top: the doc, in Docs
+      const named = draw(
+        [],
+        t("```tree docs/up.md", "Upload job", "└── send it", "```", ""),
+        `${dir}/src/deep`
+      );
+      expect([named.status, named.stdout.trim()]).toEqual([
+        0,
+        `${printed}#docs?doc=docs%2Fup.md`,
+      ]);
+      // A path given: a file that is no tree doc, in Files
+      const code = draw(["src/a.ts"]);
+      expect(code.stdout.trim()).toBe(`${printed}#files?file=src%2Fa.ts`);
+      expect(await opened(2)).toEqual([
+        `--app=${page}?project=${name}&app=1#docs?doc=docs%2Fup.md`,
+        `--app=${page}?project=${name}&app=1#files?file=src%2Fa.ts`,
+      ]);
+      // A name that is no file here is a tree's title: the tree draws on a page of its own
+      const plain = draw(
+        [],
+        t("```tree docs/gone.md", "Root", "└── a", "```", "")
+      );
+      expect(plain.stdout.trim()).toMatch(/#draw\?id=[\w-]{16}$/);
+    } finally {
+      server.kill();
       rmSync(config, { recursive: true, force: true });
       rmSync(bin, { recursive: true, force: true });
     }

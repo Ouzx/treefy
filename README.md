@@ -262,7 +262,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 | Command | What it does |
 | --- | --- |
 | `treefy app [--port N] [--no-open] [--review]` | The app, for the outermost repo around here; `--review` opens it at the change `treefy review` reads |
-| `treefy draw [<file>] [--port N]` | The trees in a file, or in what comes in (a reply pasted, `pbpaste`), on a page of their own in the app; it starts the app when none runs |
+| `treefy draw [<file>] [--port N]` | A tree, from what comes in (a reply pasted, `pbpaste`), on a page of its own in the app; a file of a repo, or a tree whose fence names one by its path, opens that file in the app instead; it starts the app when none runs |
 | `treefy review [<branch> \| <worktree> \| <commit>] [--json \| --body]` | A change beside its tree docs: each flow it touches as a diff tree, the flags, each hunk with its nodes. With no word, the branch here when it has commits of its own, else the uncommitted changes |
 | `treefy check <body.md> [<branch> \| <worktree> \| <commit>]` | Fails when a PR body leaves a flag unanswered; answer each as `- <flag> → <answer>` |
 | `treefy files <base> <url> [<body.md>]` | The files changed since the branch left `<base>`, as a tree linked to the PR's diff page, written under the body's `## Changed files` |

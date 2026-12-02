@@ -43,6 +43,7 @@ The canonical form, which treefy's Tidy would rewrite any tree into:
 
 - Fence a tree as a `tree` block (```` ```tree ````); older docs' `text` blocks still read. Two trees in one block are split by one blank line, each root at the left edge.
 - Name the tree on its fence, a few words after `tree` (```` ```tree Why uploads retry ````): viewers show it as the tree's title, so it needs no sentence before it to say what it is.
+- A tree copied from a file of the repo, a tree doc's above all, is named by that file's path from the repo's top instead (```` ```tree docs/upload.md ````): Open in treefy then opens the file in the app, not the tree alone.
 - Write each line as a person would say it: start it with a capital letter, keep it short and plain, and leave out what the reader doesn't need.
 - Branches `├── ` and `└── ` (the last child). Indent 4 columns: `│` plus 3 spaces under a node with siblings below it, else 4 spaces.
 - A node too long for one line continues on a note line: no branch, at the node's rail plus 5 spaces.

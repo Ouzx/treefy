@@ -1,8 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
@@ -17,6 +25,8 @@ import {
   review,
   targetOf,
   tidy,
+  titleOf,
+  treeDoc,
   treesIn,
 } from "@treefy/core";
 import { io } from "@treefy/local/io";
@@ -188,6 +198,63 @@ const askApp = (port: number, path: string, body?: object) =>
     },
     ...(body && { body: JSON.stringify(body), method: "POST" }),
   });
+
+/**
+ * The app on a port, as treefy app shows it: the one already serving it takes the repo (none outside one) and, when `show`, shows
+ * it at the route; else this process serves it. Its address with the run's key, and the port it is on.
+ */
+async function appAt(
+  port: number,
+  root: string | undefined,
+  show: boolean,
+  route?: string
+) {
+  // A treefy app already on that port takes this repo and shows it: one server, however often it's started
+  const running = port ? await handOver(port, root, show, route) : undefined;
+  if (running) {
+    return { url: running, port };
+  }
+  const { ensureBuild, serve } = await import("@treefy/local/server");
+  await ensureBuild();
+  // Outside a repo, the repos connected before, which the server adds; with none, the app asks for one. The app opens through a
+  // page only you can read, as a browser's command line is there for others on this machine to read: in a Chromium-family
+  // browser's window of its own, else a tab (apps/local/open.ts)
+  const run = await serve({ port, root });
+  if (show) {
+    // The repo it started in is served first, under its folder's name
+    run.open(route && root ? basename(root) : undefined, route);
+  }
+  return { url: `${run.url}?key=${run.key}`, port: run.port };
+}
+
+/**
+ * The file a word names, as a path from here, from this repo's top or from its home's: that home (a submodule's or a worktree's
+ * workspace), the file's path from it, and whether it is a tree doc. None outside a repo, or when there is no such file.
+ */
+async function fileOf(word: string) {
+  const root = await home(io, ".").then(
+    (h) => h.root,
+    () => undefined
+  );
+  if (!root) {
+    return undefined;
+  }
+  const at = [
+    resolve(word),
+    resolve(topOf("."), word),
+    resolve(root, word),
+  ].find((p) => statSync(p, { throwIfNoEntry: false })?.isFile());
+  const path = at && relative(root, at).split(sep).join("/");
+  if (!path || path.startsWith("../") || isAbsolute(path)) {
+    return undefined;
+  }
+  return {
+    root,
+    path,
+    doc:
+      /\.md$/i.test(path) && treeDoc(readFileSync(at, "utf-8")) !== undefined,
+  };
+}
 
 /**
  * Hands a repo to the treefy app already serving a port, by the key that run keeps for it, or with none only asks it to show its app:
@@ -378,25 +445,9 @@ try {
       values.review && here
         ? `review?entry=${encodeURIComponent(idOf(await targetOf(io, here)))}`
         : undefined;
-    // A treefy app already on that port takes this repo and shows it: one server, however often it's started
-    const running = port
-      ? await handOver(port, here, !values["no-open"], route)
-      : undefined;
-    if (running) {
-      process.stdout.write(`${running}\n`);
-    } else {
-      const { ensureBuild, serve } = await import("@treefy/local/server");
-      await ensureBuild();
-      // Outside a repo, the repos connected before, which the server adds; with none, the app asks for one
-      const { url, key, open } = await serve({ port, root: here });
-      // Its address with the run's key, for you; the app opens through a page only you can read, as a browser's command line is
-      // there for others on this machine to read: in a Chromium-family browser's window of its own, else a tab (apps/local/open.ts)
-      process.stdout.write(`${url}?key=${key}\n`);
-      if (!values["no-open"]) {
-        // The repo it started in is served first, under its folder's name
-        open(route && here ? basename(here) : undefined, route);
-      }
-    }
+    process.stdout.write(
+      `${(await appAt(port, here, !values["no-open"], route)).url}\n`
+    );
   } else if (command === "draw") {
     const { values, positionals } = parseArgs({
       args,
@@ -408,28 +459,35 @@ try {
     }
     // A file, else what comes in: a reply's Markdown, or a tree on its own
     const text = readFileSync(positionals[0] ?? 0, "utf-8");
-    if (!treesIn(text).length) {
+    const trees = treesIn(text);
+    // A path opens that file in the app: the one given, else the one a lone tree's fence names; one in no repo here draws its trees
+    const word =
+      positionals[0] ?? (trees.length === 1 ? titleOf(trees[0]!) : undefined);
+    const file = word === undefined ? undefined : await fileOf(word);
+    if (!(file || trees.length)) {
       throw new Error(
         "no tree in it: a tree's lines start with ├── or └──, fenced or not"
       );
     }
-    // The treefy app on that port draws it, else this one serves the app, as treefy app does with no repo, and draws it
-    let port = values.port === undefined ? 8733 : Number(values.port);
-    let url = port ? await handOver(port, undefined, false) : undefined;
-    if (!url) {
-      const { ensureBuild, serve } = await import("@treefy/local/server");
-      await ensureBuild();
-      const run = await serve({ port, root: undefined });
-      port = run.port;
-      url = `${run.url}?key=${run.key}`;
+    const port = values.port === undefined ? 8733 : Number(values.port);
+    if (file) {
+      // A tree doc on its page in Docs, any other file in Files
+      const route = file.doc
+        ? `docs?doc=${encodeURIComponent(file.path)}`
+        : `files?file=${encodeURIComponent(file.path)}`;
+      const { url } = await appAt(port, file.root, true, route);
+      process.stdout.write(`${url}#${route}\n`);
+    } else {
+      // A plain tree: given to the app, served with no repo when none runs, and shown on a page of its own
+      const app = await appAt(port, undefined, false);
+      const drawn = await askApp(app.port, "draw", { text });
+      if (!drawn.ok) {
+        throw new Error(((await drawn.json()) as { error: string }).error);
+      }
+      const { id } = (await drawn.json()) as { id: string };
+      await askApp(app.port, "open", { route: `draw?id=${id}` });
+      process.stdout.write(`${app.url}#draw?id=${id}\n`);
     }
-    const drawn = await askApp(port, "draw", { text });
-    if (!drawn.ok) {
-      throw new Error(((await drawn.json()) as { error: string }).error);
-    }
-    const { id } = (await drawn.json()) as { id: string };
-    await askApp(port, "open", { route: `draw?id=${id}` });
-    process.stdout.write(`${url}#draw?id=${id}\n`);
   } else if (command === "notes") {
     const { values, positionals } = parseArgs({
       args,
@@ -526,7 +584,7 @@ try {
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
         "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
         "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
-        "       treefy draw [<file>] [--port N]   (the trees in a file, or in what comes in, on a page of their own in treefy app)",
+        "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or one a lone tree's fence names, opened in the app)",
         "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
         "       treefy notes --sessions",
         "       treefy notes --resolve <id> [--reply <text>]",
