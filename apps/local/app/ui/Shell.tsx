@@ -375,7 +375,7 @@ export function Shell() {
       <Tip />
       <div class="toasts" aria-live="polite">
         {toasts.value.map((t) => (
-          <div key={t.id} class="toast">
+          <div key={t.id} class={`toast ${t.out ? "out" : ""}`}>
             <Keyed text={t.text} />
           </div>
         ))}

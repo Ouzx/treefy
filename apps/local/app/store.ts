@@ -82,7 +82,8 @@ export const paletteOpen = signal(false);
 export const version = signal<string | undefined>(undefined);
 export const helpOpen = signal(false);
 export const settingsOpen = signal(false);
-export const toasts = signal<{ id: number; text: string }[]>([]);
+/** What the app says in passing, newest last; `out` while one eases away. */
+export const toasts = signal<{ id: number; text: string; out?: boolean }[]>([]);
 
 /** How the app looks and behaves, kept in this browser. */
 export interface Settings {
@@ -179,8 +180,15 @@ export function toast(text: string) {
   const id = ++next;
   toasts.value = [...toasts.value, { id, text }];
   setTimeout(
+    () =>
+      (toasts.value = toasts.value.map((t) =>
+        t.id === id ? { ...t, out: true } : t
+      )),
+    2400
+  );
+  setTimeout(
     () => (toasts.value = toasts.value.filter((t) => t.id !== id)),
-    2600
+    2650
   );
 }
 

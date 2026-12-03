@@ -223,3 +223,16 @@ test("a tree drawn goes to the server, which keeps it for its run, and the page 
   expect(await store.drawing(id!)).toBe("Third\n└── c");
   store.src.value = was;
 });
+
+test("a toast eases out a moment before it goes, so it never just blinks off", async () => {
+  const { vi } = await import("vitest");
+  vi.useFakeTimers();
+  store.toast("Saved");
+  const mine = () => store.toasts.value.find((t) => t.text === "Saved");
+  expect(mine()?.out).toBeFalsy();
+  vi.advanceTimersByTime(2400);
+  expect(mine()?.out).toBe(true);
+  vi.advanceTimersByTime(300);
+  expect(mine()).toBeUndefined();
+  vi.useRealTimers();
+});

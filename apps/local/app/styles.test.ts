@@ -22,3 +22,14 @@ test("a menu is never wider than the screen less a gutter each side, so a phone 
   expect(rule(".menu")).toContain("max-width: min(380px, calc(100vw - 32px));");
   expect(rule(".menu")).toContain("min-width: min(260px, calc(100vw - 32px));");
 });
+
+test("toasts are quiet: bottom left, small, on the app's glass, and they take no clicks", () => {
+  const box = rule(".toasts")!;
+  expect(box).toContain("left: max(16px, env(safe-area-inset-left, 0px));");
+  expect(box).not.toContain("translate");
+  expect(box).toContain("pointer-events: none;");
+  const t = rule(".toast")!;
+  expect(t).toContain("background: var(--glass);");
+  expect(t).toContain("font-size: var(--text-sm);");
+  expect(t).not.toContain("background: var(--fg)");
+});

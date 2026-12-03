@@ -21,7 +21,6 @@ import {
   project,
   reviewed as yourReview,
   reviews,
-  sessionOpen,
   settings,
   src,
   toast,
@@ -1221,8 +1220,8 @@ export function Confirm() {
 const turnsOn = signal(kept.get("treefy:turns", false));
 const rang = signal(0);
 
-/** Tells you, at once for all that's new: a chime, and a notification when you're away from the tab, else a toast; pressing one opens it. */
-function tell(news: { title: string; body: string; open: () => void }[]) {
+/** Tells you, at once for all that's new, in the app alone: a chime, the bell's ring, and a toast for each; never the OS's notifications. */
+function tell(news: { title: string; body: string }[]) {
   if (!news.length) {
     return;
   }
@@ -1231,21 +1230,8 @@ function tell(news: { title: string; body: string; open: () => void }[]) {
     chime("turn", s.volume);
   }
   rang.value++;
-  const away = document.hidden || !document.hasFocus();
   for (const x of news) {
-    if (
-      away &&
-      typeof Notification !== "undefined" &&
-      Notification.permission === "granted"
-    ) {
-      const n = new Notification(x.title, {
-        body: x.body,
-        tag: `${x.title}\n${x.body}`,
-      });
-      n.onclick = () => (window.focus(), x.open(), n.close());
-    } else {
-      toast(`${x.title}: ${x.body}`);
-    }
+    toast(`${x.title}: ${x.body}`);
   }
 }
 
@@ -1265,15 +1251,10 @@ effect(() => {
     turns(was, now.g, project.peek()?.head.branch).map((t) => {
       const what = t.pr.number ? `#${t.pr.number} ${t.pr.title}` : t.pr.title;
       return t.kind === "commits"
-        ? {
-            title: `New commits on ${t.pr.head}`,
-            body: what,
-            open: () => openPr(t.pr),
-          }
+        ? { title: `New commits on ${t.pr.head}`, body: what }
         : {
             title: `Checks failing on ${t.pr.number ? `#${t.pr.number}` : t.pr.head}`,
             body: t.pr.checks!.failing.map((f) => f.name).join(", ") || what,
-            open: () => go({ view: "prs", pr: t.pr.id }),
           };
     })
   );
@@ -1291,7 +1272,6 @@ async function readAnswers() {
     answered(was, notes.value).map((n) => ({
       title: "Your agent answered a note",
       body: (n.reply || n.text).split("\n")[0]!.slice(0, 140),
-      open: () => (sessionOpen.value = true),
     }))
   );
 }
@@ -1315,8 +1295,7 @@ const Bell = () => (
 
 /**
  * Told when it's your turn: while the tab is open, the PRs and the session's notes are read every 20 seconds, and an agent's new
- * commits, a check that starts failing or an answer to a note chime and notify. The browser is asked to allow notifications only on
- * a press of the bell, never on load.
+ * commits, a check that starts failing or an answer to a note chime and say so in a toast. The OS's notifications are never asked for.
  */
 export function TurnBell() {
   const on = turnsOn.value;
@@ -1335,15 +1314,8 @@ export function TurnBell() {
   if (src.value.snapshot) {
     return null;
   }
-  const flip = async () => {
+  const flip = () => {
     const next = !on;
-    if (
-      next &&
-      typeof Notification !== "undefined" &&
-      Notification.permission === "default"
-    ) {
-      await Notification.requestPermission().catch(() => {});
-    }
     turnsOn.value = next;
     kept.set("treefy:turns", next);
     if (!next) {
@@ -1355,12 +1327,7 @@ export function TurnBell() {
     if (settings.value.sound) {
       chime("turn", settings.value.volume);
     }
-    toast(
-      typeof Notification !== "undefined" &&
-        Notification.permission === "granted"
-        ? "I'll tell you when it's your turn"
-        : "I'll chime and say so here when it's your turn: this browser blocks notifications for the page"
-    );
+    toast("I'll chime and say so here when it's your turn");
   };
   return (
     <button
@@ -1373,7 +1340,7 @@ export function TurnBell() {
           ? "Telling you when it's your turn: an agent's new commits, a failing check, an answer to a note. Press to stop."
           : "Tell me when it's my turn: an agent's new commits, a failing check, an answer to a note"
       }
-      onClick={() => void flip()}
+      onClick={flip}
     >
       <span key={rang.value} class={`pbell-i ${rang.value ? "rung" : ""}`}>
         <Bell />

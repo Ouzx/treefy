@@ -3556,33 +3556,56 @@ button.chip:hover {
   gap: 12px;
   align-content: start;
 }
+/* Toasts say what happened in passing, quietly: bottom left, small, on the app's glass with a blue dot, the newest three; they take
+   no clicks, so one never sits over a control. Each slides in from the left and eases out before it goes */
 .toasts {
   position: fixed;
-  left: 50%;
-  translate: -50% 0;
+  left: max(16px, env(safe-area-inset-left, 0px));
   bottom: max(16px, env(safe-area-inset-bottom, 0px));
   z-index: 200;
   display: grid;
   gap: 8px;
-  justify-items: center;
+  justify-items: start;
+  max-width: min(420px, calc(calc(100 * var(--vw)) - 104px));
+  pointer-events: none;
 }
 .toast {
   display: inline-flex;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
-  padding: 12px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--fg);
-  color: var(--bg);
-  font-size: var(--text-base);
-  font-weight: 500;
-  box-shadow: var(--shadow-3);
-  animation: toast-in var(--duration-medium) var(--ease-spring);
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  box-shadow: var(--shadow-2);
+  animation: toast-in var(--duration-fast) var(--ease-smooth-out);
+  transition:
+    opacity var(--duration-fast) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-smooth-out);
+}
+.toast::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.toast:nth-last-child(n + 4) {
+  display: none;
+}
+.toast.out {
+  opacity: 0;
+  transform: translateX(-8px);
 }
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(var(--scale-large));
+    transform: translateX(-12px);
   }
 }
 .menu {

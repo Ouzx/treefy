@@ -477,3 +477,18 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     ).toBe("branch:old");
   });
 });
+
+test("the bell tells you in the app alone: the browser is never asked for the OS's notifications, nor sent one", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  for (const dir of ["ui", "lib"]) {
+    const at = join(import.meta.dirname, "..", dir);
+    for (const f of readdirSync(at).filter(
+      (x) => /\.tsx?$/.test(x) && !x.includes(".test.")
+    )) {
+      expect(readFileSync(join(at, f), "utf-8"), f).not.toMatch(
+        /\bNotification\b/
+      );
+    }
+  }
+});
