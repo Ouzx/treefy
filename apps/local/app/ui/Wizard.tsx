@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { docView, hk } from "../lib/derive";
 import type { DocView } from "../lib/derive";
 import { byReading, codeCalls, nodeCalls, worst } from "../lib/first";
-import { which } from "../lib/keys";
+import { controlOf, which } from "../lib/keys";
 import { stateOf, units } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
@@ -399,9 +399,7 @@ function Walk({
       if (typing(e) || document.querySelector(".scrim")) {
         return;
       }
-      const control = (e.target as HTMLElement).closest?.(
-        "button, a, [role=button], summary"
-      );
+      const control = controlOf(e.target, document.documentElement);
       const k = which(e, [
         "in",
         "down",

@@ -3,7 +3,16 @@ import { join } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { caps, HELP, hit, isMac, keyed, KEYS, matches } from "./keys";
+import {
+  caps,
+  controlOf,
+  HELP,
+  hit,
+  isMac,
+  keyed,
+  KEYS,
+  matches,
+} from "./keys";
 import type { Action } from "./keys";
 
 /** A key press as a browser reports it. */
@@ -235,5 +244,24 @@ describe("the keys, as a game lays them out", () => {
       { key: "box" },
       ".",
     ]);
+  });
+});
+
+describe("Space and Enter on a focused control", () => {
+  /** A control, and the page's root with or without the ring the keys show. */
+  const button = {
+    closest: (s: string) => (s.includes("button") ? button : null),
+  };
+  const root = (kb: boolean) =>
+    ({
+      classList: { contains: (c: string) => kb && c === "kb" },
+    }) as unknown as Element;
+
+  test("a control the keys focused keeps them, to press it", () => {
+    expect(controlOf(button as unknown as Element, root(true))).toBe(button);
+  });
+
+  test("a control a click focused leaves them to what's picked, so Space marks the node or change the keys walked to", () => {
+    expect(controlOf(button as unknown as Element, root(false))).toBeNull();
   });
 });

@@ -44,7 +44,7 @@ import type { DocView } from "../lib/derive";
 import { bulk, codeCalls, nodeCalls, readFirst, worst } from "../lib/first";
 import type { First } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
-import { hit, inField, which } from "../lib/keys";
+import { controlOf, hit, inField, which } from "../lib/keys";
 import { around, numbered, positions } from "../lib/lines";
 import {
   count,
@@ -1195,9 +1195,8 @@ function Panels({
       if (typing(e) || document.querySelector(".scrim, :popover-open")) {
         return;
       }
-      // Space and Enter on a focused control are the control's
-      const t = e.target as HTMLElement;
-      const control = t.closest?.("button, a, [role=button], summary");
+      // Space and Enter on a control the keys focused are the control's; after a click they're the pick's
+      const control = controlOf(e.target, document.documentElement);
       const k = which(e, [
         "up",
         "down",

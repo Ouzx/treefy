@@ -11,7 +11,7 @@ import {
 import { looseOf } from "../lib/derive";
 import { hubbed, plan, SHAPES } from "../lib/graph";
 import type { GNode, Shape } from "../lib/graph";
-import { which as keyOf } from "../lib/keys";
+import { controlOf, which as keyOf } from "../lib/keys";
 import { links as linksOf, model, places, touched } from "../lib/tree";
 import { fuzzy, plural, store as kept, zoomOf } from "../lib/util";
 import {
@@ -736,10 +736,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
         }
         return;
       }
-      if (
-        k === "act" &&
-        (e.target as HTMLElement).closest?.("button, a, [role=button]")
-      ) {
+      if (k === "act" && controlOf(e.target, document.documentElement)) {
         return;
       }
       e.preventDefault();
