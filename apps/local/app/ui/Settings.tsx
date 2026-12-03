@@ -243,6 +243,19 @@ export function SettingsDialog() {
             {on("fold", "Fold reviewed changes")}
           </Row>
           <Row
+            label="A change's check"
+            hint="Where it sits in the change's header: at its right end, where GitHub puts Viewed, or at its left, before the file."
+          >
+            <Seg
+              value={s.check}
+              onChange={(check) => set({ check })}
+              options={[
+                { value: "left", label: "Left" },
+                { value: "right", label: "Right" },
+              ]}
+            />
+          </Row>
+          <Row
             label="Open changed sections"
             hint={
               <Keyed text="Under their nodes, when a flow opens. Off: press § or [[open]]." />

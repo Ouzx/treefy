@@ -236,3 +236,7 @@ test("a toast eases out a moment before it goes, so it never just blinks off", a
   expect(mine()).toBeUndefined();
   vi.useRealTimers();
 });
+
+test("a change's check sits at its header's right by default, where GitHub's Viewed is", () => {
+  expect(store.DEFAULTS.check).toBe("right");
+});

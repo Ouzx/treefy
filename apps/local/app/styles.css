@@ -4739,12 +4739,6 @@ button.chip:hover {
 .chg.done .ch {
   background: color-mix(in srgb, var(--green) 7%, var(--bg-2));
 }
-.chg.done .fp {
-  color: var(--fg-2);
-}
-.chg.done .lines {
-  opacity: 0.6;
-}
 .ch {
   position: sticky;
   top: var(--stick, 0px);
@@ -4764,7 +4758,8 @@ button.chip:hover {
 .chg:hover {
   border-color: var(--border-2);
 }
-/* A change's header in two zones. Its check's, from the left edge to the file's icon, the header's full height: hovered, the check
+/* A change's header in two zones. Its check's, from the left edge to the file's icon, or at the right end past its buttons, as the
+   settings say (.end), the header's full height: hovered, the check
    lights as the round one does; pressed, it gives a little. The rest folds the card: it tints, and darkens on a press. Its buttons
    keep their own */
 .chz {
@@ -4776,6 +4771,11 @@ button.chip:hover {
   padding: 8px 0 8px 12px;
   border-radius: var(--radius) 0 0 0;
   transition: background-color var(--duration-quick) var(--ease-smooth-out);
+}
+.chz.end {
+  margin: -8px -12px -8px 0;
+  padding: 8px 12px 8px 8px;
+  border-radius: 0 var(--radius) 0 0;
 }
 .chz:hover > .ck:not(.done) {
   border-color: var(--green);

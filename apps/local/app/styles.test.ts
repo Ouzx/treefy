@@ -33,3 +33,12 @@ test("toasts are quiet: bottom left, small, on the app's glass, and they take no
   expect(t).toContain("font-size: var(--text-sm);");
   expect(t).not.toContain("background: var(--fg)");
 });
+
+test("a reviewed change's code reads as clearly as any other: only its header turns green", () => {
+  expect(css).not.toMatch(/\.chg\.done \.lines \{[^}]*opacity/);
+  expect(css).not.toMatch(/\.chg\.done \.fp \{/);
+});
+
+test("a change's check at the right takes the header's right end, as the left one takes its left", () => {
+  expect(rule(".chz.end")).toContain("margin: -8px -12px -8px 0;");
+});

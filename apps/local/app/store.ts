@@ -98,6 +98,8 @@ export interface Settings {
   advance: boolean;
   /** Reviewed changes show as one line until opened. */
   fold: boolean;
+  /** Where a change's check sits in its header: at its right end, as GitHub's Viewed, or at its left, before its file. */
+  check: "left" | "right";
   /** A node's section opens under it when its text changed. */
   sections: boolean;
   wrap: boolean;
@@ -125,6 +127,7 @@ export const DEFAULTS: Settings = {
   volume: 0.6,
   advance: true,
   fold: true,
+  check: "right",
   sections: false,
   wrap: false,
   code: 13,

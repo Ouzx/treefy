@@ -2554,6 +2554,42 @@ export function ChangeCard({
     [done, h, u, remembered]
   );
   const [whole, setWhole] = useState(false);
+  // Its check's zone: from the left edge to the file's icon, or at the right end past its buttons, as the settings say
+  const right = settings.value.check === "right";
+  const undo = h &&
+    review.target.kind === "worktree" &&
+    f.status === "modified" &&
+    !f.binary &&
+    src.value.hunk &&
+    route.value.entry && (
+      <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, h)} />
+    );
+  const zone = (
+    <span
+      class={`chz ${right ? "end" : ""}`}
+      title={
+        done ? "Reviewed: press to mark it not reviewed" : "Mark it reviewed"
+      }
+      onClick={(e) => {
+        e.stopPropagation();
+        // A press marks it where it is, as the check does
+        if (!sel) {
+          quietPick = true;
+        }
+        onPick();
+        onCheck();
+      }}
+    >
+      {right && undo}
+      <CheckButton
+        state={done ? "done" : "todo"}
+        label="this change"
+        onClick={onCheck}
+      />
+      {!right && undo}
+      {!right && <PathIcon path={f.path} size={14} />}
+    </span>
+  );
   return (
     <div
       class={`chg ${done ? "done" : "todo"} ${sel ? "sel" : ""} ${open ? "open" : ""}`}
@@ -2563,7 +2599,7 @@ export function ChangeCard({
       <div
         class="ch"
         title={open ? "Fold it to this line" : "Unfold it"}
-        // Two zones: its check's, from the left edge to the file's icon, marks it; the rest, from the path on, folds it, as a
+        // Two zones: its check's, at the left edge to the file's icon or at the right end, marks it; the rest folds it, as a
         // reviewed one folded shut opens to be read again, its mark kept. Its buttons keep their own press. Presses in a row pick no
         // words, as a double or triple click would
         onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
@@ -2576,38 +2612,7 @@ export function ChangeCard({
           setOpen(!open);
         }}
       >
-        <span
-          class="chz"
-          title={
-            done
-              ? "Reviewed: press to mark it not reviewed"
-              : "Mark it reviewed"
-          }
-          onClick={(e) => {
-            e.stopPropagation();
-            // A press marks it where it is, as the check does
-            if (!sel) {
-              quietPick = true;
-            }
-            onPick();
-            onCheck();
-          }}
-        >
-          <CheckButton
-            state={done ? "done" : "todo"}
-            label="this change"
-            onClick={onCheck}
-          />
-          {h &&
-            review.target.kind === "worktree" &&
-            f.status === "modified" &&
-            !f.binary &&
-            src.value.hunk &&
-            route.value.entry && (
-              <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, h)} />
-            )}
-          <PathIcon path={f.path} size={14} />
-        </span>
+        {right ? <PathIcon path={f.path} size={14} /> : zone}
         <span class="fp" title={f.path}>
           <span class="dir">{dir}</span>
           {base}
@@ -2698,6 +2703,7 @@ export function ChangeCard({
         >
           <External size={13} />
         </button>
+        {right && zone}
       </div>
       {drawn.shown && (
         <div class={`cbody ${drawn.state}`}>

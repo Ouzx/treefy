@@ -257,8 +257,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     each change names the nodes that explain it once a name, the new line over the old, a long name cut (apps/local/app/ui/Review.tsx#ChangeCard, apps/local/app/ui/Review.tsx#short, apps/local/app/ui/Review.tsx#removedIn)
 │   │   │   │     a must-read one says so; the agent's doubt on it, its lines tinted; the pre-review's calls on its code (apps/local/app/ui/Review.tsx#doubtsOf, apps/local/app/lib/first.ts#codeCalls)
 │   │   │   │     all of them, the must-read ones first
-│   │   │   │     its header held at the top as its lines scroll by, in two zones: its check's, from the left edge to the file's icon, marks it or not
-│   │   │   │     the rest folds or shows it where it is, a reviewed one folded shut too, its mark kept; its buttons their own, each zone its own hover
+│   │   │   │     its header held at the top as its lines scroll by, in two zones: its check's marks it or not, at the right end past its buttons, where GitHub puts Viewed,
+│   │   │   │     or from the left edge to the file's icon, as the settings say; the rest folds or shows it where it is, a reviewed one folded shut too, its mark kept
+│   │   │   │     its buttons their own, each zone its own hover; a reviewed one's header green, its code as clear as before
 │   │   │   │     as wide as its pane, never its widest line: a pane widened and shrunk back, or scrolled through, leaves no card wider (apps/local/app/styles.test.ts)
 │   │   │   │     each side of it highlighted whole, the words a changed line differs by marked (apps/local/app/ui/Review.tsx#Lines, apps/local/app/lib/words.ts#wordMarks)
 │   │   │   │     its lines built only as it nears the view, a box of their height till then, so a list of thousands opens at once (apps/local/app/ui/bits.tsx#Near)
@@ -316,7 +317,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     how you talk to your agent from treefy: its button in the app's blue, T opens it, F adds what you picked (apps/local/app/ui/Session.tsx#SessionDock)
 │   │     Alt+T starts a new session, Mod+Enter copies its open notes, in its field too, where Enter alone adds a note
 │   │   └── Mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/ui/Mention.tsx
-│   ├── Settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check → apps/local/app/ui/Settings.tsx
+│   ├── Settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check, where a change's check sits → apps/local/app/ui/Settings.tsx
 │   │     the version of treefy in its header, the server's or the snapshot's, read as the page starts (apps/local/app/store.ts#version, apps/local/app/source.ts#api)
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/lib/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   │     auto by default, by the screen's width: 100% on a laptop's, 120% on a 2560-wide one (apps/local/app/lib/util.ts#autoSize, apps/local/app/lib/util.ts#sizeOf)
