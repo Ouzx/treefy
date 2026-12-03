@@ -928,10 +928,10 @@ function Panels({
       ? undefined
       : (views.find((v) => v.doc.path === path) ?? other);
 
-  // The root tree's panel and the files' are off as a review opens, there for the asking
-  const [showRoot, setShowRoot] = useState(false);
+  // The root tree's panel is on as a review opens, as an agent's change often touches several trees; the files' is off, there for the asking
+  const [showRoot, setShowRoot] = useState(true);
   const [showFiles, setShowFiles] = useState(false);
-  useEffect(() => (setShowRoot(false), setShowFiles(false)), [r.entry]);
+  useEffect(() => (setShowRoot(true), setShowFiles(false)), [r.entry]);
   const [wide, setWide] = useState(false);
   const [picked, setPicked] = useState<string | undefined>();
   // Going back or forward to a place without the file picked lets go of it
@@ -1144,6 +1144,10 @@ function Panels({
     }
     const on = stateOf(keys, marks.value) !== "done";
     check(keys, on, u, titles, "tree");
+    // Checked, it folds to its line, its flags and section with it
+    if (on && opened.has(id)) {
+      setOpened((o) => toggle(o, id));
+    }
     if (on && s.advance) {
       advanceFrom(id);
     }

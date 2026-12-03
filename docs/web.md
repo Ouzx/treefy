@@ -239,7 +239,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each opens what it points at, N the next, from the box too; none, no row; no pre-review, a button asks your agent for one (apps/local/app/ui/Review.tsx#openFirst, apps/local/app/ui/Review.tsx#askPrereview)
 │   │   │     the pre-review and the doubts read as the tours are, again as the server tells a change (apps/local/app/store.ts#loadPrereview, apps/local/app/store.ts#loadDoubts)
 │   │   ├── Flows → four panels, the flow driving the changes; the line between the flow and the changes drags → apps/local/app/ui/Review.tsx#Panels
-│   │   │     the root tree's panel and the files' off as a review opens; their buttons edged, lit while on, Z and X too
+│   │   │     the root tree's panel on as a review opens, as an agent's change often touches several trees, the files' off; their buttons edged, lit while on, Z and X too
 │   │   │     the flow's tree folds to a strip by Shift and Z or its edge dragged all the way narrow, the code taking its width; kept in this browser (apps/local/app/lib/util.ts#flowDrag)
 │   │   │     the strip's centred double chevron opens it again, with its tip and key, by the keyboard too; no button of its own in the header
 │   │   │     the snap shows as the edge is dragged, the button still held: the tree eases to its strip, the chevron sliding in; back out undoes it
@@ -250,6 +250,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     in the root tree's order, each with what it attaches (apps/local/app/ui/Review.tsx#docRows, apps/local/app/ui/Review.tsx#subtree), then the code no node explains (apps/local/app/ui/Review.tsx#LOOSE)
 │   │   │   ├── The flow → its tree; a node pressed is picked, its section and flags open under it on § → apps/local/app/ui/Review.tsx#FlowPane
 │   │   │   │     a section read as text, or as its diff (apps/local/app/ui/Review.tsx#Section)
+│   │   │   │     checked, a node folds to its line, its section and flags with it
 │   │   │   │     its progress with a check for all of it (apps/local/app/ui/Review.tsx#DocState), and a legend of the dots, checks and colors (apps/local/app/ui/Tree.tsx#Legend)
 │   │   │   │     a must-read node says so, and the pre-review's call on a node shows as ✓ ? ✗, its why under it with its section (apps/local/app/ui/Tree.tsx#Decor, apps/local/app/ui/Review.tsx#CallLine)
 │   │   │   ├── The changes → what the picked node explains, else the flow's, a file's or all; the code it names when none changed → apps/local/app/ui/Review.tsx#ChangesPane
