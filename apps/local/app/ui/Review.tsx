@@ -41,7 +41,14 @@ import {
   stats,
 } from "../lib/derive";
 import type { DocView } from "../lib/derive";
-import { bulk, codeCalls, nodeCalls, readFirst, worst } from "../lib/first";
+import {
+  bulk,
+  callPlace,
+  codeCalls,
+  nodeCalls,
+  readFirst,
+  worst,
+} from "../lib/first";
 import type { First } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
 import { controlOf, hit, inField, which } from "../lib/keys";
@@ -199,7 +206,11 @@ export function doubtsOf(r: Review): Doubted[] {
 
 /** A pre-review's call on a place, with its title and why: on a change's card, under a node, on a Wizard step. */
 export const CallLine = ({ step: c }: { step: TourStep }) => (
-  <div class={`callnote ${CALL_WORDS[c.call!][1]}`}>
+  // A mention here is of the call itself: its place, its words quoted
+  <div
+    class={`callnote ${CALL_WORDS[c.call!][1]}`}
+    data-at={JSON.stringify(callPlace(c))}
+  >
     <CallMark call={c.call!} />
     <div>
       <b>
@@ -1910,7 +1921,15 @@ function Attachments({
         <CallLine key={c.title} step={c} />
       ))}
       {flags.map((f) => (
-        <div class="flagline" key={f.text}>
+        <div
+          class="flagline"
+          key={f.text}
+          data-at={JSON.stringify({
+            doc: v.doc.path,
+            node: v.m.names.get(id) ?? id,
+            quote: `${KINDS[f.kind].title}: ${flagWords(f, v.m.names)}`,
+          })}
+        >
           <FlagIcon size={14} />
           <span>
             <b>{KINDS[f.kind].title}:</b> {flagWords(f, v.m.names)}

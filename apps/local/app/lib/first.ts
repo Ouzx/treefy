@@ -59,6 +59,12 @@ export const codeCalls = (
     );
   }) ?? [];
 
+/** A call as a mention: its own place, with its words quoted as the pre-review heads them, so a note says which call it means. */
+export const callPlace = (s: TourStep): TourStep["at"] => ({
+  ...s.at,
+  quote: `${s.call} ${s.title}${s.text ? `\n${s.text}` : ""}`,
+});
+
 const CALLS: Call[] = ["✗", "?", "✓"];
 /** The call that weighs most among these: ✗, then ?, then ✓. */
 export const worst = (calls: readonly (Call | undefined)[]) =>

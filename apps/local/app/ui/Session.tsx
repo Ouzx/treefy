@@ -415,7 +415,7 @@ function Dock() {
               <span class="dchip" key={i} title={a.quote ?? anchorWords(a)}>
                 <span class="mono">{anchorWords(a)}</span>
                 {a.quote && (a.doc || a.file || a.pr) && (
-                  <span class="dq">“…”</span>
+                  <span class="dq">{anchorWords({ quote: a.quote })}</span>
                 )}
                 <button
                   type="button"

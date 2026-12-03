@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import {
   bulk,
   byReading,
+  callPlace,
   codeCalls,
   nodeCalls,
   readFirst,
@@ -207,5 +208,25 @@ describe("readFirst: what the person reads before the rest", () => {
         new Set([changeMark(pay, 0)])
       )
     ).toEqual([]);
+  });
+});
+
+test("a call is mentioned as its own place with its words quoted, so the review session says which call it means", () => {
+  expect(
+    callPlace(step("?", { file: "src/pay.ts", lines: [10, 11] }, "Pays twice"))
+  ).toEqual({
+    file: "src/pay.ts",
+    lines: [10, 11],
+    quote: "? Pays twice\nwhy Pays twice",
+  });
+  expect(
+    callPlace({
+      ...step("✗", { doc: "docs/pay.md", node: "Charge" }, "No retry"),
+      text: "",
+    })
+  ).toEqual({
+    doc: "docs/pay.md",
+    node: "Charge",
+    quote: "✗ No retry",
   });
 });

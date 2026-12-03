@@ -317,6 +317,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     how you talk to your agent from treefy: its button in the app's blue, T opens it, F adds what you picked (apps/local/app/ui/Session.tsx#SessionDock)
 │   │     Alt+T starts a new session, Mod+Enter copies its open notes, in its field too, where Enter alone adds a note
 │   │   └── Mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/ui/Mention.tsx
+│   │         a pre-review's call or a node's flag as itself: its place, its words quoted, which the chip and the menu show (apps/local/app/lib/first.ts#callPlace, apps/local/app/ui/Review.tsx#CallLine)
 │   ├── Settings → the theme, the app's size, the content centered (⇧L) or filling its pane, the trees' style and detail, the code's size and wrap, the space between lines, how far a tree's level steps in, the chime, going on after a check, where a change's check sits → apps/local/app/ui/Settings.tsx
 │   │     the version of treefy in its header, the server's or the snapshot's, read as the page starts (apps/local/app/store.ts#version, apps/local/app/source.ts#api)
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/lib/util.ts#zoomOf), and the viewport's units too, as --vh and --vw

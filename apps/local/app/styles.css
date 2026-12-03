@@ -5451,7 +5451,11 @@ button.mpill:active {
   text-overflow: ellipsis;
 }
 .dchip .dq {
+  min-width: 0;
   opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dchip button {
   display: grid;

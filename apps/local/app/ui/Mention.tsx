@@ -190,7 +190,12 @@ export function Mention() {
     setPop(undefined);
     setMenu(undefined);
   };
+  // Where it is, and the words a place quotes of itself, as a pre-review's call does
   const place = menu && anchorWords(menu.at);
+  const said =
+    menu?.at.quote && (menu.at.doc || menu.at.file || menu.at.pr)
+      ? ` ${anchorWords({ quote: menu.at.quote })}`
+      : "";
   return (
     <>
       {pop && (
@@ -219,7 +224,10 @@ export function Mention() {
           onMouseDown={(e) => e.preventDefault()}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <div class="mmh mono">{place}</div>
+          <div class="mmh mono">
+            {place}
+            {said}
+          </div>
           {menu.word && (
             <button
               type="button"
