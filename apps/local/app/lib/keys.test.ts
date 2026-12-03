@@ -265,3 +265,8 @@ describe("Space and Enter on a focused control", () => {
     expect(controlOf(button as unknown as Element, root(false))).toBeNull();
   });
 });
+
+test("Shift and G open the PR on GitHub from its review too, and the keys' dialog says so", () => {
+  const review = HELP.find(([place]) => place === "Review")![1];
+  expect(review.some(([, a]) => a.includes("github"))).toBe(true);
+});

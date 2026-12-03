@@ -438,7 +438,7 @@ function Workspace({
     [whole, review]
   );
   // Q and E switch the tabs; in Flags, W and S go to the flag before, or the next with no answer; R approves, Shift and R asks for
-  // changes, each pressed again taking it back
+  // changes, each pressed again taking it back; Shift and G opens its PR on GitHub
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || document.querySelector(".scrim, :popover-open")) {
@@ -450,13 +450,16 @@ function Workspace({
         "commits",
         "approve",
         "changes",
+        "github",
         ...(mode === "flags" ? (["up", "down", "showFlag"] as const) : []),
       ]);
       if (!k) {
         return;
       }
       e.preventDefault();
-      if (k === "prevTab" || k === "nextTab") {
+      if (k === "github") {
+        pressKey(k, document.querySelector(".rhead"));
+      } else if (k === "prevTab" || k === "nextTab") {
         const i = MODES.indexOf(mode);
         patch({ mode: MODES[(i + (k === "nextTab" ? 1 : 2)) % 3] });
       } else if (k === "up" || k === "down") {
@@ -536,6 +539,17 @@ function Workspace({
           </div>
         </div>
         <div class="tools">
+          {pr?.url && (
+            <a
+              class="btn small ghost"
+              href={pr.url}
+              target="_blank"
+              rel="noreferrer noopener"
+              {...tip("Open its PR on GitHub", "github")}
+            >
+              <External size={14} /> GitHub
+            </a>
+          )}
           {id && whole && <VerdictBar entry={id} r={whole} />}
           <span
             class="progress"

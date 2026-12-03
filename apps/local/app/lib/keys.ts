@@ -241,6 +241,7 @@ export const HELP: [
       ["Pick the commits to review", ["commits"]],
       ["Your last round of it, then the one before, against now", ["rounds"]],
       ["Approve the change, or take it back", ["approve"]],
+      ["Open its PR on GitHub", ["github"]],
       ["Request changes: a must-fix to write; or take it back", ["changes"]],
       ["Flags: the flag before, or the next with no answer", ["up", "down"]],
       ["Flags: show where the flag at hand is", ["showFlag"]],
