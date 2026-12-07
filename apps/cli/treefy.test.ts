@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-import type { Tour } from "@treefy/core";
+import type { Tour, TourStep } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import type { Note } from "@treefy/local/app/types";
@@ -1306,30 +1306,35 @@ describe("treefy notes and treefy tour", () => {
     ]);
   });
 
-  test("treefy ready lists at once what's left before a change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls and its open notes; a worktree named by its path reads as treefy run in it", () => {
-    const { ws, wt, store } = workspace();
-    // A script no node names: a flag
-    fx.commit(wt, { "scripts/job.ts": "send([1])\n" }, "send one");
-    // gh, faked: the branch's PR is what pr.json holds, none without it
+  /** gh, faked: a repo's PR for wt/send is what <bin>/<its folder>.json holds, none without it; and treefy ready, run with it from `cwd`. */
+  const faked = (cwd: string) => {
     const bin = fx.scratch();
-    const pr = `${bin}/pr.json`;
     writeFileSync(
       `${bin}/gh`,
-      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,state" ] && cat "${pr}" 2>/dev/null || exit 1\n`,
+      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,state" ] && cat "${bin}/$(basename "$(pwd -P)").json" 2>/dev/null || exit 1\n`,
       { mode: 0o755 }
     );
-    const ready = (words: string[] = [], cwd = wt) => {
+    const ready = (words: string[] = [], at = cwd) => {
       const done = spawnSync(
         "bun",
         [`${import.meta.dirname}/treefy.ts`, "ready", ...words],
         {
-          cwd,
+          cwd: at,
           encoding: "utf-8",
           env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
         }
       );
       return [done.status, done.stdout + done.stderr];
     };
+    return { bin, ready };
+  };
+
+  test("treefy ready lists at once what's left before a change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls and its open notes; a worktree named by its path reads as treefy run in it", () => {
+    const { ws, wt, store } = workspace();
+    // A script no node names: a flag
+    fx.commit(wt, { "scripts/job.ts": "send([1])\n" }, "send one");
+    const { bin, ready } = faked(wt);
+    const pr = `${bin}/lib.json`;
     const FLAG = "scripts/job.ts: 1 hunk no node explains";
     const flagged = [
       '- 1 open flag: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
@@ -1453,15 +1458,17 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        "- The tour has no step in lib: one tour covers the branch in every repo of the workspace, so print it with treefy tour, add lib's steps, and write it again",
-        "- The pre-review has no step in lib: one covers the branch in every repo of the workspace, so have a fresh agent add lib's places to it",
+        "- The tour has no step in lib: one tour covers the whole change, so print it with treefy tour, add steps there, and write it again",
+        "- The pre-review has no step in lib: one covers the whole change, so have a fresh agent add its calls there",
         ""
       ),
     ]);
     saveTour(store, whole);
     savePrereview(store, judged);
-    // A PR stacked on another branch is read since that branch, as treefy check reads its body: here only the script, no flow
-    fx.git(wt, "branch", "wt/base", "HEAD~1");
+    // A PR stacked on another branch is read since that branch, as treefy check reads its body: here only the script, no flow. Since
+    // origin's, which GitHub compares against: the local one is behind
+    fx.git(wt, "branch", "wt/base", "HEAD~2");
+    fx.git(wt, "update-ref", "refs/remotes/origin/wt/base", "HEAD~1");
     const answers = t(
       "## Flags",
       "",
@@ -1482,6 +1489,83 @@ describe("treefy notes and treefy tour", () => {
     // A closed PR answers nothing
     writeFileSync(pr, JSON.stringify({ body, state: "CLOSED" }));
     expect(ready()).toEqual([1, t("Left in branch:wt/send:", ...flagged, "")]);
+  });
+
+  test("treefy ready covers the whole change: every repo its branch is in, each one's flags answered by that repo's own PR, one tour and one pre-review with a step in each", () => {
+    const { ws, wt, store } = workspace();
+    // app, a second repo of the workspace, on the same branch: a file no node explains
+    fx.git(
+      ws,
+      "submodule",
+      "add",
+      "-q",
+      fx.repo({ "src/app.ts": "run()\n" }),
+      "app"
+    );
+    fx.commit(ws, {}, "add app");
+    fx.git(`${ws}/app`, "checkout", "-qb", "wt/send");
+    fx.commit(`${ws}/app`, { "src/app.ts": "run(1)\n" }, "run one");
+    const { bin, ready } = faked(wt);
+    const APP = "src/app.ts: 1 hunk no node explains";
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        '- 1 open flag in app: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
+        `  - ${APP}`,
+        "- No tour: write one with treefy tour --write <tour.md>",
+        "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
+        ""
+      ),
+    ]);
+    // From the workspace's top, by the branch's name: the same change
+    expect(ready(["wt/send"], ws)).toEqual(ready());
+
+    // app's own PR answers its flag; a tour and a pre-review with a step in lib only miss app
+    writeFileSync(
+      `${bin}/app.json`,
+      JSON.stringify({
+        baseRefName: "main",
+        body: `- ${APP} → a call only`,
+        state: "OPEN",
+      })
+    );
+    const lib = {
+      title: "Send",
+      at: { doc: "lib/docs/job.md", node: "send it" },
+      text: "",
+    };
+    const app = { title: "Run", at: { file: "app/src/app.ts" }, text: "" };
+    const both = (steps: TourStep[]) => {
+      const written = new Date().toISOString();
+      saveTour(store, {
+        entry: "branch:wt/send",
+        title: "Send",
+        steps,
+        written,
+      });
+      savePrereview(store, {
+        entry: "branch:wt/send",
+        title: "Send",
+        steps: steps.map((s) => ({ ...s, call: "✓" as const })),
+        written,
+      });
+    };
+    both([lib]);
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        "- The tour has no step in app: one tour covers the whole change, so print it with treefy tour, add steps there, and write it again",
+        "- The pre-review has no step in app: one covers the whole change, so have a fresh agent add its calls there",
+        ""
+      ),
+    ]);
+    both([lib, app]);
+    expect(ready()).toEqual([
+      0,
+      "Nothing left in branch:wt/send: no open flag, its tour and pre-review current, no open note.\n",
+    ]);
   });
 
   test("treefy mcp serves the same verbs over stdio, each on the repo it names: notes, resolve, tour, review and docs", () => {

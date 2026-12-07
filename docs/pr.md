@@ -12,11 +12,10 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 ├── 3. Open the PR → `gh pr create`
 ├── 4. The changed files as a tree, each linked to its first hunk → apps/cli/treefy.ts#files
 │     written under the body's `## Changed files` heading (apps/cli/treefy.ts#into)
-└── 5. Ready to merge → `treefy ready`: what's left of the skill's steps, at once, each with its command; nothing left → exit 0 → apps/cli/verbs.ts#readyOf
-    ├── Flags its open PR's body doesn't answer, read by gh; a PR stacked on another branch read since it; with no open PR, every flag
-    ├── A body whose flows are out of date → write it again
-    ├── No tour or pre-review, or one older than the change's last commit
-    ├── A submodule's part missing from them: no step in its repo, the branch one change across the workspace's repos
+└── 5. Ready to merge → `treefy ready`: what's left of the whole change, at once, each with its command; nothing left → exit 0 → apps/cli/verbs.ts#readyOf
+    ├── In each repo the branch is in: flags its own open PR's body doesn't answer, read by gh; a PR stacked on another branch read since it; with no open PR, every flag
+    ├── In each repo: a body whose flows are out of date → write it again
+    ├── No tour or pre-review, one older than the change's last commit, or one with no step in one of its repos
     ├── The places a current pre-review calls ✗
     └── The notes open on the change, in any session
 ```
@@ -27,4 +26,4 @@ The review compares the branch against where it left `main`, its merge base: cha
 
 ## Ready to merge
 
-The treefy skill has an agent run `treefy ready` each time it finishes a PR's work, after updating the tree docs, so the person never has to ask for the steps one by one: it lists what is left of them, each with the command that settles it, and exits 1 until nothing is. The PR's body is the one `gh pr view` reads for the branch's open PR; without `gh`, GitHub or an open PR, no flag counts as answered. A PR whose base isn't the integration branch is stacked, and is read as `treefy check` reads its body, `commit:<base>..<branch>`, the local base or else origin's. A worktree named by its path reads as `treefy ready` run in it: its branch once it has commits of its own, the entry the app shows for the PR. A tour or pre-review is older than the change when it was written before the newest commit of the change's repos; an uncommitted change has none. A branch across a workspace's repos is one change with one tour and one pre-review ([[docs/review]]), so in a submodule each must have a step in its repo: an agent in another repo may have written over its part. A ✗ left on purpose, with why in the body, stays listed.
+The treefy skill has an agent run `treefy ready` each time it finishes a PR's work, after updating the tree docs, so the person never has to ask for the steps one by one: it lists what is left of them, each with the command that settles it, and exits 1 until nothing is. It reads the whole change, as the core reviews it from the workspace's top (packages/core/src/review.ts#review): a branch in every repo that has it, wherever `treefy ready` runs, and a worktree named by its path as `treefy ready` run in it, its branch once it has commits of its own, the entry the app shows for the PR. Each repo's part is checked against its own PR, as `treefy review --body` and `treefy check` read it there: the body is the one `gh pr view` reads for the branch's open PR in that repo; without `gh`, GitHub or an open PR, no flag counts as answered. A PR whose base isn't the integration branch is stacked, and is read as `treefy check` reads its body, `commit:<base>..<branch>`, origin's base, which GitHub compares against, or else the local one: a local base behind origin's would add commits the PR doesn't have. A tour or pre-review is older than the change when it was written before the newest commit of the change's repos; an uncommitted change has none. A branch across a workspace's repos is one change with one tour and one pre-review ([[docs/review]]), so each must have a step in every repo of it: an agent in another repo may have written over that repo's part. A ✗ left on purpose, with why in the body, stays listed.
