@@ -1,6 +1,6 @@
 ---
 name: treefy
-description: Rules for the plain-text trees (├── └── │) that explain flows, hierarchies and decisions; for tree docs, the Markdown files that hold a repo's flows as its docs, read before the code they cover changes and updated with it; and for pull requests, whose body carries the flows a change touches, their changes marked, with every flag answered. Use whenever you explain something complex (a flow, a hierarchy, how parts fit, a decision), whenever you draw a tree in a reply or a doc, when you finish a task that took more than a quick answer (its session story), before you change code, when the person asks to set treefy up in a repo, and every time you open a pull request.
+description: Rules for the plain-text trees (├── └── │) that explain flows, hierarchies and decisions; for tree docs, the Markdown files that hold a repo's flows as its docs, read before the code they cover changes and updated with it; and for pull requests, whose body carries the flows a change touches, their changes marked, with every flag answered. Use whenever you explain something complex (a flow, a hierarchy, how parts fit, a decision), whenever you draw a tree in a reply or a doc, when you finish a task that took more than a quick answer (its session story), before you change code, when the person asks to set treefy up in a repo, every time you open a pull request, and when its work is done.
 ---
 
 # treefy
@@ -182,3 +182,7 @@ A batch skipped is no failure, so nothing retries it.
 ````
 
 Under a step's heading, `at:` names a tree doc and one of its nodes by its label, and `code:` a file, with `:<first>-<last>` or `#<symbol>`; both are optional. Write paths from your repo's top; where the workspace's top repo has the same path, or several files end with it, write it from the workspace's top (`lib/src/upload.ts`). `tour --write` checks the tour against the change and the tree docs, and lists every problem without saving it. `tour` with no `--write` prints the saved tour, to edit and write again.
+
+## When a PR's work is done
+
+Each time you finish the work on a PR and it is ready to merge (merging stays the person's), update the tree docs the change made wrong, then run `treefy ready`. It lists at once everything treefy still asks of the change, each with the command that settles it: flags neither fixed nor answered in the PR's body, a body whose flows are out of date, a tour or pre-review missing or older than the last commit, the places the pre-review calls ✗, and the notes left open on it. Do each and run it again until it says nothing is left; a ✗ you leave, with why in the PR body, is the one item it may still list. Then tell the person the PR is ready.

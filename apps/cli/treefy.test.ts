@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
+import type { Tour } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import type { Note } from "@treefy/local/app/types";
@@ -25,6 +26,8 @@ import {
   notes,
   prereview,
   saveNote,
+  savePrereview,
+  saveTour,
   tour,
 } from "@treefy/local/notes";
 import { afterAll, describe, expect, test } from "vitest";
@@ -1301,6 +1304,152 @@ describe("treefy notes and treefy tour", () => {
         ""
       ),
     ]);
+  });
+
+  test("treefy ready lists at once what's left before a change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls and its open notes", () => {
+    const { wt, store } = workspace();
+    // A script no node names: a flag
+    fx.commit(wt, { "scripts/job.ts": "send([1])\n" }, "send one");
+    // gh, faked: the branch's PR is what pr.json holds, none without it
+    const bin = fx.scratch();
+    const pr = `${bin}/pr.json`;
+    writeFileSync(
+      `${bin}/gh`,
+      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,state" ] && cat "${pr}" 2>/dev/null || exit 1\n`,
+      { mode: 0o755 }
+    );
+    const ready = () => {
+      const done = spawnSync(
+        "bun",
+        [`${import.meta.dirname}/treefy.ts`, "ready"],
+        {
+          cwd: wt,
+          encoding: "utf-8",
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+        }
+      );
+      return [done.status, done.stdout + done.stderr];
+    };
+    const FLAG = "scripts/job.ts: 1 hunk no node explains";
+    const flagged = [
+      '- 1 open flag: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
+      `  - ${FLAG}`,
+    ];
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        ...flagged,
+        "- No tour: write one with treefy tour --write <tour.md>",
+        "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
+        ""
+      ),
+    ]);
+
+    const file = `${fx.scratch()}/tour.md`;
+    writeFileSync(file, TOUR);
+    run(["tour", "--write", file], wt);
+    writeFileSync(file, PRE);
+    run(["prereview", "--write", file], wt);
+    saveNote(
+      store,
+      note("n-open", "s1", 1, { text: "Log the skipped batch.\n\nOnce." })
+    );
+    saveNote(
+      store,
+      note("n-done", "s1", 2, { resolved: "2026-11-25T11:00:00.000Z" })
+    );
+    saveNote(store, note("n-other", "s2", 3, { entry: "branch:main" }));
+    const NOTED = [
+      '- 1 open note on it: act on each, then treefy notes --resolve <id> --reply "<what you did>"',
+      "  - n-open: Log the skipped batch.",
+    ];
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        ...flagged,
+        "- 1 place the pre-review calls ✗: fix each and pre-review again, or say why in the PR body",
+        "  - The guard (lib/docs/job.md › send it)",
+        ...NOTED,
+        ""
+      ),
+    ]);
+
+    // A commit after them: both are older than the change, and the old pre-review's calls no longer count
+    const before = (x: Tour): Tour => ({
+      ...x,
+      written: "2000-01-01T00:00:00.000Z",
+    });
+    saveTour(store, before(tour(store, "branch:wt/send")!));
+    savePrereview(store, before(prereview(store, "branch:wt/send")!));
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        ...flagged,
+        "- The tour is older than the change's last commit: check it still holds, then write it again with treefy tour --write <tour.md>",
+        "- The pre-review is older than the change's last commit: have a fresh agent pre-review it again",
+        ...NOTED,
+        ""
+      ),
+    ]);
+
+    // Its PR answers the flag, but its flows are out of date; then the body as treefy review --body writes it now
+    const body = run(["review", "--body"], wt)[1].replace(
+      `- ${FLAG}`,
+      `- ${FLAG} → the script only calls it`
+    );
+    const opened = (text: string, base = "main") =>
+      writeFileSync(
+        pr,
+        JSON.stringify({ baseRefName: base, body: text, state: "OPEN" })
+      );
+    opened(body.replace("send it", "send"));
+    writeFileSync(file, TOUR);
+    run(["tour", "--write", file], wt);
+    writeFileSync(
+      file,
+      t("# Fine", "", "## ✓ The guard", "at: docs/job.md › send it", "")
+    );
+    run(["prereview", "--write", file], wt);
+    run(["notes", "--resolve", "n-open"], wt);
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        "- The PR body's flows are out of date: write it again with treefy review --body, keep the answers that still hold, then gh pr edit",
+        ""
+      ),
+    ]);
+    opened(body.replaceAll("\n", "\r\n"));
+    const NOTHING = [
+      0,
+      "Nothing left in branch:wt/send: no open flag, its tour and pre-review current, no open note.\n",
+    ];
+    expect(ready()).toEqual(NOTHING);
+    // A PR stacked on another branch is read since that branch, as treefy check reads its body: here only the script, no flow
+    fx.git(wt, "branch", "wt/base", "HEAD~1");
+    const answers = t(
+      "## Flags",
+      "",
+      `- ${FLAG} → the script only calls it`,
+      ""
+    );
+    opened(answers, "wt/base");
+    expect(ready()).toEqual(NOTHING);
+    opened(answers);
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        "- The PR body's flows are out of date: write it again with treefy review --body, keep the answers that still hold, then gh pr edit",
+        ""
+      ),
+    ]);
+    // A closed PR answers nothing
+    writeFileSync(pr, JSON.stringify({ body, state: "CLOSED" }));
+    expect(ready()).toEqual([1, t("Left in branch:wt/send:", ...flagged, "")]);
   });
 
   test("treefy mcp serves the same verbs over stdio, each on the repo it names: notes, resolve, tour, review and docs", () => {

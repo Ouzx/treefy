@@ -8,13 +8,13 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │     a tree fenced as `tree`; older docs' `text` fences still read ← see [[docs/tree]]
 │   ├── Setting treefy up in a repo → when the person asks: a tree doc for each of the few flows that change most, under a root tree
 │   ├── Changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
-│   ├── A pull request → its body from treefy review --body, every flag answered, checked, then its files linked ← see [[docs/pr]]
+│   ├── A pull request → its body from treefy review --body, every flag answered, checked, then its files linked; its work done → the docs updated, treefy ready until nothing is left ← see [[docs/pr]]
 │   ├── A session story → after any task beyond a quick answer, unasked: one tree of the work since it was asked, as long as the work; after long work alone, the whole session
 │   ├── Notes and tours → treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
 │   └── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 ├── 2. The verbs → notes, resolve, tour, review, docs, doubt and prereview, each described once for every surface → apps/cli/tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
-├── 3. A shell → treefy notes, notes --resolve, tour, review, docs, doubt and prereview, in the folder it runs in → apps/cli/treefy.ts
+├── 3. A shell → treefy notes, notes --resolve, tour, review, docs, doubt, prereview and ready, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md)
 │     the same functions as the tools, each on a folder, for every surface on Node (apps/cli/verbs.ts#notesText, apps/cli/verbs.ts#tourOf, apps/cli/verbs.ts#reviewText, apps/cli/verbs.ts#docs)
 │     what the review and the docs print, to a shell and an MCP client alike (apps/cli/body.ts#reviewMarkdown, apps/cli/body.ts#docsMarkdown)

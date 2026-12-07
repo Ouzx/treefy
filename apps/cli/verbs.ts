@@ -3,7 +3,16 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-import { docsNaming, doubtsIn, idOf, review, targetOf } from "@treefy/core";
+import {
+  docsNaming,
+  doubtsIn,
+  idOf,
+  integration,
+  placeText,
+  review,
+  targetOf,
+} from "@treefy/core";
+import type { Tour } from "@treefy/core";
 import { io } from "@treefy/local/io";
 import {
   active,
@@ -12,6 +21,7 @@ import {
   home,
   listing,
   named,
+  notes,
   prereview,
   resolveNote,
   saveDoubt,
@@ -23,7 +33,7 @@ import {
   tourText,
 } from "@treefy/local/notes";
 
-import { docsMarkdown, reviewMarkdown } from "./body";
+import { docsMarkdown, flows, quiet, reviewMarkdown, unanswered } from "./body";
 import { TOOLS } from "./tools";
 import type { ToolInput } from "./tools";
 
@@ -73,6 +83,15 @@ export async function notesText(
     : "No review session yet: leave notes in the treefy app.\n";
 }
 
+/** The home around a folder, its store, and the change a word names for its notes and tours; with none, the one treefy review reads. */
+async function changeAt(dir: string, word?: string) {
+  const { root, store } = await home(io, dir);
+  const target = word
+    ? await named(io, root, entryWord(word, dir))
+    : await targetOf(io, topOf(dir));
+  return { root, store, target };
+}
+
 /** The tour a word's change has, or its pre-review (`pre`), as Markdown; given Markdown, that one checked and saved instead. */
 export async function tourOf(
   dir: string,
@@ -80,10 +99,7 @@ export async function tourOf(
   md?: string,
   pre = false
 ) {
-  const { root, store } = await home(io, dir);
-  const target = word
-    ? await named(io, root, entryWord(word, dir))
-    : await targetOf(io, topOf(dir));
+  const { root, store, target } = await changeAt(dir, word);
   const [what, verb] = pre ? ["pre-review", "prereview"] : ["tour", "tour"];
   if (md !== undefined) {
     (pre ? savePrereview : saveTour)(
@@ -155,6 +171,123 @@ export async function doubtOf(dir: string, place?: string, why?: string) {
   saveDoubt(store, d);
   const shown = doubtsIn(await files(), [d]).length > 0;
   return `Saved the doubt ${d.id}.${shown ? "" : " The change doesn't add those lines, so its review shows it once it does."}\n`;
+}
+
+/** A branch's open PR, as gh reads it from GitHub: the branch it merges into, and its body; none without gh, GitHub or an open PR. */
+function prOf(top: string, branch: string) {
+  try {
+    const pr = JSON.parse(
+      execFileSync(
+        "gh",
+        ["pr", "view", branch, "--json", "baseRefName,body,state"],
+        { cwd: top, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }
+      )
+    ) as { baseRefName: string; body: string; state: string };
+    return pr.state === "OPEN"
+      ? { base: pr.baseRefName, body: pr.body.replaceAll("\r\n", "\n") }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do: the flags its
+ * open PR's body doesn't answer (a stacked PR's read since its base), that body's flows once out of date, its tour and pre-review when missing or older than its last commit,
+ * the places a current pre-review calls ✗, and the notes open on it. Its entry, and nothing left once it's ready.
+ */
+export async function readyOf(dir: string, word?: string) {
+  const top = topOf(dir);
+  const asked = await targetOf(io, top, folder(word, dir));
+  const name = asked.kind === "branch" ? asked.name : undefined;
+  const pr = name ? prOf(top, name) : undefined;
+  // A PR stacked on another branch is read since that branch, as treefy check reads its body: the local one, else origin's
+  const from =
+    pr &&
+    !(await integration(io, top)).some((x) => x.endsWith(`/${pr.base}`)) &&
+    ((
+      await io.git([
+        "-C",
+        top,
+        "rev-parse",
+        "-q",
+        "--verify",
+        `refs/heads/${pr.base}`,
+      ])
+    ).trim()
+      ? pr.base
+      : `origin/${pr.base}`);
+  const r = await review(
+    io,
+    top,
+    name && from ? { kind: "commit", from, rev: name } : asked
+  );
+  const { store, target } = await changeAt(dir, word);
+  const entry = idOf(target);
+  const body = pr?.body;
+  const open = body === undefined ? r.flags : unanswered(r, body);
+  const shown = flows(r, "###", quiet).join("\n").trimEnd();
+  // The change's last commit, in ms; none for uncommitted changes
+  const last = Math.max(
+    0,
+    ...r.repos
+      .filter((x) => x.head)
+      .map(
+        (x) =>
+          Number(
+            git("-C", join(top, x.path), "log", "-1", "--format=%ct", x.head)
+          ) * 1000
+      )
+  );
+  const old = (x: Tour) => Date.parse(x.written) < last;
+  const walk = tour(store, entry);
+  const pre = prereview(store, entry);
+  const wrong = pre && !old(pre) ? pre.steps.filter((s) => s.call === "✗") : [];
+  const notesOn = sessions(store)
+    .flatMap((s) => notes(store, s.id))
+    .filter((n) => n.entry === entry && !n.resolved);
+  const count = (n: number, what: string) =>
+    `${n} ${what}${n === 1 ? "" : "s"}`;
+  const list = (head: string, items: string[]) =>
+    items.length ? [`- ${head}`, ...items.map((x) => `  - ${x}`)] : [];
+  const left = [
+    ...list(
+      `${count(open.length, "open flag")}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"`,
+      open.map((f) => quiet(f.text))
+    ),
+    ...(body !== undefined && r.docs.length && !body.includes(shown)
+      ? [
+          "- The PR body's flows are out of date: write it again with treefy review --body, keep the answers that still hold, then gh pr edit",
+        ]
+      : []),
+    ...(walk
+      ? old(walk)
+        ? [
+            "- The tour is older than the change's last commit: check it still holds, then write it again with treefy tour --write <tour.md>",
+          ]
+        : []
+      : ["- No tour: write one with treefy tour --write <tour.md>"]),
+    ...(pre
+      ? old(pre)
+        ? [
+            "- The pre-review is older than the change's last commit: have a fresh agent pre-review it again",
+          ]
+        : []
+      : [
+          "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
+        ]),
+    ...list(
+      `${count(wrong.length, "place")} the pre-review calls ✗: fix each and pre-review again, or say why in the PR body`,
+      wrong.map(
+        (s) => `${s.title}${placeText(s.at) ? ` (${placeText(s.at)})` : ""}`
+      )
+    ),
+    ...list(
+      `${count(notesOn.length, "open note")} on it: act on each, then treefy notes --resolve <id> --reply "<what you did>"`,
+      notesOn.map((n) => `${n.id}: ${n.text.split("\n")[0]}`)
+    ),
+  ];
+  return { entry, left };
 }
 
 /** Removes a doubt the agent has since settled. */

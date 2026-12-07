@@ -10,10 +10,20 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 │   ├── A flag left unanswered → no PR → apps/cli/body.ts#unanswered
 │   └── A PR stacked on another → checked against its own base: treefy check <body> commit:<base>..<head> → apps/cli/verbs.ts#folder
 ├── 3. Open the PR → `gh pr create`
-└── 4. The changed files as a tree, each linked to its first hunk → apps/cli/treefy.ts#files
-      written under the body's `## Changed files` heading (apps/cli/treefy.ts#into)
+├── 4. The changed files as a tree, each linked to its first hunk → apps/cli/treefy.ts#files
+│     written under the body's `## Changed files` heading (apps/cli/treefy.ts#into)
+└── 5. Ready to merge → `treefy ready`: what's left of the skill's steps, at once, each with its command; nothing left → exit 0 → apps/cli/verbs.ts#readyOf
+    ├── Flags its open PR's body doesn't answer, read by gh; a PR stacked on another branch read since it; with no open PR, every flag
+    ├── A body whose flows are out of date → write it again
+    ├── No tour or pre-review, or one older than the change's last commit
+    ├── The places a current pre-review calls ✗
+    └── The notes open on the change, in any session
 ```
 
 ## The flows and the flags
 
 The review compares the branch against where it left `main`, its merge base: changes `main` got since are not the PR's. A flag that points at a mistake is fixed before the PR ([[docs/change]]); the rest are answered in the body, each on its line as `- <flag> → <answer>`.
+
+## Ready to merge
+
+The treefy skill has an agent run `treefy ready` each time it finishes a PR's work, after updating the tree docs, so the person never has to ask for the steps one by one: it lists what is left of them, each with the command that settles it, and exits 1 until nothing is. The PR's body is the one `gh pr view` reads for the branch's open PR; without `gh`, GitHub or an open PR, no flag counts as answered. A PR whose base isn't the integration branch is stacked, and is read as `treefy check` reads its body, `commit:<base>..<branch>`, the local base or else origin's. A tour or pre-review is older than the change when it was written before the newest commit of the change's repos; an uncommitted change has none. A ✗ left on purpose, with why in the body, stays listed.

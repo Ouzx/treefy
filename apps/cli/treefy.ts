@@ -49,6 +49,7 @@ import {
   docs,
   folder,
   notesText,
+  readyOf,
   reviewText,
   tool,
   topOf,
@@ -436,6 +437,16 @@ try {
     } else {
       process.stdout.write(await reviewText(".", word));
     }
+  } else if (command === "ready" && args.length <= 1) {
+    const { entry, left } = await readyOf(".", args[0]);
+    process.stdout.write(
+      left.length
+        ? `${[`Left in ${entry}:`, ...left].join("\n")}\n`
+        : `Nothing left in ${entry}: no open flag, its tour and pre-review current, no open note.\n`
+    );
+    if (left.length) {
+      process.exitCode = 1;
+    }
   } else if (command === "check" && (args.length === 1 || args.length === 2)) {
     // A word names what the body is for, as review takes one: a stacked PR's commits since its own base, commit:<base>..<head>
     const root = topOf(".");
@@ -608,6 +619,7 @@ try {
         "       treefy docs [<path>...]",
         "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
         "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
+        "       treefy ready [<branch> | <worktree> | <commit>]   (what's left before the change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls, its open notes)",
         "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
         "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or the file or review a lone tree's fence names, opened in the app)",
         "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
