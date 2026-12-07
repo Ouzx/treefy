@@ -47,10 +47,10 @@ import { TOOLS } from "./tools";
 import type { ToolInput } from "./tools";
 import {
   docs,
-  folder,
   notesText,
   readyOf,
   reviewText,
+  targetIn,
   tool,
   topOf,
   tourOf,
@@ -271,8 +271,7 @@ async function changeOf(name: string) {
       () => undefined
     ));
   const target =
-    root &&
-    (await targetOf(io, topOf("."), folder(word[1])).catch(() => undefined));
+    root && (await targetIn(topOf("."), word[1]).catch(() => undefined));
   return target
     ? {
         root,
@@ -424,8 +423,7 @@ try {
   } else if (command === "review" && args.filter((a) => !mode(a)).length <= 1) {
     const word = args.find((a) => !mode(a));
     const root = topOf(".");
-    const of = async () =>
-      review(io, root, await targetOf(io, root, folder(word)));
+    const of = async () => review(io, root, await targetIn(root, word));
     if (args.includes("--json")) {
       process.stdout.write(
         `${JSON.stringify({ ...(await of()), ...(await catalog(io, root)) }, null, 2)}\n`
@@ -451,7 +449,7 @@ try {
     // A word names what the body is for, as review takes one: a stacked PR's commits since its own base, commit:<base>..<head>
     const root = topOf(".");
     const open = unanswered(
-      await review(io, root, await targetOf(io, root, folder(args[1]))),
+      await review(io, root, await targetIn(root, args[1])),
       readFileSync(args[0]!, "utf-8")
     );
     if (open.length) {

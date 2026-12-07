@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import {
   docsNaming,
@@ -12,7 +12,7 @@ import {
   review,
   targetOf,
 } from "@treefy/core";
-import type { Tour } from "@treefy/core";
+import type { Target, Tour } from "@treefy/core";
 import { io } from "@treefy/local/io";
 import {
   active,
@@ -59,10 +59,20 @@ export const folder = (word?: string, from = ".") =>
 export const entryWord = (word: string, from = ".") =>
   /^[./]/.test(word) ? `worktree:${resolve(from, word)}` : word;
 
+/** A worktree a word names by its path or folder, read as treefy run in it reads it: its branch once it has commits of its own. worktree:<path> keeps its uncommitted changes. */
+const asRun = async (t: Target, word?: string) =>
+  t.kind === "worktree" && word && !word.startsWith("worktree:")
+    ? targetOf(io, t.path)
+    : t;
+
+/** What a word names in the repo at `top`, a path from the folder `from`: a worktree as treefy run in it reads it. */
+export const targetIn = async (top: string, word?: string, from = ".") =>
+  asRun(await targetOf(io, top, folder(word, from)), word);
+
 /** A review of what a word names in the repo around a folder, as Markdown. */
 export async function reviewText(dir: string, word?: string) {
   const root = topOf(dir);
-  const r = await review(io, root, await targetOf(io, root, folder(word, dir)));
+  const r = await review(io, root, await targetIn(root, word, dir));
   return reviewMarkdown(
     r,
     git("-C", root, "rev-parse", "--short", r.repos[0]!.base).trim()
@@ -87,7 +97,7 @@ export async function notesText(
 async function changeAt(dir: string, word?: string) {
   const { root, store } = await home(io, dir);
   const target = word
-    ? await named(io, root, entryWord(word, dir))
+    ? await asRun(await named(io, root, entryWord(word, dir)), word)
     : await targetOf(io, topOf(dir));
   return { root, store, target };
 }
@@ -198,7 +208,7 @@ function prOf(top: string, branch: string) {
  */
 export async function readyOf(dir: string, word?: string) {
   const top = topOf(dir);
-  const asked = await targetOf(io, top, folder(word, dir));
+  const asked = await targetIn(top, word, dir);
   const name = asked.kind === "branch" ? asked.name : undefined;
   const pr = name ? prOf(top, name) : undefined;
   // A PR stacked on another branch is read since that branch, as treefy check reads its body: the local one, else origin's
@@ -222,8 +232,24 @@ export async function readyOf(dir: string, word?: string) {
     top,
     name && from ? { kind: "commit", from, rev: name } : asked
   );
-  const { store, target } = await changeAt(dir, word);
+  const { root, store, target } = await changeAt(dir, word);
   const entry = idOf(target);
+  // This repo's path from the home's top, a submodule's; "" for the home's own. Its main checkout: core.worktree names a submodule's
+  // under .git/modules/, any other's holds its git folder
+  const common = git(
+    "-C",
+    top,
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-common-dir"
+  ).trim();
+  const set = (
+    await io.git(["--git-dir", common, "config", "core.worktree"])
+  ).trim();
+  const own = relative(
+    root,
+    set ? resolve(common, set) : dirname(common)
+  ).replaceAll("\\", "/");
   const body = pr?.body;
   const open = body === undefined ? r.flags : unanswered(r, body);
   const shown = flows(r, "###", quiet).join("\n").trimEnd();
@@ -240,6 +266,14 @@ export async function readyOf(dir: string, word?: string) {
       )
   );
   const old = (x: Tour) => Date.parse(x.written) < last;
+  // A branch is one change across the home's repos, with one tour: a submodule's part missing from it, as another repo's agent wrote it
+  const misses = (x?: Tour) =>
+    own &&
+    x &&
+    !old(x) &&
+    !x.steps.some((s) =>
+      [s.at.doc, s.at.file].some((p) => p?.startsWith(`${own}/`))
+    );
   const walk = tour(store, entry);
   const pre = prereview(store, entry);
   const wrong = pre && !old(pre) ? pre.steps.filter((s) => s.call === "✗") : [];
@@ -267,6 +301,11 @@ export async function readyOf(dir: string, word?: string) {
           ]
         : []
       : ["- No tour: write one with treefy tour --write <tour.md>"]),
+    ...(misses(walk)
+      ? [
+          `- The tour has no step in ${own}: one tour covers the branch in every repo of the workspace, so print it with treefy tour, add ${own}'s steps, and write it again`,
+        ]
+      : []),
     ...(pre
       ? old(pre)
         ? [
@@ -276,6 +315,11 @@ export async function readyOf(dir: string, word?: string) {
       : [
           "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
         ]),
+    ...(misses(pre)
+      ? [
+          `- The pre-review has no step in ${own}: one covers the branch in every repo of the workspace, so have a fresh agent add ${own}'s places to it`,
+        ]
+      : []),
     ...list(
       `${count(wrong.length, "place")} the pre-review calls ✗: fix each and pre-review again, or say why in the PR body`,
       wrong.map(

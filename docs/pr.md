@@ -16,6 +16,7 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
     ├── Flags its open PR's body doesn't answer, read by gh; a PR stacked on another branch read since it; with no open PR, every flag
     ├── A body whose flows are out of date → write it again
     ├── No tour or pre-review, or one older than the change's last commit
+    ├── A submodule's part missing from them: no step in its repo, the branch one change across the workspace's repos
     ├── The places a current pre-review calls ✗
     └── The notes open on the change, in any session
 ```
@@ -26,4 +27,4 @@ The review compares the branch against where it left `main`, its merge base: cha
 
 ## Ready to merge
 
-The treefy skill has an agent run `treefy ready` each time it finishes a PR's work, after updating the tree docs, so the person never has to ask for the steps one by one: it lists what is left of them, each with the command that settles it, and exits 1 until nothing is. The PR's body is the one `gh pr view` reads for the branch's open PR; without `gh`, GitHub or an open PR, no flag counts as answered. A PR whose base isn't the integration branch is stacked, and is read as `treefy check` reads its body, `commit:<base>..<branch>`, the local base or else origin's. A tour or pre-review is older than the change when it was written before the newest commit of the change's repos; an uncommitted change has none. A ✗ left on purpose, with why in the body, stays listed.
+The treefy skill has an agent run `treefy ready` each time it finishes a PR's work, after updating the tree docs, so the person never has to ask for the steps one by one: it lists what is left of them, each with the command that settles it, and exits 1 until nothing is. The PR's body is the one `gh pr view` reads for the branch's open PR; without `gh`, GitHub or an open PR, no flag counts as answered. A PR whose base isn't the integration branch is stacked, and is read as `treefy check` reads its body, `commit:<base>..<branch>`, the local base or else origin's. A worktree named by its path reads as `treefy ready` run in it: its branch once it has commits of its own, the entry the app shows for the PR. A tour or pre-review is older than the change when it was written before the newest commit of the change's repos; an uncommitted change has none. A branch across a workspace's repos is one change with one tour and one pre-review ([[docs/review]]), so in a submodule each must have a step in its repo: an agent in another repo may have written over its part. A ✗ left on purpose, with why in the body, stays listed.

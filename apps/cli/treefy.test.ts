@@ -1306,8 +1306,8 @@ describe("treefy notes and treefy tour", () => {
     ]);
   });
 
-  test("treefy ready lists at once what's left before a change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls and its open notes", () => {
-    const { wt, store } = workspace();
+  test("treefy ready lists at once what's left before a change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls and its open notes; a worktree named by its path reads as treefy run in it", () => {
+    const { ws, wt, store } = workspace();
     // A script no node names: a flag
     fx.commit(wt, { "scripts/job.ts": "send([1])\n" }, "send one");
     // gh, faked: the branch's PR is what pr.json holds, none without it
@@ -1318,12 +1318,12 @@ describe("treefy notes and treefy tour", () => {
       `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,state" ] && cat "${pr}" 2>/dev/null || exit 1\n`,
       { mode: 0o755 }
     );
-    const ready = () => {
+    const ready = (words: string[] = [], cwd = wt) => {
       const done = spawnSync(
         "bun",
-        [`${import.meta.dirname}/treefy.ts`, "ready"],
+        [`${import.meta.dirname}/treefy.ts`, "ready", ...words],
         {
-          cwd: wt,
+          cwd,
           encoding: "utf-8",
           env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
         }
@@ -1335,20 +1335,26 @@ describe("treefy notes and treefy tour", () => {
       '- 1 open flag: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
       `  - ${FLAG}`,
     ];
+    const NONE = [
+      "- No tour: write one with treefy tour --write <tour.md>",
+      "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
+    ];
     expect(ready()).toEqual([
       1,
-      t(
-        "Left in branch:wt/send:",
-        ...flagged,
-        "- No tour: write one with treefy tour --write <tour.md>",
-        "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
-        ""
-      ),
+      t("Left in branch:wt/send:", ...flagged, ...NONE, ""),
+    ]);
+    // Named by its path, from lib's own checkout, the worktree reads as treefy run in it: its branch, which has commits of its own;
+    // worktree:<path> still names its uncommitted changes, none here
+    const PATH = "../worktrees/wt-lib-send";
+    expect(ready([PATH], `${ws}/lib`)).toEqual(ready());
+    expect(ready([`worktree:${wt}`])).toEqual([
+      1,
+      t(`Left in worktree:${wt}:`, ...NONE, ""),
     ]);
 
     const file = `${fx.scratch()}/tour.md`;
     writeFileSync(file, TOUR);
-    run(["tour", "--write", file], wt);
+    run(["tour", "--write", file, PATH], `${ws}/lib`);
     writeFileSync(file, PRE);
     run(["prereview", "--write", file], wt);
     saveNote(
@@ -1428,6 +1434,32 @@ describe("treefy notes and treefy tour", () => {
       "Nothing left in branch:wt/send: no open flag, its tour and pre-review current, no open note.\n",
     ];
     expect(ready()).toEqual(NOTHING);
+    // One tour and one pre-review cover the branch in every repo of the workspace: written by another repo's agent with no step in lib,
+    // they miss lib's part
+    const [whole, judged] = [
+      tour(store, "branch:wt/send")!,
+      prereview(store, "branch:wt/send")!,
+    ];
+    const map = { doc: "docs/index.md", node: "uploads" };
+    saveTour(store, {
+      ...whole,
+      steps: [{ title: "The map", at: map, text: "" }],
+    });
+    savePrereview(store, {
+      ...judged,
+      steps: [{ title: "The map", at: map, text: "", call: "✓" }],
+    });
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        "- The tour has no step in lib: one tour covers the branch in every repo of the workspace, so print it with treefy tour, add lib's steps, and write it again",
+        "- The pre-review has no step in lib: one covers the branch in every repo of the workspace, so have a fresh agent add lib's places to it",
+        ""
+      ),
+    ]);
+    saveTour(store, whole);
+    savePrereview(store, judged);
     // A PR stacked on another branch is read since that branch, as treefy check reads its body: here only the script, no flow
     fx.git(wt, "branch", "wt/base", "HEAD~1");
     const answers = t(
