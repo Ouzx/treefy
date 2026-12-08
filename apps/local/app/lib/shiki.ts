@@ -23,6 +23,7 @@ const GRAMMARS: Record<string, LanguageInput> = {
   python: () => import("shiki/dist/langs/python.mjs"),
   rust: () => import("shiki/dist/langs/rust.mjs"),
   shellscript: () => import("shiki/dist/langs/shellscript.mjs"),
+  sql: () => import("shiki/dist/langs/sql.mjs"),
   toml: () => import("shiki/dist/langs/toml.mjs"),
   tsx: () => import("shiki/dist/langs/tsx.mjs"),
   typescript: () => import("shiki/dist/langs/typescript.mjs"),

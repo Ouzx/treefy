@@ -6,8 +6,22 @@ import {
   codeSize,
   flowDrag,
   inView,
+  runs,
   sizeOf,
 } from "./util";
+
+describe("runs: a list in runs of items next to each other that belong together", () => {
+  test("each run the items in a row it joins, in order; an item apart from its kind starts a run of its own", () => {
+    const same = (a: string, b: string) => a[0] === b[0];
+    expect(runs(["a1", "a2", "b1", "a3"], same)).toEqual([
+      ["a1", "a2"],
+      ["b1"],
+      ["a3"],
+    ]);
+    expect(runs([], same)).toEqual([]);
+    expect(runs(["a1", "a2"], () => false)).toEqual([["a1"], ["a2"]]);
+  });
+});
 
 describe("codeSize: the code size a kept setting reads as, on the type scale", () => {
   test("the sizes the settings offer are whole pixels, and each stays as it is", () => {

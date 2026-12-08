@@ -1,6 +1,6 @@
 import { effect } from "@preact/signals";
 import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { escape, paint, useTokens } from "../lib/highlight";
 import { hit } from "../lib/keys";
@@ -403,26 +403,7 @@ function Peek({ ask }: { ask: Ask }) {
           </div>
         )
       ) : got.hits.length ? (
-        <div class="pk-uses">
-          {[...Map.groupBy(got.hits, (h) => h.path)].map(([path, hits]) => (
-            <div class="pk-g" key={path}>
-              <div class="pk-gh">
-                <PathIcon path={path} size={13} />
-                <span class="fp">
-                  <span class="dir">{splitPath(path).dir}</span>
-                  {splitPath(path).name}
-                </span>
-                <span class="pk-c">{hits.length}</span>
-              </div>
-              <Uses path={path} hits={hits} ask={ask} />
-            </div>
-          ))}
-          {got.cut && (
-            <div class="pk-more">
-              More uses than shown here; search the code for the rest.
-            </div>
-          )}
-        </div>
+        <UsesBy hits={got.hits} cut={got.cut} ask={ask} />
       ) : (
         <div class="pk-none">
           No line uses <code>{ask.word}</code> as a word.
@@ -433,11 +414,101 @@ function Peek({ ask }: { ask: Ask }) {
 }
 
 /**
+ * The uses found, as VS Code's peek shows references: the files on the right, each with its count and its lines that use the name;
+ * on the left the picked file's uses in their lines around, the picked one lit. A row on the right picks it; a line on the left opens
+ * there.
+ */
+function UsesBy({ hits, cut, ask }: { hits: Hit[]; cut: boolean; ask: Ask }) {
+  const files = [...Map.groupBy(hits, (h) => h.path)];
+  const [pick, setPick] = useState<{ path: string; line: number }>(() => {
+    const own = hits.find((h) => h.path === ask.path && h.line !== ask.line);
+    return own ?? { path: files[0]![0], line: files[0]![1][0]!.line };
+  });
+  const find = asWord(ask.word);
+  const { dir, name: base } = splitPath(pick.path);
+  const mine = files.find(([p]) => p === pick.path)?.[1] ?? [];
+  return (
+    <div class="pk-uses">
+      <div class="pk-prev">
+        <div class="pk-gh">
+          <PathIcon path={pick.path} size={13} />
+          <span class="fp">
+            <span class="dir">{dir}</span>
+            {base}
+          </span>
+          <span class="pk-c">{mine.length}</span>
+        </div>
+        <Uses
+          key={pick.path}
+          path={pick.path}
+          hits={mine}
+          ask={ask}
+          lit={pick.line}
+        />
+      </div>
+      <div class="pk-refs" role="listbox" aria-label="The files that use it">
+        {files.map(([path, xs]) => (
+          <div class="pk-rf" key={path}>
+            <button
+              type="button"
+              class={`pk-rfh ${path === pick.path ? "on" : ""}`}
+              title={path}
+              onClick={() => setPick({ path, line: xs[0]!.line })}
+            >
+              <PathIcon path={path} size={13} />
+              <b>{splitPath(path).name}</b>
+              <span class="dir">{splitPath(path).dir}</span>
+              <span class="pk-c">{xs.length}</span>
+            </button>
+            {xs.map((h) => (
+              <button
+                type="button"
+                key={h.line}
+                role="option"
+                aria-selected={path === pick.path && h.line === pick.line}
+                class="pk-rl"
+                title={`${path}:${h.line}`}
+                onClick={() => setPick({ path, line: h.line })}
+              >
+                <span class="ln">{h.line}</span>
+                <span
+                  class="pk-t"
+                  dangerouslySetInnerHTML={{
+                    __html: marked(h.text.trim(), find),
+                  }}
+                />
+              </button>
+            ))}
+          </div>
+        ))}
+        {cut && (
+          <div class="pk-more">
+            More uses than shown here; search the code for the rest.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * A file's uses, each from three lines above it to two below, highlighted as the definitions are, so where it stands reads at a
  * glance; uses that close merge into one run. The lines around come from the file once it's read, the line alone till then. Each
  * line opens there, and a right-click mentions it.
  */
-function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
+function Uses({
+  path,
+  hits,
+  ask,
+  lit,
+}: {
+  path: string;
+  hits: Hit[];
+  ask: Ask;
+  /** The use picked: lit, and brought into view. */
+  lit?: number;
+}) {
+  const box = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(() => fileNow(path, ask.at));
   useEffect(() => {
     if (text === null) {
@@ -461,8 +532,15 @@ function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
       entry: ask.at?.entry,
       side: ask.at?.side,
     });
+  useEffect(
+    () =>
+      box.current
+        ?.querySelector(`[data-n="${lit}"]`)
+        ?.scrollIntoView({ block: "nearest" }),
+    [lit, !!lines]
+  );
   return (
-    <>
+    <div class="pk-runs" ref={box}>
       {runs.map(([a, b]) => (
         <div class="pk-run" key={a}>
           {Array.from({ length: b - a + 1 }, (_, k) => a + k).map((n) => {
@@ -473,7 +551,8 @@ function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
               <button
                 type="button"
                 key={n}
-                class={`pk-u ${hit ? "hit" : "ctx"} ${path === ask.path && n === ask.line ? "here" : ""}`}
+                class={`pk-u ${hit ? "hit" : "ctx"} ${path === ask.path && n === ask.line ? "here" : ""} ${n === lit ? "lit" : ""}`}
+                data-n={n}
                 data-at={JSON.stringify({ file: path, lines: [n, n] })}
                 title={`Open ${path} at line ${n}`}
                 onClick={() => open(n)}
@@ -501,7 +580,7 @@ function Uses({ path, hits, ask }: { path: string; hits: Hit[]; ask: Ask }) {
           })}
         </div>
       ))}
-    </>
+    </div>
   );
 }
 

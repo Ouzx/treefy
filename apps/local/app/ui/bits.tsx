@@ -32,7 +32,10 @@ export const CALL_WORDS: Record<Call, [words: string, cls: string]> = {
   "✓": ["fine to skim", "ok"],
 };
 
-/** A pre-review's call on a place, as a small round mark: ✗ red, ? amber, ✓ green; pressed, what it opens. */
+/**
+ * A pre-review's call on a place, as your agent's small mark: ✗ red, ? amber, ✓ green, a dashed square apart from your round checks;
+ * pressed, what it opens.
+ */
 export function CallMark({
   call,
   onClick,
@@ -42,7 +45,9 @@ export function CallMark({
   onClick?: () => void;
   title?: string;
 }) {
-  const say = title ?? `The pre-review: ${CALL_WORDS[call][0]}`;
+  const say =
+    title ??
+    `Your agent's pre-review: ${CALL_WORDS[call][0]}. Its call, not your check`;
   return onClick ? (
     <button
       type="button"
@@ -371,6 +376,7 @@ export function useSlide<T extends HTMLElement>(
 /**
  * A fold's body, eased shut and open: drawn while `open`, and for the time it takes to fold away after;
  * `folding` while it does, `unfolding` once it opens again, and neither until it first moves, so a long list opens still.
+ * With `ms` 0 it goes at once, in the same render: restyling a body of thousands of lines on its way out costs more than the ease.
  */
 export function useFold(open: boolean, ms = 350) {
   const [shown, setShown] = useState(open);
@@ -388,9 +394,38 @@ export function useFold(open: boolean, ms = 350) {
     return () => clearTimeout(t);
   }, [open]);
   return {
-    shown: open || shown,
+    shown: open || (ms > 0 && shown),
     state: moved.current ? (open ? "unfolding" : "folding") : "",
   };
+}
+
+/**
+ * Holds what's under a card in place on screen while the card folds, for `ms` and a little more, when the card's top is above the
+ * view: you read to its end and checked it, and the card after it stays before you instead of the fold pulling it up out of view.
+ */
+export function keepBelow(el: HTMLElement | null, ms: number) {
+  const next = el?.nextElementSibling;
+  let box = el?.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) {
+    box = box.parentElement;
+  }
+  if (
+    !el ||
+    !next ||
+    !box ||
+    el.getBoundingClientRect().top >= box.getBoundingClientRect().top
+  ) {
+    return;
+  }
+  const y = next.getBoundingClientRect().top;
+  const end = performance.now() + ms + 100;
+  const hold = () => {
+    box.scrollTop += next.getBoundingClientRect().top - y;
+    if (performance.now() < end) {
+      requestAnimationFrame(hold);
+    }
+  };
+  requestAnimationFrame(hold);
 }
 
 /** A segmented control, its pill sliding to the option picked. */

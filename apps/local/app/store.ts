@@ -53,6 +53,8 @@ export interface Route {
   hunk?: number;
   mode?: Mode;
   line?: number;
+  /** Files: the last line of the range `line` starts, as a note's picked lines. */
+  to?: number;
   /** Files: a symbol to show, by the core's symbolLines. */
   symbol?: string;
   /** Files: a code search and its query, its sidebar searching instead of listing files. */
@@ -98,6 +100,8 @@ export interface Settings {
   advance: boolean;
   /** Reviewed changes show as one line until opened. */
   fold: boolean;
+  /** A file's changes in a list each a card of its own, else the file's changes in a row one card. */
+  split: boolean;
   /** Where a change's check sits in its header: at its right end, as GitHub's Viewed, or at its left, before its file. */
   check: "left" | "right";
   /** A node's section opens under it when its text changed. */
@@ -127,6 +131,7 @@ export const DEFAULTS: Settings = {
   volume: 0.6,
   advance: true,
   fold: true,
+  split: false,
   check: "right",
   sections: false,
   wrap: false,
@@ -779,7 +784,9 @@ export function fromHash(hash: string): Route | undefined {
   for (const [k, v] of new URLSearchParams(m[2] ?? "")) {
     if (k !== "atlas") {
       (r as unknown as Record<string, unknown>)[k] =
-        k === "hunk" || k === "line" || k === "step" ? Number(v) : v;
+        k === "hunk" || k === "line" || k === "to" || k === "step"
+          ? Number(v)
+          : v;
     }
   }
   return r;

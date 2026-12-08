@@ -11,35 +11,80 @@ export interface Ctx {
 }
 
 /**
- * The unchanged lines to show around hunk `i` of a file's hunks, `up` above it and `down` below, never into the hunks beside it nor
- * past the file's ends, from the file's lines after the change; and how many more there are above and below.
+ * A stretch of a file its card leaves out: before the card's hunk `at` (its count of hunks: after the last), its lines after the
+ * change from `from` to `to` (the file's end when left out), the edges it opens from, and what a line's number after the change
+ * is more than before it.
  */
-export function around(
-  hunks: readonly Hunk[],
-  i: number,
-  file: readonly string[],
-  up: number,
-  down: number
-) {
-  const h = hunks[i]!;
-  const prev = hunks[i - 1];
-  const next = hunks[i + 1];
-  const top = prev ? prev.new + prev.newLines : 1;
-  const bottom = next ? next.new - 1 : file.length;
-  const last = h.new + h.newLines - 1;
-  const from = Math.max(top, h.new - up);
-  const to = Math.min(bottom, last + down);
-  const lines = (a: number, b: number, shift: number): Ctx[] =>
-    Array.from({ length: Math.max(0, b - a + 1) }, (_, k) => ({
-      old: a + k - shift,
+export interface Gap {
+  at: number;
+  from: number;
+  to?: number;
+  /** Opens from its top edge, under the card's hunk above it. */
+  down: boolean;
+  /** Opens from its bottom edge, over the card's hunk below it. */
+  up: boolean;
+  shift: number;
+}
+
+/**
+ * The gaps around a card's hunks, `ix` their places among the file's `hunks` in order: above its first, between its hunks, below its
+ * last. A hunk of the file the card leaves out bounds the gaps beside it, which then open only from the card's side.
+ */
+export function gapsOf(hunks: readonly Hunk[], ix: readonly number[]): Gap[] {
+  const gaps: Gap[] = [];
+  ix.forEach((i, k) => {
+    const h = hunks[i]!;
+    const prev = hunks[i - 1];
+    const next = hunks[i + 1];
+    if (ix[k - 1] !== i - 1) {
+      gaps.push({
+        at: k,
+        from: prev ? prev.new + prev.newLines : 1,
+        to: h.new - 1,
+        down: false,
+        up: true,
+        shift: h.new - h.old,
+      });
+    }
+    gaps.push({
+      at: k + 1,
+      from: h.new + h.newLines,
+      ...(next && { to: next.new - 1 }),
+      down: true,
+      up: ix[k + 1] === i + 1,
+      shift: h.new + h.newLines - h.old - h.oldLines,
+    });
+  });
+  return gaps.filter((g) => g.to === undefined || g.to >= g.from);
+}
+
+/**
+ * A gap's lines to show, from the file's lines after the change: `top` from its top edge and `bottom` from its bottom, every line
+ * once they meet; and how many stay hidden, unknown while its end is.
+ */
+export function opened(
+  g: Gap,
+  file: readonly string[] | undefined,
+  top: number,
+  bottom: number
+): { head: Ctx[]; tail: Ctx[]; hidden?: number } {
+  const to = g.to ?? file?.length;
+  const size = to === undefined ? undefined : to - g.from + 1;
+  if (!file || size === undefined) {
+    return { head: [], tail: [], hidden: size };
+  }
+  const t = Math.min(top, size);
+  const b = Math.min(bottom, size - t);
+  const rows = (a: number, n: number): Ctx[] =>
+    Array.from({ length: n }, (_, k) => ({
+      old: a + k - g.shift,
       new: a + k,
       text: file[a + k - 1] ?? "",
     }));
   return {
-    above: lines(from, h.new - 1, h.new - h.old),
-    below: lines(last + 1, to, h.new + h.newLines - h.old - h.oldLines),
-    up: from - top,
-    down: Math.max(0, bottom - to),
+    head: rows(g.from, t),
+    tail: rows(to! - b + 1, b),
+    hidden: size - t - b,
   };
 }
 

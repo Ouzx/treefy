@@ -44,6 +44,10 @@ describe("highlight: code colored as a block, a chunk of lines at a time, off th
     }
   });
 
+  test("SQL files, migrations included, are colored", () => {
+    expect(langOf("drizzle/0001_init.sql")).toBe("sql");
+  });
+
   test("a file no language fits is plain text", async () => {
     expect(langOf("notes.unknown")).toBeUndefined();
     expect(await highlight("nothing", "a <b>", () => {})).toBe(false);

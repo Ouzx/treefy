@@ -6,8 +6,10 @@ import {
   bulk,
   byReading,
   callPlace,
+  callRows,
   codeCalls,
   nodeCalls,
+  placeCalls,
   readFirst,
   worst,
 } from "./first";
@@ -85,15 +87,38 @@ describe("calls: a pre-review's ✓ ? ✗ on a node or on code", () => {
   });
 
   test("a change's calls: on its file, by its path or its end; with lines, only where they meet the change", () => {
-    expect(codeCalls(p, pay.path, pay.hunks[0]).map((s) => s.title)).toEqual([
-      "whole",
+    const titles = (path: string, hs?: FileChange["hunks"]) =>
+      codeCalls(p, path, hs).map((s) => s.title);
+    expect(titles(pay.path, [pay.hunks[0]!])).toEqual(["whole"]);
+    expect(titles(pay.path, [pay.hunks[1]!])).toEqual(["lines", "whole"]);
+    expect(titles(mail.path, mail.hunks)).toEqual(["symbol"]);
+  });
+
+  test("in a card, a call on lines reads under the first of its changes they meet, as a comment on them; the rest at its top", () => {
+    const placed = placeCalls(codeCalls(p, pay.path, pay.hunks), pay.hunks);
+    expect(placed.top.map((s) => s.title)).toEqual(["whole"]);
+    expect(placed.at.map((xs) => xs.map((s) => s.title))).toEqual([
+      [],
+      ["lines"],
     ]);
-    expect(codeCalls(p, pay.path, pay.hunks[1]).map((s) => s.title)).toEqual([
+  });
+
+  test("among a hunk's rows, a call on lines reads under the last row of its lines, else under the last row", () => {
+    const at = (a: number, b: number) =>
+      step("?", { file: "src/pay.ts", lines: [a, b] }, `${a}`);
+    // Each row's line after the change: a removed line has none
+    const news = [38, 39, undefined, 40, 41, 42];
+    const placed = callRows(news, [at(39, 40), at(41, 90), at(5, 6)]);
+    expect([...placed].map(([k, xs]) => [k, xs.map((s) => s.title)])).toEqual([
+      [3, ["39"]],
+      [5, ["41", "5"]],
+    ]);
+  });
+
+  test("a file's card holds its changes, each call once: with lines, where they meet any of them", () => {
+    expect(codeCalls(p, pay.path, pay.hunks).map((s) => s.title)).toEqual([
       "lines",
       "whole",
-    ]);
-    expect(codeCalls(p, mail.path, mail.hunks[0]).map((s) => s.title)).toEqual([
-      "symbol",
     ]);
   });
 

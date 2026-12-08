@@ -60,10 +60,20 @@ export function anchorWords(a?: Anchor) {
   return parts.join(" · ");
 }
 
-/** Goes where a note points, on the change it was written on: its node in the review, its change, else its lines in Files. */
+/** Goes where a note points, on the change it was written on: lines or a symbol to those lines in Files, else its node in the review, else its file's changes. */
 export function goTo(a: Anchor, entry = active.value) {
   if (a.pr) {
     return go({ view: "prs", pr: a.pr });
+  }
+  if (a.file && (a.lines || a.symbol)) {
+    return go({
+      view: "files",
+      entry,
+      file: a.file,
+      line: a.lines?.[0],
+      to: a.lines?.[1],
+      symbol: a.lines ? undefined : a.symbol,
+    });
   }
   const r = entry ? reviews.value.get(entry) : undefined;
   if (a.doc && a.node) {
@@ -77,28 +87,15 @@ export function goTo(a: Anchor, entry = active.value) {
   }
   if (a.file) {
     const f = r?.files.find((x) => x.path === a.file);
-    if (!f) {
-      return go({
-        view: "files",
-        entry,
-        file: a.file,
-        line: a.lines?.[0],
-        symbol: a.symbol,
-      });
-    }
-    const i = f.hunks.findIndex(
-      (h) =>
-        !a.lines ||
-        (h.new <= a.lines[1] &&
-          h.new + Math.max(h.newLines, 1) - 1 >= a.lines[0])
-    );
-    return go({
-      view: "review",
-      mode: "split",
-      entry,
-      file: a.file,
-      hunk: i === -1 ? (f.hunks.length ? 0 : -1) : i,
-    });
+    return f
+      ? go({
+          view: "review",
+          mode: "split",
+          entry,
+          file: a.file,
+          hunk: f.hunks.length ? 0 : -1,
+        })
+      : go({ view: "files", entry, file: a.file });
   }
   return go({ view: "review", mode: "split", entry, doc: a.doc });
 }
@@ -547,23 +544,7 @@ function Item({ n }: { n: Note }) {
   return (
     <div class={`dnote ${n.resolved ? "resolved" : ""}`}>
       <div class="dnh">
-        {places.length ? (
-          <span class="dplaces">
-            {places.map((a, i) => (
-              <button
-                type="button"
-                key={i}
-                class="anchor mono linkish"
-                title="Show it"
-                onClick={() => goTo(a, n.entry)}
-              >
-                {anchorWords(a)}
-              </button>
-            ))}
-          </span>
-        ) : (
-          <span class="faint">To your agent</span>
-        )}
+        {!places.length && <span class="faint">To your agent</span>}
         {n.kind && (
           <span class={`nkind ${n.kind} on tag`} title={KIND_TIPS[n.kind]}>
             {KIND_WORDS[n.kind]}
@@ -602,6 +583,21 @@ function Item({ n }: { n: Note }) {
           <Trash size={14} />
         </button>
       </div>
+      {places.length > 0 && (
+        <div class="dplaces">
+          {places.map((a, i) => (
+            <button
+              type="button"
+              key={i}
+              class="anchor mono linkish"
+              title={`Show ${anchorWords(a)}`}
+              onClick={() => goTo(a, n.entry)}
+            >
+              {anchorWords(a)}
+            </button>
+          ))}
+        </div>
+      )}
       {places.map(
         (a, i) =>
           a.quote && (

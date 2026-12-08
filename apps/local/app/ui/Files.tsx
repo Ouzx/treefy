@@ -507,6 +507,7 @@ export function Files() {
           path={path}
           names={named.get(path) ?? []}
           line={r.line}
+          to={r.to}
           symbol={r.symbol}
           files={all}
           onFile={open}
@@ -525,6 +526,7 @@ function Viewer({
   path,
   names,
   line,
+  to,
   symbol,
   files,
   onFile,
@@ -532,6 +534,7 @@ function Viewer({
   path: string;
   names: Naming[];
   line?: number;
+  to?: number;
   symbol?: string;
   files: readonly string[];
   onFile: (path: string) => void;
@@ -691,7 +694,7 @@ function Viewer({
     }
     return set;
   }, [change, at?.side, step]);
-  // The lines to show: a symbol's, else one line; a step back, the line the change started from
+  // The lines to show: a symbol's, else a range or one line; a step back, the line the change started from
   const aim = useMemo(
     (): [number, number] | undefined =>
       step
@@ -699,9 +702,9 @@ function Viewer({
         : symbol && text
           ? symbolLines(text, symbol)
           : line
-            ? [line, line]
+            ? [line, Math.max(to ?? line, line)]
             : undefined,
-    [symbol, line, text, step]
+    [symbol, line, to, text, step]
   );
   const toks = useTokens(
     step?.path ?? path,

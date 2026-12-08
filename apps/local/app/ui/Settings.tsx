@@ -243,6 +243,12 @@ export function SettingsDialog() {
             {on("fold", "Fold reviewed changes")}
           </Row>
           <Row
+            label="Split a file by its changes"
+            hint="Each change of a file a card of its own, checked on its own; off, a file's changes in a row read as one card."
+          >
+            {on("split", "Split a file by its changes")}
+          </Row>
+          <Row
             label="A change's check"
             hint="Where it sits in the change's header: at its right end, where GitHub puts Viewed, or at its left, before the file."
           >

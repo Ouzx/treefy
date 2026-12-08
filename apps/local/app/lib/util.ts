@@ -63,6 +63,18 @@ export function ago(iso?: string) {
   });
 }
 
+/** A list in runs: the items in a row that `same` joins, each run in order. */
+export const runs = <T>(xs: readonly T[], same: (a: T, b: T) => boolean) =>
+  xs.reduce<T[][]>((out, x) => {
+    const last = out.at(-1);
+    if (last && same(last.at(-1)!, x)) {
+      last.push(x);
+    } else {
+      out.push([x]);
+    }
+    return out;
+  }, []);
+
 /** A path split for display: its folder (with the slash) and its name. */
 export const splitPath = (p: string) => {
   const i = p.lastIndexOf("/");

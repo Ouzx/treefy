@@ -43,16 +43,18 @@ import {
 import type { DocView } from "../lib/derive";
 import {
   bulk,
-  callPlace,
+  callRows,
   codeCalls,
   nodeCalls,
+  placeCalls,
   readFirst,
   worst,
 } from "../lib/first";
 import type { First } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
 import { controlOf, hit, inField, which } from "../lib/keys";
-import { around, numbered, positions } from "../lib/lines";
+import { gapsOf, numbered, opened, positions } from "../lib/lines";
+import type { Ctx, Gap } from "../lib/lines";
 import {
   count,
   filesDone,
@@ -72,7 +74,14 @@ import type { Noise } from "../lib/noise";
 import { asked, explainAsk, prAsk } from "../lib/prs";
 import { chime } from "../lib/sound";
 import { ancestors, groups, places } from "../lib/tree";
-import { ago, flowDrag, plural, splitPath, store as kept } from "../lib/util";
+import {
+  ago,
+  flowDrag,
+  plural,
+  runs,
+  splitPath,
+  store as kept,
+} from "../lib/util";
 import { wordMarks } from "../lib/words";
 import {
   active,
@@ -122,6 +131,7 @@ import {
   Seg,
   Spans,
   pressKey,
+  keepBelow,
   tip,
   useFold,
 } from "./bits";
@@ -129,9 +139,10 @@ import { Commits, pickerOpen } from "./Commits";
 import { resolveDoc } from "./Docs";
 import { FileTree } from "./FileTree";
 import {
+  CallLine,
   CtxRows,
   dragLines,
-  flipSide,
+  inCall,
   inDoubt,
   MoreLines,
   MovedFrom,
@@ -141,11 +152,11 @@ import {
   revertHunk,
   SinceLines,
   sideOf,
+  sides,
   Split,
   UndoHunk,
   useWidth,
 } from "./Hunk";
-import type { More } from "./Hunk";
 import {
   Alert,
   Book,
@@ -203,29 +214,6 @@ export function doubtsOf(r: Review): Doubted[] {
   doubtsSeen.set(r, [all, out]);
   return out;
 }
-
-/** A pre-review's call on a place, with its title and why: on a change's card, under a node, on a Wizard step. */
-export const CallLine = ({ step: c }: { step: TourStep }) => (
-  // A mention here is of the call itself: its place, its words quoted
-  <div
-    class={`callnote ${CALL_WORDS[c.call!][1]}`}
-    data-at={JSON.stringify(callPlace(c))}
-  >
-    <CallMark call={c.call!} />
-    <div>
-      <b>
-        {c.title}{" "}
-        <span class="faint">· the pre-review: {CALL_WORDS[c.call!][0]}</span>
-      </b>
-      {c.text && (
-        <div
-          class="prose small"
-          dangerouslySetInnerHTML={{ __html: md(c.text) }}
-        />
-      )}
-    </div>
-  </div>
-);
 
 export function short(name: string) {
   if (name.length <= 60) {
@@ -346,10 +334,14 @@ export function check(
   on: boolean,
   u: Units,
   titles: ReadonlyMap<string, string>,
-  kind: "tree" | "code"
+  kind: "tree" | "code",
+  /** A card's own check: every change on it is in view, so must-read ones are marked too. */
+  own = false
 ) {
   const before = marks.value;
-  const { keys, held } = bulk(asked, on, u.must, before);
+  const { keys, held } = own
+    ? { keys: [...asked], held: 0 }
+    : bulk(asked, on, u.must, before);
   mark(keys, on, (k) => u.lines.get(k));
   const after = marks.value;
   const all =
@@ -654,7 +646,7 @@ function openFirst(x: First, r: Review, entry: string) {
   }
   for (const f of r.files) {
     for (const [i, h] of f.hunks.entries()) {
-      if (codeCalls({ ...EMPTY, steps: [x.step] }, f.path, h).length) {
+      if (codeCalls({ ...EMPTY, steps: [x.step] }, f.path, [h]).length) {
         return openChange(r, f.path, i);
       }
     }
@@ -771,7 +763,7 @@ function ReadFirst({
                   ? `Your agent's doubt: ${x.d.doubt.why}`
                   : x.kind === "must"
                     ? "A must-read change not checked yet"
-                    : `The pre-review: ${CALL_WORDS[x.kind][0]}. ${x.step.text}`
+                    : `Your agent's pre-review: ${CALL_WORDS[x.kind][0]}. ${x.step.text}`
               }
             >
               {x.kind === "doubt" ? (
@@ -819,6 +811,20 @@ export interface Item {
   key: string;
 }
 type Scope = "node" | "flow" | "file" | "all" | "loose";
+
+/** Whether two changes next to each other in a list read on one card: a file's, unless the settings split files by their changes. */
+export const oneCard = (a: Item, b: Item) =>
+  !settings.value.split && a.f.path === b.f.path;
+
+/** A list's cards in order, each with whether it's its file's first: the calls on the whole file read there. */
+export const cardsOf = (items: readonly Item[]) => {
+  const seen = new Set<string>();
+  return runs(items, oneCard).map((its) => {
+    const lead = !seen.has(its[0]!.f.path);
+    seen.add(its[0]!.f.path);
+    return { its, lead };
+  });
+};
 
 /** The changes a scope lists: a node's (else the ones under it), a flow's in its nodes' order, a file's, the loose ones, or all. */
 export function changesFor(
@@ -1032,6 +1038,9 @@ function Panels({
     hides(it.f, m.has(u.change.get(it.key) ?? ""), gen, it.i);
   const items = listed.filter((it) => it.key === selChange || !noisy(it));
   const selItem = items.find((x) => x.key === selChange);
+  // The card a change reads on: a check or a turn old beside new is the whole card's
+  const cardOf = (it: Item) =>
+    cardsOf(items).find((c) => c.its.includes(it))?.its ?? [it];
 
   const linked = useMemo(() => {
     if (!cur) {
@@ -1178,18 +1187,19 @@ function Panels({
     }
   };
   const checkChange = (it: Item) => {
-    const key = u.change.get(it.key);
-    if (!key) {
+    const card = cardOf(it);
+    const keys = card.flatMap((x) => u.change.get(x.key) ?? []);
+    if (!keys.length) {
       return;
     }
-    const on = !marks.value.has(key);
-    check([key], on, u, titles, "code");
+    const on = !keys.every((k) => marks.value.has(k));
+    check(keys, on, u, titles, "code", true);
     if (!on || !s.advance) {
       return;
     }
-    const i = items.indexOf(it);
+    const i = items.indexOf(card.at(-1)!);
     const next = [...items.slice(i + 1), ...items.slice(0, i)].find(
-      (x) => !marks.value.has(u.change.get(x.key) ?? "")
+      (x) => !card.includes(x) && !marks.value.has(u.change.get(x.key) ?? "")
     );
     if (next) {
       pickChange(next);
@@ -1294,9 +1304,12 @@ function Panels({
           setOpened((o) => toggle(o, selNode));
         }
       } else if (k === "split") {
-        if (selItem && selItem.i >= 0) {
-          flipSide(selItem.key, selItem.f.hunks[selItem.i]!);
-        }
+        const parts = selItem ? cardOf(selItem).filter((x) => x.i >= 0) : [];
+        const on = !parts.some((x) => sideOf(x.key, x.f.hunks[x.i]!));
+        sides.value = new Map([
+          ...sides.value,
+          ...parts.map((x) => [x.key, on] as const),
+        ]);
       } else if (k === "space") {
         flip("space");
         toast(
@@ -1912,7 +1925,40 @@ function FlowPane({
   );
 }
 
-/** What hangs under a node when it opens: its flags and its section. */
+/** A node's pre-review calls and its flags, each once: the notes that head its section, in the section's frame. */
+function nodeNotes(v: DocView, id: string, calls: readonly TourStep[]) {
+  const flags = new Map(
+    (v.flags.get(id) ?? []).map((f) => [flagWords(f, v.m.names), f] as const)
+  );
+  if (!calls.length && !flags.size) {
+    return null;
+  }
+  return (
+    <div class="nnotes">
+      {calls.map((c) => (
+        <CallLine key={c.title} step={c} />
+      ))}
+      {[...flags].map(([words, f]) => (
+        <div
+          class="flagline"
+          key={words}
+          data-at={JSON.stringify({
+            doc: v.doc.path,
+            node: v.m.names.get(id) ?? id,
+            quote: `${KINDS[f.kind].title}: ${words}`,
+          })}
+        >
+          <FlagIcon size={14} />
+          <span>
+            <b>{KINDS[f.kind].title}:</b> {words}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What hangs under a node when it opens: its calls and flags heading its section, one frame. */
 function Attachments({
   v,
   id,
@@ -1923,40 +1969,24 @@ function Attachments({
   onClose?: () => void;
 }) {
   const s = v.sections.get(id);
-  const flags = v.flags.get(id) ?? [];
   const calls = nodeCalls(
     prereviews.value.get(active.value ?? ""),
     v.doc.path,
     v.m.names.get(id) ?? id
   );
+  const notes = nodeNotes(v, id, calls);
   return (
     <div class="attach">
-      {calls.map((c) => (
-        <CallLine key={c.title} step={c} />
-      ))}
-      {flags.map((f) => (
-        <div
-          class="flagline"
-          key={f.text}
-          data-at={JSON.stringify({
-            doc: v.doc.path,
-            node: v.m.names.get(id) ?? id,
-            quote: `${KINDS[f.kind].title}: ${flagWords(f, v.m.names)}`,
-          })}
-        >
-          <FlagIcon size={14} />
-          <span>
-            <b>{KINDS[f.kind].title}:</b> {flagWords(f, v.m.names)}
-          </span>
-        </div>
-      ))}
-      {s && (
+      {s ? (
         <Section
           heading={s.heading}
           lines={s.lines}
           change={s.change}
+          notes={notes}
           onClose={onClose}
         />
+      ) : (
+        notes && <div class="section">{notes}</div>
       )}
     </div>
   );
@@ -1966,11 +1996,14 @@ function Section({
   heading,
   lines,
   change,
+  notes,
   onClose,
 }: {
   heading: string;
   lines: string[];
   change?: string;
+  /** What heads it: the pre-review's calls on its node, its flags. */
+  notes?: ComponentChildren;
   onClose?: () => void;
 }) {
   // A section added whole reads better as text; a changed or removed one as its diff
@@ -2012,6 +2045,7 @@ function Section({
           </button>
         )}
       </div>
+      {notes}
       <div class="sb">
         {as === "read" ? (
           <div
@@ -2183,18 +2217,27 @@ function ChangesPane({
       )}
       {items.length ? (
         <div class="chglist">
-          {items.map((it) => (
+          {cardsOf(items).map(({ its, lead }) => (
             <ChangeCard
-              key={it.key}
-              it={it}
+              key={its[0]!.key}
+              its={its}
               review={review}
               u={u}
               names={names}
               titles={titles}
               cur={cur}
-              sel={sel === it.key}
-              onPick={() => onPick(it)}
-              onCheck={() => onCheck(it)}
+              sel={its.some((x) => x.key === sel)}
+              lead={lead}
+              skip={
+                scope === "node" && cur && node !== undefined
+                  ? {
+                      doc: cur.doc.path,
+                      node: names.get(cur.doc.path)?.get(node) ?? node,
+                    }
+                  : undefined
+              }
+              onPick={() => onPick(its.find((x) => x.key === sel) ?? its[0]!)}
+              onCheck={() => onCheck(its[0]!)}
               onNode={onNode}
             />
           ))}
@@ -2253,6 +2296,7 @@ export function NodeCard({
     v.doc.path,
     v.m.names.get(id) ?? id
   );
+  const notes = nodeNotes(v, id, calls);
   const crumbs = ancestors(id).map((a) => v.m.names.get(a) ?? a);
   const named = useMemo(() => {
     const seen = new Map<
@@ -2295,24 +2339,16 @@ export function NodeCard({
           ))}
         </div>
       )}
-      {calls.map((c) => (
-        <CallLine key={c.title} step={c} />
-      ))}
-      {flags.map((f) => (
-        <div class="flagline" key={f.text}>
-          <FlagIcon size={14} />
-          <span>
-            <b>{KINDS[f.kind].title}:</b> {flagWords(f, v.m.names)}
-          </span>
-        </div>
-      ))}
-      {s && (
+      {s ? (
         <Section
           key={`${v.doc.path}#${id}`}
           heading={s.heading}
           lines={s.lines}
           change={s.change}
+          notes={notes}
         />
+      ) : (
+        notes && <div class="section">{notes}</div>
       )}
       {!has && named.length > 0 && (
         <div class="named">
@@ -2499,46 +2535,79 @@ function ExplainAsk({ review }: { review: Review }) {
   );
 }
 
-/** One code change: its file and lines, the nodes that explain it, its check; folded to its header once reviewed. */
+/**
+ * A file's changes in one card, or one change when the settings split files by their changes: its file and lines, the nodes that
+ * explain them, the pre-review's calls (on lines under them), its check; folded to its header once reviewed.
+ */
 export function ChangeCard({
-  it,
+  its: group,
   review,
   u,
   names,
   titles,
   cur,
   sel,
+  lead = true,
+  skip,
   onPick,
   onCheck,
   onNode,
 }: {
-  it: Item;
+  its: Item[];
   review: Review;
   u: Units;
   names: Map<string, Map<string, string>>;
   titles: ReadonlyMap<string, string>;
   cur?: DocView;
   sel: boolean;
+  /** The file's first card in its list: the calls on the whole file read on it. */
+  lead?: boolean;
+  /** The node shown above the card: its calls read there, not here. */
+  skip?: { doc: string; node: string };
   onPick: () => void;
   onCheck: () => void;
   onNode: (doc: string, id: string) => void;
 }) {
-  const { f, i } = it;
-  const h = i >= 0 ? f.hunks[i] : undefined;
-  const done = marks.value.has(u.change.get(it.key) ?? "");
-  // Read first: a must-read node explains it, the agent doubted lines of it, a pre-review called it
-  const must = u.must.has(u.change.get(it.key) ?? "");
-  const doubted = doubtsOf(review).filter(
-    (d) => d.file === f.path && d.hunk === i
+  const its = useMemo(
+    () => [...group].sort((a, b) => a.i - b.i),
+    [group.map((x) => x.key).join(","), group[0]!.f]
   );
-  const calls = codeCalls(prereviews.value.get(active.value ?? ""), f.path, h);
-  const call = worst(calls.map((c) => c.call));
+  const { f } = its[0]!;
+  const parts = useMemo(
+    () => its.flatMap((it) => (it.i >= 0 ? [{ it, h: f.hunks[it.i]! }] : [])),
+    [its]
+  );
+  const hs = useMemo(() => parts.map((p) => p.h), [parts]);
+  // One change: its lines, its side and its undo in the header
+  const h = its.length === 1 ? hs[0] : undefined;
+  const keys = its.map((x) => u.change.get(x.key) ?? "");
+  const done = keys.every((k) => marks.value.has(k));
+  // Read first: a must-read node explains it, the agent doubted lines of it, a pre-review called it
+  const must = keys.some((k) => u.must.has(k));
+  const ix = its.map((x) => x.i);
+  const doubted = doubtsOf(review).filter(
+    (d) => d.file === f.path && ix.includes(d.hunk)
+  );
+  // Each call once: the node's above on its card, the file's on its first card, one on lines under them
+  const placed = placeCalls(
+    codeCalls(prereviews.value.get(active.value ?? ""), f.path, hs).filter(
+      (c) => !(skip && c.at.doc === skip.doc && c.at.node === skip.node)
+    ),
+    hs
+  );
+  const top = lead ? placed.top : [];
+  const call = worst([...top, ...placed.at.flat()].map((c) => c.call));
   const fold = settings.value.fold;
   const [open, setOpen] = useState(!(done && fold));
-  // Reviewed, its body eases shut; opened again, it eases open
-  const drawn = useFold(open);
+  // Reviewed, its body eases shut and opened again eases open; a long one at once, as easing thousands of lines stutters
+  const big = hs.reduce((n, x) => n + x.lines.length, 0) > 300;
+  const drawn = useFold(open, big ? 0 : undefined);
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (done && fold) {
+      if (open) {
+        keepBelow(card.current, big ? 0 : 350);
+      }
       setOpen(false);
     }
     if (!done) {
@@ -2550,7 +2619,7 @@ export function ChangeCard({
   const explains = useMemo(() => {
     const seen = new Map<string, Link>();
     for (const l of review.links) {
-      if (l.file !== f.path || l.hunk !== i) {
+      if (l.file !== f.path || !ix.includes(l.hunk)) {
         continue;
       }
       const key = `${l.doc}#${names.get(l.doc)?.get(l.node) ?? l.node}`;
@@ -2564,10 +2633,11 @@ export function ChangeCard({
       }
     }
     return [...seen.values()];
-  }, [review, f, i, names]);
-  const lines = h ? body(h.lines) : [];
-  const add = lines.filter((l) => l[0] === "+").length;
-  const del = lines.filter((l) => l[0] === "-").length;
+  }, [review, f, ix.join(","), names]);
+  const [add, del] = useMemo(() => {
+    const all = hs.flatMap((x) => body(x.lines));
+    return ["+", "-"].map((k) => all.filter((l) => l[0] === k).length);
+  }, [hs]);
   const { dir, name: base } = splitPath(f.path);
   const status = f.from
     ? `renamed from ${f.from}`
@@ -2576,27 +2646,30 @@ export function ChangeCard({
       : f.status === "modified"
         ? ""
         : f.status;
-  const at = { file: f.path, lines: span(h) };
+  const at =
+    parts.length > 1 ? { file: f.path } : { file: f.path, lines: span(h) };
   const n = notesOn(notes.value, at).length;
-  const more = useMore(f, i);
-  const side = !!h && sideOf(it.key, h);
+  // Old beside new for the whole card: any of its changes turned so, or rewritten in a wide pane
+  const side = parts.some((p) => sideOf(p.it.key, p.h));
+  const sides2 = parts.some((p) => p.h.oldLines > 0 && p.h.newLines > 0);
   // Changed since you reviewed an earlier version of it: what moved since then first, the whole a press away
   const remembered = marked.value;
   const prior = useMemo(
-    () => (!done && h ? priorOf(u, f.path, h.lines) : undefined),
-    [done, h, u, remembered]
+    () => (done ? [] : hs.map((x) => priorOf(u, f.path, x.lines))),
+    [done, hs, u, remembered]
   );
   const [whole, setWhole] = useState(false);
+  const gaps = useGaps(f, ix);
   // Its check's zone: from the left edge to the file's icon, or at the right end past its buttons, as the settings say
   const right = settings.value.check === "right";
-  const undo = h &&
+  const undoes =
     review.target.kind === "worktree" &&
     f.status === "modified" &&
     !f.binary &&
-    src.value.hunk &&
-    route.value.entry && (
-      <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, h)} />
-    );
+    !!src.value.hunk &&
+    !!route.value.entry;
+  const undo = (x: Hunk) =>
+    undoes && <UndoHunk onUndo={() => revertHunk(route.value.entry!, f, x)} />;
   const zone = (
     <span
       class={`chz ${right ? "end" : ""}`}
@@ -2613,20 +2686,21 @@ export function ChangeCard({
         onCheck();
       }}
     >
-      {right && undo}
+      {right && h && undo(h)}
       <CheckButton
         state={done ? "done" : "todo"}
-        label="this change"
+        label={parts.length > 1 ? "this file's changes" : "this change"}
         onClick={onCheck}
       />
-      {!right && undo}
+      {!right && h && undo(h)}
       {!right && <PathIcon path={f.path} size={14} />}
     </span>
   );
   return (
     <div
+      ref={card}
       class={`chg ${done ? "done" : "todo"} ${sel ? "sel" : ""} ${open ? "open" : ""}`}
-      data-hunk={it.key}
+      data-hunk={its[0]!.key}
       data-at={JSON.stringify(at)}
     >
       <div
@@ -2650,7 +2724,9 @@ export function ChangeCard({
           <span class="dir">{dir}</span>
           {base}
         </span>
-        <span class="where">{where(h, f)}</span>
+        <span class="where">
+          {parts.length > 1 ? plural(parts.length, "change") : where(h, f)}
+        </span>
         {status && (
           <Badge
             tone={
@@ -2664,10 +2740,10 @@ export function ChangeCard({
             {status}
           </Badge>
         )}
-        {prior && (
+        {prior.some(Boolean) && (
           <Badge
             tone="amber"
-            title={`You reviewed an earlier version of it ${ago(prior.at)}`}
+            title={`You reviewed an earlier version of it ${ago(prior.find(Boolean)!.at)}`}
           >
             changed since your review
           </Badge>
@@ -2687,7 +2763,7 @@ export function ChangeCard({
         )}
         {call && <CallMark call={call} />}
         <span class="spacer" />
-        {h && (
+        {hs.length > 0 && (
           <span class="num counts">
             <span class="plus">+{add}</span> <span class="minus">−{del}</span>
           </span>
@@ -2695,14 +2771,19 @@ export function ChangeCard({
         <button
           type="button"
           class={`cm ${n ? "has" : ""}`}
-          {...tip("Add this change to the review session", "note")}
-          aria-label="Add this change to the review session"
+          {...tip(
+            parts.length > 1
+              ? "Add this file's changes to the review session"
+              : "Add this change to the review session",
+            "note"
+          )}
+          aria-label="Add it to the review session"
           onClick={(e) => (e.stopPropagation(), writeNote(at))}
         >
           <Message size={13} />
           {n ? <span>{n}</span> : null}
         </button>
-        {h && h.oldLines > 0 && h.newLines > 0 && (
+        {sides2 && (
           <button
             type="button"
             class={`cm sidebtn ${side ? "on" : ""}`}
@@ -2711,7 +2792,13 @@ export function ChangeCard({
             aria-label={
               side ? "Show it in one column" : "Show it old beside new"
             }
-            onClick={(e) => (e.stopPropagation(), flipSide(it.key, h))}
+            onClick={(e) => {
+              e.stopPropagation();
+              sides.value = new Map([
+                ...sides.value,
+                ...parts.map((p) => [p.it.key, !side] as const),
+              ]);
+            }}
           >
             <Columns size={13} />
           </button>
@@ -2726,8 +2813,8 @@ export function ChangeCard({
             go({
               view: "files",
               file: f.path,
-              line: h
-                ? Math.max(1, f.status === "deleted" ? h.old : h.new)
+              line: hs[0]
+                ? Math.max(1, f.status === "deleted" ? hs[0].old : hs[0].new)
                 : undefined,
               entry: shown.value,
               side: f.status === "deleted" ? "base" : "head",
@@ -2739,7 +2826,7 @@ export function ChangeCard({
         {right && zone}
       </div>
       {drawn.shown && (
-        <div class={`cbody ${drawn.state}`}>
+        <div class={`cbody ${drawn.state} ${big ? "big" : ""}`}>
           <div>
             <div class="cx">
               {h?.context && <span class="ctx mono">{h.context}</span>}
@@ -2763,7 +2850,7 @@ export function ChangeCard({
                   <Alert size={11} /> no node explains it
                 </span>
               )}
-              {prior && (
+              {prior.some(Boolean) && (
                 <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
                   <Seg
                     value={whole ? "whole" : "since"}
@@ -2776,56 +2863,89 @@ export function ChangeCard({
                 </span>
               )}
             </div>
-            {calls.map((c) => (
-              <CallLine key={c.title} step={c} />
-            ))}
-            {doubted.map((d) => (
-              <div class="doubt" key={d.doubt.id}>
-                <Alert size={13} />
-                <span>
-                  <b>
-                    Your agent's doubt,{" "}
-                    {d.lines[0] === d.lines[1]
-                      ? `line ${d.lines[0]}`
-                      : `lines ${d.lines[0]}–${d.lines[1]}`}
-                    :
-                  </b>{" "}
-                  {d.doubt.why}
-                </span>
+            {(top.length > 0 || doubted.length > 0) && (
+              <div class="cnotes">
+                {top.map((c) => (
+                  <CallLine key={c.title} step={c} />
+                ))}
+                {doubted.map((d) => (
+                  <div class="doubt" key={d.doubt.id}>
+                    <Alert size={13} />
+                    <span>
+                      <b>
+                        Your agent's doubt,{" "}
+                        {d.lines[0] === d.lines[1]
+                          ? `line ${d.lines[0]}`
+                          : `lines ${d.lines[0]}–${d.lines[1]}`}
+                        :
+                      </b>{" "}
+                      {d.doubt.why}
+                    </span>
+                  </div>
+                ))}
               </div>
-            ))}
-            {h && (
-              // Its lines are built as it nears the view: a change list can hold tens of thousands
-              <Near
-                height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 13px))`}
-              >
-                {() =>
-                  prior && !whole ? (
-                    <SinceLines then={prior} now={h.lines} />
-                  ) : side ? (
-                    <Split
-                      path={f.path}
-                      h={h}
-                      more={more}
-                      moved={movesIn(review).get(it.key)}
-                      doubted={doubted.map((d) => d.lines)}
-                    />
-                  ) : (
-                    <Lines
-                      path={f.path}
-                      h={h}
-                      focus={
-                        explains.find((l) => l.lines && l.doc === cur?.doc.path)
-                          ?.lines
-                      }
-                      more={more}
-                      moved={movesIn(review).get(it.key)}
-                      doubted={doubted.map((d) => d.lines)}
-                    />
-                  )
-                }
-              </Near>
             )}
+            {parts.map(({ it, h: x }, k) => {
+              const lines = body(x.lines);
+              const then = prior[k];
+              const focus = review.links.find(
+                (l) =>
+                  l.file === f.path &&
+                  l.hunk === it.i &&
+                  l.lines &&
+                  l.doc === cur?.doc.path
+              )?.lines;
+              const own = doubted
+                .filter((d) => d.hunk === it.i)
+                .map((d) => d.lines);
+              return (
+                <Fragment key={it.key}>
+                  {gaps.at(k, side, parts.length > 1 ? x.context : undefined)}
+                  {parts.length > 1 && undoes && (
+                    <div class="hbar">
+                      <span class="faint">{where(x, f)}</span>
+                      {undo(x)}
+                    </div>
+                  )}
+                  {/* What moved since your review has no rows of its own for the calls on its lines: they read over it */}
+                  {then &&
+                    !whole &&
+                    placed.at[k]!.map((c) => (
+                      <CallLine key={c.title} step={c} inline />
+                    ))}
+                  <div data-hunk={it.key} class="hpart">
+                    {/* Its lines are built as it nears the view: a change list can hold tens of thousands */}
+                    <Near
+                      height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 13px))`}
+                    >
+                      {() =>
+                        then && !whole ? (
+                          <SinceLines then={then} now={x.lines} />
+                        ) : side ? (
+                          <Split
+                            path={f.path}
+                            h={x}
+                            moved={movesIn(review).get(it.key)}
+                            doubted={own}
+                            calls={placed.at[k]}
+                          />
+                        ) : (
+                          <Lines
+                            path={f.path}
+                            h={x}
+                            focus={focus}
+                            moved={movesIn(review).get(it.key)}
+                            doubted={own}
+                            calls={placed.at[k]}
+                          />
+                        )
+                      }
+                    </Near>
+                  </div>
+                </Fragment>
+              );
+            })}
+            {gaps.at(parts.length, side)}
           </div>
         </div>
       )}
@@ -2833,21 +2953,152 @@ export function ChangeCard({
   );
 }
 
-/** A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked. */
+/**
+ * The file around a card's changes, read from its side after the change when first asked for: each gap's lines opened from its
+ * edges, twenty a press, all of a short one; only for a file the change modified.
+ */
+function useGaps(f: FileChange, ix: readonly number[]) {
+  const [asks, setAsks] = useState<Record<string, [number, number]>>({});
+  const [text, setText] = useState<string[] | null | undefined>();
+  const gaps = useMemo(() => gapsOf(f.hunks, ix), [f, ix.join(",")]);
+  const opens =
+    !f.binary &&
+    (f.status === "modified" || f.status === "renamed") &&
+    text !== null &&
+    ix.every((i) => i >= 0);
+  const grow = (g: Gap, top: number, bottom: number) => {
+    const k = `${g.at}:${g.from}`;
+    setAsks((a) => {
+      const [t, b] = a[k] ?? [0, 0];
+      return { ...a, [k]: [t + top, b + bottom] };
+    });
+    if (text === undefined) {
+      const entry = shown.value;
+      void readFile(f.path, entry ? { entry, side: "head" } : undefined).then(
+        (t) => {
+          if (t === undefined) {
+            toast(`${f.path} can't be read here`);
+          }
+          setText(t === undefined ? null : t.replace(/\n$/, "").split("\n"));
+        }
+      );
+    }
+  };
+  return {
+    /** The gaps before the card's change `k` (its count: after the last), drawn old beside new or not, the change's context named. */
+    at: (k: number, split: boolean, context?: string) =>
+      opens &&
+      gaps
+        .filter((g) => g.at === k)
+        .map((g) => (
+          <GapRows
+            key={`${g.at}:${g.from}`}
+            path={f.path}
+            g={g}
+            file={text ?? undefined}
+            ask={asks[`${g.at}:${g.from}`] ?? [0, 0]}
+            split={split}
+            context={context}
+            onGrow={(t, b) => grow(g, t, b)}
+          />
+        )),
+  };
+}
+
+/** A gap of a card: the lines opened from its top edge, a row that opens more, the lines opened from its bottom edge. */
+function GapRows({
+  path,
+  g,
+  file,
+  ask,
+  split,
+  context,
+  onGrow,
+}: {
+  path: string;
+  g: Gap;
+  file?: readonly string[];
+  ask: [number, number];
+  split: boolean;
+  context?: string;
+  onGrow: (top: number, bottom: number) => void;
+}) {
+  const o = opened(g, file, ask[0], ask[1]);
+  const pick = (e: PointerEvent) => dragLines(e, path);
+  const left = o.hidden;
+  const rows = (r: Ctx[]) =>
+    r.length > 0 && <CtxRows path={path} rows={r} pick={pick} split={split} />;
+  return (
+    <div class={`lines ${split ? "split" : ""}`}>
+      {rows(o.head)}
+      {left !== 0 &&
+        (g.up && g.down ? (
+          <div class="cgap">
+            {left !== undefined && left <= 20 ? (
+              <button
+                type="button"
+                class="cmore both"
+                onClick={() => onGrow(left, 0)}
+                title="Show the lines between these changes"
+              >
+                <span class="cma">↕</span>
+                {plural(left, "line")}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  class="cmore down"
+                  onClick={() => onGrow(20, 0)}
+                  title="Show the lines under the change above"
+                >
+                  <span class="cma">↓</span>
+                </button>
+                <button
+                  type="button"
+                  class="cmore up"
+                  onClick={() => onGrow(0, 20)}
+                  title="Show the lines over the change below"
+                >
+                  <span class="cma">↑</span>
+                </button>
+                <span class="faint">
+                  {left === undefined ? "More lines" : plural(left, "line")}
+                </span>
+              </>
+            )}
+            {context && <span class="ctx mono">{context}</span>}
+          </div>
+        ) : (
+          <MoreLines
+            dir={g.up ? "up" : "down"}
+            left={left}
+            onMore={() => (g.up ? onGrow(0, 20) : onGrow(20, 0))}
+          />
+        ))}
+      {rows(o.tail)}
+    </div>
+  );
+}
+
+/**
+ * A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked; the
+ * pre-review's calls on its lines under them, as comments.
+ */
 function Lines({
   path,
   h,
   focus,
-  more,
   moved,
   doubted,
+  calls,
 }: {
   path: string;
   h: Hunk;
   focus?: { side: "+" | "-"; first: number; last: number };
-  more?: More;
   moved?: Map<number, Move>;
   doubted?: readonly [number, number][];
+  calls?: readonly TourStep[];
 }) {
   const lines = body(h.lines);
   const before = useTokens(
@@ -2875,17 +3126,24 @@ function Lines({
   );
   const gone = new Set(same.values());
   const pick = (e: PointerEvent) => dragLines(e, path);
+  const said = useMemo(
+    () =>
+      callRows(
+        rows.map((r) => r.new),
+        calls ?? []
+      ),
+    [rows, calls]
+  );
   return (
     <div class="lines">
-      {more && (
-        <MoreLines dir="up" left={more.up} onMore={() => more.grow(20, 0)} />
-      )}
-      {more?.above && <CtxRows path={path} rows={more.above} pick={pick} />}
       {lines.map((l, i) => {
-        if (gone.has(i)) {
-          return null;
-        }
         const r = rows[i]!;
+        const notes = said
+          .get(i)
+          ?.map((c) => <CallLine key={c.title} step={c} inline />);
+        if (gone.has(i)) {
+          return notes;
+        }
         const mark = same.has(i) ? " " : l[0];
         const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old;
         const toks = l[0] === "-" ? before[r.before!] : after[r.after!];
@@ -2896,7 +3154,7 @@ function Lines({
           <Fragment key={i}>
             {mv?.head && <MovedFrom m={mv} />}
             <div
-              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${mv ? "mv" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""}`}
+              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${mv ? "mv" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""} ${inCall(r.new, calls) ?? ""}`}
               data-line={r.new}
               data-pos={pos[i]}
             >
@@ -2919,59 +3177,12 @@ function Lines({
                 }}
               />
             </div>
+            {notes}
           </Fragment>
         );
       })}
-      {more?.below && <CtxRows path={path} rows={more.below} pick={pick} />}
-      {more && (
-        <MoreLines
-          dir="down"
-          left={more.down}
-          onMore={() => more.grow(0, 20)}
-        />
-      )}
     </div>
   );
-}
-
-/** The lines around a hunk of a file the change modified, read from its side after the change when first asked for: twenty more a press. */
-function useMore(f: FileChange, i: number): More | undefined {
-  const h = f.hunks[i];
-  const [ask, setAsk] = useState<[number, number]>([0, 0]);
-  const [text, setText] = useState<string[] | null | undefined>();
-  if (
-    !h ||
-    f.binary ||
-    (f.status !== "modified" && f.status !== "renamed") ||
-    text === null
-  ) {
-    return undefined;
-  }
-  const grow = (up: number, down: number) => {
-    setAsk(([a, b]) => [a + up, b + down]);
-    const entry = shown.value;
-    if (text === undefined) {
-      void readFile(f.path, entry ? { entry, side: "head" } : undefined).then(
-        (t) => {
-          if (t === undefined) {
-            toast(`${f.path} can't be read here`);
-          }
-          setText(t === undefined ? null : t.replace(/\n$/, "").split("\n"));
-        }
-      );
-    }
-  };
-  if (!text) {
-    // Before the file is read: what's left above is known, and below up to the next hunk
-    const prev = f.hunks[i - 1];
-    const next = f.hunks[i + 1];
-    return {
-      up: h.new - (prev ? prev.new + prev.newLines : 1),
-      down: next ? next.new - h.new - h.newLines : undefined,
-      grow,
-    };
-  }
-  return { ...around(f.hunks, i, text, ask[0], ask[1]), grow };
 }
 
 /** The changed files, by folder: each one's lines, how much of it is reviewed, and whether some of it no node explains. */

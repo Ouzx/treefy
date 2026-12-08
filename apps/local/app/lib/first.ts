@@ -39,14 +39,18 @@ export const nodeCalls = (
   pre?.steps.filter((s) => s.call && s.at.doc === doc && s.at.node === label) ??
   [];
 
+/** Whether lines of a file, first and last after the change, meet a hunk's. */
+const meets = (l: readonly [number, number], h: Hunk) =>
+  l[0] <= h.new + Math.max(h.newLines, 1) - 1 && l[1] >= h.new;
+
 /**
- * A pre-review's calls on a change: its steps at code in the change's file, named by its path from the top or its end; with lines, only
- * those that meet the change's; a symbol or the file alone, every change of the file.
+ * A pre-review's calls on changes of a file, as its card shows them: its steps at code in the file, named by its path from the top or
+ * its end; with lines, only those that meet one of the changes; a symbol or the file alone, all of them.
  */
 export const codeCalls = (
   pre: Tour | null | undefined,
   path: string,
-  h?: Hunk
+  hs?: readonly Hunk[]
 ): TourStep[] =>
   pre?.steps.filter((s) => {
     const f = s.at.file;
@@ -54,10 +58,35 @@ export const codeCalls = (
       return false;
     }
     const l = s.at.lines;
-    return (
-      !l || !h || (l[0] <= h.new + Math.max(h.newLines, 1) - 1 && l[1] >= h.new)
-    );
+    return !l || !hs?.length || hs.some((h) => meets(l, h));
   }) ?? [];
+
+/** Where calls on lines read among a hunk's rows, from each row's line after the change: under the last row of their lines, else the last. */
+export function callRows(
+  news: readonly (number | undefined)[],
+  calls: readonly TourStep[]
+) {
+  const out = new Map<number, TourStep[]>();
+  for (const c of calls) {
+    const [a, b] = c.at.lines ?? [0, -1];
+    const k = news.findLastIndex((n) => n !== undefined && n >= a && n <= b);
+    const at = k === -1 ? news.length - 1 : k;
+    out.set(at, [...(out.get(at) ?? []), c]);
+  }
+  return new Map([...out].sort(([a], [b]) => a - b));
+}
+
+/** A card's calls in their places: one on lines under the first of its changes they meet, as a comment on them; the rest at its top. */
+export function placeCalls(calls: readonly TourStep[], hs: readonly Hunk[]) {
+  const top: TourStep[] = [];
+  const at = hs.map((): TourStep[] => []);
+  for (const c of calls) {
+    const l = c.at.lines;
+    const k = l ? hs.findIndex((h) => meets(l, h)) : -1;
+    (k === -1 ? top : at[k]!).push(c);
+  }
+  return { top, at };
+}
 
 /** A call as a mention: its own place, with its words quoted as the pre-review heads them, so a note says which call it means. */
 export const callPlace = (s: TourStep): TourStep["at"] => ({

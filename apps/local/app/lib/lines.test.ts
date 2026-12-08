@@ -2,8 +2,9 @@ import type { Hunk } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import {
-  around,
+  gapsOf,
   numbered,
+  opened,
   pin,
   positions,
   rewritten,
@@ -20,38 +21,61 @@ const hunk = (
 const file = (count: number) =>
   Array.from({ length: count }, (_, i) => `line ${i + 1}`);
 
-describe("around: the unchanged lines to show around a hunk", () => {
-  test("up to `up` lines above it and `down` below, each with its line after the change and before it, and how many more there are", () => {
-    const got = around([hunk(8, 4, 10, 5)], 0, file(40), 3, 20);
-    expect(got.above).toEqual(
-      [7, 8, 9].map((n) => ({ old: n - 2, new: n, text: `line ${n}` }))
-    );
-    expect(got.below.map((x) => [x.new, x.old])).toEqual(
-      Array.from({ length: 20 }, (_, k) => [15 + k, 15 + k - 3])
-    );
-    expect([got.up, got.down]).toEqual([6, 6]);
+describe("gapsOf: what a file's card leaves out around its hunks", () => {
+  const hs = [hunk(1, 4, 1, 5), hunk(10, 5, 11, 5), hunk(30, 3, 31, 3)];
+
+  test("between its hunks, opening from either edge, and below its last to the file's end; none where a hunk starts the file", () => {
+    expect(gapsOf(hs, [0, 1, 2])).toEqual([
+      { at: 1, from: 6, to: 10, down: true, up: true, shift: 1 },
+      { at: 2, from: 16, to: 30, down: true, up: true, shift: 1 },
+      { at: 3, from: 34, down: true, up: false, shift: 1 },
+    ]);
   });
 
-  test("never into the hunks before and after it, nor past either end of the file", () => {
-    const hs = [hunk(1, 4, 1, 5), hunk(10, 5, 11, 5), hunk(30, 3, 31, 3)];
-    const got = around(hs, 1, file(40), 20, 20);
-    expect(got.above.map((x) => x.new)).toEqual([6, 7, 8, 9, 10]);
-    expect(got.below.map((x) => x.new)).toEqual(
-      Array.from({ length: 15 }, (_, k) => 16 + k)
+  test("a hunk the card leaves out, as another step shows it, bounds the gaps beside it, each opening only from the card's side", () => {
+    expect(gapsOf(hs, [0, 2])).toEqual([
+      { at: 1, from: 6, to: 10, down: true, up: false, shift: 1 },
+      { at: 1, from: 16, to: 30, down: false, up: true, shift: 1 },
+      { at: 2, from: 34, down: true, up: false, shift: 1 },
+    ]);
+    expect(gapsOf(hs, [1])).toEqual([
+      { at: 0, from: 6, to: 10, down: false, up: true, shift: 1 },
+      { at: 1, from: 16, to: 30, down: true, up: false, shift: 1 },
+    ]);
+  });
+});
+
+describe("opened: a gap's lines shown, from its edges", () => {
+  const gap = { at: 1, from: 6, to: 30, down: true, up: true, shift: 1 };
+
+  test("`top` lines from its top edge and `bottom` from its bottom, each with its line before the change, and how many stay hidden", () => {
+    const o = opened(gap, file(40), 3, 2);
+    expect(o.head).toEqual(
+      [6, 7, 8].map((n) => ({ old: n - 1, new: n, text: `line ${n}` }))
     );
-    expect([got.up, got.down]).toEqual([0, 0]);
-    expect(around(hs, 2, file(40), 0, 20).below.map((x) => x.new)).toEqual(
-      Array.from({ length: 7 }, (_, k) => 34 + k)
-    );
+    expect(o.tail.map((x) => x.new)).toEqual([29, 30]);
+    expect(o.hidden).toBe(20);
   });
 
-  test("none asked, none shown", () => {
-    expect(around([hunk(5, 1, 5, 1)], 0, file(9), 0, 0)).toEqual({
-      above: [],
-      below: [],
-      up: 4,
-      down: 4,
+  test("once the edges meet, every line once", () => {
+    const o = opened(gap, file(40), 20, 20);
+    expect([...o.head, ...o.tail].map((x) => x.new)).toEqual(
+      Array.from({ length: 25 }, (_, k) => 6 + k)
+    );
+    expect(o.hidden).toBe(0);
+  });
+
+  test("before the file is read, nothing yet, and the hidden count only where the gap's end is known", () => {
+    expect(opened(gap, undefined, 20, 0)).toEqual({
+      head: [],
+      tail: [],
+      hidden: 25,
     });
+    const last = { at: 2, from: 34, down: true, up: false, shift: 1 };
+    expect(opened(last, undefined, 0, 0).hidden).toBeUndefined();
+    expect(opened(last, file(40), 20, 0).head.map((x) => x.new)).toEqual([
+      34, 35, 36, 37, 38, 39, 40,
+    ]);
   });
 });
 

@@ -33,6 +33,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── 6. The app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
 │   │     ⇧T goes where the next open note points, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
+│   │     its places under its header, each going where it points: lines or a name to Files, those lines lit, a node to its review (apps/local/app/ui/Session.tsx#goTo, apps/local/app/ui/Files.tsx#Viewer)
 │   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
 │   └── 7. Copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
 ├── 3. Tours: the agent to its reviewer

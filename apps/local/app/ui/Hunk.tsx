@@ -1,16 +1,18 @@
 import { signal } from "@preact/signals";
 import { priorOf as priorIn, since } from "@treefy/core";
-import type { FileChange, Hunk, Review, Since } from "@treefy/core";
+import type { FileChange, Hunk, Review, Since, TourStep } from "@treefy/core";
 import { Fragment } from "preact";
 import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { body } from "../lib/derive";
+import { callPlace, callRows } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
 import { numbered, pin, positions, rewritten, sideRows } from "../lib/lines";
 import type { Ctx } from "../lib/lines";
 import { span } from "../lib/marks";
 import type { Units } from "../lib/marks";
+import { render as md } from "../lib/md";
 import { moves } from "../lib/moves";
 import type { Move } from "../lib/moves";
 import { ago, plural, splitPath } from "../lib/util";
@@ -32,7 +34,7 @@ import {
   toast,
 } from "../store";
 import type { Marked, Note } from "../types";
-import { tip } from "./bits";
+import { CALL_WORDS, CallMark, tip } from "./bits";
 
 export const PICK =
   "Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one";
@@ -185,14 +187,48 @@ export function CtxRows({
   );
 }
 
-/** More of a hunk's file around it: the lines shown above and below, how many are left each way (unknown before the file is read), and a press for more. */
-export interface More {
-  above?: Ctx[];
-  below?: Ctx[];
-  up?: number;
-  down?: number;
-  grow: (up: number, down: number) => void;
-}
+/** A pre-review's call on a place, with its title and why: on a change's card, under a node, on a Wizard step; inline, under its lines. */
+export const CallLine = ({
+  step: c,
+  inline,
+}: {
+  step: TourStep;
+  inline?: boolean;
+}) => (
+  // A mention here is of the call itself: its place, its words quoted
+  <div
+    class={`callnote ${CALL_WORDS[c.call!][1]} ${inline ? "inline" : ""}`}
+    data-at={JSON.stringify(callPlace(c))}
+  >
+    <CallMark call={c.call!} />
+    <div>
+      <b>
+        {c.title}{" "}
+        <span class="faint">· your agent: {CALL_WORDS[c.call!][0]}</span>
+      </b>
+      {c.text && (
+        <div
+          class="prose small"
+          dangerouslySetInnerHTML={{ __html: md(c.text) }}
+        />
+      )}
+    </div>
+  </div>
+);
+
+/** The class of a line after the change that a pre-review's call on lines covers: its call's color. */
+export const inCall = (
+  n: number | undefined,
+  calls: readonly TourStep[] | undefined
+) => {
+  const c =
+    n === undefined
+      ? undefined
+      : calls?.find(
+          (x) => x.at.lines && n >= x.at.lines[0] && n <= x.at.lines[1]
+        );
+  return c && `cin ${CALL_WORDS[c.call!][1]}`;
+};
 
 /** Whether a line after the change is one an agent doubted. */
 export const inDoubt = (
@@ -207,16 +243,17 @@ export const inDoubt = (
 export function Split({
   path,
   h,
-  more,
   moved,
   doubted,
+  calls,
 }: {
   path: string;
   h: Hunk;
-  more?: More;
   moved?: Map<number, Move>;
   /** The lines an agent doubted, first and last after the change: tinted on the new side. */
   doubted?: readonly [number, number][];
+  /** The pre-review's calls on lines of it: under their lines, across both sides. */
+  calls?: readonly TourStep[];
 }) {
   const lines = body(h.lines);
   const before = useTokens(
@@ -237,6 +274,14 @@ export function Split({
   const nums = useMemo(() => numbered(lines, h.old, h.new), [h]);
   const pos = useMemo(() => positions(lines, h.new), [h]);
   const rows = useMemo(() => sideRows(lines), [h]);
+  const said = useMemo(
+    () =>
+      callRows(
+        rows.map(([, b]) => (b === undefined ? undefined : nums[b]!.new)),
+        calls ?? []
+      ),
+    [rows, calls]
+  );
   const pick = (e: PointerEvent) => dragLines(e, path);
   const half = (i: number | undefined, side: "-" | "+") => {
     if (i === undefined) {
@@ -248,7 +293,7 @@ export function Split({
     const mv = moved?.get(i);
     return (
       <div
-        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${mv ? "mv" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""}`}
+        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${mv ? "mv" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""} ${side === "+" ? (inCall(r.new, calls) ?? "") : ""}`}
         data-pos={pos[i]}
         data-line={side === "+" ? r.new : undefined}
       >
@@ -270,12 +315,6 @@ export function Split({
   };
   return (
     <div class="lines split">
-      {more && (
-        <MoreLines dir="up" left={more.up} onMore={() => more.grow(20, 0)} />
-      )}
-      {more?.above && (
-        <CtxRows path={path} rows={more.above} pick={pick} split />
-      )}
       {rows.map(([a, b], k) => {
         const head = [moved?.get(a ?? -1), moved?.get(b ?? -1)].find(
           (m) => m?.head
@@ -287,19 +326,12 @@ export function Split({
               {half(a, "-")}
               {half(b, "+")}
             </div>
+            {said.get(k)?.map((c) => (
+              <CallLine key={c.title} step={c} inline />
+            ))}
           </Fragment>
         );
       })}
-      {more?.below && (
-        <CtxRows path={path} rows={more.below} pick={pick} split />
-      )}
-      {more && (
-        <MoreLines
-          dir="down"
-          left={more.down}
-          onMore={() => more.grow(0, 20)}
-        />
-      )}
     </div>
   );
 }

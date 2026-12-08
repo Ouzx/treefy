@@ -390,8 +390,12 @@ p {
   z-index: 40;
   border-bottom: 1px solid var(--border);
 }
-/* Its glass behind it, not on it: an element with a backdrop filter would hold its menus' blur to what's inside it */
-.topbar::before {
+/* A bar's glass sits behind it, not on it: an element with a backdrop filter would hold the blur of the menus it opens to what's inside it */
+.topbar::before,
+.docpanel .dph::before,
+.covtip::before,
+.phead::before,
+.wnav::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -1220,8 +1224,6 @@ kbd {
   z-index: 2;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: var(--blur);
 }
 .docpanel > * {
   flex: none;
@@ -3307,8 +3309,6 @@ button.chip:hover {
   align-items: center;
   padding: 8px 20px;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: var(--blur);
   font-size: var(--text-md);
   color: var(--fg-2);
   min-height: 40px;
@@ -3905,8 +3905,6 @@ button.chip:hover {
   gap: 12px;
   min-height: 56px;
   padding: 8px 12px 8px 16px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
 .flowpane .phead {
@@ -4809,6 +4807,9 @@ button.chip:hover {
   grid-template-rows: 0fr;
   opacity: 0;
 }
+.cbody.big {
+  transition: none;
+}
 @starting-style {
   .cbody.unfolding {
     grid-template-rows: 0fr;
@@ -5378,7 +5379,7 @@ button.mpill:active {
   gap: 8px;
   align-items: center;
   font-size: var(--text-sm);
-  min-width: 0;
+  white-space: nowrap;
 }
 .dplaces {
   display: flex;
@@ -5386,11 +5387,11 @@ button.mpill:active {
   flex-wrap: wrap;
   min-width: 0;
 }
-.dnh .anchor {
+.dplaces .anchor {
   background: var(--rs-soft);
   color: var(--rs-ink);
 }
-.dnh .anchor.linkish {
+.dplaces .anchor.linkish {
   text-decoration: none;
 }
 .dquote {
@@ -5941,8 +5942,6 @@ button.mpill:active {
   align-items: center;
   padding: 12px 96px 12px 32px;
   border-top: 1px solid var(--border);
-  background: var(--glass-bg);
-  backdrop-filter: var(--blur);
 }
 
 @media (max-width: 1180px) {
@@ -6304,6 +6303,50 @@ button.mpill:active {
 .cmore:active .cma {
   transform: scale(0.8);
 }
+.cgap {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 100%;
+  height: 28px;
+  padding-right: 12px;
+  border-block: 1px dashed var(--border);
+  background: var(--bg-2);
+  color: var(--fg-3);
+  font: 500 var(--text-sm) var(--font-sans);
+}
+.cgap .cmore {
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+}
+.cgap .cmore:first-child {
+  padding-left: 32px;
+}
+.cgap .cmore.both {
+  gap: 8px;
+}
+.cgap .cmore:hover {
+  background: var(--accent-soft);
+}
+.cgap .ctx {
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-2);
+  font-size: var(--text-sm);
+}
 .cl.xtra {
   background: color-mix(in srgb, var(--bg-2) 60%, transparent);
   animation: xtra var(--duration-fast) var(--ease-smooth-out);
@@ -6651,10 +6694,95 @@ button.mpill:active {
   margin: 4px 12px 2px 52px;
   font-size: var(--text-sm);
 }
+/* Uses as VS Code peeks references: the picked file's uses on the left, the files and their lines on the right; stacked when narrow */
+.pk {
+  container-type: inline-size;
+}
 .pk-uses {
-  max-height: min(340px, calc(46 * var(--vh)));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 34%);
+  height: min(340px, calc(46 * var(--vh)));
+}
+.pk-prev,
+.pk-refs {
+  min-height: 0;
   overflow: auto;
+}
+.pk-prev .pk-gh {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.pk-refs {
+  border-left: 1px solid var(--border);
+  background: var(--bg-2);
   padding: 4px 0 8px;
+}
+.pk-rf + .pk-rf {
+  margin-top: 4px;
+}
+.pk-rfh,
+.pk-rl {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.pk-rfh {
+  padding: 4px 12px;
+  font-size: var(--text-sm);
+  color: var(--fg);
+}
+.pk-rfh b {
+  font-weight: 600;
+  flex: none;
+}
+.pk-rfh .dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+}
+.pk-rfh.on {
+  color: var(--accent);
+}
+.pk-rl {
+  padding: 1px 12px 1px 32px;
+  font: var(--text-sm)/1.7 var(--font-mono);
+  color: var(--fg-2);
+}
+.pk-rl .ln {
+  flex: none;
+  min-width: 28px;
+  color: var(--fg-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pk-rfh:hover,
+.pk-rl:hover {
+  background: var(--hover);
+}
+.pk-rl[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--fg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.pk-u.lit {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+@container (max-width: 640px) {
+  .pk-uses {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
+  }
+  .pk-refs {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
 }
 /* Several definitions: one after another in one scroll, each file's header held at the top as its lines pass */
 .pk-defs {
@@ -9287,6 +9415,7 @@ button.lg-row:active .lg-label {
 }
 
 /* ── Read first: the pre-review's calls, the agent's doubts and must-read changes, before the rest ── */
+/* Your agent's mark: a square with a dashed edge, never the round check you give */
 .call {
   display: inline-grid;
   place-items: center;
@@ -9294,10 +9423,9 @@ button.lg-row:active .lg-label {
   width: 18px;
   height: 18px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, currentColor 60%, transparent);
+  border-radius: 5px;
   font: 700 11px/1 var(--font-sans);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
   transition: transform var(--duration-quick) var(--ease-smooth-out);
 }
 .call.x {
@@ -9327,11 +9455,13 @@ button.call:active {
 }
 .callnote,
 .doubt {
+  --k: var(--amber);
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  padding: 6px 12px;
-  border-radius: var(--radius-s);
+  padding: 8px 12px;
+  border-left: 2px solid var(--k);
+  background: color-mix(in srgb, var(--k) 6%, transparent);
   font: var(--text-md)/20px var(--font-sans);
   color: var(--fg);
 }
@@ -9348,16 +9478,10 @@ button.call:active {
   margin-top: 1px;
 }
 .callnote.x {
-  background: var(--red-soft);
-}
-.callnote.q {
-  background: var(--amber-soft);
+  --k: var(--red);
 }
 .callnote.ok {
-  background: var(--green-soft);
-}
-.doubt {
-  background: var(--amber-soft);
+  --k: var(--green);
 }
 .doubt svg {
   flex: none;
@@ -9367,13 +9491,45 @@ button.call:active {
 .doubt b {
   font-weight: 600;
 }
-.chg .callnote,
-.chg .doubt {
-  margin: 8px 12px 0;
+/* The notes that head a card or a section: one block of rows under its header, a line between them and the code or text */
+.cnotes,
+.nnotes {
+  display: grid;
+  border-bottom: 1px solid var(--border);
 }
-.chg .cx + .callnote,
-.chg .cx + .doubt {
-  margin-top: 8px;
+.cnotes > * + *,
+.nnotes > * + * {
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+.nnotes .flagline {
+  --k: var(--amber);
+  padding: 8px 12px;
+  border-radius: 0;
+  border-left: 2px solid var(--k);
+  background: color-mix(in srgb, var(--k) 6%, transparent);
+}
+.section > .nnotes:last-child {
+  border-bottom: 0;
+}
+/* A call on lines: a comment under them, as on a pull request, the lines it covers striped in its color */
+.callnote.inline {
+  margin: 4px 12px 8px 48px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--k);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  white-space: normal;
+}
+.cl.cin {
+  --k: var(--amber);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--k) 70%, transparent);
+}
+.cl.cin.x {
+  --k: var(--red);
+}
+.cl.cin.ok {
+  --k: var(--green);
 }
 /* The lines an agent doubted: amber, a stripe at their edge */
 .cl.dbt {

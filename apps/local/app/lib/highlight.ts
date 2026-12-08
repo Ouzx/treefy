@@ -28,6 +28,7 @@ export const EXT: Record<string, string> = {
   py: "python",
   go: "go",
   cs: "csharp",
+  sql: "sql",
 };
 
 export const escape = (s: string) =>

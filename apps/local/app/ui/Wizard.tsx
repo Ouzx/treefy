@@ -52,6 +52,7 @@ import {
   ChangeCard,
   changesFor,
   check,
+  cardsOf,
   docRows,
   doubtsOf,
   NamedCode,
@@ -98,7 +99,7 @@ function firstOf(
       (own.length
         ? own
         : items.flatMap((x) =>
-            codeCalls(pre, x.f.path, x.i >= 0 ? x.f.hunks[x.i] : undefined)
+            codeCalls(pre, x.f.path, x.i >= 0 ? [x.f.hunks[x.i]!] : undefined)
           )
       ).map((c) => c.call)
     ),
@@ -596,22 +597,38 @@ function Walk({
             )}
             {step.items.length > 0 && (
               <div class="chglist">
-                {step.items.map((it) => (
+                {cardsOf(step.items).map(({ its, lead }) => (
                   <ChangeCard
-                    key={it.key}
-                    it={it}
+                    key={its[0]!.key}
+                    its={its}
                     review={review}
                     u={u}
                     names={names}
                     titles={titles}
                     cur={step.v}
                     sel={false}
+                    lead={lead}
+                    skip={
+                      step.v && step.node !== undefined
+                        ? {
+                            doc: step.v.doc.path,
+                            node: step.v.m.names.get(step.node) ?? step.node,
+                          }
+                        : undefined
+                    }
                     onPick={() => {}}
                     onCheck={() => {
-                      const key = u.change.get(it.key);
-                      if (key) {
-                        check([key], !marks.value.has(key), u, titles, "code");
-                      }
+                      const keys = its.flatMap(
+                        (x) => u.change.get(x.key) ?? []
+                      );
+                      check(
+                        keys,
+                        !keys.every((k) => marks.value.has(k)),
+                        u,
+                        titles,
+                        "code",
+                        true
+                      );
                     }}
                     onNode={(doc, n) =>
                       go({
