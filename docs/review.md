@@ -27,6 +27,7 @@ Legend: ① must read
 │   ├── A change no node explains → packages/core/src/review.ts#unexplained
 │   ├── A node change with no code behind it → packages/core/src/review.ts#unbacked
 │   ├── A stale reference → packages/core/src/review.ts#stale
+│   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review.ts#linkedDocs, packages/core/src/links.ts#repoOf)
 │   ├── A section that names no node → packages/core/src/review.ts#orphans
 │   ├── A tree doc the root can't reach → its own repo's root, else the nearest one's around it → packages/core/src/review.ts#unreachable
 │   │     (each repo's root: packages/core/src/links.ts#rootDoc; the docs the review leaves out: packages/core/src/review.ts#cutOff)
@@ -76,6 +77,8 @@ Another worktree's changes are its branch's commits since its base and what it h
 ## A stale reference
 
 A doc the change left alone is checked only where it names a file or a tree doc the change touched, and only for what held before the change: read from main's tip, it may name what main added since the branch left it, which the branch never had.
+
+A link that names no tree doc here, whose first folder is the name of a repo linked to the project (`treefy link`, kept in the store's `linked.json`, out of the repo), is checked in that repo: its tree docs as its working tree holds them, read once a link asks, the doc by its path from that repo's top or by the end of it, then its node. A name no repo is linked by, or a linked folder that is gone, holds no doc, so the link is stale. The CLI and the app's server read the links and hand them to the review; the core reads no file for them.
 
 ## A tree doc the root can't reach
 

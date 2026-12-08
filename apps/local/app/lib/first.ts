@@ -76,6 +76,32 @@ export function callRows(
   return new Map([...out].sort(([a], [b]) => a - b));
 }
 
+/**
+ * The rows a call on lines frames: from the first row of its lines to the last, removed lines between them too, each with its call
+ * and whether it heads the frame. A row two calls meet is the first's; a call's frame goes on from there under the next.
+ */
+export function callSpans(
+  news: readonly (number | undefined)[],
+  calls: readonly TourStep[]
+) {
+  const out = new Map<number, { c: TourStep; top: boolean }>();
+  for (const c of calls) {
+    const l = c.at.lines;
+    const inside = (n: number | undefined) =>
+      !!l && n !== undefined && n >= l[0] && n <= l[1];
+    const a = news.findIndex(inside);
+    const b = news.findLastIndex(inside);
+    let first = true;
+    for (let k = a; a !== -1 && k <= b; k++) {
+      if (!out.has(k)) {
+        out.set(k, { c, top: first });
+        first = false;
+      }
+    }
+  }
+  return new Map([...out].sort(([a], [b]) => a - b));
+}
+
 /** A card's calls in their places: one on lines under the first of its changes they meet, as a comment on them; the rest at its top. */
 export function placeCalls(calls: readonly TourStep[], hs: readonly Hunk[]) {
   const top: TourStep[] = [];

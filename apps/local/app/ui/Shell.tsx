@@ -25,6 +25,7 @@ import {
   paletteOpen,
   patch,
   project,
+  redo,
   route,
   sessionOpen,
   set,
@@ -43,15 +44,16 @@ import {
   Avatar,
   Empty,
   EntryIcon,
+  flash,
   Keyed,
   Keys,
   Loading,
   Menu,
+  Modal,
   scrollerOf,
   scrollPane,
   Tip,
   tip,
-  useLayer,
   useSlide,
 } from "./bits";
 import { Draw, pasted } from "./Draw";
@@ -151,6 +153,7 @@ export function Shell() {
         "back",
         "forward",
         "undo",
+        "redo",
         "help",
         "settings",
         ...(document.querySelector(".scrim")
@@ -185,19 +188,17 @@ export function Shell() {
         return;
       }
       e.preventDefault();
-      if (a === "undo") {
-        // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back; in a field it stays the field's own
-        // What came back lights up where it is, once the place it was taken in has drawn
-        void undo().then(
+      if (a === "undo" || a === "redo") {
+        // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back, and with Shift (or Y) takes it again; in a field it
+        // stays the field's own. What changed lights up where it is, once the place it was taken in has drawn
+        void (a === "undo" ? undo() : redo()).then(
           (done) =>
             done &&
             setTimeout(() => {
               for (const el of document.querySelectorAll(
                 ".chg.sel, .grp.sel, .nodecard.sel"
               )) {
-                el.classList.remove("flash");
-                void (el as HTMLElement).offsetWidth;
-                el.classList.add("flash");
+                flash(el);
               }
             }, 150)
         );
@@ -601,82 +602,71 @@ function GitHubLink() {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
   const close = () => !busy && (asking.value = undefined);
-  const box = useRef<HTMLDivElement>(null);
-  useLayer(true, close, box);
   return (
-    <div class="scrim">
-      <div
-        ref={box}
-        class="modal pask"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="gh-title"
+    <Modal
+      cls="pask"
+      icon={<Link />}
+      title="Connect a GitHub repo"
+      onClose={close}
+    >
+      <form
+        style={{ display: "contents" }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(undefined);
+          attach(link)
+            .then(() => {
+              if (asking.value?.kind === "github") {
+                asking.value = undefined;
+              }
+            })
+            .catch((x: unknown) =>
+              setError((was) => ({
+                text: x instanceof Error ? x.message : String(x),
+                n: (was?.n ?? 0) + 1,
+              }))
+            )
+            .finally(() => setBusy(false));
+        }}
       >
-        <form
-          style={{ display: "contents" }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError(undefined);
-            attach(link)
-              .then(() => {
-                if (asking.value?.kind === "github") {
-                  asking.value = undefined;
-                }
-              })
-              .catch((x: unknown) =>
-                setError((was) => ({
-                  text: x instanceof Error ? x.message : String(x),
-                  n: (was?.n ?? 0) + 1,
-                }))
-              )
-              .finally(() => setBusy(false));
-          }}
-        >
-          <div class="mh">
-            <Link />
-            <h2 id="gh-title">Connect a GitHub repo</h2>
-            <span class="spacer" />
-            <Keys k="close" />
-          </div>
-          <div class="connect-gh">
-            <p class="faint">
-              Its link, as github.com/owner/name. treefy clones it once with gh,
-              then keeps it for the next time.
-            </p>
-            <input
-              ref={field}
-              class="input"
-              required
-              disabled={busy}
-              placeholder="https://github.com/owner/name"
-              value={link}
-              onInput={(e) => setLink(e.currentTarget.value)}
-              aria-label="A GitHub repo's link"
-            />
-          </div>
-          {error && (
-            <p key={error.n} class="pask-no shake" role="alert">
-              {error.text}
-            </p>
-          )}
-          <div class="pask-foot">
-            <button
-              type="button"
-              class="btn small ghost"
-              disabled={busy}
-              onClick={close}
-            >
-              Cancel
-            </button>
-            <button type="submit" class="btn small primary" disabled={busy}>
-              {busy && <span class="pspin" aria-hidden="true" />}
-              {busy ? "Cloning…" : "Connect"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div class="connect-gh">
+          <p class="faint">
+            Its link, as github.com/owner/name. treefy clones it once with gh,
+            then keeps it for the next time.
+          </p>
+          <input
+            ref={field}
+            class="input"
+            required
+            disabled={busy}
+            placeholder="https://github.com/owner/name"
+            value={link}
+            onInput={(e) => setLink(e.currentTarget.value)}
+            aria-label="A GitHub repo's link"
+          />
+        </div>
+        {error && (
+          <p key={error.n} class="pask-no shake" role="alert">
+            {error.text}
+          </p>
+        )}
+        <div class="pask-foot">
+          <button
+            type="button"
+            class="btn small ghost"
+            disabled={busy}
+            onClick={close}
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn small primary" disabled={busy}>
+            {busy && <span class="pspin" aria-hidden="true" />}
+            {busy ? "Cloning…" : "Connect"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -694,8 +684,6 @@ function Submodules({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; n: number }>();
   const close = () => !busy && (asking.value = undefined);
-  const box = useRef<HTMLDivElement>(null);
-  useLayer(true, close, box);
   const go = async () => {
     setBusy(true);
     setError(undefined);
@@ -719,75 +707,66 @@ function Submodules({
     }
   };
   return (
-    <div class="scrim">
-      <div
-        ref={box}
-        class="modal pask"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="subs-title"
-      >
-        <div class="mh">
-          <Folder />
-          <h2 id="subs-title">Load its submodules as separate repos?</h2>
-          <span class="spacer" />
-          <Keys k="close" />
-        </div>
-        <div class="connect-subs">
-          <p class="faint">
-            <b>{of}</b> has {list.length === 1 ? "a submodule" : "submodules"}.
-            Each one you tick is connected as a repo of its own, with its own
-            branches, reviews and PRs; its files stay in {of} too.
-          </p>
-          {list.map((m) => (
-            <label key={m.folder} class="connect-sub">
-              <input
-                type="checkbox"
-                checked={ticked.has(m.folder)}
-                disabled={busy}
-                onChange={(e) => {
-                  const next = new Set(ticked);
-                  if (e.currentTarget.checked) {
-                    next.add(m.folder);
-                  } else {
-                    next.delete(m.folder);
-                  }
-                  setTicked(next);
-                }}
-              />
-              <PathIcon path={m.path} folder size={14} />
-              <span class="mono">{m.path}</span>
-            </label>
-          ))}
-        </div>
-        {error && (
-          <p key={error.n} class="pask-no shake" role="alert">
-            {error.text}
-          </p>
-        )}
-        <div class="pask-foot">
-          <button
-            type="button"
-            class="btn small ghost"
-            disabled={busy}
-            onClick={close}
-          >
-            Not now
-          </button>
-          <button
-            type="button"
-            class="btn small primary"
-            disabled={busy || ticked.size === 0}
-            onClick={() => void go()}
-          >
-            {busy && <span class="pspin" aria-hidden="true" />}
-            {ticked.size === 0
-              ? "Connect"
-              : `Connect ${ticked.size === 1 ? "it" : `these ${ticked.size}`}`}
-          </button>
-        </div>
+    <Modal
+      cls="pask"
+      icon={<Folder />}
+      title="Load its submodules as separate repos?"
+      onClose={close}
+    >
+      <div class="connect-subs">
+        <p class="faint">
+          <b>{of}</b> has {list.length === 1 ? "a submodule" : "submodules"}.
+          Each one you tick is connected as a repo of its own, with its own
+          branches, reviews and PRs; its files stay in {of} too.
+        </p>
+        {list.map((m) => (
+          <label key={m.folder} class="connect-sub">
+            <input
+              type="checkbox"
+              checked={ticked.has(m.folder)}
+              disabled={busy}
+              onChange={(e) => {
+                const next = new Set(ticked);
+                if (e.currentTarget.checked) {
+                  next.add(m.folder);
+                } else {
+                  next.delete(m.folder);
+                }
+                setTicked(next);
+              }}
+            />
+            <PathIcon path={m.path} folder size={14} />
+            <span class="mono">{m.path}</span>
+          </label>
+        ))}
       </div>
-    </div>
+      {error && (
+        <p key={error.n} class="pask-no shake" role="alert">
+          {error.text}
+        </p>
+      )}
+      <div class="pask-foot">
+        <button
+          type="button"
+          class="btn small ghost"
+          disabled={busy}
+          onClick={close}
+        >
+          Not now
+        </button>
+        <button
+          type="button"
+          class="btn small primary"
+          disabled={busy || ticked.size === 0}
+          onClick={() => void go()}
+        >
+          {busy && <span class="pspin" aria-hidden="true" />}
+          {ticked.size === 0
+            ? "Connect"
+            : `Connect ${ticked.size === 1 ? "it" : `these ${ticked.size}`}`}
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -982,8 +961,6 @@ const BOX: [string, string][] = [
 ];
 
 function Help() {
-  const box = useRef<HTMLDivElement>(null);
-  useLayer(true, () => (helpOpen.value = false), box);
   // A search over the keys: what they do, where, and their caps, every word typed; its field takes what you type at once
   const [q, setQ] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -998,66 +975,59 @@ function Help() {
     return words.every((w) => tokens.some((t) => t.startsWith(w)));
   });
   return (
-    <div class="scrim">
-      <div
-        ref={box}
-        class="modal"
-        role="dialog"
-        aria-label="Keyboard shortcuts"
-      >
-        <div class="mh">
-          <Keyboard />
-          <h2>Keyboard shortcuts</h2>
-          <span class="spacer" />
-          {canTour() && (
-            <button
-              type="button"
-              class="btn small ghost"
-              onClick={() => {
-                helpOpen.value = false;
-                toursOpen.value = true;
-              }}
-            >
-              <Book size={14} /> Tours
-            </button>
-          )}
-          <Keys k="close" />
-        </div>
-        <div class="ksearch">
-          <input
-            class="input"
-            type="search"
-            placeholder="Search the keys: what they do, or the keys"
-            aria-label="Search the keys"
-            value={q}
-            onInput={(e) => setQ(e.currentTarget.value)}
-            ref={field}
-          />
-        </div>
-        <div class="mb">
-          {!found.length && !boxRows.length && (
-            <p class="faint">No key does “{q.trim()}”.</p>
-          )}
-          {found.map(([title, rows]) => (
-            <Fragment key={title}>
-              <h4>{title}</h4>
-              {rows.map(([label, keys]) => (
-                <div class="krow" key={label}>
-                  <span>{label}</span>
-                  <Keys k={keys} />
-                </div>
-              ))}
-            </Fragment>
-          ))}
-          {boxRows.length > 0 && <h4>The box</h4>}
-          {boxRows.map(([label, chord]) => (
-            <div class="krow" key={label}>
-              <span>{label}</span>
-              <Keys chord={chord} />
-            </div>
-          ))}
-        </div>
+    <Modal
+      icon={<Keyboard />}
+      title="Keyboard shortcuts"
+      onClose={() => (helpOpen.value = false)}
+      tools={
+        canTour() && (
+          <button
+            type="button"
+            class="btn small ghost"
+            onClick={() => {
+              helpOpen.value = false;
+              toursOpen.value = true;
+            }}
+          >
+            <Book size={14} /> Tours
+          </button>
+        )
+      }
+    >
+      <div class="ksearch">
+        <input
+          class="input"
+          type="search"
+          placeholder="Search the keys: what they do, or the keys"
+          aria-label="Search the keys"
+          value={q}
+          onInput={(e) => setQ(e.currentTarget.value)}
+          ref={field}
+        />
       </div>
-    </div>
+      <div class="mb">
+        {!found.length && !boxRows.length && (
+          <p class="faint">No key does “{q.trim()}”.</p>
+        )}
+        {found.map(([title, rows]) => (
+          <Fragment key={title}>
+            <h4>{title}</h4>
+            {rows.map(([label, keys]) => (
+              <div class="krow" key={label}>
+                <span>{label}</span>
+                <Keys k={keys} />
+              </div>
+            ))}
+          </Fragment>
+        ))}
+        {boxRows.length > 0 && <h4>The box</h4>}
+        {boxRows.map(([label, chord]) => (
+          <div class="krow" key={label}>
+            <span>{label}</span>
+            <Keys chord={chord} />
+          </div>
+        ))}
+      </div>
+    </Modal>
   );
 }

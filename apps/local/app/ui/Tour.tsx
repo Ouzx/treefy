@@ -1,11 +1,11 @@
-import { batch, signal } from "@preact/signals";
+import { batch, effect, signal } from "@preact/signals";
 import { Fragment } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { which } from "../lib/keys";
 import type { Action } from "../lib/keys";
 import { keysOf, SAMPLE, TOURS } from "../lib/tour";
-import { zoomOf } from "../lib/util";
+import { store, zoomOf } from "../lib/util";
 import { snapshot } from "../source";
 import {
   replace,
@@ -21,13 +21,19 @@ import {
 } from "../store";
 import type { Route } from "../store";
 import type { Snapshot } from "../types";
-import { Keyed, Keys, tip, useLayer } from "./bits";
+import { Keyed, Keys, Modal, tip, useLayer } from "./bits";
 import { Book, Check, X } from "./icons";
 import { typing } from "./Review";
 
 /** The tour's step on screen, while it runs; and the Tours dialog, which lists every step. */
 export const touring = signal<number | undefined>(undefined);
 export const toursOpen = signal(false);
+/** The tours finished to their last step, kept in this browser. Ending early doesn't count. */
+export const toursDone = signal(store.get<string[]>("treefy:tours-done", []));
+effect(() => store.set("treefy:tours-done", toursDone.value));
+export const doneWith = (done: string[], tour: string) =>
+  done.includes(tour) ? done : [...done, tour];
+
 /** Which tour runs: its place among the tours, the app's or its keys'. */
 const tourAt = signal(0);
 const stepsNow = () => TOURS[tourAt.value]!.steps;
@@ -88,9 +94,10 @@ function step(i: number) {
   sessionOpen.value = !!stepsNow()[i]!.session;
 }
 
-/** Ends the tour: your repo back as it was, at the place you left. */
-export async function endTour() {
+/** Ends the tour: your repo back as it was, at the place you left. Finished, it counts as done and shows the tours again. */
+export async function endTour(finished = false) {
   const was = before;
+  const tour = TOURS[tourAt.value]!.name;
   touring.value = undefined;
   before = undefined;
   if (!was) {
@@ -107,6 +114,10 @@ export async function endTour() {
     batch(() => ((name.value = ""), (project.value = undefined)));
   }
   replace(was.route);
+  if (finished) {
+    toursDone.value = doneWith(toursDone.value, tour);
+    toursOpen.value = true;
+  }
 }
 
 /**
@@ -157,7 +168,7 @@ export function Tour() {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (to >= stepsNow().length) {
-          void endTour();
+          void endTour(true);
         } else if (to >= 0) {
           step(to);
         }
@@ -253,7 +264,7 @@ export function Tour() {
           <button
             type="button"
             class="btn small primary"
-            onClick={() => (last ? void endTour() : step(i + 1))}
+            onClick={() => (last ? void endTour(true) : step(i + 1))}
             {...tip(last ? "End the tour" : "The next step", "in")}
           >
             {last ? "Done" : "Next"}
@@ -311,48 +322,53 @@ export function TourOffer() {
 /** Every step of the tour by its title, as a docs section: each starts the tour there. */
 export function ToursDialog() {
   const close = () => (toursOpen.value = false);
-  const box = useRef<HTMLDivElement>(null);
-  useLayer(true, close, box);
   const go = (i: number, tour: number) => {
     close();
     void startTour(i, tour);
   };
   return (
-    <div class="scrim">
-      <div ref={box} class="modal" role="dialog" aria-label="Tours">
-        <div class="mh">
-          <Book />
-          <h2>Tours</h2>
-          <span class="spacer" />
-          <Keys k="close" />
-        </div>
-        <div class="mb">
-          <p class="faint tours-intro">
-            A tour of the app on {SAMPLE}, a small made-up repo bundled with it:
-            your repos stay as they are. Each step starts it there.
-          </p>
-          {TOURS.map((t, k) => (
-            <Fragment key={t.name}>
-              <h4>{t.name}</h4>
-              <ol class="tours">
-                {t.steps.map((s, i) => (
-                  <li key={s.title}>
-                    <button type="button" onClick={() => go(i, k)}>
-                      <span class="tour-n">{i + 1}</span>
-                      <span>
-                        <b>{s.title}</b>
-                        <span class="faint">
-                          <Keyed text={s.text} />
-                        </span>
+    <Modal icon={<Book />} title="Tours" onClose={close}>
+      <div class="mb">
+        <p class="faint tours-intro">
+          A tour of the app on {SAMPLE}, a small made-up repo bundled with it:
+          your repos stay as they are. Each step starts it there.
+        </p>
+        {TOURS.map((t, k) => (
+          <Fragment key={t.name}>
+            <h4>
+              {t.name}
+              {toursDone.value.includes(t.name) && (
+                <span class="tours-done">
+                  <Check size={12} /> Done
+                </span>
+              )}
+            </h4>
+            <ol class="tours">
+              {t.steps.map((s, i) => (
+                <li key={s.title}>
+                  <button type="button" onClick={() => go(i, k)}>
+                    <span class="tour-n">{i + 1}</span>
+                    <span>
+                      <b>{s.title}</b>
+                      <span class="faint">
+                        <Keyed text={s.text} />
                       </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </Fragment>
-          ))}
-        </div>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </Fragment>
+        ))}
+        <a
+          class="tours-rick"
+          href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          Don't press me
+        </a>
       </div>
-    </div>
+    </Modal>
   );
 }

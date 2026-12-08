@@ -12,10 +12,10 @@ The site's parts: the layout, the header and footer, the look, the theme, the tr
 │   ├── A sliding pill → one place and size set on a segmented control, eased from the frame after its first → apps/web/src/shared/lib/seg.ts#pick
 │   └── The source link → counted as a `repo` click, with where it was pressed ← see [[docs/downloads]]
 ├── 3. The footer → the line, the repository, the releases, the license, the privacy notes → apps/web/src/shared/components/SiteFooter.astro
-├── 4. The look → the web app's tokens, value for value, in one stylesheet, with the site's additions: one display size, the page's rail and width, glass, the backdrops → apps/web/src/shared/styles/treefy.css
+├── 4. The look → the web app's own tokens, one sheet both import, with the site's additions: its fonts, one display size, the page's rail and width, glass, the backdrops → apps/web/src/shared/styles/treefy.css
 │   ├── Units → every length in rem, 16px at 1440px and below, growing to 1.4 times at 2560px; hairlines stay 1px
 │   ├── Glass → blurred only where something shows through, and solid with less transparency or no support
-│   └── A change in the app's look → made in both, until they share a stylesheet
+│   └── A change in the app's tokens → made once, in the shared sheet, which both import → packages/look/tokens.css
 ├── 5. The theme → the system's (the default, also without JavaScript), light or dark, set before paint as `data-theme` and kept in the browser, so the HTML is the same for everyone
 │   ├── The control → a segmented control with the pill sliding to the pick → apps/web/src/shared/theme/ThemeSeg.astro
 │   ├── Storage → apps/web/src/shared/theme/theme.ts#storeTheme

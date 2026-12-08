@@ -13,9 +13,9 @@ export const KEYS = {
   prs: ["4"],
   files: ["5"],
   docs: ["6"],
-  box: ["Mod+K", "/"],
-  help: ["?"],
-  settings: ["P"],
+  box: ["Mod+K", "/", "F3"],
+  help: ["?", "F1"],
+  settings: ["P", "F2"],
   session: ["T"],
   nextNote: ["Shift+T"],
   note: ["F"],
@@ -26,8 +26,9 @@ export const KEYS = {
   back: ["Alt+ArrowLeft"],
   forward: ["Alt+ArrowRight"],
   undo: ["Mod+Z"],
+  redo: ["Mod+Shift+Z", "Mod+Y"],
   editor: ["."],
-  searchCode: ["Mod+Shift+F"],
+  searchCode: ["Mod+F"],
   close: ["Escape"],
   details: ["Shift+E"],
   // The review session's, in its field too
@@ -48,6 +49,9 @@ export const KEYS = {
   prevTab: ["Q"],
   nextTab: ["E"],
   act: ["Space"],
+  fold: ["Shift+Space"],
+  // Ctrl itself, on a Mac too, where ⌘ and Space is the system's search
+  uncheck: ["Ctrl+Space"],
   open: ["Enter"],
   // A review
   prevFlow: ["Shift+W"],
@@ -64,7 +68,6 @@ export const KEYS = {
   stackDown: ["PageDown"],
   readFirst: ["N"],
   legend: ["H"],
-  markAll: ["Shift+Space"],
   rounds: ["Shift+C"],
   showFlag: ["Shift+Enter"],
   // A PR's actions, on the PR side and on Overview's rows
@@ -95,6 +98,7 @@ export const isMac = (
 
 const NAMES: Record<string, [mac: string, other: string]> = {
   Mod: ["⌘", "Ctrl"],
+  Ctrl: ["⌃", "Ctrl"],
   Shift: ["⇧", "Shift"],
   Alt: ["⌥", "Alt"],
   ArrowLeft: ["←", "←"],
@@ -118,13 +122,20 @@ const parts = (chord: string) => {
   return ps.at(-1) === "" ? [...ps.slice(0, -2), "+"] : ps;
 };
 
-/** Whether a key press is the chord: its modifiers exactly, its letter or digit where it sits, any other key by what it types. */
+/**
+ * Whether a key press is the chord: its modifiers exactly, its letter or digit where it sits, any other key by what it types. Mod is
+ * Ctrl or ⌘; Ctrl is Ctrl alone.
+ */
 export function matches(e: KeyboardEvent, chord: string) {
   const ps = parts(chord);
   const key = ps.at(-1)!;
   const mods = new Set(ps.slice(0, -1));
   const mod = e.metaKey || e.ctrlKey;
-  if (mod !== mods.has("Mod") || e.altKey !== mods.has("Alt")) {
+  if (
+    mod !== (mods.has("Mod") || mods.has("Ctrl")) ||
+    (mods.has("Ctrl") && (!e.ctrlKey || e.metaKey)) ||
+    e.altKey !== mods.has("Alt")
+  ) {
     return false;
   }
   if (/^[A-Z]$/.test(key)) {
@@ -211,6 +222,7 @@ export const HELP: [
       ["Scroll the code sideways", ["scrollLeft", "scrollRight"]],
       ["Back or forward, as the mouse's side buttons", ["back", "forward"]],
       ["Undo the last mark, resolve, delete or git action", ["undo"]],
+      ["Redo what undo took back", ["redo"]],
       ["Settings", ["settings"]],
       ["Theme: system, light or dark", ["theme"]],
       ["Mute the chime, or let it ring", ["mute"]],
@@ -234,11 +246,12 @@ export const HELP: [
         ["up", "down"],
       ],
       [
-        "Out to the node, then the whole flow; or into its changes",
+        "Out to the tree, at the node you're on; or into its changes, where you left them",
         ["out", "in"],
       ],
-      ["Mark what you picked reviewed", ["act"]],
-      ["Mark every change listed reviewed", ["markAll"]],
+      ["Mark what you picked reviewed; it never unmarks", ["act"]],
+      ["Fold or unfold what you picked, its mark kept", ["fold"]],
+      ["Mark what you picked not reviewed", ["uncheck"]],
       [
         "The next thing to read first: a ✗ or ? call, a doubt, a must-read change",
         ["readFirst"],
@@ -266,6 +279,7 @@ export const HELP: [
       ["The step before or after", ["out", "in"]],
       ["Up or down the steps", ["up", "down"]],
       ["Mark the step reviewed and go on", ["act"]],
+      ["Mark the step not reviewed", ["uncheck"]],
     ],
   ],
   [

@@ -48,13 +48,13 @@ export interface ReviewNote {
   resolved?: string;
   /** The agent's answer when it resolved the note. */
   reply?: string;
-  /** What it asks of the agent: a must-fix keeps the change from approval while it's open; a question wants an answer; an FYI, nothing. */
+  /** What it asks of the agent: a must-fix keeps the change from approval while it's open; a question wants an answer; an FYI, nothing; a BTW is a side question, answered in passing. */
   kind?: NoteKind;
   /** A fix for the lines `at` names: how they read when it was written, and how they should; one press applies it to the worktree. */
   suggest?: { from: string; to: string };
 }
 
-export type NoteKind = "must-fix" | "question" | "fyi";
+export type NoteKind = "must-fix" | "question" | "fyi" | "btw";
 
 /** A review session as lists show it: when it began, its first note's first line, how many notes it has and how many are open. */
 export interface Session {
@@ -197,10 +197,14 @@ export async function named(
 /** A doc anchor as a reader writes it: `doc › node`, or the doc. */
 const docAt = (at: Anchor) => `${at.doc}${at.node ? ` › ${at.node}` : ""}`;
 /** A code anchor as code references write it: `file:a-b` (`file:a` for one line), `file#symbol`, or the file. */
+/** A kind as a reader says it: the acronyms in capitals. */
+export const kindWord = (k: NoteKind) =>
+  k === "fyi" ? "FYI" : k === "btw" ? "BTW" : k;
+
 const codeAt = (at: Anchor) =>
   `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
 
-/** A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI), its change and place, its words indented under it, and a suggestion as a diff. */
+/** A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI, a BTW), its change and place, its words indented under it, and a suggestion as a diff. */
 /** Where an anchor points, as a reader writes it: `doc › node`, `file:a-b` or `file#symbol`, a PR; each it names, by commas. */
 export const placeText = (a: Anchor) =>
   [
@@ -215,7 +219,7 @@ export const noteText = (n: ReviewNote) => {
   const quotes = places.flatMap((a) =>
     a.quote ? a.quote.split("\n").map((l) => `  > ${l}`.trimEnd()) : []
   );
-  const kind = n.kind ? ` (${n.kind === "fyi" ? "FYI" : n.kind})` : "";
+  const kind = n.kind ? ` (${kindWord(n.kind)})` : "";
   const fix = n.suggest
     ? [
         `  Suggested for ${codeAt(n.at)}:`,

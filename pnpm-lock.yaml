@@ -581,6 +581,9 @@ importers:
       '@treefy/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@treefy/look':
+        specifier: workspace:*
+        version: link:../../packages/look
       marked:
         specifier: 'catalog:'
         version: 18.3.0
@@ -636,6 +639,9 @@ importers:
       '@treefy/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@treefy/look':
+        specifier: workspace:*
+        version: link:../../packages/look
       astro:
         specifier: 'catalog:'
         version: 7.3.5(@types/node@24.19.0)(jiti@2.7.0)(yaml@2.9.1)
@@ -927,6 +933,8 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@24.19.0)(happy-dom@21.0.4)(vite@8.3.1(@types/node@24.19.0)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/look: {}
 
   packages/ui:
     dependencies:

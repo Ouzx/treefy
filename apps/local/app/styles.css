@@ -1,3 +1,5 @@
+@import "@treefy/look/tokens.css";
+
 /* treefy app: a black-and-white base with one blue accent, 1px borders, Geist type; diff greens and reds, flag amber.
    The tokens below are the whole system: one type scale, a 4px grid, AA text and icon colors in both themes, and one set of motion. */
 /* Geist and Geist Mono, the geist package's variable fonts (SIL OFL, fonts/OFL.txt), served with the app: the local-first app needs no
@@ -24,203 +26,11 @@
     sans-serif;
   --font-mono:
     "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* Type: whole pixels, a step apart, nothing under 11px; body 14px */
-  --text-xs: 11px; /* keys, counts, tags */
-  --text-sm: 12px; /* meta: times, paths, captions, chips, badges */
-  --text-md: 13px; /* secondary text, small buttons, a change's header */
-  --text-base: 14px; /* body: rows, menus, buttons, trees */
-  --text-lg: 16px; /* pane and dialog titles, reading text */
-  --text-xl: 20px; /* section and step titles */
-  --text-2xl: 26px; /* page titles */
-  --text-3xl: 34px; /* the hero */
-  /* Space: a 4px grid, 2px only for a hairline nudge */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 20px;
-  --sp-6: 24px;
-  --sp-8: 32px;
-  --sp-10: 40px;
-  --radius-xs: 4px;
-  --radius-s: 6px;
-  --radius: 8px;
-  --radius-l: 12px;
-  --radius-xl: 16px;
   --top: 101px;
-  /* Motion (transitions.dev's scale): quick for hovers and presses, fast for a state that changes, medium for a surface that opens */
-  --duration-stagger: 40ms;
-  --duration-micro: 80ms;
-  --duration-quick: 150ms;
-  --duration-fast: 250ms;
-  --duration-medium: 350ms;
-  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
-  /* A spring: a damped one (damping ratio 0.62) sampled as stops, one 8% overshoot that settles */
-  --ease-spring: linear(
-    0,
-    0.028 3%,
-    0.117 6.5%,
-    0.242 10%,
-    0.404 14%,
-    0.565 18%,
-    0.711 22%,
-    0.86 27%,
-    0.968 32%,
-    1.046 38%,
-    1.081 45%,
-    1.077 53%,
-    1.049 62%,
-    1.018 72%,
-    0.998 84%,
-    1
-  );
-  --distance-micro: 4px;
-  --distance-base: 8px;
-  --scale-large: 0.96;
-  --scale-medium: 0.97;
-  --scale-small: 0.98;
-  --press: 0.96;
-  --blur-small: 2px;
-  /* Two of these by the names the PR rules first gave them, which rules written then still take */
-  --pr-ease: var(--ease-smooth-out);
-  --pr-pop: var(--ease-bounce);
-
-  /* Glass: what floats over the page (the bars, dialogs, menus, popovers, floating panels) shows the page through it, blurred so
-     far that its own text reads as on a solid surface; solid where the system asks for less transparency */
-  --glass: color-mix(in srgb, var(--surface) 85%, transparent);
-  --glass-bg: color-mix(in srgb, var(--bg) 78%, transparent);
-  --blur: blur(20px) saturate(1.8);
-
-  --bg: #ffffff;
-  --bg-2: #f6f6f8;
-  --surface: #ffffff;
-  --hover: #f0f0f3;
-  --active: #e6e6eb;
-  --border: #d8d8df;
-  --border-2: #b3b3bd;
-  --fg: #16161a;
-  --fg-2: #4b4b55;
-  --fg-3: #686873;
-  --grid: rgba(0, 0, 0, 0.05);
-  --accent: #005fcc;
-  --accent-fill: #0068e0;
-  --accent-soft: rgba(0, 104, 224, 0.08);
-  --accent-soft-2: rgba(0, 104, 224, 0.16);
-  --green: #16722f;
-  --green-fill: #1a7f37;
-  --green-soft: rgba(26, 127, 55, 0.1);
-  --red: #c21f2a;
-  --red-fill: #cf222e;
-  --red-soft: rgba(207, 34, 46, 0.09);
-  --amber: #875000;
-  --amber-fill: #f5a623;
-  --amber-soft: rgba(245, 166, 35, 0.14);
-  --purple: #7a2fc2;
-  --purple-soft: rgba(122, 47, 194, 0.09);
-  --teal: #076e65;
-  --teal-soft: rgba(10, 124, 114, 0.09);
-  --teal-fill: #0f766e;
-  --add-bg: #e9f8ee;
-  --add-strong: #c3edcf;
-  --del-bg: #fdeeee;
-  --del-strong: #f9d2d2;
-  --shadow-1: 0 1px 2px rgba(16, 16, 24, 0.05);
-  --shadow-2:
-    0 1px 2px rgba(16, 16, 24, 0.06), 0 4px 12px rgba(16, 16, 24, 0.07);
-  --shadow-3:
-    0 24px 60px rgba(16, 16, 24, 0.16), 0 6px 18px rgba(16, 16, 24, 0.08);
-  --scrim: rgba(246, 246, 248, 0.6);
-  --add-word: rgba(26, 127, 55, 0.22);
-  --del-word: rgba(207, 34, 46, 0.18);
-  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #111114;
-    --bg-2: #17171b;
-    --surface: #1d1d22;
-    --hover: #27272e;
-    --active: #31313a;
-    --border: #383843;
-    --border-2: #565663;
-    --fg: #f4f4f6;
-    --fg-2: #c6c6d0;
-    --fg-3: #9c9caa;
-    --grid: rgba(255, 255, 255, 0.06);
-    --accent: #72b7ff;
-    --accent-fill: #1f6feb;
-    --accent-soft: rgba(114, 183, 255, 0.14);
-    --accent-soft-2: rgba(114, 183, 255, 0.26);
-    --green: #4cd07f;
-    --green-fill: #238636;
-    --green-soft: rgba(76, 208, 127, 0.15);
-    --red: #ff7b72;
-    --red-fill: #da3633;
-    --red-soft: rgba(255, 123, 114, 0.15);
-    --amber: #f5b94a;
-    --amber-fill: #f0a830;
-    --amber-soft: rgba(245, 185, 74, 0.16);
-    --purple: #c9a3ff;
-    --purple-soft: rgba(201, 163, 255, 0.15);
-    --teal: #4fd6c3;
-    --teal-soft: rgba(79, 214, 195, 0.14);
-    --add-bg: rgba(63, 185, 80, 0.14);
-    --add-strong: rgba(63, 185, 80, 0.24);
-    --del-bg: rgba(248, 81, 73, 0.13);
-    --del-strong: rgba(248, 81, 73, 0.24);
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
-    --shadow-3:
-      0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
-    --scrim: rgba(0, 0, 0, 0.55);
-    --add-word: rgba(63, 185, 80, 0.36);
-    --del-word: rgba(248, 81, 73, 0.34);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #111114;
-  --bg-2: #17171b;
-  --surface: #1d1d22;
-  --hover: #27272e;
-  --active: #31313a;
-  --border: #383843;
-  --border-2: #565663;
-  --fg: #f4f4f6;
-  --fg-2: #c6c6d0;
-  --fg-3: #9c9caa;
-  --grid: rgba(255, 255, 255, 0.06);
-  --accent: #72b7ff;
-  --accent-fill: #1f6feb;
-  --accent-soft: rgba(114, 183, 255, 0.14);
-  --accent-soft-2: rgba(114, 183, 255, 0.26);
-  --green: #4cd07f;
-  --green-fill: #238636;
-  --green-soft: rgba(76, 208, 127, 0.15);
-  --red: #ff7b72;
-  --red-fill: #da3633;
-  --red-soft: rgba(255, 123, 114, 0.15);
-  --amber: #f5b94a;
-  --amber-fill: #f0a830;
-  --amber-soft: rgba(245, 185, 74, 0.16);
-  --purple: #c9a3ff;
-  --purple-soft: rgba(201, 163, 255, 0.15);
-  --teal: #4fd6c3;
-  --teal-soft: rgba(79, 214, 195, 0.14);
-  --add-bg: rgba(63, 185, 80, 0.14);
-  --add-strong: rgba(63, 185, 80, 0.24);
-  --del-bg: rgba(248, 81, 73, 0.13);
-  --del-strong: rgba(248, 81, 73, 0.24);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
-  --shadow-3:
-    0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --scrim: rgba(0, 0, 0, 0.55);
-  --add-word: rgba(63, 185, 80, 0.36);
-  --del-word: rgba(248, 81, 73, 0.34);
-  color-scheme: dark;
+/* The shared tokens are rem, the app's pixels at 16px a rem: its root holds 16px, whatever the browser's own size */
+html {
+  font-size: 16px;
 }
 
 /* Base */
@@ -2625,19 +2435,13 @@ button.chip:hover {
   white-space: pre;
   padding-right: 24px;
 }
-/* A run of changed lines, as a quiet block rather than a wall of color: a softer tint, its numbers' gutter still clear, a stripe
-   down its code's edge and a hairline at its top and bottom */
+/* A run of changed lines, as one block: its numbers and signs in one clear gutter, its code tinted (on dark, softer), a hairline at
+   its top and bottom */
 .cl {
   position: relative;
 }
 .cl.add {
-  background: color-mix(in srgb, var(--add-bg) 55%, transparent);
-}
-.cl.add .src {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--green) 50%, transparent);
-}
-.cl.del .src {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--red) 50%, transparent);
+  background: color-mix(in srgb, var(--add-bg) var(--run-tint), transparent);
 }
 :is(.cl.add:not(.cl.add + .cl.add), .cl.del:not(.cl.del + .cl.del)):not(
     .half
@@ -2665,7 +2469,7 @@ button.chip:hover {
 .cl::after {
   bottom: 0;
 }
-.cl.add .ln {
+.cl.add :is(.ln, .mk) {
   background: var(--add-strong);
   color: var(--fg-2);
 }
@@ -2673,9 +2477,9 @@ button.chip:hover {
   color: var(--green);
 }
 .cl.del {
-  background: color-mix(in srgb, var(--del-bg) 55%, transparent);
+  background: color-mix(in srgb, var(--del-bg) var(--run-tint), transparent);
 }
-.cl.del .ln {
+.cl.del :is(.ln, .mk) {
   background: var(--del-strong);
   color: var(--fg-2);
 }
@@ -3839,20 +3643,34 @@ button.chip:hover {
 .mbar {
   display: none;
 }
-/* Five tracks, each panel's own: the root tree, the flow's tree, the splitter, the code, the files; a panel folded sets its track */
+/* Five tracks, each panel's own: the root tree, the flow's tree, the splitter, the code, the files; a panel folded sets its track.
+   The flow's tree is as wide as its widest row, never past half of it and the code, so the code gains what a short tree leaves;
+   its edge dragged, a share of the code's (.manual) */
 .panes4 {
   --t-root: var(--root-w, 264px);
-  --t-flow: minmax(240px, var(--flow, 0.85fr));
+  --t-flow: fit-content(
+    calc((100% - var(--t-root) - var(--t-split) - var(--t-files)) / 2)
+  );
   --t-split: 7px;
-  --t-files: 0;
+  --t-files: 0px;
   display: grid;
   min-height: 0;
   grid-template-columns:
     var(--t-root) var(--t-flow) var(--t-split) minmax(300px, 1fr)
     var(--t-files);
 }
+.panes4.manual {
+  --t-flow: minmax(240px, var(--flow, 0.85fr));
+}
+.panes4:not(.manual, .noflow, .snapping) > .flowpane {
+  min-width: 240px;
+}
+/* Its rows set its width, not its header's title, which ellipsizes to fit them */
+.flowpane > .phead > .pt {
+  contain: inline-size;
+}
 .panes4.noroot {
-  --t-root: 0;
+  --t-root: 0px;
 }
 .panes4.withfiles {
   --t-files: 260px;
@@ -4156,14 +3974,14 @@ button.chip:hover {
 .ftree.dense .gm {
   display: none;
 }
-/* A tree's changed rows: a light tint, the sign in the gutter carrying the color, so an added flow isn't all green */
+/* A tree's changed rows, tinted as their lines are, the sign in the gutter carrying the color */
 .gl.add,
 .gn.add {
-  background: color-mix(in srgb, var(--add-bg) 45%, transparent);
+  background: var(--add-bg);
 }
 .gl.del,
 .gn.del {
-  background: color-mix(in srgb, var(--del-bg) 45%, transparent);
+  background: var(--del-bg);
 }
 .add > .gm {
   color: var(--green);
@@ -4764,16 +4582,10 @@ button.chip:hover {
     border-color var(--duration-quick) var(--ease-smooth-out),
     box-shadow var(--duration-quick) var(--ease-smooth-out);
 }
-.chg.todo {
-  box-shadow:
-    inset 3px 0 0 var(--accent-fill),
-    var(--shadow-1);
-}
+/* The card's left edge stays its border alone: what's inside it (a call, a frame, the gutter) draws its own color there */
 .chg.sel {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  box-shadow:
-    0 0 0 3px var(--accent-soft),
-    inset 3px 0 0 var(--accent-fill);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .chg.done.sel {
   box-shadow: 0 0 0 3px var(--green-soft);
@@ -9605,32 +9417,59 @@ button.call:active {
 .section > .nnotes:last-child {
   border-bottom: 0;
 }
-/* A call on lines: a comment under them, as on a pull request. The lines it covers carry a stripe in its color and their numbers
-   its tint; the comment's edge goes on from that stripe, so it reads as one bracket from the first line down to the words */
-.callnote.inline {
-  margin: 0 12px 8px 0;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--k);
-  border-radius: 0 var(--radius-s) var(--radius-s) 0;
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  white-space: normal;
+/* On a card, a call or a doubt is a tinted row led by its mark, no stripe of its own against the card's edge */
+.cnotes > :is(.callnote, .doubt) {
+  border-left: 0;
+  padding-left: 14px;
 }
-.cl.cin {
+/* A call on lines frames them, as a bracket: a rule over the first, a stripe down their left edge, their code a shade of its color,
+   and the comment under the last closing it, the stripe going on down its edge to a rule under its words; lines and words read as
+   one block. The stripe and rules sit on the cells, over the gutter's own color (lib/first.ts#callSpans) */
+.cin {
   --k: var(--amber);
-  box-shadow: inset 3px 0 0 var(--k);
+  --k-tint: linear-gradient(
+    color-mix(in srgb, var(--k) 7%, transparent),
+    color-mix(in srgb, var(--k) 7%, transparent)
+  );
 }
-.cl.cin .ln {
+.cin.x,
+.callnote.inline.x {
+  --k: var(--red);
+}
+.cin.ok,
+.callnote.inline.ok {
+  --k: var(--green);
+}
+.cin .src,
+.sbs.cin > .none {
+  background-image: var(--k-tint);
+}
+.cin .ln {
   background-image: linear-gradient(
     color-mix(in srgb, var(--k) 22%, transparent),
     color-mix(in srgb, var(--k) 22%, transparent)
   );
 }
-.cl.cin.x {
-  --k: var(--red);
+:is(.cl.cin, .sbs.cin > .cl:first-child) > .ln:first-child {
+  box-shadow: inset 3px 0 0 var(--k);
 }
-.cl.cin.ok {
-  --k: var(--green);
+:is(.cl.cin.ctop, .sbs.cin.ctop > .cl) > *,
+.sbs.cin.ctop > .none {
+  box-shadow: inset 0 2px 0 var(--k);
+}
+:is(.cl.cin.ctop, .sbs.cin.ctop > .cl:first-child) > .ln:first-child {
+  box-shadow:
+    inset 3px 0 0 var(--k),
+    inset 0 2px 0 var(--k);
+}
+.callnote.inline {
+  margin: 0 0 8px;
+  border: 0;
+  border-left: 3px solid var(--k);
+  border-bottom: 2px solid var(--k);
+  border-radius: 0 0 var(--radius-s) var(--radius-s);
+  background: color-mix(in srgb, var(--k) 10%, var(--surface));
+  white-space: normal;
 }
 /* The lines an agent doubted: amber, a stripe at their edge */
 .cl.dbt {
@@ -9818,4 +9657,123 @@ button.call:active {
 .drawpaste:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Tours' end and BTW */
+.tours-done {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: 8px;
+  color: var(--teal);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+.tours-rick {
+  display: block;
+  width: fit-content;
+  margin: 12px 0 0 auto;
+  color: var(--fg-3, var(--fg-2));
+  font-size: var(--text-sm, 11px);
+  opacity: 0.6;
+  text-decoration: underline dotted;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.tours-rick:hover,
+.tours-rick:focus-visible {
+  opacity: 1;
+}
+.nkind.btw {
+  --k: var(--purple);
+  --k-fill: var(--purple);
+}
+
+/* Linked repos */
+/* A note under a tree whose links lead into a repo not linked to the project: one per repo, in the accent, eased in */
+.xrepo {
+  --k: var(--accent);
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 8px 16px;
+  padding: 8px 12px;
+  border-left: 2px solid var(--k);
+  background: color-mix(in srgb, var(--k) 6%, transparent);
+  font: var(--text-md) / 20px var(--font-sans);
+  color: var(--fg-2);
+  animation: xrepo-in var(--duration-quick) var(--ease-smooth-out);
+}
+.xrepo > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--k);
+}
+.xrepo > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.xrepo code {
+  font: var(--text-sm) var(--font-mono);
+  color: var(--fg);
+}
+.xrepo-go {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color var(--duration-quick) var(--ease-smooth-out);
+}
+.xrepo-go:hover,
+.xrepo-go:focus-visible {
+  text-decoration-style: solid;
+}
+/* Right under the tree: a flow's tree keeps room below its last node to scroll it up (.ftree), and the notes sit in it; a card's
+   tree keeps none */
+.ftree:not(.dense) + .xrepo {
+  margin-top: calc(8px - 36 * var(--vh));
+}
+.treecard .ftree + .xrepo {
+  margin-top: 8px;
+}
+@keyframes xrepo-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+/* Settings › Linked repos: a name and a folder a row, and the form that links one */
+.xrepo-hint {
+  margin: 0 0 4px;
+}
+.xrepo-add .input {
+  height: 32px;
+}
+.xrepo-add .input:first-child {
+  flex: 0 0 132px;
+}
+.xrepo-no {
+  margin: 8px 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .xrepo {
+    animation: none;
+  }
+}
+
+/* Big files and Peek */
+/* A line of code out of sight skips its style, layout and paint, so a long block, drawn and then colored, lays out only what
+   shows; a line laid out once keeps its size. A change's lines are as wide as the longest seen so far. */
+.lines > :is(.cl, .sbs) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto
+    calc(var(--code-size, 13px) * 1.6 * var(--space, 1));
+}
+.pk-runs.all .pk-u {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto
+    calc(var(--code-size, 13px) * 1.65 + 2px);
 }

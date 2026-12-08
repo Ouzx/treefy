@@ -274,6 +274,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 | `treefy tour [<branch> \| <worktree> \| <commit>] [--write <tour.md>]` | Checks a tour against the change's review and saves it for the Wizard, or prints the one saved |
 | `treefy prereview [<branch> \| <worktree> \| <commit>] [--write <prereview.md>]` | Saves a fresh agent's pre-review, a tour whose every step is a call on its place: `✓` to skim, `?` to look at, `✗` wrong; or prints the one saved |
 | `treefy doubt [<file>:<first>[-<last>] <why> \| --drop <id>]` | Records where the agent was unsure, kept by the lines' words so it follows them into the branch and its PR; with no words, lists the change's |
+| `treefy link [<name> <path> \| --remove <name>]` | The repos this project's tree docs link into: `[[billing/docs/pay]]` opens `docs/pay.md` in the repo linked as `billing`, and the review checks it there. Kept for the project, out of its repo; the app's Settings edit them too |
 | `treefy mcp` | treefy's tools for any MCP client, over stdio |
 | `treefy --version` | The version |
 
@@ -281,7 +282,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 
 ## Any agent: `treefy mcp`
 
-`treefy mcp` serves seven tools to any MCP client over stdio, each call naming its repo: `notes`, `resolve`, `tour`, `review`, `docs`, `doubt` and `prereview`. For VS Code's agents, add it to `.vscode/mcp.json` in the repo, or to your own MCP settings:
+`treefy mcp` serves eight tools to any MCP client over stdio, each call naming its repo: `notes`, `resolve`, `tour`, `review`, `docs`, `doubt`, `prereview` and `link`. For VS Code's agents, add it to `.vscode/mcp.json` in the repo, or to your own MCP settings:
 
 ```json
 {

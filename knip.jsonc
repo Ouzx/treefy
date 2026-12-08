@@ -3,9 +3,11 @@
   // shadcn is parked for later use (packages/ui/components.md): components nobody imports are kept, not reported. Orkide's
   // search module is kept unmounted so its search merges cleanly (ADR-056).
   "ignore": ["packages/ui/src/shadcn/**", "apps/api/src/modules/search/**"],
-  // claude-code is the module Claude Code gives its mods at run time.
+  // claude-code is the module Claude Code gives its mods at run time; @treefy/look is the app's and the site's token sheet, which
+  // their stylesheets import (CSS @import), where knip doesn't look.
   "ignoreDependencies": [
     "claude-code",
+    "@treefy/look",
     "cloudflare",
     "tailwindcss",
     "auth",

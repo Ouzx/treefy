@@ -16,6 +16,7 @@
   "dependencies": {
     "@preact/signals": "catalog:",
     "@treefy/core": "workspace:*",
+    "@treefy/look": "workspace:*",
     "marked": "catalog:",
     "preact": "catalog:",
     "shiki": "catalog:",

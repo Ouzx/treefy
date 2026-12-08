@@ -1,7 +1,13 @@
 import type { Span } from "@treefy/core";
 import { Fragment } from "preact";
 import type { ComponentChildren, JSX, RefObject } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "preact/hooks";
 
 import { caps, isMac, keyed, KEYS } from "../lib/keys";
 import type { Action } from "../lib/keys";
@@ -260,6 +266,56 @@ export function useLayer(
   }, [open]);
 }
 
+/**
+ * A dialog over the page, as every one in the app is: a scrim, its box, a header (an icon, its title, its tools, Esc), then its body;
+ * a layer, so Esc and a press outside close it (useLayer), `onClose` saying how.
+ */
+export function Modal({
+  title,
+  icon,
+  tools,
+  cls = "",
+  scrim = "",
+  alert,
+  onClose,
+  children,
+}: {
+  title: ComponentChildren;
+  icon?: ComponentChildren;
+  /** What sits in its header before Esc: a version, a button. */
+  tools?: ComponentChildren;
+  cls?: string;
+  scrim?: string;
+  /** It asks before an action, as an alert dialog does. */
+  alert?: boolean;
+  onClose: () => void;
+  children: ComponentChildren;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(true, onClose, box);
+  const id = useId();
+  return (
+    <div class={`scrim ${scrim}`}>
+      <div
+        ref={box}
+        class={`modal ${cls}`}
+        role={alert ? "alertdialog" : "dialog"}
+        aria-modal="true"
+        aria-labelledby={id}
+      >
+        <div class="mh">
+          {icon}
+          <h2 id={id}>{title}</h2>
+          <span class="spacer" />
+          {tools}
+          <Keys k="close" />
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export const Avatar = ({ name }: { name: string }) => (
   <span class="avatar" style={{ background: hue(name) }} aria-hidden="true">
     {name.slice(0, 1).toUpperCase()}
@@ -441,7 +497,7 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function reveal(el: Element | null | undefined, top: boolean) {
   const box = scrollerOf(el);
   if (!el || !box) {
-    return;
+    return false;
   }
   const b = box.getBoundingClientRect();
   // The pane's own header, held at its top, hides what scrolls under it
@@ -454,14 +510,61 @@ export function reveal(el: Element | null | undefined, top: boolean) {
     )
   );
   const r = el.getBoundingClientRect();
-  if (!top && r.top >= held && r.bottom <= b.bottom) {
-    return;
+  // In view whole, or its top with a screen of it below, as a long card's: where it is
+  const seen =
+    r.top >= held &&
+    (r.bottom <= b.bottom || r.top <= b.bottom - (b.bottom - held) / 2);
+  if (!top && seen) {
+    return false;
   }
   const room = top ? 12 : Math.min(96, (b.bottom - held) / 4);
   box.scrollBy({
     top: r.top - held - room,
     behavior: still() ? "auto" : "smooth",
   });
+  return !seen;
+}
+
+const pressedAt = new WeakMap<EventTarget, number>();
+/**
+ * A resize line's drag, as every one in the app goes: a press holds the pointer, each move goes to `move` and letting go to `end`,
+ * the page selecting no text meanwhile (.resizing); a second press soon after the first, a double click, calls `reset` instead.
+ */
+export function resizeDrag(
+  e: PointerEvent,
+  on: {
+    move: (e: PointerEvent) => void;
+    end: () => void;
+    reset: () => void;
+  }
+) {
+  const bar = e.currentTarget as HTMLElement;
+  const was = pressedAt.get(bar) ?? Number.NEGATIVE_INFINITY;
+  pressedAt.set(bar, e.timeStamp);
+  if (e.timeStamp - was < 400) {
+    pressedAt.delete(bar);
+    return on.reset();
+  }
+  e.preventDefault();
+  bar.setPointerCapture(e.pointerId);
+  document.documentElement.classList.add("resizing");
+  const up = () => {
+    bar.removeEventListener("pointermove", on.move);
+    bar.removeEventListener("lostpointercapture", up);
+    document.documentElement.classList.remove("resizing");
+    on.end();
+  };
+  bar.addEventListener("pointermove", on.move);
+  bar.addEventListener("lostpointercapture", up);
+}
+
+/** Lights an element up a moment, as what the keys or undo just changed: its `.flash`, started again. */
+export function flash(el: Element | null | undefined) {
+  if (el) {
+    el.classList.remove("flash");
+    void (el as HTMLElement).offsetWidth;
+    el.classList.add("flash");
+  }
 }
 
 /** Scrolls a pane as the arrows do: a few lines, or a page less a little, so where you were stays in sight; sideways by a few characters. */
@@ -682,6 +785,8 @@ export function Spans({
               type="button"
               class="s-wiki"
               title={`Open ${s.doc}`}
+              // Its doc, as the prose's links carry theirs: one into a linked repo opens there (Linked.tsx)
+              data-doc={s.doc}
               onClick={(e) => {
                 e.stopPropagation();
                 onWiki?.({ doc: s.doc, node: s.node });

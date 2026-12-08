@@ -44,6 +44,7 @@ import type { DocView } from "../lib/derive";
 import {
   bulk,
   callRows,
+  callSpans,
   codeCalls,
   nodeCalls,
   placeCalls,
@@ -52,7 +53,7 @@ import {
 } from "../lib/first";
 import type { First } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
-import { controlOf, hit, inField, which } from "../lib/keys";
+import { caps, controlOf, hit, inField, KEYS, which } from "../lib/keys";
 import { gapsOf, numbered, opened, positions } from "../lib/lines";
 import type { Ctx, Gap } from "../lib/lines";
 import {
@@ -123,6 +124,7 @@ import {
   CallMark,
   Empty,
   EntryIcon,
+  flash,
   Keys,
   Loading,
   Near,
@@ -131,6 +133,7 @@ import {
   Spans,
   pressKey,
   keepBelow,
+  resizeDrag,
   reveal,
   tip,
   useFold,
@@ -140,9 +143,9 @@ import { resolveDoc } from "./Docs";
 import { FileTree } from "./FileTree";
 import {
   CallLine,
+  framed,
   CtxRows,
   dragLines,
-  inCall,
   inDoubt,
   MoreLines,
   PICK,
@@ -172,6 +175,7 @@ import {
   PathIcon,
   X,
 } from "./icons";
+import { LinkNotes } from "./Linked";
 import { flip, hidden, hides, NoiseMenu, useGenerated } from "./Noise";
 import { Outline, outline } from "./outline";
 import type { OutlineRow } from "./outline";
@@ -279,8 +283,11 @@ let quietPick = false;
 
 /** The review's tabs, in the order Q and E go through them. */
 const MODES: Mode[] = ["split", "map", "flags"];
-/** The flow's tree's share of the panes as a review first opens. */
-const FLOW_FR = 0.85;
+/**
+ * The flow's tree's width: auto, as a review first opens, its widest row's and never past half of it and the code (styles.css,
+ * .panes4); dragged, a share of the code's, kept.
+ */
+type FlowWidth = number | "auto";
 
 export const what = (r: Review) =>
   r.target.kind === "branch"
@@ -378,7 +385,7 @@ export function check(
         ? `${on ? "Marked" : "Unmarked"} ${plural(keys.length, kind === "code" ? "change" : "mark")} reviewed`
         : "Nothing marked";
   const text = held ? `${said} · ${held} must-read to check one by one` : said;
-  step(text, back);
+  step(text, back, () => mark(keys, on, (k) => u.lines.get(k)));
   // Steps are quiet; one that left must-read changes open says so
   if (held) {
     toast(text);
@@ -388,6 +395,14 @@ export function check(
     chime(all ? "all" : flow ? "flow" : kind, s.volume);
   }
 }
+
+/** A key that would leave a mark as it is says so: Space never unmarks, and Ctrl and Space never marks. */
+const said = (on: boolean) =>
+  toast(
+    on
+      ? `Already reviewed: ${caps(KEYS.uncheck[0]).join(" ")} marks it not reviewed`
+      : "Not reviewed yet: nothing to unmark"
+  );
 
 /** Each doc's title, from the catalog and the review. */
 export const titlesOf = (cat: Catalog, r: Review) =>
@@ -617,12 +632,9 @@ function openChange(r: Review, file: string, hunk: number) {
   patch({ mode: "split", doc: l?.doc ?? LOOSE, node: l?.node, file, hunk });
   // What it went to glows a moment, once drawn
   setTimeout(() => {
-    const el = document.querySelector(
-      `[data-hunk="${CSS.escape(hk(file, hunk))}"]`
+    flash(
+      document.querySelector(`[data-hunk="${CSS.escape(hk(file, hunk))}"]`)
     );
-    el?.classList.remove("flash");
-    void (el as HTMLElement | null)?.offsetWidth;
-    el?.classList.add("flash");
   }, 80);
 }
 
@@ -978,7 +990,7 @@ function Panels({
   }, [r.file]);
   const [mobile, setMobile] = useState<"root" | "flow" | "changes">("flow");
   const [flowFr, setFlowFr] = useState(() =>
-    kept.get("treefy:flow-fr", FLOW_FR)
+    kept.get<FlowWidth>("treefy:flow-w", "auto")
   );
   // The flow's tree folded to a strip, the code taking its width; kept, as the panes' widths are
   const [flowShut, setFlowShut] = useState(() =>
@@ -991,6 +1003,9 @@ function Panels({
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setClosed(new Set()), [cur?.doc.path]);
   const lastPick = useRef<"node" | "change">("node");
+  // The change each node was left at, by A, for D to go back to; and the card a check just marked, to keep in sight
+  const left = useRef(new Map<string, string>());
+  const acted = useRef<string | undefined>(undefined);
   const flowRef = useRef<HTMLElement>(null);
   const chgRef = useRef<HTMLElement>(null);
   const panes = useRef<HTMLDivElement>(null);
@@ -1002,6 +1017,7 @@ function Panels({
     r.file !== undefined && r.hunk !== undefined
       ? hk(r.file, r.hunk)
       : undefined;
+  const placeOf = () => `${path ?? ""}#${selNode ?? ""}`;
   // The scope follows what was picked; a change picked elsewhere (a flag, the map, a link) that the scope doesn't hold shows with its file
   const base: Scope =
     path === LOOSE
@@ -1075,12 +1091,15 @@ function Panels({
     }
   }, [scope, selNode, path, picked]);
   useLayoutEffect(() => {
+    // After a check moved on, the card it marked heads the pane, shut, the next one under it
+    const at = acted.current ?? selChange;
+    acted.current = undefined;
     if (quietPick) {
       quietPick = false;
-    } else if (selChange) {
+    } else if (at) {
       reveal(
         chgRef.current
-          ?.querySelector(`[data-hunk="${CSS.escape(selChange)}"]`)
+          ?.querySelector(`[data-hunk="${CSS.escape(at)}"]`)
           ?.closest(".chg"),
         true
       );
@@ -1168,7 +1187,8 @@ function Panels({
       }
     }
   };
-  const checkNode = (id: string) => {
+  // A press on a check turns it; Space only marks and Ctrl and Space only unmarks (`to`), so no key unmarks by a slip
+  const checkNode = (id: string, to?: boolean) => {
     if (!cur) {
       return;
     }
@@ -1179,19 +1199,30 @@ function Panels({
     if (!keys?.length) {
       return;
     }
-    const on = stateOf(keys, marks.value) !== "done";
+    const was = stateOf(keys, marks.value);
+    const on = to ?? was !== "done";
+    if (on ? was === "done" : was === "todo") {
+      return said(on);
+    }
     check(keys, on, u, titles, "tree");
     if (on && s.advance) {
       advanceFrom(id);
     }
   };
-  const checkChange = (it: Item) => {
+  const checkChange = (it: Item, to?: boolean) => {
     const card = cardOf(it);
     const keys = card.flatMap((x) => u.change.get(x.key) ?? []);
     if (!keys.length) {
       return;
     }
-    const on = !keys.every((k) => marks.value.has(k));
+    const on = to ?? !keys.every((k) => marks.value.has(k));
+    if (
+      on
+        ? keys.every((k) => marks.value.has(k))
+        : !keys.some((k) => marks.value.has(k))
+    ) {
+      return said(on);
+    }
     check(keys, on, u, titles, "code", true);
     if (!on || !s.advance) {
       return;
@@ -1201,6 +1232,10 @@ function Panels({
       (x) => !card.includes(x) && !marks.value.has(u.change.get(x.key) ?? "")
     );
     if (next) {
+      // The card it marked stays in sight above the next, unless the next is back up the list
+      if (items.indexOf(next) > i) {
+        acted.current = it.key;
+      }
       pickChange(next);
     } else if (scope === "node") {
       advanceFrom(selNode, true);
@@ -1227,8 +1262,9 @@ function Panels({
     here.pane = () => chgRef.current;
     return () => void ((here.note = undefined), (here.pane = undefined));
   });
-  // W and S walk the list at hand, the nodes or, once in them, the changes; D goes into a node's changes, A back out to it, then to
-  // the whole flow; Space marks what was picked; Enter opens its section; Shift and W or S changes flows
+  // W and S walk the list at hand, the nodes or, once in them, the changes, a card at a time; D goes into a node's changes where you
+  // left them, A back out to the node in the tree, where you were; Space marks what was picked, Ctrl and Space unmarks it, Shift and
+  // Space folds it; Shift and W or S changes flows
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || document.querySelector(".scrim, :popover-open")) {
@@ -1251,13 +1287,15 @@ function Panels({
         "close",
         "filter",
         "legend",
-        ...(control ? [] : (["act", "markAll"] as const)),
+        "uncheck",
+        "fold",
+        ...(control ? [] : (["act"] as const)),
       ]);
       if (!k) {
         return;
       }
-      // The noise filter, the legend and All: their buttons, pressed
-      if (k === "filter" || k === "legend" || k === "markAll") {
+      // The noise filter and the legend: their buttons, pressed
+      if (k === "filter" || k === "legend") {
         e.preventDefault();
         pressKey(k, document);
         return;
@@ -1267,6 +1305,13 @@ function Panels({
         : [];
       const nodes = walk.length ? walk : (cur?.m.order ?? []);
       const inChanges = lastPick.current === "change" && selItem;
+      const treeRow = () =>
+        selNode === undefined
+          ? undefined
+          : flowRef.current?.querySelector(
+              `[data-node="${CSS.escape(selNode)}"]`
+            );
+      const picked = () => chgRef.current?.querySelector(".chg.sel");
       if ((k === "up" || k === "down") && !inChanges) {
         const i = nodes.indexOf(selNode ?? "");
         const next =
@@ -1278,26 +1323,51 @@ function Panels({
         if (next !== undefined) {
           pressNode(next);
         }
-      } else if (k === "up" || k === "down" || k === "in") {
-        const i = items.findIndex((x) => x.key === selChange);
+      } else if (k === "up" || k === "down") {
+        // A card at a time, a folded one too: its changes are one stop
+        const cards = cardsOf(items).map((c) => c.its);
+        const i = cards.findIndex((c) => c.some((x) => x.key === selChange));
         const next =
-          k === "in"
-            ? inChanges
-              ? undefined
-              : items[0]
-            : items[
-                i === -1
-                  ? 0
-                  : (i + (k === "down" ? 1 : items.length - 1)) % items.length
-              ];
+          cards[
+            i === -1
+              ? 0
+              : (i + (k === "down" ? 1 : cards.length - 1)) % cards.length
+          ]?.[0];
         if (next) {
           pickChange(next);
         }
-      } else if (k === "act") {
-        if (lastPick.current === "change" && selItem) {
-          checkChange(selItem);
+      } else if (k === "in") {
+        // Into the node's changes where you left them, else at the first not yet reviewed
+        const next = inChanges
+          ? undefined
+          : (items.find((x) => x.key === left.current.get(placeOf())) ??
+            items.find((x) => !marks.value.has(u.change.get(x.key) ?? "")) ??
+            items[0]);
+        if (next) {
+          pickChange(next);
+        }
+      } else if (k === "act" || k === "uncheck") {
+        // What it marks comes into view first, lit when it was out of sight
+        const to = k === "act";
+        if (inChanges) {
+          const el = picked();
+          if (reveal(el, false)) {
+            flash(el);
+          }
+          checkChange(selItem, to);
         } else if (selNode !== undefined) {
-          checkNode(selNode);
+          const el = treeRow();
+          if (reveal(el, false)) {
+            flash(el);
+          }
+          checkNode(selNode, to);
+        }
+      } else if (k === "fold") {
+        // The card picked folds or unfolds, its mark kept; a node, its branch in the tree
+        if (inChanges) {
+          picked()?.querySelector<HTMLElement>(":scope > .ch")?.click();
+        } else if (selNode !== undefined) {
+          setClosed((c) => toggle(c, selNode));
         }
       } else if (k === "split") {
         const parts = selItem ? cardOf(selItem).filter((x) => x.i >= 0) : [];
@@ -1331,12 +1401,20 @@ function Panels({
         setShowFiles(!showFiles);
       } else if (k === "treePanel") {
         flipFlow();
-      } else if (k === "out" && inChanges && selNode !== undefined) {
-        // Out of the changes, back to the node they're under
+      } else if (k === "out" && selNode !== undefined) {
+        // Back to the tree, on the node you're on: the change you were at is where D goes back in
+        if (inChanges && selChange) {
+          left.current.set(placeOf(), selChange);
+          lastPick.current = "node";
+          patch({ file: undefined, hunk: undefined });
+        }
+        reveal(treeRow(), false);
+      } else if (k === "close" && inChanges && selNode !== undefined) {
+        // Esc out of the changes, back to the node they're under
         lastPick.current = "node";
         patch({ file: undefined, hunk: undefined });
       } else {
-        // Out of the node, or Esc: back to the whole flow
+        // Out of the flow's changes, or Esc at a node: back to the whole flow
         lastPick.current = "node";
         setPicked(undefined);
         setWide(false);
@@ -1349,35 +1427,32 @@ function Panels({
   });
 
   // A double click on the line puts the panes back as a review first opens them
-  const pressed = useRef(0);
   const reset = () => {
-    kept.set("treefy:flow-fr", FLOW_FR);
+    kept.set("treefy:flow-w", "auto");
     kept.set("treefy:flow-shut", false);
-    setFlowFr(FLOW_FR);
+    setFlowFr("auto");
     setFlowShut(false);
-    panes.current?.style.setProperty("--flow", `${FLOW_FR}fr`);
-    panes.current?.classList.remove("noflow");
+    panes.current?.style.removeProperty("--flow");
+    panes.current?.classList.remove("noflow", "manual");
   };
-  // A drag moves the panels' CSS width alone, so nothing renders again until it ends; the page selects no text meanwhile
+  // A drag moves the panels' CSS width alone, so nothing renders again until it ends
   const drag = (e: PointerEvent) => {
-    if (e.timeStamp - pressed.current < 400) {
-      pressed.current = 0;
-      return reset();
-    }
-    pressed.current = e.timeStamp;
     const el = panes.current;
     const flow = flowRef.current;
-    const bar = e.currentTarget as HTMLElement;
     if (!el || !flow) {
       return;
     }
-    e.preventDefault();
-    bar.setPointerCapture(e.pointerId);
     const left = flow.getBoundingClientRect().left;
     const right =
       chgRef.current?.getBoundingClientRect().right ??
       el.getBoundingClientRect().right;
-    let fr = flowFr;
+    // From auto, the drag starts at the width the tree has now
+    const before =
+      flowFr === "auto"
+        ? flow.getBoundingClientRect().width /
+          Math.max(1, chgRef.current?.getBoundingClientRect().width ?? 1)
+        : flowFr;
+    let fr: FlowWidth = flowFr;
     // Folded or not as the drag goes: past the snap, the tree takes its strip while the button is held, and back out undoes it
     let fold = flowShut;
     let eased: ReturnType<typeof setTimeout> | undefined;
@@ -1392,36 +1467,35 @@ function Panels({
         el.classList.remove("noflow");
       }
     };
-    const move = (mv: PointerEvent) => {
-      const to = flowDrag(mv.clientX - left, right - mv.clientX);
-      if (to.fold && !fold) {
-        snap(true);
-      } else if (to.fr) {
-        if (fold) {
-          snap(false);
+    resizeDrag(e, {
+      reset,
+      move: (mv) => {
+        const to = flowDrag(mv.clientX - left, right - mv.clientX);
+        if (to.fold && !fold) {
+          snap(true);
+        } else if (to.fr) {
+          if (fold) {
+            snap(false);
+          }
+          el.classList.add("manual");
+          el.style.setProperty("--flow", `${(fr = to.fr)}fr`);
         }
-        el.style.setProperty("--flow", `${(fr = to.fr)}fr`);
-      }
-    };
-    const up = () => {
-      bar.removeEventListener("pointermove", move);
-      bar.removeEventListener("lostpointercapture", up);
-      document.documentElement.classList.remove("resizing");
-      el.classList.remove("snapping");
-      kept.set("treefy:flow-shut", fold);
-      setFlowShut(fold);
-      if (fold) {
-        // It opens again as wide as it was before the drag
-        el.style.setProperty("--flow", `${flowFr}fr`);
-        el.classList.add("noflow");
-      } else {
-        setFlowFr(fr);
-        kept.set("treefy:flow-fr", fr);
-      }
-    };
-    document.documentElement.classList.add("resizing");
-    bar.addEventListener("pointermove", move);
-    bar.addEventListener("lostpointercapture", up);
+      },
+      end: () => {
+        el.classList.remove("snapping");
+        kept.set("treefy:flow-shut", fold);
+        setFlowShut(fold);
+        if (fold) {
+          // It opens again as wide as it was before the drag
+          el.classList.toggle("manual", flowFr !== "auto");
+          el.style.setProperty("--flow", `${before}fr`);
+          el.classList.add("noflow");
+        } else {
+          setFlowFr(fr);
+          kept.set("treefy:flow-w", fr);
+        }
+      },
+    });
   };
   const flipRoot = () => setShowRoot(!showRoot);
 
@@ -1440,8 +1514,8 @@ function Panels({
       </div>
       <div
         ref={panes}
-        class={`panes4 ${showRoot ? "" : "noroot"} ${showFiles ? "withfiles" : ""} ${flowShut ? "noflow" : ""}`}
-        style={{ "--flow": `${flowFr}fr` }}
+        class={`panes4 ${showRoot ? "" : "noroot"} ${showFiles ? "withfiles" : ""} ${flowShut ? "noflow" : ""} ${flowFr === "auto" ? "" : "manual"}`}
+        style={flowFr === "auto" ? undefined : { "--flow": `${flowFr}fr` }}
         data-mobile={mobile}
       >
         <aside class="pane rootpane" aria-label="The root tree">
@@ -1912,6 +1986,7 @@ function FlowPane({
           }
         }}
       />
+      <LinkNotes tree={v.m.tree} />
       {v.loose.length > 0 && (
         <div style={{ padding: "0 16px 20px" }}>
           {v.loose.map((s) => (
@@ -2172,8 +2247,7 @@ function ChangesPane({
               type="button"
               class="btn small ghost"
               {...tip(
-                "Mark every change listed here reviewed; a must-read one only by its own check",
-                "markAll"
+                "Mark every change listed here reviewed; a must-read one only by its own check"
               )}
               onClick={() => check(keys, true, u, titles, "code")}
             >
@@ -3205,14 +3279,10 @@ function Lines({
   );
   const gone = new Set(same.values());
   const pick = (e: PointerEvent) => dragLines(e, path);
-  const said = useMemo(
-    () =>
-      callRows(
-        rows.map((r) => r.new),
-        calls ?? []
-      ),
-    [rows, calls]
-  );
+  const [said, frames] = useMemo(() => {
+    const news = rows.map((r) => r.new);
+    return [callRows(news, calls ?? []), callSpans(news, calls ?? [])];
+  }, [rows, calls]);
   return (
     <div class="lines">
       {lines.map((l, i) => {
@@ -3231,7 +3301,7 @@ function Lines({
         return (
           <Fragment key={i}>
             <div
-              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""} ${inCall(r.new, calls) ?? ""}`}
+              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""} ${framed(frames.get(i))}`}
               data-line={r.new}
               data-pos={pos[i]}
             >
@@ -3814,9 +3884,7 @@ export function nextFlag(r: Review, back = false) {
         ? "auto"
         : "smooth",
     });
-    el.classList.remove("flash");
-    void el.offsetWidth;
-    el.classList.add("flash");
+    flash(el);
     el.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
   }, 60);
 }

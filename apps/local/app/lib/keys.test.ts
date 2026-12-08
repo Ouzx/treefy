@@ -136,17 +136,18 @@ describe("the keys, as a game lays them out", () => {
     expect(at("Anywhere")).toEqual(
       expect.arrayContaining(["details", "newSession", "copyNotes"])
     );
-    // Review: the noise filter as Files' filter, the legend, mark all as Space marks one, the rounds by the commits, a flag's place
+    // Review: the noise filter as Files' filter, the legend, the rounds by the commits, a flag's place; mark all is its button
+    // alone, as Shift and Space folds
     expect(KEYS.filter).toEqual(["Shift+F"]);
     expect(KEYS.legend).toEqual(["H"]);
-    expect(KEYS.markAll).toEqual(["Shift+Space"]);
     expect(KEYS.rounds).toEqual(["Shift+C"]);
     expect(KEYS.showFlag).toEqual(["Shift+Enter"]);
     expect(at("Review")).toEqual(
       expect.arrayContaining([
         "filter",
         "legend",
-        "markAll",
+        "fold",
+        "uncheck",
         "rounds",
         "showFlag",
       ])
@@ -174,7 +175,7 @@ describe("the keys, as a game lays them out", () => {
     expect(at("Overview")).toEqual(
       expect.arrayContaining(["merge", "cleanup", "checkout"])
     );
-    expect(hit(press(" ", "Space", { shiftKey: true }), "markAll")).toBe(true);
+    expect(hit(press(" ", "Space", { shiftKey: true }), "fold")).toBe(true);
     expect(hit(press(" ", "Space", { shiftKey: true }), "act")).toBe(false);
     expect(hit(press("Enter", "Enter", { ctrlKey: true }), "copyNotes")).toBe(
       true
@@ -198,7 +199,6 @@ describe("the keys, as a game lays them out", () => {
       "filter",
       "details",
       "legend",
-      "markAll",
       "rounds",
       "showFlag",
       "merge",
@@ -258,6 +258,43 @@ describe("the keys, as a game lays them out", () => {
       { key: "box" },
       ".",
     ]);
+  });
+});
+
+describe("Space checks, and only checks", () => {
+  test("Space marks; Shift and Space folds without marking; Ctrl and Space alone unmarks, ⌘ and Space being the Mac's search", () => {
+    expect(hit(press(" ", "Space"), "act")).toBe(true);
+    expect(hit(press(" ", "Space", { shiftKey: true }), "fold")).toBe(true);
+    expect(hit(press(" ", "Space", { ctrlKey: true }), "uncheck")).toBe(true);
+    expect(hit(press(" ", "Space", { metaKey: true }), "uncheck")).toBe(false);
+    expect(hit(press(" ", "Space", { ctrlKey: true }), "act")).toBe(false);
+    expect(caps("Ctrl+Space", true)).toEqual(["⌃", "Space"]);
+    expect(caps("Ctrl+Space", false)).toEqual(["Ctrl", "Space"]);
+  });
+
+  test("undo and redo, as editors have them: Ctrl or ⌘ and Shift and Z, or Ctrl or ⌘ and Y", () => {
+    expect(hit(press("z", "KeyZ", { ctrlKey: true }), "undo")).toBe(true);
+    expect(
+      hit(press("Z", "KeyZ", { ctrlKey: true, shiftKey: true }), "undo")
+    ).toBe(false);
+    expect(
+      hit(press("Z", "KeyZ", { ctrlKey: true, shiftKey: true }), "redo")
+    ).toBe(true);
+    expect(
+      hit(press("Z", "KeyZ", { metaKey: true, shiftKey: true }), "redo")
+    ).toBe(true);
+    expect(hit(press("y", "KeyY", { ctrlKey: true }), "redo")).toBe(true);
+  });
+
+  test("the function keys: F1 these keys, F2 settings, F3 the box; Ctrl or ⌘ and F searches the code", () => {
+    expect(hit(press("F1", "F1"), "help")).toBe(true);
+    expect(hit(press("?", "Slash", { shiftKey: true }), "help")).toBe(true);
+    expect(hit(press("F2", "F2"), "settings")).toBe(true);
+    expect(hit(press("F3", "F3"), "box")).toBe(true);
+    expect(hit(press("f", "KeyF", { ctrlKey: true }), "searchCode")).toBe(true);
+    expect(
+      hit(press("F", "KeyF", { ctrlKey: true, shiftKey: true }), "searchCode")
+    ).toBe(false);
   });
 });
 

@@ -1340,7 +1340,7 @@ describe("notes and tours", () => {
       (await post({ ...NOTE, id: "n-br", at: { pr: "branch:wt/send" } })).status
     ).toBe(200);
     // A disposition: a must-fix, a question or an FYI
-    for (const kind of ["must-fix", "question", "fyi"]) {
+    for (const kind of ["must-fix", "question", "fyi", "btw"]) {
       expect((await post({ ...NOTE, id: `n-${kind}`, kind })).status).toBe(200);
     }
     // A suggestion: the lines it names as they read, and as they should
@@ -1513,6 +1513,83 @@ describe("notes and tours", () => {
       ).status
     ).toBe(404);
     expect((await send("DELETE", "/api/tour?entry=x")).status).toBe(404);
+  });
+});
+
+describe("linked repos", () => {
+  const PAY = t("# Pay", "", "```tree", "Pay", "└── charge it", "```", "");
+
+  test("/api/linked: GET gives the repos linked to the project and the folders at its top; POST links one by its name and path, as JSON; DELETE unlinks one; kept in the store's linked.json", async () => {
+    const dir = fixture();
+    const billing = repo({ "docs/pay.md": PAY });
+    const { send, json } = await start(dir);
+    const folders = ["docs", "src"];
+    expect(await json("/api/linked")).toEqual({ repos: {}, folders });
+    const link = (body: string, type = "application/json") =>
+      send("POST", "/api/linked", body, { "content-type": type });
+    const ok = await link(JSON.stringify({ name: "billing", path: billing }));
+    expect([ok.status, await ok.json()]).toEqual([
+      200,
+      { repos: { billing }, folders },
+    ]);
+    expect(await json("/api/linked")).toEqual({ repos: { billing }, folders });
+    expect(
+      JSON.parse(readFileSync(`${dir}/.git/treefy/linked.json`, "utf-8"))
+    ).toEqual({ repos: { billing } });
+    expect(
+      (await link(JSON.stringify({ name: "x", path: billing }), "text/plain"))
+        .status
+    ).toBe(415);
+    for (const bad of [
+      "{}",
+      "[]",
+      JSON.stringify({ name: "a/b", path: billing }),
+      JSON.stringify({ name: "x", path: "billing" }),
+      JSON.stringify({ name: "x", path: scratch() }),
+      JSON.stringify({ name: "x", path: billing, more: 1 }),
+    ]) {
+      expect([bad, (await link(bad)).status]).toEqual([bad, 400]);
+    }
+    expect((await send("DELETE", "/api/linked?name=billing")).status).toBe(204);
+    expect((await send("DELETE", "/api/linked?name=billing")).status).toBe(404);
+    expect(await json("/api/linked")).toEqual({ repos: {}, folders });
+  });
+
+  test("a review reads a link into a linked repo there: linked from the app, each review is read again, a commit's kept one too", async () => {
+    const billing = repo({ "docs/pay.md": PAY });
+    const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
+    const far = commit(
+      dir,
+      {
+        "docs/job.md": DOC.replace(
+          "send it → src/job.ts#send",
+          "send it → src/job.ts#send ← see [[billing/docs/pay]]"
+        ),
+      },
+      "far"
+    );
+    const { send, json } = await start(dir);
+    const stale = async () =>
+      (
+        (await json(`/api/review?entry=commit:${far}`)).flags as {
+          kind: string;
+          text: string;
+        }[]
+      )
+        .filter((f) => f.kind === "stale")
+        .map((f) => f.text);
+    expect(await stale()).toEqual([
+      "docs/job.md › send it: [[billing/docs/pay]]: no tree doc billing/docs/pay",
+    ]);
+    await send(
+      "POST",
+      "/api/linked",
+      JSON.stringify({ name: "billing", path: billing }),
+      { "content-type": "application/json" }
+    );
+    expect(await stale()).toEqual([]);
+    expect((await send("DELETE", "/api/linked?name=billing")).status).toBe(204);
+    expect(await stale()).toHaveLength(1);
   });
 });
 

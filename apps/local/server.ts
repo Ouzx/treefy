@@ -59,6 +59,7 @@ import {
 } from "./data";
 import { io } from "./io";
 import { lanes as lanesOf } from "./lanes";
+import { linkedRepos, linkRepo, nameFlaw, unlinkRepo } from "./links";
 import {
   activate,
   active,
@@ -797,7 +798,8 @@ export async function serve({
     const prs = keep(() => prGraph(io, top, gh), 60_000, disk("prs"));
     // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
     const lanes = keep(() => lanesOf(io, top), 0, disk("lanes"));
-    // Each entry's review: a commit's made once and kept for good; files read the one kept
+    // Each entry's review: a commit's made once and kept for good; files read the one kept. Each reads the links into the repos
+    // linked to the project there (links.ts), and its copy on disk is kept by them too
     const reviews = new Map<string, ReturnType<typeof keep<Review>>>();
     const reviewOf = (id: string) => {
       let r = reviews.get(id);
@@ -805,9 +807,18 @@ export async function serve({
         reviews.set(
           id,
           (r = keep(
-            async () => review(io, top, await targetOf(io, top, id)),
+            async () =>
+              review(
+                io,
+                top,
+                await targetOf(io, top, id),
+                linkedRepos(await store())
+              ),
             id.startsWith("commit:") ? Infinity : 0,
-            disk(`review-${hashOf(id)}`)
+            async () =>
+              disk(
+                `review-${hashOf(`${id}\0${JSON.stringify(linkedRepos(await store()))}`)}`
+              )()
           ))
         );
       }
@@ -853,6 +864,8 @@ export async function serve({
       prs,
       lanes,
       reviewOf,
+      /** Drops the reviews held, so each is read again: the repos linked to the project changed. */
+      forget: () => reviews.clear(),
       ahead,
       watching,
     };
@@ -1524,6 +1537,60 @@ export async function serve({
             ? fail(e.status, e.message)
             : fail(500, message(e));
         }
+      }
+      case "GET /api/linked":
+      case "POST /api/linked":
+      case "DELETE /api/linked": {
+        // The repos linked to the project, and the folders at its top: a link whose first folder is neither opens nothing (links.ts)
+        const linked = async () =>
+          Response.json({
+            repos: linkedRepos(await store()),
+            folders: readdirSync(repo.top, { withFileTypes: true })
+              .filter((e) => e.isDirectory() && e.name !== ".git")
+              .map((e) => e.name)
+              .sort(),
+          });
+        if (req.method === "GET") {
+          return linked();
+        }
+        if (req.method === "DELETE") {
+          if (!unlinkRepo(await store(), q("name"))) {
+            return fail(404, `no repo linked as ${q("name")}`);
+          }
+          repo.forget();
+          return new Response(null, { status: 204 });
+        }
+        // JSON only, as a note is: another site's page can't send that without asking first
+        if (
+          !/^application\/json\s*(;|$)/i.test(
+            req.headers.get("content-type") ?? ""
+          )
+        ) {
+          return fail(415, "a link is sent as application/json");
+        }
+        const body: unknown = await req.json().catch(() => undefined);
+        const b = body as { name: unknown; path: unknown };
+        if (
+          typeof body !== "object" ||
+          body === null ||
+          Array.isArray(body) ||
+          Object.keys(body).sort().join(",") !== "name,path" ||
+          typeof b.path !== "string" ||
+          nameFlaw(b.name)
+        ) {
+          return fail(
+            400,
+            `send {"name": "<the first folder of the links into it>", "path": "<the repo's absolute path>"}: ${nameFlaw(b?.name) ?? "a path as a string"}`
+          );
+        }
+        try {
+          await linkRepo(await store(), b.name as string, b.path);
+        } catch (e) {
+          return fail(400, message(e));
+        }
+        // Each review is read again, a commit's kept one too; the watch tells the pages
+        repo.forget();
+        return linked();
       }
       case "GET /api/links": {
         return Response.json(links(await store()));

@@ -4,6 +4,7 @@ import { applied, fileKey, newestFirst, summary } from "./types";
 import type {
   Commit,
   Lanes,
+  Linked,
   Note,
   PrGraph,
   PrLink,
@@ -183,6 +184,20 @@ export function api(key?: string): Source {
     async disconnect(name) {
       await ok(
         await fetch(`/api/projects?name=${enc(name)}`, { method: "DELETE" })
+      );
+    },
+    linked: (name) => json<Linked>(`/api/linked?${of(name)}`),
+    link: (name, repo, path) =>
+      json<Linked>(`/api/linked?${of(name)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: repo, path }),
+      }),
+    async unlink(name, repo) {
+      await ok(
+        await fetch(`/api/linked?${of(name)}&name=${enc(repo)}`, {
+          method: "DELETE",
+        })
       );
     },
     project: (name, fresh, again) =>

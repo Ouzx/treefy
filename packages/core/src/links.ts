@@ -41,6 +41,20 @@ export function resolveLink(
   return ends.length === 1 ? ends[0] : undefined;
 }
 
+/**
+ * A link into another repo, one linked to the project (`treefy link`): its first folder names the repo, the rest of its path the
+ * doc there, read as `resolveLink` reads a link. None for a path with no folder.
+ */
+export function repoOf(
+  link: string
+): { repo: string; rest: string } | undefined {
+  const p = link.replace(/^\.?\//, "");
+  const at = p.indexOf("/");
+  return at > 0 && at < p.length - 1
+    ? { repo: p.slice(0, at), rest: p.slice(at + 1) }
+    : undefined;
+}
+
 /** The root tree doc, the top the whole app is navigated from, by convention: `index.md`, else `docs/index.md`. Without one, nothing checks reach. */
 export const rootDoc = (docs: Iterable<string>) => {
   const all = new Set(docs);

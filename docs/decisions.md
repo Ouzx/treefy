@@ -84,10 +84,17 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 ├── Orkide's platform rounds, 2026-12-02
 │   ├── ADR-056 · Orkide's content features as data and API only; a privacy page of treefy's own → apps/web/src/pages/privacy.astro
 │   └── ADR-057 · Orkide's big-screen zoom, not taken: treefy's root font-size curve stays
-└── The owner's review round, 2026-12-08
+├── The owner's review round, 2026-12-08
     ├── ADR-058 · W A S D move, the arrows scroll, a capital is a key's variant: one model, with a tour of its own → apps/local/app/lib/keys.ts#KEYS
     ├── ADR-059 · A tree reads one line a node: the root stands for its flow, any other node for its own line, its words beside the tree → apps/local/app/lib/tree.ts#nodeLinks
     └── ADR-060 · A change's hunks as GitHub's Files changed shows them, whatever git's config says → packages/core/src/review.ts#OPTIONS
+└── The owner's second review round, 2026-12-08
+    ├── ADR-061 · Space only marks: Ctrl and Space unmarks, Shift and Space folds; cards a stop each, A back to the tree where you were, redo → apps/local/app/lib/keys.ts#KEYS
+    ├── ADR-062 · The tree as wide as its rows, light's tints whole, a call's lines framed as its own → apps/local/app/lib/first.ts#callSpans
+    ├── ADR-063 · One look: the app's tokens a sheet the site imports too → packages/look/tokens.css
+    ├── ADR-064 · Repos linked per project, out of the repo → apps/local/links.ts#linkedRepos
+    ├── ADR-065 · A BTW note: a side question, answered in passing → packages/core/src/notes.ts#NoteKind
+    └── ADR-066 · A long block drawn plain, colored once, its lines out of sight never laid out → apps/local/app/lib/highlight.ts#BIG
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -473,3 +480,40 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner asked whether treefy's diff is the one GitHub and VS Code's PR extension show. Compared on 24 PRs (827 files): files, statuses, renames and binaries matched; 47 files' hunks didn't, as GitHub's Files changed joins two hunks one unchanged line apart, and a reviewer's own `diff.algorithm`, `diff.context` or `diff.indentHeuristic` would have changed treefy's hunks too.
 - **Decision:** every review's diff pins git's defaults and GitHub's join: `--diff-algorithm=myers --indent-heuristic --unified=3 --inter-hunk-context=1` (`OPTIONS` in `packages/core/src/review.ts`), tested on a fixture with hostile config.
 - **Consequences:** hunks one line apart are one now, so their marks are new: a change reviewed as two hunks reads as unreviewed once. A branch is still diffed from its merge base with the integration branch, not with its PR's base: a PR into a branch other than the one `origin/HEAD` names (a stacked PR, or a repo whose default moved) can list more than GitHub does, until the review takes the PR's base.
+
+## ADR-061 · Space only marks: Ctrl and Space unmarks, Shift and Space folds; cards a stop each, A back to the tree where you were, redo
+
+- **Context:** the owner's second pass, the same day as ADR-058: a checked file stays in the page, folded, but W and S walked its changes one by one, so a folded card took several presses to pass; A from a change went to the node card, and from there to the whole flow, the tree's place lost; Space on a checked card unmarked it by a slip; there was no key to fold without marking, and no redo.
+- **Decision:** in a node's changes W and S walk the cards, one stop each, folded or not. D goes in where you left that node's changes, else at the first one not yet reviewed; A goes back to the tree on the node you're on, and brings it into view. Space only marks, and says so on a card already reviewed; Ctrl and Space alone unmarks, Ctrl itself on a Mac too, where ⌘ and Space is the system's search (`Ctrl` in a chord is Ctrl alone, `Mod` Ctrl or ⌘); a press on a check still turns it. Shift and Space folds or opens what's picked, a card or a node's branch, its mark kept; marking every change listed is its button's alone. What a key marks comes into view first, lit when it was out of sight, and a check that goes on keeps the card it marked at the top, the next under it. Ctrl or ⌘ and Shift and Z, or Ctrl or ⌘ and Y, takes again what undo took back, as editors do, going back there and lighting it; a new step clears what's left to redo. F1 opens the keys beside ?, F2 the settings beside P, F3 the box beside ⌘K and /, and Ctrl or ⌘ and F searches the code, in place of Ctrl or ⌘ and Shift and F.
+- **Consequences:** Ctrl and F is the app's, not the browser's find-in-page; the keys' dialog, the tour of the keys and the tooltips name the new keys. A step can carry a redo: a mark's and a note's resolve or delete do, an undo in the worktree and an applied suggestion don't, and say so.
+
+## ADR-062 · The tree as wide as its rows, light's tints whole, a call's lines framed as its own
+
+- **Context:** in Review the flow's tree took about half the width whatever it held, while its rows are often short; ADR-058's softer tints made changed lines hard to read on the light theme; a card's left edge stacked its unreviewed bar, its calls' stripes and the gutter's color; and a pre-review's comment under lines didn't say which lines it meant.
+- **Decision:** the flow's tree's track is `fit-content`, as wide as its widest row and never past half of it and the code; a drag sets a share of the code's as before, kept, and a double click on the line goes back to auto. A run of changed lines takes its whole tint on light and a softer one on dark (`--run-tint`), its line numbers and signs one clear gutter; a tree's changed rows take their whole tint on both. A card's left edge is its border alone: no unreviewed bar (its header's tint and check say it), its calls tinted rows led by their mark. A call on lines frames them (`callSpans`): a rule over the first, a stripe down their left, removed lines between them included, the comment under the last closing the bracket in the call's color.
+- **Consequences:** a long sentence in a tree still takes it to half the width; the tree's header title ellipsizes and no longer widens it.
+
+## ADR-063 · One look: the app's tokens a sheet the site imports too
+
+- **Context:** the owner asked for a shared component system. The site took the app's tokens value for value (ADR-039), in rem where the app wrote pixels, so a change to the app's look was made twice; the two had already drifted in nothing but their units, their fonts and the site's glass.
+- **Decision:** the tokens live in one sheet, `packages/look/tokens.css` (`@treefy/look`), written in rem as the app's pixels at 16px a rem; the app imports it and holds its root at 16px, the site imports it and grows its root on wide screens (ADR-047). Each keeps what is its own: the app its zoom, viewport units and self-hosted fonts; the site its fonts through Astro, its glass, its page sizes and its backdrops. The app's shared pieces are `apps/local/app/ui/bits.tsx`'s components.
+- **Consequences:** a token changes once, for both; the site gains the app's tokens it had no use for, unused. The controls' styles are still each one's own, the site's a copy of the app's: the next step, if they are to be one.
+
+## ADR-064 · Repos linked per project, out of the repo
+
+- **Context:** tree docs point into other repos, as `[[billing/docs/pay]]`, often after `←`. A link resolved only inside the repo and its submodules, so these opened nothing and the review flagged them stale. treefy's own list of the repos connected before, in its config folder, is for every project: no link setting. The owner asked to link repos in the project's settings, out of the repo, editable by agents too, and to say so when a link goes to a repo not set up.
+- **Decision:** each project keeps its links in its store, `<git common dir>/treefy/linked.json` (`{ "repos": { "<name>": "<repo's top folder>" } }`), beside `review.json` and out of the working tree, so a branch under review can't add or redirect one. A name is a link's first folder: one folder's name, no slash, not `.` or `..`, at most 100 characters; a path must be absolute and in a git repo, its top kept. `treefy link`, the MCP `link` tool and Settings › Linked repos (`/api/linked`) edit it; the CLI and the server pass it to `review(io, root, target, linked)` as data, so the core reads no file. A link that names no doc here resolves by its first folder into that repo's working tree (`repoOf`): the review checks its doc and node there, and the app opens it in that repo's project, connecting it first. A link into a repo neither linked nor a folder here gets one note a repo, saying how to link it.
+- **Consequences:** links are per machine and per project, their paths local; another clone links again. A snapshot has no server, so its links stay as they were. A link into a linked repo attaches nothing in place. The file and the route are `linked.json` and `/api/linked`, as `links.json` and `/api/links` hold the PR links. Git runs in a linked repo with the trust of a connected one: you or your agent picked it. A bare path after `←`, with no brackets, stays words, as the format says.
+
+## ADR-065 · A BTW note: a side question, answered in passing
+
+- **Context:** the owner asked for a BTW chip in the review session, as Claude Code's `/btw`: a question to the agent beside the work, not a request to change it. A note asked a must-fix, a question or an FYI, and a question could read as a reason to change code.
+- **Decision:** `NoteKind` gains `btw`: the composer's fourth chip, its tip "A side question: answered in passing, nothing changed for it". `treefy notes` prints it `(BTW)`, the notes tool names it, and the skill tells the agent to answer it briefly in the note's reply, change nothing for it, and carry on.
+- **Consequences:** a BTW note never holds the turn as a must-fix does; an agent that changes code for one goes against the skill.
+
+## ADR-066 · A long block drawn plain, colored once, its lines out of sight never laid out
+
+- **Context:** the owner found big files still lagged and asked for them drawn first, colored after. Traced on a 4,500-line file: its review card rendered again for each colored chunk, six times, and each time laid out all of its lines, the layout costing more than the rest; coloring once alone made one long freeze instead.
+- **Decision:** a block of 1,000 lines or more (`BIG`) is drawn plain first, even when its colors are kept from before, and colored once, whole, when the worker is done; a smaller block colors a chunk at a time as before. A code line of a review card, and a line of a peek's whole file, skip their layout while out of sight (`content-visibility: auto`, sized to a row), as Files' blocks already did. A peek colors a file as Files does, sharing its colors.
+- **Consequences:** measured on that file, the review card's first paint went from 965 to 651 ms and its time blocked from 2,329 to 589 ms; a peek's whole file colors in half the time. A long card still builds every row once (about 440 ms); drawing only the rows in view would cut that. A row not drawn yet counts as one line, so with wrapped code a jump far down a long card can land a little off until it draws.
+

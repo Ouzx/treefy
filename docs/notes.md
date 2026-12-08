@@ -10,6 +10,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/notes.ts#tour
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/notes.ts#prereview
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/notes.ts#doubts
+│   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link) → apps/local/links.ts#linkedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/server.ts#keep
 │   └── A write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
@@ -17,8 +18,9 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 ├── 2. Review sessions: the person to their agent
 │   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/server.ts#serve, apps/local/app/ui/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
-│   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, or an FYI (apps/local/app/ui/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
+│   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, an FYI, or a BTW, a side question the agent answers in passing without changing anything (apps/local/app/ui/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
 │   │     on lines, Suggest… edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/ui/Session.tsx#Dock)
+│   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/ui/Session.tsx#nextKind
 │   │   └── Not a note → 400, nothing saved → apps/local/server.ts#flaw
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
 │   │         a suggestion not on lines of a file; not sent as JSON → 415
@@ -91,6 +93,10 @@ The `at:` and `code:` lines are optional, each once, right under the step's head
 ## Each anchor checked against the entry's review and the catalog
 
 A doc is a tree doc of the review or of the catalog's flows, and a node label is one of its nodes' (the review's diff tree holds the removed nodes too). A file is one the review changed or one its head holds. An agent writes paths from its own repo's top: a path is the one that is it, else the one that ends with `/<path>`. Several that end with it are listed, to write one of them from the root; an exact path wins, so a path the top repo has is always the top repo's.
+
+## A BTW note
+
+Meant like Claude Code's `/btw`: a question on the side. The agent answers it briefly in the note's reply, changes nothing for it, touches no code, and carries on with the work it was doing. It keeps no change from approval, as a must-fix does, and `treefy notes` prints it as `(BTW)`.
 
 ## Doubts: where the agent was unsure as it worked, for the reviewer
 

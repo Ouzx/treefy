@@ -47,6 +47,8 @@ import { TOOLS } from "./tools";
 import type { ToolInput } from "./tools";
 import {
   docs,
+  linkedAt,
+  linkOf,
   notesText,
   readyOf,
   reviewText,
@@ -423,7 +425,8 @@ try {
   } else if (command === "review" && args.filter((a) => !mode(a)).length <= 1) {
     const word = args.find((a) => !mode(a));
     const root = topOf(".");
-    const of = async () => review(io, root, await targetIn(root, word));
+    const of = async () =>
+      review(io, root, await targetIn(root, word), await linkedAt(root));
     if (args.includes("--json")) {
       process.stdout.write(
         `${JSON.stringify({ ...(await of()), ...(await catalog(io, root)) }, null, 2)}\n`
@@ -449,7 +452,12 @@ try {
     // A word names what the body is for, as review takes one: a stacked PR's commits since its own base, commit:<base>..<head>
     const root = topOf(".");
     const open = unanswered(
-      await review(io, root, await targetIn(root, args[1])),
+      await review(
+        io,
+        root,
+        await targetIn(root, args[1]),
+        await linkedAt(root)
+      ),
       readFileSync(args[0]!, "utf-8")
     );
     if (open.length) {
@@ -606,32 +614,52 @@ try {
         ? await dropOf(".", values.drop)
         : await doubtOf(".", place, place && why.join(" "))
     );
+  } else if (command === "link") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { remove: { type: "string" } },
+    });
+    // No words lists them; a name and a path link one; --remove alone unlinks one
+    const n = positionals.length;
+    if (values.remove === undefined ? n !== 0 && n !== 2 : n !== 0) {
+      usage();
+    }
+    process.stdout.write(
+      await linkOf(".", positionals[0], positionals[1], values.remove)
+    );
   } else if (command === "mcp" && !args.length) {
     await mcp();
   } else {
-    console.error(
-      [
-        "usage: treefy --version",
-        "       treefy diff <before> <after>",
-        "       treefy files <base> <url> [<body.md>]",
-        "       treefy docs [<path>...]",
-        "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
-        "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
-        "       treefy ready [<branch> | <worktree> | <commit>]   (what's left before the change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls, its open notes)",
-        "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
-        "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or the file or review a lone tree's fence names, opened in the app)",
-        "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
-        "       treefy notes --sessions",
-        "       treefy notes --resolve <id> [--reply <text>]",
-        "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md>]",
-        "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md>]   (a fresh agent's ✓ ? ✗ on each place)",
-        "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
-        "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt and prereview, each on the repo it names)",
-      ].join("\n")
-    );
-    process.exit(2);
+    usage();
   }
 } catch (e) {
   console.error(`treefy: ${e instanceof Error ? e.message : e}`);
   process.exit(1);
+}
+
+/** How to call each command, said when a call fits none of them. */
+function usage(): never {
+  console.error(
+    [
+      "usage: treefy --version",
+      "       treefy diff <before> <after>",
+      "       treefy files <base> <url> [<body.md>]",
+      "       treefy docs [<path>...]",
+      "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
+      "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
+      "       treefy ready [<branch> | <worktree> | <commit>]   (what's left before the change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls, its open notes)",
+      "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
+      "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or the file or review a lone tree's fence names, opened in the app)",
+      "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
+      "       treefy notes --sessions",
+      "       treefy notes --resolve <id> [--reply <text>]",
+      "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md>]",
+      "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md>]   (a fresh agent's ✓ ? ✗ on each place)",
+      "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
+      "       treefy link [<name> <path> | --remove <name>]   (the repos this project's tree docs link into, each by the first folder of the links into it; kept out of the repo)",
+      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview and link, each on the repo it names)",
+    ].join("\n")
+  );
+  process.exit(2);
 }

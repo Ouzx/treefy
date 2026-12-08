@@ -276,6 +276,21 @@ export function marked(text: string, find: RegExp) {
   return out + escape(t.slice(at));
 }
 
+/** Opens a file in Files at a line, on the side of the review the peek was asked from. */
+const openAt = (file: string, line: number, ask: Ask) =>
+  go({
+    view: "files",
+    file,
+    line,
+    symbol: undefined,
+    entry: ask.at?.entry,
+    side: ask.at?.side,
+  });
+
+/** A double click on a line opens it there; one with Ctrl or Cmd is two peeks, not a move. */
+const twice = (file: string, line: number, ask: Ask) => (e: MouseEvent) =>
+  e.ctrlKey || e.metaKey ? undefined : openAt(file, line, ask);
+
 /** A name of code as a whole word, wherever it stands. */
 const asWord = (word: string) =>
   new RegExp(
@@ -415,8 +430,8 @@ function Peek({ ask }: { ask: Ask }) {
 
 /**
  * The uses found, as VS Code's peek shows references: the files on the right, each with its count and its lines that use the name;
- * on the left the picked file's uses in their lines around, the picked one lit. A row on the right picks it; a line on the left opens
- * there.
+ * on the left the picked file's uses in their lines around, the picked one lit. A row on the right picks it, and a double click
+ * opens it there; a line on the left opens there.
  */
 function UsesBy({ hits, cut, ask }: { hits: Hit[]; cut: boolean; ask: Ask }) {
   const files = [...Map.groupBy(hits, (h) => h.path)];
@@ -468,8 +483,9 @@ function UsesBy({ hits, cut, ask }: { hits: Hit[]; cut: boolean; ask: Ask }) {
                 role="option"
                 aria-selected={path === pick.path && h.line === pick.line}
                 class="pk-rl"
-                title={`${path}:${h.line}`}
+                title={`${path}:${h.line}: a double click opens it there`}
                 onClick={() => setPick({ path, line: h.line })}
+                onDblClick={twice(path, h.line, ask)}
               >
                 <span class="ln">{h.line}</span>
                 <span
@@ -523,7 +539,11 @@ function Uses({
     }
   }, [path]);
   const lines = typeof text === "string" ? text.split("\n") : undefined;
-  const toks = useTokens(path, typeof text === "string" ? text : "");
+  // The file as Files colors it, so either colors it for both
+  const toks = useTokens(
+    path,
+    typeof text === "string" ? text.replace(/\n$/, "") : ""
+  );
   const at = new Set(hits.map((h) => h.line));
   const all = whole && lines && lines.length <= WHOLE;
   const runs = all
@@ -533,15 +553,6 @@ function Uses({
         lines?.length
       );
   const find = asWord(ask.word);
-  const open = (n: number) =>
-    go({
-      view: "files",
-      file: path,
-      line: n,
-      symbol: undefined,
-      entry: ask.at?.entry,
-      side: ask.at?.side,
-    });
   // The use picked a third of the way down its pane, its own scroll alone moved
   useEffect(() => {
     const el = box.current?.querySelector(`[data-n="${lit}"]`);
@@ -569,7 +580,7 @@ function Uses({
                 data-n={n}
                 data-at={JSON.stringify({ file: path, lines: [n, n] })}
                 title={`Open ${path} at line ${n}`}
-                onClick={() => open(n)}
+                onClick={() => openAt(path, n, ask)}
               >
                 <span class="ln">{n}</span>
                 <span
@@ -598,9 +609,11 @@ function Uses({
   );
 }
 
+const DBL = "A double click opens the file at this line";
+
 /**
  * A definition's lines, highlighted, from three lines above it once its file is read, each a line a further Ctrl+click or F12 reads
- * from; and where to open it whole.
+ * from, and a double click opens there; and where to open it whole.
  */
 function DefCode({ def, ask }: { def: Def; ask: Ask }) {
   const lines = def.text.split("\n");
@@ -612,7 +625,10 @@ function DefCode({ def, ask }: { def: Def; ask: Ask }) {
       void readFile(def.path, ask.at).then(setFile, () => setFile(undefined));
     }
   }, [def.path]);
-  const fileToks = useTokens(def.path, typeof file === "string" ? file : "");
+  const fileToks = useTokens(
+    def.path,
+    typeof file === "string" ? file.replace(/\n$/, "") : ""
+  );
   const [start] = def.lines;
   const above =
     typeof file === "string"
@@ -650,7 +666,7 @@ function DefCode({ def, ask }: { def: Def; ask: Ask }) {
           type="button"
           class="btn small ghost"
           onClick={open}
-          title="Open the file there"
+          title="Open the file at the definition; a double click on a line opens it at that line"
         >
           <External size={13} /> Open
         </button>
@@ -659,7 +675,13 @@ function DefCode({ def, ask }: { def: Def; ask: Ask }) {
         {above.map((l, i) => {
           const n = start - above.length + i;
           return (
-            <div key={`a${n}`} class="pk-l" data-line={n}>
+            <div
+              key={`a${n}`}
+              class="pk-l"
+              data-line={n}
+              title={DBL}
+              onDblClick={twice(def.path, n, ask)}
+            >
               <span class="ln">{n}</span>
               <span
                 class="src"
@@ -675,6 +697,8 @@ function DefCode({ def, ask }: { def: Def; ask: Ask }) {
             key={i}
             class={`pk-l ${i === 0 ? "def" : ""}`}
             data-line={def.lines[0] + i}
+            title={DBL}
+            onDblClick={twice(def.path, def.lines[0] + i, ask)}
           >
             <span class="ln">{def.lines[0] + i}</span>
             <span

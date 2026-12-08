@@ -252,3 +252,27 @@ test("undo goes back where the step was taken and says what it took back", async
   expect(route.value).toMatchObject({ file: "a.ts", hunk: 0 });
   expect(toasts.value.at(-1)?.text).toBe("Undone: Marked 1 change reviewed");
 });
+
+test("redo takes again what undo took back, there, and a new step ends what's left to redo", async () => {
+  const { go, redo, replace, route, step, toasts, undo } = store;
+  replace({ view: "review", entry: "branch:x", file: "a.ts", hunk: 0 });
+  let on = 0;
+  step(
+    "Marked 1 change reviewed",
+    () => on--,
+    () => on++
+  );
+  on = 1;
+  go({ view: "review", entry: "branch:x", file: "b.ts", hunk: 2 });
+  await undo();
+  expect(on).toBe(0);
+  go({ view: "review", entry: "branch:x", file: "c.ts", hunk: 1 });
+  expect(await redo()).toBe(true);
+  expect(on).toBe(1);
+  expect(route.value).toMatchObject({ file: "a.ts", hunk: 0 });
+  expect(toasts.value.at(-1)?.text).toBe("Redone: Marked 1 change reviewed");
+  // Undone again, then a new step: nothing is left to redo
+  await undo();
+  step("Note deleted", () => undefined);
+  expect(await redo()).toBe(false);
+});

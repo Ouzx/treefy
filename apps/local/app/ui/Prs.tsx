@@ -37,7 +37,7 @@ import type {
   Restacked,
   RestackPlan,
 } from "../types";
-import { Badge, Keys, tip, useLayer } from "./bits";
+import { Badge, Keys, Modal, tip } from "./bits";
 import {
   Branch,
   Check,
@@ -1137,8 +1137,6 @@ export function Confirm() {
     setState("closing");
     setTimeout(() => asking.value === a && (asking.value = undefined), 150);
   };
-  const box = useRef<HTMLDivElement>(null);
-  useLayer(!!a, () => state === "ask" && close(), box);
   if (!a) {
     return null;
   }
@@ -1159,60 +1157,53 @@ export function Confirm() {
     }
   };
   return (
-    <div class={`scrim pask-scrim ${state === "closing" ? "closing" : ""}`}>
-      <div
-        ref={box}
-        class={`modal pask ${state}`}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="pask-title"
-      >
-        <div class="mh">
-          <h2 id="pask-title">{a.title}</h2>
-          <span class="spacer" />
-          <Keys k="close" />
-        </div>
-        <ul class="pask-list">
-          {a.lines.map((l, i) => (
-            <li key={i} style={{ "--i": i }}>
-              {l}
-            </li>
-          ))}
-        </ul>
-        {a.note && <p class="pask-note faint">{a.note}</p>}
-        {a.blocked && <p class="pask-no">{a.blocked}</p>}
-        {error && (
-          <p key={error.n} class="pask-no shake" role="alert">
-            {error.text}
-          </p>
-        )}
-        <div class="pask-foot">
-          <button
-            type="button"
-            class="btn small ghost"
-            ref={a.danger ? first : undefined}
-            disabled={state !== "ask"}
-            onClick={close}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            class={`btn small ${a.danger ? "pdanger" : "primary"}`}
-            ref={a.danger ? undefined : first}
-            disabled={!!a.blocked || state !== "ask"}
-            onClick={() => void press()}
-          >
-            {state === "busy" ? (
-              <span class="pspin" aria-hidden="true" />
-            ) : state === "done" ? (
-              <Check size={14} class="pdone" />
-            ) : null}
-            {a.go}
-          </button>
-        </div>
+    <Modal
+      alert
+      scrim={`pask-scrim ${state === "closing" ? "closing" : ""}`}
+      cls={`pask ${state}`}
+      title={a.title}
+      onClose={() => state === "ask" && close()}
+    >
+      <ul class="pask-list">
+        {a.lines.map((l, i) => (
+          <li key={i} style={{ "--i": i }}>
+            {l}
+          </li>
+        ))}
+      </ul>
+      {a.note && <p class="pask-note faint">{a.note}</p>}
+      {a.blocked && <p class="pask-no">{a.blocked}</p>}
+      {error && (
+        <p key={error.n} class="pask-no shake" role="alert">
+          {error.text}
+        </p>
+      )}
+      <div class="pask-foot">
+        <button
+          type="button"
+          class="btn small ghost"
+          ref={a.danger ? first : undefined}
+          disabled={state !== "ask"}
+          onClick={close}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class={`btn small ${a.danger ? "pdanger" : "primary"}`}
+          ref={a.danger ? undefined : first}
+          disabled={!!a.blocked || state !== "ask"}
+          onClick={() => void press()}
+        >
+          {state === "busy" ? (
+            <span class="pspin" aria-hidden="true" />
+          ) : state === "done" ? (
+            <Check size={14} class="pdone" />
+          ) : null}
+          {a.go}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 

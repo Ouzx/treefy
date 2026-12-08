@@ -403,7 +403,7 @@ function Walk({
     here.pane = () => document.querySelector(".wmain");
     return () => void ((here.note = undefined), (here.pane = undefined));
   });
-  // A and D, or W and S, go to the step before or after; Space marks it reviewed and goes on
+  // A and D, or W and S, go to the step before or after; Space marks it reviewed and goes on, Ctrl and Space unmarks it
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || document.querySelector(".scrim")) {
@@ -415,6 +415,7 @@ function Walk({
         "down",
         "out",
         "up",
+        "uncheck",
         ...(control ? [] : (["act"] as const)),
       ]);
       if (k === "in" || k === "down") {
@@ -423,6 +424,11 @@ function Walk({
         to(i - 1);
       } else if (k === "act") {
         finish();
+      } else if (k === "uncheck") {
+        // Ctrl and Space alone unmarks a step; Space only marks
+        if (step?.keys.some((x) => marks.value.has(x))) {
+          check(step.keys, false, u, titles, step.v ? "tree" : "code");
+        }
       } else {
         return;
       }

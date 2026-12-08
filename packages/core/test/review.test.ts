@@ -427,6 +427,43 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ]);
   });
 
+  test("a link whose first folder names a repo linked to the project is checked in that repo's working tree: its doc, from its top or by the end of its path, and its node", async () => {
+    const billing = repo({
+      "docs/pay.md": t(
+        "# Pay",
+        "",
+        "```tree",
+        "Pay",
+        "└── charge it",
+        "```",
+        ""
+      ),
+    });
+    dir = base();
+    branch(dir, "wt/far", {
+      "docs/job.md": doc(
+        ...NODES.slice(0, 1),
+        "├── 2. send it → src/job.ts#send ← see [[billing/docs/pay]]",
+        "├── charged → [[billing/pay#charge it]]",
+        "├── nothing ← see [[billing/docs/gone]]",
+        "├── no node ← see [[billing/docs/pay#refund]]",
+        "└── unlinked ← see [[ledger/docs/book]]"
+      ),
+    });
+    const far = (linked?: Record<string, string>) =>
+      review(io, dir, { kind: "branch", name: "wt/far" }, linked);
+    expect(flags(await far({ billing }), "stale")).toEqual([
+      "docs/job.md › nothing: [[billing/docs/gone]]: no tree doc billing/docs/gone",
+      "docs/job.md › no node: [[billing/docs/pay#refund]]: no refund in billing/docs/pay.md",
+      "docs/job.md › unlinked: [[ledger/docs/book]]: no tree doc ledger/docs/book",
+    ]);
+    // Not linked, or linked to a folder that is gone: none of them resolves
+    expect(flags(await far(), "stale")).toHaveLength(5);
+    expect(
+      flags(await far({ billing: `${billing}/gone` }), "stale")
+    ).toHaveLength(5);
+  });
+
   test("a doc renamed or deleted leaves the links to it stale, from docs the change left alone", async () => {
     dir = repo({
       "src/job.ts": JOB,

@@ -524,11 +524,11 @@ export function CheckButton({
       }
       {...tip(
         state === "done"
-          ? "Reviewed: press to undo"
+          ? "Reviewed: press to mark it not reviewed"
           : state === "part"
             ? "Partly reviewed: mark the rest"
             : "Mark reviewed",
-        "act"
+        state === "done" ? "uncheck" : "act"
       )}
       onClick={(e) => (e.stopPropagation(), onClick())}
     >

@@ -9,6 +9,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   ├── The core → parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic: git and files come in through its Io → packages/core/package.json
 │   │     the code in its own types, no Node's (packages/core/tsconfig.json); its tests on Node, with an Io of their own (packages/core/test/tsconfig.json)
 │   │     each test file's fixture repos removed after it (packages/core/test/clean.ts)
+│   ├── The look → the design tokens the app and the site both import, in rem, the app holding 16px a rem (packages/look/tokens.css) → packages/look/package.json
 │   ├── The CLI → the treefy command, run by Bun: bun apps/cli/treefy.ts → apps/cli/package.json
 │   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
 │   │     or one binary for each OS, the app inside it, compiled by Bun: pnpm --filter @treefy/cli build:bin ← see [[docs/release]] → apps/cli/build-bin.ts

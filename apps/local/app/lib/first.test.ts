@@ -7,6 +7,7 @@ import {
   byReading,
   callPlace,
   callRows,
+  callSpans,
   codeCalls,
   leftOut,
   nodeCalls,
@@ -113,6 +114,19 @@ describe("calls: a pre-review's ✓ ? ✗ on a node or on code", () => {
     expect([...placed].map(([k, xs]) => [k, xs.map((s) => s.title)])).toEqual([
       [3, ["39"]],
       [5, ["41", "5"]],
+    ]);
+  });
+
+  test("a call on lines frames its rows, from the first of its lines to the last, a removed line between them too; the first heads it", () => {
+    const at = (a: number, b: number) =>
+      step("?", { file: "src/pay.ts", lines: [a, b] }, `${a}`);
+    const news = [38, 39, undefined, 40, 41, 42];
+    const framed = callSpans(news, [at(39, 40), at(40, 41), at(5, 6)]);
+    expect([...framed].map(([k, x]) => [k, x.c.title, x.top])).toEqual([
+      [1, "39", true],
+      [2, "39", false],
+      [3, "39", false],
+      [4, "40", true],
     ]);
   });
 

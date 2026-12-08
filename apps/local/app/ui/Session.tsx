@@ -100,17 +100,22 @@ export function goTo(a: Anchor, entry = active.value) {
   return go({ view: "review", mode: "split", entry, doc: a.doc });
 }
 
-/** What the next note asks of the agent, picked in the composer, or by asking for changes: a must-fix, a question, an FYI, or nothing said. */
+/** What the next note asks of the agent, picked in the composer, or by asking for changes: a must-fix, a question, an FYI, a BTW, or nothing said. */
 export const nextKind = signal<NoteKind | undefined>(undefined);
 const KIND_WORDS: Record<NoteKind, string> = {
   "must-fix": "Must-fix",
   question: "Question",
   fyi: "FYI",
+  btw: "BTW",
 };
+/** A kind as a reader says it: the acronyms in capitals. */
+const said = (k: NoteKind) =>
+  k === "fyi" || k === "btw" ? k.toUpperCase() : k;
 const KIND_TIPS: Record<NoteKind, string> = {
   "must-fix": "It must change before you approve",
   question: "It wants an answer",
   fyi: "For the agent to know; nothing to do",
+  btw: "A side question: answered in passing, nothing changed for it",
 };
 
 let lastNote = "";
@@ -130,7 +135,7 @@ export function nextNote() {
     );
   }
   toast(
-    `Note ${k + 1} of ${open.length}${n.kind ? `, a ${n.kind === "fyi" ? "FYI" : n.kind}` : ""}: ${n.text.split("\n")[0]!.slice(0, 80) || anchorWords(n.at)}`
+    `Note ${k + 1} of ${open.length}${n.kind ? `, a ${said(n.kind)}` : ""}: ${n.text.split("\n")[0]!.slice(0, 80) || anchorWords(n.at)}`
   );
 }
 
@@ -155,7 +160,7 @@ function asPrompt(id: string, open: Note[]) {
       ? n.text.split("\n").map((l) => `   ${l}`.trimEnd())
       : [];
     return [
-      `${i + 1}. [${n.id}]${n.kind ? ` (${n.kind === "fyi" ? "FYI" : n.kind})` : ""}${where ? ` ${where}` : ""}`,
+      `${i + 1}. [${n.id}]${n.kind ? ` (${said(n.kind)})` : ""}${where ? ` ${where}` : ""}`,
       ...quotes,
       ...words,
     ].join("\n");
@@ -458,7 +463,7 @@ function Dock() {
           role="group"
           aria-label="What the note asks of the agent"
         >
-          {(["must-fix", "question", "fyi"] as const).map((k) => (
+          {(["must-fix", "question", "fyi", "btw"] as const).map((k) => (
             <button
               type="button"
               key={k}
@@ -560,7 +565,12 @@ function Item({ n }: { n: Note }) {
             aria-label="Mark resolved"
             onClick={() =>
               void putNote({ ...n, resolved: new Date().toISOString() }).then(
-                () => step("Note resolved", () => putNote(n)),
+                () =>
+                  step(
+                    "Note resolved",
+                    () => putNote(n),
+                    () => putNote({ ...n, resolved: new Date().toISOString() })
+                  ),
                 fail
               )
             }
@@ -575,7 +585,12 @@ function Item({ n }: { n: Note }) {
           aria-label="Delete the note"
           onClick={() =>
             void dropNote(n.id).then(
-              () => step("Note deleted", () => putNote(n)),
+              () =>
+                step(
+                  "Note deleted",
+                  () => putNote(n),
+                  () => dropNote(n.id)
+                ),
               fail
             )
           }

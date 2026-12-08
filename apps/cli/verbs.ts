@@ -14,6 +14,7 @@ import {
 } from "@treefy/core";
 import type { Target, Tour } from "@treefy/core";
 import { io } from "@treefy/local/io";
+import { linkedRepos, linkRepo, unlinkRepo } from "@treefy/local/links";
 import {
   active,
   doubts,
@@ -72,7 +73,12 @@ export const targetIn = async (top: string, word?: string, from = ".") =>
 /** A review of what a word names in the repo around a folder, as Markdown. */
 export async function reviewText(dir: string, word?: string) {
   const root = topOf(dir);
-  const r = await review(io, root, await targetIn(root, word, dir));
+  const r = await review(
+    io,
+    root,
+    await targetIn(root, word, dir),
+    await linkedAt(root)
+  );
   return reviewMarkdown(
     r,
     git("-C", root, "rev-parse", "--short", r.repos[0]!.base).trim()
@@ -211,7 +217,8 @@ function prOf(top: string, branch: string) {
 export async function readyOf(dir: string, word?: string) {
   const { root, store, target } = await changeAt(dir, word);
   const entry = idOf(target);
-  const whole = await review(io, root, target);
+  const linked = linkedRepos(store);
+  const whole = await review(io, root, target, linked);
   const name = target.kind === "branch" ? target.name : undefined;
   const repos = name ? whole.repos : [{ path: "" }];
   const count = (n: number, what: string) =>
@@ -242,9 +249,9 @@ export async function readyOf(dir: string, word?: string) {
           : pr.base);
       const r =
         name && from
-          ? await review(io, at, { kind: "commit", from, rev: name })
+          ? await review(io, at, { kind: "commit", from, rev: name }, linked)
           : path
-            ? await review(io, at, target)
+            ? await review(io, at, target, linked)
             : whole;
       const where = repos.length > 1 ? ` in ${path || basename(root)}` : "";
       const open = pr ? unanswered(r, pr.body) : r.flags;
@@ -344,6 +351,42 @@ export async function readyOf(dir: string, word?: string) {
   return { entry, left };
 }
 
+/** The repos linked to the project around a folder, by name: a link whose first folder is one's name resolves there. */
+export const linkedAt = async (dir: string) =>
+  linkedRepos((await home(io, dir)).store);
+
+/**
+ * The repos linked to the project around a folder, a line each; given a name and a path (from the folder, or absolute), that repo
+ * linked under the name first; given `remove`, a name, that one unlinked instead.
+ */
+export async function linkOf(
+  dir: string,
+  name?: string,
+  path?: string,
+  remove?: string
+) {
+  const { store } = await home(io, dir);
+  if (remove !== undefined) {
+    if (!unlinkRepo(store, remove)) {
+      throw new Error(`no repo linked as ${remove}`);
+    }
+    return `Unlinked ${remove}.\n`;
+  }
+  if ((name === undefined) !== (path === undefined)) {
+    throw new Error(
+      "link one with a name and a path: treefy link <name> <path>"
+    );
+  }
+  if (name !== undefined && path !== undefined) {
+    const top = (await linkRepo(store, name, resolve(dir, path)))[name];
+    return `Linked ${name} → ${top}: a link whose first folder is ${name} opens a tree doc there.\n`;
+  }
+  const all = Object.entries(linkedRepos(store));
+  return all.length
+    ? `${all.map(([n, p]) => `${n} → ${p}`).join("\n")}\n`
+    : "No repos linked to this project: link one with treefy link <name> <path>.\n";
+}
+
 /** Removes a doubt the agent has since settled. */
 export async function dropOf(dir: string, id: string) {
   dropDoubt((await home(io, dir)).store, id);
@@ -381,6 +424,9 @@ export async function tool(
   }
   if (name === "review") {
     return reviewText(dir, a.target);
+  }
+  if (name === "link") {
+    return linkOf(dir, a.name, a.path, a.remove);
   }
   const top = topOf(dir);
   return docs(

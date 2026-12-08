@@ -3,7 +3,7 @@ import type { DocDiff, TreeDoc } from "./doc";
 import { blocks } from "./fences";
 import { patch } from "./git";
 import type { FileChange, Hunk, Io, Status } from "./git";
-import { attached, reach, resolveLink, rootDoc, rootOf } from "./links";
+import { attached, reach, repoOf, resolveLink, rootDoc, rootOf } from "./links";
 import { parse } from "./parse";
 import type { Diff, Node } from "./parse";
 import { spans, textOf } from "./spans";
@@ -824,7 +824,8 @@ function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
 /** References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file or doc it touched. */
 async function stale(
   { p, at, files, docs, out }: Loaded,
-  ws: Workspace
+  ws: Workspace,
+  far: Far
 ): Promise<Flag[]> {
   const touched = new Set(
     p.changes.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])])
@@ -844,17 +845,18 @@ async function stale(
     side: Diff = "+"
   ): Promise<string | undefined> => {
     if (r.doc !== undefined) {
-      const to = resolveLink(ws[side].paths, r.doc, p.prefix);
+      // A doc here, else one in the repo linked by the link's first folder
+      const here = resolveLink(ws[side].paths, r.doc, p.prefix);
+      const to =
+        here === undefined ? await far(r.doc) : ws[side].shelf.get(here);
       if (!to) {
         return `no tree doc ${r.doc}`;
       }
       if (
         r.node &&
-        !ws[side].shelf
-          .get(to)!
-          .all.some(([, n]) => label(n) === r.node!.replaceAll(/\s+/g, " "))
+        !to.all.some(([, n]) => label(n) === r.node!.replaceAll(/\s+/g, " "))
       ) {
-        return `no ${r.node} in ${to}`;
+        return `no ${r.node} in ${to.path}`;
       }
       return undefined;
     }
@@ -1118,6 +1120,45 @@ async function around(
   }));
 }
 
+/**
+ * The tree doc a link names in a repo linked to the project (`treefy link`), by its first folder (`repoOf`): the rest of its path
+ * among that repo's tree docs, as its working tree holds them, read once a link asks. None when no repo is linked by that name, or
+ * its folder can't be read. Its path starts with the name, as the link does.
+ */
+function linkedDocs(io: Io, linked: Readonly<Record<string, string>>) {
+  const read = new Map<string, Promise<Shelved[]>>();
+  return async (link: string): Promise<Shelved | undefined> => {
+    const to = repoOf(link);
+    if (!to || !Object.hasOwn(linked, to.repo)) {
+      return undefined;
+    }
+    const prefix = `${to.repo}/`;
+    if (!read.has(to.repo)) {
+      read.set(
+        to.repo,
+        working(io, [[linked[to.repo]!, prefix]]).then(
+          (all) =>
+            all.map((w) => ({
+              path: `${prefix}${w.path}`,
+              prefix,
+              all: nodes(parse(w.doc.tree)),
+            })),
+          () => []
+        )
+      );
+    }
+    const docs = await read.get(to.repo)!;
+    const at = resolveLink(
+      docs.map((d) => d.path.slice(prefix.length)),
+      to.rest
+    );
+    return at === undefined
+      ? undefined
+      : docs.find((d) => d.path === `${prefix}${at}`);
+  };
+}
+type Far = ReturnType<typeof linkedDocs>;
+
 /** A doc its root can't reach after the change: one it touched, or one its root reached before; none without a root. */
 function cutOff(ws: Workspace, path: string, touched: boolean): Flag[] {
   const root = ws["+"].rootFor(path);
@@ -1141,12 +1182,17 @@ const unreachable = ({ docs, out }: Loaded, ws: Workspace): Flag[] =>
   );
 
 /** One repo's review: its tree docs and code changes, the links between them, and the flags. */
-async function one(c: Loaded, ws: Workspace, mine: string | undefined) {
+async function one(
+  c: Loaded,
+  ws: Workspace,
+  mine: string | undefined,
+  far: Far
+) {
   const links = await linksOf(c);
   const flags = [
     ...unexplained(c, links),
     ...unbacked(c, links),
-    ...(await stale(c, ws)),
+    ...(await stale(c, ws, far)),
     ...orphans(c),
     ...unreachable(c, ws),
     ...(await overlaps(c, mine)),
@@ -1237,11 +1283,15 @@ export function crumbs(
   return doc === root ? [title(root)] : [title(root), ...path, title(doc)];
 }
 
-/** Reviews a target in the repo at `root`: the tree docs it touches, its code changes, the links between them, and the flags. */
+/**
+ * Reviews a target in the repo at `root`: the tree docs it touches, its code changes, the links between them, and the flags. `linked`
+ * is the repos linked to the project (`treefy link`), each one's folder by its name: a link whose first folder names one resolves there.
+ */
 export async function review(
   io: Io,
   root: string,
-  target: Target
+  target: Target,
+  linked: Readonly<Record<string, string>> = {}
 ): Promise<Review> {
   const list = await parts(io, root, target);
   const loaded = await Promise.all(list.map((p) => load(io, p)));
@@ -1259,6 +1309,7 @@ export async function review(
     ...others,
   ];
   const ws: Workspace = { "+": shelve(side("+")), "-": shelve(side("-")) };
+  const far = linkedDocs(io, linked);
   const mine = target.kind === "worktree" ? target.path : undefined;
   const out: Review = {
     target,
@@ -1275,7 +1326,7 @@ export async function review(
         ? (await worktrees(io, p.dir)).find((w) => w.branch === target.name)
             ?.path
         : mine;
-    const r = await one(c, ws, own);
+    const r = await one(c, ws, own, far);
     out.repos.push({ path: p.prefix.slice(0, -1), base: p.base, head: p.head });
     out.docs.push(...r.docs);
     out.files.push(...r.files);

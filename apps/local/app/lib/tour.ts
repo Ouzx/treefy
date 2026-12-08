@@ -140,7 +140,7 @@ export const STEPS: TourStop[] = [
 export const KEY_STEPS: TourStop[] = [
   {
     title: "Move",
-    text: "Your left hand moves what's picked, as in a game: [[up]] and [[down]] walk the nodes of a flow, then a node's changes; the two keys that step this tour go into a node's changes and back out. What the keys pick comes into view.",
+    text: "Your left hand moves what's picked, as in a game: [[up]] and [[down]] walk the nodes of a flow, then a node's changes a file at a time. The two keys that step this tour go into a node's changes, where you left them, and back out to the tree, on the node you were at. What the keys pick comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane",
   },
@@ -152,7 +152,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "Act",
-    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, or a step of the Wizard. A press on a card picks it, so the key marks that one. [[markAll]] marks every change listed.",
+    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, or a step of the Wizard, and never unmarks. [[uncheck]] marks it not reviewed; [[fold]] folds it or opens it, its mark kept. A press on a card picks it, so the keys act on that one, and what they act on comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },
@@ -164,7 +164,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "A step further",
-    text: "Held with the key beside the space bar, a key reaches further: [[undo]] takes back your last mark and shows you what came back, [[box]] finds anything a few keys away, [[searchCode]] searches the code.",
+    text: "Held with the key beside the space bar, a key reaches further: [[undo]] takes back your last mark and shows you what came back, [[redo]] takes it again; [[box]] finds anything a few keys away, [[searchCode]] searches the code.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".topbar .search",
   },
@@ -176,7 +176,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "Every key",
-    text: "[[help]] lists every key, place by place, and its search finds one by what it does or by its keys.",
+    text: "[[help]] lists every key, place by place, and its search finds one by what it does or by its keys. [[settings]] opens the settings.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: '.topbar [aria-label="Keyboard shortcuts"]',
   },

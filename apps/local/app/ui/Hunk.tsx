@@ -6,7 +6,7 @@ import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { body } from "../lib/derive";
-import { callPlace, callRows } from "../lib/first";
+import { callPlace, callRows, callSpans } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
 import { numbered, pin, positions, rewritten, sideRows } from "../lib/lines";
 import type { Ctx } from "../lib/lines";
@@ -31,7 +31,7 @@ import {
   toast,
 } from "../store";
 import type { Marked, Note } from "../types";
-import { CALL_WORDS, CallMark, tip } from "./bits";
+import { CALL_WORDS, CallMark, resizeDrag, tip } from "./bits";
 
 export const PICK =
   "Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one";
@@ -188,19 +188,9 @@ export const CallLine = ({
   </div>
 );
 
-/** The class of a line after the change that a pre-review's call on lines covers: its call's color. */
-export const inCall = (
-  n: number | undefined,
-  calls: readonly TourStep[] | undefined
-) => {
-  const c =
-    n === undefined
-      ? undefined
-      : calls?.find(
-          (x) => x.at.lines && n >= x.at.lines[0] && n <= x.at.lines[1]
-        );
-  return c && `cin ${CALL_WORDS[c.call!][1]}`;
-};
+/** The class of a row a pre-review's call on lines frames (lib/first.ts#callSpans): its call's color, and the rule over the first. */
+export const framed = (x: { c: TourStep; top: boolean } | undefined) =>
+  x ? `cin ${CALL_WORDS[x.c.call!][1]} ${x.top ? "ctop" : ""}` : "";
 
 /** Whether a line after the change is one an agent doubted. */
 export const inDoubt = (
@@ -217,35 +207,20 @@ const setSplit = (pct?: number) =>
 if (typeof document !== "undefined" && kept.get<number | null>(SPLIT, null)) {
   setSplit(kept.get(SPLIT, 50));
 }
-let pressed = 0;
 function gripDrag(e: PointerEvent) {
-  // A second press on it soon after the first, a double click, puts it back
-  if (e.timeStamp - pressed < 400) {
-    pressed = 0;
-    return gripReset();
-  }
-  pressed = e.timeStamp;
-  const bar = e.currentTarget as HTMLElement;
-  const box = bar.parentElement!;
-  e.preventDefault();
-  bar.setPointerCapture(e.pointerId);
-  document.documentElement.classList.add("resizing");
+  const box = (e.currentTarget as HTMLElement).parentElement!;
   let pct = kept.get(SPLIT, 50);
-  const move = (m: PointerEvent) => {
-    const r = box.getBoundingClientRect();
-    pct = Math.round(
-      Math.min(80, Math.max(20, ((m.clientX - r.left) / r.width) * 100))
-    );
-    setSplit(pct);
-  };
-  const up = () => {
-    bar.removeEventListener("pointermove", move);
-    bar.removeEventListener("lostpointercapture", up);
-    document.documentElement.classList.remove("resizing");
-    kept.set(SPLIT, pct);
-  };
-  bar.addEventListener("pointermove", move);
-  bar.addEventListener("lostpointercapture", up);
+  resizeDrag(e, {
+    move: (m) => {
+      const r = box.getBoundingClientRect();
+      pct = Math.round(
+        Math.min(80, Math.max(20, ((m.clientX - r.left) / r.width) * 100))
+      );
+      setSplit(pct);
+    },
+    end: () => kept.set(SPLIT, pct),
+    reset: gripReset,
+  });
 }
 const gripReset = () => (setSplit(), kept.set(SPLIT, null));
 
@@ -285,14 +260,12 @@ export function Split({
   const nums = useMemo(() => numbered(lines, h.old, h.new), [h]);
   const pos = useMemo(() => positions(lines, h.new), [h]);
   const rows = useMemo(() => sideRows(lines), [h]);
-  const said = useMemo(
-    () =>
-      callRows(
-        rows.map(([, b]) => (b === undefined ? undefined : nums[b]!.new)),
-        calls ?? []
-      ),
-    [rows, calls]
-  );
+  const [said, frames] = useMemo(() => {
+    const news = rows.map(([, b]) =>
+      b === undefined ? undefined : nums[b]!.new
+    );
+    return [callRows(news, calls ?? []), callSpans(news, calls ?? [])];
+  }, [rows, calls]);
   const pick = (e: PointerEvent) => dragLines(e, path);
   const half = (i: number | undefined, side: "-" | "+") => {
     if (i === undefined) {
@@ -303,7 +276,7 @@ export function Split({
     const toks = side === "-" ? before[r.before!] : after[r.after!];
     return (
       <div
-        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""} ${side === "+" ? (inCall(r.new, calls) ?? "") : ""}`}
+        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""}`}
         data-pos={pos[i]}
         data-line={side === "+" ? r.new : undefined}
       >
@@ -332,7 +305,7 @@ export function Split({
       />
       {rows.map(([a, b], k) => (
         <Fragment key={k}>
-          <div class="sbs">
+          <div class={`sbs ${framed(frames.get(k))}`}>
             {half(a, "-")}
             {half(b, "+")}
           </div>

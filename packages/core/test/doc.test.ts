@@ -10,6 +10,7 @@ import {
   nodes,
   parse,
   reach,
+  repoOf,
   resolveLink,
   rootDoc,
   rootOf,
@@ -352,6 +353,19 @@ describe("attaching: a node opens the tree docs its own text links to, so the ap
     expect(resolveLink(docs, "lib/docs/review", "lib/")).toBe(
       "lib/docs/review.md"
     );
+  });
+
+  test("a link into another repo: its first folder names the repo, the rest of its path the doc there; a path with no folder names none", () => {
+    expect(repoOf("billing/docs/pay")).toEqual({
+      repo: "billing",
+      rest: "docs/pay",
+    });
+    expect(repoOf("./billing/pay.md")).toEqual({
+      repo: "billing",
+      rest: "pay.md",
+    });
+    expect(repoOf("pay")).toBeUndefined();
+    expect(repoOf("billing/")).toBeUndefined();
   });
 
   test("the root is index.md, else docs/index.md; it reaches what its nodes attach, and loops end", () => {

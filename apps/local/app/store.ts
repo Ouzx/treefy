@@ -197,24 +197,44 @@ export function toast(text: string) {
   );
 }
 
-/** A step a press took that a press can take back (K3): what it did, and how to undo it. */
+/** A step a press took that a press can take back (K3): what it did, how to undo it, and how to take it again, if it can be. */
 export interface Step {
   id: number;
   text: string;
   undo: () => unknown;
-  /** Where it was taken: undone, the app goes back there, so you see what came back. */
+  redo?: () => unknown;
+  /** Where it was taken: undone or redone, the app goes back there, so you see what changed. */
   at: Route;
 }
 /** The steps taken, newest last, twenty at most; Ctrl or ⌘+Z takes the newest back. */
 export const steps = signal<Step[]>([]);
-/** Takes a step that can be undone, instead of asking first, quietly. */
-export function step(text: string, undo: () => unknown) {
+/** The steps undone, newest last, that Ctrl or ⌘+Shift+Z (or +Y) takes again; a new step clears them, as editors do. */
+const undone = signal<Step[]>([]);
+/** Takes a step that can be undone, instead of asking first, quietly; with `redo`, one that can be taken again once undone. */
+export function step(text: string, undo: () => unknown, redo?: () => unknown) {
   steps.value = [
     ...steps.value.slice(-19),
-    { id: ++next, text, undo, at: route.value },
+    { id: ++next, text, undo, redo, at: route.value },
   ];
+  undone.value = [];
 }
 const PLACE = ["view", "entry", "doc", "node", "file", "hunk", "mode"] as const;
+/** Runs a step's half, then goes back where it was taken, what changed picked there, and says what it did; true once done. */
+async function retrace(s: Step, half: () => unknown, words: string) {
+  try {
+    await half();
+  } catch (e) {
+    toast(
+      `Not ${words.toLowerCase()}: ${e instanceof Error ? e.message : String(e)}`
+    );
+    return false;
+  }
+  if (PLACE.some((k) => route.value[k] !== s.at[k])) {
+    go(s.at);
+  }
+  toast(`${words}: ${s.text}`);
+  return true;
+}
 /**
  * Takes back the newest step, then goes back where it was taken, what it took back picked there, and says what it was; true once
  * done. A step that can't be undone says so.
@@ -225,17 +245,25 @@ export async function undo() {
     return false;
   }
   steps.value = steps.value.slice(0, -1);
-  try {
-    await s.undo();
-  } catch (e) {
-    toast(`Not undone: ${e instanceof Error ? e.message : String(e)}`);
+  const done = await retrace(s, s.undo, "Undone");
+  if (done && s.redo) {
+    undone.value = [...undone.value, s];
+  }
+  return done;
+}
+/** Takes again the step undone last, as undo does it: there, what it took picked, said; true once done. */
+export async function redo() {
+  const s = undone.value.at(-1);
+  if (!s?.redo) {
+    toast("Nothing to redo");
     return false;
   }
-  if (PLACE.some((k) => route.value[k] !== s.at[k])) {
-    go(s.at);
+  undone.value = undone.value.slice(0, -1);
+  const done = await retrace(s, s.redo, "Redone");
+  if (done) {
+    steps.value = [...steps.value.slice(-19), s];
   }
-  toast(`Undone: ${s.text}`);
-  return true;
+  return done;
 }
 
 export const go = (r: Route) => (route.value = r);

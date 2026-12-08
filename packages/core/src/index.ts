@@ -21,6 +21,7 @@ export {
   attached,
   leads,
   reach,
+  repoOf,
   resolveLink,
   rootDoc,
   rootOf,

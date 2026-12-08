@@ -1,0 +1,214 @@
+/*
+ * treefy's look, shared: the design tokens of the app (apps/local/app/styles.css) and the site (apps/web/src/shared/styles/
+ * treefy.css), one sheet both import, so they never drift. One type scale, a 4px grid, colors measured to AA in both themes, and
+ * transitions.dev's motion. Lengths are in rem, written as the app's pixels at 16px a rem: the app holds its root at 16px, the site
+ * grows its root on wide screens, so the same sheet reads in whole pixels in one and scales in the other. Hairlines stay 1px.
+ * What each sets itself: its fonts (the app self-hosts Geist, the site loads it through Astro), the app its zoom and the viewport
+ * units it scales, the site its glass and its page's own sizes.
+ */
+:root {
+  /* Type: whole pixels at 16px a rem, a step apart, nothing under 11px; body 14px */
+  --text-xs: 0.6875rem; /* keys, counts, tags */
+  --text-sm: 0.75rem; /* meta: times, paths, captions, chips, badges */
+  --text-md: 0.8125rem; /* secondary text, small buttons, a change's header */
+  --text-base: 0.875rem; /* body: rows, menus, buttons, trees */
+  --text-lg: 1rem; /* pane and dialog titles, reading text */
+  --text-xl: 1.25rem; /* section and step titles */
+  --text-2xl: 1.625rem; /* page titles */
+  --text-3xl: 2.125rem; /* the hero */
+  /* Space: a 4px grid, 2px only for a hairline nudge */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+  --sp-10: 2.5rem;
+  --radius-xs: 0.25rem;
+  --radius-s: 0.375rem;
+  --radius: 0.5rem;
+  --radius-l: 0.75rem;
+  --radius-xl: 1rem;
+  /* Motion (transitions.dev's scale): quick for hovers and presses, fast for a state that changes, medium for a surface that opens */
+  --duration-stagger: 40ms;
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+  /* A spring: a damped one (damping ratio 0.62) sampled as stops, one 8% overshoot that settles */
+  --ease-spring: linear(
+    0,
+    0.028 3%,
+    0.117 6.5%,
+    0.242 10%,
+    0.404 14%,
+    0.565 18%,
+    0.711 22%,
+    0.86 27%,
+    0.968 32%,
+    1.046 38%,
+    1.081 45%,
+    1.077 53%,
+    1.049 62%,
+    1.018 72%,
+    0.998 84%,
+    1
+  );
+  --distance-micro: 0.25rem;
+  --distance-base: 0.5rem;
+  --scale-large: 0.96;
+  --scale-medium: 0.97;
+  --scale-small: 0.98;
+  --press: 0.96;
+  --blur-small: 0.125rem;
+  /* Two of these by the names the PR rules first gave them, which rules written then still take */
+  --pr-ease: var(--ease-smooth-out);
+  --pr-pop: var(--ease-bounce);
+
+  /* Glass: what floats over the page (the bars, dialogs, menus, popovers, floating panels) shows the page through it, blurred so
+     far that its own text reads as on a solid surface; solid where the system asks for less transparency */
+  --glass: color-mix(in srgb, var(--surface) 85%, transparent);
+  --glass-bg: color-mix(in srgb, var(--bg) 78%, transparent);
+  --blur: blur(1.25rem) saturate(1.8);
+
+  --bg: #ffffff;
+  --bg-2: #f6f6f8;
+  --surface: #ffffff;
+  --hover: #f0f0f3;
+  --active: #e6e6eb;
+  --border: #d8d8df;
+  --border-2: #b3b3bd;
+  --fg: #16161a;
+  --fg-2: #4b4b55;
+  --fg-3: #686873;
+  --grid: rgba(0, 0, 0, 0.05);
+  --accent: #005fcc;
+  --accent-fill: #0068e0;
+  --accent-soft: rgba(0, 104, 224, 0.08);
+  --accent-soft-2: rgba(0, 104, 224, 0.16);
+  --green: #16722f;
+  --green-fill: #1a7f37;
+  --green-soft: rgba(26, 127, 55, 0.1);
+  --red: #c21f2a;
+  --red-fill: #cf222e;
+  --red-soft: rgba(207, 34, 46, 0.09);
+  --amber: #875000;
+  --amber-fill: #f5a623;
+  --amber-soft: rgba(245, 166, 35, 0.14);
+  --purple: #7a2fc2;
+  --purple-soft: rgba(122, 47, 194, 0.09);
+  --teal: #076e65;
+  --teal-soft: rgba(10, 124, 114, 0.09);
+  --teal-fill: #0f766e;
+  --add-bg: #e9f8ee;
+  --add-strong: #c3edcf;
+  /* How much of its tint a run of changed lines takes: all of it on light, where a softer one washes out; less on dark */
+  --run-tint: 100%;
+  --del-bg: #fdeeee;
+  --del-strong: #f9d2d2;
+  --shadow-1: 0 1px 0.125rem rgba(16, 16, 24, 0.05);
+  --shadow-2:
+    0 1px 0.125rem rgba(16, 16, 24, 0.06),
+    0 0.25rem 0.75rem rgba(16, 16, 24, 0.07);
+  --shadow-3:
+    0 1.5rem 3.75rem rgba(16, 16, 24, 0.16),
+    0 0.375rem 1.125rem rgba(16, 16, 24, 0.08);
+  --scrim: rgba(246, 246, 248, 0.6);
+  --add-word: rgba(26, 127, 55, 0.22);
+  --del-word: rgba(207, 34, 46, 0.18);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111114;
+    --bg-2: #17171b;
+    --surface: #1d1d22;
+    --hover: #27272e;
+    --active: #31313a;
+    --border: #383843;
+    --border-2: #565663;
+    --fg: #f4f4f6;
+    --fg-2: #c6c6d0;
+    --fg-3: #9c9caa;
+    --grid: rgba(255, 255, 255, 0.06);
+    --accent: #72b7ff;
+    --accent-fill: #1f6feb;
+    --accent-soft: rgba(114, 183, 255, 0.14);
+    --accent-soft-2: rgba(114, 183, 255, 0.26);
+    --green: #4cd07f;
+    --green-fill: #238636;
+    --green-soft: rgba(76, 208, 127, 0.15);
+    --red: #ff7b72;
+    --red-fill: #da3633;
+    --red-soft: rgba(255, 123, 114, 0.15);
+    --amber: #f5b94a;
+    --amber-fill: #f0a830;
+    --amber-soft: rgba(245, 185, 74, 0.16);
+    --purple: #c9a3ff;
+    --purple-soft: rgba(201, 163, 255, 0.15);
+    --teal: #4fd6c3;
+    --teal-soft: rgba(79, 214, 195, 0.14);
+    --add-bg: rgba(63, 185, 80, 0.14);
+    --add-strong: rgba(63, 185, 80, 0.24);
+    --run-tint: 55%;
+    --del-bg: rgba(248, 81, 73, 0.13);
+    --del-strong: rgba(248, 81, 73, 0.24);
+    --shadow-1: 0 1px 0.125rem rgba(0, 0, 0, 0.3);
+    --shadow-2:
+      0 1px 0.125rem rgba(0, 0, 0, 0.35), 0 0.25rem 0.875rem rgba(0, 0, 0, 0.3);
+    --shadow-3:
+      0 1.5rem 5rem rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --scrim: rgba(0, 0, 0, 0.55);
+    --add-word: rgba(63, 185, 80, 0.36);
+    --del-word: rgba(248, 81, 73, 0.34);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111114;
+  --bg-2: #17171b;
+  --surface: #1d1d22;
+  --hover: #27272e;
+  --active: #31313a;
+  --border: #383843;
+  --border-2: #565663;
+  --fg: #f4f4f6;
+  --fg-2: #c6c6d0;
+  --fg-3: #9c9caa;
+  --grid: rgba(255, 255, 255, 0.06);
+  --accent: #72b7ff;
+  --accent-fill: #1f6feb;
+  --accent-soft: rgba(114, 183, 255, 0.14);
+  --accent-soft-2: rgba(114, 183, 255, 0.26);
+  --green: #4cd07f;
+  --green-fill: #238636;
+  --green-soft: rgba(76, 208, 127, 0.15);
+  --red: #ff7b72;
+  --red-fill: #da3633;
+  --red-soft: rgba(255, 123, 114, 0.15);
+  --amber: #f5b94a;
+  --amber-fill: #f0a830;
+  --amber-soft: rgba(245, 185, 74, 0.16);
+  --purple: #c9a3ff;
+  --purple-soft: rgba(201, 163, 255, 0.15);
+  --teal: #4fd6c3;
+  --teal-soft: rgba(79, 214, 195, 0.14);
+  --add-bg: rgba(63, 185, 80, 0.14);
+  --add-strong: rgba(63, 185, 80, 0.24);
+  --run-tint: 55%;
+  --del-bg: rgba(248, 81, 73, 0.13);
+  --del-strong: rgba(248, 81, 73, 0.24);
+  --shadow-1: 0 1px 0.125rem rgba(0, 0, 0, 0.3);
+  --shadow-2:
+    0 1px 0.125rem rgba(0, 0, 0, 0.35), 0 0.25rem 0.875rem rgba(0, 0, 0, 0.3);
+  --shadow-3:
+    0 1.5rem 5rem rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --add-word: rgba(63, 185, 80, 0.36);
+  --del-word: rgba(248, 81, 73, 0.34);
+  color-scheme: dark;
+}

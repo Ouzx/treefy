@@ -11,7 +11,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -728,6 +728,72 @@ describe("treefy review", () => {
   });
 });
 
+describe("treefy link", () => {
+  const PAY = t("# Pay", "", "```tree", "Pay", "└── charge it", "```", "");
+  const NONE =
+    "No repos linked to this project: link one with treefy link <name> <path>.\n";
+
+  test("lists the repos linked to the project here; <name> <path> links one, its path from here or absolute; --remove <name> unlinks it; kept in its store, out of the repo", () => {
+    const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
+    const billing = fx.repo({ "docs/pay.md": PAY });
+    expect(treefy(["link"], dir)).toBe(NONE);
+    expect(treefy(["link", "billing", `../${basename(billing)}`], dir)).toBe(
+      `Linked billing → ${billing}: a link whose first folder is billing opens a tree doc there.\n`
+    );
+    expect(treefy(["link"], `${dir}/src`)).toBe(`billing → ${billing}\n`);
+    expect(
+      JSON.parse(readFileSync(`${dir}/.git/treefy/linked.json`, "utf-8"))
+    ).toEqual({ repos: { billing } });
+    expect(treefy(["link", "a/b", billing], dir)).toMatch(
+      /^treefy: a name is one folder's name/
+    );
+    const plain = fx.scratch();
+    expect(treefy(["link", "ledger", plain], dir)).toBe(
+      `treefy: ${plain} is not a folder in a git repo\n`
+    );
+    expect(treefy(["link", "ledger"], dir)).toMatch(/^usage: /);
+    expect(treefy(["link", "--remove", "billing", "x"], dir)).toMatch(
+      /^usage: /
+    );
+    expect(treefy(["link", "--remove", "billing"], dir)).toBe(
+      "Unlinked billing.\n"
+    );
+    expect(treefy(["link", "--remove", "billing"], dir)).toBe(
+      "treefy: no repo linked as billing\n"
+    );
+    expect(treefy(["link"], dir)).toBe(NONE);
+  });
+
+  test("treefy review and treefy check read a link whose first folder names a linked repo there", () => {
+    const billing = fx.repo({ "docs/pay.md": PAY });
+    const doc = (tail: string) =>
+      t(
+        "# Uploads",
+        "",
+        "```text",
+        "Upload job (src/job.ts)",
+        `└── send it → src/job.ts${tail}`,
+        "```",
+        ""
+      );
+    const dir = fx.repo({ "src/job.ts": "x\n", "docs/job.md": doc("") });
+    fx.branch(dir, "wt/far", {
+      "docs/job.md": doc(" ← see [[billing/docs/pay#charge it]]"),
+    });
+    const flag =
+      "docs/job.md › send it: [[billing/docs/pay#charge it]]: no tree doc billing/docs/pay";
+    expect(treefy(["review", "wt/far"], dir)).toContain(`- ${flag}\n`);
+    expect(treefy(["check", "/dev/null", "wt/far"], dir)).toContain(
+      `- ${flag}\n`
+    );
+    treefy(["link", "billing", billing], dir);
+    expect(treefy(["review", "wt/far"], dir)).not.toContain(flag);
+    expect(treefy(["check", "/dev/null", "wt/far"], dir)).not.toContain(
+      "billing"
+    );
+  });
+});
+
 describe("treefy notes and treefy tour", () => {
   const JOB =
     "export function send(batch: string[]) {\n  return batch.length\n}\n";
@@ -938,12 +1004,14 @@ describe("treefy notes and treefy tour", () => {
       })
     );
     saveNote(store, note("n-fyi", "s1", 2, { kind: "fyi", entry: undefined }));
+    saveNote(store, note("n-btw", "s1", 3, { kind: "btw", entry: undefined }));
     activate(store, "s1");
     const out = run(["notes"], wt)[1];
     expect(out).toContain(
       "\n- n-must (must-fix) on branch:wt/send, at lib/src/job.ts:2\n  Keep the guard.\n"
     );
     expect(out).toContain("\n- n-fyi (FYI)\n  n-fyi.\n");
+    expect(out).toContain("\n- n-btw (BTW)\n  n-btw.\n");
   });
 
   test("a note's suggestion is printed as a diff of the lines it names", () => {
@@ -1586,6 +1654,8 @@ describe("treefy notes and treefy tour", () => {
       ["notes", {}],
       ["doubt", { repo: wt }],
       ["prereview", { repo: wt, markdown: PRE }],
+      ["link", { repo: wt, name: "lib", path: `${ws}/lib` }],
+      ["link", { repo: wt }],
     ];
     const lines = [
       {
@@ -1636,6 +1706,7 @@ describe("treefy notes and treefy tour", () => {
       "docs",
       "doubt",
       "prereview",
+      "link",
     ]);
     const text = (i: number) => out[i + 2].result.content[0].text as string;
     const failed = (i: number) => out[i + 2].result.isError === true;
@@ -1677,6 +1748,10 @@ describe("treefy notes and treefy tour", () => {
     ]);
     expect(text(11)).toBe("No doubts in branch:wt/send.\n");
     expect(text(12)).toBe("Saved the pre-review for branch:wt/send.");
+    expect(text(13)).toBe(
+      `Linked lib → ${ws}/lib: a link whose first folder is lib opens a tree doc there.\n`
+    );
+    expect(text(14)).toBe(`lib → ${ws}/lib\n`);
     expect(out.at(-1).error.code).toBe(-32_601);
   });
 });

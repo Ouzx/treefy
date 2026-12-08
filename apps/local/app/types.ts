@@ -29,7 +29,7 @@ export {
   type Tour,
   type TourStep,
 } from "@treefy/core";
-export const KINDS_OF_NOTE: NoteKind[] = ["must-fix", "question", "fyi"];
+export const KINDS_OF_NOTE: NoteKind[] = ["must-fix", "question", "fyi", "btw"];
 
 /** A commit, as lists show it. */
 export interface Commit {
@@ -327,6 +327,12 @@ export function merged(a: Reviewed | undefined, b: Reviewed): Reviewed {
 }
 
 /** Where the UI reads its data: the local server, or a snapshot embedded in the page. */
+/** The repos linked to a project, each one's top folder by the first folder of the links into it, and the folders at its own top. */
+export interface Linked {
+  repos: Record<string, string>;
+  folders: string[];
+}
+
 export interface Source {
   /** Whether this is a snapshot: a page that holds its data and can't read more. */
   readonly snapshot: boolean;
@@ -354,6 +360,12 @@ export interface Source {
   launch?(name: string, path: string, entry?: string): Promise<void>;
   /** The server only: disconnects a repo, never the one it started with. */
   disconnect?(name: string): Promise<void>;
+  /** The server only: the repos linked to a project, which its docs' links open by their first folder, and the folders at its top. */
+  linked?(name: string): Promise<Linked>;
+  /** The server only: links the repo at an absolute path to a project under a name, or moves the name to it. */
+  link?(name: string, repo: string, path: string): Promise<Linked>;
+  /** The server only: unlinks a name from a project. */
+  unlink?(name: string, repo: string): Promise<void>;
   /**
    * A project, and a review: the server answers from what it built last, at once, and gives `fresh` the new one when it differs;
    * `again`, as after a change, gives `fresh` whatever is newer than the copy the page holds.

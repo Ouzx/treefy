@@ -17,7 +17,7 @@ export const TOOLS = [
   {
     name: "notes",
     description:
-      "The open notes of the review session the person has open in treefy, oldest first: each one's id, what it asks (a must-fix, a question or an FYI), the change and the places it points at, the words quoted there, its text, and a suggested fix as a diff. Read them when you start or continue work and whenever the person says they reviewed; act on each in order, then resolve it with treefy's resolve tool.",
+      "The open notes of the review session the person has open in treefy, oldest first: each one's id, what it asks (a must-fix, a question, an FYI or a BTW), the change and the places it points at, the words quoted there, its text, and a suggested fix as a diff. Read them when you start or continue work and whenever the person says they reviewed; act on each in order, then resolve it with treefy's resolve tool.",
     inputSchema: {
       type: "object",
       properties: {
@@ -125,6 +125,29 @@ export const TOOLS = [
       required: ["repo"],
     },
   },
+  {
+    name: "link",
+    description:
+      "The repos this project's tree docs link into, each by the name a link's path starts with: [[billing/docs/pay]] opens docs/pay.md in the repo linked as billing, and the review checks it there. Kept for this project, out of its repo. Given name and path, links the repo at that path under the name, or moves the name to it; given remove, a name, unlinks it; given neither, lists them. When a doc you write or read points into another repo, link that repo.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        name: {
+          type: "string",
+          description:
+            "The name the links into it start with: one folder's name.",
+        },
+        path: {
+          type: "string",
+          description:
+            "The linked repo's folder: absolute, or from the repo's folder.",
+        },
+        remove: { type: "string", description: "A name, to unlink it." },
+      },
+      required: ["repo"],
+    },
+  },
 ] as const;
 
 /** A tool's input, as its schema reads it: every value optional but the repo, which each schema requires. */
@@ -140,4 +163,7 @@ export type ToolInput = {
   place?: string;
   why?: string;
   drop?: string;
+  name?: string;
+  path?: string;
+  remove?: string;
 };

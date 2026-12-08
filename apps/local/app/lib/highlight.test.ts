@@ -1,7 +1,7 @@
 import { slow } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import { color, EXT, langOf, paint } from "./highlight";
+import { BIG, color, EXT, langOf, paint } from "./highlight";
 import type { Tok } from "./highlight";
 import { highlight } from "./shiki";
 
@@ -134,34 +134,59 @@ describe("highlight: code colored as a block, a chunk of lines at a time, off th
 });
 
 describe("color: what a view shows of a block while it colors", () => {
-  test("the colored lines come a chunk at a time, each time the ones before them kept, colored, to the end", async () => {
+  // Under BIG lines: two chunks, the first ten lines, then the rest
+  const SHORT = LONG.split("\n")
+    .slice(0, BIG - 1)
+    .join("\n");
+
+  test("a block under BIG lines comes a chunk at a time, each time the ones before them kept, colored, to the end", async () => {
     const shown: Tok[][][] = [];
     await new Promise<void>((done) =>
       color(
         "a.ts",
-        LONG,
-        (toks) => (shown.push(toks), toks.length === 12_000 && done())
+        SHORT,
+        (toks) => (shown.push(toks), toks.length === BIG - 1 && done()),
+        10
       )
     );
-    expect(shown.length).toBeGreaterThan(2);
-    for (let i = 1; i < shown.length; i++) {
-      expect(shown[i - 1]!.every((line, j) => shown[i]![j] === line)).toBe(
-        true
-      );
-    }
-    // The head's colors survive the whole file: every line has some, to the last
+    expect(shown.map((s) => s.length)).toEqual([10, BIG - 1]);
+    expect(shown[0]!.every((line, j) => shown[1]![j] === line)).toBe(true);
+    // The head's colors survive the whole block: every line has some, to the last
     expect(
-      shown
-        .at(-1)!
-        .every(
-          (line, j) => line.some((t) => t.style) || !LONG.split("\n")[j]!.trim()
-        )
+      shown[1]!.every(
+        (line, j) => line.some((t) => t.style) || !SHORT.split("\n")[j]!.trim()
+      )
     ).toBe(true);
     // Asked again, it is whole at once
     let again: Tok[][] | undefined;
-    color("a.ts", LONG, (toks) => (again = toks))();
-    expect(again).toBe(shown.at(-1));
+    color("a.ts", SHORT, (toks) => (again = toks))();
+    expect(again).toBe(shown[1]);
   });
+
+  // Drawn again a chunk at a time, a long block lays out every one of its lines each time
+  test(
+    "a block of BIG lines or more comes once, whole, when every line is colored, to each view showing it",
+    { timeout: 30_000 * slow },
+    async () => {
+      const shown: Tok[][][] = [];
+      const also: Tok[][][] = [];
+      await new Promise<void>((done) => {
+        color("b.ts", LONG, (toks) => (shown.push(toks), done()), 10);
+        // A second view of it, asked while it colors
+        color("b.ts", LONG, (toks) => also.push(toks));
+      });
+      // And nothing after it
+      await new Promise((turn) => setTimeout(turn, 50));
+      expect(shown.map((s) => s.length)).toEqual([12_000]);
+      expect(also).toHaveLength(1);
+      expect(also[0]).toBe(shown[0]);
+      expect(shown[0]![11_000]!.some((t) => t.style)).toBe(true);
+      // Asked again, it is whole at once
+      let again: Tok[][] | undefined;
+      color("b.ts", LONG, (toks) => (again = toks))();
+      expect(again).toBe(shown[0]);
+    }
+  );
 });
 
 describe("paint: a line of tokens as HTML, its changed words marked", () => {
