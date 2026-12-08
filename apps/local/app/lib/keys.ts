@@ -1,7 +1,8 @@
 /**
- * The app's keys, as a game lays them out: the number row picks the view, W A S D (and the arrows) move, Q and E switch the tabs or
- * panes within a view, Space does the main thing where you are, Enter opens and Esc backs out; the rest sit where a game puts them,
- * around the left hand. Letters and digits match by where they sit (KeyboardEvent.code), so W A S D stay together on any layout;
+ * The app's keys, as a game lays them out: the number row picks the view, W A S D move what's picked, the arrows scroll where it is
+ * (Shift, a page), Q and E switch the tabs or panes within a view, Space does the main thing where you are, Enter opens and Esc
+ * backs out; Shift with a key is its variant, Ctrl or ⌘ with it a step further; the rest sit where a game puts them, around the
+ * left hand. Letters and digits match by where they sit (KeyboardEvent.code), so W A S D stay together on any layout;
  * the rest by what they type (KeyboardEvent.key). Each key is written as a chord: "Mod+K", "Shift+R", "Space", "ArrowLeft".
  */
 export const KEYS = {
@@ -33,10 +34,17 @@ export const KEYS = {
   newSession: ["Alt+T"],
   copyNotes: ["Mod+Enter"],
   // Moving, in the list at hand
-  up: ["W", "ArrowUp"],
-  down: ["S", "ArrowDown"],
-  out: ["A", "ArrowLeft"],
-  in: ["D", "ArrowRight"],
+  up: ["W"],
+  down: ["S"],
+  out: ["A"],
+  in: ["D"],
+  // Scrolling where you are: the pane what's picked is in
+  scrollUp: ["ArrowUp"],
+  scrollDown: ["ArrowDown"],
+  scrollLeft: ["ArrowLeft"],
+  scrollRight: ["ArrowRight"],
+  pageUp: ["Shift+ArrowUp"],
+  pageDown: ["Shift+ArrowDown"],
   prevTab: ["Q"],
   nextTab: ["E"],
   act: ["Space"],
@@ -196,6 +204,11 @@ export const HELP: [
       ["The next open note in the session", ["nextNote"]],
       ["The next change whose turn is yours", ["yours"]],
       ["Close what's on top; else back out", ["close"]],
+      [
+        "Scroll where you are, a few lines; a page with Shift",
+        ["scrollUp", "scrollDown", "pageUp", "pageDown"],
+      ],
+      ["Scroll the code sideways", ["scrollLeft", "scrollRight"]],
       ["Back or forward, as the mouse's side buttons", ["back", "forward"]],
       ["Undo the last mark, resolve, delete or git action", ["undo"]],
       ["Settings", ["settings"]],
@@ -230,7 +243,6 @@ export const HELP: [
         "The next thing to read first: a ✗ or ? call, a doubt, a must-read change",
         ["readFirst"],
       ],
-      ["Open or close its section and flags", ["open"]],
       ["The flow before or after", ["prevFlow", "nextFlow"]],
       ["The root tree's panel, the files' panel", ["leftPanel", "rightPanel"]],
       ["The flow's tree beside the code, folded or back", ["treePanel"]],
@@ -298,3 +310,30 @@ export const HELP: [
     ],
   ],
 ];
+
+/**
+ * The keys' dialog as a search finds it: each row with a word or a key, as this keyboard labels them, starting with each word
+ * typed, in any order; nothing typed, every row.
+ */
+export function findKeys(query: string, mac = isMac()): typeof HELP {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) {
+    return HELP;
+  }
+  return HELP.flatMap(([place, rows]) => {
+    const found = rows.filter(([label, actions]) => {
+      // Its words, and its keys each cap alone and all of them as one: a word typed matches the start of one
+      const tokens = [
+        ...`${place} ${label}`.toLowerCase().split(/[^\p{L}\p{N}]+/u),
+        ...actions.flatMap((a) =>
+          KEYS[a].flatMap((c) => {
+            const cs = caps(c, mac).map((x) => x.toLowerCase());
+            return [...cs, cs.join("")];
+          })
+        ),
+      ];
+      return words.every((w) => tokens.some((t) => t.startsWith(w)));
+    });
+    return found.length ? [[place, found] as (typeof HELP)[number]] : [];
+  });
+}

@@ -261,14 +261,6 @@ export function SettingsDialog() {
               ]}
             />
           </Row>
-          <Row
-            label="Open changed sections"
-            hint={
-              <Keyed text="Under their nodes, when a flow opens. Off: press § or [[open]]." />
-            }
-          >
-            {on("sections", "Open changed sections")}
-          </Row>
           <h4>Start over</h4>
           <Row
             label="Review marks"

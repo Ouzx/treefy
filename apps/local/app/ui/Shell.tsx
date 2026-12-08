@@ -3,7 +3,7 @@ import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { HELP, hit, inField, matches, which } from "../lib/keys";
+import { caps, findKeys, hit, inField, matches, which } from "../lib/keys";
 import { travel } from "../lib/nav";
 import {
   leadEntry,
@@ -47,6 +47,8 @@ import {
   Keys,
   Loading,
   Menu,
+  scrollerOf,
+  scrollPane,
   Tip,
   tip,
   useLayer,
@@ -185,7 +187,20 @@ export function Shell() {
       e.preventDefault();
       if (a === "undo") {
         // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back; in a field it stays the field's own
-        void undo();
+        // What came back lights up where it is, once the place it was taken in has drawn
+        void undo().then(
+          (done) =>
+            done &&
+            setTimeout(() => {
+              for (const el of document.querySelectorAll(
+                ".chg.sel, .grp.sel, .nodecard.sel"
+              )) {
+                el.classList.remove("flash");
+                void (el as HTMLElement).offsetWidth;
+                el.classList.add("flash");
+              }
+            }, 150)
+        );
       } else if (a === "help") {
         helpOpen.value = !helpOpen.value;
       } else if (a === "settings") {
@@ -224,9 +239,61 @@ export function Shell() {
       }
     };
     document.addEventListener("paste", paste);
+    // The arrows scroll where you are: the view's pane, else the one under the pointer. On the window, after every view's own keys,
+    // so a view that moves with them (the atlases' camera) has them first
+    const pointer = { x: 0, y: 0 };
+    const at = (e: PointerEvent) => (
+      (pointer.x = e.clientX),
+      (pointer.y = e.clientY)
+    );
+    const scroll = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        inField(e) ||
+        document.querySelector(".scrim, :popover-open")
+      ) {
+        return;
+      }
+      const a = which(e, [
+        "scrollUp",
+        "scrollDown",
+        "scrollLeft",
+        "scrollRight",
+        "pageUp",
+        "pageDown",
+      ]);
+      const box =
+        here.pane?.() ??
+        scrollerOf(document.elementFromPoint(pointer.x, pointer.y)) ??
+        document.scrollingElement;
+      if (!a || !box) {
+        return;
+      }
+      e.preventDefault();
+      const dir = {
+        scrollUp: "up",
+        pageUp: "up",
+        scrollDown: "down",
+        pageDown: "down",
+        scrollLeft: "left",
+        scrollRight: "right",
+      } as const;
+      // Sideways, the code picked: its lines scroll on their own to a line's end
+      const side = a === "scrollLeft" || a === "scrollRight";
+      scrollPane(
+        (side && box.querySelector(".sel .lines")) || box,
+        dir[a],
+        a === "pageUp" || a === "pageDown",
+        e.repeat
+      );
+    };
+    window.addEventListener("pointermove", at, { passive: true });
+    window.addEventListener("keydown", scroll);
     return () => {
       document.removeEventListener("keydown", keys);
       document.removeEventListener("paste", paste);
+      window.removeEventListener("pointermove", at);
+      window.removeEventListener("keydown", scroll);
     };
   }, []);
 
@@ -917,6 +984,19 @@ const BOX: [string, string][] = [
 function Help() {
   const box = useRef<HTMLDivElement>(null);
   useLayer(true, () => (helpOpen.value = false), box);
+  // A search over the keys: what they do, where, and their caps, every word typed; its field takes what you type at once
+  const [q, setQ] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = findKeys(q);
+  const boxRows = BOX.filter(([label, chord]) => {
+    const tokens = [
+      ...`the box ${label}`.toLowerCase().split(/[^\p{L}\p{N}]+/u),
+      ...caps(chord).map((x) => x.toLowerCase()),
+    ];
+    return words.every((w) => tokens.some((t) => t.startsWith(w)));
+  });
   return (
     <div class="scrim">
       <div
@@ -943,8 +1023,22 @@ function Help() {
           )}
           <Keys k="close" />
         </div>
+        <div class="ksearch">
+          <input
+            class="input"
+            type="search"
+            placeholder="Search the keys: what they do, or the keys"
+            aria-label="Search the keys"
+            value={q}
+            onInput={(e) => setQ(e.currentTarget.value)}
+            ref={field}
+          />
+        </div>
         <div class="mb">
-          {HELP.map(([title, rows]) => (
+          {!found.length && !boxRows.length && (
+            <p class="faint">No key does “{q.trim()}”.</p>
+          )}
+          {found.map(([title, rows]) => (
             <Fragment key={title}>
               <h4>{title}</h4>
               {rows.map(([label, keys]) => (
@@ -955,8 +1049,8 @@ function Help() {
               ))}
             </Fragment>
           ))}
-          <h4>The box</h4>
-          {BOX.map(([label, chord]) => (
+          {boxRows.length > 0 && <h4>The box</h4>}
+          {boxRows.map(([label, chord]) => (
             <div class="krow" key={label}>
               <span>{label}</span>
               <Keys chord={chord} />

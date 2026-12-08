@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { priorOf as priorIn, since } from "@treefy/core";
-import type { FileChange, Hunk, Review, Since, TourStep } from "@treefy/core";
+import type { FileChange, Hunk, Since, TourStep } from "@treefy/core";
 import { Fragment } from "preact";
 import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -13,9 +13,7 @@ import type { Ctx } from "../lib/lines";
 import { span } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
-import { moves } from "../lib/moves";
-import type { Move } from "../lib/moves";
-import { ago, plural, splitPath } from "../lib/util";
+import { ago, store as kept, plural, splitPath } from "../lib/util";
 import { wordMarks } from "../lib/words";
 import {
   dropNote,
@@ -24,7 +22,6 @@ import {
   newSessionId,
   noteId,
   noteRefs,
-  patch,
   putNote,
   reread,
   sessionId,
@@ -64,38 +61,6 @@ export const sideOf = (key: string, h: Hunk) =>
   sides.value.get(key) ?? (paneWide.value && rewritten(body(h.lines)));
 export const flipSide = (key: string, h: Hunk) =>
   (sides.value = new Map(sides.value).set(key, !sideOf(key, h)));
-
-const moved = new WeakMap<Review, ReturnType<typeof moves>>();
-/** The blocks a review moved, found once a review. */
-export function movesIn(r: Review) {
-  let m = moved.get(r);
-  if (!m) {
-    moved.set(r, (m = moves(r.files)));
-  }
-  return m;
-}
-
-/** Above a block a change moved: where it came from or went, its lines there, a press away. */
-export function MovedFrom({ m }: { m: Move }) {
-  return (
-    <div class={`mvl ${m.dir === "+" ? "in" : "out"}`}>
-      <span class="mva">{m.dir === "+" ? "↳" : "↱"}</span>
-      {m.dir === "+" ? "moved from" : "moved to"}
-      <button
-        type="button"
-        class="linkish mono"
-        title={`Show it: ${m.file}`}
-        onClick={() => patch({ mode: "split", file: m.file, hunk: m.hunk })}
-      >
-        {splitPath(m.file).name}{" "}
-        {m.first === m.last ? m.first : `${m.first}–${m.last}`}
-      </button>
-      {m.dir === "+" && (
-        <span class="faint">only what changed on the way is marked</span>
-      )}
-    </div>
-  );
-}
 
 /** A row that shows more of what the change left alone above or below a hunk, twenty lines a press; gone once there's none left. */
 export function MoreLines({
@@ -204,7 +169,14 @@ export const CallLine = ({
     <div>
       <b>
         {c.title}{" "}
-        <span class="faint">· your agent: {CALL_WORDS[c.call!][0]}</span>
+        <span class="faint">
+          · your agent: {CALL_WORDS[c.call!][0]}
+          {inline && c.at.lines
+            ? c.at.lines[0] === c.at.lines[1]
+              ? `, on line ${c.at.lines[0]}`
+              : `, on lines ${c.at.lines[0]}–${c.at.lines[1]}`
+            : ""}
+        </span>
       </b>
       {c.text && (
         <div
@@ -236,20 +208,59 @@ export const inDoubt = (
   doubted: readonly [number, number][] | undefined
 ) => n !== undefined && !!doubted?.some(([a, b]) => n >= a && n <= b);
 
+/** Old beside new's share for the old side, kept in this browser: a drag on the line between them sets it, a double click puts it back. */
+const SPLIT = "treefy:split";
+const setSplit = (pct?: number) =>
+  pct === undefined
+    ? document.documentElement.style.removeProperty("--split")
+    : document.documentElement.style.setProperty("--split", `${pct}%`);
+if (typeof document !== "undefined" && kept.get<number | null>(SPLIT, null)) {
+  setSplit(kept.get(SPLIT, 50));
+}
+let pressed = 0;
+function gripDrag(e: PointerEvent) {
+  // A second press on it soon after the first, a double click, puts it back
+  if (e.timeStamp - pressed < 400) {
+    pressed = 0;
+    return gripReset();
+  }
+  pressed = e.timeStamp;
+  const bar = e.currentTarget as HTMLElement;
+  const box = bar.parentElement!;
+  e.preventDefault();
+  bar.setPointerCapture(e.pointerId);
+  document.documentElement.classList.add("resizing");
+  let pct = kept.get(SPLIT, 50);
+  const move = (m: PointerEvent) => {
+    const r = box.getBoundingClientRect();
+    pct = Math.round(
+      Math.min(80, Math.max(20, ((m.clientX - r.left) / r.width) * 100))
+    );
+    setSplit(pct);
+  };
+  const up = () => {
+    bar.removeEventListener("pointermove", move);
+    bar.removeEventListener("lostpointercapture", up);
+    document.documentElement.classList.remove("resizing");
+    kept.set(SPLIT, pct);
+  };
+  bar.addEventListener("pointermove", move);
+  bar.addEventListener("lostpointercapture", up);
+}
+const gripReset = () => (setSplit(), kept.set(SPLIT, null));
+
 /**
  * A hunk old beside new: the lines before the change on the left, after it on the right, each removed run beside the added run after
- * it, words marked as in one column, moved lines in violet; more of the file around it the same way.
+ * it, words marked as in one column; more of the file around it the same way.
  */
 export function Split({
   path,
   h,
-  moved,
   doubted,
   calls,
 }: {
   path: string;
   h: Hunk;
-  moved?: Map<number, Move>;
   /** The lines an agent doubted, first and last after the change: tinted on the new side. */
   doubted?: readonly [number, number][];
   /** The pre-review's calls on lines of it: under their lines, across both sides. */
@@ -290,10 +301,9 @@ export function Split({
     const l = lines[i]!;
     const r = nums[i]!;
     const toks = side === "-" ? before[r.before!] : after[r.after!];
-    const mv = moved?.get(i);
     return (
       <div
-        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${mv ? "mv" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""} ${side === "+" ? (inCall(r.new, calls) ?? "") : ""}`}
+        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""} ${side === "+" ? (inCall(r.new, calls) ?? "") : ""}`}
         data-pos={pos[i]}
         data-line={side === "+" ? r.new : undefined}
       >
@@ -304,10 +314,7 @@ export function Split({
         <span
           class="src"
           dangerouslySetInnerHTML={{
-            __html: paint(
-              toks ?? [{ text: l.slice(1) }],
-              mv ? mv.words : words.get(i)
-            ),
+            __html: paint(toks ?? [{ text: l.slice(1) }], words.get(i)),
           }}
         />
       </div>
@@ -315,23 +322,25 @@ export function Split({
   };
   return (
     <div class="lines split">
-      {rows.map(([a, b], k) => {
-        const head = [moved?.get(a ?? -1), moved?.get(b ?? -1)].find(
-          (m) => m?.head
-        );
-        return (
-          <Fragment key={k}>
-            {head && <MovedFrom m={head} />}
-            <div class="sbs">
-              {half(a, "-")}
-              {half(b, "+")}
-            </div>
-            {said.get(k)?.map((c) => (
-              <CallLine key={c.title} step={c} inline />
-            ))}
-          </Fragment>
-        );
-      })}
+      <div
+        class="sgrip"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize old beside new"
+        title="Drag to resize old beside new; a double click puts it back"
+        onPointerDown={gripDrag}
+      />
+      {rows.map(([a, b], k) => (
+        <Fragment key={k}>
+          <div class="sbs">
+            {half(a, "-")}
+            {half(b, "+")}
+          </div>
+          {said.get(k)?.map((c) => (
+            <CallLine key={c.title} step={c} inline />
+          ))}
+        </Fragment>
+      ))}
     </div>
   );
 }

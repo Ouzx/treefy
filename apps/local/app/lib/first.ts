@@ -176,3 +176,30 @@ export function readFirst(
     ),
   ];
 }
+
+/**
+ * What a written tour leaves out, as steps after its own: each step of the walk by weight that holds marks no step before it
+ * marks, cut to those marks and their changes. So the Wizard done is the change reviewed, whatever the tour chose to show.
+ */
+export function leftOut<S extends { keys: string[]; items: unknown[] }>(
+  tour: readonly S[],
+  rest: readonly S[],
+  keyOf: (item: S["items"][number]) => string | undefined
+): S[] {
+  const seen = new Set(tour.flatMap((s) => s.keys));
+  return rest.flatMap((s) => {
+    const keys = s.keys.filter((k) => !seen.has(k));
+    for (const k of keys) {
+      seen.add(k);
+    }
+    return keys.length
+      ? [
+          {
+            ...s,
+            keys,
+            items: s.items.filter((x) => keys.includes(keyOf(x) ?? "")),
+          },
+        ]
+      : [];
+  });
+}

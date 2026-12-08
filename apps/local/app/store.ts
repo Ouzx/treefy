@@ -104,8 +104,6 @@ export interface Settings {
   split: boolean;
   /** Where a change's check sits in its header: at its right end, as GitHub's Viewed, or at its left, before its file. */
   check: "left" | "right";
-  /** A node's section opens under it when its text changed. */
-  sections: boolean;
   wrap: boolean;
   /** The code's font size, in pixels. */
   code: number;
@@ -133,7 +131,6 @@ export const DEFAULTS: Settings = {
   fold: true,
   split: false,
   check: "right",
-  sections: false,
   wrap: false,
   code: 13,
   space: 1.3,
@@ -205,25 +202,40 @@ export interface Step {
   id: number;
   text: string;
   undo: () => unknown;
+  /** Where it was taken: undone, the app goes back there, so you see what came back. */
+  at: Route;
 }
 /** The steps taken, newest last, twenty at most; Ctrl or ⌘+Z takes the newest back. */
 export const steps = signal<Step[]>([]);
 /** Takes a step that can be undone, instead of asking first, quietly. */
 export function step(text: string, undo: () => unknown) {
-  steps.value = [...steps.value.slice(-19), { id: ++next, text, undo }];
+  steps.value = [
+    ...steps.value.slice(-19),
+    { id: ++next, text, undo, at: route.value },
+  ];
 }
-/** Takes back the newest step; only a step that can't be undone says so. */
+const PLACE = ["view", "entry", "doc", "node", "file", "hunk", "mode"] as const;
+/**
+ * Takes back the newest step, then goes back where it was taken, what it took back picked there, and says what it was; true once
+ * done. A step that can't be undone says so.
+ */
 export async function undo() {
   const s = steps.value.at(-1);
   if (!s) {
-    return;
+    return false;
   }
   steps.value = steps.value.slice(0, -1);
   try {
     await s.undo();
   } catch (e) {
     toast(`Not undone: ${e instanceof Error ? e.message : String(e)}`);
+    return false;
   }
+  if (PLACE.some((k) => route.value[k] !== s.at[k])) {
+    go(s.at);
+  }
+  toast(`Undone: ${s.text}`);
+  return true;
 }
 
 export const go = (r: Route) => (route.value = r);
@@ -636,7 +648,12 @@ effect(() => void (name.value, loadNotes()));
  * What the key that adds to the review session adds where you are: the view sets it (the pick in Review, the step in the Wizard); and
  * where the key for the next thing to read first goes, while Review shows a list of them.
  */
-export const here: { note?: () => void; first?: () => void } = {};
+export const here: {
+  note?: () => void;
+  first?: () => void;
+  /** The pane the arrows scroll in this view: what you read. */
+  pane?: () => Element | null | undefined;
+} = {};
 
 /** Opens the session's window; a place given joins the next note's chips, once. */
 export function writeNote(at?: Anchor) {

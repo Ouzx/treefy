@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest";
 import {
   caps,
   controlOf,
+  findKeys,
   HELP,
   hit,
   isMac,
@@ -46,7 +47,20 @@ describe("the keys, as a game lays them out", () => {
     // AZERTY's Z sits where QWERTY's W does
     expect(hit(press("z", "KeyW"), "up")).toBe(true);
     expect(hit(press("w", "KeyZ"), "up")).toBe(false);
-    expect(hit(press("ArrowUp", "ArrowUp"), "up")).toBe(true);
+  });
+
+  test("W A S D move what's picked; the arrows scroll where it is, a few lines or, with Shift, a page", () => {
+    expect(hit(press("ArrowUp", "ArrowUp"), "up")).toBe(false);
+    expect(hit(press("ArrowLeft", "ArrowLeft"), "out")).toBe(false);
+    expect(hit(press("ArrowUp", "ArrowUp"), "scrollUp")).toBe(true);
+    expect(hit(press("ArrowDown", "ArrowDown"), "scrollDown")).toBe(true);
+    expect(
+      hit(press("ArrowDown", "ArrowDown", { shiftKey: true }), "pageDown")
+    ).toBe(true);
+    expect(
+      hit(press("ArrowDown", "ArrowDown", { shiftKey: true }), "scrollDown")
+    ).toBe(false);
+    expect(hit(press("ArrowRight", "ArrowRight"), "scrollRight")).toBe(true);
   });
 
   test("Shift is a key of its own: R approves, Shift and R requests changes", () => {
@@ -269,4 +283,39 @@ describe("Space and Enter on a focused control", () => {
 test("Shift and G open the PR on GitHub from its review too, and the keys' dialog says so", () => {
   const review = HELP.find(([place]) => place === "Review")![1];
   expect(review.some(([, a]) => a.includes("github"))).toBe(true);
+});
+
+describe("the keys' dialog, searched", () => {
+  test("finds a key by the words of what it does", () => {
+    expect(
+      findKeys("whitespace", false).map(([place, rows]) => [
+        place,
+        rows.map(([label]) => label),
+      ])
+    ).toEqual([["Review", ["Hide or show whitespace-only changes"]]]);
+  });
+
+  test("finds a key by its caps, as the keyboard labels them", () => {
+    const rows = findKeys("shift v", false).flatMap(([, r]) => r);
+    expect(rows.map(([label]) => label)).toContain(
+      "Hide or show whitespace-only changes"
+    );
+    expect(findKeys("⇧V", true).flatMap(([, r]) => r).length).toBeGreaterThan(
+      0
+    );
+  });
+
+  test("a word matches the start of a word or a key, so a letter is that key", () => {
+    const labels = findKeys("shift v", false)
+      .flatMap(([, r]) => r)
+      .map(([label]) => label);
+    expect(labels).toContain("Hide or show whitespace-only changes");
+    expect(labels).not.toContain("Mark every change listed reviewed");
+  });
+
+  test("every word must match, in any order; nothing typed is every key", () => {
+    expect(findKeys("changes whitespace hide", false)).toHaveLength(1);
+    expect(findKeys("whitespace zebra", false)).toEqual([]);
+    expect(findKeys("  ", false)).toEqual(HELP);
+  });
 });

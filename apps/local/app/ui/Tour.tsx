@@ -1,9 +1,10 @@
 import { batch, signal } from "@preact/signals";
+import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { which } from "../lib/keys";
 import type { Action } from "../lib/keys";
-import { keysOf, SAMPLE, STEPS } from "../lib/tour";
+import { keysOf, SAMPLE, TOURS } from "../lib/tour";
 import { zoomOf } from "../lib/util";
 import { snapshot } from "../source";
 import {
@@ -27,6 +28,9 @@ import { typing } from "./Review";
 /** The tour's step on screen, while it runs; and the Tours dialog, which lists every step. */
 export const touring = signal<number | undefined>(undefined);
 export const toursOpen = signal(false);
+/** Which tour runs: its place among the tours, the app's or its keys'. */
+const tourAt = signal(0);
+const stepsNow = () => TOURS[tourAt.value]!.steps;
 
 /** The app's tour runs in the app treefy app serves, never in a snapshot page, which is a sample itself and holds no other. */
 export const canTour = () => !window.TREEFY_SNAPSHOT;
@@ -46,8 +50,9 @@ let before:
  * Starts the tour at a step: the app shows the sample bundled with it, tea-timer, read like a snapshot page with no server, until
  * the tour ends. Your repos, reviews and notes stay as they were.
  */
-export async function startTour(at = 0) {
+export async function startTour(at = 0, tour = 0) {
   set({ toured: true });
+  tourAt.value = tour;
   if (import.meta.env.MODE === "page" || !canTour()) {
     return;
   }
@@ -79,8 +84,8 @@ function step(i: number) {
     at.blur();
   }
   // In place, not a step of history: back after the tour doesn't walk your repo through the sample's routes
-  replace(STEPS[i]!.route);
-  sessionOpen.value = !!STEPS[i]!.session;
+  replace(stepsNow()[i]!.route);
+  sessionOpen.value = !!stepsNow()[i]!.session;
 }
 
 /** Ends the tour: your repo back as it was, at the place you left. */
@@ -112,7 +117,8 @@ export function Tour() {
   const i = touring.value;
   const [box, setBox] = useState<DOMRect>();
   const [tried, setTried] = useState<Action>();
-  const stop = i === undefined ? undefined : STEPS[i];
+  const steps = stepsNow();
+  const stop = i === undefined ? undefined : steps[i];
   useLayer(i !== undefined, () => void endTour());
   useEffect(() => setTried(undefined), [i]);
   // The part it points at, wherever it is as the page draws and scrolls
@@ -150,7 +156,7 @@ export function Tour() {
         const to = k === "in" ? i + 1 : i - 1;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (to >= STEPS.length) {
+        if (to >= stepsNow().length) {
           void endTour();
         } else if (to >= 0) {
           step(to);
@@ -177,7 +183,7 @@ export function Tour() {
     w: box.width / z,
     h: box.height / z,
   };
-  const last = i + 1 === STEPS.length;
+  const last = i + 1 === steps.length;
   return (
     <>
       {r && (
@@ -199,7 +205,7 @@ export function Tour() {
       >
         <div class="tour-h">
           <span class="tour-n">
-            {i + 1} of {STEPS.length}
+            {i + 1} of {steps.length}
           </span>
           <span class="faint">on {SAMPLE}, a made-up repo</span>
           <span class="spacer" />
@@ -307,9 +313,9 @@ export function ToursDialog() {
   const close = () => (toursOpen.value = false);
   const box = useRef<HTMLDivElement>(null);
   useLayer(true, close, box);
-  const go = (i: number) => {
+  const go = (i: number, tour: number) => {
     close();
-    void startTour(i);
+    void startTour(i, tour);
   };
   return (
     <div class="scrim">
@@ -325,22 +331,26 @@ export function ToursDialog() {
             A tour of the app on {SAMPLE}, a small made-up repo bundled with it:
             your repos stay as they are. Each step starts it there.
           </p>
-          <h4>The app</h4>
-          <ol class="tours">
-            {STEPS.map((s, i) => (
-              <li key={s.title}>
-                <button type="button" onClick={() => go(i)}>
-                  <span class="tour-n">{i + 1}</span>
-                  <span>
-                    <b>{s.title}</b>
-                    <span class="faint">
-                      <Keyed text={s.text} />
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
+          {TOURS.map((t, k) => (
+            <Fragment key={t.name}>
+              <h4>{t.name}</h4>
+              <ol class="tours">
+                {t.steps.map((s, i) => (
+                  <li key={s.title}>
+                    <button type="button" onClick={() => go(i, k)}>
+                      <span class="tour-n">{i + 1}</span>
+                      <span>
+                        <b>{s.title}</b>
+                        <span class="faint">
+                          <Keyed text={s.text} />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </Fragment>
+          ))}
         </div>
       </div>
     </div>

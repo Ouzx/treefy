@@ -6,18 +6,24 @@ import { describe, expect, test } from "vitest";
 import { fileKey } from "../types";
 import type { Snapshot } from "../types";
 import { keyed, KEYS } from "./keys";
-import { keysOf, SAMPLE, STEPS } from "./tour";
+import { KEY_STEPS, keysOf, SAMPLE, STEPS, TOURS } from "./tour";
 
 const data = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "sample.json"), "utf-8")
 ) as Snapshot;
 const sample = data.projects[SAMPLE]!;
+/** Every tour's steps. */
+const ALL = TOURS.flatMap((t) => t.steps);
 
 describe("the app's tour: a few steps over its main parts, on the sample", () => {
   test("each step a title of its own, words, a view and the part it points at", () => {
     expect(STEPS.length).toBeGreaterThanOrEqual(6);
-    expect(new Set(STEPS.map((s) => s.title)).size).toBe(STEPS.length);
-    for (const s of STEPS) {
+    for (const t of TOURS) {
+      expect(new Set(t.steps.map((s) => s.title)).size, t.name).toBe(
+        t.steps.length
+      );
+    }
+    for (const s of ALL) {
       expect(s.text.length, s.title).toBeGreaterThan(20);
       expect(s.target, s.title).toBeTruthy();
       expect(
@@ -30,7 +36,7 @@ describe("the app's tour: a few steps over its main parts, on the sample", () =>
   test("every change, file and doc a step opens is in the sample", () => {
     const entries = new Set(sample.project.entries.map((e) => e.id));
     const docs = new Set(sample.project.catalog.flows.map((f) => f.path));
-    for (const { route, title } of STEPS) {
+    for (const { route, title } of ALL) {
       if (route.entry) {
         expect(entries, title).toContain(route.entry);
       }
@@ -46,7 +52,7 @@ describe("the app's tour: a few steps over its main parts, on the sample", () =>
 
 describe("the tour's words: keys drawn as keys, and the idea treefy is built on", () => {
   test("a key in a step is written as its action, never as a bare letter or a modifier's name", () => {
-    for (const s of STEPS) {
+    for (const s of ALL) {
       const prose = keyed(s.text)
         .filter((p) => typeof p === "string")
         .join("");
@@ -67,7 +73,7 @@ describe("the tour's words: keys drawn as keys, and the idea treefy is built on"
   test("a step's keys are the ones it shows, so pressing one there is noticed; the tour's own keys are no step's", () => {
     const views = STEPS.find((s) => s.title === "The views")!;
     expect(keysOf(views)).toEqual(expect.arrayContaining(["overview", "docs"]));
-    for (const s of STEPS) {
+    for (const s of ALL) {
       expect(keysOf(s), s.title).not.toContain("out");
       expect(keysOf(s), s.title).not.toContain("in");
       expect(keysOf(s), s.title).not.toContain("close");
@@ -107,6 +113,44 @@ describe("the review session's parts, walked with it open", () => {
     expect(kinds.text).toMatch(/FYI/);
     expect(STEPS.find((s) => s.target === ".dockf .vivid")!.text).toMatch(
       /one prompt/
+    );
+  });
+});
+
+describe("the keys' tour: how treefy moves", () => {
+  test("listed beside the app's tour", () => {
+    expect(TOURS.map((t) => t.name)).toEqual(["The app", "The keys"]);
+    expect(TOURS[1]!.steps).toBe(KEY_STEPS);
+  });
+
+  test("teaches the model: W A S D move, the arrows scroll, Space acts, a capital is a variant, Ctrl or ⌘ a step further", () => {
+    const keys = new Set(KEY_STEPS.flatMap(keysOf));
+    for (const k of [
+      "up",
+      "down",
+      "scrollUp",
+      "scrollDown",
+      "pageUp",
+      "pageDown",
+      "act",
+      "approve",
+      "changes",
+      "undo",
+      "box",
+      "help",
+    ]) {
+      expect(keys, k).toContain(k);
+    }
+  });
+});
+
+describe("the app's tour shows your agent's calls", () => {
+  test("a step points at a call's mark beside your check, in a review of the sample, whose pre-review makes one", () => {
+    const calls = STEPS.find((s) => /your agent's calls/i.test(s.title))!;
+    expect(calls.target).toMatch(/\.call/);
+    expect(calls.text).toMatch(/dashed/);
+    expect(Object.keys(sample.prereviews ?? {})).toContain(
+      "branch:wt/steep-alarm"
     );
   });
 });

@@ -33,7 +33,7 @@ export const CALL_WORDS: Record<Call, [words: string, cls: string]> = {
 };
 
 /**
- * A pre-review's call on a place, as your agent's small mark: ✗ red, ? amber, ✓ green, a dashed square apart from your round checks;
+ * A pre-review's call on a place, as your agent's small mark: ✗ red, ? amber, ✓ green, a dashed square beside your round check;
  * pressed, what it opens.
  */
 export function CallMark({
@@ -45,9 +45,7 @@ export function CallMark({
   onClick?: () => void;
   title?: string;
 }) {
-  const say =
-    title ??
-    `Your agent's pre-review: ${CALL_WORDS[call][0]}. Its call, not your check`;
+  const say = title ?? `Your agent's pre-review: ${CALL_WORDS[call][0]}`;
   return onClick ? (
     <button
       type="button"
@@ -405,10 +403,7 @@ export function useFold(open: boolean, ms = 350) {
  */
 export function keepBelow(el: HTMLElement | null, ms: number) {
   const next = el?.nextElementSibling;
-  let box = el?.parentElement;
-  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) {
-    box = box.parentElement;
-  }
+  const box = scrollerOf(el);
   if (
     !el ||
     !next ||
@@ -426,6 +421,62 @@ export function keepBelow(el: HTMLElement | null, ms: number) {
     }
   };
   requestAnimationFrame(hold);
+}
+
+/** The pane an element scrolls in: its nearest ancestor that scrolls up and down. */
+export function scrollerOf(el: Element | null | undefined) {
+  let box = el?.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) {
+    box = box.parentElement;
+  }
+  return box ?? undefined;
+}
+
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Brings what the keys picked into view, under its pane's held header with room above it: `top` always puts it there (a card,
+ * read from its top); else only when it's out of view (a tree's row, a quarter of the pane down, its parents still in sight).
+ */
+export function reveal(el: Element | null | undefined, top: boolean) {
+  const box = scrollerOf(el);
+  if (!el || !box) {
+    return;
+  }
+  const b = box.getBoundingClientRect();
+  // The pane's own header, held at its top, hides what scrolls under it
+  const held = Math.max(
+    b.top,
+    ...[...box.children].flatMap((c) =>
+      getComputedStyle(c).position === "sticky"
+        ? [c.getBoundingClientRect().bottom]
+        : []
+    )
+  );
+  const r = el.getBoundingClientRect();
+  if (!top && r.top >= held && r.bottom <= b.bottom) {
+    return;
+  }
+  const room = top ? 12 : Math.min(96, (b.bottom - held) / 4);
+  box.scrollBy({
+    top: r.top - held - room,
+    behavior: still() ? "auto" : "smooth",
+  });
+}
+
+/** Scrolls a pane as the arrows do: a few lines, or a page less a little, so where you were stays in sight; sideways by a few characters. */
+export function scrollPane(
+  box: Element,
+  dir: "up" | "down" | "left" | "right",
+  page: boolean,
+  quick = false
+) {
+  const y = page ? Math.max(64, box.clientHeight - 64) : 64;
+  box.scrollBy({
+    top: dir === "up" ? -y : dir === "down" ? y : 0,
+    left: dir === "left" ? -96 : dir === "right" ? 96 : 0,
+    behavior: quick || still() ? "auto" : "smooth",
+  });
 }
 
 /** A segmented control, its pill sliding to the option picked. */

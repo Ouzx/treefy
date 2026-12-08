@@ -29,7 +29,8 @@ test("the build: the page's script is the app, the highlighter a worker beside i
   const [app, ...more] = scripts(dist);
   expect(more).toEqual([]);
   expect(app).not.toMatch(SHIKI);
-  expect(app!.length).toBeLessThan(600_000);
+  // Far under what the highlighter alone would add, its grammars megabytes: room for the app to grow, none for Shiki to slip in
+  expect(app!.length).toBeLessThan(650_000);
   const files = readdirSync(dist);
   expect(readFileSync(`${dist}/worker.js`, "utf-8")).not.toContain(
     "displayName"

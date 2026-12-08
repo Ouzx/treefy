@@ -81,9 +81,13 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 ├── Round 6, 2026-12-01
 │   ├── ADR-054 · A key for every button, images drawn in Files, the PR first in the picker, the box and the PRs tab
 │   └── ADR-055 · Each repo under its own root; your turn only for live work; one writer of a store file at a time
-└── Orkide's platform rounds, 2026-12-02
-    ├── ADR-056 · Orkide's content features as data and API only; a privacy page of treefy's own → apps/web/src/pages/privacy.astro
-    └── ADR-057 · Orkide's big-screen zoom, not taken: treefy's root font-size curve stays
+├── Orkide's platform rounds, 2026-12-02
+│   ├── ADR-056 · Orkide's content features as data and API only; a privacy page of treefy's own → apps/web/src/pages/privacy.astro
+│   └── ADR-057 · Orkide's big-screen zoom, not taken: treefy's root font-size curve stays
+└── The owner's review round, 2026-12-08
+    ├── ADR-058 · W A S D move, the arrows scroll, a capital is a key's variant: one model, with a tour of its own → apps/local/app/lib/keys.ts#KEYS
+    ├── ADR-059 · A tree reads one line a node: the root stands for its flow, any other node for its own line, its words beside the tree → apps/local/app/lib/tree.ts#nodeLinks
+    └── ADR-060 · A change's hunks as GitHub's Files changed shows them, whatever git's config says → packages/core/src/review.ts#OPTIONS
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -452,3 +456,20 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision:** not taken: treefy's `site.ts` and `BaseLayout` stay its own, with no `scaleUp` and no `o-scale` class, so Orkide's `o-scale` rules in `packages/ui/src/styles/globals.css` never apply. Orkide's code-block focus (`tabindex` on rendered `<pre>`) comes in with `@orkide/content`; treefy shows no documents, so it has nothing to style.
 - **Consequences:** big screens keep treefy's own scaling; the dashboard, which keeps Orkide's Blueprint kit, stays at its pixel size.
 
+## ADR-058 · W A S D move, the arrows scroll, a capital is a key's variant: one model, with a tour of its own
+
+- **Context:** the owner's review of 2026-12-08: walking a review with W A S D and Space felt native, but the arrows walked the same lists, so nothing scrolled what you read; a node picked by the keys could sit out of view; Ctrl or ⌘+Z undid a mark without showing what came back; and the keys' dialog, with a key for every button (ADR-054), had grown too long to scan.
+- **Decision:** W A S D alone move what's picked; the arrows scroll the pane you read (Review's changes, the Wizard's step), a few lines, a page with Shift, the code picked sideways (`scrollUp`, `pageUp`, `scrollLeft` in `KEYS`, one handler on the window after every view's own keys, so the atlases' camera still pans with them). A key with Shift is its variant, with Ctrl or ⌘ a step further. What the keys pick comes into view under its pane's header: a card at its top, a node when it's out of sight (`reveal`). A press on a card's or the node card's empty space picks it, so Space marks what you see lit. Undone, a step goes back where it was taken, says what came back and lights it (`undo`). The keys' dialog searches its rows by the start of their words and their caps. A second tour, The keys, teaches the model on the sample.
+- **Consequences:** the arrows no longer move in lists (Overview's rows, Files' tree, the Wizard's steps): W and S do. The tour steps with A and D only. A step remembers its route.
+
+## ADR-059 · A tree reads one line a node: the root stands for its flow, any other node for its own line, its words beside the tree
+
+- **Context:** a picked node opened in full in the tree, its notes, code chips, section, flags and calls hanging under it, which the panel beside the tree already showed; the owner avoided reading the tree. And what a node listed wasn't one rule: its own changes, else, with none of its own, the ones under it, while its check marked only its own; a root with code of its own listed that alone, one without listed the whole flow. After a node's last change was checked, the review went on to the next node with that node picked, so the next Space marked all of it at once.
+- **Decision:** a node stays one line in the tree, picked or not (Details still opens them all); what it says, its calls, flags and section read in one node card beside it, with its own check when no change of its own is listed. A tree's lone root stands for its whole flow: picked, it lists the flow's changes and its check is the flow's; any other node lists its own line's changes, none of the nodes under it, and says how many they hold (`nodeLinks`, `rootOf`). The Wizard keeps a step to its node's own changes. Going on from a node whose changes you checked one by one picks the next node's first change left, so Space stays on a change. A written tour is followed by what it left out (`leftOut`), so the Wizard done is the change reviewed.
+- **Consequences:** the setting that opened changed sections under their nodes is gone, and with it Enter on a node. A parent with no code of its own lists nothing; its children do.
+
+## ADR-060 · A change's hunks as GitHub's Files changed shows them, whatever git's config says
+
+- **Context:** the owner asked whether treefy's diff is the one GitHub and VS Code's PR extension show. Compared on 24 PRs (827 files): files, statuses, renames and binaries matched; 47 files' hunks didn't, as GitHub's Files changed joins two hunks one unchanged line apart, and a reviewer's own `diff.algorithm`, `diff.context` or `diff.indentHeuristic` would have changed treefy's hunks too.
+- **Decision:** every review's diff pins git's defaults and GitHub's join: `--diff-algorithm=myers --indent-heuristic --unified=3 --inter-hunk-context=1` (`OPTIONS` in `packages/core/src/review.ts`), tested on a fixture with hostile config.
+- **Consequences:** hunks one line apart are one now, so their marks are new: a change reviewed as two hunks reads as unreviewed once. A branch is still diffed from its merge base with the integration branch, not with its PR's base: a PR into a branch other than the one `origin/HEAD` names (a stacked PR, or a repo whose default moved) can list more than GitHub does, until the review takes the PR's base.

@@ -695,7 +695,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     }
   }, [picked]);
   // Esc lets the pick go, or the link being drawn, once no layer over the page took it first (ui/bits.tsx#useLayer). The camera's keys:
-  // W A S D or the arrows move around, Q and E change the shape, = and - zoom, Space fits it all, as a game's camera re-centers
+  // W A S D or the arrows move around, the arrows as they scroll elsewhere, Q and E change the shape, = and - zoom, Space fits it all, as a game's camera re-centers
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || document.querySelector(".scrim, :popover-open")) {
@@ -707,6 +707,10 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
         "down",
         "out",
         "in",
+        "scrollUp",
+        "scrollDown",
+        "scrollLeft",
+        "scrollRight",
         "prevTab",
         "nextTab",
         "zoomIn",
@@ -756,8 +760,20 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       } else {
         glide({
           k: v.k,
-          x: v.x + (k === "out" ? step : k === "in" ? -step : 0),
-          y: v.y + (k === "up" ? step : k === "down" ? -step : 0),
+          x:
+            v.x +
+            (k === "out" || k === "scrollLeft"
+              ? step
+              : k === "in" || k === "scrollRight"
+                ? -step
+                : 0),
+          y:
+            v.y +
+            (k === "up" || k === "scrollUp"
+              ? step
+              : k === "down" || k === "scrollDown"
+                ? -step
+                : 0),
         });
       }
     };

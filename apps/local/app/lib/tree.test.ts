@@ -2,7 +2,7 @@ import { parse } from "@treefy/core";
 import type { Span } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import { filtered, model, parts, unmarked } from "./tree";
+import { filtered, model, nodeLinks, parts, rootOf, unmarked } from "./tree";
 
 const node = (line: string) =>
   parse(`root\n└── ${line}`).roots[0]!.children[0]!.spans;
@@ -114,5 +114,27 @@ describe("markers: drawn as pills before a line's words, and a legend's filters"
     expect(filtered(m).shown).toBeUndefined();
     expect([...filtered(m, "②").shown!].sort()).toEqual(["0", "0.0", "0.0.0"]);
     expect([...filtered(m, "①").shown!].sort()).toEqual(["0", "0.1"]);
+  });
+});
+
+describe("the root and the rest", () => {
+  const links = [
+    { node: "0", file: "a.ts" },
+    { node: "0.1", file: "b.ts" },
+    { node: "0.1.2", file: "c.ts" },
+  ];
+
+  test("a lone root stands for its whole flow", () => {
+    expect(rootOf(["0", "0.1", "0.1.2"])).toBe("0");
+    expect(nodeLinks(links, ["0", "0.1", "0.1.2"], "0")).toEqual(links);
+  });
+
+  test("any other node, for what its own line explains, none under it", () => {
+    expect(nodeLinks(links, ["0", "0.1", "0.1.2"], "0.1")).toEqual([links[1]]);
+  });
+
+  test("a tree with several roots has none that stands for it", () => {
+    expect(rootOf(["0", "1", "1.0"])).toBeUndefined();
+    expect(nodeLinks(links, ["0", "1"], "0")).toEqual([links[0]]);
   });
 });

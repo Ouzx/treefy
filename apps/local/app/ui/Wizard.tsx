@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { docView, hk } from "../lib/derive";
 import type { DocView } from "../lib/derive";
-import { byReading, codeCalls, nodeCalls, worst } from "../lib/first";
+import { byReading, codeCalls, leftOut, nodeCalls, worst } from "../lib/first";
 import { controlOf, which } from "../lib/keys";
 import { stateOf, units } from "../lib/marks";
 import type { Units } from "../lib/marks";
@@ -126,7 +126,7 @@ function fromTour(
         : undefined;
     let items: Item[] = [];
     if (v && node !== undefined) {
-      items = changesFor("node", r, v, node, undefined);
+      items = changesFor("node", r, v, node, undefined, true);
     } else if (s.at.file) {
       const [a, b] = s.at.lines ?? [0, Number.POSITIVE_INFINITY];
       items = changesFor("file", r, undefined, undefined, s.at.file).filter(
@@ -167,6 +167,8 @@ function fromTour(
   });
 }
 
+/** The chapter after a written tour: what none of its steps marks. */
+const LEFT_OUT = "Not in your agent's tour";
 const GROUPS: Record<Weight, string> = {
   core: "The core, most changed first",
   doc: "Docs alone",
@@ -226,7 +228,7 @@ function autoTour(
         continue;
       }
       const label = v.m.names.get(id) ?? id;
-      const items = changesFor("node", r, v, id, undefined);
+      const items = changesFor("node", r, v, id, undefined, true);
       const w = weigh(hunksOf(items), !items.length);
       const first = firstOf(items, keys, u, pre, doubted, {
         doc: v.doc.path,
@@ -346,11 +348,17 @@ function Walk({
   );
   const pre = prereviews.value.get(id);
   const doubted = doubtsOf(review);
+  const walk = () => autoTour(review, views, u, rank, pre, doubted);
+  // A tour the agent wrote, then what it left out: the Wizard done is the whole change reviewed
+  const withRest = (own: Step[]) => [
+    ...own,
+    ...leftOut(own, walk(), (x) => u.change.get(x.key)).map((s) => ({
+      ...s,
+      group: LEFT_OUT,
+    })),
+  ];
   const steps = useMemo(
-    () =>
-      tour
-        ? fromTour(tour, review, views, u, pre)
-        : autoTour(review, views, u, rank, pre, doubted),
+    () => (tour ? withRest(fromTour(tour, review, views, u, pre)) : walk()),
     [tour, review, views, u, rank, pre, doubted]
   );
   const seenKey = `treefy:seen:${name.value}:${id}`;
@@ -392,7 +400,8 @@ function Walk({
   // F, anywhere, adds the step to the review session
   useEffect(() => {
     here.note = step && (() => writeNote(step.at));
-    return () => void (here.note = undefined);
+    here.pane = () => document.querySelector(".wmain");
+    return () => void ((here.note = undefined), (here.pane = undefined));
   });
   // A and D, or W and S, go to the step before or after; Space marks it reviewed and goes on
   useEffect(() => {
@@ -616,7 +625,6 @@ function Walk({
                           }
                         : undefined
                     }
-                    onPick={() => {}}
                     onCheck={() => {
                       const keys = its.flatMap(
                         (x) => u.change.get(x.key) ?? []

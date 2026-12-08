@@ -19,6 +19,7 @@ import { ago, fuzzy, plural, store as kept } from "../lib/util";
 import {
   fileNow,
   go,
+  here as viewHere,
   loadReview,
   name,
   patch,
@@ -556,6 +557,11 @@ function Viewer({
   }>(() => kept.get("treefy:files-panel", { open: true, tab: "outline" }));
   useEffect(() => kept.set("treefy:files-panel", panel), [panel]);
   const body$ = useRef<HTMLDivElement>(null);
+  // The arrows scroll the file you read
+  useEffect(() => {
+    viewHere.pane = () => body$.current;
+    return () => void (viewHere.pane = undefined);
+  }, []);
   // The lines picked in the view, by a selection over them: what its history tells of. A selection that ends at a line's very start leaves that line out
   const [picked, setPicked] = useState<[number, number]>();
   useEffect(() => {

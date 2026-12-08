@@ -8,7 +8,7 @@ import { runsOf } from "../lib/lines";
 import { plural, splitPath } from "../lib/util";
 import { fileNow, go, name, readFile, route, src } from "../store";
 import type { Def, Hit, Side } from "../types";
-import { pushLayer, Seg, tip } from "./bits";
+import { pushLayer, scrollerOf, Seg, tip } from "./bits";
 import { External, PathIcon, X } from "./icons";
 import { typing } from "./Review";
 
@@ -444,6 +444,7 @@ function UsesBy({ hits, cut, ask }: { hits: Hit[]; cut: boolean; ask: Ask }) {
           hits={mine}
           ask={ask}
           lit={pick.line}
+          whole
         />
       </div>
       <div class="pk-refs" role="listbox" aria-label="The files that use it">
@@ -491,6 +492,9 @@ function UsesBy({ hits, cut, ask }: { hits: Hit[]; cut: boolean; ask: Ask }) {
   );
 }
 
+/** The longest file the uses' peek shows whole; a longer one shows each use with its lines around. */
+const WHOLE = 5000;
+
 /**
  * A file's uses, each from three lines above it to two below, highlighted as the definitions are, so where it stands reads at a
  * glance; uses that close merge into one run. The lines around come from the file once it's read, the line alone till then. Each
@@ -501,12 +505,15 @@ function Uses({
   hits,
   ask,
   lit,
+  whole,
 }: {
   path: string;
   hits: Hit[];
   ask: Ask;
   /** The use picked: lit, and brought into view. */
   lit?: number;
+  /** The whole file, as VS Code's peek shows it, once it's read: scroll it anywhere around the use picked. */
+  whole?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(() => fileNow(path, ask.at));
@@ -518,10 +525,13 @@ function Uses({
   const lines = typeof text === "string" ? text.split("\n") : undefined;
   const toks = useTokens(path, typeof text === "string" ? text : "");
   const at = new Set(hits.map((h) => h.line));
-  const runs = runsOf(
-    hits.map((h) => h.line),
-    lines?.length
-  );
+  const all = whole && lines && lines.length <= WHOLE;
+  const runs = all
+    ? [[1, lines.length] as const]
+    : runsOf(
+        hits.map((h) => h.line),
+        lines?.length
+      );
   const find = asWord(ask.word);
   const open = (n: number) =>
     go({
@@ -532,15 +542,19 @@ function Uses({
       entry: ask.at?.entry,
       side: ask.at?.side,
     });
-  useEffect(
-    () =>
-      box.current
-        ?.querySelector(`[data-n="${lit}"]`)
-        ?.scrollIntoView({ block: "nearest" }),
-    [lit, !!lines]
-  );
+  // The use picked a third of the way down its pane, its own scroll alone moved
+  useEffect(() => {
+    const el = box.current?.querySelector(`[data-n="${lit}"]`);
+    const pane = scrollerOf(el);
+    if (el && pane) {
+      pane.scrollTop +=
+        el.getBoundingClientRect().top -
+        pane.getBoundingClientRect().top -
+        pane.clientHeight / 3;
+    }
+  }, [lit, !!lines]);
   return (
-    <div class="pk-runs" ref={box}>
+    <div class={`pk-runs ${all ? "all" : ""}`} ref={box}>
       {runs.map(([a, b]) => (
         <div class="pk-run" key={a}>
           {Array.from({ length: b - a + 1 }, (_, k) => a + k).map((n) => {

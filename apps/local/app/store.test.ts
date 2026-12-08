@@ -240,3 +240,15 @@ test("a toast eases out a moment before it goes, so it never just blinks off", a
 test("a change's check sits at its header's right by default, where GitHub's Viewed is", () => {
   expect(store.DEFAULTS.check).toBe("right");
 });
+
+test("undo goes back where the step was taken and says what it took back", async () => {
+  const { go, replace, route, step, toasts, undo } = store;
+  replace({ view: "review", entry: "branch:x", file: "a.ts", hunk: 0 });
+  let undone = 0;
+  step("Marked 1 change reviewed", () => undone++);
+  go({ view: "review", entry: "branch:x", file: "b.ts", hunk: 2 });
+  await undo();
+  expect(undone).toBe(1);
+  expect(route.value).toMatchObject({ file: "a.ts", hunk: 0 });
+  expect(toasts.value.at(-1)?.text).toBe("Undone: Marked 1 change reviewed");
+});

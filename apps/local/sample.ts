@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { io } from "./io";
-import { home, saveTour } from "./notes";
+import { home, savePrereview, saveTour } from "./notes";
 import { snapshotData } from "./snapshot";
 
 /**
@@ -230,6 +230,26 @@ export async function sample(keep?: string) {
         },
       ],
       written: "2026-11-22T11:00:00.000Z",
+    });
+    // A fresh agent's calls on it, so the tour can show them beside your checks
+    savePrereview(store, {
+      entry: "branch:wt/steep-alarm",
+      title: "A fresh look at the reminder",
+      steps: [
+        {
+          title: "The steep node names the reminder",
+          at: { doc: "docs/brew.md", node: "steep" },
+          text: "Its line says what the timer does now.",
+          call: "✓",
+        },
+        {
+          title: "A steep shorter than the lead",
+          at: { file: "src/timer.ts", lines: [1, 9] },
+          text: "A green's two minutes get the reminder at one; a steep shorter than a minute would get it at once.",
+          call: "?",
+        },
+      ],
+      written: "2026-11-22T11:05:00.000Z",
     });
     return await snapshotData(io, [top], 4);
   } finally {

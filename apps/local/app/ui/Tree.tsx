@@ -121,8 +121,9 @@ function Block({
 }) {
   const d = p.decor?.(g.id) ?? {};
   const pressable = !!p.onPress;
-  // Modern draws a node on one line, its name first; the picked one, or all of them with Details on, in full
-  const full = classic || p.full || p.sel === g.id || settings.value.details;
+  // Modern draws a node on one line, its name first, the picked one too: what it says in full reads beside the tree; all of them in
+  // full with Details on
+  const full = classic || p.full || settings.value.details;
   const cls = [
     "grp",
     g.gap && "gap",
@@ -421,18 +422,19 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
           must read
         </span>
       ) : null}
-      {d.call ? (
-        <CallMark
-          call={d.call}
-          onClick={p.onOpen && (() => p.onOpen!(g.id))}
-          title={
-            p.onOpen
-              ? `The pre-review's call: press for why${d.open ? "" : " (o)"}`
-              : undefined
-          }
-        />
-      ) : null}
-      {open ? (
+      {open && !p.onOpen ? (
+        <span
+          class={`chip ${d.section?.changed ? "sec changed" : d.section ? "sec" : "flag"}`}
+          title={`${d.section ? "Its section" : ""}${d.section && d.flags ? " and " : ""}${d.flags ? "its flags" : ""}: beside the tree once it's picked`}
+        >
+          {d.section ? "§" : null}
+          {d.flags ? (
+            <>
+              <Flag size={11} /> {d.flags}
+            </>
+          ) : null}
+        </span>
+      ) : open ? (
         <button
           type="button"
           class={`chip ${d.section?.changed ? "sec changed" : d.section ? "sec" : "flag"} ${d.open ? "on" : ""}`}
@@ -470,6 +472,17 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
           {d.notes ? <span>{d.notes}</span> : null}
         </button>
       )}
+      {d.call ? (
+        <CallMark
+          call={d.call}
+          onClick={p.onOpen && (() => p.onOpen!(g.id))}
+          title={
+            p.onOpen
+              ? `The pre-review's call: press for why${d.open ? "" : " (o)"}`
+              : undefined
+          }
+        />
+      ) : null}
       {d.state && p.onCheck ? (
         <CheckButton
           state={d.state}
@@ -482,7 +495,6 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
   );
 }
 
-/** A round check: empty, half (some of it reviewed) or full. */
 /** A round check: empty, filled as far as it is reviewed (share, 0 to 1), or done. */
 export function CheckButton({
   state,

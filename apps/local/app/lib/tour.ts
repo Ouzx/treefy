@@ -47,9 +47,15 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "The changes",
-    text: "The code a node explains, beside it. Check a change once you've read it, [[act]]; a node is done once its changes are.",
+    text: "The code a node explains, beside it, a file's changes on one card. A press on a card picks it; check it once you've read it, [[act]]. A node is done once its changes are.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
+  },
+  {
+    title: "Your agent's calls",
+    text: "A fresh agent's pre-review calls each place: ✓ fine to skim, ? worth a look, ✗ wrong. Its mark is the dashed one, beside your own round check: its call, never your review. Its words sit over the code, a call on lines right under them.",
+    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    target: ".flowpane .call",
   },
   {
     title: "Flags",
@@ -128,4 +134,56 @@ export const STEPS: TourStop[] = [
     route: { view: "overview" },
     target: '.topbar [aria-label="Settings"]',
   },
+];
+
+/** The keys' tour: how treefy moves, as a game does, on the sample. */
+export const KEY_STEPS: TourStop[] = [
+  {
+    title: "Move",
+    text: "Your left hand moves what's picked, as in a game: [[up]] and [[down]] walk the nodes of a flow, then a node's changes; the two keys that step this tour go into a node's changes and back out. What the keys pick comes into view.",
+    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    target: ".flowpane",
+  },
+  {
+    title: "Scroll",
+    text: "The arrows scroll what you read, a few lines at a time, [[scrollUp]] and [[scrollDown]]; a page at a time, [[pageUp]] and [[pageDown]]; the code picked sideways, [[scrollLeft]] and [[scrollRight]].",
+    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    target: ".chgpane",
+  },
+  {
+    title: "Act",
+    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, or a step of the Wizard. A press on a card picks it, so the key marks that one. [[markAll]] marks every change listed.",
+    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    target: ".chgpane",
+  },
+  {
+    title: "A key's variant",
+    text: "A key with its capital does the next thing along: [[approve]] approves the change, [[changes]] asks for changes; [[note]] adds what you picked to the review session, [[nextNote]] goes where its next note points.",
+    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    target: ".verdict",
+  },
+  {
+    title: "A step further",
+    text: "Held with the key beside the space bar, a key reaches further: [[undo]] takes back your last mark and shows you what came back, [[box]] finds anything a few keys away, [[searchCode]] searches the code.",
+    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    target: ".topbar .search",
+  },
+  {
+    title: "Views and panes",
+    text: "The number row goes to each view, [[overview]] to [[docs]]; [[prevTab]] and [[nextTab]] switch the tabs within one; [[leftPanel]] and [[rightPanel]] show or hide a review's side panels.",
+    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    target: ".tabs",
+  },
+  {
+    title: "Every key",
+    text: "[[help]] lists every key, place by place, and its search finds one by what it does or by its keys.",
+    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    target: '.topbar [aria-label="Keyboard shortcuts"]',
+  },
+];
+
+/** The tours, each started from the box or the Tours dialog: the app's main parts, and its keys. */
+export const TOURS: { name: string; steps: TourStop[] }[] = [
+  { name: "The app", steps: STEPS },
+  { name: "The keys", steps: KEY_STEPS },
 ];

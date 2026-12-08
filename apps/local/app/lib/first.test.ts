@@ -8,6 +8,7 @@ import {
   callPlace,
   callRows,
   codeCalls,
+  leftOut,
   nodeCalls,
   placeCalls,
   readFirst,
@@ -253,5 +254,38 @@ test("a call is mentioned as its own place with its words quoted, so the review 
     doc: "docs/pay.md",
     node: "Charge",
     quote: "✗ No retry",
+  });
+});
+
+describe("leftOut", () => {
+  const step = (keys: string[], items: string[] = keys) => ({
+    keys,
+    items: items.map((key) => ({ key })),
+  });
+
+  test("a written tour is followed by what none of its steps marks, each step cut to what's left", () => {
+    const tour = [step(["a", "b"]), step(["n:root"], [])];
+    const rest = [
+      step(["a"]),
+      step(["b", "c"]),
+      step(["n:root"], []),
+      step(["d"]),
+    ];
+    expect(leftOut(tour, rest, (x) => x.key)).toEqual([
+      step(["c"]),
+      step(["d"]),
+    ]);
+  });
+
+  test("a mark two steps of the walk share is left to the first", () => {
+    expect(leftOut([], [step(["a", "b"]), step(["b"])], (x) => x.key)).toEqual([
+      step(["a", "b"]),
+    ]);
+  });
+
+  test("a step's own mark, with no changes, stays as it is", () => {
+    expect(leftOut([], [step(["n:x"], [])], (x) => x.key)).toEqual([
+      step(["n:x"], []),
+    ]);
   });
 });

@@ -276,7 +276,12 @@ export function Palette() {
     );
     if (canTour()) {
       act("Take the tour of the app", <Book />, () => void startTour());
-      act("Tours: every step of the tour", <Book />, () => {
+      act(
+        "Take the tour of the keys: move, scroll, act",
+        <Book />,
+        () => void startTour(0, 1)
+      );
+      act("Tours: every step of the tours", <Book />, () => {
         toursOpen.value = true;
       });
     }

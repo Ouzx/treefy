@@ -65,15 +65,14 @@ import {
   units,
   where,
 } from "../lib/marks";
-import type { Units } from "../lib/marks";
+import type { State, Units } from "../lib/marks";
 import { render as md } from "../lib/md";
 import { respaced } from "../lib/moves";
-import type { Move } from "../lib/moves";
 import { tally } from "../lib/noise";
 import type { Noise } from "../lib/noise";
 import { asked, explainAsk, prAsk } from "../lib/prs";
 import { chime } from "../lib/sound";
-import { ancestors, groups, places } from "../lib/tree";
+import { ancestors, groups, nodeLinks, places, rootOf } from "../lib/tree";
 import {
   ago,
   flowDrag,
@@ -132,6 +131,7 @@ import {
   Spans,
   pressKey,
   keepBelow,
+  reveal,
   tip,
   useFold,
 } from "./bits";
@@ -145,8 +145,6 @@ import {
   inCall,
   inDoubt,
   MoreLines,
-  MovedFrom,
-  movesIn,
   PICK,
   priorOf,
   revertHunk,
@@ -281,6 +279,8 @@ let quietPick = false;
 
 /** The review's tabs, in the order Q and E go through them. */
 const MODES: Mode[] = ["split", "map", "flags"];
+/** The flow's tree's share of the panes as a review first opens. */
+const FLOW_FR = 0.85;
 
 export const what = (r: Review) =>
   r.target.kind === "branch"
@@ -826,13 +826,17 @@ export const cardsOf = (items: readonly Item[]) => {
   });
 };
 
-/** The changes a scope lists: a node's (else the ones under it), a flow's in its nodes' order, a file's, the loose ones, or all. */
+/**
+ * The changes a scope lists: a node's (the root's, its whole flow's), a flow's in its nodes' order, a file's, the loose ones, or
+ * all. `own` keeps a node to its own line's, the root's too, as a step of the Wizard is.
+ */
 export function changesFor(
   scope: Scope,
   r: Review,
   cur: DocView | undefined,
   node: string | undefined,
-  file: string | undefined
+  file: string | undefined,
+  own = false
 ): Item[] {
   const byPath = new Map(r.files.map((f) => [f.path, f]));
   const every = (f: FileChange): Item[] =>
@@ -857,9 +861,10 @@ export function changesFor(
     return out;
   };
   if (scope === "node" && cur && node !== undefined) {
-    const own = cur.links.filter((l) => l.node === node);
     return fromLinks(
-      own.length ? own : cur.links.filter((l) => l.node.startsWith(`${node}.`))
+      own
+        ? cur.links.filter((l) => l.node === node)
+        : nodeLinks(cur.links, cur.m.order, node)
     );
   }
   if (scope === "flow") {
@@ -972,7 +977,9 @@ function Panels({
     }
   }, [r.file]);
   const [mobile, setMobile] = useState<"root" | "flow" | "changes">("flow");
-  const [flowFr, setFlowFr] = useState(() => kept.get("treefy:flow-fr", 0.85));
+  const [flowFr, setFlowFr] = useState(() =>
+    kept.get("treefy:flow-fr", FLOW_FR)
+  );
   // The flow's tree folded to a strip, the code taking its width; kept, as the panes' widths are
   const [flowShut, setFlowShut] = useState(() =>
     kept.get("treefy:flow-shut", false)
@@ -982,17 +989,7 @@ function Panels({
     setFlowShut(!flowShut);
   };
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    setClosed(new Set());
-    setOpened(
-      new Set(
-        s.sections && cur
-          ? [...cur.sections].filter(([, x]) => x.change).map(([id]) => id)
-          : []
-      )
-    );
-  }, [cur?.doc.path]);
+  useEffect(() => setClosed(new Set()), [cur?.doc.path]);
   const lastPick = useRef<"node" | "change">("node");
   const flowRef = useRef<HTMLElement>(null);
   const chgRef = useRef<HTMLElement>(null);
@@ -1063,11 +1060,13 @@ function Panels({
     return new Set<string>();
   }, [cur, selChange, scope, picked, r.file]);
 
+  // What the keys or a link picked comes into view, under its pane's header: a node when it's out of sight, a card at the top
   useLayoutEffect(() => {
     if (selNode !== undefined) {
-      flowRef.current
-        ?.querySelector(`[data-node="${CSS.escape(selNode)}"]`)
-        ?.scrollIntoView({ block: "nearest" });
+      reveal(
+        flowRef.current?.querySelector(`[data-node="${CSS.escape(selNode)}"]`),
+        false
+      );
     }
   }, [selNode, path]);
   useLayoutEffect(() => {
@@ -1079,9 +1078,12 @@ function Panels({
     if (quietPick) {
       quietPick = false;
     } else if (selChange) {
-      chgRef.current
-        ?.querySelector(`[data-hunk="${CSS.escape(selChange)}"]`)
-        ?.scrollIntoView({ block: "nearest" });
+      reveal(
+        chgRef.current
+          ?.querySelector(`[data-hunk="${CSS.escape(selChange)}"]`)
+          ?.closest(".chg"),
+        true
+      );
     }
   }, [selChange]);
 
@@ -1093,19 +1095,6 @@ function Panels({
   };
   const pressNode = (id: string) => {
     lastPick.current = "node";
-    if (
-      selNode === id &&
-      cur &&
-      (cur.sections.has(id) ||
-        cur.flags.has(id) ||
-        nodeCalls(
-          prereviews.value.get(active.value ?? ""),
-          cur.doc.path,
-          cur.m.names.get(id) ?? id
-        ).length)
-    ) {
-      setOpened((o) => toggle(o, id));
-    }
     setClosed((c) => {
       const up = ancestors(id).filter((a) => c.has(a));
       if (!up.length) {
@@ -1134,8 +1123,9 @@ function Panels({
     patch({ node: undefined, file: it?.f.path, hunk: it?.i });
     setMobile("changes");
   };
-  // The next node of this flow with something left to review, else the next flow's first
-  const advanceFrom = (id: string | undefined) => {
+  // The next node of this flow with something left to review, else the next flow's first; `into` its first change left, as the
+  // check that got here was a change's, so the next Space marks a change too, never the whole node
+  const advanceFrom = (id: string | undefined, into = false) => {
     if (!cur) {
       return;
     }
@@ -1151,8 +1141,18 @@ function Panels({
       ...ids.slice(at + 1),
       ...ids.slice(0, Math.max(0, at)),
     ]);
+    const enter = (v: DocView, node: string) => {
+      const first = changesFor("node", review, v, node, undefined).find(
+        (x) => !noisy(x) && !marks.value.has(u.change.get(x.key) ?? "")
+      );
+      if (into && first) {
+        lastPick.current = "change";
+        patch({ file: first.f.path, hunk: first.i });
+      }
+    };
     if (here !== undefined) {
-      return pressNode(here);
+      pressNode(here);
+      return enter(cur, here);
     }
     const i = order.indexOf(cur.doc.path);
     for (const doc of [
@@ -1161,10 +1161,10 @@ function Panels({
     ]) {
       const v = views.find((x) => x.doc.path === doc);
       const next = v && left(doc, v.m.order);
-      if (next !== undefined) {
+      if (v && next !== undefined) {
         setPicked(undefined);
         patch({ doc, node: next, file: undefined, hunk: undefined });
-        return;
+        return enter(v, next);
       }
     }
   };
@@ -1172,16 +1172,15 @@ function Panels({
     if (!cur) {
       return;
     }
-    const keys = u.node.get(`${cur.doc.path}#${id}`);
-    if (!keys) {
+    const keys =
+      id === rootOf(cur.m.order)
+        ? u.doc.get(cur.doc.path)
+        : u.node.get(`${cur.doc.path}#${id}`);
+    if (!keys?.length) {
       return;
     }
     const on = stateOf(keys, marks.value) !== "done";
     check(keys, on, u, titles, "tree");
-    // Checked, it folds to its line, its flags and section with it
-    if (on && opened.has(id)) {
-      setOpened((o) => toggle(o, id));
-    }
     if (on && s.advance) {
       advanceFrom(id);
     }
@@ -1204,7 +1203,7 @@ function Panels({
     if (next) {
       pickChange(next);
     } else if (scope === "node") {
-      advanceFrom(selNode);
+      advanceFrom(selNode, true);
     }
   };
   const comment = () => {
@@ -1222,10 +1221,11 @@ function Panels({
     }
   };
 
-  // F, anywhere, adds what was picked here to the review session
+  // F, anywhere, adds what was picked here to the review session; the arrows scroll the code and what the pick explains
   useEffect(() => {
     here.note = comment;
-    return () => void (here.note = undefined);
+    here.pane = () => chgRef.current;
+    return () => void ((here.note = undefined), (here.pane = undefined));
   });
   // W and S walk the list at hand, the nodes or, once in them, the changes; D goes into a node's changes, A back out to it, then to
   // the whole flow; Space marks what was picked; Enter opens its section; Shift and W or S changes flows
@@ -1251,7 +1251,7 @@ function Panels({
         "close",
         "filter",
         "legend",
-        ...(control ? [] : (["act", "open", "markAll"] as const)),
+        ...(control ? [] : (["act", "markAll"] as const)),
       ]);
       if (!k) {
         return;
@@ -1298,10 +1298,6 @@ function Panels({
           checkChange(selItem);
         } else if (selNode !== undefined) {
           checkNode(selNode);
-        }
-      } else if (k === "open") {
-        if (selNode !== undefined) {
-          setOpened((o) => toggle(o, selNode));
         }
       } else if (k === "split") {
         const parts = selItem ? cardOf(selItem).filter((x) => x.i >= 0) : [];
@@ -1352,8 +1348,23 @@ function Panels({
     return () => document.removeEventListener("keydown", keys);
   });
 
+  // A double click on the line puts the panes back as a review first opens them
+  const pressed = useRef(0);
+  const reset = () => {
+    kept.set("treefy:flow-fr", FLOW_FR);
+    kept.set("treefy:flow-shut", false);
+    setFlowFr(FLOW_FR);
+    setFlowShut(false);
+    panes.current?.style.setProperty("--flow", `${FLOW_FR}fr`);
+    panes.current?.classList.remove("noflow");
+  };
   // A drag moves the panels' CSS width alone, so nothing renders again until it ends; the page selects no text meanwhile
   const drag = (e: PointerEvent) => {
+    if (e.timeStamp - pressed.current < 400) {
+      pressed.current = 0;
+      return reset();
+    }
+    pressed.current = e.timeStamp;
     const el = panes.current;
     const flow = flowRef.current;
     const bar = e.currentTarget as HTMLElement;
@@ -1536,9 +1547,7 @@ function Panels({
                 sel={selNode}
                 linked={linked}
                 closed={closed}
-                opened={opened}
                 setClosed={setClosed}
-                setOpened={setOpened}
                 onPress={pressNode}
                 onCheck={checkNode}
                 onOpenDoc={openDoc}
@@ -1554,6 +1563,7 @@ function Panels({
         <div
           class="splitter"
           onPointerDown={drag}
+          title="Drag to resize; a double click puts it back"
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize the panels"
@@ -1589,6 +1599,11 @@ function Panels({
             )}
             onPick={pickChange}
             onCheck={checkChange}
+            onCheckNode={checkNode}
+            onPickNode={() => {
+              lastPick.current = "node";
+              patch({ file: undefined, hunk: undefined });
+            }}
             onNode={(doc, id) =>
               doc === path
                 ? pressNode(id)
@@ -1809,9 +1824,7 @@ function FlowPane({
   sel,
   linked,
   closed,
-  opened,
   setClosed,
-  setOpened,
   onPress,
   onCheck,
   onOpenDoc,
@@ -1821,9 +1834,7 @@ function FlowPane({
   sel?: string;
   linked: ReadonlySet<string>;
   closed: ReadonlySet<string>;
-  opened: ReadonlySet<string>;
   setClosed: (f: (c: ReadonlySet<string>) => ReadonlySet<string>) => void;
-  setOpened: (f: (c: ReadonlySet<string>) => ReadonlySet<string>) => void;
   onPress: (id: string) => void;
   onCheck: (id: string) => void;
   onOpenDoc: (doc: string) => void;
@@ -1840,9 +1851,12 @@ function FlowPane({
     return out;
   }, [v]);
   const pre = prereviews.value.get(active.value ?? "");
+  const root = rootOf(v.m.order);
   const decor = (id: string): Decor => {
     const sec = v.sections.get(id);
     const keys = u.node.get(`${v.doc.path}#${id}`);
+    // The root stands for its whole flow: its check is the flow's
+    const mine = id === root ? u.doc.get(v.doc.path) : keys;
     return {
       // Must read: shown where it starts, and on each node under it with something to review
       must:
@@ -1851,11 +1865,10 @@ function FlowPane({
       call: worst(
         nodeCalls(pre, v.doc.path, v.m.names.get(id) ?? id).map((c) => c.call)
       ),
-      state: stateOf(u.node.get(`${v.doc.path}#${id}`), m),
-      share: shareOf(u.node.get(`${v.doc.path}#${id}`), m),
+      state: stateOf(mine, m),
+      share: shareOf(mine, m),
       changed: changed.has(id),
       section: sec && { changed: !!sec.change },
-      open: opened.has(id),
       flags: v.flags.get(id)?.length,
       codes: codes.get(id)?.size,
       notes: notesOn(open, { doc: v.doc.path, node: v.m.names.get(id) ?? id })
@@ -1865,14 +1878,6 @@ function FlowPane({
         : 0,
     };
   };
-  const under = (id: string) =>
-    opened.has(id) ? (
-      <Attachments
-        v={v}
-        id={id}
-        onClose={() => setOpened((o) => toggle(o, id))}
-      />
-    ) : undefined;
   return (
     <>
       <FlowTree
@@ -1882,11 +1887,9 @@ function FlowPane({
         sel={sel}
         linked={linked}
         decor={decor}
-        under={under}
         onPress={onPress}
         onFold={(id) => setClosed((c) => toggle(c, id))}
         onCheck={onCheck}
-        onOpen={(id) => setOpened((o) => toggle(o, id))}
         onComment={(id) =>
           writeNote({ doc: v.doc.path, node: v.m.names.get(id) ?? id })
         }
@@ -1958,52 +1961,15 @@ function nodeNotes(v: DocView, id: string, calls: readonly TourStep[]) {
   );
 }
 
-/** What hangs under a node when it opens: its calls and flags heading its section, one frame. */
-function Attachments({
-  v,
-  id,
-  onClose,
-}: {
-  v: DocView;
-  id: string;
-  onClose?: () => void;
-}) {
-  const s = v.sections.get(id);
-  const calls = nodeCalls(
-    prereviews.value.get(active.value ?? ""),
-    v.doc.path,
-    v.m.names.get(id) ?? id
-  );
-  const notes = nodeNotes(v, id, calls);
-  return (
-    <div class="attach">
-      {s ? (
-        <Section
-          heading={s.heading}
-          lines={s.lines}
-          change={s.change}
-          notes={notes}
-          onClose={onClose}
-        />
-      ) : (
-        notes && <div class="section">{notes}</div>
-      )}
-    </div>
-  );
-}
-
 function Section({
   heading,
   lines,
   change,
-  notes,
   onClose,
 }: {
   heading: string;
   lines: string[];
   change?: string;
-  /** What heads it: the pre-review's calls on its node, its flags. */
-  notes?: ComponentChildren;
   onClose?: () => void;
 }) {
   // A section added whole reads better as text; a changed or removed one as its diff
@@ -2045,7 +2011,6 @@ function Section({
           </button>
         )}
       </div>
-      {notes}
       <div class="sb">
         {as === "read" ? (
           <div
@@ -2087,6 +2052,8 @@ function ChangesPane({
   onBack,
   onPick,
   onCheck,
+  onCheckNode,
+  onPickNode,
   onNode,
   showFiles,
   onFiles,
@@ -2109,6 +2076,9 @@ function ChangesPane({
   onBack: () => void;
   onPick: (it: Item) => void;
   onCheck: (it: Item) => void;
+  /** A node's own check, for one whose change is in its doc alone. */
+  onCheckNode: (id: string) => void;
+  onPickNode: () => void;
   onNode: (doc: string, id: string) => void;
   showFiles: boolean;
   onFiles: () => void;
@@ -2122,6 +2092,20 @@ function ChangesPane({
   const done = filesDone(byFile, m);
   const label =
     node === undefined ? undefined : short(cur?.m.names.get(node) ?? node);
+  const root = cur && node !== undefined && node === rootOf(cur.m.order);
+  // A node with no code of its own listed has its own check here; the nodes under it hold theirs
+  const own =
+    cur && node !== undefined && !root && !items.length
+      ? u.node.get(`${cur.doc.path}#${node}`)
+      : undefined;
+  const under =
+    cur && node !== undefined && !root && !items.length
+      ? new Set(
+          cur.links
+            .filter((l) => l.node.startsWith(`${node}.`))
+            .map((l) => hk(l.file, l.hunk))
+        ).size
+      : 0;
   const title =
     scope === "node"
       ? label
@@ -2146,7 +2130,9 @@ function ChangesPane({
           </div>
           <div class="p">
             {scope === "node"
-              ? "what this node explains"
+              ? root
+                ? "everything its flow explains, in its order"
+                : "what this node explains"
               : scope === "flow"
                 ? "everything this flow explains, in its order"
                 : scope === "file"
@@ -2213,7 +2199,28 @@ function ChangesPane({
         </div>
       </div>
       {scope === "node" && cur && node !== undefined && (
-        <NodeCard v={cur} id={node} has={items.length > 0} />
+        <NodeCard
+          v={cur}
+          id={node}
+          has={items.length > 0}
+          sel={sel === undefined}
+          onPick={onPickNode}
+          check={
+            own?.length
+              ? {
+                  state: stateOf(own, m)!,
+                  share: shareOf(own, m),
+                  onCheck: () => onCheckNode(node),
+                }
+              : undefined
+          }
+        />
+      )}
+      {under > 0 && (
+        <div class="ncunder faint">
+          No code of its own: the nodes under it explain{" "}
+          {plural(under, "change")}, and <Keys k="down" /> walks them.
+        </div>
       )}
       {items.length ? (
         <div class="chglist">
@@ -2234,6 +2241,11 @@ function ChangesPane({
                       doc: cur.doc.path,
                       node: names.get(cur.doc.path)?.get(node) ?? node,
                     }
+                  : undefined
+              }
+              here={
+                scope === "node" && cur && node !== undefined
+                  ? { doc: cur.doc.path, id: node }
                   : undefined
               }
               onPick={() => onPick(its.find((x) => x.key === sel) ?? its[0]!)}
@@ -2276,17 +2288,30 @@ function ChangesPane({
   );
 }
 
-/** The node picked: where it sits, its flags and section, and the code it names when no change backs it. */
+/**
+ * The node picked, as one card: where it sits, what its line and notes say, your agent's call and your check at its right (the
+ * check when no code of its own is listed to check instead), then its calls and flags, its section, and the code it names when no
+ * change backs it; each part ruled off from the next.
+ */
 export function NodeCard({
   v,
   id,
   has,
   bare,
+  check: mine,
+  sel,
+  onPick,
 }: {
   v: DocView;
   id: string;
   has: boolean;
   bare?: boolean;
+  /** What the keys act on: no change of it is picked. */
+  sel?: boolean;
+  /** A press on it picks it, so Space marks the node. */
+  onPick?: () => void;
+  /** Its own check: for a node whose change is in its doc alone, which no change card checks. */
+  check?: { state: State; share: number; onCheck: () => void };
 }) {
   const n = v.m.byId.get(id);
   const s = v.sections.get(id);
@@ -2297,6 +2322,7 @@ export function NodeCard({
     v.m.names.get(id) ?? id
   );
   const notes = nodeNotes(v, id, calls);
+  const call = worst(calls.map((c) => c.call));
   const crumbs = ancestors(id).map((a) => v.m.names.get(a) ?? a);
   const named = useMemo(() => {
     const seen = new Map<
@@ -2311,44 +2337,65 @@ export function NodeCard({
   if (!n) {
     return null;
   }
+  const empty = !has && !named.length && !s && !flags.length && !calls.length;
   return (
     <div
-      class="nodecard"
+      class={`nodecard ${sel ? "sel" : ""}`}
       data-at={JSON.stringify({
         doc: v.doc.path,
         node: v.m.names.get(id) ?? id,
       })}
+      onClick={(e) =>
+        !(e.target as Element).closest("button, a, input") &&
+        getSelection()?.isCollapsed !== false &&
+        onPick?.()
+      }
     >
-      {!bare && crumbs.length > 0 && (
-        <div class="crumbs">{crumbs.join(" › ")} ›</div>
-      )}
-      {!bare && (
-        <div class="nt">
-          <Spans spans={n.spans} />
-        </div>
-      )}
-      {!bare && n.notes.length > 0 && (
-        <div class="nn">
-          {n.notes.map((x, i) => (
-            <div
-              key={i}
-              class={x.diff === "+" ? "add" : x.diff === "-" ? "del" : ""}
-            >
-              <Spans spans={x.spans} />
+      {(!bare || mine) && (
+        <div class="nch">
+          {!bare && crumbs.length > 0 && (
+            <div class="crumbs">{crumbs.join(" › ")} ›</div>
+          )}
+          <div class="ncrow">
+            {!bare && (
+              <div class="nt">
+                <Spans spans={n.spans} />
+              </div>
+            )}
+            {mine && (
+              <span class="ncside">
+                {call && <CallMark call={call} />}
+                <CheckButton
+                  state={mine.state}
+                  share={mine.share}
+                  onClick={mine.onCheck}
+                  label="this node"
+                />
+              </span>
+            )}
+          </div>
+          {!bare && n.notes.length > 0 && (
+            <div class="nn">
+              {n.notes.map((x, i) => (
+                <div
+                  key={i}
+                  class={x.diff === "+" ? "add" : x.diff === "-" ? "del" : ""}
+                >
+                  <Spans spans={x.spans} />
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       )}
-      {s ? (
+      {notes}
+      {s && (
         <Section
           key={`${v.doc.path}#${id}`}
           heading={s.heading}
           lines={s.lines}
           change={s.change}
-          notes={notes}
         />
-      ) : (
-        notes && <div class="section">{notes}</div>
       )}
       {!has && named.length > 0 && (
         <div class="named">
@@ -2366,19 +2413,11 @@ export function NodeCard({
           ))}
         </div>
       )}
-      {!bare &&
-        !has &&
-        !named.length &&
-        !s &&
-        !flags.length &&
-        !calls.length && (
-          <div
-            class="faint"
-            style={{ fontSize: "var(--text-md)", padding: "4px 2px" }}
-          >
-            This node names no code and has no section.
-          </div>
-        )}
+      {!bare && empty && (
+        <div class="ncnone faint">
+          This node names no code and has no section.
+        </div>
+      )}
     </div>
   );
 }
@@ -2549,6 +2588,7 @@ export function ChangeCard({
   sel,
   lead = true,
   skip,
+  here,
   onPick,
   onCheck,
   onNode,
@@ -2564,7 +2604,10 @@ export function ChangeCard({
   lead?: boolean;
   /** The node shown above the card: its calls read there, not here. */
   skip?: { doc: string; node: string };
-  onPick: () => void;
+  /** The node picked beside it, by id: no link to where you already are. */
+  here?: { doc: string; id: string };
+  /** Picks it, in Review; the Wizard's cards pick nothing. */
+  onPick?: () => void;
   onCheck: () => void;
   onNode: (doc: string, id: string) => void;
 }) {
@@ -2602,6 +2645,10 @@ export function ChangeCard({
   // Reviewed, its body eases shut and opened again eases open; a long one at once, as easing thousands of lines stutters
   const big = hs.reduce((n, x) => n + x.lines.length, 0) > 300;
   const drawn = useFold(open, big ? 0 : undefined);
+  // A long one, once built, stays built folded, only hidden: it opens again at once, never a blank box filling in
+  const [built, setBuilt] = useState(open);
+  useEffect(() => void (open && setBuilt(true)), [open]);
+  const warm = big && built;
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (done && fold) {
@@ -2634,6 +2681,9 @@ export function ChangeCard({
     }
     return [...seen.values()];
   }, [review, f, ix.join(","), names]);
+  const links = explains.filter(
+    (l) => !(here && l.doc === here.doc && l.node === here.id)
+  );
   const [add, del] = useMemo(() => {
     const all = hs.flatMap((x) => body(x.lines));
     return ["+", "-"].map((k) => all.filter((l) => l[0] === k).length);
@@ -2679,10 +2729,10 @@ export function ChangeCard({
       onClick={(e) => {
         e.stopPropagation();
         // A press marks it where it is, as the check does
-        if (!sel) {
+        if (onPick && !sel) {
           quietPick = true;
         }
-        onPick();
+        onPick?.();
         onCheck();
       }}
     >
@@ -2702,6 +2752,19 @@ export function ChangeCard({
       class={`chg ${done ? "done" : "todo"} ${sel ? "sel" : ""} ${open ? "open" : ""}`}
       data-hunk={its[0]!.key}
       data-at={JSON.stringify(at)}
+      // A press on it, but on its header, a control, a line number or words being picked, picks it where it is: Space marks it then
+      onClick={(e) => {
+        const t = e.target as Element;
+        if (
+          onPick &&
+          !sel &&
+          !t.closest(".ch, button, a, input, .ln") &&
+          getSelection()?.isCollapsed !== false
+        ) {
+          quietPick = true;
+          onPick();
+        }
+      }}
     >
       <div
         class="ch"
@@ -2712,14 +2775,21 @@ export function ChangeCard({
         onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
         onClick={() => {
           // A press folds it where it is: the view stays where you scrolled it
-          if (!sel) {
+          if (onPick && !sel) {
             quietPick = true;
           }
-          onPick();
+          onPick?.();
           setOpen(!open);
         }}
       >
-        {right ? <PathIcon path={f.path} size={14} /> : zone}
+        {right ? (
+          <PathIcon path={f.path} size={14} />
+        ) : (
+          <>
+            {zone}
+            {call && <CallMark call={call} />}
+          </>
+        )}
         <span class="fp" title={f.path}>
           <span class="dir">{dir}</span>
           {base}
@@ -2761,7 +2831,6 @@ export function ChangeCard({
             doubt
           </Badge>
         )}
-        {call && <CallMark call={call} />}
         <span class="spacer" />
         {hs.length > 0 && (
           <span class="num counts">
@@ -2823,46 +2892,60 @@ export function ChangeCard({
         >
           <External size={13} />
         </button>
+        {right && call && <CallMark call={call} />}
         {right && zone}
       </div>
-      {drawn.shown && (
-        <div class={`cbody ${drawn.state} ${big ? "big" : ""}`}>
+      {(drawn.shown || warm) && (
+        <div
+          class={`cbody ${big ? "big" : drawn.state} ${big && !open ? "shut" : ""}`}
+        >
           <div>
-            <div class="cx">
-              {h?.context && <span class="ctx mono">{h.context}</span>}
-              {explains.map((l) => (
-                <button
-                  type="button"
-                  key={`${l.doc}#${l.node}`}
-                  class="chip link"
-                  title={`${l.by === "symbol" ? "By symbol" : "By path"}: ${l.ref}`}
-                  onClick={(e) => (e.stopPropagation(), onNode(l.doc, l.node))}
-                >
-                  →{" "}
-                  {l.doc === cur?.doc.path
-                    ? ""
-                    : `${short(titles.get(l.doc) ?? l.doc)} › `}
-                  {short(names.get(l.doc)?.get(l.node) ?? l.node)}
-                </button>
-              ))}
-              {!explains.length && (
-                <span class="chip flag">
-                  <Alert size={11} /> no node explains it
-                </span>
-              )}
-              {prior.some(Boolean) && (
-                <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
-                  <Seg
-                    value={whole ? "whole" : "since"}
-                    onChange={(v) => setWhole(v === "whole")}
-                    options={[
-                      { value: "since", label: "Since your review" },
-                      { value: "whole", label: "Whole" },
-                    ]}
-                  />
-                </span>
-              )}
-            </div>
+            {(h?.context ||
+              links.length > 0 ||
+              !explains.length ||
+              prior.some(Boolean)) && (
+              <div class="cx">
+                {h?.context && <span class="ctx mono">{h.context}</span>}
+                {links.map((l) => (
+                  <button
+                    type="button"
+                    key={`${l.doc}#${l.node}`}
+                    class="chip link"
+                    title={`${l.by === "symbol" ? "By symbol" : "By path"}: ${l.ref}`}
+                    onClick={(e) => (
+                      e.stopPropagation(),
+                      onNode(l.doc, l.node)
+                    )}
+                  >
+                    →{" "}
+                    {l.doc === cur?.doc.path
+                      ? ""
+                      : `${short(titles.get(l.doc) ?? l.doc)} › `}
+                    {short(names.get(l.doc)?.get(l.node) ?? l.node)}
+                  </button>
+                ))}
+                {!explains.length && (
+                  <span class="chip flag">
+                    <Alert size={11} /> no node explains it
+                  </span>
+                )}
+                {prior.some(Boolean) && (
+                  <span
+                    class="sincetoggle"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Seg
+                      value={whole ? "whole" : "since"}
+                      onChange={(v) => setWhole(v === "whole")}
+                      options={[
+                        { value: "since", label: "Since your review" },
+                        { value: "whole", label: "Whole" },
+                      ]}
+                    />
+                  </span>
+                )}
+              </div>
+            )}
             {(top.length > 0 || doubted.length > 0) && (
               <div class="cnotes">
                 {top.map((c) => (
@@ -2925,7 +3008,6 @@ export function ChangeCard({
                           <Split
                             path={f.path}
                             h={x}
-                            moved={movesIn(review).get(it.key)}
                             doubted={own}
                             calls={placed.at[k]}
                           />
@@ -2934,7 +3016,6 @@ export function ChangeCard({
                             path={f.path}
                             h={x}
                             focus={focus}
-                            moved={movesIn(review).get(it.key)}
                             doubted={own}
                             calls={placed.at[k]}
                           />
@@ -3089,14 +3170,12 @@ function Lines({
   path,
   h,
   focus,
-  moved,
   doubted,
   calls,
 }: {
   path: string;
   h: Hunk;
   focus?: { side: "+" | "-"; first: number; last: number };
-  moved?: Map<number, Move>;
   doubted?: readonly [number, number][];
   calls?: readonly TourStep[];
 }) {
@@ -3147,14 +3226,12 @@ function Lines({
         const mark = same.has(i) ? " " : l[0];
         const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old;
         const toks = l[0] === "-" ? before[r.before!] : after[r.after!];
-        const mv = moved?.get(i);
         const at = focus && (focus.side === "+" ? r.new : oldN);
         const hit = at !== undefined && at >= focus!.first && at <= focus!.last;
         return (
           <Fragment key={i}>
-            {mv?.head && <MovedFrom m={mv} />}
             <div
-              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${mv ? "mv" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""} ${inCall(r.new, calls) ?? ""}`}
+              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""} ${inCall(r.new, calls) ?? ""}`}
               data-line={r.new}
               data-pos={pos[i]}
             >
@@ -3172,7 +3249,7 @@ function Lines({
                 dangerouslySetInnerHTML={{
                   __html: paint(
                     toks ?? [{ text: l.slice(1) }],
-                    mv ? mv.words : same.has(i) ? undefined : words.get(i)
+                    same.has(i) ? undefined : words.get(i)
                   ),
                 }}
               />
