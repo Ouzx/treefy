@@ -237,8 +237,9 @@ function Dock() {
     if (text === undefined) {
       return toast(`${lines.file} can't be read here`);
     }
+    // A CRLF file's lines without their \r, as the field shows them; the server writes the file's own ending back
     const from = text
-      .split("\n")
+      .split(/\r?\n/)
       .slice(lines.lines![0] - 1, lines.lines![1])
       .join("\n");
     setFix({ for: forKey, from, to: from });
@@ -542,6 +543,17 @@ function Dock() {
   );
 }
 
+/**
+ * Resolves a note, or opens it again, as its file holds it then, never from the copy shown: a reply the agent wrote since stays
+ * (types.ts#resolvedAs).
+ */
+async function resolve(id: string, on: boolean, reply?: string) {
+  const done = await src.value.resolve(name.value, id, on, reply);
+  notes.value = notes.value.map((n) => (n.id === id ? done : n));
+  void loadNotes(true);
+}
+const APPLIED = "Applied in the worktree from the treefy app.";
+
 function Item({ n }: { n: Note }) {
   const fail = (e: unknown) =>
     toast(e instanceof Error ? e.message : String(e));
@@ -564,12 +576,12 @@ function Item({ n }: { n: Note }) {
             {...tip("Mark it resolved yourself; undo takes it back", "undo")}
             aria-label="Mark resolved"
             onClick={() =>
-              void putNote({ ...n, resolved: new Date().toISOString() }).then(
+              void resolve(n.id, true).then(
                 () =>
                   step(
                     "Note resolved",
-                    () => putNote(n),
-                    () => putNote({ ...n, resolved: new Date().toISOString() })
+                    () => resolve(n.id, false),
+                    () => resolve(n.id, true)
                   ),
                 fail
               )
@@ -651,17 +663,13 @@ function Suggested({ n }: { n: Note }) {
     setBusy(true);
     try {
       await s.suggestion!(name.value, n.id);
-      await putNote({
-        ...n,
-        resolved: new Date().toISOString(),
-        reply: "Applied in the worktree from the treefy app.",
-      });
+      await resolve(n.id, true, APPLIED);
       if (n.entry) {
         reread(n.entry);
       }
       step(`Suggestion applied to ${n.at.file}`, async () => {
         await s.suggestion!(name.value, n.id, true);
-        await putNote(n);
+        await resolve(n.id, false, APPLIED);
         if (n.entry) {
           reread(n.entry);
         }

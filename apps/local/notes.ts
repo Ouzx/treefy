@@ -21,6 +21,7 @@ import {
 } from "@treefy/core";
 import type { Doubt, ReviewNote as Note, Session, Tour } from "@treefy/core";
 
+import { resolvedAs } from "./app/types";
 import type { PrLink, Reviewed } from "./app/types";
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
@@ -49,34 +50,52 @@ const pause = new Int32Array(new SharedArrayBuffer(4));
 /**
  * Runs `change`, a read, change and write of a file, while no other process changes it: the app's server, treefy notes and treefy mcp
  * each write the store's files whole. It holds `<path>.lock`, made only where none is; a writer waits for it in steps of a few
- * milliseconds, and takes over one older than STALE, whose writer died. In one process the calls are synchronous, so they never meet.
+ * milliseconds, and takes over one older than STALE, whose writer died: one waiter at a time, holding `<path>.stale.lock` and
+ * looking at its age again there, so a second never removes the lock the first then made. In one process the calls are
+ * synchronous, so they never meet.
  */
 export function locked<T>(path: string, change: () => T): T {
   const lock = `${path}.lock`;
+  const taking = `${path}.stale.lock`;
   mkdirSync(dirname(path), { recursive: true });
-  for (const end = Date.now() + WAIT; ;) {
+  const take = (file: string) => {
     try {
-      closeSync(openSync(lock, "wx"));
-      break;
+      closeSync(openSync(file, "wx"));
+      return true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
         throw error;
       }
+      return false;
     }
-    // The lock itself, never what it may link to: a link to nothing is a lock as old as the link
-    let age = 0;
+  };
+  // The lock itself, never what it may link to: a link to nothing is a lock as old as the link; none, no age
+  const age = (file: string) => {
     try {
-      age = Date.now() - lstatSync(lock).mtimeMs;
+      return Date.now() - lstatSync(file).mtimeMs;
     } catch {
+      return -1;
+    }
+  };
+  for (const end = Date.now() + WAIT; !take(lock);) {
+    const old = age(lock);
+    if (old < 0) {
       continue;
     }
-    if (age > STALE) {
-      rmSync(lock, { force: true });
+    if (old > STALE) {
+      if (take(taking)) {
+        if (age(lock) > STALE) {
+          rmSync(lock, { force: true });
+        }
+        rmSync(taking, { force: true });
+      } else if (age(taking) > STALE) {
+        // Left by a waiter that died taking over
+        rmSync(taking, { force: true });
+      }
     } else if (Date.now() > end) {
       throw new Error(`${path} stays locked: another treefy is writing it`);
-    } else {
-      Atomics.wait(pause, 0, 0, 2 + Math.random() * 8);
     }
+    Atomics.wait(pause, 0, 0, 2 + Math.random() * 8);
   }
   try {
     return change();
@@ -189,18 +208,14 @@ export function noteById(store: string, id: string) {
     .find((n) => n.id === id);
 }
 
-/** Marks a note resolved now, in whichever session holds it, with the agent's reply: the note as its file holds it when the lock is taken. */
-export function resolveNote(store: string, id: string, reply?: string) {
+/** Changes one note, in whichever session holds it, as its file holds it when the lock is taken: what another process wrote stays. */
+function update(store: string, id: string, fn: (note: Note) => Note) {
   const found = noteById(store, id);
   let done: Note | undefined;
   if (found) {
     change(store, found.session, (all) => {
       const note = all.find((n) => n.id === id);
-      done = note && {
-        ...note,
-        resolved: new Date().toISOString(),
-        ...(reply !== undefined && { reply }),
-      };
+      done = note && fn(note);
       return done && [...all.filter((n) => n.id !== id), done];
     });
   }
@@ -209,6 +224,23 @@ export function resolveNote(store: string, id: string, reply?: string) {
   }
   return done;
 }
+
+/** Marks a note resolved now, in whichever session holds it, with the agent's reply. */
+export function resolveNote(store: string, id: string, reply?: string) {
+  return update(store, id, (note) => ({
+    ...note,
+    resolved: new Date().toISOString(),
+    ...(reply !== undefined && { reply }),
+  }));
+}
+
+/** The app's Mark resolved, its undo and redo, and a suggestion applied and taken back: the agent's reply stays (app/types.ts#resolvedAs). */
+export const setResolved = (
+  store: string,
+  id: string,
+  on: boolean,
+  reply?: string
+) => update(store, id, (note) => resolvedAs(note, on, reply));
 
 /** Sessions with files, newest first: when each began, its first note's first line, how many notes, how many still open. */
 function kept(store: string): Session[] {

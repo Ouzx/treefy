@@ -376,19 +376,21 @@ const literal = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
  * History search, as Sublime Merge's: the commits whose added or removed lines hold some words (`git log -G`), whose message holds
  * some (`--grep`, in any case), or both, in the paths asked; the words as written. Newest first, at most `cap`; `cut` when more.
+ * It reads all history: `signal` ends its git, as a newer search does.
  */
 export async function commitsWith(
-  io: Io,
   root: string,
   q: { contents?: string; message?: string; paths?: string[] },
-  cap = 50
+  cap = 50,
+  signal?: AbortSignal
 ): Promise<{ commits: Commit[]; cut: boolean }> {
   const by = [
     ...(q.contents ? [`-G${literal(q.contents)}`] : []),
     ...(q.message ? ["-E", "-i", `--grep=${literal(q.message)}`] : []),
   ];
-  const all = commits(
-    await io.git([
+  const lines: string[] = [];
+  await gitLines(
+    [
       "-C",
       root,
       "log",
@@ -398,7 +400,10 @@ export async function commitsWith(
       "HEAD",
       "--",
       ...(q.paths ?? []),
-    ])
+    ],
+    (l) => (lines.push(l), true),
+    signal
   );
+  const all = commits(lines.join("\n"));
   return { commits: all.slice(0, cap), cut: all.length > cap };
 }

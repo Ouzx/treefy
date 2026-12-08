@@ -13,10 +13,11 @@ import { mustRead, nodes } from "./view";
 
 /**
  * What to review: a branch's commits since it left its base (in the repo and each submodule that has it), a worktree's uncommitted
- * changes, or one commit; with `from`, the commits after `from` up to `rev`, as one change.
+ * changes, or one commit; with `from`, the commits after `from` up to `rev`, as one change. A branch's `bases` name, per repo
+ * ('' for the top, else the submodule's path as the review names it), the branch its PR merges into.
  */
 export type Target =
-  | { kind: "branch"; name: string }
+  | { kind: "branch"; name: string; bases?: Record<string, string> }
   | { kind: "worktree"; path: string }
   | { kind: "commit"; rev: string; from?: string };
 
@@ -123,13 +124,17 @@ const OPTIONS = [
   "--indent-heuristic",
   "--unified=3",
   "--inter-hunk-context=1",
+  "--full-index",
   "-M",
   "--src-prefix=a/",
   "--dst-prefix=b/",
 ];
 const DIFF = ["-c", "core.quotePath=false", "diff", ...OPTIONS];
-/** A worktree against a commit: diff-index, as git diff would refresh the worktree's index, under its lock, while an agent may be committing there. */
-const LIVE = [
+/**
+ * A worktree against a commit: diff-index, as git diff would refresh the worktree's index, under its lock, while an agent may be
+ * committing there. The app's server diffs one file of a worktree with it too, so its hunks are the review's.
+ */
+export const LIVE = [
   "--no-optional-locks",
   "-c",
   "core.quotePath=false",
@@ -191,10 +196,10 @@ async function baseOf(
   );
 }
 
-/** A worktree's entries: its folder, head and branch. */
+/** A repo's worktrees: each one's folder, head and branch. */
 async function worktrees(io: Io, dir: string) {
   const out = await io.git(["-C", dir, "worktree", "list", "--porcelain"]);
-  return out.split("\n\n").flatMap((entry) => {
+  const list = out.split("\n\n").flatMap((entry) => {
     const path = /^worktree (.+)$/m.exec(entry)?.[1];
     if (!path || /^(bare|prunable)\b/m.test(entry)) {
       return [];
@@ -208,6 +213,28 @@ async function worktrees(io: Io, dir: string) {
       },
     ];
   });
+  // A submodule whose git folder is absorbed (.git/modules/<name>) lists that folder as its main worktree: its checkout is where
+  // the folder's core.worktree leads
+  const main = list[0];
+  if (main) {
+    const [inside, top] = (
+      await io
+        .git([
+          "-C",
+          main.path,
+          "rev-parse",
+          "--is-inside-git-dir",
+          "--show-toplevel",
+        ])
+        .catch(() => "")
+    )
+      .trim()
+      .split("\n");
+    if (inside === "true" && top) {
+      main.path = top;
+    }
+  }
+  return list;
 }
 
 /** The paths a worktree changed and hasn't committed, untracked files included; read without writing its index. */
@@ -226,10 +253,38 @@ async function uncommitted(io: Io, dir: string) {
   ).map((e) => e.slice(3));
 }
 
-/** A file git doesn't track yet, as an added file. */
-function untracked(path: string, text = ""): FileChange {
+/** An untracked file over this size is listed with no lines, and so is each past this many untracked files: neither is read. */
+const BIG = 2 ** 20;
+const MANY = 300;
+
+/** A file git doesn't track yet, as an added file: its lines, unless it is over 1 MB; that one and a binary by their blob id. */
+async function untracked(
+  io: Io,
+  dir: string,
+  path: string
+): Promise<FileChange> {
+  const id = async () => {
+    // As the file is, no filter run: one the repo's config names would run a command
+    const blob = (
+      await io
+        .git(["-C", dir, "hash-object", "--no-filters", "--", path])
+        .catch(() => "")
+    ).trim();
+    return blob ? { blob } : {};
+  };
+  const big = ((await io.size?.(dir, path)) ?? 0) > BIG;
+  const text = big ? "" : ((await io.read(dir, path)) ?? "");
+  if (big || text.length > BIG) {
+    return {
+      path,
+      status: "added",
+      ...(await id()),
+      hunks: [],
+      unread: "over 1 MB",
+    };
+  }
   if (text.includes("\0")) {
-    return { path, status: "added", binary: true, hunks: [] };
+    return { path, status: "added", binary: true, ...(await id()), hunks: [] };
   }
   const lines = text.split("\n");
   const newline = text.endsWith("\n");
@@ -269,16 +324,40 @@ interface Part {
   changes: FileChange[];
 }
 
+/** The branch a PR merges into, as its ref: origin's copy, else the local one; none when neither is here. */
+async function prBase(
+  io: Io,
+  dir: string,
+  name: string
+): Promise<string[] | undefined> {
+  for (const r of [`refs/remotes/origin/${name}`, `refs/heads/${name}`]) {
+    if ((await io.git(["-C", dir, "rev-parse", "-q", "--verify", r])).trim()) {
+      return [r];
+    }
+  }
+  return undefined;
+}
+
 async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
   const run = (dir: string, ...args: string[]) => io.git(["-C", dir, ...args]);
   if (target.kind === "worktree") {
     const dir = target.path;
     const base = (await run(dir, "rev-parse", "HEAD")).trim();
     const changes = patch(await run(dir, ...LIVE, base));
-    for (const path of z(
+    const loose = z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
-    )) {
-      changes.push(untracked(path, await io.read(dir, path)));
+    );
+    for (const [i, path] of loose.entries()) {
+      changes.push(
+        i < MANY
+          ? await untracked(io, dir, path)
+          : {
+              path,
+              status: "added",
+              hunks: [],
+              unread: `past the first ${MANY} untracked files`,
+            }
+      );
     }
     // Its repo is the one that shares its git folder: the top repo or a submodule
     const common = (d: string) =>
@@ -312,10 +391,14 @@ async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
     const head = (
       await run(root, "rev-parse", "--verify", `${target.rev}^{commit}`)
     ).trim();
-    const base = target.from
-      ? (
-          await run(root, "rev-parse", "--verify", `${target.from}^{commit}`)
-        ).trim()
+    // A range from where its ends meet, as a stacked PR's own commits are, whatever its base got since
+    const from =
+      target.from &&
+      (
+        await run(root, "rev-parse", "--verify", `${target.from}^{commit}`)
+      ).trim();
+    const base = from
+      ? (await run(root, "merge-base", from, head)).trim() || from
       : (await run(root, "rev-parse", "-q", "--verify", `${head}^`)).trim() ||
         EMPTY;
     return [
@@ -339,9 +422,11 @@ async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
     if (!head) {
       continue;
     }
-    const refs = await integration(io, dir);
+    const want = target.bases?.[prefix.slice(0, -1)];
+    const refs =
+      (want && (await prBase(io, dir, want))) || (await integration(io, dir));
     const base = await baseOf(io, dir, head, refs);
-    // Main's tip, the first of its refs that moved past the base: never a local main behind it
+    // Main's tip (or the PR's base's), the first of its refs that moved past the base: never a local main behind it
     let tip: string | undefined;
     for (const r of base === EMPTY ? [] : refs) {
       if (Number(await run(dir, "rev-list", "--count", `${base}..${r}`)) > 0) {
@@ -458,6 +543,11 @@ const normal = (path: string) =>
     )
     .join("/");
 
+/** A path's last part: a file's name. */
+const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+/** Each version's files by their name, made once a short reference asks, so each is checked against the files of its name alone. */
+const byName = new WeakMap<Set<string>, Map<string, string[]>>();
+
 /** The files a reference may name: the path from the repo's top, else from the doc's folder, else every file whose path ends with it. */
 function resolve(files: Set<string>, doc: string, path: string): string[] {
   const p = normal(path);
@@ -468,7 +558,20 @@ function resolve(files: Set<string>, doc: string, path: string): string[] {
   if (files.has(near)) {
     return [near];
   }
-  return [...files].filter((f) => f.endsWith(`/${p}`));
+  let names = byName.get(files);
+  if (!names) {
+    names = new Map();
+    for (const f of files) {
+      const list = names.get(nameOf(f));
+      if (list) {
+        list.push(f);
+      } else {
+        names.set(nameOf(f), [f]);
+      }
+    }
+    byName.set(files, names);
+  }
+  return (names.get(nameOf(p)) ?? []).filter((f) => f.endsWith(`/${p}`));
 }
 
 /** The line numbers a hunk adds ('+', in the file after) and removes ('-', in the file before). */
@@ -557,10 +660,13 @@ async function load(io: Io, p: Part) {
     }
   }
   const changed = new Set(docs.map((d) => d.path));
+  // A doc the change renamed is read at its new path alone: never again at its old one, which main's tip may still hold
+  const moved = new Set(docs.flatMap((d) => d.from ?? []));
   for (const path of found) {
-    const d = changed.has(path)
-      ? undefined
-      : treeDoc((await at(left, path)) ?? "");
+    const d =
+      changed.has(path) || moved.has(path)
+        ? undefined
+        : treeDoc((await at(left, path)) ?? "");
     if (d) {
       make(path, undefined, "unchanged", d, d);
     }
@@ -627,7 +733,12 @@ async function linksOf({
               continue;
             }
             for (const side of r.sides) {
-              const hit = named(side, doc.path, r.path);
+              // Before the change, a renamed doc's references are read from its old folder
+              const hit = named(
+                side,
+                side === "-" ? (doc.from ?? doc.path) : doc.path,
+                r.path
+              );
               if (!paths[side] || hit.length !== 1 || hit[0] !== paths[side]) {
                 continue;
               }
@@ -991,14 +1102,10 @@ async function overlaps(
             .catch(() => "")
         ).trim()
       : "";
-  // A submodule whose git folder is absorbed lists that folder as its checkout: the repo's own git folder is no other worktree
-  const own = (
-    await io.git(["-C", p.dir, "rev-parse", "--absolute-git-dir"])
-  ).trim();
   const flags: Flag[] = [];
   for (const w of await worktrees(io, p.dir)) {
     const both = await shared(w.head);
-    if (w.path === mine || w.path === own || (both && both === p.head)) {
+    if (w.path === mine || (both && both === p.head)) {
       continue;
     }
     // Under ours (our branch is stacked on theirs): their commits are ours, only what they haven't committed is theirs

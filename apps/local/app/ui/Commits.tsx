@@ -10,9 +10,9 @@ import { Check, Commit as CommitIcon, UpDown } from "./icons";
 
 /** Whether the commit picker is open: Shift+C, or its button. */
 export const pickerOpen = signal(false);
-/** Each branch's commits, once read; and the commit picked last, where a shift-press stretches a range from. */
+/** Each branch's commits, once read; and the commit picked last in each, where a shift-press stretches a range from. */
 const lists = new Map<string, { base: string; commits: Commit[] }>();
-let anchor: number | undefined;
+const anchors = new Map<string, number>();
 
 /**
  * Which of a branch's commits the review shows (R2): all of them, one, or a range; Shift+C opens it. A press picks one commit, shift
@@ -55,11 +55,12 @@ export function Commits({ entry }: { entry: string }) {
       hunk: undefined,
     });
   const press = (k: number, more: boolean) => {
+    const anchor = anchors.get(key);
     choose(
       pickOf(more && anchor !== undefined ? anchor : k, k, got.base, list)
     );
     if (!more) {
-      anchor = k;
+      anchors.set(key, k);
     }
     pickerOpen.value = false;
   };

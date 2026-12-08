@@ -149,7 +149,8 @@ EOF
     done
     iconutil -c icns "$iconset" -o "$app/Contents/Resources/treefy.icns" 2>/dev/null || true
   fi
-  if [ -d "$HOME/Desktop" ]; then
+  # Only a link of ours is replaced: never a real folder or file the user keeps there
+  if [ -d "$HOME/Desktop" ] && { [ -L "$HOME/Desktop/treefy" ] || [ ! -e "$HOME/Desktop/treefy" ]; }; then
     ln -sfn "$app" "$HOME/Desktop/treefy"
     on_desktop=" and on your desktop"
   fi

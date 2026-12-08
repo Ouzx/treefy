@@ -68,6 +68,11 @@ export const io: Io = {
     const real = await inside(root, path);
     return real ? readFile(real, "utf-8").catch(() => undefined) : undefined;
   },
+  // The same file's size, so the review lists a big untracked file without reading it
+  size: async (root, path) => {
+    const real = await inside(root, path);
+    return real ? (await stat(real).catch(() => undefined))?.size : undefined;
+  },
 };
 
 /** A regular file's real path when it is inside `root`, both with their links resolved; else undefined (io's read). */

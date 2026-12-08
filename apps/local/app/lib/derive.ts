@@ -59,6 +59,27 @@ export const KIND_ORDER: FlagKind[] = [
   "overlap",
 ];
 
+/**
+ * The flag after the one named, in the order Flags lists them (by kind), around the end: going on, the first `open` one; going back,
+ * the one before. With none named, the first, or going back the last.
+ */
+export function flagAfter(
+  flags: readonly Flag[],
+  from: string | undefined,
+  open: (f: Flag) => boolean,
+  back = false
+) {
+  const list = KIND_ORDER.flatMap((k) => flags.filter((f) => f.kind === k));
+  const n = list.length;
+  const at = list.findIndex((f) => f.text === from);
+  // From the one after it (before it, going back) around to itself
+  const start = back ? (at === -1 ? n : at) - 1 : at + 1;
+  return Array.from(
+    { length: n },
+    (_, k) => list[(start + (back ? -k : k) + 2 * n) % n]!
+  ).find(open);
+}
+
 /** A changed tree doc as the review pane reads it. */
 export interface DocView {
   doc: DocChange;

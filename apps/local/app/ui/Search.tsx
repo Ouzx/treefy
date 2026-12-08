@@ -160,8 +160,9 @@ export function SearchPane({
       view: "files",
       file: h.path,
       line: h.line,
+      to: undefined,
       symbol: undefined,
-      side: at && changed ? at.side : r.side,
+      side: at && changed ? at.side : undefined,
     });
   };
   const flip = (key: string) =>

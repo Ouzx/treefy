@@ -82,10 +82,11 @@ interface GhPr {
   updatedAt?: string | null;
   headRefOid?: string | null;
   autoMergeRequest?: { mergeMethod?: string } | null;
+  isCrossRepository?: boolean;
 }
 
 const FIELDS =
-  "number,title,state,isDraft,baseRefName,headRefName,author,createdAt,mergedAt,closedAt,url,additions,deletions,files,body,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,headRefOid,autoMergeRequest";
+  "number,title,state,isDraft,baseRefName,headRefName,author,createdAt,mergedAt,closedAt,url,additions,deletions,files,body,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,headRefOid,autoMergeRequest,isCrossRepository";
 const METHODS: Method[] = ["merge", "squash", "rebase"];
 
 /** How the repo merges a PR, as GitHub's own button picks it: the one you used last when the repo still allows it, else the first it allows. */
@@ -218,14 +219,27 @@ export async function prGraph(
   const base = await baseOf(io, root, heads);
   // The base as git finds it: its branch here, else origin's, where a clone has no branch of its own for it
   const ref = heads.includes(base) ? base : `origin/${base}`;
-  const raw = await run(
-    ["pr", "list", "--state", "all", "--limit", "100", "--json", FIELDS],
-    root
-  ).catch(() => undefined);
-  let list: GhPr[] = [];
-  try {
-    list = raw ? (JSON.parse(raw) as GhPr[]) : [];
-  } catch {}
+  // Every open PR, and the newest hundred of any state, each once: an open one older than the hundred stays listed
+  const outs = await Promise.all(
+    [
+      ["--state", "open", "--limit", "1000"],
+      ["--state", "all", "--limit", "100"],
+    ].map((state) =>
+      run(["pr", "list", ...state, "--json", FIELDS], root).catch(
+        () => undefined
+      )
+    )
+  );
+  const raw = outs.find((o) => o !== undefined);
+  const byNumber = new Map<number, GhPr>();
+  for (const out of outs) {
+    try {
+      for (const p of out ? (JSON.parse(out) as GhPr[]) : []) {
+        byNumber.set(p.number, p);
+      }
+    } catch {}
+  }
+  const list = [...byNumber.values()];
   const numbers = new Set(list.map((p) => p.number));
   const here = new Set(heads);
   const prs: Pr[] = list
@@ -272,10 +286,13 @@ export async function prGraph(
         ]
           .filter((n) => n !== p.number && numbers.has(n))
           .map((n) => `pr:${n}`),
-        ...(here.has(p.headRefName) && {
-          entry: `branch:${p.headRefName}`,
-          tip: tips.get(p.headRefName)!.tip,
-        }),
+        // A fork's PR comes from no branch here, whatever its name, but one checked out here at its head, as gh pr checkout leaves it
+        ...(here.has(p.headRefName) &&
+          (!p.isCrossRepository ||
+            tips.get(p.headRefName)!.tip === p.headRefOid) && {
+            entry: `branch:${p.headRefName}`,
+            tip: tips.get(p.headRefName)!.tip,
+          }),
         // A commit id, and nothing else, since git commands take it
         ...(/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(p.headRefOid ?? "") && {
           sha: p.headRefOid!,
@@ -302,7 +319,9 @@ export async function prGraph(
     }
   }
   // A branch that moved past its merged or closed PR has new work of its own: it shows as a branch with no PR yet too
-  const fromPr = new Set(prs.filter(holds).map((p) => p.head));
+  const fromPr = new Set(
+    prs.filter((p) => p.entry && holds(p)).map((p) => p.head)
+  );
   for (const b of heads.filter((h) => h !== base && !fromPr.has(h)).sort()) {
     // A branch git can't read is left out, not the atlas
     try {
@@ -361,8 +380,12 @@ export async function prGraph(
     } catch {}
   }
 
-  // Stacked: on the one whose head is its base, an open one before a merged or closed one; never one into the base itself, nor one
-  // that hangs, through others, from it already, as bases that go round (dev into main, main into dev) would have it
+  // Stacked: on the one whose head is its base, an open one before a merged or closed one; never one into the base itself, one from
+  // a fork, whose head is none of this repo's branches, nor one that hangs, through others, from it already, as bases that go round
+  // (dev into main, main into dev) would have it
+  const forks = new Set(
+    list.filter((p) => p.isCrossRepository).map((p) => `pr:${p.number}`)
+  );
   const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
   const byId = new Map(prs.map((p) => [p.id, p]));
   const from = (q: Pr | undefined, p: Pr): boolean =>
@@ -372,7 +395,9 @@ export async function prGraph(
       continue;
     }
     const under = prs
-      .filter((q) => q !== p && q.head === p.base && !from(q, p))
+      .filter(
+        (q) => q !== p && q.head === p.base && !forks.has(q.id) && !from(q, p)
+      )
       .sort((a, b) => Number(live(b)) - Number(live(a)))[0];
     if (under) {
       p.parent = under.id;
@@ -488,20 +513,109 @@ async function held(io: Io, root: string, branch: string) {
   return { commits: floor ? [...commits, floor] : commits, floor };
 }
 
-/** Each worktree's folder, by the branch checked out in it. */
+/**
+ * Each worktree's folder, by the branch checked out in it. The first is the repo's own checkout, which git names by its git folder
+ * in a submodule it absorbed: its checkout instead.
+ */
 export async function worktrees(io: Io, root: string) {
   const out = new Map<string, string>();
-  let at = "";
+  let at: string | undefined;
   for (const line of (
     await io.git(["-C", root, "worktree", "list", "--porcelain"])
   ).split("\n")) {
     if (line.startsWith("worktree ")) {
-      at = line.slice(9);
+      const path = line.slice(9);
+      at =
+        at === undefined
+          ? (
+              await io
+                .git(["-C", path, "rev-parse", "--show-toplevel"])
+                .catch(() => "")
+            ).trim() || path
+          : path;
     } else if (line.startsWith("branch refs/heads/")) {
-      out.set(line.slice(18), at);
+      out.set(line.slice(18), at!);
     }
   }
   return out;
+}
+
+/**
+ * Each repo's open PRs not from a fork, read by gh once a minute: the branch each merges into, by its head; the newest when two are.
+ * A gh slower than `wait` (a stalled network) holds no review: none then, and its answer, once it comes, for the next ask.
+ */
+const opened = new Map<
+  string,
+  { at: number; bases: Promise<Map<string, string>> }
+>();
+function openIn(dir: string, run: Gh, wait: number) {
+  let o = opened.get(dir);
+  if (!o || Date.now() - o.at > 60_000) {
+    const fields = "headRefName,baseRefName,isCrossRepository";
+    const list = ["pr", "list", "--state", "open", "--limit", "1000"];
+    const read = run([...list, "--json", fields], dir)
+      .then(
+        (out) =>
+          new Map(
+            (JSON.parse(out) as GhPr[])
+              .filter((p) => !p.isCrossRepository)
+              .reverse()
+              .map((p) => [p.headRefName, p.baseRefName])
+          )
+      )
+      .catch(() => new Map<string, string>());
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const kept: { at: number; bases: Promise<Map<string, string>> } = {
+      at: Date.now(),
+      bases: Promise.race([
+        read,
+        new Promise<Map<string, string>>((ok) => {
+          late = setTimeout(() => ok(new Map()), wait);
+        }),
+      ]),
+    };
+    void read.then((bases) => {
+      clearTimeout(late);
+      kept.bases = Promise.resolve(bases);
+    });
+    o = kept;
+    opened.set(dir, o);
+  }
+  return o.bases;
+}
+
+/**
+ * The branch the open PR from `name` merges into, in each repo of the workspace at `top` that has that branch: by '' for the top,
+ * else the submodule's path, as a review names its repos. A repo with no such PR, or no gh, has none.
+ */
+export async function basesOf(
+  io: Io,
+  top: string,
+  name: string,
+  run: Gh = gh,
+  wait = 3000
+) {
+  const subs = (
+    await io
+      .git(["-C", top, "submodule", "status", "--recursive"])
+      .catch(() => "")
+  )
+    .split("\n")
+    .flatMap((l) => /^[ +U][0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(l)?.[1] ?? []);
+  const found = await Promise.all(
+    ["", ...subs].map(async (path) => {
+      const dir = path ? join(top, path) : top;
+      const has = (
+        await io
+          .git(["-C", dir, "rev-parse", "-q", "--verify", `refs/heads/${name}`])
+          .catch(() => "")
+      ).trim();
+      return [path, has && (await openIn(dir, run, wait)).get(name)] as const;
+    })
+  );
+  return Object.fromEntries(
+    found.filter((f): f is readonly [string, string] => !!f[1])
+  );
 }
 
 /** A folder as the app shows it: from the repo's own folder when it's inside it. */

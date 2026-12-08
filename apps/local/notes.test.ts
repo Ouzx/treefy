@@ -7,6 +7,7 @@ import {
   readFileSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -35,6 +36,7 @@ import {
   saveReviewed,
   saveTour,
   sessions,
+  setResolved,
   tour,
 } from "./notes";
 
@@ -255,6 +257,85 @@ describe("the store", () => {
     );
     expect(notes(store, "s1").map((n) => n.id)).toEqual(["n1"]);
     expect(readdirSync(`${store}/sessions`)).toEqual(["s1.json"]);
+  });
+
+  test("a lock its writer left behind is taken over by one waiter at a time: two never both get in", async () => {
+    const dir = scratch();
+    const path = `${dir}/count.json`;
+    writeFileSync(path, "0");
+    writeFileSync(`${path}.lock`, "");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(`${path}.lock`, old, old);
+    // Each waiter a process of its own, all at once; each adds one, slowly, so two inside at once lose one
+    const writer = `${scratch()}/writer.ts`;
+    writeFileSync(
+      writer,
+      t(
+        'import { readFileSync, writeFileSync } from "node:fs";',
+        `import { locked } from ${JSON.stringify(join(import.meta.dirname, "notes.ts"))};`,
+        "const [path, at] = process.argv.slice(2);",
+        "while (Date.now() < Number(at)) {}",
+        "locked(path, () => {",
+        '  const n = Number(readFileSync(path, "utf-8"));',
+        "  for (const end = Date.now() + 100; Date.now() < end; ) {}",
+        "  writeFileSync(path, String(n + 1));",
+        "});",
+        ""
+      )
+    );
+    const at = String(Date.now() + 1500);
+    await Promise.all(
+      Array.from(
+        { length: 6 },
+        () =>
+          new Promise((done, failed) =>
+            execFile("bun", [writer, path, at], (err, _out, said) =>
+              err ? failed(new Error(said || err.message)) : done(undefined)
+            )
+          )
+      )
+    );
+    expect(readFileSync(path, "utf-8")).toBe("6");
+    expect(readdirSync(dir)).toEqual(["count.json"]);
+  });
+
+  test("the app's resolve, its undo and its redo change only whether a note is resolved: a reply the agent wrote meanwhile stays", () => {
+    const store = `${scratch()}/treefy`;
+    const APPLIED = "Applied in the worktree from the treefy app.";
+    saveNote(store, note("n1", "s1", "2026-11-25T10:00:00.000Z"));
+    // The agent resolves it, with its reply, while the page still shows it open; then the page's Mark resolved
+    const agent = resolveNote(store, "n1", "Done: full batches only.");
+    expect(setResolved(store, "n1", true)).toEqual(agent);
+    // Its undo opens it again, the reply kept; its redo resolves it again
+    const { resolved: _, ...open } = agent;
+    expect(setResolved(store, "n1", false)).toEqual(open);
+    expect(setResolved(store, "n1", true)).toEqual({
+      ...open,
+      resolved: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+    });
+    expect(notes(store, "s1")).toEqual([
+      { ...open, resolved: expect.any(String) },
+    ]);
+    // A suggestion applied: the app's own words where the note has none, taken back with its undo while they're still there
+    saveNote(store, note("n2", "s1", "2026-11-25T10:01:00.000Z"));
+    expect(setResolved(store, "n2", true, APPLIED)).toMatchObject({
+      reply: APPLIED,
+      resolved: expect.any(String),
+    });
+    expect(setResolved(store, "n2", false, APPLIED)).toEqual(
+      note("n2", "s1", "2026-11-25T10:01:00.000Z")
+    );
+    setResolved(store, "n2", true, APPLIED);
+    resolveNote(store, "n2", "Kept it, with a test.");
+    expect(setResolved(store, "n2", false, APPLIED)).toEqual({
+      ...note("n2", "s1", "2026-11-25T10:01:00.000Z"),
+      reply: "Kept it, with a test.",
+    });
+    // Applied after the agent answered: its answer stays
+    expect(setResolved(store, "n2", true, APPLIED).reply).toBe(
+      "Kept it, with a test."
+    );
+    expect(() => setResolved(store, "nope", true)).toThrow("no note nope");
   });
 
   test("the active session, the one the app shows and treefy notes reads: as set, else the newest; sessions newest first, with their counts", () => {

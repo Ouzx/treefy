@@ -35,6 +35,8 @@ export interface Io {
   git(args: string[]): Promise<string>;
   /** The text of the file at `path` in the folder `root`, or undefined when there is none, or when it lies outside `root` once links are resolved. */
   read(root: string, path: string): Promise<string | undefined>;
+  /** Its size in bytes, as `read` would find it, or undefined. Without it, an untracked file is read whole to be measured. */
+  size?(root: string, path: string): Promise<number | undefined>;
 }
 
 export type Status = "added" | "deleted" | "modified" | "renamed";
@@ -51,13 +53,19 @@ export interface Hunk {
   lines: string[];
 }
 
-/** A changed file: its path (after the change), the path it had before a rename, and its hunks; a binary file has none. */
+/**
+ * A changed file: its path (after the change), the path it had before a rename, and its hunks; a binary file has none. One shown
+ * with no lines, a binary or an untracked file not read, keeps its new blob id when it has one, so its mark follows its content;
+ * `unread` says why an untracked file's lines weren't read.
+ */
 export interface FileChange {
   path: string;
   from?: string;
   status: Status;
   binary?: true;
+  blob?: string;
   hunks: Hunk[];
+  unread?: string;
 }
 
 const ESCAPES: Record<string, string> = {
@@ -100,12 +108,15 @@ export function patch(text: string): FileChange[] {
   const out: FileChange[] = [];
   const lines = text.split("\n");
   let file: FileChange | undefined;
+  // The new blob id on a file's index line; none when the file is gone
+  let blob: string | undefined;
   for (let i = 0; i < lines.length;) {
     const line = lines[i++]!;
     if (line.startsWith("diff --git ")) {
       out.push(
         (file = { path: both(line.slice(11)), status: "modified", hunks: [] })
       );
+      blob = undefined;
     } else if (!file) {
       continue;
     } else if (line.startsWith("rename from ")) {
@@ -116,8 +127,10 @@ export function patch(text: string): FileChange[] {
       file.status = "added";
     } else if (line.startsWith("deleted file mode")) {
       file.status = "deleted";
+    } else if (line.startsWith("index ")) {
+      blob = /\.\.(0*[1-9a-f][0-9a-f]*)/.exec(line)?.[1];
     } else if (line.startsWith("Binary files ")) {
-      file.binary = true;
+      Object.assign(file, { binary: true }, blob && { blob });
     } else if (line.startsWith("--- ") || line.startsWith("+++ ")) {
       file.path = side(line.slice(4)) ?? file.path;
     } else {

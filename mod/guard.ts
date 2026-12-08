@@ -26,8 +26,10 @@ async function treefy($: EngineInterface, cwd: string, ...words: string[]) {
  */
 export async function handOver(
   $: EngineInterface,
-  file: string
+  edited: string
 ): Promise<{ root?: string; note?: string }> {
+  // Windows paths use \, git and the folder math here use /
+  const file = edited.replaceAll("\\", "/");
   // The nearest folder there is: a Write makes the folders it needs
   let dir = file;
   do {

@@ -8,7 +8,8 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 │   └── No tree doc touched → no `## Flow`
 ├── 2. The body → what changed and why on top, an answer after each flag, the closing lines last
 │   ├── A flag left unanswered → no PR → apps/cli/body.ts#unanswered
-│   └── A PR stacked on another → checked against its own base: treefy check <body> commit:<base>..<head> → apps/cli/verbs.ts#folder
+│   │     treefy check lists forty at most, then how many more, as many files no node explains is often a folder .gitignore should leave out (apps/cli/treefy.ts#SHOWN)
+│   └── A PR stacked on another → written and checked against its own base: treefy review --body and treefy check <body> commit:<base>..<head>, the changed files listed against that base → apps/cli/verbs.ts#folder, apps/cli/verbs.ts#readyOf
 ├── 3. Open the PR → `gh pr create`
 ├── 4. The changed files as a tree, each linked to its first hunk → apps/cli/treefy.ts#files
 │     written under the body's `## Changed files` heading (apps/cli/treefy.ts#into)

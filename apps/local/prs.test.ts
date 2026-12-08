@@ -15,6 +15,7 @@ import { io } from "./io";
 import { deleteLink, links, saveLink } from "./notes";
 import {
   act,
+  basesOf,
   cleanup,
   cleanupPlan,
   prGraph,
@@ -456,6 +457,114 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       ["pr:2", tip("retry"), "2026-11-27T08:00:00Z"],
       ["branch:solo", tip("solo"), date("solo")],
     ]);
+  });
+
+  test("a fork's PR is no branch here of the same name, its main or patch-1 not yours, nor what a PR into that name is stacked on; one checked out here at its head is", async () => {
+    const dir = repo({ "src/job.ts": "job\n" });
+    branch(dir, "patch-1", { "src/job.ts": "mine\n" });
+    branch(dir, "fix", { "src/job.ts": "fix\n" });
+    const tip = (b: string) => git(dir, "rev-parse", b).trim();
+    const fork = { isCrossRepository: true };
+    const g = await prGraph(
+      io,
+      dir,
+      gh([
+        pr(1, "main", "main", fork),
+        pr(2, "patch-1", "main", fork),
+        pr(3, "fix", "main", { ...fork, headRefOid: tip("fix") }),
+        // A fork's dev, beside this repo's dev, which a PR here merges into
+        pr(4, "dev", "main", fork),
+        pr(5, "feature", "dev"),
+      ])
+    );
+    expect(g.prs.map((p) => [p.id, p.entry, p.tip, p.parent])).toEqual([
+      ["pr:1", undefined, undefined, undefined],
+      ["pr:2", undefined, undefined, undefined],
+      ["pr:3", "branch:fix", tip("fix"), undefined],
+      ["pr:4", undefined, undefined, undefined],
+      ["pr:5", undefined, undefined, undefined],
+      ["branch:patch-1", "branch:patch-1", tip("patch-1"), undefined],
+    ]);
+  });
+
+  test("every open PR, however many newer ones closed since: the open ones listed apart from the hundred newest, each PR once", async () => {
+    const dir = repo({ "src/job.ts": "job\n" });
+    const asked: string[][] = [];
+    const g = await prGraph(io, dir, async (args) => {
+      if (args[0] !== "pr") {
+        return "{}";
+      }
+      asked.push(args.slice(0, 6));
+      return JSON.stringify(
+        args.includes("open")
+          ? [pr(1, "old", "main"), pr(150, "new", "main")]
+          : [
+              pr(150, "new", "main"),
+              pr(151, "done", "main", { state: "MERGED" }),
+            ]
+      );
+    });
+    expect(g.prs.map((p) => p.id)).toEqual(["pr:1", "pr:150", "pr:151"]);
+    expect(asked).toContainEqual([
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      "1000",
+    ]);
+  });
+});
+
+describe("basesOf: the branch each repo's open PR from a branch merges into", () => {
+  test("the top's and each submodule's, by its path; none from a fork, nor in a repo the branch isn't in; gh asked once a minute a repo", async () => {
+    const dir = repo({ "README.md": "ws\n" });
+    git(dir, "submodule", "add", "-q", repo({ "l.ts": "l\n" }), "lib");
+    git(dir, "submodule", "add", "-q", repo({ "o.ts": "o\n" }), "other");
+    commit(dir, {}, "add lib and other");
+    git(dir, "branch", "wt/x");
+    git(`${dir}/lib`, "branch", "wt/x");
+    const asked: { args: string[]; cwd: string }[] = [];
+    const run: Gh = async (args, cwd) => {
+      asked.push({ args, cwd });
+      return JSON.stringify(
+        cwd === dir
+          ? [
+              pr(1, "wt/x", "main", { isCrossRepository: true }),
+              pr(2, "wt/x", "dev"),
+            ]
+          : [pr(3, "wt/y", "main"), pr(4, "wt/x", "release")]
+      );
+    };
+    expect(await basesOf(io, dir, "wt/x", run)).toEqual({
+      "": "dev",
+      lib: "release",
+    });
+    expect(asked.map((a) => a.cwd).sort()).toEqual([dir, `${dir}/lib`]);
+    expect(asked[0]!.args.slice(0, 4)).toEqual([
+      "pr",
+      "list",
+      "--state",
+      "open",
+    ]);
+    expect(await basesOf(io, dir, "wt/x", run)).toEqual({
+      "": "dev",
+      lib: "release",
+    });
+    expect(asked).toHaveLength(2);
+  });
+
+  test("a gh that doesn't answer holds a review no longer than a short wait: none then, its answer kept for the next ask", async () => {
+    const dir = repo({ "README.md": "slow\n" });
+    git(dir, "branch", "wt/s");
+    let answer: (out: string) => void = () => undefined;
+    const run: Gh = () => new Promise((ok) => (answer = ok));
+    const t = Date.now();
+    expect(await basesOf(io, dir, "wt/s", run, 50)).toEqual({});
+    expect(Date.now() - t).toBeLessThan(2000);
+    answer(JSON.stringify([pr(5, "wt/s", "dev")]));
+    await new Promise((ok) => setTimeout(ok, 10));
+    expect(await basesOf(io, dir, "wt/s", run, 50)).toEqual({ "": "dev" });
   });
 });
 

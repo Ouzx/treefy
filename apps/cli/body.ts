@@ -110,7 +110,16 @@ export function reviewMarkdown(r: Review, since: string) {
     out.push(`- ${f.path} (${f.status}${f.from ? ` from ${f.from}` : ""})`);
     const units = f.hunks.length
       ? f.hunks.map((h, i) => [i, header(h)] as const)
-      : ([[-1, f.binary ? "binary" : "no lines"]] as const);
+      : ([
+          [
+            -1,
+            f.unread
+              ? `not read: ${f.unread}`
+              : f.binary
+                ? "binary"
+                : "no lines",
+          ],
+        ] as const);
     for (const [i, head] of units) {
       const links = r.links
         .filter((l) => l.file === f.path && l.hunk === i)

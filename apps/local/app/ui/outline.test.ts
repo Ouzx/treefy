@@ -70,6 +70,24 @@ test("a catalog with no root doc has no loose doc, as the review flags none: the
   expect([facts.rooted, facts.reached, facts.loose]).toEqual([false, 0, []]);
 });
 
+test("a doc a parent and one of its children both attach sits under the parent, so the last row it draws ends its rails", () => {
+  const cat: Catalog = {
+    root: "docs/index.md",
+    roots: ["docs/index.md"],
+    variants: [],
+    flows: [
+      flow("docs/index.md", ["docs/a.md", "docs/b.md"]),
+      flow("docs/a.md", ["docs/b.md"]),
+      flow("docs/b.md"),
+    ],
+  };
+  expect(outline(cat).map((r) => [r.path, r.depth, r.rails])).toEqual([
+    ["docs/index.md", 0, ""],
+    ["docs/a.md", 1, "├── "],
+    ["docs/b.md", 1, "└── "],
+  ]);
+});
+
 test("a workspace's reach is counted only once a repo has a root doc", () => {
   const cat: Catalog = {
     root: "docs/index.md",

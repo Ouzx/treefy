@@ -694,17 +694,6 @@ export function Menu({
   );
 }
 
-/** Keeps a node in view inside its scrolling box when `on` turns true. */
-export function useReveal<T extends HTMLElement>(on: boolean) {
-  const ref = useRef<T>(null);
-  useLayoutEffect(() => {
-    if (on) {
-      ref.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [on]);
-  return ref;
-}
-
 /** Spans in their looks: code references and wikilinks are buttons that go where they point. */
 /**
  * A marker as the Claude plugin draws it: a pill tinted and ringed in its hue, one of six by its number, a dot and the number in

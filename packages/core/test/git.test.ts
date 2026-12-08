@@ -28,6 +28,7 @@ describe("patch reads git diff output, file by file", () => {
       "--no-color",
       "--no-ext-diff",
       "--no-textconv",
+      "--full-index",
       "-M",
       "--src-prefix=a/",
       "--dst-prefix=b/",
@@ -76,10 +77,12 @@ describe("patch reads git diff output, file by file", () => {
         },
       ],
     });
+    // A binary keeps its new blob id, from the index line, so its mark follows its content
     expect(files.get("logo.png")).toEqual({
       path: "logo.png",
       status: "modified",
       binary: true,
+      blob: git(dir, "rev-parse", "HEAD:logo.png").trim(),
       hunks: [],
     });
     expect(files.get("new name.ts")).toEqual({
@@ -450,6 +453,49 @@ describe("symbolLines: where a symbol is defined, to the end of its block", () =
     ).toBeUndefined();
     expect(
       symbolLines(t("const LOOK = {", "  run: () => go(x),", "}"), "run")
+    ).toEqual([2, 2]);
+  });
+
+  test("a signature with no body, a TypeScript overload or a C prototype, gives way to a later one with a body", () => {
+    expect(
+      symbolLines(
+        t(
+          "export function send(batch: string[]): number;",
+          "export function send(",
+          "  batch: string",
+          "): number;",
+          "export function send(batch: string[] | string) {",
+          "  return batch.length",
+          "}"
+        ),
+        "send"
+      )
+    ).toEqual([5, 7]);
+    expect(
+      symbolLines(
+        t("int send(int n);", "", "int send(int n) {", "  return n;", "}"),
+        "send"
+      )
+    ).toEqual([3, 5]);
+    expect(
+      symbolLines(
+        t(
+          "class Job {",
+          "  run(n: number): void;",
+          "  run(n: any) {",
+          "    go(n)",
+          "  }",
+          "}"
+        ),
+        "Job.run"
+      )
+    ).toEqual([3, 5]);
+    // With no body anywhere, the signature is the definition
+    expect(
+      symbolLines(
+        t("interface Job {", "  run(n: number): void;", "}"),
+        "Job.run"
+      )
     ).toEqual([2, 2]);
   });
 });

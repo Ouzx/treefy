@@ -3,9 +3,9 @@ import { basename } from "node:path";
 import { repo, scratch, write } from "@treefy/core/test/fixture";
 import { afterAll, expect, test } from "vitest";
 
-import { reviewed, saveReviewed } from "../notes";
+import { resolveNote, reviewed, saveReviewed } from "../notes";
 import { serve } from "../server";
-import { api, snapshot } from "./source";
+import { api, runKey, snapshot } from "./source";
 import type { Snapshot } from "./types";
 
 const AT = "2026-11-25T10:00:00.000Z";
@@ -202,4 +202,77 @@ test("api: an image's address names its project, path and side, and the run's ke
   expect(api().image!("tea", "a.svg")).toBe(
     "/api/image?project=tea&path=a.svg"
   );
+});
+
+test("the run's key: the link's, kept in this tab's session storage, which is this origin's and so this port's alone, for a reload; none without either", () => {
+  const tab = new Map<string, string>();
+  const session = {
+    getItem: (k: string) => tab.get(k) ?? null,
+    setItem: (k: string, v: string) => void tab.set(k, v),
+  } as Storage;
+  const url = (q = "") => new URL(`http://127.0.0.1:8733/${q}`);
+  expect(runKey(url(), () => session)).toBeUndefined();
+  expect(runKey(url("?key=k1&project=a"), () => session)).toBe("k1");
+  // A reload, the key gone from the address
+  expect(runKey(url(), () => session)).toBe("k1");
+  // A new run's link, in the same tab
+  expect(runKey(url("?key=k2"), () => session)).toBe("k2");
+  expect(runKey(url(), () => session)).toBe("k2");
+  // Storage refused: the link's alone
+  const refused = () => {
+    throw new Error("SecurityError");
+  };
+  expect([runKey(url("?key=k3"), refused), runKey(url(), refused)]).toEqual([
+    "k3",
+    undefined,
+  ]);
+});
+
+test("api: resolving a note asks the server to change only that, under its lock; a snapshot page does the same in this browser", async () => {
+  const dir = repo({ "a.ts": "a\n" });
+  process.env.XDG_CONFIG_HOME = scratch();
+  const server = await serve({
+    root: dir,
+    port: 0,
+    dist: `${write(scratch(), { "dist/index.html": "<p>treefy</p>" })}/dist`,
+    warm: false,
+  });
+  servers.push(server);
+  const real = globalThis.fetch;
+  globalThis.fetch = (url: string | URL | Request, init?: RequestInit) =>
+    real(`http://127.0.0.1:${server.port}${String(url)}`, init);
+  const note = {
+    id: "n1",
+    session: "s1",
+    at: {},
+    text: "Why?",
+    created: AT,
+  };
+  try {
+    const src = api(server.key);
+    const name = basename(dir);
+    await src.saveNote(name, note);
+    resolveNote(`${dir}/.git/treefy`, "n1", "Because.");
+    expect(await src.resolve(name, "n1", false)).toEqual({
+      ...note,
+      reply: "Because.",
+    });
+    expect(await src.resolve(name, "n1", true, "Applied.")).toEqual({
+      ...note,
+      reply: "Because.",
+      resolved: expect.any(String),
+    });
+  } finally {
+    globalThis.fetch = real;
+  }
+  storage.clear();
+  const page = snapshot({ projects: {} } as unknown as Snapshot);
+  await page.saveNote("p", note);
+  expect(await page.resolve("p", "n1", true, "Applied.")).toEqual({
+    ...note,
+    reply: "Applied.",
+    resolved: expect.any(String),
+  });
+  expect(await page.resolve("p", "n1", false, "Applied.")).toEqual(note);
+  expect(await page.notes("p", "s1")).toEqual([note]);
 });

@@ -16,6 +16,7 @@ import {
   docsNaming,
   idOf,
   mustReads,
+  named,
   patch,
   review,
   targetOf,
@@ -32,6 +33,7 @@ import {
   t,
   write,
 } from "./fixture";
+import type { Files } from "./fixture";
 
 const JOB = t(
   "export function pick(slots: number[]) {",
@@ -680,6 +682,75 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ]);
   });
 
+  test("a doc the branch renamed stays renamed when main moves on, or changes it too: never read again at its old path", async () => {
+    const tree = (title: string, ...kids: string[]) =>
+      t(`# ${title}`, "```text", title, ...kids, "```", "");
+    dir = repo({
+      "docs/index.md": tree("Docs", "└── the job → [[docs/a]]"),
+      "docs/a.md": tree("A", "└── step"),
+    });
+    git(dir, "checkout", "-qb", "wt/move");
+    git(dir, "mv", "docs/a.md", "docs/b.md");
+    commit(dir, { "docs/index.md": tree("Docs", "└── the job → [[docs/b]]") });
+    git(dir, "checkout", "-q", "main");
+    commit(dir, { "src/x.ts": "x\n" });
+    const docs = (r: Review) => r.docs.map((d) => [d.path, d.status]);
+    let r = await wt("wt/move");
+    expect(r.flags).toEqual([]);
+    expect(docs(r)).toEqual([
+      ["docs/b.md", "renamed"],
+      ["docs/index.md", "modified"],
+    ]);
+    // Main changes the doc too, and attaches a node the branch's version doesn't have
+    commit(dir, {
+      "docs/a.md": tree("A", "├── step", "└── retries → [[docs/c]]"),
+      "docs/c.md": tree("C", "└── again"),
+    });
+    r = await wt("wt/move");
+    expect(r.flags).toEqual([]);
+    expect(docs(r)).toEqual([
+      ["docs/b.md", "renamed"],
+      ["docs/index.md", "modified"],
+    ]);
+  });
+
+  test("a renamed doc's references before the change are read from its old folder", async () => {
+    // Words under the tree, so git finds the rename
+    const flow = (node: string) =>
+      t(
+        "# Flow",
+        "```text",
+        "Flow",
+        `└── ${node}`,
+        "```",
+        "",
+        "The job sends each batch it picked, one upload per file, and",
+        "counts what it sent, so the caller knows how many went out.",
+        ""
+      );
+    dir = repo({
+      "src/job.ts": JOB,
+      "lib/job.ts": JOB,
+      "src/flow.md": flow("send it → job.ts#send"),
+    });
+    git(dir, "checkout", "-qb", "wt/move");
+    commit(dir, {
+      "src/flow.md": null,
+      "docs/flow.md": flow("send them → ../src/job.ts#send"),
+      "src/job.ts": SEND,
+    });
+    git(dir, "checkout", "-q", "main");
+    const r = await wt("wt/move");
+    expect(r.docs.map((d) => [d.path, d.from, d.status])).toEqual([
+      ["docs/flow.md", "src/flow.md", "renamed"],
+    ]);
+    // The removed node's job.ts is src/job.ts, beside its doc as it was; from docs/ it would match two files
+    expect(r.links.map((l) => [l.file, l.node, l.by])).toEqual([
+      ["src/job.ts", "0.0", "symbol"],
+      ["src/job.ts", "0.1", "symbol"],
+    ]);
+  });
+
   test("a submodule's doc a top-level change cuts off is flagged", async () => {
     const lib = repo({
       "docs/api.md": t("# API", "```text", "API", "└── calls", "```", ""),
@@ -782,6 +853,21 @@ describe("flags: what a machine can tell before anyone reads", () => {
         "overlap"
       )
     ).toEqual([]);
+  });
+
+  test("a submodule whose git folder is absorbed is listed by its checkout: its uncommitted changes read its files", async () => {
+    const lib = base();
+    dir = repo({ "README.md": "top\n" });
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    git(dir, "commit", "-qm", "add lib");
+    write(`${dir}/lib`, { "src/new.ts": "export const a = 1\n" });
+    const ids = (await catalog(io, dir)).variants.map((v) => v.id);
+    expect(ids).toContain(`worktree:${dir}/lib`);
+    expect(ids.filter((id) => id.includes("/.git/"))).toEqual([]);
+    const r = await review(io, dir, { kind: "worktree", path: `${dir}/lib` });
+    expect(r.files.map((f) => [f.path, f.hunks.length])).toEqual([
+      ["lib/src/new.ts", 1],
+    ]);
   });
 
   test("two worktrees changing one tree doc", async () => {
@@ -1013,7 +1099,15 @@ describe("targets: a branch, a worktree, a commit", () => {
     commit(dir, { "src/later.ts": "main moved on\n" });
     const fork = git(dir, "merge-base", "main", "wt/pr").trim();
     const github = patch(
-      git(dir, "diff", "-M", "--inter-hunk-context=1", fork, "wt/pr")
+      git(
+        dir,
+        "diff",
+        "-M",
+        "--inter-hunk-context=1",
+        "--full-index",
+        fork,
+        "wt/pr"
+      )
     );
     for (const [key, value] of [
       ["diff.algorithm", "histogram"],
@@ -1130,6 +1224,53 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(flags(r)).toEqual(["src/new.ts: 1 hunk no node explains"]);
   });
 
+  test("an untracked file over 1 MB isn't read, nor any past the first 300 untracked files: each says why; a binary keeps its blob id", async () => {
+    dir = base();
+    const files: Files = {
+      "big.txt": "x\n".repeat(600_000),
+      "logo.png": "\0PNG",
+    };
+    for (let i = 0; i < 300; i++) {
+      files[`many/${String(i).padStart(3, "0")}.ts`] =
+        `export const n = ${i}\n`;
+    }
+    write(dir, files);
+    const reads: string[] = [];
+    const spy: Io = {
+      ...io,
+      read: (root, path) => (reads.push(path), io.read(root, path)),
+    };
+    const r = await review(spy, dir, { kind: "worktree", path: dir });
+    const got = new Map(r.files.map((f) => [f.path, f]));
+    const blob = (path: string) => git(dir, "hash-object", path).trim();
+    expect(got.get("big.txt")).toEqual({
+      path: "big.txt",
+      status: "added",
+      blob: blob("big.txt"),
+      hunks: [],
+      unread: "over 1 MB",
+    });
+    expect(got.get("logo.png")).toEqual({
+      path: "logo.png",
+      status: "added",
+      binary: true,
+      blob: blob("logo.png"),
+      hunks: [],
+    });
+    // big.txt, logo.png and many/000 to many/297 are the first 300
+    expect(got.get("many/297.ts")!.hunks).toHaveLength(1);
+    expect(got.get("many/298.ts")).toEqual({
+      path: "many/298.ts",
+      status: "added",
+      hunks: [],
+      unread: "past the first 300 untracked files",
+    });
+    expect(r.files).toHaveLength(302);
+    expect(
+      reads.filter((p) => p === "big.txt" || p.startsWith("many/29"))
+    ).toEqual([...Array(8).keys()].map((i) => `many/29${i}.ts`));
+  });
+
   test("one commit, against its parent; the first commit against nothing", async () => {
     dir = base();
     const sha = commit(dir, {
@@ -1169,6 +1310,114 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(r.files.map((f) => f.path)).toEqual([
       "src/other.ts",
       "src/third.ts",
+    ]);
+  });
+
+  test("a range reads from where its two ends meet: a stacked branch's own commits, whatever its base got since", async () => {
+    dir = base();
+    git(dir, "checkout", "-qb", "pr1");
+    const one = commit(dir, { "src/one.ts": "one\n" });
+    git(dir, "checkout", "-qb", "pr2");
+    commit(dir, { "src/two.ts": "two\n" });
+    git(dir, "checkout", "-q", "pr1");
+    commit(dir, { "src/fix.ts": "fix\n" });
+    const r = await review(io, dir, {
+      kind: "commit",
+      rev: "pr2",
+      from: "pr1",
+    });
+    expect(r.repos[0]!.base).toBe(one);
+    expect(r.files.map((f) => [f.path, f.status])).toEqual([
+      ["src/two.ts", "added"],
+    ]);
+  });
+
+  test("named keeps a range's from: both ends by their whole hash, as the app names its entries", async () => {
+    dir = base();
+    const one = commit(dir, { "src/a.ts": "a\n" });
+    const two = commit(dir, { "src/b.ts": "b\n" });
+    expect(
+      await named(io, dir, `commit:${one.slice(0, 7)}..${two.slice(0, 7)}`)
+    ).toEqual({ kind: "commit", rev: two, from: one });
+    expect(await named(io, dir, `commit:${two.slice(0, 7)}`)).toEqual({
+      kind: "commit",
+      rev: two,
+    });
+  });
+
+  test("a branch's PR base, per repo: its merge base with origin's copy of that branch, else the local one, else as without", async () => {
+    const lib = repo({ "lib.ts": "one\n" });
+    git(lib, "checkout", "-qb", "pr1");
+    commit(lib, { "lib.ts": "two\n" });
+    git(lib, "checkout", "-q", "main");
+    dir = base();
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    git(dir, "commit", "-qm", "add lib");
+    git(dir, "checkout", "-qb", "pr1");
+    const one = commit(dir, { "src/one.ts": "one\n" });
+    git(dir, "checkout", "-qb", "pr2");
+    commit(dir, { "src/two.ts": "export function two() {}\n" });
+    git(dir, "checkout", "-q", "main");
+    // In the submodule, pr2 is stacked on origin's pr1
+    const sub = `${dir}/lib`;
+    git(sub, "checkout", "-qb", "pr2", "origin/pr1");
+    commit(sub, { "lib/more.ts": "more\n" });
+    const files = async (bases?: Record<string, string>) =>
+      (
+        await review(io, dir, {
+          kind: "branch",
+          name: "pr2",
+          ...(bases && { bases }),
+        })
+      ).files.map((f) => f.path);
+    expect(await files()).toEqual([
+      "src/one.ts",
+      "src/two.ts",
+      "lib/lib.ts",
+      "lib/lib/more.ts",
+    ]);
+    // The local pr1 here, origin's pr1 in the submodule
+    expect(await files({ "": "pr1", lib: "pr1" })).toEqual([
+      "src/two.ts",
+      "lib/lib/more.ts",
+    ]);
+    // A base neither origin nor here has reads as without one
+    expect(await files({ "": "gone" })).toEqual([
+      "src/one.ts",
+      "src/two.ts",
+      "lib/lib.ts",
+      "lib/lib/more.ts",
+    ]);
+    // Origin's copy before the local one
+    git(dir, "branch", "dev", "main");
+    git(dir, "update-ref", "refs/remotes/origin/dev", one);
+    expect(await files({ "": "dev" })).toEqual([
+      "src/two.ts",
+      "lib/lib.ts",
+      "lib/lib/more.ts",
+    ]);
+    // The tree docs the branch left alone are read as its base's tip holds them, as main's are without one
+    git(dir, "checkout", "-q", "pr1");
+    write(dir, {
+      "docs/two.md": t(
+        "# Two",
+        "```text",
+        "Two",
+        "└── two → src/two.ts#two",
+        "```",
+        ""
+      ),
+    });
+    git(dir, "add", "docs/two.md");
+    git(dir, "commit", "-qm", "two's doc");
+    git(dir, "checkout", "-q", "main");
+    const r = await review(io, dir, {
+      kind: "branch",
+      name: "pr2",
+      bases: { "": "pr1" },
+    });
+    expect(r.links.map((l) => [l.file, l.doc, l.node])).toEqual([
+      ["src/two.ts", "docs/two.md", "0.0"],
     ]);
   });
 
@@ -1278,6 +1527,41 @@ test("docsNaming checks only the references that can name a given file, so a big
     (await docsNaming(io, dir, ["src/job.ts"])).map((d) => d.path)
   ).toEqual(["docs/job.md"]);
   expect(performance.now() - started).toBeLessThan(2000 * slow);
+});
+
+test("a short reference is found among the files of its name, so a big repo reviews fast", async () => {
+  dir = base();
+  const blob = git(dir, "rev-parse", "HEAD:src/job.ts").trim();
+  const info = Array.from(
+    { length: 50_000 },
+    (_, i) => `100644 ${blob}\tpkg${i % 500}/f${i}.ts`
+  ).join("\n");
+  execFileSync("git", ["-C", dir, "update-index", "--index-info"], {
+    input: info,
+  });
+  write(dir, {
+    "docs/many.md": t(
+      "# Many",
+      "```text",
+      "Many",
+      ...Array.from({ length: 400 }, (_, i) => `├── step ${i} → f${i}.ts#send`),
+      "└── last",
+      "```",
+      ""
+    ),
+  });
+  git(dir, "add", "docs/many.md");
+  git(dir, "commit", "-qm", "many");
+  git(dir, "checkout", "-qb", "wt/send");
+  write(dir, { "src/job.ts": SEND });
+  git(dir, "add", "src/job.ts");
+  git(dir, "commit", "-qm", "send");
+  // Checking 400 short references against all 50,000 files, on each side and again for stale ones, took seconds
+  const started = performance.now();
+  const r = await wt("wt/send");
+  expect(performance.now() - started).toBeLessThan(1000 * slow);
+  expect(r.links.map((l) => [l.doc, l.node])).toEqual([["docs/job.md", "0.1"]]);
+  expect(r.flags).toEqual([]);
 });
 
 test("the catalog runs at most 8 git commands at once, across branches and submodules", async () => {

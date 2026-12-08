@@ -82,6 +82,8 @@ export const errors = signal<ReadonlyMap<string, string>>(new Map());
 export const paletteOpen = signal(false);
 /** The version of treefy the app is, as its server or snapshot says: Settings show it. */
 export const version = signal<string | undefined>(undefined);
+/** The repo treefy app started with: every other one can be disconnected. */
+export const startedWith = signal<string | undefined>(undefined);
 export const helpOpen = signal(false);
 export const settingsOpen = signal(false);
 /** What the app says in passing, newest last; `out` while one eases away. */
@@ -310,8 +312,9 @@ export const replace = (r: Route) => {
  * changed replaces them. `changes` counts them, for whatever else on screen wants to follow.
  */
 export const changes = signal(0);
-// The other reviews read here, read again as the server tells a change, whatever the view: at most a pass every few seconds, since an
-// agent writing fast tells a change a second and each pass has the server build again every branch's and worktree's review read here
+// The other reviews read here, or whose read failed, read again as the server tells a change, whatever the view: at most a pass
+// every few seconds, since an agent writing fast tells a change a second and each pass has the server build again every branch's
+// and worktree's review read here
 const PASS = 3000;
 let lastPass = 0;
 let queued: ReturnType<typeof setTimeout> | undefined;
@@ -322,7 +325,7 @@ const pass = () => {
     if (
       e.target.kind !== "commit" &&
       e.id !== active.value &&
-      reviews.value.has(e.id)
+      (reviews.value.has(e.id) || errors.value.has(e.id))
     ) {
       reread(e.id);
     }
@@ -341,8 +344,9 @@ export function listen() {
     void src.value
       .project(p, (x) => name.value === p && (project.value = x), true)
       .catch(() => {});
+    // A review whose read failed too: the change may have fixed it
     const e = active.value;
-    if (e && reviews.value.has(e)) {
+    if (e && (reviews.value.has(e) || errors.value.has(e))) {
       void src.value
         .review(
           p,
@@ -475,10 +479,19 @@ const texts = new Map<
 >();
 const textKey = (path: string, at?: { entry: string; side: Side }) =>
   `${name.value}\u0000${at?.entry ?? ""}\u0000${at?.side ?? ""}\u0000${path}`;
-export function readFile(path: string, at?: { entry: string; side: Side }) {
+export function readFile(
+  path: string,
+  at?: { entry: string; side: Side },
+  /** Read now, past what was read: for lines that must match a review just read. */
+  fresh = false
+) {
   const key = textKey(path, at);
   const hit = texts.get(key);
-  if (hit && (at?.entry.startsWith("commit:") || Date.now() - hit.at < 8000)) {
+  if (
+    hit &&
+    !fresh &&
+    (at?.entry.startsWith("commit:") || Date.now() - hit.at < 8000)
+  ) {
     return hit.text;
   }
   const read: {
@@ -601,7 +614,9 @@ export function changeReview(
 export function mark(
   keys: readonly string[],
   on: boolean,
-  what?: (key: string) => { file: string; lines: string[] } | undefined
+  what?: (key: string) => { file: string; lines: string[] } | undefined,
+  /** What marks taken back remembered (an undo): each made again as it was. */
+  was: Readonly<Record<string, Marked>> = {}
 ) {
   const at = new Date().toISOString();
   changeReview(
@@ -612,7 +627,7 @@ export function mark(
               const w = what?.(k);
               return [
                 k,
-                {
+                was[k] ?? {
                   rev: revNow.value,
                   at,
                   ...(w && { file: w.file, lines: w.lines }),

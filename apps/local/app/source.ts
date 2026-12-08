@@ -1,6 +1,6 @@
 import type { FileChange, Hunk } from "@treefy/core";
 
-import { applied, fileKey, newestFirst, summary } from "./types";
+import { applied, fileKey, newestFirst, resolvedAs, summary } from "./types";
 import type {
   Commit,
   Lanes,
@@ -85,9 +85,24 @@ function storedKeys() {
 }
 
 /**
- * The local server's API (`treefy app`): the repos it serves, each route naming one, and more connected by their folders. A page
- * opened from its link has the run's key as a cookie; `key`, when the link carried it, goes with every ask too, as a header the
- * cookie needn't back.
+ * The run's key: the link's, kept in this tab's session storage for a reload, which is this origin's alone and so this port's (a
+ * cookie would go to every port of 127.0.0.1); else the one kept there. Where storage is refused, the link's alone.
+ */
+export function runKey(link: URL, session: () => Storage) {
+  const given = link.searchParams.get("key") ?? undefined;
+  try {
+    if (given) {
+      session().setItem("treefy:key", given);
+    }
+    return given ?? session().getItem("treefy:key") ?? undefined;
+  } catch {
+    return given;
+  }
+}
+
+/**
+ * The local server's API (`treefy app`): the repos it serves, each route naming one, and more connected by their folders. The run's
+ * `key` goes with every ask, as a header, or in the address where none can be sent (an EventSource, an <img>).
  */
 export function api(key?: string): Source {
   const fetch = (url: string, init: RequestInit = {}) =>
@@ -146,6 +161,8 @@ export function api(key?: string): Source {
     projects: () => json<string[]>("/api/projects"),
     version: async () =>
       (await json<{ version: string }>("/api/version")).version,
+    started: async () =>
+      (await json<{ started?: string }>("/api/version")).started,
     connect: (path) =>
       json("/api/projects", {
         method: "POST",
@@ -271,6 +288,12 @@ export function api(key?: string): Source {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(note),
+      }),
+    resolve: (name, id, on, reply) =>
+      json<Note>(`/api/notes/resolve?${of(name)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, resolved: on, ...(reply && { reply }) }),
       }),
     async deleteNote(name, id) {
       await ok(
@@ -454,6 +477,15 @@ export function snapshot(s: Snapshot): Source {
     async saveNote(name, note) {
       keep(name, [...kept(name).filter((n) => n.id !== note.id), note]);
       return note;
+    },
+    async resolve(name, id, on, reply) {
+      const n = kept(name).find((x) => x.id === id);
+      if (!n) {
+        throw new Error(`no note ${id}`);
+      }
+      const done = resolvedAs(n, on, reply);
+      keep(name, [...kept(name).filter((x) => x.id !== id), done]);
+      return done;
     },
     deleteNote: async (name, id) =>
       keep(

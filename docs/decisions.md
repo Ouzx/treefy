@@ -88,13 +88,18 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-058 · W A S D move, the arrows scroll, a capital is a key's variant: one model, with a tour of its own → apps/local/app/lib/keys.ts#KEYS
     ├── ADR-059 · A tree reads one line a node: the root stands for its flow, any other node for its own line, its words beside the tree → apps/local/app/lib/tree.ts#nodeLinks
     └── ADR-060 · A change's hunks as GitHub's Files changed shows them, whatever git's config says → packages/core/src/review.ts#OPTIONS
-└── The owner's second review round, 2026-12-08
-    ├── ADR-061 · Space only marks: Ctrl and Space unmarks, Shift and Space folds; cards a stop each, A back to the tree where you were, redo → apps/local/app/lib/keys.ts#KEYS
-    ├── ADR-062 · The tree as wide as its rows, light's tints whole, a call's lines framed as its own → apps/local/app/lib/first.ts#callSpans
-    ├── ADR-063 · One look: the app's tokens a sheet the site imports too → packages/look/tokens.css
-    ├── ADR-064 · Repos linked per project, out of the repo → apps/local/links.ts#linkedRepos
-    ├── ADR-065 · A BTW note: a side question, answered in passing → packages/core/src/notes.ts#NoteKind
-    └── ADR-066 · A long block drawn plain, colored once, its lines out of sight never laid out → apps/local/app/lib/highlight.ts#BIG
+├── The owner's second review round, 2026-12-08
+│   ├── ADR-061 · Space only marks: Ctrl and Space unmarks, Shift and Space folds; cards a stop each, A back to the tree where you were, redo → apps/local/app/lib/keys.ts#KEYS
+│   ├── ADR-062 · The tree as wide as its rows, light's tints whole, a call's lines framed as its own → apps/local/app/lib/first.ts#callSpans
+│   ├── ADR-063 · One look: the app's tokens a sheet the site imports too → packages/look/tokens.css
+│   ├── ADR-064 · Repos linked per project, out of the repo → apps/local/links.ts#linkedRepos
+│   ├── ADR-065 · A BTW note: a side question, answered in passing → packages/core/src/notes.ts#NoteKind
+│   └── ADR-066 · A long block drawn plain, colored once, its lines out of sight never laid out → apps/local/app/lib/highlight.ts#BIG
+└── The full-repo reviews' fixes, 2026-12-08
+    ├── ADR-067 · A branch's review starts from its PR's base, per repo → apps/local/prs.ts#basesOf
+    ├── ADR-068 · The run's key out of cookies: the tab keeps it, the page needs none → apps/local/app/source.ts#runKey
+    ├── ADR-069 · A note resolved or reopened is merged under its lock, never saved whole → apps/local/notes.ts#setResolved
+    └── ADR-070 · Marks that tell more apart: a binary by its content, a repeated hunk by its turn; untracked files read with limits → packages/core/src/marks.ts#changeMark
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -516,4 +521,28 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner found big files still lagged and asked for them drawn first, colored after. Traced on a 4,500-line file: its review card rendered again for each colored chunk, six times, and each time laid out all of its lines, the layout costing more than the rest; coloring once alone made one long freeze instead.
 - **Decision:** a block of 1,000 lines or more (`BIG`) is drawn plain first, even when its colors are kept from before, and colored once, whole, when the worker is done; a smaller block colors a chunk at a time as before. A code line of a review card, and a line of a peek's whole file, skip their layout while out of sight (`content-visibility: auto`, sized to a row), as Files' blocks already did. A peek colors a file as Files does, sharing its colors.
 - **Consequences:** measured on that file, the review card's first paint went from 965 to 651 ms and its time blocked from 2,329 to 589 ms; a peek's whole file colors in half the time. A long card still builds every row once (about 440 ms); drawing only the rows in view would cut that. A row not drawn yet counts as one line, so with wrapped code a jump far down a long card can land a little off until it draws.
+
+## ADR-067 · A branch's review starts from its PR's base, per repo
+
+- **Context:** ADR-060 left one gap against GitHub: a branch was diffed from its merge base with the branch `origin/HEAD` names, so a stacked PR, or a repo whose PRs merge into `dev` while `origin/HEAD` says `main`, listed files GitHub doesn't. The owner asked to fix everything the reviews found, this included.
+- **Decision:** a branch target carries `bases`: for each repo (`''` the top, else the submodule's path), the branch its PR merges into. That repo's base is the merge base with `origin/<base>`, else the local `<base>`, else the integration branch as before, and the docs the branch left alone are read from that base's tip (`prBase`). The app's server finds the bases from each repo's open PRs from that branch, skipping forks, one gh call a repo, kept a minute (`basesOf`), and keys the review's copy on disk by them. A commit range reads from the merge base of its two ends too. Entry ids leave the bases out, so marks survive a PR retargeted.
+- **Consequences:** the app lists a PR's files as GitHub does. Without gh, offline or with no PR, a review is as before. The CLI's `treefy review` still reads from the integration branch; `treefy ready` reads a stacked PR's range.
+
+## ADR-068 · The run's key out of cookies: the tab keeps it, the page needs none
+
+- **Context:** a review found the key in a cookie for 127.0.0.1. Cookies ignore ports (RFC 6265 §8.5), so the everyday Chrome the app opens in would send it to any server on 127.0.0.1, another local account's included, which could then read the connected repos' files, merge with the owner's gh and write into worktrees.
+- **Decision:** no cookie. The page takes the key from the link `treefy app` opens and keeps it in the tab's `sessionStorage`, per origin and so per port, through reloads, back and forward (`runKey`); it sends it as a Bearer header, and as `?key=` only where no header goes (EventSource, an image). The page and its files hold no data, so they are served without a key; every `/api/` route asks for it. The repo the app started with is said by `/api/version`, so the page offers disconnect for every other.
+- **Consequences:** a tab opened by hand at the bare address says to open the printed link. A new tab copied from the app keeps the key only as browsers copy session storage.
+
+## ADR-069 · A note resolved or reopened is merged under its lock, never saved whole
+
+- **Context:** marking a note resolved saved the page's whole copy of it, so a reply the agent had written meanwhile with `treefy notes --resolve` was lost; applying a suggestion and the new redo did the same.
+- **Decision:** resolving, reopening, their undo and redo, and a suggestion applied or taken back go through `POST /api/notes/resolve`, which changes `resolved` alone under the session file's lock (`setResolved`, one rule with the snapshot page in `resolvedAs`): an agent's time is kept, and the app's own words are added only where the note has no reply and taken back only while they are still its reply. A stale lock is taken over by one waiter at a time. A whole save is only for a new note or one brought back.
+- **Consequences:** an agent's reply survives whatever the page held; undoing a resolve still reopens the note.
+
+## ADR-070 · Marks that tell more apart: a binary by its content, a repeated hunk by its turn; untracked files read with limits
+
+- **Context:** a replaced image stayed reviewed, its mark only its path and status; two identical hunks in one file shared a mark, so checking one checked both; and an un-ignored heavy folder was read whole, hundreds of MB, its files flooding the stop hook's flags.
+- **Decision:** a binary's mark hashes its blob id, read from a full-index diff (`--full-index` changes no hunk) or `git hash-object` for an untracked one. The second and later copies of an identical hunk in a file take its turn as a suffix; a single hunk keeps its exact key. An untracked file over 1 MB isn't read, nor any past the first 300, each saying why (`unread`), in the app's card and the CLI's list.
+- **Consequences:** every binary's mark changes once, so a reviewed image reads as unreviewed once; no other mark changes.
 

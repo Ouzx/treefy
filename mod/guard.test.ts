@@ -128,6 +128,11 @@ test("the first edit of a file hands over the tree-doc nodes that name it, once,
   expect(s.ran).toEqual(["docs src/upload.ts in /shop"]);
 });
 
+test("a Windows path, with backslashes, is handed over as the same file", async ($, on) => {
+  shop(on);
+  expect((await edit($, "/shop\\src\\upload.ts")).context).toEqual([HANDED]);
+});
+
 for (const [tool, input] of [
   ["Write", { file_path: "/shop/src/upload.ts", content: "" }],
   ["MultiEdit", { file_path: "/shop/src/upload.ts", edits: [] }],

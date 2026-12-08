@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -38,7 +39,9 @@ import { lanes } from "./lanes";
 import {
   named,
   notes,
+  resolveNote,
   saveDoubt,
+  saveNote,
   savePrereview,
   saveReviewed,
   saveTour,
@@ -149,7 +152,12 @@ const start = async (
     root,
     port: 0,
     dist: `${build()}/dist`,
-    gh,
+    // Never GitHub's CLI for real in a test, as a branch's review asks it for the PR's base: one with no GitHub, unless a test gives its own
+    gh:
+      gh ??
+      (async () => {
+        throw new Error("no gh in a test");
+      }),
     pick,
     show,
     // Never the OS's opener for real in a test: one that opens nothing, unless a test gives its own
@@ -366,6 +374,31 @@ describe("API", () => {
     expect(
       (await get(`/api/review?entry=commit:${"0".repeat(40)}`)).status
     ).toBe(404);
+  });
+
+  test("/api/review: the newest 100 reviews asked for are kept, the one asked for longest ago dropped first", async () => {
+    const dir = repo({ "a.ts": "0\n" });
+    git(dir, "switch", "-qc", "many");
+    const revs = Array.from({ length: 101 }, (_, i) =>
+      commit(dir, { "a.ts": `${i + 1}\n` }, `c${i}`)
+    );
+    git(dir, "switch", "-q", "main");
+    const { get } = await start(dir);
+    const ask = async (rev: string) =>
+      (await get(`/api/review?entry=commit:${rev}`)).status;
+    expect([await ask(revs[0]!), await ask(revs[1]!)]).toEqual([200, 200]);
+    for (let i = 2; i < 100; i += 10) {
+      await Promise.all(revs.slice(i, Math.min(i + 10, 100)).map(ask));
+    }
+    // The first asked again, so the second is the oldest when one more comes
+    expect([await ask(revs[0]!), await ask(revs[100]!)]).toEqual([200, 200]);
+    await sleep(200);
+    // The commits gone from the repo, and the copies on disk: only memory can answer
+    git(dir, "branch", "-qD", "many");
+    git(dir, "reflog", "expire", "--expire=now", "--all");
+    git(dir, "gc", "-q", "--prune=now");
+    rmSync(`${dir}/.git/treefy/cache`, { recursive: true, force: true });
+    expect([await ask(revs[0]!), await ask(revs[1]!)]).toEqual([200, 404]);
   });
 
   test("/api/file: the working tree, or one side of a review, as text", async () => {
@@ -883,6 +916,35 @@ describe("projects", () => {
     expect(asked).toHaveLength(2);
   });
 
+  test("two connects of one GitHub link at once clone it once: the second waits for the first, and connects what it cloned", async () => {
+    let [clones, cloned] = [0, false];
+    const gh: Gh = async (args) => {
+      if (args[0] === "repo" && args[1] === "clone") {
+        clones++;
+        // Its .git made at once, its files still coming
+        mkdirSync(args[3]!, { recursive: true });
+        repo({ "README.md": "shop\n" }, args[3]);
+        await sleep(300);
+        cloned = true;
+      }
+      return "";
+    };
+    const { connect } = await start(fixture(), { gh });
+    const answers = await Promise.all(
+      [1, 2].map(async () => {
+        const r = await connect({ path: "https://github.com/shop/cart" });
+        return [r.status, (await r.json()).name, cloned];
+      })
+    );
+    expect([clones, answers]).toEqual([
+      1,
+      [
+        [200, "cart", true],
+        [200, "cart", true],
+      ],
+    ]);
+  });
+
   test("POST /api/pick opens the OS's folder dialog: the folder picked, null when it was closed, 501 with no dialog; JSON only", async () => {
     const answers: (string | undefined | Error)[] = [
       "/home/you/shop",
@@ -1085,9 +1147,13 @@ describe("its version, and stepping aside", () => {
     readFileSync(`${import.meta.dirname}/../cli/package.json`, "utf-8")
   ) as { version: string };
 
-  test("/api/version: the version of treefy it is, @treefy/cli's", async () => {
+  test("/api/version: the version of treefy it is, @treefy/cli's, and the repo it started with, which can't be disconnected", async () => {
     const { json } = await start(fixture());
-    expect(await json("/api/version")).toEqual({ version: cli.version });
+    const [first] = (await json("/api/projects")) as string[];
+    expect(await json("/api/version")).toEqual({
+      version: cli.version,
+      started: first,
+    });
   });
 
   test("POST /api/quit, JSON only, with the run's key: it answers, then stops listening and ends, its key file gone", async () => {
@@ -1162,6 +1228,53 @@ describe("notes and tours", () => {
     expect((await send("DELETE", "/api/notes?id=late")).status).toBe(404);
     expect(await list("s1")).toEqual([done]);
     expect((await send("GET", "/api/notes?session=..%2Fx")).status).toBe(400);
+  });
+
+  test("POST /api/notes/resolve resolves a note, or opens it again, under its file's lock: the agent's reply written meanwhile stays, the app's own words go with its undo", async () => {
+    const dir = fixture();
+    const { post, send, json } = await start(dir);
+    const resolve = async (body: unknown) => {
+      const r = await send(
+        "POST",
+        "/api/notes/resolve",
+        typeof body === "string" ? body : JSON.stringify(body),
+        { "content-type": "application/json" }
+      );
+      return [r.status, await r.json()];
+    };
+    const store = `${dir}/.git/treefy`;
+    await post(NOTE);
+    // The agent answers while the page still shows the note open; the page's Mark resolved keeps that answer
+    resolveNote(store, NOTE.id, "Done: full batches only.");
+    const [, agent] = await resolve({ id: NOTE.id, resolved: true });
+    expect(agent).toMatchObject({ reply: "Done: full batches only." });
+    expect(await resolve({ id: NOTE.id, resolved: false })).toEqual([
+      200,
+      { ...NOTE, reply: "Done: full batches only." },
+    ]);
+    // A suggestion applied, then taken back: the app's words with it
+    const words = "Applied in the worktree from the treefy app.";
+    await post({ ...NOTE, id: "n-2" });
+    expect(
+      (await resolve({ id: "n-2", resolved: true, reply: words }))[1]
+    ).toMatchObject({ reply: words, resolved: expect.any(String) });
+    expect(await resolve({ id: "n-2", resolved: false, reply: words })).toEqual(
+      [200, { ...NOTE, id: "n-2" }]
+    );
+    expect(await json("/api/notes?session=s1")).toEqual([
+      { ...NOTE, reply: "Done: full batches only." },
+      { ...NOTE, id: "n-2" },
+    ]);
+    for (const bad of [
+      "{",
+      { id: NOTE.id },
+      { id: NOTE.id, resolved: "yes" },
+      { id: NOTE.id, resolved: true, reply: 7 },
+      { id: NOTE.id, resolved: true, more: 1 },
+    ]) {
+      expect([bad, (await resolve(bad))[0]]).toEqual([bad, 400]);
+    }
+    expect((await resolve({ id: "nope", resolved: true }))[0]).toBe(404);
   });
 
   test("/api/sessions: every review session with its counts, and the active one; PUT /api/sessions/active points the agent at another", async () => {
@@ -1407,7 +1520,11 @@ describe("notes and tours", () => {
   test("/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1", async () => {
     let reads = 0;
     const { get } = await start(fixture(), {
-      gh: async (args) => (args[1] === "list" && reads++, JSON.stringify([PR])),
+      // A graph read lists the newest PRs of any state once, beside the open ones
+      gh: async (args) => (
+        args[1] === "list" && args.includes("all") && reads++,
+        JSON.stringify([PR])
+      ),
       warm: true,
     });
     for (let i = 0; i < 100 && !reads; i++) {
@@ -1504,7 +1621,13 @@ describe("notes and tours", () => {
 
   test("other methods on the API are refused", async () => {
     const { send } = await start(fixture());
-    expect((await send("POST", "/api/project")).status).toBe(404);
+    expect(
+      (
+        await send("POST", "/api/project", "{}", {
+          "content-type": "application/json",
+        })
+      ).status
+    ).toBe(404);
     expect(
       (
         await send("PUT", "/api/notes", JSON.stringify(NOTE), {
@@ -1590,6 +1713,39 @@ describe("linked repos", () => {
     expect(await stale()).toEqual([]);
     expect((await send("DELETE", "/api/linked?name=billing")).status).toBe(204);
     expect(await stale()).toHaveLength(1);
+  });
+
+  test("a commit's review reads the tree docs around it as their working trees hold them: its kept copy answers, with a build behind it", async () => {
+    const billing = repo({ "README.md": "billing\n" });
+    const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
+    const far = commit(
+      dir,
+      {
+        "docs/job.md": DOC.replace(
+          "send it → src/job.ts#send",
+          "send it → src/job.ts#send ← see [[billing/docs/pay]]"
+        ),
+      },
+      "far"
+    );
+    const { send, get } = await start(dir);
+    await send(
+      "POST",
+      "/api/linked",
+      JSON.stringify({ name: "billing", path: billing }),
+      { "content-type": "application/json" }
+    );
+    const url = `/api/review?entry=commit:${far}`;
+    const stale = (r: { flags: { kind: string }[] }) =>
+      r.flags.filter((f) => f.kind === "stale").length;
+    expect(stale(await (await get(url)).json())).toBe(1);
+    // The doc it links to written in the linked repo's working tree, no commit of this repo's moved
+    write(billing, { "docs/pay.md": PAY });
+    const kept = await get(url);
+    const tag = kept.headers.get("x-treefy-kept");
+    expect([stale(await kept.json()), tag]).toEqual([1, expect.any(String)]);
+    const fresh = await get(`${url}&after=${encodeURIComponent(tag!)}`);
+    expect([fresh.status, stale(await fresh.json())]).toEqual([200, 0]);
   });
 });
 
@@ -1770,6 +1926,22 @@ describe("your review, kept for every app", () => {
       expect([body, await status(body, true)]).toEqual([body, 400]);
     }
     expect(existsSync(`${dir}/.git/treefy/review.json`)).toBe(false);
+  });
+
+  test("POST /api/marks takes an empty list beside nothing else, as the app's undo of a check sends one: it changes nothing", async () => {
+    const dir = fixture();
+    const post = poster((await start(dir)).send);
+    for (const body of [
+      { entry: "branch:wt/send", mark: {} },
+      { entry: "branch:wt/send", unmark: [] },
+    ]) {
+      const r = await post(body);
+      expect([body, r.status, await r.json()]).toEqual([
+        body,
+        200,
+        { "branch:wt/send": { marks: [], marked: {}, answers: {} } },
+      ]);
+    }
   });
 
   test("POST /api/marks/merge merges a browser's review in: every mark of both, the newer of what a mark remembers, of the verdict and of when you looked; the file's answers kept", async () => {
@@ -1986,31 +2158,74 @@ describe("live", () => {
     await body.cancel();
   });
 
-  test("the copies are kept on disk too, so a server started later answers at once: a commit's review for good, a branch's with a build behind it", async () => {
+  test("the copies are kept on disk too, so a server started later answers at once: a commit's review and a branch's, each with a build behind it", async () => {
     const dir = fixture();
-    const gone = git(dir, "rev-parse", "HEAD~").trim();
+    const rev = git(dir, "rev-parse", "HEAD~").trim();
     const first = await start(dir);
-    const commitReview = await first.json(`/api/review?entry=commit:${gone}`);
+    const commitReview = await first.json(`/api/review?entry=commit:${rev}`);
     await first.json("/api/review?entry=branch%3Awt%2Fsend");
     // Written to disk behind the answer
     await sleep(200);
     first.server.stop(true);
     const next = await start(dir);
-    const again = await next.get(`/api/review?entry=commit:${gone}`);
-    expect([again.headers.get("x-treefy-kept"), await again.json()]).toEqual([
-      null,
-      commitReview,
-    ]);
-    const branch = await next.get("/api/review?entry=branch%3Awt%2Fsend");
-    const tag = branch.headers.get("x-treefy-kept");
-    expect(tag).toBeTruthy();
+    const again = await next.get(`/api/review?entry=commit:${rev}`);
+    expect(await again.json()).toEqual(commitReview);
+    for (const [entry, kept] of [
+      [`commit:${rev}`, again],
+      [
+        "branch:wt/send",
+        await next.get("/api/review?entry=branch%3Awt%2Fsend"),
+      ],
+    ] as const) {
+      const tag = kept.headers.get("x-treefy-kept");
+      expect([entry, tag]).toEqual([entry, expect.any(String)]);
+      expect(
+        (
+          await next.get(
+            `/api/review?entry=${encodeURIComponent(entry)}&after=${encodeURIComponent(tag!)}`
+          )
+        ).status
+      ).toBe(204);
+    }
+  });
+
+  test("a branch's review starts where its open PR's base is, as GitHub compares it; a copy kept for another base is never read for it", async () => {
+    const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
+    branch(dir, "dev", { "src/dev.ts": "dev\n" });
+    git(dir, "checkout", "-qb", "wt/send", "dev");
+    commit(dir, { "src/job.ts": SEND }, "send");
+    git(dir, "checkout", "-q", "main");
+    let into = "dev";
+    const gh: Gh = async (args) =>
+      JSON.stringify(
+        args.includes("open") &&
+          args.includes("headRefName,baseRefName,isCrossRepository")
+          ? [{ headRefName: "wt/send", baseRefName: into }]
+          : []
+      );
+    const files = (r: { files: { path: string }[] }) =>
+      r.files.map((f) => f.path);
+    const first = await start(dir, { gh });
     expect(
-      (
-        await next.get(
-          `/api/review?entry=branch%3Awt%2Fsend&after=${encodeURIComponent(tag!)}`
-        )
-      ).status
-    ).toBe(204);
+      files(await first.json("/api/review?entry=branch%3Awt%2Fsend"))
+    ).toEqual(["src/job.ts"]);
+    // Written to disk behind the answer
+    await sleep(200);
+    first.server.stop(true);
+    // The PR now merges into main, once gh is read again
+    into = "main";
+    const now = Date.now;
+    Date.now = () => now() + 61_000;
+    try {
+      const next = await start(dir, { gh });
+      const r = await next.get("/api/review?entry=branch%3Awt%2Fsend");
+      expect([r.headers.get("x-treefy-kept"), files(await r.json())]).toEqual([
+        null,
+        ["src/dev.ts", "src/job.ts"],
+      ]);
+    } finally {
+      Date.now = now;
+    }
   });
 
   test("writing those copies is no change: a page listening hears nothing of it", async () => {
@@ -2049,6 +2264,37 @@ describe("live", () => {
       "branch:other": { marks: ["x"], marked: {}, answers: {} },
     }));
     expect(await heard(body, basename(dir), 4000, true)).toBe(true);
+    await body.cancel();
+  });
+
+  test("a submodule served as a repo of its own is told when its home's store changes: a tour, a doubt, a session's notes", async () => {
+    const top = repo({ "README.md": "workspace\n" });
+    git(top, "submodule", "add", "-q", repo({ "a.ts": "a\n" }), "lib");
+    git(top, "commit", "-qm", "add lib");
+    const { get, connect } = await start(top);
+    await connect({ path: `${top}/lib` });
+    const events = await get("/api/events");
+    const body = events.body!;
+    const store = `${top}/.git/treefy`;
+    const tour: Tour = {
+      entry: "branch:wt/send",
+      title: "Send",
+      steps: [],
+      written: "2026-11-25T10:00:00.000Z",
+    };
+    saveTour(store, tour);
+    expect(await heard(body, "lib")).toBe(true);
+    saveDoubt(store, {
+      id: "d1",
+      file: "lib/a.ts",
+      line: 1,
+      lines: ["a"],
+      why: "Unsure",
+      created: "2026-11-25T10:00:00.000Z",
+    });
+    expect(await heard(body, "lib")).toBe(true);
+    saveNote(store, NOTE);
+    expect(await heard(body, "lib")).toBe(true);
     await body.cancel();
   });
 
@@ -2440,6 +2686,40 @@ describe("suggestions applied", () => {
     expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(JOB);
     expect((await ask(send, { id: "n-sug", undo: true })).status).toBe(409);
     expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(JOB);
+  });
+
+  test("a suggestion to a CRLF file keeps the file's own line endings, applied and taken back, its last line's too", async () => {
+    const crlf = JOB.replaceAll("\n", "\r\n");
+    const dir = repo({ "src/job.ts": crlf });
+    const { send, post } = await start(dir);
+    // As the page reads it, the lines without their \r; and as an older page kept them, with it
+    await post(suggestion("n-lf", `worktree:${dir}`));
+    await post(
+      suggestion("n-cr", `worktree:${dir}`, {
+        at: { file: "src/job.ts", lines: [3, 3] },
+        suggest: { from: "}\r", to: "}\n// sent" },
+      })
+    );
+    const want = crlf.replace(
+      "  return batch.length\r\n",
+      "  if (!batch.length) return 0\r\n  return batch.length\r\n"
+    );
+    expect((await ask(send, { id: "n-lf" })).status).toBe(200);
+    expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(want);
+    expect((await ask(send, { id: "n-lf", undo: true })).status).toBe(200);
+    expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(crlf);
+    expect((await ask(send, { id: "n-cr" })).status).toBe(200);
+    expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(
+      crlf.replace("}\r\n", "}\r\n// sent\r\n")
+    );
+    expect((await ask(send, { id: "n-cr", undo: true })).status).toBe(200);
+    expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(crlf);
+    // A last line with no line end gets none
+    writeFileSync(`${dir}/src/job.ts`, crlf.slice(0, -2));
+    expect((await ask(send, { id: "n-cr" })).status).toBe(200);
+    expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(
+      `${crlf.slice(0, -2)}\r\n// sent`
+    );
   });
 
   test("a suggestion is written into its file in place: its mode kept, and through a link to the file it names in this workspace, the link kept", async () => {
@@ -3077,24 +3357,16 @@ describe("guards and the app", () => {
       expect((await get("/api/events", { authorization })).status).toBe(401);
     }
     expect(notes(`${dir}/.git/treefy`, "s1")).toEqual([]);
-    // Its header, the cookie the page was given for this port, or ?key=, as an EventSource can send it
+    // Its header, or ?key=, as an EventSource and an <img> can send it; never a cookie, which a browser sends every port of 127.0.0.1
     expect((await get("/api/projects")).status).toBe(200);
-    expect(
-      (
-        await get("/api/projects", {
-          authorization: "",
-          cookie: `a=b; treefy-${server.port}=${server.key}`,
-        })
-      ).status
-    ).toBe(200);
-    expect(
-      (
-        await get("/api/projects", {
-          authorization: "",
-          cookie: `treefy-1=${server.key}`,
-        })
-      ).status
-    ).toBe(401);
+    for (const cookie of [
+      `a=b; treefy-${server.port}=${server.key}`,
+      `treefy-1=${server.key}`,
+    ]) {
+      expect(
+        (await get("/api/projects", { authorization: "", cookie })).status
+      ).toBe(401);
+    }
     expect(
       (await get(`/api/projects?key=${server.key}`, { authorization: "" }))
         .status
@@ -3111,38 +3383,32 @@ describe("guards and the app", () => {
     ).toBe(401);
   });
 
-  test("the page's link carries the key once: it sets an HttpOnly, SameSite=Strict cookie for this port", async () => {
+  test("the page's link carries the key, and no cookie: a cookie goes to every port of 127.0.0.1, where another account's server would catch it", async () => {
     const { server, get } = await start(fixture());
-    const cookie = `treefy-${server.port}=${server.key}; HttpOnly; SameSite=Strict; Path=/`;
-    const set = async (path: string) => {
+    for (const path of [`/?key=${server.key}`, "/?key=nope", "/"]) {
       const r = await get(path, { authorization: "" });
-      return [r.status, r.headers.get("set-cookie")];
-    };
-    expect(await set(`/?key=${server.key}`)).toEqual([200, cookie]);
-    expect(await set("/?key=nope")).toEqual([401, null]);
-    expect(await set("/")).toEqual([401, null]);
+      expect([path, r.status, r.headers.get("set-cookie")]).toEqual([
+        path,
+        200,
+        null,
+      ]);
+    }
   });
 
-  test("/ with no key, as a browser that can't read the page treefy app opens is sent there, says to open the link treefy app printed", async () => {
+  test("the app's page needs no key, as a reload or a browser that can't read the page treefy app opens asks for it; its API says to open the link treefy app printed", async () => {
     const { server, get } = await start(fixture());
     const app = await (await get("/")).text();
-    for (const path of ["/", "/?key=nope"]) {
+    for (const path of ["/", "/?key=nope", `/?key=${server.key}`, "/app.js"]) {
       const r = await get(path, { authorization: "" });
-      const text = await r.text();
-      expect([path, r.status, text.includes(app)]).toEqual([path, 401, false]);
-      expect(text).toContain("open the link treefy app printed");
-      expect(text).not.toContain(server.key);
+      expect([path, r.status]).toEqual([path, 200]);
     }
-    // The key, the cookie it set, or the app's header: the app
-    for (const headers of [
-      { authorization: "", cookie: `treefy-${server.port}=${server.key}` },
-      { authorization: `Bearer ${server.key}` },
-    ] as Record<string, string>[]) {
-      expect(await (await get("/", headers)).text()).toBe(app);
-    }
-    expect(
-      await (await get(`/?key=${server.key}`, { authorization: "" })).text()
-    ).toBe(app);
+    expect(await (await get("/", { authorization: "" })).text()).toBe(app);
+    expect(app).not.toContain(server.key);
+    const api = await get("/api/projects", { authorization: "" });
+    expect([api.status, (await api.json()).error]).toEqual([
+      401,
+      "no key: open the link treefy app printed",
+    ]);
   });
 
   test("the page treefy app opens from a file comes in as another site's navigation: let through to / with the key, and nothing more", async () => {
@@ -3153,11 +3419,7 @@ describe("guards and the app", () => {
       "Sec-Fetch-Mode": "navigate",
       "Sec-Fetch-Dest": "document",
     };
-    const r = await get(`/?key=${server.key}`, nav);
-    expect([r.status, r.headers.get("set-cookie")]).toEqual([
-      200,
-      `treefy-${server.port}=${server.key}; HttpOnly; SameSite=Strict; Path=/`,
-    ]);
+    expect((await get(`/?key=${server.key}`, nav)).status).toBe(200);
     for (const [path, headers] of [
       ["/?key=nope", nav],
       ["/", nav],
@@ -3192,6 +3454,47 @@ describe("guards and the app", () => {
       false,
       false,
     ]);
+  });
+
+  test("every POST and PUT is JSON only, as another site's page can't send that without asking first: one check, one answer", async () => {
+    const quit: string[] = [];
+    const { send } = await start(fixture(), { quit: () => quit.push("quit") });
+    for (const route of [
+      "POST /api/quit",
+      "POST /api/projects",
+      "POST /api/pick",
+      "POST /api/open",
+      "POST /api/draw",
+      "PUT /api/sessions/active",
+      "POST /api/notes",
+      "POST /api/notes/resolve",
+      "POST /api/marks",
+      "POST /api/marks/merge",
+      "POST /api/prs/merge",
+      "POST /api/prs/restack",
+      "POST /api/prs/cleanup",
+      "POST /api/prs/checkout",
+      "POST /api/linked",
+      "POST /api/links",
+      "POST /api/hunk",
+      "POST /api/launch",
+      "POST /api/suggestion",
+    ]) {
+      const [method, path] = route.split(" ") as [string, string];
+      for (const headers of [{ "content-type": "text/plain" }, {}] as Record<
+        string,
+        string
+      >[]) {
+        const r = await send(method, path, "{}", headers);
+        expect([route, r.status, (await r.json()).error]).toEqual([
+          route,
+          415,
+          "send it as application/json",
+        ]);
+      }
+    }
+    await sleep(50);
+    expect(quit).toEqual([]);
   });
 
   test("listens on 127.0.0.1 only", async () => {
@@ -3891,10 +4194,8 @@ describe("getting around the code", () => {
         await json("/api/commits?message=retry&contents=retryOnce&path=docs/")
       )
     ).toEqual([]);
-    const { commitsWith, io } = await code();
-    expect(
-      await commitsWith(io, dir, { contents: "retryOnce" }, 2)
-    ).toMatchObject({
+    const { commitsWith } = await code();
+    expect(await commitsWith(dir, { contents: "retryOnce" }, 2)).toMatchObject({
       commits: [{ subject: "drop the Retry" }, { subject: "doc it" }],
       cut: true,
     });
@@ -3911,6 +4212,33 @@ describe("getting around the code", () => {
     ]) {
       expect([bad, (await get(bad)).status]).toEqual([bad, 400]);
     }
+  });
+
+  test("/api/commits: a newer search in the repo stops the one still running, as its request's end does; git ended, never read to its end", async () => {
+    // A long history, each commit changing every line, so git log -G takes a while
+    const dir = repo({ "a.ts": "0\n" });
+    let stream = "";
+    for (let i = 1; i <= 2000; i++) {
+      const text = Array.from({ length: 200 }, (_, k) => `${k} ${i}`).join(
+        "\n"
+      );
+      stream += `commit refs/heads/main\ncommitter t <t@t> ${1_700_000_000 + i} +0000\ndata 2\nc\n${i === 1 ? "from refs/heads/main^0\n" : ""}M 644 inline a.ts\ndata ${Buffer.byteLength(text)}\n${text}\n\n`;
+    }
+    execFileSync("git", ["-C", dir, "fast-import", "--quiet"], {
+      input: stream,
+    });
+    const { commitsWith } = await code();
+    const gone = new AbortController();
+    const search = commitsWith(dir, { contents: "nowhere" }, 50, gone.signal);
+    gone.abort();
+    await expect(search).rejects.toThrow(/abort/i);
+    const { get } = await start(dir);
+    const answers = await Promise.all(
+      ["nowhere", "elsewhere"].map(
+        async (w) => (await get(`/api/commits?contents=${w}`)).status
+      )
+    );
+    expect(answers.sort()).toEqual([200, 400]);
   });
 });
 

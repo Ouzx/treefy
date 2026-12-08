@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -44,15 +44,13 @@ describe("watchRepo", () => {
       git: async (args) => {
         const out = await io.git(args);
         // The second time it lists the files, for the first change: another, the moment before it sets its watches again
-        if (args.includes("ls-files") && ++lists === 2) {
+        if (args.includes("-co") && ++lists === 2) {
           write(dir, { "src/job.ts": "c\n" });
         }
         return out;
       },
     });
-    while (!lists) {
-      await sleep(10);
-    }
+    await w.ready;
     write(dir, { "src/job.ts": "b\n" });
     expect(await w.told(2)).toBe(true);
   });
@@ -76,6 +74,42 @@ describe("watchRepo", () => {
     expect(await w.told(1)).toBe(true);
     write(dir, { "lib/new.ts": "b\n" });
     expect(await w.told(2)).toBe(true);
+  });
+
+  test("an empty new folder is watched: a file written in it long after is told", async () => {
+    const dir = repo({ "src/job.ts": "a\n" });
+    const w = watched(dir);
+    await w.ready;
+    mkdirSync(join(dir, "lib"));
+    expect(await w.told(1)).toBe(true);
+    write(dir, { "lib/new.ts": "a\n" });
+    expect(await w.told(2)).toBe(true);
+  });
+
+  test("an agent's edit in a worktree of a submodule is told, as a workspace's tasks run there", async () => {
+    const lib = repo({ "l.ts": "l\n" });
+    const ws = repo({ ".gitignore": "worktrees/\n" });
+    git(ws, "submodule", "add", "-q", lib, "lib");
+    commit(ws, {}, "add lib");
+    const wt = join(ws, "worktrees/wt-lib-x");
+    git(join(ws, "lib"), "worktree", "add", "-q", "-b", "wt/x", wt);
+    const w = watched(ws);
+    await w.ready;
+    write(wt, { "l.ts": "b\n" });
+    expect(await w.told(1)).toBe(true);
+  });
+
+  test("a commit in a submodule that keeps its git folder in its checkout is told", async () => {
+    const lib = repo({ "l.ts": "l\n" });
+    const ws = repo({ "README.md": "ws\n" });
+    git(ws, "clone", "-q", lib, "lib");
+    git(ws, "submodule", "add", "-q", lib, "lib");
+    commit(ws, {}, "add lib");
+    const w = watched(ws);
+    await w.ready;
+    // Only git's folder changes: a new branch at the commit checked out
+    git(join(ws, "lib"), "branch", "x");
+    expect(await w.told(1)).toBe(true);
   });
 
   test("a ref moved twice is told twice: git replaces its file each time", async () => {

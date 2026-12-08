@@ -8,6 +8,7 @@ import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "./app/types";
 import type { Commit, Entry, Project, Side } from "./app/types";
 import { emojify } from "./emoji";
 import { gitBytes, inside } from "./io";
+import { worktrees } from "./prs";
 
 const SEP = "\u001F";
 export const FORMAT = `--format=${["%H", "%h", "%s", "%an", "%aI"].join(SEP)}`;
@@ -135,33 +136,34 @@ export async function project(
   recent = 20
 ): Promise<Project> {
   const run = (...args: string[]) => io.git(["-C", root, ...args]);
-  const [branch, rev, status, cat, log, origin, trees, refs] =
-    await Promise.all([
-      run("symbolic-ref", "-q", "--short", "HEAD").then(
-        (s) => s.trim() || undefined
-      ),
-      run("rev-parse", "HEAD").then((s) => s.trim()),
-      // Read without writing the index, which would take git's lock from an agent's add or commit there
-      run(
-        "--no-optional-locks",
-        "status",
-        "--porcelain",
-        "--untracked-files=normal"
-      ),
-      catalog(io, root),
-      run("log", `-n${recent}`, FORMAT, "HEAD"),
-      run("remote", "get-url", "origin").catch(() => ""),
-      run("worktree", "list", "--porcelain").catch(() => ""),
-      integration(io, root),
-    ]);
-  // Each branch checked out in a worktree, and that worktree's folder: where its files are edited
-  const checkedOut = new Map(
-    trees.split("\n\n").flatMap((w) => {
-      const [, path] = /^worktree (.+)$/m.exec(w) ?? [];
-      const [, name] = /^branch refs\/heads\/(.+)$/m.exec(w) ?? [];
-      return path && name ? [[name, path] as const] : [];
-    })
-  );
+  const [branch, rev, status, cat, log, origin, refs] = await Promise.all([
+    run("symbolic-ref", "-q", "--short", "HEAD").then(
+      (s) => s.trim() || undefined
+    ),
+    run("rev-parse", "HEAD").then((s) => s.trim()),
+    // Read without writing the index, which would take git's lock from an agent's add or commit there
+    run(
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=normal"
+    ),
+    catalog(io, root),
+    run("log", `-n${recent}`, FORMAT, "HEAD"),
+    run("remote", "get-url", "origin").catch(() => ""),
+    integration(io, root),
+  ]);
+  // Each repo's branches checked out in a worktree, and that worktree's folder: where its files are edited
+  const trees = new Map<string, Promise<Map<string, string>>>();
+  const checkedOut = (dir: string) => {
+    if (!trees.has(dir)) {
+      trees.set(
+        dir,
+        worktrees(io, dir).catch(() => new Map<string, string>())
+      );
+    }
+    return trees.get(dir)!;
+  };
   const entries: Entry[] = [];
   // Each repo's integration tips and branches, read once: a workspace's branches live in its submodules too; each branch read in the
   // first repo that has it, eight at a time
@@ -200,8 +202,12 @@ export async function project(
               .catch(() => "")
           )[0]
         : undefined;
+    // A branch's worktree, in the repo it's read in; a worktree's branch
+    const out = await checkedOut(where);
     const worktree =
-      v.target.kind === "branch" ? checkedOut.get(v.target.name) : undefined;
+      v.target.kind === "branch" ? out.get(v.target.name) : undefined;
+    const path = v.target.kind === "worktree" ? v.target.path : undefined;
+    const on = [...out].find(([, at]) => at === path)?.[0];
     entries.push({
       id: v.id,
       target: v.target,
@@ -210,6 +216,7 @@ export async function project(
       author: tip?.author,
       date: tip?.date,
       ...(worktree && { worktree }),
+      ...(on && { branch: on }),
       ...(stale.get(v.id) && { stale: stale.get(v.id) }),
     });
   }

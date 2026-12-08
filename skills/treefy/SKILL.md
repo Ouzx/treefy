@@ -49,6 +49,7 @@ The canonical form, which treefy's Tidy would rewrite any tree into:
 - Branches `├── ` and `└── ` (the last child). Indent 4 columns: `│` plus 3 spaces under a node with siblings below it, else 4 spaces.
 - A node too long for one line continues on a note line: no branch, at the node's rail plus 5 spaces.
 - A lone `│` at the rail leaves a gap between groups of siblings.
+- A tree's lone root stands for its whole flow: in a review, picking it covers every change its tree explains; any other node covers its own line.
 - No tabs, no trailing spaces.
 
 ## Marks
@@ -153,7 +154,7 @@ Every PR you open carries the flows it changes, so a reviewer sees the change on
 
    `check` stops it there, naming each flag the body leaves unanswered.
 
-   A PR stacked on another branch merges into that branch, not `main`: give `gh pr create --base <branch>`, and check the body against the commits since it, as review takes a word: `treefy check "$body" commit:<branch>..HEAD`.
+   A PR stacked on another branch merges into that branch, not `main`: give `gh pr create --base <branch>`, and check the body against the commits since it, as review takes a word: write the body with `treefy review --body commit:<branch>..HEAD`, `treefy check "$body" commit:<branch>..HEAD`, and list the files with `treefy files <branch> "$url/files" "$body"` (not `origin/main`), so `treefy ready` finds the body current.
 
 Updating a PR you opened: rebuild the body the same way, keep the answers that still hold, and `gh pr edit` it.
 

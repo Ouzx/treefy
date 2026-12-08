@@ -32,7 +32,6 @@ export const Logo = (p: P) =>
     </>,
     { size: 22, ...p }
   );
-export const ChevronDown = (p: P) => svg(<path d="m6 9 6 6 6-6" />, p);
 export const ChevronRight = (p: P) => svg(<path d="m9 6 6 6-6 6" />, p);
 export const ChevronsRight = (p: P) =>
   svg(<path d="m6 6 6 6-6 6m7-12 6 6-6 6" />, p);
@@ -255,14 +254,6 @@ export const History = (p: P) =>
     <>
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
       <path d="M3 3v5h5M12 7v5l3 2" />
-    </>,
-    p
-  );
-export const Eye = (p: P) =>
-  svg(
-    <>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-      <circle cx="12" cy="12" r="3" />
     </>,
     p
   );

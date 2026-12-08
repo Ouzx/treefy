@@ -59,7 +59,7 @@
   # On the PATH of every terminal opened from now on
   $path = [Environment]::GetEnvironmentVariable('Path', 'User')
   if (-not (($path -split ';') -contains $dir)) {
-    [Environment]::SetEnvironmentVariable('Path', ((@($path.TrimEnd(';'), $dir) | Where-Object { $_ }) -join ';'), 'User')
+    [Environment]::SetEnvironmentVariable('Path', ((@(($path + '').TrimEnd(';'), $dir) | Where-Object { $_ }) -join ';'), 'User')
     Write-Host "treefy: added $dir to your PATH; open a new terminal to run treefy"
   }
 

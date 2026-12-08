@@ -468,6 +468,12 @@ describe("treefy review", () => {
     `# Uploads\n\n\`\`\`text\nUpload job (src/job.ts)\n└── send it → src/job.ts#send\n\`\`\`\n${tail}`;
   const SEND = job.replace("batch.length", "batch.length > 0");
 
+  test("an untracked file it didn't read says why, in the code's list", () => {
+    const dir = fx.repo({ "src/job.ts": job, "docs/job.md": doc() });
+    writeFileSync(join(dir, "dump.txt"), "x".repeat(1_100_000));
+    expect(treefy(["review"], dir)).toContain("not read: over 1 MB");
+  });
+
   test("prints the flows a branch changes, their sections, the flags and the code with its links", () => {
     const dir = fx.repo({ "src/job.ts": job, "docs/job.md": doc() });
     fx.branch(dir, "wt/send", {
@@ -599,6 +605,18 @@ describe("treefy review", () => {
         "- src/other.ts: 1 hunk no node explains → one too"
       )
     ).toEqual([0, ""]);
+  });
+
+  test("treefy check lists 40 flags at most, then how many more, so a folder git should ignore doesn't flood the agent's stop", () => {
+    const dir = fx.repo({ "src/job.ts": job, "docs/job.md": doc() });
+    for (let i = 0; i < 60; i++) {
+      writeFileSync(join(dir, `dump${i}.txt`), `${i}\n`);
+    }
+    const out = treefy(["check", "/dev/null"], dir);
+    expect(out.split("\n").filter((l) => l.startsWith("- dump"))).toHaveLength(
+      40
+    );
+    expect(out).toContain("- …and 20 more");
   });
 
   test("treefy check <body> <word> checks the body against what the word names: a stacked branch against its own base", () => {
@@ -1070,6 +1088,30 @@ describe("treefy notes and treefy tour", () => {
       run(["notes", "--resolve", "n-2", "--reply", "made", "it"], wt)
     ).toEqual([1, "treefy: too many words: it\n"]);
     expect(notes(store, "s1")[1]!.resolved).toBeUndefined();
+    // A reply may start with a dash
+    expect(
+      run(["notes", "--resolve", "n-2", "--reply", "-1 was wrong"], wt)
+    ).toEqual([0, ""]);
+    expect(notes(store, "s1")[1]!.reply).toBe("-1 was wrong");
+  });
+
+  test("a doubt's reason may hold a word that looks like an option, and --port must be a number", () => {
+    const { wt, store } = workspace();
+    fx.commit(wt, { "src/job.ts": "a\nb\nc\n" }, "job");
+    expect(
+      run(
+        ["doubt", "src/job.ts:2", "retry", "--retry", "is", "a", "guess"],
+        wt
+      )[1]
+    ).toMatch(/^Saved the doubt/);
+    expect(doubts(store).at(-1)!.why).toBe("retry --retry is a guess");
+    expect(
+      run(["doubt", "src/job.ts:2", "from a folder"], `${wt}/src`)[1]
+    ).toMatch(/^Saved the doubt/);
+    expect(run(["app", "--port", "abc"], wt)).toEqual([
+      1,
+      "treefy: --port abc: a port is a number from 0 to 65535\n",
+    ]);
   });
 
   const TOUR = t(
@@ -1545,6 +1587,13 @@ describe("treefy notes and treefy tour", () => {
     );
     opened(answers, "wt/base");
     expect(ready()).toEqual(NOTHING);
+    // Its remedy names the PR's base, so the body it writes is the one ready compares
+    fx.git(wt, "branch", "wt/old", "main");
+    fx.git(wt, "update-ref", "refs/remotes/origin/wt/old", "main");
+    opened(answers, "wt/old");
+    expect(ready()[1]).toContain(
+      "write it again with treefy review --body commit:origin/wt/old..wt/send, keep"
+    );
     opened(answers);
     expect(ready()).toEqual([
       1,

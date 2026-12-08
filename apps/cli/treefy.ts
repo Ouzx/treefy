@@ -64,6 +64,15 @@ const [command, ...args] = process.argv.slice(2);
 const git = (...args: string[]) =>
   execFileSync("git", args, { encoding: "utf-8", maxBuffer: Infinity });
 
+/** A --port value: 8733 when none, else a whole number up to 65535 (0 picks a free one). */
+const portOf = (value?: string) => {
+  const port = value === undefined ? 8733 : Number(value);
+  if (!(Number.isInteger(port) && port >= 0 && port <= 65_535)) {
+    throw new Error(`--port ${value}: a port is a number from 0 to 65535`);
+  }
+  return port;
+};
+
 /** The trees a file holds, tidied: each fenced block that holds one, as CommonMark cuts them, or the whole file when it has no fence. */
 const trees = (path: string) => {
   const text = existsSync(path)
@@ -188,6 +197,9 @@ function into(body: string, tree: string) {
   writeFileSync(body, out);
 }
 
+/** The unanswered flags treefy check lists, at most. */
+const SHOWN = 40;
+
 /** treefy's folder in your config: the keys of the runs going, and repos.json, the repos connected before (apps/local/server.ts#serve). */
 const configOf = () =>
   join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "treefy");
@@ -235,7 +247,12 @@ async function appAt(
  * workspace) and the app's route to the file. None outside a repo, or when there is no such file.
  */
 async function fileOf(word: string) {
-  const root = await home(io, ".").then(
+  // A file that is there as given belongs to the repo it sits in, wherever we are; a name is looked for from this repo's top or home
+  const given = resolve(word);
+  const root = await home(
+    io,
+    statSync(given, { throwIfNoEntry: false })?.isFile() ? dirname(given) : "."
+  ).then(
     (h) => h.root,
     () => undefined
   );
@@ -243,10 +260,18 @@ async function fileOf(word: string) {
     return undefined;
   }
   const at = [
-    resolve(word),
-    resolve(topOf("."), word),
-    resolve(root, word),
-  ].find((p) => statSync(p, { throwIfNoEntry: false })?.isFile());
+    () => given,
+    () => resolve(topOf("."), word),
+    () => resolve(root, word),
+  ]
+    .map((p) => {
+      try {
+        return p();
+      } catch {
+        return "";
+      }
+    })
+    .find((p) => p && statSync(p, { throwIfNoEntry: false })?.isFile());
   const path = at && relative(root, at).split(sep).join("/");
   if (!path || path.startsWith("../") || isAbsolute(path)) {
     return undefined;
@@ -460,9 +485,18 @@ try {
       ),
       readFileSync(args[0]!, "utf-8")
     );
+    // Forty at most: past that, it's mostly files no node explains in a folder git should ignore, and the agent's stop says so
     if (open.length) {
+      const more = open.length - SHOWN;
       throw new Error(
-        `${args[0]} leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open.map((f) => `- ${quiet(f.text)}`).join("\n")}`
+        `${args[0]} leaves these flags unanswered; answer each as "- <flag> → <answer>":\n${open
+          .slice(0, SHOWN)
+          .map((f) => `- ${quiet(f.text)}`)
+          .join("\n")}${
+          more > 0
+            ? `\n- …and ${more} more; many files no node explains often means a folder .gitignore should leave out`
+            : ""
+        }`
       );
     }
   } else if (command === "app") {
@@ -480,11 +514,11 @@ try {
       (h) => h.root,
       () => undefined
     );
-    const port = values.port === undefined ? 8733 : Number(values.port);
+    const port = portOf(values.port);
     // --review: the app opens at the change treefy review reads here, a branch's own commits, else the uncommitted changes
     const route =
       values.review && here
-        ? `review?entry=${encodeURIComponent(idOf(await targetOf(io, here)))}`
+        ? `review?entry=${encodeURIComponent(idOf(await targetOf(io, topOf("."))))}`
         : undefined;
     process.stdout.write(
       `${(await appAt(port, here, !values["no-open"], route)).url}\n`
@@ -515,7 +549,7 @@ try {
         "no tree in it: a tree's lines start with ├── or └──, fenced or not"
       );
     }
-    const port = values.port === undefined ? 8733 : Number(values.port);
+    const port = portOf(values.port);
     if (at) {
       const { url } = await appAt(port, at.root, true, at.route);
       process.stdout.write(`${url}#${at.route}\n`);
@@ -532,7 +566,14 @@ try {
     }
   } else if (command === "notes") {
     const { values, positionals } = parseArgs({
-      args,
+      // A reply may start with a dash: parseArgs takes only --reply=<value> as one
+      args: args.flatMap((x, i) =>
+        args[i - 1] === "--reply"
+          ? []
+          : x === "--reply" && i + 1 < args.length
+            ? [`--reply=${args[i + 1]}`]
+            : [x]
+      ),
       allowPositionals: true,
       options: {
         all: { type: "boolean" },
@@ -602,16 +643,13 @@ try {
       process.stdout.write(out);
     }
   } else if (command === "doubt") {
-    const { values, positionals } = parseArgs({
-      args,
-      allowPositionals: true,
-      options: { drop: { type: "string" } },
-    });
-    // The words after the place are why, quoted or not
-    const [place, ...why] = positionals;
+    // Only a leading --drop is an option: the words after the place are why, quoted or not, whatever they look like
+    const drop =
+      args[0] === "--drop" ? args[1] : /^--drop=(.*)$/.exec(args[0] ?? "")?.[1];
+    const [place, ...why] = drop === undefined ? args : [];
     process.stdout.write(
-      values.drop
-        ? await dropOf(".", values.drop)
+      drop
+        ? await dropOf(".", drop)
         : await doubtOf(".", place, place && why.join(" "))
     );
   } else if (command === "link") {

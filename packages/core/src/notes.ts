@@ -171,27 +171,25 @@ export function doubtsIn(files: FileChange[], doubts: Doubt[]): Doubted[] {
   });
 }
 
-/** The target a word names in the home, as `treefy review` takes one; a commit by its whole hash, as the app names its entries. */
+/** The target a word names in the home, as `treefy review` takes one; a commit, and a range's `from`, by its whole hash, as the app names its entries. */
 export async function named(
   io: Io,
   root: string,
   word: string
 ): Promise<Target> {
   const t = await targetOf(io, root, word);
-  return t.kind === "commit"
-    ? {
-        kind: "commit",
-        rev: (
-          await io.git([
-            "-C",
-            root,
-            "rev-parse",
-            "--verify",
-            `${t.rev}^{commit}`,
-          ])
-        ).trim(),
-      }
-    : t;
+  if (t.kind !== "commit") {
+    return t;
+  }
+  const full = async (rev: string) =>
+    (
+      await io.git(["-C", root, "rev-parse", "--verify", `${rev}^{commit}`])
+    ).trim();
+  return {
+    kind: "commit",
+    rev: await full(t.rev),
+    ...(t.from && { from: await full(t.from) }),
+  };
 }
 
 /** A doc anchor as a reader writes it: `doc › node`, or the doc. */

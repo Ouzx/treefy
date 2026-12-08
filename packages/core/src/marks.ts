@@ -1,3 +1,4 @@
+import { merge } from "./diff";
 import type { FileChange, Hunk } from "./git";
 import type { ReviewNote } from "./notes";
 import { parse } from "./parse";
@@ -19,9 +20,25 @@ export const hash = (s: string) => {
   return (h >>> 0).toString(36);
 };
 
-/** A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes it doesn't. */
-export const changeMark = (f: FileChange, i: number) =>
-  `c:${f.path}:${i < 0 ? f.status : hash(f.hunks[i]!.lines.join("\n"))}`;
+/**
+ * A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes
+ * it doesn't. A hunk its file holds again, line for line, is numbered from its second time (`:2`), so each is its own. A file with no
+ * hunks is marked by its new blob id when it has one (a binary), else by its status.
+ */
+export function changeMark(f: FileChange, i: number) {
+  if (i < 0) {
+    return `c:${f.path}:${f.blob ? hash(f.blob) : f.status}`;
+  }
+  const { lines } = f.hunks[i]!;
+  const before = f.hunks
+    .slice(0, i)
+    .filter(
+      (h) =>
+        h.lines.length === lines.length &&
+        h.lines.every((l, k) => l === lines[k])
+    ).length;
+  return `c:${f.path}:${hash(lines.join("\n"))}${before ? `:${before + 1}` : ""}`;
+}
 
 /** A review's must-read code changes, as their marks: each hunk a link ties to a must-read node of its doc (`mustRead`). */
 export function mustReads(r: Review): Set<string> {
@@ -158,47 +175,21 @@ export interface Since {
   base: boolean;
 }
 
-/** How many lines two lists share in order: the usual table, from the end. */
-function table(a: readonly string[], b: readonly string[]) {
-  const len = Array.from({ length: a.length + 1 }, () =>
-    new Array<number>(b.length + 1).fill(0)
-  );
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      len[i]![j] =
-        a[i] === b[j]
-          ? len[i + 1]![j + 1]! + 1
-          : Math.max(len[i + 1]![j]!, len[i]![j + 1]!);
-    }
-  }
-  return len;
-}
-
 /**
  * What changed in a hunk since you reviewed it: its lines then and now, compared line by line, marks included, each line the same,
  * gone or new. A line around the change (' ') that differs came with the base, as a rebase brings it; the rest are the change's own.
  */
-export function since(
+export const since = (
   then: readonly string[],
   now: readonly string[]
-): Since[] {
-  const len = table(then, now);
-  const out: Since[] = [];
-  let [i, j] = [0, 0];
-  while (i < then.length || j < now.length) {
-    if (i < then.length && j < now.length && then[i] === now[j]) {
-      out.push({ kind: "same", line: now[j++]!, base: (i++, false) });
-    } else if (
-      j >= now.length ||
-      (i < then.length && len[i + 1]![j]! >= len[i]![j + 1]!)
-    ) {
-      out.push({ kind: "gone", line: then[i]!, base: then[i++]![0] === " " });
-    } else {
-      out.push({ kind: "new", line: now[j]!, base: now[j++]![0] === " " });
-    }
-  }
-  return out;
-}
+): Since[] =>
+  merge(then, now, (a, b) => a === b).map((s) =>
+    s.op === " "
+      ? { kind: "same", line: s.b, base: false }
+      : s.op === "-"
+        ? { kind: "gone", line: s.a, base: s.a[0] === " " }
+        : { kind: "new", line: s.b, base: s.b[0] === " " }
+  );
 
 /**
  * The earlier version of a hunk you reviewed, of the hunks reviewed in its file: the one sharing most of its lines after the change,
@@ -213,7 +204,9 @@ export function lastReviewed<T extends { lines: string[]; at: string }>(
   let best: { r: T; shared: number } | undefined;
   for (const r of reviewed) {
     const theirs = after(r.lines);
-    const shared = table(theirs, mine)[0]![0]!;
+    const shared = merge(theirs, mine, (a, b) => a === b).filter(
+      (s) => s.op === " "
+    ).length;
     if (shared * 2 < Math.max(theirs.length, mine.length) || !shared) {
       continue;
     }

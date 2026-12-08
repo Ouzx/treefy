@@ -2448,7 +2448,12 @@ button.chip:hover {
   )::before,
 :is(.cl.add:not(:has(+ .cl.add)), .cl.del:not(:has(+ .cl.del))):not(
     .half
-  )::after {
+  )::after,
+/* Old beside new, a run's halves in rows of their own: the first row of it and the last */
+:not(.sbs:has(> .cl.add)) + .sbs > .cl.add::before,
+:not(.sbs:has(> .cl.del)) + .sbs > .cl.del::before,
+.sbs:not(:has(+ .sbs > .cl.add)) > .cl.add::after,
+.sbs:not(:has(+ .sbs > .cl.del)) > .cl.del::after {
   content: "";
   position: absolute;
   left: 0;

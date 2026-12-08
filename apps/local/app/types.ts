@@ -54,6 +54,8 @@ export interface Entry {
   date?: string;
   /** A branch checked out in a worktree: that worktree's folder, where its files are edited. */
   worktree?: string;
+  /** A worktree's uncommitted changes: the branch checked out there. */
+  branch?: string;
   /** A commit already in the integration branch: that branch's name. */
   integrated?: string;
   /** A branch that is no longer anyone's turn: all of it in the integration branch already, gone on origin, or no commit in two weeks. */
@@ -326,6 +328,21 @@ export function merged(a: Reviewed | undefined, b: Reviewed): Reviewed {
   });
 }
 
+/**
+ * A note resolved, as the app's Mark resolved does it and a suggestion applied, or open again, as their undo: only whether it's
+ * resolved changes, and the app's own `reply`, given where the note has none and taken back while it's still there. A reply the
+ * agent wrote stays, and so does the time it resolved the note.
+ */
+export function resolvedAs(note: Note, on: boolean, reply?: string): Note {
+  const { resolved, reply: was, ...rest } = note;
+  const kept = on ? (was ?? reply) : was === reply ? undefined : was;
+  return {
+    ...rest,
+    ...(on && { resolved: resolved ?? new Date().toISOString() }),
+    ...(kept !== undefined && { reply: kept }),
+  };
+}
+
 /** Where the UI reads its data: the local server, or a snapshot embedded in the page. */
 /** The repos linked to a project, each one's top folder by the first folder of the links into it, and the folders at its own top. */
 export interface Linked {
@@ -340,6 +357,8 @@ export interface Source {
   projects(): Promise<string[]>;
   /** The version of treefy it is: the server's, or the one a snapshot page was made with. */
   version?(): Promise<string | undefined>;
+  /** The repo treefy app started with, which can't be disconnected; none when it started outside a repo, or for a snapshot. */
+  started?(): Promise<string | undefined>;
   /**
    * The server only: connects the git repo whose top folder holds a folder, by its absolute path or a GitHub link, and gives the
    * name it's served under, with its submodules checked out and not served yet, to offer as repos of their own.
@@ -391,7 +410,7 @@ export interface Source {
   ): Promise<string | undefined>;
   /**
    * The server only: the address of an image's bytes on one side of a review, or in the working tree, for an <img> to load: the
-   * run's key goes as the page's cookie, or in it when the page holds the key.
+   * run's key goes in it, as an <img> sends no header.
    */
   image?(
     name: string,
@@ -446,6 +465,8 @@ export interface Source {
   notes(name: string, session: string): Promise<Note[]>;
   /** Creates or replaces a note, by its id. */
   saveNote(name: string, note: Note): Promise<Note>;
+  /** Resolves a note, or opens it again, as the file holds it then (types.ts#resolvedAs): a reply written since stays. */
+  resolve(name: string, id: string, on: boolean, reply?: string): Promise<Note>;
   deleteNote(name: string, id: string): Promise<void>;
   /** The tour an agent wrote for an entry, if any. */
   tour(name: string, entry: string): Promise<Tour | undefined>;

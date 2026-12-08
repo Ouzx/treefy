@@ -177,10 +177,12 @@ function Doc({
     );
     return [...seen.values()];
   }, [hot, m]);
+  // A node asked for within the doc open is picked too, as on opening it
   useEffect(() => {
     if (!node) {
       return;
     }
+    setHot(node);
     requestAnimationFrame(() =>
       article.current
         ?.querySelector(`[data-sec="${CSS.escape(node)}"]`)

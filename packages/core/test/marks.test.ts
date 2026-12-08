@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { reviewFile } from "../src";
-import type { Reviewed } from "../src";
+import { changeMark, hash, reviewFile } from "../src";
+import type { FileChange, Hunk, Reviewed } from "../src";
 
 const mine = (over: Partial<Reviewed> = {}): Reviewed => ({
   marks: [],
@@ -30,5 +30,57 @@ describe("reviewFile: the store's review.json as every part reads it", () => {
       `${path} is version 2`
     );
     expect(() => reviewFile("nope", path)).toThrow();
+  });
+});
+
+describe("changeMark: a code change's mark, by its file and what it says", () => {
+  const hunk = (...lines: string[]): Hunk => ({
+    old: 1,
+    oldLines: 1,
+    new: 1,
+    newLines: 1,
+    context: "",
+    lines,
+  });
+  const file = (...hunks: Hunk[]): FileChange => ({
+    path: "src/a.ts",
+    status: "modified",
+    hunks,
+  });
+
+  test("a hunk's mark is its file and a hash of its lines; marks made before stay the same", () => {
+    const f = file(hunk(" a", "-b", "+c"), hunk(" x", "-y", "+z"));
+    expect([changeMark(f, 0), changeMark(f, 1)]).toEqual([
+      "c:src/a.ts:zea519",
+      "c:src/a.ts:u45ryu",
+    ]);
+  });
+
+  test("a hunk repeated in its file gets its own mark: the second and later of the same lines are numbered", () => {
+    const same = hunk(" a", "-b", "+c");
+    const f = file(same, hunk(" x", "-y", "+z"), { ...same }, { ...same });
+    expect([0, 1, 2, 3].map((i) => changeMark(f, i))).toEqual([
+      "c:src/a.ts:zea519",
+      "c:src/a.ts:u45ryu",
+      "c:src/a.ts:zea519:2",
+      "c:src/a.ts:zea519:3",
+    ]);
+  });
+
+  test("a binary's mark follows its content: a hash of its new blob id; with none, its status", () => {
+    const png = (blob?: string): FileChange => ({
+      path: "logo.png",
+      status: "modified",
+      binary: true,
+      ...(blob && { blob }),
+      hunks: [],
+    });
+    expect(changeMark(png("2222222"), -1)).toBe(
+      `c:logo.png:${hash("2222222")}`
+    );
+    expect(changeMark(png("2222222"), -1)).not.toBe(
+      changeMark(png("3333333"), -1)
+    );
+    expect(changeMark(png(), -1)).toBe("c:logo.png:modified");
   });
 });

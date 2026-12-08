@@ -144,6 +144,26 @@ describe("project", () => {
     });
   });
 
+  test("a submodule's branch names the worktree of that submodule it's checked out in, the submodule's own folder for its own checkout; a worktree names its branch", async () => {
+    const lib = repo({ "src/job.ts": JOB });
+    const dir = repo({ ".gitignore": "worktrees/\n" });
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    commit(dir, {}, "add lib");
+    const wt = `${dir}/worktrees/wt-lib-send`;
+    git(`${dir}/lib`, "worktree", "add", "-q", "-b", "wt/send", wt);
+    commit(wt, { "src/job.ts": SEND }, "send only a full batch");
+    write(wt, { "src/more.ts": "more\n" });
+    git(`${dir}/lib`, "switch", "-q", "-c", "wt/own");
+    commit(`${dir}/lib`, { "src/own.ts": "own\n" }, "own");
+    const p = await project(io, dir);
+    const at = (id: string) => p.entries.find((e) => e.id === id);
+    expect([
+      at("branch:wt/send")?.worktree,
+      at("branch:wt/own")?.worktree,
+      at(`worktree:${wt}`)?.branch,
+    ]).toEqual([wt, `${dir}/lib`, "wt/send"]);
+  });
+
   test("reading it runs no program a repo's own config names: core.fsmonitor is off for every git it runs", async () => {
     const dir = repo({ "src/job.ts": JOB });
     const ran = `${scratch()}/ran`;

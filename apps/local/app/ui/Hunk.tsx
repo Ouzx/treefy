@@ -13,6 +13,7 @@ import type { Ctx } from "../lib/lines";
 import { span } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
+import { respaced } from "../lib/moves";
 import { ago, store as kept, plural, splitPath } from "../lib/util";
 import { wordMarks } from "../lib/words";
 import {
@@ -32,6 +33,7 @@ import {
 } from "../store";
 import type { Marked, Note } from "../types";
 import { CALL_WORDS, CallMark, resizeDrag, tip } from "./bits";
+import { hidden } from "./Noise";
 
 export const PICK =
   "Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one";
@@ -59,8 +61,8 @@ export function useWidth(ref: RefObject<HTMLElement | null>) {
 export const sides = signal<ReadonlyMap<string, boolean>>(new Map());
 export const sideOf = (key: string, h: Hunk) =>
   sides.value.get(key) ?? (paneWide.value && rewritten(body(h.lines)));
-export const flipSide = (key: string, h: Hunk) =>
-  (sides.value = new Map(sides.value).set(key, !sideOf(key, h)));
+/** Whether a hunk has lines before the change and after it, so it turns old beside new: an added or deleted file's never does. */
+export const twoSided = (h: Hunk) => h.oldLines > 0 && h.newLines > 0;
 
 /** A row that shows more of what the change left alone above or below a hunk, twenty lines a press; gone once there's none left. */
 export function MoreLines({
@@ -226,16 +228,20 @@ const gripReset = () => (setSplit(), kept.set(SPLIT, null));
 
 /**
  * A hunk old beside new: the lines before the change on the left, after it on the right, each removed run beside the added run after
- * it, words marked as in one column; more of the file around it the same way.
+ * it, words marked as in one column; more of the file around it the same way. As in one column, the lines a link names are lit, and
+ * with whitespace hidden (⇧V) a line only re-indented reads as unchanged, on both sides.
  */
 export function Split({
   path,
   h,
+  focus,
   doubted,
   calls,
 }: {
   path: string;
   h: Hunk;
+  /** The lines the node's link names, on one side: lit. */
+  focus?: { side: "+" | "-"; first: number; last: number };
   /** The lines an agent doubted, first and last after the change: tinted on the new side. */
   doubted?: readonly [number, number][];
   /** The pre-review's calls on lines of it: under their lines, across both sides. */
@@ -260,6 +266,12 @@ export function Split({
   const nums = useMemo(() => numbered(lines, h.old, h.new), [h]);
   const pos = useMemo(() => positions(lines, h.new), [h]);
   const rows = useMemo(() => sideRows(lines), [h]);
+  // A removed line beside the added one that is it but for spaces: one row, as respaced pairs them
+  const ws = hidden.value.includes("space");
+  const same = useMemo(
+    () => (ws ? respaced(lines) : new Map<number, number>()),
+    [h, ws]
+  );
   const [said, frames] = useMemo(() => {
     const news = rows.map(([, b]) =>
       b === undefined ? undefined : nums[b]!.new
@@ -267,27 +279,46 @@ export function Split({
     return [callRows(news, calls ?? []), callSpans(news, calls ?? [])];
   }, [rows, calls]);
   const pick = (e: PointerEvent) => dragLines(e, path);
-  const half = (i: number | undefined, side: "-" | "+") => {
+  // Whether a line's number on the link's side is one it names
+  const named = (i: number | undefined) => {
+    const n =
+      i === undefined || !focus
+        ? undefined
+        : focus.side === "+"
+          ? nums[i]!.new
+          : nums[i]!.old;
+    return n !== undefined && n >= focus!.first && n <= focus!.last;
+  };
+  const half = (
+    i: number | undefined,
+    side: "-" | "+",
+    plain: boolean,
+    lit: boolean
+  ) => {
     if (i === undefined) {
       return <div class="cl half none" />;
     }
     const l = lines[i]!;
     const r = nums[i]!;
+    const mark = plain ? " " : l[0];
     const toks = side === "-" ? before[r.before!] : after[r.after!];
     return (
       <div
-        class={`cl half ${l[0] === "-" ? "del" : l[0] === "+" ? "add" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""}`}
+        class={`cl half ${mark === "-" ? "del" : mark === "+" ? "add" : ""} ${plain ? "wsq" : ""} ${lit ? "hl" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""}`}
         data-pos={pos[i]}
         data-line={side === "+" ? r.new : undefined}
       >
         <span class="ln" onPointerDown={pick} title={PICK}>
           {side === "-" ? r.old : r.new}
         </span>
-        <span class="mk">{l[0] === "-" ? "−" : l[0] === "+" ? "+" : ""}</span>
+        <span class="mk">{mark === "-" ? "−" : mark === "+" ? "+" : ""}</span>
         <span
           class="src"
           dangerouslySetInnerHTML={{
-            __html: paint(toks ?? [{ text: l.slice(1) }], words.get(i)),
+            __html: paint(
+              toks ?? [{ text: l.slice(1) }],
+              plain ? undefined : words.get(i)
+            ),
           }}
         />
       </div>
@@ -303,17 +334,22 @@ export function Split({
         title="Drag to resize old beside new; a double click puts it back"
         onPointerDown={gripDrag}
       />
-      {rows.map(([a, b], k) => (
-        <Fragment key={k}>
-          <div class={`sbs ${framed(frames.get(k))}`}>
-            {half(a, "-")}
-            {half(b, "+")}
-          </div>
-          {said.get(k)?.map((c) => (
-            <CallLine key={c.title} step={c} inline />
-          ))}
-        </Fragment>
-      ))}
+      {rows.map(([a, b], k) => {
+        // A line only re-indented is one line: either side's number lights both
+        const plain = b !== undefined && same.get(b) === a;
+        const both = plain && (named(a) || named(b));
+        return (
+          <Fragment key={k}>
+            <div class={`sbs ${framed(frames.get(k))}`}>
+              {half(a, "-", plain, both || named(a))}
+              {half(b, "+", plain, both || named(b))}
+            </div>
+            {said.get(k)?.map((c) => (
+              <CallLine key={c.title} step={c} inline />
+            ))}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }

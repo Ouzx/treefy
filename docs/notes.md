@@ -15,6 +15,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/server.ts#keep
 │   └── A write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
 │         a change, read, made and written under the file's lock, so writers in other processes lose nothing → apps/local/notes.ts#locked
+│         a lock a dead writer left is taken over by one waiter at a time, under a second lock, so two never both get in
 ├── 2. Review sessions: the person to their agent
 │   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/server.ts#serve, apps/local/app/ui/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
@@ -25,18 +26,20 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
 │   │         a suggestion not on lines of a file; not sent as JSON → 415
 │   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/notes.ts#saveNote
+│   │     resolved in the app, or opened again, only that changes, as the file holds the note under its lock: an agent's reply written since stays → POST /api/notes/resolve (apps/local/notes.ts#setResolved, apps/local/app/types.ts#resolvedAs)
 │   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/notes.ts#activate
 │   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/notes.ts#listing, packages/core/src/notes.ts#noteText
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/notes.ts#sessionList)
 │   ├── 5. ① Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
-│   │     the note resolved; Ctrl or ⌘+Z takes both back → POST /api/suggestion (apps/local/server.ts#worktreeFile, apps/local/notes.ts#noteById, apps/local/app/ui/Session.tsx#Suggested)
+│   │     the note resolved, the app's words its reply where it has none; Ctrl or ⌘+Z takes both back, the agent's reply kept → POST /api/suggestion (apps/local/server.ts#worktreeFile, apps/local/notes.ts#noteById, apps/local/app/ui/Session.tsx#Suggested)
+│   │     a CRLF file's lines read without their \r, and written back with the file's own line end (apps/local/server.ts#serve)
 │   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/server.ts#serve)
 │   ├── 6. The app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
 │   │     ⇧T goes where the next open note points, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
 │   │     its places under its header, each going where it points: lines or a name to Files, those lines lit, a node to its review (apps/local/app/ui/Session.tsx#goTo, apps/local/app/ui/Files.tsx#Viewer)
-│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
+│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back: open again, or as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
 │   └── 7. Copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
 ├── 3. Tours: the agent to its reviewer
 │   ├── 1. Written as Markdown → treefy tour --write <tour.md> → packages/core/src/notes.ts#tourFor
@@ -46,6 +49,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── 3. treefy tour → printed back, each path from the root, to edit and write again → packages/core/src/notes.ts#tourText
 │   └── 4. The Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
 │         read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
+│         a submodule served on its own told too, as the store sits outside its git folder (apps/local/server.ts#watchStore)
 │         each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/notes.ts#tourIn)
 ├── 4. Pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md> → apps/cli/verbs.ts#tourOf
 │   ├── A tour whose every step heads its title with ✓ (skim it), ? (look at it) or ✗ (wrong), at: or code: naming its place → packages/core/src/notes.ts#tourFor
@@ -68,7 +72,7 @@ Anchors' paths start at the home's root, which `treefy app` serves.
 
 ## A write
 
-Four kinds of process write the store: the app's server, `treefy notes --resolve`, `treefy mcp` and `treefy doubt`, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links and the doubts runs under the file's lock, `<file>.lock`, made only where none is (`wx`): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. A lock's age is its own, never what it links to: a link to nothing left there is taken over too, never waited on forever. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a tour, a pre-review, the active session) needs no lock: the last one wins, whole. The files keep their format, and the watcher passes over the locks.
+Four kinds of process write the store: the app's server, `treefy notes --resolve`, `treefy mcp` and `treefy doubt`, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links and the doubts runs under the file's lock, `<file>.lock`, made only where none is (`wx`): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. Waiters take a dead writer's lock over one at a time: each holds `<file>.stale.lock` while it looks at the lock's age again and removes it, so a second waiter that found it old too never removes the lock the first then made. A lock's age is its own, never what it links to: a link to nothing left there is taken over too, never waited on forever. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a tour, a pre-review, the active session) needs no lock: the last one wins, whole. The files keep their format, and the watcher passes over the locks.
 
 ## treefy notes
 

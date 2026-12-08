@@ -46,14 +46,17 @@ export function gapsOf(hunks: readonly Hunk[], ix: readonly number[]): Gap[] {
         shift: h.new - h.old,
       });
     }
-    gaps.push({
-      at: k + 1,
-      from: h.new + h.newLines,
-      ...(next && { to: next.new - 1 }),
-      down: true,
-      up: ix[k + 1] === i + 1,
-      shift: h.new + h.newLines - h.old - h.oldLines,
-    });
+    // A hunk that leaves no line (+0,0) emptied the file: nothing is below it
+    if (h.new) {
+      gaps.push({
+        at: k + 1,
+        from: h.new + h.newLines,
+        ...(next && { to: next.new - 1 }),
+        down: true,
+        up: ix[k + 1] === i + 1,
+        shift: h.new + h.newLines - h.old - h.oldLines,
+      });
+    }
   });
   return gaps.filter((g) => g.to === undefined || g.to >= g.from);
 }

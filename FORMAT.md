@@ -118,13 +118,13 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 
 ## Review
 
-`review(io, root, target, linked?)` reads a change beside the tree docs that explain it, `linked` the repos linked to the project, each one's folder by its name (see Another repo); `treefy review` prints it, and `--json` prints it as JSON with the `catalog`. `io` is how it reaches the repo: `git(args)` runs git and resolves what it prints when git exits 0 or 1 (its "no"), and rejects otherwise, or when it can't give all of it (a runner that cuts long output); `read(path)` gives a regular file's text. The CLI and the app's server each pass theirs; the tests pass the CLI's, on fixture repos.
+`review(io, root, target, linked?)` reads a change beside the tree docs that explain it, `linked` the repos linked to the project, each one's folder by its name (see Another repo); `treefy review` prints it, and `--json` prints it as JSON with the `catalog`. `io` is how it reaches the repo: `git(args)` runs git and resolves what it prints when git exits 0 or 1 (its "no"), and rejects otherwise, or when it can't give all of it (a runner that cuts long output); `read(path)` gives a regular file's text, and `size(path)`, which it may leave out, its size in bytes, so an untracked file too big to show is never read. The CLI and the app's server each pass theirs; the tests pass the CLI's, on fixture repos.
 
 | Target | Compares |
 | --- | --- |
-| `{ kind: 'branch', name }` | The branch's head against its base: the newest commit it shares with origin's default branch or its local copy (`main` or `master` when origin names none, or one that is gone). In the repo and every initialized submodule with a branch by that name, as one review; a submodule's paths start with its path. The tree docs it leaves alone are read as the integration branch's tip holds them, when that moved past the base, as a merge would leave them. |
-| `{ kind: 'worktree', path }` | The worktree's files against its `HEAD`: its uncommitted changes, untracked files included. Read without writing its index, where an agent may be committing. |
-| `{ kind: 'commit', rev }` | The commit against its first parent; a first commit against nothing. |
+| `{ kind: 'branch', name, bases? }` | The branch's head against its base: the newest commit it shares with origin's default branch or its local copy (`main` or `master` when origin names none, or one that is gone). In the repo and every initialized submodule with a branch by that name, as one review; a submodule's paths start with its path. The tree docs it leaves alone are read as the integration branch's tip holds them, when that moved past the base, as a merge would leave them. `bases` names, by repo (`''` for the top, else the submodule's path as the review names it), the branch its PR merges into: that repo's base is then the newest commit it shares with origin's copy of that branch, else the local one, else as without, and its tip is the one the docs are read from. |
+| `{ kind: 'worktree', path }` | The worktree's files against its `HEAD`: its uncommitted changes, untracked files included. Read without writing its index, where an agent may be committing. An untracked file over 1 MB, and each past the first 300, is listed with no lines read, its `unread` saying why. |
+| `{ kind: 'commit', rev, from? }` | The commit against its first parent; a first commit against nothing. With `from`, the commits after it up to `rev`, as one change: from where the two meet, their merge base, else from `from`. |
 
 `targetOf(io, root, word)` reads a word as `branch:`, `worktree:` (any folder in it) or `commit:` and a name; else as a branch here or in a submodule, a worktree by its folder or the end of it, or a commit. With no word: the current branch when it has commits of its own, else the uncommitted changes here.
 
@@ -133,7 +133,8 @@ Review ... target, repos, docs, files, links, flags
 ├── Repo ......... path ('' for the repo reviewed), base, head ('' for the working tree)
 ├── DocChange .... path, from?, status, title, tree, sections, attach: a tree doc the change touched, or one that explains a hunk ("unchanged")
 │   └── Attach ... node (its id in the tree), doc, at? (the label after #): a node that opens another tree in place, as of its own version
-├── FileChange ... path, from?, status, binary?, hunks: every other changed file
+├── FileChange ... path, from?, status, binary?, blob?, hunks, unread?: every other changed file
+│                    (blob: the new blob id of a file shown with no lines, a binary or one too big; unread: why an untracked file's lines weren't read)
 │   └── Hunk ... old, oldLines, new, newLines, context, lines (each led by ` `, `+`, `-`, or `\` for no newline at the end)
 ├── Link ......... file, hunk (-1 for a file with no hunks), doc, node (its id in the doc's tree), ref, by ("symbol" or "path"), lines?
 │                    (by symbol: the symbol's first and last line, in the file after the change, side "+", or before it, "-")
@@ -146,7 +147,7 @@ Catalog ... root?, variants, flows
 
 `docsNaming(io, root, paths)` lists the tree docs the working trees hold, across the repo and its submodules, and given files (paths from the top) only the docs whose nodes name one, with those nodes and references, read as the review reads them; `treefy docs` prints it.
 
-`status` is `added`, `deleted`, `modified` or `renamed` (`from` holds the old path), and for a doc also `unchanged`. `patch` reads `git diff` output; a hunk's lines are counted from its header, so a line that reads like a header is content.
+`status` is `added`, `deleted`, `modified` or `renamed` (`from` holds the old path), and for a doc also `unchanged`. A renamed doc is read at its new path alone, and its references before the change from its old folder. `patch` reads `git diff` output; a hunk's lines are counted from its header, so a line that reads like a header is content.
 
 ### Links
 
@@ -156,14 +157,15 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 | --- | --- |
 | By symbol | A node names `path#symbol`, and the hunk adds a line inside the symbol in the file after the change, or removes one inside it in the file before. Added lines are matched against the nodes after the change, removed lines against the nodes before it. |
 | By path | A hunk no symbol claims links to the nodes that name its whole file, or a line in it. |
+| A node's changes | A tree's lone root stands for its whole flow: in a review, picking it covers every change its tree explains. Any other node covers its own line's changes, none of the nodes under it (ADR-059). |
 | A reference's file | Its path from the repo's top, else from the doc's folder, else the one file whose path ends with it. |
-| A symbol's lines | `symbolLines`, a heuristic across languages: the outermost line that defines it, on a keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const`, ...), else after its type (`public int send(`, `<T> T first(`, `char *name(`; not after `return` or `await`), else with its name at the start of a line, else a heading; its block runs while the lines below are indented deeper, closers and a lone `{` at its own indent included; the comments, decorators and attributes right above it at its indent, no blank line between, are part of it. A call is no definition: on one line, or over several or handed a callback, its parentheses close with no body (`{`) or type (`:`) after them; nor is a call after Go's `go` or `defer`. `Job.run` finds `run` inside `Job`. |
+| A symbol's lines | `symbolLines`, a heuristic across languages: the outermost line that defines it (at one indent, a signature with no body, a TypeScript overload or a C prototype, gives way to a later one with a body), on a keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const`, ...), else after its type (`public int send(`, `<T> T first(`, `char *name(`; not after `return` or `await`), else with its name at the start of a line, else a heading; its block runs while the lines below are indented deeper, closers and a lone `{` at its own indent included; the comments, decorators and attributes right above it at its indent, no blank line between, are part of it. A call is no definition: on one line, or over several or handed a callback, its parentheses close with no body (`{`) or type (`:`) after them; nor is a call after Go's `go` or `defer`. `Job.run` finds `run` inside `Job`. |
 
 ### Flags
 
 | Kind | Flagged when | About |
 | --- | --- | --- |
-| `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, `App.Tests/` too, or a `.test.` or `.spec.` name, in any case), Markdown, `.gitmodules` and a submodule's pointer (a change whose lines are all `Subproject commit`) need none; a file with no hunks counts whole. | `file`, `hunks` |
+| `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, `App.Tests/` too; a name with `test` or `spec` before its extension after a `.`, `_` or `-`, as `job.test.ts`, `job_test.go` or `job-spec.js`; or a name that starts with `test_`, as `test_job.py`; in any case), Markdown, `.gitmodules` and a submodule's pointer (a change whose lines are all `Subproject commit`) need none; a file with no hunks counts whole. | `file`, `hunks` |
 | `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
 | `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or, in one it left alone, naming a file or tree doc it touched, where it held before the change. A link into a linked repo is checked in that repo's working tree; a repo not linked, or a folder that is gone, holds no doc. | `doc`, `node`, `ref` |
 | `orphan` | A section after the change names no node. | `doc`, `heading` |

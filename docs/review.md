@@ -7,21 +7,29 @@ Legend: ① must read
 │   ├── A branch ..... its commits since it left its base, in the repo and each submodule that has it
 │   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
+│   │     an untracked file over 1 MB, or past the first 300, is listed with no lines read, and says why (packages/core/src/review.ts#untracked)
 │   ├── A commit ..... against its parent; the first commit against nothing
 │   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (packages/core/src/review.ts#idOf, packages/core/src/review.ts#parts)
+│   │     from where <from> and <to> meet, their merge base (else <from>), so a stacked PR reads as its own commits
 │   └── No word → the current branch when it has commits of its own, else the uncommitted changes here
 ├── 2. The base → packages/core/src/review.ts#baseOf
-│   └── The newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
+│   ├── The newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
+│   └── Its PR's base, given per repo → the newest commit it shares with origin's copy of that branch, else the local one → packages/core/src/review.ts#prBase
+│         a base neither has, or none given, reads as without one
 ├── 3. The changes, file by file → packages/core/src/git.ts
 ├── 4. The tree docs → packages/core/src/review.ts#load
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
+│   │     a renamed doc is read at its new path alone, never again at its old one (packages/core/src/review.ts#load)
 │   ├── Unchanged → kept when a node explains a hunk
 │   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review.ts#parts)
+│   │     or its PR's base's tip, when it has one
 │   └── The workspace before and after → each repo's root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
 │         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review.ts#around)
 ├── 5. Links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
 │   ├── By symbol ... a hunk inside the symbol a node or its section names → packages/core/src/symbols.ts
 │   │     added lines against the nodes after the change, removed lines against the nodes before it
+│   │     a renamed doc's references before the change read from its old folder
+│   │     a short path looked up among the files of its name alone (packages/core/src/review.ts#resolve)
 │   └── By path ..... else the nodes that name its whole file, or a line in it
 ├── 6. Flags: what a machine can tell before anyone reads
 │   ├── A change no node explains → packages/core/src/review.ts#unexplained
@@ -50,9 +58,17 @@ Legend: ① must read
 
 A word names the target: `branch:`, `worktree:` or `commit:` and its name; else a branch here or in a submodule, a worktree by its folder or the end of it, or a commit, in that order. The CLI reads a worktree named by its path or folder as treefy run in it reads it, its branch once it has commits of its own, so its review, tour and `treefy ready` are the PR's (apps/cli/verbs.ts#targetIn); `worktree:<path>` keeps its uncommitted changes. A `worktree:` folder must be a worktree of this repo or one of its submodules, one that shares its git folder and keeps its own inside it (`.git/worktrees/<name>`, `.git/modules/<name>`): the review runs git there, and a folder of another repo (one a change commits, or one an agent made) has its own config, whose `core.fsmonitor` would run as git reads its status. A folder can also plant a git folder of its own that names this repo's as the one it shares; once this repo turns on `extensions.worktreeConfig`, git reads that planted folder's `config.worktree`, whose `filter.<name>.clean` would run on its files, so it is refused too.
 
+A worktree's untracked files are measured before they're read (the `Io`'s `size`): one over 1 MB is listed with no lines, as a binary is, and past the first 300 none is read. Each says why in its `unread` (`over 1 MB`, `past the first 300 untracked files`), so a `node_modules` that `.gitignore` doesn't cover yet costs a listing, not its contents. A binary, and a file too big to read, keep their blob id (`git hash-object --no-filters`, which runs no filter), so their mark follows what they hold.
+
+A range, `commit:<from>..<to>`, reads from where its ends meet, their merge base, as GitHub reads a PR, and from `<from>` when they share none: the PR stacked on another, `commit:origin/pr1..pr2`, is its own commits, whatever `pr1` got since.
+
 ## A branch
 
 A branch name reviews as one group in the repo and every submodule that has a branch by that name, so one task's `wt/<topic>` across repos reads as one change. Paths in a submodule start with the submodule's path.
+
+## Its PR's base, given per repo
+
+A branch's base is where it left the integration branch, unless the target names its PR's base: `bases`, by repo (`''` for the top, else the submodule's path as the review names it), the branch that repo's PR merges into. That repo's base is then the newest commit the branch shares with origin's copy of it, else the local one, else as without; its tree docs the branch left alone are read as that branch's tip holds them. So a stacked PR, or one into a branch other than the one `origin/HEAD` names, lists what GitHub lists. The app's server, which knows each PR's base, passes them; a review kept for an entry is kept by its bases too.
 
 ## The changes, file by file
 
@@ -72,7 +88,7 @@ A node is backed by a link to it or to a node below it. A node with no code refe
 
 ## Two worktrees changing one tree doc
 
-Another worktree's changes are its branch's commits since its base and what it hasn't committed, read without writing its index. A worktree whose head holds the reviewed head (its own branch, or one stacked on it) is not another, and one git can't read is left out. Nor is the repo's own git folder: git lists a submodule whose git folder is absorbed into its superproject's (`.git/modules/<name>`) by that folder, not by its checkout.
+Another worktree's changes are its branch's commits since its base and what it hasn't committed, read without writing its index. A worktree whose head holds the reviewed head (its own branch, or one stacked on it) is not another, and one git can't read is left out. Git lists a submodule whose git folder is absorbed into its superproject's (`.git/modules/<name>`) by that folder, not by its checkout; the review and the catalog read it as its checkout, where the folder's `core.worktree` leads, so its uncommitted changes read its files.
 
 ## A stale reference
 

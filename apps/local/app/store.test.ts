@@ -29,6 +29,8 @@ const store = await import("./store");
 /** A made-up repo's source: each review at the head it holds now, and the reviews it was asked for. */
 let head = "h1";
 const asked: string[] = [];
+/** The entries whose review can't be read now. */
+const broken = new Set<string>();
 let told = (_: string, _marks?: boolean) => {};
 const written = new Map<string, Tour>();
 // The review file, as the server keeps it: each read and write waits for `hold`
@@ -39,17 +41,20 @@ store.src.value = {
   snapshot: false,
   listen: (on: (p: string, marks?: boolean) => void) => void (told = on),
   project: async () => store.project.value!,
-  review: async (_: string, entry: string) => (
-    asked.push(entry),
-    {
+  review: async (_: string, entry: string) => {
+    asked.push(entry);
+    if (broken.has(entry)) {
+      throw new Error(`${entry} can't be read`);
+    }
+    return {
       target: { kind: "branch", name: entry },
       repos: [{ path: "", base: "b0", head }],
       docs: [],
       files: [],
       links: [],
       flags: [],
-    } as unknown as Review
-  ),
+    } as unknown as Review;
+  },
   sessions: async () => ({ sessions: [] }),
   notes: async () => [],
   tour: async (_: string, entry: string) => written.get(entry),
@@ -70,23 +75,26 @@ const entry = (id: string): Entry =>
       : { kind: "branch", name: id.slice(7) },
   }) as unknown as Entry;
 
-test("a change the server tells reads again every review read here, on any view: the one open, and the rest a pass at most every few seconds", async () => {
+test("a change the server tells reads again every review read here, on any view: the one open, and the rest a pass at most every few seconds; one whose read failed too, which the change may have fixed", async () => {
   store.name.value = "repo";
-  store.project.value = {
-    entries: ["branch:open", "branch:other", "commit:c1"].map(entry),
-  } as unknown as Project;
+  const ids = ["branch:open", "branch:other", "branch:sick", "commit:c1"];
+  store.project.value = { entries: ids.map(entry) } as unknown as Project;
   store.route.value = { view: "review", entry: "branch:open" };
-  for (const id of ["branch:open", "branch:other", "commit:c1"]) {
-    await store.loadReview(id);
+  broken.add("branch:sick");
+  for (const id of ids) {
+    await store.loadReview(id).catch(() => {});
   }
+  expect(store.errors.value.has("branch:sick")).toBe(true);
   store.listen();
   asked.length = 0;
   // An agent commits on the branch not open: its review is read again, a commit's never
   head = "h2";
+  broken.clear();
   told("repo");
   await sleep(0);
-  expect(asked.sort()).toEqual(["branch:open", "branch:other"]);
+  expect(asked.sort()).toEqual(["branch:open", "branch:other", "branch:sick"]);
   expect(store.reviews.value.get("branch:other")?.repos[0]?.head).toBe("h2");
+  expect(store.reviews.value.get("branch:sick")?.repos[0]?.head).toBe("h2");
 });
 
 test("a tour read here is read again as the server tells a change, so one the agent writes after you ask for it shows", async () => {
@@ -275,4 +283,28 @@ test("redo takes again what undo took back, there, and a new step ends what's le
   await undo();
   step("Note deleted", () => undefined);
   expect(await redo()).toBe(false);
+});
+
+test("the review open whose read failed is asked for again as the server tells a change, at once", async () => {
+  store.name.value = "repo";
+  store.route.value = { view: "review", entry: "branch:ill" };
+  broken.add("branch:ill");
+  await store.loadReview("branch:ill").catch(() => {});
+  expect(store.errors.value.has("branch:ill")).toBe(true);
+  broken.clear();
+  asked.length = 0;
+  told("repo");
+  await sleep(0);
+  expect(asked).toContain("branch:ill");
+});
+
+test("a mark made again with what it remembered, as undoing an unmark does, is as it was: when, at what revision, its lines", () => {
+  store.route.value = { view: "review", entry: "branch:open" };
+  store.revNow.value = "r1";
+  store.mark(["k"], true, () => ({ file: "a.ts", lines: ["+a"] }));
+  const was = store.marked.value;
+  store.revNow.value = "r2";
+  store.mark(["k"], false);
+  store.mark(["k"], true, () => ({ file: "a.ts", lines: ["+b"] }), was);
+  expect(store.marked.value.k).toEqual(was.k);
 });

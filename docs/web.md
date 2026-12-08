@@ -22,6 +22,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── ① The server → the build, and an API over git through the core; each repo its own store, reviews and PRs → apps/local/server.ts#serve
 │   │     git run with core.fsmonitor off, so a repo's own config runs no program on git status (apps/local/io.ts#io)
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
+│   │     every POST and PUT JSON only, one check, else 415: another site's page can't send that without asking first (apps/local/server.ts#serve)
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (apps/local/server.ts#keep)
 │   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
 │   │     an ask while one builds waits for the build after it, as that one read the repo before the change the page was told of
@@ -31,6 +32,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → apps/local/server.ts#serve
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
 │   │   │     or a GitHub link: gh clones its repo once into $XDG_DATA_HOME/treefy/repos, else ~/.local/share/treefy/repos, then connects it
+│   │   │     a second ask for that link while it clones waits for the clone, never connecting half of it nor removing it
 │   │   │     /api/version names the version of treefy it is, @treefy/cli's, built into the binary as from source (apps/local/server.ts#serve)
 │   │   │     POST /api/quit, JSON only, ends it, its key file gone: what a second treefy app of another version asks
 │   │   │     its answer names the submodules checked out inside it and not served yet, by .gitmodules, to connect as repos of their own
@@ -41,18 +43,24 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/server.ts#serve
 │   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/ui/Draw.tsx#Draw)
 │   │   ├── /api/project .... where HEAD is, the catalog, and what there is to review → apps/local/data.ts#project
-│   │   │     its folder, its GitHub page when origin is there (apps/local/data.ts#github), and the worktree each branch is checked out in
+│   │   │     its folder, its GitHub page when origin is there (apps/local/data.ts#github), the worktree each branch is checked out in and the branch each worktree has out
+│   │   │     each in the repo it's read in, a submodule's too; an absorbed submodule's own checkout by its folder, not its git folder (apps/local/prs.ts#worktrees)
 │   │   │     a branch no longer anyone's turn says why: in the integration branch already, gone on origin, or idle (apps/local/data.ts#staleOf)
 │   │   │     every branch's track and newest commit read in one pass a repo, the merges with main eight branches at a time (apps/local/data.ts#project)
 │   │   │     idle: no commit in the two weeks before the repo's newest (apps/local/data.ts#IDLE, apps/local/data.ts#pulseOf)
 │   │   │     a commit already in the integration branch, as the review finds it, names it (packages/core/src/review.ts#integration)
 │   │   │     git status read without writing the index, so an agent's add or commit there never meets git's lock
-│   │   ├── /api/review ..... a commit's made once and kept for good, a branch's or a worktree's made again behind the one kept
+│   │   ├── /api/review ..... each made again behind the one kept, a commit's too, as it reads the tree docs around it as their working trees hold them
+│   │   │     the newest 100 asked for held, the one asked for longest ago dropped first; asked again, it starts from its copy on disk (apps/local/server.ts#serve)
+│   │   │     a branch's from the base of its open PR in each repo, as GitHub compares it, gh read once a minute a repo; its copy kept by those bases too (apps/local/prs.ts#basesOf)
+│   │   │     a gh slower than three seconds holds no review: none then, its answer kept for the next ask
 │   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (packages/core/src/review.ts#targetOf)
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → apps/local/watch.ts
 │   │   │     opened once its repos are watched, so a change from then on is told (apps/local/server.ts#serve)
 │   │   │     each folder of git's, each holding tracked or new unignored files and the folders above them watched, not each file, as git replaces a ref's; found again once changes settle, the ones that stay kept, then the change told (apps/local/watch.ts#watchRepo)
+│   │   │     in the repo, its submodules and the worktrees of each, an agent's among them; a submodule's git folder kept in its checkout too; a new folder still empty
 │   │   │     its review file told apart, {"project", "marks": true}, whoever wrote it, so a page reads your review alone again (apps/local/watch.ts#watchReview)
+│   │   │     a submodule served on its own told of its home's store too, outside its git folder: sessions, tours, pre-reviews, doubts (apps/local/server.ts#watchStore)
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/data.ts#file
 │   │   │     a working tree's file read only inside the repo's or the worktree's folder, both with links resolved: a link out of it, to a folder too, reads as no file (apps/local/io.ts#io)
 │   │   │     a binary file's bytes never go out, only its size behind the binary mark, as a snapshot keeps it too (apps/local/app/types.ts#binaryMark, apps/local/app/types.ts#binaryOf, apps/local/data.ts)
@@ -62,6 +70,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     only png, jpg, jpeg, gif, webp, avif, bmp, ico and svg, by the last extension, never an object's own key as constructor, else 415 (apps/local/app/types.ts#imageType)
 │   │   │     found as /api/file finds a file: on disk a regular file inside the folder, links resolved, else none (apps/local/io.ts#inside)
 │   │   │     its own type, nosniff, a policy that runs nothing, default-src 'none' and sandbox, so an SVG's script never runs; never cached
+│   │   │     the run's key in its address, ?key=, as an <img> sends no header (apps/local/app/source.ts#api)
 │   │   │     at most 10 MB, its size read first, by stat or git cat-file -s, and never read past it, else 413 (apps/local/app/types.ts#IMAGE_CAP, apps/local/io.ts#gitBytes)
 │   │   ├── /api/launch ..... POST opens a document or media file of the repo, or of a worktree's review, in the OS's default app; never a program → apps/local/server.ts#serve, apps/local/open.ts#openFile, apps/local/app/lib/files.ts#opens
 │   │   │     JSON only; a regular file whose real path, links resolved, is inside that folder, else 404: no .., no link out; xdg-open, open or Explorer, no shell
@@ -81,8 +90,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each commit read as /api/log reads them (apps/local/data.ts#commits, apps/local/data.ts#FORMAT)
 │   │   ├── /api/commits .... history search: the commits whose added or removed lines held some words, by git log -G → apps/local/code.ts#commitsWith
 │   │   │     or whose message did, by --grep in any case; in some paths; the words as written, newest first, at most 50
+│   │   │     a newer search in the repo ends the one running, as the page dropping its ask does: git ended, the old ask 400 (apps/local/io.ts#gitLines)
 │   │   ├── /api/sessions ... every review session, and the one the agent reads; PUT points it at another → apps/local/notes.ts#activate
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → apps/local/server.ts#flaw ← see [[docs/notes]]
+│   │   │     POST /api/notes/resolve resolves one, or opens it again, as its file holds it under its lock: a reply written since stays (apps/local/notes.ts#setResolved)
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → apps/local/notes.ts#tour
 │   │   │     its places from this repo's top: written from the home's, a submodule served on its own takes its path off them (apps/local/notes.ts#tourIn)
 │   │   ├── /api/prereview  the pre-review a fresh agent wrote for an entry, its places as a tour's → apps/local/notes.ts#prereview
@@ -94,7 +105,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     checked whole, else 400 and nothing written; JSON only, else 415 (apps/local/server.ts#reviewFlaw); a file of another version, or not JSON → 500, never written over
 │   │   ├── /api/marks/merge  POST merges a browser's review in: every mark of both, the newer of what each remembers, of the verdict and of the look; the file's answers kept → apps/local/app/types.ts#merged
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → apps/local/prs.ts#prGraph, apps/local/server.ts#serve
-│   │   │     a PR stacked on the one whose head is its base; never one into the base, nor round a loop of bases
+│   │   │     every open PR, and the hundred newest of any state, each once
+│   │   │     a fork's PR is no branch here of its name, unless that branch is at its head, as gh pr checkout leaves it
+│   │   │     a PR stacked on the one whose head is its base; never one into the base, one from a fork, nor round a loop of bases
 │   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/lanes.ts#lanes, apps/local/server.ts#serve
 │   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
 │   │   │     the base as the PRs read it (apps/local/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
@@ -102,9 +115,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → apps/local/server.ts#serve
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → apps/local/server.ts#applyHunk
 │   │   │     git apply on just that hunk; a modified text file of a worktree only, a CRLF one's \r kept (apps/local/server.ts#isHunk, apps/local/server.ts#sameHunk)
+│   │   │     that file's diff alone, before and after, read as the review reads it, never a whole review (packages/core/src/review.ts#LIVE)
 │   │   │     it and /api/suggestion write in this workspace alone, a worktree of another repo refused (apps/local/server.ts#inside)
 │   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
 │   │   │     written in place, its mode and any link to it kept; a link out of its worktree, or a path in git's own folder, named straight or through a link, refused (apps/local/server.ts#serve)
+│   │   │     a CRLF file's lines read without their \r and written with them, its last line's as the line it replaces, so its endings never mix
 │   │   │     each with its checks rolled up, its reviews' decision and what GitHub says of merging it; a failing check's run linked when it's a web page (apps/local/prs.ts#checksOf)
 │   │   │     each branch here with its tip and its newest commit's date; gh run with its arguments as a list, its refusal in its own words (apps/local/prs.ts#gh)
 │   │   │     before any PR, each live branch here meets the base, and the ten newest each other, in git's merge-tree: what conflicts, and in which files (apps/local/prs.ts#clash)
@@ -133,12 +148,13 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   └── /api/prs/checkout an open PR whose branch isn't here, checked out by gh pr checkout in worktrees/wt-<repo>-pr-<n>, after a dry run → apps/local/prs.ts#checkoutPlan, apps/local/prs.ts#checkout
 │   │         that folder ignored there through the repo's own .git/info/exclude when git doesn't ignore it yet; then its branch is here, reviewed as any other
 │   └── ① Another machine's, another site's or another user's request → refused: 127.0.0.1 only, its own Host, same-origin, the run's key; no path leaves the repo (apps/local/data.ts#safe)
-│         the key: random each run, asked for on every /api/ route, else 401: as Authorization: Bearer, the page's cookie for this port, or ?key= (apps/local/server.ts#serve)
-│         a page gets it from its link once: ?key= sets the cookie, HttpOnly, SameSite=Strict; treefy app opens a page only you can read that sends the browser there
+│         the key: random each run, asked for on every /api/ route, else 401: as Authorization: Bearer, or ?key= (apps/local/server.ts#serve)
+│         never a cookie: a browser sends one to every port of 127.0.0.1, where another account's server would catch it; the page and its files need none
+│         a page gets it from its link; treefy app opens a page only you can read that sends the browser there
 │         that page, a file, comes in as another site's: its top-level navigation to / with the key let through, nothing else (apps/local/server.ts#serve)
 │         that page carries on the project and route it was opened with, ?project= and the hash: the app opens that project first (apps/local/app/main.tsx)
-│         a snap browser can't read that page, in a hidden folder: it opens the bare address, whose / with no key says to open the printed link (apps/local/open.ts#showApp)
-│         the app takes ?key= off the address, and sends it with each ask too (apps/local/app/main.tsx, apps/local/app/source.ts#api)
+│         a snap browser can't read that page, in a hidden folder: it opens the bare address, whose API with no key says to open the printed link (apps/local/open.ts#showApp)
+│         the app takes ?key= off the address, keeps it in its tab's session storage, this port's alone, for a reload, and sends it with each ask (apps/local/app/source.ts#runKey, apps/local/app/source.ts#api)
 │         a second treefy app reads it in the file only you can read (apps/cli/treefy.ts#handOver)
 │         its own Host: 127.0.0.1 or localhost by any port, as a forwarded port (VS Code Remote, ssh -L) reaches it on another
 │         no page in a frame: each sends frame-ancestors 'none', and another site's frame is refused as its other requests are (apps/local/server.ts#serve)
@@ -152,6 +168,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs (apps/local/app/source.ts#api)
 │     a change the server tells has the project, the review on screen and the notes asked for again (apps/local/app/store.ts#listen)
 │     and, whatever the view, every other branch's and worktree's review read here, a pass at most every three seconds, so none stays as it was
+│     a review whose read failed is asked for again the same way, as the change may have fixed it
 │   ├── Where it stands → the view, the change, the selection, each move that goes somewhere a step back and forward retrace; settings and the project open last kept in this browser, your review in the repo; a project's reviews and tours never shown in another → apps/local/app/store.ts
 │   │     going somewhere: another view, change, flow, doc, PR, tab or Wizard step, in Files another file or a definition; a pick, a line, a side, the commits shown or a search typed replaces the step (apps/local/app/lib/nav.ts#pushes)
 │   │     each step keeps the scroll of the panes it shows, in the tab's session too so a reload keeps it, put back as you return to it while what it shows draws, until you scroll or press yourself (apps/local/app/lib/nav.ts#spotsOf, apps/local/app/lib/nav.ts#restore, apps/local/app/main.tsx)
@@ -181,6 +198,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the chime muted beside the theme (apps/local/app/ui/Shell.tsx#flipMute); the files filtered from Files (apps/local/app/ui/Files.tsx#filterFiles)
 │   │     toasts say what happened in passing: bottom left, small, on the app's glass, the newest three; they take no clicks, and ease out before they go (apps/local/app/store.ts#toast)
 │   │     the change switcher: the pull requests first, each its number and title, its branch beneath; then the branches and worktrees with none, then the commits (apps/local/app/lib/prs.ts#pickerGroups)
+│   │     a change picked there opens clean: nothing of the last one's (its commits picked, Wizard step, line, range, symbol, side) carries over (apps/local/app/ui/Shell.tsx#Shell)
 │   │     the commits folded behind Recent commits, which C opens too; open when a commit is the change (apps/local/app/ui/Shell.tsx#Picks)
 │   │     each group saying when it has none: "No pull request", "No other branch", "No commit"; a branch with a PR once, under its PR (apps/local/app/lib/prs.ts#prsByEntry)
 │   │     a worktree whose branch has a PR under that PR too, right after its branch (apps/local/app/lib/prs.ts#withWorktrees)
@@ -284,15 +302,18 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     line numbers pressed or dragged over put those lines in the review session, in Files too; shift stretches the last ones
 │   │   │   │     (apps/local/app/ui/Hunk.tsx#dragLines, apps/local/app/lib/lines.ts#pin, apps/local/app/lib/lines.ts#positions)
 │   │   │   │     ↑ and ↓ at its edges open twenty more lines at a time, read from its file after the change, as far as its start and end; its whole file opens in Files
+│   │   │   │     the file read as they open, and again once its changes move (one undone here, the agent's edit), so the lines are the file's now; none in a file the change emptied
 │   │   │   │     the lines between two changes of a card open from either end, the rest at once when twenty or fewer are left (apps/local/app/ui/Review.tsx#useGaps, apps/local/app/ui/Review.tsx#GapRows)
 │   │   │   │     (apps/local/app/lib/lines.ts#gapsOf, apps/local/app/lib/lines.ts#opened, apps/local/app/ui/Hunk.tsx#MoreLines, apps/local/app/ui/Hunk.tsx#CtxRows)
 │   │   │   │     a funnel hides the noise, here and in the files: reviewed, tests, generated (lockfiles, linguist-generated) and deleted, with a count
 │   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser; Shift+F opens it (apps/local/app/ui/Noise.tsx#NoiseMenu, apps/local/app/ui/Noise.tsx#hides, apps/local/app/lib/noise.ts#NOISE)
 │   │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (apps/local/app/ui/Noise.tsx#useGenerated, apps/local/app/lib/noise.ts#generated, apps/local/app/lib/noise.ts#tally)
 │   │   │   │     a moved block reads as GitHub shows it, removed and added; each line numbered on its side (apps/local/app/lib/lines.ts#numbered)
-│   │   │   │     a run of changed lines tinted, softer on dark, a hairline at its ends; its numbers and signs one clear gutter (apps/local/app/styles.css)
-│   │   │   │     ⇧V hides changes of whitespace alone, and a line only re-indented reads as unchanged (apps/local/app/lib/moves.ts#spaceOnly, apps/local/app/lib/moves.ts#respaced)
+│   │   │   │     a run of changed lines tinted, softer on dark, a hairline at its ends, old beside new too; its numbers and signs one clear gutter (apps/local/app/styles.css)
+│   │   │   │     ⇧V hides changes of whitespace alone, and a line only re-indented reads as unchanged, old beside new too (apps/local/app/lib/moves.ts#spaceOnly, apps/local/app/lib/moves.ts#respaced)
 │   │   │   │     V turns the change picked old beside new, and back; a mostly rewritten one opens so where its pane is 900 pixels wide
+│   │   │   │     only a card with lines before and after the change turns, by V as by its button, never an added or deleted file's (apps/local/app/ui/Hunk.tsx#twoSided)
+│   │   │   │     old beside new lights the lines the node's link names, as one column does
 │   │   │   │     the line between old and new drags, kept in this browser; a double click puts it back; a side with no line a flat fill (apps/local/app/ui/Hunk.tsx#gripDrag)
 │   │   │   │     (apps/local/app/ui/Hunk.tsx#Split, apps/local/app/ui/Hunk.tsx#sideOf, apps/local/app/ui/Hunk.tsx#useWidth, apps/local/app/lib/lines.ts#sideRows, apps/local/app/lib/lines.ts#rewritten)
 │   │   │   │     on a worktree's review, an arrow beside a change's check undoes it there and tells the agent in the session; Ctrl or ⌘+Z puts it back
@@ -302,6 +323,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── Review marks → each code change, and each doc change no code backs; a check rings, glass for code and wood for a node or a flow → apps/local/app/lib/marks.ts#units, apps/local/app/ui/Review.tsx#check, apps/local/app/lib/sound.ts#chime
 │   │   │     it rings on the click: a press wakes the sound's way out first, kept awake a minute after the last one (apps/local/app/lib/sound.ts#wake, apps/local/app/main.tsx)
 │   │   │     each check a step that undoes instead of asking first: Ctrl or ⌘+Z takes it back, goes back where it was, says what came back and lights it (apps/local/app/store.ts#step, apps/local/app/store.ts#undo)
+│   │   │     an unmark undone leaves each mark as it was, remembering when, at what revision and what lines it marked
 │   │   │     and with Shift, or Ctrl or ⌘+Y, takes it again, there, lit; a new step ends what's left to redo (apps/local/app/store.ts#redo)
 │   │   │     a check of many leaves the must-read changes out, each marked by its own, and says so; their node or flow stays part done (apps/local/app/lib/first.ts#bulk)
 │   │   │     each mark remembers when, at what revision, and a code change's lines, the newest 400, in your review beside the marks
@@ -319,10 +341,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     and the rest of its file (apps/local/app/ui/Verdict.tsx)
 │   │   ├── Its commits → a branch's, all, one, or a range with shift, picked by C; the flows and flags of those, the marks, verdict and turn the branch's → apps/local/app/ui/Commits.tsx#Commits
 │   │   │     (apps/local/app/lib/commits.ts#picked, apps/local/app/lib/commits.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
+│   │   │     shift stretches the range from the commit picked last in that branch, each branch its own
 │   │   ├── Map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → apps/local/app/ui/Review.tsx#MapView
 │   │   └── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/ui/Review.tsx#FlagsView, apps/cli/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (apps/local/app/ui/Review.tsx#ViewHelp)
 │   │         S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/ui/Review.tsx#nextFlag)
+│   │         the next is the first with no answer after the one at hand, in the order Flags lists them, around the end (apps/local/app/lib/derive.ts#flagAfter)
 │   │         Shift+Enter shows where the flag at hand is, as its Show button does, in its box too (apps/local/app/ui/Review.tsx#FlagsView)
 │   │         the PR body as GitHub shows it: each flow's tree as the app draws a diff, its changed sections, the flags answered (apps/local/app/ui/Review.tsx#PrBody)
 │   │         Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/lib/prs.ts#prAsk)
@@ -391,7 +415,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     Review in a worktree on an open PR whose branch isn't here, which opens its review; once it merges, its card offers to remove it (apps/local/app/ui/Prs.tsx#askCheckout)
 │   │     and the rest of the PR side's file, its imports among them (apps/local/app/ui/Prs.tsx)
 │   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (apps/local/app/ui/Docs.tsx)
+│   │     a node asked for, in the doc open too, is picked and scrolled to; the docs atlas and the PRs' each keep their own pointer and picks
 │   │     docs listed as the root tree draws them, then each other repo's root tree, which the review's root tree shares (apps/local/app/ui/outline.tsx#Outline)
+│   │     a doc two of them attach under the first reached, beside the docs its parent attaches, so the last one drawn ends its rails (apps/local/app/ui/outline.tsx#outline)
 │   ├── Files → every file in the repo as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → apps/local/app/ui/Files.tsx, apps/local/app/lib/files.ts
 │   │     the files no node names shaded; a snapshot, which holds no list, shows the files named and changed (apps/local/app/ui/Files.tsx#useRepoFiles)
 │   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; W A S D walk them (apps/local/app/ui/FileTree.tsx, apps/local/app/lib/files.ts#fileTree, apps/local/app/lib/keys.ts#KEYS)
@@ -408,6 +434,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its sidebar searches the code instead, as VS Code's search view: Ctrl or Cmd+Shift+F, or Q and E, the query kept in the page's address (apps/local/app/ui/Search.tsx#SearchPane)
 │   │     words as written, /regex/, path: and symbol:, a capital telling case apart (apps/local/app/lib/box.ts#search, apps/local/app/lib/box.ts#finder)
 │   │     in the working tree or either side of the review, its hits by file or by the nodes that name them, each opening at its line
+│   │     a hit opens on the side searched when the review changed its file, else as the working tree holds it; no side or range from before carries over
 │   │     a binary file shows what it is, its kind and size, never its bytes; from the server, Open on your computer opens the copy on disk
 │   │     (apps/local/app/ui/Files.tsx#BinaryFile, apps/local/app/lib/files.ts#kindOf, apps/local/app/lib/files.ts#bytes, apps/local/app/source.ts#api)
 │   │     an image drawn instead, from the server: before and after side by side for a modified one, its one side when added or deleted (apps/local/app/ui/Files.tsx#ImageFile, apps/local/app/lib/files.ts#imageSides)
@@ -421,7 +448,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     matched by name, and says so; asked from its own definition, it lists the uses (apps/local/app/ui/Peek.tsx#Peek, apps/local/app/ui/Peek.tsx#DefCode)
 │   ├── Open where you'd edit → . opens VS Code at the line you're on, the change or the node picked; the box opens it on GitHub too → apps/local/app/ui/where.ts#openInEditor
 │   │     the line the pointer was on in Files, a change's first changed line, a node's first code place (apps/local/app/ui/where.ts#placeHere)
-│   │     in the worktree it's in, a branch's own when it's checked out in one; GitHub at the branch or commit (apps/local/app/ui/where.ts#openOnGitHub)
+│   │     in the worktree it's in, a branch's own when it's checked out in one, a submodule's at the file's path in it; GitHub at the branch or commit, a worktree's at its branch (apps/local/app/ui/where.ts#openOnGitHub)
 │   │     the links: vscode://file/<path>:<line> and GitHub's blob/<rev>/<path>#L<line> (apps/local/app/lib/editor.ts#vscodeUrl, apps/local/app/lib/editor.ts#githubUrl)
 │   └── The look → Geist, black and white with one blue, light and a soft dark, all from the tokens on :root → apps/local/app/styles.css, apps/local/app/ui/icons.tsx, apps/local/app/ui/bits.tsx
 │         Geist and Geist Mono served with the app, the geist package's variable fonts, so it needs no internet for its type; a snapshot's page holds them as data (apps/local/app/fonts/Geist-Variable.woff2, apps/local/app/fonts/GeistMono-Variable.woff2, apps/local/app/fonts/OFL.txt, apps/local/vite.config.ts)
@@ -459,7 +486,7 @@ The app: review a change by its flows, from the local server in a window of its 
 
 The app opens in a window of its own: a Chromium-family browser's app window (`--app`), with no tabs or address bar, from the first of Chrome, Chromium, Brave, Edge and Vivaldi on the PATH (a snap's is left out, as it can't read the page below), or `$TREEFY_BROWSER`, which set empty means the default browser. With none, the default browser opens it in a tab. Windows always has Edge; a Mac uses the first of those apps it has, else its default browser. Only an app window is told it is one, by `?app=1` on the opener page's address, which the app keeps on its own so a reload keeps it (ADR-045): there the browser's context menu stays shut outside text fields, the app's own menus open as before, and the shortcuts a page can catch that make it read as a web page (print, save, view source, open a file, history, downloads, bookmarks, caret browsing, the menu bar, help, the developer tools) do nothing; zoom, reload, find and text editing stay. A tab, a link opened by hand and the snapshot pages keep the browser's own. The dev server keeps the developer tools and the menu. A second `treefy app` on a port one already serves doesn't fail on it: it reads that run's key from the file only you can read, connects its repo there as Connect a folder… does, asks it to show that repo (`POST /api/open`), prints that run's address and ends, so there is one server however often it starts. With `--review` it opens at the change `treefy review` reads here, by its id in the hash (`#review?entry=branch:<name>`, else the worktree's uncommitted changes), started or handed over alike.
 
-It listens on 127.0.0.1 alone, answers only its own Host (DNS rebinding) and refuses what a browser says another site sent (`Sec-Fetch-Site`), which keeps out other machines and other sites. Another user of the same machine can reach 127.0.0.1 too, with a request that says nothing of where it comes from, so every `/api/` route also asks for a key made at random each run: without it, 401, and nothing is read or done. It prints its address with the key, `http://127.0.0.1:8733/?key=<key>`, and writes the key to `keys/<port>` in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, a file only you can read (0600, in a folder only you can open; on Windows, your profile's), gone when it stops; a second `treefy app` reads it there. A program's command line is there for others on the machine to read (`/proc/<pid>/cmdline`, `ps`), so the browser is opened on a page beside the key, named as its file with `.html` added, that only you can read too: only its path is on any command line, and it sends the browser on to the address with the key, which sets a cookie for this port, `HttpOnly; SameSite=Strict`, that the page's asks and its event stream then carry. The page carries on the project and the route it was opened with, `?project=` and the hash, by a script; a refresh beside it sends a browser that runs no script to the app alone. A browser calls that navigation, from a file, another site's (`Sec-Fetch-Site: cross-site`), so the server lets through exactly that: a top-level `GET /` (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`) carrying the key; any other request another site sends is refused as before. The app then takes the key off its address. A snap browser (Ubuntu's Firefox and Chromium) can't read that page: snap's `home` interface covers only the files in your home that aren't hidden, and the page is under `.config`. So when the desktop file `xdg-mime` names for HTML runs its browser from `/snap/bin`, treefy app opens the bare address, `http://127.0.0.1:<port>/`, still with no key on any command line, and `/` with no key (no `?key=`, cookie or header) answers a short page, 401, that says to open the link treefy app printed in the terminal. No page loads in a frame: every page sends `content-security-policy: frame-ancestors 'none'`, and a frame's request from another site is refused as any other request of its. When its link carried the key, the app also sends it with each ask, as `Authorization: Bearer`, and `?key=` on its event stream.
+It listens on 127.0.0.1 alone, answers only its own Host (DNS rebinding) and refuses what a browser says another site sent (`Sec-Fetch-Site`), which keeps out other machines and other sites. Another user of the same machine can reach 127.0.0.1 too, with a request that says nothing of where it comes from, so every `/api/` route also asks for a key made at random each run: without it, 401, and nothing is read or done. It prints its address with the key, `http://127.0.0.1:8733/?key=<key>`, and writes the key to `keys/<port>` in `$XDG_CONFIG_HOME/treefy`, else `~/.config/treefy`, a file only you can read (0600, in a folder only you can open; on Windows, your profile's), gone when it stops; a second `treefy app` reads it there. A program's command line is there for others on the machine to read (`/proc/<pid>/cmdline`, `ps`), so the browser is opened on a page beside the key, named as its file with `.html` added, that only you can read too: only its path is on any command line, and it sends the browser on to the address with the key. The app takes the key off its address and keeps it in its tab's session storage, which is the origin's own, so this port's alone, for a reload, back and forward. It is never a cookie: cookies ignore ports, so a browser would send one for 127.0.0.1 to every port there, a server another account on the machine runs too, which could then use the API. The page and its files hold nothing of yours, so they need no key; only the API does. The page carries on the project and the route it was opened with, `?project=` and the hash, by a script; a refresh beside it sends a browser that runs no script to the app alone. A browser calls that navigation, from a file, another site's (`Sec-Fetch-Site: cross-site`), so the server lets through exactly that: a top-level `GET /` (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`) carrying the key; any other request another site sends is refused as before. The app then takes the key off its address, as above. A snap browser (Ubuntu's Firefox and Chromium) can't read that page: snap's `home` interface covers only the files in your home that aren't hidden, and the page is under `.config`. So when the desktop file `xdg-mime` names for HTML runs its browser from `/snap/bin`, treefy app opens the bare address, `http://127.0.0.1:<port>/`, still with no key on any command line: the app loads, and its API, with no key, answers 401 and says to open the link treefy app printed in the terminal, which the app shows. No page loads in a frame: every page sends `content-security-policy: frame-ancestors 'none'`, and a frame's request from another site is refused as any other request of its. The app sends the key with each ask, as `Authorization: Bearer`, and as `?key=` on its event stream and its images' addresses.
 
 The first run builds the UI into `apps/local/dist`, which git ignores, so a rebuild never shows up as a change to review: the page, the worker that colors its code with a file for each grammar, and in `page/` the page a snapshot inlines, in one script. Each build is stamped with a hash of what it's made from: the app, the core's code it bundles, the build and its Vite config, and the workspace's lockfile. So a `treefy app` started after a pull that changed any of it builds again, rather than serve the app as it was; a server already running serves what is built, so a change made while it runs needs `pnpm build` in `apps/local/`. A plain clone has no packages: the first run installs this app's and the core's with pnpm. In `apps/local/`, `pnpm dev` serves the app's source through Vite with hot reload instead, the worker's too, from its source.
 
@@ -499,7 +526,7 @@ Your review of each entry lives beside the notes, as review.json in the store, t
 | Field | What it holds |
 | --- | --- |
 | `version` | `1`. A file of another version, or one that isn't JSON, is neither read nor written over: the server answers 500. |
-| `marks` | What is marked reviewed, each once. A code change's mark is `c:<path>:<hash>`: its file's path from the repo's top, and the FNV-1a hash, in base 36, of its hunk's lines joined by `\n`, each led by ` `, `+`, `-` or `\` as git writes them; a file with no hunks (binary, or renamed alone) is `c:<path>:<status>`. A node whose change is in its doc alone is `n:<doc>#<node>:<hash>`, the hash of its line, notes and section (`packages/core/src/marks.ts#changeMark`, `apps/local/app/lib/marks.ts#nodeMark`, `packages/core/src/marks.ts#hash`). So a mark stays while its hunk reads the same, whatever commit brings it. |
+| `marks` | What is marked reviewed, each once. A code change's mark is `c:<path>:<hash>`: its file's path from the repo's top, and the FNV-1a hash, in base 36, of its hunk's lines joined by `\n`, each led by ` `, `+`, `-` or `\` as git writes them; a hunk its file holds again, line for line, is numbered from its second time, `c:<path>:<hash>:2`, so each is its own. A file with no hunks is `c:<path>:<hash>`, the hash of its new blob id, when it has one (a binary, or an untracked file too big to read), so a replaced image is new again; else (renamed alone, deleted) `c:<path>:<status>`. A node whose change is in its doc alone is `n:<doc>#<node>:<hash>`, the hash of its line, notes and section (`packages/core/src/marks.ts#changeMark`, `apps/local/app/lib/marks.ts#nodeMark`, `packages/core/src/marks.ts#hash`). So a mark stays while its hunk reads the same, whatever commit brings it. |
 | `marked` | What the newest 400 marks remember, by mark: `rev`, the change's revision when it was marked (a branch's or a commit's head commits, each repo's joined by commas, or `w:<hash>` of what a worktree changed; `""` when the app didn't know it yet), `at`, ISO 8601, and for a code change its `file` and `lines`, the hunk as it read then: what a hunk that changed since is compared with. A mark taken back forgets. |
 | `answers` | The answer to each flag, by the flag's text as the review writes it; none empty. |
 | `verdict` | What you said of it, `approved` or `changes` (requested), at a revision, and when; none once taken back. |
@@ -513,7 +540,7 @@ The core holds what each part shares of it (`packages/core/src/marks.ts`). A wri
 | `POST /api/marks` | a change, as JSON: `{"entry", "mark"?: {"<mark>": {"rev", "at", "file"?, "lines"?}}, "unmark"?: ["<mark>"], "answers"?: {"<flag>": "<answer>"}, "verdict"?: {"kind", "rev", "at"} or null, "seen"?: {"rev", "at"}}`; an empty answer removes it, null clears the verdict | `{"<entry>": <its review after>}` |
 | `POST /api/marks/merge` | entries' reviews to merge in, as JSON: `{"<entry>": {"marks", "marked", "answers", "verdict"?, "seen"?}}` | every entry's review after |
 
-A body checked and found wanting is refused with why, 400, and nothing is written: a key it doesn't know, an entry not 1 to 512 characters, a change that changes nothing, more than 20,000 marks, entries or answers, a mark over 5,000 characters, a date not ISO 8601, a file that isn't a path in the repo, an answer over 20,000 characters. One not sent as JSON is 415; another site's, or one to another Host, 403; a project it doesn't serve, 404.
+A body checked and found wanting is refused with why, 400, and nothing is written: a key it doesn't know, an entry not 1 to 512 characters, a change that names nothing to change (an empty `mark` or `unmark` beside it is taken and changes nothing, as the app's undo of a check sends one), more than 20,000 marks, entries or answers, a mark over 5,000 characters, a date not ISO 8601, a file that isn't a path in the repo, an answer over 20,000 characters. One not sent as JSON is 415; another site's, or one to another Host, 403; a project it doesn't serve, 404.
 
 Each time the file changes, whoever wrote it, a page listening on `/api/events` is told `{"project": "<name>", "marks": true}` for each repo of that home the server serves, and reads `GET /api/marks` again, and nothing else: the file is no change of git's or the tracked files', so writing it never builds a review again.
 
@@ -521,7 +548,7 @@ Each time the file changes, whoever wrote it, a page listening on `/api/events` 
 
 ## /api/image
 
-Files draws an image of a change, or of the working tree, from its bytes: a PNG, JPEG, GIF, WebP, AVIF, BMP, icon or SVG, by its last extension (ADR-054). /api/image finds the file as /api/file does (a side of a review in its repo's commit, a worktree's head in its folder, the working tree inside the repo, links resolved and kept inside), and sends it behind the run's key like every `/api` route: the page's cookie, or `?key=` when the page holds the key, as an `<img>` sends no header. It goes out under its own type with `X-Content-Type-Options: nosniff`, so a file named `.png` that holds a page is never read as one, and with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG's script never runs, not even opened on its own in a tab; the app shows an SVG only as an `<img>`, which runs none either, never inlined in the page. Its size is read first, by `stat` on disk or `git cat-file -s` in git, and one over 10 MB is never read: 413, and Files says it is too large to draw, with its size. /api/file, which gives Files each side's size, reads an image's size the same way and never its bytes, but for an SVG under the cap, which it sends as its source. A snapshot page has no server, so an image there reads as a binary file, as before.
+Files draws an image of a change, or of the working tree, from its bytes: a PNG, JPEG, GIF, WebP, AVIF, BMP, icon or SVG, by its last extension (ADR-054). /api/image finds the file as /api/file does (a side of a review in its repo's commit, a worktree's head in its folder, the working tree inside the repo, links resolved and kept inside), and sends it behind the run's key like every `/api` route: `?key=` in its address, as an `<img>` sends no header. It goes out under its own type with `X-Content-Type-Options: nosniff`, so a file named `.png` that holds a page is never read as one, and with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG's script never runs, not even opened on its own in a tab; the app shows an SVG only as an `<img>`, which runs none either, never inlined in the page. Its size is read first, by `stat` on disk or `git cat-file -s` in git, and one over 10 MB is never read: 413, and Files says it is too large to draw, with its size. /api/file, which gives Files each side's size, reads an image's size the same way and never its bytes, but for an SVG under the cap, which it sends as its source. A snapshot page has no server, so an image there reads as a binary file, as before.
 
 ## A snapshot page
 

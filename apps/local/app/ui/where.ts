@@ -73,7 +73,10 @@ const visit = (url: string) =>
     ? Object.assign(document.createElement("a"), { href: url }).click()
     : void open(url, "_blank", "noopener");
 
-/** `.`: VS Code at the line you're on, in the working tree it's in: a worktree's, or the one its branch is checked out in. */
+/**
+ * `.`: VS Code at the line you're on, in the working tree it's in: a worktree's, or the one its branch is checked out in. A
+ * submodule's worktree holds its files without the submodule's folder a review's paths start with; a file outside it, in the repo.
+ */
 export async function openInEditor() {
   const p = project.value;
   if (!p?.root || src.value.snapshot) {
@@ -84,16 +87,20 @@ export async function openInEditor() {
     return toast("Point at a line in Files, or pick a change or a node, first");
   }
   const e = p.entries.find((x) => x.id === route.value.entry);
+  const dir = e?.target.kind === "worktree" ? e.target.path : e?.worktree;
+  const sub = p.catalog.variants.find((v) => v.id === e?.id)?.repos[0] ?? "";
+  const mine = !sub || at.path.startsWith(`${sub}/`);
   visit(
-    vscodeUrl(
-      e?.target.kind === "worktree" ? e.target.path : (e?.worktree ?? p.root),
-      at.path,
-      at.line
-    )
+    dir && mine
+      ? vscodeUrl(dir, sub ? at.path.slice(sub.length + 1) : at.path, at.line)
+      : vscodeUrl(p.root, at.path, at.line)
   );
 }
 
-/** The same place on GitHub: the line at its commit or branch, else the PR, commit or branch picked, else the repo. */
+/**
+ * The same place on GitHub: the line at its commit or branch (a worktree's, the branch checked out there), else the PR, commit or
+ * branch picked, else the repo.
+ */
 export async function openOnGitHub() {
   const p = project.value;
   if (!p?.github) {
@@ -111,7 +118,9 @@ export async function openOnGitHub() {
       ? reviews.value.get(entry)?.repos.find((x) => x.path === "")?.base
       : kind === "branch" || kind === "commit"
         ? entry.slice(kind.length + 1)
-        : (p.head.branch ?? p.head.rev);
+        : (p.entries.find((x) => x.id === entry)?.branch ??
+          p.head.branch ??
+          p.head.rev);
   if (at && rev) {
     return visit(githubUrl(p.github, rev, at.path, at.line));
   }

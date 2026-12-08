@@ -8,8 +8,10 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  watch,
   writeFileSync,
 } from "node:fs";
+import type { FSWatcher } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -26,7 +28,7 @@ import {
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { patch, review, targetOf, treesIn } from "@treefy/core";
+import { LIVE, patch, review, targetOf, treesIn } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
 import cli from "../cli/package.json";
@@ -78,13 +80,14 @@ import {
   saveNote,
   saveReviewed,
   sessions,
+  setResolved,
   doubts,
   prereview,
   tour,
   tourIn,
 } from "./notes";
 import { openFile, showApp } from "./open";
-import { act, gh as ghCli, prGraph, Refusal } from "./prs";
+import { act, basesOf, gh as ghCli, prGraph, Refusal, worktrees } from "./prs";
 import type { Gh } from "./prs";
 import { watchRepo, watchReview } from "./watch";
 
@@ -473,17 +476,9 @@ async function worktreeFile(
     }
     return { dir: target.path, path };
   }
-  const out = await io.git([
-    "-C",
-    repo ? join(top, repo) : top,
-    "worktree",
-    "list",
-    "--porcelain",
-  ]);
-  const dir = out
-    .split("\n\n")
-    .find((w) => /^branch refs\/heads\/(.+)$/m.exec(w)?.[1] === target.name);
-  const at = dir && /^worktree (.+)$/m.exec(dir)?.[1];
+  const at = (await worktrees(io, repo ? join(top, repo) : top)).get(
+    target.name
+  );
   if (!at) {
     throw new Error(
       `no worktree has ${target.name} out: apply it there by hand`
@@ -636,6 +631,59 @@ export function keep<T>(
       const kept = last;
       void anew().catch(() => {});
       return tagged(kept, { "x-treefy-kept": kept.tag });
+    },
+  };
+}
+
+/**
+ * Watches a home's store, for a repo served on its own whose git folder doesn't hold it, as a submodule's doesn't: its sessions,
+ * tours, pre-reviews, doubts and links, not the review file (watch.ts#watchReview), the copies kept, the locks or the temp files.
+ * Calls `changed` once writes settle, `wait` ms after the last. Its folders are made where there are none, as a folder is watched,
+ * not a file a rename replaces. None when `store` gives none; `ready` once it watches; `stop` stops it.
+ */
+function watchStore(
+  store: Promise<string | undefined>,
+  changed: () => void,
+  wait = 300
+) {
+  const watchers: FSWatcher[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const ready = store
+    .then((dir) => {
+      if (!dir || stopped) {
+        return;
+      }
+      const folders = ["", "sessions", "tours", "prereviews"].map((f) =>
+        join(dir, f)
+      );
+      // All made first: a folder made after the store is watched would be a change
+      for (const f of folders) {
+        mkdirSync(f, { recursive: true });
+      }
+      for (const f of folders) {
+        watchers.push(
+          watch(f, (_, file) => {
+            if (
+              !file ||
+              !/^(review\.json|cache)$|\.(lock|tmp)$/.test(String(file))
+            ) {
+              clearTimeout(timer);
+              timer = setTimeout(changed, wait);
+            }
+          })
+        );
+      }
+    })
+    .catch(() => {});
+  return {
+    ready,
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+      for (const w of watchers) {
+        w.close();
+      }
     },
   };
 }
@@ -798,29 +846,47 @@ export async function serve({
     const prs = keep(() => prGraph(io, top, gh), 60_000, disk("prs"));
     // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
     const lanes = keep(() => lanesOf(io, top), 0, disk("lanes"));
-    // Each entry's review: a commit's made once and kept for good; files read the one kept. Each reads the links into the repos
-    // linked to the project there (links.ts), and its copy on disk is kept by them too
+    // Each entry's review, a commit's too, as each reads the tree docs around it as their working trees hold them; files read the
+    // one kept. Each reads the links into the repos linked to the project there (links.ts), and its copy on disk is kept by them
+    // too. The newest 100 asked for are held, the one asked for longest ago dropped first: asked again, it starts from its copy on disk
     const reviews = new Map<string, ReturnType<typeof keep<Review>>>();
     const reviewOf = (id: string) => {
       let r = reviews.get(id);
+      reviews.delete(id);
       if (!r) {
+        // A branch's part in each repo starts where its open PR there merges into, as GitHub compares it; its copy is kept by them too
+        const bases = async () =>
+          id.startsWith("branch:")
+            ? basesOf(io, top, id.slice("branch:".length), gh)
+            : {};
         reviews.set(
           id,
           (r = keep(
-            async () =>
-              review(
+            async () => {
+              const target = await targetOf(io, top, id);
+              return review(
                 io,
                 top,
-                await targetOf(io, top, id),
+                target.kind === "branch"
+                  ? { ...target, bases: await bases() }
+                  : target,
                 linkedRepos(await store())
-              ),
-            id.startsWith("commit:") ? Infinity : 0,
+              );
+            },
+            0,
             async () =>
               disk(
-                `review-${hashOf(`${id}\0${JSON.stringify(linkedRepos(await store()))}`)}`
+                `review-${hashOf(`${id}\0${JSON.stringify(linkedRepos(await store()))}\0${JSON.stringify(await bases())}`)}`
               )()
           ))
         );
+      }
+      reviews.set(id, r);
+      for (const old of reviews.keys()) {
+        if (reviews.size <= 100) {
+          break;
+        }
+        reviews.delete(old);
       }
       return r;
     };
@@ -840,16 +906,21 @@ export async function serve({
       void lanes.value().catch(() => {});
     };
     // Watched while a page listens: a change on disk or in git is told to every page, which asks again for what it shows; a change
-    // to the review file, its own or another app's, is told apart, as the review alone is read again for it. Gives what is kept
-    // once both watch
+    // to the review file, its own or another app's, is told apart, as the review alone is read again for it. A repo whose home is
+    // another, a submodule served on its own, has the home's store outside its git folder, so the store is watched for it too.
+    // Gives what is kept once all watch
     let watched: { ready: Promise<unknown>; stop: () => void } | undefined;
     const watching = (on: boolean) => {
       if (on && !watched) {
         const repo = watchRepo(io, top, () => tell(name));
         const marks = watchReview(store(), () => tell(name, true));
+        const kept = watchStore(
+          path().then((p) => (p ? store() : undefined)),
+          () => tell(name)
+        );
         watched = {
-          ready: Promise.all([repo.ready, marks.ready]),
-          stop: () => (repo.stop(), marks.stop()),
+          ready: Promise.all([repo.ready, marks.ready, kept.ready]),
+          stop: () => (repo.stop(), marks.stop(), kept.stop()),
         };
       } else if (!on) {
         (watched?.stop(), (watched = undefined));
@@ -904,6 +975,9 @@ export async function serve({
   const repos = new Map<string, ReturnType<typeof repoAt>>();
   // The trees handed over to draw on a page of their own (treefy draw, a paste), by a hash of their text: the newest 50, for this run
   const drawn = new Map<string, string>();
+  // The GitHub repos being cloned, by their folder, and the history searches running, by repo: what a second ask waits for, or stops
+  const cloning = new Map<string, Promise<void>>();
+  const searching = new Map<string, AbortController>();
   /** Serves the repo at a top folder, unless it is already: under the folder's name, a number after it when another has that name. */
   const add = (top: string) => {
     const known = [...repos].find(([, r]) => r.top === top);
@@ -935,22 +1009,23 @@ export async function serve({
 
   async function api(req: Request, url: URL): Promise<Response> {
     const q = (key: string) => url.searchParams.get(key) ?? "";
+    // Every action JSON only: another site's page can't send that without asking first, which this server never answers
+    if (
+      (req.method === "POST" || req.method === "PUT") &&
+      !/^application\/json\s*(;|$)/i.test(req.headers.get("content-type") ?? "")
+    ) {
+      return fail(415, "send it as application/json");
+    }
     switch (`${req.method} ${url.pathname}`) {
       case "GET /api/projects": {
         return Response.json([...repos.keys()]);
       }
       case "GET /api/version": {
-        return Response.json({ version });
+        // And the repo it started with, which the page offers no disconnect for
+        return Response.json({ version, started });
       }
       case "POST /api/quit": {
-        // JSON only, as every action is: another site's page can't send that without asking first. It answers, then ends
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "asked as application/json");
-        }
+        // It answers, then ends
         setTimeout(end, 0);
         return new Response(null, { status: 204 });
       }
@@ -1002,14 +1077,6 @@ export async function serve({
         });
       }
       case "POST /api/projects": {
-        // JSON only, as a note is: another site's page can't send that without asking first
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "a folder is sent as application/json");
-        }
         const body: unknown = await req.json().catch(() => undefined);
         const folder =
           typeof body === "object" &&
@@ -1047,18 +1114,28 @@ export async function serve({
             `${folder} is not an absolute path or a GitHub link`
           );
         }
-        if (slug && !existsSync(join(at, ".git"))) {
-          // A big repo takes minutes: this request waits for it
+        // A big repo takes minutes: this request waits for it, and a second ask for it while it clones waits for that clone
+        let clone = slug ? cloning.get(at) : undefined;
+        if (slug && !clone && !existsSync(join(at, ".git"))) {
           const fresh = !existsSync(at);
           mkdirSync(dirname(at), { recursive: true });
-          try {
-            await gh(["repo", "clone", slug, at], dirname(at));
-          } catch (e) {
-            if (fresh) {
-              rmSync(at, { recursive: true, force: true });
-            }
-            return fail(400, `${slug} couldn't be cloned: ${message(e)}`);
-          }
+          clone = gh(["repo", "clone", slug, at], dirname(at))
+            .then(
+              () => {},
+              (e: unknown) => {
+                if (fresh) {
+                  rmSync(at, { recursive: true, force: true });
+                }
+                throw e;
+              }
+            )
+            .finally(() => cloning.delete(at));
+          cloning.set(at, clone);
+        }
+        try {
+          await clone;
+        } catch (e) {
+          return fail(400, `${slug} couldn't be cloned: ${message(e)}`);
         }
         // The repo whose top folder holds it: a submodule is a repo of its own, with its own branches and PRs
         const top = (
@@ -1106,13 +1183,6 @@ export async function serve({
         return Response.json({ name, submodules });
       }
       case "POST /api/pick": {
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "asked as application/json");
-        }
         // The dialog stays open as long as you take
         const picked = await pick().catch(() => null);
         return picked === null
@@ -1123,14 +1193,6 @@ export async function serve({
           : Response.json({ path: picked ?? null });
       }
       case "POST /api/open": {
-        // JSON only, as a note is: another site's page can't send that without asking first
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "asked as application/json");
-        }
         const { project: wanted, route } = ((await req
           .json()
           .catch(() => undefined)) ?? {}) as Record<string, unknown>;
@@ -1154,14 +1216,6 @@ export async function serve({
         return new Response(null, { status: 204 });
       }
       case "POST /api/draw": {
-        // JSON only, as every action is: another site's page can't send that without asking first
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "asked as application/json");
-        }
         const { text } = ((await req.json().catch(() => undefined)) ??
           {}) as Record<string, unknown>;
         if (typeof text === "string" && text.length > 1024 * 1024) {
@@ -1306,9 +1360,26 @@ export async function serve({
                 : `not a path in the repo: ${bad}`
             );
           }
-          return Response.json(
-            await commitsWith(io, repo.top, { contents, message: words, paths })
-          );
+          // A newer search in the repo stops this one's git, as its request's end does: each runs through all history
+          searching.get(repo.top)?.abort();
+          const stop = new AbortController();
+          searching.set(repo.top, stop);
+          try {
+            return Response.json(
+              await commitsWith(
+                repo.top,
+                { contents, message: words, paths },
+                undefined,
+                AbortSignal.any([req.signal, stop.signal])
+              )
+            );
+          } catch (e) {
+            return fail(400, message(e));
+          } finally {
+            if (searching.get(repo.top) === stop) {
+              searching.delete(repo.top);
+            }
+          }
         }
         if (url.pathname === "/api/history") {
           // Some lines, first,last; else a symbol, as a code reference names one
@@ -1412,14 +1483,6 @@ export async function serve({
         });
       }
       case "PUT /api/sessions/active": {
-        // JSON only, as a note is: another site's page can't send that without asking first
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "the session is sent as application/json");
-        }
         const body: unknown = await req.json().catch(() => undefined);
         const id =
           typeof body === "object" &&
@@ -1438,19 +1501,39 @@ export async function serve({
         return Response.json({ active: id });
       }
       case "POST /api/notes": {
-        // JSON only: another site's page can't send that without asking first, which this server never answers
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "a note is sent as application/json");
-        }
         const body: unknown = await req.json().catch(() => undefined);
         const why = flaw(body);
         return why
           ? fail(400, why)
           : Response.json(saveNote(await store(), body as Note));
+      }
+      case "POST /api/notes/resolve": {
+        // Resolved, or open again, as the note's file holds it under its lock, never the page's copy: a reply written since stays
+        const body: unknown = await req.json().catch(() => undefined);
+        const b = body as { id: unknown; resolved: unknown; reply?: unknown };
+        if (
+          typeof body !== "object" ||
+          body === null ||
+          !Object.keys(body).every((k) =>
+            ["id", "resolved", "reply"].includes(k)
+          ) ||
+          typeof b.id !== "string" ||
+          typeof b.resolved !== "boolean" ||
+          !(
+            b.reply === undefined ||
+            (typeof b.reply === "string" && b.reply.length <= 20_000)
+          )
+        ) {
+          return fail(
+            400,
+            'send {"id": "<note>", "resolved": true or false, "reply"?: "<the app\'s own words, at most 20000 characters>"}'
+          );
+        }
+        return noteById(await store(), b.id)
+          ? Response.json(
+              setResolved(await store(), b.id, b.resolved, b.reply as string)
+            )
+          : fail(404, `no note ${b.id}`);
       }
       case "DELETE /api/notes": {
         return deleteNote(await store(), q("id"))
@@ -1464,14 +1547,6 @@ export async function serve({
       }
       case "POST /api/marks":
       case "POST /api/marks/merge": {
-        // JSON only, as a note is: another site's page can't send that without asking first
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "a review's change is sent as application/json");
-        }
         const body: unknown = await req.json().catch(() => undefined);
         const merge = url.pathname === "/api/marks/merge";
         const why = reviewFlaw(body, merge);
@@ -1512,14 +1587,7 @@ export async function serve({
       case "POST /api/prs/restack":
       case "POST /api/prs/cleanup":
       case "POST /api/prs/checkout": {
-        // JSON only, as a note is: another site's page can't send that without asking first; a refusal says why, gh's in its words
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "an action is sent as application/json");
-        }
+        // A refusal says why, gh's in its words
         const body: unknown = await req.json().catch(() => undefined);
         try {
           return Response.json(
@@ -1560,14 +1628,6 @@ export async function serve({
           repo.forget();
           return new Response(null, { status: 204 });
         }
-        // JSON only, as a note is: another site's page can't send that without asking first
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "a link is sent as application/json");
-        }
         const body: unknown = await req.json().catch(() => undefined);
         const b = body as { name: unknown; path: unknown };
         if (
@@ -1596,13 +1656,6 @@ export async function serve({
         return Response.json(links(await store()));
       }
       case "POST /api/links": {
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "a link is sent as application/json");
-        }
         const body: unknown = await req.json().catch(() => undefined);
         const end = (v: unknown) => typeof v === "string" && PR.test(v);
         const l = body as PrLink;
@@ -1728,14 +1781,7 @@ export async function serve({
         });
       }
       case "POST /api/hunk": {
-        // A worktree's hunk undone, or applied again: JSON only, and only while its file reads as the review read it
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "a hunk is sent as application/json");
-        }
+        // A worktree's hunk undone, or applied again: only while its file reads as the review read it
         const body: unknown = await req.json().catch(() => undefined);
         const b = body as {
           entry: unknown;
@@ -1786,9 +1832,23 @@ export async function serve({
         if (!(await inside(repo.top, target.path))) {
           return fail(400, `${target.path} is no worktree here`);
         }
-        const now = await review(io, repo.top, target);
+        // Its path in the worktree: a submodule's worktree reviews under the submodule's folder, which the review kept says
+        let prefix: string;
+        try {
+          const at = (await repo.reviewOf(ask.entry).value()).repos[0]?.path;
+          prefix = at ? `${at}/` : "";
+        } catch (e) {
+          return fail(400, message(e));
+        }
+        if (!ask.file.startsWith(prefix)) {
+          return fail(400, `${ask.file} is not in ${ask.entry}`);
+        }
+        const [dir, file] = [target.path, ask.file.slice(prefix.length)];
+        // That file's diff alone, as the review reads it, not a whole review again
+        const now = async () =>
+          patch(await io.git(["-C", dir, ...LIVE, "HEAD", "--", file]))[0];
         // A file the worktree modified; or, to apply a hunk back, one it no longer changes at all
-        const f = now.files.find((x) => x.path === ask.file);
+        const f = await now();
         if (f ? f.status !== "modified" || f.binary : ask.reverse) {
           return fail(400, `${ask.file} is no text file the worktree modified`);
         }
@@ -1805,33 +1865,16 @@ export async function serve({
         if (ask.reverse && !hunks.some((h) => sameHunk(h, ask.hunk))) {
           return fail(400, `${ask.file} holds no such hunk`);
         }
-        // Its path in the worktree: a submodule's worktree reviews under the submodule's folder
-        const prefix = now.repos[0]?.path ? `${now.repos[0].path}/` : "";
         try {
-          await applyHunk(
-            target.path,
-            ask.file.slice(prefix.length),
-            ask.hunk,
-            ask.reverse
-          );
+          await applyHunk(dir, file, ask.hunk, ask.reverse);
         } catch (e) {
           return fail(409, message(e));
         }
-        const after = await review(io, repo.top, target);
-        return Response.json({
-          hunks: after.files.find((x) => x.path === ask.file)?.hunks ?? [],
-        });
+        return Response.json({ hunks: (await now())?.hunks ?? [] });
       }
       case "POST /api/launch": {
         // A file of this repo, or of a worktree's review, opened in the OS's default app: one an image, a PDF or a sheet the page
-        // can't show. JSON only, and only a regular file whose real path, links resolved, is inside that folder
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "a file to open is sent as application/json");
-        }
+        // can't show. Only a regular file whose real path, links resolved, is inside that folder
         const body: unknown = await req.json().catch(() => undefined);
         const b = body as { path: unknown; entry?: unknown };
         if (
@@ -1885,14 +1928,7 @@ export async function serve({
         return Response.json({ opened: b.path });
       }
       case "POST /api/suggestion": {
-        // A note's suggestion applied to its worktree's file, or undone: JSON only, and only while those lines read as it expects
-        if (
-          !/^application\/json\s*(;|$)/i.test(
-            req.headers.get("content-type") ?? ""
-          )
-        ) {
-          return fail(415, "a suggestion is sent as application/json");
-        }
+        // A note's suggestion applied to its worktree's file, or undone: only while those lines read as it expects
         const body: unknown = await req.json().catch(() => undefined);
         const b = body as { id: unknown; undo?: unknown };
         const ok =
@@ -1945,19 +1981,33 @@ export async function serve({
             `${n.at.file} is in git's own folder: apply it there by hand`
           );
         }
-        const lines = (await io.read(place.dir, place.path))?.split("\n");
+        const text = await io.read(place.dir, place.path);
+        const lines = text?.split("\n");
         const [was, now] = b.undo
           ? [n.suggest.to, n.suggest.from]
           : [n.suggest.from, n.suggest.to];
         const at = n.at.lines[0] - 1;
         const count = was.split("\n").length;
-        if (!lines || lines.slice(at, at + count).join("\n") !== was) {
+        // A CRLF file's lines read without their \r, and written with it, the last one's as the line it replaces, so endings never mix
+        const bare = (s: string) => s.replaceAll(/\r$/gm, "");
+        const block = lines?.slice(at, at + count) ?? [];
+        if (!lines || bare(block.join("\n")) !== bare(was)) {
           return fail(
             409,
             `${n.at.file}:${n.at.lines[0]} no longer reads as the suggestion ${b.undo ? "left it" : "expects"}: suggest again on the lines as they are`
           );
         }
-        lines.splice(at, count, ...now.split("\n"));
+        const crlf = text!.includes("\r\n");
+        const last = !!block.at(-1)?.endsWith("\r");
+        lines.splice(
+          at,
+          count,
+          ...bare(now)
+            .split("\n")
+            .map((l, i, all) =>
+              (i < all.length - 1 ? crlf : last) ? `${l}\r` : l
+            )
+        );
         writeFileSync(file, lines.join("\n"));
         return Response.json({ file: n.at.file });
       }
@@ -2019,14 +2069,15 @@ export async function serve({
       })
     : undefined;
   // The run's key, which every /api/ route asks for: 127.0.0.1, the Host and Sec-Fetch-Site keep out other machines and other
-  // sites, not another user of this one, whose curl sends none of what a browser does. A page gets it from its link, once, as a
-  // cookie for this port; an app as a header, or ?key= where it can send none (an EventSource); the mod and a second treefy app from
-  // the file only you can read, and the browser treefy app opens from the page beside it, as a command line is for all to read
+  // sites, not another user of this one, whose curl sends none of what a browser does. A page gets it from its link and keeps it
+  // in its tab's session storage, this origin's alone (app/source.ts#runKey), never as a cookie, which a browser sends every port
+  // of 127.0.0.1, another account's server too; it sends it as a header, or ?key= where it can send none (an EventSource, an
+  // <img>). The mod and a second treefy app read it in the file only you can read, and the browser treefy app opens gets it from
+  // the page beside it, as a command line is for all to read. The page itself, the build's files, holds nothing and needs none
   const key = randomBytes(32).toString("base64url");
   const digest = (s: string) => createHash("sha256").update(s).digest();
   const isKey = (s: string | null | undefined) =>
     typeof s === "string" && timingSafeEqual(digest(s), digest(key));
-  let at = port;
   const server = createServer(async (req, res) => {
     const gone = new AbortController();
     res.on("close", () => gone.abort());
@@ -2050,16 +2101,12 @@ export async function serve({
       if (site && site !== "same-origin" && site !== "none" && !opened) {
         return await send(res, fail(403, "not from this page"));
       }
-      const cookie = `treefy-${at}`;
-      const keyed = [
-        /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1],
-        req.headers.cookie
-          ?.split(/;\s*/)
-          .find((c) => c.startsWith(`${cookie}=`))
-          ?.slice(cookie.length + 1),
-        url.searchParams.get("key"),
-      ].some(isKey);
       if (url.pathname.startsWith("/api/")) {
+        const keyed = [
+          /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1],
+          url.searchParams.get("key"),
+        ].some(isKey);
+        // The bare address, as treefy app opens it in a browser that can't read the page it writes (a snap's), shows this
         if (!keyed) {
           return await send(
             res,
@@ -2069,28 +2116,6 @@ export async function serve({
         return await send(
           res,
           await api(await requestOf(req, url, gone.signal), url)
-        );
-      }
-      if (isKey(url.searchParams.get("key"))) {
-        res.setHeader(
-          "set-cookie",
-          `${cookie}=${key}; HttpOnly; SameSite=Strict; Path=/`
-        );
-      }
-      // The bare address, as treefy app opens it in a browser that can't read the page it writes (a snap's): the app would get no key
-      if (url.pathname === "/" && !keyed) {
-        return await send(
-          res,
-          new Response(
-            '<!doctype html>\n<meta charset="utf-8">\n<title>treefy</title>\n<p>treefy is running. To use it, open the link treefy app printed in the terminal: it carries this run\'s key.</p>\n',
-            {
-              status: 401,
-              headers: {
-                "content-type": "text/html; charset=utf-8",
-                "cache-control": "no-store",
-              },
-            }
-          )
         );
       }
       if (vite) {
@@ -2111,7 +2136,7 @@ export async function serve({
       server.listen(port, "127.0.0.1", done)
     )
   );
-  at = (server.address() as AddressInfo).port;
+  const at = (server.address() as AddressInfo).port;
   // The key in a file only you can read, under this port, for the mod and a second treefy app, which start no server they ask;
   // beside it, the page that sends a browser on with the key, so treefy app opens the app with only that page's path on its
   // command line, where others on this machine can read it

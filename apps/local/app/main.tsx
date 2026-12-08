@@ -8,7 +8,7 @@ import type { Spots } from "./lib/nav";
 import { watchRing } from "./lib/ring";
 import { wake } from "./lib/sound";
 import { store as kept } from "./lib/util";
-import { api, snapshot } from "./source";
+import { api, runKey, snapshot } from "./source";
 import {
   active,
   fromHash,
@@ -23,6 +23,7 @@ import {
   settings,
   src,
   toHash,
+  startedWith,
   version,
 } from "./store";
 import type { Route } from "./store";
@@ -38,9 +39,10 @@ declare global {
 }
 
 const data = window.TREEFY_SNAPSHOT;
-// The run's key, when the link carried it, kept here and gone from the address, as is the one-load code the server took
+// The run's key, the link's or the one this tab kept for a reload (source.ts#runKey), gone from the address, as is the one-load
+// code the server took
 const link = new URL(location.href);
-const key = link.searchParams.get("key") ?? undefined;
+const key = data ? undefined : runKey(link, () => sessionStorage);
 // The project the link names, as the server's POST /api/open sends one: it opens first
 const asked = link.searchParams.get("project") ?? "";
 if (["key", "once", "project"].some((p) => link.searchParams.has(p))) {
@@ -216,6 +218,10 @@ void (async () => {
   void src.value
     .version?.()
     .then((v) => (version.value = v))
+    .catch(() => {});
+  void src.value
+    .started?.()
+    .then((n) => (startedWith.value = n))
     .catch(() => {});
   render(<Shell />, document.getElementById("app")!);
   // ?perf: each move's time against 100 ms, in a corner

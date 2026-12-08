@@ -43,6 +43,10 @@ describe("gapsOf: what a file's card leaves out around its hunks", () => {
       { at: 1, from: 16, to: 30, down: true, up: false, shift: 1 },
     ]);
   });
+
+  test("a file the change emptied (+0,0) leaves nothing out: no gap to open, so no line numbered 0", () => {
+    expect(gapsOf([hunk(1, 5, 0, 0)], [0])).toEqual([]);
+  });
 });
 
 describe("opened: a gap's lines shown, from its edges", () => {

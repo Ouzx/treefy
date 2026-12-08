@@ -34,6 +34,7 @@ import { body as prBody, quiet, unanswered, WORD } from "../../../cli/body";
 import {
   body,
   docView,
+  flagAfter,
   flagWords,
   hk,
   KINDS,
@@ -155,6 +156,7 @@ import {
   sideOf,
   sides,
   Split,
+  twoSided,
   UndoHunk,
   useWidth,
 } from "./Hunk";
@@ -346,6 +348,7 @@ export function check(
   own = false
 ) {
   const before = marks.value;
+  const was = marked.value;
   const { keys, held } = own
     ? { keys: [...asked], held: 0 }
     : bulk(asked, on, u.must, before);
@@ -365,12 +368,13 @@ export function check(
           !ks.every((k) => before.has(k))
       )
     : undefined;
-  // Undone, each mark is as it was: what was marked before stays so
+  // Undone, each mark is as it was: what was marked before stays so, remembering what it did
   const back = () => (
     mark(
       keys.filter((k) => before.has(k)),
       true,
-      (k) => u.lines.get(k)
+      (k) => u.lines.get(k),
+      was
     ),
     mark(
       keys.filter((k) => !before.has(k)),
@@ -1370,12 +1374,16 @@ function Panels({
           setClosed((c) => toggle(c, selNode));
         }
       } else if (k === "split") {
+        // As the card's button: only a card with old and new lines both turns
         const parts = selItem ? cardOf(selItem).filter((x) => x.i >= 0) : [];
-        const on = !parts.some((x) => sideOf(x.key, x.f.hunks[x.i]!));
-        sides.value = new Map([
-          ...sides.value,
-          ...parts.map((x) => [x.key, on] as const),
-        ]);
+        const hs = parts.map((x) => x.f.hunks[x.i]!);
+        if (hs.some(twoSided)) {
+          const on = !parts.some((x, j) => sideOf(x.key, hs[j]!));
+          sides.value = new Map([
+            ...sides.value,
+            ...parts.map((x) => [x.key, on] as const),
+          ]);
+        }
       } else if (k === "space") {
         flip("space");
         toast(
@@ -2763,19 +2771,22 @@ export function ChangeCard({
     return ["+", "-"].map((k) => all.filter((l) => l[0] === k).length);
   }, [hs]);
   const { dir, name: base } = splitPath(f.path);
+  // An untracked file the review didn't read says why: over 1 MB, or past the first few hundred
   const status = f.from
     ? `renamed from ${f.from}`
-    : f.binary
-      ? "binary"
-      : f.status === "modified"
-        ? ""
-        : f.status;
+    : f.unread
+      ? `${f.status}, not read: ${f.unread}`
+      : f.binary
+        ? "binary"
+        : f.status === "modified"
+          ? ""
+          : f.status;
   const at =
     parts.length > 1 ? { file: f.path } : { file: f.path, lines: span(h) };
   const n = notesOn(notes.value, at).length;
   // Old beside new for the whole card: any of its changes turned so, or rewritten in a wide pane
   const side = parts.some((p) => sideOf(p.it.key, p.h));
-  const sides2 = parts.some((p) => p.h.oldLines > 0 && p.h.newLines > 0);
+  const sides2 = parts.some((p) => twoSided(p.h));
   // Changed since you reviewed an earlier version of it: what moved since then first, the whole a press away
   const remembered = marked.value;
   const prior = useMemo(
@@ -3082,6 +3093,7 @@ export function ChangeCard({
                           <Split
                             path={f.path}
                             h={x}
+                            focus={focus}
                             doubted={own}
                             calls={placed.at[k]}
                           />
@@ -3114,29 +3126,47 @@ export function ChangeCard({
  */
 function useGaps(f: FileChange, ix: readonly number[]) {
   const [asks, setAsks] = useState<Record<string, [number, number]>>({});
-  const [text, setText] = useState<string[] | null | undefined>();
+  // The file as read, for where the change's hunks were then: once they move (one undone here, the agent's edit), it's read again
+  const now = f.hunks
+    .map((h) => `${h.old},${h.oldLines},${h.new},${h.newLines}`)
+    .join(" ");
+  const [got, setGot] = useState<{ of: string; text: string[] | null }>();
+  const text = got?.of === now ? got.text : undefined;
   const gaps = useMemo(() => gapsOf(f.hunks, ix), [f, ix.join(",")]);
   const opens =
     !f.binary &&
     (f.status === "modified" || f.status === "renamed") &&
     text !== null &&
     ix.every((i) => i >= 0);
+  const read = () => {
+    const entry = shown.value;
+    void readFile(
+      f.path,
+      entry ? { entry, side: "head" } : undefined,
+      true
+    ).then((t) => {
+      if (t === undefined) {
+        toast(`${f.path} can't be read here`);
+      }
+      setGot({
+        of: now,
+        text: t === undefined ? null : t.replace(/\n$/, "").split("\n"),
+      });
+    });
+  };
+  useEffect(() => {
+    if (got && got.of !== now) {
+      read();
+    }
+  }, [now, got?.of]);
   const grow = (g: Gap, top: number, bottom: number) => {
     const k = `${g.at}:${g.from}`;
     setAsks((a) => {
       const [t, b] = a[k] ?? [0, 0];
       return { ...a, [k]: [t + top, b + bottom] };
     });
-    if (text === undefined) {
-      const entry = shown.value;
-      void readFile(f.path, entry ? { entry, side: "head" } : undefined).then(
-        (t) => {
-          if (t === undefined) {
-            toast(`${f.path} can't be read here`);
-          }
-          setText(t === undefined ? null : t.replace(/\n$/, "").split("\n"));
-        }
-      );
+    if (!got) {
+      read();
     }
   };
   return {
@@ -3857,18 +3887,21 @@ function PrBody({
 }
 
 let lastFlag = "";
-/** The next flag with no answer, after the one gone to last: shown in Flags, its answer box focused, with a glow; else a word that none is left. */
-export function nextFlag(r: Review, back = false) {
+/**
+ * The next flag with no answer after one, the one gone to last unless named: shown in Flags, its answer box focused, with a glow;
+ * else a word that none is left.
+ */
+export function nextFlag(r: Review, back = false, from = lastFlag) {
   // Back: the flag before, answered or not, to read or change its answer
-  const open = back
-    ? r.flags
-    : r.flags.filter((f) => !answers.value[f.text]?.trim());
-  if (!open.length) {
+  const f = flagAfter(
+    r.flags,
+    from,
+    (x) => back || !answers.value[x.text]?.trim(),
+    back
+  );
+  if (!f) {
     return toast(back ? "No flags" : "Every flag is answered");
   }
-  const at = open.findIndex((x) => x.text === lastFlag);
-  const f =
-    open[back ? (at <= 0 ? open.length - 1 : at - 1) : (at + 1) % open.length]!;
   lastFlag = f.text;
   patch({ mode: "flags" });
   setTimeout(() => {
@@ -4046,7 +4079,7 @@ function FlagsView({ review, views }: { review: Review; views: DocView[] }) {
                                 jump(f);
                               } else if (e.key === "Enter" && !e.shiftKey) {
                                 e.currentTarget.blur();
-                                nextFlag(review);
+                                nextFlag(review, false, f.text);
                               }
                             }}
                             aria-label={`Answer to: ${f.text}`}

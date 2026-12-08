@@ -32,6 +32,7 @@ import {
   settings,
   settingsOpen,
   src,
+  startedWith,
   toast,
   toasts,
   undo,
@@ -342,6 +343,7 @@ export function Shell() {
                 <EntryMenu
                   entries={p.entries}
                   current={entry}
+                  // Another change: nothing picked in the old one carries over
                   onPick={(e) =>
                     patch({
                       entry: e.id,
@@ -349,6 +351,12 @@ export function Shell() {
                       node: undefined,
                       file: undefined,
                       hunk: undefined,
+                      commits: undefined,
+                      step: undefined,
+                      line: undefined,
+                      to: undefined,
+                      symbol: undefined,
+                      side: undefined,
                     })
                   }
                 />
@@ -508,7 +516,7 @@ function Projects({
   return (
     <>
       {names.value.length > 0 && <div class="mg">Projects</div>}
-      {names.value.map((n, i) => (
+      {names.value.map((n) => (
         <div key={n} style={{ display: "flex", alignItems: "center" }}>
           <button
             type="button"
@@ -519,7 +527,7 @@ function Projects({
             <span>{n}</span>
             {n === name.value && <span class="faint">current</span>}
           </button>
-          {i > 0 && s.disconnect && (
+          {n !== startedWith.value && s.disconnect && (
             <button
               type="button"
               class="iconbtn sm"
@@ -778,10 +786,10 @@ function Page({ view }: { view: View }) {
     return <Wizard />;
   }
   if (view === "docs") {
-    return <Atlas kind="docs" />;
+    return <Atlas key={view} kind="docs" />;
   }
   if (view === "prs") {
-    return <Atlas kind="prs" />;
+    return <Atlas key={view} kind="prs" />;
   }
   if (view === "files") {
     return <Files />;

@@ -85,13 +85,26 @@ function find(
   const n = escape(name);
   const { keyword, typed, member } = defines(n);
   const heading = new RegExp(String.raw`^#{1,6}\s+${n}\s*#*\s*$`);
-  // The outermost match: a local of the same name inside an earlier block doesn't hide a definition
+  // A signature with no body, an overload or a prototype: no `{` in its lines, and a `;` ends them
+  const bare = (i: number) => {
+    const last = end(lines, i);
+    return (
+      /;\s*$/.test(lines[last]!) &&
+      !lines.slice(i, last + 1).some((l) => l.includes("{"))
+    );
+  };
+  // The outermost match: a local of the same name inside an earlier block doesn't hide a definition; at one indent, a signature
+  // with no body gives way to a later definition that has one
   const at = (test: (l: string, i: number) => boolean) => {
     let best: number | undefined;
     for (let i = from; i < to; i++) {
       if (
         test(lines[i]!, i) &&
-        (best === undefined || indent(lines[i]!) < indent(lines[best]!))
+        (best === undefined ||
+          indent(lines[i]!) < indent(lines[best]!) ||
+          (indent(lines[i]!) === indent(lines[best]!) &&
+            bare(best) &&
+            !bare(i)))
       ) {
         best = i;
       }

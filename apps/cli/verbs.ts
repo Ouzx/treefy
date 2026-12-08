@@ -156,7 +156,7 @@ export async function doubtOf(dir: string, place?: string, why?: string) {
     );
   }
   const top = topOf(dir);
-  const file = relative(top, resolve(dir, path)).replaceAll("\\", "/");
+  const file = relative(top, resolve(top, path)).replaceAll("\\", "/");
   if (file.startsWith("../") || isAbsolute(file)) {
     throw new Error(`${path} is outside the repo`);
   }
@@ -264,7 +264,7 @@ export async function readyOf(dir: string, word?: string) {
         r.docs.length &&
         !pr.body.includes(flows(r, "###", quiet).join("\n").trimEnd())
           ? [
-              `- The PR body's flows${where} are out of date: write it again with treefy review --body, keep the answers that still hold, then gh pr edit`,
+              `- The PR body's flows${where} are out of date: write it again with treefy review --body${from ? ` ${idOf({ kind: "commit", from, rev: name as string })}` : ""}, keep the answers that still hold, then gh pr edit`,
             ]
           : []),
       ];
