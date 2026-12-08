@@ -53,6 +53,10 @@ A word names the target: `branch:`, `worktree:` or `commit:` and its name; else 
 
 A branch name reviews as one group in the repo and every submodule that has a branch by that name, so one task's `wt/<topic>` across repos reads as one change. Paths in a submodule start with the submodule's path.
 
+## The changes, file by file
+
+The hunks are the ones GitHub shows on a PR's files, and the GitHub extension for VS Code with them: git's own defaults (the Myers algorithm with its indent heuristic, three lines of context, renames found), whatever the user's or the repo's git config sets, and two hunks one unchanged line apart joined into one, as GitHub joins them (packages/core/src/review.ts#OPTIONS). A branch whose base is its PR's base reads the same files, statuses, renames and lines as its PR.
+
 ## By symbol
 
 A definition opens on its keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const` and the like), after its type (`public int send(`), or on its name at the start of a line, and its block runs while the lines below it are indented deeper, closers at its own indent included. A bare `void` before a name is JavaScript's operator on a call (`void open(n)`) unless typed parameters or a block follow it on its line, and a line that only calls something defines nothing: a `;` or a list's `,` after it, or, over several lines or handed a callback, no body (`{`) or type (`:`) once its parentheses close; nor does Go's `go` or `defer` before a call. The comments, decorators and attributes right above a definition at its indent, no blank line between, are part of it, so an edit to a doc comment is its symbol's change. The same rules list a file's definitions for an outline: what opens on a keyword or after its type at the top, a class's members inside it, never a function's locals. `Job.run` finds `run` inside `Job`. A heuristic across languages: a node that names a symbol it can't find is a stale reference.

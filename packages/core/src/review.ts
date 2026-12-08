@@ -113,11 +113,16 @@ export interface Catalog {
 
 /** Git's empty tree: the base of a first commit. */
 const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+/** The hunks GitHub shows on a PR's files: git's defaults, whatever the user's config says, and hunks a line apart joined into one. */
 const OPTIONS = [
   "--no-color",
   "--no-ext-diff",
   "--no-textconv",
   "--submodule=short",
+  "--diff-algorithm=myers",
+  "--indent-heuristic",
+  "--unified=3",
+  "--inter-hunk-context=1",
   "-M",
   "--src-prefix=a/",
   "--dst-prefix=b/",

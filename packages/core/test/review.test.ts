@@ -16,6 +16,7 @@ import {
   docsNaming,
   idOf,
   mustReads,
+  patch,
   review,
   targetOf,
 } from "../src";
@@ -943,6 +944,78 @@ describe("targets: a branch, a worktree, a commit", () => {
       },
     ]);
     expect(r.files.map((f) => f.path)).toEqual(["src/job.ts"]);
+  });
+
+  test("a branch's change is its PR's on GitHub: git's own diff from the merge base, renames found, hunks a line apart joined, whatever git is set to", async () => {
+    const list = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`);
+    const kept = Array.from({ length: 10 }, (_, i) => `kept ${i + 1}`);
+    dir = repo({
+      "src/list.ts": t(...list, ""),
+      "src/old.ts": t(...kept, ""),
+      "src/gone.ts": "bye\n",
+      "src/end.ts": "a\nb",
+      "src/win.txt": "one\r\ntwo\r\n",
+      "src/swap.ts": "z\n}\n}\n",
+      "src/logo.bin": "\0one",
+    });
+    branch(dir, "wt/pr", {
+      "src/list.ts": t(
+        ...list.map((l) =>
+          l === "line 4" || l === "line 12" ? `${l} changed` : l
+        ),
+        ""
+      ),
+      "src/old.ts": null,
+      "src/new.ts": t(...kept.map((l) => (l === "kept 5" ? "five" : l)), ""),
+      "src/gone.ts": null,
+      "src/end.ts": "a\nc",
+      "src/win.txt": "one\r\n2\r\n",
+      "src/swap.ts": "}\ny\nz\n",
+      "src/logo.bin": "\0two",
+    });
+    commit(dir, { "src/later.ts": "main moved on\n" });
+    const fork = git(dir, "merge-base", "main", "wt/pr").trim();
+    const github = patch(
+      git(dir, "diff", "-M", "--inter-hunk-context=1", fork, "wt/pr")
+    );
+    for (const [key, value] of [
+      ["diff.algorithm", "histogram"],
+      ["diff.context", "1"],
+      ["diff.indentHeuristic", "false"],
+      ["diff.renames", "false"],
+      ["diff.noprefix", "true"],
+    ]) {
+      git(dir, "config", key!, value!);
+    }
+    const r = await wt("wt/pr");
+    expect(r.files).toEqual(github);
+    expect(
+      r.files.map((f) => [
+        f.status,
+        f.from ?? "",
+        f.path,
+        f.hunks.map((h) => `-${h.old},${h.oldLines} +${h.new},${h.newLines}`),
+      ])
+    ).toEqual([
+      ["modified", "", "src/end.ts", ["-1,2 +1,2"]],
+      ["deleted", "", "src/gone.ts", ["-1,1 +0,0"]],
+      ["modified", "", "src/list.ts", ["-1,15 +1,15"]],
+      ["modified", "", "src/logo.bin", []],
+      ["renamed", "src/old.ts", "src/new.ts", ["-2,7 +2,7"]],
+      ["modified", "", "src/swap.ts", ["-1,3 +1,3"]],
+      ["modified", "", "src/win.txt", ["-1,2 +1,2"]],
+    ]);
+    const lines = (path: string) =>
+      r.files.find((f) => f.path === path)!.hunks[0]!.lines;
+    expect(lines("src/end.ts")).toEqual([
+      " a",
+      "-b",
+      "\\ No newline at end of file",
+      "+c",
+      "\\ No newline at end of file",
+    ]);
+    expect(lines("src/swap.ts")).toEqual(["-z", "-}", " }", "+y", "+z"]);
+    expect(lines("src/win.txt")).toEqual([" one\r", "-two\r", "+2\r"]);
   });
 
   test("a branch cut before main got its tree docs reads main's: its code links to their nodes", async () => {
