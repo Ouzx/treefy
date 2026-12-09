@@ -8,8 +8,8 @@ import { groups, parts, titled, unmarked } from "../lib/tree";
 import type { Group } from "../lib/tree";
 import { set, settings } from "../store";
 import { CallPop } from "./AgentCall";
-import { CallMark, DOUBT, Pill, Spans, tip } from "./bits";
-import { Check, Flag, Info, Message } from "./icons";
+import { Pill, Spans, tip } from "./bits";
+import { Check, Flag, Message } from "./icons";
 
 /** What a node shows beside its words. */
 export interface Decor {
@@ -543,101 +543,5 @@ export function CheckButton({
     >
       <Check size={Math.round(size * 0.62)} />
     </button>
-  );
-}
-
-/** What the dots, the checks, the colors and the chips mean, in a popover behind a button. */
-export function Legend() {
-  const dot = (k: string, children?: ComponentChildren) => (
-    <span class={`tm ${k}`}>{children}</span>
-  );
-  const row = (mark: ComponentChildren, words: string) => (
-    <div class="dk">
-      <span class="dkm">{mark}</span>
-      <span>{words}</span>
-    </div>
-  );
-  return (
-    <>
-      <button
-        type="button"
-        class="iconbtn"
-        popovertarget="dotkey"
-        {...tip("What the dots and colors mean", "legend")}
-        aria-label="What the dots and colors mean"
-      >
-        <Info size={15} />
-      </button>
-      <div id="dotkey" popover="auto" class="dotkey">
-        <h4>A node's dot</h4>
-        {row(dot("root"), DOTS.root)}
-        {row(dot(""), DOTS.none)}
-        {row(dot("code"), DOTS.code)}
-        {row(dot("chg"), DOTS.chg)}
-        {row(dot("add"), DOTS.add)}
-        {row(dot("del"), DOTS.del)}
-        {row(dot("done", <Check size={9} />), DOTS.done)}
-        {row(dot("shut"), "Its children folded: press the dot to unfold them")}
-        <h4>In the root tree</h4>
-        {row(dot("chg"), "The doc changed")}
-        {row(dot("code"), "Same doc, but code its nodes name changed")}
-        {row(dot("lit"), DOTS.lit)}
-        {row(dot("warn"), DOTS.warn)}
-        <h4>Your checks and your agent's marks</h4>
-        <div class="dkpair">
-          <div>
-            <div class="dkh">Yours: your review</div>
-            {row(<span class="ck todo" />, "Not reviewed")}
-            {row(<span class="ck part" />, "Partly reviewed")}
-            {row(
-              <span class="ck done">
-                <Check size={10} />
-              </span>,
-              "Reviewed"
-            )}
-          </div>
-          <div>
-            <div class="dkh">Your agent's: its call</div>
-            {row(<CallMark call="✓" />, "Fine to skim")}
-            {row(<CallMark call="?" />, "Worth a look")}
-            {row(<CallMark call="✗" />, "Wrong")}
-            {row(<CallMark call={DOUBT} />, "Unsure here: a doubt")}
-          </div>
-        </div>
-        <p class="dknote">
-          Round and solid is your review, pressed to mark it. Dashed and square,
-          with a spark, is your agent's: a call to weigh, never your review.
-          Hover one to read it, press it to keep it open.
-        </p>
-        <h4>Lines</h4>
-        {row(<span class="dkl add" />, "Added in this change")}
-        {row(<span class="dkl del" />, "Removed in this change")}
-        {row(<span class="dkl sel" />, "Picked")}
-        {row(<span class="dkl linked" />, "Explains the change you picked")}
-        {row(
-          <span class="dkl hl" />,
-          "A blue edge on code: the lines the picked node names; their numbers' tip says which"
-        )}
-        <h4>Chips</h4>
-        {row(
-          <span class="chip sec">§</span>,
-          "Its section: press to read it under the node"
-        )}
-        {row(
-          <span class="chip flag">
-            <Flag size={11} /> 1
-          </span>,
-          "Its flags: what treefy asks about it"
-        )}
-        {row(<span class="chip link">2</span>, "The code changes it explains")}
-        {row(
-          <span class="cm has">
-            <Message size={13} />
-            <span>1</span>
-          </span>,
-          "Open notes in your review session"
-        )}
-      </div>
-    </>
   );
 }

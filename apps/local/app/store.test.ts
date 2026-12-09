@@ -245,6 +245,23 @@ test("a toast eases out a moment before it goes, so it never just blinks off", a
   vi.useRealTimers();
 });
 
+test("the same words again, while they show, start them over rather than stack a second", async () => {
+  const { vi } = await import("vitest");
+  vi.useFakeTimers();
+  store.toast("The node's last change");
+  vi.advanceTimersByTime(2000);
+  store.toast("The node's last change");
+  const same = () =>
+    store.toasts.value.filter((t) => t.text === "The node's last change");
+  expect(same()).toHaveLength(1);
+  vi.advanceTimersByTime(2000);
+  expect(same()).toHaveLength(1);
+  expect(same()[0]?.out).toBeFalsy();
+  vi.advanceTimersByTime(700);
+  expect(same()).toHaveLength(0);
+  vi.useRealTimers();
+});
+
 test("a change's check sits at its header's right by default, where GitHub's Viewed is", () => {
   expect(store.DEFAULTS.check).toBe("right");
 });

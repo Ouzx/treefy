@@ -83,8 +83,16 @@ export const unanswered = (r: Review, body: string) => {
   );
 };
 
-/** A review as Markdown: each flow's tree diff and changed sections, the flags, and the code changes with the nodes that explain them. */
-export function reviewMarkdown(r: Review, since: string) {
+/**
+ * A review as Markdown: each flow's tree diff and changed sections, the flags, the repos its links lead into that aren't linked
+ * (`toLink`, each by its name with the docs those links are in) with the command that links each, and the code changes with the
+ * nodes that explain them.
+ */
+export function reviewMarkdown(
+  r: Review,
+  since: string,
+  toLink: ReadonlyMap<string, readonly string[]> = new Map()
+) {
   const t = r.target;
   const what =
     t.kind === "branch"
@@ -97,6 +105,19 @@ export function reviewMarkdown(r: Review, since: string) {
     "",
     ...flows(r, "##"),
     ...flagged(r),
+    ...(toLink.size
+      ? [
+          "## Repos to link",
+          "",
+          "These tree docs link into repos not linked to this project, so those links name nothing here. Link each to its folder on this machine, found beside this repo or among its workspace's submodules, never a guessed path; then review again:",
+          "",
+          ...[...toLink].map(
+            ([repo, docs]) =>
+              `- ${repo}, from ${docs.join(", ")}: treefy link ${repo} <its folder>`
+          ),
+          "",
+        ]
+      : []),
     "## Code",
     "",
   ];

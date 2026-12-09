@@ -13,6 +13,8 @@ import {
   keyed,
   KEYS,
   matches,
+  spaceDoes,
+  stepTo,
   twice,
 } from "./keys";
 import type { Action } from "./keys";
@@ -130,23 +132,24 @@ describe("the keys, as a game lays them out", () => {
   test("the buttons ADR-046 left without a key have one, each in its place", () => {
     const at = (place: string) =>
       HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a);
-    // Anywhere: every node in full, and the review session's new session and copy, which work in its field too
+    // Anywhere: every node in full, the review session's new session and copy, which work in its field too, and the legend, which
+    // every page has (ADR-079)
     expect(KEYS.details).toEqual(["Shift+E"]);
     expect(KEYS.newSession).toEqual(["Alt+T"]);
     expect(KEYS.copyNotes).toEqual(["Mod+Enter"]);
-    expect(at("Anywhere")).toEqual(
-      expect.arrayContaining(["details", "newSession", "copyNotes"])
-    );
-    // Review: the noise filter as Files' filter, the legend, the rounds by the commits, a flag's place; mark all is its button
-    // alone, as Shift and Space folds
-    expect(KEYS.filter).toEqual(["Shift+F"]);
     expect(KEYS.legend).toEqual(["H"]);
+    expect(at("Anywhere")).toEqual(
+      expect.arrayContaining(["details", "newSession", "copyNotes", "legend"])
+    );
+    expect(at("Review")).not.toContain("legend");
+    // Review: the noise filter as Files' filter, the rounds by the commits, a flag's place; mark all is its button alone, as Shift
+    // and Space folds
+    expect(KEYS.filter).toEqual(["Shift+F"]);
     expect(KEYS.rounds).toEqual(["Shift+C"]);
     expect(KEYS.showFlag).toEqual(["Shift+Enter"]);
     expect(at("Review")).toEqual(
       expect.arrayContaining([
         "filter",
-        "legend",
         "fold",
         "uncheck",
         "rounds",
@@ -319,6 +322,48 @@ describe("Space twice: with the setting on, a second Space soon after unmarks wh
         ([label, a]) => /twice/i.test(label) && a.includes("act")
       )
     ).toBe(true);
+  });
+});
+
+describe("What a Space does: with Double Space on, marking takes two as unmarking does", () => {
+  test("without the setting, one Space marks and never unmarks", () => {
+    expect(spaceDoes(false, false)).toBe("mark");
+    expect(spaceDoes(false, true)).toBe("mark");
+  });
+
+  test("with it, the first only waits for a second, which turns the mark either way", () => {
+    expect(spaceDoes(true, false)).toBe("wait");
+    expect(spaceDoes(true, true)).toBe("turn");
+  });
+
+  test("the keys' dialog says both ways take two", () => {
+    expect(
+      HELP.find(([p]) => p === "Review")![1].some(
+        ([label, a]) =>
+          /twice/i.test(label) &&
+          /marks/i.test(label) &&
+          /unmarks/i.test(label) &&
+          a.includes("act")
+      )
+    ).toBe(true);
+  });
+});
+
+describe("W and S in a list that stops at its ends: the changes you're in never lead out of them", () => {
+  test("a step down or up from where you are", () => {
+    expect(stepTo(4, 1, true)).toBe(2);
+    expect(stepTo(4, 2, false)).toBe(1);
+  });
+
+  test("past either end, nowhere: the list doesn't wrap", () => {
+    expect(stepTo(4, 3, true)).toBeUndefined();
+    expect(stepTo(4, 0, false)).toBeUndefined();
+  });
+
+  test("from nowhere picked, the first going down and the last going up; an empty list has none", () => {
+    expect(stepTo(4, -1, true)).toBe(0);
+    expect(stepTo(4, -1, false)).toBe(3);
+    expect(stepTo(0, -1, true)).toBeUndefined();
   });
 });
 

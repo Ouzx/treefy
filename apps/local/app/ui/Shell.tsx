@@ -60,6 +60,7 @@ import {
 } from "./bits";
 import { Draw, pasted } from "./Draw";
 import { Files } from "./Files";
+import { FindBar, findKey } from "./Find";
 import {
   Alert,
   Branch,
@@ -67,7 +68,6 @@ import {
   Code,
   Columns,
   Folder,
-  Gear,
   Link,
   Logo,
   Monitor,
@@ -85,15 +85,15 @@ import {
   Wand,
   X,
 } from "./icons";
+import { LegendButton, LegendTab } from "./Legend";
 import { Mention, notePicked } from "./Mention";
 import { Overview } from "./Overview";
 import { Palette } from "./Palette";
 import { PeekKeys } from "./Peek";
 import { Confirm, graph, TurnBell } from "./Prs";
 import { ReviewView } from "./Review";
-import { searchCode } from "./Search";
 import { nextNote, SessionDock } from "./Session";
-import { SettingsDialog } from "./Settings";
+import { SettingsButton, SettingsDialog } from "./Settings";
 import { canTour, helpTab, Tour, TourOffer, ToursTab } from "./Tour";
 import { nextYours } from "./Verdict";
 import { openInEditor } from "./where";
@@ -151,9 +151,12 @@ export function Shell() {
         }
         return;
       }
+      // On Review and the Wizard, the page's own find, opened and closed so; elsewhere Files' code search (ui/Find.tsx#findKey)
       if (hit(e, "searchCode")) {
         e.preventDefault();
-        searchCode();
+        if (!e.repeat) {
+          findKey();
+        }
         return;
       }
       if (inField(e)) {
@@ -386,15 +389,7 @@ export function Shell() {
           <TurnBell />
           <MuteButton />
           <ThemeButton />
-          <button
-            type="button"
-            class="iconbtn"
-            onClick={() => (settingsOpen.value = true)}
-            aria-label="Settings"
-            {...tip("Settings", "settings")}
-          >
-            <Gear />
-          </button>
+          <SettingsButton />
           <button
             type="button"
             class="iconbtn roomy"
@@ -420,6 +415,7 @@ export function Shell() {
               <span class="tlbl">{t.label}</span>
             </button>
           ))}
+          {p && <LegendButton />}
         </nav>
       </header>
       <main>
@@ -444,6 +440,7 @@ export function Shell() {
           <Loading text="Reading the repo…" />
         )}
       </main>
+      <FindBar />
       {paletteOpen.value && <Palette />}
       {helpOpen.value && <Help />}
       {settingsOpen.value && <SettingsDialog />}
@@ -977,29 +974,37 @@ const BOX: [string, string][] = [
   ["The next kind of search; Shift for the one before", "Tab"],
 ];
 
-/** `?`: the keys, and the tours where the app can take one, each a tab; it opens on the keys unless asked for the tours (openTours). */
+/**
+ * `?`: the legend, first, at the page you're on; the keys; and the tours where the app can take one, each a tab. It opens on the
+ * legend unless asked for the tours (openTours).
+ */
 function Help() {
-  const tab = canTour() ? helpTab.value : "keys";
-  // Closed however it closes, it opens on the keys next time
-  useEffect(() => () => void (helpTab.value = "keys"), []);
+  const tab = canTour() || helpTab.value !== "tours" ? helpTab.value : "legend";
+  // Closed however it closes, it opens on the legend next time
+  useEffect(() => () => void (helpTab.value = "legend"), []);
   return (
     <Modal
       icon={<Question />}
       title="Help"
       onClose={() => (helpOpen.value = false)}
     >
-      {canTour() && (
-        <Tabs
-          label="Help"
-          value={tab}
-          onChange={(t) => (helpTab.value = t)}
-          options={[
-            { value: "keys", label: "Shortcuts" },
-            { value: "tours", label: "Tours" },
-          ]}
-        />
+      <Tabs
+        label="Help"
+        value={tab}
+        onChange={(t) => (helpTab.value = t)}
+        options={[
+          { value: "legend", label: "Legend" },
+          { value: "keys", label: "Shortcuts" },
+          ...(canTour() ? [{ value: "tours" as const, label: "Tours" }] : []),
+        ]}
+      />
+      {tab === "tours" ? (
+        <ToursTab />
+      ) : tab === "keys" ? (
+        <KeysTab />
+      ) : (
+        <LegendTab />
       )}
-      {tab === "tours" ? <ToursTab /> : <KeysTab />}
     </Modal>
   );
 }

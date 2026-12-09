@@ -5,7 +5,7 @@ import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { body } from "../lib/derive";
-import { callPins } from "../lib/first";
+import { callPins, pinnedRows } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
 import {
   columns,
@@ -188,13 +188,6 @@ export function CtxRows({
   );
 }
 
-/** Whether a line after the change is one an agent doubted. */
-export const inDoubt = (
-  n: number | undefined,
-  doubted: readonly Doubted[] | undefined
-) =>
-  n !== undefined && !!doubted?.some(({ lines: [a, b] }) => n >= a && n <= b);
-
 /** Old beside new's share for the old side, kept in this browser: a drag on the line between them sets it, a double click puts it back. */
 const SPLIT = "treefy:split";
 const setSplit = (pct?: number) =>
@@ -287,7 +280,8 @@ export function Split({
       ),
     [rows, calls, doubted]
   );
-  // The rows a hovered mark's calls and doubts are on: their numbers lit
+  // The rows they cover, your agent's edge down them; hovered, their numbers lit
+  const agent = useMemo(() => pinnedRows(pins), [pins]);
   const [hot, setHot] = useState<[number, number]>();
   const lens = useMemo(() => {
     const tab = settings.value.tabWidth;
@@ -337,7 +331,7 @@ export function Split({
     const run = `${mark !== " " && k > 0 && markOf(k - 1, at) !== mark ? "rt" : ""} ${mark !== " " && k < rows.length - 1 && markOf(k + 1, at) !== mark ? "rb" : ""}`;
     return (
       <div
-        class={`cl half ${mark === "-" ? "del" : mark === "+" ? "add" : ""} ${run} ${plain ? "wsq" : ""} ${lit ? "hl" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""}`}
+        class={`cl half ${mark === "-" ? "del" : mark === "+" ? "add" : ""} ${run} ${plain ? "wsq" : ""} ${lit ? "hl" : ""}`}
         data-pos={pos[i]}
         data-line={side === "+" ? r.new : undefined}
       >
@@ -372,7 +366,9 @@ export function Split({
     const p = pins.get(k);
     const pin = p && { ...p, k };
     return (
-      <div class={`sbs ${hot && k >= hot[0] && k <= hot[1] ? "chot" : ""}`}>
+      <div
+        class={`sbs ${agent.has(k) ? "agt" : ""} ${hot && k >= hot[0] && k <= hot[1] ? "chot" : ""}`}
+      >
         {half(k, "-", both || named(a), b === undefined ? pin : undefined)}
         {half(k, "+", both || named(b), pin)}
       </div>

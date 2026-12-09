@@ -1,4 +1,5 @@
-import { isAbsolute, join } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, dirname, isAbsolute, join } from "node:path";
 
 import { io } from "./io";
 import { got, locked, put } from "./notes";
@@ -10,10 +11,66 @@ import { got, locked, put } from "./notes";
 type Linked = Record<string, string>;
 
 const fileOf = (store: string) => join(store, "linked.json");
+/** What linked.json holds: the repos linked, and the names of the ones dismissed, which the project's docs link into and you don't have. */
+const held = (store: string) =>
+  (got(fileOf(store)) as { repos?: Linked; dismissed?: string[] }) ?? {};
 
 /** The repos linked to the project whose store this is (`linked.json`, beside the review file). */
-export const linkedRepos = (store: string): Linked =>
-  (got(fileOf(store)) as { repos?: Linked } | undefined)?.repos ?? {};
+export const linkedRepos = (store: string): Linked => held(store).repos ?? {};
+
+/** The names of the repos dismissed, which the project's docs link into and you said you don't have: none asks to be linked. */
+export const dismissedRepos = (store: string) => held(store).dismissed ?? [];
+
+/** Dismisses a repo by its name, or brings it back; the links kept. Gives the names dismissed after. */
+export function dismissRepo(store: string, name: string, on: boolean) {
+  const flaw = nameFlaw(name);
+  if (flaw) {
+    throw new Error(flaw);
+  }
+  return locked(fileOf(store), () => {
+    const was = held(store);
+    const dismissed = [
+      ...(was.dismissed ?? []).filter((n) => n !== name),
+      ...(on ? [name] : []),
+    ];
+    put(fileOf(store), { ...was, dismissed });
+    return dismissed;
+  });
+}
+
+/**
+ * Where a repo by a name likely is on this machine, for each name that can be one: a git repo's folder of that name beside the
+ * project's top, or beside its main worktree's, else a repo treefy serves (`known`, their tops) by that folder's name. Never the
+ * project itself; none for a name with neither.
+ */
+export async function nearRepos(
+  top: string,
+  names: readonly string[],
+  known: readonly string[]
+) {
+  const main =
+    (
+      await io
+        .git(["-C", top, "worktree", "list", "--porcelain"])
+        .catch(() => "")
+    )
+      .split("\n")[0]
+      ?.replace(/^worktree /, "") || top;
+  const out: Record<string, string> = {};
+  for (const name of names) {
+    const found = nameFlaw(name)
+      ? undefined
+      : ([dirname(top), dirname(main)]
+          .map((d) => join(d, name))
+          .find(
+            (d) => d !== top && d !== main && existsSync(join(d, ".git"))
+          ) ?? known.find((k) => k !== top && basename(k) === name));
+    if (found) {
+      out[name] = found;
+    }
+  }
+  return out;
+}
 
 /** Why a name can't name a linked repo, if it can't: it is one folder's name, as a link's first folder. */
 export const nameFlaw = (name: unknown) =>
@@ -43,8 +100,9 @@ export async function linkRepo(
     throw new Error(`${path} is not a folder in a git repo`);
   }
   return locked(fileOf(store), () => {
-    const repos = { ...linkedRepos(store), [name]: top };
-    put(fileOf(store), { repos });
+    const was = held(store);
+    const repos = { ...was.repos, [name]: top };
+    put(fileOf(store), { ...was, repos });
     return repos;
   });
 }
@@ -52,9 +110,10 @@ export async function linkRepo(
 /** Unlinks a name: false when no repo is linked under it. */
 export const unlinkRepo = (store: string, name: string) =>
   locked(fileOf(store), () => {
-    const { [name]: gone, ...repos } = linkedRepos(store);
+    const was = held(store);
+    const { [name]: gone, ...repos } = was.repos ?? {};
     if (gone !== undefined) {
-      put(fileOf(store), { repos });
+      put(fileOf(store), { ...was, repos });
     }
     return gone !== undefined;
   });

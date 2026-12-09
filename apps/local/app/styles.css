@@ -1080,7 +1080,9 @@ kbd {
   border-left: 0;
   border-top: 1px solid var(--border);
 }
-.atlas-wrap {
+/* The atlases' states and line hues, the legend's samples of them too (ui/Legend.tsx) */
+.atlas-wrap,
+.lgd {
   --pr-open: var(--green);
   --pr-draft: var(--fg-3);
   --pr-local: var(--accent);
@@ -1089,7 +1091,8 @@ kbd {
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* Each line's color, as a subway map's: seven hues whose neighbors stay apart for every eye, stepped for each theme (no red: red says a conflict) */
-.atlas-wrap {
+.atlas-wrap,
+.lgd {
   --line-0: #2a78d6;
   --line-1: #eb6834;
   --line-2: #1baf7a;
@@ -1099,7 +1102,7 @@ kbd {
   --line-6: #008300;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .atlas-wrap {
+  :root:not([data-theme="light"]) :is(.atlas-wrap, .lgd) {
     --line-0: #3987e5;
     --line-1: #d95926;
     --line-2: #199e70;
@@ -1109,7 +1112,7 @@ kbd {
     --line-6: #0ca30c;
   }
 }
-:root[data-theme="dark"] .atlas-wrap {
+:root[data-theme="dark"] :is(.atlas-wrap, .lgd) {
   --line-0: #3987e5;
   --line-1: #d95926;
   --line-2: #199e70;
@@ -2468,7 +2471,8 @@ button.chip:hover {
 .cl > .ln {
   width: 46px;
 }
-.cl > .ln:first-of-type {
+/* The first of its numbers, counted among the numbers alone: on a row with your agent's mark, the mark comes first */
+.cl > .ln:nth-child(1 of .ln) {
   width: var(--g1, 46px);
 }
 .lines.n1 > .cl > .ln {
@@ -2578,7 +2582,7 @@ button.chip:hover {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 /* On the first number cell too, over its own color: light's gutter is solid and would hide the row's */
-.cl.hl > .ln:first-of-type {
+.cl.hl > .ln:nth-child(1 of .ln) {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 /* The words a changed line differs by, darker on its side's color */
@@ -3890,8 +3894,12 @@ button.chip:hover {
 .filespane .phead {
   background: color-mix(in srgb, var(--bg-2) 88%, transparent);
 }
+/* A narrow pane's title keeps a few words: its controls go under it rather than squeeze it to a letter */
+.phead {
+  flex-wrap: wrap;
+}
 .phead .pt {
-  min-width: 0;
+  min-width: min(9em, 100%);
   flex: 1;
 }
 .phead .t {
@@ -3914,6 +3922,7 @@ button.chip:hover {
   gap: 8px;
   align-items: center;
   flex: none;
+  margin-left: auto;
 }
 .iconbtn.on {
   background: var(--active);
@@ -4319,17 +4328,33 @@ button.chip:hover {
 .tm {
   pointer-events: auto;
 }
+/* The legend, on every page: a button at the right end of the views' row, its word beside its icon (ui/Legend.tsx#LegendButton) */
+.lgdbtn {
+  align-self: center;
+  flex: none;
+  margin-left: auto;
+  anchor-name: --legend;
+}
+/* Its popover drops from it, its right edge the button's: the page's part beside everywhere's, the whole legend a press away */
 .dotkey {
-  width: min(380px, calc(calc(100 * var(--vw)) - 32px));
-  max-height: min(620px, calc(calc(100 * var(--vh)) - 32px));
+  position: fixed;
+  position-anchor: --legend;
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  margin: 6px 0 0;
+  width: min(780px, calc(calc(100 * var(--vw)) - 32px));
+  max-height: min(720px, calc(calc(100 * var(--vh)) - 140px));
   overflow: auto;
-  padding: 12px 16px 16px;
+  overscroll-behavior: contain;
+  padding: 16px 20px 12px;
   border: 1px solid var(--border-2);
   border-radius: var(--radius-l);
   background: var(--surface);
   color: var(--fg);
   box-shadow: var(--shadow-3);
   font: var(--text-md)/1.4 var(--font-sans);
+  transform-origin: top right;
   opacity: 0;
   transform: scale(var(--scale-medium));
   transition:
@@ -4348,10 +4373,29 @@ button.chip:hover {
     transform: scale(var(--scale-medium));
   }
 }
-.dotkey::backdrop {
-  background: var(--scrim);
+.dkcols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px 32px;
 }
-.dotkey h4 {
+.dkcols h3 {
+  margin: 0 0 8px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+/* Held at the popover's foot as its rows scroll */
+.dkfoot {
+  position: sticky;
+  bottom: -12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px -20px -12px;
+  padding: 10px 20px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.lgd h4 {
   margin: 12px 0 4px;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -4359,15 +4403,26 @@ button.chip:hover {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.dotkey h4:first-child {
+.lgd h4:first-child {
   margin-top: 0;
+}
+/* In Help, a place's rows two by two, as the keys are; its headings and notes the whole width */
+.modal .mb > .lgd {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
+}
+.modal .mb > .lgd > :is(h4, .dkpair, .dknote) {
+  grid-column: 1 / -1;
 }
 .dk {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   min-height: 28px;
+  padding-block: 2px;
   color: var(--fg-2);
 }
 .dkm {
@@ -4398,6 +4453,9 @@ button.chip:hover {
   font-weight: 600;
   color: var(--fg);
 }
+.dkh.agt {
+  color: var(--agent);
+}
 .dknote {
   margin: 6px 0 0;
   color: var(--fg-2);
@@ -4424,6 +4482,70 @@ button.chip:hover {
 .dkl.hl {
   background: var(--hover);
   box-shadow: inset 3px 0 0 var(--accent);
+}
+/* Your agent's dashed edge, alone and beside the blue one, as on code (.cl.agt) */
+.dkl.agt {
+  background-color: var(--hover);
+  background-image: repeating-linear-gradient(
+    var(--agent) 0 4px,
+    transparent 0 6px
+  );
+  background-size: 3px 100%;
+  background-repeat: no-repeat;
+}
+.dkl.agt.hl {
+  box-shadow: none;
+  background-image:
+    repeating-linear-gradient(var(--agent) 0 4px, transparent 0 6px),
+    linear-gradient(var(--accent), var(--accent));
+  background-position:
+    0 0,
+    3px 0;
+}
+/* Samples of other pages' marks: a reviewed card's header, Files' lines, a peek's places, a lane's uncommitted ring */
+.dkl.done {
+  background: color-mix(in srgb, var(--green) 7%, var(--bg-2));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--green) 45%, var(--border));
+}
+.dkl.cov {
+  background: var(--hover);
+  box-shadow: inset 4px 0 0 var(--accent-fill);
+}
+.dkl.target {
+  background: var(--amber-soft);
+}
+.dkl.blame {
+  background: var(--bg-2);
+  box-shadow: inset 3px 0 0 var(--amber-fill);
+}
+.dkl.hit {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.dkn {
+  font: var(--text-sm) var(--font-mono);
+  color: var(--fg-3);
+}
+.dkn.chg {
+  color: var(--green);
+}
+.dkw {
+  font: var(--text-sm) var(--font-mono);
+  background: var(--amber-soft);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--amber-soft);
+}
+.dkdots,
+.dkm .legend-hues {
+  display: inline-flex;
+  gap: 4px;
+}
+.dkring {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--fg-3);
 }
 .chip svg {
   margin-right: 2px;
@@ -5820,6 +5942,10 @@ button.mpill:active {
   color: var(--purple);
   font-weight: 500;
 }
+/* A tour your agent wrote: its color, as its marks */
+.wk.agt {
+  color: var(--agent);
+}
 .whead h1 {
   font-size: var(--text-xl);
   letter-spacing: -0.03em;
@@ -5922,12 +6048,14 @@ button.mpill:active {
   border: 1px solid var(--border-2);
   font-variant-numeric: tabular-nums;
 }
-.wi.on .wn {
+.wi.on .wn,
+.dkm .wn.on {
   background: var(--fg);
   color: var(--bg);
   border-color: var(--fg);
 }
-.wi.done .wn {
+.wi.done .wn,
+.dkm .wn.done {
   background: var(--green-fill);
   color: #fff;
   border-color: var(--green-fill);
@@ -9541,7 +9669,9 @@ button.lg-row:active .lg-label {
 }
 
 /* ── Read first: the pre-review's calls, the agent's doubts and must-read changes, before the rest ── */
-/* Your agent's mark: a square with a dashed edge and the agent's spark on its corner, never the round check you give */
+/* Your agent's mark: a square with a dashed edge and the agent's spark on its corner, never the round check you give; all of it in
+   your agent's own color but its glyph, which says the call (✓ green, ? and ~ amber, ✗ red), on the mark's own ground, so no line's
+   green or red under it washes it out (ADR-079) */
 .call {
   position: relative;
   display: inline-grid;
@@ -9550,8 +9680,9 @@ button.lg-row:active .lg-label {
   width: 18px;
   height: 18px;
   padding: 0;
-  border: 1px dashed color-mix(in srgb, currentColor 60%, transparent);
+  border: 1px dashed var(--agent);
   border-radius: 5px;
+  background: color-mix(in srgb, var(--agent) 12%, var(--surface));
   font: 700 11px/1 var(--font-sans);
   transition: transform var(--duration-quick) var(--ease-smooth-out);
 }
@@ -9563,17 +9694,15 @@ button.lg-row:active .lg-label {
   right: -6px;
   width: 10px;
   height: 10px;
-  background: currentColor;
+  background: var(--agent);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0z'/%3E%3C/svg%3E")
     center / contain no-repeat;
   pointer-events: none;
 }
 .call.x {
-  background: var(--red-soft);
   color: var(--red);
 }
 .call:is(.q, .dq) {
-  background: var(--amber-soft);
   color: var(--amber);
 }
 /* A doubt's ~ is low and thin in the calls' size */
@@ -9584,7 +9713,6 @@ button.lg-row:active .lg-label {
   font-size: 14px;
 }
 .call.ok {
-  background: var(--green-soft);
   color: var(--green);
 }
 button.call {
@@ -9619,13 +9747,34 @@ button.call:active {
 .section > .nnotes:last-child {
   border-bottom: 0;
 }
-/* The lines an agent doubted: amber, a stripe at their edge */
-.cl.dbt {
-  background: color-mix(in srgb, var(--amber-fill) 14%, transparent);
-  box-shadow: inset 3px 0 0 var(--amber-fill);
+/* The lines your agent's calls and doubts are on: its dashed edge down their first numbers, lit with no hover, the mark at the first
+   (ui/AgentCall.tsx#LineCall); old beside new, at the new side's, which they are on. Three dashes a row, so a run reads as one edge.
+   With a node's blue edge (.hl) too, the agent's keeps the outside and the blue sits just inside it: both show */
+.cl.agt > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half:last-child > .ln {
+  background-image: repeating-linear-gradient(
+    var(--agent) 0 calc(var(--row) / 3 - 2px),
+    transparent 0 calc(var(--row) / 3)
+  );
+  background-size: 3px 100%;
+  background-repeat: no-repeat;
 }
-.cl.dbt .ln {
-  background: color-mix(in srgb, var(--amber-fill) 22%, transparent);
+.cl.hl.agt,
+.cl.hl.agt > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half.hl:last-child > .ln {
+  box-shadow: none;
+}
+.cl.hl.agt > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half.hl:last-child > .ln {
+  background-image:
+    repeating-linear-gradient(
+      var(--agent) 0 calc(var(--row) / 3 - 2px),
+      transparent 0 calc(var(--row) / 3)
+    ),
+    linear-gradient(var(--accent), var(--accent));
+  background-position:
+    0 0,
+    3px 0;
 }
 .chg.flash,
 .nodecard.flash,
@@ -9841,62 +9990,6 @@ button.call:active {
 }
 
 /* Linked repos */
-/* A note under a tree whose links lead into a repo not linked to the project: one per repo, in the accent, eased in */
-.xrepo {
-  --k: var(--accent);
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin: 8px 16px;
-  padding: 8px 12px;
-  border-left: 2px solid var(--k);
-  background: color-mix(in srgb, var(--k) 6%, transparent);
-  font: var(--text-md) / 20px var(--font-sans);
-  color: var(--fg-2);
-  animation: xrepo-in var(--duration-quick) var(--ease-smooth-out);
-}
-.xrepo > svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--k);
-}
-.xrepo > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.xrepo code {
-  font: var(--text-sm) var(--font-mono);
-  color: var(--fg);
-}
-.xrepo-go {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: pointer;
-  transition: text-decoration-color var(--duration-quick) var(--ease-smooth-out);
-}
-.xrepo-go:hover,
-.xrepo-go:focus-visible {
-  text-decoration-style: solid;
-}
-/* Right under the tree: a flow's tree keeps room below its last node to scroll it up (.ftree), and the notes sit in it; a card's
-   tree keeps none */
-.ftree:not(.dense) + .xrepo {
-  margin-top: calc(8px - 36 * var(--vh));
-}
-.treecard .ftree + .xrepo {
-  margin-top: 8px;
-}
-@keyframes xrepo-in {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-}
 /* Settings › Linked repos: a name and a folder a row, and the form that links one */
 .xrepo-hint {
   margin: 0 0 4px;
@@ -9909,11 +10002,6 @@ button.call:active {
 }
 .xrepo-no {
   margin: 8px 0 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .xrepo {
-    animation: none;
-  }
 }
 
 /* Big files and Peek */
@@ -9949,9 +10037,9 @@ button.call:active {
   background: color-mix(in srgb, var(--fg) 14%, var(--surface));
   color: var(--fg);
 }
-/* What they say, opened from the mark down and to the right: glass, the call's color only on its marks and the thin edge */
+/* What they say, opened from the mark down and to the right: a plain surface, never glass the line's green or red shows through,
+   your agent's color its edge, its left one lit, and the words saying whose; each call's color on its glyph alone */
 .cpop {
-  --k: var(--amber);
   position: fixed;
   inset: auto;
   top: anchor(bottom);
@@ -9961,11 +10049,12 @@ button.call:active {
   max-width: min(440px, calc(100vw - 32px));
   margin: 6px 0;
   padding: 4px;
-  border: 1px solid color-mix(in srgb, var(--k) 45%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--agent) 45%, var(--border));
   border-radius: var(--radius);
-  background: var(--glass);
-  backdrop-filter: var(--blur);
-  box-shadow: var(--shadow-2);
+  background: var(--surface);
+  box-shadow:
+    inset 3px 0 0 var(--agent),
+    var(--shadow-3);
   color: var(--fg);
   font: var(--text-md) / 20px var(--font-sans);
   letter-spacing: normal;
@@ -9992,12 +10081,6 @@ button.call:active {
     transform: scale(0.96);
   }
 }
-.cpop.x {
-  --k: var(--red);
-}
-.cpop.ok {
-  --k: var(--green);
-}
 .cpop-c {
   display: flex;
   gap: 8px;
@@ -10015,8 +10098,9 @@ button.call:active {
   font-weight: 600;
 }
 .cpop-at {
-  color: var(--fg-3);
+  color: var(--agent);
   font-size: var(--text-sm);
+  font-weight: 500;
 }
 .cpop .prose {
   margin-top: 4px;
@@ -10086,4 +10170,315 @@ button.call:active {
 .pk-uses.alone {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
+}
+/* ADR-078 The page's own find, Ctrl or ⌘ and F on Review and the Wizard: a bar on glass at the content's top right, its matches listed
+   under it as Files' search lists hits (.sx-*); the match walked to lit in its row, an amber edge, and its words marked (CSS.highlights) */
+.fd {
+  position: fixed;
+  top: calc(var(--top) + 8px);
+  right: 16px;
+  z-index: 50;
+  width: min(480px, calc(var(--vw) * 100 - 32px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  animation: fd-in var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes fd-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.fd-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  color: var(--fg-3);
+}
+.fd .fd-q {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font-size: var(--text-md);
+}
+.fd-n {
+  flex: none;
+  padding-inline: 6px;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fd .iconbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fd .iconbtn[aria-pressed="true"] {
+  color: var(--accent);
+}
+.fd-up {
+  transform: rotate(-90deg);
+}
+.fd-dn {
+  transform: rotate(90deg);
+}
+.fd-list {
+  max-height: calc(var(--vh) * 60);
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+.fd .sx-h {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+.fd-words .sx-t {
+  font-family: var(--font-sans);
+}
+.fd-in {
+  margin-right: 8px;
+  color: var(--fg);
+  font-weight: 500;
+}
+.cl.fd-on {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--amber-fill) 16%, transparent),
+    color-mix(in srgb, var(--amber-fill) 16%, transparent)
+  );
+}
+.cl.fd-on,
+.cl.fd-on > .ln:first-of-type {
+  box-shadow: inset 3px 0 0 var(--amber-fill);
+}
+::highlight(fd-hit) {
+  background-color: rgba(245, 166, 35, 0.5);
+}
+
+/* Repos to link: the repos a project's docs link into that aren't linked, their number a badge in the accent on Settings' button
+   and its Project tab, a pill on the Overview; in Settings › Linked repos a list, each with one press to link it or to dismiss it
+   (ui/Settings.tsx#LinkedRepos, ui/Settings.tsx#SettingsButton, ui/Overview.tsx). The note composer's places (ui/Session.tsx#Dock) */
+.lk-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: #fff;
+  font: 600 10px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.dtabs .tab .lk-badge {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.lk-at {
+  position: relative;
+}
+/* On the gear's corner, ringed in the bar's color so the two never blur together; it pops in as its number changes */
+.lk-at .lk-badge {
+  position: absolute;
+  top: -2px;
+  right: -5px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.lk-on {
+  animation: lk-pop var(--duration-fast) var(--ease-spring);
+}
+.lk-need {
+  margin: 8px 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  overflow: hidden;
+}
+.lk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 16%, var(--border));
+}
+/* A repo a row, eased in one after another; the one a link asked for lit a moment */
+.lk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  animation: lk-in var(--duration-quick) var(--ease-smooth-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.lk-head + .lk-row {
+  border-top: 0;
+}
+.lk-row.lk-asked {
+  animation:
+    lk-in var(--duration-quick) var(--ease-smooth-out) both,
+    lk-lit 1.8s var(--ease-smooth-out);
+}
+.lk-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lk-what code {
+  font: 500 var(--text-base) var(--font-mono);
+  color: var(--fg);
+}
+.lk-from {
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+.lk-from .mono {
+  font-size: var(--text-sm);
+}
+.lk-acts {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+}
+.lk-go .mono {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-sm);
+}
+/* The ones dismissed, each a press from asking again */
+.lk-gone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 12px 0 0;
+  font-size: var(--text-md);
+  color: var(--fg-2);
+}
+.lk-back {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px dashed var(--border-2);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg-2);
+  font: var(--text-sm) var(--font-mono);
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    background var(--duration-quick) var(--ease-smooth-out);
+}
+.lk-back:hover,
+.lk-back:focus-visible {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* The Overview's notice, beside the branch and the root: a pill in the accent, its chevron stepping on as it's hovered */
+.lk-ov {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-md);
+  font-weight: 500;
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out);
+}
+.lk-ov:hover,
+.lk-ov:focus-visible {
+  background: var(--accent-soft-2);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.lk-ov > svg:last-child {
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.lk-ov:hover > svg:last-child {
+  transform: translateX(2px);
+}
+/* The composer's places: where its chips were added, else where it's written */
+.lk-carry {
+  align-items: center;
+}
+.lk-carry > .faint {
+  font-size: var(--text-sm);
+}
+@keyframes lk-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes lk-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@keyframes lk-lit {
+  from {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-on,
+  .lk-row,
+  .lk-row.lk-asked {
+    animation: none;
+  }
+  .lk-ov > svg:last-child {
+    transition: none;
+  }
+}
+
+/* A phone's width: the legend's button its icon alone, Help's rows one under another and its sub-tabs scrolled sideways, the PRs'
+   map without its own legend, which the Legend button and H show */
+@media (max-width: 560px) {
+  .lgdbtn .lgdw {
+    display: none;
+  }
+  .modal .mb,
+  .modal .mb > .lgd {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tours-pick {
+    min-width: 0;
+  }
+  .tours-pick .seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tours-pick .seg button {
+    flex: none;
+  }
+  .atlas-wrap .legend {
+    display: none;
+  }
 }

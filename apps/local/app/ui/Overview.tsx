@@ -38,11 +38,13 @@ import {
   ChevronRight,
   Code,
   Info,
+  Link,
   Orbit,
   PullRequest,
   Sparkles,
 } from "./icons";
 import { LaneGraph } from "./Lanes";
+import { goLink, needLink } from "./Linked";
 import {
   askCheckout,
   askCleanup,
@@ -57,8 +59,8 @@ import {
 import { firstEntry, prsHere } from "./Shell";
 import { seen, TurnPill, verdicts } from "./Verdict";
 
-/** Each section's name, and what sorts a change into it. */
-const SECTION: Record<Section, { title: string; about: string }> = {
+/** Each section's name, and what sorts a change into it; the legend says them too (ui/Legend.tsx). */
+export const SECTION: Record<Section, { title: string; about: string }> = {
   yours: { title: "Your turn", about: "ready, or new since you looked" },
   agent: {
     title: "The agent's turn",
@@ -291,6 +293,19 @@ export function Overview() {
                   <Badge tone="amber">none</Badge>
                 )}
               </span>
+              {/* The repos its docs link into that aren't linked: their number, a press from Settings' list */}
+              {needLink.value.length > 0 && (
+                <button
+                  type="button"
+                  class="lk-ov"
+                  onClick={() => goLink()}
+                  title="Link them in Settings › Linked repos, so their links open"
+                >
+                  <Link size={15} />
+                  {plural(needLink.value.length, "repo")} to link
+                  <ChevronRight size={14} />
+                </button>
+              )}
             </div>
           </div>
           <div class="actions">

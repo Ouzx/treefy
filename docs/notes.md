@@ -10,7 +10,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/notes.ts#tour
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/notes.ts#prereview
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/notes.ts#doubts
-│   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link) → apps/local/links.ts#linkedRepos
+│   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/links.ts#linkedRepos, apps/local/links.ts#dismissedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/server.ts#keep
 │   └── A write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
@@ -70,7 +70,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
     ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs.ts#dropOf
     ├── The PR body → the doubts it holds, after its flags → apps/cli/body.ts#body
     └── The app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
-          each your agent's mark, ~, at the first of its lines, its lines tinted, its why on hover (apps/local/app/ui/AgentCall.tsx#LineCall)
+          each your agent's mark, ~, at the first of its lines, its dashed edge in your agent's color down them, its why on hover (apps/local/app/ui/AgentCall.tsx#LineCall)
 ```
 
 ## The store

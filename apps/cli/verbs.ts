@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 
 import {
@@ -12,9 +12,15 @@ import {
   review,
   targetOf,
 } from "@treefy/core";
-import type { Target, Tour } from "@treefy/core";
+import type { Review, Target, Tour } from "@treefy/core";
+import { whereTo } from "@treefy/local/app/lib/linked";
 import { io } from "@treefy/local/io";
-import { linkedRepos, linkRepo, unlinkRepo } from "@treefy/local/links";
+import {
+  dismissedRepos,
+  linkedRepos,
+  linkRepo,
+  unlinkRepo,
+} from "@treefy/local/links";
 import {
   active,
   doubts,
@@ -70,18 +76,50 @@ const asRun = async (t: Target, word?: string) =>
 export const targetIn = async (top: string, word?: string, from = ".") =>
   asRun(await targetOf(io, top, folder(word, from)), word);
 
-/** A review of what a word names in the repo around a folder, as Markdown. */
+/**
+ * The repos a review's links lead into that aren't linked to the project, each with the docs those links are in: a link that names
+ * nothing (a stale flag) whose first folder is no folder at the repo's top, no repo linked, nor a name the repo goes by; never one
+ * dismissed in the app, as a repo you don't have.
+ */
+function unlinkedOf(
+  r: Review,
+  root: string,
+  repos: Record<string, string>,
+  dismissed: readonly string[]
+) {
+  const folders = readdirSync(root, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && e.name !== ".git")
+    .map((e) => e.name);
+  const main = git("-C", root, "worktree", "list", "--porcelain")
+    .split("\n")[0]!
+    .replace(/^worktree /, "");
+  const self = [basename(root), basename(main)];
+  const out = new Map<string, string[]>();
+  for (const f of r.flags) {
+    if (f.kind !== "stale") {
+      continue;
+    }
+    const link = /^\[\[([^#|\]]+)/.exec(f.ref)?.[1];
+    const to = link
+      ? whereTo(link.trim(), [], { repos, folders }, self)
+      : undefined;
+    if (to?.kind === "unlinked" && !dismissed.includes(to.repo)) {
+      out.set(to.repo, [...new Set([...(out.get(to.repo) ?? []), f.doc])]);
+    }
+  }
+  return out;
+}
+
+/** A review of what a word names in the repo around a folder, as Markdown; the repos its links lead into that aren't linked, named. */
 export async function reviewText(dir: string, word?: string) {
   const root = topOf(dir);
-  const r = await review(
-    io,
-    root,
-    await targetIn(root, word, dir),
-    await linkedAt(root)
-  );
+  const { store } = await home(io, root);
+  const linked = linkedRepos(store);
+  const r = await review(io, root, await targetIn(root, word, dir), linked);
   return reviewMarkdown(
     r,
-    git("-C", root, "rev-parse", "--short", r.repos[0]!.base).trim()
+    git("-C", root, "rev-parse", "--short", r.repos[0]!.base).trim(),
+    unlinkedOf(r, root, linked, dismissedRepos(store))
   );
 }
 

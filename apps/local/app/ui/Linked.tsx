@@ -1,9 +1,7 @@
-import { effect, signal } from "@preact/signals";
+import { computed, effect, signal } from "@preact/signals";
 import { resolveLink } from "@treefy/core";
-import type { Tree } from "@treefy/core";
-import { useMemo } from "preact/hooks";
 
-import { entryFor, unlinkedIn, whereTo } from "../lib/linked";
+import { entryFor, toLink, whereTo } from "../lib/linked";
 import type { Where } from "../lib/linked";
 import {
   changes,
@@ -19,18 +17,25 @@ import {
   toast,
 } from "../store";
 import type { Linked } from "../types";
-import { Info } from "./icons";
 
 // The repos linked to the project open (apps/local/links.ts): a wikilink whose first folder is one's name opens that repo's doc,
-// and the links into a repo not linked say how to link it. One whose first folder is the project's own name opens its doc here.
-// A snapshot has no server, so its links stay as they are
+// and the repos its docs link into that aren't linked are counted once, for Settings to link. One whose first folder is the
+// project's own name opens its doc here. A snapshot has no server, so its links stay as they are
 
 /** The repos linked to the project open, and the folders at its top, as the server read them last; none in a snapshot. */
 export const linked = signal<(Linked & { project: string }) | undefined>(
   undefined
 );
-/** The repo a note asked Settings to link, by its name: Settings opens at Linked repos with the name filled in. */
+/**
+ * Settings asked to open at Linked repos: at a repo to link, by its name, as a link into it asks, or "" at the list, as the badges
+ * and the Overview's notice ask.
+ */
 export const askLink = signal<string | undefined>(undefined);
+/** Opens Settings at Linked repos, at a repo by its name, else at the list. */
+export const goLink = (repo = "") => {
+  askLink.value = repo;
+  settingsOpen.value = true;
+};
 
 /** Reads them for the project open. */
 export async function loadLinked() {
@@ -68,6 +73,17 @@ const known = () => {
       }
     : undefined;
 };
+
+/** The repos the project open's tree docs link into that aren't linked to it, across its flows, each with its links; dismissed ones too. */
+export const unlinked = computed(() => {
+  const k = known();
+  return k ? toLink(project.value!.catalog.flows, k.l, k.self) : [];
+});
+/** The ones that ask to be linked, those not dismissed: their number is the badge on Settings and its Project tab, and the Overview's notice. */
+export const needLink = computed(() => {
+  const gone = linked.value?.dismissed ?? [];
+  return unlinked.value.filter((r) => !gone.includes(r.repo));
+});
 
 /**
  * Opens a linked repo's tree doc: the repo connected first when it isn't yet, then opened at the doc the rest of the link names. From
@@ -108,7 +124,8 @@ async function openLinked(to: Extract<Where, { kind: "linked" }>) {
 
 // A press on a wikilink into a linked repo opens it there, wherever the link is drawn (Spans and the prose mark each with
 // data-doc): caught on its way down, before the view's own handler, which looks only among this project's docs by the link's
-// whole path. So is one to the project itself by its own name, opened here as the view opens a doc: in the review, its flow
+// whole path. So is one to the project itself by its own name, opened here as the view opens a doc: in the review, its flow.
+// One into a repo not linked says why it can't open, and Settings opens at it, to link it
 if (typeof document !== "undefined" && "addEventListener" in document) {
   document.addEventListener(
     "click",
@@ -136,41 +153,15 @@ if (typeof document !== "undefined" && "addEventListener" in document) {
         } else {
           go({ view: "docs", doc: to.doc });
         }
+      } else if (to?.kind === "unlinked" && src.value.link) {
+        e.stopPropagation();
+        e.preventDefault();
+        toast(
+          `${to.repo} isn't linked to this project, so its docs can't open`
+        );
+        goLink(to.repo);
       }
     },
     true
-  );
-}
-
-/** A note for each repo a tree's links lead into that isn't linked to the project, once a repo: why they can't open, and how to link it. */
-export function LinkNotes({ tree }: { tree: Tree }) {
-  const [l, p] = [linked.value, project.value];
-  const repos = useMemo(() => {
-    const k = known();
-    return k ? unlinkedIn(tree, k.docs, k.l, k.self) : [];
-  }, [tree, l, p]);
-  return (
-    <>
-      {repos.map((r) => (
-        <p key={r} class="xrepo" role="note">
-          <Info />
-          <span>
-            <code>{r}</code> isn't linked to this project, so links into it
-            can't open. Link it in{" "}
-            <button
-              type="button"
-              class="xrepo-go"
-              onClick={() => {
-                askLink.value = r;
-                settingsOpen.value = true;
-              }}
-            >
-              Settings → Linked repos
-            </button>
-            , or have your agent run <code>treefy link {r} &lt;path&gt;</code>.
-          </span>
-        </p>
-      ))}
-    </>
   );
 }

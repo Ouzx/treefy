@@ -28,8 +28,8 @@ import { typing } from "./Review";
 
 /** The tour's step on screen, while it runs. */
 export const touring = signal<number | undefined>(undefined);
-/** The help dialog's tab, the keys' or the tours'; and the tour the Tours tab shows, by its place among the tours. */
-export const helpTab = signal<"keys" | "tours">("keys");
+/** The help dialog's tab, the legend's (first), the keys' or the tours'; and the tour the Tours tab shows, by its place among the tours. */
+export const helpTab = signal<"legend" | "keys" | "tours">("legend");
 export const tourTab = signal(0);
 /** The help dialog on its Tours tab, at a tour: from the box, a tour's end and its card. */
 export function openTours(tour = tourTab.value) {

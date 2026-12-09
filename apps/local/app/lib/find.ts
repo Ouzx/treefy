@@ -1,0 +1,170 @@
+import type { Review, Span } from "@treefy/core";
+
+import { body, hk } from "./derive";
+import { sideRows } from "./lines";
+import { respaced } from "./moves";
+import { model } from "./tree";
+
+/**
+ * Where a line the find reads is: a node's line, note or section line in a flow (a section no node holds, the flow's alone); a line
+ * of a change, by its place in its hunk's lines and its number on its side; or a Wizard step's own words.
+ */
+export type Spot =
+  | { kind: "node"; doc: string; title: string; node?: string; name?: string }
+  | {
+      kind: "code";
+      file: string;
+      hunk: number;
+      i: number;
+      n: number;
+      sign: "+" | "-" | " ";
+    }
+  | { kind: "words"; title: string };
+
+/** A line the find reads: its text, where it is, and in the Wizard, its step. */
+export interface Line {
+  text: string;
+  at: Spot;
+  step?: number;
+}
+
+/** Spans' text as a tree draws it: a code span without its backticks. */
+const plain = (list: Span[]): string =>
+  list.map((s) => ("spans" in s ? plain(s.spans) : s.text)).join("");
+
+/**
+ * Every line a review shows, in its order: each flow's nodes, each with its line, its notes and its section's lines; a section no node
+ * holds; then each change's lines, added, removed and left alone. Blank lines are left out.
+ */
+export function reviewLines(r: Review): Line[] {
+  const out: Line[] = [];
+  const add = (text: string, at: Spot) =>
+    text.trim() && out.push({ text: text.trim(), at });
+  for (const d of r.docs) {
+    const m = model(d.tree);
+    const sections = Map.groupBy(d.sections, (s) => s.node);
+    const flow = { kind: "node" as const, doc: d.path, title: d.title };
+    for (const id of m.order) {
+      const n = m.byId.get(id)!;
+      const at = { ...flow, node: id, name: m.names.get(id) };
+      for (const t of [plain(n.spans), ...n.notes.map((x) => plain(x.spans))]) {
+        add(t, at);
+      }
+      for (const s of sections.get(id) ?? []) {
+        for (const l of s.lines) {
+          add(l.slice(1), at);
+        }
+      }
+    }
+    for (const s of sections.get(undefined) ?? []) {
+      for (const l of s.lines) {
+        add(l.slice(1), flow);
+      }
+    }
+  }
+  for (const f of r.files) {
+    f.hunks.forEach((h, hunk) => {
+      let [o, nw] = [h.old, h.new];
+      body(h.lines).forEach((l, i) => {
+        const sign = l[0] as "+" | "-" | " ";
+        const n = sign === "-" ? o : nw;
+        o += sign === "+" ? 0 : 1;
+        nw += sign === "-" ? 0 : 1;
+        if (l.slice(1).trim()) {
+          out.push({
+            text: l.slice(1),
+            at: { kind: "code", file: f.path, hunk, i, n, sign },
+          });
+        }
+      });
+    });
+  }
+  return out;
+}
+
+/** A Wizard step as the find reads it: its words, its node in its flow, its changes. */
+export interface StepLike {
+  title: string;
+  text: string;
+  v?: { doc: { path: string } };
+  node?: string;
+  items: { f: { path: string }; i: number }[];
+}
+
+/** The lines of the Wizard's steps, in order, each with its step: its title and words, its node's lines, its changes' lines. */
+export function stepLines(r: Review, steps: readonly StepLike[]): Line[] {
+  const all = reviewLines(r);
+  const by = Map.groupBy(all, (l) =>
+    l.at.kind === "code"
+      ? hk(l.at.file, l.at.hunk)
+      : l.at.kind === "node"
+        ? `${l.at.doc}#${l.at.node}`
+        : ""
+  );
+  return steps.flatMap((s, step) => [
+    ...[s.title, ...s.text.split("\n")]
+      .filter((t) => t.trim())
+      .map((t) => ({
+        text: t.trim(),
+        at: { kind: "words" as const, title: s.title },
+        step,
+      })),
+    ...[
+      ...(s.v && s.node !== undefined
+        ? (by.get(`${s.v.doc.path}#${s.node}`) ?? [])
+        : []),
+      ...s.items.flatMap((x) => by.get(hk(x.f.path, x.i)) ?? []),
+    ].map((l) => ({ ...l, step })),
+  ]);
+}
+
+/**
+ * What was typed as a pattern, every match of it: its characters as written, in any case unless it holds a capital, as Files'
+ * search reads one; undefined when nothing was.
+ */
+export const pattern = (q: string) =>
+  q
+    ? new RegExp(
+        q.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        q === q.toLowerCase() ? "gi" : "g"
+      )
+    : undefined;
+
+/** The lines that hold what was typed, in order: at most `cap`, and whether there were more. */
+export function find(lines: readonly Line[], q: string, cap = 500) {
+  const re = pattern(q);
+  const found: Line[] = [];
+  for (const l of re ? lines : []) {
+    if (l.text.search(re!) >= 0) {
+      if (found.length === cap) {
+        return { found, more: true };
+      }
+      found.push(l);
+    }
+  }
+  return { found, more: false };
+}
+
+/**
+ * The row a hunk's line `i` draws in (ui/Review.tsx#Lines, ui/Hunk.tsx#Split), so its list can bring it into view: old beside new,
+ * the row that holds it on either side; in one column, its place among the lines shown, a removed line that whitespace hidden (`ws`)
+ * reads as the added one beside it in that one's row.
+ */
+export function rowOf(
+  lines: readonly string[],
+  i: number,
+  split: boolean,
+  ws: boolean
+) {
+  if (split) {
+    return sideRows(lines).findIndex(([a, b]) => a === i || b === i);
+  }
+  const same = ws ? respaced(lines) : new Map<number, number>();
+  const gone = new Set(same.values());
+  const to = gone.has(i) ? [...same].find(([, b]) => b === i)![0] : i;
+  let k = 0;
+  for (let j = 0; j < to; j++) {
+    k += gone.has(j) ? 0 : 1;
+  }
+  return k;
+}

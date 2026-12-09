@@ -94,6 +94,14 @@ export function callPins(
   return new Map([...out].sort(([a], [b]) => a - b));
 }
 
+/** The rows the pins cover, each from its own row to the last its lines reach: your agent's edge lights them, hovered or not. */
+export const pinnedRows = (pins: ReturnType<typeof callPins>) =>
+  new Set(
+    [...pins].flatMap(([k, p]) =>
+      Array.from({ length: p.to - k + 1 }, (_, i) => k + i)
+    )
+  );
+
 /** A card's calls in their places: one on lines under the first of its changes they meet, as a comment on them; the rest at its top. */
 export function placeCalls(calls: readonly TourStep[], hs: readonly Hunk[]) {
   const top: TourStep[] = [];

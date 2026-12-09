@@ -47,12 +47,23 @@ import {
   callPins,
   codeCalls,
   nodeCalls,
+  pinnedRows,
   placeCalls,
   readFirst,
 } from "../lib/first";
 import type { First } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
-import { caps, controlOf, hit, inField, KEYS, twice, which } from "../lib/keys";
+import {
+  caps,
+  controlOf,
+  hit,
+  inField,
+  KEYS,
+  spaceDoes,
+  stepTo,
+  twice,
+  which,
+} from "../lib/keys";
 import {
   columns,
   gapsOf,
@@ -152,7 +163,6 @@ import { FileTree } from "./FileTree";
 import {
   CtxRows,
   dragLines,
-  inDoubt,
   MoreLines,
   pickTip,
   priorOf,
@@ -185,14 +195,13 @@ import {
   PathIcon,
   X,
 } from "./icons";
-import { LinkNotes } from "./Linked";
 import { flip, hidden, hides, NoiseMenu, useGenerated } from "./Noise";
 import { Outline, outline } from "./outline";
 import type { OutlineRow } from "./outline";
 import { PrStack } from "./Prs";
 import { Rounds } from "./Rounds";
 import { firstEntry, prsHere } from "./Shell";
-import { CheckButton, DetailsToggle, FlowTree, Legend, TreeLine } from "./Tree";
+import { CheckButton, DetailsToggle, FlowTree, TreeLine } from "./Tree";
 import type { Decor } from "./Tree";
 import { judge, useLooked, VerdictBar, verdicts } from "./Verdict";
 import { VList } from "./VList";
@@ -415,18 +424,13 @@ export function check(
   }
 }
 
-/**
- * A key that would leave a mark as it is says so: Space never unmarks (but a second one soon after, with Double Space on), and
- * Ctrl and Space never marks.
- */
-const said = (on: boolean) => {
-  const off = caps(KEYS.uncheck[0]).join(" ");
+/** A key that would leave a mark as it is says so: Space alone never unmarks, and Ctrl and Space never marks. */
+const said = (on: boolean) =>
   toast(
     on
-      ? `Already reviewed: ${settings.value.doubleSpace ? `Space again, or ${off},` : off} marks it not reviewed`
+      ? `Already reviewed: ${caps(KEYS.uncheck[0]).join(" ")} marks it not reviewed`
       : "Not reviewed yet: nothing to unmark"
   );
-};
 
 /** Each doc's title, from the catalog and the review. */
 export const titlesOf = (cat: Catalog, r: Review) =>
@@ -1034,8 +1038,9 @@ function Panels({
   // The change each node was left at, by A, for D to go back to; and the card a check just marked, to keep in sight
   const left = useRef(new Map<string, string>());
   const acted = useRef<string | undefined>(undefined);
-  // The last Space that found what it was on reviewed already, for Double Space's second
+  // With Double Space on, the last Space, for its second; and the word that a lone one didn't mark
   const space = useRef<{ what: string; at: number }>(undefined);
+  const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   const flowRef = useRef<HTMLElement>(null);
   const chgRef = useRef<HTMLElement>(null);
   const panes = useRef<HTMLDivElement>(null);
@@ -1173,9 +1178,8 @@ function Panels({
     patch({ node: undefined, file: it?.f.path, hunk: it?.i });
     setMobile("changes");
   };
-  // The next node of this flow with something left to review, else the next flow's first; `into` its first change left, as the
-  // check that got here was a change's, so the next Space marks a change too, never the whole node
-  const advanceFrom = (id: string | undefined, into = false) => {
+  // The next node of this flow with something left to review, else the next flow's first, as a node checked in the tree goes on
+  const advanceFrom = (id: string | undefined) => {
     if (!cur) {
       return;
     }
@@ -1191,18 +1195,8 @@ function Panels({
       ...ids.slice(at + 1),
       ...ids.slice(0, Math.max(0, at)),
     ]);
-    const enter = (v: DocView, node: string) => {
-      const first = changesFor("node", review, v, node, undefined).find(
-        (x) => !noisy(x) && !marks.value.has(u.change.get(x.key) ?? "")
-      );
-      if (into && first) {
-        lastPick.current = "change";
-        patch({ file: first.f.path, hunk: first.i });
-      }
-    };
     if (here !== undefined) {
-      pressNode(here);
-      return enter(cur, here);
+      return pressNode(here);
     }
     const i = order.indexOf(cur.doc.path);
     for (const doc of [
@@ -1213,13 +1207,13 @@ function Panels({
       const next = v && left(doc, v.m.order);
       if (v && next !== undefined) {
         setPicked(undefined);
-        patch({ doc, node: next, file: undefined, hunk: undefined });
-        return enter(v, next);
+        return patch({ doc, node: next, file: undefined, hunk: undefined });
       }
     }
   };
-  // A press on a check turns it; Space only marks and Ctrl and Space only unmarks (`to`), so no key unmarks by a slip
-  const checkNode = (id: string, to?: boolean) => {
+  // A press on a check turns it; Space only marks and Ctrl and Space only unmarks (`to`), so no key unmarks by a slip. Checked in the
+  // tree it goes on to the next node; on the node card, among its changes, it stays (`stay`)
+  const checkNode = (id: string, to?: boolean, stay = false) => {
     if (!cur) {
       return;
     }
@@ -1236,7 +1230,7 @@ function Panels({
       return said(on);
     }
     check(keys, on, u, titles, "tree");
-    if (on && s.advance) {
+    if (on && s.advance && !stay) {
       advanceFrom(id);
     }
   };
@@ -1269,7 +1263,10 @@ function Panels({
       }
       pickChange(next);
     } else if (scope === "node") {
-      advanceFrom(selNode, true);
+      // The node's last change: you stay in it, and go on yourself
+      toast(
+        `Every change of this node is reviewed: ${caps(KEYS.out[0]).join(" ")} goes back to the tree`
+      );
     }
   };
   const comment = () => {
@@ -1293,6 +1290,25 @@ function Panels({
     here.pane = () => chgRef.current;
     return () => void ((here.note = undefined), (here.pane = undefined));
   });
+  // The card heading the changes' pane, under its held header: the change the keys start from when none is picked
+  const inView = () => {
+    const box = chgRef.current;
+    if (!box) {
+      return;
+    }
+    const top = Math.max(
+      box.getBoundingClientRect().top,
+      ...[...box.children].flatMap((c) =>
+        getComputedStyle(c).position === "sticky"
+          ? [c.getBoundingClientRect().bottom]
+          : []
+      )
+    );
+    const card = [...box.querySelectorAll<HTMLElement>(".chg[data-hunk]")].find(
+      (c) => c.getBoundingClientRect().bottom > top + 1
+    );
+    return card && items.find((x) => x.key === card.dataset.hunk);
+  };
   // W and S walk the list at hand, the nodes or, once in them, the changes, a card at a time; D goes into a node's changes where you
   // left them, A back out to the node in the tree, where you were; Space marks what was picked, Ctrl and Space unmarks it, Shift and
   // Space folds it; Shift and W or S changes flows
@@ -1330,6 +1346,7 @@ function Panels({
       acted.current = undefined;
       const last = space.current;
       space.current = undefined;
+      clearTimeout(lone.current);
       // The noise filter and the legend: their buttons, pressed
       if (k === "filter" || k === "legend") {
         e.preventDefault();
@@ -1340,14 +1357,18 @@ function Panels({
         ? cur.m.order.filter((id) => u.node.has(`${cur.doc.path}#${id}`))
         : [];
       const nodes = walk.length ? walk : (cur?.m.order ?? []);
-      const inChanges = lastPick.current === "change" && selItem;
+      // The change the keys are on: the one picked; else, once you pressed or scrolled among the changes, the card heading their pane
+      const item =
+        selItem ?? (lastPick.current === "change" ? inView() : undefined);
+      const inChanges = lastPick.current === "change" && item;
       const treeRow = () =>
         selNode === undefined
           ? undefined
           : flowRef.current?.querySelector(
               `[data-node="${CSS.escape(selNode)}"]`
             );
-      const picked = () => chgRef.current?.querySelector(".chg.sel");
+      const picked = () =>
+        item && hunkIn(chgRef.current, item.key)?.closest(".chg");
       if ((k === "up" || k === "down") && !inChanges) {
         const i = nodes.indexOf(selNode ?? "");
         const next =
@@ -1360,17 +1381,25 @@ function Panels({
           pressNode(next);
         }
       } else if (k === "up" || k === "down") {
-        // A card at a time, a folded one too: its changes are one stop
+        // A card at a time, a folded one too: its changes are one stop. The list stops at its ends and says so, so the keys never
+        // take you out of the node you're in; the card heading the pane, not picked yet, is picked first
         const cards = cardsOf(items).map((c) => c.its);
-        const i = cards.findIndex((c) => c.some((x) => x.key === selChange));
-        const next =
-          cards[
-            i === -1
-              ? 0
-              : (i + (k === "down" ? 1 : cards.length - 1)) % cards.length
-          ]?.[0];
+        const i = cards.findIndex((c) => c.includes(item!));
+        const j = selItem ? stepTo(cards.length, i, k === "down") : i;
+        const next = j === undefined ? undefined : cards[j]?.[0];
         if (next) {
           pickChange(next);
+        } else {
+          const whose = {
+            node: "This node's",
+            flow: "This flow's",
+            file: "This file's",
+            all: "The",
+            loose: "The",
+          }[scope];
+          toast(
+            `${whose} ${k === "down" ? "last" : "first"} change${scope === "node" ? `: ${caps(KEYS.out[0]).join(" ")} goes back to the tree` : ""}`
+          );
         }
       } else if (k === "in") {
         // Into the node's changes where you left them, else at the first not yet reviewed
@@ -1383,38 +1412,47 @@ function Panels({
           pickChange(next);
         }
       } else if (k === "act" || k === "uncheck") {
-        // What it marks comes into view first, lit when it was out of sight. With Double Space on, Space again soon on what the
-        // last one found reviewed unmarks it
-        const what = inChanges ? (selChange ?? "") : `${path}#${selNode ?? ""}`;
-        const again =
-          k === "act" &&
-          s.doubleSpace &&
-          !e.repeat &&
-          twice(last, what, e.timeStamp);
-        const to = k === "act" && !again;
-        const before = marks.value;
-        if (inChanges) {
-          const el = picked();
-          if (reveal(el, false)) {
-            flash(el);
-          }
-          checkChange(selItem, to);
+        // What it marks comes into view first, lit when it was out of sight. With Double Space on, one Space only waits: a second
+        // soon after on the same thing marks it, or unmarks it, and alone it says so
+        const what = inChanges ? item.key : `${path}#${selNode ?? ""}`;
+        const does =
+          k === "uncheck"
+            ? "unmark"
+            : spaceDoes(
+                s.doubleSpace,
+                !e.repeat && twice(last, what, e.timeStamp)
+              );
+        if (inChanges && !selItem) {
+          pickChange(item);
+        }
+        const el = inChanges ? picked() : treeRow();
+        if (reveal(el, false)) {
+          flash(el);
+        }
+        const to =
+          does === "mark" ? true : does === "unmark" ? false : undefined;
+        if (does === "wait") {
+          space.current = { what, at: e.timeStamp };
+          lone.current = setTimeout(
+            () =>
+              toast(
+                "Double Space is on: Space twice marks it reviewed, or unmarks it"
+              ),
+            450
+          );
+        } else if (inChanges) {
+          checkChange(item, to);
         } else if (selNode !== undefined) {
-          const el = treeRow();
-          if (reveal(el, false)) {
-            flash(el);
-          }
           checkNode(selNode, to);
         }
-        // Marked already, it said so: a second Space soon after is Double Space's
-        if (to && marks.value === before) {
-          space.current = { what, at: e.timeStamp };
-        }
       } else if (k === "fold") {
-        // The card picked folds or unfolds, its mark kept; a node, its branch in the tree
-        if (inChanges) {
-          picked()?.querySelector<HTMLElement>(":scope > .ch")?.click();
-        } else if (selNode !== undefined) {
+        // The card picked folds or unfolds, its mark kept, and, folded from below its top, comes back into view as a check's does;
+        // a node, its branch in the tree
+        const el = inChanges ? picked() : undefined;
+        if (el) {
+          el.querySelector<HTMLElement>(":scope > .ch")?.click();
+          requestAnimationFrame(() => reveal(el, false, true));
+        } else if (selNode !== undefined && !inChanges) {
           setClosed((c) => toggle(c, selNode));
         }
       } else if (k === "split") {
@@ -1608,7 +1646,6 @@ function Panels({
             </div>
             <div class="r">
               <DetailsToggle />
-              <Legend />
               {cur && (
                 <DocState
                   v={cur}
@@ -1694,7 +1731,14 @@ function Panels({
           aria-orientation="vertical"
           aria-label="Resize the panels"
         />
-        <section class="pane chgpane" ref={chgRef} aria-label="The changes">
+        <section
+          class="pane chgpane"
+          ref={chgRef}
+          aria-label="The changes"
+          // Pressed or scrolled, the changes are where you are: W and S walk them, never the nodes
+          onPointerDown={() => void (lastPick.current = "change")}
+          onWheel={() => void (lastPick.current = "change")}
+        >
           <ChangesPane
             review={review}
             views={views}
@@ -1725,7 +1769,7 @@ function Panels({
             )}
             onPick={pickChange}
             onCheck={checkChange}
-            onCheckNode={checkNode}
+            onCheckNode={(id) => checkNode(id, undefined, true)}
             onPickNode={() => {
               lastPick.current = "node";
               patch({ file: undefined, hunk: undefined });
@@ -2036,7 +2080,6 @@ function FlowPane({
           }
         }}
       />
-      <LinkNotes tree={v.m.tree} />
       {v.loose.length > 0 && (
         <div style={{ padding: "0 16px 20px" }}>
           {v.loose.map((s) => (
@@ -3367,7 +3410,8 @@ function Lines({
       ),
     [shown, calls, doubted]
   );
-  // The rows a hovered mark's calls and doubts are on: their numbers lit
+  // The rows they cover, your agent's edge down them; hovered, their numbers lit
+  const agent = useMemo(() => pinnedRows(pins), [pins]);
   const [hot, setHot] = useState<[number, number]>();
   const wrap = settings.value.wrap;
   // Where lines wrap, how many lines each fills before it is drawn; else the room the widest needs, so the view scrolls to its end
@@ -3404,7 +3448,7 @@ function Lines({
     );
     return (
       <div
-        class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${run} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""} ${hot && k >= hot[0] && k <= hot[1] ? "chot" : ""}`}
+        class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${run} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${agent.has(k) ? "agt" : ""} ${hot && k >= hot[0] && k <= hot[1] ? "chot" : ""}`}
         data-line={r.new}
         data-pos={pos[i]}
       >

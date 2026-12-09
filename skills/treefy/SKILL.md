@@ -104,6 +104,7 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 - A rule more than one flow follows gets its own tree doc, linked, not copied.
 - A node whose own words hold `[[path]]` (or `[[path#label]]`, or `[[path|words to show]]`) attaches that tree doc: viewers open it in place under the node. A link after `←` stays a plain link. A node that only attaches trees is navigation and needs no code behind it.
 - A link into another repo starts with that repo's name: `[[billing/docs/pay]]`. When a doc points into another repo, link it to the project with `treefy link <name> <path>` (`treefy link` lists them), so the link opens in the app and the review checks it there. The links are kept out of the repo, for this project only.
+- `treefy review` names each repo the docs link into that isn't linked yet, under `## Repos to link`. Link each yourself: find that repo's folder on this machine (a folder of that name beside the repo, or one of its workspace's submodules), check it is that repo, and run `treefy link <name> <its folder>`. Never guess a path: when you can't find it, say so, and the person links it in the app (Settings → Linked repos) or dismisses it there.
 - Mark what the person can't leave to an agent (money, auth, data, migrations) must-read: a legend line in the tree's fence, `Legend: ① must read`, and `①` on those nodes. Their changes, and those of every node under them, are read first and checked one at a time.
 - The root tree is `docs/index.md` (or `index.md`): create it with a repo's first tree doc. Every tree doc hangs under a node the root reaches: a new one is attached in the same change that adds it. Without a root doc, nothing checks reach.
 
@@ -128,7 +129,7 @@ When you change code:
 3. After: `treefy review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
    - a change no node explains → point the node that explains it at the code, or add that node
    - a node change with no code behind it → point the node at its code
-   - a stale reference → point it at what is there now
+   - a stale reference → point it at what is there now; a link into a repo not linked → link that repo (above)
    - a section that names no node → head it with its node's label
    - a tree doc the root can't reach → attach it under a node
 

@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { chime } from "../lib/sound";
-import { autoSize, CODE_SIZES } from "../lib/util";
+import { autoSize, CODE_SIZES, plural } from "../lib/util";
 import {
   active,
   DEFAULTS,
@@ -18,9 +18,9 @@ import {
   version,
 } from "../store";
 import type { Settings } from "../store";
-import { Keyed, Modal, Seg, Tabs } from "./bits";
+import { Keyed, Modal, Seg, Tabs, tip } from "./bits";
 import { Folder, Gear, Volume } from "./icons";
-import { askLink, linked, loadLinked } from "./Linked";
+import { askLink, linked, loadLinked, needLink, unlinked } from "./Linked";
 
 /** A switch: on or off. */
 function Toggle({
@@ -67,28 +67,51 @@ function Row({
 }
 
 /**
- * The repos linked to the project open, which its docs' links open by their first folder: each by its name and folder, to remove,
- * and a name and a path to link one. Kept in the project's store, out of the repo, where treefy link writes them too.
+ * The repos linked to the project open, which its docs' links open by their first folder: first the ones its docs link into that
+ * aren't linked yet, each with its links and one press to link it (the folder found for it, else the system's folder dialog) or to
+ * dismiss it as one you don't have; then each linked by its name and folder, to remove, and a name and a path to link one. Kept for
+ * the project, out of its repo, where treefy link writes them too.
  */
 function LinkedRepos() {
   const l = linked.value;
-  const asked = askLink.peek();
-  const [repo, setRepo] = useState(asked ?? "");
+  const needs = needLink.value;
+  // The repo a link asked for, kept while open: its row lit; one not to link (dismissed) fills the form's name
+  const [asked] = useState(askLink.peek());
+  const [repo, setRepo] = useState(() =>
+    asked && !needs.some((r) => r.repo === asked) ? asked : ""
+  );
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; n: number }>();
+  // The folder found for each repo to link, by its name, once the server says
+  const [near, setNear] = useState<Record<string, string>>();
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const shown = !!l && l.project === name.value;
-  // Asked from a link's note: here, its name filled in, the path to write
+  const s = src.value;
+  const at = name.value;
+  const names = needs.map((r) => r.repo).join("\n");
   useEffect(() => {
-    if (shown && askLink.peek() !== undefined) {
+    if (shown && s.near && names) {
+      void s
+        .near(at, names.split("\n"))
+        .then(setNear)
+        .catch(() => setNear({}));
+    }
+  }, [shown, at, names]);
+  // Asked from a link or a badge: here, at the repo asked when it's one to link; else its name filled in, the path to write
+  useEffect(() => {
+    const ask = askLink.peek();
+    if (shown && ask !== undefined) {
       askLink.value = undefined;
-      box.current?.scrollIntoView({ block: "start" });
-      field.current?.focus();
+      const row =
+        ask && box.current?.querySelector(`[data-repo="${CSS.escape(ask)}"]`);
+      (row || box.current)?.scrollIntoView({ block: row ? "center" : "start" });
+      if (ask && !row) {
+        field.current?.focus();
+      }
     }
   }, [shown]);
-  const s = src.value;
   if (!(shown && s.link && s.unlink)) {
     return null;
   }
@@ -105,7 +128,24 @@ function LinkedRepos() {
       )
       .finally(() => setBusy(false));
   };
-  const at = name.value;
+  const linkIt = async (n: string, folder: string) => {
+    linked.value = { ...(await s.link!(at, n, folder)), project: at };
+    toast(`Linked ${n}`);
+  };
+  const dismiss = (n: string, on: boolean) =>
+    run(async () => {
+      linked.value = { ...(await s.dismiss!(at, n, on)), project: at };
+      toast(
+        on
+          ? `${n} dismissed: its links won't ask again`
+          : `${n} asks to be linked again`
+      );
+    });
+  // A folder beside the project's, said from there; any other in full
+  const up = project.value?.root?.replace(/\/[^/]*$/, "/");
+  const short = (folder: string) =>
+    up && folder.startsWith(up) ? `../${folder.slice(up.length)}` : folder;
+  const gone = unlinked.value.filter((r) => l.dismissed?.includes(r.repo));
   return (
     <div ref={box}>
       <h4>Linked repos</h4>
@@ -114,6 +154,85 @@ function LinkedRepos() {
         name here, as [[billing/docs/pay]], opens that repo's doc. Kept for this
         project, out of its repo.
       </p>
+      {needs.length > 0 && (
+        <section class="lk-need" aria-label="Repos to link">
+          <div class="lk-head">
+            Needs linking <span class="lk-badge">{needs.length}</span>
+          </div>
+          {needs.map((r, i) => {
+            const found = near?.[r.repo];
+            return (
+              <div
+                key={r.repo}
+                class={`lk-row ${r.repo === asked ? "lk-asked" : ""}`}
+                data-repo={r.repo}
+                style={{ "--i": i }}
+              >
+                <div class="lk-what">
+                  <code>{r.repo}</code>
+                  <span class="lk-from">
+                    {plural(r.links, "link")} from{" "}
+                    {r.from.map((f, j) => (
+                      <span key={f.doc}>
+                        {j > 0 && ", "}
+                        <span class="mono">{f.doc}</span>
+                        {r.from.length > 1 && f.links > 1 && ` ×${f.links}`}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+                <div class="lk-acts">
+                  {near &&
+                    (found ? (
+                      <button
+                        type="button"
+                        class="btn small primary lk-go"
+                        disabled={busy}
+                        title={`Link ${r.repo} to ${found}`}
+                        onClick={() => run(() => linkIt(r.repo, found))}
+                      >
+                        Link <span class="mono">{short(found)}</span>
+                      </button>
+                    ) : (
+                      // Nowhere found: the system's folder dialog, the pick linked under the name; with none, the form below filled in
+                      <button
+                        type="button"
+                        class="btn small"
+                        disabled={busy}
+                        title={`Pick ${r.repo}'s folder in your system's dialog, and link it`}
+                        onClick={() =>
+                          run(async () => {
+                            const to = await s.pick!().catch(() => {
+                              setRepo(r.repo);
+                              field.current?.focus();
+                              throw new Error(
+                                `No folder dialog here: write ${r.repo}'s folder below`
+                              );
+                            });
+                            if (to) {
+                              await linkIt(r.repo, to);
+                            }
+                          })
+                        }
+                      >
+                        <Folder size={14} /> Browse…
+                      </button>
+                    ))}
+                  <button
+                    type="button"
+                    class="btn small ghost"
+                    disabled={busy}
+                    title="Dismiss it: its links stay, and won't ask to be linked again"
+                    onClick={() => dismiss(r.repo, true)}
+                  >
+                    Not a repo I have
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
       {Object.entries(l.repos).map(([n, folder]) => (
         <Row key={n} label={n} hint={<span class="mono">{folder}</span>}>
           <button
@@ -137,11 +256,7 @@ function LinkedRepos() {
         onSubmit={(e) => {
           e.preventDefault();
           run(async () => {
-            linked.value = {
-              ...(await s.link!(at, repo.trim(), path.trim())),
-              project: at,
-            };
-            toast(`Linked ${repo.trim()}`);
+            await linkIt(repo.trim(), path.trim());
             setRepo("");
             setPath("");
           });
@@ -202,16 +317,56 @@ function LinkedRepos() {
           {error.text}
         </p>
       )}
+      {gone.length > 0 && (
+        <p class="sh2 lk-gone">
+          Dismissed, as repos you don't have:{" "}
+          {gone.map((r) => (
+            <button
+              key={r.repo}
+              type="button"
+              class="lk-back"
+              disabled={busy}
+              title={`Bring ${r.repo} back: its ${plural(r.links, "link")} ask to be linked again`}
+              onClick={() => dismiss(r.repo, false)}
+            >
+              {r.repo}
+            </button>
+          ))}
+        </p>
+      )}
     </div>
+  );
+}
+
+/** The top bar's Settings button: with repos the project's docs link into that aren't linked, their number on it. */
+export function SettingsButton() {
+  const n = needLink.value.length;
+  const words = n ? `Settings: ${plural(n, "repo")} to link` : "Settings";
+  return (
+    <button
+      type="button"
+      class="iconbtn lk-at"
+      onClick={() => (settingsOpen.value = true)}
+      aria-label={words}
+      {...tip(words, "settings")}
+    >
+      <Gear />
+      {n > 0 && (
+        <span key={n} class="lk-badge lk-on" aria-hidden="true">
+          {n}
+        </span>
+      )}
+    </button>
   );
 }
 
 /** Settings in tabs, each a group of what they hold: System for the app as this browser keeps it, Project for the project open. */
 export function SettingsDialog() {
-  // Asked from a link's note: at Linked repos
+  // Asked from a link or a badge: at Linked repos
   const [tab, setTab] = useState<"system" | "project">(() =>
     askLink.peek() === undefined ? "system" : "project"
   );
+  const n = needLink.value.length;
   return (
     <Modal
       cls="settings"
@@ -232,7 +387,19 @@ export function SettingsDialog() {
         onChange={setTab}
         options={[
           { value: "system", label: "System" },
-          { value: "project", label: "Project" },
+          {
+            value: "project",
+            label: (
+              <>
+                Project
+                {n > 0 && (
+                  <span class="lk-badge" title={`${plural(n, "repo")} to link`}>
+                    {n}
+                  </span>
+                )}
+              </>
+            ),
+          },
         ]}
       />
       <div class="sbody2" key={tab}>
@@ -376,12 +543,12 @@ function SystemTab() {
         {on("advance", "Go on after a check")}
       </Row>
       <Row
-        label="Space twice unmarks"
+        label="Double Space"
         hint={
-          <Keyed text="On a reviewed change or node, a second [[act]] unmarks it; [[uncheck]] always does." />
+          <Keyed text="[[act]] twice marks what you picked reviewed, or unmarks it; once does neither, so no slip marks a thing. [[uncheck]] always unmarks." />
         }
       >
-        {on("doubleSpace", "Space twice unmarks")}
+        {on("doubleSpace", "Double Space")}
       </Row>
       <Row
         label="Fold reviewed changes"

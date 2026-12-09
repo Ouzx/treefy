@@ -191,6 +191,22 @@ export const twice = (
   at: number
 ) => !!last && last.what === what && at - last.at <= 400;
 
+/**
+ * What a Space does: without Double Space it marks, never unmarks; with it, a first Space only waits, and a second soon after (`again`)
+ * turns the mark, so neither a mark nor its undoing comes of one slip.
+ */
+export const spaceDoes = (double: boolean, again: boolean) =>
+  double ? (again ? "turn" : "wait") : "mark";
+
+/**
+ * W or S from `i` in a list of `n` that stops at its ends, as the changes you're in do: the next index, none past an end; from none
+ * picked (-1), the first going down, the last going up.
+ */
+export const stepTo = (n: number, i: number, down: boolean) => {
+  const j = i === -1 ? (down ? 0 : n - 1) : i + (down ? 1 : -1);
+  return j >= 0 && j < n ? j : undefined;
+};
+
 /** A sentence's keys, written [[action]] in it: the words between them, and each action, in order. */
 export const keyed = (text: string): (string | { key: Action })[] =>
   text
@@ -239,8 +255,12 @@ export const HELP: [
       ["Center the content, or let it fill the pane", ["center"]],
       ["Every node in full, or each on one line", ["details"]],
       ["Open VS Code at the line you're on", ["editor"]],
-      ["Search the code", ["searchCode"]],
+      [
+        "Find in the page: the review's flows and code, the Wizard's steps; elsewhere, search the code",
+        ["searchCode"],
+      ],
       ["These keys", ["help"]],
+      ["The legend: what the page's marks and colors mean", ["legend"]],
       [
         "In the review session: start a new one; copy its open notes",
         ["newSession", "copyNotes"],
@@ -252,7 +272,7 @@ export const HELP: [
     [
       ["Flows, Map, Flags", ["prevTab", "nextTab"]],
       [
-        "Up or down the list at hand: nodes, or changes once in them",
+        "Up or down the list at hand: nodes, or the node's changes once in them, never past its last",
         ["up", "down"],
       ],
       [
@@ -263,7 +283,7 @@ export const HELP: [
       ["Fold or unfold what you picked, its mark kept", ["fold"]],
       ["Mark what you picked not reviewed", ["uncheck"]],
       [
-        "With Double Space on in the settings: twice on what's reviewed unmarks it",
+        "With Double Space on in the settings: twice marks what you picked, or unmarks it; once does neither",
         ["act"],
       ],
       [
@@ -276,7 +296,6 @@ export const HELP: [
       ["The change picked old beside new, or back", ["split"]],
       ["Hide or show whitespace-only changes", ["space"]],
       ["Hide the noise: reviewed, tests, generated, deleted", ["filter"]],
-      ["What the dots and colors mean", ["legend"]],
       ["Pick the commits to review", ["commits"]],
       ["Your last round of it, then the one before, against now", ["rounds"]],
       ["Approve the change, or take it back", ["approve"]],
@@ -292,7 +311,10 @@ export const HELP: [
     [
       ["The step before or after", ["out", "in"]],
       ["Up or down the steps", ["up", "down"]],
-      ["Mark the step reviewed and go on", ["act"]],
+      [
+        "Mark the step reviewed and go on; with Double Space on, twice, which unmarks a step reviewed",
+        ["act"],
+      ],
       ["Mark the step not reviewed", ["uncheck"]],
     ],
   ],

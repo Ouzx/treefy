@@ -104,6 +104,10 @@
   --teal: #076e65;
   --teal-soft: rgba(10, 124, 114, 0.09);
   --teal-fill: #0f766e;
+  /* Your agent's own color, orchid, which nothing else wears: its marks, the edge down the lines it speaks of, its popover's
+     accent (ADR-079). Its hue halfway between purple (merged, a section, a link to a doc) and red, so it reads as neither */
+  --agent: #ad1a99;
+  --agent-soft: rgba(173, 26, 153, 0.1);
   --add-bg: #e9f8ee;
   --add-strong: #c3edcf;
   /* How much of its tint a run of changed lines takes: all of it on light, where a softer one washes out; less on dark */
@@ -152,6 +156,8 @@
     --purple-soft: rgba(201, 163, 255, 0.15);
     --teal: #4fd6c3;
     --teal-soft: rgba(79, 214, 195, 0.14);
+    --agent: #ee78dc;
+    --agent-soft: rgba(238, 120, 220, 0.16);
     --add-bg: rgba(63, 185, 80, 0.14);
     --add-strong: rgba(63, 185, 80, 0.24);
     --run-tint: 55%;
@@ -197,6 +203,8 @@
   --purple-soft: rgba(201, 163, 255, 0.15);
   --teal: #4fd6c3;
   --teal-soft: rgba(79, 214, 195, 0.14);
+  --agent: #ee78dc;
+  --agent-soft: rgba(238, 120, 220, 0.16);
   --add-bg: rgba(63, 185, 80, 0.14);
   --add-strong: rgba(63, 185, 80, 0.24);
   --run-tint: 55%;

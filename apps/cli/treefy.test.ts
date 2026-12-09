@@ -810,6 +810,49 @@ describe("treefy link", () => {
       "billing"
     );
   });
+
+  test("treefy review names each repo the change's links lead into that isn't linked, the docs those links are in, and the command that links it; a folder here, the repo itself or a linked repo never", () => {
+    const billing = fx.repo({ "docs/pay.md": PAY });
+    const doc = (tail: string) =>
+      t(
+        "# Uploads",
+        "",
+        "```text",
+        "Upload job (src/job.ts)",
+        `└── send it → src/job.ts${tail}`,
+        "```",
+        ""
+      );
+    const dir = fx.repo({ "src/job.ts": "x\n", "docs/job.md": doc("") });
+    fx.branch(dir, "wt/far", {
+      "docs/job.md": doc(
+        ` ← see [[billing/docs/pay]], [[billing/docs/gone|gone]], [[ledger/docs/book#Pay]], [[src/gone]] and [[${basename(dir)}/docs/gone]]`
+      ),
+    });
+    const hint = (...repos: string[]) =>
+      t(
+        "## Repos to link",
+        "",
+        "These tree docs link into repos not linked to this project, so those links name nothing here. Link each to its folder on this machine, found beside this repo or among its workspace's submodules, never a guessed path; then review again:",
+        "",
+        ...repos.map(
+          (r) => `- ${r}, from docs/job.md: treefy link ${r} <its folder>`
+        ),
+        "",
+        "## Code"
+      );
+    expect(treefy(["review", "wt/far"], dir)).toContain(
+      hint("billing", "ledger")
+    );
+    treefy(["link", "billing", billing], dir);
+    expect(treefy(["review", "wt/far"], dir)).toContain(hint("ledger"));
+    // Dismissed in the app, as a repo you don't have, it's named no more
+    writeFileSync(
+      `${dir}/.git/treefy/linked.json`,
+      JSON.stringify({ repos: { billing }, dismissed: ["ledger"] })
+    );
+    expect(treefy(["review", "wt/far"], dir)).not.toContain("## Repos to link");
+  });
 });
 
 describe("treefy notes and treefy tour", () => {

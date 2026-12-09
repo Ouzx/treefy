@@ -11,7 +11,6 @@ import type { Commit } from "../types";
 import { Badge, Empty, Loading } from "./bits";
 import { CodeHistory } from "./FileSide";
 import { Book, Code, History, Link } from "./icons";
-import { LinkNotes } from "./Linked";
 import { DetailsToggle, FlowTree } from "./Tree";
 
 /** A wikilink's doc as a path in the catalog. */
@@ -326,7 +325,6 @@ function Doc({
                 }
               }}
             />
-            <LinkNotes tree={m.tree} />
           </div>
           <div class="prose">
             {intro?.body.trim() && (

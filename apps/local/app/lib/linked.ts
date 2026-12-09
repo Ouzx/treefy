@@ -1,5 +1,4 @@
-import { nodes, repoOf, resolveLink, wikilinks } from "@treefy/core";
-import type { Tree } from "@treefy/core";
+import { nodes, parse, repoOf, resolveLink, wikilinks } from "@treefy/core";
 
 import type { Entry, Linked } from "../types";
 
@@ -36,22 +35,43 @@ export function whereTo(
     : { kind: "unlinked", repo: to.repo };
 }
 
-/** The repos a tree's wikilinks lead into that aren't linked to the project: each once, in the order the tree draws them. */
-export const unlinkedIn = (
-  tree: Tree,
-  docs: readonly string[],
+/** A repo a project's tree docs link into that isn't linked to it: how many links lead there, and from which docs, how many each. */
+interface ToLink {
+  repo: string;
+  links: number;
+  from: { doc: string; links: number }[];
+}
+
+/**
+ * The repos a project's tree docs link into that aren't linked to it, across every flow: each with its links and the docs they're
+ * in, in the flows' order; the most links first, then by name.
+ */
+export function toLink(
+  flows: readonly { path: string; tree: string }[],
   linked: Linked,
   self: readonly string[] = []
-) => [
-  ...new Set(
-    nodes(tree).flatMap(([, n]) =>
-      wikilinks(n).flatMap((w) => {
+): ToLink[] {
+  const docs = flows.map((f) => f.path);
+  const by = new Map<string, Map<string, number>>();
+  for (const f of flows) {
+    for (const [, n] of nodes(parse(f.tree))) {
+      for (const w of wikilinks(n)) {
         const to = whereTo(w.doc, docs, linked, self);
-        return to?.kind === "unlinked" ? [to.repo] : [];
-      })
-    )
-  ),
-];
+        if (to?.kind === "unlinked") {
+          const from = by.get(to.repo) ?? new Map<string, number>();
+          by.set(to.repo, from.set(f.path, (from.get(f.path) ?? 0) + 1));
+        }
+      }
+    }
+  }
+  return [...by]
+    .map(([repo, from]) => ({
+      repo,
+      links: [...from.values()].reduce((a, b) => a + b, 0),
+      from: [...from].map(([doc, links]) => ({ doc, links })),
+    }))
+    .sort((a, b) => b.links - a.links || (a.repo < b.repo ? -1 : 1));
+}
 
 /** A linked repo's entry for the branch of the review a link was opened from: the branch's own, else its worktree's on that branch. */
 export const entryFor = (entries: readonly Entry[], branch?: string) =>

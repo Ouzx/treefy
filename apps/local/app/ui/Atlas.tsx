@@ -1328,29 +1328,46 @@ function ShapePicker({
   );
 }
 
+/** A marker as the atlas draws it, alone, for a legend: a PR's or a doc's, in its state, with what it carries. */
+export const LegendMark = ({
+  prs,
+  state,
+  marks = {},
+}: {
+  prs: boolean;
+  state: string;
+  marks?: GNode["marks"];
+}) => (
+  <svg width="18" height="18" viewBox="-11 -11 22 22" aria-hidden="true">
+    <g class={`g-node ${prs ? "pr" : "doc"} ${state} plain-ring`}>
+      <Marker
+        n={{ id: "", label: "", state, lane: "", group: "", marks }}
+        docs={!prs}
+      />
+    </g>
+  </svg>
+);
+
+/** A line as an atlas draws it, alone, for a legend: its classes, and its line's hue. */
+export const LegendLine = ({ cls, hue }: { cls: string; hue?: number }) => (
+  <svg width="22" height="10" aria-hidden="true">
+    <path d="M1 5h20" class={cls} style={tint(hue)} />
+  </svg>
+);
+
 /**
  * What the generic shapes' markers and lines mean: a doc's part in a change; a PR's state by its marker's shape and fill, its line's
- * color by the ring, what it carries, the hubs; then the lines.
+ * color by the ring, what it carries, the hubs; then the lines. The app's legend draws them too (ui/Legend.tsx#LegendButton).
  */
 function GraphLegend({ prs, hubs }: { prs: boolean; hubs: boolean }) {
-  const mk = (state: string, marks: GNode["marks"] = {}) => (
-    <svg width="18" height="18" viewBox="-11 -11 22 22" aria-hidden="true">
-      <g class={`g-node ${prs ? "pr" : "doc"} ${state} plain-ring`}>
-        <Marker
-          n={{ id: "", label: "", state, lane: "", group: "", marks }}
-          docs={!prs}
-        />
-      </g>
-    </svg>
+  const mk = (state: string, marks?: GNode["marks"]) => (
+    <LegendMark prs={prs} state={state} marks={marks} />
   );
   const line = (kind: string, hue?: number) => (
-    <svg width="22" height="10" aria-hidden="true">
-      <path
-        d="M1 5h20"
-        class={`g-edge ${kind} ${hue === undefined ? "" : "hued"}`}
-        style={tint(hue)}
-      />
-    </svg>
+    <LegendLine
+      cls={`g-edge ${kind} ${hue === undefined ? "" : "hued"}`}
+      hue={hue}
+    />
   );
   if (!prs) {
     return (

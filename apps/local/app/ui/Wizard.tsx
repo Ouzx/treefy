@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { docView, hk } from "../lib/derive";
 import type { DocView } from "../lib/derive";
 import { byReading, codeCalls, leftOut, nodeCalls, worst } from "../lib/first";
-import { controlOf, which } from "../lib/keys";
+import { controlOf, spaceDoes, twice, which } from "../lib/keys";
 import { stateOf, units } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
@@ -31,6 +31,7 @@ import {
   revNow,
   reviews,
   route,
+  settings,
   toast,
   tours,
   writeNote,
@@ -47,6 +48,7 @@ import {
   tip,
   useSlide,
 } from "./bits";
+import { walked } from "./Find";
 import { useWidth } from "./Hunk";
 import { Alert, Arrow, ArrowLeft, Check, Message, Wand } from "./icons";
 import {
@@ -363,6 +365,11 @@ function Walk({
     () => (tour ? withRest(fromTour(tour, review, views, u, pre)) : walk()),
     [tour, review, views, u, rank, pre, doubted]
   );
+  // The page's find reads the steps as they are (ui/Find.tsx)
+  useEffect(() => {
+    walked.value = { review, steps };
+    return () => void (walked.value = undefined);
+  }, [review, steps]);
   const seenKey = `treefy:seen:${name.value}:${id}`;
   const [seen, setSeen] = useState<ReadonlySet<number>>(
     () => new Set(kept.get<number[]>(seenKey, []))
@@ -413,7 +420,10 @@ function Walk({
     here.pane = () => document.querySelector(".wmain");
     return () => void ((here.note = undefined), (here.pane = undefined));
   });
-  // A and D, or W and S, go to the step before or after; Space marks it reviewed and goes on, Ctrl and Space unmarks it
+  // A and D, or W and S, go to the step before or after; Space marks it reviewed and goes on, Ctrl and Space unmarks it. With Double
+  // Space on, one Space only waits: a second soon after marks the step and goes on, or unmarks one reviewed, and alone it says so
+  const space = useRef<{ what: string; at: number }>(undefined);
+  const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || document.querySelector(".scrim")) {
@@ -428,10 +438,34 @@ function Walk({
         "uncheck",
         ...(control ? [] : (["act"] as const)),
       ]);
+      if (!k) {
+        return;
+      }
+      const last = space.current;
+      space.current = undefined;
+      clearTimeout(lone.current);
+      const what = `${i}`;
+      const does =
+        k === "act" &&
+        spaceDoes(
+          settings.value.doubleSpace,
+          !e.repeat && twice(last, what, e.timeStamp)
+        );
       if (k === "in" || k === "down") {
         next();
       } else if (k === "out" || k === "up") {
         to(i - 1);
+      } else if (does === "wait") {
+        space.current = { what, at: e.timeStamp };
+        lone.current = setTimeout(
+          () =>
+            toast(
+              "Double Space is on: Space twice marks the step reviewed, or unmarks it"
+            ),
+          450
+        );
+      } else if (does === "turn" && step && doneAt(i) && step.keys.length) {
+        check(step.keys, false, u, titles, step.v ? "tree" : "code");
       } else if (k === "act") {
         finish();
       } else if (k === "uncheck") {
@@ -481,7 +515,7 @@ function Walk({
     <div class="wizard">
       <aside class="wside">
         <div class="whead">
-          <div class="wk">
+          <div class={tour ? "wk agt" : "wk"}>
             <Wand size={14} />{" "}
             {tour
               ? "A tour from your agent"

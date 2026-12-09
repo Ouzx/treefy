@@ -20,9 +20,9 @@ const whereOf = (at: TourStep["at"]) =>
 /**
  * Your agent's calls and doubts on a place behind one mark, its own (bits.tsx#CallMark): the one that weighs most's. Hovering it
  * shows them, pressing it opens them until a press outside or Esc closes them, as the browser closes a popover; it is a button, so the
- * keys reach it too. They open from the mark, down and to the right, on glass: each one's mark, whose it is ("Your agent's call: …",
- * "Your agent's doubt"), where it is, its title and its words; each a place a right-click mentions in the review session. `onHover`
- * tells when the pointer or the keys are on it.
+ * keys reach it too. They open from the mark, down and to the right, on a plain surface edged in your agent's color, never tinted by
+ * the line under it: each one's mark, whose it is ("Your agent's call: …", "Your agent's doubt") in that color, where it is, its title
+ * and its words; each a place a right-click mentions in the review session. `onHover` tells when the pointer or the keys are on it.
  */
 export function CallPop({
   calls = [],
@@ -115,7 +115,7 @@ export function CallPop({
         popover="auto"
         role="dialog"
         aria-label="Your agent's calls and doubts"
-        class={`cpop ${CALL_WORDS[mark][1]}`}
+        class="cpop"
         style={{ "position-anchor": `--cp${id}` }}
       >
         {calls.map((c) => (
@@ -164,8 +164,8 @@ export function CallPop({
 }
 
 /**
- * The calls and doubts pinned on a line, as the agent's mark at the start of its line numbers: hovering it lights the numbers of the
- * lines they are on (`onHover`), pressing it opens them (CallPop).
+ * The calls and doubts pinned on a line, as the agent's mark at the start of its line numbers, the dashed edge in its color down the
+ * lines they are on (lib/first.ts#pinnedRows): hovering it lights those lines' numbers too (`onHover`), pressing it opens them (CallPop).
  */
 export const LineCall = ({
   calls,

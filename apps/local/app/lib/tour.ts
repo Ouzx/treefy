@@ -152,7 +152,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "Act",
-    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, or a step of the Wizard, and never unmarks. [[uncheck]] marks it not reviewed, as [[act]] twice does with Double Space on in the settings; [[fold]] folds it or opens it, its mark kept. A press on a card picks it, so the keys act on that one, and what they act on comes into view.",
+    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, within the node, or a step of the Wizard, and never unmarks. [[uncheck]] marks it not reviewed. With Double Space on in the settings, [[act]] twice marks it or unmarks it, and once does neither. [[fold]] folds it or opens it, its mark kept. A press on a card picks it, so the keys act on that one, and what they act on comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },
@@ -164,7 +164,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "A step further",
-    text: "Held with the key beside the space bar, a key reaches further: [[undo]] takes back your last mark and shows you what came back, [[redo]] takes it again; [[box]] finds anything a few keys away, [[searchCode]] searches the code.",
+    text: "Held with the key beside the space bar, a key reaches further: [[undo]] takes back your last mark and shows you what came back, [[redo]] takes it again; [[box]] finds anything a few keys away, [[searchCode]] finds words in the page: here every flow and line of the change, in the Wizard its steps, elsewhere the code.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".topbar .search",
   },

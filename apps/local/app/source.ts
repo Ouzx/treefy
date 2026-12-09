@@ -217,6 +217,16 @@ export function api(key?: string): Source {
         })
       );
     },
+    dismiss: (name, repo, on) =>
+      json<Linked>(`/api/linked/dismiss?${of(name)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: repo, dismissed: on }),
+      }),
+    near: (name, repos) =>
+      json<Record<string, string>>(
+        `/api/linked/near?${of(name)}${repos.map((r) => `&name=${enc(r)}`).join("")}`
+      ),
     project: (name, fresh, again) =>
       kept<Project>(`/api/project?${of(name)}`, fresh, again),
     review: (name, entry, fresh, again) =>

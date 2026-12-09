@@ -65,7 +65,7 @@ export function anchorWords(a?: Anchor) {
  * Goes back where a note's place was added, else where the note was written: the same view, change and pick, or the tour's step
  * (lib/from.ts#routeOf). A note from before it kept that goes where it points, on its own change (lib/from.ts#placeRoute).
  */
-export function goBack(n: Note, a?: Anchor) {
+export function goBack(n: Pick<Note, "from" | "entry">, a?: Anchor) {
   const from = a?.from ?? n.from;
   if (from) {
     const to = routeOf(from);
@@ -246,6 +246,8 @@ function Dock() {
     const t = setInterval(() => void loadNotes(true), 15_000);
     return () => clearInterval(t);
   }, []);
+  // Where the note is written, as it'll keep it: read with the route, so it follows you as you move
+  const here = fromHere();
   const add = async () => {
     if ((!text.trim() && !refs.length) || busy) {
       return;
@@ -425,6 +427,33 @@ function Dock() {
                 </button>
               </span>
             ))}
+          </div>
+        )}
+        {/* The places the note will carry, as a sent note shows them: where each chip was added, else where it's written, which
+            follows you as you move; each goes there */}
+        {here && (
+          <div class="dplaces lk-carry">
+            <span class="faint">{refs.length ? "Added in" : "Written in"}</span>
+            {(refs.length ? refs : [undefined]).map((a, i) => {
+              const back = a?.from ?? here;
+              return (
+                <button
+                  type="button"
+                  key={i}
+                  class="anchor linkish"
+                  title={
+                    a
+                      ? `Back where you added ${anchorWords(a)}`
+                      : "Where the note is written: it goes back here"
+                  }
+                  onClick={() =>
+                    goBack({ from: here, entry: route.peek().entry }, a)
+                  }
+                >
+                  {back.label}
+                </button>
+              );
+            })}
           </div>
         )}
         {fix && (

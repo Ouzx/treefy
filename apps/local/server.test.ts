@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { request } from "node:http";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -1752,15 +1752,24 @@ describe("linked repos", () => {
     const billing = repo({ "docs/pay.md": PAY });
     const { send, json } = await start(dir);
     const folders = ["docs", "src"];
-    expect(await json("/api/linked")).toEqual({ repos: {}, folders });
+    const dismissed: string[] = [];
+    expect(await json("/api/linked")).toEqual({
+      repos: {},
+      folders,
+      dismissed,
+    });
     const link = (body: string, type = "application/json") =>
       send("POST", "/api/linked", body, { "content-type": type });
     const ok = await link(JSON.stringify({ name: "billing", path: billing }));
     expect([ok.status, await ok.json()]).toEqual([
       200,
-      { repos: { billing }, folders },
+      { repos: { billing }, folders, dismissed },
     ]);
-    expect(await json("/api/linked")).toEqual({ repos: { billing }, folders });
+    expect(await json("/api/linked")).toEqual({
+      repos: { billing },
+      folders,
+      dismissed,
+    });
     expect(
       JSON.parse(readFileSync(`${dir}/.git/treefy/linked.json`, "utf-8"))
     ).toEqual({ repos: { billing } });
@@ -1780,7 +1789,47 @@ describe("linked repos", () => {
     }
     expect((await send("DELETE", "/api/linked?name=billing")).status).toBe(204);
     expect((await send("DELETE", "/api/linked?name=billing")).status).toBe(404);
-    expect(await json("/api/linked")).toEqual({ repos: {}, folders });
+    expect(await json("/api/linked")).toEqual({
+      repos: {},
+      folders,
+      dismissed,
+    });
+  });
+
+  test("/api/linked/dismiss: a repo you don't have dismissed by its name, or brought back, as JSON; /api/linked/near: where repos by those names likely are", async () => {
+    const around = scratch();
+    const made = (path: string) => (mkdirSync(path, { recursive: true }), path);
+    const dir = made(join(around, "shop"));
+    repo({ "src/job.ts": JOB, "docs/job.md": DOC }, dir);
+    const billing = repo({ "docs/pay.md": PAY }, made(join(around, "billing")));
+    const { send, json } = await start(dir);
+    const dismiss = (body: unknown, type = "application/json") =>
+      send("POST", "/api/linked/dismiss", JSON.stringify(body), {
+        "content-type": type,
+      });
+    const on = await dismiss({ name: "ledger", dismissed: true });
+    expect([on.status, (await on.json()).dismissed]).toEqual([200, ["ledger"]]);
+    expect((await json("/api/linked")).dismissed).toEqual(["ledger"]);
+    expect(
+      JSON.parse(readFileSync(`${dir}/.git/treefy/linked.json`, "utf-8"))
+    ).toEqual({ dismissed: ["ledger"] });
+    const off = await dismiss({ name: "ledger", dismissed: false });
+    expect((await off.json()).dismissed).toEqual([]);
+    for (const bad of [
+      {},
+      { name: "a/b", dismissed: true },
+      { name: "x", dismissed: "yes" },
+      { name: "x", dismissed: true, more: 1 },
+    ]) {
+      expect([bad, (await dismiss(bad)).status]).toEqual([bad, 400]);
+    }
+    expect(
+      (await dismiss({ name: "x", dismissed: true }, "text/plain")).status
+    ).toBe(415);
+    expect(
+      await json("/api/linked/near?name=billing&name=ledger&name=shop")
+    ).toEqual({ billing });
+    expect(await json("/api/linked/near")).toEqual({});
   });
 
   test("a review reads a link into a linked repo there: linked from the app, each review is read again, a commit's kept one too", async () => {
@@ -3580,6 +3629,7 @@ describe("guards and the app", () => {
       "POST /api/prs/cleanup",
       "POST /api/prs/checkout",
       "POST /api/linked",
+      "POST /api/linked/dismiss",
       "POST /api/links",
       "POST /api/hunk",
       "POST /api/launch",

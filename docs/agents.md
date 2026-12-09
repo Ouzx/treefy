@@ -13,10 +13,12 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── Notes and tours → treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
 │   ├── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 │   └── Linked repos → a doc that points into another repo: treefy link <name> <path>, so the link opens and the review checks it there
+│         one treefy review names as not linked: the agent finds that repo's folder on this machine and links it, never a guessed path
 ├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview and link, each described once for every surface → apps/cli/tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 │   └── link → the repos linked to the project, by the first folder of the links into them; one linked, moved or unlinked → apps/cli/verbs.ts#linkOf
 │         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/links.ts#linkRepo, apps/local/links.ts#unlinkRepo, apps/local/links.ts#nameFlaw)
+│         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs.ts#reviewText, apps/local/links.ts#dismissedRepos)
 │         every review the CLI makes reads them (apps/cli/verbs.ts#linkedAt, apps/local/links.ts#linkedRepos) ← see [[docs/review]]
 ├── 3. A shell → treefy notes, notes --resolve, tour, review, docs, doubt, prereview, link and ready, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it

@@ -41,6 +41,7 @@ import type { Commit, Def, Pr } from "../types";
 import { EntryIcon, Keys, useLayer } from "./bits";
 import { Kind } from "./Crumbs";
 import { blameOn, filterFiles } from "./Files";
+import { findOpen } from "./Find";
 import {
   Book,
   Branch,
@@ -294,12 +295,24 @@ export function Palette() {
     if (p.github) {
       act("Open on GitHub", <External />, () => void openOnGitHub());
     }
+    // Review and the Wizard find in the page with the code search's key; elsewhere the key searches the code (ui/Find.tsx#findKey)
+    const findHere = r.view === "review" || r.view === "wizard";
+    if (findHere) {
+      act(
+        r.view === "wizard"
+          ? "Find in the Wizard's steps"
+          : "Find in this review: its flows and code",
+        <Search />,
+        () => (findOpen.value = true),
+        "searchCode"
+      );
+    }
     if (src.value.grep) {
       act(
         "Search the code: words, /regex/, path:, symbol:",
         <Search />,
         searchCode,
-        "searchCode"
+        findHere ? undefined : "searchCode"
       );
     }
     if (r.view === "files" && src.value.blame) {

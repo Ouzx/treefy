@@ -1,0 +1,15 @@
+/** The legend's places: what every page shows, then each page's own, in the views' order (ui/Legend.tsx). */
+export const PLACES = [
+  { value: "all", label: "Everywhere" },
+  { value: "review", label: "Review" },
+  { value: "wizard", label: "Wizard" },
+  { value: "prs", label: "PRs" },
+  { value: "files", label: "Files" },
+  { value: "docs", label: "Docs" },
+  { value: "overview", label: "Overview" },
+] as const;
+export type Place = (typeof PLACES)[number]["value"];
+
+/** The legend's place of a page: its own, else everywhere's (a drawn tree's page). */
+export const placeOf = (view: string): Place =>
+  PLACES.find((p) => p.value === view && p.value !== "all")?.value ?? "all";

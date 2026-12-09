@@ -220,7 +220,8 @@ export const cycleTheme = () =>
 let next = 0;
 export function toast(text: string) {
   const id = ++next;
-  toasts.value = [...toasts.value, { id, text }];
+  // The same words again, while they show, start over: a key pressed at a list's end says so once
+  toasts.value = [...toasts.value.filter((t) => t.text !== text), { id, text }];
   setTimeout(
     () =>
       (toasts.value = toasts.value.map((t) =>

@@ -61,7 +61,15 @@ import {
 } from "./data";
 import { io } from "./io";
 import { lanes as lanesOf } from "./lanes";
-import { linkedRepos, linkRepo, nameFlaw, unlinkRepo } from "./links";
+import {
+  dismissedRepos,
+  dismissRepo,
+  linkedRepos,
+  linkRepo,
+  nameFlaw,
+  nearRepos,
+  unlinkRepo,
+} from "./links";
 import {
   activate,
   active,
@@ -1716,8 +1724,10 @@ export async function serve({
       }
       case "GET /api/linked":
       case "POST /api/linked":
-      case "DELETE /api/linked": {
-        // The repos linked to the project, and the folders at its top: a link whose first folder is neither opens nothing (links.ts)
+      case "DELETE /api/linked":
+      case "POST /api/linked/dismiss": {
+        // The repos linked to the project, and the folders at its top: a link whose first folder is neither opens nothing (links.ts);
+        // and the ones dismissed, which its docs link into and you don't have
         const linked = async () =>
           Response.json({
             repos: linkedRepos(await store()),
@@ -1725,6 +1735,7 @@ export async function serve({
               .filter((e) => e.isDirectory() && e.name !== ".git")
               .map((e) => e.name)
               .sort(),
+            dismissed: dismissedRepos(await store()),
           });
         if (req.method === "GET") {
           return linked();
@@ -1737,12 +1748,28 @@ export async function serve({
           return new Response(null, { status: 204 });
         }
         const body: unknown = await req.json().catch(() => undefined);
-        const b = body as { name: unknown; path: unknown };
+        const b = body as { name: unknown; path: unknown; dismissed: unknown };
+        const keys =
+          typeof body === "object" && body !== null && !Array.isArray(body)
+            ? Object.keys(body).sort().join(",")
+            : "";
+        // A repo you don't have, dismissed by its name or brought back: its links ask no more
+        if (url.pathname === "/api/linked/dismiss") {
+          if (
+            keys !== "dismissed,name" ||
+            typeof b.dismissed !== "boolean" ||
+            nameFlaw(b.name)
+          ) {
+            return fail(
+              400,
+              `send {"name": "<the first folder of the links into it>", "dismissed": true or false}: ${nameFlaw(b?.name) ?? "dismissed a boolean"}`
+            );
+          }
+          dismissRepo(await store(), b.name as string, b.dismissed);
+          return linked();
+        }
         if (
-          typeof body !== "object" ||
-          body === null ||
-          Array.isArray(body) ||
-          Object.keys(body).sort().join(",") !== "name,path" ||
+          keys !== "name,path" ||
           typeof b.path !== "string" ||
           nameFlaw(b.name)
         ) {
@@ -1759,6 +1786,16 @@ export async function serve({
         // Each review is read again, a commit's kept one too; the watch tells the pages
         repo.forget();
         return linked();
+      }
+      case "GET /api/linked/near": {
+        // Where the repos by these names likely are, to link with one press: beside the project, or served here (links.ts#nearRepos)
+        return Response.json(
+          await nearRepos(
+            repo.top,
+            url.searchParams.getAll("name"),
+            [...repos.values()].map((r) => r.top)
+          )
+        );
       }
       case "GET /api/links": {
         return Response.json(links(await store()));

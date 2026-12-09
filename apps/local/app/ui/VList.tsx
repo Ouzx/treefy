@@ -12,6 +12,9 @@ export interface VApi {
   show: (i: number, at?: At) => void;
 }
 
+/** Each list drawn, by its element: what finds a row by the page (ui/Find.tsx) brings it into view as the list's owner would. */
+export const vlists = new WeakMap<Element, VApi>();
+
 /** A list of this many rows or fewer draws them all once it nears the view, and from then on. */
 const FEW = 150;
 
@@ -288,10 +291,7 @@ export function VList({
     }
   };
   useLayoutEffect(() => {
-    if (!api) {
-      return;
-    }
-    api.current = {
+    const it: VApi = {
       show(i, at = "top") {
         const el = box.current;
         const pane = st.pane;
@@ -312,6 +312,10 @@ export function VList({
         st.check();
       },
     };
+    if (api) {
+      api.current = it;
+    }
+    vlists.set(box.current!, it);
   });
 
   // The rows to draw: the stretch's, all of a short list's, and those kept; empty room of their height between them

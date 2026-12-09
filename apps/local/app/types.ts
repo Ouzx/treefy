@@ -345,10 +345,14 @@ export function resolvedAs(note: Note, on: boolean, reply?: string): Note {
 }
 
 /** Where the UI reads its data: the local server, or a snapshot embedded in the page. */
-/** The repos linked to a project, each one's top folder by the first folder of the links into it, and the folders at its own top. */
+/**
+ * The repos linked to a project, each one's top folder by the first folder of the links into it, and the folders at its own top;
+ * the names of the repos its docs link into that you dismissed, as ones you don't have.
+ */
 export interface Linked {
   repos: Record<string, string>;
   folders: string[];
+  dismissed?: string[];
 }
 
 export interface Source {
@@ -386,6 +390,13 @@ export interface Source {
   link?(name: string, repo: string, path: string): Promise<Linked>;
   /** The server only: unlinks a name from a project. */
   unlink?(name: string, repo: string): Promise<void>;
+  /** The server only: dismisses a repo a project's docs link into, as one you don't have, or brings it back. */
+  dismiss?(name: string, repo: string, on: boolean): Promise<Linked>;
+  /** The server only: where the repos by these names likely are on this machine, by name; a name with none left out. */
+  near?(
+    name: string,
+    repos: readonly string[]
+  ): Promise<Record<string, string>>;
   /**
    * A project, and a review: the server answers from what it built last, at once, and gives `fresh` the new one when it differs;
    * `again`, as after a change, gives `fresh` whatever is newer than the copy the page holds.

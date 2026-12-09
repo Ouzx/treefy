@@ -1,10 +1,18 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { repo, scratch } from "@treefy/core/test/fixture";
+import { git, repo, scratch } from "@treefy/core/test/fixture";
 import { expect, test } from "vitest";
 
-import { linkedRepos, linkRepo, nameFlaw, unlinkRepo } from "./links";
+import {
+  dismissedRepos,
+  dismissRepo,
+  linkedRepos,
+  linkRepo,
+  nameFlaw,
+  nearRepos,
+  unlinkRepo,
+} from "./links";
 
 test("a repo is linked to a project by a name: its top folder kept in the project's store, linked.json, beside the review file", async () => {
   const store = join(scratch(), "treefy");
@@ -49,4 +57,46 @@ test("a name is one folder's name, as a link's first folder; the path an absolut
     "is not a folder in a git repo"
   );
   expect(linkedRepos(store)).toEqual({});
+});
+
+test("a repo you don't have is dismissed by its name, kept beside the links in linked.json; linking and unlinking keep it, and it comes back undismissed", async () => {
+  const store = join(scratch(), "treefy");
+  const billing = repo({ "a.md": "a\n" });
+  expect(dismissedRepos(store)).toEqual([]);
+  expect(dismissRepo(store, "ledger", true)).toEqual(["ledger"]);
+  expect(dismissRepo(store, "ledger", true)).toEqual(["ledger"]);
+  dismissRepo(store, "ops", true);
+  await linkRepo(store, "billing", billing);
+  expect(unlinkRepo(store, "gone")).toBe(false);
+  expect(JSON.parse(readFileSync(join(store, "linked.json"), "utf-8"))).toEqual(
+    { repos: { billing }, dismissed: ["ledger", "ops"] }
+  );
+  expect(unlinkRepo(store, "billing")).toBe(true);
+  expect(dismissRepo(store, "ledger", false)).toEqual(["ops"]);
+  expect(JSON.parse(readFileSync(join(store, "linked.json"), "utf-8"))).toEqual(
+    { repos: {}, dismissed: ["ops"] }
+  );
+  expect(() => dismissRepo(store, "a/b", true)).toThrow(/name/);
+});
+
+test("where a repo by a name likely is: a git repo of that name beside the project, or beside its main worktree, else one treefy serves; none for a plain folder or a name with neither", async () => {
+  const around = scratch();
+  const made = (path: string) => (mkdirSync(path, { recursive: true }), path);
+  const shop = repo({ "a.md": "a\n" }, made(join(around, "shop")));
+  const billing = repo({ "a.md": "a\n" }, made(join(around, "billing")));
+  made(join(around, "notes"));
+  const ledger = repo({ "a.md": "a\n" }, made(join(scratch(), "ledger")));
+  const names = ["billing", "ledger", "notes", "ops", "shop", "a/b", ".."];
+  // The project itself is never one: by its own name, nor served
+  expect(await nearRepos(shop, names, [shop, ledger])).toEqual({
+    billing,
+    ledger,
+  });
+  expect(await nearRepos(shop, names, [])).toEqual({ billing });
+  // From a worktree, beside the main one
+  made(join(around, "wt"));
+  git(shop, "worktree", "add", "-qb", "wt/x", join(around, "wt", "shop-x"));
+  expect(await nearRepos(join(around, "wt", "shop-x"), names, [])).toEqual({
+    billing,
+  });
 });
