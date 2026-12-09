@@ -169,8 +169,21 @@ describe("calls: a pre-review's ✓ ? ✗ on a node or on code", () => {
       [38, 39, undefined, 40, 41, 42, 43],
       [at(39, 40), at(43, 43)]
     );
-    expect([...pinnedRows(pins)]).toEqual([1, 2, 3, 6]);
+    expect([...pinnedRows(pins).keys()]).toEqual([1, 2, 3, 6]);
     expect(pinnedRows(new Map()).size).toBe(0);
+  });
+
+  test("each row covered names the block a hover on its numbers lights, its pin's first row to its last: where blocks overlap, the one pinned last", () => {
+    const at = (a: number, b: number) =>
+      step("?", { file: "src/pay.ts", lines: [a, b] }, `${a}`);
+    const pins = callPins([10, 11, 12, 13, 14, 15], [at(10, 14), at(12, 13)]);
+    expect([...pinnedRows(pins)]).toEqual([
+      [0, "0:4"],
+      [1, "0:4"],
+      [2, "2:3"],
+      [3, "2:3"],
+      [4, "0:4"],
+    ]);
   });
 
   test("a file's card holds its changes, each call once: with lines, where they meet any of them", () => {

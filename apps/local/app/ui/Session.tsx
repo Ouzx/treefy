@@ -32,6 +32,7 @@ import {
 } from "../store";
 import type { Anchor, Note, NoteKind } from "../types";
 import { Keyed, tip, useLayer } from "./bits";
+import { showPlace } from "./Find";
 import { Check, CopyIcon, Diff, Message, Minus, Plus, Trash, X } from "./icons";
 import { startTour, touring } from "./Tour";
 
@@ -85,6 +86,17 @@ export function goBack(n: Pick<Note, "from" | "entry">, a?: Anchor) {
         flows: project.value?.catalog.flows,
       })
     );
+  }
+}
+
+/**
+ * A press on one of a note's places: back where it was added (goBack), then to the place itself there, its lines brought into view
+ * and lit, its change or node opened when that view doesn't show it (ui/Find.tsx#showPlace).
+ */
+function goPlace(n: Pick<Note, "from" | "entry">, a?: Anchor) {
+  goBack(n, a);
+  if (a) {
+    void showPlace(a);
   }
 }
 
@@ -447,7 +459,7 @@ function Dock() {
                       : "Where the note is written: it goes back here"
                   }
                   onClick={() =>
-                    goBack({ from: here, entry: route.peek().entry }, a)
+                    goPlace({ from: here, entry: route.peek().entry }, a)
                   }
                 >
                   {back.label}
@@ -652,7 +664,7 @@ function Item({ n }: { n: Note }) {
                     ? `Back where you wrote it, on ${anchorWords(a)}`
                     : `Show ${anchorWords(a)}`
                 }
-                onClick={() => goBack(n, a)}
+                onClick={() => goPlace(n, a)}
               >
                 {back?.label ?? anchorWords(a)}
               </button>

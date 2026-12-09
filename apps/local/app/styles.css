@@ -3461,10 +3461,22 @@ button.chip:hover {
 }
 /* The keys' dialog's search, held over the rows it filters */
 .ksearch {
+  position: relative;
   padding: 12px 20px 4px;
 }
 .ksearch .input {
   width: 100%;
+}
+/* The key that goes into it, at its end, as the top bar's search shows its own; gone once you're in */
+.ksearch > .kbds {
+  position: absolute;
+  right: 32px;
+  top: calc(50% + 4px);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.ksearch:focus-within > .kbds {
+  visibility: hidden;
 }
 .krow {
   display: flex;
@@ -9670,8 +9682,8 @@ button.lg-row:active .lg-label {
 
 /* ── Read first: the pre-review's calls, the agent's doubts and must-read changes, before the rest ── */
 /* Your agent's mark: a square with a dashed edge and the agent's spark on its corner, never the round check you give; all of it in
-   your agent's own color but its glyph, which says the call (✓ green, ? and ~ amber, ✗ red), on the mark's own ground, so no line's
-   green or red under it washes it out (ADR-079) */
+   your agent's own color, its glyph too, which says the call by its shape (✓, ?, ✗, ~ a doubt), drawn in bold strokes, on the mark's
+   own ground, so no line's green or red under it washes it out. A ✗ is the solid one, its glyph cut out of it (ADR-079) */
 .call {
   position: relative;
   display: inline-grid;
@@ -9683,37 +9695,32 @@ button.lg-row:active .lg-label {
   border: 1px dashed var(--agent);
   border-radius: 5px;
   background: color-mix(in srgb, var(--agent) 12%, var(--surface));
-  font: 700 11px/1 var(--font-sans);
+  color: var(--agent);
   transition: transform var(--duration-quick) var(--ease-smooth-out);
 }
-/* The agent's spark, a four-pointed star on the top right corner: inside a mark beside its glyph it read as a + */
+.call > svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3.2;
+}
+/* The agent's spark, a full four-pointed star on the top right corner: inside a mark beside its glyph it read as a + */
 .call::after {
   content: "";
   position: absolute;
   top: -6px;
   right: -6px;
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   background: var(--agent);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0z'/%3E%3C/svg%3E")
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0Q12 8 20 10Q12 12 10 20Q8 12 0 10Q8 8 10 0z'/%3E%3C/svg%3E")
     center / contain no-repeat;
   pointer-events: none;
 }
+/* A ✗ is solid inside its dashed edge, a hair of ground between them, so the edge and the spark still read as the agent's */
 .call.x {
-  color: var(--red);
-}
-.call:is(.q, .dq) {
-  color: var(--amber);
-}
-/* A doubt's ~ is low and thin in the calls' size */
-.call.dq {
-  font-size: 15px;
-}
-.lcall > .call.dq {
-  font-size: 14px;
-}
-.call.ok {
-  color: var(--green);
+  padding: 1px;
+  background: var(--agent) content-box;
+  color: var(--surface);
 }
 button.call {
   cursor: pointer;
@@ -9776,10 +9783,31 @@ button.call:active {
     0 0,
     3px 0;
 }
+/* What a link went to glows a moment: a card, a node, a node's row, lines of code a note's place names (ui/Find.tsx#showPlace) */
 .chg.flash,
 .nodecard.flash,
-.grp.flash > .gl {
+.grp.flash > .gl,
+.cl.flash {
   animation: flash 1.1s ease-out;
+}
+/* At an end the keys can't pass (W or S at a node's or a step's first or last change, the change's last node): what's picked
+   blinks twice, softly, its ring a moment stronger */
+@keyframes edge {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+}
+@keyframes edge-row {
+  50% {
+    background: var(--accent-soft-2);
+  }
+}
+.chg.edge {
+  animation: edge 0.24s ease-in-out 2;
+}
+.grp.edge > .gl,
+.wi.edge {
+  animation: edge-row 0.24s ease-in-out 2;
 }
 .wi:has(.call) {
   grid-template-columns: 24px minmax(0, 1fr) auto;
@@ -9872,7 +9900,10 @@ button.call:active {
 }
 @media (prefers-reduced-motion: reduce) {
   .rfi,
-  .chg.flash {
+  .chg.flash,
+  .chg.edge,
+  .grp.edge > .gl,
+  .wi.edge {
     animation: none;
   }
   .rfi:hover,
@@ -10030,12 +10061,43 @@ button.call:active {
 .lcall > .call {
   width: 16px;
   height: 16px;
-  font-size: 10px;
 }
-.cl.chot > .ln,
-.sbs.chot > .cl > .ln {
-  background: color-mix(in srgb, var(--fg) 14%, var(--surface));
-  color: var(--fg);
+.lcall > .call > svg {
+  width: 12px;
+  height: 12px;
+}
+/* The lines a call covers, lit whole while their numbers or its mark are hovered (ui/AgentCall.tsx#LineCall): their numbers and
+   signs on your agent's ground, in its color, and a hairline of it over the first and under the last, across the code. The code
+   keeps the diff's color: a wash of orchid over green, its near opposite, reads gray */
+.vlist .cl.agtlit > :is(.ln, .mk):nth-child(n),
+.vlist .sbs.agtlit > .cl > :is(.ln, .mk):nth-child(n) {
+  background-color: color-mix(in srgb, var(--agent) 16%, var(--surface));
+  color: var(--agent);
+}
+.vlist .cl.agtlit.agtt::before,
+.vlist .cl.agtlit.agtb::after,
+.vlist .sbs.agtlit.agtt > .cl::before,
+.vlist .sbs.agtlit.agtb > .cl::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 1px;
+  pointer-events: none;
+  background: var(--agent);
+}
+/* What a line mark opens hangs under the last line of its block, lit, so they stay in sight (ui/AgentCall.tsx#CallPop); with no
+   room there, over the first, from its mark */
+@position-try --cp-above {
+  top: auto;
+  bottom: anchor(top);
+}
+.lcall > .cpop {
+  position-try-fallbacks:
+    --cp-above,
+    flip-inline,
+    --cp-above flip-inline;
 }
 /* What they say, opened from the mark down and to the right: a plain surface, never glass the line's green or red shows through,
    your agent's color its edge, its left one lit, and the words saying whose; each call's color on its glyph alone */
@@ -10245,6 +10307,18 @@ button.call:active {
 .fd .sx-h {
   grid-template-columns: 56px minmax(0, 1fr);
 }
+/* The row ↓ and ↑ moved to in the field, not gone to yet: ringed in the accent, as the keys' focus is; on the match gone to, both */
+.fd .sx-h.fd-cur {
+  background: var(--hover);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.fd .sx-h.on.fd-cur {
+  background: var(--accent-soft);
+  box-shadow:
+    inset 2px 0 0 var(--accent-fill),
+    inset 0 0 0 1px var(--accent);
+}
 .fd-words .sx-t {
   font-family: var(--font-sans);
 }
@@ -10421,6 +10495,14 @@ button.call:active {
 }
 .lk-ov:hover > svg:last-child {
   transform: translateX(2px);
+}
+/* A step or a file named in a repo not linked: why it can't open, and the press that links it, on the line after it */
+.lk-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
 }
 /* The composer's places: where its chips were added, else where it's written */
 .lk-carry {

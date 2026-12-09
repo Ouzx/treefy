@@ -53,6 +53,11 @@ export const KEYS = {
   // Ctrl itself, on a Mac too, where ⌘ and Space is the system's search
   uncheck: ["Ctrl+Space"],
   open: ["Enter"],
+  // In Review and the Wizard, pressed twice: the whole node or step reviewed, or not; with Shift once, the next one or the one before
+  markNode: ["Enter"],
+  unmarkNode: ["Backspace"],
+  nextNode: ["Shift+Enter"],
+  prevNode: ["Shift+Backspace"],
   // A review
   prevFlow: ["Shift+W"],
   nextFlow: ["Shift+S"],
@@ -107,6 +112,7 @@ const NAMES: Record<string, [mac: string, other: string]> = {
   ArrowDown: ["↓", "↓"],
   Escape: ["Esc", "Esc"],
   Enter: ["Return", "Enter"],
+  Backspace: ["⌫", "Backspace"],
   Space: ["Space", "Space"],
   PageUp: ["PgUp", "PgUp"],
   PageDown: ["PgDn", "PgDn"],
@@ -115,6 +121,9 @@ const NAMES: Record<string, [mac: string, other: string]> = {
 /** A chord's caps, in the order pressed, as the keyboard of this OS labels them: Mod+Shift+F is ⌘ ⇧ F on a Mac, Ctrl Shift F elsewhere. */
 export const caps = (chord: string, mac = isMac()) =>
   parts(chord).map((p) => NAMES[p]?.[mac ? 0 : 1] ?? p);
+
+/** An action's first key, as a sentence names it: "Shift Enter", "⇧ Return" on a Mac. */
+export const keyName = (a: Action) => caps(KEYS[a][0]).join(" ");
 
 /** "Mod+K" as its parts; a chord of "+" alone, or ending in it, keeps it as its key. */
 const parts = (chord: string) => {
@@ -170,6 +179,11 @@ export const inField = (e: Event) => {
     (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))
   );
 };
+
+/** A field that takes what's typed: not a slider, a check or a radio, which keep only their own keys (the arrows, Space), so a dialog's moving keys go on there. */
+export const takesText = (t: EventTarget | null) =>
+  inField({ target: t } as unknown as Event) &&
+  !/^(range|checkbox|radio)$/.test((t as HTMLInputElement).type);
 
 /**
  * The control a key press lands on that keeps Space and Enter for its own press: only one the keys focused, while the ring shows
@@ -240,9 +254,12 @@ export const HELP: [
       ["Add what you picked to the review session", ["note"]],
       ["The next open note in the session", ["nextNote"]],
       ["The next change whose turn is yours", ["yours"]],
-      ["Close what's on top; else back out", ["close"]],
       [
-        "Scroll where you are, a few lines; a page with Shift",
+        "Close what's on top; else leave the field you type in, or back out",
+        ["close"],
+      ],
+      [
+        "Scroll where you are, a dialog or a menu too, a few lines; a page with Shift",
         ["scrollUp", "scrollDown", "pageUp", "pageDown"],
       ],
       ["Scroll the code sideways", ["scrollLeft", "scrollRight"]],
@@ -287,6 +304,15 @@ export const HELP: [
         ["act"],
       ],
       [
+        "Twice: the whole node reviewed, from the tree or its changes",
+        ["markNode"],
+      ],
+      ["Twice: the whole node not reviewed", ["unmarkNode"]],
+      [
+        "The next node, or the one before, in its changes when you were in them; past a flow's end, the next flow",
+        ["nextNode", "prevNode"],
+      ],
+      [
         "The next thing to read first: a ✗ or ? call, a doubt, a must-read change",
         ["readFirst"],
       ],
@@ -301,42 +327,65 @@ export const HELP: [
       ["Approve the change, or take it back", ["approve"]],
       ["Open its PR on GitHub", ["github"]],
       ["Request changes: a must-fix to write; or take it back", ["changes"]],
-      ["Flags: the flag before, or the next with no answer", ["up", "down"]],
-      ["Flags: show where the flag at hand is", ["showFlag"]],
       ["The branch above or below in its stack", ["stackUp", "stackDown"]],
+    ],
+  ],
+  [
+    "Review's Flags",
+    [
+      ["The flag before, or the next with no answer", ["up", "down"]],
+      ["Show where the flag at hand is", ["showFlag"]],
     ],
   ],
   [
     "Wizard",
     [
-      ["The step before or after", ["out", "in"]],
-      ["Up or down the steps", ["up", "down"]],
       [
-        "Mark the step reviewed and go on; with Double Space on, twice, which unmarks a step reviewed",
+        "Up or down the steps; once in a step's changes, a card at a time, never past its ends",
+        ["up", "down"],
+      ],
+      [
+        "Out to the steps; or into the step's changes, where you left them",
+        ["out", "in"],
+      ],
+      [
+        "Mark what you picked reviewed: a step, and on to the next; a card, and on to the step's next one",
         ["act"],
       ],
-      ["Mark the step not reviewed", ["uncheck"]],
+      ["Fold or unfold the card picked", ["fold"]],
+      ["Mark what you picked not reviewed", ["uncheck"]],
+      [
+        "With Double Space on in the settings: twice marks what you picked, or unmarks it; once does neither",
+        ["act"],
+      ],
+      ["Twice: the whole step reviewed", ["markNode"]],
+      ["Twice: the whole step not reviewed", ["unmarkNode"]],
+      [
+        "The next step, or the one before, in its changes when you were in them",
+        ["nextNode", "prevNode"],
+      ],
     ],
   ],
   [
     "Files",
     [
-      ["Up or down the files", ["up", "down"]],
-      ["Fold a folder, or open it", ["out", "in"]],
+      ["Up or down the files; in the search, its hits", ["up", "down"]],
+      ["Fold a folder, or open it; open a file", ["out", "in"]],
       ["The files, or the search", ["prevTab", "nextTab"]],
       ["Filter the files", ["filter"]],
       ["The outline and history panel", ["rightPanel"]],
       ["Blame: who last changed each line", ["blame"]],
       ["Where a name is defined, under its line", ["peek"]],
       ["Where it's used", ["uses"]],
+      ["In a peek: up or down its places", ["up", "down"]],
     ],
   ],
   ["The change picker", [["The recent commits, folded or open", ["commits"]]]],
   [
     "Overview",
     [
-      ["Up or down the rows", ["up", "down"]],
-      ["Review the row", ["open"]],
+      ["Up or down the rows, then the recent commits", ["up", "down"]],
+      ["Review the row", ["in", "open"]],
       [
         "The row's merge when ready, clean up, review in a worktree",
         ["merge", "cleanup", "checkout"],
@@ -346,17 +395,41 @@ export const HELP: [
   [
     "PRs and Docs",
     [
-      ["Move around the map", ["up", "out", "down", "in"]],
+      [
+        "Up or down the list beside the map, the map gliding to each; in a doc, its sections",
+        ["up", "down"],
+      ],
+      [
+        "Out or in: let the PR go, or review it; close the doc, or read it",
+        ["out", "in"],
+      ],
+      [
+        "Move around the map; with a doc open, scroll it",
+        ["scrollUp", "scrollLeft", "scrollDown", "scrollRight"],
+      ],
       ["The shape before or after", ["prevTab", "nextTab"]],
       ["Zoom in or out", ["zoomIn", "zoomOut"]],
       ["Fit the whole map in view", ["act"]],
-      ["Review the PR picked", ["open"]],
+      ["Review the PR picked; read the doc picked", ["open"]],
       [
         "Its merge when ready, clean up, review in a worktree, restack",
         ["merge", "cleanup", "checkout", "restack"],
       ],
       ["Open it on GitHub; link it to another PR", ["github", "link"]],
       ["Read the PRs again", ["reread"]],
+    ],
+  ],
+  [
+    "Dialogs and menus",
+    [
+      ["Their tabs: Settings', Help's", ["prevTab", "nextTab"]],
+      ["Up or down a dialog's rows, a menu's items", ["up", "down"]],
+      [
+        "Along the row picked: its options, a switch off or on, a slider; else the Legend's pages, the tours",
+        ["out", "in"],
+      ],
+      ["Press what you picked", ["act", "open"]],
+      ["In Help's Shortcuts, go into its search", ["box"]],
     ],
   ],
 ];

@@ -11,11 +11,13 @@ import {
 import { looseOf } from "../lib/derive";
 import { hubbed, plan, SHAPES } from "../lib/graph";
 import type { GNode, Shape } from "../lib/graph";
-import { controlOf, which as keyOf } from "../lib/keys";
+import { controlOf, which as keyOf, stepTo } from "../lib/keys";
 import { links as linksOf, model, places, touched } from "../lib/tree";
 import { fuzzy, plural, store as kept, zoomOf } from "../lib/util";
 import {
+  fill,
   go,
+  here,
   loadReview,
   name,
   patch,
@@ -25,8 +27,9 @@ import {
   src,
   toast,
 } from "../store";
+import type { Route } from "../store";
 import type { Pr, PrGraph, PrLink } from "../types";
-import { Badge, EntryIcon, tip as keyTip, pressKey } from "./bits";
+import { Badge, EntryIcon, tip as keyTip, pressKey, reveal } from "./bits";
 import { DocPanel } from "./Docs";
 import {
   ArrowDef,
@@ -694,8 +697,19 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       center(picked, how === "side");
     }
   }, [picked]);
-  // Esc lets the pick go, or the link being drawn, once no layer over the page took it first (ui/bits.tsx#useLayer). The camera's keys:
-  // W A S D or the arrows move around, the arrows as they scroll elsewhere, Q and E change the shape, = and - zoom, Space fits it all, as a game's camera re-centers
+  // A doc open is what the arrows scroll
+  const reading = which === "docs" && !!r.doc;
+  useEffect(() => {
+    if (!reading) {
+      return;
+    }
+    here.pane = () => document.querySelector(".docpanel");
+    return () => void (here.pane = undefined);
+  }, [reading]);
+  // Esc lets the pick go, or the link being drawn, once no layer over the page took it first (ui/bits.tsx#useLayer). W and S walk the
+  // side's list, the map gliding to each; D or Enter goes in, the doc read or the PR reviewed, and A comes out, the doc closed or the
+  // PR let go. The camera's keys: the arrows move around, as they scroll elsewhere, Q and E change the shape, = and - zoom, Space fits
+  // it all, as a game's camera re-centers. A doc open has the arrows, and W and S walk its nodes (ui/Docs.tsx#DocPanel)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || document.querySelector(".scrim, :popover-open")) {
@@ -703,38 +717,58 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       }
       const k = keyOf(e, [
         "close",
-        "up",
-        "down",
         "out",
         "in",
-        "scrollUp",
-        "scrollDown",
-        "scrollLeft",
-        "scrollRight",
+        ...(reading
+          ? []
+          : ([
+              "up",
+              "down",
+              "scrollUp",
+              "scrollDown",
+              "scrollLeft",
+              "scrollRight",
+            ] as const)),
         "prevTab",
         "nextTab",
         "zoomIn",
         "zoomOut",
         "act",
-        ...(which === "prs" ? PR_KEYS : []),
+        ...(which === "prs" ? PR_KEYS : (["open"] as const)),
       ]);
       if (!k) {
         return;
       }
-      // A PR's actions: the picked card's button, else the side's own (Read again, Clean up); Enter on a control is the control's
-      if ((PR_KEYS as readonly string[]).includes(k)) {
+      // Enter on a control is the control's
+      const control = !!(e.target as HTMLElement).closest?.("button, a");
+      // A PR's actions: the picked card's button, else the side's own (Read again, Clean up); D reviews it, as Enter does
+      if (
+        which === "prs" &&
+        (k === "in" || (PR_KEYS as readonly string[]).includes(k))
+      ) {
+        const a = k === "in" ? "open" : (k as (typeof PR_KEYS)[number]);
         if (
-          (k !== "open" || !(e.target as HTMLElement).closest?.("button, a")) &&
-          (pressKey(k, document.querySelector(".pcard")) ||
-            pressKey(k, document.querySelector(".prside")))
+          (k !== "open" || !control) &&
+          (pressKey(a, document.querySelector(".pcard")) ||
+            pressKey(a, document.querySelector(".prside")))
         ) {
           e.preventDefault();
         }
         return;
       }
-      if (k === "close") {
+      if (k === "in" || k === "open") {
+        if (!reading && focus && (k === "in" || !control)) {
+          e.preventDefault();
+          center(focus, true);
+          patch({ doc: focus, node: undefined });
+        }
+        return;
+      }
+      if (k === "close" || k === "out") {
         if (connecting) {
           setConnecting(undefined);
+        } else if (k === "out" && reading) {
+          patch({ doc: undefined, node: undefined });
         } else if (picked || focus) {
           drop();
         }
@@ -746,7 +780,31 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       e.preventDefault();
       const v = aim.current ?? cam.current;
       const step = 120;
-      if (k === "prevTab" || k === "nextTab") {
+      if (k === "up" || k === "down") {
+        const items = [
+          ...document.querySelectorAll<HTMLElement>(
+            ".atlas-side :is(.flowitem, .pitem)"
+          ),
+        ];
+        const i = items.findIndex((x) => x.matches(".focus, .on"));
+        const to = items[stepTo(items.length, i, k === "down") ?? -1];
+        const at = to && (JSON.parse(to.dataset.at!) as Partial<Route>);
+        if (at?.pr) {
+          ask("atlas");
+          fill({ pr: at.pr });
+        } else if (at?.doc) {
+          setFocus(at.doc);
+          center(at.doc);
+        }
+        requestAnimationFrame(() =>
+          reveal(
+            document.querySelector(
+              ".atlas-side :is(.flowitem.focus, .pitem.on)"
+            ),
+            false
+          )
+        );
+      } else if (k === "prevTab" || k === "nextTab") {
         const i = SHAPES.findIndex((x) => x.value === shape);
         pickShape(
           SHAPES[
@@ -761,19 +819,8 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
         glide({
           k: v.k,
           x:
-            v.x +
-            (k === "out" || k === "scrollLeft"
-              ? step
-              : k === "in" || k === "scrollRight"
-                ? -step
-                : 0),
-          y:
-            v.y +
-            (k === "up" || k === "scrollUp"
-              ? step
-              : k === "down" || k === "scrollDown"
-                ? -step
-                : 0),
+            v.x + (k === "scrollLeft" ? step : k === "scrollRight" ? -step : 0),
+          y: v.y + (k === "scrollUp" ? step : k === "scrollDown" ? -step : 0),
         });
       }
     };

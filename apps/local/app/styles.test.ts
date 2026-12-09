@@ -59,10 +59,16 @@ test("your agent's marks, the edge down its lines and its popover wear its own c
     );
     expect(css, h).not.toContain(h);
   }
-  // The mark's square, spark and edge are the agent's; its glyph keeps what the call says
-  expect(rule(".call")).toContain("var(--agent)");
-  expect(rule(".call.ok")).toContain("color: var(--green);");
-  expect(rule(".call.ok")).not.toContain("background");
+  // The mark is all the agent's, its glyph too: the call is told by the glyph's shape and a shade of its color, never by a diff's
+  // green, amber or red, which read as a second color beside it
+  expect(rule(".call")).toContain("color: var(--agent);");
+  for (const [, sel, body] of css.matchAll(
+    /^([^\n{}]*\.call\b[^\n{}]*)\{([^}]*)\}/gm
+  )) {
+    expect(body, sel).not.toMatch(/var\(--(green|amber|red)/);
+  }
+  // The lines a call covers, lit whole while their numbers or its mark are hovered, in its color
+  expect(css).toMatch(/\.agtlit\b[^{]*\{[^}]*var\(--agent/);
   // The popover is a plain surface, never tinted by the line it opens over or by the call
   expect(rule(".cpop")).toContain("background: var(--surface);");
   expect(css).not.toMatch(/\.cpop\.(x|ok|q|dq)\b/);

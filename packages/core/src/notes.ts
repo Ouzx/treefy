@@ -61,7 +61,7 @@ export interface NoteFrom {
   pr?: string;
   /** The tour, by its name. */
   tour?: string;
-  /** The part in words, as the note shows it: "Review › Hold › scout-flush.ts 37–48", "Wizard › step 3". */
+  /** The part in words, as the note shows it: "Review › Hold › hold.ts 37–48", "Wizard › step 3". */
   label: string;
 }
 

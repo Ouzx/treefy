@@ -17,6 +17,7 @@ import {
   toast,
 } from "../store";
 import type { Linked } from "../types";
+import { ChevronRight, Link } from "./icons";
 
 // The repos linked to the project open (apps/local/links.ts): a wikilink whose first folder is one's name opens that repo's doc,
 // and the repos its docs link into that aren't linked are counted once, for Settings to link. One whose first folder is the
@@ -84,6 +85,33 @@ export const needLink = computed(() => {
   const gone = linked.value?.dismissed ?? [];
   return unlinked.value.filter((r) => !gone.includes(r.repo));
 });
+
+/** The repo a path's first folder names when it isn't linked to the project, as a tour's step names a doc or a file in another repo. */
+export const unlinkedOf = (path: string) => {
+  const k = known();
+  const to = k && whereTo(path, k.docs, k.l, k.self);
+  return to?.kind === "unlinked" ? to.repo : undefined;
+};
+
+/** Why what a path names can't open, when it's in a repo not linked: a line that says so, and a press to link it in Settings. */
+export function LinkAsk({ path }: { path: string }) {
+  const repo = unlinkedOf(path);
+  return repo ? (
+    <span class="lk-ask">
+      {repo} isn't linked to this project, so it can't open here.
+      <button
+        type="button"
+        class="lk-ov"
+        onClick={() => goLink(repo)}
+        title="Settings › Project › Linked repos"
+      >
+        <Link size={14} />
+        Link {repo}
+        <ChevronRight size={13} />
+      </button>
+    </span>
+  ) : null;
+}
 
 /**
  * Opens a linked repo's tree doc: the repo connected first when it isn't yet, then opened at the doc the rest of the link names. From

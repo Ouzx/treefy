@@ -9,13 +9,22 @@ import {
   useState,
 } from "preact/hooks";
 
-import { caps, isMac, keyed, KEYS } from "../lib/keys";
+import {
+  caps,
+  inField,
+  isMac,
+  keyed,
+  KEYS,
+  stepTo,
+  takesText,
+  which,
+} from "../lib/keys";
 import type { Action } from "../lib/keys";
 import { layers } from "../lib/layers";
 import type { Layer } from "../lib/layers";
 import { aim, hue, inView, zoomOf } from "../lib/util";
 import type { Call, Entry } from "../types";
-import { Branch, Commit, Worktree } from "./icons";
+import { Ask, Branch, Check, Commit, Tilde, Worktree, X } from "./icons";
 
 export const Badge = ({
   tone,
@@ -34,7 +43,7 @@ export const Badge = ({
 /** Your agent's doubt, where it was unsure as it worked: its mark's glyph, beside the calls' ✓ ? ✗. */
 export const DOUBT = "~";
 
-/** What your agent's mark says, in words, and its color's class: a pre-review's call, or a doubt. */
+/** What your agent's mark says, in words, and its shade's class: a pre-review's call, or a doubt. */
 export const CALL_WORDS: Record<
   Call | typeof DOUBT,
   [words: string, cls: string]
@@ -45,9 +54,17 @@ export const CALL_WORDS: Record<
   [DOUBT]: ["unsure here", "dq"],
 };
 
+const GLYPHS = { "✗": X, "?": Ask, "✓": Check, [DOUBT]: Tilde };
+/** What a mark says, drawn: ✓ ? ✗ or a doubt's ~, in strokes the mark's CSS makes bold, so they read at its small size. */
+export function CallGlyph({ call }: { call: Call | typeof DOUBT }) {
+  const G = GLYPHS[call];
+  return <G size={12} />;
+}
+
 /**
- * Your agent's mark: a pre-review's call, ✗ red, ? amber, ✓ green, or a doubt, ~ amber; a dashed square with the agent's spark on
- * it, never your round check, and its tooltip says whose it is. A mark that opens what it says is a CallPop (ui/AgentCall.tsx).
+ * Your agent's mark: a pre-review's call, ✗, ? or ✓, or a doubt, ~; a dashed square with the agent's spark on it, all of it in your
+ * agent's color, the call told by its glyph (CallGlyph) and a shade, never your round check, and its tooltip says whose it is. A mark
+ * that opens what it says is a CallPop (ui/AgentCall.tsx).
  */
 export function CallMark({
   call,
@@ -68,7 +85,7 @@ export function CallMark({
       title={say}
       aria-label={say}
     >
-      {call}
+      <CallGlyph call={call} />
     </span>
   );
 }
@@ -297,6 +314,54 @@ export function Modal({
 }) {
   const box = useRef<HTMLDivElement>(null);
   useLayer(true, onClose, box);
+  // The top dialog moves as a page does: Q and E its tabs, W and S down its controls, A and D along the row picked, else its
+  // sub-tabs (the legend's pages, the tours). Space and Enter press what's focused in it, never what's under it. A field that
+  // takes text keeps every key; the arrows scroll the dialog (ui/Shell.tsx#Shell)
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      const m = box.current;
+      const k = which(e, [
+        "prevTab",
+        "nextTab",
+        "up",
+        "down",
+        "out",
+        "in",
+        "act",
+        "open",
+      ]);
+      if (!k || !m || e.defaultPrevented || takesText(e.target) || !onTop(m)) {
+        return;
+      }
+      const at = document.activeElement as HTMLElement | null;
+      if (k === "act" || k === "open") {
+        if (!at || !m.contains(at)) {
+          e.preventDefault();
+        }
+        return;
+      }
+      const mine = at && m.contains(at) && !at.closest(".mh, .dtabs");
+      e.preventDefault();
+      if (k === "prevTab" || k === "nextTab") {
+        const tabs = [...m.querySelectorAll<HTMLElement>(".dtabs [role=tab]")];
+        const i = tabs.findIndex(
+          (t) => t.getAttribute("aria-selected") === "true"
+        );
+        tabs[
+          (i + (k === "nextTab" ? 1 : tabs.length - 1)) % tabs.length
+        ]?.click();
+      } else if (k === "up" || k === "down") {
+        walk(stopsOf(m), k === "down");
+      } else if (!(mine && nudge(at, k === "in"))) {
+        nudge(
+          m.querySelector<HTMLElement>(".tours-pick [aria-pressed=true]"),
+          k === "in"
+        );
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, []);
   const id = useId();
   return (
     <div class={`scrim ${scrim}`}>
@@ -318,6 +383,78 @@ export function Modal({
       </div>
     </div>
   );
+}
+
+/** Whether an element is in the dialog on top, the last one opened. */
+export const onTop = (el: Element | null | undefined) =>
+  !!el &&
+  !![...document.querySelectorAll(".scrim .modal")].at(-1)?.contains(el);
+
+/**
+ * The controls W and S stop at in a dialog: each shown and enabled, but its header's and its tabs', and a field that takes text,
+ * whose keys are its own; a row of options once, at the one picked.
+ */
+export const stopsOf = (root: ParentNode) =>
+  [
+    ...root.querySelectorAll<HTMLElement>(
+      "button, a[href], input, select, textarea"
+    ),
+  ].filter(
+    (x) =>
+      !(x as HTMLButtonElement).disabled &&
+      x.getClientRects().length > 0 &&
+      !takesText(x) &&
+      !x.closest(".mh, .dtabs") &&
+      (!x.closest(".seg") || x.getAttribute("aria-pressed") === "true")
+  );
+
+/**
+ * W or S down `stops`: the focus to the next from the one holding it, a row of options by any of its options, brought into view
+ * past a held header (its scroll-margin); none past an end, and from none the first going down, the last going up. Whether it moved.
+ */
+export function walk(
+  stops: HTMLElement[],
+  down: boolean,
+  at: Element | null = document.activeElement
+) {
+  const i = stops.findIndex((s) => (s.closest(".seg") ?? s).contains(at));
+  const to = stops[stepTo(stops.length, i, down) ?? -1];
+  to?.focus({ preventScroll: true });
+  to?.scrollIntoView({ block: "nearest" });
+  return !!to;
+}
+
+/**
+ * A or D on what's picked in a dialog: a row of options one along, the option taking the focus; a switch off or on; a slider a step
+ * down or up. Whether it's a row the keys move along.
+ */
+export function nudge(el: HTMLElement | null | undefined, on: boolean) {
+  const row = el?.closest(".seg");
+  if (row) {
+    const os = [...row.querySelectorAll<HTMLElement>("button")];
+    const i = os.findIndex((o) => o.getAttribute("aria-pressed") === "true");
+    const to = os[stepTo(os.length, i, on) ?? -1];
+    to?.click();
+    to?.focus();
+  } else if (el?.getAttribute("role") === "switch") {
+    if ((el.getAttribute("aria-checked") === "true") !== on) {
+      el.click();
+    }
+  } else if (
+    el?.tagName === "INPUT" &&
+    (el as HTMLInputElement).type === "range"
+  ) {
+    const r = el as HTMLInputElement;
+    if (on) {
+      r.stepUp();
+    } else {
+      r.stepDown();
+    }
+    r.dispatchEvent(new Event("input", { bubbles: true }));
+  } else {
+    return false;
+  }
+  return true;
 }
 
 export const Avatar = ({ name }: { name: string }) => (
@@ -606,12 +743,15 @@ export function resizeDrag(
   bar.addEventListener("lostpointercapture", up);
 }
 
-/** Lights an element up a moment, as what the keys or undo just changed: its `.flash`, started again. */
-export function flash(el: Element | null | undefined) {
+/**
+ * Lights an element up a moment, as what the keys or undo just changed: its `.flash`, started again; or another class's moment, as
+ * `.edge`, the blink of what's picked at an end the keys can't pass.
+ */
+export function flash(el: Element | null | undefined, cls = "flash") {
   if (el) {
-    el.classList.remove("flash");
+    el.classList.remove(cls);
     void (el as HTMLElement).offsetWidth;
-    el.classList.add("flash");
+    el.classList.add(cls);
   }
 }
 
@@ -725,6 +865,27 @@ export function Menu({
   const ref = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   useLayer(open, () => setOpen(false), ref);
+  // W and S walk its items, before the page's own keys; Enter and Space press the one focused
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const keys = (e: KeyboardEvent) => {
+      const k = which(e, ["up", "down"]);
+      const m = box.current;
+      if (!k || !m || inField(e) || document.querySelector(".scrim")) {
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      walk(
+        [...m.querySelectorAll<HTMLElement>(".mi:not(:disabled), .mmore")],
+        k === "down"
+      );
+    };
+    document.addEventListener("keydown", keys, true);
+    return () => document.removeEventListener("keydown", keys, true);
+  }, [open]);
   // A trigger far along the bar (a phone's second switcher) leaves the menu running past the screen: slide it back in, a gutter from the edge
   useLayoutEffect(() => {
     const at = ref.current?.getBoundingClientRect();

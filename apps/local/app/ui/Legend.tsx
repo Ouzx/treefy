@@ -52,13 +52,13 @@ function Everywhere() {
       <p class="dknote">
         Round and solid is your review: press it to mark it. Your agent's marks
         wear its own color, orchid, which nothing else in treefy does: a dashed
-        square with a spark, its glyph green, amber or red by what it says. A
+        square with a spark, its glyph saying the call, a wrong one solid. A
         call to weigh, never your review. Hover one to read it, press it to keep
         it open.
       </p>
       {row(
         <span class="dkl agt" />,
-        "Code your agent's calls or doubts are on: its dashed edge down their lines, its mark at the first"
+        "Code your agent's calls or doubts are on: its dashed edge down their lines, its mark at the first; hover their numbers to light them all and read it"
       )}
       <h4>In a tree</h4>
       {row(

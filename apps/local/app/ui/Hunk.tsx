@@ -280,9 +280,8 @@ export function Split({
       ),
     [rows, calls, doubted]
   );
-  // The rows they cover, your agent's edge down them; hovered, their numbers lit
+  // The rows they cover, your agent's edge down them, each naming its block, which a hover lights (ui/AgentCall.tsx#LineCall)
   const agent = useMemo(() => pinnedRows(pins), [pins]);
-  const [hot, setHot] = useState<[number, number]>();
   const lens = useMemo(() => {
     const tab = settings.value.tabWidth;
     const w = (i?: number) => (i === undefined ? 0 : columns(lines[i]!, tab));
@@ -314,7 +313,7 @@ export function Split({
     k: number,
     side: "-" | "+",
     lit: boolean,
-    pin?: { calls: TourStep[]; doubts: Doubted[]; to: number; k: number }
+    pin?: { calls: TourStep[]; doubts: Doubted[] }
   ) => {
     const at = side === "-" ? 0 : 1;
     const i = rows[k]![at];
@@ -335,13 +334,7 @@ export function Split({
         data-pos={pos[i]}
         data-line={side === "+" ? r.new : undefined}
       >
-        {pin && (
-          <LineCall
-            calls={pin.calls}
-            doubts={pin.doubts}
-            onHover={(on) => setHot(on ? [pin.k, pin.to] : undefined)}
-          />
-        )}
+        {pin && <LineCall calls={pin.calls} doubts={pin.doubts} />}
         <span class="ln" onPointerDown={pick} title={pickTip(lit, focus)}>
           {side === "-" ? r.old : r.new}
         </span>
@@ -363,12 +356,9 @@ export function Split({
     // A line only re-indented is one line: either side's number lights both
     const plain = a !== undefined && b !== undefined && same.get(b) === a;
     const both = plain && (named(a) || named(b));
-    const p = pins.get(k);
-    const pin = p && { ...p, k };
+    const pin = pins.get(k);
     return (
-      <div
-        class={`sbs ${agent.has(k) ? "agt" : ""} ${hot && k >= hot[0] && k <= hot[1] ? "chot" : ""}`}
-      >
+      <div class={`sbs ${agent.has(k) ? "agt" : ""}`} data-pin={agent.get(k)}>
         {half(k, "-", both || named(a), b === undefined ? pin : undefined)}
         {half(k, "+", both || named(b), pin)}
       </div>

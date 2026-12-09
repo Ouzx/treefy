@@ -28,7 +28,7 @@ import {
 } from "../store";
 import type { Entry, Lanes, Pr, PrGraph } from "../types";
 import { MiniAtlas } from "./Atlas";
-import { Badge, EntryIcon, pressKey, tip } from "./bits";
+import { Badge, EntryIcon, pressKey, tip, walk } from "./bits";
 import {
   Alert,
   Arrow,
@@ -116,31 +116,33 @@ export function Overview() {
   const p = project.value!;
   const cat = p.catalog;
   const facts = useMemo(() => factsOf(cat), [cat]);
-  // W and S, or the arrows, walk the inbox's rows; Enter on one opens it, as its button does; a PR's keys press the focused row's action
+  // W and S walk the inbox's rows, then the recent commits; D or Enter on one opens it, as its button does; a PR's keys press the
+  // focused row's action
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      const k = which(e, ["up", "down", "merge", "cleanup", "checkout"]);
+      const k = which(e, ["up", "down", "in", "merge", "cleanup", "checkout"]);
       if (!k || inField(e) || document.querySelector(".scrim, :popover-open")) {
         return;
       }
-      if (k !== "up" && k !== "down") {
-        if (pressKey(k, document.activeElement?.closest(".ix-row"))) {
-          e.preventDefault();
-        }
-        return;
+      const row = document.activeElement?.closest<HTMLElement>(
+        ".ix-main, .entries .entry"
+      );
+      if (k === "up" || k === "down") {
+        e.preventDefault();
+        walk(
+          [
+            ...document.querySelectorAll<HTMLElement>(
+              ".ix-main, .entries .entry"
+            ),
+          ],
+          k === "down"
+        );
+      } else if (k === "in") {
+        e.preventDefault();
+        row?.click();
+      } else if (pressKey(k, document.activeElement?.closest(".ix-row"))) {
+        e.preventDefault();
       }
-      const rows = [...document.querySelectorAll<HTMLElement>(".ix-main")];
-      if (!rows.length) {
-        return;
-      }
-      e.preventDefault();
-      const i = rows.indexOf(document.activeElement as HTMLElement);
-      const to =
-        i === -1
-          ? 0
-          : Math.max(0, Math.min(rows.length - 1, i + (k === "down" ? 1 : -1)));
-      rows[to]!.focus();
-      rows[to]!.scrollIntoView({ block: "nearest" });
     };
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);

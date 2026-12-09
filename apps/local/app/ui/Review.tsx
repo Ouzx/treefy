@@ -59,6 +59,7 @@ import {
   hit,
   inField,
   KEYS,
+  keyName,
   spaceDoes,
   stepTo,
   twice,
@@ -160,6 +161,7 @@ import {
 import { Commits, pickerOpen } from "./Commits";
 import { resolveDoc } from "./Docs";
 import { FileTree } from "./FileTree";
+import { findOpen } from "./Find";
 import {
   CtxRows,
   dragLines,
@@ -195,6 +197,7 @@ import {
   PathIcon,
   X,
 } from "./icons";
+import { LinkAsk } from "./Linked";
 import { flip, hidden, hides, NoiseMenu, useGenerated } from "./Noise";
 import { Outline, outline } from "./outline";
 import type { OutlineRow } from "./outline";
@@ -300,9 +303,15 @@ export function ReviewView() {
 
 /** A change picked by a press on its own card: it is in view already, so picking it moves nothing. Any key lets go of it. */
 let quietPick = false;
+/** Whether the last pick was a press on its card, which it lets go of: Review's and the Wizard's cards pick so. */
+export const pressed = () => {
+  const was = quietPick;
+  quietPick = false;
+  return was;
+};
 
 /** What draws a change, by its key: a key's NUL (lib/derive.ts#hk) is no selector's, so it's matched as data. */
-const hunkIn = (root: ParentNode | null | undefined, key: string) =>
+export const hunkIn = (root: ParentNode | null | undefined, key: string) =>
   [...(root?.querySelectorAll<HTMLElement>("[data-hunk]") ?? [])].find(
     (e) => e.dataset.hunk === key
   );
@@ -425,7 +434,7 @@ export function check(
 }
 
 /** A key that would leave a mark as it is says so: Space alone never unmarks, and Ctrl and Space never marks. */
-const said = (on: boolean) =>
+export const said = (on: boolean) =>
   toast(
     on
       ? `Already reviewed: ${caps(KEYS.uncheck[0]).join(" ")} marks it not reviewed`
@@ -1038,9 +1047,11 @@ function Panels({
   // The change each node was left at, by A, for D to go back to; and the card a check just marked, to keep in sight
   const left = useRef(new Map<string, string>());
   const acted = useRef<string | undefined>(undefined);
-  // With Double Space on, the last Space, for its second; and the word that a lone one didn't mark
+  // A press that waits for its second (Space with Double Space on, Enter, Backspace); and the word that a lone one didn't do it
   const space = useRef<{ what: string; at: number }>(undefined);
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Shift and Enter, or Backspace, from among the changes: the next node opens at its first change left
+  const into = useRef(false);
   const flowRef = useRef<HTMLElement>(null);
   const chgRef = useRef<HTMLElement>(null);
   const panes = useRef<HTMLDivElement>(null);
@@ -1134,13 +1145,24 @@ function Panels({
         ? undefined
         : hunkIn(chgRef.current, key)?.closest(".chg");
     const marked = card(acted.current);
-    const quiet = quietPick;
+    const quiet = pressed();
     acted.current = undefined;
-    quietPick = false;
     if (!quiet && selChange) {
       reveal(marked ?? card(selChange), true, !!marked);
     }
   }, [selChange]);
+
+  useLayoutEffect(() => {
+    if (into.current) {
+      into.current = false;
+      const next =
+        items.find((x) => !marks.value.has(u.change.get(x.key) ?? "")) ??
+        items[0];
+      if (next) {
+        pickChange(next);
+      }
+    }
+  }, [selNode, path]);
 
   const openDoc = (doc: string) => {
     setPicked(undefined);
@@ -1177,6 +1199,11 @@ function Panels({
     setWide(false);
     patch({ node: undefined, file: it?.f.path, hunk: it?.i });
     setMobile("changes");
+  };
+  // The nodes W and S walk in a flow: the ones with something to review, else every one
+  const walkOf = (v: DocView) => {
+    const w = v.m.order.filter((x) => u.node.has(`${v.doc.path}#${x}`));
+    return w.length ? w : v.m.order;
   };
   // The next node of this flow with something left to review, else the next flow's first, as a node checked in the tree goes on
   const advanceFrom = (id: string | undefined) => {
@@ -1265,7 +1292,8 @@ function Panels({
     } else if (scope === "node") {
       // The node's last change: you stay in it, and go on yourself
       toast(
-        `Every change of this node is reviewed: ${caps(KEYS.out[0]).join(" ")} goes back to the tree`
+        `Every change of this node is reviewed: ${keyName("nextNode")} goes to the next node`,
+        "edge"
       );
     }
   };
@@ -1337,11 +1365,15 @@ function Panels({
         "uncheck",
         "fold",
         ...(control ? [] : (["act"] as const)),
+        // Never while a field is open beside it: the review session's, the find's
+        ...(control || sessionOpen.value || findOpen.value
+          ? []
+          : (["markNode", "unmarkNode", "nextNode", "prevNode"] as const)),
       ]);
       if (!k) {
         return;
       }
-      // What a key picks comes into view, whatever a press picked before it; a Space only counts twice with no key between
+      // What a key picks comes into view, whatever a press picked before it; a press only counts twice with no key between
       quietPick = false;
       acted.current = undefined;
       const last = space.current;
@@ -1353,10 +1385,7 @@ function Panels({
         pressKey(k, document);
         return;
       }
-      const walk = cur
-        ? cur.m.order.filter((id) => u.node.has(`${cur.doc.path}#${id}`))
-        : [];
-      const nodes = walk.length ? walk : (cur?.m.order ?? []);
+      const nodes = cur ? walkOf(cur) : [];
       // The change the keys are on: the one picked; else, once you pressed or scrolled among the changes, the card heading their pane
       const item =
         selItem ?? (lastPick.current === "change" ? inView() : undefined);
@@ -1390,6 +1419,8 @@ function Panels({
         if (next) {
           pickChange(next);
         } else {
+          // At an end: the card picked blinks, and it says where to go from there
+          flash(picked(), "edge");
           const whose = {
             node: "This node's",
             flow: "This flow's",
@@ -1398,7 +1429,8 @@ function Panels({
             loose: "The",
           }[scope];
           toast(
-            `${whose} ${k === "down" ? "last" : "first"} change${scope === "node" ? `: ${caps(KEYS.out[0]).join(" ")} goes back to the tree` : ""}`
+            `${whose} ${k === "down" ? "last" : "first"} change${scope === "node" ? (k === "down" ? `: ${keyName("nextNode")} goes to the next node` : `: ${keyName("out")} goes back to the tree`) : ""}`,
+            "edge"
           );
         }
       } else if (k === "in") {
@@ -1444,6 +1476,68 @@ function Panels({
           checkChange(item, to);
         } else if (selNode !== undefined) {
           checkNode(selNode, to);
+        }
+      } else if (k === "markNode" || k === "unmarkNode") {
+        // Twice, the whole node, from the tree or among its changes; with none picked, the flow, or the list at hand. Once, it says so
+        const on = k === "markNode";
+        const what = `${k}:${path}#${selNode ?? ""}`;
+        if (e.repeat || !twice(last, what, e.timeStamp)) {
+          space.current = { what, at: e.timeStamp };
+          lone.current = setTimeout(
+            () =>
+              toast(
+                `${keyName(k)} twice marks the whole node ${on ? "reviewed" : "not reviewed"}`
+              ),
+            450
+          );
+        } else {
+          const whole =
+            selNode ??
+            (scope === "flow" && cur ? rootOf(cur.m.order) : undefined);
+          if (whole === undefined) {
+            const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
+            if (keys.length) {
+              check(keys, on, u, titles, "code", true);
+            }
+          } else {
+            checkNode(whole, on, true);
+          }
+          flash(treeRow());
+        }
+      } else if (k === "nextNode" || k === "prevNode") {
+        // The node after or before, past the flow's ends the next flow's first or the one before's last; from among the changes, into
+        // its changes. At the very end, what's picked blinks
+        const down = k === "nextNode";
+        const j = stepTo(nodes.length, nodes.indexOf(selNode ?? ""), down);
+        into.current = !!inChanges;
+        if (j === undefined) {
+          const list = order.length ? order : rows.map((x) => x.path);
+          const doc = list[list.indexOf(path ?? "") + (down ? 1 : -1)];
+          const v = views.find((x) => x.doc.path === doc);
+          const ns = v ? walkOf(v) : [];
+          if (v && ns.length) {
+            lastPick.current = "node";
+            setPicked(undefined);
+            setWide(false);
+            patch({
+              doc: v.doc.path,
+              node: down ? ns[0] : ns.at(-1),
+              file: undefined,
+              hunk: undefined,
+            });
+            toast(
+              `${down ? "The next flow" : "The flow before"}: ${titles.get(v.doc.path) ?? v.doc.title}`
+            );
+          } else {
+            into.current = false;
+            flash((inChanges && picked()) || treeRow(), "edge");
+            toast(
+              down ? "The last node of the change" : "The change's first node",
+              "edge"
+            );
+          }
+        } else {
+          pressNode(nodes[j]!);
         }
       } else if (k === "fold") {
         // The card picked folds or unfolds, its mark kept, and, folded from below its top, comes back into view as a check's does;
@@ -2688,9 +2782,13 @@ export function NamedCode({
           class="faint"
           style={{ padding: "8px 16px", fontSize: "var(--text-md)" }}
         >
-          {text === undefined
-            ? "This file is not there."
-            : `No ${place.symbol} in this file.`}
+          {text === undefined ? (
+            <>
+              This file is not there. <LinkAsk path={place.path} />
+            </>
+          ) : (
+            `No ${place.symbol} in this file.`
+          )}
         </div>
       ) : (
         <div class="lines">
@@ -2776,7 +2874,7 @@ export function ChangeCard({
   skip?: { doc: string; node: string };
   /** The node picked beside it, by id: no link to where you already are. */
   here?: { doc: string; id: string };
-  /** Picks it, in Review; the Wizard's cards pick nothing. */
+  /** Picks it: the keys are on it then, in Review and in the Wizard. */
   onPick?: () => void;
   onCheck: () => void;
   onNode: (doc: string, id: string) => void;
@@ -3365,8 +3463,8 @@ function GapRows({
 /**
  * A hunk's lines, drawn near the view only (ui/VList.tsx): each side highlighted as one block, so a comment or string over lines
  * reads right, and changed words marked; an added or deleted file's numbered once, on its one side. The pre-review's calls and the
- * agent's doubts on its lines pin to the first of them as the agent's mark, which lights their numbers while hovered and opens them
- * pressed (ui/AgentCall.tsx).
+ * agent's doubts on its lines pin to the first of them as the agent's mark: it, or their numbers, hovered lights their block and shows
+ * them, and pressed opens them (ui/AgentCall.tsx#LineCall).
  */
 function Lines({
   path,
@@ -3410,9 +3508,8 @@ function Lines({
       ),
     [shown, calls, doubted]
   );
-  // The rows they cover, your agent's edge down them; hovered, their numbers lit
+  // The rows they cover, your agent's edge down them, each naming its block, which a hover lights (ui/AgentCall.tsx#LineCall)
   const agent = useMemo(() => pinnedRows(pins), [pins]);
-  const [hot, setHot] = useState<[number, number]>();
   const wrap = settings.value.wrap;
   // Where lines wrap, how many lines each fills before it is drawn; else the room the widest needs, so the view scrolls to its end
   const [lens, width] = useMemo(() => {
@@ -3448,17 +3545,12 @@ function Lines({
     );
     return (
       <div
-        class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${run} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${agent.has(k) ? "agt" : ""} ${hot && k >= hot[0] && k <= hot[1] ? "chot" : ""}`}
+        class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${run} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${agent.has(k) ? "agt" : ""}`}
         data-line={r.new}
         data-pos={pos[i]}
+        data-pin={agent.get(k)}
       >
-        {pin && (
-          <LineCall
-            calls={pin.calls}
-            doubts={pin.doubts}
-            onHover={(on) => setHot(on ? [k, pin.to] : undefined)}
-          />
-        )}
+        {pin && <LineCall calls={pin.calls} doubts={pin.doubts} />}
         {one !== "new" && num(oldN)}
         {one !== "old" && num(r.new)}
         <span class="mk">{mark === " " ? "" : mark === "-" ? "−" : "+"}</span>

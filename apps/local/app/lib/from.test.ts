@@ -6,7 +6,7 @@ import { fromRoute, placeRoute, routeOf } from "./from";
 // A made-up flow: the root, then Hold under it, then Pour
 const TREE = [
   "Steep: the timer's run",
-  "├── Hold → src/app/scheduler/scout-flush.ts",
+  "├── Hold → src/kettle/hold.ts",
   "└── Pour → src/pour.ts",
 ].join("\n");
 const ENTRY = "branch:wt/steep-alarm";
@@ -14,7 +14,7 @@ const review = {
   docs: [{ path: "docs/brew.md", tree: TREE }],
   files: [
     {
-      path: "src/app/scheduler/scout-flush.ts",
+      path: "src/kettle/hold.ts",
       hunks: [{}],
     },
     { path: "src/pour.ts", hunks: [] },
@@ -30,7 +30,7 @@ describe("a note's place in the app, from the route it was written on", () => {
       mode: "split",
       doc: "docs/brew.md",
       node: "0.0",
-      file: "src/app/scheduler/scout-flush.ts",
+      file: "src/kettle/hold.ts",
       hunk: 0,
       commits: "a1..b2",
     };
@@ -39,19 +39,17 @@ describe("a note's place in the app, from the route it was written on", () => {
         r,
         { review },
         {
-          file: "src/app/scheduler/scout-flush.ts",
+          file: "src/kettle/hold.ts",
           lines: [37, 48],
         }
       )
-    ).toEqual({ ...r, label: "Review › Hold › scout-flush.ts 37–48" });
+    ).toEqual({ ...r, label: "Review › Hold › hold.ts 37–48" });
     // The node itself as the place: said once
     expect(
       fromRoute(r, { review }, { doc: "docs/brew.md", node: "Hold" })?.label
     ).toBe("Review › Hold");
     // No place: the change picked
-    expect(fromRoute(r, { review })?.label).toBe(
-      "Review › Hold › scout-flush.ts"
-    );
+    expect(fromRoute(r, { review })?.label).toBe("Review › Hold › hold.ts");
     // A doc with no node picked, by its name; the flags by their mode
     expect(
       fromRoute({ view: "review", entry: ENTRY, doc: "docs/brew.md" }, {})
@@ -180,7 +178,7 @@ describe("the route a note's place goes back to", () => {
         mode: "split",
         doc: "docs/brew.md",
         node: "0.0",
-        file: "src/app/scheduler/scout-flush.ts",
+        file: "src/kettle/hold.ts",
         hunk: 0,
         commits: "a1..b2",
       },
@@ -219,15 +217,12 @@ describe("the route a note's place goes back to", () => {
 describe("a note from before it kept its place: where it points, on its change", () => {
   test("lines open in Files on the change's head side, never the working tree, which may not have the file", () => {
     expect(
-      placeRoute(
-        { file: "src/app/scheduler/scout-flush.ts", lines: [37, 48] },
-        ENTRY
-      )
+      placeRoute({ file: "src/kettle/hold.ts", lines: [37, 48] }, ENTRY)
     ).toEqual({
       view: "files",
       entry: ENTRY,
       side: "head",
-      file: "src/app/scheduler/scout-flush.ts",
+      file: "src/kettle/hold.ts",
       line: 37,
       to: 48,
     });
@@ -255,14 +250,14 @@ describe("a note from before it kept its place: where it points, on its change",
       node: "0.1",
     });
     expect(
-      placeRoute({ file: "src/app/scheduler/scout-flush.ts" }, ENTRY, {
+      placeRoute({ file: "src/kettle/hold.ts" }, ENTRY, {
         review,
       })
     ).toEqual({
       view: "review",
       mode: "split",
       entry: ENTRY,
-      file: "src/app/scheduler/scout-flush.ts",
+      file: "src/kettle/hold.ts",
       hunk: 0,
     });
     expect(placeRoute({ file: "README.md" }, ENTRY, { review })).toEqual({

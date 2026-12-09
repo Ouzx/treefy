@@ -169,6 +169,15 @@ export const Command = (p: P) =>
     p
   );
 export const X = (p: P) => svg(<path d="M6 6l12 12M18 6 6 18" />, p);
+/** A question mark alone, as your agent's "worth a look" (bits.tsx#CallGlyph). */
+export const Ask = (p: P) =>
+  svg(
+    <path d="M8.2 8.6a3.8 3.8 0 1 1 5.6 3.4c-1.2.6-1.8 1.4-1.8 2.7v.4M12 19.6h.01" />,
+    p
+  );
+/** A tilde, as your agent's doubt (bits.tsx#CallGlyph). */
+export const Tilde = (p: P) =>
+  svg(<path d="M4.5 14.2c1.6-3 3.8-3.6 6-2.2s4.4.8 6-2.2" />, p);
 export const Sparkles = (p: P) =>
   svg(
     <>

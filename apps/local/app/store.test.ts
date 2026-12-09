@@ -245,6 +245,17 @@ test("a toast eases out a moment before it goes, so it never just blinks off", a
   vi.useRealTimers();
 });
 
+test("a toast of a kind takes the place of the one of its kind showing: a list's first change, then its last, say only the last", () => {
+  store.toast("This node's first change", "edge");
+  store.toast("Saved");
+  store.toast("This node's last change", "edge");
+  const texts = store.toasts.value.map((t) => t.text);
+  expect(texts).not.toContain("This node's first change");
+  expect(texts).toEqual(
+    expect.arrayContaining(["Saved", "This node's last change"])
+  );
+});
+
 test("the same words again, while they show, start them over rather than stack a second", async () => {
   const { vi } = await import("vitest");
   vi.useFakeTimers();

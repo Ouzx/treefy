@@ -168,3 +168,55 @@ export function rowOf(
   }
   return k;
 }
+
+/**
+ * The row a find's cursor moves to, by 1 or -1, among the rows its list shows, in their order (`listed`, each a match's place among
+ * the matches): the next or the one before, around the ends; from none (-1) or a row folded away, the first going down, the last up.
+ */
+export function cursorTo(listed: readonly number[], at: number, by: 1 | -1) {
+  const k = listed.indexOf(at);
+  return k === -1
+    ? listed[by > 0 ? 0 : listed.length - 1]
+    : listed[(k + by + listed.length) % listed.length];
+}
+
+/**
+ * Where a note's place is among a review's changes, so a press on it goes there: the change of its file that holds its first line
+ * after the change, and the lines of that hunk (`i` to `j`, by their place in its body) from it to its last, removed lines between
+ * them too; with no lines, the first that read as the words it quotes; else, as for lines no change holds, the file's first change.
+ */
+export function placeIn(
+  files: Review["files"],
+  a: { file?: string; lines?: [number, number]; quote?: string }
+): { hunk: number; i?: number; j?: number } | undefined {
+  const f = a.file ? files.find((x) => x.path === a.file) : undefined;
+  if (!f) {
+    return undefined;
+  }
+  const words = a.quote?.split("\n");
+  const first = words?.find((w) => w.trim())?.trim();
+  for (const [hunk, h] of f.hunks.entries()) {
+    const lines = body(h.lines);
+    if (a.lines) {
+      const [lo, hi] = a.lines;
+      let n = h.new;
+      const news = lines.map((l) => (l[0] === "-" ? undefined : n++));
+      const inside = (x: number | undefined) =>
+        x !== undefined && x >= lo && x <= hi;
+      const i = news.findIndex(inside);
+      if (i !== -1) {
+        return { hunk, i, j: news.findLastIndex(inside) };
+      }
+    } else if (first) {
+      const i = lines.findIndex((l) => l.slice(1).includes(first));
+      if (i !== -1) {
+        return {
+          hunk,
+          i,
+          j: Math.min(lines.length - 1, i + words!.length - 1),
+        };
+      }
+    }
+  }
+  return { hunk: 0 };
+}

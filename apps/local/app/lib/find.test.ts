@@ -1,7 +1,15 @@
 import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import { find, pattern, reviewLines, rowOf, stepLines } from "./find";
+import {
+  cursorTo,
+  find,
+  pattern,
+  placeIn,
+  reviewLines,
+  rowOf,
+  stepLines,
+} from "./find";
 
 const review: Review = {
   target: { kind: "branch", name: "x" },
@@ -206,5 +214,91 @@ describe("rowOf: the row a hunk's line draws in, so the list brings it into view
     expect([0, 1, 2, 3, 4, 5].map((i) => rowOf(lines, i, true, false))).toEqual(
       [0, 1, 2, 1, 2, 3]
     );
+  });
+});
+
+describe("cursorTo: the row a find's cursor moves to among the rows listed", () => {
+  // Rows listed by group, a match's place in the list of matches each: a group's rows need not follow the last group's
+  const listed = [0, 2, 1, 5];
+
+  test("the next or the one before among the rows listed, around the ends", () => {
+    expect(cursorTo(listed, 2, 1)).toBe(1);
+    expect(cursorTo(listed, 2, -1)).toBe(0);
+    expect(cursorTo(listed, 5, 1)).toBe(0);
+    expect(cursorTo(listed, 0, -1)).toBe(5);
+  });
+
+  test("from none, or from a row folded away, the first going down and the last going up; with none listed, none", () => {
+    expect(cursorTo(listed, -1, 1)).toBe(0);
+    expect(cursorTo(listed, -1, -1)).toBe(5);
+    expect(cursorTo(listed, 3, 1)).toBe(0);
+    expect(cursorTo([], 0, 1)).toBeUndefined();
+  });
+});
+
+describe("placeIn: where a note's place is among a review's changes, to go there", () => {
+  const files = [
+    {
+      path: "src/b.ts",
+      status: "modified" as const,
+      hunks: [
+        {
+          old: 1,
+          oldLines: 2,
+          new: 1,
+          newLines: 2,
+          context: "",
+          lines: [" one", "+two"],
+        },
+        {
+          old: 20,
+          oldLines: 4,
+          new: 21,
+          newLines: 4,
+          context: "",
+          lines: [
+            " a",
+            "-b",
+            "+B",
+            "+C",
+            " d",
+            "\\ No newline at end of file",
+            " e",
+          ],
+        },
+      ],
+    },
+  ];
+
+  test("lines: the change that holds the first of them, from its row to the last's, removed lines between them too", () => {
+    expect(placeIn(files, { file: "src/b.ts", lines: [21, 22] })).toEqual({
+      hunk: 1,
+      i: 0,
+      j: 2,
+    });
+    expect(placeIn(files, { file: "src/b.ts", lines: [24, 24] })).toEqual({
+      hunk: 1,
+      i: 4,
+      j: 4,
+    });
+  });
+
+  test("words quoted with no lines: the first lines that read as them; else, or lines no change holds, the file's first change", () => {
+    expect(placeIn(files, { file: "src/b.ts", quote: "  C\n d" })).toEqual({
+      hunk: 1,
+      i: 3,
+      j: 4,
+    });
+    expect(placeIn(files, { file: "src/b.ts", quote: "nowhere" })).toEqual({
+      hunk: 0,
+    });
+    expect(placeIn(files, { file: "src/b.ts", lines: [9, 12] })).toEqual({
+      hunk: 0,
+    });
+  });
+
+  test("a file the review doesn't change, or no file: nowhere", () => {
+    expect(placeIn(files, { file: "src/z.ts", lines: [1, 1] })).toBeUndefined();
+    expect(placeIn(files, { quote: "two" })).toBeUndefined();
   });
 });

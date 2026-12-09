@@ -3,12 +3,13 @@ import type { Catalog } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
+import { inField, stepTo, which } from "../lib/keys";
 import { render as md } from "../lib/md";
 import { links as linksOf, model, places } from "../lib/tree";
 import { ago, plural } from "../lib/util";
 import { go, name, project, src, writeNote } from "../store";
 import type { Commit } from "../types";
-import { Badge, Empty, Loading } from "./bits";
+import { Badge, Empty, Loading, reveal, tip } from "./bits";
 import { CodeHistory } from "./FileSide";
 import { Book, Code, History, Link } from "./icons";
 import { DetailsToggle, FlowTree } from "./Tree";
@@ -41,7 +42,12 @@ export function DocPanel({
   return (
     <div class="docpanel">
       <div class="dph">
-        <button type="button" class="btn small ghost" onClick={onBack}>
+        <button
+          type="button"
+          class="btn small ghost"
+          onClick={onBack}
+          {...tip("Back to every doc", "out")}
+        >
           ← All docs
         </button>
       </div>
@@ -188,6 +194,36 @@ function Doc({
         ?.scrollIntoView({ block: "start", behavior: "smooth" })
     );
   }, [node]);
+  // W and S walk its tree's nodes, each lit: its section brought to the top, else its line to the middle (the tree scrolls sideways,
+  // so its own pane isn't the one to measure against)
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      const k = which(e, ["up", "down"]);
+      if (!k || inField(e) || document.querySelector(".scrim, :popover-open")) {
+        return;
+      }
+      const to =
+        m.order[
+          stepTo(m.order.length, m.order.indexOf(hot!), k === "down") ?? -1
+        ];
+      if (to) {
+        e.preventDefault();
+        setHot(to);
+        const sec = article.current?.querySelector(
+          `[data-sec="${CSS.escape(to)}"]`
+        );
+        if (sec) {
+          reveal(sec, true);
+        } else {
+          article.current
+            ?.querySelector(`[data-node="${CSS.escape(to)}"]`)
+            ?.scrollIntoView({ block: "center" });
+        }
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
   const onProse = (e: MouseEvent) => {
     const t = e.target as HTMLElement;
     const wiki = t.closest<HTMLElement>("[data-doc]");

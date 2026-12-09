@@ -9,7 +9,7 @@ import {
 } from "preact/hooks";
 
 import { escape, paint, useTokens } from "../lib/highlight";
-import { hit } from "../lib/keys";
+import { hit, stepTo, which } from "../lib/keys";
 import { plural, splitPath } from "../lib/util";
 import type { Range as Marks } from "../lib/words";
 import { fileNow, go, name, readFile, route, src } from "../store";
@@ -490,6 +490,37 @@ function Places({
   const { dir, name: base } = splitPath(pick.path);
   const mine = files.find(([p]) => p === pick.path)?.[1] ?? [];
   const defs = !find;
+  // W and S walk the places listed, before the page under the peek
+  useEffect(() => {
+    if (!list) {
+      return;
+    }
+    const all = files.flatMap(([path, xs]) =>
+      xs.map((x) => ({ path, line: x.lines[0] }))
+    );
+    const keys = (e: KeyboardEvent) => {
+      const k = which(e, ["up", "down"]);
+      if (!k || typing(e) || document.querySelector(".scrim")) {
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const i = all.findIndex(
+        (p) => p.path === pick.path && p.line === pick.line
+      );
+      const to = all[stepTo(all.length, i, k === "down") ?? -1];
+      if (to) {
+        setPick(to);
+        requestAnimationFrame(() =>
+          document
+            .querySelector(".pk-refs [aria-selected=true]")
+            ?.scrollIntoView({ block: "nearest" })
+        );
+      }
+    };
+    addEventListener("keydown", keys, true);
+    return () => removeEventListener("keydown", keys, true);
+  });
   return (
     <div class={`pk-uses ${list ? "" : "alone"}`}>
       <div class="pk-prev">

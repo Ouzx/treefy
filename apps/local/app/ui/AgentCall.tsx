@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { callPlace, worst } from "../lib/first";
 import { render as md } from "../lib/md";
 import { plural } from "../lib/util";
-import { CALL_WORDS, CallMark, DOUBT } from "./bits";
+import { CALL_WORDS, CallGlyph, CallMark, DOUBT } from "./bits";
 
 /** Where lines are: "line 4" or "lines 4–9". */
 const onLines = ([a, b]: readonly [number, number]) =>
@@ -16,6 +16,9 @@ const whereOf = (at: TourStep["at"]) =>
     ? onLines(at.lines)
     : at.symbol ||
       (at.file ? "the whole file" : at.node ? `the node ${at.node}` : "");
+
+/** Each mark's way to show what it opens as a hover does, or to let it go, by its element: a hover on its lines' numbers asks. */
+const peeks = new WeakMap<Element, (on: boolean) => void>();
 
 /**
  * Your agent's calls and doubts on a place behind one mark, its own (bits.tsx#CallMark): the one that weighs most's. Hovering it
@@ -33,9 +36,10 @@ export function CallPop({
   calls?: readonly TourStep[];
   doubts?: readonly Doubted[];
   cls?: string;
-  onHover?: (on: boolean) => void;
+  onHover?: (on: boolean, el: Element) => void;
 }) {
   const id = useId().replaceAll(":", "");
+  const box = useRef<HTMLSpanElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   // Opened by a hover, it goes when the pointer does; pressed, it stays
@@ -57,7 +61,20 @@ export function CallPop({
       timer.current = window.setTimeout(() => pop.current?.hidePopover(), 160);
     }
   };
+  // Hovered, it shows them a moment later; let go, a moment later they go, unless pressed open
+  const peek = (on: boolean) => {
+    if (!on) {
+      return leave();
+    }
+    clearTimeout(timer.current);
+    if (!pop.current?.matches(":popover-open")) {
+      timer.current = window.setTimeout(() => show(false), 250);
+    }
+  };
   useEffect(() => {
+    if (box.current) {
+      peeks.set(box.current, peek);
+    }
     const el = pop.current;
     const toggled = (e: Event) => {
       const on = (e as ToggleEvent).newState === "open";
@@ -82,13 +99,10 @@ export function CallPop({
     // The mark and what it opens, as one place for the pointer: from the mark onto its words keeps them open; a press in either is
     // theirs, not the card's around them
     <span
+      ref={box}
       class={`cpw ${cls}`}
-      onPointerEnter={() => {
-        onHover?.(true);
-        clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => show(false), 250);
-      }}
-      onPointerLeave={() => (onHover?.(false), leave())}
+      onPointerEnter={(e) => (onHover?.(true, e.currentTarget), peek(true))}
+      onPointerLeave={(e) => (onHover?.(false, e.currentTarget), peek(false))}
       onClick={(e) => e.stopPropagation()}
       // The mention menu opens under the popover's top layer: the popover steps aside for it
       onContextMenu={() => pop.current?.hidePopover()}
@@ -101,13 +115,13 @@ export function CallPop({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={`cp${id}`}
-        onFocus={() => onHover?.(true)}
-        onBlur={() => onHover?.(false)}
+        onFocus={(e) => onHover?.(true, e.currentTarget)}
+        onBlur={(e) => onHover?.(false, e.currentTarget)}
         onClick={() =>
           open && held.current ? pop.current?.hidePopover() : show(true)
         }
       >
-        {mark}
+        <CallGlyph call={mark} />
       </button>
       <div
         ref={pop}
@@ -116,7 +130,11 @@ export function CallPop({
         role="dialog"
         aria-label="Your agent's calls and doubts"
         class="cpop"
-        style={{ "position-anchor": `--cp${id}` }}
+        // Under its mark; a line mark's, under the last line of its block, once lit, so the lines it speaks of stay in sight
+        style={{
+          "position-anchor": `--cp${id}`,
+          top: `anchor(--cp${id}e bottom, anchor(bottom))`,
+        }}
       >
         {calls.map((c) => (
           // A mention here is of the call itself: its place, its words quoted
@@ -163,16 +181,105 @@ export function CallPop({
   );
 }
 
+/** The block of lines lit: its list, its rows "first:last" (lib/first.ts#pinnedRows); and the row its mark's words hang under. */
+let lit: { list: Element; block: string } | undefined;
+let end: HTMLElement | undefined;
+
+/**
+ * Lights the rows of a call's block in their list, in your agent's color (styles.css, .agtlit), or none: only classes change, on the
+ * rows drawn, so nothing renders again (a row drawn while it's lit stays plain). Its last row, drawn, anchors its mark's words below
+ * the block (CallPop), and keeps them there until another block is lit.
+ */
+function light(at?: { list: Element; block: string }) {
+  if (lit?.list === at?.list && lit?.block === at?.block) {
+    return;
+  }
+  for (const r of lit?.list.querySelectorAll(":scope > .agtlit") ?? []) {
+    r.classList.remove("agtlit", "agtt", "agtb");
+  }
+  lit = at;
+  if (!at) {
+    return;
+  }
+  // Its rows drawn, the first and the last of them edged
+  const [a, b] = at.block.split(":").map(Number) as [number, number];
+  const rows = [...(at.list.children as HTMLCollectionOf<HTMLElement>)].filter(
+    (r) => Number(r.dataset.vi) >= a && Number(r.dataset.vi) <= b
+  );
+  for (const r of rows) {
+    r.classList.add("agtlit");
+  }
+  rows[0]?.classList.add("agtt");
+  rows.at(-1)?.classList.add("agtb");
+  const name = markOf(at)
+    ?.querySelector<HTMLElement>(".call")
+    ?.style.getPropertyValue("anchor-name");
+  const last = at.list.querySelector<HTMLElement>(`:scope > [data-vi="${b}"]`);
+  end?.style.removeProperty("anchor-name");
+  end = name && last ? last : undefined;
+  end?.style.setProperty("anchor-name", `${name}e`);
+}
+
+/** The block an element is in, by a line number of a row your agent's edge is on, or by its mark: its list and its rows. */
+function blockOf(el: Element | null | undefined) {
+  const row = el
+    ?.closest?.(".agt .ln, .lcall")
+    ?.closest<HTMLElement>("[data-pin]");
+  const list = row?.parentElement;
+  return row && list ? { list, block: row.dataset.pin! } : undefined;
+}
+
+/** A block's mark, at its first row, while that row is drawn. */
+const markOf = (at: { list: Element; block: string }) =>
+  at.list.querySelector(
+    `:scope > [data-vi="${at.block.split(":")[0]}"] .lcall`
+  );
+
+/**
+ * The pointer over a block's line numbers, or its mark or what it opens: the block lit, and its mark's words shown, as hovering the
+ * mark shows them; off it, both go. One listener for every list, asked only as the pointer crosses into another element.
+ */
+function over(e: PointerEvent) {
+  const at = blockOf(e.target as Element);
+  const was = lit;
+  if (was && (was.list !== at?.list || was.block !== at?.block)) {
+    const m = markOf(was);
+    if (m) {
+      peeks.get(m)?.(false);
+    }
+  }
+  light(at);
+  const m = at && markOf(at);
+  if (m) {
+    peeks.get(m)?.(true);
+  }
+}
+let listening = false;
+
 /**
  * The calls and doubts pinned on a line, as the agent's mark at the start of its line numbers, the dashed edge in its color down the
- * lines they are on (lib/first.ts#pinnedRows): hovering it lights those lines' numbers too (`onHover`), pressing it opens them (CallPop).
+ * lines they are on (lib/first.ts#pinnedRows). Hovering it, or the numbers of those lines, lights the whole block and shows what it
+ * says; pressing it opens them (CallPop). The rows say their block in data-pin.
  */
-export const LineCall = ({
+export function LineCall({
   calls,
   doubts,
-  onHover,
 }: {
   calls: readonly TourStep[];
   doubts: readonly Doubted[];
-  onHover: (on: boolean) => void;
-}) => <CallPop calls={calls} doubts={doubts} cls="lcall" onHover={onHover} />;
+}) {
+  useEffect(() => {
+    if (!listening) {
+      listening = true;
+      document.addEventListener("pointerover", over, { passive: true });
+    }
+  }, []);
+  return (
+    <CallPop
+      calls={calls}
+      doubts={doubts}
+      cls="lcall"
+      onHover={(on, el) => light(on ? blockOf(el) : undefined)}
+    />
+  );
+}

@@ -15,6 +15,7 @@ import {
   matches,
   spaceDoes,
   stepTo,
+  takesText,
   twice,
 } from "./keys";
 import type { Action } from "./keys";
@@ -148,13 +149,11 @@ describe("the keys, as a game lays them out", () => {
     expect(KEYS.rounds).toEqual(["Shift+C"]);
     expect(KEYS.showFlag).toEqual(["Shift+Enter"]);
     expect(at("Review")).toEqual(
-      expect.arrayContaining([
-        "filter",
-        "fold",
-        "uncheck",
-        "rounds",
-        "showFlag",
-      ])
+      expect.arrayContaining(["filter", "fold", "uncheck", "rounds"])
+    );
+    // A flag's place is the Flags tab's own, where Shift and Enter isn't the next node's
+    expect(at("Review's Flags")).toEqual(
+      expect.arrayContaining(["up", "down", "showFlag"])
     );
     // A PR's actions, the same keys on the PR side and on Overview's rows
     expect(KEYS.merge).toEqual(["Shift+M"]);
@@ -192,6 +191,36 @@ describe("the keys, as a game lays them out", () => {
     );
     expect(hit(press("†", "KeyT", { altKey: true }), "newSession")).toBe(true);
     expect(hit(press("t", "KeyT", { altKey: true }), "session")).toBe(false);
+  });
+
+  test("Enter twice marks the whole node or step, Backspace twice unmarks it; with Shift once, the next or the one before (ADR-081)", () => {
+    expect(KEYS.markNode).toEqual(["Enter"]);
+    expect(KEYS.unmarkNode).toEqual(["Backspace"]);
+    expect(KEYS.nextNode).toEqual(["Shift+Enter"]);
+    expect(KEYS.prevNode).toEqual(["Shift+Backspace"]);
+    const back = press("Backspace", "Backspace");
+    expect(hit(back, "unmarkNode")).toBe(true);
+    expect(hit(back, "prevNode")).toBe(false);
+    expect(
+      hit(press("Backspace", "Backspace", { shiftKey: true }), "prevNode")
+    ).toBe(true);
+    expect(hit(press("Enter", "Enter"), "markNode")).toBe(true);
+    expect(hit(press("Enter", "Enter", { shiftKey: true }), "markNode")).toBe(
+      false
+    );
+    expect(caps("Shift+Backspace", true)).toEqual(["⇧", "⌫"]);
+    expect(caps("Shift+Backspace", false)).toEqual(["Shift", "Backspace"]);
+    for (const place of ["Review", "Wizard"]) {
+      expect(HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a)).toEqual(
+        expect.arrayContaining([
+          "markNode",
+          "unmarkNode",
+          "nextNode",
+          "prevNode",
+          "fold",
+        ])
+      );
+    }
   });
 
   test("each of those buttons draws its key: the app's source names the action in a tip", () => {
@@ -423,5 +452,71 @@ describe("the keys' dialog, searched", () => {
     expect(findKeys("changes whitespace hide", false)).toHaveLength(1);
     expect(findKeys("whitespace zebra", false)).toEqual([]);
     expect(findKeys("  ", false)).toEqual(HELP);
+  });
+});
+
+describe("a field that takes text keeps the letters; one that takes none leaves the moving keys to the dialog it's in", () => {
+  const el = (tagName: string, type = "", editable = false) =>
+    ({ tagName, type, isContentEditable: editable }) as unknown as Element;
+
+  test("text, a list box and editable text take what's typed", () => {
+    for (const t of ["text", "search"]) {
+      expect(takesText(el("INPUT", t))).toBe(true);
+    }
+    expect(takesText(el("TEXTAREA", "textarea"))).toBe(true);
+    expect(takesText(el("SELECT", "select-one"))).toBe(true);
+    expect(takesText(el("DIV", "", true))).toBe(true);
+  });
+
+  test("a slider, a check or a radio takes only its own keys, the arrows and Space; a button and nothing take none", () => {
+    for (const t of ["range", "checkbox", "radio"]) {
+      expect(takesText(el("INPUT", t))).toBe(false);
+    }
+    expect(takesText(el("BUTTON", "button"))).toBe(false);
+    expect(takesText(null)).toBe(false);
+  });
+});
+
+describe("the keys move the same way on every page, in every dialog and menu, and the keys' dialog says how", () => {
+  const at = (place: string) =>
+    HELP.find(([p]) => p === place)?.[1].flatMap(([, a]) => a) ?? [];
+
+  test("a dialog or a menu: Q and E its tabs, W and S its rows, A and D along the row picked, Space and Enter press it, the box key its search", () => {
+    expect(at("Dialogs and menus")).toEqual(
+      expect.arrayContaining([
+        "prevTab",
+        "nextTab",
+        "up",
+        "down",
+        "out",
+        "in",
+        "act",
+        "open",
+        "box",
+      ])
+    );
+  });
+
+  test("the atlases: W and S walk the side's list, A and D out and in, Enter opens; the arrows move the map", () => {
+    expect(at("PRs and Docs")).toEqual(
+      expect.arrayContaining([
+        "up",
+        "down",
+        "out",
+        "in",
+        "open",
+        "scrollUp",
+        "scrollDown",
+        "scrollLeft",
+        "scrollRight",
+      ])
+    );
+  });
+
+  test("Overview: D goes into the row picked, as Enter does", () => {
+    const rows = HELP.find(([p]) => p === "Overview")![1];
+    expect(rows.some(([, a]) => a.includes("in") && a.includes("open"))).toBe(
+      true
+    );
   });
 });

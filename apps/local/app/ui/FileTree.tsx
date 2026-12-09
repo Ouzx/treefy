@@ -132,7 +132,7 @@ export function FileTree({
   const grows = rows.map((r) =>
     grew.current && r.path.startsWith(`${grew.current}/`) ? k++ : undefined
   );
-  // Up and down walk the rows; right opens a folder, then goes into it; left closes it, then goes up to the folder above
+  // Up and down walk the rows; right opens a folder, then goes into it, or opens a file; left closes it, then goes up to the folder above
   const keys = (e: KeyboardEvent) => {
     const list = [
       ...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
@@ -158,6 +158,8 @@ export function FileTree({
       to(list.length - 1);
     } else if (key === "in" && row.dir) {
       row.open ? to(i + 1) : flip(row.path);
+    } else if (key === "in") {
+      onPick(row.path);
     } else if (key === "out") {
       if (row.dir && row.open && !all) {
         flip(row.path);

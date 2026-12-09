@@ -88,7 +88,9 @@ export const startedWith = signal<string | undefined>(undefined);
 export const helpOpen = signal(false);
 export const settingsOpen = signal(false);
 /** What the app says in passing, newest last; `out` while one eases away. */
-export const toasts = signal<{ id: number; text: string; out?: boolean }[]>([]);
+export const toasts = signal<
+  { id: number; text: string; kind: string; out?: boolean }[]
+>([]);
 
 /** How the app looks and behaves, kept in this browser. */
 export interface Settings {
@@ -218,10 +220,14 @@ export const cycleTheme = () =>
   });
 
 let next = 0;
-export function toast(text: string) {
+export function toast(text: string, kind = text) {
   const id = ++next;
-  // The same words again, while they show, start over: a key pressed at a list's end says so once
-  toasts.value = [...toasts.value.filter((t) => t.text !== text), { id, text }];
+  // The same words again, while they show, start over: a key pressed at a list's end says so once; one of a kind takes the place of
+  // the one of its kind, as a list's last change does its first
+  toasts.value = [
+    ...toasts.value.filter((t) => t.kind !== kind),
+    { id, text, kind },
+  ];
   setTimeout(
     () =>
       (toasts.value = toasts.value.map((t) =>

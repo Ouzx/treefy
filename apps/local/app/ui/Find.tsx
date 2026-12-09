@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import type { Review } from "@treefy/core";
+import type { Anchor, Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import {
   useEffect,
@@ -10,11 +10,20 @@ import {
 } from "preact/hooks";
 
 import { body, hk } from "../lib/derive";
-import { find, pattern, reviewLines, rowOf, stepLines } from "../lib/find";
+import {
+  cursorTo,
+  find,
+  pattern,
+  placeIn,
+  reviewLines,
+  rowOf,
+  stepLines,
+} from "../lib/find";
 import type { Line, StepLike } from "../lib/find";
+import { placeRoute } from "../lib/from";
 import { splitPath } from "../lib/util";
 import { patch, reviews, route, shown } from "../store";
-import { flash, scrollerOf, tip, unreveal, useLayer } from "./bits";
+import { flash, reveal, scrollerOf, tip, unreveal, useLayer } from "./bits";
 import {
   Book,
   ChevronRight,
@@ -82,7 +91,8 @@ const at = (l: Line) =>
 /**
  * Finds in what the page shows, from what it holds already: on Review, every flow's nodes and sections and every change's lines, on
  * both sides; in the Wizard, each step's words, its node and its changes. The matches as "n of N", walked with Enter and Shift and
- * Enter or the arrows, and listed by where they are; a pick goes there, its line brought into view and lit, the words marked.
+ * Enter or the bar's arrows, and listed by where they are; ↓ and ↑ in the field move a cursor through the rows listed, going nowhere,
+ * and Enter then goes to its row. A pick goes there, its line brought into view and lit, the words marked.
  */
 function Bar({ wizard }: { wizard: boolean }) {
   const q = query.value;
@@ -102,11 +112,14 @@ function Bar({ wizard }: { wizard: boolean }) {
   // Found a moment after the typing stops, so a long change never holds a key back; at once when Enter comes first
   const got = useRef({ ...find([], ""), q: "", of: lines });
   const [cur, setCur] = useState(-1);
+  // The row the arrows moved to in the list, not gone to yet; -1 before they move
+  const [pick, setPick] = useState(-1);
   const [, redraw] = useState(0);
   const fresh = () => {
     if (got.current.q !== q || got.current.of !== lines) {
       got.current = { ...find(lines, q), q, of: lines };
       setCur(-1);
+      setPick(-1);
       unmark();
     }
     return got.current;
@@ -134,19 +147,20 @@ function Bar({ wizard }: { wizard: boolean }) {
     field.current?.select();
     return unmark;
   }, []);
-  // The match walked to stays in sight in the list
+  // The match walked to, or the cursor, stays in sight in the list
   useLayoutEffect(
     () =>
       box.current
-        ?.querySelector(".sx-h.on")
+        ?.querySelector(pick < 0 ? ".sx-h.on" : ".sx-h.fd-cur")
         ?.scrollIntoView({ block: "nearest" }),
-    [cur]
+    [cur, pick]
   );
   const re = pattern(q);
   const { found, more } = got.current;
   const n = found.length;
   const open = (k: number, list = found) => {
     setCur(k);
+    setPick(-1);
     if (review && re) {
       void goTo(list[k]!, re, review, wizard);
     }
@@ -238,10 +252,34 @@ function Bar({ wizard }: { wizard: boolean }) {
           }
           spellcheck={false}
           onInput={(e) => (query.value = e.currentTarget.value)}
+          aria-activedescendant={pick < 0 ? undefined : `fd-r${pick}`}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.isComposing) {
+            if (e.isComposing) {
+              return;
+            }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              // Through the rows listed, a folded group's left out, from the cursor, else from the match gone to
+              const listed = list
+                ? groups.flatMap(([key, g]) =>
+                    shut.has(key) ? [] : g.rows.map(([, k]) => k)
+                  )
+                : [];
+              const to = cursorTo(
+                listed,
+                pick < 0 ? cur : pick,
+                e.key === "ArrowDown" ? 1 : -1
+              );
+              if (to !== undefined) {
+                e.preventDefault();
+                setPick(to);
+              }
+            } else if (e.key === "Enter") {
               e.preventDefault();
-              walk(e.shiftKey ? -1 : 1);
+              if (pick < 0) {
+                walk(e.shiftKey ? -1 : 1);
+              } else {
+                open(pick);
+              }
             }
           }}
         />
@@ -270,7 +308,9 @@ function Bar({ wizard }: { wizard: boolean }) {
           disabled={!n}
           onClick={() => walk(1)}
           aria-label="Next match"
-          {...tip("Next match: Enter")}
+          {...tip(
+            "Next match: Enter. ↓ and ↑ move through the list, Enter goes"
+          )}
         >
           <ChevronRight size={14} class="fd-dn" />
         </button>
@@ -321,7 +361,8 @@ function Bar({ wizard }: { wizard: boolean }) {
                     <button
                       type="button"
                       key={k}
-                      class={`sx-h ${l.at.kind === "code" ? "" : "fd-words"} ${k === cur ? "on" : ""}`}
+                      id={`fd-r${k}`}
+                      class={`sx-h ${l.at.kind === "code" ? "" : "fd-words"} ${k === cur ? "on" : ""} ${k === pick ? "fd-cur" : ""}`}
                       title={at(l)}
                       onClick={() => open(k)}
                     >
@@ -422,6 +463,99 @@ const until = <T,>(get: () => T | null | undefined) =>
     ask();
   });
 
+/** Picks a change as a match in it does: under the node the route has, when that node explains it, else under the first that does. */
+function pickChange(review: Review, file: string, hunk: number) {
+  const r = route.value;
+  const links = review.links.filter((x) => x.file === file && x.hunk === hunk);
+  const here = links.some((x) => x.doc === r.doc && x.node === r.node);
+  patch({
+    mode: "split",
+    ...(!here && { doc: links[0]?.doc ?? LOOSE, node: links[0]?.node }),
+    file,
+    hunk,
+  });
+}
+
+/** What a move draws, drawn: the place before it may still be on screen a frame. */
+const drawn = () =>
+  new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done))
+  );
+
+/** A change's card in a view: by its change, else, folded, by its file, as a file's changes share one card. */
+const cardIn = (view: string, file: string, key: string) => {
+  const cards = [...document.querySelectorAll<HTMLElement>(`${view} .chg`)];
+  return (
+    cards.find(
+      (c) =>
+        c.dataset.hunk === key ||
+        [...c.querySelectorAll<HTMLElement>(".hpart")].some(
+          (p) => p.dataset.hunk === key
+        )
+    ) ?? cards.find((c) => c.dataset.hunk?.startsWith(`${file}\u0000`))
+  );
+};
+
+/**
+ * Brings lines `i` to `j` of a change into view where a view draws it, once drawn: its card unfolded when reviewed, the first line's row
+ * brought where asked by the list that draws it (ui/VList.tsx), however far off it is; then the rows drawn of those lines, and whether
+ * they're old beside new. With no lines, or read as what moved since your review, the card alone. Undefined when a newer walk began.
+ */
+async function linesIn(
+  view: string,
+  review: Review,
+  file: string,
+  hunk: number,
+  at: "center" | "third",
+  i?: number,
+  j = i
+) {
+  const me = walking;
+  const key = hk(file, hunk);
+  const card = await until(() => cardIn(view, file, key));
+  if (!card || me !== walking) {
+    return undefined;
+  }
+  if (!card.classList.contains("open")) {
+    card.querySelector<HTMLElement>(":scope > .ch")?.click();
+  }
+  const part = await until(() =>
+    [...card.querySelectorAll<HTMLElement>(".hpart")].find(
+      (p) => p.dataset.hunk === key
+    )
+  );
+  const list = part?.querySelector(":scope > .vlist");
+  const h = review.files.find((f) => f.path === file)?.hunks[hunk];
+  if (me !== walking) {
+    return undefined;
+  }
+  if (!list || !h || i === undefined || j === undefined) {
+    return { card, rows: [] as HTMLElement[], split: false };
+  }
+  const split = list.classList.contains("split");
+  const ws = hidden.value.includes("space");
+  const lines = body(h.lines);
+  const [a, b] = [rowOf(lines, i, split, ws), rowOf(lines, j, split, ws)];
+  const [k, last] = [Math.min(a, b), Math.max(a, b)];
+  const pane = scrollerOf(list);
+  if (pane) {
+    unreveal(pane);
+  }
+  vlists.get(list)?.show(k, at);
+  const first = await until(() =>
+    list.querySelector<HTMLElement>(`:scope > [data-vi="${k}"]`)
+  );
+  if (!first || me !== walking) {
+    return me === walking
+      ? { card, rows: [] as HTMLElement[], split }
+      : undefined;
+  }
+  const rows = [...(list.children as HTMLCollectionOf<HTMLElement>)].filter(
+    (r) => Number(r.dataset.vi) >= k && Number(r.dataset.vi) <= last
+  );
+  return { card, rows, split };
+}
+
 /**
  * Goes to a match as the app goes there: a node picked in its flow, a change picked under the node that explains it (the one picked,
  * when it does), a Wizard step; then, once drawn, a line of code brought into the middle of the view by its list, its card unfolded
@@ -442,22 +576,9 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
       hunk: undefined,
     });
   } else if (s.kind === "code") {
-    const r = route.value;
-    const links = review.links.filter(
-      (x) => x.file === s.file && x.hunk === s.hunk
-    );
-    const here = links.some((x) => x.doc === r.doc && x.node === r.node);
-    patch({
-      mode: "split",
-      ...(!here && { doc: links[0]?.doc ?? LOOSE, node: links[0]?.node }),
-      file: s.file,
-      hunk: s.hunk,
-    });
+    pickChange(review, s.file, s.hunk);
   }
-  // What the move draws, drawn: the place before it may still be on screen a frame
-  await new Promise((done) =>
-    requestAnimationFrame(() => requestAnimationFrame(done))
-  );
+  await drawn();
   if (me !== walking) {
     return;
   }
@@ -479,58 +600,102 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
     });
     if (els && me === walking) {
       mark(els, re);
-      els.forEach(flash);
+      els.forEach((el) => flash(el));
     }
     return;
   }
-  const key = hk(s.file, s.hunk);
-  // Its card: by its change, else, folded, by its file, as a file's changes share one card
-  const card = await until(() => {
-    const cards = [...document.querySelectorAll<HTMLElement>(`${view} .chg`)];
-    return (
-      cards.find(
-        (c) =>
-          c.dataset.hunk === key ||
-          [...c.querySelectorAll<HTMLElement>(".hpart")].some(
-            (p) => p.dataset.hunk === key
-          )
-      ) ?? cards.find((c) => c.dataset.hunk?.startsWith(`${s.file}\u0000`))
-    );
-  });
-  if (!card || me !== walking) {
+  const got = await linesIn(view, review, s.file, s.hunk, "center", s.i);
+  if (!got) {
     return;
   }
-  if (!card.classList.contains("open")) {
-    card.querySelector<HTMLElement>(":scope > .ch")?.click();
-  }
-  const part = await until(() =>
-    [...card.querySelectorAll<HTMLElement>(".hpart")].find(
-      (p) => p.dataset.hunk === key
-    )
-  );
-  const list = part?.querySelector(":scope > .vlist");
-  const h = review.files.find((f) => f.path === s.file)?.hunks[s.hunk];
-  if (me !== walking) {
-    return;
-  }
-  if (!part || !list || !h) {
+  const row = got.rows[0];
+  if (!row) {
     // Read as what moved since your review: the change itself, lit
-    return flash(card);
+    return flash(got.card);
   }
-  const split = list.classList.contains("split");
-  const k = rowOf(body(h.lines), s.i, split, hidden.value.includes("space"));
-  const pane = scrollerOf(list);
-  if (pane) {
-    unreveal(pane);
-  }
-  vlists.get(list)?.show(k, "center");
-  const row = await until(() =>
-    list.querySelector<HTMLElement>(`:scope > [data-vi="${k}"]`)
-  );
-  const el = split ? row?.children[s.sign === "-" ? 0 : 1] : row;
-  if (el && me === walking) {
+  const el = got.split ? row.children[s.sign === "-" ? 0 : 1] : row;
+  if (el) {
     lit = el;
     el.classList.add("fd-on");
     mark([el.querySelector(".src") ?? el], re);
+  }
+}
+
+/**
+ * The place itself, once a press on a note's place went back where it was added (ui/Session.tsx#goBack): on Review's flows or in the
+ * Wizard, lines of a change it reads brought a third down the pane by the list that draws them and lit a moment, their card picked
+ * under its node first when the view doesn't list it; with no lines, the words it quotes, else its card; a node, picked and lit.
+ * Elsewhere, Files at its lines, a PR, the route said it all.
+ */
+export async function showPlace(a: Anchor) {
+  unmark();
+  const me = walking;
+  await drawn();
+  const r = route.value;
+  const wizard = r.view === "wizard";
+  if (
+    me !== walking ||
+    !(wizard || (r.view === "review" && (r.mode ?? "split") === "split"))
+  ) {
+    return;
+  }
+  // The review the route shows, read once it's read
+  const review = await until(() =>
+    wizard ? walked.value?.review : reviews.value.get(shown.value ?? "")
+  );
+  if (!review || me !== walking) {
+    return;
+  }
+  const view = wizard ? ".wmain" : ".chgpane";
+  const at = placeIn(review.files, a);
+  if (at) {
+    if (!wizard && !cardIn(view, a.file!, hk(a.file!, at.hunk))) {
+      pickChange(review, a.file!, at.hunk);
+      await drawn();
+    }
+    const got = await linesIn(
+      view,
+      review,
+      a.file!,
+      at.hunk,
+      "third",
+      at.i,
+      at.j
+    );
+    if (got && me === walking) {
+      if (got.rows.length) {
+        for (const row of got.rows) {
+          (row.classList.contains("cl")
+            ? [row]
+            : [...row.querySelectorAll(":scope > .cl")]
+          ).forEach((el) => flash(el));
+        }
+      } else {
+        reveal(got.card, true);
+        flash(got.card);
+      }
+    }
+    return;
+  }
+  if (!wizard && a.doc && a.node && !a.file) {
+    const id = placeRoute(a, r.entry, { review }).node;
+    if (id === undefined) {
+      return;
+    }
+    if (r.doc !== a.doc || r.node !== id) {
+      patch({ doc: a.doc, node: id, file: undefined, hunk: undefined });
+      await drawn();
+    }
+    const els = await until(() => {
+      const got = [
+        ...document.querySelectorAll(
+          `.flowpane [data-node="${CSS.escape(id)}"], .chgpane .nodecard`
+        ),
+      ];
+      return got.length ? got : undefined;
+    });
+    if (els && me === walking) {
+      els.forEach((el) => flash(el));
+    }
   }
 }

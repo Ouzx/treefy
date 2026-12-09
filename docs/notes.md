@@ -24,8 +24,8 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/ui/Session.tsx#nextKind
 │   │   ├── Where it was written → the note, and each place as it's added, keep where in the app it was: the view and what it showed, or a tour's step, and the part in words → packages/core/src/notes.ts#NoteFrom, apps/local/app/store.ts#fromHere, apps/local/app/lib/from.ts#fromRoute
 │   │   │     the view, the change and its mode, the doc and node, the file and hunk, the side and lines, the Wizard's step, the PR; never Files' search
-│   │   │     in words, as the note shows it: "Review › Hold › scout-flush.ts 37–48", "Wizard › step 3", "Tour › The app › step 4"
-│   │   │     the app's to go back to; the agent reads where the note points, as before (packages/core/src/notes.ts#noteText)
+│   │   │     in words, as the note shows it: "Review › Hold › hold.ts 37–48", "Wizard › step 3", "Tour › The app › step 4"
+│   │   │     the app's to go back to, then to the place itself there, its lines lit (apps/local/app/ui/Find.tsx#showPlace); the agent reads where the note points, as before (packages/core/src/notes.ts#noteText)
 │   │   └── Not a note → 400, nothing saved → apps/local/server.ts#flaw
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
 │   │         a suggestion not on lines of a file, a place in the app with a view, a pick or words it doesn't know or out of bounds; not sent as JSON → 415
@@ -113,7 +113,7 @@ Meant like Claude Code's `/btw`: a question on the side. The agent answers it br
 
 ## Where it was written
 
-A note's places say what it is about, for the agent; where it was written says where you were, for you. Each place keeps it as it is added to the composer (a key, a menu, words picked), and the note as it is saved: the view, the change open and its mode, the doc and node picked, the file and hunk, the side and lines in Files, the Wizard's step, the PR, or, during one of the app's tours, the tour and its step; and the part in a few words, which the note shows. Pressing a place goes back there: the same route, kept as it was, never worked out again from what the place points at, so a note written in the middle of a review takes you back into that review, not to a file in Files you weren't reading. A note from before kept none: it goes where it points, on its own change, so its lines open on that change's head side, where the file is, never on the working tree, which may not have it.
+A note's places say what it is about, for the agent; where it was written says where you were, for you. Each place keeps it as it is added to the composer (a key, a menu, words picked), and the note as it is saved: the view, the change open and its mode, the doc and node picked, the file and hunk, the side and lines in Files, the Wizard's step, the PR, or, during one of the app's tours, the tour and its step; and the part in a few words, which the note shows. Pressing a place goes back there: the same route, kept as it was, never worked out again from what the place points at, so a note written in the middle of a review takes you back into that review, not to a file in Files you weren't reading. There, on Review's flows or in the Wizard, it goes on to the place itself: its lines brought a third down the pane by the list that draws them, however far off, and lit a moment; with no lines, the words it quotes, else its card; its change picked under its node first when that view doesn't list it, and a node picked and lit. A note from before kept none: it goes where it points, on its own change, so its lines open on that change's head side, where the file is, never on the working tree, which may not have it.
 
 ## Doubts: where the agent was unsure as it worked, for the reviewer
 

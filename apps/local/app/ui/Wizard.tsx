@@ -1,12 +1,25 @@
 import type { Review } from "@treefy/core";
 import { revOf } from "@treefy/core";
 import { Fragment } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 
 import { docView, hk } from "../lib/derive";
 import type { DocView } from "../lib/derive";
 import { byReading, codeCalls, leftOut, nodeCalls, worst } from "../lib/first";
-import { controlOf, spaceDoes, twice, which } from "../lib/keys";
+import {
+  controlOf,
+  keyName,
+  spaceDoes,
+  stepTo,
+  twice,
+  which,
+} from "../lib/keys";
 import { stateOf, units } from "../lib/marks";
 import type { Units } from "../lib/marks";
 import { render as md } from "../lib/md";
@@ -31,6 +44,7 @@ import {
   revNow,
   reviews,
   route,
+  sessionOpen,
   settings,
   toast,
   tours,
@@ -42,15 +56,17 @@ import {
   CallMark,
   Empty,
   EntryIcon,
+  flash,
   Loading,
   reveal,
   Ring,
   tip,
   useSlide,
 } from "./bits";
-import { walked } from "./Find";
+import { findOpen, walked } from "./Find";
 import { useWidth } from "./Hunk";
 import { Alert, Arrow, ArrowLeft, Check, Message, Wand } from "./icons";
+import { LinkAsk } from "./Linked";
 import {
   askPrereview,
   ChangeCard,
@@ -59,8 +75,11 @@ import {
   cardsOf,
   docRows,
   doubtsOf,
+  hunkIn,
   NamedCode,
   NodeCard,
+  pressed,
+  said,
   short,
   titlesOf,
   typing,
@@ -420,8 +439,74 @@ function Walk({
     here.pane = () => document.querySelector(".wmain");
     return () => void ((here.note = undefined), (here.pane = undefined));
   });
-  // A and D, or W and S, go to the step before or after; Space marks it reviewed and goes on, Ctrl and Space unmarks it. With Double
-  // Space on, one Space only waits: a second soon after marks the step and goes on, or unmarks one reviewed, and alone it says so
+  useEffect(() => document.querySelector(".wmain")?.scrollTo({ top: 0 }), [i]);
+  // A rewritten change opens old beside new where the step's pane is wide enough
+  const main = useRef<HTMLElement>(null);
+  useWidth(main);
+  // A card picked among the step's changes: the keys are among them, as in Review once D went in; none picked, on the steps. Each
+  // step's card left by A, for D to go back to; the card a check just marked, to keep in sight above the next
+  const [pick, setPick] = useState<string>();
+  const left = useRef(new Map<number, string>());
+  const into = useRef(false);
+  const acted = useRef<string>(undefined);
+  const cards = useMemo(
+    () => (step ? cardsOf(step.items).map((c) => c.its) : []),
+    [step]
+  );
+  const item = step?.items.find((x) => x.key === pick);
+  const unread = (x: Item) => !marks.value.has(u.change.get(x.key) ?? "");
+  const cardEl = (key?: string) =>
+    key === undefined ? undefined : hunkIn(main.current, key)?.closest(".chg");
+  // A new step opens on the steps; gone on from among the changes, at its first change left
+  useEffect(() => {
+    const go = into.current;
+    into.current = false;
+    setPick(go ? (step?.items.find(unread) ?? step?.items[0])?.key : undefined);
+  }, [i]);
+  // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
+  useLayoutEffect(() => {
+    const marked = cardEl(acted.current);
+    acted.current = undefined;
+    if (!pressed() && pick) {
+      reveal(marked ?? cardEl(pick), true, !!marked);
+    }
+  }, [pick]);
+  // A card's check, as Review's: on to the step's next one left; at the step's last, it says so
+  const checkCard = (its: Item[], to?: boolean) => {
+    const keys = its.flatMap((x) => u.change.get(x.key) ?? []);
+    const has = (x: string) => marks.value.has(x);
+    if (!keys.length) {
+      return;
+    }
+    const on = to ?? !keys.every(has);
+    if (on ? keys.every(has) : !keys.some(has)) {
+      return said(on);
+    }
+    check(keys, on, u, titles, "code", true);
+    if (!on || !settings.value.advance) {
+      return;
+    }
+    const at = cards.indexOf(its);
+    const next = [...cards.slice(at + 1), ...cards.slice(0, at)].find((c) =>
+      c.some(unread)
+    );
+    if (next) {
+      if (cards.indexOf(next) > at) {
+        acted.current = its[0]!.key;
+      }
+      setPick(next[0]!.key);
+    } else {
+      toast(
+        `Every change of this step is reviewed: ${keyName("nextNode")} goes to the next step`,
+        "edge"
+      );
+    }
+  };
+  // The keys walk the tour as Review walks a flow: W and S the steps, D into the step's changes where you left them, W and S there a
+  // card at a time, never past the step's ends, A back out. Space marks what's picked: a step, and on to the next; a card, and on to
+  // the step's next one left; Ctrl and Space unmarks it, Shift and Space folds a card. Enter twice marks the whole step, Backspace twice
+  // unmarks it; Shift and Enter goes on to the next step, Shift and Backspace back, in its changes when you were in them. With Double
+  // Space on, one Space only waits: a second soon after marks, or unmarks, and alone it says so
   const space = useRef<{ what: string; at: number }>(undefined);
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
@@ -431,12 +516,17 @@ function Walk({
       }
       const control = controlOf(e.target, document.documentElement);
       const k = which(e, [
-        "in",
+        "up",
         "down",
         "out",
-        "up",
+        "in",
         "uncheck",
+        "fold",
         ...(control ? [] : (["act"] as const)),
+        // Never while a field is open beside it: the review session's, the find's
+        ...(control || sessionOpen.value || findOpen.value
+          ? []
+          : (["markNode", "unmarkNode", "nextNode", "prevNode"] as const)),
       ]);
       if (!k) {
         return;
@@ -444,47 +534,126 @@ function Walk({
       const last = space.current;
       space.current = undefined;
       clearTimeout(lone.current);
-      const what = `${i}`;
-      const does =
-        k === "act" &&
-        spaceDoes(
-          settings.value.doubleSpace,
-          !e.repeat && twice(last, what, e.timeStamp)
-        );
-      if (k === "in" || k === "down") {
-        next();
-      } else if (k === "out" || k === "up") {
-        to(i - 1);
-      } else if (does === "wait") {
-        space.current = { what, at: e.timeStamp };
-        lone.current = setTimeout(
-          () =>
-            toast(
-              "Double Space is on: Space twice marks the step reviewed, or unmarks it"
-            ),
-          450
-        );
-      } else if (does === "turn" && step && doneAt(i) && step.keys.length) {
-        check(step.keys, false, u, titles, step.v ? "tree" : "code");
-      } else if (k === "act") {
-        finish();
-      } else if (k === "uncheck") {
-        // Ctrl and Space alone unmarks a step; Space only marks
-        if (step?.keys.some((x) => marks.value.has(x))) {
-          check(step.keys, false, u, titles, step.v ? "tree" : "code");
+      const card = item && cards.find((c) => c.includes(item));
+      const row = () => list.current?.querySelector(".wi.on");
+      const ends = (down: boolean) =>
+        toast(down ? "The tour's last step" : "The tour's first step", "edge");
+      if (k === "up" || k === "down") {
+        const down = k === "down";
+        const j = card
+          ? stepTo(cards.length, cards.indexOf(card), down)
+          : stepTo(steps.length, i, down);
+        if (j !== undefined) {
+          if (card) {
+            setPick(cards[j]![0]!.key);
+          } else {
+            to(j);
+          }
+        } else if (card) {
+          // At an end: what's picked blinks, and it says where to go from there
+          flash(cardEl(pick), "edge");
+          toast(
+            `This step's ${down ? "last" : "first"} change: ${down ? `${keyName("nextNode")} goes to the next step` : `${keyName("out")} goes back to the steps`}`,
+            "edge"
+          );
+        } else {
+          flash(row(), "edge");
+          ends(down);
+        }
+      } else if (k === "in") {
+        const next = card
+          ? undefined
+          : (step?.items.find((x) => x.key === left.current.get(i)) ??
+            step?.items.find(unread) ??
+            step?.items[0]);
+        if (next) {
+          setPick(next.key);
+        }
+      } else if (k === "out") {
+        if (pick !== undefined) {
+          left.current.set(i, pick);
+          setPick(undefined);
+        }
+        reveal(row(), false);
+      } else if (k === "nextNode" || k === "prevNode") {
+        const down = k === "nextNode";
+        const j = stepTo(steps.length, i, down);
+        if (j === undefined) {
+          flash(card ? cardEl(pick) : row(), "edge");
+          ends(down);
+        } else {
+          // As the Skip button: a step with nothing to mark counts as read
+          if (down && step && !step.keys.length) {
+            see(i);
+          }
+          into.current = !!card;
+          to(j);
+        }
+      } else if (k === "markNode" || k === "unmarkNode") {
+        const on = k === "markNode";
+        const what = `${k}:${i}`;
+        if (e.repeat || !twice(last, what, e.timeStamp)) {
+          space.current = { what, at: e.timeStamp };
+          lone.current = setTimeout(
+            () =>
+              toast(
+                `${keyName(k)} twice marks the whole step ${on ? "reviewed" : "not reviewed"}`
+              ),
+            450
+          );
+        } else if (step?.keys.length) {
+          const has = (x: string) => marks.value.has(x);
+          if (on ? step.keys.every(has) : !step.keys.some(has)) {
+            said(on);
+          } else {
+            check(step.keys, on, u, titles, step.v ? "tree" : "code");
+          }
+          flash(row());
+        } else if (on) {
+          see(i);
+          flash(row());
+        }
+      } else if (k === "fold") {
+        const el = cardEl(pick);
+        if (el) {
+          el.querySelector<HTMLElement>(":scope > .ch")?.click();
+          requestAnimationFrame(() => reveal(el, false, true));
         }
       } else {
-        return;
+        // Space, or Ctrl and Space, on the card picked, else on the step
+        const what = card ? card[0]!.key : `${i}`;
+        const does =
+          k === "uncheck"
+            ? "unmark"
+            : spaceDoes(
+                settings.value.doubleSpace,
+                !e.repeat && twice(last, what, e.timeStamp)
+              );
+        if (does === "wait") {
+          space.current = { what, at: e.timeStamp };
+          lone.current = setTimeout(
+            () =>
+              toast(
+                `Double Space is on: Space twice marks the ${card ? "change" : "step"} reviewed, or unmarks it`
+              ),
+            450
+          );
+        } else if (card) {
+          checkCard(card, does === "turn" ? undefined : does === "mark");
+        } else if (does === "unmark" || (does === "turn" && doneAt(i))) {
+          // Ctrl and Space unmarks a step, as a second Space does one reviewed; Space alone only marks
+          if (step?.keys.some((x) => marks.value.has(x))) {
+            check(step.keys, false, u, titles, step.v ? "tree" : "code");
+          }
+        } else {
+          finish();
+        }
       }
       e.preventDefault();
     };
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
-  useEffect(() => document.querySelector(".wmain")?.scrollTo({ top: 0 }), [i]);
-  // A rewritten change opens old beside new where the step's pane is wide enough
-  const main = useRef<HTMLElement>(null);
-  useWidth(main);
   // The step open lit by a pill that slides from the one before, placed again when the steps change; in view in the list as the keys go
   const list = useSlide<HTMLOListElement>(steps[i], ".wi.on");
   useEffect(
@@ -604,7 +773,7 @@ function Walk({
                   class="iconbtn sm"
                   disabled={i === 0}
                   onClick={() => to(i - 1)}
-                  {...tip("Previous step", "out")}
+                  {...tip("Previous step", "up")}
                   aria-label="Previous step"
                 >
                   <ArrowLeft size={14} />
@@ -614,7 +783,7 @@ function Walk({
                   class="iconbtn sm"
                   disabled={i === steps.length - 1}
                   onClick={() => to(i + 1)}
-                  {...tip("Next step", "in")}
+                  {...tip("Next step", "down")}
                   aria-label="Next step"
                 >
                   <Arrow size={14} />
@@ -634,8 +803,10 @@ function Walk({
             )}
             {step.at.doc && step.node === undefined && step.at.node && (
               <div class="callout">
-                This step names {step.at.node} in {step.at.doc}, which this
-                change doesn't have.
+                <span>
+                  This step names {step.at.node} in {step.at.doc}, which this
+                  change doesn't have. <LinkAsk path={step.at.doc} />
+                </span>
               </div>
             )}
             {step.v && step.node !== undefined && (
@@ -673,7 +844,7 @@ function Walk({
                     names={names}
                     titles={titles}
                     cur={step.v}
-                    sel={false}
+                    sel={its.some((x) => x.key === pick)}
                     lead={lead}
                     skip={
                       step.v && step.node !== undefined
@@ -683,6 +854,7 @@ function Walk({
                           }
                         : undefined
                     }
+                    onPick={() => setPick(its[0]!.key)}
                     onCheck={() => {
                       const keys = its.flatMap(
                         (x) => u.change.get(x.key) ?? []
@@ -723,7 +895,7 @@ function Walk({
               class="btn"
               disabled={i === 0}
               onClick={() => to(i - 1)}
-              {...tip("The step before", "out")}
+              {...tip("The step before", "prevNode")}
             >
               <ArrowLeft size={15} /> Back
             </button>
@@ -741,7 +913,7 @@ function Walk({
                 type="button"
                 class="btn ghost"
                 onClick={next}
-                {...tip("Skip to the next step", "in")}
+                {...tip("Skip to the next step", "nextNode")}
               >
                 Skip
               </button>

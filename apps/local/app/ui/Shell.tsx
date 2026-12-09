@@ -51,6 +51,7 @@ import {
   Loading,
   Menu,
   Modal,
+  onTop,
   scrollerOf,
   scrollPane,
   Tabs,
@@ -160,6 +161,10 @@ export function Shell() {
         return;
       }
       if (inField(e)) {
+        // Esc leaves a field on the page, so its keys are the page's again; a dialog's, the box's or the session's closes them first
+        if (hit(e, "close")) {
+          (e.target as HTMLElement).blur();
+        }
         return;
       }
       // Back and forward, as the browser's own Alt+arrows and the mouse's side buttons go, where the app keeps its place in the address
@@ -254,8 +259,8 @@ export function Shell() {
       }
     };
     document.addEventListener("paste", paste);
-    // The arrows scroll where you are: the view's pane, else the one under the pointer. On the window, after every view's own keys,
-    // so a view that moves with them (the atlases' camera) has them first
+    // The arrows scroll where you are: the dialog or the menu on top, never the page under it; else the view's pane, else the one
+    // under the pointer. On the window, after every view's own keys, so a view that moves with them (the atlases' camera) has them first
     const pointer = { x: 0, y: 0 };
     const at = (e: PointerEvent) => (
       (pointer.x = e.clientX),
@@ -265,7 +270,7 @@ export function Shell() {
       if (
         e.defaultPrevented ||
         inField(e) ||
-        document.querySelector(".scrim, :popover-open")
+        document.querySelector(":popover-open")
       ) {
         return;
       }
@@ -277,14 +282,23 @@ export function Shell() {
         "pageUp",
         "pageDown",
       ]);
-      const box =
-        here.pane?.() ??
-        scrollerOf(document.elementFromPoint(pointer.x, pointer.y)) ??
-        document.scrollingElement;
-      if (!a || !box) {
+      if (!a) {
         return;
       }
       e.preventDefault();
+      const top = [...document.querySelectorAll(".scrim .modal, .menu")].at(-1);
+      const box = top
+        ? [top, ...top.children].find(
+            (x) =>
+              x.scrollHeight > x.clientHeight &&
+              /auto|scroll/.test(getComputedStyle(x).overflowY)
+          )
+        : (here.pane?.() ??
+          scrollerOf(document.elementFromPoint(pointer.x, pointer.y)) ??
+          document.scrollingElement);
+      if (!box) {
+        return;
+      }
       const dir = {
         scrollUp: "up",
         pageUp: "up",
@@ -1009,11 +1023,24 @@ function Help() {
   );
 }
 
-/** Every key, place by place, and a search over them: what they do, where, and their caps, every word typed; its field takes what you type at once. */
+/**
+ * Every key, place by place, and a search over them: what they do, where, and their caps, every word typed. Its field waits for the
+ * box's key, as /, or a click, so till then Q and E switch Help's tabs.
+ */
 function KeysTab() {
   const [q, setQ] = useState("");
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => field.current?.focus(), []);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!inField(e) && hit(e, "box") && onTop(field.current)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        field.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", key, true);
+    return () => document.removeEventListener("keydown", key, true);
+  }, []);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const found = findKeys(q);
   const boxRows = BOX.filter(([label, chord]) => {
@@ -1035,6 +1062,7 @@ function KeysTab() {
           onInput={(e) => setQ(e.currentTarget.value)}
           ref={field}
         />
+        <Keys chord="/" />
       </div>
       <div class="mb">
         {!found.length && !boxRows.length && (
