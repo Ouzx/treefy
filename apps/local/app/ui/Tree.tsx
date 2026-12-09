@@ -1,14 +1,14 @@
 import { textOf } from "@treefy/core";
-import type { Span, Tree } from "@treefy/core";
+import type { Span, TourStep, Tree } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
 
 import type { State } from "../lib/marks";
-import { groups, parts, unmarked } from "../lib/tree";
+import { groups, parts, titled, unmarked } from "../lib/tree";
 import type { Group } from "../lib/tree";
 import { set, settings } from "../store";
-import type { Call } from "../types";
-import { CallMark, Pill, Spans, tip } from "./bits";
+import { CallPop } from "./AgentCall";
+import { CallMark, DOUBT, Pill, Spans, tip } from "./bits";
 import { Check, Flag, Info, Message } from "./icons";
 
 /** What a node shows beside its words. */
@@ -32,8 +32,8 @@ export interface Decor {
   hidden?: number;
   /** A must-read node: its changes read first, each checked on its own. */
   must?: boolean;
-  /** The pre-review's call on it, the worst of them; pressed, its why opens under it. */
-  call?: Call;
+  /** The pre-review's calls on it, behind your agent's mark: the worst one's, which shows them hovered and opens them pressed. */
+  calls?: readonly TourStep[];
 }
 
 type Place = { path: string; line?: number; symbol?: string };
@@ -165,7 +165,13 @@ function Block({
           {classic ? (
             words(g.lead)
           ) : (
-            <Words spans={g.spans} words={words} pills={pills} full={full} />
+            <Words
+              spans={g.spans}
+              words={words}
+              pills={pills}
+              full={full}
+              root={g.depth === 0}
+            />
           )}
         </span>
         <Side g={g} d={d} p={p} />
@@ -203,12 +209,15 @@ function Words({
   words,
   pills = (marks) => marks.map((mk) => <Pill key={mk} mark={mk} />),
   full = true,
+  root = false,
 }: {
   spans: Span[];
   words: (s: Span[]) => ComponentChildren;
   /** Its markers as pills, named by the tree's legend where the tree is at hand. */
   pills?: (marks: string[]) => ComponentChildren;
   full?: boolean;
+  /** A tree's root: on one line, its title alone sets the tree's width, what follows its colon fills what's left (lib/tree.ts#titled). */
+  root?: boolean;
 }) {
   const fix = (list: Span[]) =>
     list.flatMap((s, j): Span[] =>
@@ -224,23 +233,30 @@ function Words({
   // Its step or option, then its markers, then its name, as the plugin draws a row
   const named = fix(name);
   const lead = named[0]?.kind === "step" || named[0]?.kind === "option" ? 1 : 0;
+  // A root with no arrow, on one line, says what it says after its title's colon; in full it reads whole, as written
+  const cut =
+    root && !full && !desc.length ? titled(named.slice(lead)) : undefined;
+  const said = cut?.[1] ?? desc;
   return (
     <>
       <span class="nm">
         {words(named.slice(0, lead))}
         {pills(marks)}
-        {words(named.slice(lead))}
+        {words(cut?.[0] ?? named.slice(lead))}
       </span>
-      {desc.length > 0 &&
+      {said.length > 0 &&
         (full ? (
-          <span class="desc">{words(desc)}</span>
+          <span class="desc">{words(said)}</span>
         ) : (
-          <>
-            <span class="s-sep" aria-hidden="true">
-              ·
-            </span>
-            <span class="desc">{words(desc)}</span>
-          </>
+          // After its dot, in what's left of the row: the tree's width is its step's, name's and badges' (styles.css, .gsay)
+          <span class="gsay">
+            {!cut && (
+              <span class="s-sep" aria-hidden="true">
+                ·
+              </span>
+            )}
+            <span class="desc">{words(said)}</span>
+          </span>
         ))}
       {full && refs.length > 0 && <span class="refs">{words(refs)}</span>}
     </>
@@ -472,17 +488,7 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
           {d.notes ? <span>{d.notes}</span> : null}
         </button>
       )}
-      {d.call ? (
-        <CallMark
-          call={d.call}
-          onClick={p.onOpen && (() => p.onOpen!(g.id))}
-          title={
-            p.onOpen
-              ? `The pre-review's call: press for why${d.open ? "" : " (o)"}`
-              : undefined
-          }
-        />
-      ) : null}
+      {d.calls?.length ? <CallPop calls={d.calls} /> : null}
       {d.state && p.onCheck ? (
         <CheckButton
           state={d.state}
@@ -495,7 +501,10 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
   );
 }
 
-/** A round check: empty, filled as far as it is reviewed (share, 0 to 1), or done. */
+/**
+ * Your round check: empty, filled as far as it is reviewed (share, 0 to 1), or done; its tooltip says it's yours, as your agent's
+ * marks say they're its (bits.tsx#CallMark).
+ */
 export function CheckButton({
   state,
   onClick,
@@ -519,15 +528,15 @@ export function CheckButton({
       }
       aria-label={
         state === "done"
-          ? `Reviewed: mark ${label} not reviewed`
-          : `Mark ${label} reviewed`
+          ? `Your check, reviewed: mark ${label} not reviewed`
+          : `Your check: mark ${label} reviewed`
       }
       {...tip(
         state === "done"
-          ? "Reviewed: press to mark it not reviewed"
+          ? "Your check: reviewed. Press to mark it not reviewed"
           : state === "part"
-            ? "Partly reviewed: mark the rest"
-            : "Mark reviewed",
+            ? "Your check: partly reviewed. Mark the rest"
+            : "Your check: mark it reviewed",
         state === "done" ? "uncheck" : "act"
       )}
       onClick={(e) => (e.stopPropagation(), onClick())}
@@ -574,23 +583,41 @@ export function Legend() {
         {row(dot("code"), "Same doc, but code its nodes name changed")}
         {row(dot("lit"), DOTS.lit)}
         {row(dot("warn"), DOTS.warn)}
-        <h4>Checks</h4>
-        {row(<span class="ck todo" />, "Not reviewed: press to mark it")}
-        {row(
-          <span class="ck part" />,
-          "Partly reviewed: some of what is under it"
-        )}
-        {row(
-          <span class="ck done">
-            <Check size={10} />
-          </span>,
-          "Reviewed"
-        )}
+        <h4>Your checks and your agent's marks</h4>
+        <div class="dkpair">
+          <div>
+            <div class="dkh">Yours: your review</div>
+            {row(<span class="ck todo" />, "Not reviewed")}
+            {row(<span class="ck part" />, "Partly reviewed")}
+            {row(
+              <span class="ck done">
+                <Check size={10} />
+              </span>,
+              "Reviewed"
+            )}
+          </div>
+          <div>
+            <div class="dkh">Your agent's: its call</div>
+            {row(<CallMark call="✓" />, "Fine to skim")}
+            {row(<CallMark call="?" />, "Worth a look")}
+            {row(<CallMark call="✗" />, "Wrong")}
+            {row(<CallMark call={DOUBT} />, "Unsure here: a doubt")}
+          </div>
+        </div>
+        <p class="dknote">
+          Round and solid is your review, pressed to mark it. Dashed and square,
+          with a spark, is your agent's: a call to weigh, never your review.
+          Hover one to read it, press it to keep it open.
+        </p>
         <h4>Lines</h4>
         {row(<span class="dkl add" />, "Added in this change")}
         {row(<span class="dkl del" />, "Removed in this change")}
         {row(<span class="dkl sel" />, "Picked")}
         {row(<span class="dkl linked" />, "Explains the change you picked")}
+        {row(
+          <span class="dkl hl" />,
+          "A blue edge on code: the lines the picked node names; their numbers' tip says which"
+        )}
         <h4>Chips</h4>
         {row(
           <span class="chip sec">§</span>,

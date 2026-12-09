@@ -368,6 +368,24 @@ describe("attaching: a node opens the tree docs its own text links to, so the ap
     expect(repoOf("billing/")).toBeUndefined();
   });
 
+  test("a link whose first folder is the repo's own name names a doc in the repo itself, that folder dropped, read from its top; a doc here by the whole path comes first", () => {
+    const docs = ["docs/review.md", "lib/docs/review.md", "docs/pr.md"];
+    const own = ["shop", "shop-main"];
+    expect(resolveLink(docs, "shop/docs/review", "", own)).toBe(
+      "docs/review.md"
+    );
+    expect(resolveLink(docs, "shop-main/pr.md", "", own)).toBe("docs/pr.md");
+    // From a submodule's doc, the rest is still read from the top
+    expect(resolveLink(docs, "shop/docs/review", "lib/", own)).toBe(
+      "docs/review.md"
+    );
+    expect(resolveLink(docs, "shop/docs/gone", "", own)).toBeUndefined();
+    expect(resolveLink(docs, "shop/docs/review")).toBeUndefined();
+    expect(
+      resolveLink(["shop/docs/review.md", ...docs], "shop/docs/review", "", own)
+    ).toBe("shop/docs/review.md");
+  });
+
   test("the root is index.md, else docs/index.md; it reaches what its nodes attach, and loops end", () => {
     const attach = new Map([
       ["docs/a.md", ["docs/b.md"]],

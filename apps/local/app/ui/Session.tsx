@@ -1,13 +1,14 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { placeRoute, routeOf } from "../lib/from";
 import { which } from "../lib/keys";
 import { render as md } from "../lib/md";
-import { model } from "../lib/tree";
+import { TOURS } from "../lib/tour";
 import { ago, copy, plural } from "../lib/util";
 import {
-  active,
   dropNote,
+  fromHere,
   go,
   loadNotes,
   name,
@@ -31,8 +32,8 @@ import {
 } from "../store";
 import type { Anchor, Note, NoteKind } from "../types";
 import { Keyed, tip, useLayer } from "./bits";
-import { Check, CopyIcon, Message, Minus, Plus, Trash, X } from "./icons";
-import { touring } from "./Tour";
+import { Check, CopyIcon, Diff, Message, Minus, Plus, Trash, X } from "./icons";
+import { startTour, touring } from "./Tour";
 
 /** Where a note points, in words. */
 export function anchorWords(a?: Anchor) {
@@ -60,44 +61,31 @@ export function anchorWords(a?: Anchor) {
   return parts.join(" · ");
 }
 
-/** Goes where a note points, on the change it was written on: lines or a symbol to those lines in Files, else its node in the review, else its file's changes. */
-export function goTo(a: Anchor, entry = active.value) {
-  if (a.pr) {
-    return go({ view: "prs", pr: a.pr });
+/**
+ * Goes back where a note's place was added, else where the note was written: the same view, change and pick, or the tour's step
+ * (lib/from.ts#routeOf). A note from before it kept that goes where it points, on its own change (lib/from.ts#placeRoute).
+ */
+export function goBack(n: Note, a?: Anchor) {
+  const from = a?.from ?? n.from;
+  if (from) {
+    const to = routeOf(from);
+    if ("tour" in to) {
+      const k = Math.max(
+        0,
+        TOURS.findIndex((t) => t.name === to.tour)
+      );
+      void startTour(Math.min(to.step, TOURS[k]!.steps.length - 1), k);
+    } else {
+      go(to);
+    }
+  } else if (a) {
+    go(
+      placeRoute(a, n.entry, {
+        review: n.entry ? reviews.value.get(n.entry) : undefined,
+        flows: project.value?.catalog.flows,
+      })
+    );
   }
-  if (a.file && (a.lines || a.symbol)) {
-    return go({
-      view: "files",
-      entry,
-      file: a.file,
-      line: a.lines?.[0],
-      to: a.lines?.[1],
-      symbol: a.lines ? undefined : a.symbol,
-    });
-  }
-  const r = entry ? reviews.value.get(entry) : undefined;
-  if (a.doc && a.node) {
-    const tree =
-      r?.docs.find((d) => d.path === a.doc)?.tree ??
-      project.value?.catalog.flows.find((f) => f.path === a.doc)?.tree;
-    const id = tree
-      ? [...model(tree).names].find(([, n]) => n === a.node)?.[0]
-      : undefined;
-    return go({ view: "review", mode: "split", entry, doc: a.doc, node: id });
-  }
-  if (a.file) {
-    const f = r?.files.find((x) => x.path === a.file);
-    return f
-      ? go({
-          view: "review",
-          mode: "split",
-          entry,
-          file: a.file,
-          hunk: f.hunks.length ? 0 : -1,
-        })
-      : go({ view: "files", entry, file: a.file });
-  }
-  return go({ view: "review", mode: "split", entry, doc: a.doc });
 }
 
 /** What the next note asks of the agent, picked in the composer, or by asking for changes: a must-fix, a question, an FYI, a BTW, or nothing said. */
@@ -128,11 +116,9 @@ export function nextNote() {
   const k = (open.findIndex((n) => n.id === lastNote) + 1) % open.length;
   const n = open[k]!;
   lastNote = n.id;
-  if (placesOf(n).some((a) => a.doc || a.file || a.pr)) {
-    goTo(
-      placesOf(n).find((a) => a.doc || a.file || a.pr)!,
-      n.entry
-    );
+  const place = placesOf(n).find((a) => a.doc || a.file || a.pr);
+  if (place || n.from) {
+    goBack(n, place);
   }
   toast(
     `Note ${k + 1} of ${open.length}${n.kind ? `, a ${said(n.kind)}` : ""}: ${n.text.split("\n")[0]!.slice(0, 80) || anchorWords(n.at)}`
@@ -272,6 +258,8 @@ function Dock() {
       const kind = nextKind.value;
       const suggest =
         fix && fix.to !== fix.from ? { from: fix.from, to: fix.to } : undefined;
+      // Where it's written, as each of its places keeps where it was added
+      const from = fromHere();
       await putNote({
         id: noteId(),
         session,
@@ -282,6 +270,7 @@ function Dock() {
         created: new Date().toISOString(),
         ...(kind && { kind }),
         ...(suggest && { suggest }),
+        ...(from && { from }),
       });
       setText("");
       noteRefs.value = [];
@@ -415,7 +404,11 @@ function Dock() {
         {refs.length > 0 && (
           <div class="dockat">
             {refs.map((a, i) => (
-              <span class="dchip" key={i} title={a.quote ?? anchorWords(a)}>
+              <span
+                class="dchip"
+                key={i}
+                title={`${a.quote ?? anchorWords(a)}${a.from ? `\nAdded in ${a.from.label}` : ""}`}
+              >
                 <span class="mono">{anchorWords(a)}</span>
                 {a.quote && (a.doc || a.file || a.pr) && (
                   <span class="dq">{anchorWords({ quote: a.quote })}</span>
@@ -478,43 +471,48 @@ function Dock() {
               {KIND_WORDS[k]}
             </button>
           ))}
+        </div>
+        {/* The field and what it offers on the lines picked, one whole: Suggest a fix sits in it, as a code host's comment box holds its suggestion */}
+        <div class="dfield">
+          <textarea
+            ref={box}
+            class="input"
+            rows={2}
+            placeholder={
+              refs.length
+                ? "Your note on these, or Enter to keep them as references"
+                : "A note or a question for your agent"
+            }
+            value={text}
+            onInput={(e) => setText(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              // Enter adds the note; Mod and Enter copies the notes instead (copyNotes)
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.ctrlKey &&
+                !e.metaKey &&
+                !e.isComposing
+              ) {
+                e.preventDefault();
+                void add();
+              }
+            }}
+            aria-label="Your note"
+          />
           {lines && !fix && !src.value.snapshot && (
-            <button
-              type="button"
-              class="nkind sugb"
-              onClick={() => void suggest()}
-              title="Edit those lines as they should read: the note carries the fix, which one press applies"
-            >
-              Suggest…
-            </button>
+            <div class="dfield-bar">
+              <button
+                type="button"
+                class="dsugb"
+                onClick={() => void suggest()}
+                title="Edit those lines as they should read: the note carries the fix, which one press applies"
+              >
+                <Diff size={13} /> Suggest a fix…
+              </button>
+            </div>
           )}
         </div>
-        <textarea
-          ref={box}
-          class="input"
-          rows={2}
-          placeholder={
-            refs.length
-              ? "Your note on these, or Enter to keep them as references"
-              : "A note or a question for your agent"
-          }
-          value={text}
-          onInput={(e) => setText(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            // Enter adds the note; Mod and Enter copies the notes instead (copyNotes)
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.ctrlKey &&
-              !e.metaKey &&
-              !e.isComposing
-            ) {
-              e.preventDefault();
-              void add();
-            }
-          }}
-          aria-label="Your note"
-        />
         <div class="dockf">
           <span class="faint">
             {src.value.snapshot ? (
@@ -610,19 +608,37 @@ function Item({ n }: { n: Note }) {
           <Trash size={14} />
         </button>
       </div>
-      {places.length > 0 && (
+      {/* Each place by where it was added, which a press goes back to; a note on none, by where it was written */}
+      {(places.length > 0 || n.from) && (
         <div class="dplaces">
-          {places.map((a, i) => (
+          {places.map((a, i) => {
+            const back = a.from ?? n.from;
+            return (
+              <button
+                type="button"
+                key={i}
+                class={`anchor linkish ${back ? "" : "mono"}`}
+                title={
+                  back
+                    ? `Back where you wrote it, on ${anchorWords(a)}`
+                    : `Show ${anchorWords(a)}`
+                }
+                onClick={() => goBack(n, a)}
+              >
+                {back?.label ?? anchorWords(a)}
+              </button>
+            );
+          })}
+          {!places.length && (
             <button
               type="button"
-              key={i}
-              class="anchor mono linkish"
-              title={`Show ${anchorWords(a)}`}
-              onClick={() => goTo(a, n.entry)}
+              class="anchor linkish"
+              title="Back where you wrote it"
+              onClick={() => goBack(n)}
             >
-              {anchorWords(a)}
+              {n.from!.label}
             </button>
-          ))}
+          )}
         </div>
       )}
       {places.map(

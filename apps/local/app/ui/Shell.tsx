@@ -53,6 +53,7 @@ import {
   Modal,
   scrollerOf,
   scrollPane,
+  Tabs,
   Tip,
   tip,
   useSlide,
@@ -61,14 +62,12 @@ import { Draw, pasted } from "./Draw";
 import { Files } from "./Files";
 import {
   Alert,
-  Book,
   Branch,
   ChevronRight,
   Code,
   Columns,
   Folder,
   Gear,
-  Keyboard,
   Link,
   Logo,
   Monitor,
@@ -78,6 +77,7 @@ import {
   PathIcon,
   Pulse,
   PullRequest,
+  Question,
   Search,
   Sun,
   UpDown,
@@ -94,7 +94,7 @@ import { ReviewView } from "./Review";
 import { searchCode } from "./Search";
 import { nextNote, SessionDock } from "./Session";
 import { SettingsDialog } from "./Settings";
-import { canTour, Tour, TourOffer, ToursDialog, toursOpen } from "./Tour";
+import { canTour, helpTab, Tour, TourOffer, ToursTab } from "./Tour";
 import { nextYours } from "./Verdict";
 import { openInEditor } from "./where";
 import { Wizard } from "./Wizard";
@@ -135,10 +135,20 @@ export function Shell() {
   const tabs = useSlide<HTMLElement>(r.view, '[aria-current="page"]');
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      // The box and the code's search answer in a field too, as the browser's own Ctrl or ⌘ keys do
-      if (matches(e, "Mod+K")) {
+      // F1 the keys, F2 the settings, F3 (or Ctrl or ⌘ and K) the box: each opens and, pressed again, closes, in a field too, as
+      // what they open has its search field's focus; so does the code's search, as the browser's own Ctrl or ⌘ keys do
+      const open =
+        matches(e, "Mod+K") || /^F[123]$/.test(e.key)
+          ? which(e, ["help", "settings", "box"])
+          : undefined;
+      if (open) {
         e.preventDefault();
-        paletteOpen.value = !paletteOpen.value;
+        const on = { help: helpOpen, settings: settingsOpen, box: paletteOpen }[
+          open
+        ];
+        if (!e.repeat) {
+          on.value = !on.value;
+        }
         return;
       }
       if (hit(e, "searchCode")) {
@@ -390,9 +400,9 @@ export function Shell() {
             class="iconbtn roomy"
             onClick={() => (helpOpen.value = true)}
             aria-label="Keyboard shortcuts"
-            {...tip("Keyboard shortcuts", "help")}
+            {...tip("Keyboard shortcuts and tours", "help")}
           >
-            <Keyboard />
+            <Question />
           </button>
         </div>
         <nav class="tabs" aria-label="Views" ref={tabs}>
@@ -441,7 +451,6 @@ export function Shell() {
       {asking.value?.kind === "submodules" && (
         <Submodules of={asking.value.of} list={asking.value.list} />
       )}
-      {toursOpen.value && <ToursDialog />}
       <SessionDock />
       <TourOffer />
       <Tour />
@@ -968,8 +977,35 @@ const BOX: [string, string][] = [
   ["The next kind of search; Shift for the one before", "Tab"],
 ];
 
+/** `?`: the keys, and the tours where the app can take one, each a tab; it opens on the keys unless asked for the tours (openTours). */
 function Help() {
-  // A search over the keys: what they do, where, and their caps, every word typed; its field takes what you type at once
+  const tab = canTour() ? helpTab.value : "keys";
+  // Closed however it closes, it opens on the keys next time
+  useEffect(() => () => void (helpTab.value = "keys"), []);
+  return (
+    <Modal
+      icon={<Question />}
+      title="Help"
+      onClose={() => (helpOpen.value = false)}
+    >
+      {canTour() && (
+        <Tabs
+          label="Help"
+          value={tab}
+          onChange={(t) => (helpTab.value = t)}
+          options={[
+            { value: "keys", label: "Shortcuts" },
+            { value: "tours", label: "Tours" },
+          ]}
+        />
+      )}
+      {tab === "tours" ? <ToursTab /> : <KeysTab />}
+    </Modal>
+  );
+}
+
+/** Every key, place by place, and a search over them: what they do, where, and their caps, every word typed; its field takes what you type at once. */
+function KeysTab() {
   const [q, setQ] = useState("");
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
@@ -983,25 +1019,7 @@ function Help() {
     return words.every((w) => tokens.some((t) => t.startsWith(w)));
   });
   return (
-    <Modal
-      icon={<Keyboard />}
-      title="Keyboard shortcuts"
-      onClose={() => (helpOpen.value = false)}
-      tools={
-        canTour() && (
-          <button
-            type="button"
-            class="btn small ghost"
-            onClick={() => {
-              helpOpen.value = false;
-              toursOpen.value = true;
-            }}
-          >
-            <Book size={14} /> Tours
-          </button>
-        )
-      }
-    >
+    <>
       <div class="ksearch">
         <input
           class="input"
@@ -1036,6 +1054,6 @@ function Help() {
           </div>
         ))}
       </div>
-    </Modal>
+    </>
   );
 }

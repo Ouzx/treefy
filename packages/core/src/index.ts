@@ -63,6 +63,7 @@ export {
   type Call,
   type Doubt,
   type Doubted,
+  type NoteFrom,
   type NoteKind,
   type ReviewNote,
   type Session,

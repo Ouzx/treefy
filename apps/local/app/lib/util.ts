@@ -141,6 +141,13 @@ export const autoSize = (width: number) =>
   width < 1800 ? 1 : width < 2200 ? 1.1 : width < 3000 ? 1.2 : 1.4;
 
 /** The size the settings ask for: the one picked, else auto by the screen's width. */
+/**
+ * A code row's height in CSS pixels, its lines `code` pixels and spaced by `space`: whole device pixels at the app's `zoom` and the
+ * screen's density `dpr`, so a list of rows has no seams where a fraction of a pixel falls between two of them.
+ */
+export const rowOf = (code: number, space: number, zoom: number, dpr: number) =>
+  Math.round(code * 1.6 * space * zoom * dpr) / (zoom * dpr);
+
 export const sizeOf = (size: number | "auto", width: number) =>
   size === "auto" ? autoSize(width) : size;
 
@@ -154,6 +161,26 @@ export function flowDrag(a: number, b: number): { fr?: number; fold?: true } {
     return { fold: true };
   }
   return a > 220 && b > 280 ? { fr: Math.min(3, Math.max(0.3, a / b)) } : {};
+}
+
+/**
+ * How far a pane scrolls to bring what the keys picked (`el`, its top and bottom) into its open part (`pane`, under its held header):
+ * `top` puts it a little under the header wherever it is (a card, read from its top); else only when it's out of view, a quarter of
+ * the pane down (a tree's row, its parents still in sight). In view is whole, or its top with half the pane of it below, as a long
+ * card's. A move within the pane's height eases; a farther one jumps, so what is drawn on the way can't throw it off.
+ */
+export function aim(
+  el: { top: number; bottom: number },
+  pane: { top: number; bottom: number },
+  top: boolean
+) {
+  const h = pane.bottom - pane.top;
+  const seen =
+    el.top >= pane.top &&
+    (el.bottom <= pane.bottom || el.top <= pane.bottom - h / 2);
+  const by =
+    !top && seen ? 0 : el.top - pane.top - (top ? 12 : Math.min(96, h / 4));
+  return { by: Math.abs(by) < 1 ? 0 : by, seen, ease: Math.abs(by) <= h };
 }
 
 /** How far a menu `width` wide, its left edge at `left`, moves sideways to sit a `gutter` inside both edges of a screen `view` wide; the left gutter wins when it can't fit. */

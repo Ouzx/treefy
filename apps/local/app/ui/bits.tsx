@@ -13,7 +13,7 @@ import { caps, isMac, keyed, KEYS } from "../lib/keys";
 import type { Action } from "../lib/keys";
 import { layers } from "../lib/layers";
 import type { Layer } from "../lib/layers";
-import { hue, inView, zoomOf } from "../lib/util";
+import { aim, hue, inView, zoomOf } from "../lib/util";
 import type { Call, Entry } from "../types";
 import { Branch, Commit, Worktree } from "./icons";
 
@@ -31,39 +31,43 @@ export const Badge = ({
   </span>
 );
 
-/** What a pre-review's call says, in words, and its color's class. */
-export const CALL_WORDS: Record<Call, [words: string, cls: string]> = {
+/** Your agent's doubt, where it was unsure as it worked: its mark's glyph, beside the calls' ✓ ? ✗. */
+export const DOUBT = "~";
+
+/** What your agent's mark says, in words, and its color's class: a pre-review's call, or a doubt. */
+export const CALL_WORDS: Record<
+  Call | typeof DOUBT,
+  [words: string, cls: string]
+> = {
   "✗": ["wrong", "x"],
   "?": ["worth a look", "q"],
   "✓": ["fine to skim", "ok"],
+  [DOUBT]: ["unsure here", "dq"],
 };
 
 /**
- * A pre-review's call on a place, as your agent's small mark: ✗ red, ? amber, ✓ green, a dashed square beside your round check;
- * pressed, what it opens.
+ * Your agent's mark: a pre-review's call, ✗ red, ? amber, ✓ green, or a doubt, ~ amber; a dashed square with the agent's spark on
+ * it, never your round check, and its tooltip says whose it is. A mark that opens what it says is a CallPop (ui/AgentCall.tsx).
  */
 export function CallMark({
   call,
-  onClick,
   title,
 }: {
-  call: Call;
-  onClick?: () => void;
+  call: Call | typeof DOUBT;
   title?: string;
 }) {
-  const say = title ?? `Your agent's pre-review: ${CALL_WORDS[call][0]}`;
-  return onClick ? (
-    <button
-      type="button"
+  const say =
+    title ??
+    (call === DOUBT
+      ? "Your agent's doubt"
+      : `Your agent's call: ${CALL_WORDS[call][0]}`);
+  return (
+    <span
       class={`call ${CALL_WORDS[call][1]}`}
+      role="img"
       title={say}
       aria-label={say}
-      onClick={(e) => (e.stopPropagation(), onClick())}
     >
-      {call}
-    </button>
-  ) : (
-    <span class={`call ${CALL_WORDS[call][1]}`} title={say} aria-label={say}>
       {call}
     </span>
   );
@@ -337,34 +341,6 @@ export const EntryIcon = ({
     <Commit size={size} />
   );
 
-/**
- * Its children once it comes within a screen of its scrolling pane's view, and from then on; until then an empty box `height` tall,
- * so the pane scrolls as if they were there. A long list builds only what's near the eye.
- */
-export function Near({
-  height,
-  children,
-}: {
-  height: string;
-  children: () => ComponentChildren;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    if (near || !el) {
-      return;
-    }
-    const io = new IntersectionObserver(
-      (seen) => seen.some((s) => s.isIntersecting) && setNear(true),
-      { root: el.closest(".pane, .wmain, .scroll"), rootMargin: "100% 0px" }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [near]);
-  return near ? <>{children()}</> : <div ref={box} style={{ height }} />;
-}
-
 export function Empty({
   icon,
   title,
@@ -490,39 +466,111 @@ export function scrollerOf(el: Element | null | undefined) {
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Each pane's reveal under way: a newer one there, or your own scrolling, ends its corrections. */
+const revealing = new WeakMap<Element, object>();
+/** Ends a pane's reveal under way: a move of the pane's own, as the arrows' or back to its top, takes over. */
+export const unreveal = (box: Element) => void revealing.delete(box);
+
 /**
- * Brings what the keys picked into view, under its pane's held header with room above it: `top` always puts it there (a card,
- * read from its top); else only when it's out of view (a tree's row, a quarter of the pane down, its parents still in sight).
+ * Brings what the keys picked into view, under its pane's held header with room above it (lib/util.ts#aim): `top` always puts it
+ * there (a card, read from its top); else only when it's out of view (a tree's row, its parents still in sight). A short move eases,
+ * a far one jumps, as does any with `jump`. Cards out of sight are laid out at an estimated height (content-visibility) until they
+ * come near, so the place measured before the move can be off once they're drawn: it's measured again each frame after (an eased
+ * move once it ends), and set right at once, until it holds a few frames; the pane scrolled by you or another hand meanwhile is
+ * left to it. Whether it was out of view.
  */
-export function reveal(el: Element | null | undefined, top: boolean) {
+export function reveal(
+  el: Element | null | undefined,
+  top: boolean,
+  jump = false
+) {
   const box = scrollerOf(el);
   if (!el || !box) {
     return false;
   }
-  const b = box.getBoundingClientRect();
-  // The pane's own header, held at its top, hides what scrolls under it
-  const held = Math.max(
-    b.top,
-    ...[...box.children].flatMap((c) =>
-      getComputedStyle(c).position === "sticky"
-        ? [c.getBoundingClientRect().bottom]
-        : []
-    )
-  );
-  const r = el.getBoundingClientRect();
-  // In view whole, or its top with a screen of it below, as a long card's: where it is
-  const seen =
-    r.top >= held &&
-    (r.bottom <= b.bottom || r.top <= b.bottom - (b.bottom - held) / 2);
-  if (!top && seen) {
-    return false;
+  const measure = () => {
+    const b = box.getBoundingClientRect();
+    // The pane's own header, held at its top, hides what scrolls under it
+    const held = Math.max(
+      b.top,
+      ...[...box.children].flatMap((c) =>
+        getComputedStyle(c).position === "sticky"
+          ? [c.getBoundingClientRect().bottom]
+          : []
+      )
+    );
+    return aim(
+      el.getBoundingClientRect(),
+      { top: held, bottom: b.bottom },
+      top
+    );
+  };
+  // Measured on screen, scrolled in the page's own pixels: the app's size zooms the one and not the other
+  const go = (by: number, ease: boolean) =>
+    box.scrollBy({
+      top: by / zoomOf(),
+      behavior: ease && !jump && !still() ? "smooth" : "auto",
+    });
+  const first = measure();
+  const eased = !!first.by && first.ease && !jump && !still();
+  if (first.by) {
+    go(first.by, first.ease);
   }
-  const room = top ? 12 : Math.min(96, (b.bottom - held) / 4);
-  box.scrollBy({
-    top: r.top - held - room,
-    behavior: still() ? "auto" : "smooth",
-  });
-  return !seen;
+  const run = {};
+  revealing.set(box, run);
+  const off = () => revealing.get(box) === run && revealing.delete(box);
+  const yours = ["wheel", "pointerdown", "touchstart"] as const;
+  for (const t of yours) {
+    box.addEventListener(t, off, { once: true, passive: true });
+  }
+  let end = 0;
+  let was = 0;
+  let calm = 0;
+  const done = () => {
+    off();
+    for (const t of yours) {
+      box.removeEventListener(t, off);
+    }
+  };
+  const settle = () => {
+    if (revealing.get(box) !== run || !el.isConnected || calm >= 3) {
+      return done();
+    }
+    const at = box.scrollTop;
+    const now = measure();
+    const by = top || !now.seen ? now.by : 0;
+    const most = box.scrollHeight - box.clientHeight;
+    // The pane moved by another hand (back and forward putting it where you left it) leaves it theirs; the browser holding what's on
+    // screen as what's above it is drawn keeps it where it should be
+    if ((at !== was && by) || performance.now() > end) {
+      return done();
+    }
+    if (by && !(by < 0 ? at <= 0 : at >= most - 1)) {
+      calm = 0;
+      go(by, false);
+    } else {
+      calm += 1;
+    }
+    was = box.scrollTop;
+    requestAnimationFrame(settle);
+  };
+  // An eased move is left to finish first
+  let started = false;
+  const start = () => {
+    if (!started) {
+      started = true;
+      was = box.scrollTop;
+      end = performance.now() + 1000;
+      requestAnimationFrame(settle);
+    }
+  };
+  if (eased) {
+    box.addEventListener("scrollend", start, { once: true });
+    setTimeout(start, 800);
+  } else {
+    start();
+  }
+  return !first.seen;
 }
 
 const pressedAt = new WeakMap<EventTarget, number>();
@@ -575,6 +623,7 @@ export function scrollPane(
   quick = false
 ) {
   const y = page ? Math.max(64, box.clientHeight - 64) : 64;
+  unreveal(box);
   box.scrollBy({
     top: dir === "up" ? -y : dir === "down" ? y : 0,
     left: dir === "left" ? -96 : dir === "right" ? 96 : 0,
@@ -600,6 +649,37 @@ export function Seg<T extends string>({
           type="button"
           key={o.value}
           aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A dialog's tabs, each a group of what it holds: the one open underlined, as the top bar's views are; its panel is the caller's. */
+export function Tabs<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: ComponentChildren }[];
+  onChange: (v: T) => void;
+}) {
+  const box = useSlide<HTMLDivElement>(value, '[aria-selected="true"]');
+  return (
+    <div class="tabs dtabs" role="tablist" aria-label={label} ref={box}>
+      {options.map((o) => (
+        <button
+          type="button"
+          role="tab"
+          key={o.value}
+          class="tab"
+          aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
         >
           {o.label}

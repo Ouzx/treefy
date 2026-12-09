@@ -1,5 +1,4 @@
 import { batch, effect, signal } from "@preact/signals";
-import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { which } from "../lib/keys";
@@ -8,6 +7,7 @@ import { keysOf, SAMPLE, TOURS } from "../lib/tour";
 import { store, zoomOf } from "../lib/util";
 import { snapshot } from "../source";
 import {
+  helpOpen,
   replace,
   name,
   names,
@@ -18,16 +18,27 @@ import {
   set,
   settings,
   src,
+  tourHere,
 } from "../store";
 import type { Route } from "../store";
 import type { Snapshot } from "../types";
-import { Keyed, Keys, Modal, tip, useLayer } from "./bits";
+import { Keyed, Keys, Seg, tip, useLayer } from "./bits";
 import { Book, Check, X } from "./icons";
 import { typing } from "./Review";
 
-/** The tour's step on screen, while it runs; and the Tours dialog, which lists every step. */
+/** The tour's step on screen, while it runs. */
 export const touring = signal<number | undefined>(undefined);
-export const toursOpen = signal(false);
+/** The help dialog's tab, the keys' or the tours'; and the tour the Tours tab shows, by its place among the tours. */
+export const helpTab = signal<"keys" | "tours">("keys");
+export const tourTab = signal(0);
+/** The help dialog on its Tours tab, at a tour: from the box, a tour's end and its card. */
+export function openTours(tour = tourTab.value) {
+  batch(() => {
+    tourTab.value = tour;
+    helpTab.value = "tours";
+    helpOpen.value = true;
+  });
+}
 /** The tours finished to their last step, kept in this browser. Ending early doesn't count. */
 export const toursDone = signal(store.get<string[]>("treefy:tours-done", []));
 effect(() => store.set("treefy:tours-done", toursDone.value));
@@ -84,6 +95,7 @@ export async function startTour(at = 0, tour = 0) {
 
 function step(i: number) {
   touring.value = i;
+  tourHere.value = { name: TOURS[tourAt.value]!.name, step: i };
   // The card's buttons give up focus, so the Space a step teaches does its work, not press Next again
   const at = document.activeElement;
   if (at instanceof HTMLElement && at.closest(".tour-card")) {
@@ -99,6 +111,7 @@ export async function endTour(finished = false) {
   const was = before;
   const tour = TOURS[tourAt.value]!.name;
   touring.value = undefined;
+  tourHere.value = undefined;
   before = undefined;
   if (!was) {
     return;
@@ -116,7 +129,7 @@ export async function endTour(finished = false) {
   replace(was.route);
   if (finished) {
     toursDone.value = doneWith(toursDone.value, tour);
-    toursOpen.value = true;
+    openTours(tourAt.value);
   }
 }
 
@@ -246,7 +259,7 @@ export function Tour() {
           <button
             type="button"
             class="btn small ghost"
-            onClick={() => (toursOpen.value = true)}
+            onClick={() => openTours(tourAt.value)}
           >
             <Book size={14} /> All steps
           </button>
@@ -319,56 +332,67 @@ export function TourOffer() {
   );
 }
 
-/** Every step of the tour by its title, as a docs section: each starts the tour there. */
-export function ToursDialog() {
-  const close = () => (toursOpen.value = false);
-  const go = (i: number, tour: number) => {
-    close();
-    void startTour(i, tour);
+/**
+ * The help dialog's Tours tab: a tab per tour, each listing its steps by their titles, as a docs section, each starting the tour
+ * there; a finished one checked Done.
+ */
+export function ToursTab() {
+  const k = TOURS[tourTab.value] ? tourTab.value : 0;
+  const t = TOURS[k]!;
+  const done = (name: string) => toursDone.value.includes(name);
+  const go = (i: number) => {
+    helpOpen.value = false;
+    void startTour(i, k);
   };
   return (
-    <Modal icon={<Book />} title="Tours" onClose={close}>
-      <div class="mb">
-        <p class="faint tours-intro">
-          A tour of the app on {SAMPLE}, a small made-up repo bundled with it:
-          your repos stay as they are. Each step starts it there.
-        </p>
-        {TOURS.map((t, k) => (
-          <Fragment key={t.name}>
-            <h4>
-              {t.name}
-              {toursDone.value.includes(t.name) && (
-                <span class="tours-done">
-                  <Check size={12} /> Done
-                </span>
-              )}
-            </h4>
-            <ol class="tours">
-              {t.steps.map((s, i) => (
-                <li key={s.title}>
-                  <button type="button" onClick={() => go(i, k)}>
-                    <span class="tour-n">{i + 1}</span>
-                    <span>
-                      <b>{s.title}</b>
-                      <span class="faint">
-                        <Keyed text={s.text} />
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </Fragment>
-        ))}
-        <a
-          class="tours-rick"
-          href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-          target="_blank"
-          rel="noreferrer noopener"
-        >
-          Don't press me
-        </a>
+    <div class="mb">
+      <p class="faint tours-intro">
+        A tour of the app on {SAMPLE}, a small made-up repo bundled with it:
+        your repos stay as they are. Each step starts it there.
+      </p>
+      <div class="tours-pick">
+        <Seg
+          value={String(k)}
+          onChange={(v) => (tourTab.value = Number(v))}
+          options={TOURS.map((x, i) => ({
+            value: String(i),
+            label: (
+              <>
+                {x.name}
+                {done(x.name) && <Check size={12} class="tours-tick" />}
+              </>
+            ),
+          }))}
+        />
+        {done(t.name) && (
+          <span class="tours-done">
+            <Check size={12} /> Done
+          </span>
+        )}
       </div>
-    </Modal>
+      <ol class="tours" key={k}>
+        {t.steps.map((s, i) => (
+          <li key={s.title}>
+            <button type="button" onClick={() => go(i)}>
+              <span class="tour-n">{i + 1}</span>
+              <span>
+                <b>{s.title}</b>
+                <span class="faint">
+                  <Keyed text={s.text} />
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <a
+        class="tours-rick"
+        href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        target="_blank"
+        rel="noreferrer noopener"
+      >
+        Don't press me
+      </a>
+    </div>
   );
 }

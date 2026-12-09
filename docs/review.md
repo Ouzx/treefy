@@ -25,6 +25,7 @@ Legend: ① must read
 │   │     or its PR's base's tip, when it has one
 │   └── The workspace before and after → each repo's root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
 │         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review.ts#around)
+│         a link whose first folder is a name the repo goes by, its top folder's or its main worktree's, resolves in it, that folder dropped (packages/core/src/review.ts#selfOf, packages/core/src/links.ts#resolveLink)
 ├── 5. Links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
 │   ├── By symbol ... a hunk inside the symbol a node or its section names → packages/core/src/symbols.ts
 │   │     added lines against the nodes after the change, removed lines against the nodes before it
@@ -36,6 +37,7 @@ Legend: ① must read
 │   ├── A node change with no code behind it → packages/core/src/review.ts#unbacked
 │   ├── A stale reference → packages/core/src/review.ts#stale
 │   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review.ts#linkedDocs, packages/core/src/links.ts#repoOf)
+│   │     in a branch's review, or a worktree's on a branch, its worktree on that branch when it has one; never a repo linked by a name the repo itself goes by
 │   ├── A section that names no node → packages/core/src/review.ts#orphans
 │   ├── A tree doc the root can't reach → its own repo's root, else the nearest one's around it → packages/core/src/review.ts#unreachable
 │   │     (each repo's root: packages/core/src/links.ts#rootDoc; the docs the review leaves out: packages/core/src/review.ts#cutOff)
@@ -95,6 +97,10 @@ Another worktree's changes are its branch's commits since its base and what it h
 A doc the change left alone is checked only where it names a file or a tree doc the change touched, and only for what held before the change: read from main's tip, it may name what main added since the branch left it, which the branch never had.
 
 A link that names no tree doc here, whose first folder is the name of a repo linked to the project (`treefy link`, kept in the store's `linked.json`, out of the repo), is checked in that repo: its tree docs as its working tree holds them, read once a link asks, the doc by its path from that repo's top or by the end of it, then its node. A name no repo is linked by, or a linked folder that is gone, holds no doc, so the link is stale. The CLI and the app's server read the links and hand them to the review; the core reads no file for them.
+
+In a branch's review, and a worktree's whose branch is checked out there, a linked repo is read in its worktree that has that branch checked out, when one exists (`git worktree list`), so a change made across repos on one branch name is checked against the other repo's work, not its main checkout. Without such a worktree, for a branch that repo doesn't have, and for a commit or a worktree on no branch, it is read in its linked folder.
+
+A link whose first folder is a name the repo itself goes by, its top folder's or, run in another worktree, its main worktree's, is a path from a workspace around it (`[[shop/docs/pay]]` in shop): it resolves in the repo, that folder dropped, as the review reads it, so a doc the change adds is found. It never goes to a repo linked by that name, and one that names no doc is stale like any other.
 
 ## A tree doc the root can't reach
 

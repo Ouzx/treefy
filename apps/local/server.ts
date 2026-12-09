@@ -128,6 +128,35 @@ const PR = /^(pr:\d{1,9}|branch:\S{1,250})$/;
 const ISO =
   /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/;
 
+/** Where in the app a note was written: the views and the tours, and what each keeps of it. */
+const WRITTEN_IN = [
+  "overview",
+  "review",
+  "wizard",
+  "files",
+  "docs",
+  "prs",
+  "tour",
+];
+const FROM_KEYS = [
+  "view",
+  "entry",
+  "mode",
+  "doc",
+  "node",
+  "file",
+  "hunk",
+  "side",
+  "line",
+  "to",
+  "symbol",
+  "commits",
+  "step",
+  "pr",
+  "tour",
+  "label",
+];
+
 /** Why a request's body is no Note, or undefined when it is one: no key it doesn't know, each of its type and in its bounds, the anchor's paths in the repo. */
 function flaw(x: unknown): string | undefined {
   const object = (v: unknown): v is Record<string, unknown> =>
@@ -139,17 +168,89 @@ function flaw(x: unknown): string | undefined {
   if (!object(x)) {
     return "a note is a JSON object";
   }
-  // A place: a node, lines of a file, a PR, and the words picked there
+  // Where in the app it was written: a view or a tour, what it showed, and the part in words (packages/core/src/notes.ts#NoteFrom)
+  const written = (f: unknown, name: string): string | undefined => {
+    if (!object(f)) {
+      return `${name} is an object`;
+    }
+    const extra = Object.keys(f).filter((k) => !FROM_KEYS.includes(k));
+    if (extra.length) {
+      return `a note has no ${extra.map((k) => `${name}.${k}`).join(", ")}`;
+    }
+    if (!WRITTEN_IN.includes(f.view as string)) {
+      return `${name}.view is ${WRITTEN_IN.join(", ")}`;
+    }
+    for (const [k, max] of [
+      ["label", 200],
+      ["entry", 512],
+      ["node", 200],
+      ["symbol", 500],
+      ["commits", 200],
+      ["tour", 100],
+    ] as const) {
+      if (
+        (f[k] !== undefined || k === "label") &&
+        !(string(f[k], max) && f[k] !== "")
+      ) {
+        return `${name}.${k} is 1 to ${max} characters`;
+      }
+    }
+    for (const k of ["doc", "file"]) {
+      if (f[k] !== undefined && !(string(f[k]) && safe(f[k]))) {
+        return `${name}.${k} is a path in the repo`;
+      }
+    }
+    for (const [k, least] of [
+      ["hunk", -1],
+      ["step", 0],
+      ["line", 1],
+      ["to", 1],
+    ] as const) {
+      const n = f[k];
+      if (n !== undefined && !(Number.isInteger(n) && (n as number) >= least)) {
+        return `${name}.${k} is a whole number from ${least}`;
+      }
+    }
+    if (
+      f.mode !== undefined &&
+      !["split", "map", "flags"].includes(f.mode as string)
+    ) {
+      return `${name}.mode is split, map or flags`;
+    }
+    if (f.side !== undefined && f.side !== "base" && f.side !== "head") {
+      return `${name}.side is base or head`;
+    }
+    if (f.pr !== undefined && !(string(f.pr) && PR.test(f.pr))) {
+      return `${name}.pr is a PR, pr:<number>, or a branch, branch:<name>`;
+    }
+    return undefined;
+  };
+  // A place: a node, lines of a file, a PR, the words picked there, and where in the app it was added
   const place = (at: unknown, name: string): string | undefined => {
     if (!object(at)) {
       return `${name} is an object`;
     }
     const extra = Object.keys(at).filter(
       (k) =>
-        !["doc", "node", "file", "lines", "symbol", "pr", "quote"].includes(k)
+        ![
+          "doc",
+          "node",
+          "file",
+          "lines",
+          "symbol",
+          "pr",
+          "quote",
+          "from",
+        ].includes(k)
     );
     if (extra.length) {
       return `a note has no ${extra.map((k) => `${name}.${k}`).join(", ")}`;
+    }
+    if (at.from !== undefined) {
+      const why = written(at.from, `${name}.from`);
+      if (why) {
+        return why;
+      }
     }
     for (const k of ["doc", "node", "file", "symbol"]) {
       if (at[k] !== undefined && !string(at[k])) {
@@ -196,10 +297,17 @@ function flaw(x: unknown): string | undefined {
         "reply",
         "kind",
         "suggest",
+        "from",
       ].includes(k)
   );
   if (unknown.length) {
     return `a note has no ${unknown.join(", ")}`;
+  }
+  if (x.from !== undefined) {
+    const why = written(x.from, "from");
+    if (why) {
+      return why;
+    }
   }
   if (!string(x.id) || !/^[A-Za-z0-9_-]{1,64}$/.test(x.id)) {
     return "id is 1 to 64 letters, digits, _ or -";

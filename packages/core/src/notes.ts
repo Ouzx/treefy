@@ -24,6 +24,45 @@ export interface Anchor {
   pr?: string;
   /** The words picked there, when the place came from a selection. */
   quote?: string;
+  /** Where in the app it was added to a note: the app goes back there, the agent reads the place. */
+  from?: NoteFrom;
+}
+
+/**
+ * Where in the app a note, or one of its places, was written: the view and what it showed, or one of the app's tours and its step,
+ * with the part in words. Pressing the note goes back there, the same view, change and pick, whatever the place points at.
+ */
+export interface NoteFrom {
+  /** The view, or one of the app's tours. */
+  view: "overview" | "review" | "wizard" | "files" | "docs" | "prs" | "tour";
+  /** The change open: a review entry. */
+  entry?: string;
+  /** Review's mode. */
+  mode?: "split" | "map" | "flags";
+  /** The tree doc shown. */
+  doc?: string;
+  /** The node picked, by its id in the tree shown, as the app's route names it. */
+  node?: string;
+  /** The file shown, or the change picked in Review. */
+  file?: string;
+  /** The change picked: its hunk in that file, -1 for the file itself. */
+  hunk?: number;
+  /** Files: the side of the change shown. */
+  side?: "base" | "head";
+  /** Files: the lines shown, from `line` to `to`, or a symbol. */
+  line?: number;
+  to?: number;
+  symbol?: string;
+  /** Review: the branch's commits shown. */
+  commits?: string;
+  /** The Wizard's step, or the tour's, from 0. */
+  step?: number;
+  /** The PRs' atlas: the PR picked. */
+  pr?: string;
+  /** The tour, by its name. */
+  tour?: string;
+  /** The part in words, as the note shows it: "Review › Hold › scout-flush.ts 37–48", "Wizard › step 3". */
+  label: string;
 }
 
 /**
@@ -52,6 +91,8 @@ export interface ReviewNote {
   kind?: NoteKind;
   /** A fix for the lines `at` names: how they read when it was written, and how they should; one press applies it to the worktree. */
   suggest?: { from: string; to: string };
+  /** Where in the app it was written. */
+  from?: NoteFrom;
 }
 
 export type NoteKind = "must-fix" | "question" | "fyi" | "btw";

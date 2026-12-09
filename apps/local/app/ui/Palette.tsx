@@ -52,13 +52,13 @@ import {
   FileIcon,
   Gear,
   History,
-  Keyboard,
   Message,
   Monitor,
   Orbit,
   PathIcon,
   PullRequest,
   Pulse,
+  Question,
   Search,
   Tree,
   Volume,
@@ -66,7 +66,7 @@ import {
 } from "./icons";
 import { searchCode } from "./Search";
 import { flipMute, prsHere, viewTo } from "./Shell";
-import { canTour, startTour, toursOpen } from "./Tour";
+import { canTour, openTours, startTour } from "./Tour";
 import { openInEditor, openOnGitHub } from "./where";
 
 const unmarked = (m?: { score: number } | null | "") =>
@@ -265,7 +265,7 @@ export function Palette() {
     );
     act(
       "Keyboard shortcuts",
-      <Keyboard />,
+      <Question />,
       () => (helpOpen.value = true),
       "help"
     );
@@ -281,9 +281,7 @@ export function Palette() {
         <Book />,
         () => void startTour(0, 1)
       );
-      act("Tours: every step of the tours", <Book />, () => {
-        toursOpen.value = true;
-      });
+      act("Tours: every step of the tours", <Book />, () => openTours());
     }
     if (!src.value.snapshot) {
       act(

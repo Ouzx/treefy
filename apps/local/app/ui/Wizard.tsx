@@ -36,11 +36,13 @@ import {
   writeNote,
 } from "../store";
 import type { Anchor, Call, Doubted, Entry, Tour } from "../types";
+import { CallPop } from "./AgentCall";
 import {
   CallMark,
   Empty,
   EntryIcon,
   Loading,
+  reveal,
   Ring,
   tip,
   useSlide,
@@ -367,6 +369,14 @@ function Walk({
   );
   const i = Math.max(0, Math.min(steps.length - 1, route.value.step ?? 0));
   const step = steps[i];
+  const calls =
+    step?.v && step.node !== undefined
+      ? nodeCalls(
+          pre,
+          step.v.doc.path,
+          step.v.m.names.get(step.node) ?? step.node
+        )
+      : [];
   const doneAt = (k: number) => {
     const s = steps[k]!;
     return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(k);
@@ -441,8 +451,12 @@ function Walk({
   // A rewritten change opens old beside new where the step's pane is wide enough
   const main = useRef<HTMLElement>(null);
   useWidth(main);
-  // The step open lit by a pill that slides from the one before, placed again when the steps change
+  // The step open lit by a pill that slides from the one before, placed again when the steps change; in view in the list as the keys go
   const list = useSlide<HTMLOListElement>(steps[i], ".wi.on");
+  useEffect(
+    () => void reveal(list.current?.querySelector(".wi.on"), false),
+    [i]
+  );
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
   const names = useMemo(
@@ -573,7 +587,11 @@ function Walk({
                 </button>
               </span>
             </div>
-            <h2>{step.title}</h2>
+            <h2>
+              {step.title}
+              {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
+              {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
+            </h2>
             {step.text && (
               <div
                 class="prose"
@@ -751,9 +769,7 @@ function Context({
   const pre = prereviews.value.get(route.value.entry ?? "");
   const decor = (x: string): Decor => ({
     must: v.must.has(x),
-    call: worst(
-      nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x).map((c) => c.call)
-    ),
+    calls: nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x),
     state: stateOf(u.node.get(`${v.doc.path}#${x}`), m),
     changed: v.changed.includes(x),
     codes: codes.get(x)?.size,

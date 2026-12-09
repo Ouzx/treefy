@@ -44,18 +44,23 @@ import {
 import type { DocView } from "../lib/derive";
 import {
   bulk,
-  callRows,
-  callSpans,
+  callPins,
   codeCalls,
   nodeCalls,
   placeCalls,
   readFirst,
-  worst,
 } from "../lib/first";
 import type { First } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
-import { caps, controlOf, hit, inField, KEYS, which } from "../lib/keys";
-import { gapsOf, numbered, opened, positions } from "../lib/lines";
+import { caps, controlOf, hit, inField, KEYS, twice, which } from "../lib/keys";
+import {
+  columns,
+  gapsOf,
+  indentOf,
+  numbered,
+  opened,
+  positions,
+} from "../lib/lines";
 import type { Ctx, Gap } from "../lib/lines";
 import {
   count,
@@ -119,16 +124,17 @@ import {
 } from "../store";
 import type { Mode } from "../store";
 import type { Entry } from "../types";
+import { CallPop, LineCall } from "./AgentCall";
 import {
   Badge,
   CALL_WORDS,
   CallMark,
+  DOUBT,
   Empty,
   EntryIcon,
   flash,
   Keys,
   Loading,
-  Near,
   Ring,
   Seg,
   Spans,
@@ -137,29 +143,31 @@ import {
   resizeDrag,
   reveal,
   tip,
+  unreveal,
   useFold,
 } from "./bits";
 import { Commits, pickerOpen } from "./Commits";
 import { resolveDoc } from "./Docs";
 import { FileTree } from "./FileTree";
 import {
-  CallLine,
-  framed,
   CtxRows,
   dragLines,
   inDoubt,
   MoreLines,
-  PICK,
+  pickTip,
   priorOf,
   revertHunk,
   SinceLines,
   sideOf,
   sides,
+  sidesOf,
   Split,
   twoSided,
   UndoHunk,
   useWidth,
+  widest,
 } from "./Hunk";
+import type { Focus } from "./Hunk";
 import {
   Alert,
   Book,
@@ -187,6 +195,7 @@ import { firstEntry, prsHere } from "./Shell";
 import { CheckButton, DetailsToggle, FlowTree, Legend, TreeLine } from "./Tree";
 import type { Decor } from "./Tree";
 import { judge, useLooked, VerdictBar, verdicts } from "./Verdict";
+import { VList } from "./VList";
 
 const gone = new WeakMap<Review, Set<string>>();
 /** The nodes a review's diff trees hold only before the change, as `doc#id`. */
@@ -280,8 +289,14 @@ export function ReviewView() {
   );
 }
 
-/** A change picked by a press on its own header: it is in view already, so picking it moves nothing. */
+/** A change picked by a press on its own card: it is in view already, so picking it moves nothing. Any key lets go of it. */
 let quietPick = false;
+
+/** What draws a change, by its key: a key's NUL (lib/derive.ts#hk) is no selector's, so it's matched as data. */
+const hunkIn = (root: ParentNode | null | undefined, key: string) =>
+  [...(root?.querySelectorAll<HTMLElement>("[data-hunk]") ?? [])].find(
+    (e) => e.dataset.hunk === key
+  );
 
 /** The review's tabs, in the order Q and E go through them. */
 const MODES: Mode[] = ["split", "map", "flags"];
@@ -400,13 +415,18 @@ export function check(
   }
 }
 
-/** A key that would leave a mark as it is says so: Space never unmarks, and Ctrl and Space never marks. */
-const said = (on: boolean) =>
+/**
+ * A key that would leave a mark as it is says so: Space never unmarks (but a second one soon after, with Double Space on), and
+ * Ctrl and Space never marks.
+ */
+const said = (on: boolean) => {
+  const off = caps(KEYS.uncheck[0]).join(" ");
   toast(
     on
-      ? `Already reviewed: ${caps(KEYS.uncheck[0]).join(" ")} marks it not reviewed`
+      ? `Already reviewed: ${settings.value.doubleSpace ? `Space again, or ${off},` : off} marks it not reviewed`
       : "Not reviewed yet: nothing to unmark"
   );
+};
 
 /** Each doc's title, from the catalog and the review. */
 export const titlesOf = (cat: Catalog, r: Review) =>
@@ -636,9 +656,7 @@ function openChange(r: Review, file: string, hunk: number) {
   patch({ mode: "split", doc: l?.doc ?? LOOSE, node: l?.node, file, hunk });
   // What it went to glows a moment, once drawn
   setTimeout(() => {
-    flash(
-      document.querySelector(`[data-hunk="${CSS.escape(hk(file, hunk))}"]`)
-    );
+    flash(hunkIn(document, hk(file, hunk)));
   }, 80);
 }
 
@@ -779,12 +797,12 @@ function ReadFirst({
                   ? `Your agent's doubt: ${x.d.doubt.why}`
                   : x.kind === "must"
                     ? "A must-read change not checked yet"
-                    : `Your agent's pre-review: ${CALL_WORDS[x.kind][0]}. ${x.step.text}`
+                    : `Your agent's call: ${CALL_WORDS[x.kind][0]}. ${x.step.text}`
               }
             >
               {x.kind === "doubt" ? (
                 <>
-                  <span class="rfk rfk-d">doubt</span>
+                  <CallMark call={DOUBT} />
                   {byName(x.d.file)}:{x.d.lines[0]}
                   {x.d.lines[1] === x.d.lines[0] ? "" : `–${x.d.lines[1]}`}
                 </>
@@ -980,10 +998,16 @@ function Panels({
       ? undefined
       : (views.find((v) => v.doc.path === path) ?? other);
 
-  // The root tree's panel is on as a review opens, as an agent's change often touches several trees; the files' is off, there for the asking
-  const [showRoot, setShowRoot] = useState(true);
-  const [showFiles, setShowFiles] = useState(false);
-  useEffect(() => (setShowRoot(true), setShowFiles(false)), [r.entry]);
+  // The root tree's panel is on at first, as an agent's change often touches several trees; the files' is off, there for the asking.
+  // Each stays as you last left it, kept in this browser, every review and reload after
+  const [showRoot, setShowRoot] = useState(() =>
+    kept.get("treefy:root-panel", true)
+  );
+  const [showFiles, setShowFiles] = useState(() =>
+    kept.get("treefy:files-pane", false)
+  );
+  useEffect(() => kept.set("treefy:root-panel", showRoot), [showRoot]);
+  useEffect(() => kept.set("treefy:files-pane", showFiles), [showFiles]);
   const [wide, setWide] = useState(false);
   const [picked, setPicked] = useState<string | undefined>();
   // Going back or forward to a place without the file picked lets go of it
@@ -1010,6 +1034,8 @@ function Panels({
   // The change each node was left at, by A, for D to go back to; and the card a check just marked, to keep in sight
   const left = useRef(new Map<string, string>());
   const acted = useRef<string | undefined>(undefined);
+  // The last Space that found what it was on reviewed already, for Double Space's second
+  const space = useRef<{ what: string; at: number }>(undefined);
   const flowRef = useRef<HTMLElement>(null);
   const chgRef = useRef<HTMLElement>(null);
   const panes = useRef<HTMLDivElement>(null);
@@ -1091,22 +1117,23 @@ function Panels({
   }, [selNode, path]);
   useLayoutEffect(() => {
     if (chgRef.current) {
+      unreveal(chgRef.current);
       chgRef.current.scrollTop = 0;
     }
   }, [scope, selNode, path, picked]);
   useLayoutEffect(() => {
-    // After a check moved on, the card it marked heads the pane, shut, the next one under it
-    const at = acted.current ?? selChange;
+    // After a check moved on, the card it marked heads the pane at once, shut, the next one under it; one the filter took away, the
+    // next itself. A card picked by a press on it stays where it is
+    const card = (key?: string) =>
+      key === undefined
+        ? undefined
+        : hunkIn(chgRef.current, key)?.closest(".chg");
+    const marked = card(acted.current);
+    const quiet = quietPick;
     acted.current = undefined;
-    if (quietPick) {
-      quietPick = false;
-    } else if (at) {
-      reveal(
-        chgRef.current
-          ?.querySelector(`[data-hunk="${CSS.escape(at)}"]`)
-          ?.closest(".chg"),
-        true
-      );
+    quietPick = false;
+    if (!quiet && selChange) {
+      reveal(marked ?? card(selChange), true, !!marked);
     }
   }, [selChange]);
 
@@ -1298,6 +1325,11 @@ function Panels({
       if (!k) {
         return;
       }
+      // What a key picks comes into view, whatever a press picked before it; a Space only counts twice with no key between
+      quietPick = false;
+      acted.current = undefined;
+      const last = space.current;
+      space.current = undefined;
       // The noise filter and the legend: their buttons, pressed
       if (k === "filter" || k === "legend") {
         e.preventDefault();
@@ -1351,8 +1383,16 @@ function Panels({
           pickChange(next);
         }
       } else if (k === "act" || k === "uncheck") {
-        // What it marks comes into view first, lit when it was out of sight
-        const to = k === "act";
+        // What it marks comes into view first, lit when it was out of sight. With Double Space on, Space again soon on what the
+        // last one found reviewed unmarks it
+        const what = inChanges ? (selChange ?? "") : `${path}#${selNode ?? ""}`;
+        const again =
+          k === "act" &&
+          s.doubleSpace &&
+          !e.repeat &&
+          twice(last, what, e.timeStamp);
+        const to = k === "act" && !again;
+        const before = marks.value;
         if (inChanges) {
           const el = picked();
           if (reveal(el, false)) {
@@ -1365,6 +1405,10 @@ function Panels({
             flash(el);
           }
           checkNode(selNode, to);
+        }
+        // Marked already, it said so: a second Space soon after is Double Space's
+        if (to && marks.value === before) {
+          space.current = { what, at: e.timeStamp };
         }
       } else if (k === "fold") {
         // The card picked folds or unfolds, its mark kept; a node, its branch in the tree
@@ -1944,9 +1988,7 @@ function FlowPane({
       must:
         v.must.has(id) &&
         (!!keys || !v.must.has(id.split(".").slice(0, -1).join("."))),
-      call: worst(
-        nodeCalls(pre, v.doc.path, v.m.names.get(id) ?? id).map((c) => c.call)
-      ),
+      calls: nodeCalls(pre, v.doc.path, v.m.names.get(id) ?? id),
       state: stateOf(mine, m),
       share: shareOf(mine, m),
       changed: changed.has(id),
@@ -2011,19 +2053,16 @@ function FlowPane({
   );
 }
 
-/** A node's pre-review calls and its flags, each once: the notes that head its section, in the section's frame. */
-function nodeNotes(v: DocView, id: string, calls: readonly TourStep[]) {
+/** A node's flags, each once: the notes that head its section, in the section's frame. Its agent's calls are its mark's (CallPop). */
+function nodeNotes(v: DocView, id: string) {
   const flags = new Map(
     (v.flags.get(id) ?? []).map((f) => [flagWords(f, v.m.names), f] as const)
   );
-  if (!calls.length && !flags.size) {
+  if (!flags.size) {
     return null;
   }
   return (
     <div class="nnotes">
-      {calls.map((c) => (
-        <CallLine key={c.title} step={c} />
-      ))}
       {[...flags].map(([words, f]) => (
         <div
           class="flagline"
@@ -2159,7 +2198,7 @@ function ChangesPane({
   onBack: () => void;
   onPick: (it: Item) => void;
   onCheck: (it: Item) => void;
-  /** A node's own check, for one whose change is in its doc alone. */
+  /** A node's own check, as its tree row has it; the root's, its flow's. */
   onCheckNode: (id: string) => void;
   onPickNode: () => void;
   onNode: (doc: string, id: string) => void;
@@ -2176,10 +2215,12 @@ function ChangesPane({
   const label =
     node === undefined ? undefined : short(cur?.m.names.get(node) ?? node);
   const root = cur && node !== undefined && node === rootOf(cur.m.order);
-  // A node with no code of its own listed has its own check here; the nodes under it hold theirs
+  // The node card always holds the node's own check, as its tree row does: the root's is its flow's
   const own =
-    cur && node !== undefined && !root && !items.length
-      ? u.node.get(`${cur.doc.path}#${node}`)
+    cur && node !== undefined
+      ? root
+        ? u.doc.get(cur.doc.path)
+        : u.node.get(`${cur.doc.path}#${node}`)
       : undefined;
   const under =
     cur && node !== undefined && !root && !items.length
@@ -2300,8 +2341,11 @@ function ChangesPane({
       )}
       {under > 0 && (
         <div class="ncunder faint">
-          No code of its own: the nodes under it explain{" "}
-          {plural(under, "change")}, and <Keys k="down" /> walks them.
+          {own?.length
+            ? "No code of its own: its check marks its own lines. "
+            : "No code of its own. "}
+          The nodes under it explain {plural(under, "change")}, and{" "}
+          <Keys k="down" /> walks them.
         </div>
       )}
       {items.length ? (
@@ -2371,9 +2415,9 @@ function ChangesPane({
 }
 
 /**
- * The node picked, as one card: where it sits, what its line and notes say, your agent's call and your check at its right (the
- * check when no code of its own is listed to check instead), then its calls and flags, its section, and the code it names when no
- * change backs it; each part ruled off from the next.
+ * The node picked, as one card: where it sits, what its line and notes say, your agent's calls behind their mark and the node's own
+ * check at its right (the root's its flow's), then its flags, its section, and the code it names when no change backs it; each part
+ * ruled off from the next.
  */
 export function NodeCard({
   v,
@@ -2392,7 +2436,7 @@ export function NodeCard({
   sel?: boolean;
   /** A press on it picks it, so Space marks the node. */
   onPick?: () => void;
-  /** Its own check: for a node whose change is in its doc alone, which no change card checks. */
+  /** Its own check: its code's changes, else its own lines; the root's, its flow's. None in the Wizard, whose step has its own. */
   check?: { state: State; share: number; onCheck: () => void };
 }) {
   const n = v.m.byId.get(id);
@@ -2403,8 +2447,7 @@ export function NodeCard({
     v.doc.path,
     v.m.names.get(id) ?? id
   );
-  const notes = nodeNotes(v, id, calls);
-  const call = worst(calls.map((c) => c.call));
+  const notes = nodeNotes(v, id);
   const crumbs = ancestors(id).map((a) => v.m.names.get(a) ?? a);
   const named = useMemo(() => {
     const seen = new Map<
@@ -2446,12 +2489,14 @@ export function NodeCard({
             )}
             {mine && (
               <span class="ncside">
-                {call && <CallMark call={call} />}
+                {calls.length > 0 && <CallPop calls={calls} />}
                 <CheckButton
                   state={mine.state}
                   share={mine.share}
                   onClick={mine.onCheck}
-                  label="this node"
+                  label={
+                    id === rootOf(v.m.order) ? "the whole flow" : "this node"
+                  }
                 />
               </span>
             )}
@@ -2721,16 +2766,12 @@ export function ChangeCard({
     hs
   );
   const top = lead ? placed.top : [];
-  const call = worst([...top, ...placed.at.flat()].map((c) => c.call));
   const fold = settings.value.fold;
   const [open, setOpen] = useState(!(done && fold));
-  // Reviewed, its body eases shut and opened again eases open; a long one at once, as easing thousands of lines stutters
+  // Reviewed, its body eases shut and opened again eases open; a long one at once: it draws only the lines in view, so it opens
+  // and folds in a frame, and an ease over its whole height would only slide past them
   const big = hs.reduce((n, x) => n + x.lines.length, 0) > 300;
   const drawn = useFold(open, big ? 0 : undefined);
-  // A long one, once built, stays built folded, only hidden: it opens again at once, never a blank box filling in
-  const [built, setBuilt] = useState(open);
-  useEffect(() => void (open && setBuilt(true)), [open]);
-  const warm = big && built;
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (done && fold) {
@@ -2795,6 +2836,36 @@ export function ChangeCard({
   );
   const [whole, setWhole] = useState(false);
   const gaps = useGaps(f, ix);
+  // The indentation every line it shows shares, its changes' and the lines opened around them, left out as the settings say
+  const { dedent, tabWidth } = settings.value;
+  const cut = useMemo(
+    () =>
+      dedent
+        ? columns(
+            indentOf([
+              ...hs.flatMap((x) => body(x.lines).map((l) => l.slice(1))),
+              ...gaps.texts,
+            ]),
+            tabWidth
+          )
+        : 0,
+    [hs, gaps.texts, dedent, tabWidth]
+  );
+  // A call or a doubt on lines pins to them as the agent's mark in their numbers' room, which the card widens for it
+  const pins = doubted.length > 0 || placed.at.some((x) => x.length > 0);
+  // Each call and doubt once, its mark beside what it's about: one on lines at their numbers while they're drawn; the file's, and
+  // those on lines folded away or read as what moved since your review, behind the header's mark
+  const lined = (k: number) => drawn.shown && !(prior[k] && !whole);
+  const headCalls = [
+    ...top,
+    ...placed.at.flatMap((x, k) => (lined(k) ? [] : x)),
+  ];
+  const headDoubts = doubted.filter(
+    (d) => !lined(parts.findIndex((p) => p.it.i === d.hunk))
+  );
+  const agent = (headCalls.length > 0 || headDoubts.length > 0) && (
+    <CallPop calls={headCalls} doubts={headDoubts} />
+  );
   // Its check's zone: from the left edge to the file's icon, or at the right end past its buttons, as the settings say
   const right = settings.value.check === "right";
   const undoes =
@@ -2809,7 +2880,9 @@ export function ChangeCard({
     <span
       class={`chz ${right ? "end" : ""}`}
       title={
-        done ? "Reviewed: press to mark it not reviewed" : "Mark it reviewed"
+        done
+          ? "Your check: reviewed. Press to mark it not reviewed"
+          : "Your check: mark it reviewed"
       }
       onClick={(e) => {
         e.stopPropagation();
@@ -2872,7 +2945,7 @@ export function ChangeCard({
         ) : (
           <>
             {zone}
-            {call && <CallMark call={call} />}
+            {agent}
           </>
         )}
         <span class="fp" title={f.path}>
@@ -2909,11 +2982,6 @@ export function ChangeCard({
             title="A must-read node explains it: read it, and check it on its own"
           >
             must read
-          </Badge>
-        )}
-        {doubted.length > 0 && (
-          <Badge tone="amber" title="Your agent was unsure here">
-            doubt
           </Badge>
         )}
         <span class="spacer" />
@@ -2977,14 +3045,15 @@ export function ChangeCard({
         >
           <External size={13} />
         </button>
-        {right && call && <CallMark call={call} />}
+        {right && agent}
         {right && zone}
       </div>
-      {(drawn.shown || warm) && (
-        <div
-          class={`cbody ${big ? "big" : drawn.state} ${big && !open ? "shut" : ""}`}
-        >
-          <div>
+      {drawn.shown && (
+        <div class={`cbody ${big ? "big" : drawn.state}`}>
+          <div
+            class={`${pins ? "pins" : ""} ${cut ? "cut" : ""}`}
+            style={cut ? { "--cut": String(cut) } : undefined}
+          >
             {(h?.context ||
               links.length > 0 ||
               !explains.length ||
@@ -3031,41 +3100,21 @@ export function ChangeCard({
                 )}
               </div>
             )}
-            {(top.length > 0 || doubted.length > 0) && (
-              <div class="cnotes">
-                {top.map((c) => (
-                  <CallLine key={c.title} step={c} />
-                ))}
-                {doubted.map((d) => (
-                  <div class="doubt" key={d.doubt.id}>
-                    <Alert size={13} />
-                    <span>
-                      <b>
-                        Your agent's doubt,{" "}
-                        {d.lines[0] === d.lines[1]
-                          ? `line ${d.lines[0]}`
-                          : `lines ${d.lines[0]}–${d.lines[1]}`}
-                        :
-                      </b>{" "}
-                      {d.doubt.why}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
             {parts.map(({ it, h: x }, k) => {
-              const lines = body(x.lines);
               const then = prior[k];
-              const focus = review.links.find(
+              // The lines the picked flow's node names: lit, their numbers saying which node and what it names
+              const link = review.links.find(
                 (l) =>
                   l.file === f.path &&
                   l.hunk === it.i &&
                   l.lines &&
                   l.doc === cur?.doc.path
-              )?.lines;
-              const own = doubted
-                .filter((d) => d.hunk === it.i)
-                .map((d) => d.lines);
+              );
+              const focus: Focus | undefined = link?.lines && {
+                ...link.lines,
+                title: `Lit: the node “${short(names.get(link.doc)?.get(link.node) ?? link.node)}” names these lines, by ${link.ref}`,
+              };
+              const own = doubted.filter((d) => d.hunk === it.i);
               return (
                 <Fragment key={it.key}>
                   {gaps.at(k, side, parts.length > 1 ? x.context : undefined)}
@@ -3075,39 +3124,27 @@ export function ChangeCard({
                       {undo(x)}
                     </div>
                   )}
-                  {/* What moved since your review has no rows of its own for the calls on its lines: they read over it */}
-                  {then &&
-                    !whole &&
-                    placed.at[k]!.map((c) => (
-                      <CallLine key={c.title} step={c} inline />
-                    ))}
+                  {/* Its lines draw only near the view: a card can hold thousands, a change list tens of thousands */}
                   <div data-hunk={it.key} class="hpart">
-                    {/* Its lines are built as it nears the view: a change list can hold tens of thousands */}
-                    <Near
-                      height={`calc(${lines.length} * 1.6 * var(--space, 1) * var(--code-size, 13px))`}
-                    >
-                      {() =>
-                        then && !whole ? (
-                          <SinceLines then={then} now={x.lines} />
-                        ) : side ? (
-                          <Split
-                            path={f.path}
-                            h={x}
-                            focus={focus}
-                            doubted={own}
-                            calls={placed.at[k]}
-                          />
-                        ) : (
-                          <Lines
-                            path={f.path}
-                            h={x}
-                            focus={focus}
-                            doubted={own}
-                            calls={placed.at[k]}
-                          />
-                        )
-                      }
-                    </Near>
+                    {then && !whole ? (
+                      <SinceLines then={then} now={x.lines} />
+                    ) : side ? (
+                      <Split
+                        path={f.path}
+                        h={x}
+                        focus={focus}
+                        doubted={own}
+                        calls={placed.at[k]}
+                      />
+                    ) : (
+                      <Lines
+                        path={f.path}
+                        h={x}
+                        focus={focus}
+                        doubted={own}
+                        calls={placed.at[k]}
+                      />
+                    )}
                   </div>
                 </Fragment>
               );
@@ -3169,7 +3206,20 @@ function useGaps(f: FileChange, ix: readonly number[]) {
       read();
     }
   };
+  const texts = useMemo(
+    () =>
+      opens
+        ? gaps.flatMap((g) => {
+            const [t, b] = asks[`${g.at}:${g.from}`] ?? [0, 0];
+            const o = opened(g, text ?? undefined, t, b);
+            return [...o.head, ...o.tail].map((r) => r.text);
+          })
+        : [],
+    [opens, gaps, asks, text]
+  );
   return {
+    /** The text of every line opened around the card's changes. */
+    texts,
     /** The gaps before the card's change `k` (its count: after the last), drawn old beside new or not, the change's context named. */
     at: (k: number, split: boolean, context?: string) =>
       opens &&
@@ -3208,13 +3258,16 @@ function GapRows({
   context?: string;
   onGrow: (top: number, bottom: number) => void;
 }) {
-  const o = opened(g, file, ask[0], ask[1]);
+  const o = useMemo(
+    () => opened(g, file, ask[0], ask[1]),
+    [g, file, ask[0], ask[1]]
+  );
   const pick = (e: PointerEvent) => dragLines(e, path);
   const left = o.hidden;
   const rows = (r: Ctx[]) =>
     r.length > 0 && <CtxRows path={path} rows={r} pick={pick} split={split} />;
   return (
-    <div class={`lines ${split ? "split" : ""}`}>
+    <div class="cgaps">
       {rows(o.head)}
       {left !== 0 &&
         (g.up && g.down ? (
@@ -3267,8 +3320,10 @@ function GapRows({
 }
 
 /**
- * A hunk's lines: each side highlighted as one block, so a comment or string over lines reads right, and changed words marked; the
- * pre-review's calls on its lines under them, as comments.
+ * A hunk's lines, drawn near the view only (ui/VList.tsx): each side highlighted as one block, so a comment or string over lines
+ * reads right, and changed words marked; an added or deleted file's numbered once, on its one side. The pre-review's calls and the
+ * agent's doubts on its lines pin to the first of them as the agent's mark, which lights their numbers while hovered and opens them
+ * pressed (ui/AgentCall.tsx).
  */
 function Lines({
   path,
@@ -3279,86 +3334,111 @@ function Lines({
 }: {
   path: string;
   h: Hunk;
-  focus?: { side: "+" | "-"; first: number; last: number };
-  doubted?: readonly [number, number][];
+  focus?: Focus;
+  doubted?: readonly Doubted[];
   calls?: readonly TourStep[];
 }) {
-  const lines = body(h.lines);
-  const before = useTokens(
-    path,
-    lines
-      .filter((l) => l[0] !== "+")
-      .map((l) => l.slice(1))
-      .join("\n")
-  );
-  const after = useTokens(
-    path,
-    lines
-      .filter((l) => l[0] !== "-")
-      .map((l) => l.slice(1))
-      .join("\n")
-  );
-  const words = useMemo(() => wordMarks(lines), [h]);
-  const pos = useMemo(() => positions(lines, h.new), [h]);
-  const rows = useMemo(() => numbered(lines, h.old, h.new), [h]);
+  const lines = useMemo(() => body(h.lines), [h]);
+  const [oldCode, newCode] = useMemo(() => sidesOf(lines), [lines]);
+  const before = useTokens(path, oldCode);
+  const after = useTokens(path, newCode);
+  const words = useMemo(() => wordMarks(lines), [lines]);
+  const pos = useMemo(() => positions(lines, h.new), [lines]);
+  const rows = useMemo(() => numbered(lines, h.old, h.new), [lines]);
+  // An added file has no line before the change, a deleted one none after it: one column of numbers
+  const one = h.oldLines === 0 ? "new" : h.newLines === 0 ? "old" : undefined;
   // With whitespace hidden (w), a removed line and the added one that is it but for spaces read as one unchanged line
   const ws = hidden.value.includes("space");
   const same = useMemo(
     () => (ws ? respaced(lines) : new Map<number, number>()),
-    [h, ws]
+    [lines, ws]
   );
-  const gone = new Set(same.values());
+  // The rows shown, each a line of the hunk's
+  const shown = useMemo(() => {
+    const gone = new Set(same.values());
+    return lines.flatMap((_, i) => (gone.has(i) ? [] : [i]));
+  }, [lines, same]);
+  const pins = useMemo(
+    () =>
+      callPins(
+        shown.map((i) => rows[i]!.new),
+        calls ?? [],
+        doubted
+      ),
+    [shown, calls, doubted]
+  );
+  // The rows a hovered mark's calls and doubts are on: their numbers lit
+  const [hot, setHot] = useState<[number, number]>();
+  const wrap = settings.value.wrap;
+  // Where lines wrap, how many lines each fills before it is drawn; else the room the widest needs, so the view scrolls to its end
+  const [lens, width] = useMemo(() => {
+    const texts = shown.map((i) => lines[i]!.slice(1));
+    const tab = settings.value.tabWidth;
+    return wrap
+      ? [texts.map((t) => columns(t, tab)), undefined]
+      : [undefined, { "--vn": String(widest(texts)) }];
+  }, [shown, wrap, settings.value.tabWidth]);
   const pick = (e: PointerEvent) => dragLines(e, path);
-  const [said, frames] = useMemo(() => {
-    const news = rows.map((r) => r.new);
-    return [callRows(news, calls ?? []), callSpans(news, calls ?? [])];
-  }, [rows, calls]);
+  // A row's sign: +, −, or none for a line left alone or only re-indented
+  const markOf = (k: number) => {
+    const i = shown[k];
+    return i === undefined ? undefined : same.has(i) ? " " : lines[i]![0];
+  };
+  const row = (k: number) => {
+    const i = shown[k]!;
+    const l = lines[i]!;
+    const r = rows[i]!;
+    const mark = markOf(k)!;
+    // The first and last rows of a run of changed lines, which draw its hairlines; none at the block's own top or foot, where the
+    // card's edge, its header's or a bar's already is
+    const run = `${mark !== " " && k > 0 && markOf(k - 1) !== mark ? "rt" : ""} ${mark !== " " && k < shown.length - 1 && markOf(k + 1) !== mark ? "rb" : ""}`;
+    const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old;
+    const toks = l[0] === "-" ? before[r.before!] : after[r.after!];
+    const at = focus && (focus.side === "+" ? r.new : oldN);
+    const hit = at !== undefined && at >= focus!.first && at <= focus!.last;
+    const pin = pins.get(k);
+    const num = (n?: number) => (
+      <span class="ln" onPointerDown={pick} title={pickTip(hit, focus)}>
+        {n}
+      </span>
+    );
+    return (
+      <div
+        class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${run} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""} ${hot && k >= hot[0] && k <= hot[1] ? "chot" : ""}`}
+        data-line={r.new}
+        data-pos={pos[i]}
+      >
+        {pin && (
+          <LineCall
+            calls={pin.calls}
+            doubts={pin.doubts}
+            onHover={(on) => setHot(on ? [k, pin.to] : undefined)}
+          />
+        )}
+        {one !== "new" && num(oldN)}
+        {one !== "old" && num(r.new)}
+        <span class="mk">{mark === " " ? "" : mark === "-" ? "−" : "+"}</span>
+        <span
+          class="src"
+          dangerouslySetInnerHTML={{
+            __html: paint(
+              toks ?? [{ text: l.slice(1) }],
+              same.has(i) ? undefined : words.get(i)
+            ),
+          }}
+        />
+      </div>
+    );
+  };
   return (
-    <div class="lines">
-      {lines.map((l, i) => {
-        const r = rows[i]!;
-        const notes = said
-          .get(i)
-          ?.map((c) => <CallLine key={c.title} step={c} inline />);
-        if (gone.has(i)) {
-          return notes;
-        }
-        const mark = same.has(i) ? " " : l[0];
-        const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old;
-        const toks = l[0] === "-" ? before[r.before!] : after[r.after!];
-        const at = focus && (focus.side === "+" ? r.new : oldN);
-        const hit = at !== undefined && at >= focus!.first && at <= focus!.last;
-        return (
-          <Fragment key={i}>
-            <div
-              class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${inDoubt(r.new, doubted) ? "dbt" : ""} ${framed(frames.get(i))}`}
-              data-line={r.new}
-              data-pos={pos[i]}
-            >
-              <span class="ln" onPointerDown={pick} title={PICK}>
-                {oldN}
-              </span>
-              <span class="ln" onPointerDown={pick} title={PICK}>
-                {r.new}
-              </span>
-              <span class="mk">
-                {mark === " " ? "" : mark === "-" ? "−" : "+"}
-              </span>
-              <span
-                class="src"
-                dangerouslySetInnerHTML={{
-                  __html: paint(
-                    toks ?? [{ text: l.slice(1) }],
-                    same.has(i) ? undefined : words.get(i)
-                  ),
-                }}
-              />
-            </div>
-            {notes}
-          </Fragment>
-        );
-      })}
-    </div>
+    <VList
+      count={shown.length}
+      row={row}
+      cls={`lines ${one ? "n1" : ""}`}
+      wrap={wrap}
+      lens={lens}
+      style={width}
+    />
   );
 }
 

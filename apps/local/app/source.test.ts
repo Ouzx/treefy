@@ -276,3 +276,38 @@ test("api: resolving a note asks the server to change only that, under its lock;
   expect(await page.resolve("p", "n1", false, "Applied.")).toEqual(note);
   expect(await page.notes("p", "s1")).toEqual([note]);
 });
+
+test("snapshot: a note keeps where in the app it was written, and each of its places where it was added, resolved or not", async () => {
+  storage.clear();
+  const page = snapshot({ projects: {} } as unknown as Snapshot);
+  const note = {
+    id: "n2",
+    session: "s1",
+    entry: "branch:wt/steep-alarm",
+    at: {
+      file: "src/brew.ts",
+      lines: [4, 9] as [number, number],
+      from: {
+        view: "review" as const,
+        entry: "branch:wt/steep-alarm",
+        doc: "docs/brew.md",
+        node: "0.1",
+        label: "Review › Pour › brew.ts 4–9",
+      },
+    },
+    text: "Why four?",
+    created: AT,
+    from: {
+      view: "tour" as const,
+      tour: "The app",
+      step: 3,
+      label: "Tour › The app › step 4",
+    },
+  };
+  await page.saveNote("p", note);
+  expect(await page.notes("p", "s1")).toEqual([note]);
+  expect(await page.resolve("p", "n2", true)).toEqual({
+    ...note,
+    resolved: expect.any(String),
+  });
+});

@@ -85,8 +85,12 @@ pre,
 .kb :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-  border-radius: var(--radius-s);
   animation: ring-in var(--duration-fast) var(--ease-smooth-out);
+}
+/* The ring follows its element's own corners, so it stays concentric inside a card's and round on a round check or chip; what has
+   no corners of its own, a row or a tab, takes the small one. Weaker than any class's own radius, which wins */
+.kb :where(:focus-visible) {
+  border-radius: var(--radius-s);
 }
 @keyframes ring-in {
   from {
@@ -148,7 +152,6 @@ select {
   .ol-b,
   .sx-gh,
   .sx-h,
-  .pk-u,
   .palette .pi
 ):active {
   background-color: var(--active);
@@ -385,6 +388,24 @@ p {
     transform var(--duration-fast) var(--ease-smooth-out),
     width var(--duration-fast) var(--ease-smooth-out);
 }
+/* A dialog's tabs (bits.tsx#Tabs): the top bar's, a size down, on the edge under the dialog's header, which gives up its own line */
+.tabs.dtabs {
+  flex: none;
+  height: 40px;
+  padding-inline: 8px;
+  border-bottom: 1px solid var(--border);
+  isolation: isolate;
+}
+.dtabs .tab {
+  font-size: var(--text-md);
+}
+.dtabs .tab[aria-selected="true"] {
+  color: var(--fg);
+}
+.modal .mh:has(+ .dtabs) {
+  border-bottom: 0;
+  padding-bottom: 8px;
+}
 
 /* Buttons, badges, keys */
 .btn {
@@ -518,12 +539,17 @@ p {
   max-width: 320px;
   padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-s);
+  /* Concentric with the key it ends in: a key's corners, the 4px around it and its edge */
+  border-radius: calc(var(--radius-xs) + 5px);
   color: var(--fg);
   font-size: var(--text-sm);
   box-shadow: var(--shadow-2);
   pointer-events: none;
   animation: keytip-in var(--duration-fast) var(--ease-smooth-out);
+}
+/* Its keys as far from its right edge as from its top and bottom */
+.keytip:has(> .kbds) {
+  padding-right: 4px;
 }
 @keyframes keytip-in {
   from {
@@ -958,6 +984,8 @@ kbd {
   right: 16px;
   bottom: 16px;
   z-index: 3;
+  /* As far in from the left as from the right where the atlas is narrow, never against the window's edge */
+  max-width: calc(100% - 32px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -978,11 +1006,12 @@ kbd {
   backdrop-filter: var(--blur);
   box-shadow: var(--shadow-2);
 }
+/* On the button picked, as far in as the padding all round, concentric with the bar */
 .shapes::before {
   content: "";
   position: absolute;
-  left: 3px;
-  top: 3px;
+  left: 4px;
+  top: 4px;
   width: 34px;
   height: 30px;
   border-radius: 999px;
@@ -2016,7 +2045,7 @@ select.input {
 .seg button {
   height: 28px;
   padding: 0 12px;
-  border-radius: var(--radius-s);
+  border-radius: calc(var(--radius) - 3px);
   border: 0;
   background: none;
   color: var(--fg-2);
@@ -2028,25 +2057,26 @@ select.input {
 .seg button:hover {
   color: var(--fg);
 }
+/* On the option picked, on whichever row it is where the options wrap (useSlide in ui/bits.tsx) */
 .seg::before {
   content: "";
   position: absolute;
   z-index: -1;
-  top: 2px;
-  bottom: 2px;
+  top: 0;
   left: 0;
   width: var(--w, 0px);
-  transform: translateX(var(--x, 0px));
-  border-radius: var(--radius-s);
-  background: var(--surface);
-  box-shadow:
-    var(--shadow-2),
-    0 0 0 1px var(--border);
+  height: var(--h, 0px);
+  transform: translate(var(--x, 0px), var(--y, 0px));
+  /* Inside the bar's frame, not a frame of its own: a step up from the bar, lifted, its corners the bar's less its edge and padding */
+  border-radius: calc(var(--radius) - 3px);
+  background: light-dark(var(--surface), var(--hover));
+  box-shadow: var(--shadow-2);
 }
 .seg[data-slid]::before {
   transition:
     transform var(--duration-fast) var(--ease-spring),
-    width var(--duration-fast) var(--ease-spring);
+    width var(--duration-fast) var(--ease-spring),
+    height var(--duration-fast) var(--ease-spring);
 }
 .seg button[aria-pressed="true"] {
   color: var(--fg);
@@ -2407,6 +2437,16 @@ button.chip:hover {
 }
 
 /* Code pane */
+/* A code row's height, whole device pixels at the app's size so rows meet without a seam and a long list knows where each row is:
+   the page sets it (store.ts#rowHeight), this its first guess; a tab as wide as the settings say, everywhere code shows */
+:root {
+  --row: round(calc(var(--code-size, 13px) * 1.6 * var(--space, 1)), 1px);
+  tab-size: var(--tab, 4);
+}
+/* Code in the theme's own color, as the highlighter's theme draws it: words in it carry no style of their own (lib/shiki.ts) */
+:is(.cl, .fl, .pk-l, .ss-l) .src {
+  color: light-dark(#1f2328, #e6edf3);
+}
 /* One column as wide as the longest line: each row's color runs the whole way when the code scrolls sideways */
 .lines {
   overflow-x: auto;
@@ -2414,10 +2454,60 @@ button.chip:hover {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr);
 }
+/* A row: its numbers, its sign and its code side by side, as a flex row, which a long list lays out faster than a grid as it draws
+   rows while it scrolls. Its numbers' room: two columns, an added or deleted file's one (.n1), the first wider for a call's badge on
+   a card with them (.pins) */
 .cl {
-  display: grid;
-  grid-template-columns: 46px 46px 22px max-content;
+  display: flex;
+  flex-wrap: wrap;
   min-width: 100%;
+}
+.cl > * {
+  flex: none;
+}
+.cl > .ln {
+  width: 46px;
+}
+.cl > .ln:first-of-type {
+  width: var(--g1, 46px);
+}
+.lines.n1 > .cl > .ln {
+  width: var(--g1n, 52px);
+}
+.cl > .mk {
+  width: 22px;
+}
+.pins {
+  --g1: 62px;
+  --g1n: 68px;
+  --gh: 62px;
+}
+/* A long list draws only the rows near the view, the rest empty room as tall (ui/VList.tsx). Its rows stack as blocks, each as wide
+   as the widest line (--vn, in characters), drawn or not, so each row's color runs the whole way and the view scrolls to a line's
+   end wherever it is: a grid would lay out every row drawn again each time one more is */
+.vlist {
+  font: var(--code-size, 13px) var(--font-mono);
+}
+.vlist.lines {
+  display: block;
+  --vw: calc(var(--g1, 46px) + 92px + (var(--vn, 0) - var(--cut, 0)) * 1ch);
+}
+.vlist.lines.n1 {
+  --vw: calc(var(--g1n, 52px) + 46px + (var(--vn, 0) - var(--cut, 0)) * 1ch);
+}
+.vlist.lines > :is(.cl, .vgap) {
+  width: max-content;
+  min-width: max(100%, var(--vw));
+}
+.vlist.lines.split > *,
+.wrap-code .vlist.lines > * {
+  width: auto;
+  min-width: 0;
+}
+/* Deep code reads at the left: the indentation every line of a card shares (--cut, in characters) left out before each line */
+.cut .cl .src {
+  text-indent: calc(var(--cut) * -1ch);
+  overflow: hidden;
 }
 .cl .ln {
   color: var(--fg-3);
@@ -2436,24 +2526,17 @@ button.chip:hover {
   padding-right: 24px;
 }
 /* A run of changed lines, as one block: its numbers and signs in one clear gutter, its code tinted (on dark, softer), a hairline at
-   its top and bottom */
+   its top and bottom, old beside new on each side, but for where the block itself starts or ends: there the card's edge, its
+   header's or a bar's is the one line. A row is told it starts or ends a run (.rt, .rb), never by its siblings: a selector over
+   siblings would restyle every row a long list draws each time it draws one more */
 .cl {
   position: relative;
 }
 .cl.add {
   background: color-mix(in srgb, var(--add-bg) var(--run-tint), transparent);
 }
-:is(.cl.add:not(.cl.add + .cl.add), .cl.del:not(.cl.del + .cl.del)):not(
-    .half
-  )::before,
-:is(.cl.add:not(:has(+ .cl.add)), .cl.del:not(:has(+ .cl.del))):not(
-    .half
-  )::after,
-/* Old beside new, a run's halves in rows of their own: the first row of it and the last */
-:not(.sbs:has(> .cl.add)) + .sbs > .cl.add::before,
-:not(.sbs:has(> .cl.del)) + .sbs > .cl.del::before,
-.sbs:not(:has(+ .sbs > .cl.add)) > .cl.add::after,
-.sbs:not(:has(+ .sbs > .cl.del)) > .cl.del::after {
+.cl:is(.add, .del).rt::before,
+.cl:is(.add, .del).rb::after {
   content: "";
   position: absolute;
   left: 0;
@@ -2492,6 +2575,10 @@ button.chip:hover {
   color: var(--red);
 }
 .cl.hl {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* On the first number cell too, over its own color: light's gutter is solid and would hide the row's */
+.cl.hl > .ln:first-of-type {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 /* The words a changed line differs by, darker on its side's color */
@@ -3104,12 +3191,25 @@ button.chip:hover {
   min-height: 0;
   overflow: auto;
 }
+/* A row as a change's is: a flex row, its blame, number, bar and code side by side */
 .fl {
-  display: grid;
-  grid-template-columns: 56px 4px max-content;
+  display: flex;
+  flex-wrap: wrap;
   font: var(--code-size, 13px) var(--font-mono);
-  line-height: calc(1.6 * var(--space, 1));
+  line-height: var(--row);
   min-width: 100%;
+}
+.fl > * {
+  flex: none;
+}
+.fl > .ln {
+  width: 56px;
+}
+.fl > .cov {
+  width: 4px;
+}
+.fl > .bl {
+  width: 236px;
 }
 .fl .ln {
   color: var(--fg-3);
@@ -3132,12 +3232,13 @@ button.chip:hover {
 .fl.covered .cov {
   background: var(--accent-fill);
 }
-/* As wide as its longest line, so the view scrolls to a line's end: its paint containment would clip it at the pane's edge */
-.fchunk {
+/* As wide as its longest line, so the view scrolls to a line's end, drawn or not */
+.flist {
   width: max-content;
   min-width: 100%;
-  content-visibility: auto;
-  contain-intrinsic-size: auto calc(2000px * var(--space, 1));
+}
+.flist > .vgap {
+  min-width: calc(100px + var(--vn, 0) * 1ch);
 }
 .fl.changed .ln {
   color: var(--green);
@@ -3492,7 +3593,8 @@ button.chip:hover {
   align-items: center;
   width: 100%;
   padding: 8px 12px;
-  border-radius: var(--radius-s);
+  /* Concentric with the menu's corners where it meets them: the menu's radius less its edge and padding */
+  border-radius: calc(var(--radius-l) - 9px);
   border: 0;
   background: none;
   text-align: left;
@@ -3649,12 +3751,16 @@ button.chip:hover {
   display: none;
 }
 /* Five tracks, each panel's own: the root tree, the flow's tree, the splitter, the code, the files; a panel folded sets its track.
-   The flow's tree is as wide as its widest row, never past half of it and the code, so the code gains what a short tree leaves;
-   its edge dragged, a share of the code's (.manual) */
+   The flow's tree is as wide as its widest row's step, name and badges (what a row says after its dot fills what's left, .gsay),
+   at least 260px and never past a third of it and the code, so the code gains the most; its edge dragged, a share of the code's
+   (.manual) */
 .panes4 {
   --t-root: var(--root-w, 264px);
   --t-flow: fit-content(
-    calc((100% - var(--t-root) - var(--t-split) - var(--t-files)) / 2)
+    max(
+      260px,
+      calc((100% - var(--t-root) - var(--t-split) - var(--t-files)) / 3)
+    )
   );
   --t-split: 7px;
   --t-files: 0px;
@@ -3668,10 +3774,13 @@ button.chip:hover {
   --t-flow: minmax(240px, var(--flow, 0.85fr));
 }
 .panes4:not(.manual, .noflow, .snapping) > .flowpane {
-  min-width: 240px;
+  min-width: 260px;
 }
-/* Its rows set its width, not its header's title, which ellipsizes to fit them */
-.flowpane > .phead > .pt {
+/* Its rows set its width, not its header's title, which ellipsizes to fit them, nor its words around the tree (flags, sections, a
+   node's opened under it), which wrap to it */
+.flowpane > .phead > .pt,
+.flowpane > :not(.phead, .ftree),
+.flowpane .grp > .gx {
   contain: inline-size;
 }
 .panes4.noroot {
@@ -4275,6 +4384,24 @@ button.chip:hover {
 .dkm .cm {
   opacity: 1;
 }
+/* Your checks beside your agent's marks, two columns, each headed by whose they are */
+.dkpair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.dkpair .dk {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.dkh {
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.dknote {
+  margin: 6px 0 0;
+  color: var(--fg-2);
+}
 .dkl {
   width: 28px;
   height: 16px;
@@ -4293,6 +4420,10 @@ button.chip:hover {
 .dkl.linked {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.dkl.hl {
+  background: var(--hover);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .chip svg {
   margin-right: 2px;
@@ -4433,10 +4564,27 @@ button.chip:hover {
   --my: calc(14px * var(--space, 1));
   --tw: calc(16px * var(--indent, 1));
 }
+/* A row's step, name and badges set the tree's width; what it says after its dot fills what's left and ellipsizes, its own width
+   left out of the tree's (contain), as the flow pane's title is; in full, what it says and its code wrap to the width the names set */
 .grp.short > .gl .gt {
+  display: flex;
   white-space: nowrap;
+}
+.grp.short > .gl :is(.nm, .gsay) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.grp.short > .gl .gsay {
+  flex: 1 1 0;
+  contain: inline-size;
+}
+/* A root's words after its title's colon, with no dot before them (lib/tree.ts#titled) */
+.grp.short > .gl .gsay > .desc:first-child {
+  margin-left: 0.3em;
+}
+.grp.full > .gl :is(.desc, .refs) {
+  contain: inline-size;
 }
 .grp.short > .gl .desc,
 .grp.short > .gl .desc .s-outcome {
@@ -4564,17 +4712,13 @@ button.chip:hover {
   width: min(1040px, 100%);
   margin-inline: auto;
 }
-.centered .fchunk {
+.centered .flist {
   max-width: 1080px;
   margin-inline: auto;
 }
 .centered .ftree:not(.dense) {
   max-width: 880px;
   margin-inline: auto;
-}
-.chglist > .chg {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 260px;
 }
 .chg {
   border: 1px solid var(--border);
@@ -4609,7 +4753,9 @@ button.chip:hover {
   min-height: 44px;
   padding: 8px 12px;
   background: var(--bg-2);
-  border-bottom: 1px solid var(--border);
+  /* Its rule under it, over the body's first pixel, not a border: stuck at the card's foot as the card scrolls away, the rule falls
+     on the card's own edge, which clips it, never a second line on it */
+  box-shadow: 0 1px 0 var(--border);
   cursor: pointer;
   font-size: var(--text-md);
   min-width: 0;
@@ -4672,11 +4818,6 @@ button.chip:hover {
 .cbody.big {
   transition: none;
 }
-/* A long card folded: its lines kept, skipped by style and layout until it opens again */
-.cbody.shut {
-  content-visibility: hidden;
-  grid-template-rows: 0fr;
-}
 @starting-style {
   .cbody.unfolding {
     grid-template-rows: 0fr;
@@ -4684,7 +4825,7 @@ button.chip:hover {
   }
 }
 .chg:not(.open) > .ch {
-  border-bottom: 0;
+  box-shadow: none;
 }
 .ch .fp {
   font-family: var(--font-mono);
@@ -4727,17 +4868,17 @@ button.chip:hover {
 }
 .cl {
   font: var(--code-size, 13px) var(--font-mono);
-  line-height: calc(1.6 * var(--space, 1));
+  line-height: var(--row);
 }
-.cl.one {
-  grid-template-columns: 52px max-content;
+.cl.one > .ln {
+  width: 52px;
 }
 .wrap-code .cl {
-  grid-template-columns: 46px 46px 22px minmax(0, 1fr);
   min-width: 0;
 }
-.wrap-code .cl.one {
-  grid-template-columns: 52px minmax(0, 1fr);
+.wrap-code .cl > .src {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .wrap-code .cl .src {
   white-space: pre-wrap;
@@ -4828,8 +4969,21 @@ button.chip:hover {
   border-bottom: 0;
   padding: 10px 16px 0;
 }
+/* The code it names is a part of the card, ruled off as its other parts are, running to its edges: no card of its own inside the
+   card's frame */
 .nodecard .named {
-  padding: 12px 16px;
+  padding: 12px 0 0;
+  gap: 0;
+}
+.nodecard .named .nh {
+  padding: 0 16px 12px;
+}
+.nodecard .named-code,
+.nodecard .named-code:hover {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
 }
 .nodecard .ncnone {
   padding: 12px 16px;
@@ -4951,6 +5105,10 @@ button.chip:hover {
   padding: 0 8px;
   border-left: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
+/* One line between the nodes' column and the files': its own, never the first file's beside it */
+.mtable2 th + td {
+  border-left: 0;
+}
 .mtable2 tr.mrow2:hover > * {
   background: var(--bg-2);
 }
@@ -4965,6 +5123,13 @@ button.chip:hover {
   border-top: 1px solid var(--border);
   text-align: left;
   max-width: none !important;
+}
+/* A flow's band runs the table's width: the table's edge is its right one, and the files' header's rule its top one for the first */
+.mtable2 .mdoc th {
+  border-right: 0;
+}
+.mtable2 tbody > .mdoc:first-child th {
+  border-top: 0;
 }
 .mdoc th button {
   border: 0;
@@ -5340,10 +5505,12 @@ button.mpill:active {
   flex: 1 1 100%;
 }
 /* The composer: a quiet field whose edge takes the session's blue as you hover and write; no glow */
+/* Its column the dock's width, never a line's (a suggestion's title): what it holds keeps its edges inside the dock's */
 .dockc {
   border-top: 1px solid var(--border);
   padding: 12px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   background: var(--bg-2);
 }
@@ -5556,6 +5723,10 @@ button.mpill:active {
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
+/* The last row's rule would only repeat the dialog's own edge under it */
+.sbody2 > .srow:last-child {
+  border-bottom: 0;
+}
 .srow .sl {
   font-size: var(--text-base);
   font-weight: 500;
@@ -5570,6 +5741,13 @@ button.mpill:active {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* The Project tab says whose settings they are; with none open, that there are none */
+.sfor,
+.sempty {
+  margin: 16px 0 0;
+  font-size: var(--text-md);
+  color: var(--fg-2);
 }
 .switch2 {
   width: 40px;
@@ -5842,8 +6020,10 @@ button.mpill:active {
   font-size: var(--text-sm);
   font-weight: 400;
 }
+/* Its rows run to the card's edges, the one picked filling to them: a sliver of card between its fill and the edge would be a
+   second frame inside the first */
 .wctx .ftree {
-  padding: 4px 0;
+  padding: 0;
   --gut: 12px;
 }
 .wcard > .nodecard,
@@ -5987,6 +6167,10 @@ button.mpill:active {
   }
   .modal .mb {
     grid-template-columns: 1fr;
+  }
+  /* A row's keys go under its words where both can't share the line: never cut by the dialog's edge */
+  .krow {
+    flex-wrap: wrap;
   }
   .entry {
     grid-template-columns: 28px minmax(0, 1fr);
@@ -6449,8 +6633,19 @@ button.mpill:active {
   animation: pk-open var(--duration-fast) var(--ease-smooth-out);
   transform-origin: top;
 }
+/* In a row of code, a line of its own under the line's code, the peek held at the view's left as the line scrolls sideways */
+:is(.cl, .fl) > .pk-host {
+  flex: 0 0 100%;
+  position: relative;
+  left: auto;
+}
 .cl > .pk-host {
   background: var(--surface);
+}
+:is(.cl, .fl) > .pk-host > .pk {
+  position: sticky;
+  left: 8px;
+  max-width: calc(var(--pk-w, 640px) - 16px);
 }
 .pk-host.out {
   animation: pk-close var(--duration-quick) var(--ease-smooth-out) forwards;
@@ -6477,9 +6672,11 @@ button.mpill:active {
     var(--shadow-2);
   overflow: hidden;
 }
+/* Where it is narrow, what it holds goes on to a second row, never cut by the peek's edge */
 .pk-h {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   align-items: center;
   padding: 8px 8px 8px 12px;
   border-bottom: 1px solid var(--border);
@@ -6501,6 +6698,8 @@ button.mpill:active {
   border-radius: 999px;
   padding: 0 8px;
   line-height: 20px;
+  /* A pill on one line, never a two-line box with a pill's corners */
+  white-space: nowrap;
   cursor: help;
 }
 .pk-wait {
@@ -6522,34 +6721,23 @@ button.mpill:active {
   padding: 1px 4px;
   border-radius: var(--radius-xs);
 }
-.pk-fh {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 8px 4px 12px;
-  font-size: var(--text-sm);
-  border-bottom: 1px solid var(--border);
-}
-.pk-fh .fp,
 .pk-gh .fp {
   font: 500 var(--text-md) var(--font-mono);
 }
-.pk-fh .fp .dir,
 .pk-gh .fp .dir {
   color: var(--fg-3);
   font-weight: 400;
 }
-.pk-body {
-  max-height: min(340px, calc(46 * var(--vh)));
-  overflow: auto;
-  padding: 4px 0;
-  font: var(--code-size, 13px) var(--font-mono);
-  line-height: calc(1.6 * var(--space, 1));
-}
 .pk-l {
-  display: grid;
-  grid-template-columns: 52px max-content;
+  display: flex;
   min-width: 100%;
+  line-height: var(--row);
+}
+.pk-l > * {
+  flex: none;
+}
+.pk-l > .ln {
+  width: 52px;
 }
 .pk-l .ln {
   color: var(--fg-3);
@@ -6561,9 +6749,6 @@ button.mpill:active {
 .pk-l .src {
   white-space: pre;
   padding-right: 20px;
-}
-.pk-l.def {
-  background: var(--accent-soft);
 }
 .pk-more {
   display: block;
@@ -6579,22 +6764,24 @@ button.mpill:active {
   grid-template-columns: minmax(0, 1fr) minmax(220px, 34%);
   height: min(340px, calc(46 * var(--vh)));
 }
-.pk-prev,
+.pk-prev {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .pk-refs {
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
 }
 .pk-prev .pk-gh {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--surface);
   border-bottom: 1px solid var(--border);
   padding-bottom: 8px;
 }
-/* The picked file whole, as code reads, the uses lit in it */
-.pk-runs.all .pk-u.ctx {
-  color: var(--fg-2);
+.pk-gh .btn {
+  margin-left: 4px;
 }
 .pk-refs {
   border-left: 1px solid var(--border);
@@ -6658,9 +6845,6 @@ button.mpill:active {
   color: var(--fg);
   box-shadow: inset 2px 0 0 var(--accent);
 }
-.pk-u.lit {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
 @container (max-width: 640px) {
   .pk-uses {
     grid-template-columns: minmax(0, 1fr);
@@ -6671,33 +6855,12 @@ button.mpill:active {
     border-top: 1px solid var(--border);
   }
 }
-/* Several definitions: one after another in one scroll, each file's header held at the top as its lines pass */
-.pk-defs {
-  max-height: min(420px, calc(56 * var(--vh)));
-  overflow: auto;
-}
-.pk-defs .pk-body {
-  max-height: none;
-  overflow: auto hidden;
-}
-.pk-defs .pk-fh {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--surface);
-}
-.pk-defs .pk-code + .pk-code .pk-fh {
-  border-top: 1px solid var(--border);
-}
 .pk-gh {
   display: flex;
   gap: 8px;
   align-items: center;
   padding: 8px 12px 4px;
-  position: sticky;
-  top: 0;
   background: var(--surface);
-  z-index: 1;
 }
 .pk-c {
   margin-left: auto;
@@ -6707,53 +6870,6 @@ button.mpill:active {
   border-radius: 999px;
   padding: 0 8px;
   line-height: 18px;
-  font-variant-numeric: tabular-nums;
-}
-.pk-u {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  width: 100%;
-  border: 0;
-  background: none;
-  padding: 1px 12px 1px 0;
-  text-align: left;
-  font: var(--code-size, 13px)/1.65 var(--font-mono);
-  color: var(--fg-2);
-  transition:
-    background var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out);
-}
-.pk-u:hover {
-  background: var(--hover);
-  color: var(--fg);
-}
-.pk-u:active {
-  background: var(--active);
-}
-.pk-u.here {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-/* A use among its lines: the use lit, the lines around it quieter, each run apart */
-.pk-run {
-  padding: 4px 0;
-}
-.pk-run + .pk-run {
-  border-top: 1px dashed var(--border);
-}
-.pk-u.ctx {
-  color: var(--fg-3);
-}
-.pk-u.hit {
-  background: var(--accent-soft);
-  color: var(--fg);
-}
-.pk-u.hit:hover {
-  background: var(--accent-soft-2);
-}
-.pk-u .ln {
-  color: var(--fg-3);
-  text-align: right;
-  padding-right: 16px;
   font-variant-numeric: tabular-nums;
 }
 .pk-t {
@@ -6783,6 +6899,7 @@ button.mpill:active {
 /* A peek hangs inside a line of code: that line's colors and gutters stay out of it */
 .pk-host .ln {
   background: none !important;
+  color: var(--fg-3) !important;
   cursor: auto;
 }
 .pk-host .pk-l .src {
@@ -6843,9 +6960,11 @@ button.mpill:active {
 .box-scopes button[aria-pressed="true"] {
   color: var(--fg);
 }
+/* Round as the pill it sits in: its corners the pill's less the room around it */
 .box-scopes button kbd {
   height: 18px;
   min-width: 18px;
+  border-radius: 999px;
   font-size: var(--text-xs);
   transition:
     background var(--duration-quick) var(--ease-smooth-out),
@@ -6993,7 +7112,7 @@ button.mpill:active {
   display: grid;
   grid-template-columns: 56px 4px max-content;
   font: var(--code-size, 13px) var(--font-mono);
-  line-height: calc(1.6 * var(--space, 1));
+  line-height: var(--row);
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
@@ -7149,7 +7268,9 @@ button.mpill:active {
   padding: 1px 8px 8px 32px;
   font-size: var(--text-xs);
 }
+/* A block, not a flex row, so a long name ends in an ellipsis inside its padding, never cut against the chip's edge */
 .ol-nodes .chip {
+  display: inline-block;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7165,9 +7286,6 @@ button.mpill:active {
   }
 }
 /* Blame: who last changed each line, its commit's age warming the gutter's edge; a run of one commit's lines lights together */
-.fl.blamed {
-  grid-template-columns: 236px 56px 4px max-content;
-}
 .bl {
   position: sticky;
   left: 0;
@@ -7545,7 +7663,13 @@ button.mpill:active {
     no-repeat;
 }
 .cl.half {
-  grid-template-columns: 46px 22px minmax(0, 1fr);
+  min-width: 0;
+}
+.cl.half > .ln {
+  width: var(--gh, 46px);
+}
+.cl.half > .src {
+  flex: 1 1 0;
   min-width: 0;
 }
 .cl.half .src {
@@ -7555,6 +7679,15 @@ button.mpill:active {
 }
 .sbs > .cl.half + .cl.half {
   border-left: 1px solid var(--border);
+}
+/* A stripe on the new side starts at the divider, which takes its color: one edge, 3px as everywhere, never a gray line beside it */
+.sbs > .cl.half + .cl.half.hl {
+  border-left-color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.sbs > .cl.half + .cl.half.lpick {
+  border-left-color: var(--accent-fill);
+  box-shadow: inset 2px 0 0 var(--accent-fill);
 }
 /* The side a line has no twin on: a quiet flat fill, as GitHub leaves it */
 .cl.half.none {
@@ -7656,6 +7789,16 @@ button.mpill:active {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+/* On a phone's session the four kinds still share one row */
+@media (max-width: 480px) {
+  .nkinds {
+    gap: 4px;
+  }
+  .nkinds .nkind {
+    gap: 4px;
+    padding: 0 8px 0 6px;
+  }
 }
 .nkind {
   --k: var(--fg-2);
@@ -7845,13 +7988,70 @@ button.mpill:active {
   min-height: 40px;
   tab-size: 2;
 }
-.nkind.sugb {
-  --k: var(--rs-ink);
-  margin-left: auto;
-  border-style: dashed;
+/* The fix's field is the box itself, as the note's is (.dfield): no edge of its own inside the box's, which takes its focus */
+.sugg:focus-within {
+  border-color: color-mix(in srgb, var(--rs-a) 70%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
 }
-.nkind.sugb::before {
-  display: none;
+.sugg .sugt,
+.sugg .sugt:focus {
+  padding: 4px 0;
+  border-color: transparent;
+  box-shadow: none;
+  background: none;
+}
+/* The note's field and what it offers on the lines picked, one bordered whole: the field's own edge goes to the whole, its hover and
+   focus too, and Suggest a fix sits on its foot, as a code host's comment box holds its suggestion */
+.dfield {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.dfield:hover {
+  border-color: color-mix(in srgb, var(--rs-a) 40%, var(--border));
+}
+.dfield:focus-within {
+  border-color: color-mix(in srgb, var(--rs-a) 70%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
+}
+.dockc .dfield textarea,
+.dockc .dfield textarea:hover,
+.dockc .dfield textarea:focus {
+  border-color: transparent;
+  box-shadow: none;
+  background: none;
+}
+.dfield-bar {
+  display: flex;
+  padding: 0 8px 8px;
+}
+.dsugb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px dashed color-mix(in srgb, var(--rs-ink) 45%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--rs-ink);
+  font: 500 var(--text-sm) var(--font-sans);
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring);
+}
+.dsugb:hover {
+  border-style: solid;
+  background: var(--rs-soft);
+}
+.dsugb:active {
+  transform: scale(var(--press));
+  transition-duration: var(--duration-micro);
 }
 .sugd {
   display: grid;
@@ -8657,6 +8857,7 @@ a.pfail:hover {
   outline-offset: -2px;
   border-radius: var(--radius-s);
 }
+/* W and S bring the row they focus into view below the held top bar, never under it */
 .ix-main {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
@@ -8668,6 +8869,7 @@ a.pfail:hover {
   background: none;
   color: inherit;
   text-align: left;
+  scroll-margin: calc(var(--top) + 8px) 0 8px;
 }
 .ix-main:active {
   transform: scale(0.992);
@@ -9252,6 +9454,10 @@ button.lg-row:active .lg-label {
   padding: 8px 16px;
   color: var(--fg-2);
 }
+/* Its buttons round as the pill they sit in, 8px in all round */
+.tour-offer .btn {
+  border-radius: 999px;
+}
 .tours-intro,
 .tours {
   grid-column: 1 / -1;
@@ -9291,6 +9497,23 @@ button.lg-row:active .lg-label {
 .tours .faint {
   font-size: var(--text-md);
 }
+/* The Tours tab: a tab per tour over its steps, a finished one ticked; the tiny link at its foot */
+.tours-pick,
+.tours-rick {
+  grid-column: 1 / -1;
+}
+.tours-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.tours-pick .tours-done {
+  margin-left: 0;
+}
+.tours-tick {
+  color: var(--teal);
+}
 
 /* Glass on what floats: dialogs, menus, popovers and the review session let the page show through, blurred */
 .palette,
@@ -9318,8 +9541,9 @@ button.lg-row:active .lg-label {
 }
 
 /* ── Read first: the pre-review's calls, the agent's doubts and must-read changes, before the rest ── */
-/* Your agent's mark: a square with a dashed edge, never the round check you give */
+/* Your agent's mark: a square with a dashed edge and the agent's spark on its corner, never the round check you give */
 .call {
+  position: relative;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -9331,13 +9555,33 @@ button.lg-row:active .lg-label {
   font: 700 11px/1 var(--font-sans);
   transition: transform var(--duration-quick) var(--ease-smooth-out);
 }
+/* The agent's spark, a four-pointed star on the top right corner: inside a mark beside its glyph it read as a + */
+.call::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  pointer-events: none;
+}
 .call.x {
   background: var(--red-soft);
   color: var(--red);
 }
-.call.q {
+.call:is(.q, .dq) {
   background: var(--amber-soft);
   color: var(--amber);
+}
+/* A doubt's ~ is low and thin in the calls' size */
+.call.dq {
+  font-size: 15px;
+}
+.lcall > .call.dq {
+  font-size: 14px;
 }
 .call.ok {
   background: var(--green-soft);
@@ -9356,59 +9600,12 @@ button.call:active {
   background: var(--red-soft);
   color: var(--red);
 }
-.callnote,
-.doubt {
-  --k: var(--amber);
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 8px 12px;
-  border-left: 2px solid var(--k);
-  background: color-mix(in srgb, var(--k) 6%, transparent);
-  font: var(--text-md)/20px var(--font-sans);
-  color: var(--fg);
-}
-.callnote b {
-  font-weight: 600;
-}
-/* Its words wrap to fit the card they're on, a long name or path in code too */
-.callnote > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.callnote code {
-  white-space: pre-wrap;
-}
-.callnote .prose {
-  margin-top: 2px;
-}
-.callnote .prose > :first-child {
-  margin-top: 0;
-}
-.callnote .call {
-  margin-top: 1px;
-}
-.callnote.x {
-  --k: var(--red);
-}
-.callnote.ok {
-  --k: var(--green);
-}
-.doubt svg {
-  flex: none;
-  margin-top: 3px;
-  color: var(--amber);
-}
-.doubt b {
-  font-weight: 600;
-}
-/* The notes that head a card or a section: one block of rows under its header, a line between them and the code or text */
-.cnotes,
+/* A node's flags, heading its section: one block of rows under its header, a line between them and the text. Your agent's calls
+   and doubts are never a block: each is its mark, beside what it's about (ui/AgentCall.tsx#CallPop) */
 .nnotes {
   display: grid;
   border-bottom: 1px solid var(--border);
 }
-.cnotes > * + *,
 .nnotes > * + * {
   border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
@@ -9421,60 +9618,6 @@ button.call:active {
 }
 .section > .nnotes:last-child {
   border-bottom: 0;
-}
-/* On a card, a call or a doubt is a tinted row led by its mark, no stripe of its own against the card's edge */
-.cnotes > :is(.callnote, .doubt) {
-  border-left: 0;
-  padding-left: 14px;
-}
-/* A call on lines frames them, as a bracket: a rule over the first, a stripe down their left edge, their code a shade of its color,
-   and the comment under the last closing it, the stripe going on down its edge to a rule under its words; lines and words read as
-   one block. The stripe and rules sit on the cells, over the gutter's own color (lib/first.ts#callSpans) */
-.cin {
-  --k: var(--amber);
-  --k-tint: linear-gradient(
-    color-mix(in srgb, var(--k) 7%, transparent),
-    color-mix(in srgb, var(--k) 7%, transparent)
-  );
-}
-.cin.x,
-.callnote.inline.x {
-  --k: var(--red);
-}
-.cin.ok,
-.callnote.inline.ok {
-  --k: var(--green);
-}
-.cin .src,
-.sbs.cin > .none {
-  background-image: var(--k-tint);
-}
-.cin .ln {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--k) 22%, transparent),
-    color-mix(in srgb, var(--k) 22%, transparent)
-  );
-}
-:is(.cl.cin, .sbs.cin > .cl:first-child) > .ln:first-child {
-  box-shadow: inset 3px 0 0 var(--k);
-}
-:is(.cl.cin.ctop, .sbs.cin.ctop > .cl) > *,
-.sbs.cin.ctop > .none {
-  box-shadow: inset 0 2px 0 var(--k);
-}
-:is(.cl.cin.ctop, .sbs.cin.ctop > .cl:first-child) > .ln:first-child {
-  box-shadow:
-    inset 3px 0 0 var(--k),
-    inset 0 2px 0 var(--k);
-}
-.callnote.inline {
-  margin: 0 0 8px;
-  border: 0;
-  border-left: 3px solid var(--k);
-  border-bottom: 2px solid var(--k);
-  border-radius: 0 0 var(--radius-s) var(--radius-s);
-  background: color-mix(in srgb, var(--k) 10%, var(--surface));
-  white-space: normal;
 }
 /* The lines an agent doubted: amber, a stripe at their edge */
 .cl.dbt {
@@ -9494,6 +9637,10 @@ button.call:active {
 }
 .wi .call {
   margin-top: 3px;
+}
+/* In a Read first item, whose edge clips: the spark a little lower, inside it */
+.rfi > .call::after {
+  top: -3px;
 }
 /* A row of its own at the foot of the review's header */
 .rfirst {
@@ -9523,6 +9670,7 @@ button.call:active {
   scrollbar-width: thin;
   padding: 2px;
 }
+/* Its corners its mark's, 4px out: the agent's square (.call, 5px) or the kind's tag (.rfk), set 4px in from its edge all round */
 .rfi {
   display: inline-flex;
   align-items: center;
@@ -9530,9 +9678,9 @@ button.call:active {
   flex: none;
   height: 26px;
   max-width: 280px;
-  padding: 0 10px 0 4px;
+  padding: 0 10px 0 3px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 9px;
   background: var(--surface);
   color: var(--fg);
   font: 500 var(--text-sm) var(--font-sans);
@@ -9562,12 +9710,8 @@ button.call:active {
   align-items: center;
   height: 18px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: 5px;
   font: 600 11px/18px var(--font-sans);
-}
-.rfk-d {
-  background: var(--amber-soft);
-  color: var(--amber);
 }
 .rfk-m {
   background: var(--red-soft);
@@ -9659,9 +9803,12 @@ button.call:active {
   font: var(--text-sm) / 1.5 var(--font-mono);
   resize: vertical;
 }
+/* Focused, its own edge turns blue, as a field's does: no second ring around the dashed one */
 .drawpaste:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft-2);
 }
 
 /* Tours' end and BTW */
@@ -9770,15 +9917,173 @@ button.call:active {
 }
 
 /* Big files and Peek */
-/* A line of code out of sight skips its style, layout and paint, so a long block, drawn and then colored, lays out only what
-   shows; a line laid out once keeps its size. A change's lines are as wide as the longest seen so far. */
-.lines > :is(.cl, .sbs) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto
-    calc(var(--code-size, 13px) * 1.6 * var(--space, 1));
+/* Your agent's mark and what it opens, one place for the pointer, laid out as the mark alone (ui/AgentCall.tsx#CallPop) */
+.cpw {
+  display: inline-flex;
+  flex: none;
 }
-.pk-runs.all .pk-u {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto
-    calc(var(--code-size, 13px) * 1.65 + 2px);
+/* Room for its spark, before your check beside it */
+.cpw:not(.lcall) {
+  margin-right: 4px;
+}
+/* Beside the Wizard step's title */
+.wcall {
+  margin-left: 10px;
+  vertical-align: 4px;
+}
+/* Your agent's calls and doubts on lines: its mark at the start of the first one's numbers, a row's height; hovered, the numbers of
+   the lines they are on in a neutral shade, never the diff's green or red (ui/AgentCall.tsx#LineCall) */
+.lcall {
+  position: absolute;
+  z-index: 1;
+  left: 6px;
+  top: calc((var(--row) - 16px) / 2);
+}
+.lcall > .call {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+.cl.chot > .ln,
+.sbs.chot > .cl > .ln {
+  background: color-mix(in srgb, var(--fg) 14%, var(--surface));
+  color: var(--fg);
+}
+/* What they say, opened from the mark down and to the right: glass, the call's color only on its marks and the thin edge */
+.cpop {
+  --k: var(--amber);
+  position: fixed;
+  inset: auto;
+  top: anchor(bottom);
+  left: anchor(left);
+  position-try-fallbacks: flip-block, flip-inline;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  margin: 6px 0;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--k) 45%, var(--border));
+  border-radius: var(--radius);
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-2);
+  color: var(--fg);
+  font: var(--text-md) / 20px var(--font-sans);
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  user-select: text;
+  cursor: auto;
+  transform-origin: top left;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity var(--duration-fast) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-smooth-out),
+    overlay var(--duration-fast) allow-discrete,
+    display var(--duration-fast) allow-discrete;
+}
+.cpop:popover-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .cpop:popover-open {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.cpop.x {
+  --k: var(--red);
+}
+.cpop.ok {
+  --k: var(--green);
+}
+.cpop-c {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px;
+}
+.cpop-c + .cpop-c {
+  border-top: 1px solid var(--border);
+}
+.cpop-c > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cpop-c b {
+  font-weight: 600;
+}
+.cpop-at {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+.cpop .prose {
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.cpop .prose > :first-child {
+  margin-top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpop {
+    transform: none;
+    transition: none;
+  }
+}
+/* A file's places on the scrollbar of its pane, each a press away (ui/ScrollMarks.tsx); the track takes no press of its own */
+.smarks {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.smk {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.smk:hover,
+.smk.on {
+  background: var(--accent);
+}
+/* A peek's file whole, in a scroll of its own as thin as the app's that never hands on to the page; its places lit, the picked
+   one edged, the name lit in them */
+.pk-file {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.pk-lines {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+.pk-lines > :is(.pk-l, .vgap) {
+  width: max-content;
+  min-width: max(100%, calc(72px + var(--vn, 0) * 1ch));
+}
+.pk-l.hit {
+  background: var(--accent-soft);
+}
+.pk-l:is(.lit, .here) {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.pk-l .wd {
+  background: var(--amber-soft);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--amber-soft);
+}
+.pk-uses.alone {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }

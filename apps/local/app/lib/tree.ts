@@ -379,6 +379,25 @@ export function parts(all: Span[]): {
   };
 }
 
+/**
+ * A root's name as its title, to its first colon and space, and what it says after it, as a node's words after an arrow: a root
+ * line is often a title and a sentence, and on one line only its title sets the tree's width. Undefined with no such colon.
+ */
+export function titled(
+  name: Span[]
+): [title: Span[], said: Span[]] | undefined {
+  const i = name.findIndex((s) => s.kind === "text" && /: \S/.test(s.text));
+  const s = name[i];
+  if (s?.kind !== "text") {
+    return undefined;
+  }
+  const at = s.text.search(/: \S/);
+  return [
+    [...name.slice(0, i), { kind: "text", text: s.text.slice(0, at + 1) }],
+    [{ kind: "text", text: s.text.slice(at + 2) }, ...name.slice(i + 1)],
+  ];
+}
+
 /** The node that stands for its whole flow: a tree's lone root; a tree with several has none. */
 export const rootOf = (order: readonly string[]) => {
   const tops = order.filter((id) => !id.includes("."));

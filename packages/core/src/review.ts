@@ -237,6 +237,15 @@ async function worktrees(io: Io, dir: string) {
   return list;
 }
 
+/**
+ * The names a repo goes by, which its own links may start with as a path from a workspace around it (`[[shop/docs/pay]]` in shop):
+ * its top folder's, and its main worktree's, when the review runs in another worktree.
+ */
+async function selfOf(io: Io, root: string) {
+  const main = (await worktrees(io, root).catch(() => []))[0]?.path ?? root;
+  return [...new Set([nameOf(root), nameOf(main)])];
+}
+
 /** The paths a worktree changed and hasn't committed, untracked files included; read without writing its index. */
 async function uncommitted(io: Io, dir: string) {
   return z(
@@ -956,8 +965,8 @@ async function stale(
     side: Diff = "+"
   ): Promise<string | undefined> => {
     if (r.doc !== undefined) {
-      // A doc here, else one in the repo linked by the link's first folder
-      const here = resolveLink(ws[side].paths, r.doc, p.prefix);
+      // A doc here, its own name as its first folder too, else one in the repo linked by the link's first folder
+      const here = resolveLink(ws[side].paths, r.doc, p.prefix, ws[side].self);
       const to =
         here === undefined ? await far(r.doc) : ws[side].shelf.get(here);
       if (!to) {
@@ -997,7 +1006,9 @@ async function stale(
   const mine = (r: Ref, doc: string) =>
     r.path
       ? resolve(files["-"], doc, r.path).some((f) => touched.has(f))
-      : changed.has(resolveLink(ws["-"].paths, r.doc!, p.prefix) ?? "");
+      : changed.has(
+          resolveLink(ws["-"].paths, r.doc!, p.prefix, ws["-"].self) ?? ""
+        );
   const flags: Flag[] = [];
   for (const { doc, all, byId, refs } of docs) {
     if (doc.status === "deleted") {
@@ -1127,11 +1138,15 @@ async function overlaps(
 /** A tree doc in one version of the workspace: its path, its repo's path with a slash, and the nodes that version has. */
 type Shelved = { path: string; prefix: string; all: [string, Node][] };
 
-/** What a doc's nodes attach, among these tree docs. */
-const attachOf = (d: Shelved, paths: string[]): Attach[] =>
+/** What a doc's nodes attach, among these tree docs; `self` the names the repo itself goes by (`selfOf`). */
+const attachOf = (
+  d: Shelved,
+  paths: string[],
+  self: readonly string[]
+): Attach[] =>
   d.all.flatMap(([id, n]) =>
     attached(n).flatMap((s): Attach[] => {
-      const to = resolveLink(paths, s.doc, d.prefix);
+      const to = resolveLink(paths, s.doc, d.prefix, self);
       return to ? [{ node: id, doc: to, ...(s.node && { at: s.node }) }] : [];
     })
   );
@@ -1141,11 +1156,11 @@ const attachOf = (d: Shelved, paths: string[]): Attach[] =>
  * repo's root doc by convention (`rootDoc`). A doc's root is its own repo's, else the nearest one's around it that has one; it
  * reaches the doc or cuts it off. Without a root doc in its repo or around it, nothing checks a doc's reach.
  */
-function shelve(docs: Shelved[]) {
+function shelve(docs: Shelved[], self: readonly string[]) {
   const paths = docs.map((d) => d.path);
   const shelf = new Map(docs.map((d) => [d.path, d]));
   const graph = new Map(
-    docs.map((d) => [d.path, { attach: attachOf(d, paths) }])
+    docs.map((d) => [d.path, { attach: attachOf(d, paths, self) }])
   );
   const edges = new Map(
     [...graph].map(([d, x]) => [d, x.attach.map((a) => a.doc)])
@@ -1170,6 +1185,7 @@ function shelve(docs: Shelved[]) {
     paths,
     shelf,
     graph,
+    self,
     root: rootOf(edges),
     roots: [...roots.values()].sort(),
     rootFor,
@@ -1229,29 +1245,56 @@ async function around(
 
 /**
  * The tree doc a link names in a repo linked to the project (`treefy link`), by its first folder (`repoOf`): the rest of its path
- * among that repo's tree docs, as its working tree holds them, read once a link asks. None when no repo is linked by that name, or
- * its folder can't be read. Its path starts with the name, as the link does.
+ * among that repo's tree docs, as its working tree holds them, read once a link asks. In a branch's review, that repo's worktree
+ * on the branch, when it has one; else its linked folder. None when no repo is linked by that name, the name is one the repo
+ * reviewed goes by (`self`), or the folder can't be read. Its path starts with the name, as the link does.
  */
-function linkedDocs(io: Io, linked: Readonly<Record<string, string>>) {
+function linkedDocs(
+  io: Io,
+  linked: Readonly<Record<string, string>>,
+  target: Target,
+  self: readonly string[]
+) {
   const read = new Map<string, Promise<Shelved[]>>();
+  // The branch the review is on: a branch's, or the one a worktree has checked out
+  const on =
+    target.kind === "branch"
+      ? Promise.resolve(target.name)
+      : target.kind === "worktree"
+        ? io
+            .git(["-C", target.path, "symbolic-ref", "--short", "-q", "HEAD"])
+            .then(
+              (out) => out.trim() || undefined,
+              () => undefined
+            )
+        : Promise.resolve(undefined);
+  const dirOf = async (folder: string) => {
+    const name = await on;
+    return name
+      ? ((await worktrees(io, folder)).find((w) => w.branch === name)?.path ??
+          folder)
+      : folder;
+  };
   return async (link: string): Promise<Shelved | undefined> => {
     const to = repoOf(link);
-    if (!to || !Object.hasOwn(linked, to.repo)) {
+    if (!to || self.includes(to.repo) || !Object.hasOwn(linked, to.repo)) {
       return undefined;
     }
     const prefix = `${to.repo}/`;
     if (!read.has(to.repo)) {
       read.set(
         to.repo,
-        working(io, [[linked[to.repo]!, prefix]]).then(
-          (all) =>
-            all.map((w) => ({
-              path: `${prefix}${w.path}`,
-              prefix,
-              all: nodes(parse(w.doc.tree)),
-            })),
-          () => []
-        )
+        dirOf(linked[to.repo]!)
+          .then((dir) => working(io, [[dir, prefix]]))
+          .then(
+            (all) =>
+              all.map((w) => ({
+                path: `${prefix}${w.path}`,
+                prefix,
+                all: nodes(parse(w.doc.tree)),
+              })),
+            () => []
+          )
       );
     }
     const docs = await read.get(to.repo)!;
@@ -1392,7 +1435,9 @@ export function crumbs(
 
 /**
  * Reviews a target in the repo at `root`: the tree docs it touches, its code changes, the links between them, and the flags. `linked`
- * is the repos linked to the project (`treefy link`), each one's folder by its name: a link whose first folder names one resolves there.
+ * is the repos linked to the project (`treefy link`), each one's folder by its name: a link whose first folder names one resolves there,
+ * in a branch's review in its worktree on that branch when it has one (`linkedDocs`). One whose first folder is a name the repo
+ * itself goes by resolves in it (`selfOf`).
  */
 export async function review(
   io: Io,
@@ -1415,8 +1460,12 @@ export async function review(
     ),
     ...others,
   ];
-  const ws: Workspace = { "+": shelve(side("+")), "-": shelve(side("-")) };
-  const far = linkedDocs(io, linked);
+  const self = await selfOf(io, root);
+  const ws: Workspace = {
+    "+": shelve(side("+"), self),
+    "-": shelve(side("-"), self),
+  };
+  const far = linkedDocs(io, linked, target, self);
   const mine = target.kind === "worktree" ? target.path : undefined;
   const out: Review = {
     target,
@@ -1589,7 +1638,10 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
     },
     doc: w.doc,
   }));
-  const ws = shelve(here.map((h) => h.shelved));
+  const ws = shelve(
+    here.map((h) => h.shelved),
+    await selfOf(io, root)
+  );
   const flows = new Map<string, Flow>(
     here.map(({ shelved: { path }, doc }) => [
       path,
@@ -1615,10 +1667,11 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
             .map(([, pre]) => pre)
             .filter((pre) => path.startsWith(pre))
             .sort((a, b) => b.length - a.length)[0] ?? "";
-        const attach = attachOf({ path, prefix, all: nodes(parse(doc.tree)) }, [
-          ...ws.paths,
-          path,
-        ]);
+        const attach = attachOf(
+          { path, prefix, all: nodes(parse(doc.tree)) },
+          [...ws.paths, path],
+          ws.self
+        );
         flows.set(path, {
           path,
           title: doc.title,

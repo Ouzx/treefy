@@ -38,12 +38,32 @@ const LONGEST = 2000;
 
 let shiki: Promise<HighlighterCore> | undefined;
 const loaded: Record<string, Promise<void>> = {};
-// A token's inline style, its colors as CSS light-dark() and without Shiki's own custom properties
-const styleOf = (t: ThemedToken) =>
-  Object.entries(t.htmlStyle ?? {})
-    .filter(([k]) => !k.startsWith("--"))
-    .map(([k, v]) => `${k}:${v}`)
-    .join(";") || undefined;
+/**
+ * A token's inline style, its colors as CSS light-dark() and without Shiki's own custom properties; none for text in the theme's
+ * own color (`plain`), which the code's own color draws (styles.css, .src), so a row holds fewer elements.
+ */
+const styleOf = (t: ThemedToken, plain: string) => {
+  const css = Object.entries(t.htmlStyle ?? {}).filter(
+    ([k]) => !k.startsWith("--")
+  );
+  return css.length === 1 &&
+    css[0]![0] === "color" &&
+    css[0]![1].toLowerCase() === plain
+    ? undefined
+    : css.map(([k, v]) => `${k}:${v}`).join(";") || undefined;
+};
+
+/** A line's tokens, those of one style in a row joined into one. */
+const joined = (line: Tok[]) =>
+  line.reduce<Tok[]>((out, t) => {
+    const last = out.at(-1);
+    if (last && last.style === t.style) {
+      out[out.length - 1] = { ...last, text: last.text + t.text };
+    } else {
+      out.push(t);
+    }
+    return out;
+  }, []);
 
 /**
  * Code's lines as tokens, colored as VS Code's grammars and GitHub's themes read them, a chunk of lines at a time: the first
@@ -78,9 +98,11 @@ export async function highlight(
       tokenizeMaxLineLength: LONGEST,
     });
     grammarState = out.grammarState;
+    // The theme's own color, as Shiki names it: light-dark(#1f2328, #e6edf3), then its custom properties
+    const plain = (out.fg ?? "").split(";")[0]!.toLowerCase();
     each(
       out.tokens.map((line) =>
-        line.map((t) => ({ text: t.content, style: styleOf(t) }))
+        joined(line.map((t) => ({ text: t.content, style: styleOf(t, plain) })))
       )
     );
   }

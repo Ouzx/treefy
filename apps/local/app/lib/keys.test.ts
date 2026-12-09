@@ -13,6 +13,7 @@ import {
   keyed,
   KEYS,
   matches,
+  twice,
 } from "./keys";
 import type { Action } from "./keys";
 
@@ -295,6 +296,29 @@ describe("Space checks, and only checks", () => {
     expect(
       hit(press("F", "KeyF", { ctrlKey: true, shiftKey: true }), "searchCode")
     ).toBe(false);
+  });
+});
+
+describe("Space twice: with the setting on, a second Space soon after unmarks what the first found reviewed", () => {
+  const first = { what: "src/a.ts#0", at: 1000 };
+
+  test("the same card or node within 400 ms is a second press", () => {
+    expect(twice(first, "src/a.ts#0", 1250)).toBe(true);
+    expect(twice(first, "src/a.ts#0", 1400)).toBe(true);
+  });
+
+  test("later, on another, or with no first press, it is a press of its own", () => {
+    expect(twice(first, "src/a.ts#0", 1401)).toBe(false);
+    expect(twice(first, "src/b.ts#0", 1100)).toBe(false);
+    expect(twice(undefined, "src/a.ts#0", 1100)).toBe(false);
+  });
+
+  test("the keys' dialog and the keys' tour say so", () => {
+    expect(
+      HELP.find(([p]) => p === "Review")![1].some(
+        ([label, a]) => /twice/i.test(label) && a.includes("act")
+      )
+    ).toBe(true);
   });
 });
 

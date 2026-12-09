@@ -90,16 +90,22 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     └── ADR-060 · A change's hunks as GitHub's Files changed shows them, whatever git's config says → packages/core/src/review.ts#OPTIONS
 ├── The owner's second review round, 2026-12-08
 │   ├── ADR-061 · Space only marks: Ctrl and Space unmarks, Shift and Space folds; cards a stop each, A back to the tree where you were, redo → apps/local/app/lib/keys.ts#KEYS
-│   ├── ADR-062 · The tree as wide as its rows, light's tints whole, a call's lines framed as its own → apps/local/app/lib/first.ts#callSpans
+│   ├── ADR-062 · The tree as wide as its rows, light's tints whole, a call's lines framed as its own → apps/local/app/lib/first.ts
 │   ├── ADR-063 · One look: the app's tokens a sheet the site imports too → packages/look/tokens.css
 │   ├── ADR-064 · Repos linked per project, out of the repo → apps/local/links.ts#linkedRepos
 │   ├── ADR-065 · A BTW note: a side question, answered in passing → packages/core/src/notes.ts#NoteKind
-│   └── ADR-066 · A long block drawn plain, colored once, its lines out of sight never laid out → apps/local/app/lib/highlight.ts#BIG
-└── The full-repo reviews' fixes, 2026-12-08
-    ├── ADR-067 · A branch's review starts from its PR's base, per repo → apps/local/prs.ts#basesOf
-    ├── ADR-068 · The run's key out of cookies: the tab keeps it, the page needs none → apps/local/app/source.ts#runKey
-    ├── ADR-069 · A note resolved or reopened is merged under its lock, never saved whole → apps/local/notes.ts#setResolved
-    └── ADR-070 · Marks that tell more apart: a binary by its content, a repeated hunk by its turn; untracked files read with limits → packages/core/src/marks.ts#changeMark
+│   └── ADR-066 · A long block drawn plain, colored once, its lines out of sight never laid out → apps/local/app/lib/highlight.ts
+├── The full-repo reviews' fixes, 2026-12-08
+│   ├── ADR-067 · A branch's review starts from its PR's base, per repo → apps/local/prs.ts#basesOf
+│   ├── ADR-068 · The run's key out of cookies: the tab keeps it, the page needs none → apps/local/app/source.ts#runKey
+│   ├── ADR-069 · A note resolved or reopened is merged under its lock, never saved whole → apps/local/notes.ts#setResolved
+│   └── ADR-070 · Marks that tell more apart: a binary by its content, a repeated hunk by its turn; untracked files read with limits → packages/core/src/marks.ts#changeMark
+└── The owner's third review round, 2026-12-09
+    ├── ADR-071 · Code drawn only near the view, by one list; an agent's call on lines a badge, its words a popover → apps/local/app/ui/VList.tsx#VList
+    ├── ADR-072 · What the keys pick lands in view: found by its data, aimed in the page's own pixels, corrected as it settles → apps/local/app/lib/util.ts#aim
+    ├── ADR-073 · The tree as narrow as its names, a third at most; the node card always carries the node's check → apps/local/app/lib/tree.ts#titled
+    ├── ADR-074 · Settings and Help in tabs; a note remembers where it was written and goes back there → apps/local/app/lib/from.ts#fromRoute
+    └── ADR-075 · Your agent's calls and doubts as marks, read on hover; its marks never shaped as yours → apps/local/app/ui/AgentCall.tsx#CallPop
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -508,7 +514,8 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 
 - **Context:** tree docs point into other repos, as `[[billing/docs/pay]]`, often after `←`. A link resolved only inside the repo and its submodules, so these opened nothing and the review flagged them stale. treefy's own list of the repos connected before, in its config folder, is for every project: no link setting. The owner asked to link repos in the project's settings, out of the repo, editable by agents too, and to say so when a link goes to a repo not set up.
 - **Decision:** each project keeps its links in its store, `<git common dir>/treefy/linked.json` (`{ "repos": { "<name>": "<repo's top folder>" } }`), beside `review.json` and out of the working tree, so a branch under review can't add or redirect one. A name is a link's first folder: one folder's name, no slash, not `.` or `..`, at most 100 characters; a path must be absolute and in a git repo, its top kept. `treefy link`, the MCP `link` tool and Settings › Linked repos (`/api/linked`) edit it; the CLI and the server pass it to `review(io, root, target, linked)` as data, so the core reads no file. A link that names no doc here resolves by its first folder into that repo's working tree (`repoOf`): the review checks its doc and node there, and the app opens it in that repo's project, connecting it first. A link into a repo neither linked nor a folder here gets one note a repo, saying how to link it.
-- **Consequences:** links are per machine and per project, their paths local; another clone links again. A snapshot has no server, so its links stay as they were. A link into a linked repo attaches nothing in place. The file and the route are `linked.json` and `/api/linked`, as `links.json` and `/api/links` hold the PR links. Git runs in a linked repo with the trust of a connected one: you or your agent picked it. A bare path after `←`, with no brackets, stays words, as the format says.
+- **Consequences:** links are per machine and per project, their paths local; another clone links again. A snapshot has no server, so its links stay as they were. A link into a linked repo attaches nothing in place. The file and the route are `linked.json` and `/api/linked`, as `links.json` and `/api/links` hold the PR links. Git runs in a linked repo with the trust of a connected one: you or your agent picked it. A bare path after `←`, with no brackets, stays words, as the format says. A worktree with the review's branch is found again on each review, so one made or removed later is followed; one checked out on another branch isn't. A repo linked by a name the repo itself goes by is never read for its own links.
+- **Update 2026-12-09:** a repo's docs link to their own docs by the repo's own name as the first folder (`[[shop/docs/pay]]` in shop, a path from the workspace around it), and multi-repo work runs in worktrees on one branch name. So a link whose first folder is a name the repo itself goes by (its top folder's, its main worktree's, or in the app the project's) resolves in the repo, that folder dropped, as the review reads it: it attaches, is checked there and never shows a note (packages/core/src/links.ts#resolveLink, packages/core/src/review.ts#selfOf, apps/local/app/lib/linked.ts#whereTo). And in a branch's review, or a worktree's on a branch, a linked repo is read in its worktree that has the branch checked out, when one exists, else in its linked folder (packages/core/src/review.ts#linkedDocs); the app opens that repo at its review of the branch, or of that worktree (apps/local/app/lib/linked.ts#entryFor, apps/local/app/ui/Linked.tsx#openLinked). The core finds the worktree itself through `git worktree list`, so the CLI, the MCP tools and the server pass the links as before.
 
 ## ADR-065 · A BTW note: a side question, answered in passing
 
@@ -545,4 +552,34 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** a replaced image stayed reviewed, its mark only its path and status; two identical hunks in one file shared a mark, so checking one checked both; and an un-ignored heavy folder was read whole, hundreds of MB, its files flooding the stop hook's flags.
 - **Decision:** a binary's mark hashes its blob id, read from a full-index diff (`--full-index` changes no hunk) or `git hash-object` for an untracked one. The second and later copies of an identical hunk in a file take its turn as a suffix; a single hunk keeps its exact key. An untracked file over 1 MB isn't read, nor any past the first 300, each saying why (`unread`), in the app's card and the CLI's list.
 - **Consequences:** every binary's mark changes once, so a reviewed image reads as unreviewed once; no other mark changes.
+
+## ADR-071 · Code drawn only near the view, by one list; an agent's call on lines a badge, its words a popover
+
+- **Context:** the owner, after v0.15.1: big files still lagged to open and fold, and fast scrolling showed blank lines for a moment. ADR-066's `content-visibility` let the browser skip lines out of sight, but it drew them late on a fast scroll, left 1px seams between rows, and still built every row; measured in a production build, a 5,000-line card took 430 ms to its first lines, 140 ms to unfold, and blank rows in every frame of a fast scroll. The agent's comment under its lines, framed (ADR-062), broke the card's look, its green mixed with the diff's; Peek's definition side showed the definition alone.
+- **Decision:** one virtualized list (`VList`) draws code everywhere many lines show: a review card's lines, old beside new and the context around them, Files' code, and Peek's files. It draws inside the pane that already scrolls, on the scroll event itself, 3,200 px past the view either way, rows a fixed height of whole device pixels at the app's size and the screen's density (`rowOf`), so no seam falls between two, unless lines wrap, then measured as drawn; a short block draws whole. Run edges are classes, not sibling selectors; tokens in the theme's own color carry no style. A call on lines is a badge at the start of its first line's numbers (`LineCall`, square since ADR-075); hovered, its lines' numbers take a neutral shade; pressed, its words open down and to the right in a popover on glass (`CallPop`), the call's color on its mark alone. Peek shows whole files, the definition's lines lit, every use or definition marked on its scrollbar (`ScrollMarks`). A tab is as wide as the settings say (4 at first), and a card's shown lines leave out the indentation they all share, in CSS, so line numbers, tokens and copied text keep theirs.
+- **Consequences:** measured in a production build, that card's first lines in 38 ms, unfolded in 22 ms, fast scroll at 60 fps with no blank row, in review, Files and Peek alike. Selecting text and the browser's own find reach only the rows drawn. Supersedes ADR-066, and ADR-062's frame around a call's lines.
+
+## ADR-072 · What the keys pick lands in view: found by its data, aimed in the page's own pixels, corrected as it settles
+
+- **Context:** the owner: W and S moved the pick but nothing scrolled, so a file could be checked unseen. Measured: the picked card stayed out of view on 16 of 18 presses. A change's key holds a NUL character, which `CSS.escape` turns into U+FFFD, so the selector for the picked card never matched and nothing was revealed; at the app's zoom, scrolling by screen pixels overshot by the zoom; and a long smooth scroll aimed at cards laid out at a guessed height landed wide.
+- **Decision:** a card is found by comparing its data, not by a selector (`hunkIn`). A reveal aims in the page's own pixels (`aim`, zoom divided out): a move within a pane eases, a farther one jumps; then each frame measures again and corrects until it holds, giving way to the person's own scroll and to back and forward. The Wizard's step list, Files' tree and Overview's rows reveal the same way. F1, F2, F3 and Ctrl or ⌘ and K close what they opened, their field's focus no matter. Double Space, off at first, lets a second Space within 400 ms unmark what the first found reviewed. The panels you fold stay folded.
+- **Consequences:** every pick measured in view, 53 of 53 at two window sizes; "the card a check marked heads the pane", which the NUL bug had disabled, now runs.
+
+## ADR-073 · The tree as narrow as its names, a third at most; the node card always carries the node's check
+
+- **Context:** ADR-062's tree as wide as its widest row took 851 of 2,000 pixels, as a row's full sentence counted; the owner wants the most room for the code and drew the edge near 465. And a node's own check showed in the node card only when no code of its own was listed, which the owner found less natural than always.
+- **Decision:** the tree's width comes from each one-line row's step, name and badges; what a row says after its dot, or a root after its title's colon (`titled`), fills what's left and ellipsizes, never widening it; the words around the tree wrap to it. It is capped at a third of the tree and the code, 260 px at least. The node card always carries the node's own check, the root's being its flow's.
+- **Consequences:** that tree is 473 px wide. Revises ADR-062's width and ADR-059's node card.
+
+## ADR-074 · Settings and Help in tabs; a note remembers where it was written and goes back there
+
+- **Context:** the owner asked for Settings in groups (System, Project, later Agent) and for the keys and the tours in one dialog with a tab each; and a note's place opened Files on a working tree that lacked the file, mid-review, where the owner wanted to go back to where they wrote it.
+- **Decision:** Settings has System and Project tabs (`Tabs`), room left for an Agent tab; Project holds the linked repos, picked with the system's folder dialog. Help, behind a `?` on the top bar, has Shortcuts and Tours, a tab per tour. Every note, and each place added to it, keeps `from`: the route the app was on (view, change, mode, node, file and hunk, the Wizard's step, a tour's step) and a label of it ("Review › Hold › scout-flush.ts 37–48"); pressing it goes to that route, exactly. `at` stays the agent's. A note from before opens its lines on its change's head side.
+- **Consequences:** the way back never guesses; the agent reads what it did before.
+
+## ADR-075 · Your agent's calls and doubts as marks, read on hover; its marks never shaped as yours
+
+- **Context:** the owner, on the node card's "Hold · your agent: fine to skim" block: show the agent's words only on hover, everywhere in the app, and make sure the person can tell the agent's marks from their own.
+- **Decision:** no call or doubt is a block in the page. Each is the agent's mark beside what it's about (a tree row, the node card's check, a card's header, a Wizard step's title, the first of its lines), and hovering it shows whose it is, where, its title and its words (`CallPop`); a press keeps it open, and a right-click on one mentions it. A card's header holds the file's own calls and any on its lines not drawn now, so each shows once. A row's mark shows what weighs most, in Read first's order: ✗, ?, a doubt (`~`, amber), ✓. Your check is round and fills when done; the agent's mark is a dashed square with its glyph and a spark on its corner; every hover names whose it is, and the legend shows both side by side.
+- **Consequences:** the cards and the node card read as code and text alone; reading a call takes a hover. Line marks are square, not ADR-071's round badge.
 

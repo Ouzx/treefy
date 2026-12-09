@@ -21,7 +21,7 @@ import {
   review,
   targetOf,
 } from "../src";
-import type { Io, Review } from "../src";
+import type { Io, Review, Target } from "../src";
 import {
   branch,
   commit,
@@ -464,6 +464,118 @@ describe("flags: what a machine can tell before anyone reads", () => {
     expect(
       flags(await far({ billing: `${billing}/gone` }), "stale")
     ).toHaveLength(5);
+  });
+
+  test("a link whose first folder is the repo's own name, its top folder's or its main worktree's, resolves in the repo itself as the review reads it, never in a repo linked by that name", async () => {
+    const top = `${scratch()}/shop`;
+    mkdirSync(top);
+    const index = (...kids: string[]) =>
+      t("# Shop", "", "```tree", "Shop", ...kids, "```", "");
+    dir = repo(
+      {
+        "src/job.ts": JOB,
+        "docs/job.md": doc(...NODES),
+        "docs/index.md": index("└── jobs → [[shop/docs/job]]"),
+      },
+      top
+    );
+    branch(dir, "wt/self", {
+      "docs/pay.md": t(
+        "# Pay",
+        "",
+        "```tree",
+        "Pay",
+        "└── refund it",
+        "```",
+        ""
+      ),
+      "docs/index.md": index(
+        "├── jobs → [[shop/docs/job]]",
+        "├── pay → [[shop/docs/pay]]",
+        "├── refunds ← see [[shop/docs/pay#refund it]]",
+        "└── nothing ← see [[shop/docs/gone]]"
+      ),
+    });
+    const elsewhere = repo({ "docs/pay.md": "# Pay\n" });
+    const self = (root: string, linked?: Record<string, string>) =>
+      review(io, root, { kind: "branch", name: "wt/self" }, linked);
+    const wt2 = `${scratch()}/wt-shop-self`;
+    git(dir, "worktree", "add", "-q", wt2, "wt/self");
+    // From its top, from a worktree of it, and with a repo linked by its name
+    for (const r of [
+      await self(dir),
+      await self(wt2),
+      await self(dir, { shop: elsewhere }),
+    ]) {
+      expect(flags(r).filter((f) => !f.includes("no code change"))).toEqual([
+        "docs/index.md › nothing: [[shop/docs/gone]]: no tree doc shop/docs/gone",
+      ]);
+      expect(
+        r.docs.find((d) => d.path === "docs/index.md")!.attach.map((a) => a.doc)
+      ).toEqual(["docs/job.md", "docs/pay.md"]);
+    }
+    // The catalog's flows attach by it too, so the doc it reaches isn't loose
+    const job = (await catalog(io, dir)).flows.find(
+      (f) => f.path === "docs/index.md"
+    )!;
+    expect(job.attach.map((a) => a.doc)).toEqual(["docs/job.md"]);
+    // A doc the change left alone is checked where its link names a doc the change touched
+    branch(dir, "wt/drop", { "docs/job.md": null });
+    expect(
+      flags(await review(io, dir, { kind: "branch", name: "wt/drop" }), "stale")
+    ).toEqual([
+      "docs/index.md › jobs: [[shop/docs/job]]: no tree doc shop/docs/job",
+    ]);
+  });
+
+  test("a link into a linked repo, in a branch's review, is checked in that repo's worktree on the branch; without one, for a branch it doesn't have, or a review that isn't a branch's, in its linked folder", async () => {
+    const pay = (...kids: string[]) =>
+      t(
+        "# Pay",
+        "",
+        "```tree",
+        "Pay",
+        ...kids.map((k, i) => `${i < kids.length - 1 ? "├──" : "└──"} ${k}`),
+        "```",
+        ""
+      );
+    const billing = repo({ "docs/pay.md": pay("charge it") });
+    const beside = `${scratch()}/billing-far`;
+    git(billing, "worktree", "add", "-qb", "wt/far", beside);
+    // Read as the worktree holds it, committed or not
+    write(beside, { "docs/pay.md": pay("charge it", "refund it") });
+    branch(billing, "wt/other", { "docs/pay.md": pay("charge it", "void it") });
+    dir = base();
+    const job = doc(
+      "├── 1. pick the batch → src/job.ts#pick ← see [[billing/docs/pay#refund it]]",
+      "└── 2. send it → src/job.ts#send ← see [[billing/docs/pay#void it]]"
+    );
+    for (const name of ["wt/far", "wt/other", "wt/near"]) {
+      branch(dir, name, { "docs/job.md": job });
+    }
+    const refund =
+      "docs/job.md › pick the batch: [[billing/docs/pay#refund it]]: no refund it in billing/docs/pay.md";
+    const voided =
+      "docs/job.md › send it: [[billing/docs/pay#void it]]: no void it in billing/docs/pay.md";
+    const of = async (target: Target) =>
+      flags(await review(io, dir, target, { billing }), "stale");
+    expect(await of({ kind: "branch", name: "wt/far" })).toEqual([voided]);
+    expect(await of({ kind: "branch", name: "wt/other" })).toEqual([
+      refund,
+      voided,
+    ]);
+    expect(await of({ kind: "branch", name: "wt/near" })).toEqual([
+      refund,
+      voided,
+    ]);
+    expect(
+      await of({ kind: "commit", rev: git(dir, "rev-parse", "wt/far").trim() })
+    ).toEqual([refund, voided]);
+    // A worktree on the branch follows it too: its uncommitted changes read beside billing's worktree on that branch
+    const mine = `${scratch()}/job-far`;
+    git(dir, "worktree", "add", "-q", mine, "wt/far");
+    write(mine, { "docs/job.md": `${job}\nThe batch, then the send.\n` });
+    expect(await of({ kind: "worktree", path: mine })).toEqual([voided]);
   });
 
   test("a doc renamed or deleted leaves the links to it stale, from docs the change left alone", async () => {

@@ -49,7 +49,7 @@ The canonical form, which treefy's Tidy would rewrite any tree into:
 - Branches `├── ` and `└── ` (the last child). Indent 4 columns: `│` plus 3 spaces under a node with siblings below it, else 4 spaces.
 - A node too long for one line continues on a note line: no branch, at the node's rail plus 5 spaces.
 - A lone `│` at the rail leaves a gap between groups of siblings.
-- A tree's lone root stands for its whole flow: in a review, picking it covers every change its tree explains; any other node covers its own line.
+- A tree's lone root stands for its whole flow: in a review, picking it covers every change its tree explains; any other node covers its own line. So write the root as the flow's one-line summary, and put each code reference on the node that does that work, not on the root.
 - No tabs, no trailing spaces.
 
 ## Marks

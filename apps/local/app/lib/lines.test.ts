@@ -2,13 +2,14 @@ import type { Hunk } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import {
+  columns,
   gapsOf,
+  indentOf,
   numbered,
   opened,
   pin,
   positions,
   rewritten,
-  runsOf,
   sideRows,
 } from "./lines";
 
@@ -198,22 +199,26 @@ describe("side by side: a hunk old beside new", () => {
   });
 });
 
-describe("runsOf: the lines a peek shows around each place, so a reader sees where it stands", () => {
-  test("each starts a few lines above its line and ends a couple below, in order; runs that touch merge", () => {
-    expect(runsOf([40, 10, 13], 100)).toEqual([
-      [7, 15],
-      [37, 42],
-    ]);
+describe("indentOf: the leading whitespace every shown line shares, left out so deep code reads at the left", () => {
+  test("the longest run of whitespace that starts every line with words on it, blank lines aside", () => {
+    expect(indentOf(["\t\tif (a) {", "\t\t\tb();", "", "  ", "\t\t}"])).toBe(
+      "\t\t"
+    );
+    expect(indentOf(["    a", "      b", "    c"])).toBe("    ");
   });
 
-  test("held inside the file; with its length unknown, each line alone", () => {
-    expect(runsOf([2, 99], 100)).toEqual([
-      [1, 4],
-      [96, 100],
-    ]);
-    expect(runsOf([12, 5], undefined)).toEqual([
-      [5, 5],
-      [12, 12],
-    ]);
+  test("none when a line starts at the left, or tabs and spaces differ, or nothing has words", () => {
+    expect(indentOf(["\ta", "b"])).toBe("");
+    expect(indentOf(["\ta", "    b"])).toBe("");
+    expect(indentOf(["", "  "])).toBe("");
+  });
+});
+
+describe("columns: how wide text is, a tab going on to the next stop", () => {
+  test("a tab is as wide as a stop, less what stands before it since the last one", () => {
+    expect(columns("\t\t", 4)).toBe(8);
+    expect(columns("  \t", 4)).toBe(4);
+    expect(columns("ab\tc", 8)).toBe(9);
+    expect(columns("abc", 2)).toBe(3);
   });
 });

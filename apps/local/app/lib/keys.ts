@@ -181,6 +181,16 @@ export const controlOf = (t: EventTarget | null, root: Element) =>
       null)
     : null;
 
+/**
+ * Whether a Space on `what` at `at` (ms) is the second of two, the first `last`: on the same card or node, within 400 ms. With the
+ * Double Space setting on, the second unmarks what the first found reviewed.
+ */
+export const twice = (
+  last: { what: string; at: number } | undefined,
+  what: string,
+  at: number
+) => !!last && last.what === what && at - last.at <= 400;
+
 /** A sentence's keys, written [[action]] in it: the words between them, and each action, in order. */
 export const keyed = (text: string): (string | { key: Action })[] =>
   text
@@ -252,6 +262,10 @@ export const HELP: [
       ["Mark what you picked reviewed; it never unmarks", ["act"]],
       ["Fold or unfold what you picked, its mark kept", ["fold"]],
       ["Mark what you picked not reviewed", ["uncheck"]],
+      [
+        "With Double Space on in the settings: twice on what's reviewed unmarks it",
+        ["act"],
+      ],
       [
         "The next thing to read first: a ✗ or ? call, a doubt, a must-read change",
         ["readFirst"],

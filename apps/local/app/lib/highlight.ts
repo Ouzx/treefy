@@ -99,25 +99,15 @@ function colorer(): Colorer {
 let ask: Colorer | undefined;
 // The newest 500 blocks colored, and the ones being colored, so a block asked for twice is colored once
 const cache = new Map<string, Tok[][]>();
-type Run = {
-  lines: Tok[][];
-  shows: Set<(toks: Tok[][]) => void>;
-  big: boolean;
-};
+type Run = { lines: Tok[][]; shows: Set<(toks: Tok[][]) => void> };
 const runs = new Map<string, Run>();
 const keyOf = (path: string, code: string) =>
   `${langOf(path) ?? ""}\u0000${code}`;
 
-/**
- * A block this many lines long or longer draws plain at once and takes its colors once, whole, when they are all done: drawn again
- * a chunk at a time, it lays out every one of its lines each time.
- */
-export const BIG = 1000;
-
-/** Starts coloring a block: each chunk adds to its lines and goes to whoever shows it, a big block's only once done; then it's kept whole. */
+/** Starts coloring a block: each chunk adds to its lines and goes to whoever shows it; then it's kept whole. */
 function begin(key: string, lang: string, code: string, first: number): Run {
   const all = code.split("\n");
-  const run: Run = { lines: [], shows: new Set(), big: all.length >= BIG };
+  const run: Run = { lines: [], shows: new Set() };
   runs.set(key, run);
   const tell = () => {
     for (const s of run.shows) {
@@ -126,9 +116,7 @@ function begin(key: string, lang: string, code: string, first: number): Run {
   };
   const each = (toks: Tok[][]) => {
     run.lines = run.lines.concat(toks);
-    if (!run.big) {
-      tell();
-    }
+    tell();
   };
   (ask ??= colorer())(lang, code, first, each, () => {
     runs.delete(key);
@@ -136,8 +124,6 @@ function begin(key: string, lang: string, code: string, first: number): Run {
     const rest = all.slice(run.lines.length);
     if (rest.length) {
       run.lines = run.lines.concat(rest.map((text) => [{ text }]));
-    }
-    if (rest.length || run.big) {
       tell();
     }
     if (cache.size >= 500) {
@@ -153,8 +139,8 @@ const SCREEN = 80;
 
 /**
  * Colors a block by the language its path names, giving `show` its colored lines as they come: a chunk at a time, `first` lines
- * first, each time with the lines before kept, so a colored line never goes plain; a block of BIG lines or more once, whole, when
- * done; a block colored before, whole at once; plain text where no language fits. Returns what stops the showing.
+ * first, each time with the lines before kept, so a colored line never goes plain; a block colored before, whole at once; plain
+ * text where no language fits. Returns what stops the showing.
  */
 export function color(
   path: string,
@@ -170,7 +156,7 @@ export function color(
     return () => {};
   }
   const run = runs.get(key) ?? begin(key, lang, code, first);
-  if (run.lines.length && !run.big) {
+  if (run.lines.length) {
     show(run.lines);
   }
   run.shows.add(show);
@@ -179,8 +165,8 @@ export function color(
 
 /**
  * A block's tokens: plain at once, colored as its colors come, a chunk of lines at a time, the first up to a screen past line
- * `at`. A block colored before draws colored at once; a block of BIG lines or more draws plain first, even then, and takes its
- * colors once, whole, in a render of their own. What came is kept, whatever the cache forgets.
+ * `at`; a block colored before, colored at once. Its views draw only the lines near their view, so a chunk redraws only those.
+ * What came is kept, whatever the cache forgets.
  */
 export function useTokens(path: string, code: string, at = 0): Tok[][] {
   const key = keyOf(path, code);
@@ -188,7 +174,7 @@ export function useTokens(path: string, code: string, at = 0): Tok[][] {
   const held = useRef<{ key: string; toks: Tok[][] }>(undefined);
   const [, drew] = useState(0);
   const known = cache.get(key);
-  if (known && (flat.length < BIG || held.current?.key === key)) {
+  if (known) {
     held.current = { key, toks: known };
   }
   useEffect(() => {

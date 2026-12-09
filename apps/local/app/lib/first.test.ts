@@ -6,8 +6,7 @@ import {
   bulk,
   byReading,
   callPlace,
-  callRows,
-  callSpans,
+  callPins,
   codeCalls,
   leftOut,
   nodeCalls,
@@ -105,28 +104,60 @@ describe("calls: a pre-review's ✓ ? ✗ on a node or on code", () => {
     ]);
   });
 
-  test("among a hunk's rows, a call on lines reads under the last row of its lines, else under the last row", () => {
+  test("among a hunk's rows, a call on lines pins to the first row of its lines, removed ones between them reached too; else to the first row", () => {
     const at = (a: number, b: number) =>
       step("?", { file: "src/pay.ts", lines: [a, b] }, `${a}`);
     // Each row's line after the change: a removed line has none
     const news = [38, 39, undefined, 40, 41, 42];
-    const placed = callRows(news, [at(39, 40), at(41, 90), at(5, 6)]);
-    expect([...placed].map(([k, xs]) => [k, xs.map((s) => s.title)])).toEqual([
-      [3, ["39"]],
-      [5, ["41", "5"]],
+    const pins = callPins(news, [at(39, 40), at(40, 41), at(5, 6)]);
+    expect(
+      [...pins].map(([k, p]) => [k, p.calls.map((s) => s.title), p.to])
+    ).toEqual([
+      [0, ["5"], 0],
+      [1, ["39"], 3],
+      [3, ["40"], 4],
     ]);
   });
 
-  test("a call on lines frames its rows, from the first of its lines to the last, a removed line between them too; the first heads it", () => {
+  test("calls whose lines start on one row share its pin, as far as the furthest reaches", () => {
     const at = (a: number, b: number) =>
-      step("?", { file: "src/pay.ts", lines: [a, b] }, `${a}`);
-    const news = [38, 39, undefined, 40, 41, 42];
-    const framed = callSpans(news, [at(39, 40), at(40, 41), at(5, 6)]);
-    expect([...framed].map(([k, x]) => [k, x.c.title, x.top])).toEqual([
-      [1, "39", true],
-      [2, "39", false],
-      [3, "39", false],
-      [4, "40", true],
+      step("✗", { file: "src/pay.ts", lines: [a, b] }, `${a}-${b}`);
+    const pins = callPins([10, 11, 12], [at(11, 11), at(11, 12)]);
+    expect([...pins].map(([k, p]) => [k, p.calls.length, p.to])).toEqual([
+      [1, 2, 2],
+    ]);
+  });
+
+  test("a doubt on lines pins as a call does, sharing the pin of a call whose lines start on its row", () => {
+    const doubt = (a: number, b: number): Doubted => ({
+      doubt: {
+        id: `d${a}`,
+        file: "src/pay.ts",
+        line: a,
+        lines: [],
+        why: "unsure",
+        created: "",
+      },
+      file: "src/pay.ts",
+      hunk: 0,
+      lines: [a, b],
+    });
+    const call = step("?", { file: "src/pay.ts", lines: [11, 11] }, "11");
+    const pins = callPins(
+      [10, 11, 12, 13],
+      [call],
+      [doubt(11, 13), doubt(10, 10)]
+    );
+    expect(
+      [...pins].map(([k, p]) => [
+        k,
+        p.calls.map((s) => s.title),
+        p.doubts.map((d) => d.doubt.id),
+        p.to,
+      ])
+    ).toEqual([
+      [0, [], ["d10"], 0],
+      [1, ["11"], ["d11"], 3],
     ]);
   });
 

@@ -168,14 +168,6 @@ export const Command = (p: P) =>
     <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z" />,
     p
   );
-export const Keyboard = (p: P) =>
-  svg(
-    <>
-      <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
-      <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10" />
-    </>,
-    p
-  );
 export const X = (p: P) => svg(<path d="M6 6l12 12M18 6 6 18" />, p);
 export const Sparkles = (p: P) =>
   svg(
@@ -233,6 +225,15 @@ export const Info = (p: P) =>
     </>,
     p
   );
+/** `?`: the keys and the tours. */
+export const Question = (p: P) =>
+  svg(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.5M12 16.8h.01" />
+    </>,
+    p
+  );
 export const Pulse = (p: P) => svg(<path d="M3 12h4l3-8 4 16 3-8h4" />, p);
 export const Fit = (p: P) =>
   svg(
@@ -240,6 +241,8 @@ export const Fit = (p: P) =>
     p
   );
 export const Plus = (p: P) => svg(<path d="M12 5v14M5 12h14" />, p);
+/** ±: lines as they should read. */
+export const Diff = (p: P) => svg(<path d="M12 4v10M7 9h10M7 19h10" />, p);
 export const Minus = (p: P) => svg(<path d="M5 12h14" />, p);
 export const Link = (p: P) =>
   svg(

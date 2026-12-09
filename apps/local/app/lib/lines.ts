@@ -202,27 +202,37 @@ export function pin(
 }
 
 /**
- * The runs of lines a peek shows around some lines of a file, in order: each from `above` lines over its line to `below` under it,
- * inside the file, merged where they touch; with the file's length unknown, each line alone.
+ * The leading whitespace every line with words on it starts with, the longest such run: a card leaves it out of each line it shows,
+ * so deep code reads at the left. Blank lines don't count; a line at the left, or tabs where another has spaces, leaves none.
  */
-export function runsOf(
-  at: readonly number[],
-  total: number | undefined,
-  above = 3,
-  below = 2
-) {
-  const runs: [number, number][] = [];
-  for (const n of [...at].sort((a, b) => a - b)) {
-    const [a, b] =
-      total === undefined
-        ? [n, n]
-        : [Math.max(1, n - above), Math.min(total, n + below)];
-    const last = runs.at(-1);
-    if (last && a <= last[1] + 1) {
-      last[1] = Math.max(last[1], b);
-    } else {
-      runs.push([a, b]);
+export function indentOf(texts: Iterable<string>) {
+  let common: string | undefined;
+  for (const t of texts) {
+    const lead = /^[\t ]*/.exec(t)![0];
+    if (lead.length === t.length) {
+      continue;
+    }
+    if (common === undefined) {
+      common = lead;
+      continue;
+    }
+    let n = 0;
+    while (n < common.length && n < lead.length && common[n] === lead[n]) {
+      n++;
+    }
+    common = common.slice(0, n);
+    if (!common) {
+      break;
     }
   }
-  return runs;
+  return common ?? "";
+}
+
+/** How many columns wide text is, a tab going on to the next multiple of `tab`. */
+export function columns(text: string, tab: number) {
+  let n = 0;
+  for (const c of text) {
+    n = c === "\t" ? (Math.floor(n / tab) + 1) * tab : n + 1;
+  }
+  return n;
 }

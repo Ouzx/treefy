@@ -142,6 +142,12 @@ describe("the keys' tour: how treefy moves", () => {
       expect(keys, k).toContain(k);
     }
   });
+
+  test("Space's step says Double Space, off at first, unmarks what's reviewed by a second press", () => {
+    const act = KEY_STEPS.find((s) => s.title === "Act")!;
+    expect(act.text).toMatch(/Double Space/);
+    expect(act.text).toMatch(/twice/);
+  });
 });
 
 describe("the app's tour shows your agent's calls", () => {
@@ -152,5 +158,12 @@ describe("the app's tour shows your agent's calls", () => {
     expect(Object.keys(sample.prereviews ?? {})).toContain(
       "branch:wt/steep-alarm"
     );
+  });
+
+  test("it says a call is its mark alone, its words on hover, and that the spark tells the agent's marks from your checks", () => {
+    const calls = STEPS.find((s) => /your agent's calls/i.test(s.title))!;
+    expect(calls.text).toMatch(/hover/i);
+    expect(calls.text).toMatch(/spark/);
+    expect(calls.text).not.toMatch(/over the code|right under them/);
   });
 });

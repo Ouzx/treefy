@@ -1,7 +1,8 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
 
-import { codeSize, sizeOf, store as kept } from "./lib/util";
+import { fromRoute } from "./lib/from";
+import { codeSize, rowOf, sizeOf, store as kept } from "./lib/util";
 import { applied } from "./types";
 import type {
   Anchor,
@@ -122,6 +123,12 @@ export interface Settings {
   centered: boolean;
   /** The app's tour was offered once: taken, or turned down. */
   toured: boolean;
+  /** A tab's width in code, in spaces. */
+  tabWidth: 2 | 4 | 8;
+  /** The indentation every shown line of a change shares, left out, so deep code reads at the left. */
+  dedent: boolean;
+  /** Space pressed twice on a reviewed change or node unmarks it, beside Ctrl and Space. */
+  doubleSpace: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -140,6 +147,9 @@ export const DEFAULTS: Settings = {
   scale: "auto",
   centered: false,
   toured: false,
+  tabWidth: 4,
+  dedent: true,
+  doubleSpace: false,
 };
 const keptSettings = kept.get<Partial<Settings>>("treefy:settings", {});
 export const settings = signal<Settings>({
@@ -150,6 +160,29 @@ export const settings = signal<Settings>({
 });
 export const set = (s: Partial<Settings>) =>
   (settings.value = { ...settings.value, ...s });
+
+/** The screen's density, kept as the window moves to another screen or the browser zooms. */
+const dpr = signal(typeof window === "undefined" ? 1 : devicePixelRatio);
+if (typeof window !== "undefined") {
+  const watch = () =>
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener(
+      "change",
+      () => ((dpr.value = devicePixelRatio), watch()),
+      { once: true }
+    );
+  watch();
+}
+/** A code row's height, whole device pixels at the app's size and this screen (lib/util.ts#rowOf): what a long list counts by. */
+export const rowHeight = computed(() =>
+  rowOf(
+    settings.value.code,
+    settings.value.space,
+    typeof screen === "undefined"
+      ? 1
+      : sizeOf(settings.value.scale, screen.width),
+    dpr.value
+  )
+);
 
 // A page that embeds the app (an artifact viewer) may set data-theme itself: only a theme this app set is cleared
 let ours = false;
@@ -166,9 +199,11 @@ effect(() => {
   root.style.setProperty("--code-size", `${s.code}px`);
   root.style.setProperty("--space", String(s.space));
   root.style.setProperty("--indent", String(s.indent));
+  root.style.setProperty("--tab", String(s.tabWidth));
   const size = sizeOf(s.scale, screen.width);
   root.style.zoom = size === 1 ? "" : String(size);
   root.style.setProperty("--zoom", String(size));
+  root.style.setProperty("--row", `${rowHeight.value}px`);
   root.classList.toggle("centered", s.centered);
   root.classList.toggle("wrap-code", s.wrap);
 });
@@ -705,15 +740,33 @@ export function writeNote(at?: Anchor) {
     (at.doc || at.file || at.pr || at.quote) &&
     !noteRefs.value.some((x) => placeKey(x) === placeKey(at))
   ) {
-    noteRefs.value = [...noteRefs.value, at];
+    // Where it was added, to go back there from the note
+    const from = at.from ?? fromHere(at);
+    noteRefs.value = [...noteRefs.value, from ? { ...at, from } : at];
   }
   sessionOpen.value = true;
+}
+
+/** The app's tour on screen, by its name, and its step from 0: a note written during it goes back there. Tour.tsx keeps it. */
+export const tourHere = signal<{ name: string; step: number } | undefined>(
+  undefined
+);
+/** Where the app stands, as a note or a place added now keeps it, a place given said in its words (lib/from.ts#fromRoute). */
+export function fromHere(at?: Anchor) {
+  const r = route.value;
+  // The trees, for the node's name, only where a doc shows
+  const trees = r.doc && {
+    review: r.entry ? reviews.value.get(r.entry) : undefined,
+    flows: project.value?.catalog.flows,
+  };
+  return fromRoute(r, { ...trees, tour: tourHere.value }, at);
 }
 
 /** Asks your agent something in the session shown, as a note of its own, and shows it: the app's AI buttons go through here. */
 export async function askAgent(text: string, at: Anchor = {}, kind?: NoteKind) {
   const session = (sessionId.value ??= newSessionId());
   const entry = route.value.entry;
+  const from = fromHere(at);
   await putNote({
     id: noteId(),
     session,
@@ -722,6 +775,7 @@ export async function askAgent(text: string, at: Anchor = {}, kind?: NoteKind) {
     ...(kind && { kind }),
     text,
     created: new Date().toISOString(),
+    ...(from && { from }),
   });
   sessionOpen.value = true;
 }

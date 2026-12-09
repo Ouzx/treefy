@@ -61,43 +61,35 @@ export const codeCalls = (
     return !l || !hs?.length || hs.some((h) => meets(l, h));
   }) ?? [];
 
-/** Where calls on lines read among a hunk's rows, from each row's line after the change: under the last row of their lines, else the last. */
-export function callRows(
-  news: readonly (number | undefined)[],
-  calls: readonly TourStep[]
-) {
-  const out = new Map<number, TourStep[]>();
-  for (const c of calls) {
-    const [a, b] = c.at.lines ?? [0, -1];
-    const k = news.findLastIndex((n) => n !== undefined && n >= a && n <= b);
-    const at = k === -1 ? news.length - 1 : k;
-    out.set(at, [...(out.get(at) ?? []), c]);
-  }
-  return new Map([...out].sort(([a], [b]) => a - b));
-}
-
 /**
- * The rows a call on lines frames: from the first row of its lines to the last, removed lines between them too, each with its call
- * and whether it heads the frame. A row two calls meet is the first's; a call's frame goes on from there under the next.
+ * Where calls and doubts on lines pin among a hunk's rows, from each row's line after the change: at the first row of their lines,
+ * else at the first row, each with the last row its lines reach, removed lines between them too. Those whose lines start on one row
+ * share its pin.
  */
-export function callSpans(
+export function callPins(
   news: readonly (number | undefined)[],
-  calls: readonly TourStep[]
+  calls: readonly TourStep[],
+  doubts: readonly Doubted[] = []
 ) {
-  const out = new Map<number, { c: TourStep; top: boolean }>();
-  for (const c of calls) {
-    const l = c.at.lines;
+  const out = new Map<
+    number,
+    { calls: TourStep[]; doubts: Doubted[]; to: number }
+  >();
+  const pin = ([a, b]: readonly [number, number]) => {
     const inside = (n: number | undefined) =>
-      !!l && n !== undefined && n >= l[0] && n <= l[1];
-    const a = news.findIndex(inside);
-    const b = news.findLastIndex(inside);
-    let first = true;
-    for (let k = a; a !== -1 && k <= b; k++) {
-      if (!out.has(k)) {
-        out.set(k, { c, top: first });
-        first = false;
-      }
-    }
+      n !== undefined && n >= a && n <= b;
+    const first = Math.max(0, news.findIndex(inside));
+    const to = Math.max(first, news.findLastIndex(inside));
+    const p = out.get(first) ?? { calls: [], doubts: [], to };
+    p.to = Math.max(p.to, to);
+    out.set(first, p);
+    return p;
+  };
+  for (const c of calls) {
+    pin(c.at.lines ?? [0, -1]).calls.push(c);
+  }
+  for (const d of doubts) {
+    pin(d.lines).doubts.push(d);
   }
   return new Map([...out].sort(([a], [b]) => a - b));
 }

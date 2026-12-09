@@ -1420,6 +1420,34 @@ describe("notes and tours", () => {
         at: { file: "src/job.ts", lines: [1, 1] },
       },
       { ...NOTE, suggest: "b", at: { file: "src/job.ts", lines: [1, 1] } },
+      // Where in the app it was written: a view it knows, each of its picks of its type and in its bounds, and its words
+      ...[
+        "review",
+        [],
+        { view: "review" },
+        { view: "draw", label: "Draw" },
+        { view: "review", label: "Review", color: "red" },
+        { view: "review", label: "x".repeat(201) },
+        { view: "review", label: 7 },
+        { view: "review", entry: "", label: "Review" },
+        { view: "review", entry: "x".repeat(513), label: "Review" },
+        { view: "review", mode: "grid", label: "Review" },
+        { view: "review", doc: "../x.md", label: "Review" },
+        { view: "files", file: "/etc/passwd", label: "Files" },
+        { view: "review", node: 7, label: "Review" },
+        { view: "review", hunk: -2, label: "Review" },
+        { view: "review", hunk: 1.5, label: "Review" },
+        { view: "files", side: "left", label: "Files" },
+        { view: "files", line: 0, label: "Files" },
+        { view: "files", to: "48", label: "Files" },
+        { view: "wizard", step: -1, label: "Wizard" },
+        { view: "prs", pr: "12", label: "PRs" },
+        { view: "tour", tour: "x".repeat(101), step: 0, label: "Tour" },
+      ].flatMap((from) => [
+        { ...NOTE, from },
+        { ...NOTE, at: { file: "src/job.ts", from } },
+        { ...NOTE, refs: [{ doc: "docs/job.md", from }] },
+      ]),
     ];
     for (const body of bad) {
       expect([body, await status(body)]).toEqual([body, 400]);
@@ -1467,6 +1495,83 @@ describe("notes and tours", () => {
             from: "  return batch.length",
             to: "  return batch.length > 0",
           },
+        })
+      ).status
+    ).toBe(200);
+    // Where in the app it was written, and each of its places: kept as sent, for the app to go back there
+    const placed = {
+      ...NOTE,
+      id: "n-from",
+      at: {
+        file: "src/job.ts",
+        lines: [37, 48] as [number, number],
+        from: {
+          view: "review" as const,
+          entry: "branch:wt/send",
+          mode: "split" as const,
+          doc: "docs/job.md",
+          node: "0.1",
+          file: "src/job.ts",
+          hunk: 0,
+          commits: "a1..b2",
+          label: "Review › send it › job.ts 37–48",
+        },
+      },
+      refs: [
+        {
+          doc: "docs/job.md",
+          node: "send it",
+          from: {
+            view: "wizard" as const,
+            entry: "branch:wt/send",
+            step: 2,
+            label: "Wizard › step 3",
+          },
+        },
+        {
+          file: "src/job.ts",
+          from: {
+            view: "files" as const,
+            entry: "branch:wt/send",
+            file: "src/job.ts",
+            side: "head" as const,
+            line: 37,
+            to: 48,
+            symbol: "send",
+            label: "Files › job.ts 37–48",
+          },
+        },
+        {
+          pr: "pr:7",
+          from: { view: "prs" as const, pr: "pr:7", label: "PRs › #7" },
+        },
+        {
+          doc: "docs/job.md",
+          from: {
+            view: "tour" as const,
+            tour: "The app",
+            step: 4,
+            label: "Tour › The app › step 5",
+          },
+        },
+      ],
+      from: {
+        view: "docs" as const,
+        doc: "docs/job.md",
+        node: "0",
+        label: "Docs › job",
+      },
+    };
+    expect((await post(placed)).status).toBe(200);
+    expect(
+      (await json("/api/notes?session=s1")).find((n: Note) => n.id === "n-from")
+    ).toEqual(placed);
+    expect(
+      (
+        await post({
+          ...NOTE,
+          id: "n-over",
+          from: { view: "overview", label: "Overview" },
         })
       ).status
     ).toBe(200);

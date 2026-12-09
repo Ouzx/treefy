@@ -1,12 +1,14 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  aim,
   autoSize,
   CODE_SIZES,
   codeSize,
   flowDrag,
   inView,
   runs,
+  rowOf,
   sizeOf,
 } from "./util";
 
@@ -98,4 +100,73 @@ describe("inView: how far a menu moves sideways to sit inside the screen, a gutt
   test("one starting left of the gutter moves right to it", () => {
     expect(inView(4, 200, 375, 16)).toBe(12);
   });
+});
+
+describe("aim: how far a pane scrolls to bring what the keys picked into view, under its held header", () => {
+  // The pane's open part: from under its header at 100 to its bottom at 900
+  const pane = { top: 100, bottom: 900 };
+
+  test("a card is read from its top: it goes a little under the header, wherever it is", () => {
+    expect(aim({ top: 500, bottom: 700 }, pane, true)).toEqual({
+      by: 388,
+      seen: true,
+      ease: true,
+    });
+    expect(aim({ top: 40, bottom: 300 }, pane, true).by).toBe(-72);
+  });
+
+  test("a card already there moves nothing", () => {
+    expect(aim({ top: 112, bottom: 700 }, pane, true)).toEqual({
+      by: 0,
+      seen: true,
+      ease: true,
+    });
+  });
+
+  test("a row in view stays where it is; one out of view comes a quarter of the pane down, at most 96 pixels", () => {
+    expect(aim({ top: 400, bottom: 430 }, pane, false)).toEqual({
+      by: 0,
+      seen: true,
+      ease: true,
+    });
+    expect(aim({ top: 950, bottom: 980 }, pane, false)).toEqual({
+      by: 754,
+      seen: false,
+      ease: true,
+    });
+    expect(aim({ top: 80, bottom: 110 }, pane, false).by).toBe(-116);
+  });
+
+  test("a long card whose top is in view, with half the pane of it below, counts as in view", () => {
+    expect(aim({ top: 300, bottom: 3000 }, pane, false).seen).toBe(true);
+    expect(aim({ top: 700, bottom: 3000 }, pane, false).seen).toBe(false);
+  });
+
+  test("a move within a pane's height eases; a farther one jumps, so cards drawn on the way can't throw it off", () => {
+    expect(aim({ top: 2000, bottom: 2200 }, pane, true)).toEqual({
+      by: 1888,
+      seen: false,
+      ease: false,
+    });
+    expect(aim({ top: -5000, bottom: -4800 }, pane, false).ease).toBe(false);
+  });
+});
+
+test("rowOf: a code row's height in CSS pixels that is whole device pixels at the app's size and the screen's density, so rows meet with no seam", () => {
+  for (const [zoom, dpr] of [
+    [1, 1],
+    [1.1, 1],
+    [1.2, 1.5],
+    [1.1, 1.25],
+    [1.4, 2],
+  ] as const) {
+    const row = rowOf(13, 1.3, zoom, dpr);
+    const device = row * zoom * dpr;
+    expect(Math.abs(device - Math.round(device))).toBeLessThan(1e-9);
+    // Within half a device pixel of what was asked
+    expect(Math.abs(row - 13 * 1.6 * 1.3)).toBeLessThanOrEqual(
+      0.5 / (zoom * dpr)
+    );
+  }
+  expect(rowOf(13, 1, 1, 1)).toBe(21);
 });

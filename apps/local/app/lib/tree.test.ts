@@ -2,7 +2,15 @@ import { parse } from "@treefy/core";
 import type { Span } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import { filtered, model, nodeLinks, parts, rootOf, unmarked } from "./tree";
+import {
+  filtered,
+  model,
+  nodeLinks,
+  parts,
+  rootOf,
+  titled,
+  unmarked,
+} from "./tree";
 
 const node = (line: string) =>
   parse(`root\n└── ${line}`).roots[0]!.children[0]!.spans;
@@ -136,5 +144,26 @@ describe("the root and the rest", () => {
   test("a tree with several roots has none that stands for it", () => {
     expect(rootOf(["0", "1", "1.0"])).toBeUndefined();
     expect(nodeLinks(links, ["0", "1"], "0")).toEqual([links[0]]);
+  });
+});
+
+describe("titled: a root's title, to its first colon, apart from what it says after it", () => {
+  const root = (line: string) =>
+    parts(parse(`${line}\n└── a`).roots[0]!.spans).name;
+
+  test("splits at the first colon and space, the colon kept with the title", () => {
+    const [title, said] = titled(
+      root(
+        "Brewing a cup: the tea picked, the leaves steeped on time (src/brew.ts#brew)"
+      )
+    )!;
+    expect(words(title)).toBe("Brewing a cup:");
+    expect(words(said)).toBe("the tea picked, the leaves steeped on time");
+  });
+
+  test("no colon and space, or nothing after it, leaves it whole", () => {
+    expect(titled(root("Brewing a cup"))).toBeUndefined();
+    expect(titled(root("see http://example.com for it"))).toBeUndefined();
+    expect(titled(root("Brewing:"))).toBeUndefined();
   });
 });

@@ -1,18 +1,23 @@
 import { signal } from "@preact/signals";
 import { priorOf as priorIn, since } from "@treefy/core";
-import type { FileChange, Hunk, Since, TourStep } from "@treefy/core";
-import { Fragment } from "preact";
+import type { Doubted, FileChange, Hunk, Since, TourStep } from "@treefy/core";
 import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { body } from "../lib/derive";
-import { callPlace, callRows, callSpans } from "../lib/first";
+import { callPins } from "../lib/first";
 import { paint, useTokens } from "../lib/highlight";
-import { numbered, pin, positions, rewritten, sideRows } from "../lib/lines";
+import {
+  columns,
+  numbered,
+  pin,
+  positions,
+  rewritten,
+  sideRows,
+} from "../lib/lines";
 import type { Ctx } from "../lib/lines";
 import { span } from "../lib/marks";
 import type { Units } from "../lib/marks";
-import { render as md } from "../lib/md";
 import { respaced } from "../lib/moves";
 import { ago, store as kept, plural, splitPath } from "../lib/util";
 import { wordMarks } from "../lib/words";
@@ -27,13 +32,16 @@ import {
   reread,
   sessionId,
   sessionOpen,
+  settings,
   src,
   step,
   toast,
 } from "../store";
 import type { Marked, Note } from "../types";
-import { CALL_WORDS, CallMark, resizeDrag, tip } from "./bits";
+import { LineCall } from "./AgentCall";
+import { resizeDrag, tip } from "./bits";
 import { hidden } from "./Noise";
+import { VList } from "./VList";
 
 export const PICK =
   "Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one";
@@ -93,6 +101,16 @@ export function MoreLines({
   );
 }
 
+/** The widest of some lines of code in columns, tabs as wide as the settings say: a long list's room is as wide from its first row. */
+export const widest = (texts: Iterable<string>) => {
+  const tab = settings.value.tabWidth;
+  let n = 0;
+  for (const t of texts) {
+    n = Math.max(n, columns(t, tab));
+  }
+  return n;
+};
+
 /** Lines the change left alone, shown around a hunk: numbered on both sides, highlighted as one block, each line pickable as the hunk's are; side by side, on both. */
 export function CtxRows({
   path,
@@ -106,17 +124,25 @@ export function CtxRows({
   split?: boolean;
 }) {
   const toks = useTokens(path, rows.map((r) => r.text).join("\n"));
+  const wrap = split || settings.value.wrap;
+  // Where lines wrap, how many lines each fills before it is drawn; else the room the widest needs
+  const [lens, width] = useMemo(() => {
+    const tab = settings.value.tabWidth;
+    return wrap
+      ? [rows.map((r) => columns(r.text, tab)), undefined]
+      : [undefined, { "--vn": String(widest(rows.map((r) => r.text))) }];
+  }, [rows, wrap, settings.value.tabWidth]);
   const src = (r: Ctx, k: number) => (
     <span
       class="src"
       dangerouslySetInnerHTML={{ __html: paint(toks[k] ?? [{ text: r.text }]) }}
     />
   );
-  if (split) {
-    return (
-      <>
-        {rows.map((r, k) => (
-          <div key={r.new} class="sbs">
+  const row = split
+    ? (k: number) => {
+        const r = rows[k]!;
+        return (
+          <div class="sbs">
             {[r.old, r.new].map((n, side) => (
               <div
                 key={side}
@@ -132,73 +158,42 @@ export function CtxRows({
               </div>
             ))}
           </div>
-        ))}
-      </>
-    );
-  }
+        );
+      }
+    : (k: number) => {
+        const r = rows[k]!;
+        return (
+          <div class="cl xtra" data-line={r.new} data-pos={r.new}>
+            <span class="ln" onPointerDown={pick}>
+              {r.old}
+            </span>
+            <span class="ln" onPointerDown={pick}>
+              {r.new}
+            </span>
+            <span class="mk" />
+            {src(r, k)}
+          </div>
+        );
+      };
   return (
-    <>
-      {rows.map((r, k) => (
-        <div key={r.new} class="cl xtra" data-line={r.new} data-pos={r.new}>
-          <span class="ln" onPointerDown={pick}>
-            {r.old}
-          </span>
-          <span class="ln" onPointerDown={pick}>
-            {r.new}
-          </span>
-          <span class="mk" />
-          {src(r, k)}
-        </div>
-      ))}
-    </>
+    <VList
+      count={rows.length}
+      row={row}
+      cls={`lines ${split ? "split" : ""}`}
+      wrap={wrap}
+      lens={lens}
+      style={width}
+      keyOf={(k) => rows[k]!.new}
+    />
   );
 }
-
-/** A pre-review's call on a place, with its title and why: on a change's card, under a node, on a Wizard step; inline, under its lines. */
-export const CallLine = ({
-  step: c,
-  inline,
-}: {
-  step: TourStep;
-  inline?: boolean;
-}) => (
-  // A mention here is of the call itself: its place, its words quoted
-  <div
-    class={`callnote ${CALL_WORDS[c.call!][1]} ${inline ? "inline" : ""}`}
-    data-at={JSON.stringify(callPlace(c))}
-  >
-    <CallMark call={c.call!} />
-    <div>
-      <b>
-        {c.title}{" "}
-        <span class="faint">
-          · your agent: {CALL_WORDS[c.call!][0]}
-          {inline && c.at.lines
-            ? c.at.lines[0] === c.at.lines[1]
-              ? `, on line ${c.at.lines[0]}`
-              : `, on lines ${c.at.lines[0]}–${c.at.lines[1]}`
-            : ""}
-        </span>
-      </b>
-      {c.text && (
-        <div
-          class="prose small"
-          dangerouslySetInnerHTML={{ __html: md(c.text) }}
-        />
-      )}
-    </div>
-  </div>
-);
-
-/** The class of a row a pre-review's call on lines frames (lib/first.ts#callSpans): its call's color, and the rule over the first. */
-export const framed = (x: { c: TourStep; top: boolean } | undefined) =>
-  x ? `cin ${CALL_WORDS[x.c.call!][1]} ${x.top ? "ctop" : ""}` : "";
 
 /** Whether a line after the change is one an agent doubted. */
 export const inDoubt = (
   n: number | undefined,
-  doubted: readonly [number, number][] | undefined
-) => n !== undefined && !!doubted?.some(([a, b]) => n >= a && n <= b);
+  doubted: readonly Doubted[] | undefined
+) =>
+  n !== undefined && !!doubted?.some(({ lines: [a, b] }) => n >= a && n <= b);
 
 /** Old beside new's share for the old side, kept in this browser: a drag on the line between them sets it, a double click puts it back. */
 const SPLIT = "treefy:split";
@@ -226,10 +221,32 @@ function gripDrag(e: PointerEvent) {
 }
 const gripReset = () => (setSplit(), kept.set(SPLIT, null));
 
+/** The lines a node's link names, on one side of a change, and what to say of them: lit, the node and its reference in their numbers' tip. */
+export interface Focus {
+  side: "+" | "-";
+  first: number;
+  last: number;
+  title: string;
+}
+
+/** A line number's tip: what lit it, if the node's link names it, then how to pick it. */
+export const pickTip = (lit: boolean, focus?: Focus) =>
+  lit && focus ? `${focus.title}\n${PICK}` : PICK;
+
+/** A hunk's text before the change and after it, each side one block, so a comment or a string over lines highlights right. */
+export const sidesOf = (lines: readonly string[]) =>
+  ["+", "-"].map((not) =>
+    lines
+      .filter((l) => l[0] !== not)
+      .map((l) => l.slice(1))
+      .join("\n")
+  ) as [before: string, after: string];
+
 /**
  * A hunk old beside new: the lines before the change on the left, after it on the right, each removed run beside the added run after
  * it, words marked as in one column; more of the file around it the same way. As in one column, the lines a link names are lit, and
- * with whitespace hidden (⇧V) a line only re-indented reads as unchanged, on both sides.
+ * with whitespace hidden (⇧V) a line only re-indented reads as unchanged, on both sides. The pre-review's calls and the agent's doubts
+ * on its lines pin to the first of them, on the side after the change, as the agent's mark that opens them.
  */
 export function Split({
   path,
@@ -241,43 +258,42 @@ export function Split({
   path: string;
   h: Hunk;
   /** The lines the node's link names, on one side: lit. */
-  focus?: { side: "+" | "-"; first: number; last: number };
-  /** The lines an agent doubted, first and last after the change: tinted on the new side. */
-  doubted?: readonly [number, number][];
-  /** The pre-review's calls on lines of it: under their lines, across both sides. */
+  focus?: Focus;
+  /** The agent's doubts on lines of it: tinted on the new side, and pinned. */
+  doubted?: readonly Doubted[];
+  /** The pre-review's calls on lines of it. */
   calls?: readonly TourStep[];
 }) {
-  const lines = body(h.lines);
-  const before = useTokens(
-    path,
-    lines
-      .filter((l) => l[0] !== "+")
-      .map((l) => l.slice(1))
-      .join("\n")
-  );
-  const after = useTokens(
-    path,
-    lines
-      .filter((l) => l[0] !== "-")
-      .map((l) => l.slice(1))
-      .join("\n")
-  );
-  const words = useMemo(() => wordMarks(lines), [h]);
-  const nums = useMemo(() => numbered(lines, h.old, h.new), [h]);
-  const pos = useMemo(() => positions(lines, h.new), [h]);
-  const rows = useMemo(() => sideRows(lines), [h]);
+  const lines = useMemo(() => body(h.lines), [h]);
+  const [oldCode, newCode] = useMemo(() => sidesOf(lines), [lines]);
+  const before = useTokens(path, oldCode);
+  const after = useTokens(path, newCode);
+  const words = useMemo(() => wordMarks(lines), [lines]);
+  const nums = useMemo(() => numbered(lines, h.old, h.new), [lines]);
+  const pos = useMemo(() => positions(lines, h.new), [lines]);
+  const rows = useMemo(() => sideRows(lines), [lines]);
   // A removed line beside the added one that is it but for spaces: one row, as respaced pairs them
   const ws = hidden.value.includes("space");
   const same = useMemo(
     () => (ws ? respaced(lines) : new Map<number, number>()),
-    [h, ws]
+    [lines, ws]
   );
-  const [said, frames] = useMemo(() => {
-    const news = rows.map(([, b]) =>
-      b === undefined ? undefined : nums[b]!.new
-    );
-    return [callRows(news, calls ?? []), callSpans(news, calls ?? [])];
-  }, [rows, calls]);
+  const pins = useMemo(
+    () =>
+      callPins(
+        rows.map(([, b]) => (b === undefined ? undefined : nums[b]!.new)),
+        calls ?? [],
+        doubted
+      ),
+    [rows, calls, doubted]
+  );
+  // The rows a hovered mark's calls and doubts are on: their numbers lit
+  const [hot, setHot] = useState<[number, number]>();
+  const lens = useMemo(() => {
+    const tab = settings.value.tabWidth;
+    const w = (i?: number) => (i === undefined ? 0 : columns(lines[i]!, tab));
+    return rows.map(([a, b]) => Math.max(w(a), w(b)));
+  }, [rows]);
   const pick = (e: PointerEvent) => dragLines(e, path);
   // Whether a line's number on the link's side is one it names
   const named = (i: number | undefined) => {
@@ -289,26 +305,50 @@ export function Split({
           : nums[i]!.old;
     return n !== undefined && n >= focus!.first && n <= focus!.last;
   };
+  // A row's sign on one side: +, −, none for a line left alone or only re-indented, nothing where that side has no line
+  const markOf = (k: number, side: 0 | 1) => {
+    const ab = rows[k];
+    const i = ab?.[side];
+    if (!ab || i === undefined) {
+      return undefined;
+    }
+    const plain =
+      ab[0] !== undefined && ab[1] !== undefined && same.get(ab[1]) === ab[0];
+    return plain ? " " : lines[i]![0];
+  };
   const half = (
-    i: number | undefined,
+    k: number,
     side: "-" | "+",
-    plain: boolean,
-    lit: boolean
+    lit: boolean,
+    pin?: { calls: TourStep[]; doubts: Doubted[]; to: number; k: number }
   ) => {
+    const at = side === "-" ? 0 : 1;
+    const i = rows[k]![at];
     if (i === undefined) {
       return <div class="cl half none" />;
     }
     const l = lines[i]!;
     const r = nums[i]!;
-    const mark = plain ? " " : l[0];
+    const mark = markOf(k, at)!;
+    const plain = mark === " " && l[0] !== " ";
     const toks = side === "-" ? before[r.before!] : after[r.after!];
+    // The first and last rows of a run of changed lines on this side, which draw its hairlines; none at the block's own top or
+    // foot, where the card's edge, its header's or a bar's already is
+    const run = `${mark !== " " && k > 0 && markOf(k - 1, at) !== mark ? "rt" : ""} ${mark !== " " && k < rows.length - 1 && markOf(k + 1, at) !== mark ? "rb" : ""}`;
     return (
       <div
-        class={`cl half ${mark === "-" ? "del" : mark === "+" ? "add" : ""} ${plain ? "wsq" : ""} ${lit ? "hl" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""}`}
+        class={`cl half ${mark === "-" ? "del" : mark === "+" ? "add" : ""} ${run} ${plain ? "wsq" : ""} ${lit ? "hl" : ""} ${side === "+" && inDoubt(r.new, doubted) ? "dbt" : ""}`}
         data-pos={pos[i]}
         data-line={side === "+" ? r.new : undefined}
       >
-        <span class="ln" onPointerDown={pick} title={PICK}>
+        {pin && (
+          <LineCall
+            calls={pin.calls}
+            doubts={pin.doubts}
+            onHover={(on) => setHot(on ? [pin.k, pin.to] : undefined)}
+          />
+        )}
+        <span class="ln" onPointerDown={pick} title={pickTip(lit, focus)}>
           {side === "-" ? r.old : r.new}
         </span>
         <span class="mk">{mark === "-" ? "−" : mark === "+" ? "+" : ""}</span>
@@ -324,33 +364,38 @@ export function Split({
       </div>
     );
   };
+  const row = (k: number) => {
+    const [a, b] = rows[k]!;
+    // A line only re-indented is one line: either side's number lights both
+    const plain = a !== undefined && b !== undefined && same.get(b) === a;
+    const both = plain && (named(a) || named(b));
+    const p = pins.get(k);
+    const pin = p && { ...p, k };
+    return (
+      <div class={`sbs ${hot && k >= hot[0] && k <= hot[1] ? "chot" : ""}`}>
+        {half(k, "-", both || named(a), b === undefined ? pin : undefined)}
+        {half(k, "+", both || named(b), pin)}
+      </div>
+    );
+  };
   return (
-    <div class="lines split">
-      <div
-        class="sgrip"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize old beside new"
-        title="Drag to resize old beside new; a double click puts it back"
-        onPointerDown={gripDrag}
-      />
-      {rows.map(([a, b], k) => {
-        // A line only re-indented is one line: either side's number lights both
-        const plain = b !== undefined && same.get(b) === a;
-        const both = plain && (named(a) || named(b));
-        return (
-          <Fragment key={k}>
-            <div class={`sbs ${framed(frames.get(k))}`}>
-              {half(a, "-", plain, both || named(a))}
-              {half(b, "+", plain, both || named(b))}
-            </div>
-            {said.get(k)?.map((c) => (
-              <CallLine key={c.title} step={c} inline />
-            ))}
-          </Fragment>
-        );
-      })}
-    </div>
+    <VList
+      count={rows.length}
+      row={row}
+      cls="lines split"
+      wrap
+      lens={lens}
+      head={
+        <div
+          class="sgrip"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize old beside new"
+          title="Drag to resize old beside new; a double click puts it back"
+          onPointerDown={gripDrag}
+        />
+      }
+    />
   );
 }
 

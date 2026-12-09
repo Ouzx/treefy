@@ -25,17 +25,24 @@ export const attached = (n: Node) =>
 
 /**
  * The tree doc a link names among these paths: its path from the linking doc's repo (`base`, a submodule's path with a slash)
- * or from the top, with or without `.md`; else the one doc whose path ends with it.
+ * or from the top, with or without `.md`; else, when its first folder is a name the repo itself goes by (`self`), the rest of its
+ * path read so from the top; else the one doc whose path ends with it.
  */
 export function resolveLink(
   docs: readonly string[],
   link: string,
-  base = ""
+  base = "",
+  self: readonly string[] = []
 ): string | undefined {
   const p = link.replace(/^\.?\//, "").replace(/\.md$/i, "");
   const exact = [`${base}${p}.md`, `${p}.md`].find((x) => docs.includes(x));
   if (exact) {
     return exact;
+  }
+  // A link to the repo itself, as a workspace-rooted path: [[shop/docs/pay]] in shop
+  const to = repoOf(p);
+  if (to && self.includes(to.repo)) {
+    return resolveLink(docs, to.rest);
   }
   const ends = docs.filter((d) => d.endsWith(`/${p}.md`));
   return ends.length === 1 ? ends[0] : undefined;

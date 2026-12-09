@@ -1,5 +1,7 @@
-import { signal } from "@preact/signals";
+import { signal, useSignal } from "@preact/signals";
+import type { Signal } from "@preact/signals";
 import { symbolLines } from "@treefy/core";
+import type { ComponentChildren } from "preact";
 import {
   useEffect,
   useLayoutEffect,
@@ -11,7 +13,7 @@ import {
 import { outlineOf } from "../lib/box";
 import { body } from "../lib/derive";
 import { bytes, imageSides, kindOf, opens } from "../lib/files";
-import { escape, paint, useTokens } from "../lib/highlight";
+import { paint, useTokens } from "../lib/highlight";
 import { inField, which } from "../lib/keys";
 import { parts } from "../lib/md";
 import { model, places } from "../lib/tree";
@@ -37,7 +39,7 @@ import { Crumbs } from "./Crumbs";
 import { resolveDoc } from "./Docs";
 import { CodeHistory, Outline } from "./FileSide";
 import { FileTree } from "./FileTree";
-import { dragLines } from "./Hunk";
+import { dragLines, widest } from "./Hunk";
 import {
   Book,
   Code,
@@ -51,6 +53,8 @@ import {
 import { typing } from "./Review";
 import { SearchPane } from "./Search";
 import { FlowTree } from "./Tree";
+import { VList } from "./VList";
+import type { VApi } from "./VList";
 import { here, openInEditor, openOnGitHub } from "./where";
 
 export interface Naming {
@@ -717,8 +721,9 @@ function Viewer({
     (shown ?? "").replace(/\n$/, ""),
     aim?.[0]
   );
-  // Hovering a line renders the file again: its lines' HTML is kept until its tokens change
-  const html = useMemo(() => toks.map((l) => paint(l)), [toks]);
+  // A line's HTML, kept by its tokens (lib/highlight.ts#paint): hovering a line renders the file again
+  const html = (k: number) => paint(toks[k] ?? [{ text: lines[k] ?? "" }]);
+  const list = useRef<VApi>(undefined);
   // A Markdown file reads as it renders, its trees drawn as trees; Source, a line or symbol aimed at, or the blame shows its lines
   const [view, setView] = useState<"preview" | "source">();
   useEffect(() => setView(undefined), [path]);
@@ -766,9 +771,7 @@ function Viewer({
     if (!aim || !shown) {
       return;
     }
-    body$.current
-      ?.querySelector(`[data-line="${aim[0]}"]`)
-      ?.scrollIntoView({ block: aim[1] > aim[0] ? "start" : "center" });
+    list.current?.show(aim[0] - 1, aim[1] > aim[0] ? "top" : "center");
   }, [aim, shown]);
   // Where `.` opens the editor: the line the pointer was on last, else the one aimed at
   useEffect(
@@ -780,29 +783,20 @@ function Viewer({
     () => (shown ? outlineOf(step?.path ?? path, shown) : []),
     [path, shown]
   );
-  const [top, setTop] = useState(1);
-  const frame = useRef(0);
-  const onScroll = () => {
-    frame.current ||= requestAnimationFrame(() => {
-      frame.current = 0;
-      const box = body$.current?.getBoundingClientRect();
-      const row =
-        box &&
-        document
-          .elementsFromPoint(box.left + 70, box.top + 2)
-          .find((e) => e.classList.contains("fl"));
-      setTop(Number((row as HTMLElement | undefined)?.dataset.line) || 1);
-    });
+  // The line at the view's top, as the list tells it: only what follows it draws again as it moves (AtTop)
+  const top = useSignal(1);
+  // The crumbs and the outline follow it a tenth of a second behind, so a fast scroll draws only the scopes held at the top
+  const late = useSignal(1);
+  const lateBy = useRef(0);
+  const follow = (line: number) => {
+    top.value = line;
+    lateBy.current ||= window.setTimeout(() => {
+      lateBy.current = 0;
+      late.value = top.value;
+    }, 100);
   };
-  const around = useMemo(
-    () => outline.filter((s) => s.line <= top && top <= s.end),
-    [outline, top]
-  );
-  const stuck = around.filter((s) => s.line < top).slice(-4);
-  const toLine = (n: number) =>
-    body$.current
-      ?.querySelector(`.fl[data-line="${n}"]`)
-      ?.scrollIntoView({ block: "start" });
+  useEffect(() => () => clearTimeout(lateBy.current), []);
+  const toLine = (n: number) => list.current?.show(n - 1, "top");
   const tip = hover === undefined ? undefined : cover.byLine.get(hover);
   // The groups of lines one set of nodes covers, numbered: a hover lights its group by a rule, not by drawing every line again
   const groups = useMemo(() => {
@@ -839,110 +833,103 @@ function Viewer({
     );
   }, [bl]);
   const [run, setRun] = useState<string>();
-  // The lines, built once a file, in blocks of a hundred the browser skips while they're out of sight
-  const rows = useMemo(() => {
-    const out = [];
-    for (let from = 0; from < lines.length; from += 100) {
-      out.push(
-        <div class="fchunk" key={from}>
-          {lines.slice(from, from + 100).map((l, j) => {
-            const n = from + j + 1;
-            const c = cover.byLine.get(n);
-            const b = bl?.lines[n - 1];
-            const who = b && bl!.commits[b.rev];
-            const first = b && bl!.lines[n - 2]?.rev !== b.rev;
-            return (
-              <div
-                key={n}
-                data-line={n}
-                data-cov={c ? groups.get(c) : undefined}
-                data-rev={b?.rev}
-                class={`fl ${bl ? "blamed" : ""} ${c ? "covered" : ""} ${touched.has(n) ? "changed" : ""} ${aim && n >= aim[0] && n <= aim[1] ? "target" : ""}`}
-              >
-                {bl && (
-                  <span
-                    class={`bl ${first ? "first" : ""}`}
-                    style={b && { "--age": ages.get(b.rev) }}
-                    data-rev={b?.rev}
+  // The lines, drawn near the view only (ui/VList.tsx), the room as wide as the widest so the view scrolls to its end
+  const width = useMemo(() => ({ "--vn": String(widest(lines)) }), [lines]);
+  // The same while what it draws is: the view's top line moves as it scrolls, and a new one would draw every row again
+  const row = useMemo(
+    () => (k: number) => {
+      const n = k + 1;
+      const c = cover.byLine.get(n);
+      const b = bl?.lines[n - 1];
+      const who = b && bl!.commits[b.rev];
+      const first = b && bl!.lines[n - 2]?.rev !== b.rev;
+      return (
+        <div
+          data-line={n}
+          data-cov={c ? groups.get(c) : undefined}
+          data-rev={b?.rev}
+          class={`fl ${bl ? "blamed" : ""} ${c ? "covered" : ""} ${touched.has(n) ? "changed" : ""} ${aim && n >= aim[0] && n <= aim[1] ? "target" : ""}`}
+        >
+          {bl && (
+            <span
+              class={`bl ${first ? "first" : ""}`}
+              style={b && { "--age": ages.get(b.rev) }}
+              data-rev={b?.rev}
+            >
+              {first && who && (
+                <>
+                  <button
+                    type="button"
+                    class="bl-c"
+                    title={`${who.subject}\n${who.author}, ${ago(who.date)}: open its review`}
+                    onClick={() => openCommit(b.rev)}
                   >
-                    {first && who && (
-                      <>
-                        <button
-                          type="button"
-                          class="bl-c"
-                          title={`${who.subject}\n${who.author}, ${ago(who.date)}: open its review`}
-                          onClick={() => openCommit(b.rev)}
-                        >
-                          <Avatar name={who.author || "?"} />
-                          <span class="bl-s">{who.subject}</span>
-                        </button>
-                        <span class="bl-t">{ago(who.date)}</span>
-                        {who.previous && (
-                          <button
-                            type="button"
-                            class="bl-up"
-                            title={`The blame before ${who.short}`}
-                            aria-label={`The blame before ${who.short}`}
-                            onClick={() =>
-                              setSteps((s) => [
-                                ...s,
-                                {
-                                  rev: who.previous!.rev,
-                                  path: who.previous!.path,
-                                  from: b.from,
-                                  before: who.short,
-                                },
-                              ])
-                            }
-                          >
-                            <History size={12} />
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </span>
-                )}
-                <span
-                  class="ln"
-                  title="Add this line to the review session, or drag for more; shift-click to take the lines up to it"
-                  onPointerDown={pick}
-                >
-                  {n}
-                </span>
-                <span class="cov" />
-                <span
-                  class="src"
-                  dangerouslySetInnerHTML={{
-                    __html: html[from + j] ?? escape(l),
-                  }}
-                />
-              </div>
-            );
-          })}
+                    <Avatar name={who.author || "?"} />
+                    <span class="bl-s">{who.subject}</span>
+                  </button>
+                  <span class="bl-t">{ago(who.date)}</span>
+                  {who.previous && (
+                    <button
+                      type="button"
+                      class="bl-up"
+                      title={`The blame before ${who.short}`}
+                      aria-label={`The blame before ${who.short}`}
+                      onClick={() =>
+                        setSteps((s) => [
+                          ...s,
+                          {
+                            rev: who.previous!.rev,
+                            path: who.previous!.path,
+                            from: b.from,
+                            before: who.short,
+                          },
+                        ])
+                      }
+                    >
+                      <History size={12} />
+                    </button>
+                  )}
+                </>
+              )}
+            </span>
+          )}
+          <span
+            class="ln"
+            title="Add this line to the review session, or drag for more; shift-click to take the lines up to it"
+            onPointerDown={pick}
+          >
+            {n}
+          </span>
+          <span class="cov" />
+          <span class="src" dangerouslySetInnerHTML={{ __html: html(k) }} />
         </div>
       );
-    }
-    return out;
-  }, [lines, html, cover, groups, touched, aim, path, bl, ages]);
+    },
+    [lines, toks, cover, groups, touched, aim, path, bl, ages]
+  );
   return (
     <section class="viewer">
       <div class="vhead">
-        <Crumbs
-          path={path}
-          files={files}
-          outline={outline}
-          around={around}
-          onFile={onFile}
-          onSymbol={(s) =>
-            go({
-              ...r,
-              view: "files",
-              file: path,
-              symbol: s.path,
-              line: undefined,
-            })
-          }
-        />
+        <AtTop top={late}>
+          {(t) => (
+            <Crumbs
+              path={path}
+              files={files}
+              outline={outline}
+              around={aroundOf(outline, t)}
+              onFile={onFile}
+              onSymbol={(s) =>
+                go({
+                  ...r,
+                  view: "files",
+                  file: path,
+                  symbol: s.path,
+                  line: undefined,
+                })
+              }
+            />
+          )}
+        </AtTop>
         {at && (
           <Badge tone={at.side === "head" ? "green" : "red"}>
             {at.side === "head" ? "after the change" : "before the change"}
@@ -1090,7 +1077,6 @@ function Viewer({
           data-entry={at?.entry}
           data-side={at?.side}
           ref={body$}
-          onScroll={onScroll}
           onMouseLeave={() => setHover(undefined)}
           onMouseOver={(e) => {
             // A peek open under a line is its own code, not that line's
@@ -1120,33 +1106,42 @@ function Viewer({
           {run && (
             <style>{`.vbody .fl[data-rev="${run}"] > .bl { background: var(--hover); color: var(--fg-2); }`}</style>
           )}
-          {stuck.length > 0 && (
-            // The first lines of the scopes the view is inside, held at its top; one pressed scrolls back to it
-            <div class="ss" aria-label="The scopes these lines are in">
-              <div class="ss-in">
-                {stuck.map((s) => (
-                  <div
-                    key={`${s.path}:${s.line}`}
-                    class="ss-l"
-                    role="button"
-                    tabIndex={0}
-                    title={`Back to ${s.path}`}
-                    onClick={() => toLine(s.line)}
-                    onKeyDown={(e) => e.key === "Enter" && toLine(s.line)}
-                  >
-                    <span class="ln">{s.line}</span>
-                    <span class="cov" />
-                    <span
-                      class="src"
-                      dangerouslySetInnerHTML={{
-                        __html: html[s.line - 1] ?? "",
-                      }}
-                    />
+          <AtTop top={top}>
+            {(t) => {
+              const stuck = aroundOf(outline, t)
+                .filter((s) => s.line < t)
+                .slice(-4);
+              return (
+                stuck.length > 0 && (
+                  // The first lines of the scopes the view is inside, held at its top; one pressed scrolls back to it
+                  <div class="ss" aria-label="The scopes these lines are in">
+                    <div class="ss-in">
+                      {stuck.map((s) => (
+                        <div
+                          key={`${s.path}:${s.line}`}
+                          class="ss-l"
+                          role="button"
+                          tabIndex={0}
+                          title={`Back to ${s.path}`}
+                          onClick={() => toLine(s.line)}
+                          onKeyDown={(e) => e.key === "Enter" && toLine(s.line)}
+                        >
+                          <span class="ln">{s.line}</span>
+                          <span class="cov" />
+                          <span
+                            class="src"
+                            dangerouslySetInnerHTML={{
+                              __html: html(s.line - 1),
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                )
+              );
+            }}
+          </AtTop>
           {shown === null ? (
             <Loading
               text={step ? "Reading the blame before…" : "Reading the file…"}
@@ -1192,7 +1187,15 @@ function Viewer({
               )}
             </div>
           ) : (
-            rows
+            <VList
+              key={step?.path ?? path}
+              count={lines.length}
+              row={row}
+              cls="flist"
+              api={list}
+              style={width}
+              onTop={(i) => follow(i + 1)}
+            />
           )}
         </div>
         {panel.open && shown && (
@@ -1211,22 +1214,26 @@ function Viewer({
               />
             </div>
             {panel.tab === "outline" ? (
-              <Outline
-                outline={outline}
-                names={names}
-                touched={touched}
-                inView={around.at(-1)}
-                onSymbol={(s) =>
-                  go({
-                    ...r,
-                    view: "files",
-                    file: path,
-                    symbol: s.path,
-                    line: undefined,
-                  })
-                }
-                onNode={(n) => go({ view: "docs", doc: n.doc, node: n.id })}
-              />
+              <AtTop top={late}>
+                {(t) => (
+                  <Outline
+                    outline={outline}
+                    names={names}
+                    touched={touched}
+                    inView={aroundOf(outline, t).at(-1)}
+                    onSymbol={(s) =>
+                      go({
+                        ...r,
+                        view: "files",
+                        file: path,
+                        symbol: s.path,
+                        line: undefined,
+                      })
+                    }
+                    onNode={(n) => go({ view: "docs", doc: n.doc, node: n.id })}
+                  />
+                )}
+              </AtTop>
             ) : (
               <>
                 <div class="hx-of">
@@ -1266,4 +1273,19 @@ function Viewer({
       </div>
     </section>
   );
+}
+
+/** The symbols around a line of a file's outline: the scopes it is inside, outermost first. */
+const aroundOf = (outline: ReturnType<typeof outlineOf>, line: number) =>
+  outline.filter((s) => s.line <= line && line <= s.end);
+
+/** What follows the line at the view's top (`top`): drawn again alone as the line moves, never the whole view. */
+function AtTop({
+  top,
+  children,
+}: {
+  top: Signal<number>;
+  children: (line: number) => ComponentChildren;
+}) {
+  return <>{children(top.value)}</>;
 }

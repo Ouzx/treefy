@@ -95,6 +95,9 @@ html {
     --glow-a: rgba(57, 135, 229, 0.16);
     --glow-b: rgba(124, 58, 237, 0.16);
     --glow-c: rgba(35, 134, 54, 0.1);
+    /* The site keeps the ring the app dropped from the shared sheet (packages/look/tokens.css), so its pages look as they did */
+    --shadow-3:
+      0 1.5rem 5rem rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
     color-scheme: dark;
   }
 }
@@ -121,6 +124,8 @@ html {
   --glow-a: rgba(57, 135, 229, 0.16);
   --glow-b: rgba(124, 58, 237, 0.16);
   --glow-c: rgba(35, 134, 54, 0.1);
+  --shadow-3:
+    0 1.5rem 5rem rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
   color-scheme: dark;
 }
 

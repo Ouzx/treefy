@@ -1,7 +1,7 @@
 import { slow } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import { BIG, color, EXT, langOf, paint } from "./highlight";
+import { color, EXT, langOf, paint } from "./highlight";
 import type { Tok } from "./highlight";
 import { highlight } from "./shiki";
 
@@ -36,12 +36,33 @@ describe("highlight: code colored as a block, a chunk of lines at a time, off th
     expect(lines[2]![0]!.style).toBe(lines[1]![0]!.style);
   });
 
+  // A long file draws its rows as it scrolls: each element a row holds is time, and most of a line is in the theme's own color
+  test("text in the theme's own color carries no style, the code's own color drawing it; tokens of one style in a row are one", async () => {
+    const [line] = (
+      await chunks("typescript", "if (value > 40 && key.startsWith('x')) {}")
+    ).flat();
+    expect(line!.map((t) => t.text).join("")).toBe(
+      "if (value > 40 && key.startsWith('x')) {}"
+    );
+    expect(line!.find((t) => t.text.includes("value"))!.style).toBeUndefined();
+    expect(line!.find((t) => t.text === "if")!.style).toMatch(/^color:/);
+    expect(
+      line!.every((t, i) => i === 0 || t.style !== line![i - 1]!.style)
+    ).toBe(true);
+  });
+
   test("each language a path can name has its grammar, read the first time a file needs it", async () => {
+    // Markdown reads `a = "b"` as words, in the theme's own color: a grammar read is one that colors the string where it can
     for (const lang of new Set(Object.values(EXT))) {
-      expect((await chunks(lang, 'a = "b"')).flat(2).some((t) => t.style)).toBe(
-        true
-      );
+      const toks: Tok[] = [];
+      expect(
+        await highlight(lang, 'a = "b"', (c) => toks.push(...c.flat()))
+      ).toBe(true);
+      expect(toks.map((t) => t.text).join("")).toBe('a = "b"');
     }
+    expect((await chunks("toml", 'a = "b"')).flat(2).some((t) => t.style)).toBe(
+      true
+    );
   });
 
   test("SQL files, migrations included, are colored", () => {
@@ -134,22 +155,20 @@ describe("highlight: code colored as a block, a chunk of lines at a time, off th
 });
 
 describe("color: what a view shows of a block while it colors", () => {
-  // Under BIG lines: two chunks, the first ten lines, then the rest
-  const SHORT = LONG.split("\n")
-    .slice(0, BIG - 1)
-    .join("\n");
+  // Two chunks: the first ten lines, then the rest
+  const SHORT = LONG.split("\n").slice(0, 999).join("\n");
 
-  test("a block under BIG lines comes a chunk at a time, each time the ones before them kept, colored, to the end", async () => {
+  test("a block comes a chunk at a time, each time the ones before them kept, colored, to the end", async () => {
     const shown: Tok[][][] = [];
     await new Promise<void>((done) =>
       color(
         "a.ts",
         SHORT,
-        (toks) => (shown.push(toks), toks.length === BIG - 1 && done()),
+        (toks) => (shown.push(toks), toks.length === 999 && done()),
         10
       )
     );
-    expect(shown.map((s) => s.length)).toEqual([10, BIG - 1]);
+    expect(shown.map((s) => s.length)).toEqual([10, 999]);
     expect(shown[0]!.every((line, j) => shown[1]![j] === line)).toBe(true);
     // The head's colors survive the whole block: every line has some, to the last
     expect(
@@ -163,28 +182,34 @@ describe("color: what a view shows of a block while it colors", () => {
     expect(again).toBe(shown[1]);
   });
 
-  // Drawn again a chunk at a time, a long block lays out every one of its lines each time
+  // A view draws only the lines near its view, so a long block takes its colors a chunk at a time too, what shows first
   test(
-    "a block of BIG lines or more comes once, whole, when every line is colored, to each view showing it",
+    "a long block comes a chunk at a time too, to each view showing it, the ones before kept",
     { timeout: 30_000 * slow },
     async () => {
       const shown: Tok[][][] = [];
       const also: Tok[][][] = [];
       await new Promise<void>((done) => {
-        color("b.ts", LONG, (toks) => (shown.push(toks), done()), 10);
+        color(
+          "b.ts",
+          LONG,
+          (toks) => (shown.push(toks), toks.length === 12_000 && done()),
+          10
+        );
         // A second view of it, asked while it colors
         color("b.ts", LONG, (toks) => also.push(toks));
       });
-      // And nothing after it
-      await new Promise((turn) => setTimeout(turn, 50));
-      expect(shown.map((s) => s.length)).toEqual([12_000]);
-      expect(also).toHaveLength(1);
-      expect(also[0]).toBe(shown[0]);
-      expect(shown[0]![11_000]!.some((t) => t.style)).toBe(true);
+      expect(shown[0]).toHaveLength(10);
+      expect(shown.length).toBeGreaterThan(2);
+      expect(shown.at(-1)![11_000]!.some((t) => t.style)).toBe(true);
+      expect(shown[0]!.every((line, j) => shown.at(-1)![j] === line)).toBe(
+        true
+      );
+      expect(also.at(-1)).toBe(shown.at(-1));
       // Asked again, it is whole at once
       let again: Tok[][] | undefined;
       color("b.ts", LONG, (toks) => (again = toks))();
-      expect(again).toBe(shown[0]);
+      expect(again).toBe(shown.at(-1));
     }
   );
 });

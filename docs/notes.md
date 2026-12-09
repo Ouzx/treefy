@@ -20,11 +20,15 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/server.ts#serve, apps/local/app/ui/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
 │   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, an FYI, or a BTW, a side question the agent answers in passing without changing anything (apps/local/app/ui/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
-│   │     on lines, Suggest… edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/ui/Session.tsx#Dock)
+│   │     on lines, Suggest a fix, on the field's foot, edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/ui/Session.tsx#Dock)
 │   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/ui/Session.tsx#nextKind
+│   │   ├── Where it was written → the note, and each place as it's added, keep where in the app it was: the view and what it showed, or a tour's step, and the part in words → packages/core/src/notes.ts#NoteFrom, apps/local/app/store.ts#fromHere, apps/local/app/lib/from.ts#fromRoute
+│   │   │     the view, the change and its mode, the doc and node, the file and hunk, the side and lines, the Wizard's step, the PR; never Files' search
+│   │   │     in words, as the note shows it: "Review › Hold › scout-flush.ts 37–48", "Wizard › step 3", "Tour › The app › step 4"
+│   │   │     the app's to go back to; the agent reads where the note points, as before (packages/core/src/notes.ts#noteText)
 │   │   └── Not a note → 400, nothing saved → apps/local/server.ts#flaw
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
-│   │         a suggestion not on lines of a file; not sent as JSON → 415
+│   │         a suggestion not on lines of a file, a place in the app with a view, a pick or words it doesn't know or out of bounds; not sent as JSON → 415
 │   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/notes.ts#saveNote
 │   │     resolved in the app, or opened again, only that changes, as the file holds the note under its lock: an agent's reply written since stays → POST /api/notes/resolve (apps/local/notes.ts#setResolved, apps/local/app/types.ts#resolvedAs)
 │   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/notes.ts#activate
@@ -37,8 +41,11 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/server.ts#serve)
 │   ├── 6. The app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
-│   │     ⇧T goes where the next open note points, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
-│   │     its places under its header, each going where it points: lines or a name to Files, those lines lit, a node to its review (apps/local/app/ui/Session.tsx#goTo, apps/local/app/ui/Files.tsx#Viewer)
+│   │     ⇧T goes back where the next open note was written, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
+│   │     its places under its header, each by where it was added, a press going back there: the same view, change and pick, or the tour's step;
+│   │     a note on none by where it was written (apps/local/app/ui/Session.tsx#goBack, apps/local/app/lib/from.ts#routeOf)
+│   │     one from before that goes where it points, on its own change: lines in Files on that change's head side, never a working tree
+│   │     that may not have them; a node to its review (apps/local/app/lib/from.ts#placeRoute, apps/local/app/ui/Files.tsx#Viewer)
 │   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back: open again, or as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
 │   └── 7. Copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
 ├── 3. Tours: the agent to its reviewer
@@ -56,12 +63,14 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── Saved under its entry, beside the tours → apps/local/notes.ts#savePrereview
 │   └── The app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts
 │         its places from the repo's top, as a tour's (apps/local/notes.ts#tourIn) ← see [[docs/review]]
+│         each call your agent's mark beside what it's about, its words on hover, never a block in the page (apps/local/app/ui/AgentCall.tsx#CallPop)
 └── 5. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
     ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs.ts#dropOf
     ├── The PR body → the doubts it holds, after its flags → apps/cli/body.ts#body
     └── The app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
+          each your agent's mark, ~, at the first of its lines, its lines tinted, its why on hover (apps/local/app/ui/AgentCall.tsx#LineCall)
 ```
 
 ## The store
@@ -102,6 +111,10 @@ A doc is a tree doc of the review or of the catalog's flows, and a node label is
 
 Meant like Claude Code's `/btw`: a question on the side. The agent answers it briefly in the note's reply, changes nothing for it, touches no code, and carries on with the work it was doing. It keeps no change from approval, as a must-fix does, and `treefy notes` prints it as `(BTW)`.
 
+## Where it was written
+
+A note's places say what it is about, for the agent; where it was written says where you were, for you. Each place keeps it as it is added to the composer (a key, a menu, words picked), and the note as it is saved: the view, the change open and its mode, the doc and node picked, the file and hunk, the side and lines in Files, the Wizard's step, the PR, or, during one of the app's tours, the tour and its step; and the part in a few words, which the note shows. Pressing a place goes back there: the same route, kept as it was, never worked out again from what the place points at, so a note written in the middle of a review takes you back into that review, not to a file in Files you weren't reading. A note from before kept none: it goes where it points, on its own change, so its lines open on that change's head side, where the file is, never on the working tree, which may not have it.
+
 ## Doubts: where the agent was unsure as it worked, for the reviewer
 
-`treefy doubt <file>:12-14 "I guessed five is the batch's size"` keeps the lines as the file reads them now, from the repo's top, and why. A doubt is matched by its words, not its line numbers: indents and blank lines don't count, so a later edit above it, a commit, or a worktree that becomes a branch keeps it in place. Its lines must be added by the change for the review to show it; on lines the change doesn't add, it is kept and shows once they are.
+`treefy doubt <file>:12-14 "I guessed five is the batch's size"` keeps the lines as the file reads them now, from the repo's top, and why. A doubt is matched by its words, not its line numbers: indents and blank lines don't count, so a later edit above it, a commit, or a worktree that becomes a branch keeps it in place. Its lines must be added by the change for the review to show it; on lines the change doesn't add, it is kept and shows once they are. The app shows it as your agent's mark, a dashed square with ~ and the agent's spark, at the first of its lines, which it tints; hovered, the mark says whose it is and why, as a call's does.

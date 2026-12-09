@@ -1,16 +1,26 @@
 import { effect } from "@preact/signals";
 import { render } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 
 import { escape, paint, useTokens } from "../lib/highlight";
 import { hit } from "../lib/keys";
-import { runsOf } from "../lib/lines";
 import { plural, splitPath } from "../lib/util";
+import type { Range as Marks } from "../lib/words";
 import { fileNow, go, name, readFile, route, src } from "../store";
 import type { Def, Hit, Side } from "../types";
-import { pushLayer, scrollerOf, Seg, tip } from "./bits";
+import { pushLayer, Seg, tip } from "./bits";
+import { widest } from "./Hunk";
 import { External, PathIcon, X } from "./icons";
 import { typing } from "./Review";
+import { ScrollMarks } from "./ScrollMarks";
+import { VList } from "./VList";
+import type { VApi } from "./VList";
 
 /** What a peek was asked: a name's definitions or its uses, from a line of a file, in the working tree or on a side of a review. */
 export interface Ask {
@@ -398,12 +408,17 @@ function Peek({ ask }: { ask: Ask }) {
         <div class="pk-none">{got}</div>
       ) : "defs" in got ? (
         got.defs.length ? (
-          // Each definition one after another, in the order found, as VS Code's peek scrolls through them
-          <div class="pk-defs">
-            {got.defs.map((d) => (
-              <DefCode key={`${d.path}:${d.lines[0]}`} def={d} ask={ask} />
-            ))}
-          </div>
+          // A definition's file whole, its lines lit; several, listed beside it as the uses are
+          <Places
+            places={got.defs.map((d) => ({
+              path: d.path,
+              lines: d.lines,
+              text: d.text.split("\n")[0]!,
+              own: d.text,
+            }))}
+            ask={ask}
+            list={got.defs.length > 1}
+          />
         ) : (
           <div class="pk-none">
             No line of this repo defines <code>{ask.word}</code> by its name: it
@@ -418,7 +433,17 @@ function Peek({ ask }: { ask: Ask }) {
           </div>
         )
       ) : got.hits.length ? (
-        <UsesBy hits={got.hits} cut={got.cut} ask={ask} />
+        <Places
+          places={got.hits.map((h) => ({
+            path: h.path,
+            lines: [h.line, h.line],
+            text: h.text,
+          }))}
+          cut={got.cut}
+          ask={ask}
+          find={asWord(ask.word)}
+          list
+        />
       ) : (
         <div class="pk-none">
           No line uses <code>{ask.word}</code> as a word.
@@ -428,22 +453,45 @@ function Peek({ ask }: { ask: Ask }) {
   );
 }
 
+/** A place a peek lists: lines of a file, and the text of the first; a definition's own text, for a file that can't be read. */
+interface Place {
+  path: string;
+  lines: [number, number];
+  text: string;
+  own?: string;
+}
+
 /**
- * The uses found, as VS Code's peek shows references: the files on the right, each with its count and its lines that use the name;
- * on the left the picked file's uses in their lines around, the picked one lit. A row on the right picks it, and a double click
- * opens it there; a line on the left opens there.
+ * The places found, as VS Code's peek shows references: on the left the picked one's file whole, to scroll anywhere, every place
+ * in it lit and marked on its scrollbar, the picked one a third down; with `list`, the files on the right, each with its count and
+ * its places, a row picking it and a double click opening it there. A uses' place lights the name in its line.
  */
-function UsesBy({ hits, cut, ask }: { hits: Hit[]; cut: boolean; ask: Ask }) {
-  const files = [...Map.groupBy(hits, (h) => h.path)];
+function Places({
+  places,
+  cut,
+  ask,
+  find,
+  list,
+}: {
+  places: Place[];
+  cut?: boolean;
+  ask: Ask;
+  find?: RegExp;
+  list?: boolean;
+}) {
+  const files = [...Map.groupBy(places, (p) => p.path)];
   const [pick, setPick] = useState<{ path: string; line: number }>(() => {
-    const own = hits.find((h) => h.path === ask.path && h.line !== ask.line);
-    return own ?? { path: files[0]![0], line: files[0]![1][0]!.line };
+    const own = places.find(
+      (p) => p.path === ask.path && p.lines[0] !== ask.line
+    );
+    const p = own ?? files[0]![1][0]!;
+    return { path: p.path, line: p.lines[0] };
   });
-  const find = asWord(ask.word);
   const { dir, name: base } = splitPath(pick.path);
   const mine = files.find(([p]) => p === pick.path)?.[1] ?? [];
+  const defs = !find;
   return (
-    <div class="pk-uses">
+    <div class={`pk-uses ${list ? "" : "alone"}`}>
       <div class="pk-prev">
         <div class="pk-gh">
           <PathIcon path={pick.path} size={13} />
@@ -452,273 +500,215 @@ function UsesBy({ hits, cut, ask }: { hits: Hit[]; cut: boolean; ask: Ask }) {
             {base}
           </span>
           <span class="pk-c">{mine.length}</span>
+          <button
+            type="button"
+            class="btn small ghost"
+            title={`Open ${pick.path} in Files${defs ? " at the definition" : ", at this line"}; a double click on a line opens it at that line`}
+            onClick={() =>
+              defs
+                ? go({
+                    view: "files",
+                    file: pick.path,
+                    symbol: ask.word,
+                    line: undefined,
+                    entry: ask.at?.entry,
+                    side: ask.at?.side,
+                  })
+                : openAt(pick.path, pick.line, ask)
+            }
+          >
+            <External size={13} /> Open
+          </button>
         </div>
-        <Uses
+        <FilePane
           key={pick.path}
           path={pick.path}
-          hits={mine}
+          places={mine}
           ask={ask}
+          find={find}
           lit={pick.line}
-          whole
+          onLit={(line) => setPick({ path: pick.path, line })}
         />
       </div>
-      <div class="pk-refs" role="listbox" aria-label="The files that use it">
-        {files.map(([path, xs]) => (
-          <div class="pk-rf" key={path}>
-            <button
-              type="button"
-              class={`pk-rfh ${path === pick.path ? "on" : ""}`}
-              title={path}
-              onClick={() => setPick({ path, line: xs[0]!.line })}
-            >
-              <PathIcon path={path} size={13} />
-              <b>{splitPath(path).name}</b>
-              <span class="dir">{splitPath(path).dir}</span>
-              <span class="pk-c">{xs.length}</span>
-            </button>
-            {xs.map((h) => (
+      {list && (
+        <div
+          class="pk-refs"
+          role="listbox"
+          aria-label={defs ? "The definitions" : "The files that use it"}
+        >
+          {files.map(([path, xs]) => (
+            <div class="pk-rf" key={path}>
               <button
                 type="button"
-                key={h.line}
-                role="option"
-                aria-selected={path === pick.path && h.line === pick.line}
-                class="pk-rl"
-                title={`${path}:${h.line}: a double click opens it there`}
-                onClick={() => setPick({ path, line: h.line })}
-                onDblClick={twice(path, h.line, ask)}
+                class={`pk-rfh ${path === pick.path ? "on" : ""}`}
+                title={path}
+                onClick={() => setPick({ path, line: xs[0]!.lines[0] })}
               >
-                <span class="ln">{h.line}</span>
-                <span
-                  class="pk-t"
-                  dangerouslySetInnerHTML={{
-                    __html: marked(h.text.trim(), find),
-                  }}
-                />
+                <PathIcon path={path} size={13} />
+                <b>{splitPath(path).name}</b>
+                <span class="dir">{splitPath(path).dir}</span>
+                <span class="pk-c">{xs.length}</span>
               </button>
-            ))}
-          </div>
-        ))}
-        {cut && (
-          <div class="pk-more">
-            More uses than shown here; search the code for the rest.
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** The longest file the uses' peek shows whole; a longer one shows each use with its lines around. */
-const WHOLE = 5000;
-
-/**
- * A file's uses, each from three lines above it to two below, highlighted as the definitions are, so where it stands reads at a
- * glance; uses that close merge into one run. The lines around come from the file once it's read, the line alone till then. Each
- * line opens there, and a right-click mentions it.
- */
-function Uses({
-  path,
-  hits,
-  ask,
-  lit,
-  whole,
-}: {
-  path: string;
-  hits: Hit[];
-  ask: Ask;
-  /** The use picked: lit, and brought into view. */
-  lit?: number;
-  /** The whole file, as VS Code's peek shows it, once it's read: scroll it anywhere around the use picked. */
-  whole?: boolean;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  const [text, setText] = useState(() => fileNow(path, ask.at));
-  useEffect(() => {
-    if (text === null) {
-      void readFile(path, ask.at).then(setText, () => setText(undefined));
-    }
-  }, [path]);
-  const lines = typeof text === "string" ? text.split("\n") : undefined;
-  // The file as Files colors it, so either colors it for both
-  const toks = useTokens(
-    path,
-    typeof text === "string" ? text.replace(/\n$/, "") : ""
-  );
-  const at = new Set(hits.map((h) => h.line));
-  const all = whole && lines && lines.length <= WHOLE;
-  const runs = all
-    ? [[1, lines.length] as const]
-    : runsOf(
-        hits.map((h) => h.line),
-        lines?.length
-      );
-  const find = asWord(ask.word);
-  // The use picked a third of the way down its pane, its own scroll alone moved
-  useEffect(() => {
-    const el = box.current?.querySelector(`[data-n="${lit}"]`);
-    const pane = scrollerOf(el);
-    if (el && pane) {
-      pane.scrollTop +=
-        el.getBoundingClientRect().top -
-        pane.getBoundingClientRect().top -
-        pane.clientHeight / 3;
-    }
-  }, [lit, !!lines]);
-  return (
-    <div class={`pk-runs ${all ? "all" : ""}`} ref={box}>
-      {runs.map(([a, b]) => (
-        <div class="pk-run" key={a}>
-          {Array.from({ length: b - a + 1 }, (_, k) => a + k).map((n) => {
-            const hit = at.has(n);
-            const t =
-              lines?.[n - 1] ?? hits.find((h) => h.line === n)?.text ?? "";
-            return (
-              <button
-                type="button"
-                key={n}
-                class={`pk-u ${hit ? "hit" : "ctx"} ${path === ask.path && n === ask.line ? "here" : ""} ${n === lit ? "lit" : ""}`}
-                data-n={n}
-                data-at={JSON.stringify({ file: path, lines: [n, n] })}
-                title={`Open ${path} at line ${n}`}
-                onClick={() => openAt(path, n, ask)}
-              >
-                <span class="ln">{n}</span>
-                <span
-                  class="pk-t"
-                  dangerouslySetInnerHTML={{
-                    __html: lines
-                      ? paint(
-                          toks[n - 1] ?? [{ text: t }],
-                          hit
-                            ? [...t.matchAll(find)].map(
-                                (m) => [m.index, m.index + m[0].length] as const
-                              )
-                            : []
-                        )
-                      : hit
-                        ? marked(t, find)
-                        : escape(t),
-                  }}
-                />
-              </button>
-            );
-          })}
+              {xs.map((x) => (
+                <button
+                  type="button"
+                  key={x.lines[0]}
+                  role="option"
+                  aria-selected={path === pick.path && x.lines[0] === pick.line}
+                  class="pk-rl"
+                  title={`${path}:${x.lines[0]}: a double click opens it there`}
+                  onClick={() => setPick({ path, line: x.lines[0] })}
+                  onDblClick={twice(path, x.lines[0], ask)}
+                >
+                  <span class="ln">{x.lines[0]}</span>
+                  <span
+                    class="pk-t"
+                    dangerouslySetInnerHTML={{
+                      __html: find
+                        ? marked(x.text.trim(), find)
+                        : escape(x.text.trim()),
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
+          ))}
+          {cut && (
+            <div class="pk-more">
+              More uses than shown here; search the code for the rest.
+            </div>
+          )}
         </div>
-      ))}
+      )}
     </div>
   );
 }
 
 const DBL = "A double click opens the file at this line";
 
+/** Where a name stands in a line, as marks. */
+const marksOf = (text: string, find: RegExp): Marks[] =>
+  [...text.matchAll(find)].map((m) => [m.index, m.index + m[0].length]);
+
 /**
- * A definition's lines, highlighted, from three lines above it once its file is read, each a line a further Ctrl+click or F12 reads
- * from, and a double click opens there; and where to open it whole.
+ * A file whole in a peek, drawn near the view only, highlighted as Files colors it: its places' lines lit, the name lit in them,
+ * the place picked (`lit`) a third down; each place marked on the scrollbar, a press there scrolling to it and picking it. Each line
+ * a further Ctrl+click or F12 reads from, and a double click opens in Files. A file that can't be read shows a definition's own text.
  */
-function DefCode({ def, ask }: { def: Def; ask: Ask }) {
-  const lines = def.text.split("\n");
-  const toks = useTokens(def.path, def.text);
-  // The lines above it, so the reader sees where it stands
-  const [file, setFile] = useState(() => fileNow(def.path, ask.at));
+function FilePane({
+  path,
+  places,
+  ask,
+  find,
+  lit,
+  onLit,
+}: {
+  path: string;
+  places: Place[];
+  ask: Ask;
+  find?: RegExp;
+  lit: number;
+  onLit: (line: number) => void;
+}) {
+  const [text, setText] = useState(() => fileNow(path, ask.at));
   useEffect(() => {
-    if (file === null) {
-      void readFile(def.path, ask.at).then(setFile, () => setFile(undefined));
+    if (text === null) {
+      void readFile(path, ask.at).then(setText, () => setText(undefined));
     }
-  }, [def.path]);
-  const fileToks = useTokens(
-    def.path,
-    typeof file === "string" ? file.replace(/\n$/, "") : ""
+  }, [path]);
+  const code = typeof text === "string" ? text.replace(/\n$/, "") : "";
+  // The file as Files colors it, so either colors it for both
+  const toks = useTokens(path, code, lit);
+  const lines = useMemo(
+    () => (typeof text === "string" ? code.split("\n") : undefined),
+    [code]
   );
-  const [start] = def.lines;
-  const above =
-    typeof file === "string"
-      ? file.split("\n").slice(Math.max(0, start - 4), start - 1)
-      : [];
-  const { dir, name: base } = splitPath(def.path);
-  const open = () =>
-    go({
-      view: "files",
-      file: def.path,
-      symbol: ask.word,
-      line: undefined,
-      entry: ask.at?.entry,
-      side: ask.at?.side,
-    });
+  const at = useMemo(() => {
+    const on = new Set<number>();
+    for (const p of places) {
+      for (let n = p.lines[0]; n <= p.lines[1]; n++) {
+        on.add(n);
+      }
+    }
+    return on;
+  }, [places]);
+  const width = useMemo(
+    () => ({ "--vn": String(lines ? widest(lines) : 0) }),
+    [lines]
+  );
+  const api = useRef<VApi>(undefined);
+  useLayoutEffect(
+    () => void (lines && api.current?.show(lit - 1, "third")),
+    [lit, !!lines]
+  );
+  if (!lines) {
+    const own = places.find((p) => p.own)?.own;
+    return text === null ? (
+      <div class="pk-wait">Reading {splitPath(path).name}…</div>
+    ) : own ? (
+      // The definition's own lines, as the finder read them
+      <div
+        class="pk-file pk-code"
+        data-path={path}
+        data-at={JSON.stringify({ file: path })}
+      >
+        <div class="pk-lines">
+          {own.split("\n").map((l, k) => (
+            <div key={k} class="pk-l hit" data-line={places[0]!.lines[0] + k}>
+              <span class="ln">{places[0]!.lines[0] + k}</span>
+              <span class="src">{l}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    ) : (
+      <div class="pk-none">{path} can't be read here.</div>
+    );
+  }
+  const row = (k: number) => {
+    const n = k + 1;
+    const on = at.has(n);
+    const t = lines[k]!;
+    return (
+      <div
+        class={`pk-l ${on ? "hit" : ""} ${n === lit ? "lit" : ""} ${path === ask.path && n === ask.line ? "here" : ""}`}
+        data-line={n}
+        title={DBL}
+        onDblClick={twice(path, n, ask)}
+      >
+        <span class="ln">{n}</span>
+        <span
+          class="src"
+          dangerouslySetInnerHTML={{
+            __html: paint(
+              toks[k] ?? [{ text: t }],
+              on && find ? marksOf(t, find) : []
+            ),
+          }}
+        />
+      </div>
+    );
+  };
   return (
     <div
-      class="pk-code"
-      data-path={def.path}
-      data-at={JSON.stringify({ file: def.path })}
+      class="pk-file pk-code"
+      data-path={path}
+      data-at={JSON.stringify({ file: path })}
     >
-      <div class="pk-fh">
-        <PathIcon path={def.path} size={14} />
-        <span class="fp">
-          <span class="dir">{dir}</span>
-          {base}
-        </span>
-        <span class="faint">
-          {def.lines[0] === def.lines[1]
-            ? `line ${def.lines[0]}`
-            : `lines ${def.lines[0]}–${def.lines[1]}`}
-        </span>
-        <span class="spacer" />
-        <button
-          type="button"
-          class="btn small ghost"
-          onClick={open}
-          title="Open the file at the definition; a double click on a line opens it at that line"
-        >
-          <External size={13} /> Open
-        </button>
-      </div>
-      <div class="pk-body">
-        {above.map((l, i) => {
-          const n = start - above.length + i;
-          return (
-            <div
-              key={`a${n}`}
-              class="pk-l"
-              data-line={n}
-              title={DBL}
-              onDblClick={twice(def.path, n, ask)}
-            >
-              <span class="ln">{n}</span>
-              <span
-                class="src"
-                dangerouslySetInnerHTML={{
-                  __html: paint(fileToks[n - 1] ?? [{ text: l }]),
-                }}
-              />
-            </div>
-          );
-        })}
-        {lines.map((l, i) => (
-          <div
-            key={i}
-            class={`pk-l ${i === 0 ? "def" : ""}`}
-            data-line={def.lines[0] + i}
-            title={DBL}
-            onDblClick={twice(def.path, def.lines[0] + i, ask)}
-          >
-            <span class="ln">{def.lines[0] + i}</span>
-            <span
-              class="src"
-              dangerouslySetInnerHTML={{
-                __html: paint(toks[i] ?? [{ text: l }]),
-              }}
-            />
-          </div>
-        ))}
-        {def.cut && (
-          <button type="button" class="pk-more linkish" onClick={open}>
-            {plural(
-              def.lines[1] - def.lines[0] + 1 - lines.length,
-              "more line"
-            )}
-            : open the file
-          </button>
-        )}
-      </div>
+      <VList
+        own
+        api={api}
+        count={lines.length}
+        row={row}
+        cls="pk-lines"
+        style={width}
+      />
+      <ScrollMarks
+        total={lines.length}
+        marks={places.map((p) => p.lines)}
+        lit={lit}
+        onGo={(n) => (onLit(n), api.current?.show(n - 1, "third"))}
+      />
     </div>
   );
 }

@@ -53,7 +53,7 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "Your agent's calls",
-    text: "A fresh agent's pre-review calls each place: ✓ fine to skim, ? worth a look, ✗ wrong. Its mark is the dashed one, beside your own round check: its call, never your review. Its words sit over the code, a call on lines right under them.",
+    text: "A fresh agent's pre-review calls each place: ✓ fine to skim, ? worth a look, ✗ wrong; a ~ is where your agent was unsure. Its mark is the dashed square with a spark, beside your own round check: its call, never your review. Hover a mark to read it, press it to keep it open; one on lines sits at the first of them.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane .call",
   },
@@ -152,7 +152,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "Act",
-    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, or a step of the Wizard, and never unmarks. [[uncheck]] marks it not reviewed; [[fold]] folds it or opens it, its mark kept. A press on a card picks it, so the keys act on that one, and what they act on comes into view.",
+    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, or a step of the Wizard, and never unmarks. [[uncheck]] marks it not reviewed, as [[act]] twice does with Double Space on in the settings; [[fold]] folds it or opens it, its mark kept. A press on a card picks it, so the keys act on that one, and what they act on comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },
