@@ -89,6 +89,19 @@ const inWindow = (page: string) => {
 };
 
 /**
+ * The flags the app window opens with: in a browser profile of treefy's own, beside its keys (`<config>/treefy/chrome`), so the
+ * window is never your everyday browser: none of its extensions read the review, and quitting either leaves the other open. Its
+ * folder Default, as the Wayland app id ends in it (scripts/install.sh, StartupWMClass); no first-run page or default-browser ask.
+ */
+export const windowArgs = (page: string) => [
+  `--user-data-dir=${join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "treefy", "chrome")}`,
+  "--profile-directory=Default",
+  "--no-first-run",
+  "--no-default-browser-check",
+  `--app=${inWindow(page)}`,
+];
+
+/**
  * Shows the app: the opener page (a file URL, which sends the browser on with the key) in a Chromium-family browser's app window,
  * told so by ?app, else in the default browser's tab; a snap browser gets `bare`, the address without the key, whose page says to
  * open the link printed. Windows always has Edge; a Mac uses the first Chromium-family app it has.
@@ -99,26 +112,27 @@ export function showApp(
   start: (cmd: string, args: string[], verbatim?: boolean) => unknown = run
 ) {
   if (process.platform === "win32") {
-    // cmd ends a command at an & a route holds: the page goes in quotes, passed as written
+    // cmd ends a command at an & a route holds, and a folder may hold a space: each flag goes in quotes, passed as written
     return start(
       "cmd",
-      ["/c", `start "" msedge "--app=${inWindow(page)}"`],
+      [
+        "/c",
+        `start "" msedge ${windowArgs(page)
+          .map((a) => `"${a}"`)
+          .join(" ")}`,
+      ],
       true
     );
   }
   if (process.platform === "darwin") {
     const app = MAC_CHROMIUMS.find((a) => existsSync(`/Applications/${a}.app`));
     return app
-      ? start("open", ["-na", app, "--args", `--app=${inWindow(page)}`])
+      ? start("open", ["-na", app, "--args", ...windowArgs(page)])
       : start("open", [page]);
   }
   const browser = chromium();
   if (browser) {
-    // In the Default profile, so the window's Wayland app id is the one the menu entry names (scripts/install.sh): its icon then
-    return start(browser, [
-      "--profile-directory=Default",
-      `--app=${inWindow(page)}`,
-    ]);
+    return start(browser, windowArgs(page));
   }
   return start("xdg-open", [snapBrowser() ? bare : page]);
 }

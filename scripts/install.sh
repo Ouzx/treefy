@@ -96,7 +96,8 @@ if [ "$os" = linux ]; then
   mkdir -p "$data/applications"
   entry=$data/applications/treefy.desktop
   # The window's class, which Plasma and other Wayland desktops find the entry and its icon by: Chromium names an --app window
-  # after its page, chrome-<host>_<path, each / a _>-<profile>, and treefy app opens the page beside its key in the Default profile
+  # after its page, chrome-<host>_<path, each / a _>-<profile folder>, and treefy app opens the page beside its key in its own
+  # browser profile, whose folder is Default (apps/local/open.ts#windowArgs)
   page=${XDG_CONFIG_HOME:-$HOME/.config}/treefy/keys/8733.html
   class=chrome-_$(printf '%s' "$page" | tr / _)-Default
   cat >"$entry" <<EOF

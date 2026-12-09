@@ -1976,14 +1976,15 @@ function browsers() {
       { mode: 0o755 }
     );
   }
-  // The pages opened; the window's profile, the same for each (ADR-049), apart in `profiles`
+  // The pages opened; the window's profile flags, the same for each (ADR-076), apart in `profiles`
   const lines = () =>
     existsSync(`${bin}/opened`)
       ? readFileSync(`${bin}/opened`, "utf-8").trim().split("\n")
       : [];
-  const profiles = () => lines().filter((l) => l.startsWith("--profile-"));
+  const flag = (l: string) => l.startsWith("--") && !l.startsWith("--app=");
+  const profiles = () => lines().filter(flag);
   const opened = async (n = 1) => {
-    const read = () => lines().filter((l) => !l.startsWith("--profile-"));
+    const read = () => lines().filter((l) => !flag(l));
     for (let i = 0; i < 100 && read().length < n; i++) {
       await sleep(50);
     }
@@ -2011,8 +2012,13 @@ test.skipIf(process.platform !== "linux")(
       expect(await opened()).toEqual([
         `--app=${pathToFileURL(page).href}?app=1`,
       ]);
-      // In Chrome's Default profile, so its Wayland app id is the one the menu entry names
-      expect(profiles()).toEqual(["--profile-directory=Default"]);
+      // In a profile of treefy's own beside its keys, its folder Default, so its Wayland app id is the one the menu entry names
+      expect(profiles()).toEqual([
+        `--user-data-dir=${config}/treefy/chrome`,
+        "--profile-directory=Default",
+        "--no-first-run",
+        "--no-default-browser-check",
+      ]);
     } finally {
       server.kill();
       rmSync(config, { recursive: true, force: true });

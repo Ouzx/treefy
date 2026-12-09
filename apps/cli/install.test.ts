@@ -208,7 +208,7 @@ test("on Linux it installs the app beside the command: a menu entry that runs tr
   );
   expect(entry).toContain(`Exec="${run.dir}/bin/treefy" app\n`);
   expect(entry).toContain("Icon=treefy\n");
-  // Chromium names an --app window's Wayland app id after its page, the opener treefy app opens, in the Default profile:
+  // Chromium names an --app window's Wayland app id after its page, the opener treefy app opens, and its profile's folder, Default:
   // Plasma's task manager finds the entry, and its icon, by that id
   expect(entry).toContain(
     `StartupWMClass=chrome-_${`${run.dir}/.config/treefy/keys/8733.html`.replaceAll("/", "_")}-Default\n`

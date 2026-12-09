@@ -105,7 +105,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-072 · What the keys pick lands in view: found by its data, aimed in the page's own pixels, corrected as it settles → apps/local/app/lib/util.ts#aim
     ├── ADR-073 · The tree as narrow as its names, a third at most; the node card always carries the node's check → apps/local/app/lib/tree.ts#titled
     ├── ADR-074 · Settings and Help in tabs; a note remembers where it was written and goes back there → apps/local/app/lib/from.ts#fromRoute
-    └── ADR-075 · Your agent's calls and doubts as marks, read on hover; its marks never shaped as yours → apps/local/app/ui/AgentCall.tsx#CallPop
+    ├── ADR-075 · Your agent's calls and doubts as marks, read on hover; its marks never shaped as yours → apps/local/app/ui/AgentCall.tsx#CallPop
+    └── ADR-076 · treefy's window in a browser profile of its own, never your everyday one → apps/local/open.ts#windowArgs
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -582,4 +583,10 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner, on the node card's "Hold · your agent: fine to skim" block: show the agent's words only on hover, everywhere in the app, and make sure the person can tell the agent's marks from their own.
 - **Decision:** no call or doubt is a block in the page. Each is the agent's mark beside what it's about (a tree row, the node card's check, a card's header, a Wizard step's title, the first of its lines), and hovering it shows whose it is, where, its title and its words (`CallPop`); a press keeps it open, and a right-click on one mentions it. A card's header holds the file's own calls and any on its lines not drawn now, so each shows once. A row's mark shows what weighs most, in Read first's order: ✗, ?, a doubt (`~`, amber), ✓. Your check is round and fills when done; the agent's mark is a dashed square with its glyph and a spark on its corner; every hover names whose it is, and the legend shows both side by side.
 - **Consequences:** the cards and the node card read as code and text alone; reading a call takes a hover. Line marks are square, not ADR-071's round badge.
+
+## ADR-076 · treefy's window in a browser profile of its own, never your everyday one
+
+- **Context:** ADR-049 opened the app window in Chrome's Default profile, the one you browse with, so the `chrome --profile-directory=Default --app=…` treefy started became your main Chrome, parented to treefy's server: every Chrome window opened afterwards lived under treefy (the system monitor showed "treefy" at 1 GiB, 218 MiB of it the server), stopping treefy's process tree could take the browser with it, quitting Chrome closed treefy, and the profile's extensions could read the review page, work code included. Planned with the owner on 2026-12-09, beside keeping the Chrome window over Electron, Electrobun or Tauri, and dropping a title bar of treefy's own (Window Controls Overlay) as its first run is clunky.
+- **Decision:** the window opens with `--user-data-dir=<config>/treefy/chrome`, beside treefy's keys, `--no-first-run` and `--no-default-browser-check`, its folder still `Default` (`windowArgs`), on Linux, a Mac and Windows alike. Checked in a hidden KWin: with that profile, Chrome's Wayland app id for the window is `chrome-_<the opener's path, / as _>-Default`, the class install.sh names, so the taskbar keeps treefy's icon.
+- **Consequences:** treefy runs a second browser of its own while yours runs, its base memory on top; your Chrome and treefy's window close apart, and no extension runs in treefy's. Its first start makes the profile, a few MB. Sign-ins and settings in your everyday profile don't carry into it; treefy needs none.
 
