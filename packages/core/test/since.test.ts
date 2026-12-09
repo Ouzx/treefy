@@ -1,6 +1,17 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
-import { lastReviewed, since } from "../src";
+import { lastReviewed, priorOf, since } from "../src";
+import { merge } from "../src/diff";
+
+// The line diff, counted: an earlier mark is compared with a hunk once
+vi.mock(import("../src/diff"), async (real) => {
+  const diff = await real();
+  // A mock of a generic function types as the function with its type parameter unknown
+  return {
+    ...diff,
+    merge: vi.fn<typeof diff.merge>(diff.merge) as typeof diff.merge,
+  };
+});
 
 describe("since: what changed in a hunk since you reviewed it", () => {
   test("a line diff of its lines then and now: the same, gone and new; a line only around the change that differs moved with the base", () => {
@@ -37,5 +48,35 @@ describe("lastReviewed: the earlier version of a hunk you reviewed", () => {
     expect(lastReviewed(now, [a, b, c, far])).toBe(c);
     expect(lastReviewed(now, [far])).toBeUndefined();
     expect(lastReviewed(now, [])).toBeUndefined();
+  });
+
+  test("each mark is compared with a hunk's lines once: a check elsewhere, which keeps both, diffs neither again", () => {
+    const now = ["+one", "+two", "+three", "+four"];
+    const a = {
+      file: "f.ts",
+      lines: ["+one", "+two", "+old"],
+      rev: "r1",
+      at: at(9),
+    };
+    const b = {
+      file: "f.ts",
+      lines: ["+one", "+two", "+three"],
+      rev: "r2",
+      at: at(10),
+    };
+    vi.mocked(merge).mockClear();
+    expect(priorOf(new Set(), { a, b }, "f.ts", now)).toBe(b);
+    expect(merge).toHaveBeenCalledTimes(2);
+    // A check elsewhere: a new record of the marks, these two in it as they were
+    const other = { file: "g.ts", lines: ["+x"], rev: "r3", at: at(11) };
+    expect(priorOf(new Set(), { a, b, other }, "f.ts", now)).toBe(b);
+    expect(lastReviewed(now, [a, b])).toBe(b);
+    expect(merge).toHaveBeenCalledTimes(2);
+    // Another hunk's lines, or a mark made since, are compared
+    expect(lastReviewed([...now], [a, b])).toBe(b);
+    expect(merge).toHaveBeenCalledTimes(4);
+    const c = { ...b, at: at(11) };
+    expect(lastReviewed(now, [a, b, c])).toBe(c);
+    expect(merge).toHaveBeenCalledTimes(5);
   });
 });

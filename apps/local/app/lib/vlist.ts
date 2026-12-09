@@ -50,7 +50,8 @@ const LEAST = 2100;
 /**
  * The stretch of a list to draw for a view of it, both measured down from the list's top: none while the stretch drawn holds the
  * view and LEAST past it each way; else the view and PAST either way, held inside the list. Each new stretch so draws only the rows
- * a scroll brought near, never a burst. A view far from the list draws none of it.
+ * a scroll brought near, never a burst. A view far from the list draws none of it, and undraws what it drew: an empty stretch at
+ * the end the view is past.
  */
 export function stretchFor(
   view: [number, number],
@@ -62,7 +63,10 @@ export function stretchFor(
     return [lo, Math.max(lo, Math.min(total, b))];
   };
   const [a, b] = clamp(view[0] - LEAST, view[1] + LEAST);
-  if (drawn && (a >= b || (a >= drawn[0] && b <= drawn[1]))) {
+  if (a >= b) {
+    return drawn && drawn[0] >= drawn[1] ? undefined : [a, b];
+  }
+  if (drawn && a >= drawn[0] && b <= drawn[1]) {
     return undefined;
   }
   return clamp(view[0] - PAST, view[1] + PAST);

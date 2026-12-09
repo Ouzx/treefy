@@ -54,6 +54,7 @@ import type { Anchor, Call, Doubted, Entry, Tour } from "../types";
 import { CallPop } from "./AgentCall";
 import {
   CallMark,
+  covered,
   Empty,
   EntryIcon,
   flash,
@@ -511,7 +512,7 @@ function Walk({
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || document.querySelector(".scrim")) {
+      if (typing(e) || covered()) {
         return;
       }
       const control = controlOf(e.target, document.documentElement);

@@ -112,11 +112,16 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   ├── ADR-078 · Ctrl+F searches what the page shows: the review's flows and code, the Wizard's steps → apps/local/app/lib/find.ts#find
 │   ├── ADR-079 · Your agent's marks in a color of their own; the legend app-wide, in Help and on every page → apps/local/app/ui/Legend.tsx#LegendButton
 │   └── ADR-080 · Repos to link said once, where you set them, and one press to link → apps/local/app/lib/linked.ts#toLink
-└── The owner's fifth review round, 2026-12-09
-    ├── ADR-081 · Enter twice marks a whole node, Shift and Enter goes on; the Wizard walks as Review does → apps/local/app/lib/keys.ts#KEYS
-    ├── ADR-082 · The keys move the same way on every page, in every dialog and menu → apps/local/app/ui/bits.tsx#stopsOf
-    ├── ADR-083 · Your agent's marks wholly its color; its lines' numbers open its call; a note's places go there; the find's list by the arrows → apps/local/app/ui/AgentCall.tsx
-    └── ADR-084 · A tour's step in a repo not linked says so, with a press to link it → apps/local/app/ui/Linked.tsx#LinkAsk
+├── The owner's fifth review round, 2026-12-09
+│   ├── ADR-081 · Enter twice marks a whole node, Shift and Enter goes on; the Wizard walks as Review does → apps/local/app/lib/keys.ts#KEYS
+│   ├── ADR-082 · The keys move the same way on every page, in every dialog and menu → apps/local/app/ui/bits.tsx#stopsOf
+│   ├── ADR-083 · Your agent's marks wholly its color; its lines' numbers open its call; a note's places go there; the find's list by the arrows → apps/local/app/ui/AgentCall.tsx
+│   └── ADR-084 · A tour's step in a repo not linked says so, with a press to link it → apps/local/app/ui/Linked.tsx#LinkAsk
+└── The full-repo reviews of v0.18.0, 2026-12-09
+    ├── ADR-085 · An undo goes back first and writes there; a project's steps stay its own → apps/local/app/store.ts#undo
+    ├── ADR-086 · The keys leave the page alone under a menu, a sheet or a popover pressed open; a hovered call isn't one → apps/local/app/ui/bits.tsx#covered
+    ├── ADR-087 · The app's key files go with its run; a launch hands over only to its own user's server → apps/cli/aside.ts#ours
+    └── ADR-088 · Code far from the view is undrawn; a mark and a reference are worked out once → apps/local/app/lib/vlist.ts#stretchFor
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -647,3 +652,27 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** an agent's tour named a node in another repo's doc and a file in it; the Wizard said the change didn't have the node, and "This file is not there", with no way on. The owner asked for a link to Settings › Project › Linked repos there, and whether finding the repo could use git's worktrees and the PR's branch.
 - **Decision:** a step's doc or file whose first folder is a repo neither linked nor a folder here (`unlinkedOf`, by `whereTo` of ADR-080) adds that the repo isn't linked and a Link press that opens Settings at it, its name filled in (apps/local/app/ui/Linked.tsx#LinkAsk), under the step's callout and under "This file is not there" (apps/local/app/ui/Review.tsx#NamedCode). Finding the folder stays as ADR-080 has it, beside the project or its main worktree, else a repo treefy serves: the owner's repos are found so, and a link opened from a branch's review already follows that branch into the linked repo's worktree (ADR-064), so a worktree scan adds nothing there.
 - **Consequences:** a step in a linked repo still can't show that repo's code in the Wizard; its doc opens through its wikilink.
+
+## ADR-085 · An undo goes back first and writes there; a project's steps stay its own
+
+- **Context:** two full-repo reviews of v0.18.0 found that Ctrl+Z ran a step's undo before going back where it was taken: its marks were written through the change and project on screen at the time, so a mark taken back from another branch was unmarked there (a no-op) while the branch it was made on kept it, and an undone note's delete could land in another project's session.
+- **Decision:** a step's undo or redo goes back where it was taken, then runs (apps/local/app/store.ts#undo), so what it writes goes to the change the route then names; opening another project forgets the steps and what was undone (apps/local/app/store.ts#open). Settings' Clear of a change's marks is a step too, its undo making each mark again as it was.
+- **Consequences:** Ctrl+Z after a project switch does nothing; the steps of the project left can't be taken back from another.
+
+## ADR-086 · The keys leave the page alone under a menu, a sheet or a popover pressed open; a hovered call isn't one
+
+- **Context:** the reviews found Review's keys acting behind Review's commits picker and the round's Interdiff sheet (Space marked the pick behind them, Enter twice the node), and the Wizard's behind a popover; and a change picked by N, Read first, the map or the find left the keys on its node, so Space marked the node's other changes unread. Guarding every popover would also have stopped the keys while the pointer rests on a call's lines, which opens its words since ADR-083.
+- **Decision:** one test of what covers the page (apps/local/app/ui/bits.tsx#covered): a dialog, a menu, a sheet, a popover pressed open or the legend's, never your agent's words a hover shows (`.cpeek`); Review's and the Wizard's keys skip while it holds, C still closing the commits picker. A change picked from anywhere puts the keys on it. A root tree's row opens its flow on Enter only while the keys focused it (apps/local/app/lib/keys.ts#enterOpens). Enter twice with no node picked leaves the must-read changes to be marked one by one, as the list's All does; F on a card of several changes notes its file; Overview's W and S pass a folded section's rows.
+- **Consequences:** under the commits picker W and S do nothing, as it isn't the shared menu; its own buttons take Space and Enter.
+
+## ADR-087 · The app's key files go with its run; a launch hands over only to its own user's server
+
+- **Context:** a run of `treefy app` ended by Ctrl-C, a logout or `kill` left its key files, and the next launch or "Open in treefy" sent its repo's path, route and tree to whatever answered on that port, which another account on the machine could be.
+- **Decision:** the run takes its key files with it on SIGINT, SIGTERM and SIGHUP (apps/cli/treefy.ts#appAt), and on Linux a launch sends nothing to a port's listener unless it is a process of its own user (apps/cli/aside.ts#ours), else it starts a server of its own, as when none answers.
+- **Consequences:** SIGKILL and a crash still leave the files, which the user check covers; elsewhere than Linux the check passes as before. Also from the reviews: a repo with no commit yet opens and reviews, its files all added (apps/local/data.ts#project); `## Repos to link` names only links to no tree doc whose first folder isn't one of the doc's own repo (apps/cli/verbs.ts#reviewText); Windows paths are written with forward slashes for `treefy docs`, the MCP `docs` tool and a worktree named by its path (apps/cli/verbs.ts#folder).
+
+## ADR-088 · Code far from the view is undrawn; a mark and a reference are worked out once
+
+- **Context:** the reviews measured a long review read to its end holding every row it had drawn (20,856 rows and 200,000 elements on a 303-file change), so a fast scroll ran at 55 ms a frame and a check press at 300 ms or more; every press anywhere diffing a big file you reviewed before against its edit again (about 430 ms with one 5,000-line file); the review resolving every code reference of every tree doc once per hunk; and a long hunk drawn empty when its pane mounted hidden, as a window 900px wide or less opens on the flow's pane.
+- **Decision:** a list the view is far from draws none of its rows, a short one too (apps/local/app/lib/vlist.ts#stretchFor), its measured heights kept so nothing jumps; a pane 0 high draws nothing and a row measuring 0 is never taken for a height, so a hidden pane's lists draw and measure once it shows (apps/local/app/ui/VList.tsx#VList). The lines a reviewed hunk shares with a hunk now are kept by the mark and the hunk (packages/core/src/marks.ts#lastReviewed), so a press elsewhere diffs nothing again. The review resolves each tree doc's references once, by file, before the hunks (packages/core/src/review.ts#linksOf), its output byte for byte the same.
+- **Consequences:** measured in production builds on the 303-file change read to its end: 194 rows and 17,000 elements, scrolls at 24 ms a frame (p95 28), a check press 47–63 ms; a press with the big re-reviewed file 51–65 ms; `treefy review` of treefy's own v0.5.0..v0.18.0 1.28 s, was 2.16 s. The 5,000-line card's budgets hold as before.

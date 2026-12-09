@@ -64,7 +64,23 @@ describe("stretchFor: which stretch of a list to draw for a view of it", () => {
     expect(stretchFor([90_100, 90_900], far, 1000)).toBeUndefined();
   });
 
-  test("a stretch the size of the list itself, once drawn whole, holds wherever the view goes", () => {
-    expect(stretchFor([-5000, -4000], [0, 1000], 1000)).toBeUndefined();
+  test("a view gone far from a list undraws it, a short one drawn whole too: none of it, at the end the view is past", () => {
+    const drawn = stretchFor([50_000, 50_800], undefined, total)!;
+    expect(stretchFor([200_000, 200_800], drawn, total)).toEqual([
+      total,
+      total,
+    ]);
+    expect(stretchFor([-9000, -8200], drawn, total)).toEqual([0, 0]);
+    expect(stretchFor([-5000, -4000], [0, 1000], 1000)).toEqual([0, 0]);
+    expect(stretchFor([9000, 9800], [0, 1000], 1000)).toEqual([1000, 1000]);
+    // A view far from it from the first draws none, and once none is drawn a far view asks nothing more
+    expect(stretchFor([-3000, -2200], undefined, 1000)).toEqual([0, 0]);
+    expect(stretchFor([-6000, -5000], [0, 0], 1000)).toBeUndefined();
+  });
+
+  test("a list undrawn draws again as the view comes back near it, past the view as ever, so the scroll back finds its rows", () => {
+    expect(stretchFor([-2800, -2000], [0, 0], 1000)).toEqual([0, 1000]);
+    const back = stretchFor([98_000, 98_800], [total, total], total)!;
+    expect(back).toEqual([98_000 - PAST, total]);
   });
 });

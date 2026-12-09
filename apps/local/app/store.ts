@@ -263,8 +263,14 @@ export function step(text: string, undo: () => unknown, redo?: () => unknown) {
   undone.value = [];
 }
 const PLACE = ["view", "entry", "doc", "node", "file", "hunk", "mode"] as const;
-/** Runs a step's half, then goes back where it was taken, what changed picked there, and says what it did; true once done. */
+/**
+ * Goes back where a step was taken, what changed picked there, then runs its half, so it writes to that change, which the route
+ * names, not the one on screen; says what it did; true once done.
+ */
 async function retrace(s: Step, half: () => unknown, words: string) {
+  if (PLACE.some((k) => route.value[k] !== s.at[k])) {
+    go(s.at);
+  }
   try {
     await half();
   } catch (e) {
@@ -272,9 +278,6 @@ async function retrace(s: Step, half: () => unknown, words: string) {
       `Not ${words.toLowerCase()}: ${e instanceof Error ? e.message : String(e)}`
     );
     return false;
-  }
-  if (PLACE.some((k) => route.value[k] !== s.at[k])) {
-    go(s.at);
   }
   toast(`${words}: ${s.text}`);
   return true;
@@ -418,10 +421,15 @@ export function listen() {
   });
 }
 
-/** Opens a project: forgets the last one's reviews and tours, reads the new one, and keeps its name for the next load. */
+/**
+ * Opens a project: forgets the last one's reviews, tours and steps (an undo writes to the project open), reads the new one, and keeps
+ * its name for the next load.
+ */
 export async function open(projectName: string) {
   batch(() => {
     name.value = projectName;
+    steps.value = [];
+    undone.value = [];
     project.value = undefined;
     reviews.value = new Map();
     errors.value = new Map();

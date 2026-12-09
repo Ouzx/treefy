@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   caps,
+  enterOpens,
   controlOf,
   findKeys,
   HELP,
@@ -221,6 +222,28 @@ describe("the keys, as a game lays them out", () => {
         ])
       );
     }
+  });
+
+  test("Enter opens a row only while the keys focused it, and is then the row's alone; after a click it is the page's", () => {
+    const ring = new Set<string>();
+    let opened = 0;
+    let stopped = 0;
+    const e = {
+      key: "Enter",
+      currentTarget: {
+        ownerDocument: {
+          documentElement: {
+            classList: { contains: (c: string) => ring.has(c) },
+          },
+        },
+      },
+      stopPropagation: () => stopped++,
+    } as unknown as KeyboardEvent;
+    enterOpens(e, () => opened++);
+    expect([opened, stopped]).toEqual([0, 0]);
+    ring.add("kb");
+    enterOpens(e, () => opened++);
+    expect([opened, stopped]).toEqual([1, 1]);
   });
 
   test("each of those buttons draws its key: the app's source names the action in a tip", () => {

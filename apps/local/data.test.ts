@@ -45,6 +45,28 @@ const DOC = t(
 const rev = (dir: string, ref = "HEAD") => git(dir, "rev-parse", ref).trim();
 
 describe("project", () => {
+  test("a repo with no commit yet, and an orphan branch, open, their files as added", async () => {
+    const dir = scratch();
+    git(dir, "init", "-qb", "main");
+    writeFileSync(`${dir}/a.ts`, "export const a = 1\n");
+    const p = await project(io, dir);
+    expect(p.head).toMatchObject({ branch: "main", rev: "" });
+    const target = await targetOf(io, dir);
+    expect(target).toEqual({ kind: "worktree", path: dir });
+    const r = await review(io, dir, target);
+    expect(r.files.map((f) => [f.path, f.status])).toEqual([["a.ts", "added"]]);
+    const base = repo({ "b.ts": "export const b = 1\n" });
+    git(base, "checkout", "-q", "--orphan", "fresh");
+    git(base, "rm", "-rqf", ".");
+    writeFileSync(`${base}/c.ts`, "export const c = 1\n");
+    expect((await project(io, base)).head.rev).toBe("");
+    expect(
+      (await review(io, base, await targetOf(io, base))).files.map(
+        (f) => f.path
+      )
+    ).toEqual(["c.ts"]);
+  });
+
   test("reading it writes nothing to the index, so an agent's git add or commit there never meets git's lock", async () => {
     const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
     git(

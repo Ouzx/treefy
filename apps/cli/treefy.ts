@@ -40,7 +40,7 @@ import {
   sessions,
 } from "@treefy/local/notes";
 
-import { freed, stopApp } from "./aside";
+import { freed, ours, stopApp } from "./aside";
 import { body, quiet, unanswered } from "./body";
 import pkg from "./package.json";
 import { TOOLS } from "./tools";
@@ -235,6 +235,10 @@ async function appAt(
   // page only you can read, as a browser's command line is there for others on this machine to read: in a Chromium-family
   // browser's window of its own, else a tab (apps/local/open.ts)
   const run = await serve({ port, root });
+  // Ended by a signal, it takes its key files with it, else the next launch would hand its repo to whoever listens there then
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    process.once(sig, () => (run.stop(true), process.exit()));
+  }
   if (show) {
     // The repo it started in is served first, under its folder's name
     run.open(route && root ? basename(root) : undefined, route);
@@ -319,6 +323,10 @@ async function handOver(
   route?: string
 ) {
   const url = `http://127.0.0.1:${port}/`;
+  // Its key is only as good as who holds the port: another account's listener after a run that was killed gets nothing sent
+  if (!ours(port)) {
+    return undefined;
+  }
   try {
     const key = readFileSync(join(configOf(), "keys", String(port)), "utf-8");
     const ask = (path: string, body?: object) => askApp(port, path, body);
@@ -444,7 +452,7 @@ try {
     process.stdout.write(
       await docs(
         top,
-        args.map((p) => relative(top, resolve(p)))
+        args.map((p) => relative(top, resolve(p)).replaceAll("\\", "/"))
       )
     );
   } else if (command === "review" && args.filter((a) => !mode(a)).length <= 1) {

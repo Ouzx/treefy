@@ -351,7 +351,9 @@ async function parts(io: Io, root: string, target: Target): Promise<Part[]> {
   const run = (dir: string, ...args: string[]) => io.git(["-C", dir, ...args]);
   if (target.kind === "worktree") {
     const dir = target.path;
-    const base = (await run(dir, "rev-parse", "HEAD")).trim();
+    // A repo with no commit yet has no HEAD: its files are all added, against the empty tree
+    const base =
+      (await run(dir, "rev-parse", "-q", "--verify", "HEAD")).trim() || EMPTY;
     const changes = patch(await run(dir, ...LIVE, base));
     const loose = z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
@@ -702,7 +704,7 @@ async function linksOf({
   out,
 }: Loaded): Promise<Link[]> {
   const links: Link[] = [];
-  // A reference's file, found once per version, not once per hunk: a short path is checked against every file
+  // A reference's file, found once per version and path: a short path is checked against every file
   const found = new Map<string, string[]>();
   const named = (side: Diff, doc: string, path: string) => {
     const key = `${side}${doc}\0${path}`;
@@ -724,6 +726,35 @@ async function linksOf({
     }
     return symbols.get(key)!;
   };
+  // Each reference that names one file, found once, by its side and that file, in the order the docs give them (`n`): a file's
+  // hunks walk only the references that name it
+  const byFile = new Map<
+    string,
+    { n: number; doc: DocChange; id: string; r: Ref; side: Diff }[]
+  >();
+  let n = 0;
+  for (const { doc, all, refs } of docs) {
+    for (const [id] of all) {
+      for (const r of refs.get(id)!) {
+        if (!r.path) {
+          continue;
+        }
+        for (const side of r.sides) {
+          // Before the change, a renamed doc's references are read from its old folder
+          const hit = named(
+            side,
+            side === "-" ? (doc.from ?? doc.path) : doc.path,
+            r.path
+          );
+          if (hit.length === 1) {
+            const key = `${side}${hit[0]}`;
+            byFile.set(key, byFile.get(key) ?? []);
+            byFile.get(key)!.push({ n: n++, doc, id, r, side });
+          }
+        }
+      }
+    }
+  }
   for (const f of code) {
     const paths: Record<Diff, string | undefined> = {
       "+": f.status === "deleted" ? undefined : f.path,
@@ -732,49 +763,33 @@ async function linksOf({
     const units = f.hunks.length
       ? f.hunks.map((h, i) => [i, touched(h)] as const)
       : ([[-1, undefined]] as const);
+    const mine = (["+", "-"] as const)
+      .flatMap((side) =>
+        paths[side] ? (byFile.get(`${side}${paths[side]}`) ?? []) : []
+      )
+      .sort((a, b) => a.n - b.n);
     for (const [hunk, lines] of units) {
       const bySymbol: Link[] = [];
       const byPath: Link[] = [];
-      for (const { doc, all, refs } of docs) {
-        for (const [id] of all) {
-          for (const r of refs.get(id)!) {
-            if (!r.path) {
-              continue;
-            }
-            for (const side of r.sides) {
-              // Before the change, a renamed doc's references are read from its old folder
-              const hit = named(
-                side,
-                side === "-" ? (doc.from ?? doc.path) : doc.path,
-                r.path
-              );
-              if (!paths[side] || hit.length !== 1 || hit[0] !== paths[side]) {
-                continue;
-              }
-              const link: Link = {
-                file: out(f.path),
-                hunk,
-                doc: out(doc.path),
-                node: id,
-                ref: r.text,
-                by: "path",
-              };
-              if (!r.symbol || !lines) {
-                byPath.push(link);
-              } else {
-                const span = await range(side, paths[side]!, r.symbol);
-                if (
-                  span &&
-                  lines[side].some((l) => l >= span[0] && l <= span[1])
-                ) {
-                  bySymbol.push({
-                    ...link,
-                    by: "symbol",
-                    lines: { side, first: span[0], last: span[1] },
-                  });
-                }
-              }
-            }
+      for (const { doc, id, r, side } of mine) {
+        const link: Link = {
+          file: out(f.path),
+          hunk,
+          doc: out(doc.path),
+          node: id,
+          ref: r.text,
+          by: "path",
+        };
+        if (!r.symbol || !lines) {
+          byPath.push(link);
+        } else {
+          const span = await range(side, paths[side]!, r.symbol);
+          if (span && lines[side].some((l) => l >= span[0] && l <= span[1])) {
+            bySymbol.push({
+              ...link,
+              by: "symbol",
+              lines: { side, first: span[0], last: span[1] },
+            });
           }
         }
       }
@@ -1788,7 +1803,8 @@ export async function targetOf(
     const name = (await run("symbolic-ref", "-q", "HEAD"))
       .trim()
       .replace(/^refs\/heads\//, "");
-    const head = name && (await run("rev-parse", "HEAD")).trim();
+    const head =
+      name && (await run("rev-parse", "-q", "--verify", "HEAD")).trim();
     return head && (await baseOf(io, root, head)) !== head
       ? { kind: "branch", name }
       : { kind: "worktree", path: root };

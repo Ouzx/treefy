@@ -853,6 +853,45 @@ describe("treefy link", () => {
     );
     expect(treefy(["review", "wt/far"], dir)).not.toContain("## Repos to link");
   });
+
+  test("treefy review lists no folder of the repo a stale link names: a node renamed in a doc there, a folder at the top of the doc's own repo, not the workspace's", () => {
+    const body = (link: string) =>
+      t(
+        "# Job",
+        "",
+        "```text",
+        "Upload job (src/job.ts)",
+        `└── send it → src/job.ts ← see ${link}`,
+        "```",
+        ""
+      );
+    const dir = fx.repo({
+      "src/job.ts": "x\n",
+      "docs/flows/pay.md": PAY,
+      "docs/job.md": body("[[flows/pay#charge it]]"),
+    });
+    fx.branch(dir, "wt/far", {
+      "docs/job.md": body("[[flows/pay#Refund money]]"),
+    });
+    const out = treefy(["review", "wt/far"], dir);
+    expect(out).toContain("no Refund money in docs/flows/pay.md");
+    expect(out).not.toContain("## Repos to link");
+    // A workspace with no scripts folder, its submodule with one
+    const lib = fx.repo({
+      "scripts/a.ts": "x\n",
+      "src/job.ts": "x\n",
+      "docs/job.md": body("[[docs/job]]"),
+    });
+    const ws = fx.repo({ "README.md": "x\n" });
+    fx.git(ws, "submodule", "add", "-q", lib, "lib");
+    fx.commit(ws, {}, "add lib");
+    fx.branch(`${ws}/lib`, "wt/x", {
+      "docs/job.md": body("[[scripts/gone]] [[zzz/gone]]"),
+    });
+    const far = treefy(["review", "wt/x"], ws);
+    expect(far).toContain("- zzz, from lib/docs/job.md");
+    expect(far).not.toContain("- scripts,");
+  });
 });
 
 describe("treefy notes and treefy tour", () => {
@@ -2349,6 +2388,39 @@ test.skipIf(process.platform !== "linux")(
       rmSync(config, { recursive: true, force: true });
       rmSync(bin, { recursive: true, force: true });
     }
+  }
+);
+
+describe.runIf(process.platform === "linux")(
+  "a treefy app ended by a signal leaves no key files",
+  () => {
+    test.each(["SIGINT", "SIGTERM", "SIGHUP"] as const)("%s", async (sig) => {
+      const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+      const env = {
+        ...process.env,
+        XDG_CONFIG_HOME: config,
+        XDG_DATA_HOME: config,
+      };
+      const repo = fx.repo({ "src/a.ts": "export const a = 1\n" });
+      const { printed, server } = await web(
+        repo,
+        ["--no-open", "--port", "0"],
+        env
+      );
+      try {
+        const port = new URL(printed).port;
+        const key = `${config}/treefy/keys/${port}`;
+        expect(existsSync(key)).toBe(true);
+        const gone = new Promise((done) => server.once("exit", done));
+        server.kill(sig);
+        await gone;
+        expect(existsSync(key)).toBe(false);
+        expect(existsSync(`${key}.html`)).toBe(false);
+      } finally {
+        server.kill();
+        rmSync(config, { recursive: true, force: true });
+      }
+    });
   }
 );
 

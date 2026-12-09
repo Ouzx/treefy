@@ -45,6 +45,21 @@ export function listenerOf(port: number): number | undefined {
   return undefined;
 }
 
+/** Whether a process of this user listens on 127.0.0.1 at a port; elsewhere than Linux, where /proc can't tell, taken as so. */
+export function ours(port: number) {
+  if (process.platform !== "linux") {
+    return true;
+  }
+  const pid = listenerOf(port);
+  try {
+    return (
+      pid !== undefined && statSync(`/proc/${pid}`).uid === process.getuid?.()
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Whether something listens on 127.0.0.1 at a port. */
 const taken = (port: number) =>
   new Promise<boolean>((done) => {

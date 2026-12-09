@@ -5,7 +5,7 @@ Legend: ① must read
 ① Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (packages/core/src/review.ts)
 ├── 1. What to review → packages/core/src/review.ts#targetOf
 │   ├── A branch ..... its commits since it left its base, in the repo and each submodule that has it
-│   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index
+│   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index; in a repo with no commit yet, all its files as added
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
 │   │     an untracked file over 1 MB, or past the first 300, is listed with no lines read, and says why (packages/core/src/review.ts#untracked)
 │   ├── A commit ..... against its parent; the first commit against nothing
@@ -27,6 +27,7 @@ Legend: ① must read
 │         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review.ts#around)
 │         a link whose first folder is a name the repo goes by, its top folder's or its main worktree's, resolves in it, that folder dropped (packages/core/src/review.ts#selfOf, packages/core/src/links.ts#resolveLink)
 ├── 5. Links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
+│     each reference found once, before the hunks, by the file it names: a file's hunks walk only the references that name it
 │   ├── By symbol ... a hunk inside the symbol a node or its section names → packages/core/src/symbols.ts
 │   │     added lines against the nodes after the change, removed lines against the nodes before it
 │   │     a renamed doc's references before the change read from its old folder

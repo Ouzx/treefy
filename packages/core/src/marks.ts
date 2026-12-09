@@ -192,6 +192,12 @@ export const since = (
   );
 
 /**
+ * The lines each hunk reviewed shares with a hunk now, by its mark, then by the hunk's lines: a check elsewhere keeps both, so the
+ * pair is diffed once (lastReviewed).
+ */
+const sharedBy = new WeakMap<object, WeakMap<readonly string[], number>>();
+
+/**
  * The earlier version of a hunk you reviewed, of the hunks reviewed in its file: the one sharing most of its lines after the change,
  * half of them at least, the newest on a tie.
  */
@@ -204,9 +210,12 @@ export function lastReviewed<T extends { lines: string[]; at: string }>(
   let best: { r: T; shared: number } | undefined;
   for (const r of reviewed) {
     const theirs = after(r.lines);
-    const shared = merge(theirs, mine, (a, b) => a === b).filter(
-      (s) => s.op === " "
-    ).length;
+    const known = sharedBy.get(r) ?? new WeakMap<readonly string[], number>();
+    sharedBy.set(r, known);
+    const shared =
+      known.get(now) ??
+      merge(theirs, mine, (a, b) => a === b).filter((s) => s.op === " ").length;
+    known.set(now, shared);
     if (shared * 2 < Math.max(theirs.length, mine.length) || !shared) {
       continue;
     }

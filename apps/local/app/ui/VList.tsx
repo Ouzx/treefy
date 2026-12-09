@@ -15,7 +15,7 @@ export interface VApi {
 /** Each list drawn, by its element: what finds a row by the page (ui/Find.tsx) brings it into view as the list's owner would. */
 export const vlists = new WeakMap<Element, VApi>();
 
-/** A list of this many rows or fewer draws them all once it nears the view, and from then on. */
+/** A list of this many rows or fewer draws them all while it is near the view. */
 const FEW = 150;
 
 /** A code row's height when lines don't wrap, as the page sets it (--row): the height of each row not drawn yet. */
@@ -111,8 +111,9 @@ const gap = (key: string, h: number) => (
  * Many rows of code, drawn only near the view of the pane that scrolls them, so a file of thousands opens, scrolls and folds at
  * once; the rest stand as empty room of their height. A row is measured once drawn; one not drawn yet is a line high, or, where
  * lines wrap, as many lines as its text (`lens`, in characters) fills. Rows are drawn on the scroll itself, past the view either way
- * by more than a fast frame scrolls (lib/vlist.ts#stretchFor), never a frame late. A short list draws whole once it nears the
- * view. A row a peek hangs in stays drawn. The list scrolls in the pane around it, else, `own`, it is its own pane.
+ * by more than a fast frame scrolls (lib/vlist.ts#stretchFor), never a frame late; a list the view left far behind draws none, so a
+ * long page read to its end holds no more rows than its top. A short list draws whole while near the view. A row a peek hangs in
+ * stays drawn. The list scrolls in the pane around it, else, `own`, it is its own pane.
  */
 export function VList({
   count,
@@ -179,11 +180,13 @@ export function VList({
   const total = tops[count]!;
   const whole = count <= FEW && !!drawn && drawn[1] > drawn[0];
 
-  // The stretch the pane's view needs; a new one draws in the same frame, before the paint
+  // The stretch the pane's view needs; a new one draws in the same frame, before the paint. A pane not shown (display:none, as a
+  // narrow window's other panes) is 0 high, and its lists draw nothing: its size, as it shows, asks again
   st.check = () => {
     const el = box.current;
     const pane = st.pane;
-    if (!el || !pane) {
+    const high = pane?.clientHeight;
+    if (!el || !pane || !high) {
       return;
     }
     let top = pane.scrollTop;
@@ -204,7 +207,7 @@ export function VList({
       }
     }
     const next = stretchFor(
-      [top, top + pane.clientHeight],
+      [top, top + high],
       st.drawn,
       st.tops[st.tops.length - 1]!
     );
@@ -222,14 +225,10 @@ export function VList({
       st.drawn = [0, Number.MAX_VALUE];
       return void setDrawn(st.drawn);
     }
-    // A short list drawn whole has nothing more to ask, but the row at the view's top when that is asked for
-    if (whole && !onTop) {
-      return;
-    }
     const off = watch(pane, !!own, () => st.check());
     st.check();
     return off;
-  }, [whole]);
+  }, []);
 
   // Each row drawn, measured: a height that changed redraws the room around them; a row a peek hangs in is kept drawn
   useLayoutEffect(() => {
@@ -246,6 +245,10 @@ export function VList({
       }
       const i = Number(vi);
       const h = r.offsetHeight;
+      // A row not shown measures 0, never its height
+      if (!h) {
+        continue;
+      }
       least = Math.min(least, h);
       // Only a height other than the one the room was drawn with redraws it
       if (h !== tops[i + 1]! - tops[i]!) {

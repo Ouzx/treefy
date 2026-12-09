@@ -2,6 +2,7 @@ import type { Catalog } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 
 import { looseOf } from "../lib/derive";
+import { enterOpens } from "../lib/keys";
 import { railsOf } from "../lib/tree";
 import { settings } from "../store";
 import { Guides } from "./Tree";
@@ -103,7 +104,7 @@ export function Outline({
             tabIndex={0}
             aria-current={row.path === current}
             onClick={() => onOpen(row.path)}
-            onKeyDown={(e) => e.key === "Enter" && onOpen(row.path)}
+            onKeyDown={(e) => enterOpens(e, () => onOpen(row.path))}
           >
             <div class="gl">
               {classic && <span class="rails">{row.rails}</span>}

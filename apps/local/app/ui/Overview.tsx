@@ -129,12 +129,13 @@ export function Overview() {
       );
       if (k === "up" || k === "down") {
         e.preventDefault();
+        // A folded section's rows can't take the focus: they're passed over
         walk(
           [
             ...document.querySelectorAll<HTMLElement>(
               ".ix-main, .entries .entry"
             ),
-          ],
+          ].filter((x) => !x.closest("details:not([open])")),
           k === "down"
         );
       } else if (k === "in") {

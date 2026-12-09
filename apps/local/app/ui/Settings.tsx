@@ -7,6 +7,7 @@ import {
   active,
   DEFAULTS,
   mark,
+  marked,
   marks,
   name,
   project,
@@ -14,6 +15,7 @@ import {
   settings,
   settingsOpen,
   src,
+  step,
   toast,
   version,
 } from "../store";
@@ -654,10 +656,19 @@ function ProjectTab() {
           type="button"
           class="btn small"
           disabled={!marks.value.size}
-          onClick={() => (
-            mark([...marks.value], false),
-            toast("Marks cleared")
-          )}
+          onClick={() => {
+            // A step as a check is: Ctrl+Z makes each mark again as it was, remembering what it did
+            const keys = [...marks.value];
+            const was = marked.value;
+            mark(keys, false);
+            const text = `Cleared ${plural(keys.length, "mark")}`;
+            step(
+              text,
+              () => mark(keys, true, undefined, was),
+              () => mark(keys, false)
+            );
+            toast(text);
+          }}
         >
           Clear
         </button>

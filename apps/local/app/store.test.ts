@@ -289,6 +289,26 @@ test("undo goes back where the step was taken and says what it took back", async
   expect(toasts.value.at(-1)?.text).toBe("Undone: Marked 1 change reviewed");
 });
 
+test("undo and redo run back where the step was taken, so its change is the one they write to; another project forgets them", async () => {
+  const { go, redo, replace, route, step, steps, undo } = store;
+  replace({ view: "review", entry: "branch:a", file: "a.ts", hunk: 0 });
+  const at: (string | undefined)[] = [];
+  step(
+    "Marked 1 change reviewed",
+    () => at.push(route.value.entry),
+    () => at.push(route.value.entry)
+  );
+  go({ view: "review", entry: "branch:b" });
+  await undo();
+  go({ view: "review", entry: "branch:c" });
+  await redo();
+  expect(at).toEqual(["branch:a", "branch:a"]);
+  step("Note deleted", () => undefined);
+  void store.open("another").catch(() => undefined);
+  expect(steps.value).toEqual([]);
+  expect(await undo()).toBe(false);
+});
+
 test("redo takes again what undo took back, there, and a new step ends what's left to redo", async () => {
   const { go, redo, replace, route, step, toasts, undo } = store;
   replace({ view: "review", entry: "branch:x", file: "a.ts", hunk: 0 });

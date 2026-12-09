@@ -56,6 +56,7 @@ import { paint, useTokens } from "../lib/highlight";
 import {
   caps,
   controlOf,
+  enterOpens,
   hit,
   inField,
   KEYS,
@@ -138,6 +139,7 @@ import type { Mode } from "../store";
 import type { Entry } from "../types";
 import { CallPop, LineCall } from "./AgentCall";
 import {
+  covered,
   Badge,
   CALL_WORDS,
   CallMark,
@@ -485,7 +487,11 @@ function Workspace({
   // changes, each pressed again taking it back; Shift and G opens its PR on GitHub
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || document.querySelector(".scrim, :popover-open")) {
+      // Nothing open over the page, but C closing the commits picker it opened
+      if (
+        typing(e) ||
+        (covered() && !(pickerOpen.value && hit(e, "commits")))
+      ) {
         return;
       }
       const k = which(e, [
@@ -765,11 +771,7 @@ function ReadFirst({
           )
       : undefined;
     const keys = (e: KeyboardEvent) => {
-      if (
-        typing(e) ||
-        document.querySelector(".scrim, :popover-open") ||
-        !which(e, ["readFirst"])
-      ) {
+      if (typing(e) || covered() || !which(e, ["readFirst"])) {
         return;
       }
       e.preventDefault();
@@ -1144,6 +1146,10 @@ function Panels({
       key === undefined
         ? undefined
         : hunkIn(chgRef.current, key)?.closest(".chg");
+    // A change picked from anywhere (N, Read first, the map, the find, a link) is what the keys are on, as one pressed among the changes
+    if (selChange) {
+      lastPick.current = "change";
+    }
     const marked = card(acted.current);
     const quiet = pressed();
     acted.current = undefined;
@@ -1301,7 +1307,12 @@ function Panels({
     const h =
       selItem && selItem.i >= 0 ? selItem.f.hunks[selItem.i] : undefined;
     if (lastPick.current === "change" && selItem) {
-      writeNote({ file: selItem.f.path, lines: span(h) });
+      // A card of several changes is its file, as its own note button says
+      writeNote(
+        cardOf(selItem).length > 1
+          ? { file: selItem.f.path }
+          : { file: selItem.f.path, lines: span(h) }
+      );
     } else if (cur && selNode !== undefined) {
       writeNote({
         doc: cur.doc.path,
@@ -1342,7 +1353,7 @@ function Panels({
   // Space folds it; Shift and W or S changes flows
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || document.querySelector(".scrim, :popover-open")) {
+      if (typing(e) || covered()) {
         return;
       }
       // Space and Enter on a control the keys focused are the control's; after a click they're the pick's
@@ -1495,9 +1506,10 @@ function Panels({
             selNode ??
             (scope === "flow" && cur ? rootOf(cur.m.order) : undefined);
           if (whole === undefined) {
+            // As the list's All: the must-read changes left for their own check
             const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
             if (keys.length) {
-              check(keys, on, u, titles, "code", true);
+              check(keys, on, u, titles, "code");
             }
           } else {
             checkNode(whole, on, true);
@@ -2043,7 +2055,7 @@ function RootPane({
             role="button"
             tabIndex={0}
             onClick={() => onOpen(LOOSE)}
-            onKeyDown={(e) => e.key === "Enter" && onOpen(LOOSE)}
+            onKeyDown={(e) => enterOpens(e, () => onOpen(LOOSE))}
           >
             <div class="gl">
               <span class="gt">Code no node explains</span>

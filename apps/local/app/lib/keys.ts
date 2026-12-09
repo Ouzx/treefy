@@ -196,6 +196,22 @@ export const controlOf = (t: EventTarget | null, root: Element) =>
     : null;
 
 /**
+ * Enter on a row that opens what it names, as a button's would: only while the keys focused it (the ring shows), and then the row's
+ * alone. After a click left the focus there, Enter is the page's: Enter twice marks the node picked.
+ */
+export function enterOpens(e: KeyboardEvent, open: () => void) {
+  if (
+    e.key === "Enter" &&
+    (
+      e.currentTarget as Element
+    ).ownerDocument.documentElement.classList.contains("kb")
+  ) {
+    e.stopPropagation();
+    open();
+  }
+}
+
+/**
  * Whether a Space on `what` at `at` (ms) is the second of two, the first `last`: on the same card or node, within 400 ms. With the
  * Double Space setting on, the second unmarks what the first found reviewed.
  */

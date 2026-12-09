@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { describe, expect, test } from "vitest";
 
-import { isTreefyApp, listenerOf, stopApp } from "./aside";
+import { isTreefyApp, listenerOf, ours, stopApp } from "./aside";
 
 describe("isTreefyApp: a process's command line is a treefy app, never another treefy command", () => {
   test("the installed binary, the source in Bun, either with options", () => {
@@ -68,6 +68,15 @@ describe.runIf(process.platform === "linux")(
       expect(listenerOf(port)).toBe(process.pid);
       s.close();
       expect(listenerOf(await free())).toBeUndefined();
+    });
+
+    test("ours: a listener of this user's; nothing listening, or no way to tell, is not", async () => {
+      const port = await free();
+      expect(ours(port)).toBe(false);
+      const s = createServer().listen(port, "127.0.0.1");
+      await new Promise((done) => s.once("listening", done));
+      expect(ours(port)).toBe(true);
+      s.close();
     });
 
     test("a treefy app there, yours, is stopped, and the port is free after", async () => {

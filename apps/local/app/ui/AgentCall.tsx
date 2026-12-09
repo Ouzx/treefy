@@ -51,6 +51,8 @@ export function CallPop({
   const show = (pin: boolean) => {
     clearTimeout(timer.current);
     held.current ||= pin;
+    // Shown by a hover, it leaves the page its keys (bits.tsx#covered)
+    pop.current?.classList.toggle("cpeek", !held.current);
     if (!pop.current?.matches(":popover-open")) {
       pop.current?.showPopover();
     }

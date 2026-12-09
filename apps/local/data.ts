@@ -140,7 +140,7 @@ export async function project(
     run("symbolic-ref", "-q", "--short", "HEAD").then(
       (s) => s.trim() || undefined
     ),
-    run("rev-parse", "HEAD").then((s) => s.trim()),
+    run("rev-parse", "-q", "--verify", "HEAD").then((s) => s.trim()),
     // Read without writing the index, which would take git's lock from an agent's add or commit there
     run(
       "--no-optional-locks",
@@ -149,7 +149,8 @@ export async function project(
       "--untracked-files=normal"
     ),
     catalog(io, root),
-    run("log", `-n${recent}`, FORMAT, "HEAD"),
+    // Neither has a HEAD in a repo with no commit yet
+    run("log", `-n${recent}`, FORMAT, "HEAD").catch(() => ""),
     run("remote", "get-url", "origin").catch(() => ""),
     integration(io, root),
   ]);
@@ -232,7 +233,11 @@ export async function project(
   // it already, reviewed or not, and no one's turn
   const own = new Set(
     refs.length
-      ? (await run("rev-list", "HEAD", ...refs.map((r) => `^${r}`))).split("\n")
+      ? (
+          await run("rev-list", "HEAD", ...refs.map((r) => `^${r}`)).catch(
+            () => ""
+          )
+        ).split("\n")
       : []
   );
   for (const c of commits(log)) {
