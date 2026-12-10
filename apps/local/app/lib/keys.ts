@@ -31,6 +31,8 @@ export const KEYS = {
   searchCode: ["Mod+F"],
   close: ["Escape"],
   details: ["Shift+E"],
+  // Pressed twice: the box at prs:, to switch to a PR by its name
+  switchPr: ["`"],
   // The review session's, in its field too
   newSession: ["Alt+T"],
   copyNotes: ["Mod+Enter"],
@@ -61,6 +63,13 @@ export const KEYS = {
   // A review
   prevFlow: ["Shift+W"],
   nextFlow: ["Shift+S"],
+  // The card picked: what moved since your review, or the whole; more of the file around what you read, above or below
+  sinceWhole: ["Shift+Q"],
+  moreUp: ["Alt+W"],
+  moreDown: ["Alt+S"],
+  // The line between the tree and the changes
+  narrower: ["Shift+ArrowLeft"],
+  wider: ["Shift+ArrowRight"],
   leftPanel: ["Z"],
   rightPanel: ["X"],
   treePanel: ["Shift+Z"],
@@ -266,6 +275,7 @@ export const HELP: [
         ["overview", "review", "wizard", "prs", "files", "docs"],
       ],
       ["The box: anything a few keys away", ["box"]],
+      ["Twice: the box at prs:, to switch to a PR", ["switchPr"]],
       ["Talk to your agent: open or fold the review session", ["session"]],
       ["Add what you picked to the review session", ["note"]],
       ["The next open note in the session", ["nextNote"]],
@@ -336,6 +346,15 @@ export const HELP: [
         ["readFirst"],
       ],
       ["The flow before or after", ["prevFlow", "nextFlow"]],
+      [
+        "The file picked: what moved since your review, or the whole",
+        ["sinceWhole"],
+      ],
+      [
+        "More of the file above or below what you read: the gap nearest it",
+        ["moreUp", "moreDown"],
+      ],
+      ["The tree narrower or wider", ["narrower", "wider"]],
       ["The root tree's panel, the files' panel", ["leftPanel", "rightPanel"]],
       ["The flow's tree beside the code, folded or back", ["treePanel"]],
       ["The change picked old beside new, or back", ["split"]],
@@ -372,6 +391,14 @@ export const HELP: [
         ["act"],
       ],
       ["Fold or unfold the card picked", ["fold"]],
+      [
+        "The card picked: what moved since your review, or the whole",
+        ["sinceWhole"],
+      ],
+      [
+        "More of the file above or below what you read: the gap nearest it",
+        ["moreUp", "moreDown"],
+      ],
       ["Mark what you picked not reviewed", ["uncheck"]],
       [
         "With Double Space on in the settings: twice marks what you picked, or unmarks it; once does neither",

@@ -77,9 +77,11 @@ import {
   cardsOf,
   docRows,
   doubtsOf,
+  flipSince,
   hunkIn,
   NamedCode,
   NodeCard,
+  openMore,
   pressed,
   said,
   short,
@@ -193,6 +195,8 @@ function fromTour(
 }
 
 /** The chapter after a written tour: what none of its steps marks. */
+/** The pick that stands for a step's own words above its cards; no change's key looks so. */
+const HEAD = "@head";
 const LEFT_OUT = "Not in your agent's tour";
 const GROUPS: Record<Weight, string> = {
   core: "The core, most changed first",
@@ -450,6 +454,7 @@ function Walk({
   useWidth(main);
   // A card picked among the step's changes: the keys are among them, as in Review once D went in; none picked, on the steps. Each
   // step's card left by A, for D to go back to; the card a check just marked, to keep in sight above the next
+  // A card picked, or HEAD: the step's own words above its cards, the first stop D lands on
   const [pick, setPick] = useState<string>();
   const left = useRef(new Map<number, string>());
   const into = useRef(false);
@@ -466,14 +471,20 @@ function Walk({
   useEffect(() => {
     const go = into.current;
     into.current = false;
-    setPick(go ? (step?.items.find(unread) ?? step?.items[0])?.key : undefined);
+    setPick(go ? HEAD : undefined);
   }, [i]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
     acted.current = undefined;
     if (!pressed() && pick) {
-      reveal(marked ?? cardEl(pick), true, !!marked);
+      reveal(
+        pick === HEAD
+          ? main.current?.querySelector(".wcard")
+          : (marked ?? cardEl(pick)),
+        true,
+        !!marked
+      );
     }
   }, [pick]);
   // A card's check, as Review's: on to the step's next one left; at the step's last, it says so
@@ -527,6 +538,9 @@ function Walk({
         "in",
         "uncheck",
         "fold",
+        "sinceWhole",
+        "moreUp",
+        "moreDown",
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -540,10 +554,22 @@ function Walk({
       space.current = undefined;
       clearTimeout(lone.current);
       const card = item && cards.find((c) => c.includes(item));
+      const atHead = pick === HEAD;
       const row = () => list.current?.querySelector(".wi.on");
       const ends = (down: boolean) =>
         toast(down ? "The tour's last step" : "The tour's first step", "edge");
-      if (k === "up" || k === "down") {
+      if ((k === "up" || k === "down") && atHead) {
+        // At the step's own words: S on to its first card; W can't go higher, and says where to
+        if (k === "down" && cards[0]) {
+          setPick(cards[0][0]!.key);
+        } else {
+          flash(main.current?.querySelector(".wcard > h2"), "edge");
+          toast(
+            `This step's description: ${keyName("out")} goes back to the steps`,
+            "edge"
+          );
+        }
+      } else if (k === "up" || k === "down") {
         const down = k === "down";
         const j = card
           ? stepTo(cards.length, cards.indexOf(card), down)
@@ -554,6 +580,9 @@ function Walk({
           } else {
             to(j);
           }
+        } else if (card && !down) {
+          // Above the first card, the step's own words
+          setPick(HEAD);
         } else if (card) {
           // At an end: what's picked blinks, and it says where to go from there
           flash(cardEl(pick), "edge");
@@ -566,13 +595,11 @@ function Walk({
           ends(down);
         }
       } else if (k === "in") {
-        const next = card
-          ? undefined
-          : (step?.items.find((x) => x.key === left.current.get(i)) ??
-            step?.items.find(unread) ??
-            step?.items[0]);
-        if (next) {
-          setPick(next.key);
+        // Into the step's cards where you left them, else at its own words above them
+        if (!(card || atHead)) {
+          setPick(
+            step?.items.find((x) => x.key === left.current.get(i))?.key ?? HEAD
+          );
         }
       } else if (k === "out") {
         if (pick !== undefined) {
@@ -591,7 +618,7 @@ function Walk({
           if (down && step && !step.keys.length) {
             see(i);
           }
-          into.current = !!card;
+          into.current = !!card || atHead;
           to(j);
         }
       } else if (k === "markNode" || k === "unmarkNode") {
@@ -618,6 +645,10 @@ function Walk({
           see(i);
           flash(row());
         }
+      } else if (k === "sinceWhole") {
+        flipSince(cardEl(pick));
+      } else if (k === "moreUp" || k === "moreDown") {
+        openMore(cardEl(pick), main.current, k === "moreUp");
       } else if (k === "fold") {
         const el = cardEl(pick);
         if (el) {
@@ -835,6 +866,7 @@ function Walk({
                 v={step.v}
                 id={step.node}
                 has={step.items.length > 0}
+                sel={pick === HEAD}
                 bare
               />
             )}

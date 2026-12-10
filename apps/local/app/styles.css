@@ -8273,8 +8273,22 @@ button.mpill:active {
   height: 24px;
   font-size: var(--text-sm);
 }
+/* Since your review or the whole: no row of its own, it floats at the card's top right, held under the card's header as you read
+   down a long card, gone with the card */
+.sincefloat {
+  position: sticky;
+  top: calc(var(--stick, 0px) + 52px);
+  z-index: 2;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
 .sincetoggle {
-  margin-left: auto;
+  margin: 6px 12px 0 0;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-2);
+  pointer-events: auto;
 }
 .rounds {
   display: inline-flex;

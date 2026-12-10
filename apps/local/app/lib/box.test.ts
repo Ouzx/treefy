@@ -29,6 +29,25 @@ describe("the box reads a query by its prefix", () => {
     expect(read("12a")).toEqual({ scope: "all", text: "12a" });
   });
 
+  test("prs:, branches: and commits: search the changes of that kind by name, as do pr:, pr and a space, branch: and commit:", () => {
+    expect(read("prs:kettle")).toEqual({ scope: "prs", text: "kettle" });
+    expect(read("pr: kettle")).toEqual({ scope: "prs", text: "kettle" });
+    expect(read("pr kettle hold")).toEqual({
+      scope: "prs",
+      text: "kettle hold",
+    });
+    expect(read("prs: ")).toEqual({ scope: "prs", text: "" });
+    expect(read("branches:wt/")).toEqual({ scope: "branches", text: "wt/" });
+    expect(read("branch: wt/")).toEqual({ scope: "branches", text: "wt/" });
+    expect(read("commits:fix")).toEqual({ scope: "commits", text: "fix" });
+    expect(read("commit: fix")).toEqual({ scope: "commits", text: "fix" });
+    // A word alone stays everything's, which lists that kind first; a word that only starts so is a word
+    expect(read("prs")).toEqual({ scope: "all", text: "prs" });
+    expect(read("pr")).toEqual({ scope: "all", text: "pr" });
+    expect(read("prune")).toEqual({ scope: "all", text: "prune" });
+    expect(read("commitlint")).toEqual({ scope: "all", text: "commitlint" });
+  });
+
   test("history search: contents:, message: and path:, as Sublime Merge writes them, each running to the next", () => {
     expect(read("contents:retryOnce path:src/")).toEqual({
       scope: "history",
@@ -50,11 +69,29 @@ describe("the box reads a query by its prefix", () => {
 
   test("Tab cycles the scope and Shift+Tab goes back, keeping what was typed", () => {
     expect(
-      ["run", ">run", "@run", "#run", ":run", "contents:run"].map((q) =>
-        cycle(q)
-      )
-    ).toEqual([">run", "@run", "#run", ":run", "contents:run", "run"]);
-    expect(cycle("run", true)).toBe("contents:run");
+      [
+        "run",
+        ">run",
+        "@run",
+        "#run",
+        ":run",
+        "contents:run",
+        "prs:run",
+        "branches:run",
+        "commits:run",
+      ].map((q) => cycle(q))
+    ).toEqual([
+      ">run",
+      "@run",
+      "#run",
+      ":run",
+      "contents:run",
+      "prs:run",
+      "branches:run",
+      "commits:run",
+      "run",
+    ]);
+    expect(cycle("run", true)).toBe("commits:run");
     expect(cycle(">", true)).toBe("");
     expect(cycle("42")).toBe(">42");
     expect(cycle("?")).toBe(">");

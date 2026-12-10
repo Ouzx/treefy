@@ -122,11 +122,17 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   ├── ADR-086 · The keys leave the page alone under a menu, a sheet or a popover pressed open; a hovered call isn't one → apps/local/app/ui/bits.tsx#covered
 │   ├── ADR-087 · The app's key files go with its run; a launch hands over only to its own user's server → apps/cli/aside.ts#ours
 │   └── ADR-088 · Code far from the view is undrawn; a mark and a reference are worked out once → apps/local/app/lib/vlist.ts#stretchFor
-└── The owner's sixth review round, 2026-12-10
-    ├── ADR-089 · Another repo's code read in its worktree on the review's branch; a repo beside on that branch linked with no press → apps/local/links.ts#autoLink
-    ├── ADR-090 · Code that can't be read says why as a missing page does, with the press that links its repo → apps/local/app/ui/Linked.tsx#NotHere
-    ├── ADR-091 · A press outside what floats only closes it → apps/local/app/ui/bits.tsx
-    └── ADR-092 · Tree motions; the side they act on marked after a key → apps/local/app/lib/ring.ts#watchRing
+├── The owner's sixth review round, 2026-12-10
+│   ├── ADR-089 · Another repo's code read in its worktree on the review's branch; a repo beside on that branch linked with no press → apps/local/links.ts#autoLink
+│   ├── ADR-090 · Code that can't be read says why as a missing page does, with the press that links its repo → apps/local/app/ui/Linked.tsx#NotHere
+│   ├── ADR-091 · A press outside what floats only closes it → apps/local/app/ui/bits.tsx
+│   └── ADR-092 · Tree motions; the side they act on marked after a key → apps/local/app/lib/ring.ts#watchRing
+└── The owner's seventh review round, 2026-12-10
+    ├── ADR-093 · A changed card reads whole first; its since-your-review floats, Shift+Q flips it → apps/local/app/ui/Review.tsx#flipSince
+    ├── ADR-094 · Alt with W or S opens the gap nearest what you read → apps/local/app/ui/Review.tsx#openMore
+    ├── ADR-095 · The description is the changes' first stop, where D lands → apps/local/app/ui/Wizard.tsx#HEAD
+    ├── ADR-096 · Shift with the side arrows moves the line between the tree and the changes → apps/local/app/lib/keys.ts#KEYS
+    └── ADR-097 · The box finds a change by its kind and name; ` twice opens it at prs: → apps/local/app/lib/box.ts#read
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -707,3 +713,33 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision:** Help's Shortcuts opens with them by that name, in a line above the places (apps/local/app/ui/Shell.tsx). After a key other than a modifier alone, until the pointer presses, the page is `keyed` (apps/local/app/lib/ring.ts#watchRing), and the side the keys act on wears a line of the accent along its top: in Review the flow's tree or the changes (`data-keys` on the panes, set as the keys and presses move between them, apps/local/app/ui/Review.tsx), in the Wizard the steps or the step's cards. It is drawn in that pane's grid area, absolutely, so it never scrolls nor moves a pane; a narrow screen, one pane at a time, shows none.
 - **Update 2026-12-10:** the owner asked for the arrows to scroll as the tree motions move, the side you're on. They scroll the side the keys are on: Review's tree or changes, the Wizard's steps or cards, a side with nothing more to show leaving them the other (apps/local/app/ui/bits.tsx#roomy); Files' tree once W and S walk it, else the file; elsewhere the pane the keys focused in, before the one under the pointer (apps/local/app/ui/Shell.tsx). H shuts the legend it opened (apps/local/app/ui/Legend.tsx#LegendButton): Review pressed the legend's button itself too, which opened it again, and no longer does.
 - **Consequences:** a mouse user sees none of it; the pages with one side for the keys (Files, Docs, Overview, PRs) need none.
+
+## ADR-093 · A changed card reads whole first; its since-your-review floats, Shift+Q flips it
+
+- **Context:** the owner, on v0.19.1: a card changed since your review took a row of its own for its Since your review and Whole toggle, and opened on what moved since. He asked for it to float in place, to flip by Shift and Q or E on the file picked, and to read whole first.
+- **Decision:** the toggle has no row: it floats at the card's top right, held under the card's header as you read down a long card (`.sincefloat`, sticky and no height). The card opens whole; Shift and Q flips the card picked, in Review and the Wizard, by pressing its other option (apps/local/app/ui/Review.tsx#flipSince); with none picked, or nothing new in it, it says so.
+- **Consequences:** Shift and E stays every node in full or one line (ADR-079), so one key flips both ways. The badge "changed since your review" still says which cards moved.
+
+## ADR-094 · Alt with W or S opens the gap nearest what you read
+
+- **Context:** the owner asked for keys for the code's expanders, Shift with W and S, and what they'd do with several in one card. Shift with W and S already change flows (ADR-046).
+- **Decision:** Alt and W opens more of the file above what you read, Alt and S below: in the card picked, the expander nearest the pane's reading line, a third down it, above or below it (the card's first or last when none is), twenty lines a press, the same gap again on the next (apps/local/app/ui/Review.tsx#openMore). In Review and the Wizard.
+- **Consequences:** the flows keep Shift with W and S. A gap with nothing left goes away; one opened above keeps what you read where it was, its row brought into view.
+
+## ADR-095 · The description is the changes' first stop, where D lands
+
+- **Context:** the owner: D from the tree went straight to the node's first change, past the node card heading the changes, its description, which he then never saw; W and S passed over it, and so in the Wizard.
+- **Decision:** among the changes, the node card is a stop above the first change: D lands on it unless you left the node at a change, S goes on to the first, W from the first comes back to it and, there, says A goes back to the tree. Space there marks the node, as its own check does; a press on it puts the keys there; Shift and Enter from among the changes lands on the next node's (apps/local/app/ui/Review.tsx#NodeCard). The Wizard does the same with the step's own words above its cards (apps/local/app/ui/Wizard.tsx#HEAD).
+- **Consequences:** going into a node takes one S more to reach its first change; a scope with no node card, a flow's or a file's, lands on the first change as before.
+
+## ADR-096 · Shift with the side arrows moves the line between the tree and the changes
+
+- **Context:** the owner asked whether Shift and the side arrows could move Review's resize line.
+- **Decision:** Shift and → widens the flow's tree a step of 48 pixels, Shift and ← narrows it, as a drag does and kept as a drag's is; folded, Shift and → opens it; at either end it says so, naming the key that folds it (apps/local/app/lib/keys.ts#KEYS, apps/local/app/lib/util.ts#flowDrag).
+- **Consequences:** ← and → alone still scroll the code sideways, Alt with them still goes back and forward.
+
+## ADR-097 · The box finds a change by its kind and name; ` twice opens it at prs:
+
+- **Context:** the owner typed "pr", "pr " and "prs:" in the box and wanted the PRs, likewise the branches and commits, matched fuzzily, and a key that opens it ready to switch PRs.
+- **Decision:** `prs:`, `branches:` and `commits:` are scopes of the box, Tab cycling them too; `pr:`, `pr` and a space, `branch:` and `commit:` say the same (apps/local/app/lib/box.ts#read). Each lists that kind of change, every one when nothing follows, else fuzzily by its title or name and by its branch or subject; a kind's word alone, as `pr` or `commits`, lists that kind first in everything. `` ` `` pressed twice within 400 ms opens the box at `prs: `, the caret after it (apps/local/app/ui/Shell.tsx, apps/local/app/store.ts#boxQuery).
+- **Consequences:** the key matches what a key types: a layout where `` ` `` is a dead key needs it pressed as that layout makes it. A word that only starts with a kind's, as `prune`, stays a plain search.

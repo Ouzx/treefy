@@ -11,6 +11,9 @@ export type Scope =
   | "line"
   | "history"
   | "pr"
+  | "prs"
+  | "branches"
+  | "commits"
   | "help";
 
 /** The scopes Tab cycles, in its order, each with its prefix. */
@@ -21,17 +24,34 @@ export const SCOPES: { scope: Scope; prefix: string; label: string }[] = [
   { scope: "symbols", prefix: "#", label: "Symbols" },
   { scope: "line", prefix: ":", label: "Line" },
   { scope: "history", prefix: "contents:", label: "History" },
+  { scope: "prs", prefix: "prs:", label: "PRs" },
+  { scope: "branches", prefix: "branches:", label: "Branches" },
+  { scope: "commits", prefix: "commits:", label: "Commits" },
 ];
+
+/** The kinds of change a word names first, alone or with a colon or a space: pr, prs; branch, branches; commit, commits. */
+const KINDS = /^(prs?|branch(?:es)?|commits?)(?::\s*|\s+|$)/i;
+/** The scope a kind's word asks for. */
+export const kindOf = (word: string) =>
+  ({ p: "prs", b: "branches", c: "commits" })[
+    word[0]!.toLowerCase() as "p" | "b" | "c"
+  ] as "prs" | "branches" | "commits";
 
 /**
  * A query read by its prefix: `>` commands, `@` symbols in the open file, `#` symbols anywhere, `:` a line, `?` the prefixes, a
- * number a PR; `contents:` or `message:` anywhere in it, a history search.
+ * number a PR; `prs:`, `branches:` or `commits:` (or `pr:`, `pr ` and the like) that kind of change by name; `contents:` or
+ * `message:` anywhere in it, a history search.
  */
 export function read(q: string): { scope: Scope; text: string } {
   const s = q.trim();
   const at = SCOPES.find((x) => x.prefix && s.startsWith(x.prefix));
   if (at) {
     return { scope: at.scope, text: s.slice(at.prefix.length).trim() };
+  }
+  // pr:, pr and a space, branch:, commit:: that kind's changes by name; the word alone stays everything's, which lists them first
+  const kind = KINDS.exec(s);
+  if (kind && s.length > kind[1]!.length) {
+    return { scope: kindOf(kind[1]!), text: s.slice(kind[0].length).trim() };
   }
   if (/(^|\s)(contents|message):/.test(s)) {
     return { scope: "history", text: s };

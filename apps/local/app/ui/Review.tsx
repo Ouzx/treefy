@@ -313,6 +313,54 @@ export const pressed = () => {
   return was;
 };
 
+/** Shift and Q on a card: what moved since your review, or the whole, as its toggle flips; a card with nothing new says so. */
+export function flipSince(card: Element | null | undefined) {
+  if (!card) {
+    return toast("Pick a change first: D goes into them");
+  }
+  const b = card.querySelector<HTMLElement>(
+    '.sincetoggle button:not([aria-pressed="true"])'
+  );
+  if (b) {
+    b.click();
+  } else {
+    toast("Nothing in this file changed since your review: it reads whole");
+  }
+}
+
+/**
+ * Alt with W or S: more of the file around what you read, in the card picked: the gap nearest above the pane's reading line, a
+ * third down it, opens toward it, or the nearest below; else the card's first or last. Pressed again, the same gap opens on.
+ */
+export function openMore(
+  card: Element | null | undefined,
+  pane: Element | null | undefined,
+  up: boolean
+) {
+  if (!(card && pane)) {
+    return toast("Pick a change first: D goes into them");
+  }
+  const r = pane.getBoundingClientRect();
+  const line = r.top + r.height / 3;
+  const bs = [
+    ...card.querySelectorAll<HTMLElement>(
+      up ? ".cmore.up, .cmore.both" : ".cmore.down, .cmore.both"
+    ),
+  ];
+  const at = (b: Element) => b.getBoundingClientRect().top;
+  const b = up
+    ? (bs.findLast((x) => at(x) <= line) ?? bs[0])
+    : (bs.find((x) => at(x) >= line) ?? bs.at(-1));
+  if (!b) {
+    return toast(
+      `No more of this file to show ${up ? "above" : "below"} its changes here`
+    );
+  }
+  const row = b.closest(".cgaps") ?? b;
+  b.click();
+  requestAnimationFrame(() => reveal(row, false));
+}
+
 /** What draws a change, by its key: a key's NUL (lib/derive.ts#hk) is no selector's, so it's matched as data. */
 export const hunkIn = (root: ParentNode | null | undefined, key: string) =>
   [...(root?.querySelectorAll<HTMLElement>("[data-hunk]") ?? [])].find(
@@ -1048,8 +1096,11 @@ function Panels({
   useEffect(() => setClosed(new Set()), [cur?.doc.path]);
   const lastPick = useRef<"node" | "change">("node");
   // Where the keys are, on the panes too: after a key, a line along that side's top says it (the stylesheet, .keyed)
+  // Among the changes, at the node card above them, the node's description: the first stop D lands on and W walks back to
+  const atHead = useRef(false);
   const toSide = (v: "node" | "change") => {
     lastPick.current = v;
+    atHead.current &&= v === "change";
     panes.current?.setAttribute("data-keys", v);
   };
   // The change each node was left at, by A, for D to go back to; and the card a check just marked, to keep in sight
@@ -1167,6 +1218,9 @@ function Panels({
   useLayoutEffect(() => {
     if (into.current) {
       into.current = false;
+      if (headCard()) {
+        return toHead();
+      }
       const next =
         items.find((x) => !marks.value.has(u.change.get(x.key) ?? "")) ??
         items[0];
@@ -1202,15 +1256,26 @@ function Panels({
   };
   const pickChange = (it: Item) => {
     toSide("change");
+    atHead.current = false;
     patch({ file: it.f.path, hunk: it.i });
   };
   const pickFile = (file: string) => {
     toSide("change");
+    atHead.current = false;
     const it = changesFor("file", review, cur, undefined, file)[0];
     setPicked(file);
     setWide(false);
     patch({ node: undefined, file: it?.f.path, hunk: it?.i });
     setMobile("changes");
+  };
+  // The node card heading the changes, and the keys put on it: the changes' side, no change picked, the card in view
+  const headCard = () =>
+    chgRef.current?.querySelector<HTMLElement>(".nodecard") ?? undefined;
+  const toHead = () => {
+    toSide("change");
+    atHead.current = true;
+    patch({ file: undefined, hunk: undefined });
+    requestAnimationFrame(() => reveal(headCard(), true));
   };
   // The nodes W and S walk in a flow: the ones with something to review, else every one
   const walkOf = (v: DocView) => {
@@ -1382,6 +1447,11 @@ function Panels({
         "filter",
         "uncheck",
         "fold",
+        "sinceWhole",
+        "moreUp",
+        "moreDown",
+        "narrower",
+        "wider",
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -1405,8 +1475,14 @@ function Panels({
       }
       const nodes = cur ? walkOf(cur) : [];
       // The change the keys are on: the one picked; else, once you pressed or scrolled among the changes, the card heading their pane
-      const item =
-        selItem ?? (lastPick.current === "change" ? inView() : undefined);
+      const head =
+        atHead.current &&
+        lastPick.current === "change" &&
+        !selItem &&
+        !!headCard();
+      const item = head
+        ? undefined
+        : (selItem ?? (lastPick.current === "change" ? inView() : undefined));
       const inChanges = lastPick.current === "change" && item;
       const treeRow = () =>
         selNode === undefined
@@ -1416,7 +1492,19 @@ function Panels({
             );
       const picked = () =>
         item && hunkIn(chgRef.current, item.key)?.closest(".chg");
-      if ((k === "up" || k === "down") && !inChanges) {
+      if ((k === "up" || k === "down") && head) {
+        // At the node's description: S on to its first change; W can't go higher, and says where to
+        const first = cardsOf(items)[0]?.its[0];
+        if (k === "down" && first) {
+          pickChange(first);
+        } else {
+          flash(headCard(), "edge");
+          toast(
+            `This node's description: ${keyName("out")} goes back to the tree`,
+            "edge"
+          );
+        }
+      } else if ((k === "up" || k === "down") && !inChanges) {
         const i = nodes.indexOf(selNode ?? "");
         const next =
           nodes[
@@ -1436,6 +1524,9 @@ function Panels({
         const next = j === undefined ? undefined : cards[j]?.[0];
         if (next) {
           pickChange(next);
+        } else if (k === "up" && headCard()) {
+          // Above the first change, the node's description
+          toHead();
         } else {
           // At an end: the card picked blinks, and it says where to go from there
           flash(picked(), "edge");
@@ -1452,14 +1543,22 @@ function Panels({
           );
         }
       } else if (k === "in") {
-        // Into the node's changes where you left them, else at the first not yet reviewed
-        const next = inChanges
-          ? undefined
-          : (items.find((x) => x.key === left.current.get(placeOf())) ??
-            items.find((x) => !marks.value.has(u.change.get(x.key) ?? "")) ??
-            items[0]);
+        // Into the node's changes where you left them, else at its description above them; with no node card, at the first not yet
+        // reviewed
+        const back = items.find((x) => x.key === left.current.get(placeOf()));
+        const next =
+          inChanges || head
+            ? undefined
+            : (back ??
+              (headCard()
+                ? undefined
+                : (items.find(
+                    (x) => !marks.value.has(u.change.get(x.key) ?? "")
+                  ) ?? items[0])));
         if (next) {
           pickChange(next);
+        } else if (!(inChanges || head) && headCard()) {
+          toHead();
         }
       } else if (k === "act" || k === "uncheck") {
         // What it marks comes into view first, lit when it was out of sight. With Double Space on, one Space only waits: a second
@@ -1475,7 +1574,7 @@ function Panels({
         if (inChanges && !selItem) {
           pickChange(item);
         }
-        const el = inChanges ? picked() : treeRow();
+        const el = inChanges ? picked() : head ? headCard() : treeRow();
         if (reveal(el, false)) {
           flash(el);
         }
@@ -1528,7 +1627,7 @@ function Panels({
         // its changes. At the very end, what's picked blinks
         const down = k === "nextNode";
         const j = stepTo(nodes.length, nodes.indexOf(selNode ?? ""), down);
-        into.current = !!inChanges;
+        into.current = !!inChanges || head;
         if (j === undefined) {
           const list = order.length ? order : rows.map((x) => x.path);
           const doc = list[list.indexOf(path ?? "") + (down ? 1 : -1)];
@@ -1568,6 +1667,31 @@ function Panels({
         } else if (selNode !== undefined && !inChanges) {
           setClosed((c) => toggle(c, selNode));
         }
+      } else if (k === "sinceWhole") {
+        flipSince(picked());
+      } else if (k === "moreUp" || k === "moreDown") {
+        openMore(picked(), chgRef.current, k === "moreUp");
+      } else if (k === "narrower" || k === "wider") {
+        // The line between the tree and the changes, a step at a time, as a drag moves it; folded, the tree opens again
+        const wider = k === "wider";
+        const a = flowRef.current?.getBoundingClientRect().width ?? 0;
+        const b = chgRef.current?.getBoundingClientRect().width ?? 0;
+        const to = flowDrag(a + (wider ? 48 : -48), b - (wider ? 48 : -48));
+        if (flowShut) {
+          if (wider) {
+            flipFlow();
+          }
+        } else if (to.fr) {
+          setFlowFr(to.fr);
+          kept.set("treefy:flow-w", to.fr);
+        } else {
+          toast(
+            wider
+              ? "The tree is as wide as it goes"
+              : `The tree is as narrow as it goes: ${keyName("treePanel")} folds it`,
+            "edge"
+          );
+        }
       } else if (k === "split") {
         // As the card's button: only a card with old and new lines both turns
         const parts = selItem ? cardOf(selItem).filter((x) => x.i >= 0) : [];
@@ -1605,14 +1729,21 @@ function Panels({
       } else if (k === "treePanel") {
         flipFlow();
       } else if (k === "out" && selNode !== undefined) {
-        // Back to the tree, on the node you're on: the change you were at is where D goes back in
-        if (inChanges && selChange) {
+        // Back to the tree, on the node you're on: the change you were at is where D goes back in; from its description, D lands there
+        if (head) {
+          left.current.delete(placeOf());
+          toSide("node");
+        } else if (inChanges && selChange) {
           left.current.set(placeOf(), selChange);
           toSide("node");
           patch({ file: undefined, hunk: undefined });
         }
         reveal(treeRow(), false);
-      } else if (k === "close" && inChanges && selNode !== undefined) {
+      } else if (
+        k === "close" &&
+        (inChanges || head) &&
+        selNode !== undefined
+      ) {
         // Esc out of the changes, back to the node they're under
         toSide("node");
         patch({ file: undefined, hunk: undefined });
@@ -1851,7 +1982,7 @@ function Panels({
           aria-label="The changes"
           // Pressed or scrolled, the changes are where you are: W and S walk them, never the nodes
           onPointerDown={() => void toSide("change")}
-          onWheel={() => void toSide("change")}
+          onWheel={() => void (toSide("change"), (atHead.current = false))}
         >
           <ChangesPane
             review={review}
@@ -1885,7 +2016,7 @@ function Panels({
             onCheck={checkChange}
             onCheckNode={(id) => checkNode(id, undefined, true)}
             onPickNode={() => {
-              toSide("node");
+              toHead();
               patch({ file: undefined, hunk: undefined });
             }}
             onNode={(doc, id) =>
@@ -2995,7 +3126,8 @@ export function ChangeCard({
     () => (done ? [] : hs.map((x) => priorOf(u, f.path, x.lines))),
     [done, hs, u, remembered]
   );
-  const [whole, setWhole] = useState(false);
+  // Whole at first; what moved since your review a press away (Shift and Q flips the card picked)
+  const [whole, setWhole] = useState(true);
   const gaps = useGaps(f, ix);
   // The indentation every line it shows shares, its changes' and the lines opened around them, left out as the settings say
   const { dedent, tabWidth } = settings.value;
@@ -3215,10 +3347,22 @@ export function ChangeCard({
             class={`${pins ? "pins" : ""} ${cut ? "cut" : ""}`}
             style={cut ? { "--cut": String(cut) } : undefined}
           >
-            {(h?.context ||
-              links.length > 0 ||
-              !explains.length ||
-              prior.some(Boolean)) && (
+            {/* Since your review or the whole, floating at the card's top right under its header as you read down it */}
+            {prior.some(Boolean) && (
+              <div class="sincefloat">
+                <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
+                  <Seg
+                    value={whole ? "whole" : "since"}
+                    onChange={(v) => setWhole(v === "whole")}
+                    options={[
+                      { value: "since", label: "Since your review" },
+                      { value: "whole", label: "Whole" },
+                    ]}
+                  />
+                </span>
+              </div>
+            )}
+            {(h?.context || links.length > 0 || !explains.length) && (
               <div class="cx">
                 {h?.context && <span class="ctx mono">{h.context}</span>}
                 {links.map((l) => (
@@ -3242,21 +3386,6 @@ export function ChangeCard({
                 {!explains.length && (
                   <span class="chip flag">
                     <Alert size={11} /> no node explains it
-                  </span>
-                )}
-                {prior.some(Boolean) && (
-                  <span
-                    class="sincetoggle"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Seg
-                      value={whole ? "whole" : "since"}
-                      onChange={(v) => setWhole(v === "whole")}
-                      options={[
-                        { value: "since", label: "Since your review" },
-                        { value: "whole", label: "Whole" },
-                      ]}
-                    />
                   </span>
                 )}
               </div>

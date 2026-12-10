@@ -81,6 +81,8 @@ export const reviews = signal<ReadonlyMap<string, Review>>(new Map());
 export const loading = signal<ReadonlySet<string>>(new Set());
 export const errors = signal<ReadonlyMap<string, string>>(new Map());
 export const paletteOpen = signal(false);
+/** What the box opens with, once: a key that asks for a scope sets it before opening it. */
+export const boxQuery = signal("");
 /** The version of treefy the app is, as its server or snapshot says: Settings show it. */
 export const version = signal<string | undefined>(undefined);
 /** The repo treefy app started with: every other one can be disconnected. */

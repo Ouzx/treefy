@@ -21,6 +21,7 @@ import { changesOf, titleOf } from "../lib/prs";
 import { model, places } from "../lib/tree";
 import { ago, fuzzy, plural, store as kept } from "../lib/util";
 import {
+  boxQuery,
   cycleTheme,
   go,
   helpOpen,
@@ -89,6 +90,8 @@ interface Item {
   path?: string;
   /** Another name it's found by, as a PR's branch. */
   also?: string;
+  /** A change's kind, which prs:, branches: and commits: search. */
+  kind?: "pr" | "branch" | "commit";
   /** A recent one, as it was kept. */
   kept?: Recent;
 }
@@ -111,6 +114,9 @@ const ASK: Record<Scope, string> = {
   line: "Go to a line in this file…",
   history: "contents:word  path:src/  message:word…",
   pr: "A PR by its number…",
+  prs: "A PR by its number, title or branch…",
+  branches: "A branch or a worktree, by its name…",
+  commits: "A commit, by its subject…",
   help: "The prefixes, each its own search…",
 };
 
@@ -143,7 +149,12 @@ function openFile(
  * of the open file, `#` to a symbol anywhere, `:` to a line, a number to a PR, and `?` lists the prefixes. Tab cycles the scope.
  */
 export function Palette() {
-  const [q, setQ] = useState("");
+  // Opened by a key that asks for a scope (` twice: prs:), at it; else empty
+  const [q, setQ] = useState(() => {
+    const at = boxQuery.value;
+    boxQuery.value = "";
+    return at;
+  });
   const [at, setAt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -183,7 +194,9 @@ export function Palette() {
         group: "Changes",
         label: t.title,
         hint: t.sub,
-        ...(pr && { also: e.label }),
+        // Found by its other name too: a PR's branch; a branch's or a commit's subject
+        also: pr ? e.label : t.sub,
+        kind: pr ? "pr" : e.target.kind === "commit" ? "commit" : "branch",
         icon: pr ? <PullRequest /> : <EntryIcon entry={e} />,
         route: { view: "review", entry: e.id },
       });
@@ -490,7 +503,13 @@ export function Palette() {
                   ? "a line of the file open"
                   : s.scope === "history"
                     ? "with path: and message:, commits by what they changed"
-                    : "each with its key",
+                    : s.scope === "prs"
+                      ? "PRs by number, title or branch; pr: or pr and a space too"
+                      : s.scope === "branches"
+                        ? "branches and worktrees by name; branch: too"
+                        : s.scope === "commits"
+                          ? "commits by subject; commit: too"
+                          : "each with its key",
           icon: <Search />,
           run: () => setQ(s.prefix),
         })),
@@ -566,6 +585,14 @@ export function Palette() {
           )
         : [];
     }
+    // A kind of change by name, every one of them when nothing follows
+    const kind = { prs: "pr", branches: "branch", commits: "commit" }[
+      scope as string
+    ];
+    if (kind) {
+      const pool = items.filter((i) => i.kind === kind);
+      return text ? match(pool, 200) : plain(pool.slice(0, 200));
+    }
     if (scope === "pr") {
       const list = (prs ?? [])
         .filter(
@@ -586,7 +613,20 @@ export function Palette() {
       );
     }
     if (text) {
-      return match([...items, ...named]);
+      // A kind's word alone, as pr or commits: that kind's changes first, then what else it finds
+      const lead = /^(prs?|branch(?:es)?|commits?)$/i.test(text)
+        ? items.filter(
+            (i) =>
+              i.kind ===
+              { p: "pr", b: "branch", c: "commit" }[
+                text[0]!.toLowerCase() as "p" | "b" | "c"
+              ]
+          )
+        : [];
+      return [
+        ...plain(lead.slice(0, 40)),
+        ...match([...items, ...named]).filter((x) => !lead.includes(x.i)),
+      ];
     }
     // Nothing typed: your recent places and commands, then where to go and what to run, then the changes and flows
     const back = recents.flatMap((x): Item[] =>
@@ -638,7 +678,12 @@ export function Palette() {
     }
   };
 
-  useEffect(() => input.current?.focus(), []);
+  // Focused as it opens, the caret after what it opened with
+  useEffect(() => {
+    const i = input.current;
+    i?.focus();
+    i?.setSelectionRange(i.value.length, i.value.length);
+  }, []);
   useEffect(() => setAt(0), [q]);
   useEffect(
     () =>
