@@ -43,8 +43,17 @@ const mark = (change: HTMLElement, done: boolean) => {
   setCheck(change.querySelector("[data-check-change]"), done ? "done" : "todo");
 };
 
-/** Binds a review view's checks, picks, folds and Approve; gives back what puts it as it was, for a demo that plays again. */
-export const bindReview = (demo: HTMLElement): { reset: () => void } => {
+/**
+ * Binds a review view's checks, picks, folds and Approve; gives back what puts it as it was, for a demo that plays again, and the
+ * pick and the marks the keys use (motions.ts).
+ */
+export const bindReview = (
+  demo: HTMLElement
+): {
+  reset: () => void;
+  pick: (id: string) => void;
+  markNodes: (ids: string[], done: boolean) => void;
+} => {
   const changes = [...demo.querySelectorAll<HTMLElement>("[data-change]")];
   const rows = [...demo.querySelectorAll<HTMLElement>(".grp[data-node]")];
   /** A node's changes; the loose row's, the ones no node explains. */
@@ -102,6 +111,14 @@ export const bindReview = (demo: HTMLElement): { reset: () => void } => {
     }
   };
 
+  /** The changes of these nodes ("loose", the code no node explains) reviewed, or not. */
+  const markNodes = (ids: string[], done: boolean) => {
+    for (const change of new Set(ids.flatMap(changesOf))) {
+      mark(change, done);
+    }
+    draw();
+  };
+
   demo.addEventListener("click", (event) => {
     const target = event.target as Element;
     const nodeCheck = target.closest<HTMLElement>("[data-check]");
@@ -134,7 +151,9 @@ export const bindReview = (demo: HTMLElement): { reset: () => void } => {
   });
   demo.addEventListener("keydown", (event) => {
     const row = event.target as HTMLElement;
+    // The keys' own, where they take Enter and Space (motions.ts)
     if (
+      !event.defaultPrevented &&
       row.matches(".grp[data-node]") &&
       (event.key === "Enter" || event.key === " ")
     ) {
@@ -154,6 +173,8 @@ export const bindReview = (demo: HTMLElement): { reset: () => void } => {
   });
 
   return {
+    markNodes,
+    pick,
     reset: () => {
       for (const change of changes) {
         mark(change, false);

@@ -647,6 +647,53 @@ button.chip:hover {
     stroke-dashoffset: 21;
   }
 }
+/* Your agent's mark (CallMark.astro), as the app draws it (apps/local/app/styles.css): a square with a dashed edge and the agent's
+   spark on its corner, never the round check you give; all of it in your agent's own color, its glyph too, which says the call by
+   its shape (✓, ?, ✗), on its own ground. A ✗ is the solid one, its glyph cut out of it (ADR-079, ADR-083) */
+.call {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px dashed var(--agent);
+  border-radius: 0.3125rem;
+  background: color-mix(in srgb, var(--agent) 12%, var(--surface));
+  color: var(--agent);
+  transition: transform var(--duration-quick) var(--ease-spring);
+}
+.call > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 3.2;
+}
+/* The agent's spark, a four-pointed star on the top right corner */
+.call::after {
+  content: "";
+  position: absolute;
+  top: -0.375rem;
+  right: -0.375rem;
+  width: 0.6875rem;
+  height: 0.6875rem;
+  background: var(--agent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0Q12 8 20 10Q12 12 10 20Q8 12 0 10Q8 8 10 0z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  pointer-events: none;
+  transition: transform var(--duration-medium) var(--ease-spring);
+}
+.call.x {
+  padding: 1px;
+  background: var(--agent) content-box;
+  color: var(--surface);
+}
+.call:hover {
+  transform: scale(1.15);
+}
+.call:hover::after {
+  transform: rotate(90deg);
+}
+
 /* A progress ring for done of total */
 .ring {
   width: 1.375rem;

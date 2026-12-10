@@ -25,6 +25,7 @@ The site's parts: the layout, the header and footer, the look, the theme, the tr
 │   ├── The tree → classes for depth and column, not inline styles, which the hashed CSP refuses → apps/web/src/shared/tree/Tree.astro
 │   ├── The spans → marks color, words stay → apps/web/src/shared/tree/Spans.astro
 │   ├── Folding → a press on a node with children, or Enter or Space, eases them shut, its dot ringed → apps/web/src/shared/tree/fold.ts#toggle
+│   ├── Your agent's mark → a pre-review's call on a node, beside its check: a dashed square in your agent's color with its spark, the call its glyph, as the app draws it → apps/web/src/shared/tree/CallMark.astro
 │   └── Keys → a tree is one tab stop: the arrows move between rows, and fold and unfold them → apps/web/src/shared/tree/keys.ts
 ├── 7. Small parts
 │   ├── Icons → the app's, drawn the same way, with the three systems' marks → apps/web/src/shared/components/Icon.astro

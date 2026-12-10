@@ -85,9 +85,9 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   ├── ADR-056 · Orkide's content features as data and API only; a privacy page of treefy's own → apps/web/src/pages/privacy.astro
 │   └── ADR-057 · Orkide's big-screen zoom, not taken: treefy's root font-size curve stays
 ├── The owner's review round, 2026-12-08
-    ├── ADR-058 · W A S D move, the arrows scroll, a capital is a key's variant: one model, with a tour of its own → apps/local/app/lib/keys.ts#KEYS
-    ├── ADR-059 · A tree reads one line a node: the root stands for its flow, any other node for its own line, its words beside the tree → apps/local/app/lib/tree.ts#nodeLinks
-    └── ADR-060 · A change's hunks as GitHub's Files changed shows them, whatever git's config says → packages/core/src/review.ts#OPTIONS
+│   ├── ADR-058 · W A S D move, the arrows scroll, a capital is a key's variant: one model, with a tour of its own → apps/local/app/lib/keys.ts#KEYS
+│   ├── ADR-059 · A tree reads one line a node: the root stands for its flow, any other node for its own line, its words beside the tree → apps/local/app/lib/tree.ts#nodeLinks
+│   └── ADR-060 · A change's hunks as GitHub's Files changed shows them, whatever git's config says → packages/core/src/review.ts#OPTIONS
 ├── The owner's second review round, 2026-12-08
 │   ├── ADR-061 · Space only marks: Ctrl and Space unmarks, Shift and Space folds; cards a stop each, A back to the tree where you were, redo → apps/local/app/lib/keys.ts#KEYS
 │   ├── ADR-062 · The tree as wide as its rows, light's tints whole, a call's lines framed as its own → apps/local/app/lib/first.ts
@@ -137,6 +137,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   ├── ADR-098 · Ctrl or ⌘ and P open the box too, with Shift at its commands → apps/local/app/lib/keys.ts#KEYS
 │   ├── ADR-099 · A review session emptied of its notes leaves the list → apps/local/notes.ts#sessions
 │   └── ADR-100 · A tour step's circle is its check: done, or not again → apps/local/app/ui/Wizard.tsx
+├── The landing at v0.19, 2026-12-13
+│   └── ADR-101 · The landing's review: your agent's marks beside your checks, the tree motions only while it has focus → apps/web/src/modules/landing/motions.ts#bindMotions
 └── The owner's ninth review round, 2026-12-13
     ├── ADR-102 · The number row picks the tabs of what's on top; Q and E the tabs inside → apps/local/app/ui/bits.tsx#Modal
     ├── ADR-103 · A tab that can't reach its server says why, in the app's look → apps/local/app/ui/Unreached.tsx#Unreached
@@ -776,6 +778,12 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision:** each step's circle in the list is a button of its own over the row: pressed, the step turns done or not, its changes marked or unmarked as one, a step with nothing to mark read or not, and nothing else moves (apps/local/app/ui/Wizard.tsx). Ctrl and Space, and Backspace pressed twice, unmark a read step as they do a marked one.
 - **Update 2026-12-13:** Uncheck all, at the end of the tour's progress once a step is done, marks every step not done: their changes unmarked as one step undo takes back, the steps read unread. The circle lies over its row in one grid cell, not positioned, as a positioned row moved the list's sliding highlight off the step open.
 - **Consequences:** the steps read stay in the browser as before; unmarking a step's changes is a step undo takes back, unreading one isn't.
+
+## ADR-101 · The landing's review: your agent's marks beside your checks, the tree motions only while it has focus
+
+- **Context:** the landing was last brought up to date at v0.11 (2026-12-02 and 03). Six review rounds since gave the app your agent's calls as orchid marks (ADR-075, ADR-079, ADR-083), the tree motions (ADR-081, ADR-092), the Wizard's reading order (ADR-052), `treefy ready`, and sibling repos linked by their worktrees (ADR-089). The owner approved a plan to bring the page up to v0.19.1, the hero's review story kept as it was.
+- **Decision:** the review section's demo shows a made-up pre-review's calls beside your checks, each drawn as the app draws your agent's mark (apps/web/src/shared/tree/CallMark.astro, `--agent`), on the nodes and the changes it called (apps/web/src/modules/landing/samples.ts#preReview). It takes four of the tree motions, W and S, Space, Enter twice and Backspace twice within 400 ms, only while it has focus, a click into it or a Tab to it: the listener is the demo's, never the page's, so Space still scrolls the page and the keys move nothing elsewhere, and a button keeps its own Space and Enter. A strip of caps under it names them and dips as each is pressed; a lone Enter or Backspace says it takes two. The hero's stage and the view by flow get neither. After it, a still list shows the Wizard's order for the same change (apps/web/src/modules/landing/Wizard.astro).
+- **Consequences:** the landing keeps one more copy of the app's look, your agent's mark, changed by hand when the app's changes (ADR-050). A motion the app adds isn't the demo's until it is added here too. A Mac shows Return and ⌫ on the caps, as the app does. With less motion asked for, the keys and marks all work, without the caps' dips and the rows' blinks.
 
 ## ADR-102 · The number row picks the tabs of what's on top; Q and E the tabs inside
 

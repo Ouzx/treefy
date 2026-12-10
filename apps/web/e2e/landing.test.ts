@@ -133,6 +133,41 @@ test("checking every node of a review, the code no node explains too, leaves not
   await expect(review.getByRole("button", { name: "Approve" })).toBeEnabled();
 });
 
+test("the review marks your agent's calls beside your checks, and takes the tree motions only while it has focus", async ({
+  page,
+}) => {
+  await page.goto("/#review");
+  const review = page.locator("#review [data-review]");
+  // Your agent's marks: a ✗ on the debug line, beside your round checks
+  await expect(
+    review.getByRole("img", { name: /Your agent's call: wrong/u })
+  ).toHaveCount(1);
+  // Never page-wide: before the demo has focus, S picks nothing in it
+  await page.keyboard.press("s");
+  await expect(review.locator(".grp.sel")).toHaveCount(0);
+  // Clicked into: S moves the pick down the tree, Space marks what's picked
+  await review.locator(".rv-code .cx").first().click();
+  for (const key of ["s", "s", "s"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one key after another, as the visitor presses them.
+    await page.keyboard.press(key);
+  }
+  await expect(review.locator(".grp.sel")).toHaveAttribute("data-node", "2");
+  await page.keyboard.press(" ");
+  await expect(review.locator('[data-change="delay"]')).toHaveClass(
+    /\bdone\b/u
+  );
+  // Up to the root, then Enter twice marks the whole flow, Backspace twice unmarks it
+  await page.keyboard.press("w");
+  await page.keyboard.press("w");
+  await expect(review.locator(".grp.sel")).toHaveAttribute("data-node", "0");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(review.locator("[data-done]")).toHaveText("2");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(review.locator("[data-done]")).toHaveText("0");
+});
+
 test("the page's rail checks a part as you pass it, and the visitor's press checks or clears it", async ({
   page,
 }) => {

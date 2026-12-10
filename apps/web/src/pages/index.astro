@@ -12,6 +12,7 @@ import ReviewView from "@/modules/landing/ReviewView.astro";
 import Section from "@/modules/landing/Section.astro";
 import SessionDemo from "@/modules/landing/SessionDemo.astro";
 import Shorter from "@/modules/landing/Shorter.astro";
+import Wizard from "@/modules/landing/Wizard.astro";
 import Icon from "@/shared/components/Icon.astro";
 import Said from "@/shared/components/Said.astro";
 import BaseLayout from "@/shared/layouts/BaseLayout.astro";
@@ -72,7 +73,12 @@ const samples = [
 
     <Section id="review" title={m.review_title({}, options)}>
       <p slot="text">{m.review_text({}, options)}</p>
-      <ReviewView />
+      <ReviewView calls keys />
+    </Section>
+
+    <Section id="wizard" title={m.wizard_title({}, options)}>
+      <p slot="text">{m.wizard_text({}, options)}</p>
+      <Wizard />
     </Section>
 
     <Section id="atlas" title={m.atlas_heading({}, options)}>
@@ -85,6 +91,12 @@ const samples = [
         <Said
           text={m.agents_text({ code: CODE }, options)}
           code="treefy notes"
+        />
+      </p>
+      <p slot="text">
+        <Said
+          text={m.agents_ready({ code: CODE }, options)}
+          code="treefy ready"
         />
       </p>
       <SessionDemo />

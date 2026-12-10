@@ -1,0 +1,34 @@
+---
+import Icon from "@/shared/components/Icon.astro";
+
+import type { Call } from "./tree.ts";
+
+/**
+ * Your agent's mark, as the app draws it (apps/local/app/ui/bits.tsx#CallMark): a square with a dashed edge and the agent's spark on
+ * its corner, all of it in your agent's color (`--agent`), never the round check that is yours; the call told by its glyph alone,
+ * ✗ the solid one. Its tooltip says whose it is and why; in a legend, beside its own words, it is a picture only. With no call,
+ * it draws nothing, so a place with none can pass what it has.
+ */
+interface Props {
+  call?: Call;
+  title?: string;
+  /** Beside words that say it: hidden from screen readers. */
+  decor?: boolean;
+}
+
+const { call, title, decor = false } = Astro.props;
+const SHADE = { "?": "q", "✓": "ok", "✗": "x" } as const;
+const GLYPH = { "?": "ask", "✓": "check", "✗": "x" } as const;
+---
+
+{call && title && (
+  <span
+    class={`call ${SHADE[call]}`}
+    title={title}
+    {...(decor
+      ? { "aria-hidden": "true" }
+      : { "aria-label": title, role: "img" })}
+  >
+    <Icon name={GLYPH[call]} size={14} />
+  </span>
+)}

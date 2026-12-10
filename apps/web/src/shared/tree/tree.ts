@@ -1,6 +1,15 @@
 import { lines, textOf } from "@treefy/core";
 import type { Diff, Span } from "@treefy/core";
 
+/** Your agent's call on a place, as a pre-review makes it: ✗ wrong, ? worth a look, ✓ fine to skim (CallMark.astro). */
+export type Call = "✗" | "?" | "✓";
+
+/** A call as a mark draws it: the call, and what its tooltip says. */
+export interface CallSaid {
+  call: Call;
+  title: string;
+}
+
 /**
  * A tree's node as treefy's web app draws it (apps/local/app/lib/tree.ts#groups), read by treefy's own core: the page's trees are
  * written as plain-text trees in the treefy format, and drawn on the server with lines and dots.

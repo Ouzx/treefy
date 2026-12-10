@@ -3,8 +3,10 @@ import type { Diff } from "@treefy/core";
 
 import Icon from "@/shared/components/Icon.astro";
 
+import CallMark from "./CallMark.astro";
 import Spans from "./Spans.astro";
 import { rows } from "./tree.ts";
+import type { CallSaid } from "./tree.ts";
 
 /**
  * A tree as treefy's web app draws it (apps/local/app/ui/Tree.tsx#FlowTree), rendered on the server: drawn, each level's line and a
@@ -31,6 +33,8 @@ interface Props {
   /** A check on each node listed, with how far it is reviewed. */
   checks?: Record<number, "todo" | "done">;
   checkLabel?: (name: string) => string;
+  /** Your agent's call on a node, its mark beside your check (CallMark.astro). */
+  calls?: Record<number, CallSaid>;
   /** Show each node's code as chips after its words. */
   refs?: boolean;
   /** Drawn for looking, not using: no focus or presses (the hero's demo, played by its own script). */
@@ -51,6 +55,7 @@ const {
   counts = {},
   checks = {},
   checkLabel = (name: string) => name,
+  calls = {},
   refs = true,
   still = false,
   class: extra = "",
@@ -151,13 +156,14 @@ const classes = (...names: (string | false | undefined)[]) =>
                 </span>
               )}
             </span>
-            {(counts[r.id] || checks[r.id]) && (
+            {(counts[r.id] || checks[r.id] || calls[r.id]) && (
               <span class="gside">
                 {counts[r.id] && (
                   <span class="chip link" title={String(counts[r.id])}>
                     {counts[r.id]}
                   </span>
                 )}
+                <CallMark {...calls[r.id]} />
                 {checks[r.id] &&
                   (still ? (
                     <span class={`ck ${checks[r.id]}`} data-check={r.id}>

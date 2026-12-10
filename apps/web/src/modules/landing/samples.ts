@@ -5,6 +5,8 @@
  * Nothing here comes from real work.
  */
 
+import type { Call } from "@/shared/tree/tree.ts";
+
 export interface CodeLine {
   /** Its number in the file after the change; none for a removed line. */
   n?: number;
@@ -173,6 +175,28 @@ export const reviewChanges: Change[] = [
     path: "src/log.ts",
   },
 ];
+
+/** Why a call says what it says: its words' message, review_why_<why>. */
+export type Why = "cap" | "online" | "log";
+
+/**
+ * A fresh agent's pre-review of the change, as the review demo marks it beside your checks: its calls by place, the flow's nodes (by
+ * their order in review_tree) and the changes (by id). "Try again" has none, so the Wizard's section walks it by weight.
+ */
+export const preReview: {
+  nodes: Record<number, { call: Call; why: Why }>;
+  changes: Record<string, { call: Call; why: Why }>;
+} = {
+  changes: {
+    delay: { call: "?", why: "cap" },
+    log: { call: "✗", why: "log" },
+    online: { call: "✓", why: "online" },
+  },
+  nodes: {
+    2: { call: "?", why: "cap" },
+    4: { call: "✓", why: "online" },
+  },
+};
 
 /** The PR atlas: main, and each PR on its own colored line, stacks continuing along it. */
 export interface Station {

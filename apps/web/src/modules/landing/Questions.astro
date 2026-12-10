@@ -20,6 +20,7 @@ const questions = [
   { a: m.q_doc_a({}, options), id: "doc", q: m.q_doc({}, options) },
   { a: m.q_diff_a({}, options), id: "diff", q: m.q_diff({}, options) },
   { a: m.q_keep_a({}, options), id: "keep", q: m.q_keep({}, options) },
+  { a: m.q_keys_a({}, options), id: "keys", q: m.q_keys({}, options) },
   {
     a: m.q_claude_a({ code: CODE }, options),
     code: "treefy mcp",
@@ -29,6 +30,7 @@ const questions = [
   { a: m.q_data_a({}, options), id: "data", q: m.q_data({}, options) },
   { a: m.q_systems_a({}, options), id: "systems", q: m.q_systems({}, options) },
   { a: m.q_github_a({}, options), id: "github", q: m.q_github({}, options) },
+  { a: m.q_repos_a({}, options), id: "repos", q: m.q_repos({}, options) },
   {
     a: m.q_languages_a({}, options),
     id: "languages",
