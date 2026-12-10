@@ -293,7 +293,10 @@ export const HELP: [
         ["searchCode"],
       ],
       ["These keys", ["help"]],
-      ["The legend: what the page's marks and colors mean", ["legend"]],
+      [
+        "The legend: what the page's marks and colors mean; again, shut",
+        ["legend"],
+      ],
       [
         "In the review session: start a new one; copy its open notes",
         ["newSession", "copyNotes"],

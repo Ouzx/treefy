@@ -293,7 +293,11 @@ export function Shell() {
               x.scrollHeight > x.clientHeight &&
               /auto|scroll/.test(getComputedStyle(x).overflowY)
           )
-        : (here.pane?.() ??
+        : // The view's pane for the keys' side, else the one the keys focused in, else the one under the pointer
+          (here.pane?.() ??
+          (document.activeElement === document.body
+            ? undefined
+            : scrollerOf(document.activeElement)) ??
           scrollerOf(document.elementFromPoint(pointer.x, pointer.y)) ??
           document.scrollingElement);
       if (!box) {
@@ -1068,7 +1072,7 @@ function KeysTab() {
         {!q.trim() && (
           <p class="kmotions">
             <strong>Tree motions</strong>{" "}
-            <Keyed text="go the same way on every page and in every dialog: [[up]] [[down]] the list at hand, [[out]] [[in]] out and in, [[prevTab]] [[nextTab]] the tabs, [[act]] marks. Pressed twice, [[markNode]] marks a whole node and [[unmarkNode]] unmarks it; [[nextNode]] and [[prevNode]] go on or back, marking nothing." />
+            <Keyed text="go the same way on every page and in every dialog: [[up]] [[down]] the list at hand, [[out]] [[in]] out and in, [[prevTab]] [[nextTab]] the tabs, [[act]] marks, [[scrollUp]] [[scrollDown]] scroll the side they're on. Pressed twice, [[markNode]] marks a whole node and [[unmarkNode]] unmarks it; [[nextNode]] and [[prevNode]] go on or back, marking nothing." />
           </p>
         )}
         {!found.length && !boxRows.length && (

@@ -416,13 +416,16 @@ export function LegendButton() {
   const pop = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      // A view that presses the button itself (Review) already did; with a dialog or a popover up, the key is theirs
-      if (
-        e.defaultPrevented ||
-        !hit(e, "legend") ||
-        inField(e) ||
-        document.querySelector(".scrim, :popover-open")
-      ) {
+      // On every page; open, the key shuts it again; with a dialog or another
+      // popover up, the key is theirs
+      if (e.defaultPrevented || !hit(e, "legend") || inField(e)) {
+        return;
+      }
+      if (pop.current?.matches(":popover-open")) {
+        e.preventDefault();
+        return pop.current.hidePopover();
+      }
+      if (document.querySelector(".scrim, :popover-open")) {
         return;
       }
       e.preventDefault();

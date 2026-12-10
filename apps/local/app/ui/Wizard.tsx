@@ -60,6 +60,7 @@ import {
   flash,
   Loading,
   reveal,
+  roomy,
   Ring,
   tip,
   useSlide,
@@ -437,7 +438,10 @@ function Walk({
   // F, anywhere, adds the step to the review session
   useEffect(() => {
     here.note = step && (() => writeNote(step.at));
-    here.pane = () => document.querySelector(".wmain");
+    // The arrows scroll the side the keys are on: the steps, else the step's cards
+    here.pane = () =>
+      roomy(pick === undefined && document.querySelector(".wside")) ??
+      document.querySelector(".wmain");
     return () => void ((here.note = undefined), (here.pane = undefined));
   });
   useEffect(() => document.querySelector(".wmain")?.scrollTo({ top: 0 }), [i]);

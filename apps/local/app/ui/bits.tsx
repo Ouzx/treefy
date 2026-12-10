@@ -631,6 +631,10 @@ export function keepBelow(el: HTMLElement | null, ms: number) {
 }
 
 /** The pane an element scrolls in: its nearest ancestor that scrolls up and down. */
+/** A pane, when it has more than it shows, to scroll; else none. */
+export const roomy = (el: Element | null | false | undefined) =>
+  el && el.scrollHeight > el.clientHeight ? el : undefined;
+
 export function scrollerOf(el: Element | null | undefined) {
   let box = el?.parentElement;
   while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) {

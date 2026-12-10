@@ -156,6 +156,7 @@ import {
   keepBelow,
   resizeDrag,
   reveal,
+  roomy,
   tip,
   unreveal,
   useFold,
@@ -1328,10 +1329,12 @@ function Panels({
     }
   };
 
-  // F, anywhere, adds what was picked here to the review session; the arrows scroll the code and what the pick explains
+  // F, anywhere, adds what was picked here to the review session; the arrows scroll the side the keys are on, the tree or the
+  // changes, as the line along its top says; a tree with nothing more to show leaves them the changes'
   useEffect(() => {
     here.note = comment;
-    here.pane = () => chgRef.current;
+    here.pane = () =>
+      roomy(lastPick.current === "node" && flowRef.current) ?? chgRef.current;
     return () => void ((here.note = undefined), (here.pane = undefined));
   });
   // The card heading the changes' pane, under its held header: the change the keys start from when none is picked
@@ -1377,7 +1380,6 @@ function Panels({
         "treePanel",
         "close",
         "filter",
-        "legend",
         "uncheck",
         "fold",
         ...(control ? [] : (["act"] as const)),
@@ -1395,8 +1397,8 @@ function Panels({
       const last = space.current;
       space.current = undefined;
       clearTimeout(lone.current);
-      // The noise filter and the legend: their buttons, pressed
-      if (k === "filter" || k === "legend") {
+      // The noise filter: its button, pressed (the legend's key is its own, ui/Legend.tsx)
+      if (k === "filter") {
         e.preventDefault();
         pressKey(k, document);
         return;
