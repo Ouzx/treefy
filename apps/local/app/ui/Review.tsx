@@ -199,7 +199,7 @@ import {
   PathIcon,
   X,
 } from "./icons";
-import { LinkAsk } from "./Linked";
+import { linked, NotHere } from "./Linked";
 import { flip, hidden, hides, NoiseMenu, useGenerated } from "./Noise";
 import { Outline, outline } from "./outline";
 import type { OutlineRow } from "./outline";
@@ -1046,6 +1046,11 @@ function Panels({
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setClosed(new Set()), [cur?.doc.path]);
   const lastPick = useRef<"node" | "change">("node");
+  // Where the keys are, on the panes too: after a key, a line along that side's top says it (the stylesheet, .keyed)
+  const toSide = (v: "node" | "change") => {
+    lastPick.current = v;
+    panes.current?.setAttribute("data-keys", v);
+  };
   // The change each node was left at, by A, for D to go back to; and the card a check just marked, to keep in sight
   const left = useRef(new Map<string, string>());
   const acted = useRef<string | undefined>(undefined);
@@ -1148,7 +1153,7 @@ function Panels({
         : hunkIn(chgRef.current, key)?.closest(".chg");
     // A change picked from anywhere (N, Read first, the map, the find, a link) is what the keys are on, as one pressed among the changes
     if (selChange) {
-      lastPick.current = "change";
+      toSide("change");
     }
     const marked = card(acted.current);
     const quiet = pressed();
@@ -1177,7 +1182,7 @@ function Panels({
     setMobile("flow");
   };
   const pressNode = (id: string) => {
-    lastPick.current = "node";
+    toSide("node");
     setClosed((c) => {
       const up = ancestors(id).filter((a) => c.has(a));
       if (!up.length) {
@@ -1195,11 +1200,11 @@ function Panels({
     setMobile("changes");
   };
   const pickChange = (it: Item) => {
-    lastPick.current = "change";
+    toSide("change");
     patch({ file: it.f.path, hunk: it.i });
   };
   const pickFile = (file: string) => {
-    lastPick.current = "change";
+    toSide("change");
     const it = changesFor("file", review, cur, undefined, file)[0];
     setPicked(file);
     setWide(false);
@@ -1528,7 +1533,7 @@ function Panels({
           const v = views.find((x) => x.doc.path === doc);
           const ns = v ? walkOf(v) : [];
           if (v && ns.length) {
-            lastPick.current = "node";
+            toSide("node");
             setPicked(undefined);
             setWide(false);
             patch({
@@ -1601,17 +1606,17 @@ function Panels({
         // Back to the tree, on the node you're on: the change you were at is where D goes back in
         if (inChanges && selChange) {
           left.current.set(placeOf(), selChange);
-          lastPick.current = "node";
+          toSide("node");
           patch({ file: undefined, hunk: undefined });
         }
         reveal(treeRow(), false);
       } else if (k === "close" && inChanges && selNode !== undefined) {
         // Esc out of the changes, back to the node they're under
-        lastPick.current = "node";
+        toSide("node");
         patch({ file: undefined, hunk: undefined });
       } else {
         // Out of the flow's changes, or Esc at a node: back to the whole flow
-        lastPick.current = "node";
+        toSide("node");
         setPicked(undefined);
         setWide(false);
         patch({ node: undefined, file: undefined, hunk: undefined });
@@ -1713,6 +1718,7 @@ function Panels({
         class={`panes4 ${showRoot ? "" : "noroot"} ${showFiles ? "withfiles" : ""} ${flowShut ? "noflow" : ""} ${flowFr === "auto" ? "" : "manual"}`}
         style={flowFr === "auto" ? undefined : { "--flow": `${flowFr}fr` }}
         data-mobile={mobile}
+        data-keys={lastPick.current}
       >
         <aside class="pane rootpane" aria-label="The root tree">
           <RootPane
@@ -1842,8 +1848,8 @@ function Panels({
           ref={chgRef}
           aria-label="The changes"
           // Pressed or scrolled, the changes are where you are: W and S walk them, never the nodes
-          onPointerDown={() => void (lastPick.current = "change")}
-          onWheel={() => void (lastPick.current = "change")}
+          onPointerDown={() => void toSide("change")}
+          onWheel={() => void toSide("change")}
         >
           <ChangesPane
             review={review}
@@ -1877,7 +1883,7 @@ function Panels({
             onCheck={checkChange}
             onCheckNode={(id) => checkNode(id, undefined, true)}
             onPickNode={() => {
-              lastPick.current = "node";
+              toSide("node");
               patch({ file: undefined, hunk: undefined });
             }}
             onNode={(doc, id) =>
@@ -2711,7 +2717,9 @@ function readHead(path: string) {
         : Promise.resolve(undefined)
     )
       .then((x) => x ?? src.value.file(name.value, path))
-      .catch(() => undefined);
+      .catch(() => undefined)
+      // One not there is asked again, as a repo it's in gets linked
+      .then((x) => (x === undefined && texts.delete(key), x));
     texts.set(key, t);
   }
   return t;
@@ -2731,7 +2739,7 @@ export function NamedCode({
     return () => {
       live = false;
     };
-  }, [place.path]);
+  }, [place.path, linked.value]);
   const lines = text?.split("\n") ?? [];
   const range =
     text == null
@@ -2795,9 +2803,7 @@ export function NamedCode({
           style={{ padding: "8px 16px", fontSize: "var(--text-md)" }}
         >
           {text === undefined ? (
-            <>
-              This file is not there. <LinkAsk path={place.path} />
-            </>
+            <NotHere path={place.path} />
           ) : (
             `No ${place.symbol} in this file.`
           )}

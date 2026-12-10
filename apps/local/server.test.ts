@@ -1832,6 +1832,62 @@ describe("linked repos", () => {
     expect(await json("/api/linked/near")).toEqual({});
   });
 
+  test("/api/file: a path whose first folder is another repo's reads it in its worktree on the review's branch, linked first with no press when it sits beside the project on that branch; /api/linked/auto links the docs' repos so", async () => {
+    const around = scratch();
+    const made = (path: string) => (mkdirSync(path, { recursive: true }), path);
+    const dir = made(join(around, "shop"));
+    repo({ "src/job.ts": JOB, "docs/job.md": DOC }, dir);
+    git(dir, "checkout", "-qb", "wt/pay");
+    commit(dir, { "src/job.ts": SEND });
+    const billing = repo(
+      { "src/lid.ts": "old\n" },
+      made(join(around, "billing"))
+    );
+    const wt = join(around, "wt-billing-pay");
+    git(billing, "worktree", "add", "-qb", "wt/pay", wt);
+    writeFileSync(join(wt, "src/lid.ts"), "on the branch\n");
+    const ledger = repo({ "a.md": "a\n" }, made(join(around, "ledger")));
+    git(
+      ledger,
+      "worktree",
+      "add",
+      "-qb",
+      "wt/pay",
+      join(around, "wt-ledger-pay")
+    );
+    const { get, send, json } = await start(dir);
+    const read = async (path: string, entry = "branch:wt/pay") => {
+      const r = await get(
+        `/api/file?path=${encodeURIComponent(path)}&entry=${encodeURIComponent(entry)}&side=head`
+      );
+      return [r.status, await r.text()];
+    };
+    expect(await read("billing/src/lid.ts")).toEqual([200, "on the branch\n"]);
+    expect((await json("/api/linked")).repos).toEqual({ billing });
+    // With no branch, the linked folder itself; a repo by no name beside, none
+    expect(await (await get("/api/file?path=billing/src/lid.ts")).text()).toBe(
+      "old\n"
+    );
+    expect((await read("nowhere/src/x.ts"))[0]).toBe(404);
+    const auto = (body: unknown) =>
+      send("POST", "/api/linked/auto", JSON.stringify(body), {
+        "content-type": "application/json",
+      });
+    const ok = await auto({
+      names: ["ledger", "nowhere"],
+      entry: "branch:wt/pay",
+    });
+    expect([ok.status, await ok.json()]).toEqual([200, ["ledger"]]);
+    expect((await json("/api/linked")).repos).toEqual({ billing, ledger });
+    for (const bad of [
+      {},
+      { names: ["a/b"], entry: "branch:x" },
+      { names: [] },
+    ]) {
+      expect([bad, (await auto(bad)).status]).toEqual([bad, 400]);
+    }
+  });
+
   test("a review reads a link into a linked repo there: linked from the app, each review is read again, a commit's kept one too", async () => {
     const billing = repo({ "docs/pay.md": PAY });
     const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });

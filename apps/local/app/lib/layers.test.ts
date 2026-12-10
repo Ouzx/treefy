@@ -29,16 +29,16 @@ describe("Esc and a click outside act on the topmost layer only, whatever opened
     const inDialog = (t: unknown) => t === "dialog" || t === "menu";
     s.open({ close: dialog, holds: inDialog });
     s.open({ close: menu, holds: (t) => t === "menu" });
-    // The dialog's own rows are outside the menu: the menu closes, the dialog stays
-    s.outside("dialog");
+    // The dialog's own rows are outside the menu: the menu closes, the dialog stays; it says it closed one, so the click goes no further
+    expect(s.outside("dialog")).toBe(true);
     expect(menu).toHaveBeenCalledOnce();
     expect(dialog).not.toHaveBeenCalled();
-    s.outside("menu");
+    expect(s.outside("menu")).toBe(false);
     expect(menu).toHaveBeenCalledOnce();
     const tour = layers();
     const t = vi.fn<() => void>();
     tour.open({ close: t });
-    tour.outside("anywhere");
+    expect(tour.outside("anywhere")).toBe(false);
     expect(t).not.toHaveBeenCalled();
   });
 

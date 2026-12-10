@@ -93,6 +93,8 @@ export {
   LIVE,
   review,
   targetOf,
+  branchOf,
+  linkedDir,
   type Attach,
   type Naming,
   type Catalog,

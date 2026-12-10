@@ -223,6 +223,12 @@ export function api(key?: string): Source {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: repo, dismissed: on }),
       }),
+    autoLink: (name, repos, entry) =>
+      json<string[]>(`/api/linked/auto?${of(name)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ names: repos, entry }),
+      }),
     near: (name, repos) =>
       json<Record<string, string>>(
         `/api/linked/near?${of(name)}${repos.map((r) => `&name=${enc(r)}`).join("")}`

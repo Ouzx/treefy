@@ -72,6 +72,41 @@ export async function nearRepos(
   return out;
 }
 
+/**
+ * Links, with no press, each repo by these names that `nearRepos` finds and that has a worktree, or its checkout, on the branch under
+ * review: work across repos runs on one branch name, so that one is the repo meant. Never a name linked or dismissed already. Gives
+ * the names it linked.
+ */
+export async function autoLink(
+  store: string,
+  top: string,
+  names: readonly string[],
+  branch: string | undefined,
+  known: readonly string[]
+) {
+  const linked = linkedRepos(store);
+  const gone = dismissedRepos(store);
+  const want = names.filter(
+    (n) => !(Object.hasOwn(linked, n) || gone.includes(n))
+  );
+  const out: string[] = [];
+  if (!(branch && want.length)) {
+    return out;
+  }
+  for (const [name, path] of Object.entries(
+    await nearRepos(top, want, known)
+  )) {
+    const list = await io
+      .git(["-C", path, "worktree", "list", "--porcelain"])
+      .catch(() => "");
+    if (list.split("\n").includes(`branch refs/heads/${branch}`)) {
+      await linkRepo(store, name, path);
+      out.push(name);
+    }
+  }
+  return out;
+}
+
 /** Why a name can't name a linked repo, if it can't: it is one folder's name, as a link's first folder. */
 export const nameFlaw = (name: unknown) =>
   typeof name === "string" &&

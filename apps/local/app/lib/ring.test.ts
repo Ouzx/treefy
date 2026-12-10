@@ -11,14 +11,20 @@ function page() {
   };
   const classes = new Set<string>() as Set<string> & {
     toggle: (c: string, on: boolean) => void;
-    remove: (c: string) => void;
+    remove: (...c: string[]) => void;
   };
   classes.toggle = (c, on) => void (on ? classes.add(c) : classes.delete(c));
-  classes.remove = (c) => void classes.delete(c);
+  classes.remove = (...cs: string[]) =>
+    void cs.forEach((c) => classes.delete(c));
   doc.documentElement = { classList: classes };
   watchRing(doc as unknown as Document);
-  const fire = (type: string) => doc.dispatchEvent(new Event(type));
-  return { fire, ring: () => classes.has("kb") };
+  const fire = (type: string, key = "w") =>
+    doc.dispatchEvent(Object.assign(new Event(type), { key }));
+  return {
+    fire,
+    ring: () => classes.has("kb"),
+    keyed: () => classes.has("keyed"),
+  };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -52,4 +58,18 @@ test("focus a script moves later, as a dialog opening on its field, shows none",
   vi.runAllTimers();
   p.fire("focusin");
   expect(p.ring()).toBe(false);
+});
+
+test("after a key, until the pointer presses, the page is keyed: the side the keys are on shows; Shift or Ctrl alone doesn't key it", () => {
+  vi.useFakeTimers();
+  const p = page();
+  p.fire("keydown", "Shift");
+  p.fire("keydown", "Control");
+  expect(p.keyed()).toBe(false);
+  p.fire("keydown", "d");
+  expect(p.keyed()).toBe(true);
+  vi.runAllTimers();
+  expect(p.keyed()).toBe(true);
+  p.fire("pointerdown");
+  expect(p.keyed()).toBe(false);
 });

@@ -1065,6 +1065,12 @@ function KeysTab() {
         <Keys chord="/" />
       </div>
       <div class="mb">
+        {!q.trim() && (
+          <p class="kmotions">
+            <strong>Tree motions</strong>{" "}
+            <Keyed text="go the same way on every page and in every dialog: [[up]] [[down]] the list at hand, [[out]] [[in]] out and in, [[prevTab]] [[nextTab]] the tabs, [[act]] marks. Pressed twice, [[markNode]] marks a whole node and [[unmarkNode]] unmarks it; [[nextNode]] and [[prevNode]] go on or back, marking nothing." />
+          </p>
+        )}
         {!found.length && !boxRows.length && (
           <p class="faint">No key does “{q.trim()}”.</p>
         )}

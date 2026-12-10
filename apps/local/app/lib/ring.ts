@@ -12,5 +12,16 @@ export function watchRing(doc: Document) {
     true
   );
   doc.addEventListener("focusin", () => root.classList.toggle("kb", key), true);
-  doc.addEventListener("pointerdown", () => root.classList.remove("kb"), true);
+  doc.addEventListener(
+    "pointerdown",
+    () => root.classList.remove("kb", "keyed"),
+    true
+  );
+  // `keyed` from a key that isn't Shift, Ctrl, Alt or Meta alone until the pointer presses: the side the keys are on shows meanwhile
+  doc.addEventListener(
+    "keydown",
+    (e) =>
+      /^(Shift|Control|Alt|Meta)$/.test(e.key) || root.classList.add("keyed"),
+    true
+  );
 }

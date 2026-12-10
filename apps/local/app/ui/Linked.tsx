@@ -86,6 +86,30 @@ export const needLink = computed(() => {
   return unlinked.value.filter((r) => !gone.includes(r.repo));
 });
 
+// The repos the docs link into that ask to be linked, each linked with no press when it sits beside the project on the branch of the
+// review open (apps/local/links.ts#autoLink): asked once a project, entry and names
+let tried = "";
+effect(() => {
+  const s = src.value;
+  const entry = route.value.entry;
+  const repos = needLink.value.map((r) => r.repo);
+  const at = name.value;
+  const key = `${at}|${entry}|${repos.join(",")}`;
+  if (!(s?.autoLink && entry && repos.length) || key === tried) {
+    return;
+  }
+  tried = key;
+  void s
+    .autoLink(at, repos, entry)
+    .then((done) => {
+      if (done.length && name.value === at) {
+        toast(`Linked ${done.join(", ")}: on this branch beside the project`);
+        void loadLinked();
+      }
+    })
+    .catch(() => {});
+});
+
 /** The repo a path's first folder names when it isn't linked to the project, as a tour's step names a doc or a file in another repo. */
 export const unlinkedOf = (path: string) => {
   const k = known();
@@ -111,6 +135,52 @@ export function LinkAsk({ path }: { path: string }) {
       </button>
     </span>
   ) : null;
+}
+
+/**
+ * What a code reference names that can't be read, as a page that isn't there says it: the file in a repo not linked to the project,
+ * with a press to link it in Settings; one in a linked repo that has no such file there or on this branch; else not in this change.
+ */
+export function NotHere({ path }: { path: string }) {
+  const k = known();
+  const to = k && whereTo(path, k.docs, k.l, k.self);
+  const [title, why] =
+    to?.kind === "unlinked"
+      ? [
+          `In ${to.repo}, another repo`,
+          `This code lives in ${to.repo}, which isn't linked to this project, so it can't be read here. Link it once in Settings, and its files and docs open from here.`,
+        ]
+      : to?.kind === "linked"
+        ? [
+            `Not in ${to.repo}`,
+            `${to.repo} is linked, but neither its folder nor a worktree of it on this branch has this file. Check the branch out there, or link the folder that has it.`,
+          ]
+        : [
+            "Not in this change",
+            "Neither this change nor the working tree has this file: it may be renamed, or not written yet.",
+          ];
+  const repo = to && to.kind !== "here" ? to.repo : undefined;
+  return (
+    <div class="nothere">
+      <span class="nh-code" aria-hidden="true">
+        404
+      </span>
+      <strong>{title}</strong>
+      <p>{why}</p>
+      {repo && (
+        <button
+          type="button"
+          class="lk-ov"
+          onClick={() => goLink(repo)}
+          title="Settings › Project › Linked repos"
+        >
+          <Link size={14} />
+          {to?.kind === "unlinked" ? `Link ${repo}` : "Linked repos"}
+          <ChevronRight size={13} />
+        </button>
+      )}
+    </div>
+  );
 }
 
 /**

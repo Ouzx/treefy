@@ -1271,25 +1271,8 @@ function linkedDocs(
   self: readonly string[]
 ) {
   const read = new Map<string, Promise<Shelved[]>>();
-  // The branch the review is on: a branch's, or the one a worktree has checked out
-  const on =
-    target.kind === "branch"
-      ? Promise.resolve(target.name)
-      : target.kind === "worktree"
-        ? io
-            .git(["-C", target.path, "symbolic-ref", "--short", "-q", "HEAD"])
-            .then(
-              (out) => out.trim() || undefined,
-              () => undefined
-            )
-        : Promise.resolve(undefined);
-  const dirOf = async (folder: string) => {
-    const name = await on;
-    return name
-      ? ((await worktrees(io, folder)).find((w) => w.branch === name)?.path ??
-          folder)
-      : folder;
-  };
+  const on = branchOf(io, target);
+  const dirOf = async (folder: string) => linkedDir(io, folder, await on);
   return async (link: string): Promise<Shelved | undefined> => {
     const to = repoOf(link);
     if (!to || self.includes(to.repo) || !Object.hasOwn(linked, to.repo)) {
@@ -1323,6 +1306,27 @@ function linkedDocs(
   };
 }
 type Far = ReturnType<typeof linkedDocs>;
+
+/** The branch a review is on: a branch's, or the one a worktree has checked out; none for a commit's or a detached worktree's. */
+export const branchOf = (io: Io, target: Target) =>
+  target.kind === "branch"
+    ? Promise.resolve<string | undefined>(target.name)
+    : target.kind === "worktree"
+      ? io
+          .git(["-C", target.path, "symbolic-ref", "--short", "-q", "HEAD"])
+          .then(
+            (out) => out.trim() || undefined,
+            () => undefined
+          )
+      : Promise.resolve(undefined);
+
+/** Where a linked repo is read for a review on a branch: its worktree with that branch checked out, when it has one, else its folder. */
+export const linkedDir = async (io: Io, folder: string, branch?: string) =>
+  branch
+    ? ((await worktrees(io, folder).catch(() => [])).find(
+        (w) => w.branch === branch
+      )?.path ?? folder)
+    : folder;
 
 /** A doc its root can't reach after the change: one it touched, or one its root reached before; none without a root. */
 function cutOff(ws: Workspace, path: string, touched: boolean): Flag[] {

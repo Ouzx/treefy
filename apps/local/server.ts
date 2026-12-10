@@ -28,7 +28,15 @@ import {
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import { LIVE, patch, review, targetOf, treesIn } from "@treefy/core";
+import {
+  branchOf,
+  linkedDir,
+  LIVE,
+  patch,
+  review,
+  targetOf,
+  treesIn,
+} from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
 import cli from "../cli/package.json";
@@ -62,6 +70,7 @@ import {
 import { io } from "./io";
 import { lanes as lanesOf } from "./lanes";
 import {
+  autoLink,
   dismissedRepos,
   dismissRepo,
   linkedRepos,
@@ -1425,7 +1434,33 @@ export async function serve({
         if (url.pathname === "/api/image") {
           return await imageOf(path, await image(io, repo.top, path, at));
         }
-        const text = await file(io, repo.top, path, at);
+        // A path whose first folder isn't one here but a linked repo's name, as a tour's step in another repo names one, is read
+        // there, in its worktree on the review's branch (core review.ts#linkedDir); a repo by that name beside the project on that
+        // branch is linked first, with no press (links.ts#autoLink)
+        const first = path.slice(0, path.indexOf("/"));
+        const far = async () => {
+          if (!first || nameFlaw(first) || existsSync(join(repo.top, first))) {
+            return undefined;
+          }
+          const branch = r ? await branchOf(io, r.target) : undefined;
+          const served = [...repos.values()].map((x) => x.top);
+          if (
+            (await autoLink(await store(), repo.top, [first], branch, served))
+              .length
+          ) {
+            repo.forget();
+          }
+          const l = linkedRepos(await store());
+          const folder = Object.hasOwn(l, first) ? l[first] : undefined;
+          return folder
+            ? file(
+                io,
+                await linkedDir(io, folder, branch),
+                path.slice(first.length + 1)
+              )
+            : undefined;
+        };
+        const text = (await file(io, repo.top, path, at)) ?? (await far());
         return text === undefined
           ? fail(404, `no file ${path}`)
           : new Response(text, {
@@ -1786,6 +1821,39 @@ export async function serve({
         // Each review is read again, a commit's kept one too; the watch tells the pages
         repo.forget();
         return linked();
+      }
+      case "POST /api/linked/auto": {
+        // The repos by these names that sit beside the project on the branch of the review open, linked with no press
+        const body: unknown = await req.json().catch(() => undefined);
+        const b = body as { names: unknown; entry: unknown };
+        if (
+          !Array.isArray(b?.names) ||
+          b.names.length > 100 ||
+          b.names.some((n) => nameFlaw(n)) ||
+          typeof b.entry !== "string"
+        ) {
+          return fail(
+            400,
+            'send {"names": [<repo names>], "entry": "<the review\'s entry>"}'
+          );
+        }
+        let branch: string | undefined;
+        try {
+          branch = await branchOf(io, await targetOf(io, repo.top, b.entry));
+        } catch (e) {
+          return fail(404, message(e));
+        }
+        const done = await autoLink(
+          await store(),
+          repo.top,
+          b.names as string[],
+          branch,
+          [...repos.values()].map((x) => x.top)
+        );
+        if (done.length) {
+          repo.forget();
+        }
+        return Response.json(done);
       }
       case "GET /api/linked/near": {
         // Where the repos by these names likely are, to link with one press: beside the project, or served here (links.ts#nearRepos)

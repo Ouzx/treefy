@@ -392,6 +392,12 @@ export interface Source {
   unlink?(name: string, repo: string): Promise<void>;
   /** The server only: dismisses a repo a project's docs link into, as one you don't have, or brings it back. */
   dismiss?(name: string, repo: string, on: boolean): Promise<Linked>;
+  /** The server only: links the repos by these names found beside the project on the branch of the review `entry`; gives those linked. */
+  autoLink?(
+    name: string,
+    repos: readonly string[],
+    entry: string
+  ): Promise<string[]>;
   /** The server only: where the repos by these names likely are on this machine, by name; a name with none left out. */
   near?(
     name: string,

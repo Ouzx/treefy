@@ -28,12 +28,14 @@ export function layers() {
       top?.close();
       return !!top;
     },
-    /** A press somewhere: the top layer closed when it's outside it and the layer closes so. */
+    /** A press somewhere: the top layer closed when it's outside it and the layer closes so, and true. */
     outside(target: unknown) {
       const top = stack.at(-1);
       if (top?.holds && !top.holds(target)) {
         top.close();
+        return true;
       }
+      return false;
     },
     size: () => stack.length,
   };

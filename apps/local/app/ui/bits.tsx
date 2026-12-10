@@ -257,7 +257,38 @@ if (typeof window !== "undefined") {
     },
     true
   );
-  addEventListener("pointerdown", (e) => LAYERS.outside(e.target), true);
+  // A press outside what floats on top only closes it: its click never reaches what's under it. A popover a hover showed (.cpeek)
+  // isn't one, and a press on a popover's own opener toggles it as before
+  let shut = false;
+  addEventListener(
+    "pointerdown",
+    (e) => {
+      const t = e.target as Element;
+      const pop = document.querySelector(":popover-open:not(.cpeek)");
+      const off =
+        !!pop &&
+        !pop.contains(t) &&
+        !t.closest?.(
+          `[popovertarget="${pop.id}"], [aria-controls="${pop.id}"]`
+        );
+      shut = (LAYERS.outside(t) || off) && e.button === 0;
+      if (shut) {
+        e.preventDefault();
+      }
+    },
+    true
+  );
+  addEventListener(
+    "click",
+    (e) => {
+      if (shut) {
+        shut = false;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true
+  );
 }
 
 /** Puts a layer on top, for what opens outside a component's life (a peek); the function returned takes it off. */
@@ -634,18 +665,27 @@ export function reveal(
   }
   const measure = () => {
     const b = box.getBoundingClientRect();
-    // The pane's own header, held at its top, hides what scrolls under it
-    const held = Math.max(
-      b.top,
-      ...[...box.children].flatMap((c) =>
-        getComputedStyle(c).position === "sticky"
-          ? [c.getBoundingClientRect().bottom]
-          : []
-      )
-    );
+    // The pane's own header, held at its top, and its foot, held at its bottom (the Wizard's buttons), hide what scrolls under them
+    const held = [...box.children].flatMap((c) => {
+      const s = getComputedStyle(c);
+      return s.position === "sticky"
+        ? [{ s, r: c.getBoundingClientRect() }]
+        : [];
+    });
     return aim(
       el.getBoundingClientRect(),
-      { top: held, bottom: b.bottom },
+      {
+        top: Math.max(
+          b.top,
+          ...held.filter((h) => h.s.top !== "auto").map((h) => h.r.bottom)
+        ),
+        bottom: Math.min(
+          b.bottom,
+          ...held
+            .filter((h) => h.s.top === "auto" && h.s.bottom !== "auto")
+            .map((h) => h.r.top)
+        ),
+      },
       top
     );
   };

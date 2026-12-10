@@ -682,7 +682,7 @@ function Walk({
       )
     );
   return (
-    <div class="wizard">
+    <div class="wizard" data-keys={pick === undefined ? "node" : "change"}>
       <aside class="wside">
         <div class="whead">
           <div class={tour ? "wk agt" : "wk"}>

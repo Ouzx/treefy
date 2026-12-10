@@ -5,6 +5,7 @@ import { git, repo, scratch } from "@treefy/core/test/fixture";
 import { expect, test } from "vitest";
 
 import {
+  autoLink,
   dismissedRepos,
   dismissRepo,
   linkedRepos,
@@ -99,4 +100,33 @@ test("where a repo by a name likely is: a git repo of that name beside the proje
   expect(await nearRepos(join(around, "wt", "shop-x"), names, [])).toEqual({
     billing,
   });
+});
+
+test("a repo the docs or a step name, beside the project with a worktree or its checkout on the branch under review, is linked with no press; one on another branch, one dismissed, or no branch, isn't", async () => {
+  const around = scratch();
+  const made = (path: string) => (mkdirSync(path, { recursive: true }), path);
+  const shop = repo({ "a.md": "a\n" }, made(join(around, "shop")));
+  const billing = repo({ "a.md": "a\n" }, made(join(around, "billing")));
+  const ledger = repo({ "a.md": "a\n" }, made(join(around, "ledger")));
+  const ops = repo({ "a.md": "a\n" }, made(join(around, "ops")));
+  git(
+    billing,
+    "worktree",
+    "add",
+    "-qb",
+    "wt/pay",
+    join(around, "wt-billing-pay")
+  );
+  git(ledger, "checkout", "-qb", "wt/pay");
+  git(ops, "worktree", "add", "-qb", "wt/other", join(around, "wt-ops-other"));
+  const store = join(scratch(), "treefy");
+  dismissRepo(store, "ledger", true);
+  const names = ["billing", "ledger", "ops", "nowhere"];
+  expect(await autoLink(store, shop, names, undefined, [])).toEqual([]);
+  expect(await autoLink(store, shop, names, "wt/pay", [])).toEqual(["billing"]);
+  // Linked at its own folder: the review follows the branch into its worktree (core review.ts#linkedDir)
+  expect(linkedRepos(store)).toEqual({ billing });
+  dismissRepo(store, "ledger", false);
+  expect(await autoLink(store, shop, names, "wt/pay", [])).toEqual(["ledger"]);
+  expect(linkedRepos(store)).toEqual({ billing, ledger });
 });
