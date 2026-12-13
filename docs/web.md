@@ -299,7 +299,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     in the root tree's order, each with what it attaches (apps/local/app/ui/Review.tsx#docRows, apps/local/app/ui/Review.tsx#subtree), then the code no node explains (apps/local/app/ui/Review.tsx#LOOSE)
 │   │   │   ├── The flow → its tree, one line a node, picked or not; what a node says reads in its card beside it → apps/local/app/ui/Review.tsx#FlowPane
 │   │   │   │     a tree's lone root stands for its whole flow: picked, its flow's changes; its check, the flow's (apps/local/app/lib/tree.ts#rootOf)
-│   │   │   │     the node card: its line and notes, your agent's calls behind their mark and the node's own check at the right, always, the root's its flow's; its flags, its section (apps/local/app/ui/Review.tsx#NodeCard)
+│   │   │   │     the node card: its line, its leader dots one dot as the tree draws them, and notes, your agent's calls behind their mark and the node's own check at the right, always, the root's its flow's; its flags, its section (apps/local/app/ui/Review.tsx#NodeCard)
 │   │   │   │     a section read as text, or as its diff (apps/local/app/ui/Review.tsx#Section)
 │   │   │   │     its progress with a check for all of it (apps/local/app/ui/Review.tsx#DocState); the legend of its dots, checks and colors, the blue edge on code too, is the header's (apps/local/app/ui/Legend.tsx#LegendButton)
 │   │   │   │     a must-read node says so, and the pre-review's calls on a node are your agent's mark beside your check, in the tree and the card, their words on hover; its flags one block over its section (apps/local/app/ui/Tree.tsx#Decor, apps/local/app/ui/Review.tsx#nodeNotes, apps/local/app/ui/AgentCall.tsx#CallPop)
@@ -336,6 +336,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     the file read as they open, and again once its changes move (one undone here, the agent's edit), so the lines are the file's now; none in a file the change emptied
 │   │   │   │     the lines between two changes of a card open from either end, the rest at once when twenty or fewer are left (apps/local/app/ui/Review.tsx#useGaps, apps/local/app/ui/Review.tsx#GapRows)
 │   │   │   │     (apps/local/app/lib/lines.ts#gapsOf, apps/local/app/lib/lines.ts#opened, apps/local/app/ui/Hunk.tsx#MoreLines, apps/local/app/ui/Hunk.tsx#CtxRows)
+│   │   │   │     a change of the file another card holds, between two of a card's, named by a row there with its lines, so the lines opened around it never read as one stretch
+│   │   │   │     pressed, it's drawn there as the card's are, old beside new or not, with no check of its own (apps/local/app/lib/lines.ts#between, apps/local/app/ui/Review.tsx#LeftOut)
 │   │   │   │     a funnel hides the noise, here and in the files: reviewed, tests, generated (lockfiles, linguist-generated) and deleted, with a count
 │   │   │   │     of what it hides; the change picked stays, and the choice is kept in this browser; Shift+F opens it (apps/local/app/ui/Noise.tsx#NoiseMenu, apps/local/app/ui/Noise.tsx#hides, apps/local/app/lib/noise.ts#NOISE)
 │   │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (apps/local/app/ui/Noise.tsx#useGenerated, apps/local/app/lib/noise.ts#generated, apps/local/app/lib/noise.ts#tally)

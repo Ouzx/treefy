@@ -70,6 +70,7 @@ import {
 import {
   columns,
   gapsOf,
+  between,
   indentOf,
   numbered,
   opened,
@@ -2773,7 +2774,12 @@ export function NodeCard({
           <div class="ncrow">
             {!bare && (
               <div class="nt">
-                <Spans spans={n.spans} />
+                {/* Its leader dots, padded in the doc to line up with its siblings', read as the tree's rows read them: a dot */}
+                <Spans
+                  spans={n.spans.map((x) =>
+                    x.kind === "leader" ? { ...x, text: " · " } : x
+                  )}
+                />
               </div>
             )}
             {mine && (
@@ -3408,7 +3414,18 @@ export function ChangeCard({
               const own = doubted.filter((d) => d.hunk === it.i);
               return (
                 <Fragment key={it.key}>
-                  {gaps.at(k, side, parts.length > 1 ? x.context : undefined)}
+                  {gaps.at(
+                    k,
+                    side,
+                    parts.length > 1 ? x.context : undefined,
+                    between(ix, k).length > 0 && (
+                      <LeftOut
+                        f={f}
+                        hs={between(ix, k).map((i) => f.hunks[i]!)}
+                        side={side}
+                      />
+                    )
+                  )}
                   {parts.length > 1 && undoes && (
                     <div class="hbar">
                       <span class="faint">{where(x, f)}</span>
@@ -3511,24 +3528,83 @@ function useGaps(f: FileChange, ix: readonly number[]) {
   return {
     /** The text of every line opened around the card's changes. */
     texts,
-    /** The gaps before the card's change `k` (its count: after the last), drawn old beside new or not, the change's context named. */
-    at: (k: number, split: boolean, context?: string) =>
-      opens &&
-      gaps
-        .filter((g) => g.at === k)
-        .map((g) => (
-          <GapRows
-            key={`${g.at}:${g.from}`}
-            path={f.path}
-            g={g}
-            file={text ?? undefined}
-            ask={asks[`${g.at}:${g.from}`] ?? [0, 0]}
-            split={split}
-            context={context}
-            onGrow={(t, b) => grow(g, t, b)}
-          />
-        )),
+    /**
+     * The gaps before the card's change `k` (its count: after the last), drawn old beside new or not, the change's context named; what
+     * the card leaves out between them, `skipped`, under the gap that opens down to it and over the one that opens up from it.
+     */
+    at: (
+      k: number,
+      split: boolean,
+      context?: string,
+      skipped?: ComponentChildren
+    ) => {
+      const row = (g: Gap) => (
+        <GapRows
+          key={`${g.at}:${g.from}`}
+          path={f.path}
+          g={g}
+          file={text ?? undefined}
+          ask={asks[`${g.at}:${g.from}`] ?? [0, 0]}
+          split={split}
+          context={context}
+          onGrow={(t, b) => grow(g, t, b)}
+        />
+      );
+      const here = opens ? gaps.filter((g) => g.at === k) : [];
+      return [
+        ...here.filter((g) => g.down).map(row),
+        skipped,
+        ...here.filter((g) => !g.down).map(row),
+      ];
+    },
   };
+}
+
+/**
+ * The file's changes a card leaves out between two of its own, which another card holds: a row that names their lines, and pressed,
+ * draws them there as the card draws its own, with no check of theirs, so the lines around them never read as one stretch.
+ */
+function LeftOut({
+  f,
+  hs,
+  side,
+}: {
+  f: FileChange;
+  hs: Hunk[];
+  side: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const last = hs.at(-1)!;
+  const lines =
+    hs.length === 1
+      ? where(last, f)
+      : `Lines ${hs[0]!.new}–${last.new + Math.max(last.newLines, 1) - 1}`;
+  return (
+    <div class={`cleft ${open ? "open" : ""}`}>
+      <button
+        type="button"
+        class="cmore both"
+        aria-expanded={open}
+        title={
+          open
+            ? "Hide the change another card holds"
+            : "Show the change another card holds, here"
+        }
+        onClick={(e) => (e.stopPropagation(), setOpen(!open))}
+      >
+        <span class="cma">{open ? "−" : "+"}</span>
+        {plural(hs.length, "change")} not in this card: {lines}
+      </button>
+      {open &&
+        hs.map((h) =>
+          side && twoSided(h) ? (
+            <Split key={h.new} path={f.path} h={h} />
+          ) : (
+            <Lines key={h.new} path={f.path} h={h} />
+          )
+        )}
+    </div>
+  );
 }
 
 /** A gap of a card: the lines opened from its top edge, a row that opens more, the lines opened from its bottom edge. */

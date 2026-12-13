@@ -61,6 +61,15 @@ export function gapsOf(hunks: readonly Hunk[], ix: readonly number[]): Gap[] {
   return gaps.filter((g) => g.to === undefined || g.to >= g.from);
 }
 
+/** The file's hunks a card leaves out between its hunk `k` and the one before it, `ix` the card's hunks' places in the file. */
+export const between = (ix: readonly number[], k: number) =>
+  k > 0
+    ? Array.from(
+        { length: ix[k]! - ix[k - 1]! - 1 },
+        (_, j) => ix[k - 1]! + 1 + j
+      )
+    : [];
+
 /**
  * A gap's lines to show, from the file's lines after the change: `top` from its top edge and `bottom` from its bottom, every line
  * once they meet; and how many stay hidden, unknown while its end is.

@@ -5,6 +5,7 @@ import {
   columns,
   gapsOf,
   indentOf,
+  between,
   numbered,
   opened,
   pin,
@@ -47,6 +48,14 @@ describe("gapsOf: what a file's card leaves out around its hunks", () => {
 
   test("a file the change emptied (+0,0) leaves nothing out: no gap to open, so no line numbered 0", () => {
     expect(gapsOf([hunk(1, 5, 0, 0)], [0])).toEqual([]);
+  });
+});
+
+describe("between: the file's changes a card skips between two of its own", () => {
+  test("each one between a hunk and the card's hunk before it; none between neighbours or before its first", () => {
+    expect(between([0, 1, 4], 2)).toEqual([2, 3]);
+    expect(between([0, 1, 4], 1)).toEqual([]);
+    expect(between([3, 4], 0)).toEqual([]);
   });
 });
 
