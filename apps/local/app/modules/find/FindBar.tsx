@@ -9,14 +9,6 @@ import {
   useState,
 } from "preact/hooks";
 
-import {
-  flash,
-  reveal,
-  scrollerOf,
-  tip,
-  unreveal,
-  useLayer,
-} from "../../shared/bits";
 import { body, hk } from "../../shared/derive";
 import { placeRoute } from "../../shared/from";
 import {
@@ -28,7 +20,10 @@ import {
   Wand,
   X,
 } from "../../shared/icons";
+import { useLayer } from "../../shared/Modal";
 import { hidden } from "../../shared/NoiseMenu";
+import { flash, reveal, scrollerOf, unreveal } from "../../shared/scroll";
+import { tip } from "../../shared/Tip";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
 import { patch, reviews, route, shown } from "../../store";

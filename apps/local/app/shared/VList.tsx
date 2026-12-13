@@ -3,7 +3,7 @@ import type { ComponentChildren, RefObject, VNode } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { rowHeight } from "../store";
-import { scrollerOf } from "./bits";
+import { scrollerOf } from "./scroll";
 import { rowsIn, stretchFor, topsOf } from "./stretch";
 
 type At = "top" | "third" | "center";

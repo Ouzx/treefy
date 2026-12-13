@@ -5,9 +5,10 @@ import { useRef } from "preact/hooks";
 
 import { set, settings } from "../store";
 import { CallPop } from "./AgentCall";
-import { Pill, Spans, tip } from "./bits";
+import { Pill, Spans } from "./bits";
 import { Check, Flag, Message } from "./icons";
 import type { State } from "./marks";
+import { tip } from "./Tip";
 import { groups, parts, titled, unmarked } from "./tree";
 import type { Group } from "./tree";
 

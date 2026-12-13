@@ -1,8 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 
 import { appWindow } from "../../shared/appwin";
-import { tip, useLayer } from "../../shared/bits";
 import { CopyIcon, External, Message, Search } from "../../shared/icons";
+import { useLayer } from "../../shared/Modal";
+import { tip } from "../../shared/Tip";
 import { copy, zoomOf } from "../../shared/util";
 import { go, project, route, toast, writeNote } from "../../store";
 import type { Anchor } from "../../types";

@@ -1,12 +1,20 @@
 import type { Definition } from "@treefy/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import type { Naming } from "../modules/files/Files";
 import { go, name, src } from "../store";
 import type { Commit, Side } from "../types";
 import { Avatar } from "./bits";
 import { Kind } from "./Crumbs";
 import { ago, plural } from "./util";
+
+export interface Naming {
+  doc: string;
+  title: string;
+  id: string;
+  node: string;
+  symbol?: string;
+  line?: number;
+}
 
 /** Code whose history is asked: some lines of a file, a symbol of it, or the whole file. */
 export interface Asked {

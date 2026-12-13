@@ -1,7 +1,7 @@
 import type { Doubted, TourStep } from "@treefy/core";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 
-import { CALL_WORDS, CallGlyph, CallMark, DOUBT } from "./bits";
+import { CALL_WORDS, CallGlyph, CallMark, DOUBT } from "./calls";
 import { callPlace, worst } from "./first";
 import { render as md } from "./md";
 import { plural } from "./util";

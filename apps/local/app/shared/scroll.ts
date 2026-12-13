@@ -1,0 +1,219 @@
+import { aim, zoomOf } from "./util";
+
+/**
+ * Holds what's under a card in place on screen while the card folds, for `ms` and a little more, when the card's top is above the
+ * view: you read to its end and checked it, and the card after it stays before you instead of the fold pulling it up out of view.
+ */
+export function keepBelow(el: HTMLElement | null, ms: number) {
+  const next = el?.nextElementSibling;
+  const box = scrollerOf(el);
+  if (
+    !el ||
+    !next ||
+    !box ||
+    el.getBoundingClientRect().top >= box.getBoundingClientRect().top
+  ) {
+    return;
+  }
+  const y = next.getBoundingClientRect().top;
+  const end = performance.now() + ms + 100;
+  const hold = () => {
+    box.scrollTop += next.getBoundingClientRect().top - y;
+    if (performance.now() < end) {
+      requestAnimationFrame(hold);
+    }
+  };
+  requestAnimationFrame(hold);
+}
+
+/** The pane an element scrolls in: its nearest ancestor that scrolls up and down. */
+/** A pane, when it has more than it shows, to scroll; else none. */
+export const roomy = (el: Element | null | false | undefined) =>
+  el && el.scrollHeight > el.clientHeight ? el : undefined;
+
+export function scrollerOf(el: Element | null | undefined) {
+  let box = el?.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) {
+    box = box.parentElement;
+  }
+  return box ?? undefined;
+}
+
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Each pane's reveal under way: a newer one there, or your own scrolling, ends its corrections. */
+const revealing = new WeakMap<Element, object>();
+/** Ends a pane's reveal under way: a move of the pane's own, as the arrows' or back to its top, takes over. */
+export const unreveal = (box: Element) => void revealing.delete(box);
+
+/**
+ * Brings what the keys picked into view, under its pane's held header with room above it (lib/util.ts#aim): `top` always puts it
+ * there (a card, read from its top); else only when it's out of view (a tree's row, its parents still in sight). A short move eases,
+ * a far one jumps, as does any with `jump`. Cards out of sight are laid out at an estimated height (content-visibility) until they
+ * come near, so the place measured before the move can be off once they're drawn: it's measured again each frame after (an eased
+ * move once it ends), and set right at once, until it holds a few frames; the pane scrolled by you or another hand meanwhile is
+ * left to it. Whether it was out of view.
+ */
+export function reveal(
+  el: Element | null | undefined,
+  top: boolean,
+  jump = false
+) {
+  const box = scrollerOf(el);
+  if (!el || !box) {
+    return false;
+  }
+  const measure = () => {
+    const b = box.getBoundingClientRect();
+    // The pane's own header, held at its top, and its foot, held at its bottom (the Wizard's buttons), hide what scrolls under them
+    const held = [...box.children].flatMap((c) => {
+      const s = getComputedStyle(c);
+      return s.position === "sticky"
+        ? [{ s, r: c.getBoundingClientRect() }]
+        : [];
+    });
+    return aim(
+      el.getBoundingClientRect(),
+      {
+        top: Math.max(
+          b.top,
+          ...held.filter((h) => h.s.top !== "auto").map((h) => h.r.bottom)
+        ),
+        bottom: Math.min(
+          b.bottom,
+          ...held
+            .filter((h) => h.s.top === "auto" && h.s.bottom !== "auto")
+            .map((h) => h.r.top)
+        ),
+      },
+      top
+    );
+  };
+  // Measured on screen, scrolled in the page's own pixels: the app's size zooms the one and not the other
+  const go = (by: number, ease: boolean) =>
+    box.scrollBy({
+      top: by / zoomOf(),
+      behavior: ease && !jump && !still() ? "smooth" : "auto",
+    });
+  const first = measure();
+  const eased = !!first.by && first.ease && !jump && !still();
+  if (first.by) {
+    go(first.by, first.ease);
+  }
+  const run = {};
+  revealing.set(box, run);
+  const off = () => revealing.get(box) === run && revealing.delete(box);
+  const yours = ["wheel", "pointerdown", "touchstart"] as const;
+  for (const t of yours) {
+    box.addEventListener(t, off, { once: true, passive: true });
+  }
+  let end = 0;
+  let was = 0;
+  let calm = 0;
+  const done = () => {
+    off();
+    for (const t of yours) {
+      box.removeEventListener(t, off);
+    }
+  };
+  const settle = () => {
+    if (revealing.get(box) !== run || !el.isConnected || calm >= 3) {
+      return done();
+    }
+    const at = box.scrollTop;
+    const now = measure();
+    const by = top || !now.seen ? now.by : 0;
+    const most = box.scrollHeight - box.clientHeight;
+    // The pane moved by another hand (back and forward putting it where you left it) leaves it theirs; the browser holding what's on
+    // screen as what's above it is drawn keeps it where it should be
+    if ((at !== was && by) || performance.now() > end) {
+      return done();
+    }
+    if (by && !(by < 0 ? at <= 0 : at >= most - 1)) {
+      calm = 0;
+      go(by, false);
+    } else {
+      calm += 1;
+    }
+    was = box.scrollTop;
+    requestAnimationFrame(settle);
+  };
+  // An eased move is left to finish first
+  let started = false;
+  const start = () => {
+    if (!started) {
+      started = true;
+      was = box.scrollTop;
+      end = performance.now() + 1000;
+      requestAnimationFrame(settle);
+    }
+  };
+  if (eased) {
+    box.addEventListener("scrollend", start, { once: true });
+    setTimeout(start, 800);
+  } else {
+    start();
+  }
+  return !first.seen;
+}
+
+const pressedAt = new WeakMap<EventTarget, number>();
+/**
+ * A resize line's drag, as every one in the app goes: a press holds the pointer, each move goes to `move` and letting go to `end`,
+ * the page selecting no text meanwhile (.resizing); a second press soon after the first, a double click, calls `reset` instead.
+ */
+export function resizeDrag(
+  e: PointerEvent,
+  on: {
+    move: (e: PointerEvent) => void;
+    end: () => void;
+    reset: () => void;
+  }
+) {
+  const bar = e.currentTarget as HTMLElement;
+  const was = pressedAt.get(bar) ?? Number.NEGATIVE_INFINITY;
+  pressedAt.set(bar, e.timeStamp);
+  if (e.timeStamp - was < 400) {
+    pressedAt.delete(bar);
+    return on.reset();
+  }
+  e.preventDefault();
+  bar.setPointerCapture(e.pointerId);
+  document.documentElement.classList.add("resizing");
+  const up = () => {
+    bar.removeEventListener("pointermove", on.move);
+    bar.removeEventListener("lostpointercapture", up);
+    document.documentElement.classList.remove("resizing");
+    on.end();
+  };
+  bar.addEventListener("pointermove", on.move);
+  bar.addEventListener("lostpointercapture", up);
+}
+
+/**
+ * Lights an element up a moment, as what the keys or undo just changed: its `.flash`, started again; or another class's moment, as
+ * `.edge`, the blink of what's picked at an end the keys can't pass.
+ */
+export function flash(el: Element | null | undefined, cls = "flash") {
+  if (el) {
+    el.classList.remove(cls);
+    void (el as HTMLElement).offsetWidth;
+    el.classList.add(cls);
+  }
+}
+
+/** Scrolls a pane as the arrows do: a few lines, or a page less a little, so where you were stays in sight; sideways by a few characters. */
+export function scrollPane(
+  box: Element,
+  dir: "up" | "down" | "left" | "right",
+  page: boolean,
+  quick = false
+) {
+  const y = page ? Math.max(64, box.clientHeight - 64) : 64;
+  unreveal(box);
+  box.scrollBy({
+    top: dir === "up" ? -y : dir === "down" ? y : 0,
+    left: dir === "left" ? -96 : dir === "right" ? 96 : 0,
+    behavior: quick || still() ? "auto" : "smooth",
+  });
+}

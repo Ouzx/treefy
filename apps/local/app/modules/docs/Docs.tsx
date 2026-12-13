@@ -3,12 +3,14 @@ import type { Catalog } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
-import { Badge, Empty, Loading, reveal, tip } from "../../shared/bits";
+import { Badge, Empty, Loading } from "../../shared/bits";
 import { CodeHistory } from "../../shared/FileSide";
 import { DetailsToggle, FlowTree } from "../../shared/FlowTree";
 import { Book, Code, History, Link } from "../../shared/icons";
 import { inField, stepTo, which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
+import { reveal } from "../../shared/scroll";
+import { tip } from "../../shared/Tip";
 import { links as linksOf, model, places } from "../../shared/tree";
 import { ago, plural } from "../../shared/util";
 import { go, name, project, src, writeNote } from "../../store";

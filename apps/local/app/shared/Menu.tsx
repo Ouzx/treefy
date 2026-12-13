@@ -1,0 +1,92 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+
+import { inField, which } from "./keys";
+import { useLayer, walk } from "./Modal";
+import { inView, zoomOf } from "./util";
+
+/** A popover menu under its trigger: closes on a click outside or Escape, when it's the top layer. */
+export function Menu({
+  trigger,
+  children,
+  align = "left",
+  label,
+}: {
+  trigger: (open: boolean) => ComponentChildren;
+  children: (close: () => void) => ComponentChildren;
+  align?: "left" | "right";
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(open, () => setOpen(false), ref);
+  // W and S walk its items, before the page's own keys; Enter and Space press the one focused
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const keys = (e: KeyboardEvent) => {
+      const k = which(e, ["up", "down"]);
+      const m = box.current;
+      if (!k || !m || inField(e) || document.querySelector(".scrim")) {
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      walk(
+        [...m.querySelectorAll<HTMLElement>(".mi:not(:disabled), .mmore")],
+        k === "down"
+      );
+    };
+    document.addEventListener("keydown", keys, true);
+    return () => document.removeEventListener("keydown", keys, true);
+  }, [open]);
+  // A trigger far along the bar (a phone's second switcher) leaves the menu running past the screen: slide it back in, a gutter from the edge
+  useLayoutEffect(() => {
+    const at = ref.current?.getBoundingClientRect();
+    const m = box.current;
+    if (open && at && m) {
+      m.style.translate = "";
+      const [w, z] = [m.offsetWidth, zoomOf()];
+      const x = inView(
+        (align === "right" ? at.right : at.left) / z -
+          (align === "right" ? w : 0),
+        w,
+        innerWidth / z,
+        16
+      );
+      m.style.translate = x ? `${x}px` : "";
+    }
+  }, [open, align]);
+  return (
+    <div
+      ref={ref}
+      style={{ position: "relative", display: "inline-flex", minWidth: 0 }}
+    >
+      <span
+        role="button"
+        aria-label={label}
+        aria-expanded={open}
+        style={{ display: "contents" }}
+        onClick={() => setOpen(!open)}
+      >
+        {trigger(open)}
+      </span>
+      {open && (
+        <div
+          ref={box}
+          class="menu"
+          data-align={align}
+          style={
+            align === "right"
+              ? { right: 0, top: "calc(100% + 6px)" }
+              : { left: 0, top: "calc(100% + 6px)" }
+          }
+        >
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}

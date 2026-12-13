@@ -22,7 +22,6 @@ import {
 } from "../store";
 import type { Marked, Note } from "../types";
 import { LineCall } from "./AgentCall";
-import { resizeDrag, tip } from "./bits";
 import { body } from "./derive";
 import { callPins, pinnedRows } from "./first";
 import { paint, useTokens } from "./highlight";
@@ -39,6 +38,8 @@ import { span } from "./marks";
 import type { Units } from "./marks";
 import { respaced } from "./moves";
 import { hidden } from "./NoiseMenu";
+import { resizeDrag } from "./scroll";
+import { tip } from "./Tip";
 import { ago, store as kept, plural, splitPath } from "./util";
 import { VList } from "./VList";
 import { wordMarks } from "./words";

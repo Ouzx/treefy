@@ -1,9 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { Keyed, Modal, Seg, Tabs, tip } from "../../shared/bits";
+import { Seg, Tabs } from "../../shared/bits";
 import { Folder, Gear, Volume } from "../../shared/icons";
+import { Modal } from "../../shared/Modal";
 import { chime } from "../../shared/sound";
+import { Keyed, tip } from "../../shared/Tip";
 import { autoSize, CODE_SIZES, plural } from "../../shared/util";
 import {
   active,

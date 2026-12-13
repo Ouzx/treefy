@@ -1,0 +1,139 @@
+import { useEffect, useState } from "preact/hooks";
+
+import { EntryIcon } from "../../shared/bits";
+import { ChevronRight, PullRequest, UpDown } from "../../shared/icons";
+import { hit, inField } from "../../shared/keys";
+import { Menu } from "../../shared/Menu";
+import { pickerGroups, titleOf, withWorktrees } from "../../shared/prs";
+import { tip } from "../../shared/Tip";
+import type { Entry } from "../../types";
+import { prsHere } from "./Shell";
+
+export function EntryMenu({
+  entries,
+  current,
+  onPick,
+}: {
+  entries: Entry[];
+  current?: Entry;
+  onPick: (e: Entry) => void;
+}) {
+  // A PR is what you review; its branch, its worktree and its commits are how it's made
+  const by = withWorktrees(entries, prsHere());
+  const now = current && titleOf(current, by.get(current.id));
+  return (
+    <Menu
+      label="Switch the change under review"
+      trigger={() => (
+        <button type="button" class="switch" title={now?.sub}>
+          {current && by.has(current.id) ? (
+            <PullRequest size={14} />
+          ) : (
+            <EntryIcon entry={current} />
+          )}
+          <span
+            class={`label ${current && by.has(current.id) ? "" : "mono"}`}
+            style={{ fontSize: "var(--text-md)" }}
+          >
+            {now?.title ?? "Pick a change"}
+          </span>
+          {/* A PR's branch and the one it merges into, beside its title */}
+          {current && by.has(current.id) && now?.sub && (
+            <span class="sw-sub mono">{now.sub}</span>
+          )}
+          <UpDown size={14} class="chev" />
+        </button>
+      )}
+    >
+      {(close) => (
+        <Picks
+          entries={entries}
+          current={current}
+          onPick={(e) => (close(), onPick(e))}
+        />
+      )}
+    </Menu>
+  );
+}
+
+/** The picker's list: the PRs and the branches and worktrees with none; the commits behind Recent commits, or C, open while one is picked. */
+function Picks({
+  entries,
+  current,
+  onPick,
+}: {
+  entries: Entry[];
+  current?: Entry;
+  onPick: (e: Entry) => void;
+}) {
+  const [commits, setCommits] = useState(current?.target.kind === "commit");
+  // C while the picker is open is its own, before the view's (Review's commits)
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (!inField(e) && hit(e, "commits")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setCommits((x) => !x);
+      }
+    };
+    document.addEventListener("keydown", keys, true);
+    return () => document.removeEventListener("keydown", keys, true);
+  }, []);
+  return (
+    <>
+      {pickerGroups(entries, prsHere()).map((g, i) => {
+        const shut = i === 2 && !commits;
+        return (
+          <div key={g.title}>
+            {i === 2 ? (
+              <button
+                type="button"
+                class="mg mmore"
+                aria-expanded={commits}
+                onClick={() => setCommits(!commits)}
+                {...tip(
+                  commits
+                    ? "Hide the recent commits"
+                    : "Show the recent commits",
+                  "commits"
+                )}
+              >
+                <ChevronRight size={12} />
+                Recent commits
+              </button>
+            ) : (
+              <div class="mg">{g.title}</div>
+            )}
+            {!shut && !g.rows.length && <div class="mnone">{g.empty}</div>}
+            {!shut &&
+              g.rows.map(({ entry: e, pr }) => {
+                const t = titleOf(e, pr);
+                return (
+                  <button
+                    key={e.id}
+                    type="button"
+                    class={`mi ${e.id === current?.id ? "on" : ""}`}
+                    onClick={() => onPick(e)}
+                  >
+                    {pr ? <PullRequest size={14} /> : <EntryIcon entry={e} />}
+                    <span style={{ minWidth: 0 }}>
+                      <span
+                        class={pr ? "" : "mono"}
+                        style={{ fontSize: "var(--text-md)" }}
+                      >
+                        {t.title}
+                      </span>
+                      {t.sub && (
+                        <span class={`sub ${pr ? "mono" : ""}`}>{t.sub}</span>
+                      )}
+                    </span>
+                    <span />
+                  </button>
+                );
+              })}
+          </div>
+        );
+      })}
+    </>
+  );
+}

@@ -1,8 +1,9 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { tip, useLayer } from "../../shared/bits";
 import { Check, Commit as CommitIcon, UpDown } from "../../shared/icons";
+import { useLayer } from "../../shared/Modal";
+import { tip } from "../../shared/Tip";
 import { ago } from "../../shared/util";
 import { name, patch, route, src } from "../../store";
 import type { Commit } from "../../types";

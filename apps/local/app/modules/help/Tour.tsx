@@ -1,20 +1,22 @@
 import { batch, effect, signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 
-import { Keyed, Keys, Seg, tip, useLayer } from "../../shared/bits";
+import { Seg } from "../../shared/bits";
 import { Book, Check, X } from "../../shared/icons";
-import { which } from "../../shared/keys";
+import { typing, which } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
+import { useLayer } from "../../shared/Modal";
+import { Keyed, Keys, tip } from "../../shared/Tip";
 import { keysOf, SAMPLE, TOURS } from "../../shared/tour";
 import { store, zoomOf } from "../../shared/util";
 import { snapshot } from "../../source";
 import {
   helpOpen,
-  replace,
   name,
   names,
   open,
   project,
+  replace,
   route,
   sessionOpen,
   set,
@@ -24,7 +26,6 @@ import {
 } from "../../store";
 import type { Route } from "../../store";
 import type { Snapshot } from "../../types";
-import { typing } from "../review/Review";
 
 /** The tour's step on screen, while it runs. */
 export const touring = signal<number | undefined>(undefined);

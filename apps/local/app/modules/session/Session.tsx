@@ -1,7 +1,6 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { Keyed, tip, useLayer } from "../../shared/bits";
 import { placeRoute, routeOf } from "../../shared/from";
 import {
   Check,
@@ -15,6 +14,8 @@ import {
 } from "../../shared/icons";
 import { which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
+import { useLayer } from "../../shared/Modal";
+import { Keyed, tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
 import { ago, copy, plural } from "../../shared/util";
 import {

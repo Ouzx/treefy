@@ -3,11 +3,12 @@ import type { FileChange, Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { readFile, shown } from "../store";
-import { Menu, tip } from "./bits";
 import { Check } from "./icons";
+import { Menu } from "./Menu";
 import { generated, NOISE, noiseOf } from "./noise";
 import type { Noise } from "./noise";
-import { plural, store as kept } from "./util";
+import { tip } from "./Tip";
+import { store as kept, plural } from "./util";
 
 /** What the changes and files panels hide, the same in both, kept in this browser. */
 export const hidden = signal<Noise[]>(kept.get<Noise[]>("treefy:hide", []));

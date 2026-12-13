@@ -2,8 +2,8 @@ import type { Definition } from "@treefy/core";
 import { Fragment } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
-import { Menu } from "./bits";
 import { ChevronRight, PathIcon } from "./icons";
+import { Menu } from "./Menu";
 
 /** A symbol's kind as a letter in a colored tile, as an outline marks it: a class, a function, a value, a type, a heading. */
 export const Kind = ({ kind }: { kind: string }) => {

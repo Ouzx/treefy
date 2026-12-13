@@ -7,7 +7,7 @@ import {
   useState,
 } from "preact/hooks";
 
-import { Avatar, EntryIcon, Keys, useLayer } from "../../shared/bits";
+import { Avatar, EntryIcon } from "../../shared/bits";
 import {
   cycle,
   historyOf,
@@ -44,9 +44,11 @@ import {
   Wand,
 } from "../../shared/icons";
 import type { Action } from "../../shared/keys";
+import { useLayer } from "../../shared/Modal";
 import { changesOf, titleOf } from "../../shared/prs";
+import { Keys } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
-import { ago, fuzzy, plural, store as kept } from "../../shared/util";
+import { ago, fuzzy, store as kept, plural } from "../../shared/util";
 import { openInEditor, openOnGitHub } from "../../shared/where";
 import {
   boxQuery,

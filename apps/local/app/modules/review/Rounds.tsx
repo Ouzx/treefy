@@ -1,10 +1,11 @@
 import type { FileChange, Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { tip, useLayer } from "../../shared/bits";
 import { body } from "../../shared/derive";
 import { X } from "../../shared/icons";
 import { hit, inField } from "../../shared/keys";
+import { useLayer } from "../../shared/Modal";
+import { tip } from "../../shared/Tip";
 import { ago, plural } from "../../shared/util";
 import { marked, name, revNow, route, src } from "../../store";
 

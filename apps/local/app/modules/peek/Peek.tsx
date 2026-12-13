@@ -8,18 +8,19 @@ import {
   useState,
 } from "preact/hooks";
 
-import { pushLayer, Seg, tip } from "../../shared/bits";
+import { Seg } from "../../shared/bits";
 import { escape, paint, useTokens } from "../../shared/highlight";
 import { widest } from "../../shared/Hunk";
 import { External, PathIcon, X } from "../../shared/icons";
-import { hit, stepTo, which } from "../../shared/keys";
+import { hit, stepTo, typing, which } from "../../shared/keys";
+import { pushLayer } from "../../shared/Modal";
+import { tip } from "../../shared/Tip";
 import { plural, splitPath } from "../../shared/util";
 import { VList } from "../../shared/VList";
 import type { VApi } from "../../shared/VList";
 import type { Range as Marks } from "../../shared/words";
 import { fileNow, go, name, readFile, route, src } from "../../store";
 import type { Def, Hit, Side } from "../../types";
-import { typing } from "../review/Review";
 import { ScrollMarks } from "./ScrollMarks";
 
 /** What a peek was asked: a name's definitions or its uses, from a line of a file, in the working tree or on a side of a review. */

@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Seg } from "../../shared/bits";
 import { finder, search } from "../../shared/box";
+import type { Naming } from "../../shared/FileSide";
 import { Book, ChevronRight, PathIcon, Search } from "../../shared/icons";
 import { plural, splitPath } from "../../shared/util";
 import { fill, go, name, readFile, reviews, route, src } from "../../store";
 import type { Def, Hit, Side } from "../../types";
 import { marked } from "../peek/Peek";
-import type { Naming } from "./Files";
 
 type Found = { hits: Hit[]; cut: boolean } | string | undefined;
 

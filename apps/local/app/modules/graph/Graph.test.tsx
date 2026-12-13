@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Pr, PrGraph } from "../../types";
-import { prsGraph } from "./Graph";
+import { prsGraph } from "./graphs";
 
 const item = (more: Partial<Pr>): Pr => ({
   id: "pr:1",

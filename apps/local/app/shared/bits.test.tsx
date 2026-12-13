@@ -2,7 +2,9 @@ import { parse } from "@treefy/core";
 import type { VNode } from "preact";
 import { expect, test } from "vitest";
 
-import { nudge, pressKey, Spans, stopsOf, walk } from "./bits";
+import { Spans } from "./bits";
+import { nudge, stopsOf, walk } from "./Modal";
+import { pressKey } from "./Tip";
 
 /** The spans a line draws as, first one first. */
 const drawn = (line: string) =>

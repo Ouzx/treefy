@@ -3,9 +3,9 @@ import { revOf } from "@treefy/core";
 import type { Review, Seen, Verdict } from "@treefy/core";
 import { useEffect } from "preact/hooks";
 
-import { tip } from "../../shared/bits";
 import { Check, Message } from "../../shared/icons";
 import { benched, rowsOf, turnFor } from "../../shared/inbox";
+import { tip } from "../../shared/Tip";
 import {
   changeReview,
   go,
