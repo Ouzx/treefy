@@ -1,0 +1,315 @@
+import { patch } from "../git";
+import type { FileChange, Io } from "../git";
+import { DIFF, LIVE } from "./diff-options";
+import { EMPTY, baseOf, integration, submodules, worktrees, z } from "./repo";
+import type { Target } from "./types";
+
+/** A target as one word: `branch:<name>`, `worktree:<path>`, `commit:<rev>`, or `commit:<from>..<rev>` for a range. */
+export const idOf = (t: Target) =>
+  t.kind === "branch"
+    ? `branch:${t.name}`
+    : t.kind === "worktree"
+      ? `worktree:${t.path}`
+      : `commit:${t.from ? `${t.from}..` : ""}${t.rev}`;
+
+/** An untracked file over this size is listed with no lines, and so is each past this many untracked files: neither is read. */
+const BIG = 2 ** 20;
+const MANY = 300;
+
+/** A file git doesn't track yet, as an added file: its lines, unless it is over 1 MB; that one and a binary by their blob id. */
+export async function untracked(
+  io: Io,
+  dir: string,
+  path: string
+): Promise<FileChange> {
+  const id = async () => {
+    // As the file is, no filter run: one the repo's config names would run a command
+    const blob = (
+      await io
+        .git(["-C", dir, "hash-object", "--no-filters", "--", path])
+        .catch(() => "")
+    ).trim();
+    return blob ? { blob } : {};
+  };
+  const big = ((await io.size?.(dir, path)) ?? 0) > BIG;
+  const text = big ? "" : ((await io.read(dir, path)) ?? "");
+  if (big || text.length > BIG) {
+    return {
+      path,
+      status: "added",
+      ...(await id()),
+      hunks: [],
+      unread: "over 1 MB",
+    };
+  }
+  if (text.includes("\0")) {
+    return { path, status: "added", binary: true, ...(await id()), hunks: [] };
+  }
+  const lines = text.split("\n");
+  const newline = text.endsWith("\n");
+  if (newline || !text) {
+    lines.pop();
+  }
+  if (!lines.length) {
+    return { path, status: "added", hunks: [] };
+  }
+  const end = newline ? [] : ["\\ No newline at end of file"];
+  return {
+    path,
+    status: "added",
+    hunks: [
+      {
+        old: 0,
+        oldLines: 0,
+        new: 1,
+        newLines: lines.length,
+        context: "",
+        lines: [...lines.map((l) => `+${l}`), ...end],
+      },
+    ],
+  };
+}
+
+/**
+ * One repo's part of a review: its folder, its path in the review, what it compares and what changed; for a branch main moved
+ * past, main's tip, whose tree docs the branch left alone are read as main holds them, as a merge would leave them.
+ */
+export interface Part {
+  dir: string;
+  prefix: string;
+  base: string;
+  head: string;
+  tip?: string;
+  changes: FileChange[];
+}
+
+/** The branch a PR merges into, as its ref: origin's copy, else the local one; none when neither is here. */
+async function prBase(
+  io: Io,
+  dir: string,
+  name: string
+): Promise<string[] | undefined> {
+  for (const r of [`refs/remotes/origin/${name}`, `refs/heads/${name}`]) {
+    if ((await io.git(["-C", dir, "rev-parse", "-q", "--verify", r])).trim()) {
+      return [r];
+    }
+  }
+  return undefined;
+}
+
+export async function parts(
+  io: Io,
+  root: string,
+  target: Target
+): Promise<Part[]> {
+  const run = (dir: string, ...args: string[]) => io.git(["-C", dir, ...args]);
+  if (target.kind === "worktree") {
+    const dir = target.path;
+    // A repo with no commit yet has no HEAD: its files are all added, against the empty tree
+    const base =
+      (await run(dir, "rev-parse", "-q", "--verify", "HEAD")).trim() || EMPTY;
+    const changes = patch(await run(dir, ...LIVE, base));
+    const loose = z(
+      await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
+    );
+    for (const [i, path] of loose.entries()) {
+      changes.push(
+        i < MANY
+          ? await untracked(io, dir, path)
+          : {
+              path,
+              status: "added",
+              hunks: [],
+              unread: `past the first ${MANY} untracked files`,
+            }
+      );
+    }
+    // Its repo is the one that shares its git folder: the top repo or a submodule
+    const common = (d: string) =>
+      run(d, "rev-parse", "--path-format=absolute", "--git-common-dir").then(
+        (x) => x.trim()
+      );
+    const mine = await common(dir);
+    const repos: [string, string][] = [
+      [root, ""],
+      ...(await submodules(io, root)),
+    ];
+    const prefix =
+      (
+        await Promise.all(
+          repos.map(async ([d, pre]) =>
+            (await common(d).catch(() => "")) === mine ? pre : undefined
+          )
+        )
+      ).find((x) => x !== undefined) ?? "";
+    return [
+      {
+        dir,
+        prefix,
+        base,
+        head: "",
+        changes: changes.sort((a, b) => (a.path < b.path ? -1 : 1)),
+      },
+    ];
+  }
+  if (target.kind === "commit") {
+    const head = (
+      await run(root, "rev-parse", "--verify", `${target.rev}^{commit}`)
+    ).trim();
+    // A range from where its ends meet, as a stacked PR's own commits are, whatever its base got since
+    const from =
+      target.from &&
+      (
+        await run(root, "rev-parse", "--verify", `${target.from}^{commit}`)
+      ).trim();
+    const base = from
+      ? (await run(root, "merge-base", from, head)).trim() || from
+      : (await run(root, "rev-parse", "-q", "--verify", `${head}^`)).trim() ||
+        EMPTY;
+    return [
+      {
+        dir: root,
+        prefix: "",
+        base,
+        head,
+        changes: patch(await run(root, ...DIFF, base, head)),
+      },
+    ];
+  }
+  const out: Part[] = [];
+  for (const [dir, prefix] of [[root, ""], ...(await submodules(io, root))] as [
+    string,
+    string,
+  ][]) {
+    const head = (
+      await run(dir, "rev-parse", "-q", "--verify", `refs/heads/${target.name}`)
+    ).trim();
+    if (!head) {
+      continue;
+    }
+    const want = target.bases?.[prefix.slice(0, -1)];
+    const refs =
+      (want && (await prBase(io, dir, want))) || (await integration(io, dir));
+    const base = await baseOf(io, dir, head, refs);
+    // Main's tip (or the PR's base's), the first of its refs that moved past the base: never a local main behind it
+    let tip: string | undefined;
+    for (const r of base === EMPTY ? [] : refs) {
+      if (Number(await run(dir, "rev-list", "--count", `${base}..${r}`)) > 0) {
+        tip = (await run(dir, "rev-parse", r)).trim();
+        break;
+      }
+    }
+    out.push({
+      dir,
+      prefix,
+      base,
+      head,
+      ...(tip && { tip }),
+      changes: patch(await run(dir, ...DIFF, base, head)),
+    });
+  }
+  if (!out.length) {
+    throw new Error(`no branch ${target.name}`);
+  }
+  return out;
+}
+
+/**
+ * The target a word names, as `treefy review` and the review command take it: `branch:`, `worktree:` or `commit:` and its name;
+ * else a branch here or in a submodule, a worktree by its folder (or the end of it), or a commit. With no word: the current branch
+ * when it has commits of its own, else the uncommitted changes here.
+ */
+export async function targetOf(
+  io: Io,
+  root: string,
+  word?: string
+): Promise<Target> {
+  const run = (...args: string[]) => io.git(["-C", root, ...args]);
+  if (!word) {
+    const name = (await run("symbolic-ref", "-q", "HEAD"))
+      .trim()
+      .replace(/^refs\/heads\//, "");
+    const head =
+      name && (await run("rev-parse", "-q", "--verify", "HEAD")).trim();
+    return head && (await baseOf(io, root, head)) !== head
+      ? { kind: "branch", name }
+      : { kind: "worktree", path: root };
+  }
+  const [kind, rest] = word.includes(":")
+    ? [word.slice(0, word.indexOf(":")), word.slice(word.indexOf(":") + 1)]
+    : ["", word];
+  if (kind === "branch") {
+    return { kind, name: rest };
+  }
+  if (kind === "worktree") {
+    // Only a worktree of this repo or a submodule, one that shares its git folder: a review runs git there, and another repo's own
+    // config (a folder a change commits, or one an agent made) can run a command as git reads it. Its own git folder lies in that
+    // shared one too (.git/worktrees/<x>, .git/modules/<x>): a folder can name any repo's as its common one from a planted git
+    // folder, whose config.worktree git reads once the repo turns on extensions.worktreeConfig
+    const path = (
+      await io.git(["-C", rest, "rev-parse", "--show-toplevel"])
+    ).trim();
+    const dirs = (d: string) =>
+      io
+        .git([
+          "-C",
+          d,
+          "rev-parse",
+          "--path-format=absolute",
+          "--git-common-dir",
+          "--git-dir",
+        ])
+        .then(
+          (x) => x.trim().split("\n"),
+          () => ["", ""]
+        );
+    const ours = await Promise.all(
+      [root, ...(await submodules(io, root)).map(([d]) => d)].map(
+        async (d) => (await dirs(d))[0]
+      )
+    );
+    const [common = "", own = ""] = await dirs(path);
+    if (
+      !(common && ours.includes(common)) ||
+      !(own === common || own.startsWith(`${common}/`))
+    ) {
+      throw new Error(`${rest} is no worktree of this repo or its submodules`);
+    }
+    return { kind, path };
+  }
+  if (kind === "commit") {
+    return rest.includes("..")
+      ? {
+          kind,
+          rev: rest.slice(rest.indexOf("..") + 2),
+          from: rest.slice(0, rest.indexOf("..")),
+        }
+      : { kind, rev: rest };
+  }
+  for (const dir of [root, ...(await submodules(io, root)).map(([d]) => d)]) {
+    if (
+      (
+        await io.git([
+          "-C",
+          dir,
+          "rev-parse",
+          "-q",
+          "--verify",
+          `refs/heads/${word}`,
+        ])
+      ).trim()
+    ) {
+      return { kind: "branch", name: word };
+    }
+  }
+  const tree = (await worktrees(io, root)).find(
+    (w) => w.path === word || w.path.endsWith(`/${word}`)
+  );
+  if (tree) {
+    return { kind: "worktree", path: tree.path };
+  }
+  if ((await run("rev-parse", "-q", "--verify", `${word}^{commit}`)).trim()) {
+    return { kind: "commit", rev: word };
+  }
+  throw new Error(`no branch, worktree or commit named ${word}`);
+}

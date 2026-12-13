@@ -2,7 +2,7 @@ import { merge } from "./diff";
 import type { FileChange, Hunk } from "./git";
 import type { ReviewNote } from "./notes";
 import { parse } from "./parse";
-import type { Review } from "./review";
+import type { Review } from "./review/types";
 import { mustRead } from "./view";
 
 // Your review of each entry as every part reads it: the server and the app write it (apps/local/notes.ts), the mod reads

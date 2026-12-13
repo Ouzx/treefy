@@ -1,0 +1,82 @@
+import { label } from "../doc";
+import { blocks } from "../fences";
+import { parse } from "../parse";
+import type { Diff, Node } from "../parse";
+import { spans, textOf } from "../spans";
+import type { Span } from "../spans";
+import { nodes } from "../view";
+import type { DocChange } from "./types";
+
+/** A code reference or a wikilink on a node, and the versions it is on: '+' after the change, '-' before it. */
+export type Ref = {
+  text: string;
+  path?: string;
+  line?: number;
+  symbol?: string;
+  doc?: string;
+  node?: string;
+  sides: Diff[];
+};
+
+/** The references in a list of spans. */
+const refsIn = (list: Span[], sides: Diff[]): Ref[] =>
+  list.flatMap((s): Ref[] => {
+    if ("spans" in s) {
+      return refsIn(s.spans, sides);
+    }
+    if (s.kind === "wikilink") {
+      return [
+        { text: s.text, doc: s.doc, ...(s.node && { node: s.node }), sides },
+      ];
+    }
+    if ((s.kind === "code" || s.kind === "coderef") && s.path) {
+      return [
+        {
+          text: s.text,
+          path: s.path,
+          ...(s.line && { line: s.line }),
+          ...(s.symbol && { symbol: s.symbol }),
+          sides,
+        },
+      ];
+    }
+    return [];
+  });
+
+/** The references in a section's words, outside its fenced blocks. */
+const refsOf = (body: string, sides: Diff[]) =>
+  blocks(body).flatMap((b) =>
+    b.code === undefined
+      ? b.source.split("\n").flatMap((line) => refsIn(spans(line), sides))
+      : []
+  );
+
+const SIDES = (d?: Diff): Diff[] => (d ? [d] : ["+", "-"]);
+
+/** A doc's diff tree, walked: its nodes, by id, and each node's references. */
+export function walk(doc: DocChange) {
+  const all = nodes(parse(doc.tree));
+  const refs = new Map<string, Ref[]>();
+  for (const [id, n] of all) {
+    refs.set(id, [
+      ...refsIn(n.spans, SIDES(n.diff)),
+      ...n.notes.flatMap((x) => refsIn(x.spans, SIDES(x.diff ?? n.diff))),
+    ]);
+  }
+  for (const s of doc.sections) {
+    if (!s.node) {
+      continue;
+    }
+    const version = (skip: string) =>
+      s.lines
+        .filter((l) => l[0] !== skip)
+        .map((l) => l.slice(1))
+        .join("\n");
+    refs
+      .get(s.node)!
+      .push(...refsOf(version("-"), ["+"]), ...refsOf(version("+"), ["-"]));
+  }
+  return { doc, all, byId: new Map(all), refs };
+}
+
+export const name = (n: Node) => label(n) || textOf(n.spans);

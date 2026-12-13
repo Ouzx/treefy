@@ -1,0 +1,181 @@
+import type { Io } from "../git";
+import { nameOf } from "./paths";
+import type { Target } from "./types";
+
+/** Git's empty tree: the base of a first commit. */
+export const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+export const z = (out: string) => out.split("\0").filter(Boolean);
+
+/** The repo's initialized submodules, nested ones included: each folder, and its path with a slash. */
+export async function submodules(
+  io: Io,
+  root: string
+): Promise<[string, string][]> {
+  const out = await io.git(["-C", root, "submodule", "status", "--recursive"]);
+  return out.split("\n").flatMap((l): [string, string][] => {
+    const m = /^[ +U][0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(l);
+    return m ? [[`${root}/${m[1]}`, `${m[1]}/`]] : [];
+  });
+}
+
+/** The integration branch's refs: origin's default branch and its local copy; main or master when origin names none, or one that is gone. */
+export async function integration(io: Io, dir: string): Promise<string[]> {
+  const run = (...args: string[]) => io.git(["-C", dir, ...args]);
+  const remote = (await run("symbolic-ref", "-q", "refs/remotes/origin/HEAD"))
+    .trim()
+    .replace(/^refs\/remotes\/origin\//, "");
+  const found = async (names: string[]) =>
+    (
+      await Promise.all(
+        names
+          .flatMap((n) => [`refs/heads/${n}`, `refs/remotes/origin/${n}`])
+          .map(async (r) =>
+            (await run("rev-parse", "-q", "--verify", r)).trim() ? [r] : []
+          )
+      )
+    ).flat();
+  const refs = remote ? await found([remote]) : [];
+  return refs.length ? refs : found(["main", "master"]);
+}
+
+/** Where a branch left the integration branch: the newest commit it shares with it, or the empty tree. */
+export async function baseOf(
+  io: Io,
+  dir: string,
+  head: string,
+  refs?: string[]
+): Promise<string> {
+  const from = refs ?? (await integration(io, dir));
+  return (
+    (from.length &&
+      (await io.git(["-C", dir, "merge-base", head, ...from])).trim()) ||
+    EMPTY
+  );
+}
+
+/** A repo's worktrees: each one's folder, head and branch. */
+export async function worktrees(io: Io, dir: string) {
+  const out = await io.git(["-C", dir, "worktree", "list", "--porcelain"]);
+  const list = out.split("\n\n").flatMap((entry) => {
+    const path = /^worktree (.+)$/m.exec(entry)?.[1];
+    if (!path || /^(bare|prunable)\b/m.test(entry)) {
+      return [];
+    }
+    const branch = /^branch refs\/heads\/(.+)$/m.exec(entry)?.[1];
+    return [
+      {
+        path,
+        head: /^HEAD (\w+)$/m.exec(entry)?.[1] ?? "",
+        ...(branch && { branch }),
+      },
+    ];
+  });
+  // A submodule whose git folder is absorbed (.git/modules/<name>) lists that folder as its main worktree: its checkout is where
+  // the folder's core.worktree leads
+  const main = list[0];
+  if (main) {
+    const [inside, top] = (
+      await io
+        .git([
+          "-C",
+          main.path,
+          "rev-parse",
+          "--is-inside-git-dir",
+          "--show-toplevel",
+        ])
+        .catch(() => "")
+    )
+      .trim()
+      .split("\n");
+    if (inside === "true" && top) {
+      main.path = top;
+    }
+  }
+  return list;
+}
+
+/**
+ * The names a repo goes by, which its own links may start with as a path from a workspace around it (`[[shop/docs/pay]]` in shop):
+ * its top folder's, and its main worktree's, when the review runs in another worktree.
+ */
+export async function selfOf(io: Io, root: string) {
+  const main = (await worktrees(io, root).catch(() => []))[0]?.path ?? root;
+  return [...new Set([nameOf(root), nameOf(main)])];
+}
+
+/** The paths a worktree changed and hasn't committed, untracked files included; read without writing its index. */
+export async function uncommitted(io: Io, dir: string) {
+  return z(
+    await io.git([
+      "-C",
+      dir,
+      "--no-optional-locks",
+      "status",
+      "--porcelain=v1",
+      "-z",
+      "--no-renames",
+      "--untracked-files=all",
+    ])
+  ).map((e) => e.slice(3));
+}
+
+/** The files a version holds: a commit's tree, or the working tree's files ('' as `rev`), deleted ones left out. */
+export async function filesAt(io: Io, dir: string, rev: string) {
+  const run = (...args: string[]) => io.git(["-C", dir, ...args]);
+  if (rev) {
+    return new Set(z(await run("ls-tree", "-r", "-z", "--name-only", rev)));
+  }
+  const [all, gone] = await Promise.all([
+    run("ls-files", "-z", "-co", "--exclude-standard"),
+    run("ls-files", "-z", "--deleted"),
+  ]);
+  const deleted = new Set(z(gone));
+  return new Set(z(all).filter((f) => !deleted.has(f)));
+}
+
+/** The branch a review is on: a branch's, or the one a worktree has checked out; none for a commit's or a detached worktree's. */
+export const branchOf = (io: Io, target: Target) =>
+  target.kind === "branch"
+    ? Promise.resolve<string | undefined>(target.name)
+    : target.kind === "worktree"
+      ? io
+          .git(["-C", target.path, "symbolic-ref", "--short", "-q", "HEAD"])
+          .then(
+            (out) => out.trim() || undefined,
+            () => undefined
+          )
+      : Promise.resolve(undefined);
+
+/** Where a linked repo is read for a review on a branch: its worktree with that branch checked out, when it has one, else its folder. */
+export const linkedDir = async (io: Io, folder: string, branch?: string) =>
+  branch
+    ? ((await worktrees(io, folder).catch(() => [])).find(
+        (w) => w.branch === branch
+      )?.path ?? folder)
+    : folder;
+
+/** The tree docs a version holds, by path: Markdown files with a branch in them, read and kept when they parse. `rev` '' is the working tree. */
+export async function docPaths(
+  io: Io,
+  dir: string,
+  rev: string
+): Promise<string[]> {
+  const grep = [
+    "-C",
+    dir,
+    "grep",
+    "--color=never",
+    "-l",
+    "-I",
+    "-z",
+    "-e",
+    "├──",
+    "-e",
+    "└──",
+    ...(rev ? [rev] : ["--untracked"]),
+    "--",
+    "*.md",
+  ];
+  return z(await io.git(grep)).map((x) => (rev ? x.slice(rev.length + 1) : x));
+}

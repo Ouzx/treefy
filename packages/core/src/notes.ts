@@ -2,8 +2,10 @@ import { label } from "./doc";
 import { blocks } from "./fences";
 import type { FileChange, Io } from "./git";
 import { parse } from "./parse";
-import { catalog, idOf, review, targetOf } from "./review";
-import type { Review, Target } from "./review";
+import { review } from "./review";
+import { catalog } from "./review/catalog";
+import { idOf, targetOf } from "./review/target";
+import type { Review, Target } from "./review/types";
 import { nodes } from "./view";
 
 // Review sessions and tours as every part reads them: the server and the CLI keep them on disk (apps/local/notes.ts), the mod

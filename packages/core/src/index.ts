@@ -83,30 +83,25 @@ export {
   type Note,
   type Tree,
 } from "./parse";
-export {
-  catalog,
-  crumbs,
-  docsNaming,
-  idOf,
-  integration,
-  isTest,
-  LIVE,
-  review,
-  targetOf,
-  branchOf,
-  linkedDir,
-  type Attach,
-  type Naming,
-  type Catalog,
-  type DocChange,
-  type Flag,
-  type Flow,
-  type Link,
-  type Repo,
-  type Review,
-  type Target,
-  type Variant,
-} from "./review";
+export { catalog, crumbs, docsNaming } from "./review/catalog";
+export { isTest } from "./review/flags";
+export { LIVE } from "./review/diff-options";
+export { branchOf, integration, linkedDir } from "./review/repo";
+export { idOf, targetOf } from "./review/target";
+export type {
+  Attach,
+  Catalog,
+  DocChange,
+  Flag,
+  Flow,
+  Link,
+  Naming,
+  Repo,
+  Review,
+  Target,
+  Variant,
+} from "./review/types";
+export { review } from "./review";
 export { textOf, type Place, type Span } from "./spans";
 export { symbolLines, symbols, type Definition } from "./symbols";
 export { tidy } from "./tidy";
