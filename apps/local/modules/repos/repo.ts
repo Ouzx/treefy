@@ -1,0 +1,165 @@
+import { join, relative } from "node:path";
+
+import { review, targetOf } from "@treefy/core";
+import type { Review } from "@treefy/core";
+
+import { project as projectOf } from "../../shared/data";
+import { hashOf } from "../../shared/http";
+import { io } from "../../shared/io";
+import { linkedRepos } from "../../shared/links";
+import { home } from "../../shared/notes";
+import { watchRepo, watchReview, watchStore } from "../live/watch";
+import { lanes as lanesOf } from "../prs/lanes";
+import { basesOf, prGraph } from "../prs/prs";
+import type { Gh } from "../prs/prs";
+import { keep } from "./keep";
+
+/** A repo it serves, by its top folder and the name it's served under, with its own store, project, reviews and PRs, each kept. */
+export const repoAt = (
+  top: string,
+  name: string,
+  {
+    gh,
+    cacheOf,
+    tell,
+  }: {
+    gh: Gh;
+    cacheOf: (store: string) => Promise<string>;
+    tell: (project: string, marks?: boolean) => void;
+  }
+) => {
+  // The notes and tours, in the store of the outermost repo around it, where the CLI keeps them too
+  let homed: ReturnType<typeof home> | undefined;
+  const store = () => (homed ??= home(io, top)).then((h) => h.store);
+  // Its path from that repo's root, "" for its own: what the review file names it by, for every app
+  const path = () =>
+    (homed ??= home(io, top)).then((h) => relative(h.root, top));
+  // The copies kept on disk: in the store, under this version of the code and this repo; other versions' go
+  const disk = (key: string) => async () =>
+    join(await cacheOf(await store()), hashOf(top), `${key}.json`);
+  const project = keep(
+    async () => ({ ...(await projectOf(io, top)), name }),
+    0,
+    disk("project")
+  );
+  // The PRs, read again behind the graph kept once it is a minute old
+  const prs = keep(() => prGraph(io, top, gh), 60_000, disk("prs"));
+  // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
+  const lanes = keep(() => lanesOf(io, top), 0, disk("lanes"));
+  // Each entry's review, a commit's too, as each reads the tree docs around it as their working trees hold them; files read the
+  // one kept. Each reads the links into the repos linked to the project there (links.ts), and its copy on disk is kept by them
+  // too. The newest 100 asked for are held, the one asked for longest ago dropped first: asked again, it starts from its copy on disk
+  const reviews = new Map<string, ReturnType<typeof keep<Review>>>();
+  const reviewOf = (id: string) => {
+    let r = reviews.get(id);
+    reviews.delete(id);
+    if (!r) {
+      // A branch's part in each repo starts where its open PR there merges into, as GitHub compares it; its copy is kept by them too
+      const bases = async () =>
+        id.startsWith("branch:")
+          ? basesOf(io, top, id.slice("branch:".length), gh)
+          : {};
+      reviews.set(
+        id,
+        (r = keep(
+          async () => {
+            const target = await targetOf(io, top, id);
+            return review(
+              io,
+              top,
+              target.kind === "branch"
+                ? { ...target, bases: await bases() }
+                : target,
+              linkedRepos(await store())
+            );
+          },
+          0,
+          async () =>
+            disk(
+              `review-${hashOf(`${id}\0${JSON.stringify(linkedRepos(await store()))}\0${JSON.stringify(await bases())}`)}`
+            )()
+        ))
+      );
+    }
+    reviews.set(id, r);
+    for (const old of reviews.keys()) {
+      if (reviews.size <= 100) {
+        break;
+      }
+      reviews.delete(old);
+    }
+    return r;
+  };
+  // Read ahead: the project, then each review it lists, one at a time, in its order; and the PRs
+  const ahead = () => {
+    void project
+      .value()
+      .then(async (p) => {
+        for (const e of p.entries) {
+          await reviewOf(e.id)
+            .value()
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+    void prs.value().catch(() => {});
+    void lanes.value().catch(() => {});
+  };
+  // Watched while a page listens: a change on disk or in git is told to every page, which asks again for what it shows; a change
+  // to the review file, its own or another app's, is told apart, as the review alone is read again for it. A repo whose home is
+  // another, a submodule served on its own, has the home's store outside its git folder, so the store is watched for it too.
+  // Gives what is kept once all watch
+  let watched: { ready: Promise<unknown>; stop: () => void } | undefined;
+  const watching = (on: boolean) => {
+    if (on && !watched) {
+      const repo = watchRepo(io, top, () => tell(name));
+      const marks = watchReview(store(), () => tell(name, true));
+      const kept = watchStore(
+        path().then((p) => (p ? store() : undefined)),
+        () => tell(name)
+      );
+      watched = {
+        ready: Promise.all([repo.ready, marks.ready, kept.ready]),
+        stop: () => (repo.stop(), marks.stop(), kept.stop()),
+      };
+    } else if (!on) {
+      (watched?.stop(), (watched = undefined));
+    }
+    return watched?.ready;
+  };
+  return {
+    top,
+    store,
+    path,
+    project,
+    prs,
+    lanes,
+    reviewOf,
+    /** Drops the reviews held, so each is read again: the repos linked to the project changed. */
+    forget: () => reviews.clear(),
+    ahead,
+    watching,
+  };
+};
+
+/** A repo served, as the routes reach it. */
+export type Repo = ReturnType<typeof repoAt>;
+
+/** What serve() hands every route: the repos it serves, and the run's own state and ways out (server.ts#serve). */
+export interface Served {
+  repos: Map<string, Repo>;
+  started: string | undefined;
+  add: (top: string) => string;
+  list: string;
+  listed: () => string[];
+  listeners: Set<(project: string, marks: boolean) => void>;
+  drawn: Map<string, string>;
+  cloning: Map<string, Promise<void>>;
+  searching: Map<string, AbortController>;
+  gh: Gh;
+  pick: () => Promise<string | undefined>;
+  launch: (path: string) => void;
+  version: string;
+  open: (project?: string, route?: string) => void;
+  end: () => void;
+}

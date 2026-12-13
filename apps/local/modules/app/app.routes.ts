@@ -1,0 +1,42 @@
+import { fail } from "../../shared/http";
+import type { Ask } from "../../shared/http";
+import type { Served } from "../repos/repo";
+
+/** The app's run: its version, its end, and its window shown at a project and a route. */
+export async function appRoutes(
+  { req, url }: Ask,
+  { version, started, end, repos, open }: Served
+): Promise<Response | undefined> {
+  switch (`${req.method} ${url.pathname}`) {
+    case "GET /api/version": {
+      // And the repo it started with, which the page offers no disconnect for
+      return Response.json({ version, started });
+    }
+    case "POST /api/quit": {
+      // It answers, then ends
+      setTimeout(end, 0);
+      return new Response(null, { status: 204 });
+    }
+    case "POST /api/open": {
+      const { project: wanted, route } = ((await req
+        .json()
+        .catch(() => undefined)) ?? {}) as Record<string, unknown>;
+      if (
+        wanted !== undefined &&
+        (typeof wanted !== "string" || !repos.has(wanted))
+      ) {
+        return fail(404, `no project ${String(wanted)}`);
+      }
+      // A route as the app writes one in its address (app/store.ts#toHash): a view, then its query
+      if (
+        route !== undefined &&
+        (typeof route !== "string" || !/^\w+(\?[^\s#]*)?$/.test(route))
+      ) {
+        return fail(400, "a route is a view and its query, as review?entry=…");
+      }
+      open(wanted as string | undefined, route as string | undefined);
+      return new Response(null, { status: 204 });
+    }
+  }
+  return undefined;
+}

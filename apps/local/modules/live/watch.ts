@@ -198,3 +198,56 @@ export function watchReview(
     },
   };
 }
+
+/**
+ * Watches a home's store, for a repo served on its own whose git folder doesn't hold it, as a submodule's doesn't: its sessions,
+ * tours, pre-reviews, doubts and links, not the review file (watch.ts#watchReview), the copies kept, the locks or the temp files.
+ * Calls `changed` once writes settle, `wait` ms after the last. Its folders are made where there are none, as a folder is watched,
+ * not a file a rename replaces. None when `store` gives none; `ready` once it watches; `stop` stops it.
+ */
+export function watchStore(
+  store: Promise<string | undefined>,
+  changed: () => void,
+  wait = 300
+) {
+  const watchers: FSWatcher[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const ready = store
+    .then((dir) => {
+      if (!dir || stopped) {
+        return;
+      }
+      const folders = ["", "sessions", "tours", "prereviews"].map((f) =>
+        join(dir, f)
+      );
+      // All made first: a folder made after the store is watched would be a change
+      for (const f of folders) {
+        mkdirSync(f, { recursive: true });
+      }
+      for (const f of folders) {
+        watchers.push(
+          watch(f, (_, file) => {
+            if (
+              !file ||
+              !/^(review\.json|cache)$|\.(lock|tmp)$/.test(String(file))
+            ) {
+              clearTimeout(timer);
+              timer = setTimeout(changed, wait);
+            }
+          })
+        );
+      }
+    })
+    .catch(() => {});
+  return {
+    ready,
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+      for (const w of watchers) {
+        w.close();
+      }
+    },
+  };
+}

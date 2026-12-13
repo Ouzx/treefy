@@ -1,0 +1,477 @@
+import { existsSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
+import { describe, expect, test } from "vitest";
+
+import type { Lane, Lanes } from "../../app/types";
+import { start, PR, fixture } from "../../shared/fixture";
+import { io } from "../../shared/io";
+import { lanes } from "./lanes";
+import type { Gh } from "./prs";
+
+describe("notes and tours", () => {
+  test("/api/prs: the PRs gh lists and the branches with none; /api/links: the connections drawn between them, JSON only", async () => {
+    const { send, json } = await start(fixture(), {
+      gh: async () => JSON.stringify([PR]),
+    });
+    const g = await json("/api/prs");
+    expect([
+      g.base,
+      g.source,
+      g.prs.map((p: { id: string; entry?: string }) => [p.id, p.entry]),
+    ]).toEqual(["main", "github", [["pr:7", "branch:wt/send"]]]);
+    expect(await json("/api/links")).toEqual([]);
+    const post = (body: string, type = "application/json") =>
+      send("POST", "/api/links", body, { "content-type": type });
+    expect([
+      (
+        await post(
+          JSON.stringify({ from: "pr:7", to: "branch:x", note: "same rules" })
+        )
+      ).status,
+    ]).toEqual([200]);
+    expect(
+      (await post(JSON.stringify({ from: "pr:7", to: "pr:8" }), "text/plain"))
+        .status
+    ).toBe(415);
+    for (const bad of [
+      "{}",
+      '{"from":"pr:7"}',
+      '{"from":"pr:7","to":"x:1"}',
+      '{"from":"pr:7","to":"pr:7"}',
+      '{"from":"pr:7","to":"pr:8","more":1}',
+      `{"from":"pr:7","to":"pr:8","note":"${"x".repeat(501)}"}`,
+    ]) {
+      expect([bad, (await post(bad)).status]).toEqual([bad, 400]);
+    }
+    expect(await json("/api/links")).toEqual([
+      { from: "pr:7", to: "branch:x", note: "same rules" },
+    ]);
+    expect(
+      (await send("DELETE", "/api/links?from=pr%3A7&to=branch%3Ax")).status
+    ).toBe(204);
+    expect(
+      (await send("DELETE", "/api/links?from=pr%3A7&to=branch%3Ax")).status
+    ).toBe(404);
+  });
+
+  test("/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1", async () => {
+    let reads = 0;
+    const { get } = await start(fixture(), {
+      // A graph read lists the newest PRs of any state once, beside the open ones
+      gh: async (args) => (
+        args[1] === "list" && args.includes("all") && reads++,
+        JSON.stringify([PR])
+      ),
+      warm: true,
+    });
+    for (let i = 0; i < 100 && !reads; i++) {
+      await sleep(20);
+    }
+    expect(reads).toBe(1);
+    // Under a minute old: the graph kept, with nothing read behind it
+    const young = await get("/api/prs");
+    expect([young.status, young.headers.get("x-treefy-kept"), reads]).toEqual([
+      200,
+      null,
+      1,
+    ]);
+    const now = Date.now;
+    Date.now = () => now() + 61_000;
+    try {
+      const old = await get("/api/prs");
+      expect(
+        (
+          await get(
+            `/api/prs?after=${encodeURIComponent(old.headers.get("x-treefy-kept")!)}`
+          )
+        ).status
+      ).toBe(204);
+      expect(reads).toBe(2);
+    } finally {
+      Date.now = now;
+    }
+    expect((await get("/api/prs?again=1")).status).toBe(200);
+    expect(reads).toBe(3);
+  });
+});
+
+describe("acting on PRs", () => {
+  const SHA = "a".repeat(40);
+  /** A stand-in gh: it lists the PRs given and the repo's merge method, and answers anything else with `act`, keeping what it was asked. */
+  const stand = (
+    prs: object[],
+    act: (args: string[]) => string | Error = () => ""
+  ) => {
+    const asked: { args: string[]; cwd: string }[] = [];
+    const gh: Gh = async (args, cwd) => {
+      if (args[0] === "pr" && args[1] === "list") {
+        return JSON.stringify(prs);
+      }
+      if (args[0] === "repo") {
+        return JSON.stringify({
+          viewerDefaultMergeMethod: "SQUASH",
+          squashMergeAllowed: true,
+        });
+      }
+      asked.push({ args, cwd });
+      const out = act(args);
+      if (out instanceof Error) {
+        throw out;
+      }
+      return out;
+    };
+    return { gh, asked };
+  };
+  const action = (
+    send: Awaited<ReturnType<typeof start>>["send"],
+    path: string,
+    body: unknown,
+    headers: Record<string, string> = { "content-type": "application/json" }
+  ) =>
+    send(
+      "POST",
+      path,
+      typeof body === "string" ? body : JSON.stringify(body),
+      headers
+    );
+
+  test("POST /api/prs/merge turns on auto-merge with the method you confirmed, for the head you saw: gh pr merge --auto, and nothing more", async () => {
+    const dir = fixture();
+    const { gh, asked } = stand(
+      [{ ...PR, headRefOid: SHA }],
+      () =>
+        "✓ Pull request #7 will be automatically merged via squash when all requirements are met\n"
+    );
+    const { send, json } = await start(dir, { gh });
+    expect((await json("/api/prs")).method).toBe("squash");
+    const r = await action(send, "/api/prs/merge", {
+      number: 7,
+      method: "squash",
+      sha: SHA,
+    });
+    expect([r.status, await r.json()]).toEqual([
+      200,
+      {
+        said: "✓ Pull request #7 will be automatically merged via squash when all requirements are met",
+      },
+    ]);
+    expect(asked).toEqual([
+      {
+        args: [
+          "pr",
+          "merge",
+          "7",
+          "--auto",
+          "--squash",
+          "--match-head-commit",
+          SHA,
+        ],
+        cwd: dir,
+      },
+    ]);
+  });
+
+  test("POST /api/prs/merge refuses anything but a PR to merge as JSON, a draft or one that's done, a head that moved, or another site; gh's own refusal comes back in its words", async () => {
+    const dir = fixture();
+    const prs = [
+      { ...PR, headRefOid: SHA },
+      { ...PR, number: 8, isDraft: true, headRefOid: SHA },
+      { ...PR, number: 9, state: "MERGED", headRefOid: SHA },
+    ];
+    const { gh, asked } = stand(
+      prs,
+      () =>
+        new Error(
+          "GraphQL: Pull request Auto merge is not allowed for this repository (enablePullRequestAutoMerge)"
+        )
+    );
+    const { send } = await start(dir, { gh });
+    const status = async (body: unknown, headers?: Record<string, string>) =>
+      (await action(send, "/api/prs/merge", body, headers)).status;
+    const ok = { number: 7, method: "squash", sha: SHA };
+    expect(await status(ok, { "content-type": "text/plain" })).toBe(415);
+    expect(await status(ok, {})).toBe(415);
+    for (const bad of [
+      "{",
+      "[]",
+      "7",
+      { ...ok, number: "7" },
+      { ...ok, number: 7.5 },
+      { ...ok, number: 0 },
+      { ...ok, number: -7 },
+      { ...ok, method: "fast" },
+      { ...ok, method: undefined },
+      { ...ok, sha: "abc" },
+      { ...ok, sha: "A".repeat(40) },
+      { ...ok, more: 1 },
+      { number: 7, method: "squash" },
+    ]) {
+      expect([bad, await status(bad)]).toEqual([bad, 400]);
+    }
+    expect(await status({ ...ok, number: 70 })).toBe(404);
+    expect(await status({ ...ok, number: 8 })).toBe(409);
+    expect(await status({ ...ok, number: 9 })).toBe(409);
+    expect(await status({ ...ok, sha: "b".repeat(40) })).toBe(409);
+    expect(
+      await status(ok, {
+        "content-type": "application/json",
+        "Sec-Fetch-Site": "cross-site",
+      })
+    ).toBe(403);
+    expect(
+      await status(
+        { ...ok, number: 7 },
+        { "content-type": "application/json", Host: "evil.example" }
+      )
+    ).toBe(403);
+    expect(asked).toEqual([]);
+    const r = await action(send, "/api/prs/merge", ok);
+    expect([r.status, (await r.json()).error]).toEqual([
+      502,
+      "GraphQL: Pull request Auto merge is not allowed for this repository (enablePullRequestAutoMerge)",
+    ]);
+    expect(asked).toHaveLength(1);
+  });
+
+  test("POST /api/prs/restack: what it would change first, with a tag; that tag runs it, only while it would change exactly that", async () => {
+    const dir = repo({ "src/a.ts": "a\n", "src/b.ts": "b\n" });
+    git(dir, "checkout", "-qb", "a");
+    commit(dir, { "src/a.ts": "a1\n" }, "a1");
+    git(dir, "checkout", "-qb", "b");
+    commit(dir, { "src/b.ts": "b1\n" }, "b1");
+    git(dir, "checkout", "-q", "a");
+    commit(dir, { "src/a.ts": "a2\n" }, "a2");
+    git(dir, "checkout", "-q", "main");
+    const { send } = await start(dir, { gh: stand([]).gh });
+    const dry = async () =>
+      (
+        await action(send, "/api/prs/restack", { branch: "b", dry: true })
+      ).json();
+    const first = await dry();
+    expect(first.plan).toEqual({
+      onto: "a",
+      steps: [
+        {
+          branch: "b",
+          on: "a",
+          from: git(dir, "rev-parse", "b~1").trim(),
+          moves: [],
+        },
+      ],
+      dirty: [],
+    });
+    // A branch now points into what would move: the tag no longer fits, and nothing runs
+    git(dir, "branch", "b-copy", "b");
+    const stale = await action(send, "/api/prs/restack", {
+      branch: "b",
+      tag: first.tag,
+    });
+    expect([
+      stale.status,
+      git(dir, "rev-list", "--count", "b..a").trim(),
+    ]).toEqual([409, "1"]);
+    const next = await dry();
+    expect(next.plan.steps).toEqual([
+      {
+        branch: "b",
+        on: "a",
+        from: git(dir, "rev-parse", "b~1").trim(),
+        moves: ["b-copy"],
+      },
+    ]);
+    const r = await action(send, "/api/prs/restack", {
+      branch: "b",
+      tag: next.tag,
+    });
+    expect([
+      r.status,
+      await r.json(),
+      git(dir, "rev-list", "--count", "b..a").trim(),
+    ]).toEqual([200, { done: ["b", "b-copy"] }, "0"]);
+  });
+
+  test("POST /api/prs/restack and /api/prs/cleanup refuse anything but their input as JSON, a branch name git would expand or refuse, and another site", async () => {
+    const dir = fixture();
+    const { send } = await start(dir, { gh: stand([]).gh });
+    const status = async (
+      path: string,
+      body: unknown,
+      headers?: Record<string, string>
+    ) => (await action(send, path, body, headers)).status;
+    expect(
+      await status(
+        "/api/prs/restack",
+        { branch: "wt/send", dry: true },
+        { "content-type": "text/plain" }
+      )
+    ).toBe(415);
+    for (const bad of [
+      "{",
+      "[]",
+      { dry: true },
+      { branch: "wt/send" },
+      { branch: "wt/send", dry: false, tag: "x" },
+      { branch: "wt/send", dry: true, more: 1 },
+      ...["@{-1}", "-x", "a..b", "a b", "", 7, "x".repeat(251)].map(
+        (branch) => ({ branch, dry: true })
+      ),
+    ]) {
+      expect([bad, await status("/api/prs/restack", bad)]).toEqual([bad, 400]);
+    }
+    expect(
+      await status("/api/prs/restack", { branch: "nope", dry: true })
+    ).toBe(404);
+    expect(
+      await status("/api/prs/restack", { branch: "wt/send", dry: true })
+    ).toBe(404);
+    for (const bad of [
+      { only: "wt/send", dry: true },
+      { only: ["@{-1}"], dry: true },
+      { only: Array(101).fill("wt/send"), dry: true },
+      { dry: true, branch: "wt/send" },
+      {},
+    ]) {
+      expect([bad, await status("/api/prs/cleanup", bad)]).toEqual([bad, 400]);
+    }
+    expect(
+      await status(
+        "/api/prs/cleanup",
+        { dry: true },
+        { "content-type": "application/json", "Sec-Fetch-Site": "cross-site" }
+      )
+    ).toBe(403);
+    expect(
+      await status(
+        "/api/prs/checkout",
+        { number: 7, dry: true },
+        { "content-type": "text/plain" }
+      )
+    ).toBe(415);
+    for (const bad of [
+      { number: "x", dry: true },
+      { number: 7 },
+      { number: 7, dry: true, path: "/tmp/x" },
+    ]) {
+      expect([bad, await status("/api/prs/checkout", bad)]).toEqual([bad, 400]);
+    }
+    expect(await status("/api/prs/checkout", { number: 70, dry: true })).toBe(
+      404
+    );
+    expect(await status("/api/prs/nope", { dry: true })).toBe(404);
+  });
+
+  test("POST /api/prs/cleanup deletes the branches here whose PRs merged, and their worktrees, after its dry run", async () => {
+    const dir = fixture();
+    branch(dir, "done", { "src/done.ts": "done\n" });
+    const wt = `${scratch()}/wt-done`;
+    git(dir, "worktree", "add", "-q", wt, "done");
+    const { send } = await start(dir, {
+      gh: stand([
+        {
+          ...PR,
+          number: 3,
+          headRefName: "done",
+          state: "MERGED",
+          headRefOid: git(dir, "rev-parse", "done").trim(),
+        },
+      ]).gh,
+    });
+    const dry = await (
+      await action(send, "/api/prs/cleanup", { dry: true })
+    ).json();
+    expect(dry.plan).toEqual({
+      remove: [{ branch: "done", pr: 3, worktree: wt }],
+      kept: [],
+    });
+    const r = await action(send, "/api/prs/cleanup", { tag: dry.tag });
+    expect([
+      r.status,
+      await r.json(),
+      git(dir, "branch", "--list", "done"),
+      existsSync(wt),
+    ]).toEqual([
+      200,
+      { removed: [{ branch: "done", pr: 3, worktree: wt }] },
+      "",
+      false,
+    ]);
+  });
+});
+
+describe("where work stands", () => {
+  /** A lane's facts but its tip. */
+  const facts = ({ tip: _, name: __, ...rest }: Lane) => rest;
+
+  test("GET /api/lanes: where each branch left the base, how far ahead and behind, the branch it was built on, and its worktree; kept like the others", async () => {
+    const dir = repo({ "src/a.ts": "a\n" });
+    const base = git(dir, "rev-parse", "HEAD").trim();
+    git(dir, "checkout", "-qb", "a");
+    commit(dir, { "src/a.ts": "a1\n" }, "a1");
+    commit(dir, { "src/a.ts": "a2\n" }, "a2");
+    git(dir, "checkout", "-qb", "b");
+    commit(dir, { "src/b.ts": "b1\n" }, "b1");
+    git(dir, "checkout", "-q", "main");
+    // A branch merged into main: main moves on, the others fall one behind
+    branch(dir, "done", { "src/d.ts": "d\n" });
+    git(dir, "merge", "-q", "--ff-only", "done");
+    const main = git(dir, "rev-parse", "main").trim();
+    // A branch with no history in common with main has no place on its graph
+    git(dir, "checkout", "-q", "--orphan", "alone");
+    commit(dir, { "src/x.ts": "x\n" }, "alone");
+    git(dir, "checkout", "-q", "main");
+    const wt = `${scratch()}/wt-b`;
+    git(dir, "worktree", "add", "-q", wt, "b");
+    const { get, json } = await start(dir);
+    const l = (await json("/api/lanes")) as Lanes;
+    expect([l.base, l.commits.map((c) => c.rev), l.more]).toEqual([
+      "main",
+      [main, base],
+      0,
+    ]);
+    const by = Object.fromEntries(l.lanes.map((x) => [x.name, x]));
+    expect(Object.keys(by).sort()).toEqual(["a", "b", "done"]);
+    expect(facts(by.a!)).toEqual({ fork: base, at: 1, ahead: 2, behind: 1 });
+    expect(facts(by.b!)).toEqual({
+      fork: base,
+      at: 1,
+      ahead: 3,
+      behind: 1,
+      on: "a",
+      own: 1,
+      worktree: wt,
+    });
+    expect(facts(by.done!)).toEqual({ fork: main, at: 0, ahead: 0, behind: 0 });
+    expect([by.b!.tip.subject, by.b!.tip.rev]).toEqual([
+      "b1",
+      git(dir, "rev-parse", "b").trim(),
+    ]);
+    // The next ask answers from the copy kept, and the one built behind it says what moved since
+    commit(wt, { "src/b.ts": "b2\n" }, "b2");
+    const kept = await get("/api/lanes");
+    expect(
+      ((await kept.json()) as Lanes).lanes.find((x) => x.name === "b")?.ahead
+    ).toBe(3);
+    const fresh = (await (
+      await get(
+        `/api/lanes?after=${encodeURIComponent(kept.headers.get("x-treefy-kept")!)}`
+      )
+    ).json()) as Lanes;
+    expect(fresh.lanes.find((x) => x.name === "b")?.ahead).toBe(4);
+  });
+
+  test("the lanes are bounded: the branches with the newest commits, and how many more there are", async () => {
+    const dir = repo({ "src/a.ts": "a\n" });
+    try {
+      for (const [i, name] of ["x", "y", "z"].entries()) {
+        process.env.GIT_COMMITTER_DATE = `2026-11-2${i}T10:00:00Z`;
+        branch(dir, name, { [`src/${name}.ts`]: `${name}\n` });
+      }
+    } finally {
+      delete process.env.GIT_COMMITTER_DATE;
+    }
+    const l = await lanes(io, dir, 2);
+    expect([l.lanes.map((x) => x.name), l.more]).toEqual([["z", "y"], 1]);
+  });
+});
