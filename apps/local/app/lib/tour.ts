@@ -83,7 +83,7 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "The box",
-    text: "[[box]]: any view, change, flow, node, file or command a few keys away; type > for the commands, each with its key.",
+    text: "[[box]]: any view, change, flow, node, file or command a few keys away; type > for the commands, each with its key, and prs:, branches:, commits: or projects: for that kind by name. [[switchPr]] twice opens it at the PRs.",
     route: { view: "overview" },
     target: ".topbar .search",
   },
@@ -139,20 +139,20 @@ export const STEPS: TourStop[] = [
 /** The keys' tour: how treefy moves, as a game does, on the sample. */
 export const KEY_STEPS: TourStop[] = [
   {
-    title: "Move",
-    text: "Your left hand moves what's picked, as in a game: [[up]] and [[down]] walk the nodes of a flow, then a node's changes a file at a time. The two keys that step this tour go into a node's changes, where you left them, and back out to the tree, on the node you were at. What the keys pick comes into view.",
+    title: "Tree motions",
+    text: "Your left hand moves what's picked, as in a game, and the same way on every page: [[up]] and [[down]] walk the nodes of a flow, then a node's changes a card at a time, its description first. The two keys that step this tour go into a node's changes, where you left them, else at its description, and back out to the tree, on the node you were at. [[nextNode]] goes on to the next node, [[prevNode]] back; [[prevFlow]] and [[nextFlow]] change flows. After a key, a line along the top of a side says the keys are there, and what they pick comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane",
   },
   {
     title: "Scroll",
-    text: "The arrows scroll what you read, a few lines at a time, [[scrollUp]] and [[scrollDown]]; a page at a time, [[pageUp]] and [[pageDown]]; the code picked sideways, [[scrollLeft]] and [[scrollRight]].",
+    text: "The arrows scroll the side the keys are on, a few lines at a time, [[scrollUp]] and [[scrollDown]]; a page at a time, [[pageUp]] and [[pageDown]]; the code picked sideways, [[scrollLeft]] and [[scrollRight]]. [[moreUp]] and [[moreDown]] open more of the file above or below what you read; [[narrower]] and [[wider]] move the line between the tree and the changes.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },
   {
     title: "Act",
-    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, within the node, or a step of the Wizard, and never unmarks. [[uncheck]] marks it not reviewed. With Double Space on in the settings, [[act]] twice marks it or unmarks it, and once does neither. [[fold]] folds it or opens it, its mark kept. A press on a card picks it, so the keys act on that one, and what they act on comes into view.",
+    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, within the node, or a step of the Wizard, and never unmarks. [[uncheck]] marks it not reviewed. With Double Space on in the settings, [[act]] twice marks it or unmarks it, and once does neither. [[fold]] folds it or opens it, its mark kept. [[markNode]] twice marks the whole node reviewed, [[unmarkNode]] twice unmarks it. [[sinceWhole]] shows a file changed since your review as what moved, or whole. A press on a card picks it, so the keys act on that one, and what they act on comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },
@@ -164,7 +164,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "A step further",
-    text: "Held with the key beside the space bar, a key reaches further: [[undo]] takes back your last mark and shows you what came back, [[redo]] takes it again; [[box]] finds anything a few keys away, [[searchCode]] finds words in the page: here every flow and line of the change, in the Wizard its steps, elsewhere the code.",
+    text: "Held with the key beside the space bar, a key reaches further: [[undo]] takes back your last mark and shows you what came back, [[redo]] takes it again; [[box]] finds anything a few keys away, [[switchPr]] twice opens it at the PRs, [[searchCode]] finds words in the page: here every flow and line of the change, in the Wizard its steps, elsewhere the code.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".topbar .search",
   },

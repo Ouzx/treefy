@@ -146,10 +146,11 @@ export function Shell() {
   useEffect(() => {
     let tick: { what: string; at: number } | undefined;
     const keys = (e: KeyboardEvent) => {
-      // F1 the keys, F2 the settings, F3 (or Ctrl or ⌘ and K) the box: each opens and, pressed again, closes, in a field too, as
-      // what they open has its search field's focus; so does the code's search, as the browser's own Ctrl or ⌘ keys do
+      // F1 the keys, F2 the settings, F3 (or Ctrl or ⌘ and K, or P) the box: each opens and, pressed again, closes, in a field too,
+      // as what they open has its search field's focus; so does the code's search, as the browser's own Ctrl or ⌘ keys do. Ctrl or ⌘
+      // and Shift and P opens the box at its commands, as VS Code's does
       const open =
-        matches(e, "Mod+K") || /^F[123]$/.test(e.key)
+        ((e.ctrlKey || e.metaKey) && hit(e, "box")) || /^F[123]$/.test(e.key)
           ? which(e, ["help", "settings", "box"])
           : undefined;
       if (open) {
@@ -158,6 +159,9 @@ export function Shell() {
           open
         ];
         if (!e.repeat) {
+          if (!on.value && matches(e, "Mod+Shift+P")) {
+            boxQuery.value = ">";
+          }
           on.value = !on.value;
         }
         return;

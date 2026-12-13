@@ -4,6 +4,7 @@ import {
   cycle,
   finder,
   historyOf,
+  kindIn,
   outlineOf,
   read,
   remember,
@@ -41,11 +42,29 @@ describe("the box reads a query by its prefix", () => {
     expect(read("branch: wt/")).toEqual({ scope: "branches", text: "wt/" });
     expect(read("commits:fix")).toEqual({ scope: "commits", text: "fix" });
     expect(read("commit: fix")).toEqual({ scope: "commits", text: "fix" });
+    expect(read("projects:shop")).toEqual({ scope: "projects", text: "shop" });
+    expect(read("repos: shop")).toEqual({ scope: "projects", text: "shop" });
+    expect(read("repo shop")).toEqual({ scope: "projects", text: "shop" });
+    expect(read("project:")).toEqual({ scope: "projects", text: "" });
     // A word alone stays everything's, which lists that kind first; a word that only starts so is a word
     expect(read("prs")).toEqual({ scope: "all", text: "prs" });
     expect(read("pr")).toEqual({ scope: "all", text: "pr" });
     expect(read("prune")).toEqual({ scope: "all", text: "prune" });
     expect(read("commitlint")).toEqual({ scope: "all", text: "commitlint" });
+    expect(read("repository")).toEqual({ scope: "all", text: "repository" });
+    expect(
+      ["pr", "prs", "Branches", "commit", "repos", "project", "prune"].map(
+        kindIn
+      )
+    ).toEqual([
+      "pr",
+      "pr",
+      "branch",
+      "commit",
+      "project",
+      "project",
+      undefined,
+    ]);
   });
 
   test("history search: contents:, message: and path:, as Sublime Merge writes them, each running to the next", () => {
@@ -79,6 +98,7 @@ describe("the box reads a query by its prefix", () => {
         "prs:run",
         "branches:run",
         "commits:run",
+        "projects:run",
       ].map((q) => cycle(q))
     ).toEqual([
       ">run",
@@ -89,9 +109,10 @@ describe("the box reads a query by its prefix", () => {
       "prs:run",
       "branches:run",
       "commits:run",
+      "projects:run",
       "run",
     ]);
-    expect(cycle("run", true)).toBe("commits:run");
+    expect(cycle("run", true)).toBe("projects:run");
     expect(cycle(">", true)).toBe("");
     expect(cycle("42")).toBe(">42");
     expect(cycle("?")).toBe(">");

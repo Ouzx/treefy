@@ -379,6 +379,20 @@ describe("the store", () => {
     );
   });
 
+  test("a session whose notes were all deleted isn't listed, unless it's the one open", () => {
+    const store = `${scratch()}/treefy`;
+    saveNote(store, note("a", "s1", "2026-11-25T09:00:00.000Z", "Kept."));
+    saveNote(store, note("b", "s2", "2026-11-25T10:00:00.000Z", "Gone."));
+    deleteNote(store, "b");
+    activate(store, "s1");
+    expect(sessions(store).map((x) => x.id)).toEqual(["s1"]);
+    activate(store, "s2");
+    expect(sessions(store).map((x) => [x.id, x.notes])).toEqual([
+      ["s2", 0],
+      ["s1", 1],
+    ]);
+  });
+
   test("notes kept before sessions become a session of their own", () => {
     const store = `${scratch()}/treefy`;
     write(store, {

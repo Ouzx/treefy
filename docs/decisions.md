@@ -127,12 +127,15 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   ├── ADR-090 · Code that can't be read says why as a missing page does, with the press that links its repo → apps/local/app/ui/Linked.tsx#NotHere
 │   ├── ADR-091 · A press outside what floats only closes it → apps/local/app/ui/bits.tsx
 │   └── ADR-092 · Tree motions; the side they act on marked after a key → apps/local/app/lib/ring.ts#watchRing
-└── The owner's seventh review round, 2026-12-10
-    ├── ADR-093 · A changed card reads whole first; its since-your-review floats, Shift+Q flips it → apps/local/app/ui/Review.tsx#flipSince
-    ├── ADR-094 · Alt with W or S opens the gap nearest what you read → apps/local/app/ui/Review.tsx#openMore
-    ├── ADR-095 · The description is the changes' first stop, where D lands → apps/local/app/ui/Wizard.tsx#HEAD
-    ├── ADR-096 · Shift with the side arrows moves the line between the tree and the changes → apps/local/app/lib/keys.ts#KEYS
-    └── ADR-097 · The box finds a change by its kind and name; ` twice opens it at prs: → apps/local/app/lib/box.ts#read
+├── The owner's seventh review round, 2026-12-10
+│   ├── ADR-093 · A changed card reads whole first; its since-your-review floats, Shift+Q flips it → apps/local/app/ui/Review.tsx#flipSince
+│   ├── ADR-094 · Shift with W or S opens the gap nearest what you read; the flows move to Alt → apps/local/app/ui/Review.tsx#openMore
+│   ├── ADR-095 · The description is the changes' first stop, where D lands → apps/local/app/ui/Wizard.tsx#HEAD
+│   ├── ADR-096 · Shift with the side arrows moves the line between the tree and the changes → apps/local/app/lib/keys.ts#KEYS
+│   └── ADR-097 · The box finds a change by its kind and name; ` twice opens it at prs: → apps/local/app/lib/box.ts#read
+└── The owner's eighth review round, 2026-12-13
+    ├── ADR-098 · Ctrl or ⌘ and P open the box too, with Shift at its commands → apps/local/app/lib/keys.ts#KEYS
+    └── ADR-099 · A review session emptied of its notes leaves the list → apps/local/notes.ts#sessions
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -720,11 +723,12 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision:** the toggle has no row: it floats at the card's top right, held under the card's header as you read down a long card (`.sincefloat`, sticky and no height). The card opens whole; Shift and Q flips the card picked, in Review and the Wizard, by pressing its other option (apps/local/app/ui/Review.tsx#flipSince); with none picked, or nothing new in it, it says so.
 - **Consequences:** Shift and E stays every node in full or one line (ADR-079), so one key flips both ways. The badge "changed since your review" still says which cards moved.
 
-## ADR-094 · Alt with W or S opens the gap nearest what you read
+## ADR-094 · Shift with W or S opens the gap nearest what you read; the flows move to Alt
 
 - **Context:** the owner asked for keys for the code's expanders, Shift with W and S, and what they'd do with several in one card. Shift with W and S already change flows (ADR-046).
 - **Decision:** Alt and W opens more of the file above what you read, Alt and S below: in the card picked, the expander nearest the pane's reading line, a third down it, above or below it (the card's first or last when none is), twenty lines a press, the same gap again on the next (apps/local/app/ui/Review.tsx#openMore). In Review and the Wizard.
-- **Consequences:** the flows keep Shift with W and S. A gap with nothing left goes away; one opened above keeps what you read where it was, its row brought into view.
+- **Update 2026-12-13:** the owner, having tried it, asked for Shift after all: Shift and W or S open the gap, and the flows before and after move to Alt and W or S (apps/local/app/lib/keys.ts#KEYS).
+- **Consequences:** changing flows takes Alt now, as Shift with W and S did before (ADR-046). A gap with nothing left goes away; one opened above keeps what you read where it was, its row brought into view.
 
 ## ADR-095 · The description is the changes' first stop, where D lands
 
@@ -742,4 +746,17 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 
 - **Context:** the owner typed "pr", "pr " and "prs:" in the box and wanted the PRs, likewise the branches and commits, matched fuzzily, and a key that opens it ready to switch PRs.
 - **Decision:** `prs:`, `branches:` and `commits:` are scopes of the box, Tab cycling them too; `pr:`, `pr` and a space, `branch:` and `commit:` say the same (apps/local/app/lib/box.ts#read). Each lists that kind of change, every one when nothing follows, else fuzzily by its title or name and by its branch or subject; a kind's word alone, as `pr` or `commits`, lists that kind first in everything. `` ` `` pressed twice within 400 ms opens the box at `prs: `, the caret after it (apps/local/app/ui/Shell.tsx, apps/local/app/store.ts#boxQuery).
+- **Update 2026-12-13:** `projects:` (or `project:`, `repos:`, `repo` and a space) lists the projects connected, to switch to as the switcher at the top does; `repos` alone lists them first (apps/local/app/lib/box.ts#kindIn).
 - **Consequences:** the key matches what a key types: a layout where `` ` `` is a dead key needs it pressed as that layout makes it. A word that only starts with a kind's, as `prune`, stays a plain search.
+
+## ADR-098 · Ctrl or ⌘ and P open the box too, with Shift at its commands
+
+- **Context:** the owner asked for Ctrl+Shift+P and Ctrl+P beside Ctrl+K.
+- **Decision:** Ctrl or ⌘ and P open the box as Ctrl or ⌘ and K do, and close it pressed again; with Shift, it opens at `>`, its commands, as VS Code's command palette does (apps/local/app/lib/keys.ts#KEYS, apps/local/app/ui/Shell.tsx).
+- **Consequences:** the browser's print is gone from the app's window; P alone stays the settings.
+
+## ADR-099 · A review session emptied of its notes leaves the list
+
+- **Context:** the owner: a session whose notes he had cleared stayed in the sessions' list as "No notes yet", beside the new one.
+- **Decision:** the sessions listed are the ones with a note, and the one open, empty or not (apps/local/notes.ts#sessions). Its file stays, so a note written to it again brings it back.
+- **Consequences:** `treefy notes` and the app list the same sessions; an emptied one is gone from both until it holds a note.

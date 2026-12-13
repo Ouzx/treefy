@@ -10,9 +10,11 @@ import {
 import {
   cycle,
   historyOf,
+  kindIn,
   outlineOf,
   read,
   remember,
+  SCOPE_KIND,
   SCOPES,
 } from "../lib/box";
 import type { Recent, Scope } from "../lib/box";
@@ -27,6 +29,8 @@ import {
   helpOpen,
   here,
   name,
+  names,
+  open as openProject,
   paletteOpen,
   patch,
   project,
@@ -39,7 +43,7 @@ import {
 } from "../store";
 import type { Route, Tab } from "../store";
 import type { Commit, Def, Pr } from "../types";
-import { EntryIcon, Keys, useLayer } from "./bits";
+import { Avatar, EntryIcon, Keys, useLayer } from "./bits";
 import { Kind } from "./Crumbs";
 import { blameOn, filterFiles } from "./Files";
 import { findOpen } from "./Find";
@@ -90,8 +94,8 @@ interface Item {
   path?: string;
   /** Another name it's found by, as a PR's branch. */
   also?: string;
-  /** A change's kind, which prs:, branches: and commits: search. */
-  kind?: "pr" | "branch" | "commit";
+  /** What it is, which prs:, branches:, commits: and projects: search. */
+  kind?: "pr" | "branch" | "commit" | "project";
   /** A recent one, as it was kept. */
   kept?: Recent;
 }
@@ -117,6 +121,7 @@ const ASK: Record<Scope, string> = {
   prs: "A PR by its number, title or branch…",
   branches: "A branch or a worktree, by its name…",
   commits: "A commit, by its subject…",
+  projects: "A project to switch to, by its name…",
   help: "The prefixes, each its own search…",
 };
 
@@ -185,6 +190,22 @@ export function Palette() {
         icon,
         keys: view,
         route: viewTo(view),
+      });
+    }
+    // The projects connected, to switch to, as the switcher at the top does
+    for (const n of names.value) {
+      out.push({
+        group: "Projects",
+        label: n,
+        hint: n === name.value ? "open now" : "a project",
+        kind: "project",
+        icon: <Avatar name={n} />,
+        run: () => {
+          if (n !== name.value) {
+            go({ view: "overview" });
+            void openProject(n);
+          }
+        },
       });
     }
     // The changes as the picker lists them: the PRs first, by number and title, then the branches and worktrees, then the commits
@@ -509,7 +530,9 @@ export function Palette() {
                         ? "branches and worktrees by name; branch: too"
                         : s.scope === "commits"
                           ? "commits by subject; commit: too"
-                          : "each with its key",
+                          : s.scope === "projects"
+                            ? "the projects connected, to switch to; repos: too"
+                            : "each with its key",
           icon: <Search />,
           run: () => setQ(s.prefix),
         })),
@@ -585,10 +608,8 @@ export function Palette() {
           )
         : [];
     }
-    // A kind of change by name, every one of them when nothing follows
-    const kind = { prs: "pr", branches: "branch", commits: "commit" }[
-      scope as string
-    ];
+    // A kind by name, every one of them when nothing follows
+    const kind = SCOPE_KIND[scope];
     if (kind) {
       const pool = items.filter((i) => i.kind === kind);
       return text ? match(pool, 200) : plain(pool.slice(0, 200));
@@ -613,16 +634,9 @@ export function Palette() {
       );
     }
     if (text) {
-      // A kind's word alone, as pr or commits: that kind's changes first, then what else it finds
-      const lead = /^(prs?|branch(?:es)?|commits?)$/i.test(text)
-        ? items.filter(
-            (i) =>
-              i.kind ===
-              { p: "pr", b: "branch", c: "commit" }[
-                text[0]!.toLowerCase() as "p" | "b" | "c"
-              ]
-          )
-        : [];
+      // A kind's word alone, as pr, commits or repos: that kind first, then what else it finds
+      const k = kindIn(text);
+      const lead = k ? items.filter((i) => i.kind === k) : [];
       return [
         ...plain(lead.slice(0, 40)),
         ...match([...items, ...named]).filter((x) => !lead.includes(x.i)),

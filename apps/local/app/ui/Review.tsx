@@ -329,7 +329,7 @@ export function flipSince(card: Element | null | undefined) {
 }
 
 /**
- * Alt with W or S: more of the file around what you read, in the card picked: the gap nearest above the pane's reading line, a
+ * Shift with W or S: more of the file around what you read, in the card picked: the gap nearest above the pane's reading line, a
  * third down it, opens toward it, or the nearest below; else the card's first or last. Pressed again, the same gap opens on.
  */
 export function openMore(
@@ -1423,7 +1423,7 @@ function Panels({
   };
   // W and S walk the list at hand, the nodes or, once in them, the changes, a card at a time; D goes into a node's changes where you
   // left them, A back out to the node in the tree, where you were; Space marks what was picked, Ctrl and Space unmarks it, Shift and
-  // Space folds it; Shift and W or S changes flows
+  // Space folds it; Alt and W or S changes flows, Shift and W or S opens more of the file around what you read
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || covered()) {

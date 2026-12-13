@@ -263,10 +263,10 @@ export function activate(store: string, id: string) {
   putText(join(folder(store), "active"), `${id}\n`);
 }
 
-/** Every session, newest first, the active one first while it has no note yet. */
+/** Every session with a note, newest first; the active one first while it has none, never one emptied otherwise. */
 export function sessions(store: string): Session[] {
-  const list = kept(store);
   const on = active(store);
+  const list = kept(store).filter((x) => x.notes > 0 || x.id === on);
   return on && !list.some((x) => x.id === on)
     ? [{ id: on, title: "", notes: 0, open: 0 }, ...list]
     : list;

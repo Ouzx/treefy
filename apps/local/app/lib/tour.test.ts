@@ -143,6 +143,32 @@ describe("the keys' tour: how treefy moves", () => {
     }
   });
 
+  test("opens with the tree motions by that name, and teaches the newer keys: a whole node at once, the next node, the side the keys are on, more of a file, the box by kind", () => {
+    expect(KEY_STEPS[0]!.title).toBe("Tree motions");
+    expect(KEY_STEPS[0]!.text).toMatch(/description/);
+    expect(KEY_STEPS[0]!.text).toMatch(/line along/);
+    const keys = new Set(KEY_STEPS.flatMap(keysOf));
+    for (const k of [
+      "markNode",
+      "unmarkNode",
+      "nextNode",
+      "prevNode",
+      "moreUp",
+      "moreDown",
+      "sinceWhole",
+      "narrower",
+      "wider",
+      "switchPr",
+      "prevFlow",
+      "nextFlow",
+    ]) {
+      expect(keys, k).toContain(k);
+    }
+    const box = STEPS.find((s) => s.title === "The box")!;
+    expect(box.text).toMatch(/prs:/);
+    expect(keysOf(box)).toContain("switchPr");
+  });
+
   test("Space's step says Double Space, off at first, unmarks what's reviewed by a second press", () => {
     const act = KEY_STEPS.find((s) => s.title === "Act")!;
     expect(act.text).toMatch(/Double Space/);

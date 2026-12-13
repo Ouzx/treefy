@@ -13,7 +13,8 @@ export const KEYS = {
   prs: ["4"],
   files: ["5"],
   docs: ["6"],
-  box: ["Mod+K", "/", "F3"],
+  // Ctrl or ⌘ and P as VS Code's Quick Open, and with Shift its commands: the box at >
+  box: ["Mod+K", "Mod+P", "Mod+Shift+P", "/", "F3"],
   help: ["?", "F1"],
   settings: ["P", "F2"],
   session: ["T"],
@@ -61,12 +62,12 @@ export const KEYS = {
   nextNode: ["Shift+Enter"],
   prevNode: ["Shift+Backspace"],
   // A review
-  prevFlow: ["Shift+W"],
-  nextFlow: ["Shift+S"],
+  prevFlow: ["Alt+W"],
+  nextFlow: ["Alt+S"],
   // The card picked: what moved since your review, or the whole; more of the file around what you read, above or below
   sinceWhole: ["Shift+Q"],
-  moreUp: ["Alt+W"],
-  moreDown: ["Alt+S"],
+  moreUp: ["Shift+W"],
+  moreDown: ["Shift+S"],
   // The line between the tree and the changes
   narrower: ["Shift+ArrowLeft"],
   wider: ["Shift+ArrowRight"],
