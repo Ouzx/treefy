@@ -1,0 +1,311 @@
+/* Changes: cards, unreviewed with a blue edge, reviewed green and folded */
+.chglist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 16px calc(40 * var(--vh));
+}
+/* Settings › Center the content (⇧L): code, changes, the Wizard and trees in a column of readable width; off, the pane's whole width */
+.centered .wcard {
+  width: min(920px, 100%);
+}
+.centered .wnav {
+  padding-left: max(16px, calc((100% - 920px) / 2 + 32px));
+  padding-right: max(96px, calc((100% - 920px) / 2 + 32px));
+}
+.centered .chglist {
+  width: min(1040px, 100%);
+  margin-inline: auto;
+}
+.centered .flist {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.centered .ftree:not(.dense) {
+  max-width: 880px;
+  margin-inline: auto;
+}
+.chg {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: clip;
+  box-shadow: var(--shadow-1);
+  scroll-margin: 64px 0 12px;
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+/* The card's left edge stays its border alone: what's inside it (a call, a frame, the gutter) draws its own color there */
+.chg.sel {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.chg.done.sel {
+  box-shadow: 0 0 0 3px var(--green-soft);
+  border-color: color-mix(in srgb, var(--green) 45%, var(--border));
+}
+.chg.done .ch {
+  background: color-mix(in srgb, var(--green) 7%, var(--bg-2));
+}
+.ch {
+  position: sticky;
+  top: var(--stick, 0px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--bg-2);
+  /* Its rule under it, over the body's first pixel, not a border: stuck at the card's foot as the card scrolls away, the rule falls
+     on the card's own edge, which clips it, never a second line on it */
+  box-shadow: 0 1px 0 var(--border);
+  cursor: pointer;
+  font-size: var(--text-md);
+  min-width: 0;
+  transition: background-color var(--duration-fast) var(--ease-smooth-out);
+}
+.chg:hover {
+  border-color: var(--border-2);
+}
+/* A change's header in two zones. Its check's, from the left edge to the file's icon, or at the right end past its buttons, as the
+   settings say (.end), the header's full height: hovered, the check
+   lights as the round one does; pressed, it gives a little. The rest folds the card: it tints, and darkens on a press. Its buttons
+   keep their own */
+.chz {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 -8px -12px;
+  padding: 8px 0 8px 12px;
+  border-radius: var(--radius) 0 0 0;
+  transition: background-color var(--duration-quick) var(--ease-smooth-out);
+}
+.chz.end {
+  margin: -8px -12px -8px 0;
+  padding: 8px 12px 8px 8px;
+  border-radius: 0 var(--radius) 0 0;
+}
+.chz:hover > .ck:not(.done) {
+  border-color: var(--green);
+  color: color-mix(in srgb, var(--green) 60%, transparent);
+}
+.chz:hover > .ck svg path {
+  stroke-dashoffset: 0;
+}
+.chz:active:not(:has(button:active)) > .ck {
+  transform: scale(var(--press));
+}
+.ch:hover:not(:has(.chz:hover, button:hover)) {
+  background: var(--hover);
+}
+.ch:active:not(:has(.chz:active, button:active)) {
+  background: var(--active);
+}
+.cbody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--duration-medium) var(--ease-smooth-out),
+    opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.cbody > div {
+  min-height: 0;
+  overflow: clip;
+}
+.cbody.folding {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.cbody.big {
+  transition: none;
+}
+@starting-style {
+  .cbody.unfolding {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+.chg:not(.open) > .ch {
+  box-shadow: none;
+}
+.ch .fp {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.ch .fp .dir {
+  color: var(--fg-3);
+}
+.ch .where {
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.ch .counts {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.cx {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+.cx .ctx {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  margin-right: 4px;
+}
+.cl {
+  font: var(--code-size, 13px) var(--font-mono);
+  line-height: var(--row);
+}
+.cl.one > .ln {
+  width: 52px;
+}
+.wrap-code .cl {
+  min-width: 0;
+}
+.wrap-code .cl > .src {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.wrap-code .cl .src {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.more {
+  padding: 8px 16px;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+/* The node picked, as one card: its line and notes, its agent's call and your check at the right, then its calls and flags, its
+   section and the code it names, each part ruled off from the next inside one frame */
+.nodecard {
+  margin: 16px 16px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: grid;
+  overflow: hidden;
+}
+.nodecard.sel {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.nodecard > * + * {
+  border-top: 1px solid var(--border);
+}
+.nodecard .nch {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.nodecard .crumbs {
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+.nodecard .ncrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.nodecard .nt {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+}
+.nodecard .ncside {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding-top: 2px;
+}
+.nodecard .nn {
+  font-size: var(--text-md);
+  color: var(--fg-2);
+  display: grid;
+  gap: 2px;
+}
+.nodecard .nn .add {
+  background: var(--add-bg);
+  border-radius: var(--radius-xs);
+  padding: 0 8px;
+}
+.nodecard .nn .del {
+  background: var(--del-bg);
+  border-radius: var(--radius-xs);
+  padding: 0 8px;
+  text-decoration: line-through;
+}
+.nodecard > .nnotes {
+  border-bottom: 0;
+}
+.nodecard > .nnotes > * {
+  padding-left: 16px;
+}
+.nodecard .section {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.nodecard .section .sh {
+  background: none;
+  border-bottom: 0;
+  padding: 10px 16px 0;
+}
+/* The code it names is a part of the card, ruled off as its other parts are, running to its edges: no card of its own inside the
+   card's frame */
+.nodecard .named {
+  padding: 12px 0 0;
+  gap: 0;
+}
+.nodecard .named .nh {
+  padding: 0 16px 12px;
+}
+.nodecard .named-code,
+.nodecard .named-code:hover {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+.nodecard .ncnone {
+  padding: 12px 16px;
+  font-size: var(--text-md);
+}
+.ncunder {
+  margin: 12px 16px 0;
+  font-size: var(--text-md);
+}
+.named {
+  display: grid;
+  gap: 8px;
+}
+.named .nh {
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+.named-code .ch {
+  cursor: default;
+}

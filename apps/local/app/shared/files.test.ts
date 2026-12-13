@@ -155,9 +155,12 @@ describe("iconFor: a path's icon in Charmed Icons, as VS Code picks it", () => {
     for (const icon of [...named, ...open]) {
       expect(svgs[icon], icon).toMatch(/^<svg/);
     }
+    // The whole sheet: styles.css with each of its parts in place of its @import
     const css = readFileSync(
       join(import.meta.dirname, "../styles.css"),
       "utf-8"
+    ).replaceAll(/^@import "(\.\/.+)";$/gm, (_, f: string) =>
+      readFileSync(join(import.meta.dirname, "..", f), "utf-8")
     );
     for (const [icon, svg] of Object.entries(svgs)) {
       for (const [, v] of svg.matchAll(/var\((--ci-[\w-]+)\)/g)) {

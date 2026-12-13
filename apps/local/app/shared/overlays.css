@@ -1,0 +1,480 @@
+/* Overlays: palette, shortcuts, sheet, toasts, menus */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--scrim);
+  backdrop-filter: blur(10px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: calc(12 * var(--vh)) 16px 16px;
+  animation: fade var(--duration-quick) var(--ease-smooth-out);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.palette {
+  width: min(680px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  transform-origin: top center;
+  animation: box-in var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes box-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(var(--scale-medium));
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(8px) scale(0.985);
+    opacity: 0;
+  }
+}
+.palette .pin {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-3);
+}
+.palette .pin input {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  height: 56px;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: var(--text-lg);
+  color: var(--fg);
+}
+.palette .plist {
+  max-height: min(440px, calc(56 * var(--vh)));
+  overflow: auto;
+  padding: 8px;
+}
+.palette .pg {
+  padding: 12px 12px 4px;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+.palette .pi {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font-size: var(--text-base);
+}
+.palette .pi .pic {
+  color: var(--fg-3);
+  flex: none;
+  display: grid;
+}
+.palette .pi .pl {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.palette .pi .pl mark {
+  background: none;
+  color: var(--fg);
+  font-weight: 600;
+}
+.palette .pi .ph {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  max-width: 45%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.palette .pi.on {
+  background: var(--hover);
+}
+.palette .pf {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+  background: var(--bg-2);
+}
+.palette .pf span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.palette .empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--fg-3);
+  font-size: var(--text-base);
+}
+.modal {
+  width: min(720px, 100%);
+  max-height: calc(100 * var(--vh) - 12 * var(--vh) - 16px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  transform-origin: top center;
+  animation: modal-in var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(var(--scale-large));
+  }
+}
+.modal .mh {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.modal .mh h2 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.modal .mb {
+  padding: 8px 20px 20px;
+  display: grid;
+  /* Columns that can shrink: a row with many keys wraps them, never pushes the dialog wider */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 32px;
+  align-content: start;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.modal .mb h4 {
+  grid-column: 1 / -1;
+  margin: 16px 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--fg-3);
+}
+/* The keys' dialog's search, held over the rows it filters */
+.ksearch {
+  position: relative;
+  padding: 12px 20px 4px;
+}
+.ksearch .input {
+  width: 100%;
+}
+/* The key that goes into it, at its end, as the top bar's search shows its own; gone once you're in */
+.ksearch > .kbds {
+  position: absolute;
+  right: 32px;
+  top: calc(50% + 4px);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.ksearch:focus-within > .kbds {
+  visibility: hidden;
+}
+.krow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--text-base);
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border);
+}
+/* A key with many alternatives wraps them under each other, right-aligned, its words keeping the room they need */
+.krow > .kbds {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
+  max-width: 60%;
+}
+.sheet {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(560px, 100%);
+  z-index: 90;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-3);
+  display: flex;
+  flex-direction: column;
+  animation: slide var(--duration-medium) var(--ease-smooth-out);
+}
+@keyframes slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+.sheet .mh {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.sheet .mh h2 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.sheet .sbody {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+/* Toasts say what happened in passing, quietly: bottom left, small, on the app's glass with a blue dot, the newest three; they take
+   no clicks, so one never sits over a control. Each slides in from the left and eases out before it goes */
+.toasts {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 200;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: min(420px, calc(calc(100 * var(--vw)) - 104px));
+  pointer-events: none;
+}
+.toast {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  box-shadow: var(--shadow-2);
+  animation: toast-in var(--duration-fast) var(--ease-smooth-out);
+  transition:
+    opacity var(--duration-fast) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-smooth-out);
+}
+.toast::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.toast:nth-last-child(n + 4) {
+  display: none;
+}
+.toast.out {
+  opacity: 0;
+  transform: translateX(-8px);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+.menu {
+  position: absolute;
+  z-index: 60;
+  min-width: min(260px, calc(100vw - 32px));
+  max-width: min(380px, calc(100vw - 32px));
+  max-height: 420px;
+  overflow: auto;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-3);
+  transform-origin: top left;
+  animation: menu-in var(--duration-fast) var(--ease-smooth-out);
+}
+.menu[data-align="right"] {
+  transform-origin: top right;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(var(--scale-medium));
+  }
+}
+.menu .mi {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  /* Concentric with the menu's corners where it meets them: the menu's radius less its edge and padding */
+  border-radius: calc(var(--radius-l) - 9px);
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: var(--text-base);
+}
+.menu .mi:hover,
+.menu .mi.on {
+  background: var(--hover);
+}
+.menu .mi .sub {
+  display: block;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menu .mg {
+  padding: 8px 12px 4px;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+/* A group with nothing in it says so, so the menu keeps its shape */
+.menu .mnone {
+  padding: 6px 12px 8px;
+  color: var(--fg-3);
+}
+/* The picker's commits, behind a link that folds them: its chevron turns as they open */
+.menu .mmore {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    background var(--duration-quick) var(--ease-smooth-out);
+}
+.menu .mmore:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.menu .mmore svg {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
+.menu .mmore[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu .mmore svg {
+    transition: none;
+  }
+}
+.empty-state {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 64px 24px;
+  color: var(--fg-2);
+}
+.empty-state .ei {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--fg-3);
+  background: var(--bg-2);
+}
+.first-repo {
+  margin-top: 8px;
+  text-align: left;
+  color: var(--fg);
+}
+/* Connecting a repo: Browse, the system's folder dialog, first; a GitHub link in a dialog of its own */
+.connect-row {
+  display: flex;
+  gap: 8px;
+  padding: 8px 4px 2px;
+}
+.connect-row.start {
+  justify-content: center;
+}
+.connect-gh,
+.connect-subs {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 0;
+  font-size: var(--text-base);
+}
+.connect-gh p,
+.connect-subs p {
+  margin: 0;
+}
+.connect-sub {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.connect-sub:hover {
+  background: var(--hover);
+}
+.connect-sub input {
+  accent-color: var(--accent);
+}
+.empty-state h3 {
+  font-size: var(--text-lg);
+  color: var(--fg);
+  font-weight: 600;
+}
+.loading {
+  display: grid;
+  place-items: center;
+  height: calc(60 * var(--vh));
+  color: var(--fg-3);
+  gap: 12px;
+  animation: fade var(--duration-quick) var(--ease-smooth-out) 0.25s both;
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid var(--border-2);
+  border-top-color: var(--fg);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

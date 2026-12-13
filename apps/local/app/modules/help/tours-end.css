@@ -1,0 +1,28 @@
+/* Tours' end and BTW */
+.tours-done {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: 8px;
+  color: var(--teal);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+.tours-rick {
+  display: block;
+  width: fit-content;
+  margin: 12px 0 0 auto;
+  color: var(--fg-3, var(--fg-2));
+  font-size: var(--text-sm, 11px);
+  opacity: 0.6;
+  text-decoration: underline dotted;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.tours-rick:hover,
+.tours-rick:focus-visible {
+  opacity: 1;
+}
+.nkind.btw {
+  --k: var(--purple);
+  --k-fill: var(--purple);
+}

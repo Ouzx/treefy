@@ -1,0 +1,418 @@
+/* The PR atlas's side */
+.prside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.prside .head {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.pstates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pstate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    background var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.pstate:active {
+  transform: scale(0.94);
+}
+.pstate .pdot {
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.pstate:not(.on) .pdot {
+  transform: scale(0.6);
+  opacity: 0.55;
+}
+.pstate.on {
+  color: var(--fg);
+  border-color: var(--border-2);
+  background: var(--hover);
+}
+.pdot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--green);
+}
+.pdot.draft {
+  background: none;
+  border: 1.5px dashed var(--fg-3);
+}
+.pdot.local {
+  background: none;
+  border: 2px solid var(--accent);
+}
+.pdot.merged {
+  background: var(--purple);
+}
+.pdot.closed {
+  background: none;
+  border: 2px solid var(--red);
+}
+.pstate.draft .pdot {
+  background: none;
+  border: 1.5px dashed var(--fg-3);
+}
+.pstate.local .pdot {
+  background: none;
+  border: 2px solid var(--accent);
+}
+.pstate.merged .pdot {
+  background: var(--purple);
+}
+.pstate.closed .pdot {
+  background: none;
+  border: 2px solid var(--red);
+}
+.pconnect {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--accent-soft);
+  font-size: var(--text-md);
+}
+.pcard {
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-md);
+}
+.pct {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.pct .pdot {
+  transform: translateY(1px);
+}
+.pmeta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.prow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--text-md);
+}
+.plink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.pact {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.prside .plist {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 0 24px;
+}
+.pitem {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: var(--fg-2);
+  font-size: var(--text-base);
+}
+.pitem:hover,
+.pitem.on {
+  background: var(--hover);
+  color: var(--fg);
+}
+.pitem .pdot {
+  margin-top: 4px;
+}
+/* A branch with no PR yet, quieter than the PRs beside it */
+.pitem:has(.pdot.local) .nm {
+  color: var(--fg-2);
+}
+.pitem .nm {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pitem .pth {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--fg-3);
+  font: var(--text-sm) var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.atlas-side {
+  position: relative;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.atlas-side .head {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 12px;
+}
+.atlas-tools {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+  animation: rise var(--duration-fast) var(--ease-smooth-out);
+}
+.atlas-unpin {
+  animation: rise var(--duration-fast) var(--ease-smooth-out);
+}
+.atlas-count {
+  display: inline-block;
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+/* Nothing to draw: the controls step away for the empty state */
+.atlas-tools.away,
+.atlas-float.away {
+  display: none;
+}
+.legend {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  padding: 12px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  backdrop-filter: var(--blur);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.legend span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.legend svg {
+  flex: none;
+}
+.legend .legend-hues {
+  display: inline-flex;
+  gap: 4px;
+}
+.legend-hues i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2.2px solid var(--c);
+}
+.legend-news {
+  color: var(--fg);
+  font-weight: 700;
+}
+/* The atlas with nothing to draw: what's missing and how to get some, over the stage */
+.atlas-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+}
+.atlas-empty-card {
+  pointer-events: auto;
+  max-width: 440px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 28px 24px;
+  text-align: center;
+  font-size: var(--text-base);
+  line-height: 1.55;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-2);
+  animation: rise var(--duration-medium) var(--ease-smooth-out) backwards;
+}
+.atlas-empty-card h3 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--fg);
+}
+.atlas-empty-card .ei {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--fg-2);
+  animation: atlas-bob 3.6s ease-in-out infinite;
+}
+.atlas-empty-card .ei svg {
+  width: 18px;
+  height: 18px;
+}
+.atlas-empty-card .btn {
+  margin-top: 4px;
+}
+@keyframes atlas-bob {
+  50% {
+    translate: 0 -3px;
+  }
+}
+/* A card's close: it turns under the pointer, gives under a press */
+.atlas-close {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  z-index: 3;
+}
+.pclose {
+  margin-left: auto;
+  flex: none;
+  align-self: center;
+}
+.atlas-close svg,
+.pclose svg {
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.atlas-close:hover svg,
+.pclose:hover svg {
+  transform: rotate(90deg);
+}
+.atlas-close:active,
+.pclose:active {
+  transform: scale(0.88);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gm-clash,
+  .gm-chk,
+  .gm-restack,
+  .gm-chk .gm-run,
+  .g-pin,
+  .g-halo,
+  .atlas-count,
+  .atlas-empty-card,
+  .atlas-empty-card .ei {
+    animation: none;
+  }
+  .atlas-close:hover svg,
+  .pclose:hover svg,
+  .atlas-close:active,
+  .pclose:active,
+  .atlas-empty-card .btn:active {
+    transform: none;
+  }
+}
+.tip {
+  animation: fade var(--duration-quick) var(--ease-smooth-out);
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-3);
+  font-size: var(--text-md);
+}
+.tip .t {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.tip .p {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+  margin-top: 2px;
+}
+.tip .row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.flowlist {
+  padding: 8px;
+  display: grid;
+  gap: 2px;
+}
+.flowitem {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: var(--radius-s);
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: var(--text-base);
+  width: 100%;
+}
+.flowitem:hover,
+.flowitem.focus {
+  background: var(--hover);
+}
+.flowitem .nm {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flowitem .pth {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

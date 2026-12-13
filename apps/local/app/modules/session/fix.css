@@ -1,0 +1,134 @@
+/* R4 Suggest the fix: an editor for the lines in the composer, the fix as a diff in the note, and Apply that pulses while it writes */
+.sugg {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--rs-a) 35%, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface);
+  animation: xtra var(--duration-fast) var(--ease-smooth-out);
+}
+.sugh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--rs-ink);
+}
+.sugh span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sugh button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+.sugh button:hover {
+  background: var(--rs-soft);
+}
+.sugt {
+  font: var(--text-sm)/1.5 var(--font-mono);
+  white-space: pre;
+  overflow-x: auto;
+  min-height: 40px;
+  tab-size: 2;
+}
+/* The fix's field is the box itself, as the note's is (.dfield): no edge of its own inside the box's, which takes its focus */
+.sugg:focus-within {
+  border-color: color-mix(in srgb, var(--rs-a) 70%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
+}
+.sugg .sugt,
+.sugg .sugt:focus {
+  padding: 4px 0;
+  border-color: transparent;
+  box-shadow: none;
+  background: none;
+}
+/* The note's field and what it offers on the lines picked, one bordered whole: the field's own edge goes to the whole, its hover and
+   focus too, and Suggest a fix sits on its foot, as a code host's comment box holds its suggestion */
+.dfield {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.dfield:hover {
+  border-color: color-mix(in srgb, var(--rs-a) 40%, var(--border));
+}
+.dfield:focus-within {
+  border-color: color-mix(in srgb, var(--rs-a) 70%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
+}
+.dockc .dfield textarea,
+.dockc .dfield textarea:hover,
+.dockc .dfield textarea:focus {
+  border-color: transparent;
+  box-shadow: none;
+  background: none;
+}
+.dfield-bar {
+  display: flex;
+  padding: 0 8px 8px;
+}
+.dsugb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px dashed color-mix(in srgb, var(--rs-ink) 45%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--rs-ink);
+  font: 500 var(--text-sm) var(--font-sans);
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring);
+}
+.dsugb:hover {
+  border-style: solid;
+  background: var(--rs-soft);
+}
+.dsugb:active {
+  transform: scale(var(--press));
+  transition-duration: var(--duration-micro);
+}
+.sugd {
+  display: grid;
+  gap: 8px;
+}
+.sugd pre.sd {
+  margin: 0;
+  font: var(--text-sm)/18px var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.sugapply {
+  justify-self: start;
+}
+.sugapply.busy {
+  animation: pulse2 0.9s ease-in-out infinite;
+}
+@keyframes pulse2 {
+  50% {
+    opacity: 0.55;
+  }
+}
+.dnote pre {
+  max-width: 100%;
+  overflow-x: auto;
+}

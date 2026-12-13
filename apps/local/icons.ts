@@ -168,7 +168,7 @@ const rule = (
   pad = ""
 ) =>
   `${pad}${sel} {${list.map((c, i) => `${i % 4 ? " " : `\n${pad}  `}${cssVar(c)}: ${pick(c).toLowerCase()};`).join("")}\n${pad}}`;
-const css = join(import.meta.dirname, "app/styles.css");
+const css = join(import.meta.dirname, "app/shared/icons.css");
 const [start, end] = [
   "/* Charmed Icons palettes: written by apps/local/icons.ts */\n",
   "/* end of Charmed Icons palettes */",

@@ -1,0 +1,16 @@
+/* A view comes in as it mounts, and a review's mode as it changes; the atlases, which glide on their own, only fade */
+.topbar + main > * {
+  animation: view-in var(--duration-fast) var(--ease-smooth-out);
+}
+.topbar + main > .atlas-wrap,
+.review > .panesbox,
+.review > .map,
+.review > .flags {
+  animation: fade var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

@@ -1,0 +1,18 @@
+/* Getting around the code: every file in Files, definitions and uses in a peek, the box's prefixes, breadcrumbs and sticky scopes,
+   the outline, blame, the history of lines, and code search. Each control moves on hover, press and change; reduced motion stills it all */
+.xr.file.unnamed .xn {
+  color: var(--fg-3);
+  transition: color var(--duration-quick) var(--ease-smooth-out);
+}
+.xr.file.unnamed .ficon {
+  opacity: 0.5;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.xr.file.unnamed:hover .xn,
+.xr.file.unnamed.on .xn {
+  color: var(--fg);
+}
+.xr.file.unnamed:hover .ficon,
+.xr.file.unnamed.on .ficon {
+  opacity: 1;
+}

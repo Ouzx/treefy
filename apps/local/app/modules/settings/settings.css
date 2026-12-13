@@ -1,0 +1,99 @@
+/* Settings */
+.modal.settings {
+  width: min(620px, 100%);
+}
+.sbody2 {
+  padding: 4px 20px 20px;
+  max-height: min(calc(72 * var(--vh)), 760px);
+  overflow: auto;
+}
+.sbody2 h4 {
+  margin: 24px 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--fg-3);
+}
+/* The version of treefy, quiet in Settings' header */
+.sver {
+  font-size: var(--text-sm);
+  margin-right: 8px;
+}
+.srow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+/* The last row's rule would only repeat the dialog's own edge under it */
+.sbody2 > .srow:last-child {
+  border-bottom: 0;
+}
+.srow .sl {
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+.srow .sh2 {
+  font-size: var(--text-md);
+  color: var(--fg-2);
+  margin-top: 2px;
+}
+.srow .sc {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The Project tab says whose settings they are; with none open, that there are none */
+.sfor,
+.sempty {
+  margin: 16px 0 0;
+  font-size: var(--text-md);
+  color: var(--fg-2);
+}
+.switch2 {
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--border-2);
+  position: relative;
+  padding: 0;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+  flex: none;
+}
+.switch2 span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition:
+    transform var(--duration-medium) var(--ease-spring),
+    width var(--duration-fast) var(--ease-smooth-out);
+}
+.switch2:active span {
+  width: 24px;
+}
+.switch2.on {
+  background: var(--accent-fill);
+}
+.switch2.on span {
+  transform: translateX(16px);
+}
+.switch2.on:active span {
+  transform: translateX(12px);
+}
+.vol {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.vol input[type="range"] {
+  width: 112px;
+  accent-color: var(--fg);
+}

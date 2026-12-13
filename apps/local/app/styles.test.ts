@@ -3,7 +3,13 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
-const css = readFileSync(join(import.meta.dirname, "styles.css"), "utf-8");
+// The whole sheet: styles.css with each of its parts in place of its @import
+const css = readFileSync(
+  join(import.meta.dirname, "styles.css"),
+  "utf-8"
+).replaceAll(/^@import "(\.\/.+)";$/gm, (_, f: string) =>
+  readFileSync(join(import.meta.dirname, f), "utf-8")
+);
 /** The declarations of a selector's first rule at the sheet's top level. */
 const rule = (selector: string) =>
   new RegExp(`^${selector.replaceAll(".", "\\.")} \\{([^}]*)\\}`, "m").exec(

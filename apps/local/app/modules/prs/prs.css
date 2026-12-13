@@ -1,0 +1,441 @@
+/* ── Many branches and PRs (design/borrow.md P2–P8): checks, conflicts, stacks, merging, your turn, restack and clean up ── */
+.pitem {
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-medium) var(--ease-smooth-out);
+}
+.pitem:active {
+  background: var(--active);
+}
+.pitem .pbody {
+  flex: 1;
+  min-width: 0;
+}
+/* News since you looked: the title bold, a blue edge that slides away once you look */
+.pitem.news {
+  box-shadow: inset 3px 0 0 var(--accent-fill);
+}
+.pitem.news .nm {
+  font-weight: 600;
+  color: var(--fg);
+}
+/* A PR's checks: a tick, a cross, or a pulsing dot while one runs; it pops when its state changes */
+.pchk {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 50%;
+  color: #fff;
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+.pchk svg {
+  stroke-width: 3.2;
+}
+.pchk.pass {
+  background: var(--green-fill);
+}
+.pchk.fail {
+  background: var(--red-fill);
+}
+.pchk.pending::before,
+.pchk.pending::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--amber-fill);
+}
+.pchk.pending::after {
+  animation: pulse 1.4s ease-out infinite;
+}
+.prow .pchk {
+  margin-top: 0;
+}
+@keyframes pr-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+.ptag {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font: 500 var(--text-xs) var(--font-sans);
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+.ptag.conflicts {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.ptag.behind {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.pfail {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--red);
+}
+a.pfail {
+  color: var(--red);
+  text-decoration-color: color-mix(in srgb, var(--red) 35%, transparent);
+  transition: text-decoration-color var(--duration-quick) var(--ease-smooth-out);
+}
+a.pfail:hover {
+  text-decoration-color: var(--red);
+}
+/* Conflicts before the PR: the files, in red, sliding in */
+.pclash {
+  animation: pr-rise var(--duration-medium) var(--ease-smooth-out);
+}
+.pclash .chip {
+  background: var(--red-soft);
+  color: var(--red);
+  font: var(--text-sm)/20px var(--font-mono);
+}
+@keyframes pr-rise {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+}
+/* The stack over a stacked review, from the bottom up; the one shown lit, popping in as Shift+J and Shift+K walk it */
+.review:has(> .pstack) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.pstack {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px
+    max(16px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pstk {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-smooth-out);
+}
+.pstk:hover {
+  background: var(--hover);
+  border-color: var(--border-2);
+  color: var(--fg);
+  transform: translateY(-1px);
+}
+.pstk:active {
+  transform: scale(0.97);
+}
+.pstk.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+.pstk-n {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pstk-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pstk .pchk {
+  margin-top: 0;
+}
+.pstk-sep {
+  flex: none;
+  color: var(--fg-3);
+}
+.pstk-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding-left: 12px;
+}
+/* Merge when ready: purple, as merged PRs are; once on, a line says how GitHub will merge it */
+.btn.pmerge:not([disabled]) {
+  border-color: color-mix(in srgb, var(--purple) 40%, var(--border));
+  color: var(--purple);
+}
+.btn.pmerge:not([disabled]):hover {
+  background: var(--purple-soft);
+  border-color: var(--purple);
+}
+.pact .btn:not([disabled]):active,
+.pheadacts .btn:active {
+  transform: scale(0.97);
+}
+.pact .btn,
+.pheadacts .btn {
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.pauto {
+  gap: 8px;
+  color: var(--purple);
+  animation: pr-rise var(--duration-medium) var(--ease-smooth-out);
+}
+/* The confirm every action on the PRs goes through: what will change, line by line; a spinner while it runs, then a tick; a refusal shakes in place */
+.pask {
+  width: min(560px, 100%);
+}
+.pask-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 16px 20px 2px 40px;
+  color: var(--fg-2);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.pask-list li {
+  animation: pr-rise var(--duration-medium) var(--ease-smooth-out) both;
+  animation-delay: calc(var(--i, 0) * var(--duration-stagger));
+}
+.pask-list b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.pask-note {
+  margin: 8px 20px 0;
+  font: var(--text-sm) var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.pask-no {
+  margin: 12px 20px 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-s);
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.pask-no.shake {
+  animation: pr-shake 0.28s linear;
+}
+.pask-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 20px;
+}
+.pask-scrim.closing {
+  animation: pr-out var(--duration-quick) var(--ease-smooth-out) forwards;
+}
+.pask-scrim.closing .pask {
+  animation: pr-sink var(--duration-quick) var(--ease-smooth-out) forwards;
+}
+.btn.pdanger {
+  background: var(--red-fill);
+  border-color: var(--red-fill);
+  color: #fff;
+}
+.btn.pdanger:not([disabled]):hover {
+  filter: brightness(1.08);
+}
+.pspin {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+.pdone {
+  stroke-width: 2.6;
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+.pask.done .pask-foot .btn:last-child {
+  opacity: 1;
+}
+@keyframes pr-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pr-sink {
+  to {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+@keyframes pr-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(6px);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+/* Restack and clean up: amber for a stack whose parent moved on, a broom for merged branches still here */
+.pheadacts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prow.prestack {
+  gap: 8px;
+  color: var(--amber);
+  animation: pr-rise var(--duration-medium) var(--ease-smooth-out);
+}
+.prow.prestack,
+.prow.pauto {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.prow.prestack > svg,
+.prow.pauto > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.btn.prestack {
+  border-color: color-mix(in srgb, var(--amber-fill) 55%, var(--border));
+  color: var(--amber);
+}
+.btn.prestack:hover {
+  background: var(--amber-soft);
+  border-color: var(--amber-fill);
+}
+.btn.prestack svg {
+  transition: transform var(--duration-medium) var(--ease-smooth-out);
+}
+.btn.prestack:hover svg {
+  transform: rotate(180deg);
+}
+.btn.pclean svg {
+  transform-origin: 50% 20%;
+  transition: transform var(--duration-medium) var(--ease-spring);
+}
+.btn.pclean:hover svg {
+  transform: rotate(-14deg);
+}
+.pstk .ptag {
+  margin-left: 0;
+}
+/* A PR in a worktree: blue, as branches here are */
+.btn.pworktree {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: var(--accent);
+}
+.btn.pworktree:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+/* Told when it's your turn: the bell, on like a pressed key; it swings when it tells you something, and its dot shows it's on */
+.pbell {
+  position: relative;
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.pbell:active {
+  transform: scale(0.92);
+}
+.pbell-i {
+  display: inline-grid;
+  transform-origin: 50% 15%;
+}
+.pbell-i.rung {
+  animation: pr-ring 0.9s var(--ease-smooth-out);
+}
+.pbell.on::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  box-shadow: 0 0 0 2px var(--bg);
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+@keyframes pr-ring {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(16deg);
+  }
+  30% {
+    transform: rotate(-14deg);
+  }
+  45% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pchk,
+  .ptag,
+  .pchk.pending::after,
+  .pclash,
+  .pstk.on,
+  .pauto,
+  .pask-list li,
+  .pask-no.shake,
+  .pdone,
+  .pbell-i.rung,
+  .pbell.on::after,
+  .prow.prestack {
+    animation: none;
+  }
+  .pstk:hover,
+  .pstk:active,
+  .pact .btn:active,
+  .pheadacts .btn:active,
+  .pbell:active,
+  .btn.prestack:hover svg,
+  .btn.pclean:hover svg {
+    transform: none;
+  }
+}

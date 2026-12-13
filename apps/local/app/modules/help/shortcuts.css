@@ -1,0 +1,15 @@
+/* Help's Shortcuts: the tree motions named first, the keys that move the same way everywhere */
+.kmotions {
+  grid-column: 1 / -1;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  font-size: var(--text-md);
+  line-height: 1.9;
+  color: var(--fg-2);
+}
+.kmotions strong {
+  color: var(--fg);
+}

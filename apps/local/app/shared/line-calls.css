@@ -1,0 +1,29 @@
+/* The lines your agent's calls and doubts are on: its dashed edge down their first numbers, lit with no hover, the mark at the first
+   (ui/AgentCall.tsx#LineCall); old beside new, at the new side's, which they are on. Three dashes a row, so a run reads as one edge.
+   With a node's blue edge (.hl) too, the agent's keeps the outside and the blue sits just inside it: both show */
+.cl.agt > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half:last-child > .ln {
+  background-image: repeating-linear-gradient(
+    var(--agent) 0 calc(var(--row) / 3 - 2px),
+    transparent 0 calc(var(--row) / 3)
+  );
+  background-size: 3px 100%;
+  background-repeat: no-repeat;
+}
+.cl.hl.agt,
+.cl.hl.agt > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half.hl:last-child > .ln {
+  box-shadow: none;
+}
+.cl.hl.agt > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half.hl:last-child > .ln {
+  background-image:
+    repeating-linear-gradient(
+      var(--agent) 0 calc(var(--row) / 3 - 2px),
+      transparent 0 calc(var(--row) / 3)
+    ),
+    linear-gradient(var(--accent), var(--accent));
+  background-position:
+    0 0,
+    3px 0;
+}

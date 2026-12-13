@@ -1,0 +1,43 @@
+/* Sticky scopes: the first lines of the scopes the view is inside, held at its top, each a way back up */
+.ss {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  height: 0;
+}
+.ss-in {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 8px 12px -10px rgba(0, 0, 0, 0.3);
+}
+.ss-l {
+  display: grid;
+  grid-template-columns: 56px 4px max-content;
+  font: var(--code-size, 13px) var(--font-mono);
+  line-height: var(--row);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  animation: ss-in var(--duration-fast) var(--ease-smooth-out);
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.ss-l:hover {
+  background: var(--hover);
+}
+.ss-l .ln {
+  color: var(--fg-3);
+  text-align: right;
+  padding-right: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ss-l .src {
+  white-space: pre;
+  padding: 0 24px 0 16px;
+}
+@keyframes ss-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}

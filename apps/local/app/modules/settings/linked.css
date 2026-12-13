@@ -1,0 +1,14 @@
+/* Linked repos */
+/* Settings › Linked repos: a name and a folder a row, and the form that links one */
+.xrepo-hint {
+  margin: 0 0 4px;
+}
+.xrepo-add .input {
+  height: 32px;
+}
+.xrepo-add .input:first-child {
+  flex: 0 0 132px;
+}
+.xrepo-no {
+  margin: 8px 0 0;
+}

@@ -1,0 +1,98 @@
+/* In a Read first item, whose edge clips: the spark a little lower, inside it */
+.rfi > .call::after {
+  top: -3px;
+}
+/* A row of its own at the foot of the review's header */
+.rfirst {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-top: -4px;
+}
+.rfh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font: 600 var(--text-sm) var(--font-sans);
+  color: var(--fg-2);
+}
+/* Its width the header's, never its items': they scroll in it */
+.rfl {
+  flex: 1 1 0;
+  contain: inline-size;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 2px;
+}
+/* Its corners its mark's, 4px out: the agent's square (.call, 5px) or the kind's tag (.rfk), set 4px in from its edge all round */
+.rfi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 26px;
+  max-width: 280px;
+  padding: 0 10px 0 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 500 var(--text-sm) var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  animation: pop-in var(--duration-fast) var(--ease-spring) both;
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.rfi:hover {
+  border-color: var(--border-2);
+  transform: translateY(-1px);
+}
+.rfi:active {
+  transform: scale(0.96);
+}
+.rfi.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft-2);
+}
+.rfk {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font: 600 11px/18px var(--font-sans);
+}
+.rfk-m {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.rfirst > .btn {
+  flex: none;
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rfi,
+  .chg.flash,
+  .chg.edge,
+  .grp.edge > .gl,
+  .wi.edge {
+    animation: none;
+  }
+  .rfi:hover,
+  .rfi:active,
+  button.call:hover,
+  button.call:active {
+    transform: none;
+  }
+}

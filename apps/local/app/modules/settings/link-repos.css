@@ -1,0 +1,197 @@
+/* Repos to link: the repos a project's docs link into that aren't linked, their number a badge in the accent on Settings' button
+   and its Project tab, a pill on the Overview; in Settings › Linked repos a list, each with one press to link it or to dismiss it
+   (ui/Settings.tsx#LinkedRepos, ui/Settings.tsx#SettingsButton, ui/Overview.tsx). The note composer's places (ui/Session.tsx#Dock) */
+.lk-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: #fff;
+  font: 600 10px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.dtabs .tab .lk-badge {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.lk-at {
+  position: relative;
+}
+/* On the gear's corner, ringed in the bar's color so the two never blur together; it pops in as its number changes */
+.lk-at .lk-badge {
+  position: absolute;
+  top: -2px;
+  right: -5px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.lk-on {
+  animation: lk-pop var(--duration-fast) var(--ease-spring);
+}
+.lk-need {
+  margin: 8px 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  overflow: hidden;
+}
+.lk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 16%, var(--border));
+}
+/* A repo a row, eased in one after another; the one a link asked for lit a moment */
+.lk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  animation: lk-in var(--duration-quick) var(--ease-smooth-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.lk-head + .lk-row {
+  border-top: 0;
+}
+.lk-row.lk-asked {
+  animation:
+    lk-in var(--duration-quick) var(--ease-smooth-out) both,
+    lk-lit 1.8s var(--ease-smooth-out);
+}
+.lk-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lk-what code {
+  font: 500 var(--text-base) var(--font-mono);
+  color: var(--fg);
+}
+.lk-from {
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+.lk-from .mono {
+  font-size: var(--text-sm);
+}
+.lk-acts {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+}
+.lk-go .mono {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-sm);
+}
+/* The ones dismissed, each a press from asking again */
+.lk-gone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 12px 0 0;
+  font-size: var(--text-md);
+  color: var(--fg-2);
+}
+.lk-back {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px dashed var(--border-2);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg-2);
+  font: var(--text-sm) var(--font-mono);
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    background var(--duration-quick) var(--ease-smooth-out);
+}
+.lk-back:hover,
+.lk-back:focus-visible {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* The Overview's notice, beside the branch and the root: a pill in the accent, its chevron stepping on as it's hovered */
+.lk-ov {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-md);
+  font-weight: 500;
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out);
+}
+.lk-ov:hover,
+.lk-ov:focus-visible {
+  background: var(--accent-soft-2);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.lk-ov > svg:last-child {
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.lk-ov:hover > svg:last-child {
+  transform: translateX(2px);
+}
+/* A step or a file named in a repo not linked: why it can't open, and the press that links it, on the line after it */
+.lk-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+}
+/* The composer's places: where its chips were added, else where it's written */
+.lk-carry {
+  align-items: center;
+}
+.lk-carry > .faint {
+  font-size: var(--text-sm);
+}
+@keyframes lk-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes lk-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@keyframes lk-lit {
+  from {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-on,
+  .lk-row,
+  .lk-row.lk-asked {
+    animation: none;
+  }
+  .lk-ov > svg:last-child {
+    transition: none;
+  }
+}

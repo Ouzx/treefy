@@ -1,0 +1,79 @@
+/* Inputs */
+.input {
+  height: 36px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  font-size: var(--text-base);
+  outline: none;
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft-2);
+}
+.input::placeholder {
+  color: var(--fg-3);
+}
+textarea.input {
+  height: auto;
+  padding: 8px 12px;
+  resize: vertical;
+  line-height: 1.5;
+}
+select.input {
+  padding-right: 28px;
+}
+.seg {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  gap: 2px;
+}
+.seg button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: calc(var(--radius) - 3px);
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.seg button:hover {
+  color: var(--fg);
+}
+/* On the option picked, on whichever row it is where the options wrap (useSlide in ui/bits.tsx) */
+.seg::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--w, 0px);
+  height: var(--h, 0px);
+  transform: translate(var(--x, 0px), var(--y, 0px));
+  /* Inside the bar's frame, not a frame of its own: a step up from the bar, lifted, its corners the bar's less its edge and padding */
+  border-radius: calc(var(--radius) - 3px);
+  background: light-dark(var(--surface), var(--hover));
+  box-shadow: var(--shadow-2);
+}
+.seg[data-slid]::before {
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    width var(--duration-fast) var(--ease-spring),
+    height var(--duration-fast) var(--ease-spring);
+}
+.seg button[aria-pressed="true"] {
+  color: var(--fg);
+}

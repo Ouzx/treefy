@@ -1,0 +1,52 @@
+/* Breadcrumbs: the path and the symbols around the line in view, each crumb a menu of what's beside it */
+.bc {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  flex-wrap: wrap;
+  font: var(--text-md) var(--font-mono);
+}
+.bc-i {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--fg-3);
+  font: inherit;
+  white-space: nowrap;
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.bc-i:hover,
+.bc-i.on {
+  background: var(--hover);
+  color: var(--fg);
+}
+.bc-i:active {
+  transform: scale(0.97);
+}
+.bc-i.file {
+  color: var(--fg);
+  font-weight: 500;
+}
+.bc-i.sym {
+  color: var(--fg-2);
+  animation: bc-in var(--duration-fast) var(--ease-smooth-out);
+}
+.bc-sep {
+  flex: none;
+  color: var(--border-2);
+}
+@keyframes bc-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}

@@ -1,0 +1,454 @@
+/* Notes for the agent */
+.anchor {
+  font-size: var(--text-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 1px 8px;
+  border-radius: var(--radius-s);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reply {
+  border-left: 2px solid var(--green);
+  padding: 2px 0 2px 12px;
+  display: grid;
+  gap: 2px;
+}
+.reply .who {
+  font-size: var(--text-sm);
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* The review session: a window floating at the bottom right of every page, a round button when folded: how you talk to your
+   agent. It wears the app's own blue, deepening across it, dark enough in either theme that white reads on it at 5:1 or more. */
+.dock,
+.dockfab,
+.mpop,
+.mmenu {
+  --rs-a: var(--accent-fill);
+  --rs-b: color-mix(in srgb, var(--accent-fill) 70%, #000);
+  --rs-grad: linear-gradient(135deg, var(--rs-a), var(--rs-b));
+  --rs-ink: color-mix(in srgb, var(--rs-a) 60%, var(--fg));
+  --rs-soft: color-mix(in srgb, var(--rs-a) 14%, transparent);
+}
+.dockfab {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: 80;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--rs-grad);
+  color: #fff;
+  box-shadow:
+    0 6px 16px -6px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    box-shadow var(--duration-fast) var(--ease-smooth-out);
+  animation: fab-in var(--duration-fast) var(--ease-spring);
+}
+@keyframes fab-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.dockfab:active {
+  transform: scale(0.94);
+  transition-duration: var(--duration-micro);
+}
+.dockfab:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow:
+    0 10px 22px -6px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+}
+.dockfab .count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--rs-b);
+  font: 700 var(--text-xs)/20px var(--font-sans);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.dock {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 80;
+  width: min(424px, calc(calc(100 * var(--vw)) - 32px));
+  height: min(600px, calc(calc(100 * var(--vh)) - 120px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, var(--rs-a) 16%, var(--border));
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  transform-origin: bottom right;
+  animation: dock-in var(--duration-medium) var(--ease-spring);
+}
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    transform: translate(12px, 12px) scale(0.92);
+  }
+}
+.dock .count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--rs-a);
+  color: #fff;
+  font: 600 var(--text-xs)/18px var(--font-sans);
+  text-align: center;
+}
+.dockh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  background: var(--rs-grad);
+  color: #fff;
+}
+.dockh .iconbtn {
+  color: rgba(255, 255, 255, 0.85);
+}
+.dockh .iconbtn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.dockt {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  color: #fff;
+}
+.dockt:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.dockt b {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.dockt span {
+  font-size: var(--text-sm);
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dockmenu {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  max-height: 40%;
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+  animation: menu-in var(--duration-fast) var(--ease-smooth-out);
+}
+.dockmenu button {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--text-md);
+  color: var(--fg-2);
+}
+.dockmenu button:hover,
+.dockmenu button.on {
+  background: var(--rs-soft);
+  color: var(--fg);
+}
+.dockmenu .dmt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dockl {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.dockempty {
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  padding: 8px 2px;
+}
+.dnote {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--rs-a);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  display: grid;
+  gap: 4px;
+  background: var(--bg);
+}
+.dnote.resolved {
+  opacity: 0.72;
+  border-left-color: var(--green);
+}
+.dnh {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.dplaces {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dplaces .anchor {
+  background: var(--rs-soft);
+  color: var(--rs-ink);
+}
+.dplaces .anchor.linkish {
+  text-decoration: none;
+}
+.dquote {
+  margin: 0;
+  padding: 8px;
+  border-left: 2px solid var(--rs-a);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--rs-a) 7%, var(--bg));
+  font: var(--text-sm)/1.5 var(--font-mono);
+  color: var(--fg-2);
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow: auto;
+}
+.dockask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--rs-soft);
+  font-size: var(--text-md);
+  color: var(--fg);
+}
+.dockask span {
+  flex: 1 1 100%;
+}
+/* The composer: a quiet field whose edge takes the session's blue as you hover and write; no glow */
+/* Its column the dock's width, never a line's (a suggestion's title): what it holds keeps its edges inside the dock's */
+.dockc {
+  border-top: 1px solid var(--border);
+  padding: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  background: var(--bg-2);
+}
+.dockat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.dchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  border-radius: 999px;
+  background: var(--rs-soft);
+  color: var(--rs-ink);
+  font-size: var(--text-sm);
+}
+.dchip .mono {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dchip .dq {
+  min-width: 0;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dchip button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+.dchip button:hover {
+  background: color-mix(in srgb, var(--rs-a) 22%, transparent);
+}
+.dockc textarea {
+  min-height: 72px;
+  max-height: 160px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.dockc textarea:hover {
+  border-color: color-mix(in srgb, var(--rs-a) 40%, var(--border));
+}
+.dockc textarea:focus {
+  border-color: color-mix(in srgb, var(--rs-a) 70%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
+}
+.dockf {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+}
+.btn.vivid {
+  background: var(--rs-grad);
+  color: #fff;
+  border-color: transparent;
+}
+.btn.vivid:hover {
+  filter: brightness(1.1);
+}
+.btn.vivid[disabled] {
+  background: color-mix(in srgb, var(--rs-a) 12%, var(--surface));
+  color: var(--rs-ink);
+  box-shadow: none;
+  opacity: 0.7;
+  filter: none;
+}
+/* Mentions: the button on words picked, and the menu a right-click opens */
+.mpop {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--rs-grad);
+  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--rs-a) 65%, transparent);
+  transform-origin: top left;
+  animation: pop-in var(--duration-fast) var(--ease-spring);
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.9);
+  }
+}
+.mpop button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font: 600 var(--text-sm)/1 var(--font-sans);
+  white-space: nowrap;
+}
+.mpop button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.mmenu {
+  position: fixed;
+  z-index: 90;
+  display: grid;
+  min-width: 240px;
+  max-width: 320px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--rs-a) 35%, var(--border));
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.35);
+  transform-origin: top left;
+  animation: menu-in var(--duration-fast) var(--ease-smooth-out);
+}
+.mmenu .mmh {
+  margin-bottom: 4px;
+  padding: 8px 12px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--rs-ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mmenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  font-size: var(--text-base);
+  text-align: left;
+}
+.mmenu button:hover,
+.mmenu button:focus-visible {
+  background: var(--rs-soft);
+  color: var(--rs-ink);
+  outline: none;
+}
+.mmenu .mmf {
+  padding: 8px 12px 4px;
+  font-size: var(--text-sm);
+}
+.iconbtn.sm {
+  width: 28px;
+  height: 28px;
+}
+.prose.small {
+  font-size: var(--text-base);
+  line-height: calc(1.6 * var(--space, 1));
+  margin: 0;
+}
+.prose.small p {
+  margin: 0 0 8px;
+  color: var(--fg);
+}
+.prose.small p:last-child {
+  margin-bottom: 0;
+}

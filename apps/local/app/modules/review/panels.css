@@ -1,0 +1,261 @@
+/* Review: four panels (root tree, flow, changes, files) */
+.panesbox {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.panesbox > .panes4 {
+  flex: 1;
+}
+.mbar {
+  display: none;
+}
+/* Five tracks, each panel's own: the root tree, the flow's tree, the splitter, the code, the files; a panel folded sets its track.
+   The flow's tree is as wide as its widest row's step, name and badges (what a row says after its dot fills what's left, .gsay),
+   at least 260px and never past a third of it and the code, so the code gains the most; its edge dragged, a share of the code's
+   (.manual) */
+.panes4 {
+  --t-root: var(--root-w, 264px);
+  --t-flow: fit-content(
+    max(
+      260px,
+      calc((100% - var(--t-root) - var(--t-split) - var(--t-files)) / 3)
+    )
+  );
+  --t-split: 7px;
+  --t-files: 0px;
+  display: grid;
+  min-height: 0;
+  grid-template-columns:
+    var(--t-root) var(--t-flow) var(--t-split) minmax(300px, 1fr)
+    var(--t-files);
+}
+.panes4.manual {
+  --t-flow: minmax(240px, var(--flow, 0.85fr));
+}
+.panes4:not(.manual, .noflow, .snapping) > .flowpane {
+  min-width: 260px;
+}
+/* Its rows set its width, not its header's title, which ellipsizes to fit them, nor its words around the tree (flags, sections, a
+   node's opened under it), which wrap to it */
+.flowpane > .phead > .pt,
+.flowpane > :not(.phead, .ftree),
+.flowpane .grp > .gx {
+  contain: inline-size;
+}
+.panes4.noroot {
+  --t-root: 0px;
+}
+.panes4.withfiles {
+  --t-files: 260px;
+}
+/* The flow's tree folded, by Shift+Z or its edge dragged all the way narrow: a strip whose double chevron, centred, opens it again,
+   the code taking the width; its edge stays, to drag it back out to any width. While the edge is dragged past the snap it takes the
+   strip at once (.snapping), easing there and back (.snapmove); a phone shows one pane at a time instead */
+.flowopen {
+  display: none;
+}
+@media (min-width: 901px) {
+  .panes4.snapmove {
+    transition: grid-template-columns var(--duration-medium)
+      var(--ease-smooth-out);
+  }
+  .panes4:is(.noflow, .snapping) {
+    --t-flow: minmax(44px, 0fr);
+  }
+  .panes4:is(.noflow, .snapping) > .flowpane > :not(.flowopen) {
+    display: none;
+  }
+  .panes4:is(.noflow, .snapping) > .flowpane {
+    display: grid;
+    place-items: center;
+  }
+  .panes4:is(.noflow, .snapping) .flowopen {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--fg-2);
+    animation: flowopen-in var(--duration-medium) var(--ease-smooth-out) both;
+    transition:
+      transform var(--duration-fast) var(--ease-spring),
+      background-color var(--duration-quick) var(--ease-smooth-out),
+      border-color var(--duration-quick) var(--ease-smooth-out),
+      color var(--duration-quick) var(--ease-smooth-out);
+  }
+  .panes4:is(.noflow, .snapping) .flowopen svg {
+    transition: transform var(--duration-fast) var(--ease-spring);
+  }
+  .panes4:is(.noflow, .snapping) .flowopen:hover {
+    background: var(--hover);
+    border-color: var(--border-2);
+    color: var(--fg);
+  }
+  .panes4:is(.noflow, .snapping) .flowopen:hover svg {
+    transform: translateX(2px);
+  }
+  .panes4:is(.noflow, .snapping) .flowopen:active {
+    transform: scale(var(--press));
+    transition-duration: var(--duration-micro);
+  }
+}
+@keyframes flowopen-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+.rootpane {
+  grid-column: 1;
+  border-right: 1px solid var(--border);
+  background: var(--bg-2);
+}
+.flowpane {
+  grid-column: 2;
+}
+.panes4 > .splitter {
+  grid-column: 3;
+}
+.chgpane {
+  grid-column: 4;
+  background: var(--bg-2);
+  --stick: 55px;
+}
+.filespane {
+  grid-column: 5;
+  border-left: 1px solid var(--border);
+  background: var(--bg-2);
+}
+.panes4.noroot > .rootpane {
+  display: none;
+}
+.phead {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.flowpane .phead {
+  padding-left: 8px;
+}
+.chgpane .phead,
+.filespane .phead {
+  background: color-mix(in srgb, var(--bg-2) 88%, transparent);
+}
+/* A narrow pane's title keeps a few words: its controls go under it rather than squeeze it to a letter */
+.phead {
+  flex-wrap: wrap;
+}
+.phead .pt {
+  min-width: min(9em, 100%);
+  flex: 1;
+}
+.phead .t {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: var(--text-base);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phead .p {
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phead .r {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+}
+.iconbtn.on {
+  background: var(--active);
+  color: var(--fg);
+}
+/* A panel's on and off: an edged control in the text's own color, lit in the blue while its panel shows */
+.iconbtn.ptoggle {
+  border-color: var(--border-2);
+  color: var(--fg);
+}
+.iconbtn.ptoggle[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft-2);
+  color: var(--accent);
+}
+.docstate {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+.rtree {
+  padding: 4px 0 24px;
+}
+.rtree .psec {
+  padding: 12px 16px 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+  display: flex;
+  gap: 8px;
+}
+.rtree .psec .n {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.rtree .grp.quiet .gt {
+  color: var(--fg-3);
+}
+.rtree .grp.touch .gt {
+  color: var(--fg);
+  font-weight: 500;
+}
+.rtree .grp.sel .gt {
+  color: var(--fg);
+}
+.rtree .grp.done .gt {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+.rn {
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+.loosedoc .gt {
+  color: var(--amber) !important;
+}
+.loosehelp {
+  padding: 20px;
+  color: var(--fg-2);
+  font-size: var(--text-base);
+  max-width: 62ch;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.linkish {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.linkish:hover {
+  text-decoration-color: var(--accent);
+}

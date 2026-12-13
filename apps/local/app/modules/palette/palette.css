@@ -1,0 +1,128 @@
+/* The box: its scopes as a row the active one's pill slides along, Tab cycling them; each command with its keys */
+.box-scopes {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+}
+/* The chips wrap where the box is narrow: the pill moves to the one picked on whichever row it's on */
+.box-scopes::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w, 0);
+  height: var(--h, 0);
+  transform: translate(var(--x, 0), var(--y, 0));
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-2),
+    0 0 0 1px var(--border);
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    width var(--duration-fast) var(--ease-spring);
+}
+.box-scopes button {
+  position: relative;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.box-scopes button:hover {
+  color: var(--fg);
+}
+.box-scopes button:active {
+  transform: scale(0.96);
+}
+.box-scopes button[aria-pressed="true"] {
+  color: var(--fg);
+}
+/* Round as the pill it sits in: its corners the pill's less the room around it */
+.box-scopes button kbd {
+  height: 18px;
+  min-width: 18px;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out);
+}
+.box-scopes button[aria-pressed="true"] kbd {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+.box-tab {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.palette .pi .kbds {
+  flex: none;
+  opacity: 0.75;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.palette .pi.on .kbds {
+  opacity: 1;
+}
+.palette .pi {
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.palette .pi.on .pic {
+  color: var(--fg);
+}
+/* A symbol's kind, as an outline marks it: a class, a function, a value, a type, a heading */
+.sym-k {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+  font: 700 var(--text-xs)/1 var(--font-mono);
+  color: var(--fg-2);
+  background: var(--hover);
+}
+.sym-k.c {
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+.sym-k.f {
+  color: var(--purple);
+  background: var(--purple-soft);
+}
+.sym-k.v {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.sym-k.t {
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.sym-k.h {
+  color: var(--fg-2);
+  background: var(--hover);
+}
+@media (max-width: 640px) {
+  .box-tab {
+    display: none;
+  }
+}

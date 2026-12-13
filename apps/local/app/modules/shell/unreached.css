@@ -1,0 +1,57 @@
+/* The page when the app can't reach its server: a card in the app's look, why, and the command to run */
+.unreached {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.ur-card {
+  width: min(520px, 100%);
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.ur-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ur-card h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+.ur-card p {
+  margin: 0;
+  color: var(--fg-2);
+  line-height: 1.55;
+}
+.ur-cmd {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+.ur-cmd code {
+  flex: 1;
+  font: 500 var(--text-md) var(--font-mono);
+}
+.ur-card .ur-why {
+  font: var(--text-sm) var(--font-mono);
+  color: var(--fg-3);
+}

@@ -1,0 +1,11 @@
+/* A change the card leaves out between two of its own: a row naming its lines, its sign turning as it opens; drawn there, it stands apart */
+.cleft > .cmore {
+  border-block: 1px dashed var(--border);
+}
+.cleft > .cmore .cma {
+  font-weight: 700;
+}
+.cleft.open > :not(.cmore) {
+  opacity: 0.85;
+  box-shadow: inset 3px 0 0 var(--border-2);
+}

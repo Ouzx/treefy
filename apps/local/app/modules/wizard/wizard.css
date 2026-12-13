@@ -1,0 +1,253 @@
+/* Wizard */
+.wizard {
+  height: calc(calc(100 * var(--vh)) - var(--top));
+  display: grid;
+  grid-template-columns: 336px minmax(0, 1fr);
+}
+.wside {
+  border-right: 1px solid var(--border);
+  background: var(--bg-2);
+  overflow: auto;
+}
+.whead {
+  padding: 20px 20px 16px;
+  display: grid;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.wk {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--text-sm);
+  color: var(--purple);
+  font-weight: 500;
+}
+/* A tour your agent wrote: its color, as its marks */
+.wk.agt {
+  color: var(--agent);
+}
+.whead h1 {
+  font-size: var(--text-xl);
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+.wfor {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  min-width: 0;
+}
+.wfor .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wnone {
+  font-size: var(--text-md);
+  color: var(--fg-2);
+  background: var(--surface);
+  border: 1px dashed var(--border-2);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  line-height: 1.5;
+}
+.wprog {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: var(--text-md);
+  color: var(--fg-2);
+}
+.wlist {
+  position: relative;
+  isolation: isolate;
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  display: grid;
+  gap: 2px;
+}
+.wlist::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  width: var(--w, 0px);
+  height: var(--h, 0px);
+  transform: translate(var(--x, 0px), var(--y, 0px));
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-2),
+    0 0 0 1px var(--border);
+}
+.wlist[data-slid]::before {
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    width var(--duration-fast) var(--ease-spring),
+    height var(--duration-fast) var(--ease-spring);
+}
+.wi {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  color: var(--fg-2);
+  font-size: var(--text-base);
+}
+.wi:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.wi.on,
+.wi.on:hover {
+  background: none;
+  color: var(--fg);
+}
+.wn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 600 var(--text-sm) var(--font-sans);
+  background: var(--surface);
+  color: var(--fg-2);
+  border: 1px solid var(--border-2);
+  font-variant-numeric: tabular-nums;
+}
+.wi.on .wn,
+.dkm .wn.on {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+.wi.done .wn,
+.dkm .wn.done {
+  background: var(--green-fill);
+  color: #fff;
+  border-color: var(--green-fill);
+}
+.wt {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.35;
+  padding-top: 2px;
+}
+.wgrp {
+  padding: 12px 12px 4px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--fg-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wgrp:first-child {
+  padding-top: 4px;
+}
+.wmain {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.wcard {
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px;
+  display: grid;
+  gap: 16px;
+  flex: 1;
+  align-content: start;
+}
+.wmeta {
+  font-size: var(--text-md);
+  color: var(--fg-3);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wtop {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 2px;
+}
+.wdone {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--green);
+  font-weight: 500;
+}
+.wcard h2 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+.wcard > .prose {
+  font-size: var(--text-lg);
+  margin: 0;
+}
+.wcard > .prose p {
+  color: var(--fg);
+}
+.wcard > .callout {
+  margin: 0;
+}
+.wctx {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.wch {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.wch .mono {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+/* Its rows run to the card's edges, the one picked filling to them: a sliver of card between its fill and the edge would be a
+   second frame inside the first */
+.wctx .ftree {
+  padding: 0;
+  --gut: 12px;
+}
+.wcard > .nodecard,
+.wcard > .chglist {
+  margin: 0;
+  padding: 0;
+}
+/* The bar keeps clear of the review session's round button at the bottom right */
+.wnav {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 96px 12px 32px;
+  border-top: 1px solid var(--border);
+}

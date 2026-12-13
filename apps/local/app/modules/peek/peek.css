@@ -1,0 +1,286 @@
+/* A peek: a name's definition or uses, under the line it was asked from, unfolding as it opens */
+.pk-host {
+  grid-column: 1 / -1;
+  position: sticky;
+  left: 0;
+  width: var(--pk-w, 640px);
+  padding: 8px 8px 12px;
+  background: var(--bg);
+  font: var(--text-md)/1.5 var(--font-sans);
+  white-space: normal;
+  cursor: auto;
+  animation: pk-open var(--duration-fast) var(--ease-smooth-out);
+  transform-origin: top;
+}
+/* In a row of code, a line of its own under the line's code, the peek held at the view's left as the line scrolls sideways */
+:is(.cl, .fl) > .pk-host {
+  flex: 0 0 100%;
+  position: relative;
+  left: auto;
+}
+.cl > .pk-host {
+  background: var(--surface);
+}
+:is(.cl, .fl) > .pk-host > .pk {
+  position: sticky;
+  left: 8px;
+  max-width: calc(var(--pk-w, 640px) - 16px);
+}
+.pk-host.out {
+  animation: pk-close var(--duration-quick) var(--ease-smooth-out) forwards;
+}
+@keyframes pk-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.96);
+    clip-path: inset(0 0 60% 0 round 10px);
+  }
+}
+@keyframes pk-close {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scaleY(0.97);
+  }
+}
+.pk {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 3px var(--accent-soft),
+    var(--shadow-2);
+  overflow: hidden;
+}
+/* Where it is narrow, what it holds goes on to a second row, never cut by the peek's edge */
+.pk-h {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+}
+.pk-w {
+  font: 600 var(--text-md) var(--font-mono);
+  color: var(--accent);
+}
+.pk-n {
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.pk-by {
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+  border: 1px dashed var(--border-2);
+  border-radius: 999px;
+  padding: 0 8px;
+  line-height: 20px;
+  /* A pill on one line, never a two-line box with a pill's corners */
+  white-space: nowrap;
+  cursor: help;
+}
+.pk-wait {
+  padding: 16px;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  background: linear-gradient(90deg, transparent, var(--hover), transparent) 0
+    0 / 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+.pk-none {
+  padding: 16px;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+}
+.pk-none code {
+  font-size: var(--text-sm);
+  background: var(--hover);
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+}
+.pk-gh .fp {
+  font: 500 var(--text-md) var(--font-mono);
+}
+.pk-gh .fp .dir {
+  color: var(--fg-3);
+  font-weight: 400;
+}
+.pk-l {
+  display: flex;
+  min-width: 100%;
+  line-height: var(--row);
+}
+.pk-l > * {
+  flex: none;
+}
+.pk-l > .ln {
+  width: 52px;
+}
+.pk-l .ln {
+  color: var(--fg-3);
+  text-align: right;
+  padding-right: 16px;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.pk-l .src {
+  white-space: pre;
+  padding-right: 20px;
+}
+.pk-more {
+  display: block;
+  margin: 4px 12px 2px 52px;
+  font-size: var(--text-sm);
+}
+/* Uses as VS Code peeks references: the picked file's uses on the left, the files and their lines on the right; stacked when narrow */
+.pk {
+  container-type: inline-size;
+}
+.pk-uses {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 34%);
+  height: min(340px, calc(46 * var(--vh)));
+}
+.pk-prev {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.pk-refs {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+.pk-prev .pk-gh {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.pk-gh .btn {
+  margin-left: 4px;
+}
+.pk-refs {
+  border-left: 1px solid var(--border);
+  background: var(--bg-2);
+  padding: 4px 0 8px;
+}
+/* Each file's uses a group of its own, ruled off from the next */
+.pk-rf + .pk-rf {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.pk-rfh,
+.pk-rl {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.pk-rfh {
+  padding: 4px 12px;
+  font-size: var(--text-sm);
+  color: var(--fg);
+}
+.pk-rfh b {
+  font-weight: 600;
+  flex: none;
+}
+.pk-rfh .dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+}
+.pk-rfh.on {
+  color: var(--accent);
+}
+.pk-rl {
+  padding: 1px 12px 1px 32px;
+  font: var(--text-sm)/1.7 var(--font-mono);
+  color: var(--fg-2);
+}
+.pk-rl .ln {
+  flex: none;
+  min-width: 28px;
+  color: var(--fg-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pk-rfh:hover,
+.pk-rl:hover {
+  background: var(--hover);
+}
+.pk-rl[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--fg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+@container (max-width: 640px) {
+  .pk-uses {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
+  }
+  .pk-refs {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+.pk-gh {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px 4px;
+  background: var(--surface);
+}
+.pk-c {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+  background: var(--hover);
+  border-radius: 999px;
+  padding: 0 8px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.pk-t {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-t .wd,
+.pk-t mark {
+  background: var(--amber-soft);
+  color: var(--fg);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--amber-soft);
+}
+/* Holding Ctrl or Cmd: the name under the pointer reads as a link */
+:root.pk-ready .fl .src,
+:root.pk-ready .cl .src,
+:root.pk-ready .pk-l .src {
+  cursor: pointer;
+}
+::highlight(treefy-name) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+/* A peek hangs inside a line of code: that line's colors and gutters stay out of it */
+.pk-host .ln {
+  background: none !important;
+  color: var(--fg-3) !important;
+  cursor: auto;
+}
+.pk-host .pk-l .src {
+  padding: 0 20px 0 0;
+}

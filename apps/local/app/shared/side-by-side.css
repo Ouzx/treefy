@@ -1,0 +1,73 @@
+/* R8 Side by side: old on the left, new on the right, long lines wrapped; a side with nothing hatched; the switch eases in */
+.lines.split {
+  overflow-x: hidden;
+  grid-template-columns: 100%;
+  animation: xtra var(--duration-fast) var(--ease-smooth-out);
+}
+.sbs {
+  display: grid;
+  grid-template-columns: minmax(0, var(--split, 50%)) minmax(0, 1fr);
+}
+/* The line between old and new: drag it to give one side more room, a double click puts it back (ui/Hunk.tsx#gripDrag) */
+.lines.split {
+  position: relative;
+}
+.sgrip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split, 50%);
+  width: 9px;
+  margin-left: -4px;
+  z-index: 1;
+  cursor: col-resize;
+}
+.sgrip:hover,
+.resizing .sgrip {
+  background: linear-gradient(var(--accent), var(--accent)) center / 2px 100%
+    no-repeat;
+}
+.cl.half {
+  min-width: 0;
+}
+.cl.half > .ln {
+  width: var(--gh, 46px);
+}
+.cl.half > .src {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.cl.half .src {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-right: 12px;
+}
+.sbs > .cl.half + .cl.half {
+  border-left: 1px solid var(--border);
+}
+/* A stripe on the new side starts at the divider, which takes its color: one edge, 3px as everywhere, never a gray line beside it */
+.sbs > .cl.half + .cl.half.hl {
+  border-left-color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.sbs > .cl.half + .cl.half.lpick {
+  border-left-color: var(--accent-fill);
+  box-shadow: inset 2px 0 0 var(--accent-fill);
+}
+/* The side a line has no twin on: a quiet flat fill, as GitHub leaves it */
+.cl.half.none {
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+}
+.sidebtn {
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    background var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.sidebtn.on {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.sidebtn:active {
+  transform: scale(0.88);
+}

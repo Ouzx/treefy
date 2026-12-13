@@ -1,0 +1,142 @@
+/* Big files and Peek */
+/* Your agent's mark and what it opens, one place for the pointer, laid out as the mark alone (ui/AgentCall.tsx#CallPop) */
+.cpw {
+  display: inline-flex;
+  flex: none;
+}
+/* Room for its spark, before your check beside it */
+.cpw:not(.lcall) {
+  margin-right: 4px;
+}
+/* Beside the Wizard step's title */
+.wcall {
+  margin-left: 10px;
+  vertical-align: 4px;
+}
+/* Your agent's calls and doubts on lines: its mark at the start of the first one's numbers, a row's height; hovered, the numbers of
+   the lines they are on in a neutral shade, never the diff's green or red (ui/AgentCall.tsx#LineCall) */
+.lcall {
+  position: absolute;
+  z-index: 1;
+  left: 6px;
+  top: calc((var(--row) - 16px) / 2);
+}
+.lcall > .call {
+  width: 16px;
+  height: 16px;
+}
+.lcall > .call > svg {
+  width: 12px;
+  height: 12px;
+}
+/* The lines a call covers, lit whole while their numbers or its mark are hovered (ui/AgentCall.tsx#LineCall): their numbers and
+   signs on your agent's ground, in its color, and a hairline of it over the first and under the last, across the code. The code
+   keeps the diff's color: a wash of orchid over green, its near opposite, reads gray */
+.vlist .cl.agtlit > :is(.ln, .mk):nth-child(n),
+.vlist .sbs.agtlit > .cl > :is(.ln, .mk):nth-child(n) {
+  background-color: color-mix(in srgb, var(--agent) 16%, var(--surface));
+  color: var(--agent);
+}
+.vlist .cl.agtlit.agtt::before,
+.vlist .cl.agtlit.agtb::after,
+.vlist .sbs.agtlit.agtt > .cl::before,
+.vlist .sbs.agtlit.agtb > .cl::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 1px;
+  pointer-events: none;
+  background: var(--agent);
+}
+/* What a line mark opens hangs under the last line of its block, lit, so they stay in sight (ui/AgentCall.tsx#CallPop); with no
+   room there, over the first, from its mark */
+@position-try --cp-above {
+  top: auto;
+  bottom: anchor(top);
+}
+.lcall > .cpop {
+  position-try-fallbacks:
+    --cp-above,
+    flip-inline,
+    --cp-above flip-inline;
+}
+/* What they say, opened from the mark down and to the right: a plain surface, never glass the line's green or red shows through,
+   your agent's color its edge, its left one lit, and the words saying whose; each call's color on its glyph alone */
+.cpop {
+  position: fixed;
+  inset: auto;
+  top: anchor(bottom);
+  left: anchor(left);
+  position-try-fallbacks: flip-block, flip-inline;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  margin: 6px 0;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--agent) 45%, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow:
+    inset 3px 0 0 var(--agent),
+    var(--shadow-3);
+  color: var(--fg);
+  font: var(--text-md) / 20px var(--font-sans);
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  user-select: text;
+  cursor: auto;
+  transform-origin: top left;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity var(--duration-fast) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-smooth-out),
+    overlay var(--duration-fast) allow-discrete,
+    display var(--duration-fast) allow-discrete;
+}
+.cpop:popover-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .cpop:popover-open {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.cpop-c {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px;
+}
+.cpop-c + .cpop-c {
+  border-top: 1px solid var(--border);
+}
+.cpop-c > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cpop-c b {
+  font-weight: 600;
+}
+.cpop-at {
+  color: var(--agent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.cpop .prose {
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.cpop .prose > :first-child {
+  margin-top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpop {
+    transform: none;
+    transition: none;
+  }
+}

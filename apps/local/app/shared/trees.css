@@ -1,0 +1,324 @@
+/* Trees: a block a node with its notes, the levels' lines, a dot a node */
+.ftree {
+  --gut: 20px;
+  --tw: calc(18px * var(--indent, 1));
+  --tl: 8px;
+  --lh: calc(26px * var(--space, 1));
+  --my: calc(13px * var(--space, 1));
+  --guide: var(--border-2);
+  font: var(--text-base)/var(--lh) var(--font-sans);
+  padding: 8px 0 calc(36 * var(--vh));
+}
+.ftree.dense {
+  --gut: 8px;
+  --tw: calc(16px * var(--indent, 1));
+  --lh: calc(28px * var(--space, 1));
+  --my: calc(14px * var(--space, 1));
+  font-size: var(--text-md);
+  padding: 0;
+}
+.ftree.classic {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  --lh: calc(24px * var(--space, 1));
+  --my: calc(12px * var(--space, 1));
+}
+.grp {
+  position: relative;
+}
+.grp.gap {
+  padding-top: 8px;
+  --my: calc(var(--lh) / 2 + 8px);
+}
+.grp > .gl,
+.grp > .gn,
+.grp > .gx {
+  position: relative;
+  padding: 0 12px 0 calc(var(--gut) + (var(--d) + 1) * var(--tw) + 3px);
+}
+.classic .grp > .gl,
+.classic .grp > .gn {
+  padding-left: var(--gut);
+}
+.classic .grp > .gx {
+  padding-left: calc(var(--gut) + 16px);
+}
+.gl {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: var(--lh);
+}
+.gt {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.classic .gt,
+.classic .rails {
+  white-space: pre-wrap;
+}
+.classic .rails {
+  color: var(--fg-3);
+  flex: none;
+  white-space: pre;
+}
+.gn {
+  font-size: var(--text-md);
+  line-height: calc(20px * var(--space, 1));
+  color: var(--fg-2);
+  padding-bottom: 4px;
+}
+.classic .gn {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  padding-bottom: 0;
+  display: flex;
+}
+.gm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--gut);
+  text-align: center;
+  font: 600 var(--text-sm)/var(--lh) var(--font-mono);
+  color: var(--fg-3);
+  user-select: none;
+}
+.gn > .gm {
+  line-height: calc(20px * var(--space, 1));
+}
+.ftree.dense .gm {
+  display: none;
+}
+/* A tree's changed rows, tinted as their lines are, the sign in the gutter carrying the color */
+.gl.add,
+.gn.add {
+  background: var(--add-bg);
+}
+.gl.del,
+.gn.del {
+  background: var(--del-bg);
+}
+.add > .gm {
+  color: var(--green);
+}
+.del > .gm {
+  color: var(--red);
+}
+.del > .gt {
+  color: var(--fg-2);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--red) 50%, transparent);
+}
+.grp.press {
+  cursor: pointer;
+}
+/* Hover and the pick tint each row under its words (an inset shadow paints over the row's own diff color, under its text); the bar on the left is drawn on top */
+.grp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.grp > .gl,
+.grp > .gn,
+.grp > .gx {
+  transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.grp.press:hover > :is(.gl, .gn, .gx) {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.grp.linked > :is(.gl, .gn, .gx) {
+  box-shadow: inset 0 0 0 100vmax
+    color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.grp.linked::after {
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.grp.sel > :is(.gl, .gn, .gx),
+.grp.sel.press:hover > :is(.gl, .gn, .gx) {
+  box-shadow: inset 0 0 0 100vmax
+    color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.grp.sel::after {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* On a diff's green, its words in the text's own color: the outcome's teal and the notes' grey blur into it */
+.gl.add .desc,
+.gl.add .s-outcome,
+.gn.add {
+  color: var(--fg);
+}
+.grp.done > .gl .gt {
+  color: var(--fg-2);
+}
+.guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.gv,
+.gd {
+  position: absolute;
+  width: 1px;
+  background: var(--guide);
+  left: calc(var(--gut) + var(--k) * var(--tw) + var(--tl));
+}
+.gv {
+  top: 0;
+  bottom: 0;
+}
+.gd {
+  top: var(--my);
+  bottom: 0;
+}
+.ge {
+  position: absolute;
+  top: 0;
+  height: var(--my);
+  left: calc(var(--gut) + var(--k) * var(--tw) + var(--tl));
+  width: calc(var(--tw) - 4px);
+  border: solid var(--guide);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 8px;
+}
+/* A middle branch (├) leaves the parent's line at the turn: the line passes once, at one weight, and the branch draws only its curve
+   and its stretch out, so a change's color stays on the branch. The last (└) draws the line down to its turn itself */
+.ge.mid {
+  top: max(0px, var(--my) - 8px);
+  height: min(8px, var(--my));
+}
+.ge.add {
+  border-color: color-mix(in srgb, var(--green) 65%, var(--guide));
+}
+.ge.del {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--guide));
+}
+.tm {
+  --s: 10px;
+  position: absolute;
+  left: calc(
+    var(--gut) + var(--k) * var(--tw) + var(--tl) + 0.5px - var(--s) / 2
+  );
+  top: calc(var(--my) - var(--s) / 2);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  border: 1.5px solid var(--fg-3);
+  background: var(--bg);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    background-color var(--duration-fast) var(--ease-smooth-out),
+    border-color var(--duration-fast) var(--ease-smooth-out),
+    box-shadow var(--duration-fast) var(--ease-smooth-out),
+    width var(--duration-fast) var(--ease-spring),
+    height var(--duration-fast) var(--ease-spring),
+    left var(--duration-fast) var(--ease-spring),
+    top var(--duration-fast) var(--ease-spring);
+}
+.tm svg {
+  display: block;
+}
+.tm .chev {
+  display: none;
+  color: var(--fg);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.tm .chev.open {
+  transform: rotate(90deg);
+}
+.grp.grow,
+.xr.grow {
+  animation: grow-in var(--duration-fast) var(--ease-smooth-out) both;
+  animation-delay: calc(min(var(--i, 0), 10) * var(--duration-stagger) / 2);
+}
+@keyframes grow-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.tm.root {
+  --s: 12px;
+  background: var(--fg);
+  border-color: var(--fg);
+}
+.tm.code {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+}
+.tm.chg {
+  border-color: var(--amber-fill);
+  background: var(--amber-fill);
+}
+.tm.add {
+  border-color: var(--green);
+  background: var(--green);
+}
+.tm.del {
+  border-color: var(--red);
+  background: var(--bg);
+}
+.tm.lit {
+  border-color: var(--amber-fill);
+}
+.tm.warn {
+  border-color: var(--amber-fill);
+  background: var(--amber-soft);
+}
+.tm.done {
+  --s: 14px;
+  border-color: var(--green-fill);
+  background: var(--green-fill);
+}
+.tm.shut {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg-3) 28%, transparent);
+}
+.tm.can {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.tm.can:hover {
+  transform: scale(1.45);
+  background: var(--surface);
+  border-color: var(--fg-2);
+}
+.tm.can:hover .chev {
+  display: block;
+}
+.tm.can:hover svg:not(.chev) {
+  display: none;
+}
+.gside {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-height: var(--lh);
+}
+.gx {
+  padding-top: 2px;
+  padding-bottom: 12px;
+  cursor: default;
+}
+.attach {
+  display: grid;
+  gap: 8px;
+}
+.attach .section {
+  margin: 0;
+}
+.chip.on {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.tm {
+  pointer-events: auto;
+}

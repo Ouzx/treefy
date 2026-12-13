@@ -1,0 +1,75 @@
+/* Top bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid var(--border);
+}
+/* A bar's glass sits behind it, not on it: an element with a backdrop filter would hold the blur of the menus it opens to what's inside it */
+.topbar::before,
+.docpanel .dph::before,
+.covtip::before,
+.phead::before,
+.wnav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
+}
+.bar {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px))
+    max(16px, env(safe-area-inset-right, 0px));
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-size: var(--text-lg);
+  margin-right: 4px;
+}
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  color: var(--fg);
+}
+.slash {
+  color: var(--border-2);
+  font-size: var(--text-xl);
+  font-weight: 200;
+  margin: 0 2px;
+  user-select: none;
+}
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  border: 0;
+  background: none;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  max-width: 280px;
+  min-width: 0;
+}
+.switch:hover {
+  background: var(--hover);
+}
+.switch .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.switch .chev {
+  color: var(--fg-3);
+  flex: none;
+}

@@ -1,0 +1,115 @@
+/* Since your review or the whole: no row of its own, it floats at the card's top right, held under the card's header as you read
+   down a long card, gone with the card */
+.sincefloat {
+  position: sticky;
+  top: calc(var(--stick, 0px) + 52px);
+  z-index: 2;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.sincetoggle {
+  margin: 6px 12px 0 0;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-2);
+  pointer-events: auto;
+}
+.rounds {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.round {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+button.round:hover {
+  border-color: var(--amber-fill);
+  color: var(--fg);
+}
+button.round:active {
+  transform: scale(0.95);
+}
+.round.on {
+  border-color: var(--amber-fill);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.round.now {
+  border-style: dashed;
+  cursor: default;
+}
+.round .rdot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+.sheet.interdiff {
+  width: min(760px, 100%);
+}
+.sheet.interdiff .chg {
+  box-shadow: none;
+}
+/* R2 Pick the commits: a switch beside the branch's name, its list a menu, the commits picked checked */
+.commits {
+  position: relative;
+  display: inline-flex;
+}
+.cbtn {
+  gap: 8px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+.cbtn.on {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.cmenu {
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(440px, calc(90 * var(--vw)));
+  max-width: none;
+}
+.cmenu .mi {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+.cpick .cnum {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--hover);
+  font: 600 var(--text-xs) var(--font-sans);
+  color: var(--fg-2);
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out);
+}
+.cpick.on .cnum {
+  background: var(--accent-fill);
+  color: #fff;
+}
+.cpick .csub {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cpick:active {
+  transform: scale(0.99);
+}

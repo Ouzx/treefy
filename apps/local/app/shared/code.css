@@ -1,0 +1,155 @@
+/* Code pane */
+/* A code row's height, whole device pixels at the app's size so rows meet without a seam and a long list knows where each row is:
+   the page sets it (store.ts#rowHeight), this its first guess; a tab as wide as the settings say, everywhere code shows */
+:root {
+  --row: round(calc(var(--code-size, 13px) * 1.6 * var(--space, 1)), 1px);
+  tab-size: var(--tab, 4);
+}
+/* Code in the theme's own color, as the highlighter's theme draws it: words in it carry no style of their own (lib/shiki.ts) */
+:is(.cl, .fl, .pk-l, .ss-l) .src {
+  color: light-dark(#1f2328, #e6edf3);
+}
+/* One column as wide as the longest line: each row's color runs the whole way when the code scrolls sideways */
+.lines {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+}
+/* A row: its numbers, its sign and its code side by side, as a flex row, which a long list lays out faster than a grid as it draws
+   rows while it scrolls. Its numbers' room: two columns, an added or deleted file's one (.n1), the first wider for a call's badge on
+   a card with them (.pins) */
+.cl {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 100%;
+}
+.cl > * {
+  flex: none;
+}
+.cl > .ln {
+  width: 46px;
+}
+/* The first of its numbers, counted among the numbers alone: on a row with your agent's mark, the mark comes first */
+.cl > .ln:nth-child(1 of .ln) {
+  width: var(--g1, 46px);
+}
+.lines.n1 > .cl > .ln {
+  width: var(--g1n, 52px);
+}
+.cl > .mk {
+  width: 22px;
+}
+.pins {
+  --g1: 62px;
+  --g1n: 68px;
+  --gh: 62px;
+}
+/* A long list draws only the rows near the view, the rest empty room as tall (ui/VList.tsx). Its rows stack as blocks, each as wide
+   as the widest line (--vn, in characters), drawn or not, so each row's color runs the whole way and the view scrolls to a line's
+   end wherever it is: a grid would lay out every row drawn again each time one more is */
+.vlist {
+  font: var(--code-size, 13px) var(--font-mono);
+}
+.vlist.lines {
+  display: block;
+  --vw: calc(var(--g1, 46px) + 92px + (var(--vn, 0) - var(--cut, 0)) * 1ch);
+}
+.vlist.lines.n1 {
+  --vw: calc(var(--g1n, 52px) + 46px + (var(--vn, 0) - var(--cut, 0)) * 1ch);
+}
+.vlist.lines > :is(.cl, .vgap) {
+  width: max-content;
+  min-width: max(100%, var(--vw));
+}
+.vlist.lines.split > *,
+.wrap-code .vlist.lines > * {
+  width: auto;
+  min-width: 0;
+}
+/* Deep code reads at the left: the indentation every line of a card shares (--cut, in characters) left out before each line */
+.cut .cl .src {
+  text-indent: calc(var(--cut) * -1ch);
+  overflow: hidden;
+}
+.cl .ln {
+  color: var(--fg-3);
+  text-align: right;
+  padding-right: 12px;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.cl .mk {
+  color: var(--fg-3);
+  user-select: none;
+  text-align: center;
+}
+.cl .src {
+  white-space: pre;
+  padding-right: 24px;
+}
+/* A run of changed lines, as one block: its numbers and signs in one clear gutter, its code tinted (on dark, softer), a hairline at
+   its top and bottom, old beside new on each side, but for where the block itself starts or ends: there the card's edge, its
+   header's or a bar's is the one line. A row is told it starts or ends a run (.rt, .rb), never by its siblings: a selector over
+   siblings would restyle every row a long list draws each time it draws one more */
+.cl {
+  position: relative;
+}
+.cl.add {
+  background: color-mix(in srgb, var(--add-bg) var(--run-tint), transparent);
+}
+.cl:is(.add, .del).rt::before,
+.cl:is(.add, .del).rb::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--k-run) 30%, transparent);
+}
+.cl.add {
+  --k-run: var(--green);
+}
+.cl.del {
+  --k-run: var(--red);
+}
+.cl::before {
+  top: 0;
+}
+.cl::after {
+  bottom: 0;
+}
+.cl.add :is(.ln, .mk) {
+  background: var(--add-strong);
+  color: var(--fg-2);
+}
+.cl.add .mk {
+  color: var(--green);
+}
+.cl.del {
+  background: color-mix(in srgb, var(--del-bg) var(--run-tint), transparent);
+}
+.cl.del :is(.ln, .mk) {
+  background: var(--del-strong);
+  color: var(--fg-2);
+}
+.cl.del .mk {
+  color: var(--red);
+}
+.cl.hl {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* On the first number cell too, over its own color: light's gutter is solid and would hide the row's */
+.cl.hl > .ln:nth-child(1 of .ln) {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* The words a changed line differs by, darker on its side's color */
+.cl.add .wd {
+  background: var(--add-word);
+  border-radius: 2px;
+}
+.cl.del .wd {
+  background: var(--del-word);
+  border-radius: 2px;
+}

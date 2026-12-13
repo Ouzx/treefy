@@ -1,0 +1,30 @@
+/* A Wizard step's circle is its check: a press over it marks the step done, or not again, and goes nowhere */
+/* The circle lies over the row in one grid cell, with no positioning: the sliding highlight measures the rows from the list */
+.wli {
+  display: grid;
+}
+.wli > * {
+  grid-area: 1 / 1;
+}
+.wck {
+  z-index: 1;
+  align-self: start;
+  justify-self: start;
+  margin: 8px 0 0 12px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.wck:hover + .wi .wn,
+.wck:focus-visible + .wi .wn {
+  box-shadow: 0 0 0 3px var(--accent-soft-2);
+  transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+/* The tour's progress: Uncheck all at its end, once a step is done */
+.wreset {
+  margin-left: auto;
+}

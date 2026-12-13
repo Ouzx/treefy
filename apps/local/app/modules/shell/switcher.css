@@ -1,0 +1,15 @@
+/* The change switcher: a PR's branch and the one it merges into, quiet beside its title; a narrow window keeps the title alone */
+.switch:has(.sw-sub) {
+  max-width: 460px;
+}
+.switch .sw-sub {
+  flex: none;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .switch .sw-sub {
+    display: none;
+  }
+}

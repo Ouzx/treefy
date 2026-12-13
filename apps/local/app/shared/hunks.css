@@ -1,0 +1,197 @@
+/* Reviewing a change, borrowed from other tools (design/borrow.md, R and K): line ranges, context, side by side, moves, noise, turns, undo */
+/* R6 Lines picked by their numbers: lit while dragged, a glow once they're in the session */
+.cl .ln {
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease-smooth-out);
+}
+.cl .ln:hover {
+  color: var(--accent);
+}
+.picking,
+.picking * {
+  cursor: ns-resize !important;
+  user-select: none;
+}
+.cl.lpick,
+.fl.lpick {
+  background: var(--accent-soft-2);
+  box-shadow: inset 3px 0 0 var(--accent-fill);
+}
+.cl.lpick .ln,
+.fl.lpick .ln {
+  background: none;
+  color: var(--accent);
+}
+.cl.lpinned,
+.fl.lpinned {
+  animation: lpinned 0.7s ease-out;
+}
+@keyframes lpinned {
+  from {
+    background: var(--accent-soft-2);
+    box-shadow: inset 3px 0 0 var(--accent-fill);
+  }
+}
+/* R7 More of the file around a change: a quiet row each way, its arrow nudging on hover; the lines it brings fade in */
+.cmore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 100%;
+  height: 28px;
+  padding: 0 0 0 32px;
+  border: 0;
+  border-block: 1px dashed var(--border);
+  background: var(--bg-2);
+  color: var(--fg-3);
+  font: 500 var(--text-sm) var(--font-sans);
+  text-align: left;
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out);
+}
+.cmore.up {
+  border-top: 0;
+}
+.cmore.down {
+  border-bottom: 0;
+}
+.cmore:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.cmore .cma {
+  display: inline-block;
+  width: 12px;
+  text-align: center;
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.cmore.up:hover .cma {
+  transform: translateY(-2px);
+}
+.cmore.down:hover .cma {
+  transform: translateY(2px);
+}
+.cmore:active .cma {
+  transform: scale(0.8);
+}
+.cgap {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 100%;
+  height: 28px;
+  padding-right: 12px;
+  border-block: 1px dashed var(--border);
+  background: var(--bg-2);
+  color: var(--fg-3);
+  font: 500 var(--text-sm) var(--font-sans);
+}
+.cgap .cmore {
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+}
+.cgap .cmore:first-child {
+  padding-left: 32px;
+}
+.cgap .cmore.both {
+  gap: 8px;
+}
+.cgap .cmore:hover {
+  background: var(--accent-soft);
+}
+.cgap .ctx {
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-2);
+  font-size: var(--text-sm);
+}
+.cl.xtra {
+  background: color-mix(in srgb, var(--bg-2) 60%, transparent);
+  animation: xtra var(--duration-fast) var(--ease-smooth-out);
+}
+.cl.xtra .src {
+  color: var(--fg-2);
+}
+@keyframes xtra {
+  from {
+    opacity: 0;
+  }
+}
+/* R10 The noise filter: a funnel that fills when it hides something, the count popping in as it changes */
+.nfilt {
+  gap: 4px;
+  padding: 0 8px;
+  color: var(--fg-3);
+}
+.nfilt.on {
+  color: var(--accent);
+}
+.nfilt.on svg {
+  fill: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.nfilt.open {
+  background: var(--active);
+}
+.nhid {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  animation: nhid var(--duration-medium) var(--ease-bounce);
+}
+@keyframes nhid {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+.menu .nrow {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+}
+.nck {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--border-2);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.nrow.on .nck {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+.nrow:active .nck {
+  transform: scale(0.85);
+}
+.nfoot {
+  padding: 8px 12px 4px;
+  font-size: var(--text-sm);
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+/* Whitespace alone, faded; a moved block reads as GitHub shows it, removed and added */
+.cl.wsq .src {
+  color: var(--fg-3);
+}
+.cl.wsq .mk::after {
+  content: "·";
+  color: var(--fg-3);
+}

@@ -1,0 +1,32 @@
+/* What a link went to glows a moment: a card, a node, a node's row, lines of code a note's place names (ui/Find.tsx#showPlace) */
+.chg.flash,
+.nodecard.flash,
+.grp.flash > .gl,
+.cl.flash {
+  animation: flash 1.1s ease-out;
+}
+/* At an end the keys can't pass (W or S at a node's or a step's first or last change, the change's last node): what's picked
+   blinks twice, softly, its ring a moment stronger */
+@keyframes edge {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+}
+@keyframes edge-row {
+  50% {
+    background: var(--accent-soft-2);
+  }
+}
+.chg.edge {
+  animation: edge 0.24s ease-in-out 2;
+}
+.grp.edge > .gl,
+.wi.edge {
+  animation: edge-row 0.24s ease-in-out 2;
+}
+.wi:has(.call) {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+.wi .call {
+  margin-top: 3px;
+}

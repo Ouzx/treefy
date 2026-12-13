@@ -1,0 +1,125 @@
+/* Files as VS Code's explorer lists them: chevrons, a guide down each level, and each row's icon (.ficon, below) */
+.xtree {
+  --ind: calc(16px * var(--indent, 1));
+  padding: 0 0 24px;
+  font-size: var(--text-base);
+}
+.xbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0 8px 2px;
+}
+.xbar .iconbtn {
+  width: 28px;
+  height: 28px;
+}
+.xr {
+  position: relative;
+  width: 100%;
+  height: calc(28px * var(--space, 1));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 calc(8px + var(--d) * var(--ind));
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  text-align: left;
+  font: inherit;
+  white-space: nowrap;
+}
+.xr.file {
+  padding-left: calc(30px + var(--d) * var(--ind));
+}
+.xr::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--d) * var(--ind));
+  background: repeating-linear-gradient(
+    to right,
+    var(--border-2) 0 1px,
+    transparent 1px var(--ind)
+  );
+  opacity: 0.7;
+  pointer-events: none;
+}
+.xr:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.xr.on {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.xr.dir {
+  color: var(--fg);
+}
+.xr.done .xn {
+  color: var(--fg-3);
+}
+.xchev {
+  flex: none;
+  color: var(--fg-3);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.xchev.open {
+  transform: rotate(90deg);
+}
+.xn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xs {
+  margin-left: auto;
+  padding-left: 8px;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+.gst {
+  width: 12px;
+  text-align: center;
+  font: 600 var(--text-xs)/1 var(--font-mono);
+  color: var(--amber);
+}
+.gst.added {
+  color: var(--green);
+}
+.gst.deleted {
+  color: var(--red);
+}
+.viewer {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vhead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.vhead .fp {
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+.vhead .fp .dir {
+  color: var(--fg-3);
+  font-weight: 400;
+}
+.vbody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}

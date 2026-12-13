@@ -1,0 +1,24 @@
+/* Glass on what floats: dialogs, menus, popovers and the review session let the page show through, blurred */
+.palette,
+.modal,
+.sheet,
+.menu,
+.mmenu,
+.dock,
+.tip,
+.keytip,
+.tour-card,
+.tour-offer {
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-bg: var(--bg);
+    --blur: none;
+  }
+  .scrim {
+    backdrop-filter: none;
+  }
+}

@@ -1,0 +1,10 @@
+/* Open where you'd edit: VS Code at the line, or GitHub; each button nudges its arrow on hover */
+.vact svg {
+  transition: transform var(--duration-quick) var(--ease-spring);
+}
+.vact:hover svg {
+  transform: translate(1.5px, -1.5px);
+}
+.vact:active {
+  transform: scale(0.97);
+}

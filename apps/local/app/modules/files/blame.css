@@ -1,0 +1,100 @@
+/* Blame: who last changed each line, its commit's age warming the gutter's edge; a run of one commit's lines lights together */
+.bl {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px 0 12px;
+  overflow: hidden;
+  background: var(--bg-2);
+  border-right: 1px solid var(--border);
+  box-shadow: inset 3px 0 0
+    color-mix(in srgb, var(--amber-fill) var(--age, 0%), var(--border));
+  font: var(--text-sm) var(--font-sans);
+  color: var(--fg-3);
+  white-space: nowrap;
+  transition:
+    background var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out);
+  animation: bl-in var(--duration-fast) var(--ease-smooth-out) both;
+}
+.bl.first {
+  box-shadow:
+    inset 3px 0 0
+      color-mix(in srgb, var(--amber-fill) var(--age, 0%), var(--border)),
+    inset 0 1px 0 var(--border);
+}
+@keyframes bl-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+.bl-c {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.bl-c .avatar {
+  width: 15px;
+  height: 15px;
+  font-size: var(--text-xs);
+  flex: none;
+}
+.bl-s {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bl-c:hover .bl-s {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bl-t {
+  flex: none;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.bl-up {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--fg-3);
+  opacity: 0;
+  transition:
+    opacity var(--duration-quick) var(--ease-smooth-out),
+    background var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring);
+}
+.fl:hover .bl-up,
+.bl-up:focus-visible {
+  opacity: 1;
+}
+.bl-up:hover {
+  background: var(--active);
+  color: var(--fg);
+  transform: rotate(-35deg);
+}
+.covtip.bl-past {
+  background: color-mix(in srgb, var(--amber-soft) 70%, var(--bg));
+  color: var(--fg);
+  animation: fade var(--duration-quick) var(--ease-smooth-out);
+}

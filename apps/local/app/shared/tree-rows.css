@@ -1,0 +1,190 @@
+/* Partly reviewed: a pie filled as far as it is, at least a sliver, that grows as marks land */
+@property --p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.5;
+}
+.ck.part {
+  border-color: var(--green-fill);
+  background: conic-gradient(
+    var(--green-fill) calc(min(max(var(--p), 0.12), 0.88) * 1turn),
+    color-mix(in srgb, var(--green-fill) 14%, var(--surface)) 0
+  );
+}
+.ck.done {
+  background: var(--green-fill);
+  border-color: var(--green-fill);
+  color: #fff;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--green-fill) 0%, transparent);
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth-out),
+    border-color var(--duration-fast) var(--ease-smooth-out),
+    color var(--duration-fast) var(--ease-smooth-out),
+    transform var(--duration-fast) var(--ease-spring),
+    box-shadow var(--duration-medium) var(--ease-smooth-out);
+}
+.ck:active {
+  transform: scale(0.86);
+}
+.modern .s-step {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  margin-right: 8px;
+  border-radius: var(--radius-s);
+  background: var(--hover);
+  color: var(--fg-2);
+  font: 600 var(--text-sm)/20px var(--font-sans);
+  vertical-align: 1px;
+}
+.modern .s-label {
+  font-weight: 500;
+}
+.modern .s-sep {
+  color: var(--fg-3);
+  margin: 0 8px;
+}
+.modern .desc {
+  color: var(--fg-2);
+}
+/* Modern trees breathe: a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full */
+.ftree.modern {
+  --lh: calc(30px * var(--space, 1));
+  --my: calc(15px * var(--space, 1));
+  --tw: calc(20px * var(--indent, 1));
+}
+.ftree.modern.dense {
+  --lh: calc(28px * var(--space, 1));
+  --my: calc(14px * var(--space, 1));
+  --tw: calc(16px * var(--indent, 1));
+}
+/* A row's step, name and badges set the tree's width; what it says after its dot fills what's left and ellipsizes, its own width
+   left out of the tree's (contain), as the flow pane's title is; in full, what it says and its code wrap to the width the names set */
+.grp.short > .gl .gt {
+  display: flex;
+  white-space: nowrap;
+}
+.grp.short > .gl :is(.nm, .gsay) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grp.short > .gl .gsay {
+  flex: 1 1 0;
+  contain: inline-size;
+}
+/* A root's words after its title's colon, with no dot before them (lib/tree.ts#titled) */
+.grp.short > .gl .gsay > .desc:first-child {
+  margin-left: 0.3em;
+}
+.grp.full > .gl :is(.desc, .refs) {
+  contain: inline-size;
+}
+.grp.short > .gl .desc,
+.grp.short > .gl .desc .s-outcome {
+  color: var(--fg-3);
+}
+.grp.full > .gl .gt {
+  line-height: calc(21px * var(--space, 1));
+  padding-top: calc(var(--my) - 10.5px * var(--space, 1));
+}
+.grp.full > .gl .desc {
+  display: block;
+  padding: 1px 0 4px;
+}
+.grp.full > .gl .refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 2px 0 8px;
+  line-height: 20px;
+}
+.refs .s-coderef {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
+  color: var(--accent);
+  text-decoration: none;
+  font: 500 var(--text-sm)/20px var(--font-mono);
+  white-space: nowrap;
+}
+.refs .s-coderef:hover {
+  background: var(--accent-soft-2);
+}
+.ftree.modern .grp.full {
+  padding-bottom: 8px;
+}
+.btn[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--fg);
+}
+/* An option's letter, A to H: a step's badge tinted in the letter's hue, none of them the diff's green, red or amber */
+.modern .s-option {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  border-radius: var(--radius-s);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--o) 45%, transparent);
+  background: color-mix(in srgb, var(--o) 16%, transparent);
+  color: var(--o);
+  font: 700 var(--text-sm)/20px var(--font-sans);
+  vertical-align: 1px;
+}
+.s-option {
+  --o: #4f86e0;
+}
+.s-option[data-o="B"] {
+  --o: #9b6bd6;
+}
+.s-option[data-o="C"] {
+  --o: #22998c;
+}
+.s-option[data-o="D"] {
+  --o: #d0608f;
+}
+.s-option[data-o="E"] {
+  --o: #2b9fc9;
+}
+.s-option[data-o="F"] {
+  --o: #b55fc0;
+}
+.s-option[data-o="G"] {
+  --o: #6b7bd6;
+}
+.s-option[data-o="H"] {
+  --o: #7b8798;
+}
+.grp.sel > .gl .s-option {
+  background: var(--o);
+  color: #fff;
+}
+.modern .s-coderef,
+.modern .s-code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.grp.sel > .gl .s-step {
+  background: var(--accent-fill);
+  color: #fff;
+}
+.grp.done > .gl .s-step {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.grp.one > .gl {
+  padding-right: 8px;
+}
+.grp.one .gt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.treecard .ftree {
+  padding: 8px 0 12px;
+  overflow-x: auto;
+}

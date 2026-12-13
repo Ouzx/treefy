@@ -1,0 +1,56 @@
+/* A file's places on the scrollbar of its pane, each a press away (ui/ScrollMarks.tsx); the track takes no press of its own */
+.smarks {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.smk {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.smk:hover,
+.smk.on {
+  background: var(--accent);
+}
+/* A peek's file whole, in a scroll of its own as thin as the app's that never hands on to the page; its places lit, the picked
+   one edged, the name lit in them */
+.pk-file {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.pk-lines {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+.pk-lines > :is(.pk-l, .vgap) {
+  width: max-content;
+  min-width: max(100%, calc(72px + var(--vn, 0) * 1ch));
+}
+.pk-l.hit {
+  background: var(--accent-soft);
+}
+.pk-l:is(.lit, .here) {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.pk-l .wd {
+  background: var(--amber-soft);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--amber-soft);
+}
+.pk-uses.alone {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
