@@ -1,13 +1,15 @@
 import { effect } from "@preact/signals";
 import { render } from "preact";
 
-import { appWindow, browserKey } from "./lib/appwin";
-import { color, warm } from "./lib/highlight";
-import { pushes, restore, spotsOf, Steps, travel } from "./lib/nav";
-import type { Spots } from "./lib/nav";
-import { watchRing } from "./lib/ring";
-import { wake } from "./lib/sound";
-import { store as kept } from "./lib/util";
+import { watchRing } from "./modules/shell/ring";
+import { Shell } from "./modules/shell/Shell";
+import { Unreached } from "./modules/shell/Unreached";
+import { appWindow, browserKey } from "./shared/appwin";
+import { color, warm } from "./shared/highlight";
+import { pushes, restore, spotsOf, Steps, travel } from "./shared/nav";
+import type { Spots } from "./shared/nav";
+import { wake } from "./shared/sound";
+import { store as kept } from "./shared/util";
 import { api, runKey, snapshot } from "./source";
 import {
   active,
@@ -28,8 +30,6 @@ import {
 } from "./store";
 import type { Route } from "./store";
 import type { Snapshot } from "./types";
-import { Shell } from "./ui/Shell";
-import { Unreached } from "./ui/Unreached";
 
 import "./styles.css";
 
@@ -230,7 +230,7 @@ void (async () => {
   render(<Shell />, document.getElementById("app")!);
   // ?perf: each move's time against 100 ms, in a corner
   if (new URLSearchParams(location.search).has("perf")) {
-    void import("./ui/Perf").then((perf) => perf.start());
+    void import("./modules/perf/Perf").then((perf) => perf.start());
   }
   // The project the link asked for, else the one open before this load, while the server still serves them; else the one it started with
   const last = kept.get<string>("treefy:project", "");

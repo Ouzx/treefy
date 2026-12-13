@@ -4,7 +4,7 @@ import { isAbsolute, join, relative } from "node:path";
 import { branchOf, linkedDir, LIVE, patch, targetOf } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 
-import { opens } from "../../app/lib/files";
+import { opens } from "../../app/shared/files";
 import { IMAGE_CAP, imageType } from "../../app/types";
 import type { Side } from "../../app/types";
 import { file, image, log, safe } from "../../shared/data";

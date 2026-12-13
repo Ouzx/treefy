@@ -14,7 +14,7 @@ const generated = [
   "packages/i18n/src/paraglide/**",
   "**/worker-configuration.d.ts",
   "packages/ui/src/tokens/tokens.ts",
-  "apps/local/app/lib/charmed.ts",
+  "apps/local/app/shared/charmed.ts",
 ];
 
 /** treefy's parts keep treefy's own rules (CLAUDE.md); Orkide's apps and packages keep Orkide's. */

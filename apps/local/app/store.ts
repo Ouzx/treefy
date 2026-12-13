@@ -1,8 +1,8 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
 
-import { fromRoute } from "./lib/from";
-import { codeSize, rowOf, sizeOf, store as kept } from "./lib/util";
+import { fromRoute } from "./shared/from";
+import { codeSize, rowOf, sizeOf, store as kept } from "./shared/util";
 import { applied } from "./types";
 import type {
   Anchor,

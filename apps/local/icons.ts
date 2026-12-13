@@ -190,7 +190,7 @@ await writeFile(
 
 const json = (x: unknown) => JSON.stringify(x, null, 2);
 await writeFile(
-  join(import.meta.dirname, "app/lib/charmed.ts"),
+  join(import.meta.dirname, "app/shared/charmed.ts"),
   `/*!
  * Icons from Charmed Icons ${version} (https://github.com/littensy/charmed-icons), under its license:
  *

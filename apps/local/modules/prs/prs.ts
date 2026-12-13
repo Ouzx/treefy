@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import type { Io } from "@treefy/core";
 
-import { holds } from "../../app/lib/inbox";
+import { holds } from "../../app/shared/inbox";
 import type { Checks, Method, Pr, PrGraph } from "../../app/types";
 import { worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";

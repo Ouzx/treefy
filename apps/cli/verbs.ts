@@ -13,7 +13,7 @@ import {
   targetOf,
 } from "@treefy/core";
 import type { Review, Target, Tour } from "@treefy/core";
-import { whereTo } from "@treefy/local/app/lib/linked";
+import { whereTo } from "@treefy/local/app/modules/settings/linked";
 import { io } from "@treefy/local/shared/io";
 import {
   dismissedRepos,
