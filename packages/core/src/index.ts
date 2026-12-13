@@ -9,6 +9,7 @@ export {
   type SectionChange,
   type TreeDoc,
 } from "./doc";
+export { newDoc, setSection, setTree } from "./edit";
 export {
   home,
   patch,

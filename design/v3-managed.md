@@ -32,6 +32,15 @@ The review found two bugs: a node card's title printed the tree's leader dots as
 
 `doc edit` covers what agents do most: rewrite a tree. A node addressed by its label is ambiguous where two share one, and one addressed by its place moves on every insert, so the finer verbs wait until they're needed.
 
+What each does, the tests' source:
+
+- `treefy doc add <path> "<title>"`, the tree on stdin: writes `# <title>`, then the tree in a `tree` fence as Tidy draws it.
+- `treefy doc edit <path>`, the tree on stdin: the doc's tree block becomes it, as Tidy draws it, inside the doc's own fence lines; the title, the words and the sections stay byte for byte.
+- `treefy section set <path>#<label>`, the words on stdin: the node's section, `## <label>`, gets them; a new one goes where the tree's order puts it, before the first section of a node that comes after it, else at the end; nothing on stdin removes it.
+- The tree on stdin may be fenced or plain, one tree only. A doc is never half written: each refuses, writing nothing and saying why, for no tree on stdin, more than one, or a diff tree (write it as it should read); `doc add` for a file already there; `doc edit` and `section set` for a file that isn't a tree doc; `section set` with words for a label no node of the doc has (removing a section whose heading names no node is allowed, which is how such a section goes).
+- Once written, each lists the flags the review raises on that doc, as `treefy review` would read the change, each with its fix: a reference that names nothing (point it at what exists, or drop it), a section that names no node (rename it to a node's label, or remove it), a doc the root doesn't reach (link it from a node of one it does). These never refuse: a flow can be written before its code.
+- The text work is the core's and platform-agnostic (packages/core/src/edit.ts); the verbs read and write, and give the MCP server the same as tools, `doc` and `section`.
+
 ## treefy init and the guard
 
 A guard that refuses edits before the verbs exist would leave an agent no way to change a doc, so it ships after them.

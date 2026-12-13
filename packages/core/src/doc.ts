@@ -36,7 +36,8 @@ export interface DocDiff {
 }
 
 const TITLE = /^ {0,3}#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
-const HEADING = /^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
+/** A section's heading line: `## ` and the heading. */
+export const HEADING = /^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
 
 /** The lines of a text, without the blank lines at either end. */
 const trim = (lines: string[]) =>

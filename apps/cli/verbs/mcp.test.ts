@@ -1,11 +1,35 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 import { t } from "@treefy/core/test/shape";
 import { activate, notes, saveNote, tour } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
 import { CLI } from "../shared/fixture";
-import { ISO, run, workspace, note, TOUR, PRE } from "../shared/workspace";
+import { DOC, ISO, run, workspace, note, TOUR, PRE } from "../shared/workspace";
+
+/** What treefy mcp answers to these tool calls, in order: each one's text, and whether it is an error. */
+const calls = (list: [string, Record<string, unknown>][]) => {
+  const done = spawnSync("bun", [`${CLI}`, "mcp"], {
+    input: list
+      .map(([name, args], id) =>
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id,
+          method: "tools/call",
+          params: { name, arguments: args },
+        })
+      )
+      .join("\n"),
+    encoding: "utf-8",
+  });
+  expect(done.stderr).toBe("");
+  return done.stdout
+    .trimEnd()
+    .split("\n")
+    .map((l) => JSON.parse(l).result)
+    .map((r) => [r.isError === true, r.content[0].text as string]);
+};
 
 describe("treefy notes and treefy tour", () => {
   test("treefy mcp serves the same verbs over stdio, each on the repo it names: notes, resolve, tour, review and docs", () => {
@@ -79,6 +103,8 @@ describe("treefy notes and treefy tour", () => {
       "doubt",
       "prereview",
       "link",
+      "doc",
+      "section",
     ]);
     const text = (i: number) => out[i + 2].result.content[0].text as string;
     const failed = (i: number) => out[i + 2].result.isError === true;
@@ -125,5 +151,69 @@ describe("treefy notes and treefy tour", () => {
     );
     expect(text(14)).toBe(`lib → ${ws}/lib\n`);
     expect(out.at(-1).error.code).toBe(-32_601);
+  });
+
+  test("treefy mcp's doc and section tools write tree docs as treefy doc and treefy section do, each path from the repo's top; a refusal is the answer's error", () => {
+    const { wt } = workspace();
+    expect(
+      calls([
+        [
+          "doc",
+          {
+            repo: wt,
+            path: "docs/retry.md",
+            title: "Retries",
+            tree: "Retry job\n└── try again → src/job.ts#send\n",
+          },
+        ],
+        [
+          "doc",
+          {
+            repo: `${wt}/src`,
+            path: "docs/job.md",
+            tree: "```tree\nUpload job (src/job.ts)\n└── send it → src/job.ts#send\n```",
+          },
+        ],
+        [
+          "section",
+          {
+            repo: wt,
+            path: "docs/job.md",
+            label: "send it",
+            words: "Only full batches.",
+          },
+        ],
+        [
+          "section",
+          { repo: wt, path: "docs/job.md", label: "nope", words: "Words." },
+        ],
+        ["section", { repo: wt, path: "docs/job.md", label: "send it" }],
+      ])
+    ).toEqual([
+      [
+        false,
+        t(
+          "Wrote docs/retry.md; the review flags it, each with its fix:",
+          "- docs/retry.md: the root tree, docs/index.md, can't reach it → link it from a node of a doc the root reaches",
+          ""
+        ),
+      ],
+      [false, "Wrote docs/job.md.\n"],
+      [false, "Wrote docs/job.md.\n"],
+      [true, 'docs/job.md: no node "nope" in its tree'],
+      [false, "Wrote docs/job.md.\n"],
+    ]);
+    expect(readFileSync(`${wt}/docs/retry.md`, "utf-8")).toBe(
+      t(
+        "# Retries",
+        "",
+        "```tree",
+        "Retry job",
+        "└── try again → src/job.ts#send",
+        "```",
+        ""
+      )
+    );
+    expect(readFileSync(`${wt}/docs/job.md`, "utf-8")).toBe(DOC);
   });
 });

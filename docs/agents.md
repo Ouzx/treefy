@@ -14,15 +14,21 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 │   └── Linked repos → a doc that points into another repo: treefy link <name> <path>, so the link opens and the review checks it there
 │         one treefy review names as not linked: the agent finds that repo's folder on this machine and links it, never a guessed path
-├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview and link, each described once for every surface → apps/cli/verbs/mcp.tools.ts
+├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, link, doc and section, each described once for every surface → apps/cli/verbs/mcp.tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
+│   ├── doc and section → a tree doc written through treefy, checked: a format error writes nothing, a flag is listed with its fix (ADR-106) → apps/cli/verbs/doc.ts#docOf
+│   │     a doc's whole tree, fenced or plain, drawn as Tidy draws it: a new doc, or the tree block of one, its title, words and sections byte for byte (packages/core/src/edit.ts#newDoc, packages/core/src/edit.ts#setTree)
+│   │     a node's section by its label, a new one where the tree's order puts it; no words remove it (apps/cli/verbs/doc.ts#sectionOf, packages/core/src/edit.ts#setSection)
+│   │     refused, nothing written: no tree, more than one, a diff tree, a doc already there to add, a file that isn't a tree doc, words for a label no node has
+│   │     then the review's stale, orphan and unreachable flags on that doc, each with its fix, read in the uncommitted change of the repo or worktree that holds it; none refuses: a flow can come before its code
 │   └── link → the repos linked to the project, by the first folder of the links into them; one linked, moved or unlinked → apps/cli/verbs/link.ts#linkOf
 │         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#unlinkRepo, apps/local/shared/links.ts#nameFlaw)
 │         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs/review.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
 │         every review the CLI makes reads them (apps/cli/shared/repo.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
-├── 3. A shell → treefy notes, notes --resolve, tour, review, docs, doubt, prereview, link and ready, in the folder it runs in → apps/cli/treefy.ts
+├── 3. A shell → treefy notes, notes --resolve, tour, review, docs, doubt, prereview, link, ready, doc add, doc edit and section set, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused
+│     a doc's tree or a section's words on stdin; a doc's path from the folder it runs in, a label after the path's first # (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf)
 │     the same functions as the tools, each on a folder, for every surface on Node (apps/cli/verbs/notes.ts#notesText, apps/cli/verbs/tour.ts#tourOf, apps/cli/verbs/review.ts#reviewText, apps/cli/verbs/docs.ts#docs)
 │     what the review and the docs print, to a shell and an MCP client alike (apps/cli/shared/body.ts#reviewMarkdown, apps/cli/shared/body.ts#docsMarkdown)
 ├── 4. An MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/verbs/mcp.ts#mcp
@@ -41,6 +47,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 Whole files, for a change outside the symbols the nodes name:
 
 - `apps/cli/shared/repo.ts`
+- `apps/cli/verbs/doc.ts`
 - `apps/cli/verbs/docs.ts`
 - `apps/cli/verbs/doubt.ts`
 - `apps/cli/verbs/link.ts`

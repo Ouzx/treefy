@@ -1,0 +1,134 @@
+import { HEADING, label, treeDoc } from "./doc";
+import { blocks, opener } from "./fences";
+import { parse, treesIn } from "./parse";
+import { tidy } from "./tidy";
+import { nodes } from "./view";
+
+// What treefy's doc verbs write: a tree doc changed in one place, the rest of it byte for byte. A format error refuses, writing nothing.
+
+const LINE = /\r\n?|\n/;
+
+/** Where each line of a text starts, as blocks counts lines. */
+const starts = (md: string) => [
+  0,
+  ...[...md.matchAll(/\r\n?|\n/g)].map((m) => m.index + m[0].length),
+];
+
+/** A text's lines joined by a doc's own line ending. */
+const lined = (text: string, eol: string) => text.split(LINE).join(eol);
+
+/** The one tree a text holds, fenced or plain, as Tidy draws it; none, more than one, or a diff tree is refused. */
+function oneTree(text: string) {
+  const trees = treesIn(text);
+  if (!trees.length) {
+    throw new Error(
+      "no tree given: a tree's lines start with ├── or └──, fenced or not"
+    );
+  }
+  if (trees.length > 1) {
+    throw new Error(`${trees.length} trees given: give one`);
+  }
+  if (opener(trees[0]!.split(LINE)[0]!)?.info.split(/\s/)[0] === "diff") {
+    throw new Error("a diff tree given: write the tree as it should read");
+  }
+  return tidy(parse(trees[0]!));
+}
+
+/** A text as a tree doc, refused when it isn't one. */
+function docOf(md: string) {
+  const doc = treeDoc(md);
+  if (!doc) {
+    throw new Error(
+      'not a tree doc: it starts with a "# <title>" line, then its tree in a fence'
+    );
+  }
+  return doc;
+}
+
+/** Each `## ` heading after a tree doc's tree, outside fenced blocks: its words and its line. */
+function headings(md: string) {
+  const out: { heading: string; line: number }[] = [];
+  let line = 0;
+  for (const [i, b] of blocks(md).entries()) {
+    const lines = b.source.split("\n");
+    for (const [j, l] of lines.entries()) {
+      const h = i > 1 && b.code === undefined ? HEADING.exec(l) : null;
+      if (h) {
+        out.push({ heading: h[1]!, line: line + j });
+      }
+    }
+    line += lines.length;
+  }
+  return out;
+}
+
+/** A new tree doc: `# <title>`, then the tree in a `tree` fence, as Tidy draws it. */
+export function newDoc(title: string, tree: string) {
+  if (!title.trim() || LINE.test(title)) {
+    throw new Error("the title is one line of words");
+  }
+  return `# ${title.trim()}\n\n\`\`\`tree\n${oneTree(tree)}\`\`\`\n`;
+}
+
+/** A tree doc whose tree block is the given tree, as Tidy draws it, inside the doc's own fence lines; everything else byte for byte. */
+export function setTree(md: string, tree: string) {
+  docOf(md);
+  const drawn = oneTree(tree);
+  const [head, block] = blocks(md);
+  const open = head!.source.split("\n").length;
+  const close = open + block!.source.split("\n").length - 1;
+  const at = starts(md);
+  const eol = LINE.exec(md)![0];
+  // Each line as indented as its fence, which reading it takes off again
+  const pad = " ".repeat(opener(md.split(LINE)[open]!)!.indent);
+  const body = drawn
+    .split("\n")
+    .slice(0, -1)
+    .map((l) => `${l ? pad : ""}${l}${eol}`)
+    .join("");
+  return md.slice(0, at[open + 1]) + body + md.slice(at[close]);
+}
+
+/**
+ * A tree doc whose node, named by its label, has these words as its section, `## <label>`: a section it has keeps its heading line,
+ * a new one goes before the first section of a node that comes after it in the tree, else at the end. No words remove the section,
+ * one whose heading names no node too; words for a label no node has are refused.
+ */
+export function setSection(md: string, name: string, words: string) {
+  const doc = docOf(md);
+  const key = (s: string) => s.replaceAll(/\s+/g, " ").trim();
+  const want = key(name);
+  if (!want) {
+    throw new Error("no label: name the node the section is for");
+  }
+  const labels = nodes(parse(doc.tree)).map(([, n]) => label(n));
+  const mine = labels.indexOf(want);
+  const text = words.replace(/^(?:[ \t]*(?:\r\n?|\n))+/, "").trimEnd();
+  if (text && mine === -1) {
+    throw new Error(`no node "${want}" in its tree`);
+  }
+  const at = starts(md);
+  const eol = LINE.exec(md)?.[0] ?? "\n";
+  const heads = headings(md);
+  const start = (k: number) =>
+    k < heads.length ? at[heads[k]!.line]! : md.length;
+  const i = heads.findIndex((h) => key(h.heading) === want);
+  if (i === -1) {
+    if (!text) {
+      return md;
+    }
+    const section = `## ${want}${eol}${eol}${lined(text, eol)}${eol}`;
+    const k = heads.findIndex((h) => labels.indexOf(key(h.heading)) > mine);
+    return k === -1
+      ? `${md.replace(/(?:\r\n?|\n)*$/, "")}${eol}${eol}${section}`
+      : md.slice(0, start(k)) + section + eol + md.slice(start(k));
+  }
+  const last = i === heads.length - 1;
+  if (!text) {
+    return last
+      ? md.slice(0, start(i)).replace(/(?:\r\n?|\n)+$/, eol)
+      : md.slice(0, start(i)) + md.slice(start(i + 1));
+  }
+  const heading = md.split(LINE)[heads[i]!.line]!;
+  return `${md.slice(0, start(i))}${heading}${eol}${eol}${lined(text, eol)}${eol}${last ? "" : eol}${md.slice(start(i + 1))}`;
+}

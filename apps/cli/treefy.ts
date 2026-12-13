@@ -27,6 +27,7 @@ import { body, quiet, unanswered } from "./shared/body";
 import { linkedAt, targetIn, topOf } from "./shared/repo";
 import { appAt, askApp, portOf } from "./verbs/app";
 import { compare, trees } from "./verbs/diff";
+import { docOf, sectionOf } from "./verbs/doc";
 import { docs } from "./verbs/docs";
 import { doubtOf, dropOf } from "./verbs/doubt";
 import { changeOf, fileOf } from "./verbs/draw";
@@ -286,6 +287,31 @@ try {
     process.stdout.write(
       await linkOf(".", positionals[0], positionals[1], values.remove)
     );
+  } else if (
+    command === "doc" &&
+    ((args[0] === "add" && args.length === 3) ||
+      (args[0] === "edit" && args.length === 2))
+  ) {
+    // The tree on stdin, fenced or plain; a title writes a new doc
+    process.stdout.write(
+      await docOf(".", resolve(args[1]!), readFileSync(0, "utf-8"), args[2])
+    );
+  } else if (
+    command === "section" &&
+    args[0] === "set" &&
+    args.length === 2 &&
+    /^[^#]+#./.test(args[1]!)
+  ) {
+    // <path>#<label>: the path ends at the first #, as a wikilink's does; the words on stdin
+    const at = args[1]!.indexOf("#");
+    process.stdout.write(
+      await sectionOf(
+        ".",
+        resolve(args[1]!.slice(0, at)),
+        args[1]!.slice(at + 1),
+        readFileSync(0, "utf-8")
+      )
+    );
   } else if (command === "mcp" && !args.length) {
     await mcp();
   } else {
@@ -316,7 +342,10 @@ function usage(): never {
       "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md> | --write -]   (a fresh agent's ✓ ? ✗ on each place; -: on stdin)",
       "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
       "       treefy link [<name> <path> | --remove <name>]   (the repos this project's tree docs link into, each by the first folder of the links into it; kept out of the repo)",
-      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview and link, each on the repo it names)",
+      "       treefy doc add <path> <title>   (a new tree doc: its title, then the tree on stdin, fenced or plain, as Tidy draws it)",
+      "       treefy doc edit <path>   (the doc's tree from stdin, as Tidy draws it; its title, words and sections kept)",
+      "       treefy section set <path>#<label>   (the node's section, its words on stdin; nothing on stdin removes it)",
+      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, link, doc and section, each on the repo it names)",
     ].join("\n")
   );
   process.exit(2);

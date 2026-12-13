@@ -1,0 +1,296 @@
+import { describe, expect, test } from "vitest";
+
+import { newDoc, setSection, setTree, treeDoc } from "../src";
+import { t } from "./shape";
+
+/** A tree given messy, and as Tidy draws it. */
+const MESSY = t(
+  "Upload job",
+  "├──  1. pick the batch ... fast pool first",
+  "\t     the oldest first",
+  "└── 2. send it ...... up to 5",
+  ""
+);
+const TIDY = t(
+  "Upload job",
+  "├── 1. pick the batch ... fast pool first",
+  "│     the oldest first",
+  "└── 2. send it .......... up to 5"
+);
+
+const DOC = t(
+  "# Uploads",
+  "",
+  "```tree Why uploads retry",
+  "Upload job",
+  "└── 1. send it",
+  "```",
+  "",
+  "The root's words.",
+  "",
+  "## pick the batch ##",
+  "",
+  "The fast pool first.",
+  "",
+  "```md",
+  "## not a section",
+  "```",
+  "",
+  "## send it",
+  "Up to 5 at once.",
+  ""
+);
+
+describe("doc edit: a tree doc's tree set from a given tree", () => {
+  test("the tree block becomes the given tree as Tidy draws it, inside the doc's own fence lines; everything else stays byte for byte", () => {
+    expect(setTree(DOC, MESSY)).toBe(
+      DOC.replace(t("Upload job", "└── 1. send it"), TIDY)
+    );
+  });
+
+  test("the given tree may be fenced or plain", () => {
+    expect(setTree(DOC, t("```tree", MESSY, "```"))).toBe(setTree(DOC, MESSY));
+    expect(
+      setTree(DOC, t("Words around it.", "", "```text", MESSY, "```", "More."))
+    ).toBe(setTree(DOC, MESSY));
+  });
+
+  test("a CRLF doc keeps its line endings, the new tree's lines written with them", () => {
+    const crlf = DOC.replaceAll("\n", "\r\n");
+    expect(setTree(crlf, MESSY)).toBe(
+      setTree(DOC, MESSY).replaceAll("\n", "\r\n")
+    );
+  });
+
+  test("inside an indented fence, the tree's lines are indented as its fence is, so they read back the same", () => {
+    const doc = t(
+      "# Uploads",
+      "",
+      "  ```tree",
+      "  Old",
+      "  └── old",
+      "  ```",
+      ""
+    );
+    const out = setTree(doc, MESSY);
+    expect(out).toBe(
+      t(
+        "# Uploads",
+        "",
+        "  ```tree",
+        ...TIDY.split("\n").map((l) => `  ${l}`),
+        "  ```",
+        ""
+      )
+    );
+    expect(treeDoc(out)?.tree).toBe(t("```tree", TIDY, "```"));
+  });
+
+  test("it refuses a file that isn't a tree doc, no tree given, more than one, and a diff tree", () => {
+    expect(() =>
+      setTree(t("# Uploads", "", "Words, no tree.", ""), MESSY)
+    ).toThrow(
+      'not a tree doc: it starts with a "# <title>" line, then its tree in a fence'
+    );
+    expect(() => setTree(DOC, "Words, no tree.\n")).toThrow(
+      "no tree given: a tree's lines start with ├── or └──, fenced or not"
+    );
+    expect(() =>
+      setTree(DOC, t("```tree", MESSY, "```", "", "```tree", MESSY, "```"))
+    ).toThrow("2 trees given: give one");
+    expect(() =>
+      setTree(
+        DOC,
+        t("```diff", " Upload job", "-└── 1. send it", "+└── 2. send it", "```")
+      )
+    ).toThrow("a diff tree given: write the tree as it should read");
+  });
+});
+
+describe("doc add: a new tree doc", () => {
+  test("its title, then the given tree in a tree fence as Tidy draws it", () => {
+    const md = newDoc("Uploads", MESSY);
+    expect(md).toBe(t("# Uploads", "", "```tree", TIDY, "```", ""));
+    expect(treeDoc(md)).toEqual({
+      title: "Uploads",
+      tree: t("```tree", TIDY, "```"),
+      sections: [],
+    });
+  });
+
+  test("it refuses a title that isn't one line of words, and a tree that isn't one", () => {
+    expect(() => newDoc(" ", MESSY)).toThrow("the title is one line of words");
+    expect(() => newDoc("Up\nloads", MESSY)).toThrow(
+      "the title is one line of words"
+    );
+    expect(() => newDoc("Uploads", "")).toThrow("no tree given");
+  });
+});
+
+describe("section set: a node's section", () => {
+  const TREE = t(
+    "```tree",
+    "Upload job",
+    "├── 1. pick the batch ... fast first",
+    "├── 2. send it → done",
+    "└── 3. retry ← see [[retry]]",
+    "```"
+  );
+  const doc = (...sections: string[]) =>
+    t("# Uploads", "", TREE, "", "The root's words.", "", ...sections);
+
+  test("a new section goes before the first section of a node that comes after its node", () => {
+    expect(
+      setSection(
+        doc(
+          "## pick the batch",
+          "",
+          "Fast.",
+          "",
+          "## retry",
+          "",
+          "Thrice.",
+          ""
+        ),
+        "send it",
+        "Up to 5.\n"
+      )
+    ).toBe(
+      doc(
+        "## pick the batch",
+        "",
+        "Fast.",
+        "",
+        "## send it",
+        "",
+        "Up to 5.",
+        "",
+        "## retry",
+        "",
+        "Thrice.",
+        ""
+      )
+    );
+  });
+
+  test("with no section of a later node, at the end; a section that names no node doesn't count", () => {
+    expect(
+      setSection(
+        doc(
+          "## pick the batch",
+          "",
+          "Fast.",
+          "",
+          "## old",
+          "",
+          "Gone.",
+          "",
+          ""
+        ),
+        "retry",
+        "\nThrice.\n\n"
+      )
+    ).toBe(
+      doc(
+        "## pick the batch",
+        "",
+        "Fast.",
+        "",
+        "## old",
+        "",
+        "Gone.",
+        "",
+        "## retry",
+        "",
+        "Thrice.",
+        ""
+      )
+    );
+    expect(setSection(doc(), "retry", "Thrice.")).toBe(
+      doc("## retry", "", "Thrice.", "")
+    );
+  });
+
+  test("a node's section is replaced: its heading as written, the words given, the rest byte for byte", () => {
+    expect(
+      setSection(
+        doc(
+          "## pick the batch ##",
+          "Fast.",
+          "",
+          "```md",
+          "## not a section",
+          "```",
+          "## retry",
+          "Thrice."
+        ),
+        "pick   the batch",
+        "The oldest first.\n\n### Why\nSlots run out."
+      )
+    ).toBe(
+      doc(
+        "## pick the batch ##",
+        "",
+        "The oldest first.",
+        "",
+        "### Why",
+        "Slots run out.",
+        "",
+        "## retry",
+        "Thrice."
+      )
+    );
+  });
+
+  test("nothing given removes it, where it is or at the end, and a section whose heading names no node goes the same way", () => {
+    const three = doc(
+      "## pick the batch",
+      "",
+      "Fast.",
+      "",
+      "## old",
+      "",
+      "Gone.",
+      "",
+      "## retry",
+      "",
+      "Thrice.",
+      ""
+    );
+    expect(setSection(three, "old", "")).toBe(
+      doc("## pick the batch", "", "Fast.", "", "## retry", "", "Thrice.", "")
+    );
+    expect(setSection(three, "retry", " \n")).toBe(
+      doc("## pick the batch", "", "Fast.", "", "## old", "", "Gone.", "")
+    );
+    expect(setSection(three, "send it", "")).toBe(three);
+  });
+
+  test("a CRLF doc keeps its line endings", () => {
+    const crlf = doc("## retry", "", "Thrice.", "").replaceAll("\n", "\r\n");
+    expect(setSection(crlf, "send it", "Up to 5.\n")).toBe(
+      doc(
+        "## send it",
+        "",
+        "Up to 5.",
+        "",
+        "## retry",
+        "",
+        "Thrice.",
+        ""
+      ).replaceAll("\n", "\r\n")
+    );
+  });
+
+  test("it refuses words for a label no node has, no label, and a file that isn't a tree doc", () => {
+    expect(() => setSection(doc(), "nope", "Words.")).toThrow(
+      'no node "nope" in its tree'
+    );
+    expect(() => setSection(doc(), " ", "Words.")).toThrow(
+      "no label: name the node the section is for"
+    );
+    expect(() =>
+      setSection("# Uploads\n\nWords.\n", "send it", "Words.")
+    ).toThrow("not a tree doc");
+  });
+});

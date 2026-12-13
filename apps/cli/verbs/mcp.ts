@@ -6,6 +6,7 @@ import { home, resolveNote } from "@treefy/local/shared/notes";
 
 import pkg from "../package.json";
 import { topOf } from "../shared/repo";
+import { docOf, sectionOf } from "./doc";
 import { docs } from "./docs";
 import { doubtOf, dropOf } from "./doubt";
 import { linkOf } from "./link";
@@ -110,6 +111,17 @@ export async function tool(
     return linkOf(dir, a.name, a.path, a.remove);
   }
   const top = topOf(dir);
+  if (name === "doc") {
+    return docOf(dir, resolve(top, a.path ?? ""), a.tree ?? "", a.title);
+  }
+  if (name === "section") {
+    return sectionOf(
+      dir,
+      resolve(top, a.path ?? ""),
+      a.label ?? "",
+      a.words ?? ""
+    );
+  }
   return docs(
     top,
     (a.paths ?? []).map((p) =>

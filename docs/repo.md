@@ -15,6 +15,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     or one binary for each OS, the app inside it, compiled by Bun: pnpm --filter @treefy/cli build:bin ← see [[docs/release]] → apps/cli/build-bin.ts
 │   │     its verbs each a module beside its test, what two use in shared/, treefy.ts parsing and dispatching (ADR-105) (apps/cli/treefy.ts, apps/cli/shared/repo.ts)
 │   │     treefy diff <before> <after>: a diff block for each tree that changed, its trees each fenced block's, or the whole file's (apps/cli/verbs/diff.ts#compare, apps/cli/verbs/diff.ts#trees)
+│   │     treefy doc add, doc edit and section set: a tree doc written through treefy, its tree or a section's words on stdin, checked, then its flags (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf) ← see [[docs/agents]]
 │   └── The app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │         Git and the files on disk, as the server and the CLI reach them (apps/local/shared/io.ts)
 └── 3. Tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)

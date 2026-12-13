@@ -148,6 +148,56 @@ export const TOOLS = [
       required: ["repo"],
     },
   },
+  {
+    name: "doc",
+    description:
+      "Writes a tree doc's tree: given title, a new doc at path, \"# <title>\" then the tree in a tree fence; without title, the tree of the doc at path, its title, words and sections kept as they are. The tree is one tree, fenced or plain, as it should read, never a diff tree, and it is written as Tidy draws it. A format problem writes nothing and says why. Once written, the flags the review raises on the doc are listed, each with its fix: a reference that names nothing, a section that names no node, a doc the root can't reach. They never stop the write, so a flow can be written before its code.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        path: {
+          type: "string",
+          description: "The doc's path, from the repo's top or absolute.",
+        },
+        tree: {
+          type: "string",
+          description:
+            "The whole tree, as it should read, fenced as tree or plain.",
+        },
+        title: {
+          type: "string",
+          description: "A new doc's title; left out, the doc is there already.",
+        },
+      },
+      required: ["repo", "path", "tree"],
+    },
+  },
+  {
+    name: "section",
+    description:
+      "Writes a node's section in a tree doc, \"## <label>\" and the words under it: a section it has gets the words, a new one goes where the tree's order puts it. Without words, removes the section; a section whose heading names no node goes the same way. Words for a label no node of the doc has write nothing. Once written, the review's flags on the doc are listed, each with its fix, as the doc tool lists them.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        path: {
+          type: "string",
+          description: "The doc's path, from the repo's top or absolute.",
+        },
+        label: {
+          type: "string",
+          description:
+            "The node's label: its words before its leader dots, an arrow or a cross-link, without its step number.",
+        },
+        words: {
+          type: "string",
+          description: "The section's Markdown; left out, the section goes.",
+        },
+      },
+      required: ["repo", "path", "label"],
+    },
+  },
 ] as const;
 
 /** A tool's input, as its schema reads it: every value optional but the repo, which each schema requires. */
@@ -166,4 +216,8 @@ export type ToolInput = {
   name?: string;
   path?: string;
   remove?: string;
+  tree?: string;
+  title?: string;
+  label?: string;
+  words?: string;
 };
