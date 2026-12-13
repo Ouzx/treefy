@@ -9,5 +9,5 @@
       "@treefy/local/*": ["../local/*"]
     }
   },
-  "include": ["*.ts"]
+  "include": ["*.ts", "shared/**/*.ts", "verbs/**/*.ts"]
 }

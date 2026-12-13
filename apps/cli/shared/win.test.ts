@@ -6,7 +6,7 @@ vi.mock(import("node:path"), async (orig) => {
   return { ...win, default: win };
 });
 
-const { folder } = await import("./verbs");
+const { folder } = await import("./repo");
 
 test("a worktree's path as a review word is git's, with forward slashes, on Windows", () => {
   expect(folder("..\\wt-x", "C:\\work\\repo")).toBe("C:/work/wt-x");

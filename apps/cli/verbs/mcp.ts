@@ -1,0 +1,119 @@
+import { isAbsolute, relative, resolve } from "node:path";
+import { createInterface } from "node:readline";
+
+import { io } from "@treefy/local/shared/io";
+import { home, resolveNote } from "@treefy/local/shared/notes";
+
+import pkg from "../package.json";
+import { topOf } from "../shared/repo";
+import { docs } from "./docs";
+import { doubtOf, dropOf } from "./doubt";
+import { linkOf } from "./link";
+import { TOOLS } from "./mcp.tools";
+import type { ToolInput } from "./mcp.tools";
+import { notesText } from "./notes";
+import { reviewText } from "./review";
+import { tourOf } from "./tour";
+
+/** treefy mcp: an MCP server over stdio, one JSON-RPC message a line, answered in order. */
+export async function mcp() {
+  const send = (m: object) =>
+    process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...m })}\n`);
+  for await (const line of createInterface({ input: process.stdin })) {
+    let m: {
+      id?: number | string | null;
+      method?: string;
+      params?: {
+        protocolVersion?: string;
+        name?: string;
+        arguments?: Partial<ToolInput>;
+      };
+    };
+    try {
+      m = JSON.parse(line);
+    } catch {
+      send({ id: null, error: { code: -32_700, message: "not JSON" } });
+      continue;
+    }
+    // A notification wants no answer
+    if (m.id === undefined) {
+      continue;
+    }
+    const { id, method, params } = m;
+    if (method === "initialize") {
+      send({
+        id,
+        result: {
+          protocolVersion: params?.protocolVersion ?? "2025-06-18",
+          capabilities: { tools: {} },
+          serverInfo: { name: "treefy", version: pkg.version },
+        },
+      });
+    } else if (method === "ping") {
+      send({ id, result: {} });
+    } else if (method === "tools/list") {
+      send({ id, result: { tools: TOOLS } });
+    } else if (method === "tools/call") {
+      // A tool's failure is its answer, for the model to read; the protocol's errors are for the protocol
+      const answer = await tool(
+        params?.name ?? "",
+        params?.arguments ?? {}
+      ).then(
+        (text) => ({ content: [{ type: "text", text }] }),
+        (e: unknown) => ({
+          content: [
+            { type: "text", text: e instanceof Error ? e.message : String(e) },
+          ],
+          isError: true,
+        })
+      );
+      send({ id, result: answer });
+    } else {
+      send({ id, error: { code: -32_601, message: `no method ${method}` } });
+    }
+  }
+}
+
+/** A tool's answer, as treefy mcp gives it: each verb on the repo it names. */
+export async function tool(
+  name: string,
+  a: Partial<ToolInput>
+): Promise<string> {
+  if (!TOOLS.some((t) => t.name === name)) {
+    throw new Error(`no tool ${name}`);
+  }
+  if (typeof a.repo !== "string" || !isAbsolute(a.repo)) {
+    throw new Error("repo: the absolute path of a folder in a repo");
+  }
+  const dir = a.repo;
+  if (name === "notes") {
+    return notesText(
+      dir,
+      a,
+      "treefy's resolve tool, with the note's id and what you did"
+    );
+  }
+  if (name === "resolve") {
+    resolveNote((await home(io, dir)).store, a.id ?? "", a.reply);
+    return `Resolved ${a.id}.`;
+  }
+  if (name === "tour" || name === "prereview") {
+    return tourOf(dir, a.target, a.markdown, name === "prereview");
+  }
+  if (name === "doubt") {
+    return a.drop ? dropOf(dir, a.drop) : doubtOf(dir, a.place, a.why);
+  }
+  if (name === "review") {
+    return reviewText(dir, a.target);
+  }
+  if (name === "link") {
+    return linkOf(dir, a.name, a.path, a.remove);
+  }
+  const top = topOf(dir);
+  return docs(
+    top,
+    (a.paths ?? []).map((p) =>
+      relative(top, resolve(top, p)).replaceAll("\\", "/")
+    )
+  );
+}

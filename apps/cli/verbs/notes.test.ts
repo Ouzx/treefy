@@ -1,0 +1,209 @@
+import { t } from "@treefy/core/test/shape";
+import type { Note } from "@treefy/local/app/types";
+import { activate, notes, saveNote } from "@treefy/local/shared/notes";
+import { describe, expect, test } from "vitest";
+
+import { ISO, run, workspace, note } from "../shared/workspace";
+
+describe("treefy notes and treefy tour", () => {
+  test("treefy notes prints the open notes of the review session open in treefy app; --session names another, --all every one, --json as JSON, --sessions lists them", () => {
+    const { ws, wt, store } = workspace();
+    expect(run(["notes"], wt)).toEqual([
+      0,
+      "No review session yet: leave notes in the treefy app.\n",
+    ]);
+    const branch = note("n-branch", "s1", 1, {
+      at: {
+        doc: "lib/docs/job.md",
+        node: "send it",
+        file: "lib/src/job.ts",
+        lines: [1, 3],
+      },
+      text: "Send only full batches.\n\nAnd say so in the log.\n",
+    });
+    const tree = note("n-tree", "s1", 2, {
+      entry: `worktree:${wt}`,
+      at: { file: "lib/src/job.ts", symbol: "send" },
+    });
+    const done = note("n-done", "s1", 3, {
+      resolved: "2026-11-25T11:00:00.000Z",
+      reply: "Done.",
+    });
+    // A question with no change and no place: written straight into the session
+    const free = note("n-free", "s1", 4, {
+      entry: undefined,
+      text: "Why a batch of 50?",
+    });
+    const old = note("n-old", "s0", 0, { at: { doc: "docs/index.md" } });
+    for (const n of [branch, tree, done, free, old]) {
+      saveNote(store, n);
+    }
+    activate(store, "s1");
+
+    const how = `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`;
+    expect(run(["notes"], wt)).toEqual([
+      0,
+      t(
+        `Review session s1, open in the app: 3 open of 4 (${store}/sessions/s1.json)`,
+        "",
+        "- n-branch on branch:wt/send, at lib/docs/job.md › send it, lib/src/job.ts:1-3",
+        "  Send only full batches.",
+        "",
+        "  And say so in the log.",
+        "",
+        `- n-tree on worktree:${wt}, at lib/src/job.ts#send`,
+        "  n-tree.",
+        "",
+        "- n-free",
+        "  Why a batch of 50?",
+        "",
+        how,
+        ""
+      ),
+    ]);
+    expect(run(["notes", "--session", "s0"], ws)).toEqual([
+      0,
+      t(
+        `Review session s0: 1 open of 1 (${store}/sessions/s0.json)`,
+        "",
+        "- n-old on branch:wt/send, at docs/index.md",
+        "  n-old.",
+        "",
+        how,
+        ""
+      ),
+    ]);
+    // Newest session first, each one's notes oldest first
+    expect(
+      JSON.parse(run(["notes", "--all", "--json"], ws)[1]).map(
+        (n: Note) => n.id
+      )
+    ).toEqual(["n-branch", "n-tree", "n-free", "n-old"]);
+    expect(JSON.parse(run(["notes", "--json"], wt)[1])).toEqual(
+      JSON.parse(JSON.stringify([branch, tree, free]))
+    );
+    expect(run(["notes", "--sessions"], ws)).toEqual([
+      0,
+      t(
+        "- s1, open in the app: 3 open of 4. Send only full batches.",
+        "- s0: 1 open of 1. n-old.",
+        ""
+      ),
+    ]);
+    expect(run(["notes", "main"], ws)).toEqual([
+      1,
+      "treefy: too many words: main\n",
+    ]);
+  });
+
+  test("a note on several places lists each, and the words picked there quoted under it", () => {
+    const { wt, store } = workspace();
+    saveNote(
+      store,
+      note("n-many", "s1", 1, {
+        at: {
+          file: "lib/src/job.ts",
+          lines: [1, 2],
+          quote:
+            "export function send(batch: string[]) {\n  return batch.length",
+        },
+        refs: [{ doc: "lib/docs/job.md", node: "send it" }, { pr: "pr:7" }],
+        text: "Is this the same rule?",
+      })
+    );
+    activate(store, "s1");
+    expect(run(["notes"], wt)[1]).toContain(
+      t(
+        "- n-many on branch:wt/send, at lib/src/job.ts:1-2, lib/docs/job.md › send it, pr:7",
+        "  > export function send(batch: string[]) {",
+        "  >   return batch.length",
+        "  Is this the same rule?",
+        ""
+      )
+    );
+  });
+
+  test("a note's disposition follows its id: a must-fix, a question or an FYI", () => {
+    const { wt, store } = workspace();
+    saveNote(
+      store,
+      note("n-must", "s1", 1, {
+        kind: "must-fix",
+        at: { file: "lib/src/job.ts", lines: [2, 2] },
+        text: "Keep the guard.",
+      })
+    );
+    saveNote(store, note("n-fyi", "s1", 2, { kind: "fyi", entry: undefined }));
+    saveNote(store, note("n-btw", "s1", 3, { kind: "btw", entry: undefined }));
+    activate(store, "s1");
+    const out = run(["notes"], wt)[1];
+    expect(out).toContain(
+      "\n- n-must (must-fix) on branch:wt/send, at lib/src/job.ts:2\n  Keep the guard.\n"
+    );
+    expect(out).toContain("\n- n-fyi (FYI)\n  n-fyi.\n");
+    expect(out).toContain("\n- n-btw (BTW)\n  n-btw.\n");
+  });
+
+  test("a note's suggestion is printed as a diff of the lines it names", () => {
+    const { wt, store } = workspace();
+    saveNote(
+      store,
+      note("n-sug", "s1", 1, {
+        at: { file: "lib/src/job.ts", lines: [2, 2] },
+        text: "Guard it.",
+        suggest: {
+          from: "  return batch.length",
+          to: "  if (!batch.length) return 0\n  return batch.length",
+        },
+      })
+    );
+    activate(store, "s1");
+    expect(run(["notes"], wt)[1]).toContain(
+      t(
+        "- n-sug on branch:wt/send, at lib/src/job.ts:2",
+        "  Guard it.",
+        "  Suggested for lib/src/job.ts:2:",
+        "  ```diff",
+        "  -  return batch.length",
+        "  +  if (!batch.length) return 0",
+        "  +  return batch.length",
+        "  ```",
+        ""
+      )
+    );
+  });
+
+  test("treefy notes --resolve marks a note resolved now, with the reply; it no longer shows as open", () => {
+    const { wt, store } = workspace();
+    saveNote(store, note("n-1", "s1", 1));
+    saveNote(store, note("n-2", "s1", 2));
+    expect(
+      run(
+        ["notes", "--resolve", "n-1", "--reply", "Made the size a setting."],
+        wt
+      )
+    ).toEqual([0, ""]);
+    const [resolved] = notes(store, "s1");
+    expect(resolved).toEqual({
+      ...note("n-1", "s1", 1),
+      resolved: expect.stringMatching(ISO),
+      reply: "Made the size a setting.",
+    });
+    expect(run(["notes"], wt)[1]).toContain("\n- n-2 on branch:wt/send\n");
+    expect(run(["notes"], wt)[1]).not.toContain("n-1");
+    expect(run(["notes", "--resolve", "nope"], wt)).toEqual([
+      1,
+      "treefy: no note nope\n",
+    ]);
+    // A reply left unquoted would be cut short: the words past it are refused
+    expect(
+      run(["notes", "--resolve", "n-2", "--reply", "made", "it"], wt)
+    ).toEqual([1, "treefy: too many words: it\n"]);
+    expect(notes(store, "s1")[1]!.resolved).toBeUndefined();
+    // A reply may start with a dash
+    expect(
+      run(["notes", "--resolve", "n-2", "--reply", "-1 was wrong"], wt)
+    ).toEqual([0, ""]);
+    expect(notes(store, "s1")[1]!.reply).toBe("-1 was wrong");
+  });
+});

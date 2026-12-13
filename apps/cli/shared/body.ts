@@ -1,5 +1,5 @@
-import { label, nodes, parse } from "../../packages/core/src";
-import type { Doubted, Hunk, Naming, Review } from "../../packages/core/src";
+import { label, nodes, parse } from "../../../packages/core/src";
+import type { Doubted, Hunk, Naming, Review } from "../../../packages/core/src";
 
 // No Node imports and the core by its path: the web UI imports this too, and the mod, which Claude Code loads with no packages
 
