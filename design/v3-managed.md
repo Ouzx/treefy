@@ -12,6 +12,7 @@ treefy v3: an agent never writes tree docs or the store as plain files, and any 
 ├── 2. Doc verbs → treefy doc edit (a whole tree on stdin, checked, drawn as Tidy draws it), treefy doc add, treefy section set
 │     a failed format check writes nothing; a flag is reported with its fix and the doc still written, so a flow can come before its code
 │     node verbs (add, edit, move, remove) only if agents struggle with doc edit
+│     done in v0.24.0 (ADR-106)
 ├── 3. treefy init and the guard → init writes the root tree and a first flow, sets up the store, checks the plugin's hooks, and leaves a repo with tree docs alone
 │     the guard refuses an agent's Edit or Write on a tree doc or the store, naming the verb to use; it ships after the verbs, never before
 ├── 4. The store kept by treefy → treefy clean lists what's stale and deletes only with --yes; the app prunes the cache and files of changes gone 30 days, never marks or notes
