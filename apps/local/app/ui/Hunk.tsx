@@ -531,8 +531,7 @@ export function UndoHunk({ onUndo }: { onUndo: () => Promise<unknown> }) {
       class={`ckundo ${busy ? "busy" : ""}`}
       disabled={busy}
       {...tip(
-        "Undo this change in the worktree; the agent is told, and undo puts it back",
-        "undo"
+        "Undo this change in the worktree; the agent is told, and undo puts it back"
       )}
       aria-label="Undo this change in the worktree"
       onClick={(e) => {

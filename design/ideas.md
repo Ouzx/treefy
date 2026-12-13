@@ -2,13 +2,13 @@
 
 ```tree
 treefy ideas: what it could become, so reviewing what agents write takes less of you
-├── A. Moving through a change → order, depth, noise and decisions inside one review (13)
+├── A. Moving through a change → order, depth, noise and decisions inside one review (14)
 ├── B. Many agents at once → one queue, readiness, collisions, picking between attempts (10)
 ├── C. A second pair of eyes → agents on your side: pre-review, doubts, the task, provenance (14)
 ├── D. Agents and their tree docs → docs that reach the agent, stay true and learn your rules (13)
 ├── E. Seeing flows and impact → weight, blast radius, history and real runs on the tree (8)
 ├── F. Memory over time → what you reviewed, what you know, what you can trust (7)
-├── G. Every surface → the CLI, the status line, the pane, VS Code, a TUI, the phone (11)
+├── G. Every surface → the CLI, the status line, the pane, VS Code, a TUI, the phone (12)
 ├── H. Sharing a review → a page, GitHub, a reviewer's tour, a profile, audio (5)
 ├── I. Delight → a tree that grows, inbox zero, light on the rails, flows in their own key (5)
 ├── J. Wild bets → flows you write and agents build, trees that run, a skip lane (6)
@@ -38,6 +38,7 @@ The review itself: what comes first, how deep to read, what to fold away, and wh
 | A11 | Commits as chapters | A branch reads commit by commit, each with its own flow diff, when the agent made tidy commits | A 2,000-line branch reads faster as five short stories than as one long one | M | sane |
 | A12 | The agent's flag answers | The Flags view shows the answers the agent gave (saved when it runs `treefy check`); you accept or reject each | The agent knows why it renamed something; you judge instead of writing | S | sane |
 | A13 | Re-entry card | Switching to a change opens a ten-second card: the task, the tour's intro, your last notes, what changed since | Each switch between agents' tasks costs a context reload; the card does the reload | S | sane |
+| A14 | Room for the tree on a narrow window | Below about 1400 pixels, the root tree folds by itself, or a deep node's badges step aside, so its name never shrinks to a letter | Found in the visual review of 2026-12-13: at a third of a 1,040-pixel window, a node three deep with a flag, a count and a check showed only "s…" (ADR-073 keeps the tree at a third) | S | sane |
 
 ## Many agents at once
 
@@ -143,13 +144,14 @@ The CLI, the mod and its pane, VS Code, a terminal UI and the phone.
 | G9 | Live review | The review refreshes as the agent writes, and your notes reach it mid-task | You steer a long task early instead of reviewing the finished wrong thing | M | bold |
 | G10 | TUI review | `treefy review --tui`: the four panels in a terminal, marks shared with the web app | Review over ssh, on any machine with no browser; v2 listed a TUI | L | bold |
 | G11 | Phone review | The inbox and verdicts on a phone, through a tunnel you set up (the server stays on 127.0.0.1): swipe right ✓, left to send back, up for ? | Short changes fit idle minutes and don't need a desk | M | wild |
+| G12 | A newer treefy, said in the app | The app tells you a release newer than the one running is out, with the one line that installs it | Each release is installed by hand; a quiet note saves looking it up | S | sane |
 
 ## Sharing a review
 
 | # | Idea | What it is | Why it helps | Size | Wildness |
 | --- | --- | --- | --- | --- | --- |
-| H1 | Share this review | One HTML page of one change as you saw it (your marks, verdicts and notes), ready to publish as a private link | Shows a teammate, or your future self, what you checked and why | S | sane |
-| H2 | Post to GitHub | Your verdicts and notes posted as one GitHub review with inline comments, after you confirm | Work that needs a GitHub trail gets one without retyping the review | M | sane |
+| H1 | Share this review | One HTML page of one change as you saw it (your marks, verdicts and notes), ready to publish as a private link; since 2026-12-13, a press away: `apps/local/snapshot.ts` already builds such a page for the previews | Shows a teammate, or your future self, what you checked and why | S | sane |
+| H2 | Post to GitHub | Your verdicts and notes posted as one GitHub review with inline comments, after you confirm; the review session's notes too, raised again on 2026-12-13 | Work that needs a GitHub trail gets one without retyping the review | M | sane |
 | H3 | Reviewer's tour | Your path through a review (order, time, notes) saved as a tour someone else can play | Shows a colleague, or a reviewer agent, how you review | M | bold |
 | H4 | Review profile | Your verdicts, rules and returned changes distilled into a profile the pre-review agent (C1) reads | The pre-review learns what you care about, so its ✓ means more | M | bold |
 | H5 | Listen to the change | The tour read aloud while the flow plays a node at a time | A first pass on a walk; you sit down already knowing the story | M | wild |

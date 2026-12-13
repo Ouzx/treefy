@@ -760,7 +760,11 @@ export function Palette() {
           <input
             ref={input}
             value={q}
-            onInput={(e) => setQ(e.currentTarget.value)}
+            // A third ` after the two that opened it at prs: turns it to the projects
+            onInput={(e) => {
+              const v = e.currentTarget.value;
+              setQ(v === "prs: `" ? "projects: " : v);
+            }}
             onKeyDown={keys}
             placeholder={ASK[scope]}
             aria-label="Search"

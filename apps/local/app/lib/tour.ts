@@ -83,7 +83,7 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "The box",
-    text: "[[box]]: any view, change, flow, node, file or command a few keys away; type > for the commands, each with its key, and prs:, branches:, commits: or projects: for that kind by name. [[switchPr]] twice opens it at the PRs.",
+    text: "[[box]]: any view, change, flow, node, file or command a few keys away; type > for the commands, each with its key, and prs:, branches:, commits: or projects: for that kind by name. [[switchPr]] twice opens it at the PRs, three times at the projects.",
     route: { view: "overview" },
     target: ".topbar .search",
   },

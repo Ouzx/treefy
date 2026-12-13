@@ -108,11 +108,19 @@ const stage = (data: { notes: typeof notes; tour: typeof tour }) => {
       kept = value;
     },
   });
-  const name = location.pathname.split("/").pop();
+  // The project by the page's name: /try/hyper-sync live, hyper-sync.html as a local build serves it
+  const name = location.pathname
+    .split("/")
+    .pop()
+    ?.replace(/\.html$/u, "");
   localStorage.setItem(`treefy:notes:${name}`, JSON.stringify(data.notes));
   localStorage.setItem(`treefy:session:${name}`, "demo");
   // The preview's banner closed, as a visitor closes it, so the pictures show the app alone (src/modules/preview/banner.ts)
   sessionStorage.setItem("treefy-try", "closed");
+  // The app's own tour offered already: its offer would sit in the pictures, and a press outside it only closes it
+  localStorage.setItem("treefy:settings", JSON.stringify({ toured: true }));
+  // Each picture starts with the review session folded: the one that shows it opens it
+  localStorage.setItem("treefy:session-open", "false");
 };
 
 /** Runs in the page: a pointer drawn where the mouse is, and a ring where it presses, since a headless recording shows none. */
@@ -214,9 +222,11 @@ const glide = async (page: Page, target: Locator) => {
 const pickNode = async (page: Page) => {
   await tab(page, "Review").click();
   await pause(page, 1200);
-  // The root tree's panel is folded at this width: its flows come back beside the flow
-  await page.getByRole("button", { name: "The root tree's panel" }).click();
-  await pause(page, 600);
+  // The root tree's panel, folded at some widths: its flows come back beside the flow, when they aren't there already
+  if (!(await exact(page, "Settings").isVisible())) {
+    await page.getByRole("button", { name: "The root tree's panel" }).click();
+    await pause(page, 600);
+  }
   await exact(page, "Settings").click();
   await pause(page, 800);
   await exact(page, "Toggle").click();
@@ -237,8 +247,20 @@ const stills: Record<string, (page: Page) => Promise<void>> = {
     await page.getByPlaceholder("Filter").fill("ipc.rs");
     await exact(page, "ipc.rs").click();
     await pause(page, 1000);
-    // The request the change adds, in the middle, the pointer on it to show the nodes that hold it
+    // The request the change adds, in the middle, the pointer on it to show the nodes that hold it. Files draws only the lines near
+    // its view, so it's scrolled to until it's drawn
     const line = exact(page, "IpcRequest::Toggle => {");
+    await page.mouse.move(size.width * 0.6, size.height * 0.5);
+    for (let turn = 0; turn < 40; turn += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- a wheel turns one notch after another, the line looked for each time.
+      if (await line.count()) {
+        break;
+      }
+      // oxlint-disable-next-line no-await-in-loop -- as above.
+      await page.mouse.wheel(0, 400);
+      // oxlint-disable-next-line no-await-in-loop -- as above.
+      await pause(page, 60);
+    }
     await line.scrollIntoViewIfNeeded();
     await pause(page, 600);
     await line.hover();
@@ -271,11 +293,13 @@ const walk = async (page: Page) => {
   await pause(page, 1500);
   await glide(page, tab(page, "Review"));
   await pause(page, 1200);
-  await glide(
-    page,
-    page.getByRole("button", { name: "The root tree's panel" })
-  );
-  await pause(page, 700);
+  if (!(await exact(page, "Settings").isVisible())) {
+    await glide(
+      page,
+      page.getByRole("button", { name: "The root tree's panel" })
+    );
+    await pause(page, 700);
+  }
   await glide(page, exact(page, "Settings"));
   await pause(page, 800);
   await glide(page, exact(page, "Toggle"));

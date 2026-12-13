@@ -621,7 +621,7 @@ function Item({ n }: { n: Note }) {
           <button
             type="button"
             class="iconbtn sm"
-            {...tip("Mark it resolved yourself; undo takes it back", "undo")}
+            {...tip("Mark it resolved yourself; undo takes it back")}
             aria-label="Mark resolved"
             onClick={() =>
               void resolve(n.id, true).then(
@@ -641,7 +641,7 @@ function Item({ n }: { n: Note }) {
         <button
           type="button"
           class="iconbtn sm"
-          {...tip("Delete; undo brings it back", "undo")}
+          {...tip("Delete; undo brings it back")}
           aria-label="Delete the note"
           onClick={() =>
             void dropNote(n.id).then(
@@ -767,8 +767,7 @@ function Suggested({ n }: { n: Note }) {
           disabled={busy}
           onClick={() => void apply()}
           {...tip(
-            "Write it into the worktree's file, if those lines still read as they did; undo takes it back",
-            "undo"
+            "Write it into the worktree's file, if those lines still read as they did; undo takes it back"
           )}
         >
           <Check size={13} /> Apply to the worktree

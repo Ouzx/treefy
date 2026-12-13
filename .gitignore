@@ -37,3 +37,7 @@ worker-configuration.d.ts
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# The local app's heavy checks: this machine's screenshots, and what Playwright leaves
+apps/local/e2e/.shots/
+apps/local/test-results/

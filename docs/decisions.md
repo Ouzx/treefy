@@ -133,10 +133,14 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   ├── ADR-095 · The description is the changes' first stop, where D lands → apps/local/app/ui/Wizard.tsx#HEAD
 │   ├── ADR-096 · Shift with the side arrows moves the line between the tree and the changes → apps/local/app/lib/keys.ts#KEYS
 │   └── ADR-097 · The box finds a change by its kind and name; ` twice opens it at prs: → apps/local/app/lib/box.ts#read
-└── The owner's eighth review round, 2026-12-13
-    ├── ADR-098 · Ctrl or ⌘ and P open the box too, with Shift at its commands → apps/local/app/lib/keys.ts#KEYS
-    ├── ADR-099 · A review session emptied of its notes leaves the list → apps/local/notes.ts#sessions
-    └── ADR-100 · A tour step's circle is its check: done, or not again → apps/local/app/ui/Wizard.tsx
+├── The owner's eighth review round, 2026-12-13
+│   ├── ADR-098 · Ctrl or ⌘ and P open the box too, with Shift at its commands → apps/local/app/lib/keys.ts#KEYS
+│   ├── ADR-099 · A review session emptied of its notes leaves the list → apps/local/notes.ts#sessions
+│   └── ADR-100 · A tour step's circle is its check: done, or not again → apps/local/app/ui/Wizard.tsx
+└── The owner's ninth review round, 2026-12-13
+    ├── ADR-102 · The number row picks the tabs of what's on top; Q and E the tabs inside → apps/local/app/ui/bits.tsx#Modal
+    ├── ADR-103 · A tab that can't reach its server says why, in the app's look → apps/local/app/ui/Unreached.tsx#Unreached
+    └── ADR-104 · How the app looks and how fast it draws, checked by hand, never in CI → apps/local/e2e/playwright.config.ts
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -482,6 +486,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision:** every button gets a key on ADR-046's map, none sharing a key inside a place (`apps/local/app/lib/keys.ts`, pinned in `keys.test.ts`). A PR's actions take Shift and a letter, the same on the PR side and on Overview's rows: Shift+M merge when ready, Shift+X clean up, Shift+D review in a worktree, Shift+B restack, Shift+G GitHub, Shift+A link; the side's Enter reviews the PR picked, F notes it and R reads the PRs again (R approves only in Review, where no PR side is); Overview's act on the row W and S focused. Review: Shift+F the noise filter, as it filters the files in Files; H the legend; Shift+Space marks every change listed, as Space marks one; Shift+C your rounds, the last first; Shift+Enter shows the flag at hand, in its answer's box too, where Enter goes on. Anywhere: Shift+E every node in full; the session's Alt+T new session and Mod+Enter copy, chords so they work in its field, where Enter adds a note. A key whose button sits in the page presses it (`pressKey`): the first one shown whose tip names the action, so a button's own conditions (disabled, hidden) hold for its key too.
 - **Decision:** Files draws an image (png, jpg, jpeg, gif, webp, avif, bmp, ico, svg, by extension): before and after side by side for a modified or renamed one, its one side when added or deleted, the working tree's outside a change, each with its kind, size in bytes and size in pixels, on a checkerboard. The bytes come from `/api/image`, behind the per-run key like every `/api` call (the cookie, or `?key=` for an `<img>` when the page holds the key), found as `/api/file` finds a file, under the image's own type with `nosniff` and a policy that runs nothing (`default-src 'none'; style-src 'unsafe-inline'; sandbox`); an SVG is only ever an `<img>`, never inlined, with its source a press away. The cap is 10 MB: the size is read first (`stat`, `git cat-file -s`) and a larger image is never read, the server answers 413 and Files shows its size; most images in a repo are far below it, and a larger one is better opened on the computer, which stays a button for the copy on disk.
 - **Decision:** the PR first wherever changes are listed to open. The picker folds its commits behind a Recent commits link, closed unless the change on screen is a commit; C opens and folds it while the picker is open, before the view's own C. A worktree whose branch has a PR is that PR's, listed right after its branch (`withWorktrees`). The box lists the changes in the picker's order (`changesOf`), a PR by its number and title, found by its branch's name too. The PRs tab, its key and the box's Go to open on the PR of the change open, a worktree's its branch's (`viewOn`). The Wizard already opened on the change Review leads with and lists changes only through the picker, so it needed nothing.
+- **Update 2026-12-13:** a key in a tooltip is one that does what its words say, where it shows: Ctrl and Z left the buttons it only takes back (undo a hunk, resolve, delete, write a fix), whose words say so; the Wizard's top arrows show Shift with Backspace or Enter, which go by steps from anywhere, and Reviewed, next shows Space only while the steps have the keys.
 - **Consequences:** an image's bytes leave the server now, through `/api/image` alone and images alone; `/api/file` still sends a binary's size only, and reads an image's size without reading the image (`stat`, `git cat-file -s`), but for an SVG under the cap, sent as its source. A snapshot page keeps no image bytes, so there an image still reads as a binary file. R means two things, approve in Review and read again on the PR side, and Shift+F filters the files in Files and the noise in Review: each place's keys stay apart, as the keys' dialog lists them. Alt+T may type † on a Mac outside the app; in it, the app takes it. The commits are a press or a key further away in the picker; the box still finds a commit by its label. Only the picker, the box and the PRs tab read a worktree's PR through its branch; Review's header and the inbox still read a worktree as its own change.
 
 ## ADR-055 · Each repo under its own root; your turn only for live work; one writer of a store file at a time
@@ -750,6 +755,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner typed "pr", "pr " and "prs:" in the box and wanted the PRs, likewise the branches and commits, matched fuzzily, and a key that opens it ready to switch PRs.
 - **Decision:** `prs:`, `branches:` and `commits:` are scopes of the box, Tab cycling them too; `pr:`, `pr` and a space, `branch:` and `commit:` say the same (apps/local/app/lib/box.ts#read). Each lists that kind of change, every one when nothing follows, else fuzzily by its title or name and by its branch or subject; a kind's word alone, as `pr` or `commits`, lists that kind first in everything. `` ` `` pressed twice within 400 ms opens the box at `prs: `, the caret after it (apps/local/app/ui/Shell.tsx, apps/local/app/store.ts#boxQuery).
 - **Update 2026-12-13:** `projects:` (or `project:`, `repos:`, `repo` and a space) lists the projects connected, to switch to as the switcher at the top does; `repos` alone lists them first (apps/local/app/lib/box.ts#kindIn).
+- **Update 2026-12-13 (2):** a third `` ` ``, typed into the box the two opened at `prs: `, turns it to `projects: ` (apps/local/app/ui/Palette.tsx#Palette). A PR in the change switcher, its rows and the box read its branch and the one it merges into, `wt/x → main`, beside its title too (apps/local/app/lib/prs.ts#titleOf, apps/local/app/ui/Shell.tsx).
 - **Consequences:** the key matches what a key types: a layout where `` ` `` is a dead key needs it pressed as that layout makes it. A word that only starts with a kind's, as `prune`, stays a plain search.
 
 ## ADR-098 · Ctrl or ⌘ and P open the box too, with Shift at its commands
@@ -770,3 +776,21 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision:** each step's circle in the list is a button of its own over the row: pressed, the step turns done or not, its changes marked or unmarked as one, a step with nothing to mark read or not, and nothing else moves (apps/local/app/ui/Wizard.tsx). Ctrl and Space, and Backspace pressed twice, unmark a read step as they do a marked one.
 - **Update 2026-12-13:** Uncheck all, at the end of the tour's progress once a step is done, marks every step not done: their changes unmarked as one step undo takes back, the steps read unread. The circle lies over its row in one grid cell, not positioned, as a positioned row moved the list's sliding highlight off the step open.
 - **Consequences:** the steps read stay in the browser as before; unmarking a step's changes is a step undo takes back, unreading one isn't.
+
+## ADR-102 · The number row picks the tabs of what's on top; Q and E the tabs inside
+
+- **Context:** the owner proposed it for the tree motions: global tabs, as the app's views, Settings' and Help's, by number; the tabs inside them by Q and E. In a dialog Q and E switched its tabs and A and D its inner pages (ADR-082), and the numbers did nothing.
+- **Decision:** the number row picks the tabs of what's on top: on a page the views, as before; in a dialog its own, 1 its first (Help's Legend, Shortcuts, Tours; Settings' System, Project). Q and E go along the tabs inside the tab open (the legend's pages, the tours); where it has none, the dialog's tabs. A and D move only along the row picked: its options, a switch, a slider (apps/local/app/ui/bits.tsx#Modal).
+- **Consequences:** a dialog's inner pages leave A and D; a page's own tabs (Review's Flows, Map and Flags; Files' files and search) keep Q and E as they were.
+
+## ADR-103 · A tab that can't reach its server says why, in the app's look
+
+- **Context:** a tab kept from an earlier run of treefy app, or opened with no server, showed one plain line of text at the page's top.
+- **Decision:** it shows a card in the app's look: no key for this run (each run makes a new one, which the link it prints carries), or nothing answering, each with `treefy app` to copy, Try again, and the server's own words under it (apps/local/app/ui/Unreached.tsx#Unreached).
+- **Consequences:** the reason stays exact, in the server's words, beneath the plain one.
+
+## ADR-104 · How the app looks and how fast it draws, checked by hand, never in CI
+
+- **Context:** the owner, after a visual review in his own Chrome found a dialog overflowing and a highlight off its row, wanted screenshot and speed tests, run locally only, as any heavy test is.
+- **Decision:** `pnpm --filter @treefy/local test:visual` and `test:speed` run Playwright on the production build against a server on the tour sample with a 7,000-line file added (apps/local/e2e/setup.ts). Visual: every view and Help at 390, 768, 1024 and 1440 pixels, light and dark, nothing past the window's edge and each as this machine's screenshot shows it, the clock fixed so "3d ago" never moves; the screenshots stay out of git, the first run records them. Speed: the long card in sight within a second, a 95th-percentile scroll frame under 50 ms, a fold or unfold under 150 ms (apps/local/e2e/playwright.config.ts). Vitest leaves them out, and CI runs neither.
+- **Consequences:** a layout or speed regression is caught where they run, on the owner's machine; another machine records its own screenshots first.

@@ -32,7 +32,7 @@ export const KEYS = {
   searchCode: ["Mod+F"],
   close: ["Escape"],
   details: ["Shift+E"],
-  // Pressed twice: the box at prs:, to switch to a PR by its name
+  // Pressed twice: the box at prs:, to switch to a PR by its name; a third, at projects:
   switchPr: ["`"],
   // The review session's, in its field too
   newSession: ["Alt+T"],
@@ -297,7 +297,10 @@ export const HELP: [
         ["overview", "review", "wizard", "prs", "files", "docs"],
       ],
       ["The box: anything a few keys away", ["box"]],
-      ["Twice: the box at prs:, to switch to a PR", ["switchPr"]],
+      [
+        "Twice: the box at prs:, to switch to a PR; three times, at projects:",
+        ["switchPr"],
+      ],
       ["Talk to your agent: open or fold the review session", ["session"]],
       ["Add what you picked to the review session", ["note"]],
       ["The next open note in the session", ["nextNote"]],
@@ -490,10 +493,17 @@ export const HELP: [
   [
     "Dialogs and menus",
     [
-      ["Their tabs: Settings', Help's", ["prevTab", "nextTab"]],
+      [
+        "Their tabs by number, as the views': Settings', Help's",
+        ["overview", "review", "wizard"],
+      ],
+      [
+        "The tabs inside the tab open: the legend's pages, the tours; with none, the dialog's tabs",
+        ["prevTab", "nextTab"],
+      ],
       ["Up or down a dialog's rows, a menu's items", ["up", "down"]],
       [
-        "Along the row picked: its options, a switch off or on, a slider; else the Legend's pages, the tours",
+        "Along the row picked: its options, a switch off or on, a slider",
         ["out", "in"],
       ],
       ["Press what you picked", ["act", "open"]],

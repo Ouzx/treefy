@@ -875,6 +875,10 @@ function EntryMenu({
           >
             {now?.title ?? "Pick a change"}
           </span>
+          {/* A PR's branch and the one it merges into, beside its title */}
+          {current && by.has(current.id) && now?.sub && (
+            <span class="sw-sub mono">{now.sub}</span>
+          )}
           <UpDown size={14} class="chev" />
         </button>
       )}

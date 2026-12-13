@@ -345,12 +345,31 @@ export function Modal({
 }) {
   const box = useRef<HTMLDivElement>(null);
   useLayer(true, onClose, box);
-  // The top dialog moves as a page does: Q and E its tabs, W and S down its controls, A and D along the row picked, else its
-  // sub-tabs (the legend's pages, the tours). Space and Enter press what's focused in it, never what's under it. A field that
-  // takes text keeps every key; the arrows scroll the dialog (ui/Shell.tsx#Shell)
+  // The top dialog moves as a page does: the number row its tabs, Q and E the tabs inside the one open (the legend's pages, the
+  // tours), else its tabs; W and S down its controls, A and D along the row picked. Space and Enter press what's focused in it,
+  // never what's under it. A field that takes text keeps every key; the arrows scroll the dialog (ui/Shell.tsx#Shell)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const m = box.current;
+      // The number row picks its tabs, as it picks the app's views under it: 1 the first
+      const digit = /^Digit([1-9])$/.exec(e.code);
+      if (
+        digit &&
+        !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) &&
+        m &&
+        !takesText(e.target) &&
+        onTop(m)
+      ) {
+        const tab =
+          m.querySelectorAll<HTMLElement>(".dtabs [role=tab]")[
+            Number(digit[1]) - 1
+          ];
+        if (tab) {
+          e.preventDefault();
+          tab.click();
+        }
+        return;
+      }
       const k = which(e, [
         "prevTab",
         "nextTab",
@@ -373,7 +392,13 @@ export function Modal({
       }
       const mine = at && m.contains(at) && !at.closest(".mh, .dtabs");
       e.preventDefault();
-      if (k === "prevTab" || k === "nextTab") {
+      // Q and E the tabs inside the tab open (the legend's pages, the tours); where it has none, the dialog's own
+      const inner = m.querySelector<HTMLElement>(
+        ".tours-pick [aria-pressed=true]"
+      );
+      if ((k === "prevTab" || k === "nextTab") && inner) {
+        nudge(inner, k === "nextTab");
+      } else if (k === "prevTab" || k === "nextTab") {
         const tabs = [...m.querySelectorAll<HTMLElement>(".dtabs [role=tab]")];
         const i = tabs.findIndex(
           (t) => t.getAttribute("aria-selected") === "true"
@@ -383,11 +408,9 @@ export function Modal({
         ]?.click();
       } else if (k === "up" || k === "down") {
         walk(stopsOf(m), k === "down");
-      } else if (!(mine && nudge(at, k === "in"))) {
-        nudge(
-          m.querySelector<HTMLElement>(".tours-pick [aria-pressed=true]"),
-          k === "in"
-        );
+      } else if (mine) {
+        // A and D along the row picked alone: its options, a switch, a slider
+        nudge(at, k === "in");
       }
     };
     document.addEventListener("keydown", keys);

@@ -29,6 +29,7 @@ import {
 import type { Route } from "./store";
 import type { Snapshot } from "./types";
 import { Shell } from "./ui/Shell";
+import { Unreached } from "./ui/Unreached";
 
 import "./styles.css";
 
@@ -205,8 +206,11 @@ void (async () => {
     names.value = await src.value.projects();
   } catch (e) {
     names.value = [];
-    document.getElementById("app")!.textContent =
-      `treefy couldn't reach its server: ${e instanceof Error ? e.message : String(e)}`;
+    // Why it can't, said as a page of the app's own look, with the command that starts a server
+    render(
+      <Unreached reason={e instanceof Error ? e.message : String(e)} />,
+      document.getElementById("app")!
+    );
     return;
   }
   watchRing(document);

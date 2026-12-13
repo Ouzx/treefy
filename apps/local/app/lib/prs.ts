@@ -215,10 +215,16 @@ export const changesOf = (
   by: ReadonlyMap<string, Pr>
 ) => pickerGroups(entries, by).flatMap((g) => g.rows);
 
-/** A change's name as it's read: a PR's number and title, its branch beneath; else its label and its newest commit's subject. */
+/**
+ * A change's name as it's read: a PR's number and title, its branch and the one it merges into beneath (`wt/x → main`); else its
+ * label and its newest commit's subject.
+ */
 export const titleOf = (e: Entry, pr?: Pr) =>
   pr?.number
-    ? { title: `#${pr.number} ${pr.title}`, sub: e.label }
+    ? {
+        title: `#${pr.number} ${pr.title}`,
+        sub: pr.base ? `${e.label} → ${pr.base}` : e.label,
+      }
     : { title: e.label, sub: e.subject };
 
 /**

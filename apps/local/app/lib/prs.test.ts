@@ -435,10 +435,10 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     expect(viewOn("files", list, by)).toEqual({ view: "files" });
   });
 
-  test("titleOf: a PR's number and title, its branch beneath; else the branch and its newest commit's subject", () => {
+  test("titleOf: a PR's number and title, its branch and the branch it merges into beneath; else the branch and its newest commit's subject", () => {
     expect(titleOf(entries[1]!, by.get("branch:pour"))).toEqual({
       title: "#12 Pour a second cup",
-      sub: "pour",
+      sub: `pour → ${by.get("branch:pour")!.base}`,
     });
     expect(titleOf(entries[0]!, undefined)).toEqual({
       title: "wide",

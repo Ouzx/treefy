@@ -162,6 +162,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         that page carries on the project and route it was opened with, ?project= and the hash: the app opens that project first (apps/local/app/main.tsx)
 │         a snap browser can't read that page, in a hidden folder: it opens the bare address, whose API with no key says to open the printed link (apps/local/open.ts#showApp)
 │         the app takes ?key= off the address, keeps it in its tab's session storage, this port's alone, for a reload, and sends it with each ask (apps/local/app/source.ts#runKey, apps/local/app/source.ts#api)
+│         a tab with no key for this run, or no server at all, says which in the app's look, with treefy app to copy and Try again (apps/local/app/ui/Unreached.tsx#Unreached, apps/local/app/main.tsx)
 │         a second treefy app reads it in the file only you can read (apps/cli/treefy.ts#handOver)
 │         its own Host: 127.0.0.1 or localhost by any port, as a forwarded port (VS Code Remote, ssh -L) reaches it on another
 │         no page in a frame: each sends frame-ancestors 'none', and another site's frame is refused as its other requests are (apps/local/server.ts#serve)
@@ -545,6 +546,7 @@ The app: review a change by its flows, from the local server in a window of its 
       once the page is idle, the review's changed files and the first tree docs colored ahead, readying each grammar's rules with real code (apps/local/app/main.tsx)
       each chunk going on from the grammar's state where the last ended; each grammar read the first time a file needs it (apps/local/app/lib/shiki.ts#highlight)
       and its package: the app built by Vite, Preact through Oxc's JSX, its tests on Node (apps/local/package.json, apps/local/vite.config.ts, apps/local/vitest.config.ts, apps/local/tsconfig.json, apps/local/.gitignore)
+      and its heavy checks, by hand, never in CI: how it looks and how fast it draws, Playwright on a made-up sample, this machine's screenshots kept out of git (apps/local/e2e/playwright.config.ts, apps/local/e2e/setup.ts, apps/local/e2e/open.ts, apps/local/e2e/visual.test.ts, apps/local/e2e/speed.test.ts)
 ```
 
 ## treefy app [--port N] [--no-open] [--review]

@@ -38,6 +38,7 @@ Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.
 | `pnpm typecheck` | tsc in every package |
 | `pnpm test` | Vitest in every package, through turbo: the core's, the CLI's, the local app's, Orkide's |
 | `pnpm --filter @treefy/core test` (or `cli`, `local`) | One package's tests |
+| `pnpm --filter @treefy/local test:visual` / `test:speed` | The app's heavy checks, by hand only, never in CI: every view and Help at 390 to 1440 px, light and dark, nothing past the window's edge and as it looked (this machine's screenshots in `apps/local/e2e/.shots`, the first run records them); a 7,000-line card's open, scroll and fold within budget |
 | `pnpm test:mod` | The mod's tests, through `claude plugin test` on a temporary copy |
 | `pnpm build` | Every package: the local app into `apps/local/dist` (Vite), the Workers |
 | `bun apps/cli/treefy.ts review` | The flags of what changed: a branch's own commits, else the uncommitted changes; `review commit:HEAD~1..HEAD` after a commit |

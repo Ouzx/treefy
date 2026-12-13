@@ -11,7 +11,9 @@
     "dev": "bun --hot server.ts --dev",
     "build": "node build.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:visual": "playwright test -c e2e/playwright.config.ts visual",
+    "test:speed": "playwright test -c e2e/playwright.config.ts speed"
   },
   "dependencies": {
     "@preact/signals": "catalog:",
@@ -23,6 +25,7 @@
     "vite": "catalog:"
   },
   "devDependencies": {
+    "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

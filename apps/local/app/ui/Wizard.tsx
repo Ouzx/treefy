@@ -859,7 +859,7 @@ function Walk({
                   class="iconbtn sm"
                   disabled={i === 0}
                   onClick={() => to(i - 1)}
-                  {...tip("Previous step", "up")}
+                  {...tip("Previous step", "prevNode")}
                   aria-label="Previous step"
                 >
                   <ArrowLeft size={14} />
@@ -869,7 +869,7 @@ function Walk({
                   class="iconbtn sm"
                   disabled={i === steps.length - 1}
                   onClick={() => to(i + 1)}
-                  {...tip("Next step", "down")}
+                  {...tip("Next step", "nextNode")}
                   aria-label="Next step"
                 >
                   <Arrow size={14} />
@@ -1009,7 +1009,10 @@ function Walk({
               type="button"
               class="btn primary"
               onClick={finish}
-              {...tip("Mark it reviewed and go on", "act")}
+              {...tip(
+                "Mark it reviewed and go on",
+                ...(pick === undefined ? (["act"] as const) : [])
+              )}
             >
               <Check size={14} />{" "}
               {step.keys.length

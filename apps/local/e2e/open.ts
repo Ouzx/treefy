@@ -1,0 +1,55 @@
+import type { Page } from "@playwright/test";
+
+/** Opens the app at a route, in a theme, with its tour offered already and the review session folded, at a time that never moves. */
+export async function open(
+  page: Page,
+  hash: string,
+  theme: "light" | "dark" = "dark"
+) {
+  const link = process.env.TREEFY_E2E_URL!;
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  await page.goto(link);
+  await page.evaluate((theme) => {
+    localStorage.setItem(
+      "treefy:settings",
+      JSON.stringify({ toured: true, theme })
+    );
+    localStorage.setItem("treefy:session-open", "false");
+  }, theme);
+  await page.goto(`${link.replace(/\?.*$/, "")}${hash}`);
+  await page.reload();
+  await page.locator(".topbar").waitFor();
+  await page.waitForTimeout(800);
+}
+
+/** What sticks out of the window, past what clips it: none on a page laid out right. */
+export const overflow = (page: Page) =>
+  page.evaluate(() => {
+    const w = innerWidth;
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth > w + 1) {
+      out.push(`the page is ${document.documentElement.scrollWidth}px wide`);
+    }
+    for (const el of document.querySelectorAll<HTMLElement>("body *")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.right <= w + 2) {
+        continue;
+      }
+      let clipped = false;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (
+          getComputedStyle(p).overflowX !== "visible" &&
+          p.getBoundingClientRect().right <= w + 1
+        ) {
+          clipped = true;
+          break;
+        }
+      }
+      if (!clipped) {
+        out.push(
+          `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} reaches ${Math.round(r.right)}px`
+        );
+      }
+    }
+    return [...new Set(out)].slice(0, 5);
+  });
