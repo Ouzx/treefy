@@ -188,26 +188,36 @@ treefy runs no model of its own. The review session is how you talk to the agent
 
 ### Keys
 
-The keys are laid out as a game's, around the left hand. Letters match by where they sit, so W A S D stay together on AZERTY or Dvorak. `?` in the app lists every key by where it works.
+The keys are laid out as a game's, around the left hand, and the ones that move, the tree motions, go the same way on every page and in every dialog. Letters match by where they sit, so W A S D stay together on AZERTY or Dvorak. After a key, a line along the top of a pane says which side the keys are on. `?` in the app lists every key by where it works.
 
 | Key | Does |
 | --- | --- |
 | `1` to `6` | Overview, Review, Wizard, PRs, Files, Docs |
-| `W` `S`, or `↑` `↓` | Up and down the list at hand: nodes, changes, steps, files, flags |
-| `A` `D`, or `←` `→` | Out and in, back and on |
+| `W` `S` | Up and down the list at hand: nodes, then a node's changes, its description first; steps, files, flags |
+| `A` `D` | Out and in: into a node's changes where you left them, else at its description, and back to the tree |
 | `Q` `E` | The tabs or panes within a view |
-| `Space` | The main thing where you are: mark what you picked reviewed |
-| `Enter`, `Esc` | Open; back out, closing the top layer first |
+| `↑` `↓`, `Shift` `↑` `↓`, `←` `→` | Scroll the side the keys are on, a few lines or a page; the code picked sideways |
+| `Space`, `Ctrl` `Space` | Mark what you picked reviewed; mark it not reviewed |
+| `Enter` twice, `Backspace` twice | In Review and the Wizard, the whole node or step reviewed; not reviewed |
+| `Shift` `Enter`, `Shift` `Backspace` | The next node or step, the one before; past a flow's end, into the next flow |
+| `Enter`, `Esc` | Open a row on Overview and PRs; back out, closing the top layer first |
+| `Shift` `W`, `Shift` `S` | More of the file above or below what you read |
+| `Shift` `Space`, `Shift` `Q` | Fold the card picked; a file changed since your review, what moved or the whole |
+| `Alt` `W`, `Alt` `S` | In Review, the flow before or after |
+| `Shift` `←` `→` | In Review, the tree narrower or wider |
 | `Z` `X`, `Shift` `Z` | In Review, fold the root tree, the files' panel, the flow's tree |
 | `T`, `F` | The review session; add what you picked to it |
 | `R`, `Shift` `R` | Approve; request changes |
 | `G` | The next change whose turn is yours |
 | `Shift` `M`, `Shift` `X`, `Shift` `D` | A PR's merge when ready, clean up, review in a worktree, on the PR side and Overview's rows |
-| `Shift` `F`, `H`, `Shift` `Space` | In Review, the noise filter, the legend, mark every change listed |
-| `⌘` `K` or `/` | The box: any view, change, flow, node, file or command |
+| `Shift` `F`, `H` | In Review, the noise filter; anywhere, the legend, `H` again to close it |
+| `⌘` `K`, `⌘` `P` or `/` | The box: any view, change, flow, node, file or command; `prs:`, `branches:`, `commits:` and `projects:` narrow it, `⌘` `Shift` `P` opens it at its commands |
+| `` ` `` twice | The box at `prs:`, to switch to a PR by its name |
+| `⌘` `F` | Find in the page on Review and the Wizard; elsewhere, search the code |
+| `⌘` `Z`, `⌘` `Shift` `Z` | Undo the last mark, resolve or git action, back where it was made; redo |
 | `.` | Open VS Code at the line you're on |
 
-`⌘` is `Ctrl` outside a Mac.
+`⌘` is `Ctrl` outside a Mac; `Ctrl` `Space` is `Ctrl` on a Mac too, as `⌘` `Space` is the Mac's search.
 
 ## Tree docs and the review
 
