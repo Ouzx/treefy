@@ -6,7 +6,7 @@ import type { Io } from "@treefy/core";
 import { commit, git, repo, slow, write } from "@treefy/core/test/fixture";
 import { describe, expect, onTestFinished, test } from "vitest";
 
-import { io } from "./io";
+import { io } from "../../shared/io";
 import { watchRepo } from "./watch";
 
 /** Watches a repo through `through`, counting the changes it tells; `told(n)` waits until it has told `n`, false after `ms`. */

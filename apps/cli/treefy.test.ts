@@ -19,7 +19,7 @@ import type { Tour, TourStep } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import type { Note } from "@treefy/local/app/types";
-import { io } from "@treefy/local/io";
+import { io } from "@treefy/local/shared/io";
 import {
   activate,
   doubts,
@@ -29,7 +29,7 @@ import {
   savePrereview,
   saveTour,
   tour,
-} from "@treefy/local/notes";
+} from "@treefy/local/shared/notes";
 import { afterAll, describe, expect, test } from "vitest";
 
 import pkg from "./package.json";

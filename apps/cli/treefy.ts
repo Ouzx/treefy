@@ -29,7 +29,7 @@ import {
   treeDoc,
   treesIn,
 } from "@treefy/core";
-import { io } from "@treefy/local/io";
+import { io } from "@treefy/local/shared/io";
 import {
   active,
   doubts,
@@ -38,7 +38,7 @@ import {
   resolveNote,
   sessionList,
   sessions,
-} from "@treefy/local/notes";
+} from "@treefy/local/shared/notes";
 
 import { freed, ours, stopApp } from "./aside";
 import { body, quiet, unanswered } from "./body";

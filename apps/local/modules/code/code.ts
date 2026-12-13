@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { symbolLines } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
-import type { Blame, Commit, Def, Grep, Hit, Side } from "./app/types";
-import { commits, file, FORMAT } from "./data";
-import { emojify } from "./emoji";
-import { gitLines } from "./io";
+import type { Blame, Commit, Def, Grep, Hit, Side } from "../../app/types";
+import { commits, file, FORMAT } from "../../shared/data";
+import { emojify } from "../../shared/emoji";
+import { gitLines } from "../../shared/io";
 
 /** A side of a review, as the routes that read code take it; none is the working tree. */
 type At = { review: Review; side: Side } | undefined;

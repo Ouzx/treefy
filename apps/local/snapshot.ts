@@ -9,10 +9,10 @@ import type { Io, Review, Span } from "@treefy/core";
 import cli from "../cli/package.json";
 import { fileKey } from "./app/types";
 import type { Commit, Snapshot, Tour } from "./app/types";
-import { file, log, project } from "./data";
-import { io } from "./io";
-import { doubts, home, prereview, tour, tourIn } from "./notes";
-import { prGraph } from "./prs";
+import { prGraph } from "./modules/prs/prs";
+import { file, log, project } from "./shared/data";
+import { io } from "./shared/io";
+import { doubts, home, prereview, tour, tourIn } from "./shared/notes";
 
 /** The paths the code references in spans name. */
 const named = (list: Span[]): string[] =>

@@ -3,8 +3,8 @@ import { basename } from "node:path";
 import { repo, scratch, write } from "@treefy/core/test/fixture";
 import { afterAll, expect, test } from "vitest";
 
-import { resolveNote, reviewed, saveReviewed } from "../notes";
 import { serve } from "../server";
+import { resolveNote, reviewed, saveReviewed } from "../shared/notes";
 import { api, runKey, snapshot } from "./source";
 import type { Snapshot } from "./types";
 

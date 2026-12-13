@@ -22,7 +22,7 @@ import {
 } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "./app/types";
+import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "../app/types";
 import { file, image, log, project, safe } from "./data";
 import { io } from "./io";
 

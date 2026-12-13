@@ -13,7 +13,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import type { Io } from "@treefy/core";
 
-import { holds } from "./app/lib/inbox";
+import { holds } from "../../app/lib/inbox";
 import type {
   CheckoutPlan,
   Checks,
@@ -24,8 +24,9 @@ import type {
   Restacked,
   RestackPlan,
   RestackStep,
-} from "./app/types";
-import { emojify } from "./emoji";
+} from "../../app/types";
+import { worktrees } from "../../shared/data";
+import { emojify } from "../../shared/emoji";
 
 /**
  * Runs the GitHub CLI in a folder, its arguments as a list, never through a shell: what it prints. It rejects with what gh said when it
@@ -511,33 +512,6 @@ async function held(io: Io, root: string, branch: string) {
     }
   }
   return { commits: floor ? [...commits, floor] : commits, floor };
-}
-
-/**
- * Each worktree's folder, by the branch checked out in it. The first is the repo's own checkout, which git names by its git folder
- * in a submodule it absorbed: its checkout instead.
- */
-export async function worktrees(io: Io, root: string) {
-  const out = new Map<string, string>();
-  let at: string | undefined;
-  for (const line of (
-    await io.git(["-C", root, "worktree", "list", "--porcelain"])
-  ).split("\n")) {
-    if (line.startsWith("worktree ")) {
-      const path = line.slice(9);
-      at =
-        at === undefined
-          ? (
-              await io
-                .git(["-C", path, "rev-parse", "--show-toplevel"])
-                .catch(() => "")
-            ).trim() || path
-          : path;
-    } else if (line.startsWith("branch refs/heads/")) {
-      out.set(line.slice(18), at!);
-    }
-  }
-  return out;
 }
 
 /**

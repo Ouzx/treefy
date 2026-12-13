@@ -58,7 +58,7 @@ export async function compile(out: string, targets: string[]) {
   );
   writeFileSync(
     entry,
-    `import { embedded } from ${to(join(import.meta.dirname, "..", "local", "assets"))};
+    `import { embedded } from ${to(join(import.meta.dirname, "..", "local", "modules", "app", "assets"))};
 ${lines.join("\n")}
 embedded.files = {
 ${files.map((f, i) => `  ${JSON.stringify(f)}: f${i},`).join("\n")}

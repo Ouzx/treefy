@@ -34,8 +34,10 @@ import { afterAll, describe, expect, test } from "vitest";
 
 import { binaryMark, IMAGE_CAP } from "./app/types";
 import type { Lane, Lanes, Note, Tour } from "./app/types";
-import { io } from "./io";
-import { lanes } from "./lanes";
+import { lanes } from "./modules/prs/lanes";
+import type { Gh } from "./modules/prs/prs";
+import { keep, serve } from "./server";
+import { io } from "./shared/io";
 import {
   named,
   notes,
@@ -46,9 +48,7 @@ import {
   saveReviewed,
   saveTour,
   tourFor,
-} from "./notes";
-import type { Gh } from "./prs";
-import { keep, serve } from "./server";
+} from "./shared/notes";
 
 // A restack makes commits: as a test author, unsigned and with no hooks, whatever this machine's own git config says
 Object.assign(process.env, {
@@ -3772,8 +3772,8 @@ describe("getting around the code", () => {
     return dir;
   };
   const code = async () => ({
-    ...(await import("./code")),
-    ...(await import("./io")),
+    ...(await import("./modules/code/code")),
+    ...(await import("./shared/io")),
   });
 
   test("/api/files: every file the repo tracks, its submodules' too, the untracked ones not; cut at a cap, saying so", async () => {
@@ -4114,7 +4114,7 @@ describe("getting around the code", () => {
     expect(
       (await (await start(fixture())).json("/api/project")).github
     ).toBeUndefined();
-    const { github } = await import("./data");
+    const { github } = await import("./shared/data");
     expect(
       [
         "https://github.com/someone/sample.git",

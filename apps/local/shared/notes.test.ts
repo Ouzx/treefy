@@ -22,7 +22,7 @@ import {
 } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import type { Note, Reviewed, Tour } from "./app/types";
+import type { Note, Reviewed, Tour } from "../app/types";
 import { io } from "./io";
 import {
   activate,

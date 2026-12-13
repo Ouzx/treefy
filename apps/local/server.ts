@@ -56,9 +56,21 @@ import type {
   Reviewed,
   Side,
 } from "./app/types";
-import { asset, built, embedded } from "./assets";
 import { build, fresh, sources } from "./build";
-import { blame, commitsWith, definitions, files, grep, history } from "./code";
+import { asset, built, embedded } from "./modules/app/assets";
+import { openFile, showApp } from "./modules/app/open";
+import {
+  blame,
+  commitsWith,
+  definitions,
+  files,
+  grep,
+  history,
+} from "./modules/code/code";
+import { watchRepo, watchReview } from "./modules/live/watch";
+import { lanes as lanesOf } from "./modules/prs/lanes";
+import { act, basesOf, gh as ghCli, prGraph, Refusal } from "./modules/prs/prs";
+import type { Gh } from "./modules/prs/prs";
 import {
   commitsOf,
   file,
@@ -66,9 +78,9 @@ import {
   log,
   project as projectOf,
   safe,
-} from "./data";
-import { io } from "./io";
-import { lanes as lanesOf } from "./lanes";
+  worktrees,
+} from "./shared/data";
+import { io } from "./shared/io";
 import {
   autoLink,
   dismissedRepos,
@@ -78,7 +90,7 @@ import {
   nameFlaw,
   nearRepos,
   unlinkRepo,
-} from "./links";
+} from "./shared/links";
 import {
   activate,
   active,
@@ -102,11 +114,7 @@ import {
   prereview,
   tour,
   tourIn,
-} from "./notes";
-import { openFile, showApp } from "./open";
-import { act, basesOf, gh as ghCli, prGraph, Refusal, worktrees } from "./prs";
-import type { Gh } from "./prs";
-import { watchRepo, watchReview } from "./watch";
+} from "./shared/notes";
 
 const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
@@ -655,6 +663,8 @@ const VERSION =
   hashOf(
     sources([
       "packages/core/src",
+      "apps/local/modules",
+      "apps/local/shared",
       ...readdirSync(import.meta.dirname)
         .filter((f) => f.endsWith(".ts"))
         .map((f) => `apps/local/${f}`),

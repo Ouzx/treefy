@@ -16,8 +16,8 @@ import { describe, expect, test } from "vitest";
 import { snapshot as source } from "./app/source";
 import { fileKey } from "./app/types";
 import type { Note, Snapshot, Tour } from "./app/types";
-import { io } from "./io";
-import { saveDoubt, savePrereview, saveTour } from "./notes";
+import { io } from "./shared/io";
+import { saveDoubt, savePrereview, saveTour } from "./shared/notes";
 import { snapshot } from "./snapshot";
 
 const JOB = t(

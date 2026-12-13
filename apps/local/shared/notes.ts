@@ -21,8 +21,8 @@ import {
 } from "@treefy/core";
 import type { Doubt, ReviewNote as Note, Session, Tour } from "@treefy/core";
 
-import { resolvedAs } from "./app/types";
-import type { PrLink, Reviewed } from "./app/types";
+import { resolvedAs } from "../app/types";
+import type { PrLink, Reviewed } from "../app/types";
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
 

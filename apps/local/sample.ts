@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { io } from "./io";
-import { home, savePrereview, saveTour } from "./notes";
+import { io } from "./shared/io";
+import { home, savePrereview, saveTour } from "./shared/notes";
 import { snapshotData } from "./snapshot";
 
 /**

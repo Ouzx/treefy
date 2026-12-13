@@ -11,8 +11,8 @@ import {
 } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import { io } from "./io";
-import { deleteLink, links, saveLink } from "./notes";
+import { io } from "../../shared/io";
+import { deleteLink, links, saveLink } from "../../shared/notes";
 import {
   act,
   basesOf,

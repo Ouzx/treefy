@@ -1,9 +1,9 @@
 import type { Io } from "@treefy/core";
 
-import type { Lane, Lanes } from "./app/types";
-import { commits, FORMAT } from "./data";
-import { emojify } from "./emoji";
-import { baseOf, worktrees } from "./prs";
+import type { Lane, Lanes } from "../../app/types";
+import { commits, FORMAT, worktrees } from "../../shared/data";
+import { emojify } from "../../shared/emoji";
+import { baseOf } from "./prs";
 
 /**
  * Where the work stands, as `git log --graph` would draw it: the base's newest commits along its first parents, and each branch here

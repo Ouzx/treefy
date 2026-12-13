@@ -4,8 +4,8 @@ import { dirname } from "node:path";
 import { scratch } from "@treefy/core/test/fixture";
 import { afterEach, expect, test } from "vitest";
 
+import { serve } from "../../server";
 import { asset, built, embedded } from "./assets";
-import { serve } from "./server";
 
 afterEach(() => {
   delete embedded.files;

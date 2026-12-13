@@ -14,13 +14,13 @@ import {
 } from "@treefy/core";
 import type { Review, Target, Tour } from "@treefy/core";
 import { whereTo } from "@treefy/local/app/lib/linked";
-import { io } from "@treefy/local/io";
+import { io } from "@treefy/local/shared/io";
 import {
   dismissedRepos,
   linkedRepos,
   linkRepo,
   unlinkRepo,
-} from "@treefy/local/links";
+} from "@treefy/local/shared/links";
 import {
   active,
   doubts,
@@ -38,7 +38,7 @@ import {
   tour,
   tourFor,
   tourText,
-} from "@treefy/local/notes";
+} from "@treefy/local/shared/notes";
 
 import { docsMarkdown, flows, quiet, reviewMarkdown, unanswered } from "./body";
 import { TOOLS } from "./tools";
