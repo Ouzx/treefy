@@ -49,7 +49,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back: open again, or as it was (apps/local/app/modules/session/Session.tsx#Item, apps/local/app/store.ts#step)
 │   └── 7. Copied as one prompt → then a new session, or the same one kept going → apps/local/app/modules/session/Session.tsx#asPrompt
 ├── 3. Tours: the agent to its reviewer
-│   ├── 1. Written as Markdown → treefy tour --write <tour.md> → packages/core/src/notes.ts#tourFor
+│   ├── 1. Written as Markdown → treefy tour --write <tour.md>, or --write - on stdin, no file first → packages/core/src/notes.ts#tourFor, apps/cli/treefy.ts
 │   │   ├── Each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
 │   │   └── Any problem → every one listed, nothing saved
 │   ├── 2. Saved under its entry → apps/local/shared/notes.ts#saveTour
@@ -58,7 +58,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │         read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
 │         a submodule served on its own told too, as the store sits outside its git folder (apps/local/modules/live/watch.ts#watchStore)
 │         each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/shared/notes.ts#tourIn)
-├── 4. Pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md> → apps/cli/verbs/tour.ts#tourOf
+├── 4. Pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md>, or - on stdin → apps/cli/verbs/tour.ts#tourOf
 │   ├── A tour whose every step heads its title with ✓ (skim it), ? (look at it) or ✗ (wrong), at: or code: naming its place → packages/core/src/notes.ts#tourFor
 │   ├── Saved under its entry, beside the tours → apps/local/shared/notes.ts#savePrereview
 │   └── The app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts

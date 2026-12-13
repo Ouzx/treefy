@@ -20,11 +20,12 @@ export const DOC = t(
 );
 export const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
-/** Runs the CLI in a folder: its exit code, and what it prints, errors included. */
-export const run = (args: string[], cwd: string) => {
+/** Runs the CLI in a folder, `input` on its stdin: its exit code, and what it prints, errors included. */
+export const run = (args: string[], cwd: string, input?: string) => {
   const done = spawnSync("bun", [`${CLI}`, ...args], {
     cwd,
     encoding: "utf-8",
+    input,
   });
   return [
     done.status,

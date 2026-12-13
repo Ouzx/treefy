@@ -281,8 +281,8 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 | `treefy diff <before> <after>` | A diff tree for each tree that changed between two files, or two `<rev>:<path>` |
 | `treefy notes [--session <id> \| --all] [--json]` | The open notes of the review session open in the app; `--sessions` lists the sessions |
 | `treefy notes --resolve <id> [--reply <text>]` | Marks a note resolved, with the reply the app shows beside it |
-| `treefy tour [<branch> \| <worktree> \| <commit>] [--write <tour.md>]` | Checks a tour against the change's review and saves it for the Wizard, or prints the one saved |
-| `treefy prereview [<branch> \| <worktree> \| <commit>] [--write <prereview.md>]` | Saves a fresh agent's pre-review, a tour whose every step is a call on its place: `✓` to skim, `?` to look at, `✗` wrong; or prints the one saved |
+| `treefy tour [<branch> \| <worktree> \| <commit>] [--write <tour.md> \| --write -]` | Checks a tour against the change's review and saves it for the Wizard, or prints the one saved |
+| `treefy prereview [<branch> \| <worktree> \| <commit>] [--write <prereview.md> \| --write -]` | Saves a fresh agent's pre-review, a tour whose every step is a call on its place: `✓` to skim, `?` to look at, `✗` wrong; or prints the one saved |
 | `treefy doubt [<file>:<first>[-<last>] <why> \| --drop <id>]` | Records where the agent was unsure, kept by the lines' words so it follows them into the branch and its PR; with no words, lists the change's |
 | `treefy link [<name> <path> \| --remove <name>]` | The repos this project's tree docs link into: `[[billing/docs/pay]]` opens `docs/pay.md` in the repo linked as `billing`, and the review checks it there. Kept for the project, out of its repo; the app's Settings edit them too |
 | `treefy mcp` | treefy's tools for any MCP client, over stdio |

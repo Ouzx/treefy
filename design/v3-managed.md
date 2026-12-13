@@ -8,6 +8,7 @@ treefy v3: an agent never writes tree docs or the store as plain files, and any 
 │   ├── The landing page → the cloud session's commit, ADR-101, applied and checked here
 │   └── Modules → each big file split by what it does, the docs' references moved with them
 ├── 1. Tours, pre-reviews and doubts inline → their content on stdin or as an argument, checked against the review before it's saved; no scratch file; the same over MCP
+│     done in v0.23.0: tour and prereview take --write -, doubt and MCP already took theirs inline
 ├── 2. Doc verbs → treefy doc edit (a whole tree on stdin, checked, drawn as Tidy draws it), treefy doc add, treefy section set
 │     a failed format check writes nothing; a flag is reported with its fix and the doc still written, so a flow can come before its code
 │     node verbs (add, edit, move, remove) only if agents struggle with doc edit

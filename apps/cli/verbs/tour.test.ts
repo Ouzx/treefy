@@ -12,7 +12,7 @@ describe("treefy notes and treefy tour", () => {
     const { ws, wt, store } = workspace();
     expect(run(["tour"], wt)).toEqual([
       1,
-      "treefy: no tour for branch:wt/send: write one with treefy tour --write <tour.md>\n",
+      "treefy: no tour for branch:wt/send: write one with treefy tour --write -, the tour on stdin, or --write <tour.md>\n",
     ]);
     const file = `${fx.scratch()}/tour.md`;
     writeFileSync(file, TOUR);
@@ -127,11 +127,21 @@ describe("treefy notes and treefy tour", () => {
     );
   });
 
+  test("treefy tour --write - and treefy prereview --write - read it on stdin, with no file to write first", () => {
+    const { wt, store } = workspace();
+    expect(run(["tour", "--write", "-"], wt, TOUR)).toEqual([0, ""]);
+    expect(tour(store, "branch:wt/send")?.title).toBe("Send only full batches");
+    expect(run(["prereview", "--write", "-"], wt, PRE)).toEqual([0, ""]);
+    expect(prereview(store, "branch:wt/send")?.title).toBe(
+      "Ready but for the guard"
+    );
+  });
+
   test("treefy prereview --write saves a pre-review, a tour whose every step judges its place ✓, ? or ✗; treefy prereview prints it back", () => {
     const { wt, store } = workspace();
     expect(run(["prereview"], wt)).toEqual([
       1,
-      "treefy: no pre-review for branch:wt/send: write one with treefy prereview --write <prereview.md>\n",
+      "treefy: no pre-review for branch:wt/send: write one with treefy prereview --write -, the pre-review on stdin, or --write <prereview.md>\n",
     ]);
     const file = `${fx.scratch()}/pre.md`;
     writeFileSync(file, PRE);

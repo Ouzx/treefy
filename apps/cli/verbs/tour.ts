@@ -30,7 +30,7 @@ export async function tourOf(
   const saved = (pre ? prereview : tour)(store, idOf(target));
   if (!saved) {
     throw new Error(
-      `no ${what} for ${idOf(target)}: write one with treefy ${verb} --write <${verb}.md>`
+      `no ${what} for ${idOf(target)}: write one with treefy ${verb} --write -, the ${what} on stdin, or --write <${verb}.md>`
     );
   }
   return tourText(saved);

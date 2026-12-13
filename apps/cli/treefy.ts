@@ -231,13 +231,13 @@ try {
     if (positionals.length > 1) {
       throw new Error(`too many words: ${positionals.slice(1).join(" ")}`);
     }
-    // A tour written prints nothing, as a command that worked; treefy mcp says it was saved
+    // A tour written prints nothing, as a command that worked; treefy mcp says it was saved. With -, it comes on stdin: no file to write first
     const out = await tourOf(
       ".",
       positionals[0],
       values.write === undefined
         ? undefined
-        : readFileSync(values.write, "utf-8")
+        : readFileSync(values.write === "-" ? 0 : values.write, "utf-8")
     );
     if (values.write === undefined) {
       process.stdout.write(out);
@@ -256,7 +256,7 @@ try {
       positionals[0],
       values.write === undefined
         ? undefined
-        : readFileSync(values.write, "utf-8"),
+        : readFileSync(values.write === "-" ? 0 : values.write, "utf-8"),
       true
     );
     if (values.write === undefined) {
@@ -312,8 +312,8 @@ function usage(): never {
       "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
       "       treefy notes --sessions",
       "       treefy notes --resolve <id> [--reply <text>]",
-      "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md>]",
-      "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md>]   (a fresh agent's ✓ ? ✗ on each place)",
+      "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md> | --write -]   (-: on stdin)",
+      "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md> | --write -]   (a fresh agent's ✓ ? ✗ on each place; -: on stdin)",
       "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
       "       treefy link [<name> <path> | --remove <name>]   (the repos this project's tree docs link into, each by the first folder of the links into it; kept out of the repo)",
       "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview and link, each on the repo it names)",
