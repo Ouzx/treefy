@@ -1,5 +1,5 @@
 /**
- * Writes app/lib/charmed.ts, the file and folder icons the app draws, from Charmed Icons (https://github.com/littensy/charmed-icons): the
+ * Writes app/shared/charmed.ts, the file and folder icons the app draws, from Charmed Icons (https://github.com/littensy/charmed-icons): the
  * pack's tables cut to the icons below, and their SVGs, each color of the pack's palette a CSS variable; and the variables into
  * app/styles.css, Charmed Light's colors for the light theme and Charmed's for the dark. The pack isn't on npm: fetch its tag into a
  * folder of its own and pass that folder. The script reads the pack's files as text and runs none of them. Run it by hand after
@@ -213,5 +213,5 @@ export const svgs: Record<string, string> = ${json(svgs)}
 );
 const bytes = Object.values(svgs).reduce((n, s) => n + s.length, 0);
 console.log(
-  `app/lib/charmed.ts: ${icons.length} icons from charmed-icons ${version}, ${bytes} bytes of SVG, ${used.length} colors`
+  `app/shared/charmed.ts: ${icons.length} icons from charmed-icons ${version}, ${bytes} bytes of SVG, ${used.length} colors`
 );

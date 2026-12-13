@@ -217,7 +217,7 @@ function Words({
   /** Its markers as pills, named by the tree's legend where the tree is at hand. */
   pills?: (marks: string[]) => ComponentChildren;
   full?: boolean;
-  /** A tree's root: on one line, its title alone sets the tree's width, what follows its colon fills what's left (lib/tree.ts#titled). */
+  /** A tree's root: on one line, its title alone sets the tree's width, what follows its colon fills what's left (shared/tree.ts#titled). */
   root?: boolean;
 }) {
   const fix = (list: Span[]) =>

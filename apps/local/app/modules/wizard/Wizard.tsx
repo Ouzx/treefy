@@ -181,7 +181,7 @@ function Walk({
     () => (tour ? withRest(fromTour(tour, review, views, u, pre)) : walk()),
     [tour, review, views, u, rank, pre, doubted]
   );
-  // The page's find reads the steps as they are (ui/Find.tsx)
+  // The page's find reads the steps as they are (modules/find/FindBar.tsx)
   useEffect(() => {
     walked.value = { review, steps };
     return () => void (walked.value = undefined);

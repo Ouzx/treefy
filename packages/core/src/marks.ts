@@ -5,7 +5,7 @@ import { parse } from "./parse";
 import type { Review } from "./review/types";
 import { mustRead } from "./view";
 
-// Your review of each entry as every part reads it: the server and the app write it (apps/local/notes.ts), the mod reads
+// Your review of each entry as every part reads it: the server and the app write it (apps/local/shared/notes.ts), the mod reads
 // it; this is what they share, with no file access of its own
 
 export const plural = (n: number, word: string, many = `${word}s`) =>

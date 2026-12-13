@@ -1,5 +1,5 @@
 /* Big files and Peek */
-/* Your agent's mark and what it opens, one place for the pointer, laid out as the mark alone (ui/AgentCall.tsx#CallPop) */
+/* Your agent's mark and what it opens, one place for the pointer, laid out as the mark alone (shared/AgentCall.tsx#CallPop) */
 .cpw {
   display: inline-flex;
   flex: none;
@@ -14,7 +14,7 @@
   vertical-align: 4px;
 }
 /* Your agent's calls and doubts on lines: its mark at the start of the first one's numbers, a row's height; hovered, the numbers of
-   the lines they are on in a neutral shade, never the diff's green or red (ui/AgentCall.tsx#LineCall) */
+   the lines they are on in a neutral shade, never the diff's green or red (shared/AgentCall.tsx#LineCall) */
 .lcall {
   position: absolute;
   z-index: 1;
@@ -29,7 +29,7 @@
   width: 12px;
   height: 12px;
 }
-/* The lines a call covers, lit whole while their numbers or its mark are hovered (ui/AgentCall.tsx#LineCall): their numbers and
+/* The lines a call covers, lit whole while their numbers or its mark are hovered (shared/AgentCall.tsx#LineCall): their numbers and
    signs on your agent's ground, in its color, and a hairline of it over the first and under the last, across the code. The code
    keeps the diff's color: a wash of orchid over green, its near opposite, reads gray */
 .vlist .cl.agtlit > :is(.ln, .mk):nth-child(n),
@@ -50,7 +50,7 @@
   pointer-events: none;
   background: var(--agent);
 }
-/* What a line mark opens hangs under the last line of its block, lit, so they stay in sight (ui/AgentCall.tsx#CallPop); with no
+/* What a line mark opens hangs under the last line of its block, lit, so they stay in sight (shared/AgentCall.tsx#CallPop); with no
    room there, over the first, from its mark */
 @position-try --cp-above {
   top: auto;

@@ -580,7 +580,7 @@ export function Panels({
       const last = space.current;
       space.current = undefined;
       clearTimeout(lone.current);
-      // The noise filter: its button, pressed (the legend's key is its own, ui/Legend.tsx)
+      // The noise filter: its button, pressed (the legend's key is its own, modules/help/Legend.tsx)
       if (k === "filter") {
         e.preventDefault();
         pressKey(k, document);

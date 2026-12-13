@@ -47,7 +47,7 @@ const revealing = new WeakMap<Element, object>();
 export const unreveal = (box: Element) => void revealing.delete(box);
 
 /**
- * Brings what the keys picked into view, under its pane's held header with room above it (lib/util.ts#aim): `top` always puts it
+ * Brings what the keys picked into view, under its pane's held header with room above it (shared/util.ts#aim): `top` always puts it
  * there (a card, read from its top); else only when it's out of view (a tree's row, its parents still in sight). A short move eases,
  * a far one jumps, as does any with `jump`. Cards out of sight are laid out at an estimated height (content-visibility) until they
  * come near, so the place measured before the move can be off once they're drawn: it's measured again each frame after (an eased

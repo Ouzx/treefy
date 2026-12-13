@@ -44,7 +44,7 @@ import type { Line, StepLike } from "./find";
 /** The page's own find, open on Review or the Wizard; what was typed in it last, kept for the next time it opens. */
 export const findOpen = signal(false);
 const query = signal("");
-/** The Wizard's steps as it walks them, for its find: ui/Wizard.tsx#Walk sets them while it shows. */
+/** The Wizard's steps as it walks them, for its find: modules/wizard/Wizard.tsx#Walk sets them while it shows. */
 export const walked = signal<
   { review: Review; steps: readonly StepLike[] } | undefined
 >(undefined);
@@ -500,7 +500,7 @@ const cardIn = (view: string, file: string, key: string) => {
 
 /**
  * Brings lines `i` to `j` of a change into view where a view draws it, once drawn: its card unfolded when reviewed, the first line's row
- * brought where asked by the list that draws it (ui/VList.tsx), however far off it is; then the rows drawn of those lines, and whether
+ * brought where asked by the list that draws it (shared/VList.tsx), however far off it is; then the rows drawn of those lines, and whether
  * they're old beside new. With no lines, or read as what moved since your review, the card alone. Undefined when a newer walk began.
  */
 async function linesIn(
@@ -624,7 +624,7 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
 }
 
 /**
- * The place itself, once a press on a note's place went back where it was added (ui/Session.tsx#goBack): on Review's flows or in the
+ * The place itself, once a press on a note's place went back where it was added (modules/session/Session.tsx#goBack): on Review's flows or in the
  * Wizard, lines of a change it reads brought a third down the pane by the list that draws them and lit a moment, their card picked
  * under its node first when the view doesn't list it; with no lines, the words it quotes, else its card; a node, picked and lit.
  * Elsewhere, Files at its lines, a PR, the route said it all.

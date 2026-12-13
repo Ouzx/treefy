@@ -75,7 +75,7 @@
   flex: 1 1 0;
   contain: inline-size;
 }
-/* A root's words after its title's colon, with no dot before them (lib/tree.ts#titled) */
+/* A root's words after its title's colon, with no dot before them (shared/tree.ts#titled) */
 .grp.short > .gl .gsay > .desc:first-child {
   margin-left: 0.3em;
 }

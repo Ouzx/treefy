@@ -2,54 +2,54 @@
 
 ```tree
 Legend: ① must read
-① Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (packages/core/src/review.ts)
-├── 1. What to review → packages/core/src/review.ts#targetOf
+① Reviewing a change: the flows it touches beside its code, each hunk tied to the nodes that explain it, and what a machine can flag first (packages/core/src/review.ts, packages/core/src/review/refs.ts, packages/core/src/review/types.ts)
+├── 1. What to review → packages/core/src/review/target.ts#targetOf
 │   ├── A branch ..... its commits since it left its base, in the repo and each submodule that has it
 │   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index; in a repo with no commit yet, all its files as added
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
-│   │     an untracked file over 1 MB, or past the first 300, is listed with no lines read, and says why (packages/core/src/review.ts#untracked)
+│   │     an untracked file over 1 MB, or past the first 300, is listed with no lines read, and says why (packages/core/src/review/target.ts#untracked)
 │   ├── A commit ..... against its parent; the first commit against nothing
-│   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (packages/core/src/review.ts#idOf, packages/core/src/review.ts#parts)
+│   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (packages/core/src/review/target.ts#idOf, packages/core/src/review/target.ts#parts)
 │   │     from where <from> and <to> meet, their merge base (else <from>), so a stacked PR reads as its own commits
 │   └── No word → the current branch when it has commits of its own, else the uncommitted changes here
-├── 2. The base → packages/core/src/review.ts#baseOf
+├── 2. The base → packages/core/src/review/repo.ts#baseOf
 │   ├── The newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
-│   └── Its PR's base, given per repo → the newest commit it shares with origin's copy of that branch, else the local one → packages/core/src/review.ts#prBase
+│   └── Its PR's base, given per repo → the newest commit it shares with origin's copy of that branch, else the local one → packages/core/src/review/target.ts#prBase
 │         a base neither has, or none given, reads as without one
 ├── 3. The changes, file by file → packages/core/src/git.ts
-├── 4. The tree docs → packages/core/src/review.ts#load
+├── 4. The tree docs → packages/core/src/review/load.ts#load
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
-│   │     a renamed doc is read at its new path alone, never again at its old one (packages/core/src/review.ts#load)
+│   │     a renamed doc is read at its new path alone, never again at its old one (packages/core/src/review/load.ts#load)
 │   ├── Unchanged → kept when a node explains a hunk
-│   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review.ts#parts)
+│   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review/target.ts#parts)
 │   │     or its PR's base's tip, when it has one
-│   └── The workspace before and after → each repo's root, what it reaches and what each node attaches → packages/core/src/review.ts#shelve
-│         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review.ts#around)
-│         a link whose first folder is a name the repo goes by, its top folder's or its main worktree's, resolves in it, that folder dropped (packages/core/src/review.ts#selfOf, packages/core/src/links.ts#resolveLink)
-├── 5. Links: each hunk to the nodes that explain it → packages/core/src/review.ts#linksOf
+│   └── The workspace before and after → each repo's root, what it reaches and what each node attaches → packages/core/src/review/workspace.ts#shelve
+│         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review/workspace.ts#around)
+│         a link whose first folder is a name the repo goes by, its top folder's or its main worktree's, resolves in it, that folder dropped (packages/core/src/review/repo.ts#selfOf, packages/core/src/links.ts#resolveLink)
+├── 5. Links: each hunk to the nodes that explain it → packages/core/src/review/links.ts#linksOf
 │     each reference found once, before the hunks, by the file it names: a file's hunks walk only the references that name it
 │   ├── By symbol ... a hunk inside the symbol a node or its section names → packages/core/src/symbols.ts
 │   │     added lines against the nodes after the change, removed lines against the nodes before it
 │   │     a renamed doc's references before the change read from its old folder
-│   │     a short path looked up among the files of its name alone (packages/core/src/review.ts#resolve)
+│   │     a short path looked up among the files of its name alone (packages/core/src/review/paths.ts#resolve)
 │   └── By path ..... else the nodes that name its whole file, or a line in it
 ├── 6. Flags: what a machine can tell before anyone reads
-│   ├── A change no node explains → packages/core/src/review.ts#unexplained
-│   ├── A node change with no code behind it → packages/core/src/review.ts#unbacked
-│   ├── A stale reference → packages/core/src/review.ts#stale
-│   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review.ts#linkedDocs, packages/core/src/links.ts#repoOf)
+│   ├── A change no node explains → packages/core/src/review/flags.ts#unexplained
+│   ├── A node change with no code behind it → packages/core/src/review/flags.ts#unbacked
+│   ├── A stale reference → packages/core/src/review/flags.ts#stale
+│   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review/workspace.ts#linkedDocs, packages/core/src/links.ts#repoOf)
 │   │     in a branch's review, or a worktree's on a branch, its worktree on that branch when it has one; never a repo linked by a name the repo itself goes by
-│   ├── A section that names no node → packages/core/src/review.ts#orphans
-│   ├── A tree doc the root can't reach → its own repo's root, else the nearest one's around it → packages/core/src/review.ts#unreachable
-│   │     (each repo's root: packages/core/src/links.ts#rootDoc; the docs the review leaves out: packages/core/src/review.ts#cutOff)
-│   └── Two worktrees changing one tree doc → packages/core/src/review.ts#overlaps
-├── 7. What there is to review here → packages/core/src/review.ts#catalog
+│   ├── A section that names no node → packages/core/src/review/flags.ts#orphans
+│   ├── A tree doc the root can't reach → its own repo's root, else the nearest one's around it → packages/core/src/review/flags.ts#unreachable
+│   │     (each repo's root: packages/core/src/links.ts#rootDoc; the docs the review leaves out: packages/core/src/review/flags.ts#cutOff)
+│   └── Two worktrees changing one tree doc → packages/core/src/review/flags.ts#overlaps
+├── 7. What there is to review here → packages/core/src/review/catalog.ts#catalog
 │   ├── Each branch with changes, across the repo and its submodules
 │   ├── Each worktree with uncommitted changes
 │   └── Every flow, with its tree, what it attaches and the variants that change it, loose when its root can't reach it
 │         and the tree shown first, and each repo's root
 ├── 8. treefy review prints it → apps/cli/treefy.ts#text
-│     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/io.ts)
+│     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/shared/io.ts)
 └── 9. Read first: where the person looks before the rest
     ├── A pre-review's ✗ and ? → a fresh agent's calls on the change's places; its ✓ skimmed → packages/core/src/notes.ts#tourFor ← see [[docs/notes]]
     ├── Doubts → where the agent was unsure, on the hunks that add their lines → packages/core/src/notes.ts#doubtsIn
@@ -75,7 +75,7 @@ A branch's base is where it left the integration branch, unless the target names
 
 ## The changes, file by file
 
-The hunks are the ones GitHub shows on a PR's files, and the GitHub extension for VS Code with them: git's own defaults (the Myers algorithm with its indent heuristic, three lines of context, renames found), whatever the user's or the repo's git config sets, and two hunks one unchanged line apart joined into one, as GitHub joins them (packages/core/src/review.ts#OPTIONS). A branch whose base is its PR's base reads the same files, statuses, renames and lines as its PR.
+The hunks are the ones GitHub shows on a PR's files, and the GitHub extension for VS Code with them: git's own defaults (the Myers algorithm with its indent heuristic, three lines of context, renames found), whatever the user's or the repo's git config sets, and two hunks one unchanged line apart joined into one, as GitHub joins them (packages/core/src/review/diff-options.ts#OPTIONS). A branch whose base is its PR's base reads the same files, statuses, renames and lines as its PR.
 
 ## By symbol
 

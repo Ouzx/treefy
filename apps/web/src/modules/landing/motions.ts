@@ -1,5 +1,5 @@
 /**
- * The tree motions, as the app's Review takes them (apps/local/app/lib/keys.ts#KEYS, ADR-081, ADR-092), in the section's review demo
+ * The tree motions, as the app's Review takes them (apps/local/app/shared/keys.ts#KEYS, ADR-081, ADR-092), in the section's review demo
  * (ReviewView.astro, `keys`): W and S move the pick along the tree's rows, Space marks what's picked reviewed and never unmarks,
  * Enter twice within 400 ms marks the whole node, the node and every row under it, and Backspace twice unmarks it. Only while the
  * demo has focus, a click into it or a Tab to it: the listener is the demo's, never the page's. A button keeps its own Space and
@@ -60,7 +60,7 @@ export interface Checks {
   markNodes: (ids: string[], done: boolean) => void;
 }
 
-/** Whether this is a Mac, as the app tells (apps/local/app/lib/keys.ts#isMac). */
+/** Whether this is a Mac, as the app tells (apps/local/app/shared/keys.ts#isMac). */
 const isMac = () =>
   /mac|iphone|ipad/iu.test(
     (navigator as { userAgentData?: { platform?: string } }).userAgentData

@@ -76,7 +76,7 @@ pre,
   font-family: var(--font-mono);
 }
 /* One look for focus and for what the keys select, a card, a row or a tab: a blue ring inside its edge, so no list or tab bar
-   clips it. It shows only on what a key moved focus to (lib/ring.ts sets .kb), never after a click or a shortcut */
+   clips it. It shows only on what a key moved focus to (modules/shell/ring.ts sets .kb), never after a click or a shortcut */
 :focus-visible {
   outline: none;
 }

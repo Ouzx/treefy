@@ -286,7 +286,7 @@ export function Split({
       ),
     [rows, calls, doubted]
   );
-  // The rows they cover, your agent's edge down them, each naming its block, which a hover lights (ui/AgentCall.tsx#LineCall)
+  // The rows they cover, your agent's edge down them, each naming its block, which a hover lights (shared/AgentCall.tsx#LineCall)
   const agent = useMemo(() => pinnedRows(pins), [pins]);
   const lens = useMemo(() => {
     const tab = settings.value.tabWidth;

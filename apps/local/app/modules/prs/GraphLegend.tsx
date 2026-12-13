@@ -30,7 +30,7 @@ export const LegendLine = ({ cls, hue }: { cls: string; hue?: number }) => (
 
 /**
  * What the generic shapes' markers and lines mean: a doc's part in a change; a PR's state by its marker's shape and fill, its line's
- * color by the ring, what it carries, the hubs; then the lines. The app's legend draws them too (ui/Legend.tsx#LegendButton).
+ * color by the ring, what it carries, the hubs; then the lines. The app's legend draws them too (modules/help/Legend.tsx#LegendButton).
  */
 export function GraphLegend({ prs, hubs }: { prs: boolean; hubs: boolean }) {
   const mk = (state: string, marks?: GNode["marks"]) => (

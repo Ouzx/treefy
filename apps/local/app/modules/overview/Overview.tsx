@@ -53,7 +53,7 @@ import { goLink, needLink } from "../settings/LinkedRepos";
 import { firstEntry, prsHere } from "../shell/Shell";
 import { EntryRow, InboxRow } from "./InboxRow";
 
-/** Each section's name, and what sorts a change into it; the legend says them too (ui/Legend.tsx). */
+/** Each section's name, and what sorts a change into it; the legend says them too (modules/help/Legend.tsx). */
 export const SECTION: Record<Section, { title: string; about: string }> = {
   yours: { title: "Your turn", about: "ready, or new since you looked" },
   agent: {

@@ -5,7 +5,7 @@
   --row: round(calc(var(--code-size, 13px) * 1.6 * var(--space, 1)), 1px);
   tab-size: var(--tab, 4);
 }
-/* Code in the theme's own color, as the highlighter's theme draws it: words in it carry no style of their own (lib/shiki.ts) */
+/* Code in the theme's own color, as the highlighter's theme draws it: words in it carry no style of their own (shared/shiki.ts) */
 :is(.cl, .fl, .pk-l, .ss-l) .src {
   color: light-dark(#1f2328, #e6edf3);
 }
@@ -45,7 +45,7 @@
   --g1n: 68px;
   --gh: 62px;
 }
-/* A long list draws only the rows near the view, the rest empty room as tall (ui/VList.tsx). Its rows stack as blocks, each as wide
+/* A long list draws only the rows near the view, the rest empty room as tall (shared/VList.tsx). Its rows stack as blocks, each as wide
    as the widest line (--vn, in characters), drawn or not, so each row's color runs the whole way and the view scrolls to a line's
    end wherever it is: a grid would lay out every row drawn again each time one more is */
 .vlist {

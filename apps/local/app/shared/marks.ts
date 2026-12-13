@@ -32,7 +32,7 @@ export interface Units {
   lines: Map<string, { file: string; lines: string[] }>;
   /** Each changed file's marks, by its path: a code file's changes, a tree doc's changes no code backs. Review's progress counts these. */
   files: Map<string, string[]>;
-  /** The must-read code changes' marks: each checked by its own check alone (lib/first.ts#bulk). */
+  /** The must-read code changes' marks: each checked by its own check alone (shared/first.ts#bulk). */
   must: Set<string>;
 }
 

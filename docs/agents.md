@@ -17,9 +17,9 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 ├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview and link, each described once for every surface → apps/cli/tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 │   └── link → the repos linked to the project, by the first folder of the links into them; one linked, moved or unlinked → apps/cli/verbs.ts#linkOf
-│         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/links.ts#linkRepo, apps/local/links.ts#unlinkRepo, apps/local/links.ts#nameFlaw)
-│         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs.ts#reviewText, apps/local/links.ts#dismissedRepos)
-│         every review the CLI makes reads them (apps/cli/verbs.ts#linkedAt, apps/local/links.ts#linkedRepos) ← see [[docs/review]]
+│         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#unlinkRepo, apps/local/shared/links.ts#nameFlaw)
+│         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
+│         every review the CLI makes reads them (apps/cli/verbs.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
 ├── 3. A shell → treefy notes, notes --resolve, tour, review, docs, doubt, prereview, link and ready, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused

@@ -1,4 +1,4 @@
-/** The legend's places: what every page shows, then each page's own, in the views' order (ui/Legend.tsx). */
+/** The legend's places: what every page shows, then each page's own, in the views' order (modules/help/Legend.tsx). */
 export const PLACES = [
   { value: "all", label: "Everywhere" },
   { value: "review", label: "Review" },

@@ -25,7 +25,7 @@ export function CallGlyph({ call }: { call: Call | typeof DOUBT }) {
 /**
  * Your agent's mark: a pre-review's call, ✗, ? or ✓, or a doubt, ~; a dashed square with the agent's spark on it, all of it in your
  * agent's color, the call told by its glyph (CallGlyph) and a shade, never your round check, and its tooltip says whose it is. A mark
- * that opens what it says is a CallPop (ui/AgentCall.tsx).
+ * that opens what it says is a CallPop (shared/AgentCall.tsx).
  */
 export function CallMark({
   call,

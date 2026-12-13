@@ -15,10 +15,10 @@ import { wordMarks } from "../../shared/words";
 import { settings } from "../../store";
 
 /**
- * A hunk's lines, drawn near the view only (ui/VList.tsx): each side highlighted as one block, so a comment or string over lines
+ * A hunk's lines, drawn near the view only (shared/VList.tsx): each side highlighted as one block, so a comment or string over lines
  * reads right, and changed words marked; an added or deleted file's numbered once, on its one side. The pre-review's calls and the
  * agent's doubts on its lines pin to the first of them as the agent's mark: it, or their numbers, hovered lights their block and shows
- * them, and pressed opens them (ui/AgentCall.tsx#LineCall).
+ * them, and pressed opens them (shared/AgentCall.tsx#LineCall).
  */
 export function Lines({
   path,
@@ -62,7 +62,7 @@ export function Lines({
       ),
     [shown, calls, doubted]
   );
-  // The rows they cover, your agent's edge down them, each naming its block, which a hover lights (ui/AgentCall.tsx#LineCall)
+  // The rows they cover, your agent's edge down them, each naming its block, which a hover lights (shared/AgentCall.tsx#LineCall)
   const agent = useMemo(() => pinnedRows(pins), [pins]);
   const wrap = settings.value.wrap;
   // Where lines wrap, how many lines each fills before it is drawn; else the room the widest needs, so the view scrolls to its end

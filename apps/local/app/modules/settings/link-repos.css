@@ -1,6 +1,6 @@
 /* Repos to link: the repos a project's docs link into that aren't linked, their number a badge in the accent on Settings' button
    and its Project tab, a pill on the Overview; in Settings › Linked repos a list, each with one press to link it or to dismiss it
-   (ui/Settings.tsx#LinkedRepos, ui/Settings.tsx#SettingsButton, ui/Overview.tsx). The note composer's places (ui/Session.tsx#Dock) */
+   (modules/settings/Settings.tsx#LinkedRepos, modules/settings/Settings.tsx#SettingsButton, modules/overview/Overview.tsx). The note composer's places (modules/session/Session.tsx#Dock) */
 .lk-badge {
   display: inline-grid;
   place-items: center;

@@ -197,7 +197,7 @@ export const takesText = (t: EventTarget | null) =>
 
 /**
  * The control a key press lands on that keeps Space and Enter for its own press: only one the keys focused, while the ring shows
- * (lib/ring.ts). A click leaves focus on its control; Space and Enter then do what they do where you are, on what's picked.
+ * (modules/shell/ring.ts). A click leaves focus on its control; Space and Enter then do what they do where you are, on what's picked.
  */
 export const controlOf = (t: EventTarget | null, root: Element) =>
   root.classList.contains("kb")

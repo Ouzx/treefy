@@ -331,7 +331,7 @@ export function Palette() {
     if (p.github) {
       act("Open on GitHub", <External />, () => void openOnGitHub());
     }
-    // Review and the Wizard find in the page with the code search's key; elsewhere the key searches the code (ui/Find.tsx#findKey)
+    // Review and the Wizard find in the page with the code search's key; elsewhere the key searches the code (modules/find/FindBar.tsx#findKey)
     const findHere = r.view === "review" || r.view === "wizard";
     if (findHere) {
       act(

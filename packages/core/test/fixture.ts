@@ -92,7 +92,7 @@ export const branch = (dir: string, name: string, files: Files) => {
 /** Joins lines, so a file reads top to bottom in a test. */
 export const t = (...lines: string[]) => lines.join("\n");
 
-/** Git and the files on disk for the core's tests, as the local app's Io reaches them (apps/local/io.ts), which the core can't import. */
+/** Git and the files on disk for the core's tests, as the local app's Io reaches them (apps/local/shared/io.ts), which the core can't import. */
 export const io: Io = {
   git: (args) =>
     new Promise((resolve, reject) =>

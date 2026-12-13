@@ -146,7 +146,7 @@ export function find(lines: readonly Line[], q: string, cap = 500) {
 }
 
 /**
- * The row a hunk's line `i` draws in (ui/Review.tsx#Lines, ui/Hunk.tsx#Split), so its list can bring it into view: old beside new,
+ * The row a hunk's line `i` draws in (modules/review/Lines.tsx#Lines, shared/Hunk.tsx#Split), so its list can bring it into view: old beside new,
  * the row that holds it on either side; in one column, its place among the lines shown, a removed line that whitespace hidden (`ws`)
  * reads as the added one beside it in that one's row.
  */

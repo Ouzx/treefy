@@ -1,6 +1,6 @@
 /**
  * A pill that slides to the picked one of a row's items, as the web app's segmented controls and tabs draw it
- * (apps/local/app/ui/bits.tsx#useSlide): the place and size of the item set on the box as --x and --w, again when the box resizes.
+ * (apps/local/app/shared/bits.tsx#useSlide): the place and size of the item set on the box as --x and --w, again when the box resizes.
  * The box eases them from the frame after its first place on (data-slid), so a page never opens with a slide.
  */
 const PICKED = "[aria-pressed='true'], [aria-current='true']";

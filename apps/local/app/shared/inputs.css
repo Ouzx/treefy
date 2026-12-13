@@ -53,7 +53,7 @@ select.input {
 .seg button:hover {
   color: var(--fg);
 }
-/* On the option picked, on whichever row it is where the options wrap (useSlide in ui/bits.tsx) */
+/* On the option picked, on whichever row it is where the options wrap (useSlide in shared/bits.tsx) */
 .seg::before {
   content: "";
   position: absolute;

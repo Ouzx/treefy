@@ -249,7 +249,7 @@ export function Viewer({
     (shown ?? "").replace(/\n$/, ""),
     aim?.[0]
   );
-  // A line's HTML, kept by its tokens (lib/highlight.ts#paint): hovering a line renders the file again
+  // A line's HTML, kept by its tokens (shared/highlight.ts#paint): hovering a line renders the file again
   const html = (k: number) => paint(toks[k] ?? [{ text: lines[k] ?? "" }]);
   const list = useRef<VApi>(undefined);
   // A Markdown file reads as it renders, its trees drawn as trees; Source, a line or symbol aimed at, or the blame shows its lines
@@ -361,7 +361,7 @@ export function Viewer({
     );
   }, [bl]);
   const [run, setRun] = useState<string>();
-  // The lines, drawn near the view only (ui/VList.tsx), the room as wide as the widest so the view scrolls to its end
+  // The lines, drawn near the view only (shared/VList.tsx), the room as wide as the widest so the view scrolls to its end
   const width = useMemo(() => ({ "--vn": String(widest(lines)) }), [lines]);
   // The same while what it draws is: the view's top line moves as it scrolls, and a new one would draw every row again
   const row = useMemo(

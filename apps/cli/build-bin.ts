@@ -25,7 +25,7 @@ const TARGETS: Record<string, string | undefined> = {
 /**
  * bun apps/cli/build-bin.ts [--out <dir>] [<target>...]: the CLI as one binary for each target (all five of a release, by default), as
  * <dir>/treefy-cli-<target>, with the built web app inside it: the app is built first if it isn't, then its files are embedded through
- * a generated entry that hands them to the server before the CLI loads (apps/local/assets.ts). Nothing is read from the repo at run time.
+ * a generated entry that hands them to the server before the CLI loads (apps/local/modules/app/assets.ts). Nothing is read from the repo at run time.
  */
 export async function compile(out: string, targets: string[]) {
   const unknown = targets.filter((t) => !Object.hasOwn(TARGETS, t));

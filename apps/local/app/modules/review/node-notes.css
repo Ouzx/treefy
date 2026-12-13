@@ -1,5 +1,5 @@
 /* A node's flags, heading its section: one block of rows under its header, a line between them and the text. Your agent's calls
-   and doubts are never a block: each is its mark, beside what it's about (ui/AgentCall.tsx#CallPop) */
+   and doubts are never a block: each is its mark, beside what it's about (shared/AgentCall.tsx#CallPop) */
 .nnotes {
   display: grid;
   border-bottom: 1px solid var(--border);

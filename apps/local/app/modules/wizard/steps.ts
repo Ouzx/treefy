@@ -147,7 +147,7 @@ const hunksOf = (items: Item[]) =>
 /**
  * With no tour written (R11): every node with something to review, and the code no node explains by file. The pre-review's ✗ first,
  * then its ?, then the steps with a doubt or a must-read change, then the rest by weight (the core, the step whose code changed most
- * first among it, then nodes changed in their docs alone, wiring and tests), its ✓ last (lib/first.ts#byReading); each step says why
+ * first among it, then nodes changed in their docs alone, wiring and tests), its ✓ last (shared/first.ts#byReading); each step says why
  * it sits where it does. Ties keep the flows' order, as the root tree draws them.
  */
 export function autoTour(

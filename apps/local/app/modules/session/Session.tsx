@@ -77,7 +77,7 @@ export function anchorWords(a?: Anchor) {
 
 /**
  * Goes back where a note's place was added, else where the note was written: the same view, change and pick, or the tour's step
- * (lib/from.ts#routeOf). A note from before it kept that goes where it points, on its own change (lib/from.ts#placeRoute).
+ * (shared/from.ts#routeOf). A note from before it kept that goes where it points, on its own change (shared/from.ts#placeRoute).
  */
 export function goBack(n: Pick<Note, "from" | "entry">, a?: Anchor) {
   const from = a?.from ?? n.from;
@@ -104,7 +104,7 @@ export function goBack(n: Pick<Note, "from" | "entry">, a?: Anchor) {
 
 /**
  * A press on one of a note's places: back where it was added (goBack), then to the place itself there, its lines brought into view
- * and lit, its change or node opened when that view doesn't show it (ui/Find.tsx#showPlace).
+ * and lit, its change or node opened when that view doesn't show it (modules/find/FindBar.tsx#showPlace).
  */
 function goPlace(n: Pick<Note, "from" | "entry">, a?: Anchor) {
   goBack(n, a);

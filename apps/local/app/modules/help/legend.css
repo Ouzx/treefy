@@ -1,4 +1,4 @@
-/* The legend, on every page: a button at the right end of the views' row, its word beside its icon (ui/Legend.tsx#LegendButton) */
+/* The legend, on every page: a button at the right end of the views' row, its word beside its icon (modules/help/Legend.tsx#LegendButton) */
 .lgdbtn {
   align-self: center;
   flex: none;

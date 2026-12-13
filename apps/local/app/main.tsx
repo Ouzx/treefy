@@ -55,7 +55,7 @@ if (["key", "once", "project"].some((p) => link.searchParams.has(p))) {
 src.value = data ? snapshot(data) : api(key);
 
 // In the app window treefy app opened: no browser menu outside a field, our own menus kept, and none of the browser's shortcuts
-// that break the app's feel; the dev server keeps the developer tools and the menu (lib/appwin.ts)
+// that break the app's feel; the dev server keeps the developer tools and the menu (shared/appwin.ts)
 if (appWindow(location.search, !!data)) {
   const devtools = import.meta.env.DEV;
   addEventListener(
@@ -77,7 +77,7 @@ if (appWindow(location.search, !!data)) {
 
 // Where you are is a step of history: in the address for the local app, each move that goes somewhere a step back and forward
 // retrace; a snapshot page (an artifact, a preview) keeps its steps in memory, as its frame's history isn't its own. Each step keeps
-// the scroll of the panes it shows, put back as you return to it, while what it shows draws (lib/nav.ts)
+// the scroll of the panes it shows, put back as you return to it, while what it shows draws (shared/nav.ts)
 // Kept in the tab's session storage too, so a step reloaded still finds its scroll (where storage is refused, in memory alone)
 const spots = new Map<number, Spots>();
 const KEPT = "treefy:spots:";

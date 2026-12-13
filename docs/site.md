@@ -60,4 +60,4 @@ The site has no React on public pages: interaction is a few vanilla scripts in t
 
 ## A tree drawn on the server
 
-The page's trees are messages, so they translate. The app's tree drawing is reproduced here (`apps/local/app/ui/Tree.tsx`), so a change to it is copied by hand.
+The page's trees are messages, so they translate. The app's tree drawing is reproduced here (`apps/local/app/shared/FlowTree.tsx`), so a change to it is copied by hand.

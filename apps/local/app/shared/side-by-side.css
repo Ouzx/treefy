@@ -8,7 +8,7 @@
   display: grid;
   grid-template-columns: minmax(0, var(--split, 50%)) minmax(0, 1fr);
 }
-/* The line between old and new: drag it to give one side more room, a double click puts it back (ui/Hunk.tsx#gripDrag) */
+/* The line between old and new: drag it to give one side more room, a double click puts it back (shared/Hunk.tsx#gripDrag) */
 .lines.split {
   position: relative;
 }

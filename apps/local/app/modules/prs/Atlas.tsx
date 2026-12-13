@@ -372,10 +372,10 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     here.pane = () => document.querySelector(".docpanel");
     return () => void (here.pane = undefined);
   }, [reading]);
-  // Esc lets the pick go, or the link being drawn, once no layer over the page took it first (ui/bits.tsx#useLayer). W and S walk the
+  // Esc lets the pick go, or the link being drawn, once no layer over the page took it first (shared/Modal.tsx#useLayer). W and S walk the
   // side's list, the map gliding to each; D or Enter goes in, the doc read or the PR reviewed, and A comes out, the doc closed or the
   // PR let go. The camera's keys: the arrows move around, as they scroll elsewhere, Q and E change the shape, = and - zoom, Space fits
-  // it all, as a game's camera re-centers. A doc open has the arrows, and W and S walk its nodes (ui/Docs.tsx#DocPanel)
+  // it all, as a game's camera re-centers. A doc open has the arrows, and W and S walk its nodes (modules/docs/Docs.tsx#DocPanel)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || document.querySelector(".scrim, :popover-open")) {
@@ -945,7 +945,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   );
 }
 
-/** The PR side's actions, each its button's key (lib/keys.ts#KEYS). */
+/** The PR side's actions, each its button's key (shared/keys.ts#KEYS). */
 const PR_KEYS = [
   "open",
   "merge",

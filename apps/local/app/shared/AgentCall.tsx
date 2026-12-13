@@ -183,7 +183,7 @@ export function CallPop({
   );
 }
 
-/** The block of lines lit: its list, its rows "first:last" (lib/first.ts#pinnedRows); and the row its mark's words hang under. */
+/** The block of lines lit: its list, its rows "first:last" (shared/first.ts#pinnedRows); and the row its mark's words hang under. */
 let lit: { list: Element; block: string } | undefined;
 let end: HTMLElement | undefined;
 
@@ -260,7 +260,7 @@ let listening = false;
 
 /**
  * The calls and doubts pinned on a line, as the agent's mark at the start of its line numbers, the dashed edge in its color down the
- * lines they are on (lib/first.ts#pinnedRows). Hovering it, or the numbers of those lines, lights the whole block and shows what it
+ * lines they are on (shared/first.ts#pinnedRows). Hovering it, or the numbers of those lines, lights the whole block and shows what it
  * says; pressing it opens them (CallPop). The rows say their block in data-pin.
  */
 export function LineCall({

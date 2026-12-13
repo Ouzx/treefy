@@ -81,7 +81,7 @@ const run = (cmd: string, args: string[], verbatim = false) =>
     .on("error", () => {})
     .unref();
 
-/** The opener page with ?app on it, which tells the page it's in the app window: no browser menu or shortcuts there (lib/appwin.ts). */
+/** The opener page with ?app on it, which tells the page it's in the app window: no browser menu or shortcuts there (shared/appwin.ts). */
 const inWindow = (page: string) => {
   const u = new URL(page);
   u.searchParams.set("app", "1");

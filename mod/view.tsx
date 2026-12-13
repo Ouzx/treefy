@@ -266,7 +266,7 @@ const unmarked = (list: Span[], into: string[]): Span[] =>
   });
 
 /**
- * A line read as the app's drawn style reads it (apps/local/app/lib/tree.ts#parts): its step or option, its markers, its name up to
+ * A line read as the app's drawn style reads it (apps/local/app/shared/tree.ts#parts): its step or option, its markers, its name up to
  * its leader dots or first arrow, what it says after them, and the code it names, taken out of both with the brackets that
  * only held code. A name that is only code stays code.
  */

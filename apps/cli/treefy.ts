@@ -233,7 +233,7 @@ async function appAt(
   await ensureBuild();
   // Outside a repo, the repos connected before, which the server adds; with none, the app asks for one. The app opens through a
   // page only you can read, as a browser's command line is there for others on this machine to read: in a Chromium-family
-  // browser's window of its own, else a tab (apps/local/open.ts)
+  // browser's window of its own, else a tab (apps/local/modules/app/open.ts)
   const run = await serve({ port, root });
   // Ended by a signal, it takes its key files with it, else the next launch would hand its repo to whoever listens there then
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {

@@ -61,7 +61,7 @@ type Colorer = (
 
 /**
  * Where code is colored: in a worker, so no long file holds up a scroll or a key. A snapshot page has no server to start one from,
- * and a test no page: they color here, a chunk a task, with the grammars at hand (lib/shiki.ts).
+ * and a test no page: they color here, a chunk a task, with the grammars at hand (shared/shiki.ts).
  */
 function colorer(): Colorer {
   if (typeof window === "undefined" || window.TREEFY_SNAPSHOT) {

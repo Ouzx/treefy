@@ -20,7 +20,7 @@ import type { Linked } from "../../types";
 import { entryFor, toLink, whereTo } from "./linked";
 import type { Where } from "./linked";
 
-// The repos linked to the project open (apps/local/links.ts): a wikilink whose first folder is one's name opens that repo's doc,
+// The repos linked to the project open (apps/local/shared/links.ts): a wikilink whose first folder is one's name opens that repo's doc,
 // and the repos its docs link into that aren't linked are counted once, for Settings to link. One whose first folder is the
 // project's own name opens its doc here. A snapshot has no server, so its links stay as they are
 
@@ -88,7 +88,7 @@ export const needLink = computed(() => {
 });
 
 // The repos the docs link into that ask to be linked, each linked with no press when it sits beside the project on the branch of the
-// review open (apps/local/links.ts#autoLink): asked once a project, entry and names
+// review open (apps/local/shared/links.ts#autoLink): asked once a project, entry and names
 let tried = "";
 effect(() => {
   const s = src.value;

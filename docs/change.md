@@ -2,7 +2,7 @@
 
 ```tree
 Changing code: the tree docs that cover it are read first and change with it, so they stay the app's docs (skills/treefy/SKILL.md)
-├── 1. Read the docs first → the tree docs and nodes that name the files to touch, submodules included → packages/core/src/review.ts#docsNaming
+├── 1. Read the docs first → the tree docs and nodes that name the files to touch, submodules included → packages/core/src/review/catalog.ts#docsNaming
 │   └── No files named → every tree doc, with its title
 ├── 2. Change them with the code → each node, section and reference the change makes wrong, in the same change
 │   ├── A process touched with no tree doc → one drafted from the code and its old doc

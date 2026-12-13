@@ -7,7 +7,7 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
 │     the tag must name the version @treefy/cli holds, or the CLI job stops (apps/cli/package.json)
 ├── 2. The CLI binary → five cross-compiled on one Linux runner, after the local app is built → apps/cli/build-bin.ts#compile
 │     treefy-cli-linux-x64, -linux-arm64, -macos-x64, -macos-arm64 and -windows-x64.exe, each a Bun runtime with the CLI and the built app inside
-│   ├── The app's files imported into a generated entry as files to embed, handed to the server before the CLI loads → apps/local/assets.ts#embedded
+│   ├── The app's files imported into a generated entry as files to embed, handed to the server before the CLI loads → apps/local/modules/app/assets.ts#embedded
 │   └── The Linux binary run once, as `--version` → apps/cli/treefy.ts
 ├── 3. ① The checksums → only for a tag: the five binaries, install.sh, install.ps1 and the icon gathered, SHA256SUMS over them
 │     treefy.png the site's mark (apps/web/public/icon-512.png), treefy.ico its sizes for Windows, PNGs packed in one file (scripts/treefy.ico)
@@ -28,11 +28,11 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
 │   └── Windows → irm https://treefy.ouzx.me/install.ps1 | iex, the site sending it to the latest release's → scripts/install.ps1
 │         treefy.exe in %LOCALAPPDATA%\Programs\treefy, checked as install.sh checks, put on the user's PATH; a Start menu and a desktop shortcut that run `treefy app`, minimized
 │         not run on a real Windows yet: no test runs PowerShell
-└── 6. The binary serving the app → treefy app in a binary builds nothing and installs nothing; the files it carries are the build → apps/local/assets.ts#asset
+└── 6. The binary serving the app → treefy app in a binary builds nothing and installs nothing; the files it carries are the build → apps/local/modules/app/assets.ts#asset
     ├── A binary → the file by its path in the build, read from inside it; a path the build has no file for → none, and the server answers index.html
     ├── From source → the file in apps/local/dist, as before; dev mode still serves the UI's source through Vite
     └── The copies it keeps on disk → named by what the binary was built from, as it has no source to hash
-          tested by building the binary for the machine, starting it in another folder with no Bun on its path, and loading its pages (apps/cli/binary.test.ts, apps/local/assets.test.ts)
+          tested by building the binary for the machine, starting it in another folder with no Bun on its path, and loading its pages (apps/cli/binary.test.ts, apps/local/modules/app/assets.test.ts)
 ```
 
 ## The release

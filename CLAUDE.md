@@ -11,7 +11,9 @@ treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site'
 ├── packages/core/ → @treefy/core: parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic (packages/core/src/index.ts)
 │     git and files come in through its Io; its tests and the fixture repos they make in packages/core/test/
 ├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, app, notes, tour and mcp (apps/cli/treefy.ts); the PR body (apps/cli/body.ts)
-├── apps/local/ → @treefy/local: the app, treefy app: the server over git and gh (server.ts, data.ts, notes.ts, snapshot.ts, io.ts) and the Preact app (app/), shown in a browser's app window (open.ts)
+├── apps/local/ → @treefy/local: the app, treefy app: the server over git and gh and the Preact app (app/), shown in a browser's app window
+│     each in feature modules: a module's files, tests and styles in modules/<name>/, what two or more use in shared/ (ADR-105)
+│     the entry points stay at the top: server.ts (the HTTP adapter and the dispatch), snapshot.ts, sample.ts, build.ts, icons.ts; app/main.tsx, app/store.ts, app/styles.css
 ├── .claude-plugin/, hooks/, mod/ → the Claude plugin: the trees in Claude's replies, drawn in its desktop and phone apps; the plugin installs from the repo itself
 ├── skills/ → the treefy skill, which the plugin carries
 ├── apps/web/, apps/api/, packages/* → Orkide's Astro and Hono Workers and their packages, as treefy-web and treefy-api: the landing page and the previews at treefy.ouzx.me
@@ -55,4 +57,4 @@ Bun is the runtime that runs the CLI and the local server (`bun apps/cli/treefy.
 - Before every push, run CI's steps here and push only once each passes; the `pre-push` hook covers only typecheck and tests. Lint and format: `pnpm check`, `pnpm exec sherif`, `pnpm --filter @orkide/i18n build` then `pnpm exec knip`. Then `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm size`. After the push, check its runs with `gh run list` and fix what fails.
 - Nothing from the user's work projects goes in this repo: no names, PR numbers or code. Samples are made up. `~/.config/treefy/repos.json` lists work repos: never copy from it.
 - When you ship treefy (a release tag, or a push to `main` that deploys a new version), install that same version on the owner's PC right away: once the release workflow is done, `TREEFY_VERSION=<version> sh scripts/install.sh` from the checkout, then `claude plugin marketplace update treefy && claude plugin update treefy@treefy`. Check that `treefy --version` and the plugin both say it. A running `treefy app` is replaced on its next launch; stop only its server, never the owner's Chrome. Anything else installed into their setup still needs their OK.
-- The local app has one stylesheet, so check that a new class name isn't taken. After a UI change, rebuild, and reload the page with a new query string.
+- The local app has one stylesheet, `app/styles.css`, its parts in the modules they dress, imported in the order the cascade needs: a new class name is global, so check it isn't taken, and a new part goes in at its place in that order. After a UI change, rebuild, and reload the page with a new query string.

@@ -1,4 +1,4 @@
-/* A file's places on the scrollbar of its pane, each a press away (ui/ScrollMarks.tsx); the track takes no press of its own */
+/* A file's places on the scrollbar of its pane, each a press away (modules/peek/ScrollMarks.tsx); the track takes no press of its own */
 .smarks {
   position: absolute;
   top: 0;

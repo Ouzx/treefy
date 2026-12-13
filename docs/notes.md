@@ -2,75 +2,75 @@
 
 ```tree
 Legend: ① must read
-Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review and doubts for them, kept where the server and the CLI meet (apps/local/notes.ts)
+Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review and doubts for them, kept where the server and the CLI meet (apps/local/shared/notes.ts)
 │     what every part reads of them, the MCP tools too, in the core (packages/core/src/notes.ts)
 ├── 1. ① The store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
-│   ├── sessions/<id>.json ... a review session: its notes, oldest first → apps/local/notes.ts#notes
-│   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/notes.ts#active
-│   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/notes.ts#tour
-│   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/notes.ts#prereview
-│   ├── doubts.json .......... every doubt, the newest 500 → apps/local/notes.ts#doubts
-│   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/links.ts#linkedRepos, apps/local/links.ts#dismissedRepos
-│   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/notes.ts#migrate
-│   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/server.ts#keep
-│   └── A write → whole or not at all: a temp file, renamed over the old one → apps/local/notes.ts#putText
-│         a change, read, made and written under the file's lock, so writers in other processes lose nothing → apps/local/notes.ts#locked
+│   ├── sessions/<id>.json ... a review session: its notes, oldest first → apps/local/shared/notes.ts#notes
+│   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/shared/notes.ts#active
+│   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/shared/notes.ts#tour
+│   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/shared/notes.ts#prereview
+│   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
+│   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
+│   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/shared/notes.ts#migrate
+│   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/modules/repos/keep.ts#keep
+│   └── A write → whole or not at all: a temp file, renamed over the old one → apps/local/shared/notes.ts#putText
+│         a change, read, made and written under the file's lock, so writers in other processes lose nothing → apps/local/shared/notes.ts#locked
 │         a lock a dead writer left is taken over by one waiter at a time, under a second lock, so two never both get in
 ├── 2. Review sessions: the person to their agent
-│   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/server.ts#serve, apps/local/app/ui/Session.tsx#SessionDock
+│   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/modules/notes/notes.routes.ts#notesRoutes, apps/local/app/modules/session/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
-│   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, an FYI, or a BTW, a side question the agent answers in passing without changing anything (apps/local/app/ui/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
-│   │     on lines, Suggest a fix, on the field's foot, edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/ui/Session.tsx#Dock)
-│   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/ui/Session.tsx#nextKind
-│   │   ├── Where it was written → the note, and each place as it's added, keep where in the app it was: the view and what it showed, or a tour's step, and the part in words → packages/core/src/notes.ts#NoteFrom, apps/local/app/store.ts#fromHere, apps/local/app/lib/from.ts#fromRoute
+│   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, an FYI, or a BTW, a side question the agent answers in passing without changing anything (apps/local/app/modules/session/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
+│   │     on lines, Suggest a fix, on the field's foot, edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/modules/session/Session.tsx#Dock)
+│   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/modules/session/Session.tsx#nextKind
+│   │   ├── Where it was written → the note, and each place as it's added, keep where in the app it was: the view and what it showed, or a tour's step, and the part in words → packages/core/src/notes.ts#NoteFrom, apps/local/app/store.ts#fromHere, apps/local/app/shared/from.ts#fromRoute
 │   │   │     the view, the change and its mode, the doc and node, the file and hunk, the side and lines, the Wizard's step, the PR; never Files' search
 │   │   │     in words, as the note shows it: "Review › Hold › hold.ts 37–48", "Wizard › step 3", "Tour › The app › step 4"
-│   │   │     the app's to go back to, then to the place itself there, its lines lit (apps/local/app/ui/Find.tsx#showPlace); the agent reads where the note points, as before (packages/core/src/notes.ts#noteText)
-│   │   └── Not a note → 400, nothing saved → apps/local/server.ts#flaw
+│   │   │     the app's to go back to, then to the place itself there, its lines lit (apps/local/app/modules/find/FindBar.tsx#showPlace); the agent reads where the note points, as before (packages/core/src/notes.ts#noteText)
+│   │   └── Not a note → 400, nothing saved → apps/local/modules/notes/notes.routes.ts#flaw
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
 │   │         a suggestion not on lines of a file, a place in the app with a view, a pick or words it doesn't know or out of bounds; not sent as JSON → 415
-│   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/notes.ts#saveNote
-│   │     resolved in the app, or opened again, only that changes, as the file holds the note under its lock: an agent's reply written since stays → POST /api/notes/resolve (apps/local/notes.ts#setResolved, apps/local/app/types.ts#resolvedAs)
-│   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/notes.ts#activate
-│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/notes.ts#listing, packages/core/src/notes.ts#noteText
-│   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/notes.ts#sessionList)
-│   ├── 5. ① Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/notes.ts#resolveNote
+│   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/shared/notes.ts#saveNote
+│   │     resolved in the app, or opened again, only that changes, as the file holds the note under its lock: an agent's reply written since stays → POST /api/notes/resolve (apps/local/shared/notes.ts#setResolved, apps/local/app/types.ts#resolvedAs)
+│   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/shared/notes.ts#activate
+│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/shared/notes.ts#listing, packages/core/src/notes.ts#noteText
+│   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/shared/notes.ts#sessionList)
+│   ├── 5. ① Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/shared/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
-│   │     the note resolved, the app's words its reply where it has none; Ctrl or ⌘+Z takes both back, the agent's reply kept → POST /api/suggestion (apps/local/server.ts#worktreeFile, apps/local/notes.ts#noteById, apps/local/app/ui/Session.tsx#Suggested)
-│   │     a CRLF file's lines read without their \r, and written back with the file's own line end (apps/local/server.ts#serve)
-│   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/server.ts#serve)
+│   │     the note resolved, the app's words its reply where it has none; Ctrl or ⌘+Z takes both back, the agent's reply kept → POST /api/suggestion (apps/local/modules/files/worktree.ts#worktreeFile, apps/local/shared/notes.ts#noteById, apps/local/app/modules/session/Session.tsx#Suggested)
+│   │     a CRLF file's lines read without their \r, and written back with the file's own line end (apps/local/modules/files/files.routes.ts#filesRoutes)
+│   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/modules/files/files.routes.ts#filesRoutes)
 │   ├── 6. The app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
-│   │     ⇧T goes back where the next open note was written, in the order written, and says what it asks (apps/local/app/ui/Session.tsx#nextNote)
+│   │     ⇧T goes back where the next open note was written, in the order written, and says what it asks (apps/local/app/modules/session/Session.tsx#nextNote)
 │   │     its places under its header, each by where it was added, a press going back there: the same view, change and pick, or the tour's step;
-│   │     a note on none by where it was written (apps/local/app/ui/Session.tsx#goBack, apps/local/app/lib/from.ts#routeOf)
+│   │     a note on none by where it was written (apps/local/app/modules/session/Session.tsx#goBack, apps/local/app/shared/from.ts#routeOf)
 │   │     one from before that goes where it points, on its own change: lines in Files on that change's head side, never a working tree
-│   │     that may not have them; a node to its review (apps/local/app/lib/from.ts#placeRoute, apps/local/app/ui/Files.tsx#Viewer)
-│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back: open again, or as it was (apps/local/app/ui/Session.tsx#Item, apps/local/app/store.ts#step)
-│   └── 7. Copied as one prompt → then a new session, or the same one kept going → apps/local/app/ui/Session.tsx#asPrompt
+│   │     that may not have them; a node to its review (apps/local/app/shared/from.ts#placeRoute, apps/local/app/modules/files/Viewer.tsx#Viewer)
+│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back: open again, or as it was (apps/local/app/modules/session/Session.tsx#Item, apps/local/app/store.ts#step)
+│   └── 7. Copied as one prompt → then a new session, or the same one kept going → apps/local/app/modules/session/Session.tsx#asPrompt
 ├── 3. Tours: the agent to its reviewer
 │   ├── 1. Written as Markdown → treefy tour --write <tour.md> → packages/core/src/notes.ts#tourFor
 │   │   ├── Each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
 │   │   └── Any problem → every one listed, nothing saved
-│   ├── 2. Saved under its entry → apps/local/notes.ts#saveTour
+│   ├── 2. Saved under its entry → apps/local/shared/notes.ts#saveTour
 │   ├── 3. treefy tour → printed back, each path from the root, to edit and write again → packages/core/src/notes.ts#tourText
 │   └── 4. The Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
 │         read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
-│         a submodule served on its own told too, as the store sits outside its git folder (apps/local/server.ts#watchStore)
-│         each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/notes.ts#tourIn)
+│         a submodule served on its own told too, as the store sits outside its git folder (apps/local/modules/live/watch.ts#watchStore)
+│         each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/shared/notes.ts#tourIn)
 ├── 4. Pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md> → apps/cli/verbs.ts#tourOf
 │   ├── A tour whose every step heads its title with ✓ (skim it), ? (look at it) or ✗ (wrong), at: or code: naming its place → packages/core/src/notes.ts#tourFor
-│   ├── Saved under its entry, beside the tours → apps/local/notes.ts#savePrereview
+│   ├── Saved under its entry, beside the tours → apps/local/shared/notes.ts#savePrereview
 │   └── The app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts
-│         its places from the repo's top, as a tour's (apps/local/notes.ts#tourIn) ← see [[docs/review]]
-│         each call your agent's mark beside what it's about, its words on hover, never a block in the page (apps/local/app/ui/AgentCall.tsx#CallPop)
+│         its places from the repo's top, as a tour's (apps/local/shared/notes.ts#tourIn) ← see [[docs/review]]
+│         each call your agent's mark beside what it's about, its words on hover, never a block in the page (apps/local/app/shared/AgentCall.tsx#CallPop)
 └── 5. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs.ts#doubtOf
-    ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/notes.ts#saveDoubt
+    ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
     ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs.ts#dropOf
     ├── The PR body → the doubts it holds, after its flags → apps/cli/body.ts#body
     └── The app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
-          each your agent's mark, ~, at the first of its lines, its dashed edge in your agent's color down them, its why on hover (apps/local/app/ui/AgentCall.tsx#LineCall)
+          each your agent's mark, ~, at the first of its lines, its dashed edge in your agent's color down them, its why on hover (apps/local/app/shared/AgentCall.tsx#LineCall)
 ```
 
 ## The store

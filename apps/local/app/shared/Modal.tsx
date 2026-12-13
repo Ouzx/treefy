@@ -6,7 +6,7 @@ import { layers } from "./layers";
 import type { Layer } from "./layers";
 import { Keys } from "./Tip";
 
-/** The app's layers, what floats over the page in the order it opened: Esc and a click outside act on the top one alone (lib/layers.ts). */
+/** The app's layers, what floats over the page in the order it opened: Esc and a click outside act on the top one alone (shared/layers.ts). */
 const LAYERS = layers();
 if (typeof window !== "undefined") {
   addEventListener(
@@ -116,7 +116,7 @@ export function Modal({
   useLayer(true, onClose, box);
   // The top dialog moves as a page does: the number row its tabs, Q and E the tabs inside the one open (the legend's pages, the
   // tours), else its tabs; W and S down its controls, A and D along the row picked. Space and Enter press what's focused in it,
-  // never what's under it. A field that takes text keeps every key; the arrows scroll the dialog (ui/Shell.tsx#Shell)
+  // never what's under it. A field that takes text keeps every key; the arrows scroll the dialog (modules/shell/Shell.tsx#Shell)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const m = box.current;

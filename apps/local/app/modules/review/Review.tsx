@@ -177,7 +177,7 @@ export function openMore(
   requestAnimationFrame(() => reveal(row, false));
 }
 
-/** What draws a change, by its key: a key's NUL (lib/derive.ts#hk) is no selector's, so it's matched as data. */
+/** What draws a change, by its key: a key's NUL (shared/derive.ts#hk) is no selector's, so it's matched as data. */
 export const hunkIn = (root: ParentNode | null | undefined, key: string) =>
   [...(root?.querySelectorAll<HTMLElement>("[data-hunk]") ?? [])].find(
     (e) => e.dataset.hunk === key
@@ -228,7 +228,7 @@ export function subtree(rows: OutlineRow[], u: Units) {
 
 /**
  * Marks these reviewed or not, a step ⌘Z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
- * finishes a flow or the whole change. Marking many leaves the must-read changes to their own check (lib/first.ts#bulk).
+ * finishes a flow or the whole change. Marking many leaves the must-read changes to their own check (shared/first.ts#bulk).
  */
 export function check(
   asked: readonly string[],

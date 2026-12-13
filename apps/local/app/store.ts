@@ -176,7 +176,7 @@ if (typeof window !== "undefined") {
     );
   watch();
 }
-/** A code row's height, whole device pixels at the app's size and this screen (lib/util.ts#rowOf): what a long list counts by. */
+/** A code row's height, whole device pixels at the app's size and this screen (shared/util.ts#rowOf): what a long list counts by. */
 export const rowHeight = computed(() =>
   rowOf(
     settings.value.code,
@@ -773,7 +773,7 @@ export function writeNote(at?: Anchor) {
 export const tourHere = signal<{ name: string; step: number } | undefined>(
   undefined
 );
-/** Where the app stands, as a note or a place added now keeps it, a place given said in its words (lib/from.ts#fromRoute). */
+/** Where the app stands, as a note or a place added now keeps it, a place given said in its words (shared/from.ts#fromRoute). */
 export function fromHere(at?: Anchor) {
   const r = route.value;
   // The trees, for the node's name, only where a doc shows

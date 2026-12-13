@@ -46,7 +46,7 @@ export const Keyed = ({ text }: { text: string }) => (
   </>
 );
 
-/** A control's tooltip, with its key: the words, and the actions whose keys it draws (ui/bits.tsx#Tip). */
+/** A control's tooltip, with its key: the words, and the actions whose keys it draws (shared/Tip.tsx#Tip). */
 export const tip = (words: string, ...keys: Action[]) => ({
   "data-tip": words,
   ...(keys.length && {

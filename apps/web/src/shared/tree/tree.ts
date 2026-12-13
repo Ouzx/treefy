@@ -11,7 +11,7 @@ export interface CallSaid {
 }
 
 /**
- * A tree's node as treefy's web app draws it (apps/local/app/lib/tree.ts#groups), read by treefy's own core: the page's trees are
+ * A tree's node as treefy's web app draws it (apps/local/app/shared/tree.ts#groups), read by treefy's own core: the page's trees are
  * written as plain-text trees in the treefy format, and drawn on the server with lines and dots.
  */
 export interface Row {

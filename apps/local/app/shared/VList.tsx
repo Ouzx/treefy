@@ -12,7 +12,7 @@ export interface VApi {
   show: (i: number, at?: At) => void;
 }
 
-/** Each list drawn, by its element: what finds a row by the page (ui/Find.tsx) brings it into view as the list's owner would. */
+/** Each list drawn, by its element: what finds a row by the page (modules/find/FindBar.tsx) brings it into view as the list's owner would. */
 export const vlists = new WeakMap<Element, VApi>();
 
 /** A list of this many rows or fewer draws them all while it is near the view. */
@@ -111,7 +111,7 @@ const gap = (key: string, h: number) => (
  * Many rows of code, drawn only near the view of the pane that scrolls them, so a file of thousands opens, scrolls and folds at
  * once; the rest stand as empty room of their height. A row is measured once drawn; one not drawn yet is a line high, or, where
  * lines wrap, as many lines as its text (`lens`, in characters) fills. Rows are drawn on the scroll itself, past the view either way
- * by more than a fast frame scrolls (lib/vlist.ts#stretchFor), never a frame late; a list the view left far behind draws none, so a
+ * by more than a fast frame scrolls (shared/stretch.ts#stretchFor), never a frame late; a list the view left far behind draws none, so a
  * long page read to its end holds no more rows than its top. A short list draws whole while near the view. A row a peek hangs in
  * stays drawn. The list scrolls in the pane around it, else, `own`, it is its own pane.
  */
@@ -195,7 +195,7 @@ export function VList({
       const z = zoomIn(pane, p);
       top = (p.top + pane.clientTop * z - el.getBoundingClientRect().top) / z;
     }
-    // A row a peek was opened in since it drew stays drawn, wherever the view goes (ui/Peek.tsx#openPeek)
+    // A row a peek was opened in since it drew stays drawn, wherever the view goes (modules/peek/Peek.tsx#openPeek)
     for (const host of el.querySelectorAll(":scope > [data-vi] > .pk-host")) {
       keep.add(Number((host.parentElement as HTMLElement).dataset.vi));
     }
@@ -255,7 +255,7 @@ export function VList({
         moved = true;
       }
       heights[i] = h;
-      // A peek hangs as a row's last child (ui/Peek.tsx#openPeek)
+      // A peek hangs as a row's last child (modules/peek/Peek.tsx#openPeek)
       if (r.lastElementChild?.classList.contains("pk-host")) {
         keep.add(i);
       } else {

@@ -14,7 +14,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
 │   │     or one binary for each OS, the app inside it, compiled by Bun: pnpm --filter @treefy/cli build:bin ← see [[docs/release]] → apps/cli/build-bin.ts
 │   └── The app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
-│         Git and the files on disk, as the server and the CLI reach them (apps/local/io.ts)
+│         Git and the files on disk, as the server and the CLI reach them (apps/local/shared/io.ts)
 └── 3. Tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
       the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
       the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod (./package.json)
@@ -28,29 +28,29 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 
 The app's files that other docs name by symbol only, whole, for a change outside those symbols:
 
-- `apps/local/app/lib/appwin.ts`
-- `apps/local/app/lib/commits.ts`
-- `apps/local/app/lib/editor.ts`
-- `apps/local/app/lib/intent.ts`
-- `apps/local/app/lib/keys.ts`
-- `apps/local/app/lib/layers.ts`
-- `apps/local/app/lib/outline.ts`
-- `apps/local/app/lib/perf.ts`
-- `apps/local/app/lib/prs.ts`
-- `apps/local/app/lib/shiki.ts`
-- `apps/local/app/lib/sound.ts`
-- `apps/local/app/lib/tree.ts`
-- `apps/local/app/lib/weigh.ts`
-- `apps/local/app/lib/words.ts`
-- `apps/local/app/ui/Crumbs.tsx`
-- `apps/local/app/ui/FileSide.tsx`
-- `apps/local/app/ui/Perf.tsx`
-- `apps/local/app/ui/outline.tsx`
-- `apps/local/app/ui/where.ts`
-- `apps/local/assets.ts`
+- `apps/local/app/shared/appwin.ts`
+- `apps/local/app/modules/review/picked.ts`
+- `apps/local/app/shared/editor.ts`
+- `apps/local/app/shared/intent.ts`
+- `apps/local/app/shared/keys.ts`
+- `apps/local/app/shared/layers.ts`
+- `apps/local/app/shared/outlineOf.ts`
+- `apps/local/app/modules/perf/timer.ts`
+- `apps/local/app/shared/prs.ts`
+- `apps/local/app/shared/shiki.ts`
+- `apps/local/app/shared/sound.ts`
+- `apps/local/app/shared/tree.ts`
+- `apps/local/app/shared/weigh.ts`
+- `apps/local/app/shared/words.ts`
+- `apps/local/app/shared/Crumbs.tsx`
+- `apps/local/app/shared/FileSide.tsx`
+- `apps/local/app/modules/perf/Perf.tsx`
+- `apps/local/app/shared/outline.tsx`
+- `apps/local/app/shared/where.ts`
+- `apps/local/modules/app/assets.ts`
 - `apps/local/build.ts`
-- `apps/local/emoji.ts`
-- `apps/local/open.ts`
+- `apps/local/shared/emoji.ts`
+- `apps/local/modules/app/open.ts`
 
 ## The CLI
 

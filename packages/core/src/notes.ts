@@ -8,7 +8,7 @@ import { idOf, targetOf } from "./review/target";
 import type { Review, Target } from "./review/types";
 import { nodes } from "./view";
 
-// Review sessions and tours as every part reads them: the server and the CLI keep them on disk (apps/local/notes.ts), the mod
+// Review sessions and tours as every part reads them: the server and the CLI keep them on disk (apps/local/shared/notes.ts), the mod
 // through its own file access; this is what they share, with no file access of its own
 
 /** What a note or a tour step points at: a node of a tree doc (by its label, which survives edits), and/or lines of a file. */

@@ -1,5 +1,5 @@
 /* The lines your agent's calls and doubts are on: its dashed edge down their first numbers, lit with no hover, the mark at the first
-   (ui/AgentCall.tsx#LineCall); old beside new, at the new side's, which they are on. Three dashes a row, so a run reads as one edge.
+   (shared/AgentCall.tsx#LineCall); old beside new, at the new side's, which they are on. Three dashes a row, so a run reads as one edge.
    With a node's blue edge (.hl) too, the agent's keeps the outside and the blue sits just inside it: both show */
 .cl.agt > .ln:nth-child(1 of .ln),
 .sbs.agt > .cl.half:last-child > .ln {

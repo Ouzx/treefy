@@ -231,7 +231,7 @@
   border-left: 0;
   border-top: 1px solid var(--border);
 }
-/* The atlases' states and line hues, the legend's samples of them too (ui/Legend.tsx) */
+/* The atlases' states and line hues, the legend's samples of them too (modules/help/Legend.tsx) */
 .atlas-wrap,
 .lgd {
   --pr-open: var(--green);
