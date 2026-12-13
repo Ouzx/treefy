@@ -135,7 +135,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-097 · The box finds a change by its kind and name; ` twice opens it at prs: → apps/local/app/lib/box.ts#read
 └── The owner's eighth review round, 2026-12-13
     ├── ADR-098 · Ctrl or ⌘ and P open the box too, with Shift at its commands → apps/local/app/lib/keys.ts#KEYS
-    └── ADR-099 · A review session emptied of its notes leaves the list → apps/local/notes.ts#sessions
+    ├── ADR-099 · A review session emptied of its notes leaves the list → apps/local/notes.ts#sessions
+    └── ADR-100 · A tour step's circle is its check: done, or not again → apps/local/app/ui/Wizard.tsx
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -760,3 +761,9 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner: a session whose notes he had cleared stayed in the sessions' list as "No notes yet", beside the new one.
 - **Decision:** the sessions listed are the ones with a note, and the one open, empty or not (apps/local/notes.ts#sessions). Its file stays, so a note written to it again brings it back.
 - **Consequences:** `treefy notes` and the app list the same sessions; an emptied one is gone from both until it holds a note.
+
+## ADR-100 · A tour step's circle is its check: done, or not again
+
+- **Context:** the owner asked to uncheck the tour's steps when he wants. A step with changes could be unmarked with Ctrl and Space while on it; one with nothing to mark, done once read, could not be undone at all, and the circles in the step list only showed the state.
+- **Decision:** each step's circle in the list is a button of its own over the row: pressed, the step turns done or not, its changes marked or unmarked as one, a step with nothing to mark read or not, and nothing else moves (apps/local/app/ui/Wizard.tsx). Ctrl and Space, and Backspace pressed twice, unmark a read step as they do a marked one.
+- **Consequences:** the steps read stay in the browser as before; unmarking a step's changes is a step undo takes back, unreading one isn't.

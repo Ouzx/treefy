@@ -10671,3 +10671,25 @@ button.call:active {
 .kmotions strong {
   color: var(--fg);
 }
+/* A Wizard step's circle is its check: a press over it marks the step done, or not again, and goes nowhere */
+.wli {
+  position: relative;
+}
+.wck {
+  position: absolute;
+  left: 12px;
+  top: 8px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.wck:hover + .wi .wn,
+.wck:focus-visible + .wi .wn {
+  box-shadow: 0 0 0 3px var(--accent-soft-2);
+  transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+}

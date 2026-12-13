@@ -416,12 +416,30 @@ function Walk({
   const done = steps.filter((_, k) => doneAt(k)).length;
   const to = (k: number) =>
     patch({ step: Math.max(0, Math.min(steps.length - 1, k)) });
-  const see = (k: number) =>
+  // A step with nothing to mark is done once read, and not done again when you say so
+  const seeing = (k: number, on: boolean) =>
     setSeen((s) => {
-      const n = new Set(s).add(k);
+      const n = new Set(s);
+      if (on) {
+        n.add(k);
+      } else {
+        n.delete(k);
+      }
       kept.set(seenKey, [...n]);
       return n;
     });
+  const see = (k: number) => seeing(k, true);
+  /** A step's check, pressed or keyed: done or not, its changes marked or unmarked; one with none, read or not. */
+  const flipStep = (k: number, on = !doneAt(k)) => {
+    const s = steps[k]!;
+    if (!s.keys.length) {
+      return seeing(k, on);
+    }
+    const has = (x: string) => marks.value.has(x);
+    if (on ? !s.keys.every(has) : s.keys.some(has)) {
+      check(s.keys, on, u, titles, s.v ? "tree" : "code");
+    }
+  };
   const next = () => {
     if (step && !step.keys.length) {
       see(i);
@@ -641,8 +659,8 @@ function Walk({
             check(step.keys, on, u, titles, step.v ? "tree" : "code");
           }
           flash(row());
-        } else if (on) {
-          see(i);
+        } else {
+          seeing(i, on);
           flash(row());
         }
       } else if (k === "sinceWhole") {
@@ -677,10 +695,8 @@ function Walk({
         } else if (card) {
           checkCard(card, does === "turn" ? undefined : does === "mark");
         } else if (does === "unmark" || (does === "turn" && doneAt(i))) {
-          // Ctrl and Space unmarks a step, as a second Space does one reviewed; Space alone only marks
-          if (step?.keys.some((x) => marks.value.has(x))) {
-            check(step.keys, false, u, titles, step.v ? "tree" : "code");
-          }
+          // Ctrl and Space unmarks a step, as a second Space does one reviewed, one read with nothing to mark too; Space alone only marks
+          flipStep(i, false);
         } else {
           finish();
         }
@@ -773,7 +789,19 @@ function Walk({
                 {head !== (k ? chapter(steps[k - 1]!) : "") && (
                   <li class="wgrp">{head}</li>
                 )}
-                <li>
+                <li class="wli">
+                  {/* Its circle is its check: pressed, the step done or not again, wherever you are */}
+                  <button
+                    type="button"
+                    class="wck"
+                    aria-label={`${doneAt(k) ? "Mark not done" : "Mark done"}: ${s.title}`}
+                    title={
+                      doneAt(k)
+                        ? "Done: press to mark it not done"
+                        : "Mark it done"
+                    }
+                    onClick={() => flipStep(k)}
+                  />
                   <button
                     type="button"
                     class={`wi ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
