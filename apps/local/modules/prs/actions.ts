@@ -1,0 +1,619 @@
+import { createHash } from "node:crypto";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+
+import type { Io } from "@treefy/core";
+
+import type {
+  CheckoutPlan,
+  CleanPlan,
+  Method,
+  Pr,
+  PrGraph,
+  Restacked,
+  RestackPlan,
+  RestackStep,
+} from "../../app/types";
+import { worktrees } from "../../shared/data";
+import { held, METHODS, shown } from "./prs";
+import type { Gh } from "./prs";
+
+/** Why an action on the PRs is refused, with the HTTP status that says so. */
+export class Refusal extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const object = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Turns on auto-merge for an open PR, with the method you confirmed, for the head you saw: GitHub merges it once its checks and
+ * reviews allow, at once when they already do, and never a head that moved since. What gh said, else why it was refused.
+ */
+export async function merge(run: Gh, root: string, g: PrGraph, input: unknown) {
+  const ok =
+    object(input) &&
+    Object.keys(input).sort().join(",") === "method,number,sha" &&
+    Number.isInteger(input.number) &&
+    (input.number as number) > 0 &&
+    METHODS.includes(input.method as Method) &&
+    typeof input.sha === "string" &&
+    /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(input.sha);
+  if (!ok) {
+    throw new Refusal(
+      400,
+      'send {"number": <the PR>, "method": "merge", "squash" or "rebase", "sha": <the head commit you saw>}'
+    );
+  }
+  const { number, method, sha } = input as {
+    number: number;
+    method: Method;
+    sha: string;
+  };
+  const p = g.prs.find((q) => q.number === number);
+  if (!p) {
+    throw new Refusal(404, `no PR #${number}`);
+  }
+  if (p.state !== "open") {
+    throw new Refusal(
+      409,
+      `#${number} is ${p.state === "draft" ? "a draft" : p.state}: only an open PR merges`
+    );
+  }
+  if (p.sha !== sha) {
+    throw new Refusal(
+      409,
+      `#${number} has moved since you looked: read the PRs again`
+    );
+  }
+  return (
+    await run(
+      [
+        "pr",
+        "merge",
+        String(number),
+        "--auto",
+        `--${method}`,
+        "--match-head-commit",
+        sha,
+      ],
+      root
+    ).catch((e: unknown) => {
+      throw new Refusal(502, e instanceof Error ? e.message : String(e));
+    })
+  ).trim();
+}
+
+/** A folder the app shows, as git takes it: from the repo's own folder unless it's absolute. */
+const full = (root: string, path: string) =>
+  isAbsolute(path) ? path : join(root, path);
+const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** A branch name as a request sends one: one git takes for a branch, as written; @{-1} and the like, which git would expand, aren't. */
+async function branchName(io: Io, root: string, v: unknown) {
+  if (typeof v !== "string" || !v || v.length > 250) {
+    return undefined;
+  }
+  return (
+    await io
+      .git(["-C", root, "check-ref-format", "--branch", v])
+      .catch(() => "")
+  ).trim() === v
+    ? v
+    : undefined;
+}
+
+/**
+ * The restack of a stack from `branch` up, once the branch it's on moved on: a rebase with --update-refs at each branch checked out
+ * somewhere, at the top of each line and where lines part, from the bottom up; a branch with just one on it moves with the rebase
+ * above it, as git moves any other branch that points into what moves, which the plan names. Only a branch here, stacked on another
+ * branch here that moved on.
+ */
+export async function restackPlan(
+  io: Io,
+  root: string,
+  g: PrGraph,
+  branch: string
+): Promise<RestackPlan> {
+  const here = (p?: Pr) =>
+    !!p?.tip && p.state !== "merged" && p.state !== "closed";
+  const me = g.prs.find((p) => p.head === branch && here(p));
+  const under = g.prs.find((p) => p.id === me?.parent);
+  if (!me || !under || !here(under)) {
+    throw new Refusal(
+      404,
+      `${branch} is no branch here stacked on another branch here`
+    );
+  }
+  // As git says now, not the graph kept, which an action a moment ago may have outdated
+  if (
+    Number(
+      await io.git([
+        "-C",
+        root,
+        "rev-list",
+        "--count",
+        `${branch}..${under.head}`,
+      ])
+    ) === 0
+  ) {
+    throw new Refusal(
+      409,
+      `${branch} already holds every commit of ${under.head}`
+    );
+  }
+  // It and each live branch here stacked on it, up, parents first
+  const chain = [me];
+  for (let i = 0; i < chain.length; i++) {
+    chain.push(
+      ...g.prs.filter(
+        (p) => p.parent === chain[i]!.id && here(p) && !chain.includes(p)
+      )
+    );
+  }
+  const out = await worktrees(io, root);
+  const anchor = (p: Pr) =>
+    out.has(p.head) || chain.filter((q) => q.parent === p.id).length !== 1;
+  const refs = (
+    await io.git([
+      "-C",
+      root,
+      "for-each-ref",
+      "--format=%(objectname) %(refname:short)",
+      "refs/heads",
+    ])
+  )
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => l.split(" "));
+  const steps: RestackStep[] = [];
+  for (const p of chain.filter(anchor)) {
+    // Onto the nearest rebased below it, else the branch that moved on; what moves is what it holds past where it left that one
+    let on = under.head;
+    for (
+      let q = chain.find((x) => x.id === p.parent);
+      q;
+      q = chain.find((x) => x.id === q!.parent)
+    ) {
+      if (anchor(q)) {
+        on = q.head;
+        break;
+      }
+    }
+    // Where it met that one: the newest of its commits that one's tip held, as the graph reads reflogs, else where they part; so a
+    // commit that one was made from or dropped stays this one's, as git's --fork-point wouldn't keep it
+    const parted =
+      (await io.git(["-C", root, "merge-base", on, p.head])).trim() || on;
+    const theirs = new Set((await held(io, root, on)).commits);
+    const from =
+      (
+        await io.git([
+          "-C",
+          root,
+          "rev-list",
+          "--first-parent",
+          `${parted}..${p.head}`,
+        ])
+      )
+        .split("\n")
+        .find((c) => theirs.has(c)) ?? parted;
+    const moving = new Set(
+      (await io.git(["-C", root, "rev-list", `${from}..${p.head}`]))
+        .split("\n")
+        .filter(Boolean)
+    );
+    const moves = refs
+      .filter(
+        ([tip, name]) => name !== p.head && moving.has(tip!) && !out.has(name!)
+      )
+      .map(([, name]) => name!);
+    steps.push({
+      branch: p.head,
+      on,
+      from,
+      ...(out.has(p.head) && { worktree: shown(root, out.get(p.head)!) }),
+      moves,
+    });
+  }
+  const dirty: string[] = [];
+  for (const s of steps) {
+    if (
+      s.worktree &&
+      (
+        await io.git([
+          "-C",
+          full(root, s.worktree),
+          "--no-optional-locks",
+          "status",
+          "--porcelain",
+        ])
+      ).trim()
+    ) {
+      dirty.push(s.worktree);
+    }
+  }
+  return { onto: under.head, steps, dirty };
+}
+
+/**
+ * Runs a restack's plan, a rebase a step, nothing pushed: the branches moved; else where it stopped, the rebase in progress aborted,
+ * with the files that conflict, or what git said. A worktree with uncommitted changes refuses it before anything moves.
+ */
+export async function restack(
+  io: Io,
+  root: string,
+  plan: RestackPlan
+): Promise<Restacked> {
+  if (plan.dirty.length) {
+    throw new Refusal(
+      409,
+      `uncommitted changes in ${plan.dirty.join(", ")}: commit or stash them first`
+    );
+  }
+  const done: string[] = [];
+  for (const s of plan.steps) {
+    const box = s.worktree
+      ? undefined
+      : mkdtempSync(join(tmpdir(), "treefy-restack-"));
+    const at = box ? join(box, "tree") : full(root, s.worktree!);
+    try {
+      if (box) {
+        await io.git(["-C", root, "worktree", "add", "--quiet", at, s.branch]);
+      }
+      const failed = await io
+        .git([
+          "-C",
+          at,
+          "rebase",
+          "--quiet",
+          "--update-refs",
+          "--onto",
+          s.on,
+          s.from,
+        ])
+        .then(() => "", said);
+      const going = await Promise.all(
+        ["rebase-merge", "rebase-apply"].map(async (d) =>
+          existsSync(
+            resolve(
+              at,
+              (await io.git(["-C", at, "rev-parse", "--git-path", d])).trim()
+            )
+          )
+        )
+      );
+      if (going.some(Boolean)) {
+        const files = (
+          await io.git(["-C", at, "diff", "--name-only", "--diff-filter=U"])
+        )
+          .split("\n")
+          .filter(Boolean);
+        await io.git(["-C", at, "rebase", "--abort"]);
+        return { done, stopped: { branch: s.branch, on: s.on, files } };
+      }
+      if (failed) {
+        return {
+          done,
+          stopped: { branch: s.branch, on: s.on, files: [], error: failed },
+        };
+      }
+      done.push(s.branch, ...s.moves);
+    } finally {
+      if (box) {
+        await io
+          .git(["-C", root, "worktree", "remove", "--force", at])
+          .catch(() => {});
+        rmSync(box, { recursive: true, force: true });
+        await io.git(["-C", root, "worktree", "prune"]).catch(() => {});
+      }
+    }
+  }
+  return { done };
+}
+
+/**
+ * The branches here whose PRs merged, each with its worktree, to delete; or `only` those. One is kept when other PRs merge into it
+ * (a release PR from dev, a back-merge from main), an open PR still comes from it, your own checkout is on it, it holds a commit the
+ * merged PR didn't, or its worktree has uncommitted changes.
+ */
+export async function cleanupPlan(
+  io: Io,
+  root: string,
+  g: PrGraph,
+  only?: string[]
+): Promise<CleanPlan> {
+  const out = await worktrees(io, root);
+  const tips = new Map(
+    (
+      await io.git([
+        "-C",
+        root,
+        "for-each-ref",
+        "--format=%(refname:short) %(objectname)",
+        "refs/heads",
+      ])
+    )
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => l.split(" ") as [string, string])
+  );
+  const mine = (
+    await io.git(["-C", root, "symbolic-ref", "-q", "--short", "HEAD"])
+  ).trim();
+  const plan: CleanPlan = { remove: [], kept: [] };
+  const seen = new Set<string>();
+  const into = new Set(g.prs.map((q) => q.base));
+  for (const p of g.prs) {
+    const tip = tips.get(p.head);
+    if (
+      p.state !== "merged" ||
+      !p.number ||
+      !tip ||
+      p.head === g.base ||
+      seen.has(p.head) ||
+      (only && !only.includes(p.head))
+    ) {
+      continue;
+    }
+    seen.add(p.head);
+    const keep = (why: string) =>
+      plan.kept.push({ branch: p.head, pr: p.number!, why });
+    // How many commits the branch here holds past the head GitHub merged; none known when that head isn't here
+    const past = p.sha
+      ? await io
+          .git(["-C", root, "rev-list", "--count", `${p.sha}..${tip}`])
+          .then(Number, () => -1)
+      : -1;
+    const at = out.get(p.head);
+    if (into.has(p.head)) {
+      keep("other PRs merge into it");
+    } else if (
+      g.prs.some(
+        (q) => q.head === p.head && (q.state === "open" || q.state === "draft")
+      )
+    ) {
+      keep("an open PR still comes from it");
+    } else if (p.head === mine) {
+      keep("your own checkout is on it");
+    } else if (!p.sha) {
+      keep("GitHub didn't say which head it merged");
+    } else if (past < 0) {
+      keep(
+        `its merged head ${p.sha.slice(0, 6)} isn't here: fetch, then clean up`
+      );
+    } else if (past > 0) {
+      keep(
+        `it has ${past === 1 ? "1 commit" : `${past} commits`} the merged PR doesn't`
+      );
+    } else if (
+      at &&
+      (
+        await io.git(["-C", at, "--no-optional-locks", "status", "--porcelain"])
+      ).trim()
+    ) {
+      keep(`uncommitted changes in ${shown(root, at)}`);
+    } else {
+      plan.remove.push({
+        branch: p.head,
+        pr: p.number,
+        ...(at && { worktree: shown(root, at) }),
+      });
+    }
+  }
+  return plan;
+}
+
+/** Runs a clean up's plan: each worktree removed, as git removes a clean one, then its branch deleted; nothing pushed. */
+export async function cleanup(io: Io, root: string, plan: CleanPlan) {
+  const removed: CleanPlan["remove"] = [];
+  for (const x of plan.remove) {
+    try {
+      if (x.worktree) {
+        await io.git([
+          "-C",
+          root,
+          "worktree",
+          "remove",
+          full(root, x.worktree),
+        ]);
+      }
+      await io.git(["-C", root, "branch", "-D", x.branch]);
+    } catch (e) {
+      return { removed, stopped: { branch: x.branch, error: said(e) } };
+    }
+    removed.push(x);
+  }
+  return { removed };
+}
+
+/**
+ * Where an open PR whose branch isn't here would be checked out: worktrees/wt-<repo>-pr-<n> in the repo's folder, on its branch;
+ * and whether git there would need telling to ignore worktrees/.
+ */
+export async function checkoutPlan(
+  io: Io,
+  root: string,
+  g: PrGraph,
+  number: number
+): Promise<CheckoutPlan> {
+  const p = g.prs.find((q) => q.number === number);
+  if (!p) {
+    throw new Refusal(404, `no PR #${number}`);
+  }
+  if (p.state !== "open" && p.state !== "draft") {
+    throw new Refusal(
+      409,
+      `#${number} is ${p.state}: only an open PR is checked out`
+    );
+  }
+  if (p.entry) {
+    throw new Refusal(
+      409,
+      `#${number}'s branch ${p.head} is here already: review it`
+    );
+  }
+  const path = `worktrees/wt-${basename(root)}-pr-${number}`;
+  if (existsSync(join(root, path))) {
+    throw new Refusal(409, `${path} is there already`);
+  }
+  return {
+    number,
+    branch: p.head,
+    path,
+    ignore: !(await io.git(["-C", root, "check-ignore", path])).trim(),
+  };
+}
+
+/** Checks a PR out as its plan says: worktrees/ ignored through the repo's own exclude file, then gh pr checkout into the worktree. */
+export async function checkout(
+  io: Io,
+  run: Gh,
+  root: string,
+  plan: CheckoutPlan
+) {
+  const at = join(root, plan.path);
+  mkdirSync(dirname(at), { recursive: true });
+  if (plan.ignore) {
+    const file = join(
+      resolve(
+        root,
+        (await io.git(["-C", root, "rev-parse", "--git-common-dir"])).trim()
+      ),
+      "info",
+      "exclude"
+    );
+    mkdirSync(dirname(file), { recursive: true });
+    const text = existsSync(file) ? readFileSync(file, "utf-8") : "";
+    appendFileSync(
+      file,
+      `${text && !text.endsWith("\n") ? "\n" : ""}/worktrees/\n`
+    );
+  }
+  await run(
+    ["pr", "checkout", String(plan.number), "--worktree", at],
+    root
+  ).catch((e: unknown) => {
+    throw new Refusal(502, said(e));
+  });
+  const branch =
+    (
+      await io.git(["-C", at, "symbolic-ref", "-q", "--short", "HEAD"])
+    ).trim() || plan.branch;
+  return { entry: `branch:${branch}`, path: plan.path };
+}
+
+/** The last action asked of each repo: the next waits for it, so two at once can't undo each other's rebase. */
+const lanes = new Map<string, Promise<unknown>>();
+
+/**
+ * An action on the PRs as a request sends it, its input checked whole, one at a time per repo. A restack, a clean up and a checkout
+ * run in two asks: {"dry": true} says what it would change and gives a tag, then {"tag": …} runs it only while it would change
+ * exactly that.
+ */
+export function act(
+  io: Io,
+  run: Gh,
+  root: string,
+  g: PrGraph,
+  action: string,
+  input: unknown
+): Promise<object> {
+  const next = (lanes.get(root) ?? Promise.resolve()).then(() =>
+    actNow(io, run, root, g, action, input)
+  );
+  lanes.set(
+    root,
+    next.catch(() => {})
+  );
+  return next;
+}
+
+async function actNow(
+  io: Io,
+  run: Gh,
+  root: string,
+  g: PrGraph,
+  action: string,
+  input: unknown
+): Promise<object> {
+  if (action === "merge") {
+    return { said: await merge(run, root, g, input) };
+  }
+  const fields = {
+    restack: ["branch", "dry", "tag"],
+    cleanup: ["only", "dry", "tag"],
+    checkout: ["number", "dry", "tag"],
+  }[action];
+  if (!fields) {
+    throw new Refusal(404, `no action ${action}`);
+  }
+  if (
+    !object(input) ||
+    Object.keys(input).some((k) => !fields.includes(k)) ||
+    (input.dry !== true &&
+      (input.dry !== undefined || typeof input.tag !== "string"))
+  ) {
+    throw new Refusal(
+      400,
+      `send {${{ restack: '"branch": <its name>, ', cleanup: '"only"?: [<branch names>], ', checkout: '"number": <the PR>, ' }[action]}"dry": true} to see what it would change, then the same with "tag": <its tag> to do it`
+    );
+  }
+  let plan: RestackPlan | CleanPlan | CheckoutPlan;
+  if (action === "restack") {
+    const branch = await branchName(io, root, input.branch);
+    if (!branch) {
+      throw new Refusal(400, "branch is a branch name, as git takes one");
+    }
+    plan = await restackPlan(io, root, g, branch);
+  } else if (action === "cleanup") {
+    const only =
+      input.only === undefined
+        ? undefined
+        : Array.isArray(input.only) && input.only.length <= 100
+          ? await Promise.all(input.only.map((b) => branchName(io, root, b)))
+          : [undefined];
+    if (only?.some((b) => !b)) {
+      throw new Refusal(
+        400,
+        "only is a list of at most 100 branch names, as git takes them"
+      );
+    }
+    plan = await cleanupPlan(io, root, g, only as string[] | undefined);
+  } else {
+    if (!Number.isInteger(input.number) || (input.number as number) < 1) {
+      throw new Refusal(400, "number is a PR number");
+    }
+    plan = await checkoutPlan(io, root, g, input.number as number);
+  }
+  const tag = createHash("sha256")
+    .update(JSON.stringify(plan))
+    .digest("base64url")
+    .slice(0, 16);
+  if (input.dry === true) {
+    return { plan, tag };
+  }
+  if (input.tag !== tag) {
+    throw new Refusal(
+      409,
+      "what it would change has changed since you looked: look again"
+    );
+  }
+  if (action === "restack") {
+    return restack(io, root, plan as RestackPlan);
+  }
+  return action === "cleanup"
+    ? cleanup(io, root, plan as CleanPlan)
+    : checkout(io, run, root, plan as CheckoutPlan);
+}

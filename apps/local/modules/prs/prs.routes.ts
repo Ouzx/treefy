@@ -4,7 +4,7 @@ import type { Ask } from "../../shared/http";
 import { io } from "../../shared/io";
 import { deleteLink, links, saveLink } from "../../shared/notes";
 import type { Repo, Served } from "../repos/repo";
-import { act, Refusal } from "./prs";
+import { act, Refusal } from "./actions";
 
 /** A repo's PRs and where its work stands, each as kept; a PR acted on; the links drawn between PRs. */
 export async function prsRoutes(
