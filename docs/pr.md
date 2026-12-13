@@ -2,18 +2,18 @@
 
 ```tree
 A pull request's flow: every PR carries the flows it changes, their changes marked, every flag answered, and its changed files (skills/treefy/SKILL.md, apps/cli/treefy.ts)
-├── 1. The flows and the flags → `treefy review --body` → apps/cli/body.ts#body
-│   ├── Each tree doc the change touches or that explains its code → its tree diff, then each section it changed → apps/cli/body.ts#flows
-│   ├── Each flag on a line of its own, to answer → apps/cli/body.ts#flagged
+├── 1. The flows and the flags → `treefy review --body` → apps/cli/shared/body.ts#body
+│   ├── Each tree doc the change touches or that explains its code → its tree diff, then each section it changed → apps/cli/shared/body.ts#flows
+│   ├── Each flag on a line of its own, to answer → apps/cli/shared/body.ts#flagged
 │   └── No tree doc touched → no `## Flow`
 ├── 2. The body → what changed and why on top, an answer after each flag, the closing lines last
-│   ├── A flag left unanswered → no PR → apps/cli/body.ts#unanswered
+│   ├── A flag left unanswered → no PR → apps/cli/shared/body.ts#unanswered
 │   │     treefy check lists forty at most, then how many more, as many files no node explains is often a folder .gitignore should leave out (apps/cli/treefy.ts#SHOWN)
-│   └── A PR stacked on another → written and checked against its own base: treefy review --body and treefy check <body> commit:<base>..<head>, the changed files listed against that base → apps/cli/verbs.ts#folder, apps/cli/verbs.ts#readyOf
+│   └── A PR stacked on another → written and checked against its own base: treefy review --body and treefy check <body> commit:<base>..<head>, the changed files listed against that base → apps/cli/shared/repo.ts#folder, apps/cli/verbs/ready.ts#readyOf
 ├── 3. Open the PR → `gh pr create`
-├── 4. The changed files as a tree, each linked to its first hunk → apps/cli/treefy.ts#files
-│     written under the body's `## Changed files` heading (apps/cli/treefy.ts#into)
-└── 5. Ready to merge → `treefy ready`: what's left of the whole change, at once, each with its command; nothing left → exit 0 → apps/cli/verbs.ts#readyOf
+├── 4. The changed files as a tree, each linked to its first hunk → apps/cli/verbs/files.ts#files
+│     written under the body's `## Changed files` heading (apps/cli/verbs/files.ts#into)
+└── 5. Ready to merge → `treefy ready`: what's left of the whole change, at once, each with its command; nothing left → exit 0 → apps/cli/verbs/ready.ts#readyOf
     ├── In each repo the branch is in: flags its own open PR's body doesn't answer, read by gh; a PR stacked on another branch read since it; with no open PR, every flag
     ├── In each repo: a body whose flows are out of date → write it again
     ├── No tour or pre-review, one older than the change's last commit, or one with no step in one of its repos

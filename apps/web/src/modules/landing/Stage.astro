@@ -21,7 +21,7 @@ import ReviewView from "./ReviewView.astro";
 const { locale } = Astro.locals;
 const options = { locale };
 const reviewTree = m.review_tree({}, options);
-// The review as the CLI prints it (apps/cli/body.ts#reviewMarkdown), the flow's diff tree without its fence
+// The review as the CLI prints it (apps/cli/shared/body.ts#reviewMarkdown), the flow's diff tree without its fence
 const tree = reviewTree.split("\n").filter((line) => !line.startsWith("```"));
 const out = [
   "Review of the branch wt/backoff, since 3f2a1c9",

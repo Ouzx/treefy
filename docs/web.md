@@ -5,14 +5,14 @@ Legend: ① must read
 The app: review a change by its flows, from the local server in a window of its own, or a snapshot page (apps/local/app/main.tsx, apps/local/app/index.html)
 ├── 1. treefy app [--port N] [--no-open] [--review] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, shown in a window of its own → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
-│     one already serving that port takes this repo and shows it, and this one ends: one server however often it starts (apps/cli/treefy.ts#handOver)
-│     only when a process of yours listens there, on Linux: another account's listener after a killed run gets nothing, and this one serves (apps/cli/aside.ts#ours)
-│     ended by Ctrl-C, a kill or a closed terminal (SIGINT, SIGTERM, SIGHUP), it takes its key files with it (apps/cli/treefy.ts#appAt)
+│     one already serving that port takes this repo and shows it, and this one ends: one server however often it starts (apps/cli/verbs/app.ts#handOver)
+│     only when a process of yours listens there, on Linux: another account's listener after a killed run gets nothing, and this one serves (apps/cli/verbs/aside.ts#ours)
+│     ended by Ctrl-C, a kill or a closed terminal (SIGINT, SIGTERM, SIGHUP), it takes its key files with it (apps/cli/verbs/app.ts#appAt)
 │     one of another version steps aside, so a launch after an update shows the version installed: asked by POST /api/quit (apps/local/modules/app/app.routes.ts#appRoutes)
-│     one from before 0.7.0, which can't be asked, stopped on Linux: the process listening on the port, yours, a treefy app by its command line (apps/cli/aside.ts#stopApp, apps/cli/aside.ts#isTreefyApp)
-│     never treefy mcp, another treefy command or another program; one it can't stop says so, and opens instead (apps/cli/aside.ts#listenerOf)
+│     one from before 0.7.0, which can't be asked, stopped on Linux: the process listening on the port, yours, a treefy app by its command line (apps/cli/verbs/aside.ts#stopApp, apps/cli/verbs/aside.ts#isTreefyApp)
+│     never treefy mcp, another treefy command or another program; one it can't stop says so, and opens instead (apps/cli/verbs/aside.ts#listenerOf)
 │     --review: shown at the change treefy review reads here, a branch's own commits, else the uncommitted changes (apps/cli/treefy.ts)
-│     outside a repo, as from the menu entry the installers make: the running one's app shown, else the repos connected before, or none (apps/cli/treefy.ts#configOf)
+│     outside a repo, as from the menu entry the installers make: the running one's app shown, else the repos connected before, or none (apps/cli/verbs/app.ts#configOf)
 │     with no repo the app asks for one: the switcher's connect form, open (apps/local/app/modules/shell/Shell.tsx#Shell)
 │     the window: a Chromium-family browser's app window, else the default browser's tab (apps/local/modules/app/open.ts#showApp, apps/local/modules/app/open.ts#chromium)
 │     in a browser profile of treefy's own beside its keys, never your everyday one: none of its extensions, and either closes alone (apps/local/modules/app/open.ts#windowArgs)
@@ -163,7 +163,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         a snap browser can't read that page, in a hidden folder: it opens the bare address, whose API with no key says to open the printed link (apps/local/modules/app/open.ts#showApp)
 │         the app takes ?key= off the address, keeps it in its tab's session storage, this port's alone, for a reload, and sends it with each ask (apps/local/app/source.ts#runKey, apps/local/app/source.ts#api)
 │         a tab with no key for this run, or no server at all, says which in the app's look, with treefy app to copy and Try again (apps/local/app/modules/shell/Unreached.tsx#Unreached, apps/local/app/main.tsx)
-│         a second treefy app reads it in the file only you can read (apps/cli/treefy.ts#handOver)
+│         a second treefy app reads it in the file only you can read (apps/cli/verbs/app.ts#handOver)
 │         its own Host: 127.0.0.1 or localhost by any port, as a forwarded port (VS Code Remote, ssh -L) reaches it on another
 │         no page in a frame: each sends frame-ancestors 'none', and another site's frame is refused as its other requests are (apps/local/server.ts#serve)
 ├── 2. A snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
@@ -238,9 +238,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     what's news between two reads (apps/local/app/shared/prs.ts#turns, apps/local/app/shared/prs.ts#answered); its own two falling notes (apps/local/app/shared/sound.ts#SOUNDS); never the OS's notifications
 │   ├── Draw → a text's trees on a page of their own: treefy's mark, then each tree in full, no header → apps/local/app/modules/draw/Draw.tsx
 │   │     a tree pasted anywhere outside a field opens it, as does the box's Draw a tree; each a step of history (apps/local/app/modules/draw/Draw.tsx#pasted, apps/local/app/store.ts#draw)
-│   │     treefy draw [<file>] [--port N] hands a tree, from a file in no repo or what comes in, to the app on the port, else serves one as treefy app does (apps/cli/treefy.ts#askApp, apps/cli/treefy.ts#appAt)
-│   │     a file of a repo, or one a lone tree's fence names by its path → the app at that file instead: a tree doc in Docs, any other in Files (apps/cli/treefy.ts#fileOf)
-│   │     a lone tree named review, or review and a word → that change's review, as treefy review reads it here (apps/cli/treefy.ts#changeOf)
+│   │     treefy draw [<file>] [--port N] hands a tree, from a file in no repo or what comes in, to the app on the port, else serves one as treefy app does (apps/cli/verbs/app.ts#askApp, apps/cli/verbs/app.ts#appAt)
+│   │     a file of a repo, or one a lone tree's fence names by its path → the app at that file instead: a tree doc in Docs, any other in Files (apps/cli/verbs/draw.ts#fileOf)
+│   │     a lone tree named review, or review and a word → that change's review, as treefy review reads it here (apps/cli/verbs/draw.ts#changeOf)
 │   │     kept by the server for its run, so a reload keeps it; a snapshot page keeps a paste in the page (apps/local/app/store.ts#drawing)
 │   │     none, or one the server no longer keeps: a box to paste one in
 │   │     its legend's markers as filters, as the plugin's: All, then each a line uses; one picked keeps its lines and the lines above them, opened (apps/local/app/shared/tree.ts#filtered, apps/local/app/modules/draw/Draw.tsx#Drawn)
@@ -378,7 +378,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     (apps/local/app/modules/review/picked.ts#picked, apps/local/app/modules/review/picked.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
 │   │   │     shift stretches the range from the commit picked last in that branch, each branch its own
 │   │   ├── Map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → apps/local/app/modules/review/MapView.tsx#MapView
-│   │   └── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/modules/review/FlagsView.tsx#FlagsView, apps/cli/body.ts#unanswered
+│   │   └── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/modules/review/FlagsView.tsx#FlagsView, apps/cli/shared/body.ts#unanswered
 │   │         each view opens with what it is and how to use it, folded away once read (apps/local/app/modules/review/MapView.tsx#ViewHelp)
 │   │         S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/modules/review/Review.tsx#nextFlag)
 │   │         the next is the first with no answer after the one at hand, in the order Flags lists them, around the end (apps/local/app/shared/derive.ts#flagAfter)

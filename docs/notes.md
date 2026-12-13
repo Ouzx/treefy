@@ -58,17 +58,17 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │         read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
 │         a submodule served on its own told too, as the store sits outside its git folder (apps/local/modules/live/watch.ts#watchStore)
 │         each place from the home's top, read in a submodule served on its own, or its snapshot, from that submodule's top (apps/local/shared/notes.ts#tourIn)
-├── 4. Pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md> → apps/cli/verbs.ts#tourOf
+├── 4. Pre-reviews: a fresh agent's call on each place, for the reviewer → treefy prereview --write <prereview.md> → apps/cli/verbs/tour.ts#tourOf
 │   ├── A tour whose every step heads its title with ✓ (skim it), ? (look at it) or ✗ (wrong), at: or code: naming its place → packages/core/src/notes.ts#tourFor
 │   ├── Saved under its entry, beside the tours → apps/local/shared/notes.ts#savePrereview
 │   └── The app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts
 │         its places from the repo's top, as a tour's (apps/local/shared/notes.ts#tourIn) ← see [[docs/review]]
 │         each call your agent's mark beside what it's about, its words on hover, never a block in the page (apps/local/app/shared/AgentCall.tsx#CallPop)
-└── 5. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs.ts#doubtOf
+└── 5. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
-    ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs.ts#dropOf
-    ├── The PR body → the doubts it holds, after its flags → apps/cli/body.ts#body
+    ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs/doubt.ts#dropOf
+    ├── The PR body → the doubts it holds, after its flags → apps/cli/shared/body.ts#body
     └── The app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
           each your agent's mark, ~, at the first of its lines, its dashed edge in your agent's color down them, its why on hover (apps/local/app/shared/AgentCall.tsx#LineCall)
 ```

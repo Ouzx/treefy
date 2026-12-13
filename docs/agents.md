@@ -2,7 +2,7 @@
 
 ```tree
 Legend: ① must read
-Agents' tools: the skill that tells an agent what to run, and the verbs it runs on the repo it names, from a shell or an MCP client (skills/treefy/SKILL.md, apps/cli/tools.ts)
+Agents' tools: the skill that tells an agent what to run, and the verbs it runs on the repo it names, from a shell or an MCP client (skills/treefy/SKILL.md, apps/cli/verbs/mcp.tools.ts)
 ├── 1. The skill → how to draw a tree, keep tree docs, open a pull request and answer a review, its steps run as treefy commands → skills/treefy/SKILL.md
 │     the installed treefy command; not installed → the one-line install, the app beside it
 │     a tree fenced as `tree`; older docs' `text` fences still read ← see [[docs/tree]]
@@ -14,21 +14,21 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 │   └── Linked repos → a doc that points into another repo: treefy link <name> <path>, so the link opens and the review checks it there
 │         one treefy review names as not linked: the agent finds that repo's folder on this machine and links it, never a guessed path
-├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview and link, each described once for every surface → apps/cli/tools.ts
+├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview and link, each described once for every surface → apps/cli/verbs/mcp.tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
-│   └── link → the repos linked to the project, by the first folder of the links into them; one linked, moved or unlinked → apps/cli/verbs.ts#linkOf
+│   └── link → the repos linked to the project, by the first folder of the links into them; one linked, moved or unlinked → apps/cli/verbs/link.ts#linkOf
 │         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#unlinkRepo, apps/local/shared/links.ts#nameFlaw)
-│         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
-│         every review the CLI makes reads them (apps/cli/verbs.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
+│         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs/review.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
+│         every review the CLI makes reads them (apps/cli/shared/repo.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
 ├── 3. A shell → treefy notes, notes --resolve, tour, review, docs, doubt, prereview, link and ready, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused
-│     the same functions as the tools, each on a folder, for every surface on Node (apps/cli/verbs.ts#notesText, apps/cli/verbs.ts#tourOf, apps/cli/verbs.ts#reviewText, apps/cli/verbs.ts#docs)
-│     what the review and the docs print, to a shell and an MCP client alike (apps/cli/body.ts#reviewMarkdown, apps/cli/body.ts#docsMarkdown)
-├── 4. An MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/treefy.ts#mcp
-│     VS Code's agents, Claude's and any other, each verb a tool as apps/cli/tools.ts describes it
+│     the same functions as the tools, each on a folder, for every surface on Node (apps/cli/verbs/notes.ts#notesText, apps/cli/verbs/tour.ts#tourOf, apps/cli/verbs/review.ts#reviewText, apps/cli/verbs/docs.ts#docs)
+│     what the review and the docs print, to a shell and an MCP client alike (apps/cli/shared/body.ts#reviewMarkdown, apps/cli/shared/body.ts#docsMarkdown)
+├── 4. An MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/verbs/mcp.ts#mcp
+│     VS Code's agents, Claude's and any other, each verb a tool as apps/cli/verbs/mcp.tools.ts describes it
 │   ├── Initialize, ping, tools/list and tools/call; a notification → no answer; any other method → -32601
-│   ├── A call → its verb on its repo, an absolute path of any folder in it → apps/cli/verbs.ts#tool
+│   ├── A call → its verb on its repo, an absolute path of any folder in it → apps/cli/verbs/mcp.ts#tool
 │   └── A verb that fails → its error is the answer, marked isError, for the model to read
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
     └── ① The guard, on every surface: the installed treefy asked, nothing said without it → mod/guard.ts#TREEFY
@@ -40,7 +40,15 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 
 Whole files, for a change outside the symbols the nodes name:
 
-- `apps/cli/verbs.ts`
+- `apps/cli/shared/repo.ts`
+- `apps/cli/verbs/docs.ts`
+- `apps/cli/verbs/doubt.ts`
+- `apps/cli/verbs/link.ts`
+- `apps/cli/verbs/mcp.ts`
+- `apps/cli/verbs/notes.ts`
+- `apps/cli/verbs/ready.ts`
+- `apps/cli/verbs/review.ts`
+- `apps/cli/verbs/tour.ts`
 
 Any agent gets the verbs from `treefy mcp`, named as a server in its MCP settings: for VS Code's agents, `mcp.json` in the repo's `.vscode` folder, or the user's own MCP settings. Each call names its repo, so one server serves every folder. Claude runs the commands, as the skill says, or calls the same server.
 

@@ -13,6 +13,8 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   ├── The CLI → the treefy command, run by Bun: bun apps/cli/treefy.ts → apps/cli/package.json
 │   │     from a plain clone too, the plugin's: Bun links the packages through the paths of its tsconfig, no node_modules needed (apps/cli/tsconfig.json)
 │   │     or one binary for each OS, the app inside it, compiled by Bun: pnpm --filter @treefy/cli build:bin ← see [[docs/release]] → apps/cli/build-bin.ts
+│   │     its verbs each a module beside its test, what two use in shared/, treefy.ts parsing and dispatching (ADR-105) (apps/cli/treefy.ts, apps/cli/shared/repo.ts)
+│   │     treefy diff <before> <after>: a diff block for each tree that changed, its trees each fenced block's, or the whole file's (apps/cli/verbs/diff.ts#compare, apps/cli/verbs/diff.ts#trees)
 │   └── The app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │         Git and the files on disk, as the server and the CLI reach them (apps/local/shared/io.ts)
 └── 3. Tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
@@ -58,4 +60,4 @@ Bun stays the runtime of the CLI and the local server: `bun apps/cli/treefy.ts`,
 
 ## treefy's parts
 
-The plugin installs from the repo itself (`.claude-plugin/marketplace.json`'s source is `./`), so `mod/`, `hooks/`, `skills/` and `.claude-plugin/` stay at the root. The mod imports the core by its relative path (`packages/core/src`), as Claude Code loads it with no packages installed, and the CLI's two files with no packages of their own, the tools' descriptions and what the review prints (`apps/cli/tools.ts`, `apps/cli/body.ts`); `pnpm test:mod` copies those four folders, the core's source and those two files to a temporary folder and runs `claude plugin test` there.
+The plugin installs from the repo itself (`.claude-plugin/marketplace.json`'s source is `./`), so `mod/`, `hooks/`, `skills/` and `.claude-plugin/` stay at the root. The mod imports the core by its relative path (`packages/core/src`), as Claude Code loads it with no packages installed, and the CLI's two files with no packages of their own, the tools' descriptions and what the review prints (`apps/cli/verbs/mcp.tools.ts`, `apps/cli/shared/body.ts`); `pnpm test:mod` copies those four folders, the core's source and those two files to a temporary folder and runs `claude plugin test` there.
