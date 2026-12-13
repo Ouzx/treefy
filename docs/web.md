@@ -359,7 +359,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each mark remembers when, at what revision, and a code change's lines, the newest 400, in your review beside the marks
 │   │   │     (apps/local/app/store.ts#mark, packages/core/src/marks.ts#Marked, apps/local/app/lib/marks.ts#units); the marks and the turn are the core's, shared by the server and the UI (packages/core/src/marks.ts, apps/local/app/lib/marks.ts)
 │   │   │     a hunk that changed since you marked it reads whole first; its toggle floats at the card's top right, under its header as you read down, and Shift+Q flips the card picked to what moved since, lines that came with the base gray (apps/local/app/ui/Review.tsx#flipSince)
-│   │   │     Shift+W or Shift+S open more of the file above or below what you read: the gap nearest the pane's reading line, again and again (apps/local/app/ui/Review.tsx#openMore)
+│   │   │     Shift+W or Shift+S open more of the file above or below what you read: the gap nearest the pane's reading line, again and again; below a hunk it says More lines, no number, till the file is read (apps/local/app/ui/Hunk.tsx#MoreLines; apps/local/app/ui/Review.tsx#openMore)
 │   │   │     (apps/local/app/ui/Hunk.tsx#priorOf, apps/local/app/ui/Hunk.tsx#SinceLines, packages/core/src/marks.ts#since, packages/core/src/marks.ts#lastReviewed)
 │   │   │     each earlier mark compared with a hunk once, kept by the mark and the hunk's lines, so a check elsewhere diffs neither again
 │   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift; Shift+C the last, then the one before (apps/local/app/ui/Rounds.tsx#Rounds)
@@ -443,6 +443,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a key a step shows works there as in the app, and the card notices it quietly (apps/local/app/lib/tour.ts#keysOf)
 │   │     the review session walked open, part by part: a session, its notes, a note's kinds, the field, the copy; folded again after, as it was (apps/local/app/lib/tour.ts#TourStop)
 │   │     its field not focused while the tour walks it, so the tour's keys stay the tour's (apps/local/app/ui/Session.tsx#Dock)
+│   │     nor as the page loads with it left open: the page's keys work at once, and opening it or adding a place puts the caret in it (apps/local/app/ui/Session.tsx)
 │   │     Help's Tours tab: a tab per tour, each listing its steps by title, each starting it there; the box, a tour's end and its card's All steps open it at a tour (apps/local/app/ui/Tour.tsx#ToursTab, apps/local/app/ui/Tour.tsx#openTours)
 │   │     the sample a snapshot's data, read as a snapshot page reads it, in a chunk of its own; never in a snapshot page (apps/local/app/sample.json, apps/local/app/lib/tour.ts#SAMPLE)
 │   │     written by a script from a repo it makes with fixed dates and author (apps/local/sample.ts#sample, apps/local/snapshot.ts#snapshotData)

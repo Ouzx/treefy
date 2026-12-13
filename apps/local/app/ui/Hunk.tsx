@@ -72,7 +72,10 @@ export const sideOf = (key: string, h: Hunk) =>
 /** Whether a hunk has lines before the change and after it, so it turns old beside new: an added or deleted file's never does. */
 export const twoSided = (h: Hunk) => h.oldLines > 0 && h.newLines > 0;
 
-/** A row that shows more of what the change left alone above or below a hunk, twenty lines a press; gone once there's none left. */
+/**
+ * A row that shows more of what the change left alone above or below a hunk, twenty lines a press; gone once there's none left. How
+ * many are left below is known once the file is read: till then it promises no number.
+ */
 export function MoreLines({
   dir,
   left,
@@ -93,9 +96,11 @@ export function MoreLines({
       title={`Show the file's lines ${dir === "up" ? "above" : "below"} this change`}
     >
       <span class="cma">{dir === "up" ? "↑" : "↓"}</span>
-      {left === undefined || left > 20
-        ? "20 more lines"
-        : plural(left, "more line")}
+      {left === undefined
+        ? "More lines"
+        : left > 20
+          ? "20 more lines"
+          : plural(left, "more line")}
       {left !== undefined && left > 20 && <span class="faint">of {left}</span>}
     </button>
   );

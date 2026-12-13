@@ -440,6 +440,18 @@ function Walk({
       check(s.keys, on, u, titles, s.v ? "tree" : "code");
     }
   };
+  // Every step not done again at once: their changes unmarked as one step undo takes back, and the steps read, unread
+  const uncheckAll = () => {
+    const keys = [...new Set(steps.flatMap((s) => s.keys))].filter((x) =>
+      marks.value.has(x)
+    );
+    if (keys.length) {
+      check(keys, false, u, titles, "code", true);
+    }
+    setSeen(new Set());
+    kept.set(seenKey, []);
+    toast("Every step of the tour is not done again");
+  };
   const next = () => {
     if (step && !step.keys.length) {
       see(i);
@@ -779,6 +791,16 @@ function Walk({
             <span class="num">
               {done}/{steps.length} steps done
             </span>
+            {done > 0 && (
+              <button
+                type="button"
+                class="btn small wreset"
+                onClick={uncheckAll}
+                title="Mark every step not done: their changes unmarked, a step Ctrl+Z takes back"
+              >
+                Uncheck all
+              </button>
+            )}
           </div>
         </div>
         <ol class="wlist" ref={list}>

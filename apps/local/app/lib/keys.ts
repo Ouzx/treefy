@@ -247,6 +247,27 @@ export const stepTo = (n: number, i: number, down: boolean) => {
   return j >= 0 && j < n ? j : undefined;
 };
 
+/**
+ * A step along a walk (the nodes with something to review) from a node it may leave out, as one pressed with nothing to review: from
+ * one in it, as `stepTo`; from one out of it, the walk's next after it in the tree's `order`, or the one before; none past the ends.
+ */
+export const stepFrom = (
+  walk: readonly string[],
+  order: readonly string[],
+  at: string,
+  down: boolean
+) => {
+  const i = walk.indexOf(at);
+  const pos = order.indexOf(at);
+  if (i !== -1 || pos === -1) {
+    return stepTo(walk.length, i, down);
+  }
+  const j = down
+    ? walk.findIndex((x) => order.indexOf(x) > pos)
+    : walk.findLastIndex((x) => order.indexOf(x) < pos);
+  return j === -1 ? undefined : j;
+};
+
 /** A sentence's keys, written [[action]] in it: the words between them, and each action, in order. */
 export const keyed = (text: string): (string | { key: Action })[] =>
   text
@@ -305,7 +326,7 @@ export const HELP: [
       ],
       ["These keys", ["help"]],
       [
-        "The legend: what the page's marks and colors mean; again, shut",
+        "The legend: what the page's marks and colors mean; pressed again, it closes",
         ["legend"],
       ],
       [

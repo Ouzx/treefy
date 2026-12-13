@@ -37,6 +37,9 @@ import { Check, CopyIcon, Diff, Message, Minus, Plus, Trash, X } from "./icons";
 import { startTour, touring } from "./Tour";
 
 /** Where a note points, in words. */
+/** Open as the page loaded, as it was left: its field waits for a press, so the page's keys work at once. */
+let restored = sessionOpen.peek();
+
 export function anchorWords(a?: Anchor) {
   if (!a || (!a.doc && !a.file && !a.pr)) {
     return a?.quote
@@ -244,11 +247,17 @@ function Dock() {
   };
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  // Not while the tour walks it: the field would take the keys that step the tour
-  useEffect(
-    () => void (touring.value === undefined && box.current?.focus()),
-    [refs.length]
-  );
+  // Not while the tour walks it: the field would take the keys that step the tour; nor as the page loads with the session left open,
+  // so the page's keys work at once: opening it, or a place added to it, puts the caret there
+  useEffect(() => {
+    if (restored) {
+      restored = false;
+      return;
+    }
+    if (touring.value === undefined) {
+      box.current?.focus();
+    }
+  }, [refs.length]);
   useEffect(
     () => end.current?.scrollIntoView({ block: "end" }),
     [list.length, id]

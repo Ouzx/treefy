@@ -15,6 +15,7 @@ import {
   KEYS,
   matches,
   spaceDoes,
+  stepFrom,
   stepTo,
   takesText,
   twice,
@@ -398,6 +399,24 @@ describe("What a Space does: with Double Space on, marking takes two as unmarkin
           a.includes("act")
       )
     ).toBe(true);
+  });
+});
+
+describe("from a node the walk leaves out, as one pressed with nothing to review, the walk goes on from where it sits in the tree", () => {
+  const order = ["0", "0.0", "0.1", "0.2", "0.3"];
+  const walk = ["0", "0.2", "0.3"];
+
+  test("down to the walk's next after it, up to the one before it; in the walk, a step as before", () => {
+    expect(stepFrom(walk, order, "0.1", true)).toBe(1);
+    expect(stepFrom(walk, order, "0.1", false)).toBe(0);
+    expect(stepFrom(walk, order, "0.2", true)).toBe(2);
+    expect(stepFrom(walk, order, "0", false)).toBeUndefined();
+  });
+
+  test("past the walk's last, nowhere; nothing picked, its first or last", () => {
+    expect(stepFrom(["0", "0.1"], order, "0.3", true)).toBeUndefined();
+    expect(stepFrom(walk, order, "", true)).toBe(0);
+    expect(stepFrom(walk, order, "", false)).toBe(2);
   });
 });
 

@@ -4,6 +4,7 @@ import { resolveLink } from "@treefy/core";
 import { entryFor, toLink, whereTo } from "../lib/linked";
 import type { Where } from "../lib/linked";
 import {
+  changed,
   changes,
   go,
   name,
@@ -104,7 +105,8 @@ effect(() => {
     .then((done) => {
       if (done.length && name.value === at) {
         toast(`Linked ${done.join(", ")}: on this branch beside the project`);
-        void loadLinked();
+        // Its links resolve now: the review on screen is read again, as a change on disk would have it
+        changed(at);
       }
     })
     .catch(() => {});

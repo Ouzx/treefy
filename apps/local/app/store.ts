@@ -387,40 +387,45 @@ export function listen() {
     if (marksOnly) {
       return loadMarks();
     }
-    changes.value++;
-    void src.value
-      .project(p, (x) => name.value === p && (project.value = x), true)
-      .catch(() => {});
-    // A review whose read failed too: the change may have fixed it
-    const e = active.value;
-    if (e && (reviews.value.has(e) || errors.value.has(e))) {
-      void src.value
-        .review(
-          p,
-          e,
-          (r) =>
-            name.value === p &&
-            (reviews.value = new Map(reviews.value).set(e, r)),
-          true
-        )
-        .catch(() => {});
-    }
-    void loadNotes(true);
-    // And each tour and pre-review read here, and the doubts: one the agent wrote since, as asked, shows
-    for (const t of tours.value.keys()) {
-      void loadTour(t, true);
-    }
-    for (const t of prereviews.value.keys()) {
-      void loadPrereview(t, true);
-    }
-    void loadDoubts();
-    const wait = PASS - (Date.now() - lastPass);
-    if (wait <= 0) {
-      pass();
-    } else {
-      queued ??= setTimeout(pass, wait);
-    }
+    changed(p);
   });
+}
+
+/** What a change on disk asks for, as the server tells one, or as the page made one itself (a repo linked with no press). */
+export function changed(p: string) {
+  changes.value++;
+  void src.value
+    .project(p, (x) => name.value === p && (project.value = x), true)
+    .catch(() => {});
+  // A review whose read failed too: the change may have fixed it
+  const e = active.value;
+  if (e && (reviews.value.has(e) || errors.value.has(e))) {
+    void src.value
+      .review(
+        p,
+        e,
+        (r) =>
+          name.value === p &&
+          (reviews.value = new Map(reviews.value).set(e, r)),
+        true
+      )
+      .catch(() => {});
+  }
+  void loadNotes(true);
+  // And each tour and pre-review read here, and the doubts: one the agent wrote since, as asked, shows
+  for (const t of tours.value.keys()) {
+    void loadTour(t, true);
+  }
+  for (const t of prereviews.value.keys()) {
+    void loadPrereview(t, true);
+  }
+  void loadDoubts();
+  const wait = PASS - (Date.now() - lastPass);
+  if (wait <= 0) {
+    pass();
+  } else {
+    queued ??= setTimeout(pass, wait);
+  }
 }
 
 /**

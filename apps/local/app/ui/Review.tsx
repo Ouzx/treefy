@@ -62,6 +62,7 @@ import {
   KEYS,
   keyName,
   spaceDoes,
+  stepFrom,
   stepTo,
   twice,
   which,
@@ -1505,12 +1506,12 @@ function Panels({
           );
         }
       } else if ((k === "up" || k === "down") && !inChanges) {
-        const i = nodes.indexOf(selNode ?? "");
+        // From a node the walk leaves out, on from where it sits in the tree; past an end, round to the other
+        const down = k === "down";
         const next =
           nodes[
-            i === -1
-              ? 0
-              : (i + (k === "down" ? 1 : nodes.length - 1)) % nodes.length
+            stepFrom(nodes, cur?.m.order ?? [], selNode ?? "", down) ??
+              (down ? 0 : nodes.length - 1)
           ];
         if (next !== undefined) {
           pressNode(next);
@@ -1626,7 +1627,7 @@ function Panels({
         // The node after or before, past the flow's ends the next flow's first or the one before's last; from among the changes, into
         // its changes. At the very end, what's picked blinks
         const down = k === "nextNode";
-        const j = stepTo(nodes.length, nodes.indexOf(selNode ?? ""), down);
+        const j = stepFrom(nodes, cur?.m.order ?? [], selNode ?? "", down);
         into.current = !!inChanges || head;
         if (j === undefined) {
           const list = order.length ? order : rows.map((x) => x.path);

@@ -3444,7 +3444,8 @@ button.chip:hover {
 .modal .mb {
   padding: 8px 20px 20px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Columns that can shrink: a row with many keys wraps them, never pushes the dialog wider */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 32px;
   align-content: start;
   min-height: 0;
@@ -3486,6 +3487,14 @@ button.chip:hover {
   font-size: var(--text-base);
   padding: 8px 0;
   border-bottom: 1px dashed var(--border);
+}
+/* A key with many alternatives wraps them under each other, right-aligned, its words keeping the room they need */
+.krow > .kbds {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
+  max-width: 60%;
 }
 .sheet {
   position: fixed;
@@ -4422,7 +4431,7 @@ button.chip:hover {
 .modal .mb > .lgd {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 32px;
 }
 .modal .mb > .lgd > :is(h4, .dkpair, .dknote) {
@@ -10672,14 +10681,18 @@ button.call:active {
   color: var(--fg);
 }
 /* A Wizard step's circle is its check: a press over it marks the step done, or not again, and goes nowhere */
+/* The circle lies over the row in one grid cell, with no positioning: the sliding highlight measures the rows from the list */
 .wli {
-  position: relative;
+  display: grid;
+}
+.wli > * {
+  grid-area: 1 / 1;
 }
 .wck {
-  position: absolute;
-  left: 12px;
-  top: 8px;
   z-index: 1;
+  align-self: start;
+  justify-self: start;
+  margin: 8px 0 0 12px;
   width: 24px;
   height: 24px;
   padding: 0;
@@ -10692,4 +10705,8 @@ button.call:active {
 .wck:focus-visible + .wi .wn {
   box-shadow: 0 0 0 3px var(--accent-soft-2);
   transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+/* The tour's progress: Uncheck all at its end, once a step is done */
+.wreset {
+  margin-left: auto;
 }
