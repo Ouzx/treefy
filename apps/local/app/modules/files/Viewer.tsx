@@ -27,7 +27,7 @@ import {
   History,
   PanelRight,
 } from "../../shared/icons";
-import { typing, which } from "../../shared/keys";
+import { inField, which } from "../../shared/keys";
 import { parts } from "../../shared/md";
 import { roomy, scrollerOf } from "../../shared/scroll";
 import { tip as keyTip } from "../../shared/Tip";
@@ -164,7 +164,7 @@ export function Viewer({
   }, [blameOn.value, path, at?.entry, at?.side, step?.rev, step?.path]);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || document.querySelector(".scrim, :popover-open")) {
+      if (inField(e) || document.querySelector(".scrim, :popover-open")) {
         return;
       }
       const k = which(e, ["blame", "filter", "rightPanel"]);

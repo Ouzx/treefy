@@ -32,7 +32,7 @@ import {
   spaceDoes,
   stepTo,
   twice,
-  typing,
+  inField,
   which,
 } from "../../shared/keys";
 import { stateOf, units } from "../../shared/marks";
@@ -310,7 +310,7 @@ function Walk({
       if (pick === HEAD) {
         reveal(main.current?.querySelector(".wcard"), true, !!marked);
       } else {
-        revealCard(cardEl(pick), marked);
+        revealCard(cardEl(pick), marked, pick);
       }
     }
   }, [pick]);
@@ -354,7 +354,7 @@ function Walk({
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || covered()) {
+      if (inField(e) || covered()) {
         return;
       }
       const control = controlOf(e.target, document.documentElement);

@@ -60,7 +60,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     a note on none by where it was written (apps/local/app/modules/session/Session.tsx#goBack, apps/local/app/shared/from.ts#routeOf)
 │   │     one from before that goes where it points, on its own change: lines in Files on that change's head side, never a working tree
 │   │     that may not have them; a node to its review (apps/local/app/shared/from.ts#placeRoute, apps/local/app/modules/files/Viewer.tsx#Viewer)
-│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back: open again, or as it was (apps/local/app/modules/session/Session.tsx#Item, apps/local/app/store.ts#step)
+│   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back: open again, or as the store held it when deleted, a reply written since in it (apps/local/app/modules/session/Session.tsx#Item, apps/local/app/store.ts#step, apps/local/app/store.ts#dropNote)
 │   │     a sent note edited back: to the composer as a draft, its words, places, kind and fix as they were, sent again in its place (apps/local/app/store.ts#editing)
 │   │     marked edited when the agent read the session since, so treefy notes hands it over again; one the agent resolved stays, 409, a new note going instead (apps/local/shared/notes.ts#saveNote)
 │   │     the window resized from its top-left corner and its left and top edges, its size kept in this browser, within the window (apps/local/app/modules/session/size.ts#fitSize)

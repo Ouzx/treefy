@@ -80,22 +80,25 @@ export function holdView(pane: Element | null | undefined, ms = 1500) {
 }
 
 /**
- * Where a card picked lands, for reveal: at its top; a card whose first change would still be out of view there, as a file read
- * whole is past its first screen, at that change, under the card's header held over it, so a long file opens on what to read.
+ * Where a card picked lands, for reveal: at its top; a card whose change picked (its part keyed `key`, else its first) would still be
+ * out of view there, as a file read whole is past its first screen, at that change, under the card's header held over it, so a long
+ * file opens on what to read.
  */
 function landing(
-  card: Element | null | undefined
+  card: Element | null | undefined,
+  key?: string
 ): [Element | null | undefined, number] {
   const box = scrollerOf(card);
   const head = card?.querySelector(".ch")?.getBoundingClientRect();
-  const first = card?.querySelector(".hpart");
-  if (!card || !box || !head || !first) {
+  const parts = [...(card?.querySelectorAll<HTMLElement>(".hpart") ?? [])];
+  const part = parts.find((p) => p.dataset.hunk === key) ?? parts[0];
+  if (!card || !box || !head || !part) {
     return [card, 0];
   }
   const below =
-    first.getBoundingClientRect().top - card.getBoundingClientRect().top;
+    part.getBoundingClientRect().top - card.getBoundingClientRect().top;
   return below > box.getBoundingClientRect().height / 2
-    ? [first, head.height]
+    ? [part, head.height]
     : [card, 0];
 }
 
@@ -116,8 +119,15 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Each pane's reveal under way: a newer one there, or your own scrolling, ends its corrections. */
 const revealing = new WeakMap<Element, object>();
+/** What your own scrolling starts with. */
+const yours = ["wheel", "pointerdown", "touchstart"] as const;
+/** The card picked waiting for its file to land again (revealCard), let go of. */
+let waiting: (() => void) | undefined;
 /** Ends a pane's reveal under way: a move of the pane's own, as the arrows' or back to its top, takes over. */
-export const unreveal = (box: Element) => void revealing.delete(box);
+export const unreveal = (box: Element) => {
+  revealing.delete(box);
+  waiting?.();
+};
 
 /**
  * Brings what the keys picked into view, under its pane's held header with room above it (shared/util.ts#aim): `top` always puts it
@@ -179,7 +189,6 @@ export function reveal(
   const run = {};
   revealing.set(box, run);
   const off = () => revealing.get(box) === run && revealing.delete(box);
-  const yours = ["wheel", "pointerdown", "touchstart"] as const;
   for (const t of yours) {
     box.addEventListener(t, off, { once: true, passive: true });
   }
@@ -294,14 +303,40 @@ export function scrollPane(
   });
 }
 
-/** A card picked brought into view where it lands (landing); the card a check just marked, at its top, at once. */
+/**
+ * A card picked, at its change `key`, brought into view where it lands (landing); the card a check just marked, at its top, at once.
+ * A card still reading its file (`data-reading`, a file read whole) draws the lines between its changes once read, which moves the
+ * change: it lands again then, unless a newer pick, the keys or your own scrolling moved the pane first.
+ */
 export const revealCard = (
   card: Element | null | undefined,
-  marked?: Element | null
-) => {
+  marked?: Element | null,
+  key?: string
+): boolean => {
+  waiting?.();
   if (marked) {
     return reveal(marked, true, true);
   }
-  const [el, under] = landing(card);
+  const box = scrollerOf(card);
+  if (card?.hasAttribute("data-reading") && box) {
+    const read = new MutationObserver(() => {
+      if (!card.hasAttribute("data-reading")) {
+        revealCard(card, undefined, key);
+      }
+    });
+    const off = () => {
+      read.disconnect();
+      for (const t of yours) {
+        box.removeEventListener(t, off);
+      }
+      waiting = undefined;
+    };
+    read.observe(card, { attributeFilter: ["data-reading"] });
+    for (const t of yours) {
+      box.addEventListener(t, off, { once: true, passive: true });
+    }
+    waiting = off;
+  }
+  const [el, under] = landing(card, key);
   return reveal(el, true, false, under);
 };

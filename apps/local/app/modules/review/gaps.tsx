@@ -16,6 +16,17 @@ import { plural } from "../../shared/util";
 import { readFile, settings, shown, toast } from "../../store";
 import { Lines } from "./Lines";
 
+/** A file's lines being read, and once read, null where it can't be. */
+interface Read {
+  text?: string[] | null;
+  read: Promise<string[] | null>;
+}
+/**
+ * Each changed file's lines as read, by the review's file that holds them (a review read again, a new head, holds new ones): read
+ * once however often its cards draw, and drawn at once by a card drawn again.
+ */
+const lines = new WeakMap<FileChange, Read>();
+
 /**
  * The file around a card's changes, read from its side after the change: with the whole file (the setting "Unchanged lines", its
  * default), at once, every gap open and its row gone; around the changes, when first asked for, a press opening a whole gap. Only
@@ -28,7 +39,12 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
   const now = f.hunks
     .map((h) => `${h.old},${h.oldLines},${h.new},${h.newLines}`)
     .join(" ");
-  const [got, setGot] = useState<{ of: string; text: string[] | null }>();
+  const [got, setGot] = useState<
+    { of: string; text: string[] | null } | undefined
+  >(() => {
+    const text = lines.get(f)?.text;
+    return text === undefined ? undefined : { of: now, text };
+  });
   const text = got?.of === now ? got.text : undefined;
   const gaps = useMemo(() => gapsOf(f.hunks, ix), [f, ix.join(",")]);
   const opens =
@@ -37,19 +53,26 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
     text !== null &&
     ix.every((i) => i >= 0);
   const read = (asked = true) => {
-    const entry = shown.value;
-    void readFile(
-      f.path,
-      entry ? { entry, side: "head" } : undefined,
-      true
-    ).then((t) => {
-      if (t === undefined && asked) {
+    let kept = lines.get(f);
+    if (!kept) {
+      const entry = shown.value;
+      const k: Read = {
+        read: readFile(
+          f.path,
+          entry ? { entry, side: "head" } : undefined,
+          true
+        ).then(
+          (t) =>
+            (k.text = t === undefined ? null : t.replace(/\n$/, "").split("\n"))
+        ),
+      };
+      lines.set(f, (kept = k));
+    }
+    void kept.read.then((text) => {
+      if (text === null && asked) {
         toast(`${f.path} can't be read here`);
       }
-      setGot({
-        of: now,
-        text: t === undefined ? null : t.replace(/\n$/, "").split("\n"),
-      });
+      setGot({ of: now, text });
     });
   };
   useEffect(() => {
@@ -89,6 +112,8 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
   return {
     /** The text of every line opened around the card's changes. */
     texts,
+    /** Whether the whole file is still being read, its gaps drawn once it is. */
+    reading: whole && could && text === undefined,
     /**
      * The gaps before the card's change `k` (its count: after the last), drawn old beside new or not, the change's context named; what
      * the card leaves out between them, `skipped`, under the gap that opens down to it and over the one that opens up from it.

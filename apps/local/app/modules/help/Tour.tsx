@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { Seg } from "../../shared/bits";
 import { Book, Check, X } from "../../shared/icons";
-import { typing, which } from "../../shared/keys";
+import { inField, which } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { Keyed, Keys, tip } from "../../shared/Tip";
@@ -173,7 +173,7 @@ export function Tour() {
     const shown = keysOf(stop);
     const keys = (e: KeyboardEvent) => {
       // A dialog over the tour, or a field, keeps its keys
-      if (typing(e) || document.querySelector(".scrim")) {
+      if (inField(e) || document.querySelector(".scrim")) {
         return;
       }
       const k = which(e, ["out", "in"]);

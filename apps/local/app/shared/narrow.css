@@ -81,9 +81,6 @@
     padding: 20px 16px;
     grid-template-columns: minmax(0, 1fr);
   }
-  .notesbtn .lbl {
-    display: none;
-  }
   .search {
     min-width: 0;
   }

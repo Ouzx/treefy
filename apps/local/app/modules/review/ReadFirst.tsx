@@ -6,7 +6,7 @@ import { docView, hk } from "../../shared/derive";
 import { codeCalls, readFirst } from "../../shared/first";
 import type { First } from "../../shared/first";
 import { Message } from "../../shared/icons";
-import { typing, which } from "../../shared/keys";
+import { inField, which } from "../../shared/keys";
 import { where } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
@@ -133,7 +133,7 @@ export function ReadFirst({
           )
       : undefined;
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || covered() || !which(e, ["readFirst"])) {
+      if (inField(e) || covered() || !which(e, ["readFirst"])) {
         return;
       }
       e.preventDefault();

@@ -14,7 +14,7 @@ import {
   Grid,
   PullRequest,
 } from "../../shared/icons";
-import { caps, hit, KEYS, typing, which } from "../../shared/keys";
+import { caps, hit, KEYS, inField, which } from "../../shared/keys";
 import { filesDone, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
@@ -350,7 +350,7 @@ function Workspace({
     const keys = (e: KeyboardEvent) => {
       // Nothing open over the page, but C closing the commits picker it opened
       if (
-        typing(e) ||
+        inField(e) ||
         (covered() && !(pickerOpen.value && hit(e, "commits")))
       ) {
         return;

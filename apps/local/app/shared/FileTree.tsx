@@ -174,7 +174,9 @@ export function FileTree({
     } else {
       return;
     }
+    // The tree's alone: the view around it (Review's, Diff's) walks its own list on the same keys
     e.preventDefault();
+    e.stopPropagation();
   };
   return (
     <div class="xtree" role="tree" ref={box} onKeyDown={keys}>

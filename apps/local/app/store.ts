@@ -278,7 +278,16 @@ export function step(text: string, undo: () => unknown, redo?: () => unknown) {
   ];
   undone.value = [];
 }
-const PLACE = ["view", "entry", "doc", "node", "file", "hunk", "mode"] as const;
+const PLACE = [
+  "view",
+  "entry",
+  "doc",
+  "node",
+  "file",
+  "hunk",
+  "mode",
+  "step",
+] as const;
 /**
  * Goes back where a step was taken, what changed picked there, then runs its half, so it writes to that change, which the route
  * names, not the one on screen; says what it did; true once done.
@@ -837,10 +846,18 @@ export async function putNote(note: Note) {
   void loadNotes(true);
   return saved;
 }
+/** Deletes a note: what it was as the store held it then, a reply your agent wrote since the page read it in it, for undo to bring back. */
 export async function dropNote(id: string) {
+  const session = notes.value.find((n) => n.id === id)?.session;
+  const was = session
+    ? (await src.value.notes(name.value, session).catch(() => [])).find(
+        (n) => n.id === id
+      )
+    : undefined;
   await src.value.deleteNote(name.value, id);
   notes.value = notes.value.filter((n) => n.id !== id);
   void loadNotes(true);
+  return was;
 }
 /** Names a review session, or with no words takes its name away: the list and the panel show it, and `treefy notes --sessions`. */
 export async function renameSession(id: string, to: string) {

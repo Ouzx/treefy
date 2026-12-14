@@ -12,7 +12,7 @@ import { Seg } from "../../shared/bits";
 import { escape, paint, useTokens } from "../../shared/highlight";
 import { widest } from "../../shared/Hunk";
 import { External, PathIcon, X } from "../../shared/icons";
-import { hit, stepTo, typing, which } from "../../shared/keys";
+import { hit, stepTo, inField, which } from "../../shared/keys";
 import { pushLayer } from "../../shared/Modal";
 import { tip } from "../../shared/Tip";
 import { plural, splitPath } from "../../shared/util";
@@ -234,7 +234,7 @@ export function PeekKeys() {
         if (last) {
           lit(wordAt(last.x, last.y)?.range);
         }
-      } else if ((hit(e, "peek") || hit(e, "uses")) && !typing(e)) {
+      } else if ((hit(e, "peek") || hit(e, "uses")) && !inField(e)) {
         // The word picked, else the one under the pointer
         const s = getSelection();
         const w =
@@ -501,7 +501,7 @@ function Places({
     );
     const keys = (e: KeyboardEvent) => {
       const k = which(e, ["up", "down"]);
-      if (!k || typing(e) || document.querySelector(".scrim")) {
+      if (!k || inField(e) || document.querySelector(".scrim")) {
         return;
       }
       e.preventDefault();

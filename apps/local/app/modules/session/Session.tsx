@@ -15,7 +15,7 @@ import {
 } from "../../shared/icons";
 import { which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
-import { useLayer } from "../../shared/Modal";
+import { covered, useLayer } from "../../shared/Modal";
 import { Keyed, tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
 import { ago, copy, store as keep, plural } from "../../shared/util";
@@ -337,14 +337,15 @@ function Dock() {
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
   };
-  // Not while the tour walks it: the field would take the keys that step the tour; nor as the page loads with the session left open,
-  // so the page's keys work at once: opening it, or a place added to it, puts the caret there
+  // Not while the tour walks it: the field would take the keys that step the tour; nor under what covers the page, as the ask before
+  // a verdict goes to GitHub, opened with it by Shift and R, whose field keeps the caret; nor as the page loads with the session left
+  // open, so the page's keys work at once: opening it, or a place added to it, puts the caret there
   useEffect(() => {
     if (restored) {
       restored = false;
       return;
     }
-    if (touring.value === undefined) {
+    if (touring.value === undefined && !covered()) {
       box.current?.focus();
     }
   }, [refs.length]);
@@ -818,10 +819,10 @@ function Item({ n }: { n: Note }) {
           aria-label="Delete the note"
           onClick={() =>
             void dropNote(n.id).then(
-              () =>
+              (was) =>
                 step(
                   "Note deleted",
-                  () => putNote(n),
+                  () => putNote(was ?? n),
                   () => dropNote(n.id)
                 ),
               fail

@@ -333,7 +333,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     or from the left edge to the file's icon, as the settings say; the rest folds or shows it where it is, a reviewed one folded shut too, its mark kept
 │   │   │   │     its buttons their own, each zone its own hover; a reviewed one's header green, its code as clear as before
 │   │   │   │     a press on its empty space picks it, lit, so Space marks it; what the keys pick comes to the pane's top (apps/local/app/shared/scroll.ts#reveal)
-│   │   │   │     a card whose first change is past its first screen, a file read whole, lands at that change under its header held over it (apps/local/app/shared/scroll.ts#revealCard, apps/local/app/shared/scroll.ts#landing)
+│   │   │   │     a card whose change picked, its first or the one that N, Read first, a note or a link picked, is past its first screen, a file read whole, lands at that change under its header held over it, and again once its file is read, unless you moved first (apps/local/app/shared/scroll.ts#revealCard, apps/local/app/shared/scroll.ts#landing)
 │   │   │   │     a short move eases, a far one jumps; measured again each frame until it holds, as cards out of sight are laid out at a guessed height until drawn (apps/local/app/shared/util.ts#aim)
 │   │   │   │     checked once read past its top, it folds with the card below held where it stood; one of over 300 lines folds and opens at once, in a frame (apps/local/app/shared/scroll.ts#keepBelow, apps/local/app/shared/bits.tsx#useFold)
 │   │   │   │     as wide as its pane, never its widest line: a pane widened and shrunk back, or scrolled through, leaves no card wider (apps/local/app/styles.test.ts)
@@ -349,8 +349,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     the whole file by default, the setting Unchanged lines: its text after the change with its changes in it, old beside new too, read as the card draws, no gap or row left (apps/local/app/shared/lines.ts#startAsk)
 │   │   │   │     around the changes, a row at its edges and between them opens all of a gap at once, read from its file after the change, as far as its start and end; its whole file opens in Files (apps/local/app/shared/lines.ts#ALL)
 │   │   │   │     a long card's minimap, a setting on by default: a thin strip at its right edge held as you read, its changes and your agent's marks by call, the view's place; a press or a drag goes there (apps/local/app/shared/Minimap.tsx#Minimap, apps/local/app/shared/minimap.ts#mapMarks, apps/local/app/modules/review/ChangeCard.tsx)
-│   │   │   │     only for a card longer than about two screens; drawn on a canvas as the card's size changes (apps/local/app/shared/minimap.ts#longEnough, apps/local/app/shared/minimap.ts#viewBox, apps/local/app/shared/minimap.ts#seek)
-│   │   │   │     the file read as they open, and again once its changes move (one undone here, the agent's edit), so the lines are the file's now; none in a file the change emptied
+│   │   │   │     only for a card longer than about two screens; drawn on a canvas as the card's size or the theme changes (apps/local/app/shared/minimap.ts#longEnough, apps/local/app/shared/minimap.ts#viewBox, apps/local/app/shared/minimap.ts#seek)
+│   │   │   │     the file read once for the change shown, however often its cards draw, and again once its changes move (one undone here, the agent's edit), so the lines are the file's now; none in a file the change emptied
 │   │   │   │     the lines between two changes of a card, one row that opens all of them (apps/local/app/modules/review/gaps.tsx#useGaps, apps/local/app/modules/review/gaps.tsx#GapRows)
 │   │   │   │     (apps/local/app/shared/lines.ts#gapsOf, apps/local/app/shared/lines.ts#opened, apps/local/app/shared/Hunk.tsx#MoreLines, apps/local/app/shared/Hunk.tsx#CtxRows)
 │   │   │   │     a change of the file another card holds, between two of a card's, named by a row there with its lines, so the lines opened around it never read as one stretch
@@ -473,7 +473,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a key a step shows works there as in the app, and the card notices it quietly (apps/local/app/shared/tour.ts#keysOf)
 │   │     the review session walked open, part by part: a session, its notes, a note's kinds, the field, the copy; folded again after, as it was (apps/local/app/shared/tour.ts#TourStop)
 │   │     its field not focused while the tour walks it, so the tour's keys stay the tour's (apps/local/app/modules/session/Session.tsx#Dock)
-│   │     nor as the page loads with it left open: the page's keys work at once, and opening it or adding a place puts the caret in it (apps/local/app/modules/session/Session.tsx)
+│   │     nor under what covers the page, as the ask before a verdict goes to GitHub, whose field keeps the caret; nor as the page loads with it left open: the page's keys work at once, and opening it or adding a place puts the caret in it (apps/local/app/modules/session/Session.tsx)
 │   │     Help's Tours tab: a tab per tour, each listing its steps by title, each starting it there; the box, a tour's end and its card's All steps open it at a tour (apps/local/app/modules/help/Tour.tsx#ToursTab, apps/local/app/modules/help/Tour.tsx#openTours)
 │   │     the sample a snapshot's data, read as a snapshot page reads it, in a chunk of its own; never in a snapshot page (apps/local/app/sample.json, apps/local/app/shared/tour.ts#SAMPLE)
 │   │     written by a script from a repo it makes with fixed dates and author (apps/local/sample.ts#sample, apps/local/snapshot.ts#snapshotData)
@@ -511,7 +511,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a doc two of them attach under the first reached, beside the docs its parent attaches, so the last one drawn ends its rails (apps/local/app/shared/outline.tsx#outline)
 │   ├── Files → every file in the repo as VS Code's explorer lists them, and a file, each line under the nodes whose symbol holds it → apps/local/app/modules/files/Files.tsx, apps/local/app/shared/files.ts
 │   │     the files no node names shaded; a snapshot, which holds no list, shows the files named and changed (apps/local/app/modules/files/Files.tsx#useRepoFiles)
-│   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; W A S D walk them (apps/local/app/shared/FileTree.tsx, apps/local/app/shared/files.ts#fileTree, apps/local/app/shared/keys.ts#KEYS)
+│   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; W A S D walk them, and only them, not the view's list too (apps/local/app/shared/FileTree.tsx, apps/local/app/shared/files.ts#fileTree, apps/local/app/shared/keys.ts#KEYS)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn only near the view, as a change's are (apps/local/app/store.ts#readFile, apps/local/app/shared/VList.tsx#VList)
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (apps/local/app/shared/files.ts#iconFor, apps/local/app/shared/icons.tsx#PathIcon)
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (apps/local/app/shared/Crumbs.tsx#Crumbs)

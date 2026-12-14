@@ -24,7 +24,7 @@ import {
   spaceDoes,
   stepTo,
   twice,
-  typing,
+  inField,
   which,
 } from "../../shared/keys";
 import { filesDone, filesOf, span, stateOf, units } from "../../shared/marks";
@@ -199,7 +199,7 @@ function Cards({
     const quiet = pressed();
     acted.current = undefined;
     if (!quiet && sel) {
-      revealCard(cardEl(sel), marked);
+      revealCard(cardEl(sel), marked, sel);
     }
   }, [sel]);
   // A card's check, as Review's: on to the next one left
@@ -271,7 +271,7 @@ function Cards({
   // them; Alt and W or S opens more of the file, V old beside new, Shift and Q what moved since your review
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || covered()) {
+      if (inField(e) || covered()) {
         return;
       }
       // Space and Enter on a control the keys focused are the control's; after a click they're the pick's

@@ -585,6 +585,3 @@ export function findKeys(query: string, mac = isMac()): typeof HELP {
     return found.length ? [[place, found] as (typeof HELP)[number]] : [];
   });
 }
-
-/** Whether a key press belongs to a field, not to the page's shortcuts. */
-export const typing = inField;

@@ -11,7 +11,7 @@ import { Badge, EntryIcon } from "../../shared/bits";
 import { hubbed, plan, SHAPES } from "../../shared/graph";
 import type { Shape } from "../../shared/graph";
 import { Fit, Minus, Plus, Search, X } from "../../shared/icons";
-import { controlOf, which as keyOf, stepTo, typing } from "../../shared/keys";
+import { controlOf, which as keyOf, stepTo, inField } from "../../shared/keys";
 import { outline } from "../../shared/outline";
 import { reveal } from "../../shared/scroll";
 import { tip as keyTip, pressKey } from "../../shared/Tip";
@@ -378,7 +378,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   // it all, as a game's camera re-centers. A doc open has the arrows, and W and S walk its nodes (modules/docs/Docs.tsx#DocPanel)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || document.querySelector(".scrim, :popover-open")) {
+      if (inField(e) || document.querySelector(".scrim, :popover-open")) {
         return;
       }
       const k = keyOf(e, [

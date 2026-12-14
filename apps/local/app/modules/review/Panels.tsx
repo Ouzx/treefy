@@ -29,7 +29,7 @@ import {
   stepFrom,
   stepTo,
   twice,
-  typing,
+  inField,
   which,
 } from "../../shared/keys";
 import { count, shareOf, span, stateOf } from "../../shared/marks";
@@ -325,7 +325,7 @@ export function Panels({
     const quiet = pressed();
     acted.current = undefined;
     if (!quiet && selChange) {
-      revealCard(card(selChange), marked);
+      revealCard(card(selChange), marked, selChange);
     }
   }, [selChange]);
 
@@ -545,7 +545,7 @@ export function Panels({
   // Space folds it; Alt and Q or E changes flows, Alt and W or S opens more of the file around what you read
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (typing(e) || covered()) {
+      if (inField(e) || covered()) {
         return;
       }
       // Space and Enter on a control the keys focused are the control's; after a click they're the pick's

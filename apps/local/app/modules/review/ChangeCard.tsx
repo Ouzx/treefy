@@ -136,18 +136,26 @@ export function ChangeCard({
   // Read first: a must-read node explains it, the agent doubted lines of it, a pre-review called it
   const must = keys.some((k) => u.must.has(k));
   const ix = its.map((x) => x.i);
-  const doubted = doubtsOf(review).filter(
-    (d) => d.file === f.path && ix.includes(d.hunk)
+  // Each the same while what it's read from is, so the lines drawn from them keep their rows (Lines.tsx)
+  const all = doubtsOf(review);
+  const doubted = useMemo(
+    () => all.filter((d) => d.file === f.path && ix.includes(d.hunk)),
+    [all, f.path, ix.join(",")]
   );
   // Each call once: the node's above on its card, the file's on its first card, one on lines under them
-  const placed = placeCalls(
-    codeCalls(prereviews.value.get(active.value ?? ""), f.path, hs).filter(
-      (c) => !(skip && c.at.doc === skip.doc && c.at.node === skip.node)
-    ),
-    hs
+  const pre = prereviews.value.get(active.value ?? "");
+  const placed = useMemo(
+    () =>
+      placeCalls(
+        codeCalls(pre, f.path, hs).filter(
+          (c) => !(skip && c.at.doc === skip.doc && c.at.node === skip.node)
+        ),
+        hs
+      ),
+    [pre, f.path, hs, skip?.doc, skip?.node]
   );
   const top = lead ? placed.top : [];
-  // What a long card's minimap draws: each part's lines and your agent's marks on them
+  // What a long card's minimap draws, and each part's Lines: its lines and your agent's marks on them
   const mapParts = useMemo(
     () =>
       parts.map((p, k) => ({
@@ -155,7 +163,7 @@ export function ChangeCard({
         calls: placed.at[k],
         doubts: doubted.filter((d) => d.hunk === p.it.i),
       })),
-    [parts, placed.at.flat().length, doubted.length]
+    [parts, placed, doubted]
   );
   const inner = useRef<HTMLDivElement>(null);
   const fold = settings.value.fold;
@@ -304,6 +312,7 @@ export function ChangeCard({
       class={`chg ${done ? "done" : "todo"} ${sel ? "sel" : ""} ${open ? "open" : ""}`}
       data-hunk={its[0]!.key}
       data-at={JSON.stringify(at)}
+      data-reading={gaps.reading || undefined}
       // A press on it, but on its header, a control, a line number or words being picked, picks it where it is: Space marks it then
       onClick={(e) => {
         const t = e.target as Element;
@@ -507,7 +516,7 @@ export function ChangeCard({
                 ...link.lines,
                 title: `Lit: the node “${short(names.get(link.doc)?.get(link.node) ?? link.node)}” names these lines, by ${link.ref}`,
               };
-              const own = doubted.filter((d) => d.hunk === it.i);
+              const own = mapParts[k]!.doubts;
               return (
                 <Fragment key={it.key}>
                   {gaps.at(

@@ -125,7 +125,6 @@ select {
     .pstate,
     .cm,
     .cbtn,
-    .pk-tab,
     .bc-i,
     .box-scopes button,
     .dockt,
@@ -171,13 +170,6 @@ p {
 }
 .num {
   font-variant-numeric: tabular-nums;
-}
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
 }
 .scroll {
   overflow: auto;

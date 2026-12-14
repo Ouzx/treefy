@@ -2,7 +2,7 @@ import { Fragment } from "preact";
 import { useEffect, useMemo } from "preact/hooks";
 
 import { ChevronRight } from "../../shared/icons";
-import { typing, which } from "../../shared/keys";
+import { inField, which } from "../../shared/keys";
 import { stackOf } from "../../shared/prs";
 import { Keys } from "../../shared/Tip";
 import { go, name } from "../../store";
@@ -32,7 +32,7 @@ export function PrStack({ entry }: { entry?: string }) {
     }
     const keys = (e: KeyboardEvent) => {
       const k = which(e, ["stackUp", "stackDown"]);
-      if (!k || typing(e) || document.querySelector(".scrim, :popover-open")) {
+      if (!k || inField(e) || document.querySelector(".scrim, :popover-open")) {
         return;
       }
       const next = chain[at + (k === "stackUp" ? 1 : -1)];

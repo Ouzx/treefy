@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { applied } from "./types";
 import type {
   Entry,
+  Note,
   Project,
   ReviewChange,
   Reviewed,
@@ -340,6 +341,41 @@ test("redo takes again what undo took back, there, and a new step ends what's le
   await undo();
   step("Note deleted", () => undefined);
   expect(await redo()).toBe(false);
+});
+
+test("undo in the Wizard goes back to the step it was taken at, so what it took back shows", async () => {
+  const { go, replace, route, step, undo } = store;
+  replace({ view: "wizard", entry: "branch:x", step: 2 });
+  step("Marked 1 change reviewed", () => undefined);
+  go({ view: "wizard", entry: "branch:x", step: 3 });
+  await undo();
+  expect(route.value.step).toBe(2);
+});
+
+test("a note deleted is given back as the store held it, so its undo brings back your agent's reply written since the page read it", async () => {
+  const was = store.src.value;
+  const page = {
+    id: "n1",
+    session: "s1",
+    at: {},
+    text: "Why the wait?",
+    created: "2026-12-01T10:00:00Z",
+  } as Note;
+  const held = {
+    ...page,
+    reply: "The tea steeps.",
+    resolved: "2026-12-01T11:00:00Z",
+  };
+  const deleted: string[] = [];
+  store.src.value = {
+    ...was,
+    notes: async () => [held],
+    deleteNote: async (_: string, id: string) => void deleted.push(id),
+  } as Source;
+  store.notes.value = [page];
+  expect(await store.dropNote("n1")).toEqual(held);
+  expect(deleted).toEqual(["n1"]);
+  store.src.value = was;
 });
 
 test("the review open whose read failed is asked for again as the server tells a change, at once", async () => {

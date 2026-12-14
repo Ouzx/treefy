@@ -116,6 +116,95 @@ test.describe("a long file read whole", () => {
     expect(at.change).toBeGreaterThanOrEqual(at.head!);
     expect(at.change).toBeLessThan(at.h / 2);
   });
+
+  test("a change picked that isn't its card's first opens at that change, under the card's header, its file read late", async ({
+    page,
+  }) => {
+    // As one file among many is read: the lines between its changes are drawn after the card lands
+    await page.route(/\/api\/file/, async (r) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await r.continue();
+    });
+    await open(
+      page,
+      `#diff?entry=commit%3A${process.env.TREEFY_E2E_TWO}&file=src%2Fsteps.ts&hunk=1`
+    );
+    await page.locator(".chg.sel:not([data-reading])").waitFor();
+    await page.waitForTimeout(800);
+    const at = await page.evaluate(() => {
+      const card = document.querySelector(".chg.sel");
+      const head = card?.querySelector(".ch")?.getBoundingClientRect();
+      const change = [...(card?.querySelectorAll<HTMLElement>(".hpart") ?? [])]
+        .find((p) => p.dataset.hunk === "src/steps.ts\u00001")
+        ?.getBoundingClientRect();
+      return { change: change?.top, head: head?.bottom, h: innerHeight };
+    });
+    expect(at.change).toBeGreaterThanOrEqual(at.head!);
+    expect(at.change).toBeLessThan(at.h / 2);
+  });
+});
+
+test.describe("a long card's minimap", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("takes the theme's colors as L switches it, not only when first drawn", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md&node=0.2&file=src%2Fmeta%2Fsnapshot.json&hunk=0"
+    );
+    const strip = page.locator(".chgpane .chg.sel .minimap.on canvas");
+    await strip.waitFor();
+    // Its middle, the added lines' green
+    const drawn = () =>
+      strip.evaluate((c: HTMLCanvasElement) =>
+        [
+          ...c.getContext("2d")!.getImageData(1, Math.floor(c.height / 2), 1, 1)
+            .data,
+        ].join(",")
+      );
+    const dark = await drawn();
+    await page.keyboard.press("KeyL");
+    await page.waitForTimeout(300);
+    expect(await drawn()).not.toBe(dark);
+  });
+});
+
+test.describe("Diff, its keys and its reads", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("W and S in its files' list walk the list alone, not the cards too", async ({
+    page,
+  }) => {
+    await open(page, views.diff);
+    const rows = page.locator(".filespane .xtree [data-path]");
+    await rows.first().focus();
+    const at = await page.evaluate(() => location.hash);
+    await page.keyboard.press("KeyS");
+    await page.waitForTimeout(200);
+    await expect(rows.nth(1)).toBeFocused();
+    expect(await page.evaluate(() => location.hash)).toBe(at);
+  });
+
+  test("opened again, it reads none of its files again: each is read once for the change shown", async ({
+    page,
+  }) => {
+    await open(page, views.diff);
+    await page.keyboard.press("Digit1");
+    await page.locator(".hero").waitFor();
+    await page.waitForTimeout(500);
+    const reads: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/file?")) {
+        reads.push(r.url());
+      }
+    });
+    await page.keyboard.press("Alt+ArrowLeft");
+    await page.locator(".chgpane .chg").first().waitFor();
+    await page.waitForTimeout(800);
+    expect(reads).toEqual([]);
+  });
 });
 
 test.describe("matches lit as VS Code lights them", () => {

@@ -1,16 +1,21 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { fresh } from "../build";
 
 const local = join(import.meta.dirname, "..");
 
 /**
  * The sample the checks run on: the app's tour sample (sample.ts) in a folder of its own, with a branch that adds a long file under the
- * steep node, as a migration's snapshot would; then a server on it, its link handed to the tests. Built first when its build is old.
+ * steep node, as a migration's snapshot would; then a server on it, its link handed to the tests. Built first when its build is old;
+ * the folder removed once they're done.
  */
 export default async function setup() {
-  execFileSync("node", ["build.ts"], { cwd: local, stdio: "inherit" });
+  if (!fresh()) {
+    execFileSync("node", ["build.ts"], { cwd: local, stdio: "inherit" });
+  }
   const dir = mkdtempSync(join(tmpdir(), "treefy-e2e-"));
   execFileSync(
     "bun",
@@ -55,7 +60,7 @@ export default async function setup() {
   );
   git("add", "-A");
   git("commit", "-qm", "feat: a big record");
-  // A long file changed in its middle, two commits on no branch so no list shows them: reviewed as the second, commit:<rev>
+  // A long file changed in its middle, commits on no branch so no list shows them: reviewed one at a time, commit:<rev>
   git("checkout", "-q", "--detach", "main");
   const steps = Array.from(
     { length: 400 },
@@ -68,6 +73,12 @@ export default async function setup() {
   writeFileSync(join(repo, "src/steps.ts"), `${steps.join("\n")}\n`);
   git("commit", "-qam", "feat: step 200 doubles");
   process.env.TREEFY_E2E_LONG = String(git("rev-parse", "HEAD")).trim();
+  // Then two changes far apart in it, one card of two parts read whole
+  steps[29] = "export const step30 = (n: number) => n * 3;";
+  steps[369] = "export const step370 = (n: number) => n * 4;";
+  writeFileSync(join(repo, "src/steps.ts"), `${steps.join("\n")}\n`);
+  git("commit", "-qam", "feat: steps 30 and 370 multiply");
+  process.env.TREEFY_E2E_TWO = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
   const server = spawn(
     "bun",
@@ -89,5 +100,10 @@ export default async function setup() {
       }
     });
   });
-  return () => void server.kill();
+  return async () => {
+    if (server.exitCode === null && server.signalCode === null) {
+      await new Promise((done) => server.once("exit", done).kill());
+    }
+    rmSync(dir, { force: true, recursive: true });
+  };
 }

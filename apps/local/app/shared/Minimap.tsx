@@ -21,7 +21,7 @@ const COLOR: Record<Mark["kind"], string> = {
  * A long card's minimap (the setting Minimap, on by default): a thin strip held at the card's right edge as you read down it, the
  * card's changes on it, removed red and added green, your agent's marks beside them by call, and the view's place drawn; a press or a
  * drag there scrolls that part of the card to the view's middle. Only for a card longer than about two screens; drawn on a canvas,
- * again as the card's size changes, so a card of thousands of lines costs a few rectangles.
+ * again as the card's size or the theme changes, so a card of thousands of lines costs a few rectangles.
  */
 export function Minimap({
   of,
@@ -108,11 +108,20 @@ export function Minimap({
     const sized = new ResizeObserver(later);
     sized.observe(el);
     sized.observe(pane);
+    // The theme switched, by L or by the system's: drawn again in its colors
+    const themed = new MutationObserver(later);
+    themed.observe(document.documentElement, {
+      attributeFilter: ["data-theme"],
+    });
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    dark.addEventListener("change", later);
     pane.addEventListener("scroll", place, { passive: true });
     draw();
     return () => {
       cancelAnimationFrame(frame);
       sized.disconnect();
+      themed.disconnect();
+      dark.removeEventListener("change", later);
       pane.removeEventListener("scroll", place);
     };
   }, [parts]);

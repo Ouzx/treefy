@@ -1,5 +1,5 @@
 import type { Doubted, Hunk, TourStep } from "@treefy/core";
-import { useMemo } from "preact/hooks";
+import { useCallback, useMemo } from "preact/hooks";
 
 import { LineCall } from "../../shared/AgentCall";
 import { body } from "../../shared/derive";
@@ -79,47 +79,68 @@ export function Lines({
     const i = shown[k];
     return i === undefined ? undefined : same.has(i) ? " " : lines[i]![0];
   };
-  const row = (k: number) => {
-    const i = shown[k]!;
-    const l = lines[i]!;
-    const r = rows[i]!;
-    const mark = markOf(k)!;
-    // The first and last rows of a run of changed lines, which draw its hairlines; none at the block's own top or foot, where the
-    // card's edge, its header's or a bar's already is
-    const run = `${mark !== " " && k > 0 && markOf(k - 1) !== mark ? "rt" : ""} ${mark !== " " && k < shown.length - 1 && markOf(k + 1) !== mark ? "rb" : ""}`;
-    const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old;
-    const toks = l[0] === "-" ? before[r.before!] : after[r.after!];
-    const at = focus && (focus.side === "+" ? r.new : oldN);
-    const hit = at !== undefined && at >= focus!.first && at <= focus!.last;
-    const pin = pins.get(k);
-    const num = (n?: number) => (
-      <span class="ln" onPointerDown={pick} title={pickTip(hit, focus)}>
-        {n}
-      </span>
-    );
-    return (
-      <div
-        class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${run} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${agent.has(k) ? "agt" : ""}`}
-        data-line={r.new}
-        data-pos={pos[i]}
-        data-pin={agent.get(k)}
-      >
-        {pin && <LineCall calls={pin.calls} doubts={pin.doubts} />}
-        {one !== "new" && num(oldN)}
-        {one !== "old" && num(r.new)}
-        <span class="mk">{mark === " " ? "" : mark === "-" ? "−" : "+"}</span>
-        <span
-          class="src"
-          dangerouslySetInnerHTML={{
-            __html: paint(
-              toks ?? [{ text: l.slice(1) }],
-              same.has(i) ? undefined : words.get(i)
-            ),
-          }}
-        />
-      </div>
-    );
-  };
+  // The same while what it draws is, so the list keeps the rows it drew (shared/VList.tsx) as the card around it draws again
+  const row = useCallback(
+    (k: number) => {
+      const i = shown[k]!;
+      const l = lines[i]!;
+      const r = rows[i]!;
+      const mark = markOf(k)!;
+      // The first and last rows of a run of changed lines, which draw its hairlines; none at the block's own top or foot, where the
+      // card's edge, its header's or a bar's already is
+      const run = `${mark !== " " && k > 0 && markOf(k - 1) !== mark ? "rt" : ""} ${mark !== " " && k < shown.length - 1 && markOf(k + 1) !== mark ? "rb" : ""}`;
+      const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old;
+      const toks = l[0] === "-" ? before[r.before!] : after[r.after!];
+      const at = focus && (focus.side === "+" ? r.new : oldN);
+      const hit = at !== undefined && at >= focus!.first && at <= focus!.last;
+      const pin = pins.get(k);
+      const num = (n?: number) => (
+        <span class="ln" onPointerDown={pick} title={pickTip(hit, focus)}>
+          {n}
+        </span>
+      );
+      return (
+        <div
+          class={`cl ${mark === "+" ? "add" : mark === "-" ? "del" : ""} ${run} ${same.has(i) ? "wsq" : ""} ${hit ? "hl" : ""} ${agent.has(k) ? "agt" : ""}`}
+          data-line={r.new}
+          data-pos={pos[i]}
+          data-pin={agent.get(k)}
+        >
+          {pin && <LineCall calls={pin.calls} doubts={pin.doubts} />}
+          {one !== "new" && num(oldN)}
+          {one !== "old" && num(r.new)}
+          <span class="mk">{mark === " " ? "" : mark === "-" ? "−" : "+"}</span>
+          <span
+            class="src"
+            dangerouslySetInnerHTML={{
+              __html: paint(
+                toks ?? [{ text: l.slice(1) }],
+                same.has(i) ? undefined : words.get(i)
+              ),
+            }}
+          />
+        </div>
+      );
+    },
+    [
+      shown,
+      lines,
+      rows,
+      same,
+      before,
+      after,
+      pins,
+      agent,
+      one,
+      pos,
+      words,
+      path,
+      focus?.side,
+      focus?.first,
+      focus?.last,
+      focus?.title,
+    ]
+  );
   return (
     <VList
       count={shown.length}
