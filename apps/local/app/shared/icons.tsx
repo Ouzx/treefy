@@ -314,6 +314,8 @@ export const Mute = (p: P) =>
     p
   );
 export const ArrowLeft = (p: P) => svg(<path d="M19 12H5M11 6l-6 6 6 6" />, p);
+export const Pencil = (p: P) =>
+  svg(<path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />, p);
 export const Trash = (p: P) =>
   svg(<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />, p);
 export const Dot = (p: P) =>

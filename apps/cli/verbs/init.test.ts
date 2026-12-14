@@ -4,6 +4,7 @@ import { basename, delimiter, join } from "node:path";
 
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
+import { STORE } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
 import { CLI } from "../shared/fixture";
@@ -103,7 +104,9 @@ describe("treefy init", () => {
       )
     );
     // The store made, stamped with its format's version
-    expect(readFileSync(`${dir}/.git/treefy/version`, "utf-8")).toBe("1\n");
+    expect(readFileSync(`${dir}/.git/treefy/version`, "utf-8")).toBe(
+      `${STORE}\n`
+    );
     expect(run(["docs", "README.md"], dir)[1]).toMatch(
       /^docs\/overview\.md: Overview\n- What it does \(\.\/README\.md\)/
     );

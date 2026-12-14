@@ -479,6 +479,8 @@ export interface Source {
   ): Promise<{ active: string | null; sessions: Session[] }>;
   /** Makes a session the active one, a new one before its first note too. */
   activate(name: string, id: string): Promise<void>;
+  /** Names a review session, or with no words takes its name away. */
+  renameSession(name: string, id: string, to: string): Promise<void>;
   /** A session's notes, open and resolved, oldest first. */
   notes(name: string, session: string): Promise<Note[]>;
   /** Creates or replaces a note, by its id. */

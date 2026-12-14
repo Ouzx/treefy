@@ -4,7 +4,7 @@ import { branch, git, repo, scratch, write } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { prune, pruneOld, stale } from "./clean";
-import { doubts, opened, saveNote } from "./notes";
+import { doubts, opened, saveNote, STORE } from "./notes";
 
 const JOB =
   "export function send(batch: string[]) {\n  return batch.length\n}\n";
@@ -215,7 +215,7 @@ describe("prune: deletes what stale listed, never marks or notes", () => {
 
   test("a newer store is never pruned: it says to update treefy, and deletes nothing", async () => {
     const { dir, store } = fixture();
-    write(store, { version: "2\n" });
+    write(store, { version: `${STORE + 1}\n` });
     opened(store);
     const before = files(store);
     await expect(pruneOld(store, dir)).rejects.toThrow(/update treefy/);

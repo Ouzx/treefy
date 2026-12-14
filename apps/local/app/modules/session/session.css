@@ -101,6 +101,58 @@
   transform-origin: bottom right;
   animation: dock-in var(--duration-medium) var(--ease-spring);
 }
+/* Its top-left corner and its left and top edges resize it, as a window's do (modules/session/Session.tsx#fitSize) */
+.dock-grip {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.dock-grip.top {
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 5px;
+  cursor: ns-resize;
+}
+.dock-grip.left {
+  top: 16px;
+  bottom: 0;
+  left: 0;
+  width: 5px;
+  cursor: ew-resize;
+}
+.dock-grip.corner {
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+}
+/* Its name, a double-click on it a field: Enter keeps it, Esc leaves it */
+.dock .dname {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  font-weight: 600;
+}
+/* A sent note back in the composer as a draft: a line over it says so, the note in the list dimmed till it's sent again */
+.dedit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+.dedit > span {
+  flex: 1;
+  min-width: 0;
+}
+.dnote.editing {
+  opacity: 0.55;
+}
 @keyframes dock-in {
   from {
     opacity: 0;

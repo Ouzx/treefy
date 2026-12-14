@@ -36,8 +36,12 @@ import type { PrLink, Reviewed } from "../app/types";
 // What every part reads of notes and tours
 export { ID, named, tourFor, tourText } from "@treefy/core";
 
-/** The store's format, written in its file `version`; a store with none is version 0, every store before this one. */
-export const STORE = 1;
+/**
+ * The store's format, written in its file `version`; a store with none is version 0, every store before this one. Version 2: a
+ * session's file holds its name and when your agent last read it beside its notes, `{ name?, read?, notes }`; a version 1 file, its
+ * notes alone, reads as before.
+ */
+export const STORE = 2;
 
 /** The stores a newer treefy wrote, by their folder, with the version each says: read as they are, never written. */
 const newer = new Map<string, string>();
@@ -201,22 +205,70 @@ function migrate(store: string) {
   });
 }
 
+/** A session's file: its notes, the name you gave it, and when your agent last read it (`treefy notes`). */
+interface SessionFile {
+  name?: string;
+  read?: string;
+  notes: Note[];
+}
+
+/** A session's file as it was written: version 1's, its notes alone, or version 2's, with its name and when it was read. */
+export const sessionFile = (data: unknown): SessionFile =>
+  Array.isArray(data)
+    ? { notes: data as Note[] }
+    : ((data as SessionFile | undefined) ?? { notes: [] });
+
 /** A session's notes as its file holds them, oldest first. */
 const own = (notes: Note[] | undefined, session: string) =>
   (notes ?? []).map((n) => ({ ...n, session })).sort(byDate);
 
 /** A session's notes, oldest first. */
 export function notes(store: string, session: string): Note[] {
-  return own(got(fileOf(store, session)), session);
+  return own(sessionFile(got(fileOf(store, session))).notes, session);
 }
 
-/** Changes a session's notes, read and written whole under its file's lock, so what another process wrote in between stays. */
+/** Changes a session's file, read and written whole under its lock, so what another process wrote in between stays. */
+const changeFile = (
+  store: string,
+  session: string,
+  fn: (f: SessionFile) => SessionFile | undefined
+) =>
+  edit<SessionFile>(fileOf(store, session), (data) => {
+    const f = sessionFile(data);
+    return fn({ ...f, notes: own(f.notes, session) });
+  });
+
+/** Changes a session's notes, its name and when it was read kept. */
 function change(
   store: string,
   session: string,
   fn: (all: Note[]) => Note[] | undefined
 ) {
-  return edit<Note[]>(fileOf(store, session), (all) => fn(own(all, session)));
+  return changeFile(store, session, (f) => {
+    const notes = fn(f.notes);
+    return notes && { ...f, notes };
+  })?.notes;
+}
+
+/** Names a session, or with no words takes its name away: at most 80 characters, kept in its file. */
+export function renameSession(store: string, session: string, name: string) {
+  const n = name.trim();
+  if (n.length > 80) {
+    throw new Error("a session's name is at most 80 characters");
+  }
+  changeFile(store, session, ({ name: _, ...f }) =>
+    n ? { ...f, name: n } : f
+  );
+}
+
+/** Notes the sessions your agent just read (`treefy notes`): a note saved again after this is marked edited. */
+export function markRead(store: string, sessions: readonly string[]) {
+  const now = new Date().toISOString();
+  for (const id of sessions) {
+    if (existsSync(fileOf(store, id))) {
+      changeFile(store, id, (f) => ({ ...f, read: now }));
+    }
+  }
 }
 
 /** Every session that has a file. */
@@ -227,13 +279,29 @@ const ids = (store: string) =>
       )
     : [];
 
-/** Creates a note in its session, or replaces the one with its id. */
+/**
+ * Creates a note in its session, or replaces the one with its id: a sent note edited back in the app, marked edited when your agent
+ * read the session since it was sent or last edited, so `treefy notes` says it changed. One your agent resolved stays as it is: a
+ * new note goes instead.
+ */
 export function saveNote(store: string, note: Note) {
-  change(store, note.session, (all) => [
-    ...all.filter((n) => n.id !== note.id),
-    note,
-  ]);
-  return note;
+  const { edited: _, ...given } = note;
+  let saved: Note = given;
+  changeFile(store, note.session, (f) => {
+    const was = f.notes.find((n) => n.id === note.id);
+    if (was?.resolved) {
+      throw new Error(
+        `note ${note.id} is resolved: write a new note instead of editing it`
+      );
+    }
+    const since = was && Date.parse(was.edited ?? was.created);
+    const read = f.read ? Date.parse(f.read) : Number.NaN;
+    const edited =
+      was && read > since! ? new Date().toISOString() : was?.edited;
+    saved = { ...given, ...(edited && { edited }) };
+    return { ...f, notes: [...f.notes.filter((n) => n.id !== note.id), saved] };
+  });
+  return saved;
 }
 
 /** Removes a note from whichever session holds it: false when none does. */
@@ -292,7 +360,10 @@ export const setResolved = (
 /** Sessions with files, newest first: when each began, its first note's first line, how many notes, how many still open. */
 function kept(store: string): Session[] {
   return ids(store)
-    .map((id) => summary(id, notes(store, id)))
+    .map((id) => {
+      const f = sessionFile(got(fileOf(store, id)));
+      return summary(id, own(f.notes, id), f.name);
+    })
     .sort(newestFirst);
 }
 
@@ -442,7 +513,7 @@ export const sessionList = (store: string) => {
   return sessions(store)
     .map(
       (s) =>
-        `- ${s.id}${s.id === on ? ", open in the app" : ""}: ${s.open} open of ${s.notes}.${s.title ? ` ${s.title}` : ""}`
+        `- ${s.id}${s.name ? ` “${s.name}”` : ""}${s.id === on ? ", open in the app" : ""}: ${s.open} open of ${s.notes}.${s.title ? ` ${s.title}` : ""}`
     )
     .join("\n")
     .concat("\n");

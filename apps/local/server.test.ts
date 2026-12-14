@@ -13,7 +13,7 @@ import { describe, expect, test } from "vitest";
 
 import { serve } from "./server";
 import { start, NOTE, fixture } from "./shared/fixture";
-import { notes } from "./shared/notes";
+import { notes, STORE } from "./shared/notes";
 
 describe("API", () => {
   test("bad requests: 400 for a missing or unsafe parameter, 404 for what is not there", async () => {
@@ -444,7 +444,7 @@ describe("the store kept by treefy", () => {
   test("a store a newer treefy wrote: the app reads it, and writes nothing in it", async () => {
     const dir = fixture();
     write(dir, {
-      ".git/treefy/version": "2\n",
+      ".git/treefy/version": `${STORE + 1}\n`,
       ".git/treefy/cache/its/r/project.json": "{}",
     });
     const { get } = await start(dir);

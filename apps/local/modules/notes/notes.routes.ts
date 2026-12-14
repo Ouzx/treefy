@@ -11,6 +11,7 @@ import {
   ID,
   noteById,
   notes,
+  renameSession,
   prereview,
   saveNote,
   sessions,
@@ -191,10 +192,15 @@ function flaw(x: unknown): string | undefined {
         "kind",
         "suggest",
         "from",
+        "edited",
       ].includes(k)
   );
   if (unknown.length) {
     return `a note has no ${unknown.join(", ")}`;
+  }
+  // A note sent again carries the mark the store gave it, which the store sets again itself (shared/notes.ts#saveNote)
+  if (x.edited !== undefined && !date(x.edited)) {
+    return "edited is an ISO 8601 date and time";
   }
   if (x.from !== undefined) {
     const why = written(x.from, "from");
@@ -298,9 +304,39 @@ export async function notesRoutes(
     case "POST /api/notes": {
       const body: unknown = await req.json().catch(() => undefined);
       const why = flaw(body);
-      return why
-        ? fail(400, why)
-        : Response.json(saveNote(await store(), body as Note));
+      if (why) {
+        return fail(400, why);
+      }
+      // A note your agent resolved stays as it is: a new note goes instead
+      try {
+        return Response.json(saveNote(await store(), body as Note));
+      } catch (error) {
+        return /is resolved/.test(String(error))
+          ? fail(409, (error as Error).message)
+          : Promise.reject(error);
+      }
+    }
+    case "PUT /api/sessions/name": {
+      // A session named, or its name taken away with none: at most 80 characters, kept in its file
+      const body: unknown = await req.json().catch(() => undefined);
+      const b = body as { id?: unknown; name?: unknown };
+      if (
+        typeof body !== "object" ||
+        body === null ||
+        Array.isArray(body) ||
+        Object.keys(body).sort().join(",") !== "id,name" ||
+        typeof b.id !== "string" ||
+        !ID.test(b.id) ||
+        typeof b.name !== "string" ||
+        b.name.trim().length > 80
+      ) {
+        return fail(
+          400,
+          'send {"id": "<session>", "name": "<at most 80 characters, none to take it away>"}'
+        );
+      }
+      renameSession(await store(), b.id, b.name);
+      return Response.json({ id: b.id, name: b.name.trim() });
     }
     case "POST /api/notes/resolve": {
       // Resolved, or open again, as the note's file holds it under its lock, never the page's copy: a reply written since stays

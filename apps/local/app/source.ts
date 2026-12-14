@@ -297,6 +297,15 @@ export function api(key?: string): Source {
         })
       );
     },
+    async renameSession(name, id, to) {
+      await ok(
+        await fetch(`/api/sessions/name?${of(name)}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id, name: to }),
+        })
+      );
+    },
     notes: (name, session) =>
       json<Note[]>(`/api/notes?${of(name)}&session=${enc(session)}`),
     saveNote: (name, note) =>
@@ -455,9 +464,15 @@ export function snapshot(s: Snapshot): Source {
     JSON.parse(read(`treefy:notes:${name}`) ?? "[]") as Note[];
   const keep = (name: string, list: Note[]) =>
     write(`treefy:notes:${name}`, JSON.stringify(list));
+  // Each session's name, kept as its notes are
+  const names = (name: string): Record<string, string> =>
+    JSON.parse(read(`treefy:session-names:${name}`) ?? "{}") as Record<
+      string,
+      string
+    >;
   const all = (name: string) =>
     [...Map.groupBy(kept(name).sort(oldestFirst), (n) => n.session)]
-      .map(([id, list]) => summary(id, list))
+      .map(([id, list]) => summary(id, list, names(name)[id]))
       .sort(newestFirst);
   return {
     snapshot: true,
@@ -486,6 +501,14 @@ export function snapshot(s: Snapshot): Source {
       };
     },
     activate: async (name, id) => write(`treefy:session:${name}`, id),
+    async renameSession(name, id, to) {
+      const { [id]: _, ...rest } = names(name);
+      const n = to.trim();
+      write(
+        `treefy:session-names:${name}`,
+        JSON.stringify(n ? { ...rest, [id]: n } : rest)
+      );
+    },
     notes: async (name, session) =>
       kept(name)
         .filter((n) => n.session === session)

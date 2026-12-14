@@ -29,14 +29,18 @@ import {
   active,
   deleteNote,
   home,
+  listing,
+  markRead,
   notes,
   opened,
   putText,
+  renameSession,
   resolveNote,
   reviewed,
   saveNote,
   saveReviewed,
   saveTour,
+  sessionList,
   sessions,
   setResolved,
   STORE,
@@ -487,7 +491,7 @@ describe("the store's format version", () => {
     created: "2026-11-24T09:00:00.000Z",
   };
 
-  test("a store from before the version, opened: notes.json moves into the session earlier, then it is stamped version 1", () => {
+  test("a store from before the version, opened: notes.json moves into the session earlier, then it is stamped with this version", () => {
     const store = write(`${scratch()}/treefy`, {
       "notes.json": JSON.stringify([OLD]),
     });
@@ -498,7 +502,7 @@ describe("the store's format version", () => {
     expect(notes(store, "earlier")).toEqual([{ ...OLD, session: "earlier" }]);
     expect(existsSync(`${store}/notes.json`)).toBe(false);
     expect(readFileSync(`${store}/version`, "utf-8")).toBe(`${STORE}\n`);
-    expect(STORE).toBe(1);
+    expect(STORE).toBe(2);
   });
 
   test("home opens the store it finds; a store not made yet is left alone", async () => {
@@ -514,7 +518,7 @@ describe("the store's format version", () => {
   });
 
   test("a newer store, or one whose version isn't a number, is read as it is and never written: each write says to update treefy", () => {
-    for (const version of ["2", "next"]) {
+    for (const version of ["3", "next"]) {
       const store = write(`${scratch()}/treefy`, {
         version: `${version}\n`,
         "notes.json": JSON.stringify([OLD]),
@@ -522,7 +526,7 @@ describe("the store's format version", () => {
       });
       opened(store);
       expect(notes(store, "s1").map((n) => n.id)).toEqual(["a"]);
-      const refusal = `${store} is store version ${version}, and this treefy writes version 1: update treefy`;
+      const refusal = `${store} is store version ${version}, and this treefy writes version 2: update treefy`;
       expect(() => saveNote(store, note("b", "s1", OLD.created))).toThrow(
         refusal
       );
@@ -539,5 +543,78 @@ describe("the store's format version", () => {
       // A store beside it, whose name starts the same, is written as before
       saveNote(`${store}2`, note("c", "s1", OLD.created));
     }
+  });
+});
+
+describe("a session's name, and what your agent has read of it (round 10)", () => {
+  test("renamed: its name kept in its file beside its notes, listed by it; saved notes keep it; an empty name takes it away", () => {
+    const store = `${scratch()}/treefy`;
+    saveNote(store, note("a", "s1", "2026-11-25T09:00:00.000Z", "Pay flow"));
+    renameSession(store, "s1", "  The retry  ");
+    const file = JSON.parse(
+      readFileSync(`${store}/sessions/s1.json`, "utf-8")
+    ) as { name: string; notes: Note[] };
+    expect(file.name).toBe("The retry");
+    expect(file.notes.map((n) => n.id)).toEqual(["a"]);
+    expect(sessions(store)[0]).toMatchObject({ id: "s1", name: "The retry" });
+    saveNote(store, note("b", "s1", "2026-11-25T10:00:00.000Z"));
+    expect(sessions(store)[0]?.name).toBe("The retry");
+    expect(notes(store, "s1").map((n) => n.id)).toEqual(["a", "b"]);
+    expect(sessionList(store)).toMatch(
+      /- s1 “The retry”, open in the app: 2 open of 2/
+    );
+    renameSession(store, "s1", " ");
+    expect(sessions(store)[0]?.name).toBeUndefined();
+    expect(() => renameSession(store, "s1", "x".repeat(81))).toThrow(/80/);
+  });
+
+  test("a session file of version 1, its notes alone, reads as before", () => {
+    const store = write(`${scratch()}/treefy`, {
+      version: "1\n",
+      "sessions/s1.json": JSON.stringify([
+        note("a", "s1", "2026-11-25T09:00:00.000Z"),
+      ]),
+    });
+    opened(store);
+    expect(notes(store, "s1").map((n) => n.id)).toEqual(["a"]);
+    expect(readFileSync(`${store}/version`, "utf-8")).toBe("2\n");
+  });
+
+  test("a sent note saved again: marked edited once your agent read the session since, so treefy notes hands it over again; never before", () => {
+    const store = `${scratch()}/treefy`;
+    saveNote(
+      store,
+      note("seen", "s1", "2026-11-25T09:00:00.000Z", "Retry twice.")
+    );
+    saveNote(store, note("fresh", "s1", "2099-01-01T00:00:00.000Z", "Log it."));
+    markRead(store, ["s1"]);
+    const seen = saveNote(store, {
+      ...note("seen", "s1", "2026-11-25T09:00:00.000Z", "Retry three times."),
+      edited: "2000-01-01T00:00:00.000Z",
+    });
+    expect(seen.edited).toBeDefined();
+    expect(Date.parse(seen.edited!)).toBeGreaterThan(Date.parse("2026-12-01"));
+    const fresh = saveNote(
+      store,
+      note("fresh", "s1", "2099-01-01T00:00:00.000Z", "Log it twice.")
+    );
+    expect(fresh.edited).toBeUndefined();
+    expect(notes(store, "s1").find((n) => n.id === "seen")?.text).toBe(
+      "Retry three times."
+    );
+    expect(listing(store, sessions(store))).toMatch(
+      /- seen \(edited since you read it\)[^\n]*\n {2}Retry three times\./
+    );
+    expect(listing(store, sessions(store))).not.toMatch(/fresh \(edited/);
+  });
+
+  test("a note your agent resolved can't go back to a draft: it gets a new note instead", () => {
+    const store = `${scratch()}/treefy`;
+    saveNote(store, note("done", "s1", "2026-11-25T09:00:00.000Z"));
+    resolveNote(store, "done", "Fixed.");
+    expect(() =>
+      saveNote(store, note("done", "s1", "2026-11-25T09:00:00.000Z", "Again"))
+    ).toThrow(/resolved/);
+    expect(notes(store, "s1")[0]?.reply).toBe("Fixed.");
   });
 });

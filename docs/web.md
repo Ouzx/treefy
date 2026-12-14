@@ -97,6 +97,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a newer search in the repo ends the one running, as the page dropping its ask does: git ended, the old ask 400 (apps/local/shared/io.ts#gitLines)
 │   │   ├── /api/sessions ... every review session with a note, and the one the agent reads; PUT points it at another → apps/local/shared/notes.ts#activate
 │   │   │     one emptied of its notes isn't listed, unless it's the one open (apps/local/shared/notes.ts#sessions)
+│   │   │     PUT /api/sessions/name names one, or takes its name away, kept in its file; JSON only (apps/local/shared/notes.ts#renameSession)
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → apps/local/modules/notes/notes.routes.ts#flaw ← see [[docs/notes]]
 │   │   │     POST /api/notes/resolve resolves one, or opens it again, as its file holds it under its lock: a reply written since stays (apps/local/shared/notes.ts#setResolved)
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → apps/local/shared/notes.ts#tour

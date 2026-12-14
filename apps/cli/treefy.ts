@@ -16,6 +16,7 @@ import {
   active,
   doubts,
   home,
+  markRead,
   notes,
   resolveNote,
   sessionList,
@@ -221,6 +222,12 @@ try {
       const open = sessions(store)
         .filter((x) => values.all || x.id === id)
         .flatMap((x) => notes(store, x.id).filter((n) => !n.resolved));
+      markRead(
+        store,
+        sessions(store)
+          .filter((x) => values.all || x.id === id)
+          .map((x) => x.id)
+      );
       process.stdout.write(`${JSON.stringify(open, null, 2)}\n`);
     } else {
       process.stdout.write(await notesText(".", values));

@@ -8,6 +8,7 @@ import {
   Diff,
   Message,
   Minus,
+  Pencil,
   Plus,
   Trash,
   X,
@@ -17,9 +18,10 @@ import { render as md } from "../../shared/md";
 import { useLayer } from "../../shared/Modal";
 import { Keyed, tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
-import { ago, copy, plural } from "../../shared/util";
+import { ago, copy, store as keep, plural } from "../../shared/util";
 import {
   dropNote,
+  editing,
   fromHere,
   go,
   loadNotes,
@@ -32,6 +34,7 @@ import {
   project,
   putNote,
   readFile,
+  renameSession,
   reread,
   reviews,
   route,
@@ -45,6 +48,7 @@ import {
 import type { Anchor, Note, NoteKind } from "../../types";
 import { showPlace } from "../find/FindBar";
 import { startTour, touring } from "../help/Tour";
+import { fitSize } from "./size";
 
 /** Where a note points, in words. */
 /** Open as the page loaded, as it was left: its field waits for a press, so the page's keys work at once. */
@@ -257,6 +261,82 @@ function Dock() {
   };
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  // Its name: a double-click on it turns it into a field, Enter keeps it, Esc or a press outside leaves it; never F2, the settings'
+  const [naming, setNaming] = useState(false);
+  const [nameText, setNameText] = useState("");
+  const nameBox = useRef<HTMLInputElement>(null);
+  useLayer(naming, () => setNaming(false), [nameBox]);
+  useEffect(() => nameBox.current?.select(), [naming]);
+  const keepName = async () => {
+    if (!naming || !id) {
+      return;
+    }
+    const to = nameText;
+    setNaming(false);
+    await renameSession(id, to).catch((e: unknown) =>
+      toast(
+        `The name wasn't kept: ${e instanceof Error ? e.message : String(e)}`
+      )
+    );
+  };
+  // A sent note back in the composer as a draft: its words, places, kind and fix as they were
+  const draft = editing.value;
+  useEffect(() => {
+    if (!draft) {
+      return;
+    }
+    setText(draft.text);
+    noteRefs.value = placesOf(draft);
+    nextKind.value = draft.kind;
+    const first = draft.at;
+    setFix(
+      draft.suggest && first.file && first.lines
+        ? {
+            for: `${first.file}:${first.lines.join("-")}`,
+            from: draft.suggest.from,
+            to: draft.suggest.to,
+          }
+        : undefined
+    );
+    box.current?.focus();
+  }, [draft?.id]);
+  const dropDraft = () => {
+    editing.value = undefined;
+    setText("");
+    noteRefs.value = [];
+    nextKind.value = undefined;
+    setFix(undefined);
+  };
+  // Its size, dragged from its top-left corner or its left or top edge, kept in this browser, within the window
+  const [size, setSize] = useState<{ w: number; h: number } | undefined>(() =>
+    keep.get("treefy:session-size", undefined)
+  );
+  useEffect(() => keep.set("treefy:session-size", size), [size]);
+  const dock = useRef<HTMLElement>(null);
+  const drag = (e: PointerEvent, x: boolean, y: boolean) => {
+    const el = dock.current;
+    if (!el || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    const [sx, sy] = [e.clientX, e.clientY];
+    const move = (m: PointerEvent) =>
+      setSize(
+        fitSize(
+          x ? r.width + sx - m.clientX : r.width,
+          y ? r.height + sy - m.clientY : r.height
+        )
+      );
+    const up = () => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      document.documentElement.classList.remove("resizing");
+    };
+    document.documentElement.classList.add("resizing");
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
   // Not while the tour walks it: the field would take the keys that step the tour; nor as the page loads with the session left open,
   // so the page's keys work at once: opening it, or a place added to it, puts the caret there
   useEffect(() => {
@@ -293,18 +373,23 @@ function Dock() {
         fix && fix.to !== fix.from ? { from: fix.from, to: fix.to } : undefined;
       // Where it's written, as each of its places keeps where it was added
       const from = fromHere();
+      // A sent note edited back: its id, session, change and time kept, the rest as written now; the store marks it edited when your
+      // agent read the session since (shared/notes.ts#saveNote)
+      const was = editing.value;
       await putNote({
-        id: noteId(),
-        session,
-        ...(entry && { entry }),
+        id: was?.id ?? noteId(),
+        session: was?.session ?? session,
+        ...(was ? was.entry && { entry: was.entry } : entry && { entry }),
         at: refs[0] ?? {},
         ...(refs.length > 1 && { refs: refs.slice(1) }),
         text: text.trim(),
-        created: new Date().toISOString(),
+        created: was?.created ?? new Date().toISOString(),
         ...(kind && { kind }),
         ...(suggest && { suggest }),
-        ...(from && { from }),
+        ...((was ? was.from : from) && { from: was ? was.from : from }),
+        ...(was?.edited && { edited: was.edited }),
       });
+      editing.value = undefined;
       setText("");
       noteRefs.value = [];
       nextKind.value = undefined;
@@ -345,23 +430,73 @@ function Dock() {
     return () => document.removeEventListener("keydown", keys);
   });
   return (
-    <section class="dock" role="dialog" aria-label="Review session">
+    <section
+      ref={dock}
+      class="dock"
+      role="dialog"
+      aria-label="Review session"
+      style={
+        size && {
+          width: `${fitSize(size.w, size.h).w}px`,
+          height: `${fitSize(size.w, size.h).h}px`,
+        }
+      }
+    >
+      {/* Its top-left corner and its left and top edges resize it, as a window's do */}
+      <div
+        class="dock-grip top"
+        aria-hidden="true"
+        onPointerDown={(e) => drag(e, false, true)}
+      />
+      <div
+        class="dock-grip left"
+        aria-hidden="true"
+        onPointerDown={(e) => drag(e, true, false)}
+      />
+      <div
+        class="dock-grip corner"
+        aria-hidden="true"
+        onPointerDown={(e) => drag(e, true, true)}
+      />
       <header class="dockh">
         <Message size={15} />
-        <button
-          ref={menuBtn}
-          type="button"
-          class="dockt"
-          onClick={() => setMenu(!menu)}
-          aria-expanded={menu}
-          title="Your review sessions"
-        >
-          <b>Review session</b>
-          <span>
-            {s?.started ? `started ${ago(s.started)}` : "new"} · {open.length}{" "}
-            open of {list.length}
-          </span>
-        </button>
+        {naming ? (
+          <input
+            ref={nameBox}
+            class="input dname"
+            value={nameText}
+            maxLength={80}
+            placeholder={s?.title || "Review session"}
+            aria-label="The session's name: Enter keeps it, Esc leaves it"
+            onInput={(e) => setNameText(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void keepName();
+              }
+            }}
+          />
+        ) : (
+          <button
+            ref={menuBtn}
+            type="button"
+            class="dockt"
+            onClick={() => setMenu(!menu)}
+            onDblClick={() => (
+              setMenu(false),
+              setNameText(s?.name ?? ""),
+              setNaming(true)
+            )}
+            aria-expanded={menu}
+            title="Your review sessions; a double-click on its name renames it"
+          >
+            <b>{s?.name || "Review session"}</b>
+            <span>
+              {s?.started ? `started ${ago(s.started)}` : "new"} · {open.length}{" "}
+              open of {list.length}
+            </span>
+          </button>
+        )}
         <button
           type="button"
           class="iconbtn"
@@ -391,7 +526,7 @@ function Dock() {
               class={x.id === id ? "on" : ""}
               onClick={() => void openSession(x.id).then(() => setMenu(false))}
             >
-              <span class="dmt">{x.title || "No notes yet"}</span>
+              <span class="dmt">{x.name || x.title || "No notes yet"}</span>
               <span class="faint">
                 {x.started ? ago(x.started) : "new"} · {x.open} open of{" "}
                 {x.notes}
@@ -434,6 +569,15 @@ function Dock() {
         </div>
       )}
       <div class="dockc">
+        {draft && (
+          <div class="dedit">
+            <Pencil size={13} />
+            <span>Editing a sent note: send it again to replace it</span>
+            <button type="button" class="btn small ghost" onClick={dropDraft}>
+              Cancel
+            </button>
+          </div>
+        )}
         {refs.length > 0 && (
           <div class="dockat">
             {refs.map((a, i) => (
@@ -617,7 +761,9 @@ function Item({ n }: { n: Note }) {
     toast(e instanceof Error ? e.message : String(e));
   const places = placesOf(n);
   return (
-    <div class={`dnote ${n.resolved ? "resolved" : ""}`}>
+    <div
+      class={`dnote ${n.resolved ? "resolved" : ""} ${editing.value?.id === n.id ? "editing" : ""}`}
+    >
       <div class="dnh">
         {!places.length && <span class="faint">To your agent</span>}
         {n.kind && (
@@ -625,8 +771,25 @@ function Item({ n }: { n: Note }) {
             {KIND_WORDS[n.kind]}
           </span>
         )}
-        <span class="faint">{ago(n.created)}</span>
+        <span class="faint">
+          {ago(n.created)}
+          {n.edited ? " · edited" : ""}
+        </span>
         <span class="spacer" />
+        {/* Back to the composer as a draft; one your agent resolved stays as it is, a new note going instead */}
+        {!n.resolved && (
+          <button
+            type="button"
+            class="iconbtn sm"
+            {...tip(
+              "Edit it: back to the composer as a draft, sent again in its place"
+            )}
+            aria-label="Edit the note"
+            onClick={() => (editing.value = n)}
+          >
+            <Pencil size={14} />
+          </button>
+        )}
         {!n.resolved && (
           <button
             type="button"

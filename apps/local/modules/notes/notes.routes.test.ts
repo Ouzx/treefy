@@ -179,6 +179,44 @@ describe("notes and tours", () => {
     expect((await json("/api/sessions")).active).toBe("s1");
   });
 
+  test("PUT /api/sessions/name names a session, kept in its file, or takes its name away; a note resolved can't be posted again, 409", async () => {
+    const dir = fixture();
+    const { post, send, json } = await start(dir);
+    await post(NOTE);
+    const put = (body: unknown) =>
+      send("PUT", "/api/sessions/name", JSON.stringify(body), {
+        "content-type": "application/json",
+      });
+    const r = await put({ id: "s1", name: "The retry" });
+    expect([r.status, await r.json()]).toEqual([
+      200,
+      { id: "s1", name: "The retry" },
+    ]);
+    expect((await json("/api/sessions")).sessions[0].name).toBe("The retry");
+    expect((await put({ id: "s1", name: "" })).status).toBe(200);
+    expect((await json("/api/sessions")).sessions[0].name).toBeUndefined();
+    for (const bad of [
+      { id: "../x", name: "a" },
+      { id: "s1" },
+      { id: "s1", name: 7 },
+      { id: "s1", name: "x".repeat(81) },
+      { id: "s1", name: "a", more: 1 },
+    ]) {
+      expect([bad, (await put(bad)).status]).toEqual([bad, 400]);
+    }
+    // A note sent again keeps its id; its edited mark is the server's own, never the page's
+    const again = await post({
+      ...NOTE,
+      text: "Edited.",
+      edited: "2026-11-25T10:00:00.000Z",
+    });
+    expect(again.status).toBe(200);
+    expect((await again.json()).edited).toBeUndefined();
+    resolveNote(`${dir}/.git/treefy`, NOTE.id, "Done.");
+    const refused = await post({ ...NOTE, text: "Again." });
+    expect(refused.status).toBe(409);
+  });
+
   test("POST /api/notes takes only a note as JSON: anything else is refused and nothing is saved", async () => {
     const dir = fixture();
     const { post, json } = await start(dir);

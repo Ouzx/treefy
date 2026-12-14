@@ -103,6 +103,8 @@ export interface ReviewNote {
   suggest?: { from: string; to: string };
   /** Where in the app it was written. */
   from?: NoteFrom;
+  /** ISO 8601: when it was saved again after your agent read its session, so `treefy notes` says it changed since. */
+  edited?: string;
 }
 
 export type NoteKind = "must-fix" | "question" | "fyi" | "btw";
@@ -110,6 +112,8 @@ export type NoteKind = "must-fix" | "question" | "fyi" | "btw";
 /** A review session as lists show it: when it began, its first note's first line, how many notes it has and how many are open. */
 export interface Session {
   id: string;
+  /** The name you gave it, a double-click on it in the app; none, and lists name it by its first note. */
+  name?: string;
   /** ISO 8601: its first note's; none before the first. */
   started?: string;
   title: string;
@@ -118,8 +122,13 @@ export interface Session {
 }
 
 /** A session's summary from its notes, oldest first; and sessions newest first, one with no note yet before them. */
-export const summary = (id: string, list: ReviewNote[]): Session => ({
+export const summary = (
+  id: string,
+  list: ReviewNote[],
+  name?: string
+): Session => ({
   id,
+  ...(name && { name }),
   ...(list[0] && { started: list[0].created }),
   title: list[0]?.text.split("\n")[0]!.trim().slice(0, 80) ?? "",
   notes: list.length,
@@ -268,7 +277,7 @@ export const noteText = (n: ReviewNote) => {
   const quotes = places.flatMap((a) =>
     a.quote ? a.quote.split("\n").map((l) => `  > ${l}`.trimEnd()) : []
   );
-  const kind = n.kind ? ` (${kindWord(n.kind)})` : "";
+  const kind = `${n.kind ? ` (${kindWord(n.kind)})` : ""}${n.edited ? " (edited since you read it)" : ""}`;
   const fix = n.suggest
     ? [
         `  Suggested for ${codeAt(n.at)}:`,
@@ -303,7 +312,7 @@ export function listing(
   const parts = list.map(({ session: s, file, notes }) => {
     const open = notes.filter((n) => !n.resolved);
     return [
-      `Review session ${s.id}${s.id === active ? ", open in the app" : ""}: ${s.open} open of ${s.notes} (${file})`,
+      `Review session ${s.id}${s.name ? ` “${s.name}”` : ""}${s.id === active ? ", open in the app" : ""}: ${s.open} open of ${s.notes} (${file})`,
       "",
       ...(open.length ? [open.map(noteText).join("\n\n")] : ["No open notes."]),
     ].join("\n");

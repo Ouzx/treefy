@@ -96,6 +96,24 @@ describe("treefy notes and treefy tour", () => {
     ]);
   });
 
+  test("a note edited in the app after treefy notes read it says so, and is handed over again; before any read, it reads as new", () => {
+    const { wt, store } = workspace();
+    const first = note("n-first", "s1", 1, { text: "Retry twice." });
+    saveNote(store, first);
+    activate(store, "s1");
+    // Edited before your agent read it: just the note
+    saveNote(store, { ...first, text: "Retry three times." });
+    expect(run(["notes"], wt)[1]).not.toMatch(/edited/);
+    // Read; then edited: marked, in the words and in --json
+    const edited = saveNote(store, { ...first, text: "Retry four times." });
+    expect(edited.edited).toBeDefined();
+    expect(run(["notes"], wt)[1]).toMatch(
+      /- n-first \(edited since you read it\)[^\n]*\n {2}Retry four times\./
+    );
+    saveNote(store, { ...first, text: "Retry five times." });
+    expect(JSON.parse(run(["notes", "--json"], wt)[1])[0].edited).toBeDefined();
+  });
+
   test("a note on several places lists each, and the words picked there quoted under it", () => {
     const { wt, store } = workspace();
     saveNote(

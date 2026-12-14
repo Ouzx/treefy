@@ -5,7 +5,15 @@ import { gone, ID, idOf, unheld } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { io } from "./io";
-import { active, doubts, dropDoubts, got, locked, writable } from "./notes";
+import {
+  active,
+  doubts,
+  dropDoubts,
+  got,
+  locked,
+  sessionFile,
+  writable,
+} from "./notes";
 
 // Keeping the store: what no change here uses any more, which treefy clean lists and deletes, and the app prunes once it's old.
 // Never marks, notes, the active session, linked repos, PR links or a file it doesn't know (design/v3-managed.md)
@@ -139,9 +147,9 @@ export async function stale(
   ];
 }
 
-/** A session's file that holds no note. */
+/** A session's file that holds no note, of either version. */
 const empty = (path: string) =>
-  maybe(() => got(path) as unknown[])?.length === 0;
+  maybe(() => sessionFile(got(path)).notes)?.length === 0;
 
 /**
  * Deletes what `stale` listed, and gives what it deleted: a session only while it's still empty and not the active one, read again

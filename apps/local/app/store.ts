@@ -830,6 +830,15 @@ export async function dropNote(id: string) {
   notes.value = notes.value.filter((n) => n.id !== id);
   void loadNotes(true);
 }
+/** Names a review session, or with no words takes its name away: the list and the panel show it, and `treefy notes --sessions`. */
+export async function renameSession(id: string, to: string) {
+  await src.value.renameSession(name.value, id, to);
+  await loadNotes(true);
+}
+
+/** The sent note the composer edits back as a draft, its words and places as they were; sent again, it keeps its id. */
+export const editing = signal<Note | undefined>(undefined);
+
 /** Shows another session, or a new one: the app and `treefy notes` both point at it. */
 export async function openSession(id = newSessionId()) {
   await src.value.activate(name.value, id);
