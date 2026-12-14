@@ -56,6 +56,33 @@ What each does, the tests' source:
 - The guard, the plugin's: an agent's Edit or Write (MultiEdit, NotebookEdit too) of a tree doc, or of a file in the store (`.git/treefy/` of the outermost repo), is refused before it runs, the refusal naming the verb to use instead: for a doc, `treefy doc edit`, `section set` and `doc add` and MCP's doc and section; for the store, `treefy notes`, `tour`, `prereview` and `doubt`. A tree doc is a Markdown file that reads as one (`treeDoc`), or a Write whose new text does. Anything else passes as before; the person's own edits are never the guard's.
 - The skill gets one line now, that tree docs are written through the verbs; cutting it down is step 5.
 
+## The store kept by treefy
+
+The store (`.git/treefy/` of the outermost repo, packages/core/src/git.ts#home) holds the review sessions and their pointer, tours, pre-reviews, doubts, your marks (`review.json`), the PR links drawn in the app (`links.json`), the linked repos (`linked.json`), the server's copies (`cache/`) and, in a store from before sessions, `notes.json`. Nothing pruned it: a tour, a pre-review and a review's copy stayed for every change ever reviewed. These rules keep what's still used and let the rest go, the smallest reading of the plan; where it left a choice, the simplest safe one, said here.
+
+What each does, the tests' source:
+
+- **Never touched** by `clean` or the app's prune: `review.json`, `links.json`, `linked.json`, `sessions/active` and the session it names, every session that holds a note, open or resolved, `version`, the cache's `project`, `prs` and `lanes` copies, and any file it doesn't know.
+- **A change that is gone**, read from its entry's id as the core writes it (`idOf`), in the home repo and each of its submodules, as `targetOf` reads them:
+  - `branch:<name>`: no repo there has `refs/heads/<name>`.
+  - `worktree:<path>`: no repo there lists it in `git worktree list`; a folder deleted without `git worktree remove` is listed as prunable, and is gone too.
+  - `commit:<rev>`, `commit:<from>..<rev>`: an end that no repo there holds as a commit; rare, as git keeps commits until it prunes them.
+  - A PR is reviewed as its head branch, so its tour, pre-review and copies are its branch's and go with it; its number (`pr:<n>`) is only in notes' places and the PR links, never touched.
+  - An id of any other kind is never gone.
+- **Stale**, file by file:
+  - A tour or a pre-review, a file each in `tours/` and `prereviews/`, named by its entry: that entry is gone.
+  - A review's copy, `review-<hash>` in `cache/<version>/<repo>/`: the entry of the review it copies, its `target`, is gone. Another version's folder is the server's to remove, as it does when it first uses a store.
+  - A doubt in `doubts.json`: no change here holds it, as the review would show it (`doubtsIn`): no branch's own commits nor worktree's uncommitted changes that the catalog lists add its lines. A doubt names no entry, so this is its change gone: merged and deleted, or thrown away.
+  - A session, a file in `sessions/`: it holds no note, and isn't the active session.
+- **Gone over 30 days**: stale now, and last written over 30 days ago: a file by its modified time, a doubt by its `created`, as doubts share one file. Git keeps no date of a branch's deletion; a file of a gone change is never written again, so its age is how long nothing has used it, not how long its change has been gone: a tour written 40 days before its branch was deleted goes at the next prune after.
+- **`treefy clean`** lists what's stale in the store of the outermost repo around here, a line each, its path from the store and why, as "the tour of branch:wt/old, a branch that's gone", then how many and the command; it deletes nothing. `--yes` deletes them and lists the same lines under "Deleted from". A session goes under its lock, read again as still empty and not the active one; doubts leave `doubts.json` under its lock, its others kept. Nothing stale, it says so.
+- **`treefy remove`** deletes the store folder whole, the cache with it, as `cache/` is in it, after a confirmation: `--yes` for scripts and agents, else on a terminal `Delete <store>, treefy's store for <root>, with its N open notes, marks, tours, pre-reviews, doubts, linked repos and copies? Tree docs stay. [y/N]`, anything but y or yes keeping it. With no terminal and no `--yes`, it refuses, deleting nothing. It never touches a tree doc, anything else in the repo, or the app's list of repos (`repos.json` in treefy's config folder). It is the one way marks and open notes go: the person's choice, confirmed. A treefy app open on the project writes its copies again as it reads: quit it first to leave nothing.
+- **The format version**: the file `version` in the store, a number on its own line; this store is version 1. A store with none is version 0, every store before this one.
+  - When treefy opens a store, through `home` in apps/local/shared/notes.ts (every verb, the MCP server, the app's server), an older one is migrated, then stamped. Version 0 to 1: `notes.json`, notes from before sessions, moves into the session `earlier`, under its lock, written before the old file goes, as before; it now runs there, not on every read of a session.
+  - A store not made yet is left alone; `treefy init` makes and stamps it.
+  - A newer store, or one whose `version` isn't a number, is read as it is and never written: each write in it (`putText`, `locked`) refuses, saying it's that version and to update treefy; `clean --yes` refuses, and the app's prune skips it. `remove` still deletes it.
+- **The app's prune**: the server, when it starts serving a project whose store it hasn't pruned in this run, as it reads the project ahead (`add` in apps/local/server.ts#serve), lists what `clean` would and deletes only what's gone over 30 days; in the background, never before the project answers. Never marks or notes, as `clean`.
+
 ## A plain review
 
 Review already has every part: the All list, the file list, a mark per change, the agent's calls, the session, since-your-review, expanders and the keys. The Diff tab lays them out file by file, as GitHub does, and offers a flow for the files it shows, a way into tree docs.
