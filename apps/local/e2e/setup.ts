@@ -55,6 +55,20 @@ export default async function setup() {
   );
   git("add", "-A");
   git("commit", "-qm", "feat: a big record");
+  // A long file changed in its middle, two commits on no branch so no list shows them: reviewed as the second, commit:<rev>
+  git("checkout", "-q", "--detach", "main");
+  const steps = Array.from(
+    { length: 400 },
+    (_, i) => `export const step${i + 1} = (n: number) => n + ${i + 1};`
+  );
+  writeFileSync(join(repo, "src/steps.ts"), `${steps.join("\n")}\n`);
+  git("add", "-A");
+  git("commit", "-qm", "feat: the brew's steps");
+  steps[199] = "export const step200 = (n: number) => n * 2;";
+  writeFileSync(join(repo, "src/steps.ts"), `${steps.join("\n")}\n`);
+  git("commit", "-qam", "feat: step 200 doubles");
+  process.env.TREEFY_E2E_LONG = String(git("rev-parse", "HEAD")).trim();
+  git("checkout", "-q", "wt/big");
   const server = spawn(
     "bun",
     [join(local, "server.ts"), "--port", "8790", "--repo", repo],

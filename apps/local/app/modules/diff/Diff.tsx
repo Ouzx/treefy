@@ -37,7 +37,7 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
-import { flash, reveal } from "../../shared/scroll";
+import { flash, reveal, revealCard } from "../../shared/scroll";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural, store as kept } from "../../shared/util";
 import {
@@ -199,7 +199,7 @@ function Cards({
     const quiet = pressed();
     acted.current = undefined;
     if (!quiet && sel) {
-      reveal(marked ?? cardEl(sel), true, !!marked);
+      revealCard(cardEl(sel), marked);
     }
   }, [sel]);
   // A card's check, as Review's: on to the next one left

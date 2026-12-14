@@ -79,6 +79,26 @@ export function holdView(pane: Element | null | undefined, ms = 1500) {
   requestAnimationFrame(hold);
 }
 
+/**
+ * Where a card picked lands, for reveal: at its top; a card whose first change would still be out of view there, as a file read
+ * whole is past its first screen, at that change, under the card's header held over it, so a long file opens on what to read.
+ */
+function landing(
+  card: Element | null | undefined
+): [Element | null | undefined, number] {
+  const box = scrollerOf(card);
+  const head = card?.querySelector(".ch")?.getBoundingClientRect();
+  const first = card?.querySelector(".hpart");
+  if (!card || !box || !head || !first) {
+    return [card, 0];
+  }
+  const below =
+    first.getBoundingClientRect().top - card.getBoundingClientRect().top;
+  return below > box.getBoundingClientRect().height / 2
+    ? [first, head.height]
+    : [card, 0];
+}
+
 /** The pane an element scrolls in: its nearest ancestor that scrolls up and down. */
 /** A pane, when it has more than it shows, to scroll; else none. */
 export const roomy = (el: Element | null | false | undefined) =>
@@ -110,7 +130,9 @@ export const unreveal = (box: Element) => void revealing.delete(box);
 export function reveal(
   el: Element | null | undefined,
   top: boolean,
-  jump = false
+  jump = false,
+  /** Room left above it, in the page's pixels on screen: a card's own header held over the change it lands on. */
+  under = 0
 ) {
   const box = scrollerOf(el);
   if (!el || !box) {
@@ -128,10 +150,11 @@ export function reveal(
     return aim(
       el.getBoundingClientRect(),
       {
-        top: Math.max(
-          b.top,
-          ...held.filter((h) => h.s.top !== "auto").map((h) => h.r.bottom)
-        ),
+        top:
+          Math.max(
+            b.top,
+            ...held.filter((h) => h.s.top !== "auto").map((h) => h.r.bottom)
+          ) + under,
         bottom: Math.min(
           b.bottom,
           ...held
@@ -270,3 +293,15 @@ export function scrollPane(
     behavior: quick || still() ? "auto" : "smooth",
   });
 }
+
+/** A card picked brought into view where it lands (landing); the card a check just marked, at its top, at once. */
+export const revealCard = (
+  card: Element | null | undefined,
+  marked?: Element | null
+) => {
+  if (marked) {
+    return reveal(marked, true, true);
+  }
+  const [el, under] = landing(card);
+  return reveal(el, true, false, under);
+};

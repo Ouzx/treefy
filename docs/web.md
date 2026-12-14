@@ -332,6 +332,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     or from the left edge to the file's icon, as the settings say; the rest folds or shows it where it is, a reviewed one folded shut too, its mark kept
 │   │   │   │     its buttons their own, each zone its own hover; a reviewed one's header green, its code as clear as before
 │   │   │   │     a press on its empty space picks it, lit, so Space marks it; what the keys pick comes to the pane's top (apps/local/app/shared/scroll.ts#reveal)
+│   │   │   │     a card whose first change is past its first screen, a file read whole, lands at that change under its header held over it (apps/local/app/shared/scroll.ts#revealCard, apps/local/app/shared/scroll.ts#landing)
 │   │   │   │     a short move eases, a far one jumps; measured again each frame until it holds, as cards out of sight are laid out at a guessed height until drawn (apps/local/app/shared/util.ts#aim)
 │   │   │   │     checked once read past its top, it folds with the card below held where it stood; one of over 300 lines folds and opens at once, in a frame (apps/local/app/shared/scroll.ts#keepBelow, apps/local/app/shared/bits.tsx#useFold)
 │   │   │   │     as wide as its pane, never its widest line: a pane widened and shrunk back, or scrolled through, leaves no card wider (apps/local/app/styles.test.ts)

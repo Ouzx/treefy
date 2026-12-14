@@ -39,7 +39,7 @@ import { stateOf, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
-import { flash, reveal, roomy } from "../../shared/scroll";
+import { flash, reveal, revealCard, roomy } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ancestors } from "../../shared/tree";
 import { store as kept } from "../../shared/util";
@@ -307,13 +307,11 @@ function Walk({
     const marked = cardEl(acted.current);
     acted.current = undefined;
     if (!pressed() && pick) {
-      reveal(
-        pick === HEAD
-          ? main.current?.querySelector(".wcard")
-          : (marked ?? cardEl(pick)),
-        true,
-        !!marked
-      );
+      if (pick === HEAD) {
+        reveal(main.current?.querySelector(".wcard"), true, !!marked);
+      } else {
+        revealCard(cardEl(pick), marked);
+      }
     }
   }, [pick]);
   // A card's check, as Review's: on to the step's next one left; at the step's last, it says so

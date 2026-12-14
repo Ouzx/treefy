@@ -42,6 +42,7 @@ import {
   flash,
   resizeDrag,
   reveal,
+  revealCard,
   roomy,
   unreveal,
 } from "../../shared/scroll";
@@ -324,7 +325,7 @@ export function Panels({
     const quiet = pressed();
     acted.current = undefined;
     if (!quiet && selChange) {
-      reveal(marked ?? card(selChange), true, !!marked);
+      revealCard(card(selChange), marked);
     }
   }, [selChange]);
 

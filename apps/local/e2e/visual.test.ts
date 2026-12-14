@@ -93,6 +93,26 @@ test.describe("what opens on top stays inside the window, and the keys that open
   });
 });
 
+test.describe("a long file read whole", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a card picked opens at its first change, under its header, not at the file's first line", async ({
+    page,
+  }) => {
+    await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`);
+    await page.keyboard.press("s");
+    await page.waitForTimeout(800);
+    const at = await page.evaluate(() => {
+      const card = document.querySelector(".chg.sel");
+      const head = card?.querySelector(".ch")?.getBoundingClientRect();
+      const change = card?.querySelector(".hpart")?.getBoundingClientRect();
+      return { change: change?.top, head: head?.bottom, h: innerHeight };
+    });
+    expect(at.change).toBeGreaterThanOrEqual(at.head!);
+    expect(at.change).toBeLessThan(at.h / 2);
+  });
+});
+
 test.describe("matches lit as VS Code lights them", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
