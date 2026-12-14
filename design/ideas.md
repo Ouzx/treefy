@@ -8,7 +8,7 @@ treefy ideas: what it could become, so reviewing what agents write takes less of
 ├── D. Agents and their tree docs → docs that reach the agent, stay true and learn your rules (13)
 ├── E. Seeing flows and impact → weight, blast radius, history and real runs on the tree (8)
 ├── F. Memory over time → what you reviewed, what you know, what you can trust (7)
-├── G. Every surface → the CLI, the status line, the pane, VS Code, a TUI, the phone (12)
+├── G. Every surface → the CLI, the status line, the pane, VS Code, a TUI, the phone (14)
 ├── H. Sharing a review → a page, GitHub, a reviewer's tour, a profile, audio (5)
 ├── I. Delight → a tree that grows, inbox zero, light on the rails, flows in their own key (5)
 ├── J. Wild bets → flows you write and agents build, trees that run, a skip lane (6)
@@ -145,6 +145,8 @@ The CLI, the mod and its pane, VS Code, a terminal UI and the phone.
 | G10 | TUI review | `treefy review --tui`: the four panels in a terminal, marks shared with the web app | Review over ssh, on any machine with no browser; v2 listed a TUI | L | bold |
 | G11 | Phone review | The inbox and verdicts on a phone, through a tunnel you set up (the server stays on 127.0.0.1): swipe right ✓, left to send back, up for ? | Short changes fit idle minutes and don't need a desk | M | wild |
 | G12 | A newer treefy, said in the app | The app tells you a release newer than the one running is out, with the one line that installs it | Each release is installed by hand; a quiet note saves looking it up | S | sane |
+| G13 | `treefy pr` | One verb for a PR: its body from `treefy review --body`, `treefy check` on it, `gh pr create`, and its changed files under the body (round 10, ADR-115) | An agent's PR is four commands it must remember in order; one can't be half done | S | sane |
+| G14 | `treefy tour --draft` | A tour's skeleton from the review: a step per flow the change touches and per file no node explains, each with its `at:`, for the agent to fill in (round 10, ADR-115) | The tour starts from what the change holds, so no part of it goes unwalked | S | sane |
 
 ## Sharing a review
 

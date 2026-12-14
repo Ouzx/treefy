@@ -105,6 +105,7 @@ describe("treefy notes and treefy tour", () => {
       "link",
       "doc",
       "section",
+      "next",
     ]);
     const text = (i: number) => out[i + 2].result.content[0].text as string;
     const failed = (i: number) => out[i + 2].result.isError === true;

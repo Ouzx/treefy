@@ -57,6 +57,7 @@ export {
   newestFirst,
   noteText,
   placeText,
+  kindWord,
   summary,
   tourFor,
   tourText,

@@ -1,0 +1,73 @@
+import * as fx from "@treefy/core/test/fixture";
+import { activate, saveDoubt, saveNote } from "@treefy/local/shared/notes";
+import { describe, expect, test } from "vitest";
+
+import { run, workspace, note } from "../shared/workspace";
+
+describe("treefy next: what to do now in the change where it runs, a line each with the command that settles it (ADR-115)", () => {
+  test("the open notes of the session the app shows, the change's doubts, then what treefy ready lists; --json the same as data", () => {
+    const { wt, store } = workspace();
+    fx.commit(wt, { "scripts/job.ts": "send([1])\n" }, "send one");
+    saveNote(
+      store,
+      note("n-open", "s1", 1, {
+        kind: "must-fix",
+        text: "Log the skipped batch.\n\nOnce.",
+      })
+    );
+    saveNote(
+      store,
+      note("n-done", "s1", 2, { resolved: "2026-11-25T11:00:00Z" })
+    );
+    activate(store, "s1");
+    saveDoubt(store, {
+      id: "d1",
+      file: "src/job.ts",
+      line: 2,
+      lines: ["  return batch.length > 0"],
+      why: "Is an empty batch ever sent on purpose?",
+      created: "2026-11-25T10:00:00.000Z",
+    });
+    const [status, out] = run(["next"], wt);
+    expect(status).toBe(0);
+    const lines = out.trimEnd().split("\n");
+    expect(lines[0]).toBe("Next in branch:wt/send:");
+    expect(lines).toContain(
+      '- Note n-open (must-fix): Log the skipped batch. → act on it, then treefy notes --resolve n-open --reply "<what you did>"'
+    );
+    expect(out).not.toContain("n-done");
+    expect(
+      lines.some((l) =>
+        l.startsWith(
+          "- Doubt d1 at lib/src/job.ts:2: Is an empty batch ever sent on purpose? → "
+        )
+      )
+    ).toBe(true);
+    expect(out).toContain("scripts/job.ts: 1 hunk no node explains");
+    expect(out).toContain(
+      "No tour: write one with treefy tour --write <tour.md>"
+    );
+    // Notes said once: the ready part's own note line is left out
+    expect(out.match(/n-open/g)).toHaveLength(2);
+    const json = JSON.parse(run(["next", "--json"], wt)[1]) as {
+      entry: string;
+      next: { kind: string; text: string; command?: string }[];
+    };
+    expect(json.entry).toBe("branch:wt/send");
+    expect(json.next[0]).toEqual({
+      kind: "note",
+      text: "Note n-open (must-fix): Log the skipped batch.",
+      command: 'treefy notes --resolve n-open --reply "<what you did>"',
+    });
+    expect(json.next.map((x) => x.kind)).toEqual(
+      expect.arrayContaining(["note", "doubt", "ready"])
+    );
+  });
+
+  test("a change with no note or doubt: what treefy ready lists", () => {
+    const { ws } = workspace();
+    const [status, out] = run(["next", `worktree:${ws}/lib`], `${ws}/lib`);
+    expect(status).toBe(0);
+    expect(out).toMatch(/^Next in worktree:.*:\n- No tour/);
+  });
+});

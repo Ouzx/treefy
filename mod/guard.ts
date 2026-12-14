@@ -162,6 +162,37 @@ export async function flagsOf($: EngineInterface, root: string) {
     .flatMap((l) => (l.startsWith("- ") ? [l.slice(2)] : []));
 }
 
+/**
+ * The open notes the person left for the agent in the treefy app, handed over as a session starts in a repo with treefy's store: as
+ * the installed `treefy notes` prints them, which marks them read; none open, no store or no treefy, nothing (ADR-115).
+ */
+export async function notesAtStart($: EngineInterface, cwd: string) {
+  const git = async (args: string[]) => {
+    const ran = await $.process.run(["git", ...args]);
+    if (ran.exitCode > 1) {
+      throw new Error(ran.stderr);
+    }
+    return ran.stdout;
+  };
+  const store = await home({ git }, cwd).then(
+    (h) => h.store,
+    () => undefined
+  );
+  if (!store || !(await $.fs.exists(store))) {
+    return undefined;
+  }
+  let open = 0;
+  try {
+    open = (
+      JSON.parse((await treefy($, cwd, "notes", "--json")) ?? "[]") as unknown[]
+    ).length;
+  } catch {}
+  const text = open ? await treefy($, cwd, "notes") : undefined;
+  return text?.trim()
+    ? `treefy: the person left you open notes in the treefy app's review session; act on them as they ask:\n${text.trimEnd()}`
+    : undefined;
+}
+
 /** What open flags ask of the agent before it stops. */
 export const flagsAsk = (root: string, flags: string[]) =>
   [

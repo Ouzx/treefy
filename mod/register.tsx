@@ -2,7 +2,7 @@ import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
-import { flagsAsk, flagsOf, handOver, refusal } from "./guard";
+import { flagsAsk, flagsOf, handOver, notesAtStart, refusal } from "./guard";
 import { ROOM, START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
@@ -189,6 +189,18 @@ export const register: Register = (on) => {
     // Another hook's reason stays, ours after it
     return said.length
       ? { ...r, block: [r.block, ...said].filter(Boolean).join("\n\n") }
+      : r;
+  });
+  // A session starting, resumed or cleared, in a repo with treefy's store: the open notes the person left in the app, handed to the
+  // agent once; a compaction is the same session, and says nothing again
+  on("classic.SessionStart", async ($, e, next) => {
+    const r = await next(e);
+    if (e.source === "compact") {
+      return r;
+    }
+    const note = await notesAtStart($, e.cwd).catch(() => undefined);
+    return note
+      ? { ...r, additionalContext: [...(r.additionalContext ?? []), note] }
       : r;
   });
   // A /clear goes on under a new session, with no session.start: what this one was told and changed ends with it

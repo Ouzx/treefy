@@ -21,6 +21,8 @@ type Shop = {
   ran?: string[];
   /** Every tool that ran, and its file. */
   tools?: string[];
+  /** What `treefy notes` prints of the open notes the person left in the app; none open when unset. */
+  notes?: string;
 };
 
 /** The shop's tree doc, and a Markdown file that isn't one. */
@@ -93,6 +95,15 @@ function shop(on: On, s: Shop = {}) {
     if (words[0] === "--version") {
       return done(0, `${s.version ?? "0.25.0"}\n`);
     }
+    if (words[0] === "notes") {
+      return done(
+        0,
+        words[1] === "--json"
+          ? JSON.stringify(s.notes ? [{ id: "n1" }] : [])
+          : (s.notes ??
+              "No review session yet: leave notes in the treefy app.\n")
+      );
+    }
     if (words[0] === "docs") {
       return done(
         0,
@@ -141,6 +152,7 @@ function shop(on: On, s: Shop = {}) {
     return { result: {} };
   });
   on("classic.Stop", () => (s.held ? { block: s.held } : {}));
+  on("classic.SessionStart", () => ({}));
   on("session.end", (_, e) => ({ sessionId: e.sessionId }));
 }
 
@@ -379,3 +391,45 @@ test("a folder named treefy outside the store, and the rest of the git folder, p
     "Edit /shop/.git/config",
   ]);
 });
+
+const NOTES = t(
+  "Review session s1, open in the app: 1 open of 1 (/shop/.git/treefy/sessions/s1.json)",
+  "",
+  "- n1 (must fix) on branch:wt/send, at src/upload.ts:1-3",
+  "  Retry twice, not once.",
+  "",
+  'Resolve each once it\'s done: treefy notes --resolve <id> --reply "<what you did>"',
+  ""
+);
+const start = (
+  $: Engine,
+  source: "startup" | "resume" | "clear" | "compact",
+  cwd = "/shop/src"
+) => $.classic.SessionStart({ source, cwd });
+
+test("a session starting in a repo with treefy's store hands the agent the open notes the person left in the app, once, as treefy notes prints them", async ($, on) => {
+  const s: Shop = { notes: NOTES };
+  shop(on, s);
+  const r = await start($, "startup");
+  expect(r.additionalContext).toEqual([
+    t(
+      "treefy: the person left you open notes in the treefy app's review session; act on them as they ask:",
+      NOTES.trimEnd()
+    ),
+  ]);
+  // A compaction is the same session: nothing said again
+  expect((await start($, "compact")).additionalContext ?? []).toEqual([]);
+});
+
+for (const [why, s, cwd] of [
+  ["no open note", {}, "/shop"],
+  ["outside a repo", { notes: NOTES }, "/elsewhere"],
+  ["no treefy installed", { notes: NOTES, none: true }, "/shop"],
+] as const) {
+  test(`at a session's start, ${why}: nothing is said`, async ($, on) => {
+    shop(on, { ...s });
+    expect((await start($, "startup", cwd)).additionalContext ?? []).toEqual(
+      []
+    );
+  });
+}

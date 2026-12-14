@@ -10,11 +10,11 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── Changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
 │   ├── A pull request → its body from treefy review --body, every flag answered, checked, then its files linked; its work done → the docs updated, treefy ready until nothing is left ← see [[docs/pr]]
 │   ├── A session story → after any task beyond a quick answer, unasked: one tree of the work since it was asked, as long as the work; after long work alone, the whole session
-│   ├── Notes and tours → treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
+│   ├── Notes and tours → treefy next as work starts, treefy notes and notes --resolve as the person reviews, treefy tour --write once the PR is open ← see [[docs/notes]]
 │   ├── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 │   └── Linked repos → a doc that points into another repo: treefy link <name> <path>, so the link opens and the review checks it there
 │         one treefy review names as not linked: the agent finds that repo's folder on this machine and links it, never a guessed path
-├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, link, doc and section, each described once for every surface → apps/cli/verbs/mcp.tools.ts
+├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, link, doc, section and next, each described once for every surface → apps/cli/verbs/mcp.tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 │   ├── doc and section → a tree doc written through treefy, checked: a format error writes nothing, a flag is listed with its fix (ADR-106) → apps/cli/verbs/doc.ts#docOf
 │   │     a doc's whole tree, fenced or plain, drawn as Tidy draws it: a new doc, or the tree block of one, its title, words and sections byte for byte (packages/core/src/edit.ts#newDoc, packages/core/src/edit.ts#setTree)
@@ -22,11 +22,14 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   │     a node's section by its label, a new one where the tree's order puts it; no label, the root's words between the tree and the first section; no words remove them (apps/cli/verbs/doc.ts#sectionOf, packages/core/src/edit.ts#setSection)
 │   │     refused, nothing written: no tree, more than one, a diff tree, a doc already there to add, a file that isn't a tree doc, words for a label no node has, a title that isn't one line
 │   │     then the review's stale, orphan and unreachable flags on that doc, each with its fix, read in the uncommitted change of the repo or worktree that holds it; none refuses: a flow can come before its code
+│   ├── next → what to do now in the change where it runs, one call, a line each with the command that settles it (ADR-115) → apps/cli/verbs/next.ts#nextOf
+│   │     the open notes of the session the app shows, the change's doubts, then what treefy ready lists, its notes on the change said once (apps/cli/verbs/next.ts#nextText)
+│   │     --json the same as data: the entry, and each step's kind, words, command and items (apps/cli/verbs/next.ts#Step, apps/cli/verbs/next.ts)
 │   └── link → the repos linked to the project, by the first folder of the links into them; one linked, moved or unlinked → apps/cli/verbs/link.ts#linkOf
 │         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#unlinkRepo, apps/local/shared/links.ts#nameFlaw)
 │         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs/review.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
 │         every review the CLI makes reads them (apps/cli/shared/repo.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
-├── 3. A shell → treefy init, notes, notes --resolve, tour, review, docs, doubt, prereview, link, ready, doc add, doc edit, section set, clean and remove, in the folder it runs in → apps/cli/treefy.ts
+├── 3. A shell → treefy init, notes, notes --resolve, tour, review, docs, doubt, prereview, link, ready, next, doc add, doc edit, section set, clean and remove, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused
 │     a doc's tree or a section's words on stdin, doc edit's --title with them or alone; a doc's path from the folder it runs in, a label after the path's first #, none the root's words (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf)
@@ -49,8 +52,10 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
         │     an Edit, MultiEdit, Write or NotebookEdit; any other file passes, and the person's own edits never reach the hook
         ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it → mod/guard.ts#handOver
         │     a repo with no tree docs, or Markdown, or a test: nothing
-        └── A stop after edits → held once while the change has open flags, each to fix or answer in the PR body → mod/guard.ts#flagsOf
-              the stop after a hold goes through (ADR-052)
+        ├── A stop after edits → held once while the change has open flags, each to fix or answer in the PR body → mod/guard.ts#flagsOf
+        │     the stop after a hold goes through (ADR-052)
+        └── A session's start → in a repo with treefy's store, the open notes the person left in the app handed to the agent once, as treefy notes prints them (ADR-115) → mod/guard.ts#notesAtStart
+              started, resumed or cleared; a compaction says nothing again; none open, no store or no treefy, nothing (mod/register.tsx#register)
 ```
 
 Whole files, for a change outside the symbols the nodes name:

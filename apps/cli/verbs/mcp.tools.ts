@@ -199,6 +199,16 @@ export const TOOLS = [
       required: ["repo", "path", "label"],
     },
   },
+  {
+    name: "next",
+    description:
+      "What to do now in the change where you work, one call: the open notes the person left in the treefy app's review session, the doubts on the change, and what treefy ready lists before it's ready to merge (open flags, the PR body's flows, the tour and pre-review, their ✗ calls), each with the command that settles it.",
+    inputSchema: {
+      type: "object",
+      properties: { repo, target },
+      required: ["repo"],
+    },
+  },
 ] as const;
 
 /** A tool's input, as its schema reads it: every value optional but the repo, which each schema requires. */

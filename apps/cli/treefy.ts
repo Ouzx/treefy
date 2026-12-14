@@ -38,6 +38,7 @@ import { files, into } from "./verbs/files";
 import { initOf } from "./verbs/init";
 import { linkOf } from "./verbs/link";
 import { mcp } from "./verbs/mcp";
+import { nextOf, nextText } from "./verbs/next";
 import { notesText } from "./verbs/notes";
 import { readyOf } from "./verbs/ready";
 import { reviewText } from "./verbs/review";
@@ -88,6 +89,22 @@ try {
     } else {
       process.stdout.write(await reviewText(".", word));
     }
+  } else if (command === "next") {
+    // What to do now, in one call: the open notes, the doubts, what treefy ready lists, each with its command
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { json: { type: "boolean" } },
+    });
+    if (positionals.length > 1) {
+      throw new Error(`too many words: ${positionals.slice(1).join(" ")}`);
+    }
+    const { entry, next } = await nextOf(".", positionals[0]);
+    process.stdout.write(
+      values.json
+        ? `${JSON.stringify({ entry, next }, null, 2)}\n`
+        : nextText(entry, next)
+    );
   } else if (command === "ready" && args.length <= 1) {
     const { entry, left } = await readyOf(".", args[0]);
     process.stdout.write(
@@ -383,6 +400,7 @@ function usage(): never {
       "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
       "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
       '       treefy check --commit <message file>   (the commit-msg hook: the flags of what\'s staged, each fixed or answered under "Flags answered:")',
+      "       treefy next [<branch> | <worktree> | <commit>] [--json]   (what to do now: the open notes, the doubts, what treefy ready lists, each with the command that settles it)",
       "       treefy ready [<branch> | <worktree> | <commit>]   (what's left before the change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls, its open notes)",
       "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
       "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or the file or review a lone tree's fence names, opened in the app)",
@@ -399,7 +417,7 @@ function usage(): never {
       "       treefy section set <path>#[<label>]   (the node's section, or with no label the root's words, on stdin; nothing on stdin removes them)",
       "       treefy clean [--yes]   (what's stale in the store: tours, pre-reviews, doubts, emptied sessions and copies of changes that are gone; --yes deletes them, never marks or notes)",
       "       treefy remove [--yes]   (deletes the store, after a y/N on a terminal or with --yes; never a tree doc)",
-      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, link, doc and section, each on the repo it names)",
+      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, link, doc, section and next, each on the repo it names)",
     ].join("\n")
   );
   process.exit(2);

@@ -75,7 +75,7 @@ A PR stacked on another branch: `--base <branch>`, `treefy review --body commit:
 
 ## Notes, tours and pre-reviews
 
-- When you start or continue work, and whenever the person says they reviewed, run `treefy notes`: the open notes of the session on their screen, oldest first, with where each points. Act on each in order (a BTW note: answer it briefly, change nothing), then `treefy notes --resolve <id> --reply "<what you did>"`.
+- When you start or continue work, and whenever the person says they reviewed, run `treefy next`: what to do now, a line each with the command that settles it, the open notes of the session on their screen first, then the change's doubts and what `treefy ready` lists. The open notes come from `treefy notes`, oldest first, with where each points; the plugin hands them to you as a session starts. Act on each in order (a BTW note: answer it briefly, change nothing), then `treefy notes --resolve <id> --reply "<what you did>"`; a note marked edited changed since you read it.
 - After you open a PR, save a tour with `treefy tour --write -`, the tour on stdin (a heredoc): in flow order, one step per node or change worth reading, why it's there and what to check. Keep a step's code whole: a call to something the change adds comes with that change, or after the step that shows it.
 - Then have a fresh agent, one that didn't make the change (a subagent where you can), pre-review it by its flows: the same shape, each step headed `## ✓ <title>` (fine to skim), `## ? <title>` (worth a look) or `## ✗ <title>` (wrong) with why, the whole change judged in the `# title`, saved with `treefy prereview --write -`. Fix what is ✗ and pre-review again, or leave it with why.
 
