@@ -1,4 +1,5 @@
-# Git hooks — installed by `pnpm install` (prepare script).
+# Git hooks, installed by `pnpm install` (prepare script). The heavy checks run here, automatic, before anything leaves the machine;
+# CI is one backstop job for a hook skipped (ADR-114).
 pre-commit:
   jobs:
     - name: lint-staged
@@ -8,9 +9,27 @@ commit-msg:
   jobs:
     - name: commitlint
       run: pnpm exec commitlint --edit {1}
+    # The flags of what the commit holds, each fixed or answered under "Flags answered:" in its message
+    - name: treefy flags
+      run: bun apps/cli/treefy.ts check --commit {1}
 
-# Nothing reaches the remote without passing types and tests (Turbo replays cached results).
+# What CI ran, in its order, stopping at the first that fails; Turbo replays the results it cached
 pre-push:
+  piped: true
   jobs:
-    - name: typecheck and test
-      run: pnpm exec turbo run typecheck test --output-logs=errors-only
+    - name: lint and format
+      run: pnpm check
+    - name: catalog
+      run: pnpm exec sherif
+    - name: unused code
+      run: pnpm --filter @orkide/i18n build && pnpm exec knip
+    - name: typecheck
+      run: pnpm exec turbo run typecheck --output-logs=errors-only
+    - name: test, with coverage
+      run: pnpm exec turbo run test --output-logs=errors-only
+    - name: build
+      run: pnpm exec turbo run build --output-logs=errors-only
+    - name: bundle size
+      run: pnpm size
+    - name: the app's look and speed
+      run: sh scripts/app-checks.sh

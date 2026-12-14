@@ -11,6 +11,9 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 │   │     treefy check lists forty at most, then how many more, as many files no node explains is often a folder .gitignore should leave out (apps/cli/treefy.ts#SHOWN)
 │   └── A PR stacked on another → written and checked against its own base: treefy review --body and treefy check <body> commit:<base>..<head>, the changed files listed against that base → apps/cli/shared/repo.ts#folder, apps/cli/verbs/ready.ts#readyOf
 ├── 3. Open the PR → `gh pr create`
+│     before it, each commit: the commit-msg hook's treefy check --commit <message file>, the flags of what's staged each fixed or answered → apps/cli/verbs/commit.ts#commitFlags
+│     answered under a "Flags answered:" paragraph, a line naming the flag's place, a file or a doc › node, a doc's node by its label's words before " · " too (apps/cli/verbs/commit.ts#answers, apps/cli/verbs/commit.ts#answeredIn, apps/cli/verbs/commit.ts#placeOf)
+│     the flags of files left unstaged don't hold it back; a merge's commit goes through (apps/cli/verbs/commit.ts, apps/cli/treefy.ts)
 ├── 4. The changed files as a tree, each linked to its first hunk → apps/cli/verbs/files.ts#files
 │     written under the body's `## Changed files` heading (apps/cli/verbs/files.ts#into)
 └── 5. Ready to merge → `treefy ready`: what's left of the whole change, at once, each with its command; nothing left → exit 0 → apps/cli/verbs/ready.ts#readyOf

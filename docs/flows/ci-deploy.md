@@ -2,16 +2,13 @@
 
 ```tree
 Legend: ① must read
-① CI and deploy: every push and pull request runs the checks in parallel; a push to main deploys each Worker through Workers Builds
+① CI and deploy: every push and pull request runs one backstop job, the heavy checks being the git hooks' (ADR-114); a push to main deploys each Worker through Workers Builds
 ├── 1. Setup → one composite action installs the pinned Node and pnpm and the frozen lockfile, shared by every job → .github/actions/setup/action.yml
-├── 2. Jobs → a workflow runs them at once, cancelling an older run of the same ref, with read-only permissions and an optional Turborepo remote cache → .github/workflows/ci.yml
-│   ├── Lint → Ultracite, Sherif (catalog and range consistency), the i18n build so Knip resolves its output, then Knip for unused files and dependencies
-│   ├── Typecheck → every package ← see [[docs/flows/workspace]]
-│   ├── Test → every package ← see [[docs/flows/testing]]
-│   ├── Build → both Workers
-│   ├── e2e → after the build, against a local stack, with Playwright's Chromium; a failure uploads its report
-│   │   └── The local stack → throwaway secrets, a forced rebuild so a cached build's missing `.dev.vars` cannot fail it, then migrate and seed → .github/actions/local-stack/action.yml
-│   └── Size → after the build, the bundle budgets
+├── 2. Jobs → one backstop job, cancelling an older run of the same ref, with read-only permissions and an optional Turborepo remote cache → .github/workflows/ci.yml
+│   ├── Build and test → a clean install, then every package's build and tests, for a pre-push hook skipped with --no-verify ← see [[docs/flows/testing]]
+│   ├── Lint, typecheck and size → the pre-push hook's, before anything leaves the machine ← see [[docs/flows/commit-checks]]
+│   └── e2e → by hand: `pnpm e2e:prepare`, then `pnpm test:e2e`, against a local stack, with Playwright's Chromium
+│       └── The local stack → throwaway secrets, a forced rebuild so a cached build's missing `.dev.vars` cannot fail it, then migrate and seed → .github/actions/local-stack/action.yml
 ├── 3. Deploy → a push to `main` builds each Worker, with watch paths per app; the API's build command, set in the Workers Builds dashboard (ADR-020), runs the remote migrations first ← see [[docs/flows/database]]
 │   ├── Manually → build, then `deploy` in the app; the API's `deploy` does not migrate, so run `db:migrate:remote` first → ./turbo.json
 │   └── Workers → the API has no public address, the web Worker owns the domain ← see [[docs/flows/web-request]] → apps/api/wrangler.jsonc
@@ -26,14 +23,11 @@ Legend: ① must read
 
 ## Jobs
 
-| Job | Runs | Needs |
+| Where | Runs | When |
 | --- | --- | --- |
-| Lint | `pnpm check`, `sherif`, the i18n build, `knip` | |
-| Typecheck | `pnpm typecheck` | |
-| Test | `pnpm test` | |
-| Build | `pnpm build` | |
-| E2E | `pnpm test:e2e` | Build |
-| Bundle size | `pnpm build`, `pnpm size` | Build |
+| pre-push hook | `pnpm check`, `sherif`, the i18n build and `knip`, typecheck, test with coverage, build, `pnpm size`; the app's look and speed when `apps/local` changed | each push, in order, stopping at the first that fails |
+| CI, Build and test | a clean install, `turbo run build test` | each push to `main` and each pull request |
+| By hand | `pnpm e2e:prepare` then `pnpm test:e2e` | as the site's flows change |
 
 ## Deploy
 

@@ -28,6 +28,7 @@ import { body, quiet, unanswered } from "./shared/body";
 import { linkedAt, targetIn, topOf } from "./shared/repo";
 import { appAt, askApp, portOf } from "./verbs/app";
 import { cleanOf, removeOf, terminal } from "./verbs/clean";
+import { commitFlags } from "./verbs/commit";
 import { compare, trees } from "./verbs/diff";
 import { docOf, sectionOf } from "./verbs/doc";
 import { docs } from "./verbs/docs";
@@ -96,6 +97,23 @@ try {
     );
     if (left.length) {
       process.exitCode = 1;
+    }
+  } else if (
+    command === "check" &&
+    args[0] === "--commit" &&
+    args.length === 2
+  ) {
+    // The commit-msg hook: what the commit holds, its flags fixed or answered in its message
+    const open = await commitFlags(".", args[1]!);
+    if (open.length) {
+      throw new Error(
+        `This commit leaves these flags neither fixed nor answered. Fix each, or answer it in the message: a "Flags answered:" paragraph, a line each naming its place (a file, or a doc › node) and why:\n${open
+          .slice(0, SHOWN)
+          .map((f) => `- ${quiet(f.text)}`)
+          .join(
+            "\n"
+          )}${open.length > SHOWN ? `\n- …and ${open.length - SHOWN} more` : ""}`
+      );
     }
   } else if (command === "check" && (args.length === 1 || args.length === 2)) {
     // A word names what the body is for, as review takes one: a stacked PR's commits since its own base, commit:<base>..<head>
@@ -364,6 +382,7 @@ function usage(): never {
       "       treefy docs [<path>...]",
       "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
       "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
+      '       treefy check --commit <message file>   (the commit-msg hook: the flags of what\'s staged, each fixed or answered under "Flags answered:")',
       "       treefy ready [<branch> | <worktree> | <commit>]   (what's left before the change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls, its open notes)",
       "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
       "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or the file or review a lone tree's fence names, opened in the app)",
