@@ -1,5 +1,7 @@
+import type { Flag } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
+import { explainAsk, prAsk } from "../../shared/prs";
 import type { Note } from "../../types";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
 
@@ -36,6 +38,48 @@ describe("your verdict on GitHub, for a PR's change (ADR-113)", () => {
       )
     ).toBe("- Retry three times,\n  not twice.\n- Log the retry.");
     expect(wordsOf([], "pr:7")).toBe("");
+  });
+
+  test("the app's own asks to your agent, a pre-review, a tour, a setup, a PR body, code to explain, aren't Request changes' words", () => {
+    const flags: Flag[] = [
+      {
+        kind: "unexplained",
+        file: "src/a.ts",
+        hunks: [0],
+        text: "src/a.ts: 1 hunk no node explains",
+      },
+    ];
+    const asks = [
+      prAsk({ flags }, {}),
+      prAsk({ flags: [] }, {}),
+      explainAsk({ flags })!.text,
+      "Have a fresh agent, one that didn't write this change, pre-review it as the treefy skill says: …",
+      "Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: …",
+      "Set treefy up in this repo, as the treefy skill's “Setting treefy up in a repo” says: …",
+    ];
+    expect(
+      wordsOf(
+        [
+          ...asks.map((text, i): Note => ({
+            id: `a${i}`,
+            session: "s1",
+            entry: "pr:7",
+            at: {},
+            text,
+            created: `2026-12-14T09:0${i}:00Z`,
+          })),
+          {
+            id: "n1",
+            session: "s1",
+            entry: "pr:7",
+            at: {},
+            text: "Retry three times, not twice.",
+            created: "2026-12-14T10:00:00Z",
+          },
+        ],
+        "pr:7"
+      )
+    ).toBe("- Retry three times, not twice.");
   });
 
   test("a file whose every change is checked turns Viewed; one unchecked turns back; nothing else is told", () => {

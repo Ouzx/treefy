@@ -147,8 +147,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     one repo's actions run one at a time, so two at once can't undo each other's rebase (apps/local/modules/prs/actions.ts#act)
 │   │   ├── /api/prs/review . your verdict on an open PR sent to GitHub as your review: gh pr review --approve, or --request-changes with your words → apps/local/modules/prs/actions.ts#review
 │   │   │     Request changes without words → 400, as GitHub needs them; a PR it doesn't list → 404; gh's own refusal → 502, in its words
+│   │   │     sent with the head you reviewed, its sha: GitHub's head read fresh by gh pr view first, and any other → 409, nothing posted (apps/local/modules/prs/actions.ts#reviewedHead)
 │   │   ├── /api/prs/viewed . a PR's file marked Viewed on GitHub, or not, as your own: gh api graphql's markFileAsViewed or unmarkFileAsViewed → apps/local/modules/prs/actions.ts#viewed
-│   │   │     the PR's GraphQL id read once by gh pr view; a path in the repo only, else 400 (apps/local/modules/prs/actions.ts)
+│   │   │     the PR's GraphQL id and GitHub's head read fresh by gh pr view at each, the head you reviewed or 409, as a verdict's; a path in the repo only, else 400 (apps/local/modules/prs/actions.ts)
 │   │   ├── /api/prs/restack  a stack whose parent here moved on, rebased with --update-refs at each of its worktrees, bottom up → apps/local/modules/prs/actions.ts#restackPlan, apps/local/modules/prs/actions.ts#restack
 │   │   │     {"dry": true} says each rebase, where, and the branches that move with it, and gives a tag; only that tag runs it, else 409 (apps/local/modules/prs/actions.ts#actNow)
 │   │   │     each replays every commit it holds past where it met the one below, the newest of them that one's tip held, so none of its own is dropped
@@ -386,9 +387,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/modules/review/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/modules/review/Verdict.tsx#judge, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │   │     on a PR's change, sent to GitHub as your review, the setting Send my verdict to GitHub: ask each time (the default), always, never (apps/local/app/modules/review/github.ts#onGitHub)
-│   │   │     asking shows what will be posted, under your name, Request changes' words from the session's open notes on it, must-fixes first; Esc posts nothing (apps/local/app/modules/review/Verdict.tsx#GitHubVerdict, apps/local/app/modules/review/github.ts#wordsOf)
-│   │   │     gh's refusal said, the verdict kept here; one taken back says the review sent stays on GitHub (apps/local/app/modules/review/Verdict.tsx#sendVerdict)
+│   │   │     asking shows what will be posted, under your name, Request changes' words from the session's open notes on it, must-fixes first, not the app's own asks to your agent; Esc posts nothing (apps/local/app/modules/review/Verdict.tsx#GitHubVerdict, apps/local/app/modules/review/github.ts#wordsOf)
+│   │   │     sent at the head reviewed, to the project it was given in: a PR that moved on GitHub is refused and says so, nothing posted; gh's refusal said, the verdict kept here; one taken back says the review sent stays on GitHub (apps/local/app/modules/review/Verdict.tsx#sendVerdict)
 │   │   │     a file whose every change is checked marked Viewed on GitHub, unmarked as one is unchecked; a setting, on by default; nobody is told (apps/local/app/modules/review/Verdict.tsx#useViewed, apps/local/app/modules/review/github.ts)
+│   │   │     at the head reviewed, a post at a time, a failure said once; the branch's whole files, so none while commits of it are picked; from where they stood when last told, so an undo in another view unmarks too (apps/local/app/modules/review/Verdict.tsx#tellViewed)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/modules/review/Verdict.tsx#TurnPill)
 │   │   │     a commit already in the integration branch no one's: done, already in it, unless changes were asked for or it was approved (apps/local/app/shared/inbox.ts#turnFor, apps/local/app/modules/review/Verdict.tsx#turnIn)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/modules/review/Verdict.tsx#useLooked)

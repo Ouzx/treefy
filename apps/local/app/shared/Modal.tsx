@@ -210,11 +210,13 @@ export function Modal({
 }
 
 /**
- * Whether something is open over the page that has its keys: a dialog, a menu, a sheet, a popover pressed open or the legend's;
- * not your agent's words shown by a hover, which the pointer resting on a line opens.
+ * Whether something is open over the page that has its keys: a dialog, a menu (the right-click one and the session's too), a sheet,
+ * a popover pressed open or the legend's; not your agent's words shown by a hover, which the pointer resting on a line opens.
  */
 export const covered = () =>
-  !!document.querySelector(".scrim, :popover-open:not(.cpeek), .menu, .sheet");
+  !!document.querySelector(
+    ".scrim, :popover-open:not(.cpeek), .menu, .mmenu, .dockmenu, .sheet"
+  );
 
 /** Whether an element is in the dialog on top, the last one opened. */
 export const onTop = (el: Element | null | undefined) =>

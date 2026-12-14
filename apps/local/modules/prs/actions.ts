@@ -37,6 +37,8 @@ export class Refusal extends Error {
 
 const object = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+/** A commit id as a request sends one: SHA-1's or SHA-256's, in full. */
+const SHA = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 
 /**
  * Turns on auto-merge for an open PR, with the method you confirmed, for the head you saw: GitHub merges it once its checks and
@@ -50,7 +52,7 @@ export async function merge(run: Gh, root: string, g: PrGraph, input: unknown) {
     (input.number as number) > 0 &&
     METHODS.includes(input.method as Method) &&
     typeof input.sha === "string" &&
-    /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(input.sha);
+    SHA.test(input.sha);
   if (!ok) {
     throw new Refusal(
       400,
@@ -97,9 +99,36 @@ export async function merge(run: Gh, root: string, g: PrGraph, input: unknown) {
 }
 
 /**
+ * A PR as GitHub has it now, read fresh as a verdict or Viewed is sent: its GraphQL id, once its head is the one you reviewed, else
+ * refused, so nothing goes to a head you never saw (a push from another machine moves it, and nothing here fetches).
+ */
+async function reviewedHead(
+  run: Gh,
+  root: string,
+  number: number,
+  sha: string
+) {
+  const now = await run(
+    ["pr", "view", String(number), "--json", "id,headRefOid"],
+    root
+  )
+    .then((out) => JSON.parse(out) as { id: string; headRefOid: string })
+    .catch((e: unknown) => {
+      throw new Refusal(502, said(e));
+    });
+  if (now.headRefOid !== sha) {
+    throw new Refusal(
+      409,
+      `#${number} on GitHub isn't at the head you reviewed: ${String(now.headRefOid).slice(0, 7)} there, ${sha.slice(0, 7)} here. Fetch or push it, and review that first`
+    );
+  }
+  return now.id;
+}
+
+/**
  * Your verdict on a PR, sent to GitHub under your own name as gh is logged in: Approve, `gh pr review <n> --approve`, or Request
- * changes, `--request-changes` with your words, which GitHub needs. An open PR only; gh's refusal comes back in its words. A review
- * once sent stays on GitHub: taking a verdict back in treefy leaves it there.
+ * changes, `--request-changes` with your words, which GitHub needs. An open PR only, at the head you reviewed (`sha`), GitHub's
+ * read fresh; gh's refusal comes back in its words. A review once sent stays on GitHub: taking a verdict back in treefy leaves it there.
  */
 export async function review(
   run: Gh,
@@ -110,8 +139,10 @@ export async function review(
   const ok =
     object(input) &&
     Object.keys(input).every((k) =>
-      ["number", "verdict", "body"].includes(k)
+      ["number", "verdict", "body", "sha"].includes(k)
     ) &&
+    typeof input.sha === "string" &&
+    SHA.test(input.sha) &&
     Number.isInteger(input.number) &&
     (input.number as number) > 0 &&
     (input.verdict === "approve" ||
@@ -123,13 +154,14 @@ export async function review(
   if (!ok) {
     throw new Refusal(
       400,
-      'send {"number": <the PR>, "verdict": "approve"}, or "changes" with "body": <your words, at most 65536 characters>'
+      'send {"number": <the PR>, "verdict": "approve", "sha": <the head you reviewed>}, or "changes" with "body": <your words, at most 65536 characters>'
     );
   }
-  const { number, verdict, body } = input as {
+  const { number, verdict, body, sha } = input as {
     number: number;
     verdict: "approve" | "changes";
     body?: string;
+    sha: string;
   };
   const p = g.prs.find((q) => q.number === number);
   if (!p) {
@@ -141,6 +173,7 @@ export async function review(
       `#${number} is ${p.state}: only an open PR takes a review`
     );
   }
+  await reviewedHead(run, root, number, sha);
   return (
     await run(
       [
@@ -158,15 +191,13 @@ export async function review(
   ).trim();
 }
 
-/** Each PR's GraphQL id, by repo and number, read once: what the Viewed mutations name it by. */
-const ids = new Map<string, string>();
-
 const VIEWED = (mark: boolean) =>
   `query=mutation($id: ID!, $path: String!) { ${mark ? "markFileAsViewed" : "unmarkFileAsViewed"}(input: {pullRequestId: $id, path: $path}) { clientMutationId } }`;
 
 /**
  * A file of a PR marked Viewed on GitHub, or not, as your own, as its page's checkbox does: the GraphQL mutations
- * markFileAsViewed and unmarkFileAsViewed, through `gh api graphql`. Viewed is the reviewer's own, so no one is told.
+ * markFileAsViewed and unmarkFileAsViewed, through `gh api graphql`, at the head you reviewed (`sha`), GitHub's read fresh with
+ * the PR's id. Viewed is the reviewer's own, so no one is told.
  */
 export async function viewed(
   run: Gh,
@@ -176,7 +207,9 @@ export async function viewed(
 ) {
   const ok =
     object(input) &&
-    Object.keys(input).sort().join(",") === "number,path,viewed" &&
+    Object.keys(input).sort().join(",") === "number,path,sha,viewed" &&
+    typeof input.sha === "string" &&
+    SHA.test(input.sha) &&
     Number.isInteger(input.number) &&
     (input.number as number) > 0 &&
     typeof input.path === "string" &&
@@ -185,49 +218,39 @@ export async function viewed(
   if (!ok) {
     throw new Refusal(
       400,
-      'send {"number": <the PR>, "path": <a file of the repo>, "viewed": true or false}'
+      'send {"number": <the PR>, "path": <a file of the repo>, "viewed": true or false, "sha": <the head you reviewed>}'
     );
   }
   const {
     number,
     path,
     viewed: on,
+    sha,
   } = input as {
     number: number;
     path: string;
     viewed: boolean;
+    sha: string;
   };
   if (!g.prs.some((q) => q.number === number)) {
     throw new Refusal(404, `no PR #${number}`);
   }
-  const key = `${root}#${number}`;
-  try {
-    let id = ids.get(key);
-    if (!id) {
-      id = (
-        await run(
-          ["pr", "view", String(number), "--json", "id", "--jq", ".id"],
-          root
-        )
-      ).trim();
-      ids.set(key, id);
-    }
-    await run(
-      [
-        "api",
-        "graphql",
-        "-f",
-        VIEWED(on),
-        "-f",
-        `id=${id}`,
-        "-f",
-        `path=${path}`,
-      ],
-      root
-    );
-  } catch (e) {
+  const id = await reviewedHead(run, root, number, sha);
+  await run(
+    [
+      "api",
+      "graphql",
+      "-f",
+      VIEWED(on),
+      "-f",
+      `id=${id}`,
+      "-f",
+      `path=${path}`,
+    ],
+    root
+  ).catch((e: unknown) => {
     throw new Refusal(502, said(e));
-  }
+  });
   return { number, path, viewed: on };
 }
 

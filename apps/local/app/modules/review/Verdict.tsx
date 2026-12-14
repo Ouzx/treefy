@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, External, Message } from "../../shared/icons";
 import { benched, rowsOf, turnFor } from "../../shared/inbox";
 import { Modal } from "../../shared/Modal";
-import { prsByEntry } from "../../shared/prs";
+import { headOf } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { store as kept } from "../../shared/util";
 import {
@@ -27,68 +27,75 @@ import {
 } from "../../store";
 import { graph, readPrs } from "../prs/Prs";
 import { nextKind } from "../session/Session";
+import { prsHere } from "../shell/Shell";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
 
 /** A change's PR, read from gh: a branch's, a PR's own; none for a worktree's or a commit's, which have nothing on GitHub. */
-const prOf = (entry: string) =>
-  prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []).get(
-    entry
-  );
+const prOf = (entry: string) => prsHere().get(entry);
+const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** A verdict for GitHub: the project it was given in, its change and PR, the head you reviewed, and what will be posted. */
+interface GhVerdict {
+  at: string;
+  entry: string;
+  number: number;
+  title: string;
+  sha: string;
+  kind: Verdict["kind"];
+  words: string;
+}
 
 /** A verdict waiting for your yes before it goes to GitHub, with what will be posted. */
-export const askingVerdict = signal<
-  | {
-      entry: string;
-      number: number;
-      title: string;
-      kind: Verdict["kind"];
-      words: string;
-    }
-  | undefined
->(undefined);
+export const askingVerdict = signal<GhVerdict | undefined>(undefined);
 
 /** The changes whose verdict went to GitHub: taking one back here says GitHub keeps it. */
 const SENT = "treefy:sent-verdicts";
 
 /**
- * Sends a verdict to GitHub as your review: gh pr review, Approve, or Request changes with its words (ADR-113). What gh says when it
- * refuses is said, and the verdict stays here either way.
+ * Sends a verdict to GitHub as your review, in the project it was given in, for the head you reviewed: gh pr review, Approve, or
+ * Request changes with its words (ADR-113). A PR whose head on GitHub moved is refused, and why is said, as gh's refusal is; the
+ * verdict stays here either way.
  */
-export async function sendVerdict(
-  entry: string,
-  number: number,
-  kind: Verdict["kind"],
-  words: string
-) {
+export async function sendVerdict({
+  at,
+  entry,
+  number,
+  sha,
+  kind,
+  words,
+}: Omit<GhVerdict, "title">) {
   try {
     await src.value!.act!(
-      name.value,
+      at,
       "review",
       kind === "approved"
-        ? { number, verdict: "approve" }
-        : { number, verdict: "changes", body: words }
+        ? { number, verdict: "approve", sha }
+        : { number, verdict: "changes", body: words, sha }
     );
     kept.set(SENT, [...new Set([...kept.get<string[]>(SENT, []), entry])]);
     toast(
       `Sent to GitHub as your review: #${number} ${kind === "approved" ? "approved" : "changes requested"}`
     );
   } catch (e) {
-    toast(
-      `GitHub didn't take it: ${e instanceof Error ? e.message : String(e)}. Your verdict is kept here`
-    );
+    toast(`Not sent to GitHub: ${said(e)}. Your verdict is kept here`);
   }
 }
 
 /**
- * A verdict given or taken back on a PR's change, as the setting says: asked first (the default), sent at once, or kept here alone;
- * the PRs read first when nothing has read them yet.
+ * A verdict given or taken back on a PR's change, at the head reviewed, as the setting says: asked first (the default), sent at once,
+ * or kept here alone; the PRs read first when nothing has read them yet, and nothing done if another project opened meanwhile.
  */
-async function onPr(entry: string, kind: Verdict["kind"] | undefined) {
-  if (graph.value?.at !== name.value && src.value?.act) {
+async function onPr(
+  entry: string,
+  kind: Verdict["kind"] | undefined,
+  sha: string | undefined
+) {
+  const at = name.value;
+  if (graph.value?.at !== at && src.value?.act) {
     await readPrs().catch(() => {});
   }
   const pr = prOf(entry);
-  if (!pr?.number || !src.value?.act) {
+  if (name.value !== at || !pr?.number || !sha || !src.value?.act) {
     return;
   }
   if (!kind) {
@@ -101,16 +108,11 @@ async function onPr(entry: string, kind: Verdict["kind"] | undefined) {
   }
   const words = wordsOf(notes.value, entry);
   const what = onGitHub(settings.value.ghVerdict, kind, words);
+  const v = { at, entry, number: pr.number, title: pr.title, sha, kind, words };
   if (what === "send") {
-    void sendVerdict(entry, pr.number, kind, words);
+    void sendVerdict(v);
   } else if (what === "ask") {
-    askingVerdict.value = {
-      entry,
-      number: pr.number,
-      title: pr.title,
-      kind,
-      words,
-    };
+    askingVerdict.value = v;
   }
 }
 
@@ -161,7 +163,7 @@ export function GitHubVerdict() {
           disabled={changes && !words.trim()}
           onClick={() => {
             close();
-            void sendVerdict(a.entry, a.number, a.kind, words);
+            void sendVerdict({ ...a, words });
           }}
         >
           Post to GitHub
@@ -172,8 +174,61 @@ export function GitHubVerdict() {
 }
 
 /**
+ * Where each change's files stood when Viewed was last told, by entry, for the project open: a view opened on the change goes on
+ * from there, so an undo taken in another view unmarks too. Another project drops it, as its marks are read anew.
+ */
+const told = new Map<string, ReadonlySet<string>>();
+let toldIn = "";
+/** Viewed's posts, one at a time, so a verdict sent meanwhile waits behind one, not all; and whether the last one failed. */
+let viewing = Promise.resolve();
+let failing = false;
+
+/**
+ * Tells GitHub the files of a change's PR checked whole (`done`) since it was last told, as Viewed, and those unchecked since as
+ * not, at the head reviewed, as the setting says; the PRs read first when nothing read them yet. A failure is said once, and the
+ * rest of that turn isn't sent; none is told for no change, a worktree's or a commit's.
+ */
+export function tellViewed(entry: string | undefined, done: readonly string[]) {
+  const at = name.value;
+  if (toldIn !== at) {
+    told.clear();
+    toldIn = at;
+  }
+  if (!entry) {
+    return;
+  }
+  const before = told.get(entry);
+  const now = new Set(done);
+  told.set(entry, now);
+  const turns = before ? viewedTurns(before, now) : [];
+  const sha = headOf(reviews.value.get(entry));
+  const act = src.value?.act;
+  if (!turns.length || !sha || !settings.value.ghViewed || !act) {
+    return;
+  }
+  viewing = viewing.then(async () => {
+    if (graph.value?.at !== at) {
+      await readPrs().catch(() => {});
+    }
+    const pr = name.value === at ? prOf(entry) : undefined;
+    for (const t of pr?.number ? turns : []) {
+      try {
+        await act(at, "viewed", { number: pr!.number, sha, ...t });
+        failing = false;
+      } catch (e) {
+        if (!failing) {
+          toast(`Not marked Viewed on GitHub: ${said(e)}`);
+        }
+        failing = true;
+        return;
+      }
+    }
+  });
+}
+
+/**
  * A PR's files marked Viewed on GitHub as you check them whole here, and unmarked as one is unchecked (the setting, on by default):
- * told as the files checked whole change, from where they stood when the view opened. Viewed is your own, so nobody is told.
+ * told as the files checked whole change (tellViewed). Viewed is your own, so nobody is told.
  */
 export function useViewed(
   entry: string | undefined,
@@ -184,22 +239,7 @@ export function useViewed(
     .filter(([, ks]) => ks.length > 0 && ks.every((k) => m.has(k)))
     .map(([p]) => p)
     .sort();
-  const was = useRef<{ entry?: string; done: ReadonlySet<string> }>(undefined);
-  useEffect(() => {
-    const now = new Set(done);
-    const w = was.current;
-    const before = w && w.entry === entry ? w.done : undefined;
-    was.current = { entry, done: now };
-    const pr = entry ? prOf(entry) : undefined;
-    if (!before || !pr?.number || !settings.value.ghViewed || !src.value?.act) {
-      return;
-    }
-    for (const t of viewedTurns(before, now)) {
-      void src.value
-        .act(name.value, "viewed", { number: pr.number, ...t })
-        .catch(() => {});
-    }
-  }, [entry, done.join("\n")]);
+  useEffect(() => tellViewed(entry, done), [entry, done.join("\n")]);
 }
 
 /** What you said of each change, and when you last looked at it, by entry: a part of your review of each (`reviewed`). */
@@ -244,7 +284,7 @@ export function judge(
     },
     entry
   );
-  void onPr(entry, kind);
+  void onPr(entry, kind, headOf(r));
   if (kind === "changes") {
     nextKind.value = "must-fix";
     sessionOpen.value = true;

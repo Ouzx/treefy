@@ -336,8 +336,8 @@ function Workspace({
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
   const whole = r.commits ? full : review;
   useLooked(id, whole);
-  // A PR's files checked whole here marked Viewed on GitHub
-  useViewed(id, u.files);
+  // A PR's files checked whole here marked Viewed on GitHub: the branch's whole files, so none while commits of it are picked
+  useViewed(r.commits ? undefined : id, u.files);
   useEffect(() => void loadPrereview(id), [id]);
   // Marks made now remember this revision: the branch's, whatever commits of it are picked
   useEffect(

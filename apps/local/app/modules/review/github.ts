@@ -20,10 +20,19 @@ export const onGitHub = (
       ? "ask"
       : "send";
 
-/** Request changes' words: the session's open notes on the change, must-fixes first, each a line of its own, its lines kept. */
+/**
+ * Request changes' words: the session's open notes on the change, must-fixes first, each a line of its own, its lines kept; not the
+ * app's own asks to your agent (a pre-review, a tour, a setup, a PR body, code to explain), each of which names the treefy skill.
+ */
 export const wordsOf = (notes: readonly Note[], entry: string) =>
   notes
-    .filter((n) => n.entry === entry && !n.resolved && n.text.trim())
+    .filter(
+      (n) =>
+        n.entry === entry &&
+        !n.resolved &&
+        n.text.trim() &&
+        !n.text.includes("the treefy skill")
+    )
     .sort(
       (a, b) =>
         Number(b.kind === "must-fix") - Number(a.kind === "must-fix") ||

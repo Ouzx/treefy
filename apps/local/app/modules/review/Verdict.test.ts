@@ -3,7 +3,9 @@ import { join } from "node:path";
 
 import { revOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
-import { expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
+
+import type { PrGraph, Source } from "../../types";
 
 // The store, which keeps your review, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -15,7 +17,11 @@ import { expect, test } from "vitest";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { judgeKey, verdicts } = await import("./Verdict");
+const { askingVerdict, judgeKey, sendVerdict, tellViewed, verdicts } =
+  await import("./Verdict");
+const { name, reviewed, reviews, settings, src, toasts } =
+  await import("../../store");
+const { graph } = await import("../prs/Prs");
 
 // The sample the app's tour runs on, its branch read at two revisions
 const sample = JSON.parse(
@@ -59,4 +65,166 @@ test("the verdict is the change's, kept by its entry: given in Diff, it is Revie
   judgeKey("approve", ENTRY, r);
   expect(verdicts.value[ENTRY]).toBeUndefined();
   expect(verdicts.value["branch:wt/other"]).toBeUndefined();
+});
+
+describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to the project they were given in (ADR-113)", () => {
+  const HEAD = r.repos[0]!.head;
+  const G = {
+    prs: [
+      {
+        id: "pr:7",
+        number: 7,
+        title: "Steep alarm",
+        state: "open",
+        entry: ENTRY,
+        sha: HEAD,
+        tip: HEAD,
+      },
+    ],
+  } as unknown as PrGraph;
+  /** What the page asked the server to do on GitHub: the project, the action and its input; `answer` says how each goes. */
+  let posted: [string, string, unknown][] = [];
+  let answer: () => Promise<object> = async () => ({});
+  let reads = 0;
+  const settle = () => new Promise((ok) => setTimeout(ok, 0));
+  beforeEach(() => {
+    posted = [];
+    answer = async () => ({});
+    reads = 0;
+    src.value = {
+      act: (at: string, action: string, input: unknown) => (
+        posted.push([at, action, input]),
+        answer()
+      ),
+      prs: async () => (reads++, G),
+      reviewed: async () => ({}),
+      saveReview: async () => ({}),
+    } as unknown as Source;
+    // Another project first, so where the files stood starts anew
+    name.value = "before";
+    tellViewed(undefined, []);
+    name.value = "tea-timer";
+    graph.value = { at: "tea-timer", g: G };
+    reviews.value = new Map([[ENTRY, r]]);
+    settings.value = { ...settings.value, ghVerdict: "always", ghViewed: true };
+    toasts.value = [];
+    askingVerdict.value = undefined;
+    reviewed.value = {};
+  });
+  const said = () => toasts.value.map((t) => t.text);
+
+  test("a verdict sent carries the head you reviewed, for the server to check against GitHub's; a head that moved there is said, nothing posted", async () => {
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(posted).toEqual([
+      ["tea-timer", "review", { number: 7, verdict: "approve", sha: HEAD }],
+    ]);
+    answer = () =>
+      Promise.reject(
+        new Error(
+          "#7 on GitHub isn't at the head you reviewed: ccccccc there, d516cd0 here. Fetch or push it, and review that first"
+        )
+      );
+    // Taken back, then given again: GitHub's head moved meanwhile
+    judgeKey("approve", ENTRY, r);
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(said().at(-1)).toBe(
+      "Not sent to GitHub: #7 on GitHub isn't at the head you reviewed: ccccccc there, d516cd0 here. Fetch or push it, and review that first. Your verdict is kept here"
+    );
+  });
+
+  test("an ask left open as another project opens posts to the project it was asked in", async () => {
+    settings.value = { ...settings.value, ghVerdict: "ask" };
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    const a = askingVerdict.value!;
+    expect(a).toMatchObject({ at: "tea-timer", number: 7, sha: HEAD });
+    name.value = "other";
+    await sendVerdict(a);
+    expect(posted).toEqual([
+      ["tea-timer", "review", { number: 7, verdict: "approve", sha: HEAD }],
+    ]);
+  });
+
+  test("Viewed: told with the head reviewed, one post at a time; a failure said once, the rest of that turn not sent", async () => {
+    const open: (() => void)[] = [];
+    answer = () => new Promise((ok) => open.push(() => ok({})));
+    tellViewed(ENTRY, []);
+    tellViewed(ENTRY, ["src/brew.ts", "src/log.ts"]);
+    await settle();
+    expect(posted).toEqual([
+      [
+        "tea-timer",
+        "viewed",
+        { number: 7, sha: HEAD, path: "src/brew.ts", viewed: true },
+      ],
+    ]);
+    open.shift()!();
+    await settle();
+    expect(posted.map((p) => (p[2] as { path: string }).path)).toEqual([
+      "src/brew.ts",
+      "src/log.ts",
+    ]);
+    open.shift()!();
+    await settle();
+    // gh refuses: said once, the turn's other file not sent, and not said again till one goes through
+    posted = [];
+    answer = () => Promise.reject(new Error("gh: not logged in"));
+    tellViewed(ENTRY, [
+      "src/brew.ts",
+      "src/log.ts",
+      "src/notify.ts",
+      "src/timer.ts",
+    ]);
+    await settle();
+    expect(posted).toHaveLength(1);
+    tellViewed(ENTRY, []);
+    await settle();
+    expect([posted.length, said()]).toEqual([
+      2,
+      ["Not marked Viewed on GitHub: gh: not logged in"],
+    ]);
+    answer = async () => ({});
+    tellViewed(ENTRY, ["src/brew.ts"]);
+    await settle();
+    answer = () => Promise.reject(new Error("gh: offline"));
+    tellViewed(ENTRY, []);
+    await settle();
+    expect(said().at(-1)).toBe("Not marked Viewed on GitHub: gh: offline");
+  });
+
+  test("Viewed: the PRs read first when nothing read them yet, as Diff or the Wizard opened straight does", async () => {
+    graph.value = undefined;
+    tellViewed(ENTRY, []);
+    tellViewed(ENTRY, ["src/timer.ts"]);
+    await settle();
+    expect([reads, posted.length]).toEqual([1, 1]);
+  });
+
+  test("Viewed: where the files stood is kept by the change, not the view, so an undo in another view unmarks them; a project opened again starts anew", async () => {
+    // Review told src/brew.ts; then it closed, an undo took the check back elsewhere, and Diff opens on the change
+    tellViewed(ENTRY, ["src/brew.ts"]);
+    await settle();
+    posted = [];
+    tellViewed(ENTRY, []);
+    await settle();
+    expect(posted).toEqual([
+      [
+        "tea-timer",
+        "viewed",
+        { number: 7, sha: HEAD, path: "src/brew.ts", viewed: false },
+      ],
+    ]);
+    // Another project, then this one again: its marks read anew, so nothing is told until they change from there
+    tellViewed(ENTRY, ["src/brew.ts"]);
+    await settle();
+    posted = [];
+    name.value = "other";
+    tellViewed(ENTRY, []);
+    name.value = "tea-timer";
+    tellViewed(ENTRY, []);
+    await settle();
+    expect(posted).toEqual([]);
+  });
 });

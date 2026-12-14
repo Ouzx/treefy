@@ -238,23 +238,33 @@ describe("acting on PRs", () => {
   test("POST /api/prs/review sends your verdict on a PR: gh pr review --approve, or --request-changes with your words; gh's refusal in its words", async () => {
     const dir = fixture();
     let fails = false;
-    const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], () =>
-      fails ? new Error("GraphQL: Can not approve your own pull request") : ""
+    const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
+      args[1] === "view"
+        ? JSON.stringify({ id: "PR_kwDOnode7", headRefOid: SHA })
+        : fails
+          ? new Error("GraphQL: Can not approve your own pull request")
+          : ""
     );
     const { send } = await start(dir, { gh });
     const ok = await action(send, "/api/prs/review", {
       number: 7,
       verdict: "approve",
+      sha: SHA,
     });
     expect(ok.status).toBe(200);
     const changes = await action(send, "/api/prs/review", {
       number: 7,
       verdict: "changes",
       body: "Retry three times, not twice.",
+      sha: SHA,
     });
     expect(changes.status).toBe(200);
+    // GitHub's head read fresh before each, then the review
+    const view = ["pr", "view", "7", "--json", "id,headRefOid"];
     expect(asked.map((a) => [a.args, a.cwd])).toEqual([
+      [view, dir],
       [["pr", "review", "7", "--approve"], dir],
+      [view, dir],
       [
         [
           "pr",
@@ -268,11 +278,13 @@ describe("acting on PRs", () => {
       ],
     ]);
     for (const [bad, status] of [
-      [{ number: 7, verdict: "changes" }, 400],
-      [{ number: 7, verdict: "changes", body: " " }, 400],
-      [{ number: 7, verdict: "comment" }, 400],
-      [{ number: 7, verdict: "approve", more: 1 }, 400],
-      [{ number: 8, verdict: "approve" }, 404],
+      [{ number: 7, verdict: "changes", sha: SHA }, 400],
+      [{ number: 7, verdict: "changes", body: " ", sha: SHA }, 400],
+      [{ number: 7, verdict: "comment", sha: SHA }, 400],
+      [{ number: 7, verdict: "approve", sha: SHA, more: 1 }, 400],
+      [{ number: 7, verdict: "approve" }, 400],
+      [{ number: 7, verdict: "approve", sha: "abc" }, 400],
+      [{ number: 8, verdict: "approve", sha: SHA }, 404],
     ] as const) {
       expect([
         bad,
@@ -283,6 +295,7 @@ describe("acting on PRs", () => {
     const refused = await action(send, "/api/prs/review", {
       number: 7,
       verdict: "approve",
+      sha: SHA,
     });
     expect([refused.status, (await refused.json()).error]).toEqual([
       502,
@@ -290,10 +303,47 @@ describe("acting on PRs", () => {
     ]);
   });
 
+  test("POST /api/prs/review and /viewed refuse a head that isn't GitHub's now, read fresh as it's sent: nothing posted", async () => {
+    const dir = fixture();
+    // The PRs were read at SHA; GitHub's head moved since, as a push from another machine moves it
+    const moved = "c".repeat(40);
+    const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
+      args[1] === "view"
+        ? JSON.stringify({ id: "PR_kwDOnode7", headRefOid: moved })
+        : ""
+    );
+    const { send } = await start(dir, { gh });
+    for (const [path, body] of [
+      ["/api/prs/review", { number: 7, verdict: "approve", sha: SHA }],
+      [
+        "/api/prs/review",
+        { number: 7, verdict: "changes", body: "Retry.", sha: SHA },
+      ],
+      [
+        "/api/prs/viewed",
+        { number: 7, path: "src/job.ts", viewed: true, sha: SHA },
+      ],
+    ] as const) {
+      const r = await action(send, path, body);
+      expect([path, r.status, (await r.json()).error]).toEqual([
+        path,
+        409,
+        "#7 on GitHub isn't at the head you reviewed: ccccccc there, aaaaaaa here. Fetch or push it, and review that first",
+      ]);
+    }
+    expect(asked.map((a) => a.args.slice(0, 2))).toEqual([
+      ["pr", "view"],
+      ["pr", "view"],
+      ["pr", "view"],
+    ]);
+  });
+
   test("POST /api/prs/viewed marks a file Viewed on GitHub, or not, as your own: gh api graphql's markFileAsViewed and unmarkFileAsViewed", async () => {
     const dir = fixture();
     const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
-      args[1] === "view" ? "PR_kwDOnode7\n" : '{"data":{}}'
+      args[1] === "view"
+        ? JSON.stringify({ id: "PR_kwDOnode7", headRefOid: SHA })
+        : '{"data":{}}'
     );
     const { send } = await start(dir, { gh });
     for (const viewed of [true, false]) {
@@ -301,20 +351,25 @@ describe("acting on PRs", () => {
         number: 7,
         path: "src/job.ts",
         viewed,
+        sha: SHA,
       });
       expect(r.status).toBe(200);
     }
+    // GitHub's head and the PR's id read fresh at each, from the repo gh names now
+    expect(asked.map((a) => a.args.slice(0, 2))).toEqual([
+      ["pr", "view"],
+      ["api", "graphql"],
+      ["pr", "view"],
+      ["api", "graphql"],
+    ]);
     expect(asked[0]!.args).toEqual([
       "pr",
       "view",
       "7",
       "--json",
-      "id",
-      "--jq",
-      ".id",
+      "id,headRefOid",
     ]);
     const mutations = asked.filter((a) => a.args[1] === "graphql");
-    expect(mutations).toHaveLength(2);
     expect(mutations[0]!.args).toEqual([
       "api",
       "graphql",
@@ -326,12 +381,12 @@ describe("acting on PRs", () => {
       "path=src/job.ts",
     ]);
     expect(mutations[1]!.args[3]).toMatch(/unmarkFileAsViewed\(input/);
-    // The PR's id read once
-    expect(asked.filter((a) => a.args[1] === "view")).toHaveLength(1);
     for (const bad of [
-      { number: 7, path: "../x", viewed: true },
-      { number: 7, path: "src/job.ts" },
-      { number: 7, path: "src/job.ts", viewed: "yes" },
+      { number: 7, path: "../x", viewed: true, sha: SHA },
+      { number: 7, path: "src/job.ts", sha: SHA },
+      { number: 7, path: "src/job.ts", viewed: "yes", sha: SHA },
+      { number: 7, path: "src/job.ts", viewed: true },
+      { number: 7, path: "src/job.ts", viewed: true, sha: "abc" },
     ]) {
       expect([
         bad,
