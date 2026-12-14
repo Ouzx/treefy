@@ -235,6 +235,13 @@ const pickNode = async (page: Page) => {
 
 /** Each still: how to reach its view from the Overview. */
 const stills: Record<string, (page: Page) => Promise<void>> = {
+  diff: async (page) => {
+    // The change file by file, its first card marked as Space marks it: folded shut, the next one picked
+    await tab(page, "Diff").click();
+    await pause(page, 1500);
+    await page.keyboard.press(" ");
+    await pause(page, 1200);
+  },
   docs: async (page) => {
     await tab(page, "Docs").click();
     await pause(page, 2500);

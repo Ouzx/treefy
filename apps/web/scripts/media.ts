@@ -32,6 +32,7 @@ const views = [
   "wizard",
   "session",
   "docs",
+  "diff",
 ] as const;
 
 /** Files that need a stable public URL (crawlers, email clients, structured data). */
