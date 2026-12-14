@@ -233,6 +233,15 @@ export const twice = (
 ) => !!last && last.what === what && at - last.at <= 400;
 
 /**
+ * A key pressed again and again, each within 400 ms of the one before: how many in a row, and when the last was. The backtick's
+ * count: twice opens the box at prs:, a third time turns it to projects:, counted on the key wherever the third lands.
+ */
+export const ticks = (
+  last: { n: number; at: number } | undefined,
+  at: number
+) => ({ n: last && at - last.at <= 400 ? last.n + 1 : 1, at });
+
+/**
  * What a Space does: without Double Space it marks, never unmarks; with it, a first Space only waits, and a second soon after (`again`)
  * turns the mark, so neither a mark nor its undoing comes of one slip.
  */

@@ -7,7 +7,8 @@ import { Menu } from "../../shared/Menu";
 import { pickerGroups, titleOf, withWorktrees } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import type { Entry } from "../../types";
-import { prsHere } from "./Shell";
+import { readPrs } from "../prs/Prs";
+import { prsHere, prsRead } from "./Shell";
 
 export function EntryMenu({
   entries,
@@ -67,6 +68,12 @@ function Picks({
   onPick: (e: Entry) => void;
 }) {
   const [commits, setCommits] = useState(current?.target.kind === "commit");
+  // Its PRs asked for once it opens, if nothing has yet: it says they're loading until gh answers
+  useEffect(() => {
+    if (!prsRead()) {
+      readPrs().catch(() => {});
+    }
+  }, []);
   // C while the picker is open is its own, before the view's (Review's commits)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -81,7 +88,7 @@ function Picks({
   }, []);
   return (
     <>
-      {pickerGroups(entries, prsHere()).map((g, i) => {
+      {pickerGroups(entries, prsHere(), !prsRead()).map((g, i) => {
         const shut = i === 2 && !commits;
         return (
           <div key={g.title}>
@@ -104,7 +111,12 @@ function Picks({
             ) : (
               <div class="mg">{g.title}</div>
             )}
-            {!shut && !g.rows.length && <div class="mnone">{g.empty}</div>}
+            {!shut && !g.rows.length && g.empty && (
+              <div class="mnone" aria-busy={g.loading}>
+                {g.loading && <span class="spinner small" />}
+                {g.empty}
+              </div>
+            )}
             {!shut &&
               g.rows.map(({ entry: e, pr }) => {
                 const t = titleOf(e, pr);

@@ -473,6 +473,18 @@
   border-top-color: var(--fg);
   animation: spin 0.7s linear infinite;
 }
+/* A small one in a row's line: a menu's, a switcher's */
+.spinner.small {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-width: 1.5px;
+  vertical-align: -2px;
+}
+.mnone .spinner.small {
+  margin-right: 8px;
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);

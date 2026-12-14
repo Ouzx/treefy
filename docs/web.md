@@ -78,6 +78,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/launch ..... POST opens a document or media file of the repo, or of a worktree's review, in the OS's default app; never a program → apps/local/modules/files/files.routes.ts#filesRoutes, apps/local/modules/app/open.ts#openFile, apps/local/app/shared/files.ts#opens
 │   │   │     JSON only; a regular file whose real path, links resolved, is inside that folder, else 404: no .., no link out; xdg-open, open or Explorer, no shell
 │   │   ├── /api/log ........ the commits that changed a path → apps/local/shared/data.ts#log
+│   │   │     a date as git prints it in strict ISO, UTC as Z on every git, 2.43's +00:00 too, so a snapshot reads the same anywhere (apps/local/shared/data.ts#isoDate)
 │   │   ├── /api/files ...... every file the repo tracks, its submodules' too, at most 50,000, and whether there were more → apps/local/modules/code/code.ts#files
 │   │   ├── /api/grep ....... the lines that hold a pattern, by git grep: a string or a regular expression, words, case, some paths → apps/local/modules/code/code.ts#grep
 │   │   │     in the working tree, its submodules too, or each repo of a review at a side, a worktree's untracked files too
@@ -216,6 +217,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a change picked there opens clean: nothing of the last one's (its commits picked, Wizard step, line, range, symbol, side) carries over (apps/local/app/modules/shell/Shell.tsx#Shell)
 │   │     the commits folded behind Recent commits, which C opens too; open when a commit is the change (apps/local/app/modules/shell/EntryMenu.tsx#Picks)
 │   │     each group saying when it has none: "No pull request", "No other branch", "No commit"; a branch with a PR once, under its PR (apps/local/app/shared/prs.ts#prsByEntry)
+│   │     till gh answers, "Loading PRs…" with a spinner, and no group saying it has none; opened, it asks for them (apps/local/app/modules/shell/EntryMenu.tsx)
+│   │     a project opened says it's loading: a spinner in its switcher till it's read (apps/local/app/modules/shell/Shell.tsx#prsRead, apps/local/app/modules/shell/Shell.tsx#Shell)
 │   │     a worktree whose branch has a PR under that PR too, right after its branch (apps/local/app/shared/prs.ts#withWorktrees)
 │   │     a merged or closed PR a branch's only while the branch is where it was; moved on, the branch reads as one with no PR yet (apps/local/app/shared/inbox.ts#holds)
 │   │     one ring, inside the edge and on its corners, for focus and for what the keys select: a card, a row, a tab (apps/local/app/styles.css)
@@ -226,7 +229,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── The box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/local/app/modules/palette/Palette.tsx#Palette
 │   │     > commands, each with its key; @ the open file's symbols; # symbols anywhere; : a line; a number a PR; prs:, branches:, commits: that kind of change by name, pr: or pr and a space too; ? the prefixes; Tab cycles them (apps/local/app/shared/box.ts#read, apps/local/app/shared/box.ts#cycle)
 │   │     the scopes in Tab's order, each with its prefix (apps/local/app/shared/box.ts#Scope, apps/local/app/shared/box.ts#SCOPES)
-│   │     Ctrl or ⌘ and K or P open it, with Shift and P at its commands, as VS Code's do; projects: or repos: switch the project; ` twice opens it at prs:, to switch to a PR by its name; a word alone, pr or commits, lists that kind first; a change is found by its subject too (apps/local/app/modules/palette/Palette.tsx#Palette, apps/local/app/modules/shell/Shell.tsx, apps/local/app/modules/shell/Projects.tsx)
+│   │     Ctrl or ⌘ and K or P open it, with Shift and P at its commands, as VS Code's do; projects: or repos: switch the project; ` twice opens it at prs:, to switch to a PR by its name, a third time at projects:, counted on the key wherever the third lands (apps/local/app/shared/keys.ts#ticks); a word alone, pr or commits, lists that kind first; a change is found by its subject too (apps/local/app/modules/palette/Palette.tsx#Palette, apps/local/app/modules/shell/Shell.tsx, apps/local/app/modules/shell/Projects.tsx)
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most (apps/local/app/shared/box.ts#remember)
 │   │     a menu, the change picker's too, stays a gutter inside the screen on a phone: its width capped, and slid back when its trigger sits far along the bar (apps/local/app/shared/Menu.tsx#Menu, apps/local/app/shared/util.ts#inView)
@@ -275,6 +278,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/shared/intent.ts#pointer, apps/local/app/shared/intent.ts#REST)
 │   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
 │   ├── Review → the change, its progress, and three ways to read it → apps/local/app/modules/review/Review.tsx#ReviewView, apps/local/app/modules/review/Review.tsx#Workspace
+│   │     its header's two parts from the top: the title and facts, and GitHub, the verdict, the progress and the tabs (apps/local/app/modules/review/review.css)
 │   │     its title its PR's, the number and title before the branch; opened on the first change with an open or draft PR, else the first branch the inbox doesn't leave out, else a commit (apps/local/app/shared/prs.ts#leadEntry)
 │   │     a PR's GitHub button opens it there, Shift+G too
 │   │     its progress in files, as its header counts them: a file reviewed once every change in it is marked, a tree doc's no code backs too; the changes pane's the same of what it lists (apps/local/app/shared/marks.ts#filesDone, apps/local/app/shared/marks.ts#filesOf)
@@ -311,7 +315,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     one on lines at the first of them; the file's on the header, with those on lines folded away or read since your review (apps/local/app/modules/review/ChangeCard.tsx#ChangeCard)
 │   │   │   │     calls and doubts on lines pin to the first of them, one mark at the start of its numbers, the one that weighs most: ✗, ?, a doubt, ✓; the card's first numbers wider for it
 │   │   │   │     the lines they are on carry your agent's dashed edge, hovered or not, old beside new on the new side; beside a node's blue edge, outside it (apps/local/app/shared/first.ts#pinnedRows)
+│   │   │   │     beside a blue edge, a node's or lines picked by their numbers, a gap of the gutter between: both clear, light and dark (apps/local/app/shared/line-calls.css)
 │   │   │   │     it or its lines' numbers hovered, it shows them under the block's last line, the block lit: its numbers on your agent's ground, a hairline over and under it; pressed, they stay, on a plain surface (apps/local/app/shared/AgentCall.tsx#light)
+│   │   │   │     inside the window as they open, never after a scroll: over the mark near the window's foot, to its left near the right edge (apps/local/app/shared/AgentCall.tsx#keepIn)
 │   │   │   │     each one's mark, whose it is in your agent's color, which edges it, where, its title and its words; Esc or a press outside closes it (apps/local/app/shared/first.ts#callPins, apps/local/app/shared/AgentCall.tsx#LineCall, apps/local/app/shared/AgentCall.tsx#CallPop)
 │   │   │   │     your agent's marks never look like yours: a dashed square in its own color, orchid, which nothing else wears, its glyph (✓ ? ✗, ~ a doubt) in that color too, bold, a ✗ solid, and a spark on its corner, against your round check, solid once done (apps/local/app/shared/calls.tsx#CallMark, apps/local/app/shared/calls.tsx#CallGlyph)
 │   │   │   │     every hover says whose, "Your agent's call: …" against "Your check: …"; the legend shows both side by side (apps/local/app/shared/FlowTree.tsx#CheckButton, apps/local/app/modules/help/Legend.tsx#LegendButton)
@@ -363,6 +369,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     (apps/local/app/store.ts#mark, packages/core/src/marks.ts#Marked, apps/local/app/shared/marks.ts#units); the marks and the turn are the core's, shared by the server and the UI (packages/core/src/marks.ts, apps/local/app/shared/marks.ts)
 │   │   │     a hunk that changed since you marked it reads whole first; its toggle floats at the card's top right, under its header as you read down, and Shift+Q flips the card picked to what moved since, lines that came with the base gray (apps/local/app/modules/review/Review.tsx#flipSince)
 │   │   │     Shift+W or Shift+S open more of the file above or below what you read: the gap nearest the pane's reading line, again and again; below a hunk it says More lines, no number, till the file is read (apps/local/app/shared/Hunk.tsx#MoreLines; apps/local/app/modules/review/Review.tsx#openMore)
+│   │   │     the view stays where it was: lines opened below open under it, what was in view stays as lines open above (apps/local/app/shared/scroll.ts#holdView)
 │   │   │     (apps/local/app/shared/Hunk.tsx#priorOf, apps/local/app/shared/Hunk.tsx#SinceLines, packages/core/src/marks.ts#since, packages/core/src/marks.ts#lastReviewed)
 │   │   │     each earlier mark compared with a hunk once, kept by the mark and the hunk's lines, so a check elsewhere diffs neither again
 │   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift; Shift+C the last, then the one before (apps/local/app/modules/review/Rounds.tsx#Rounds)

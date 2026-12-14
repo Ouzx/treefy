@@ -371,6 +371,19 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     ).toEqual([0, 0, 1]);
   });
 
+  test("pickerGroups: while gh hasn't answered, the PRs say they're loading and no group says it has none; once it answers, they list", () => {
+    const g = pickerGroups(entries, new Map(), true);
+    expect(g.map((x) => [x.title, x.empty, x.loading])).toEqual([
+      ["Pull requests", "Loading PRs…", true],
+      ["Branches and worktrees", "", false],
+      ["Commits", "No commit", false],
+    ]);
+    expect(pickerGroups(entries, by, false)[0]).toMatchObject({
+      empty: "No pull request",
+      loading: false,
+    });
+  });
+
   test("pickerGroups: a worktree whose branch has a PR is listed under that PR, right after its branch, not on its own", () => {
     const wt = entry("worktree:/repo/worktrees/wt-pour");
     const list = [

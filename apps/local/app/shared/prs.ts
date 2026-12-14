@@ -177,11 +177,13 @@ export function withWorktrees(
 
 /**
  * The change picker's groups: the PRs first, each once with its worktree right after it, then the branches and worktrees with none,
- * then the commits; each with what it says when it has none.
+ * then the commits; each with what it says when it has none. While gh hasn't answered (`loading`), the PRs say so, and the branches
+ * say nothing of having none, as some of them may be PRs.
  */
 export function pickerGroups(
   entries: readonly Entry[],
-  by: ReadonlyMap<string, Pr>
+  by: ReadonlyMap<string, Pr>,
+  loading = false
 ) {
   const all = withWorktrees(entries, by);
   const rows = (keep: (e: Entry) => boolean) =>
@@ -194,17 +196,20 @@ export function pickerGroups(
     {
       title: "Pull requests",
       rows: prs.sort((a, b) => at(a.pr!.id) - at(b.pr!.id)),
-      empty: "No pull request",
+      empty: loading ? "Loading PRs…" : "No pull request",
+      loading,
     },
     {
       title: "Branches and worktrees",
       rows: rows((e) => e.target.kind !== "commit" && !all.has(e.id)),
-      empty: "No other branch",
+      empty: loading ? "" : "No other branch",
+      loading: false,
     },
     {
       title: "Commits",
       rows: rows((e) => e.target.kind === "commit"),
       empty: "No commit",
+      loading: false,
     },
   ];
 }

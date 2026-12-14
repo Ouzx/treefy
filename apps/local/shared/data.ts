@@ -12,6 +12,9 @@ import { gitBytes, inside } from "./io";
 const SEP = "\u001F";
 export const FORMAT = `--format=${["%H", "%h", "%s", "%an", "%aI"].join(SEP)}`;
 
+/** A date git printed in strict ISO form, UTC as Z: newer git prints Z, git 2.43 +00:00, and the same commit reads the same on both. */
+export const isoDate = (date: string) => date.replace(/\+00:00$/, "Z");
+
 /** Commits as `git log` prints them in FORMAT, one a line; a subject's :shortcodes: as their emoji. */
 export const commits = (out: string): Commit[] =>
   out
@@ -20,7 +23,13 @@ export const commits = (out: string): Commit[] =>
     .map((line) => {
       const [rev = "", short = "", subject = "", author = "", date = ""] =
         line.split(SEP);
-      return { rev, short, subject: emojify(subject), author, date };
+      return {
+        rev,
+        short,
+        subject: emojify(subject),
+        author,
+        date: isoDate(date),
+      };
     });
 
 /** A path a request may read: relative, inside the repo, with no `..` part. */

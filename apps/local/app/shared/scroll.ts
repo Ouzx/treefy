@@ -26,6 +26,59 @@ export function keepBelow(el: HTMLElement | null, ms: number) {
   requestAnimationFrame(hold);
 }
 
+/**
+ * Holds what's at the top of a pane's view where it is while lines open around it, until they're drawn (the file read first) or a
+ * hand of yours scrolls: lines opened above it push nothing out of view, lines opened below open under it.
+ */
+export function holdView(pane: Element | null | undefined, ms = 1500) {
+  if (!pane) {
+    return;
+  }
+  // The first line or row in view below the held headers, which stay put however the pane moves
+  const top = Math.max(
+    pane.getBoundingClientRect().top,
+    ...[...pane.querySelectorAll(".ch")].map(
+      (h) => h.getBoundingClientRect().bottom
+    )
+  );
+  const el = [...pane.querySelectorAll<HTMLElement>(".cl, .cmore")].find(
+    (e) => e.getBoundingClientRect().bottom > top + 1
+  );
+  if (!el) {
+    return;
+  }
+  const y = el.getBoundingClientRect().top;
+  const end = performance.now() + ms;
+  let on = true;
+  const stop = () => (on = false);
+  pane.addEventListener("wheel", stop, { once: true, passive: true });
+  pane.addEventListener("pointerdown", stop, { once: true, passive: true });
+  // The pane moved and the line with it: another hand scrolled (a wheel, the keys), which ends the hold; the pane moved and the line
+  // stayed: the browser's own anchoring held it
+  let was = pane.scrollTop;
+  const hold = () => {
+    if (!on || !el.isConnected) {
+      return;
+    }
+    const d = el.getBoundingClientRect().top - y;
+    if (Math.abs(pane.scrollTop - was) > 1 && Math.abs(d) > 0.5) {
+      stop();
+      return;
+    }
+    if (Math.abs(d) > 0.5) {
+      pane.scrollTop += d;
+    }
+    was = pane.scrollTop;
+    if (performance.now() < end) {
+      requestAnimationFrame(hold);
+    } else {
+      pane.removeEventListener("wheel", stop);
+      pane.removeEventListener("pointerdown", stop);
+    }
+  };
+  requestAnimationFrame(hold);
+}
+
 /** The pane an element scrolls in: its nearest ancestor that scrolls up and down. */
 /** A pane, when it has more than it shows, to scroll; else none. */
 export const roomy = (el: Element | null | false | undefined) =>

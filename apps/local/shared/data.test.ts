@@ -23,7 +23,7 @@ import {
 import { describe, expect, test } from "vitest";
 
 import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "../app/types";
-import { file, image, log, project, safe } from "./data";
+import { commits, file, image, isoDate, log, project, safe } from "./data";
 import { io } from "./io";
 
 const JOB = t(
@@ -671,5 +671,23 @@ describe("log", () => {
     expect(out[1]!.rev).toBe(edit);
     expect(await log(io, dir, "src/none.ts")).toEqual([]);
     expect(await log(io, dir, "../other.ts")).toEqual([]);
+  });
+});
+
+describe("a date as every git prints it", () => {
+  test("UTC as Z, as newer git prints it: git 2.43's +00:00 reads the same, so a snapshot made on one git is the same on another", () => {
+    expect(isoDate("2026-11-22T10:00:00+00:00")).toBe("2026-11-22T10:00:00Z");
+    expect(isoDate("2026-11-22T10:00:00Z")).toBe("2026-11-22T10:00:00Z");
+    expect(isoDate("2026-11-22T12:00:00+02:00")).toBe(
+      "2026-11-22T12:00:00+02:00"
+    );
+    const line = [
+      "a".repeat(40),
+      "aaaaaaa",
+      "feat: x",
+      "Robin",
+      "2026-11-22T10:00:00+00:00",
+    ].join("\u001F");
+    expect(commits(line)[0]?.date).toBe("2026-11-22T10:00:00Z");
   });
 });

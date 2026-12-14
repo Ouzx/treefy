@@ -164,6 +164,14 @@ export function Palette() {
     boxQuery.value = "";
     return at;
   });
+  // A third ` once it's open turns it to projects: (modules/shell/Shell.tsx#Shell), counted on the key
+  const turned = boxQuery.value;
+  useEffect(() => {
+    if (turned) {
+      boxQuery.value = "";
+      setQ(turned);
+    }
+  }, [turned]);
   const [at, setAt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -764,11 +772,7 @@ export function Palette() {
           <input
             ref={input}
             value={q}
-            // A third ` after the two that opened it at prs: turns it to the projects
-            onInput={(e) => {
-              const v = e.currentTarget.value;
-              setQ(v === "prs: `" ? "projects: " : v);
-            }}
+            onInput={(e) => setQ(e.currentTarget.value)}
             onKeyDown={keys}
             placeholder={ASK[scope]}
             aria-label="Search"

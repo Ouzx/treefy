@@ -5,7 +5,7 @@ import type { Io } from "@treefy/core";
 
 import { holds } from "../../app/shared/inbox";
 import type { Checks, Method, Pr, PrGraph } from "../../app/types";
-import { worktrees } from "../../shared/data";
+import { isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
 
 /**
@@ -195,7 +195,7 @@ export async function prGraph(
     .map((l) => l.split("\0"));
   const heads = refs.map(([h]) => h!);
   const tips = new Map(
-    refs.map(([h, tip, date]) => [h!, { tip: tip!, date: date! }])
+    refs.map(([h, tip, date]) => [h!, { tip: tip!, date: isoDate(date!) }])
   );
   const base = await baseOf(io, root, heads);
   // The base as git finds it: its branch here, else origin's, where a clone has no branch of its own for it
@@ -349,7 +349,7 @@ export async function prGraph(
         base: on === ref ? base : on,
         head: b,
         author: author.trim(),
-        created: first.split("\n")[0]!.trim(),
+        created: isoDate(first.split("\n")[0]!.trim()),
         additions: stat.reduce((n, [a]) => n + (Number(a) || 0), 0),
         deletions: stat.reduce((n, [, d]) => n + (Number(d) || 0), 0),
         files: stat.map((s) => s[2]!),

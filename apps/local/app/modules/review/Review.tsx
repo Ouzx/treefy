@@ -20,7 +20,7 @@ import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { flash, reveal } from "../../shared/scroll";
+import { flash, holdView } from "../../shared/scroll";
 import { chime } from "../../shared/sound";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural } from "../../shared/util";
@@ -147,7 +147,8 @@ export function flipSince(card: Element | null | undefined) {
 
 /**
  * Shift with W or S: more of the file around what you read, in the card picked: the gap nearest above the pane's reading line, a
- * third down it, opens toward it, or the nearest below; else the card's first or last. Pressed again, the same gap opens on.
+ * third down it, opens toward it, or the nearest below; else the card's first or last. Pressed again, the same gap opens on. The
+ * view stays where it was (shared/scroll.ts#holdView).
  */
 export function openMore(
   card: Element | null | undefined,
@@ -173,9 +174,9 @@ export function openMore(
       `No more of this file to show ${up ? "above" : "below"} its changes here`
     );
   }
-  const row = b.closest(".cgaps") ?? b;
+  // The view stays where it was: lines opened below open under it, and what was in view stays in view as lines open above
+  holdView(pane);
   b.click();
-  requestAnimationFrame(() => reveal(row, false));
 }
 
 /** What draws a change, by its key: a key's NUL (shared/derive.ts#hk) is no selector's, so it's matched as data. */

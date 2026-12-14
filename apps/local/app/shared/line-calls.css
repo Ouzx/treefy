@@ -10,20 +10,34 @@
   background-size: 3px 100%;
   background-repeat: no-repeat;
 }
-.cl.hl.agt,
-.cl.hl.agt > .ln:nth-child(1 of .ln),
-.sbs.agt > .cl.half.hl:last-child > .ln {
+/* With a blue edge too, a node's lines (.hl) or lines picked by their numbers (.lpick), the agent's dashes keep the outside, a gap
+   of the gutter's own color, then the blue: two edges clear of each other, in light and dark. The row's and the divider's own blue
+   step aside for it */
+.cl.agt:is(.hl, .lpick),
+.cl.agt:is(.hl, .lpick) > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half:is(.hl, .lpick):last-child,
+.sbs.agt > .cl.half:is(.hl, .lpick):last-child > .ln {
   box-shadow: none;
 }
-.cl.hl.agt > .ln:nth-child(1 of .ln),
-.sbs.agt > .cl.half.hl:last-child > .ln {
+.sbs.agt > .cl.half:is(.hl, .lpick):last-child {
+  border-left-color: var(--border);
+}
+.cl.agt:is(.hl, .lpick) > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half:is(.hl, .lpick):last-child > .ln {
+  --edge: var(--accent);
   background-image:
     repeating-linear-gradient(
       var(--agent) 0 calc(var(--row) / 3 - 2px),
       transparent 0 calc(var(--row) / 3)
     ),
-    linear-gradient(var(--accent), var(--accent));
+    linear-gradient(var(--edge), var(--edge));
+  background-size: 3px 100%;
+  background-repeat: no-repeat;
   background-position:
     0 0,
-    3px 0;
+    5px 0;
+}
+.cl.agt.lpick > .ln:nth-child(1 of .ln),
+.sbs.agt > .cl.half.lpick:last-child > .ln {
+  --edge: var(--accent-fill);
 }

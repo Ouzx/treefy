@@ -1,7 +1,7 @@
 import type { Io } from "@treefy/core";
 
 import type { Lane, Lanes } from "../../app/types";
-import { commits, FORMAT, worktrees } from "../../shared/data";
+import { commits, FORMAT, isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
 import { baseOf } from "./prs";
 
@@ -22,7 +22,7 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
   )
     .split("\n")
     .filter(Boolean)
-    .map((l) => l.split("\0"));
+    .map((l) => l.split("\0").map((x, i) => (i === 5 ? isoDate(x) : x)));
   const base = await baseOf(
     io,
     root,

@@ -153,7 +153,7 @@
   background: var(--hover);
   box-shadow: inset 3px 0 0 var(--accent);
 }
-/* Your agent's dashed edge, alone and beside the blue one, as on code (.cl.agt) */
+/* Your agent's dashed edge, alone and beside the blue one with a gap between, as on code (.cl.agt) */
 .dkl.agt {
   background-color: var(--hover);
   background-image: repeating-linear-gradient(
@@ -168,9 +168,10 @@
   background-image:
     repeating-linear-gradient(var(--agent) 0 4px, transparent 0 6px),
     linear-gradient(var(--accent), var(--accent));
+  background-size: 3px 100%;
   background-position:
     0 0,
-    3px 0;
+    5px 0;
 }
 /* Samples of other pages' marks: a reviewed card's header, Files' lines, a peek's places, a lane's uncommitted ring */
 .dkl.done {

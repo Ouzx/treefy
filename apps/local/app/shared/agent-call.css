@@ -100,6 +100,22 @@
   opacity: 1;
   transform: none;
 }
+/* Kept inside the window as it opens (shared/AgentCall.tsx#keepIn): over its mark, or to its left, and never taller than the window */
+.cpop {
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+.cpop.cp-up {
+  top: auto !important;
+  bottom: anchor(top);
+  transform-origin: bottom left;
+  position-try-fallbacks: none;
+}
+.cpop.cp-left {
+  left: auto;
+  right: anchor(right);
+  position-try-fallbacks: none;
+}
 @starting-style {
   .cpop:popover-open {
     opacity: 0;

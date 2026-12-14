@@ -1,6 +1,7 @@
 import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
+import { isoDate } from "../../shared/data";
 import { io } from "../../shared/io";
 import { deleteLink, links, saveLink } from "../../shared/notes";
 import { gh, pr } from "./fixture";
@@ -398,7 +399,8 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       gh([pr(2, "retry", "main", { updatedAt: "2026-11-27T08:00:00Z" })])
     );
     const tip = (b: string) => git(dir, "rev-parse", b).trim();
-    const date = (b: string) => git(dir, "log", "-1", "--format=%cI", b).trim();
+    const date = (b: string) =>
+      isoDate(git(dir, "log", "-1", "--format=%cI", b).trim());
     expect(g.prs.map((p) => [p.id, p.tip, p.updated])).toEqual([
       ["pr:2", tip("retry"), "2026-11-27T08:00:00Z"],
       ["branch:solo", tip("solo"), date("solo")],

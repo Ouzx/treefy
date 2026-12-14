@@ -18,6 +18,7 @@ import {
   stepFrom,
   stepTo,
   takesText,
+  ticks,
   twice,
 } from "./keys";
 import type { Action } from "./keys";
@@ -599,5 +600,26 @@ describe("the keys move the same way on every page, in every dialog and menu, an
     expect(rows.some(([, a]) => a.includes("in") && a.includes("open"))).toBe(
       true
     );
+  });
+});
+
+describe("the backtick pressed in a row: twice the box at prs:, a third time at projects:", () => {
+  test("each within 400 ms of the one before counts on; a pause starts again at one", () => {
+    let t = ticks(undefined, 1000);
+    expect(t.n).toBe(1);
+    t = ticks(t, 1300);
+    expect(t.n).toBe(2);
+    t = ticks(t, 1650);
+    expect(t.n).toBe(3);
+    expect(ticks(t, 2100).n).toBe(1);
+  });
+
+  test("three typed within 400 ms each, the third before the box's field has its caret: the third is the key's, never the field's text", () => {
+    // The third lands where the box isn't drawn yet, or in its field at the caret's start: counted on the key, not read from the text
+    const at = [0, 90, 180].reduce<ReturnType<typeof ticks> | undefined>(
+      (t, ms) => ticks(t, ms),
+      undefined
+    );
+    expect(at?.n).toBe(3);
   });
 });

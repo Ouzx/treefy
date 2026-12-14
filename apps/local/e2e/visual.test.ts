@@ -41,3 +41,54 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test.describe("what opens on top stays inside the window, and the keys that open it", () => {
+  test.use({ viewport: { width: 1440, height: 640 } });
+
+  for (const [name, hash] of [
+    ["Review", views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm")],
+    ["the Wizard", views.wizard.replace("step=1", "step=0")],
+  ] as const) {
+    test(`${name}: your agent's call opened near the window's foot is inside it at once, before any scroll`, async ({
+      page,
+    }) => {
+      await open(page, hash);
+      const mark = page.locator(".lcall > .call").first();
+      await mark.waitFor();
+      // As near the foot as its pane lets it go
+      await mark.evaluate((el) => {
+        let p = el.parentElement;
+        while (p && !/auto|scroll/.test(getComputedStyle(p).overflowY)) {
+          p = p.parentElement;
+        }
+        p!.scrollTop += el.getBoundingClientRect().top - (innerHeight - 40);
+      });
+      await page.waitForTimeout(200);
+      await mark.click();
+      await page.waitForTimeout(120);
+      const r = await page.evaluate(() => {
+        const b = document
+          .querySelector(".cpop:popover-open")!
+          .getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, h: innerHeight };
+      });
+      expect(r.top).toBeGreaterThanOrEqual(0);
+      expect(r.bottom).toBeLessThanOrEqual(r.h);
+    });
+  }
+
+  test("three backticks within 400 ms open the box at projects:, two at prs:", async ({
+    page,
+  }) => {
+    await open(page, "#overview");
+    for (const key of ["Backquote", "Backquote", "Backquote"]) {
+      await page.keyboard.press(key);
+    }
+    await expect(page.locator(".palette input")).toHaveValue("projects: ");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Backquote");
+    await page.keyboard.press("Backquote");
+    await expect(page.locator(".palette input")).toHaveValue("prs: ");
+  });
+});

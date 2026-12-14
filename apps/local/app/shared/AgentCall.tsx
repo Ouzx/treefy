@@ -17,6 +17,21 @@ const whereOf = (at: TourStep["at"]) =>
     : at.symbol ||
       (at.file ? "the whole file" : at.node ? `the node ${at.node}` : "");
 
+/**
+ * What a mark opens, kept inside the window as it opens: over its mark where it would pass the window's foot, to the mark's left
+ * where it would pass its right edge. The browser's own fallbacks can wait for a scroll to apply; this never does.
+ */
+export function keepIn(el: HTMLElement) {
+  el.classList.remove("cp-up", "cp-left");
+  const r = el.getBoundingClientRect();
+  if (r.bottom > innerHeight - 4 && r.top > innerHeight - r.bottom) {
+    el.classList.add("cp-up");
+  }
+  if (r.right > innerWidth - 4) {
+    el.classList.add("cp-left");
+  }
+}
+
 /** Each mark's way to show what it opens as a hover does, or to let it go, by its element: a hover on its lines' numbers asks. */
 const peeks = new WeakMap<Element, (on: boolean) => void>();
 
@@ -83,6 +98,8 @@ export function CallPop({
       setOpen(on);
       if (!on) {
         held.current = false;
+      } else if (el) {
+        requestAnimationFrame(() => keepIn(el));
       }
     };
     el?.addEventListener("toggle", toggled);

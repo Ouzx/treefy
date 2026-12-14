@@ -22,7 +22,7 @@ import {
   Volume,
   Wand,
 } from "../../shared/icons";
-import { hit, inField, matches, twice, which } from "../../shared/keys";
+import { hit, inField, matches, ticks, which } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
 import { travel } from "../../shared/nav";
 import { leadEntry, prsByEntry, viewOn } from "../../shared/prs";
@@ -93,6 +93,8 @@ export const firstEntry = (entries: Entry[]) => leadEntry(entries, prsHere());
 /** Each branch here's PR, by its review entry, as the PRs last read say; none before they're read. */
 export const prsHere = () =>
   prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []);
+/** Whether gh answered for the project open: until then the change picker says its PRs are loading. */
+export const prsRead = () => graph.value?.at === name.value;
 
 /** Goes to a view, on the change open; Review and the Wizard on the lead one when none is; the PRs on the open change's PR. */
 export const goView = (view: View) => go(viewTo(view));
@@ -113,7 +115,7 @@ export function Shell() {
   // The tab underline slides to the view open
   const tabs = useSlide<HTMLElement>(r.view, '[aria-current="page"]');
   useEffect(() => {
-    let tick: { what: string; at: number } | undefined;
+    let bt: { n: number; at: number } | undefined;
     const keys = (e: KeyboardEvent) => {
       // F1 the keys, F2 the settings, F3 (or Ctrl or ⌘ and K, or P) the box: each opens and, pressed again, closes, in a field too,
       // as what they open has its search field's focus; so does the code's search, as the browser's own Ctrl or ⌘ keys do. Ctrl or ⌘
@@ -143,22 +145,35 @@ export function Shell() {
         }
         return;
       }
+      // ` twice: the box at prs:, to switch to a PR by its name; a third time, at projects:. Counted on the key, so a third that lands
+      // before the box draws, or in its field before the caret moves, still turns it; never in another field
+      if (
+        hit(e, "switchPr") &&
+        !e.repeat &&
+        (!inField(e) || (e.target as Element).closest(".palette"))
+      ) {
+        bt = ticks(bt, e.timeStamp);
+        const scrim = document.querySelector(".scrim");
+        if (bt.n === 2 && !scrim) {
+          e.preventDefault();
+          boxQuery.value = "prs: ";
+          paletteOpen.value = true;
+          return;
+        }
+        if (bt.n === 3 && paletteOpen.value) {
+          e.preventDefault();
+          bt = undefined;
+          boxQuery.value = "projects: ";
+          return;
+        }
+        if (!scrim) {
+          return;
+        }
+      }
       if (inField(e)) {
         // Esc leaves a field on the page, so its keys are the page's again; a dialog's, the box's or the session's closes them first
         if (hit(e, "close")) {
           (e.target as HTMLElement).blur();
-        }
-        return;
-      }
-      // ` twice: the box at prs:, to switch to a PR by its name
-      if (hit(e, "switchPr") && !document.querySelector(".scrim")) {
-        const was = tick;
-        tick = { what: "switchPr", at: e.timeStamp };
-        if (!e.repeat && twice(was, "switchPr", e.timeStamp)) {
-          e.preventDefault();
-          tick = undefined;
-          boxQuery.value = "prs: ";
-          paletteOpen.value = true;
         }
         return;
       }
@@ -350,10 +365,19 @@ export function Shell() {
             <Menu
               label="Switch project"
               trigger={() => (
-                <button type="button" class="switch">
+                <button
+                  type="button"
+                  class="switch"
+                  aria-busy={!p && !failure.value}
+                >
                   <Avatar name={name.value || "treefy"} />
                   <span class="label">{name.value || "…"}</span>
-                  <UpDown size={14} class="chev" />
+                  {/* A project opened says it's loading until it's read */}
+                  {!p && !failure.value ? (
+                    <span class="spinner small" aria-label="Loading" />
+                  ) : (
+                    <UpDown size={14} class="chev" />
+                  )}
                 </button>
               )}
             >

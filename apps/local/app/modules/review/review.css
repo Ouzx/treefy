@@ -4,13 +4,15 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
+/* Its two parts, the change's title and facts and the tools beside them, from the top: a long title's second line never sinks
+   the tools */
 .rhead {
   border-bottom: 1px solid var(--border);
   padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px
     max(16px, env(safe-area-inset-left, 0px));
   display: flex;
   gap: 16px;
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
   background: var(--bg);
 }
