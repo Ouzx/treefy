@@ -180,7 +180,7 @@ treefy runs no model of its own. The review session is how you talk to the agent
 | PRs | Open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map draws them, with their checks and conflicts. **Merge when ready**, **Restack** and **Clean up** each ask first and say exactly what will change |
 | Files | Every file as VS Code's explorer lists them, each line under the nodes whose symbol holds it; blame, a line's history, a peek at a definition and its uses, and a search of the code and its history |
 | Docs | The tree docs as an atlas around the root tree, lit along the paths to a change |
-| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session and keys, no tree docs needed; a repo with none offers to set them up |
+| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session, keys and verdict, no tree docs needed; a repo with none offers to set them up |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">

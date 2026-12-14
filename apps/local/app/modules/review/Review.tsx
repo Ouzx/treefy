@@ -53,7 +53,7 @@ import { MapView } from "./MapView";
 import { Panels } from "./Panels";
 import { ReadFirst } from "./ReadFirst";
 import { Rounds } from "./Rounds";
-import { judge, useLooked, VerdictBar, verdicts } from "./Verdict";
+import { judgeKey, useLooked, VerdictBar } from "./Verdict";
 
 /** A node's name short enough for a chip or a title: a root's sentence is cut at its colon, anything else at 60 characters. */
 const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
@@ -385,18 +385,7 @@ function Workspace({
           pickerOpen.value = !pickerOpen.value;
         }
       } else if (whole) {
-        const v = verdicts.value[id];
-        judge(
-          id,
-          whole,
-          k === "approve"
-            ? v?.kind === "approved" && v.rev === revOf(whole)
-              ? undefined
-              : "approved"
-            : v?.kind === "changes"
-              ? undefined
-              : "changes"
-        );
+        judgeKey(k, id, whole);
       }
     };
     document.addEventListener("keydown", keys);

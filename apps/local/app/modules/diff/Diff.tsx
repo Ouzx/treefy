@@ -74,7 +74,7 @@ import {
   said,
   titlesOf,
 } from "../review/Review";
-import { useLooked } from "../review/Verdict";
+import { judgeKey, useLooked, VerdictBar } from "../review/Verdict";
 import { firstEntry } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
 
@@ -282,6 +282,8 @@ function Cards({
         "space",
         "filter",
         "rightPanel",
+        "approve",
+        "changes",
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -392,6 +394,9 @@ function Cards({
         );
       } else if (k === "filter") {
         pressKey(k, document);
+      } else if (k === "approve" || k === "changes") {
+        // The verdict, Review's: R approves, Shift and R asks for changes, each pressed again taking it back
+        judgeKey(k, id, review);
       } else {
         setShowFiles(!showFiles);
       }
@@ -425,6 +430,7 @@ function Cards({
           </div>
         </div>
         <div class="tools">
+          <VerdictBar entry={id} r={review} />
           <span
             class="progress"
             {...tip(

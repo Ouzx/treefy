@@ -73,6 +73,8 @@ describe("the keys, as a game lays them out", () => {
         "sinceWhole",
         "filter",
         "rightPanel",
+        "approve",
+        "changes",
       ])
     );
   });

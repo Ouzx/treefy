@@ -77,6 +77,25 @@ export function judge(
   );
 }
 
+/**
+ * R or Shift and R on a change, its bar's buttons too, in Review and in Diff: approved at its revision, or taken back when it is at
+ * this one; changes requested, or taken back. Kept by the change's entry, so a verdict given in either tab is the other's.
+ */
+export function judgeKey(k: "approve" | "changes", entry: string, r: Review) {
+  const v = verdicts.value[entry];
+  judge(
+    entry,
+    r,
+    k === "approve"
+      ? v?.kind === "approved" && v.rev === revOf(r)
+        ? undefined
+        : "approved"
+      : v?.kind === "changes"
+        ? undefined
+        : "changes"
+  );
+}
+
 /** Remembers that you looked at a change now, at its revision: what changes after this is new to you. Done as you leave it. */
 export function useLooked(entry: string, r: Review | undefined) {
   useEffect(() => {
@@ -191,7 +210,7 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
           approved ? "Approved: press to take it back" : "Approve this change",
           "approve"
         )}
-        onClick={() => judge(entry, r, approved ? undefined : "approved")}
+        onClick={() => judgeKey("approve", entry, r)}
       >
         <Check size={13} /> {approved ? "Approved" : "Approve"}
       </button>
@@ -205,9 +224,7 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
             : "Request changes: write each must-fix in the session",
           "changes"
         )}
-        onClick={() =>
-          judge(entry, r, v?.kind === "changes" ? undefined : "changes")
-        }
+        onClick={() => judgeKey("changes", entry, r)}
       >
         <Message size={13} />{" "}
         {v?.kind === "changes" ? "Changes requested" : "Request changes"}

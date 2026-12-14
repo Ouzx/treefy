@@ -518,6 +518,8 @@ export const HELP: [
       ["Hide or show whitespace-only changes", ["space"]],
       ["Hide the noise: reviewed, tests, generated, deleted", ["filter"]],
       ["The files' list", ["rightPanel"]],
+      ["Approve the change, or take it back", ["approve"]],
+      ["Request changes: a must-fix to write; or take it back", ["changes"]],
     ],
   ],
   [
