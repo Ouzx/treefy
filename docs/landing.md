@@ -27,7 +27,8 @@ The landing page: one page at `/` that shows treefy at work, its trees written i
 │   │     only while the demo has focus, a click into it or a Tab to it: its own listener, never the page's; a button keeps its Space and Enter
 │   │     a strip of caps under it names them, each pressed as its key is, beside the legend of your check and your agent's mark
 │   ├── Drawn still → the same view is the hero's window, where its controls are spans pressed by the player; the hero and the view by flow have no calls and no keys
-│   └── The Wizard's order → a part of its own after it: the same change's steps as the app's Wizard walks them with no tour, the pre-review's ✗, then its ?, then by weight, its ✓ last, each saying why; drawn still → apps/web/src/modules/landing/Wizard.astro
+│   ├── The Wizard's order → a part of its own after it: the same change's steps as the app's Wizard walks them with no tour, the pre-review's ✗, then its ?, then by weight, its ✓ last, each saying why; drawn still → apps/web/src/modules/landing/Wizard.astro
+│   └── Diff → a part of its own after the Wizard's: PR reviews better than GitHub's, flows or not; the same change file by file as the app's Diff tab lays it out, in a repo with no tree docs yet: Review's bar with the verdict and the files reviewed, a line offering to set treefy up, a card a file in the order of the files' list beside them, each with your check, your agent's call, what changed since your review and a note; drawn still → apps/web/src/modules/landing/Diff.astro
 ├── 8. The map of PRs → the app's metro shape: main as a trunk, each PR a station on a line of its own; pointing at a station or its row lights its line → apps/web/src/modules/landing/AtlasDemo.astro
 ├── 9. Notes to an agent → the app's review session, and the agent reading them with `treefy notes` and answering with `--resolve`; a note added here stays in the browser → apps/web/src/modules/landing/SessionDemo.astro
 ├── 10. The Claude plugin → a reply with its tree drawn as the plugin draws it, usable, beside what the skill has Claude do and the three ways to install it → apps/web/src/modules/landing/ClaudeDemo.astro
@@ -62,6 +63,10 @@ Three phases play in a loop: the agent, Claude, the app. Time runs only while th
 The review's sample is the stage's: a change to `samples.ts` or to the review messages shows in both. The app's Preact components are not imported: the page draws their look by hand.
 
 The section's view is the only one with your agent's calls and the keys (`calls` and `keys` on ReviewView): the hero plays the review story the owner kept, and the view by flow is the same change laid out, so neither grows marks or keys. The calls are a pre-review's, one a place, made up with the rest of `shoebox`; the Wizard's order below walks the same ones. The keys are the app's tree motions, cut to the four the demo needs, and the demo takes them only with focus, so W, S, Space, Enter and Backspace stay the page's everywhere else. Less motion asked for keeps every key and mark, without the caps' dips and the rows' blinks.
+
+## Diff
+
+The demo is the app's Diff tab (ADR-110) in a repo with no tree docs, the case its words promise: the review above shows the same change by its flows, so this one shows it without them, with no flag for code no node explains. Its cards are drawn with ReviewView's classes, which the page always holds, beside a few of its own; the files' list shows beside them once the view is 50rem wide, as the app hides it on a narrow window. The change's own tree doc, the retry flow, stays Review's, so the list holds the code alone, as the app's does. Nothing in it is pressed: Diff's keys and checks are Review's, which the review above takes.
 
 ## The made-up repo
 

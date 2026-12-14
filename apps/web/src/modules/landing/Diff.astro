@@ -1,0 +1,352 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import FileIcon from "@/shared/components/FileIcon.astro";
+import Icon from "@/shared/components/Icon.astro";
+import CallMark from "@/shared/tree/CallMark.astro";
+
+import Code from "./Code.astro";
+import { flowChanges, parts, preReview, reviewChanges } from "./samples.ts";
+import type { Change, Why } from "./samples.ts";
+
+/*
+ * Diff, drawn still: the change the review above reads (#41), file by file as the app's Diff tab lays it out
+ * (apps/local/app/modules/diff/Diff.tsx#DiffView), in a repo with no tree docs yet. Review's bar with its verdict and the files
+ * reviewed, a quiet line offering to set treefy up, then a card a file, in the order of the files' list beside them, each Review's
+ * card in ReviewView's look (its classes, which the page holds): your check, your agent's call, what changed since your review, a
+ * note in the session, more lines around a change. Its tree doc is a flow and stays Review's, so the code alone is listed. Nothing
+ * here moves or is pressed; it shows the layout.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const WORDS = {
+  "?": m.review_call_q({}, options),
+  "✓": m.review_call_ok({}, options),
+  "✗": m.review_call_x({}, options),
+};
+const WHY: Record<Why, string> = {
+  cap: m.review_why_cap({}, options),
+  log: m.review_why_log({}, options),
+  online: m.review_why_online({}, options),
+};
+// #41's parts by id, the review's own changes taking the place of those it shows whole
+const changes = new Map(
+  [...flowChanges, ...reviewChanges].map((change) => [change.id, change])
+);
+// Each file: its change by id, which names its agent's call too, and its state here; one reviewed is folded shut
+const files: {
+  path: string;
+  id: string;
+  added?: true;
+  done?: true;
+  since?: true;
+  notes?: number;
+  sel?: true;
+}[] = [
+  { added: true, id: "log", notes: 1, path: "src/log.ts" },
+  { added: true, done: true, id: "online", path: "src/net.ts" },
+  { added: true, done: true, id: "test", path: "src/retry.test.ts" },
+  { id: "delay", path: "src/retry.ts", sel: true, since: true },
+  { id: "upload", path: "src/upload.ts" },
+];
+const countOf = (path: string, key: "add" | "del") =>
+  parts
+    .filter((part) => part.path === path)
+    .reduce((sum, part) => sum + part[key], 0);
+const total = files.length;
+const done = files.filter((file) => file.done).length;
+const added = files.reduce((sum, file) => sum + countOf(file.path, "add"), 0);
+const removed = files.reduce((sum, file) => sum + countOf(file.path, "del"), 0);
+const callOf = (id: string) => {
+  const call = preReview.changes[id];
+  return (
+    call && {
+      call: call.call,
+      title: m.review_call(
+        { call: WORDS[call.call], why: WHY[call.why] },
+        options
+      ),
+    }
+  );
+};
+const slash = (path: string) => path.lastIndexOf("/") + 1;
+const twoSided = (change?: Change) =>
+  change?.lines.some((line) => line.mark === "-") &&
+  change.lines.some((line) => line.mark === "+");
+---
+
+<div class="pane diff-demo">
+  <div class="rv-bar">
+    <div class="rv-what">
+      <Icon name="branch" size={15} />
+      <b class="mono">wt/backoff</b>
+      <span class="badge outline">#41</span>
+      <span class="rv-title">{m.review_pr_title({}, options)}</span>
+      <span class="rv-meta">
+        <span>{m.review_files({ count: String(total) }, options)}</span>
+        <span class="num">
+          <span class="plus">+{added}</span>{" "}
+          <span class="minus">−{removed}</span>
+        </span>
+      </span>
+    </div>
+    <div class="rv-act">
+      <span class="badge blue">{m.review_turn({}, options)}</span>
+      <span class="btn small">
+        <Icon name="check" size={14} />
+        {m.review_approve({}, options)}
+      </span>
+      <span class="btn small">
+        <Icon name="message" size={14} />
+        {m.diff_request({}, options)}
+      </span>
+      <span class="rv-progress">
+        <svg class="ring" viewBox="0 0 26 26" aria-hidden="true">
+          <circle class="bg" cx="13" cy="13" r="10"></circle>
+          <circle
+            class="fg"
+            cx="13"
+            cy="13"
+            r="10"
+            stroke-dasharray="62.83"
+            stroke-dashoffset={(62.83 * (1 - done / total)).toFixed(2)}
+          ></circle>
+        </svg>
+        <span class="num">
+          {m.diff_progress(
+            { done: String(done), total: String(total) },
+            options
+          )}
+        </span>
+      </span>
+    </div>
+  </div>
+  <div class="df-body">
+    <section class="df-cards" aria-label={m.diff_files_changed({}, options)}>
+      <div class="pane-h">
+        <div class="title">
+          <b>{m.diff_files_changed({}, options)}</b>
+          <span>{m.diff_file_by_file({}, options)}</span>
+        </div>
+      </div>
+      <p class="df-nodocs">
+        {m.diff_nodocs({}, options)}
+        <span class="btn small">
+          <Icon name="sparkles" size={14} />
+          {m.diff_init({}, options)}
+        </span>
+      </p>
+      <div class="rv-code">
+        {files.map((file) => {
+          const change = changes.get(file.id);
+          return (
+            <article
+              class={`chg ${file.done ? "done" : "todo open"}${file.sel ? " sel" : ""}`}
+              data-file={file.path}
+            >
+              <div class="ch">
+                <span class={`ck ${file.done ? "done" : "todo"}`}>
+                  <Icon name="check" size={11} />
+                </span>
+                <CallMark {...callOf(file.id)} />
+                <span class="ch-fold">
+                  <FileIcon path={file.path} />
+                  <span class="fp">
+                    <span class="dir">
+                      {file.path.slice(0, slash(file.path))}
+                    </span>
+                    {file.path.slice(slash(file.path))}
+                  </span>
+                  <span class="where">
+                    {m.review_lines({ at: change?.at ?? "" }, options)}
+                  </span>
+                </span>
+                <span class="counts num">
+                  <span class="plus">+{countOf(file.path, "add")}</span>
+                  <span class="minus">−{countOf(file.path, "del")}</span>
+                </span>
+                <span
+                  class={`df-cm${file.notes ? " has" : ""}`}
+                  title={m.diff_note({}, options)}
+                >
+                  <Icon name="message" size={14} />
+                  {file.notes}
+                </span>
+                {!file.done && twoSided(change) && (
+                  <span class="df-cm" title={m.diff_sides({}, options)}>
+                    <Icon name="columns" size={14} />
+                  </span>
+                )}
+              </div>
+              {change && !file.done && (
+                <div class="cbody">
+                  <div>
+                    {file.since && (
+                      <div class="cx">
+                        <span class="badge amber">
+                          {m.diff_since({}, options)}
+                        </span>
+                      </div>
+                    )}
+                    <Code lines={change.lines} two />
+                  </div>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+    <aside class="df-files" aria-label={m.diff_files({}, options)}>
+      <div class="pane-h">
+        <div class="title">
+          <b>{m.diff_files({}, options)}</b>
+          <span>{m.diff_files_count({ count: String(total) }, options)}</span>
+        </div>
+      </div>
+      <p class="df-dir">src</p>
+      <ul class="df-list">
+        {files.map((file) => (
+          <li class={`df-f${file.sel ? " at" : ""}`}>
+            <FileIcon path={file.path} />
+            <span class="df-nm">{file.path.slice(slash(file.path))}</span>
+            <span class="num">
+              <span class="plus">+{countOf(file.path, "add")}</span>{" "}
+              <span class="minus">−{countOf(file.path, "del")}</span>
+            </span>
+            <span class={`df-gst${file.added ? " added" : ""}`}>
+              {file.added ? "A" : "M"}
+            </span>
+            <span
+              class={`df-fst${file.done ? " done" : ""}`}
+              title={
+                file.done
+                  ? m.diff_reviewed({}, options)
+                  : m.diff_not_reviewed({}, options)
+              }
+            >
+              {file.done && <Icon name="check" size={9} />}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<style is:global>
+  .diff-demo {
+    display: grid;
+    container-type: inline-size;
+  }
+  /* Still: its checks and headers look as the app's do, and press nothing */
+  .diff-demo .ck,
+  .diff-demo .ch-fold {
+    pointer-events: none;
+  }
+  .diff-demo .rv-act .btn {
+    cursor: default;
+  }
+  .df-body {
+    display: grid;
+    background: var(--bg-2);
+  }
+  .df-cards {
+    min-width: 0;
+  }
+  .diff-demo .pane-h .title span {
+    font-family: var(--font-sans);
+  }
+  .df-nodocs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin: 0.75rem 1rem 0;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .df-cm {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--fg-3);
+    font-size: var(--text-sm);
+  }
+  .df-cm.has {
+    color: var(--accent);
+  }
+  /* The files' list, by folder, as the app's FilesPane: each file's lines, its status and whether it is reviewed */
+  .df-files {
+    display: none;
+    min-width: 0;
+    background: var(--surface);
+  }
+  .df-dir {
+    margin: 0;
+    padding: 0.5rem 1rem 0.25rem;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .df-list {
+    margin: 0 0 0.75rem;
+    padding: 0;
+    list-style: none;
+  }
+  .df-f {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0.5rem 0 1.25rem;
+    padding: 0.25rem 0.5rem;
+    border-left: 1px solid var(--border);
+    border-radius: 0 var(--radius-s) var(--radius-s) 0;
+    font-size: var(--text-md);
+  }
+  .df-f.at {
+    background: var(--accent-soft);
+  }
+  .df-nm {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .df-f .num {
+    font-size: var(--text-sm);
+  }
+  .df-gst {
+    width: 0.75rem;
+    color: var(--amber);
+    font: 600 var(--text-xs) / 1 var(--font-mono);
+    text-align: center;
+  }
+  .df-gst.added {
+    color: var(--green);
+  }
+  .df-fst {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 0.09375rem solid var(--border-2);
+    border-radius: 50%;
+    color: #fff;
+  }
+  .df-fst.done {
+    border-color: var(--green-fill);
+    background: var(--green-fill);
+  }
+  /* Wide enough for both: the files' list on the right, as in the app; narrower, the cards alone */
+  @container (min-width: 50rem) {
+    .df-body {
+      grid-template-columns: minmax(0, 1fr) 15rem;
+    }
+    .df-files {
+      display: block;
+      border-left: 1px solid var(--border);
+    }
+  }
+</style>

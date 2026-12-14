@@ -18,6 +18,12 @@ const samples = [
 ];
 const questions = [
   { a: m.q_doc_a({}, options), id: "doc", q: m.q_doc({}, options) },
+  {
+    a: m.q_docs_a({ code: CODE }, options),
+    code: "treefy init",
+    id: "docs",
+    q: m.q_docs({}, options),
+  },
   { a: m.q_diff_a({}, options), id: "diff", q: m.q_diff({}, options) },
   { a: m.q_keep_a({}, options), id: "keep", q: m.q_keep({}, options) },
   { a: m.q_keys_a({}, options), id: "keys", q: m.q_keys({}, options) },

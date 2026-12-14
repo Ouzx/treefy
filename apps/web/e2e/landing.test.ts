@@ -168,6 +168,42 @@ test("the review marks your agent's calls beside your checks, and takes the tree
   await expect(review.locator("[data-done]")).toHaveText("0");
 });
 
+test("Diff lays the change out file by file with no tree docs: your checks, your agent's calls, the verdict", async ({
+  page,
+}) => {
+  await page.goto("/#diff");
+  const diff = page.locator("#diff .diff-demo");
+  // A card a file, in the order of the files' list: the code alone, its tree doc left to Review
+  expect(
+    await diff
+      .locator("article[data-file]")
+      .evaluateAll((cards) => cards.map((card) => card.dataset.file))
+  ).toEqual([
+    "src/log.ts",
+    "src/net.ts",
+    "src/retry.test.ts",
+    "src/retry.ts",
+    "src/upload.ts",
+  ]);
+  // No tree docs: a line offers to set treefy up, and no card is flagged for want of a node
+  await expect(diff.getByText(/^No tree docs here yet/u)).toBeVisible();
+  await expect(diff.getByText("Initialize treefy now")).toBeVisible();
+  await expect(diff.getByText("No node explains it")).toHaveCount(0);
+  // Your checks beside your agent's calls, and the verdict with the files reviewed
+  await expect(diff.locator("article.done")).toHaveCount(2);
+  await expect(
+    diff.getByRole("img", { name: /Your agent's call: wrong/u })
+  ).toHaveCount(1);
+  await expect(diff.getByText("changed since your review")).toBeVisible();
+  await expect(diff.getByText("Request changes")).toBeVisible();
+  await expect(diff.getByText("2/5 files reviewed")).toBeVisible();
+  // The files' list beside the cards where there's room for both, as in the app
+  const files = diff.locator(".df-files");
+  await ((page.viewportSize()?.width ?? 0) >= 1440
+    ? expect(files.locator("li")).toHaveCount(5)
+    : expect(files).toBeHidden());
+});
+
 test("the page's rail checks a part as you pass it, and the visitor's press checks or clears it", async ({
   page,
 }) => {
@@ -269,5 +305,9 @@ test("each question opens its answer", async ({ page }) => {
   await questions.getByText("Do I need Claude?").click();
   await expect(
     questions.getByText(/The app and the CLI work on any repo/u)
+  ).toBeVisible();
+  await questions.getByText("Do I need tree docs to use it?").click();
+  await expect(
+    questions.getByText(/The Diff tab reviews any PR/u)
   ).toBeVisible();
 });

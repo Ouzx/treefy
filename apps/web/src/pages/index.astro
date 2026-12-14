@@ -3,6 +3,7 @@ import { m } from "@orkide/i18n/messages";
 
 import AtlasDemo from "@/modules/landing/AtlasDemo.astro";
 import ClaudeDemo from "@/modules/landing/ClaudeDemo.astro";
+import Diff from "@/modules/landing/Diff.astro";
 import Download from "@/modules/landing/Download.astro";
 import FlowDemo from "@/modules/landing/FlowDemo.astro";
 import Grouped from "@/modules/landing/Grouped.astro";
@@ -79,6 +80,11 @@ const samples = [
     <Section id="wizard" title={m.wizard_title({}, options)}>
       <p slot="text">{m.wizard_text({}, options)}</p>
       <Wizard />
+    </Section>
+
+    <Section id="diff" title={m.diff_title({}, options)}>
+      <p slot="text">{m.diff_text({}, options)}</p>
+      <Diff />
     </Section>
 
     <Section id="atlas" title={m.atlas_heading({}, options)}>
