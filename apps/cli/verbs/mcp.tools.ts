@@ -151,7 +151,7 @@ export const TOOLS = [
   {
     name: "doc",
     description:
-      "Writes a tree doc's tree: given title, a new doc at path, \"# <title>\" then the tree in a tree fence; without title, the tree of the doc at path, its title, words and sections kept as they are. The tree is one tree, fenced or plain, as it should read, never a diff tree, and it is written as Tidy draws it. A format problem writes nothing and says why. Once written, the flags the review raises on the doc are listed, each with its fix: a reference that names nothing, a section that names no node, a doc the root can't reach. They never stop the write, so a flow can be written before its code.",
+      "Writes a tree doc's tree and title: given title, a new doc at path, \"# <title>\" then the tree in a tree fence, or for a doc already there its title, and its tree when one is given; without title, the tree of the doc at path. Its words and sections are kept as they are. The tree is one tree, fenced or plain, as it should read, never a diff tree, and it is written as Tidy draws it. A format problem writes nothing and says why. Once written, the flags the review raises on the doc are listed, each with its fix: a reference that names nothing, a section that names no node, a doc the root can't reach. They never stop the write, so a flow can be written before its code.",
     inputSchema: {
       type: "object",
       properties: {
@@ -163,20 +163,21 @@ export const TOOLS = [
         tree: {
           type: "string",
           description:
-            "The whole tree, as it should read, fenced as tree or plain.",
+            "The whole tree, as it should read, fenced as tree or plain; left out, a doc that's there keeps its tree and gets the title.",
         },
         title: {
           type: "string",
-          description: "A new doc's title; left out, the doc is there already.",
+          description:
+            "The doc's title: a new doc's, or a new title for the doc there.",
         },
       },
-      required: ["repo", "path", "tree"],
+      required: ["repo", "path"],
     },
   },
   {
     name: "section",
     description:
-      "Writes a node's section in a tree doc, \"## <label>\" and the words under it: a section it has gets the words, a new one goes where the tree's order puts it. Without words, removes the section; a section whose heading names no node goes the same way. Words for a label no node of the doc has write nothing. Once written, the review's flags on the doc are listed, each with its fix, as the doc tool lists them.",
+      "Writes a node's section in a tree doc, \"## <label>\" and the words under it: a section it has gets the words, a new one goes where the tree's order puts it. An empty label is the root's: its words between the tree and the first section. Without words, removes the section or the root's words; a section whose heading names no node goes the same way. Words for a label no node of the doc has write nothing. Once written, the review's flags on the doc are listed, each with its fix, as the doc tool lists them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -188,7 +189,7 @@ export const TOOLS = [
         label: {
           type: "string",
           description:
-            "The node's label: its words before its leader dots, an arrow or a cross-link, without its step number.",
+            "The node's label: its words before its leader dots, an arrow or a cross-link, without its step number; empty for the root's words.",
         },
         words: {
           type: "string",

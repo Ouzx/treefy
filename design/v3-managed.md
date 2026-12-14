@@ -44,7 +44,16 @@ What each does, the tests' source:
 
 ## treefy init and the guard
 
-A guard that refuses edits before the verbs exist would leave an agent no way to change a doc, so it ships after them.
+A guard that refuses edits before the verbs exist would leave an agent no way to change a doc, so it ships after them, and with the two verbs it would otherwise leave no way to: a doc's title, and the root's words.
+
+What each does, the tests' source:
+
+- `treefy init`, in a repo with no tree doc: writes `docs/index.md`, the root tree, its tree a root naming the repo and one node linking `docs/overview.md`, and that first flow: its title Overview, its tree a root and one node naming the README when there is one; makes the store's folder; says what it wrote and what to do next (each flow with `treefy doc add`, linked from the root with `treefy doc edit`).
+- In a repo that has a tree doc, it writes nothing and says so: how many, and the root.
+- Either way it says whether the treefy plugin is on in Claude Code (`claude plugin list`), as the guard is the plugin's; with no `claude`, that it wasn't found.
+- `treefy doc edit <path> --title "<title>"` sets the title too, or alone with nothing on stdin; `treefy section set <path>#`, an empty label, sets the root's words, the ones between the tree and the first section, none removing them.
+- The guard, the plugin's: an agent's Edit or Write (MultiEdit, NotebookEdit too) of a tree doc, or of a file in the store (`.git/treefy/` of the outermost repo), is refused before it runs, the refusal naming the verb to use instead: for a doc, `treefy doc edit`, `section set` and `doc add` and MCP's doc and section; for the store, `treefy notes`, `tour`, `prereview` and `doubt`. A tree doc is a Markdown file that reads as one (`treeDoc`), or a Write whose new text does. Anything else passes as before; the person's own edits are never the guard's.
+- The skill gets one line now, that tree docs are written through the verbs; cutting it down is step 5.
 
 ## A plain review
 

@@ -183,6 +183,57 @@ describe("treefy doc add, treefy doc edit and treefy section set", () => {
     expect(read(dir, "notes.md")).toBe(t("# Notes", "", "Words, no tree.", ""));
   });
 
+  test("treefy doc edit --title sets a doc's title with its tree, or alone with nothing on stdin; a title that isn't one line is refused", () => {
+    const dir = fixture();
+    const tree = "Upload job (src/job.ts)\n└── send them → src/job.ts#send\n";
+    expect(
+      run(["doc", "edit", "docs/job.md", "--title", "Sends"], dir, tree)
+    ).toEqual([
+      0,
+      t(
+        "Wrote docs/job.md; the review flags it, each with its fix:",
+        '- docs/job.md: the section "old" names no node → rename it to a node\'s label, or remove it',
+        ""
+      ),
+    ]);
+    const both = JOB_DOC.replace("# Uploads", "# Sends").replace(
+      "send it →",
+      "send them →"
+    );
+    expect(read(dir, "docs/job.md")).toBe(both);
+    expect(
+      run(["doc", "edit", "docs/job.md", "--title", " Batches "], dir, "")[0]
+    ).toBe(0);
+    expect(read(dir, "docs/job.md")).toBe(both.replace("# Sends", "# Batches"));
+    expect(run(["doc", "edit", "docs/job.md", "--title", ""], dir, "")).toEqual(
+      [1, "treefy: docs/job.md: the title is one line of words\n"]
+    );
+    expect(run(["doc", "edit", "docs/job.md"], dir, "")).toEqual([
+      1,
+      "treefy: docs/job.md: no tree given: a tree's lines start with ├── or └──, fenced or not\n",
+    ]);
+    expect(read(dir, "docs/job.md")).toBe(both.replace("# Sends", "# Batches"));
+    expect(run(["doc", "edit", "docs/job.md", "--title"], dir, "")[0]).toBe(2);
+  });
+
+  test("treefy section set <path>#, no label, sets the root's words from stdin, between the tree and the first section; nothing on stdin removes them", () => {
+    const dir = fixture();
+    expect(
+      run(
+        ["section", "set", "docs/job.md#"],
+        dir,
+        "Uploads, one batch at a time.\n"
+      )[0]
+    ).toBe(0);
+    const words = JOB_DOC.replace(
+      "```\n\n## old",
+      "```\n\nUploads, one batch at a time.\n\n## old"
+    );
+    expect(read(dir, "docs/job.md")).toBe(words);
+    expect(run(["section", "set", "docs/job.md#"], dir, "")[0]).toBe(0);
+    expect(read(dir, "docs/job.md")).toBe(JOB_DOC);
+  });
+
   test("treefy section set writes a node's section from stdin; nothing on stdin removes one, one that names no node too; words for a label no node has are refused", () => {
     const dir = fixture();
     expect(

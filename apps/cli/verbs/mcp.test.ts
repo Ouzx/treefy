@@ -216,4 +216,25 @@ describe("treefy notes and treefy tour", () => {
     );
     expect(readFileSync(`${wt}/docs/job.md`, "utf-8")).toBe(DOC);
   });
+
+  test("treefy mcp's doc tool sets the title of a doc that's there, with its tree when one is given; its section tool takes no label for the root's words", () => {
+    const { wt } = workspace();
+    const tree = "Upload job (src/job.ts)\n└── send them → src/job.ts#send\n";
+    expect(
+      calls([
+        ["doc", { repo: wt, path: "docs/job.md", title: "Sends", tree }],
+        ["doc", { repo: wt, path: "docs/job.md", title: "Batches" }],
+        ["section", { repo: wt, path: "docs/job.md", label: "", words: "Up." }],
+      ])
+    ).toEqual([
+      [false, "Wrote docs/job.md.\n"],
+      [false, "Wrote docs/job.md.\n"],
+      [false, "Wrote docs/job.md.\n"],
+    ]);
+    expect(readFileSync(`${wt}/docs/job.md`, "utf-8")).toBe(
+      DOC.replace("# Uploads", "# Batches")
+        .replace("send it →", "send them →")
+        .concat("\nUp.\n")
+    );
+  });
 });

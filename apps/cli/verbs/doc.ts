@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative } from "node:path";
 
-import { newDoc, review, setSection, setTree } from "@treefy/core";
+import { newDoc, review, setSection, setTitle, setTree } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 
 import { linkedAt, topOf } from "../shared/repo";
@@ -68,24 +68,32 @@ const existing = (md: string | undefined) => {
   return md;
 };
 
-/** treefy doc add with a title, treefy doc edit without: a tree doc's tree, given fenced or plain, written as Tidy draws it. */
+/**
+ * treefy doc add (`add`), with a title: a new doc. treefy doc edit: a doc's tree, and its title when one is given, or its title
+ * alone with no tree. A tree is given fenced or plain and written as Tidy draws it.
+ */
 export const docOf = (
   dir: string,
   path: string,
   tree: string,
-  title?: string
+  title?: string,
+  add = false
 ) =>
   write(dir, path, (md) => {
-    if (title === undefined) {
-      return setTree(existing(md), tree);
+    if (add) {
+      if (md !== undefined) {
+        throw new Error("already there: treefy doc edit rewrites its tree");
+      }
+      return newDoc(title ?? "", tree);
     }
-    if (md !== undefined) {
-      throw new Error("already there: treefy doc edit rewrites its tree");
-    }
-    return newDoc(title, tree);
+    const doc =
+      title !== undefined && !tree.trim()
+        ? existing(md)
+        : setTree(existing(md), tree);
+    return title === undefined ? doc : setTitle(doc, title);
   });
 
-/** treefy section set: a node's section, by its label, set to the words given; no words remove it. */
+/** treefy section set: a node's section, by its label, set to the words given, or with no label the root's words; no words remove them. */
 export const sectionOf = (
   dir: string,
   path: string,

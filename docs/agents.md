@@ -18,17 +18,20 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 │   ├── doc and section → a tree doc written through treefy, checked: a format error writes nothing, a flag is listed with its fix (ADR-106) → apps/cli/verbs/doc.ts#docOf
 │   │     a doc's whole tree, fenced or plain, drawn as Tidy draws it: a new doc, or the tree block of one, its title, words and sections byte for byte (packages/core/src/edit.ts#newDoc, packages/core/src/edit.ts#setTree)
-│   │     a node's section by its label, a new one where the tree's order puts it; no words remove it (apps/cli/verbs/doc.ts#sectionOf, packages/core/src/edit.ts#setSection)
-│   │     refused, nothing written: no tree, more than one, a diff tree, a doc already there to add, a file that isn't a tree doc, words for a label no node has
+│   │     a doc's title, with its tree or alone: its title line, the rest byte for byte; over MCP, a title makes a new doc where there's none (packages/core/src/edit.ts#setTitle, apps/cli/verbs/mcp.ts#tool)
+│   │     a node's section by its label, a new one where the tree's order puts it; no label, the root's words between the tree and the first section; no words remove them (apps/cli/verbs/doc.ts#sectionOf, packages/core/src/edit.ts#setSection)
+│   │     refused, nothing written: no tree, more than one, a diff tree, a doc already there to add, a file that isn't a tree doc, words for a label no node has, a title that isn't one line
 │   │     then the review's stale, orphan and unreachable flags on that doc, each with its fix, read in the uncommitted change of the repo or worktree that holds it; none refuses: a flow can come before its code
 │   └── link → the repos linked to the project, by the first folder of the links into them; one linked, moved or unlinked → apps/cli/verbs/link.ts#linkOf
 │         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#unlinkRepo, apps/local/shared/links.ts#nameFlaw)
 │         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs/review.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
 │         every review the CLI makes reads them (apps/cli/shared/repo.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
-├── 3. A shell → treefy notes, notes --resolve, tour, review, docs, doubt, prereview, link, ready, doc add, doc edit and section set, in the folder it runs in → apps/cli/treefy.ts
+├── 3. A shell → treefy init, notes, notes --resolve, tour, review, docs, doubt, prereview, link, ready, doc add, doc edit and section set, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused
-│     a doc's tree or a section's words on stdin; a doc's path from the folder it runs in, a label after the path's first # (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf)
+│     a doc's tree or a section's words on stdin, doc edit's --title with them or alone; a doc's path from the folder it runs in, a label after the path's first #, none the root's words (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf)
+│     treefy init: a repo with no tree doc gets its root tree under docs/, linking a first flow, Overview, whose node names the README; the store's folder; what to do next (apps/cli/verbs/init.ts#initOf)
+│     a repo with tree docs is left alone, said with how many and the root; either way, whether the treefy plugin is on, as claude plugin list says, or that there's no claude
 │     the same functions as the tools, each on a folder, for every surface on Node (apps/cli/verbs/notes.ts#notesText, apps/cli/verbs/tour.ts#tourOf, apps/cli/verbs/review.ts#reviewText, apps/cli/verbs/docs.ts#docs)
 │     what the review and the docs print, to a shell and an MCP client alike (apps/cli/shared/body.ts#reviewMarkdown, apps/cli/shared/body.ts#docsMarkdown)
 ├── 4. An MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/verbs/mcp.ts#mcp

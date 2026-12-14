@@ -62,12 +62,28 @@ function headings(md: string) {
   return out;
 }
 
-/** A new tree doc: `# <title>`, then the tree in a `tree` fence, as Tidy draws it. */
-export function newDoc(title: string, tree: string) {
+/** A title's words, trimmed; refused unless they're one line. */
+function titled(title: string) {
   if (!title.trim() || LINE.test(title)) {
     throw new Error("the title is one line of words");
   }
-  return `# ${title.trim()}\n\n\`\`\`tree\n${oneTree(tree)}\`\`\`\n`;
+  return title.trim();
+}
+
+/** A new tree doc: `# <title>`, then the tree in a `tree` fence, as Tidy draws it. */
+export function newDoc(title: string, tree: string) {
+  return `# ${titled(title)}\n\n\`\`\`tree\n${oneTree(tree)}\`\`\`\n`;
+}
+
+/** A tree doc whose title line is `# <title>`; everything else byte for byte. */
+export function setTitle(md: string, title: string) {
+  docOf(md);
+  const words = titled(title);
+  const line = blocks(md)[0]!
+    .source.split("\n")
+    .findIndex((l) => l.trim());
+  const at = starts(md)[line]!;
+  return `${md.slice(0, at)}# ${words}${md.slice(at + md.split(LINE)[line]!.length)}`;
 }
 
 /** A tree doc whose tree block is the given tree, as Tidy draws it, inside the doc's own fence lines; everything else byte for byte. */
@@ -92,19 +108,17 @@ export function setTree(md: string, tree: string) {
 /**
  * A tree doc whose node, named by its label, has these words as its section, `## <label>`: a section it has keeps its heading line,
  * a new one goes before the first section of a node that comes after it in the tree, else at the end. No words remove the section,
- * one whose heading names no node too; words for a label no node has are refused.
+ * one whose heading names no node too; words for a label no node has are refused. No label: the root's words, between the tree
+ * and the first section.
  */
 export function setSection(md: string, name: string, words: string) {
   const doc = docOf(md);
   const key = (s: string) => s.replaceAll(/\s+/g, " ").trim();
   const want = key(name);
-  if (!want) {
-    throw new Error("no label: name the node the section is for");
-  }
   const labels = nodes(parse(doc.tree)).map(([, n]) => label(n));
   const mine = labels.indexOf(want);
   const text = words.replace(/^(?:[ \t]*(?:\r\n?|\n))+/, "").trimEnd();
-  if (text && mine === -1) {
+  if (want && text && mine === -1) {
     throw new Error(`no node "${want}" in its tree`);
   }
   const at = starts(md);
@@ -112,6 +126,17 @@ export function setSection(md: string, name: string, words: string) {
   const heads = headings(md);
   const start = (k: number) =>
     k < heads.length ? at[heads[k]!.line]! : md.length;
+  if (!want) {
+    // From the line after the tree's closing fence to the first section: a blank line either side of the words
+    const [head, block] = blocks(md);
+    const from =
+      at[head!.source.split("\n").length + block!.source.split("\n").length] ??
+      md.length;
+    if (!(text || md.slice(from, start(0)).trim())) {
+      return md;
+    }
+    return `${md.slice(0, from).replace(/(?:\r\n?|\n)*$/, eol)}${text ? `${eol}${lined(text, eol)}${eol}` : ""}${heads.length ? eol : ""}${md.slice(start(0))}`;
+  }
   const i = heads.findIndex((h) => key(h.heading) === want);
   if (i === -1) {
     if (!text) {

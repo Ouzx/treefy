@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -112,7 +113,15 @@ export async function tool(
   }
   const top = topOf(dir);
   if (name === "doc") {
-    return docOf(dir, resolve(top, a.path ?? ""), a.tree ?? "", a.title);
+    // A title makes a new doc where there's none, and sets the title of one that's there
+    const path = resolve(top, a.path ?? "");
+    return docOf(
+      dir,
+      path,
+      a.tree ?? "",
+      a.title,
+      a.title !== undefined && !existsSync(path)
+    );
   }
   if (name === "section") {
     return sectionOf(

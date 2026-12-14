@@ -32,6 +32,7 @@ import { docs } from "./verbs/docs";
 import { doubtOf, dropOf } from "./verbs/doubt";
 import { changeOf, fileOf } from "./verbs/draw";
 import { files, into } from "./verbs/files";
+import { initOf } from "./verbs/init";
 import { linkOf } from "./verbs/link";
 import { mcp } from "./verbs/mcp";
 import { notesText } from "./verbs/notes";
@@ -290,19 +291,27 @@ try {
   } else if (
     command === "doc" &&
     ((args[0] === "add" && args.length === 3) ||
-      (args[0] === "edit" && args.length === 2))
+      (args[0] === "edit" &&
+        (args.length === 2 || (args.length === 4 && args[2] === "--title"))))
   ) {
-    // The tree on stdin, fenced or plain; a title writes a new doc
+    // The tree on stdin, fenced or plain; doc add's title writes a new doc, doc edit's sets the title, with no tree too
+    const add = args[0] === "add";
     process.stdout.write(
-      await docOf(".", resolve(args[1]!), readFileSync(0, "utf-8"), args[2])
+      await docOf(
+        ".",
+        resolve(args[1]!),
+        readFileSync(0, "utf-8"),
+        add ? args[2] : args[3],
+        add
+      )
     );
   } else if (
     command === "section" &&
     args[0] === "set" &&
     args.length === 2 &&
-    /^[^#]+#./.test(args[1]!)
+    /^[^#]+#/.test(args[1]!)
   ) {
-    // <path>#<label>: the path ends at the first #, as a wikilink's does; the words on stdin
+    // <path>#<label>: the path ends at the first #, as a wikilink's does, and no label is the root's words; the words on stdin
     const at = args[1]!.indexOf("#");
     process.stdout.write(
       await sectionOf(
@@ -312,6 +321,8 @@ try {
         readFileSync(0, "utf-8")
       )
     );
+  } else if (command === "init" && !args.length) {
+    process.stdout.write(await initOf("."));
   } else if (command === "mcp" && !args.length) {
     await mcp();
   } else {
@@ -342,9 +353,10 @@ function usage(): never {
       "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md> | --write -]   (a fresh agent's ✓ ? ✗ on each place; -: on stdin)",
       "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
       "       treefy link [<name> <path> | --remove <name>]   (the repos this project's tree docs link into, each by the first folder of the links into it; kept out of the repo)",
+      "       treefy init   (a repo with no tree doc: its root tree, a first flow and the store; whether the treefy plugin is on in Claude Code)",
       "       treefy doc add <path> <title>   (a new tree doc: its title, then the tree on stdin, fenced or plain, as Tidy draws it)",
-      "       treefy doc edit <path>   (the doc's tree from stdin, as Tidy draws it; its title, words and sections kept)",
-      "       treefy section set <path>#<label>   (the node's section, its words on stdin; nothing on stdin removes it)",
+      "       treefy doc edit <path> [--title <title>]   (the doc's tree from stdin, as Tidy draws it; its words and sections kept, its title too unless given; a title alone with nothing on stdin)",
+      "       treefy section set <path>#[<label>]   (the node's section, or with no label the root's words, on stdin; nothing on stdin removes them)",
       "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, link, doc and section, each on the repo it names)",
     ].join("\n")
   );

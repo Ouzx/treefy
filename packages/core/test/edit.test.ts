@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { newDoc, setSection, setTree, treeDoc } from "../src";
+import { newDoc, setSection, setTitle, setTree, treeDoc } from "../src";
 import { t } from "./shape";
 
 /** A tree given messy, and as Tidy draws it. */
@@ -104,6 +104,32 @@ describe("doc edit: a tree doc's tree set from a given tree", () => {
         t("```diff", " Upload job", "-└── 1. send it", "+└── 2. send it", "```")
       )
     ).toThrow("a diff tree given: write the tree as it should read");
+  });
+});
+
+describe("doc edit --title: a tree doc's title", () => {
+  test("the title line becomes # and the title; everything else stays byte for byte, a CRLF doc's line endings too", () => {
+    expect(setTitle(DOC, " Retries ")).toBe(
+      DOC.replace("# Uploads", "# Retries")
+    );
+    const closed = DOC.replace("# Uploads", "  # Uploads ##");
+    expect(setTitle(closed, "Retries")).toBe(
+      DOC.replace("# Uploads", "# Retries")
+    );
+    const crlf = DOC.replaceAll("\n", "\r\n");
+    expect(setTitle(crlf, "Retries")).toBe(
+      DOC.replace("# Uploads", "# Retries").replaceAll("\n", "\r\n")
+    );
+  });
+
+  test("it refuses a title that isn't one line of words, and a file that isn't a tree doc", () => {
+    expect(() => setTitle(DOC, " ")).toThrow("the title is one line of words");
+    expect(() => setTitle(DOC, "Re\ntries")).toThrow(
+      "the title is one line of words"
+    );
+    expect(() => setTitle("# Uploads\n\nWords.\n", "Retries")).toThrow(
+      "not a tree doc"
+    );
   });
 });
 
@@ -282,12 +308,39 @@ describe("section set: a node's section", () => {
     );
   });
 
-  test("it refuses words for a label no node has, no label, and a file that isn't a tree doc", () => {
+  test("no label sets the root's words, the ones between the tree and the first section, the rest byte for byte", () => {
+    const words = (...root: string[]) =>
+      t("# Uploads", "", TREE, ...root, "## retry", "", "Thrice.", "");
+    expect(
+      setSection(words("", "The root's words.", ""), "", "\nNew words.\n\n")
+    ).toBe(words("", "New words.", ""));
+    expect(setSection(words(""), " ", "New words.")).toBe(
+      words("", "New words.", "")
+    );
+    expect(setSection(t("# Uploads", "", TREE, ""), "", "New words.")).toBe(
+      t("# Uploads", "", TREE, "", "New words.", "")
+    );
+    expect(setSection(t("# Uploads", "", TREE), "", "New words.")).toBe(
+      t("# Uploads", "", TREE, "", "New words.", "")
+    );
+    const crlf = (md: string) => md.replaceAll("\n", "\r\n");
+    expect(setSection(crlf(words("")), "", "New words.")).toBe(
+      crlf(words("", "New words.", ""))
+    );
+  });
+
+  test("no label and no words remove the root's words; a doc with none stays as it is", () => {
+    expect(setSection(doc("## retry", "", "Thrice.", ""), "", " \n")).toBe(
+      t("# Uploads", "", TREE, "", "## retry", "", "Thrice.", "")
+    );
+    expect(setSection(doc(), "", "")).toBe(t("# Uploads", "", TREE, ""));
+    const none = t("# Uploads", "", TREE, "", "", "## retry", "Thrice.");
+    expect(setSection(none, "", "")).toBe(none);
+  });
+
+  test("it refuses words for a label no node has, and a file that isn't a tree doc", () => {
     expect(() => setSection(doc(), "nope", "Words.")).toThrow(
       'no node "nope" in its tree'
-    );
-    expect(() => setSection(doc(), " ", "Words.")).toThrow(
-      "no label: name the node the section is for"
     );
     expect(() =>
       setSection("# Uploads\n\nWords.\n", "send it", "Words.")
