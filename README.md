@@ -330,7 +330,7 @@ The skill runs the `treefy` command you installed, and tells Claude how to insta
 | Question | Answer |
 | --- | --- |
 | Is it an editor? | No. treefy reads and reviews; `.` opens VS Code at the line you're on, and the box opens it on GitHub |
-| Who keeps the tree docs up to date? | Your agent, as it writes the code: the skill has it read the tree docs a change touches first, update them in the same change, and run `treefy review` before committing |
+| Who keeps the tree docs up to date? | Your agent, as it writes the code: the skill has it read the tree docs a change touches first, update them in the same change through treefy's verbs, which check them, and run `treefy review` before committing |
 | Do I need Claude? | No. The app and the CLI work on any repo, whoever wrote the code; any agent can run the CLI or use `treefy mcp`. The plugin and its skill are Claude Code's |
 | Does it send my code anywhere? | No. The app and the CLI run on your machine and collect no data: no telemetry, no account. They read your repos with git; PRs come through GitHub's own CLI, `gh`, signed in as you |
 | Does it need GitHub? | Only for PRs: their checks, reviews and merging. Branches, worktrees and commits review with git alone |

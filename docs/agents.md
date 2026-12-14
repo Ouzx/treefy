@@ -6,7 +6,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 ├── 1. The skill → how to draw a tree, keep tree docs, open a pull request and answer a review, its steps run as treefy commands → skills/treefy/SKILL.md
 │     the installed treefy command; not installed → the one-line install, the app beside it
 │     a tree fenced as `tree`; older docs' `text` fences still read ← see [[docs/tree]]
-│   ├── Setting treefy up in a repo → when the person asks: a tree doc for each of the few flows that change most, under a root tree
+│   ├── Setting treefy up in a repo → when the person asks: treefy init, then a tree doc for each of the few flows that change most, under the root tree
 │   ├── Changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
 │   ├── A pull request → its body from treefy review --body, every flag answered, checked, then its files linked; its work done → the docs updated, treefy ready until nothing is left ← see [[docs/pr]]
 │   ├── A session story → after any task beyond a quick answer, unasked: one tree of the work since it was asked, as long as the work; after long work alone, the whole session
@@ -80,18 +80,19 @@ Any agent gets the verbs from `treefy mcp`, named as a server in its MCP setting
 
 ## The skill
 
-The plugin carries it, and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version. The review itself lives in the app: the plugin draws the trees in Claude's replies and gives an agent no tools of its own; its guard hands an agent a file's flow and holds a stop on open flags, through the same installed treefy (ADR-052), and refuses an agent's edit of a tree doc or the store, naming the verb that writes it (ADR-107).
+The plugin carries it, and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version. It names the verbs, not the format's rules: the verbs check a doc and draw it as Tidy does, so the skill keeps only what they can't, how to draw a tree in a reply, what a node is, and the steps of a change and its PR (ADR-109). The review itself lives in the app: the plugin draws the trees in Claude's replies and gives an agent no tools of its own; its guard hands an agent a file's flow and holds a stop on open flags, through the same installed treefy (ADR-052), and refuses an agent's edit of a tree doc or the store, naming the verb that writes it (ADR-107).
 
 ## Setting treefy up in a repo
 
-The skill's own section of that name (skills/treefy/SKILL.md) walks an agent through it:
+The skill (skills/treefy/SKILL.md) walks an agent through it:
 
-1. The processes a person would name, found from the code's ways in: routes, commands, jobs, screens, queues, scheduled work.
-2. A tree doc under docs/ for each of the three to seven that change most, drafted from the code, each node pointing at its code by file and symbol. A doc the repo already has for a process becomes its tree doc.
-3. The root tree, index.md under docs/, attaching every tree doc.
-4. `treefy docs` and `treefy review` until only flags to answer are left; the docs committed on their own.
-5. A line in the repo's agent instructions (CLAUDE.md, AGENTS.md), so every agent keeps them true.
-6. `treefy app`, for the person to open it.
+1. `treefy init`: the root tree, a first flow and the store (apps/cli/verbs/init.ts#initOf).
+2. The processes a person would name, found from the code's ways in: routes, commands, jobs, screens, queues, scheduled work.
+3. A tree doc under docs/ for each of the three to seven that change most, drafted from the code, each node pointing at its code by file and symbol. A doc the repo already has for a process becomes its tree doc.
+4. Each attached under the root tree, written through the verbs.
+5. `treefy docs` and `treefy review` until only flags to answer are left; the docs committed on their own.
+6. A line in the repo's agent instructions (CLAUDE.md, AGENTS.md), so every agent keeps them true.
+7. `treefy app`, for the person to open it.
 
 ## The verbs
 
