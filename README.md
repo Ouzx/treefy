@@ -30,7 +30,7 @@
   <img alt="A walk through the app on hyper-sync, a sample repo: the inbox, a change read by its flows with a node's code beside it, the PR atlas, the atlas of tree docs, an agent's tour, and a note left in the review session" src="apps/web/public/media/readme/tour-light.webp">
 </picture>
 
-treefy is a review toolset for code your agents write: the `treefy` command and an app on your machine, installed together, and a Claude Code plugin. A repo keeps its flows as **tree docs**, Markdown files whose first block is a plain-text tree (`├──`, `└──`, `│`) whose nodes name the code behind each step. treefy reads every change by those flows, flags what doesn't match, and keeps what your agent tells you short enough to read. Free under the MIT license, and it runs on your machine.
+treefy is a review toolset for code your agents write: the `treefy` command and an app on your machine, installed together, and a Claude Code plugin. A repo keeps its flows as **tree docs**, Markdown files whose first block is a plain-text tree (`├──`, `└──`, `│`) whose nodes name the code behind each step. treefy reads every change by those flows, flags what doesn't match, and keeps what your agent tells you short enough to read. Its Diff tab reviews any PR better than GitHub's, with tree docs or without them: file by file, with your checks, your agent's calls, notes to it, the keys and the verdict. Free under the MIT license, and it runs on your machine.
 
 ## The idea
 
@@ -185,6 +185,11 @@ treefy runs no model of its own. The review session is how you talk to the agent
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">
   <img alt="Files: src/daemon/ipc.rs as a PR leaves it, its lines under the nodes that name them, with the file's outline beside it" src="apps/web/public/media/readme/files-light.webp">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/diff-dark.webp">
+  <img alt="Diff: a change file by file, as GitHub lists it, the first file checked and folded, the next picked with its chips to the nodes that explain it, the verdict and the files reviewed above, the files' list beside them" src="apps/web/public/media/readme/diff-light.webp">
 </picture>
 
 ### Keys
