@@ -71,7 +71,9 @@ function titled(title: string) {
   if (!title.trim() || LINE.test(title)) {
     throw new Error("the title is one line of words");
   }
-  return title.trim();
+  // A title that ends in a # keeps it with a closing # after it, so the heading reads back as the title, as a label does
+  const words = title.trim();
+  return / #+$/.test(words) ? `${words} #` : words;
 }
 
 /** A new tree doc: `# <title>`, then the tree in a `tree` fence, as Tidy draws it. */

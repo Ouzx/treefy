@@ -1,11 +1,10 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { catalog, idOf, integration } from "@treefy/core";
+import { catalog, idOf, integration, worktrees as listed } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
 // The core's list of a repo's worktrees, which its index doesn't export
-import { worktrees as listed } from "../../../packages/core/src/review/repo";
 import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "../app/types";
 import type { Commit, Entry, Project, Side } from "../app/types";
 import { emojify } from "./emoji";

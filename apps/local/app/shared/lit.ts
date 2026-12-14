@@ -3,13 +3,13 @@
  * on screen (Review's, the Wizard's and Diff's cards, Files' file), each pattern its own CSS highlight, drawn again as rows draw
  * or scroll into view. Rows are drawn only near the view (shared/VList.tsx), so only those are read: a long file costs what it shows.
  */
+import { escapeRegExp } from "@treefy/core";
 
 /** The code drawn on the page: a change's lines, a gap's, Files' lines. */
 const CODE = ".cl .src, .fl .src";
 
 /** A text as itself: its characters as written, case and all. */
-export const literal = (text: string) =>
-  new RegExp(text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
+export const literal = (text: string) => new RegExp(escapeRegExp(text), "g");
 
 /** What a selection lights the other places of: two characters or more, on one line, never whitespace alone. */
 export const selected = (text: string) =>

@@ -132,6 +132,9 @@ describe("doc edit --title: a tree doc's title", () => {
     expect(setTitle(closed, "Retries")).toBe(
       DOC.replace("# Uploads", "# Retries")
     );
+    // A title that ends in a # keeps it, a closing # after it, so it reads back as itself
+    expect(treeDoc(setTitle(DOC, "C #"))?.title).toBe("C #");
+    expect(treeDoc(newDoc("C #", "C\n└── a"))?.title).toBe("C #");
     const crlf = DOC.replaceAll("\n", "\r\n");
     expect(setTitle(crlf, "Retries")).toBe(
       DOC.replace("# Uploads", "# Retries").replaceAll("\n", "\r\n")

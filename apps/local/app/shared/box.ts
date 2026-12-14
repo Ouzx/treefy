@@ -1,3 +1,5 @@
+import { escapeRegExp } from "@treefy/core";
+
 import type { Route } from "../store";
 
 export { outlineOf } from "./outlineOf";
@@ -177,7 +179,7 @@ export function finder(s: Search): RegExp | undefined {
   }
   try {
     return new RegExp(
-      s.regex ? s.pattern : s.pattern.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      s.regex ? s.pattern : escapeRegExp(s.pattern),
       s.case ? "gu" : "giu"
     );
   } catch {

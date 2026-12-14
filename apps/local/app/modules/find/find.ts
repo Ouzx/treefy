@@ -1,3 +1,4 @@
+import { escapeRegExp } from "@treefy/core";
 import type { Review, Span } from "@treefy/core";
 
 import { body, hk } from "../../shared/derive";
@@ -124,10 +125,7 @@ export function stepLines(r: Review, steps: readonly StepLike[]): Line[] {
  */
 export const pattern = (q: string) =>
   q
-    ? new RegExp(
-        q.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        q === q.toLowerCase() ? "gi" : "g"
-      )
+    ? new RegExp(escapeRegExp(q), q === q.toLowerCase() ? "gi" : "g")
     : undefined;
 
 /** The lines that hold what was typed, in order: at most `cap`, and whether there were more. */

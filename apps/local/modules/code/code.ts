@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { symbolLines } from "@treefy/core";
+import { escapeRegExp, symbolLines } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
 import type { Blame, Commit, Def, Grep, Hit, Side } from "../../app/types";
@@ -72,7 +72,7 @@ export async function grep(
   let first: RegExp | undefined;
   try {
     first = new RegExp(
-      q.regex ? q.pattern : q.pattern.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      q.regex ? q.pattern : escapeRegExp(q.pattern),
       q.case ? "u" : "iu"
     );
   } catch {}
@@ -371,7 +371,7 @@ export async function history(
 }
 
 /** Words as git's extended regular expressions read them literally. */
-const literal = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const literal = escapeRegExp;
 
 /**
  * History search, as Sublime Merge's: the commits whose added or removed lines hold some words (`git log -G`), whose message holds

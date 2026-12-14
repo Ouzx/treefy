@@ -89,7 +89,7 @@ export { catalog, crumbs, docsNaming } from "./review/catalog";
 export { isTest } from "./review/flags";
 export { gone, unheld } from "./review/gone";
 export { LIVE } from "./review/diff-options";
-export { branchOf, integration, linkedDir } from "./review/repo";
+export { branchOf, integration, linkedDir, worktrees } from "./review/repo";
 export { idOf, targetOf } from "./review/target";
 export type {
   Attach,
