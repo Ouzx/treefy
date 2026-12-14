@@ -392,7 +392,7 @@ export const HELP: [
         ["sinceWhole"],
       ],
       [
-        "More of the file above or below what you read: the gap nearest it",
+        "More of the file above or below what you read: the whole gap nearest it, the view staying where it is",
         ["moreUp", "moreDown"],
       ],
       ["The tree narrower or wider", ["narrower", "wider"]],
@@ -437,7 +437,7 @@ export const HELP: [
         ["sinceWhole"],
       ],
       [
-        "More of the file above or below what you read: the gap nearest it",
+        "More of the file above or below what you read: the whole gap nearest it, the view staying where it is",
         ["moreUp", "moreDown"],
       ],
       ["Mark what you picked not reviewed", ["uncheck"]],
@@ -526,7 +526,7 @@ export const HELP: [
         ["sinceWhole"],
       ],
       [
-        "More of the file above or below what you read: the gap nearest it",
+        "More of the file above or below what you read: the whole gap nearest it, the view staying where it is",
         ["moreUp", "moreDown"],
       ],
       ["The card picked old beside new, or back", ["split"]],

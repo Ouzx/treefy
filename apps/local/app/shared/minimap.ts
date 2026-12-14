@@ -1,0 +1,105 @@
+import type { Call } from "../types";
+import { numbered } from "./lines";
+
+/** A part of a card as the minimap reads it: where its lines sit in the card, its lines, where they start, your agent's marks on them. */
+export interface MapPart {
+  /** Its top in the card's body, and its height, in pixels. */
+  top: number;
+  height: number;
+  /** Its first line's number after the change. */
+  start: number;
+  /** Its lines, each with its sign: +, − or a space. */
+  lines: readonly string[];
+  calls: readonly { lines: readonly [number, number]; call: Call }[];
+  doubts: readonly { lines: readonly [number, number] }[];
+}
+
+/** What the minimap draws: a run of added or removed lines, or your agent's mark by its call (a doubt's dq), at a strip's y and height. */
+export interface Mark {
+  kind: "add" | "del" | "x" | "q" | "ok" | "dq";
+  y: number;
+  h: number;
+}
+
+const CALL_KIND = { "✗": "x", "?": "q", "✓": "ok" } as const;
+
+/**
+ * The minimap's marks for a card body `height` px high drawn into a strip `strip` px high: each part's runs of added and removed lines,
+ * and your agent's calls and doubts at the lines they're on after the change; a line as tall as its part shares out, so wrapped or
+ * old-beside-new lines land near enough.
+ */
+export function mapMarks(
+  parts: readonly MapPart[],
+  height: number,
+  strip: number
+): Mark[] {
+  const k = height > 0 ? strip / height : 0;
+  const out: Mark[] = [];
+  for (const p of parts) {
+    const n = p.lines.length;
+    if (!n) {
+      continue;
+    }
+    const row = p.height / n;
+    const at = (i: number, rows: number) => ({
+      y: Math.round((p.top + i * row) * k),
+      h: Math.max(2, Math.round(rows * row * k)),
+    });
+    for (let i = 0; i < n;) {
+      const sign = p.lines[i]![0];
+      let j = i;
+      while (j < n && p.lines[j]![0] === sign) {
+        j++;
+      }
+      if (sign === "+" || sign === "-") {
+        out.push({ kind: sign === "+" ? "add" : "del", ...at(i, j - i) });
+      }
+      i = j;
+    }
+    // A mark on lines after the change: the rows those numbers are on
+    const rows = numbered(p.lines, 0, p.start);
+    const span = ([a, b]: readonly [number, number]) => {
+      const ix = rows.flatMap((r, i) =>
+        r.new !== undefined && r.new >= a && r.new <= b ? [i] : []
+      );
+      return ix.length ? at(ix[0]!, ix.at(-1)! - ix[0]! + 1) : undefined;
+    };
+    for (const c of p.calls) {
+      const s = span(c.lines);
+      if (s) {
+        out.push({ kind: CALL_KIND[c.call], ...s });
+      }
+    }
+    for (const d of p.doubts) {
+      const s = span(d.lines);
+      if (s) {
+        out.push({ kind: "dq", ...s });
+      }
+    }
+  }
+  return out;
+}
+
+/** Whether a card is long enough for a minimap: more than about two screens of its pane. */
+export const longEnough = (height: number, pane: number) => height > 2 * pane;
+
+/** The view's place on the strip: the part of a card body (its top and height) a pane (its top and height) shows, in the strip's scale. */
+export function viewBox(
+  bodyTop: number,
+  bodyHeight: number,
+  paneTop: number,
+  paneHeight: number,
+  strip: number
+) {
+  const k = bodyHeight > 0 ? strip / bodyHeight : 0;
+  const from = Math.max(0, paneTop - bodyTop);
+  const to = Math.min(bodyHeight, paneTop + paneHeight - bodyTop);
+  return {
+    y: Math.round(from * k),
+    h: Math.max(0, Math.round((to - from) * k)),
+  };
+}
+
+/** Where in a card body a press at the strip's `y` goes, within the body. */
+export const seek = (y: number, strip: number, bodyHeight: number) =>
+  Math.round(Math.max(0, Math.min(bodyHeight, (y / strip) * bodyHeight)));

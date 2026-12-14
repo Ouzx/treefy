@@ -281,6 +281,11 @@ test("a change's check sits at its header's right by default, where GitHub's Vie
   expect(store.DEFAULTS.check).toBe("right");
 });
 
+test("a card shows the whole file by default, a minimap on a long one; around the changes and no minimap are settings (round 10)", () => {
+  expect(store.DEFAULTS.unchanged).toBe("whole");
+  expect(store.DEFAULTS.minimap).toBe(true);
+});
+
 test("undo goes back where the step was taken and says what it took back", async () => {
   const { go, replace, route, step, toasts, undo } = store;
   replace({ view: "review", entry: "branch:x", file: "a.ts", hunk: 0 });

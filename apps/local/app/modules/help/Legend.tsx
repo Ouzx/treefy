@@ -53,10 +53,10 @@ function Everywhere() {
       </div>
       <p class="dknote">
         Round and solid is your review: press it to mark it. Your agent's marks
-        wear its own color, orchid, which nothing else in treefy does: a dashed
-        square with a spark, its glyph saying the call, a wrong one solid. A
-        call to weigh, never your review. Hover one to read it, press it to keep
-        it open.
+        are a dashed square with its orchid spark, which nothing else in treefy
+        has: fine to skim and unsure in orchid, worth a look amber, wrong red
+        and solid, the glyph saying the call too. A call to weigh, never your
+        review. Hover one to read it, press it to keep it open.
       </p>
       {row(
         <span class="dkl agt" />,

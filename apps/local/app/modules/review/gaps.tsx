@@ -9,18 +9,20 @@ import {
   Split,
   twoSided,
 } from "../../shared/Hunk";
-import { gapsOf, opened } from "../../shared/lines";
+import { ALL, gapsOf, opened, startAsk } from "../../shared/lines";
 import type { Ctx, Gap } from "../../shared/lines";
 import { where } from "../../shared/marks";
 import { plural } from "../../shared/util";
-import { readFile, shown, toast } from "../../store";
+import { readFile, settings, shown, toast } from "../../store";
 import { Lines } from "./Lines";
 
 /**
- * The file around a card's changes, read from its side after the change when first asked for: each gap's lines opened from its
- * edges, twenty a press, all of a short one; only for a file the change modified.
+ * The file around a card's changes, read from its side after the change: with the whole file (the setting "Unchanged lines", its
+ * default), at once, every gap open and its row gone; around the changes, when first asked for, a press opening a whole gap. Only
+ * for a file the change modified; one that can't be read is said only when asked for.
  */
 export function useGaps(f: FileChange, ix: readonly number[]) {
+  const whole = settings.value.unchanged !== "around";
   const [asks, setAsks] = useState<Record<string, [number, number]>>({});
   // The file as read, for where the change's hunks were then: once they move (one undone here, the agent's edit), it's read again
   const now = f.hunks
@@ -34,14 +36,14 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
     (f.status === "modified" || f.status === "renamed") &&
     text !== null &&
     ix.every((i) => i >= 0);
-  const read = () => {
+  const read = (asked = true) => {
     const entry = shown.value;
     void readFile(
       f.path,
       entry ? { entry, side: "head" } : undefined,
       true
     ).then((t) => {
-      if (t === undefined) {
+      if (t === undefined && asked) {
         toast(`${f.path} can't be read here`);
       }
       setGot({
@@ -52,14 +54,22 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
   };
   useEffect(() => {
     if (got && got.of !== now) {
-      read();
+      read(false);
     }
   }, [now, got?.of]);
+  // The whole file: read as the card first draws
+  const could =
+    !f.binary && (f.status === "modified" || f.status === "renamed");
+  useEffect(() => {
+    if (whole && could && !got) {
+      read(false);
+    }
+  }, [whole, could]);
   const grow = (g: Gap, top: number, bottom: number) => {
     const k = `${g.at}:${g.from}`;
     setAsks((a) => {
-      const [t, b] = a[k] ?? [0, 0];
-      return { ...a, [k]: [t + top, b + bottom] };
+      const [t, b] = a[k] ?? startAsk(whole);
+      return { ...a, [k]: [Math.min(ALL, t + top), Math.min(ALL, b + bottom)] };
     });
     if (!got) {
       read();
@@ -69,12 +79,12 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
     () =>
       opens
         ? gaps.flatMap((g) => {
-            const [t, b] = asks[`${g.at}:${g.from}`] ?? [0, 0];
+            const [t, b] = asks[`${g.at}:${g.from}`] ?? startAsk(whole);
             const o = opened(g, text ?? undefined, t, b);
             return [...o.head, ...o.tail].map((r) => r.text);
           })
         : [],
-    [opens, gaps, asks, text]
+    [opens, gaps, asks, text, whole]
   );
   return {
     /** The text of every line opened around the card's changes. */
@@ -95,13 +105,15 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
           path={f.path}
           g={g}
           file={text ?? undefined}
-          ask={asks[`${g.at}:${g.from}`] ?? [0, 0]}
+          ask={asks[`${g.at}:${g.from}`] ?? startAsk(whole)}
           split={split}
           context={context}
           onGrow={(t, b) => grow(g, t, b)}
         />
       );
-      const here = opens ? gaps.filter((g) => g.at === k) : [];
+      // The whole file's gaps draw once it's read: no row that opens them meanwhile
+      const here =
+        opens && !(whole && !text) ? gaps.filter((g) => g.at === k) : [];
       return [
         ...here.filter((g) => g.down).map(row),
         skipped,
@@ -190,46 +202,22 @@ function GapRows({
       {left !== 0 &&
         (g.up && g.down ? (
           <div class="cgap">
-            {left !== undefined && left <= 20 ? (
-              <button
-                type="button"
-                class="cmore both"
-                onClick={() => onGrow(left, 0)}
-                title="Show the lines between these changes"
-              >
-                <span class="cma">↕</span>
-                {plural(left, "line")}
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  class="cmore down"
-                  onClick={() => onGrow(20, 0)}
-                  title="Show the lines under the change above"
-                >
-                  <span class="cma">↓</span>
-                </button>
-                <button
-                  type="button"
-                  class="cmore up"
-                  onClick={() => onGrow(0, 20)}
-                  title="Show the lines over the change below"
-                >
-                  <span class="cma">↑</span>
-                </button>
-                <span class="faint">
-                  {left === undefined ? "More lines" : plural(left, "line")}
-                </span>
-              </>
-            )}
+            <button
+              type="button"
+              class="cmore both"
+              onClick={() => onGrow(ALL, 0)}
+              title="Show the lines between these changes"
+            >
+              <span class="cma">↕</span>
+              {left === undefined ? "More lines" : plural(left, "line")}
+            </button>
             {context && <span class="ctx mono">{context}</span>}
           </div>
         ) : (
           <MoreLines
             dir={g.up ? "up" : "down"}
             left={left}
-            onMore={() => (g.up ? onGrow(0, 20) : onGrow(20, 0))}
+            onMore={() => (g.up ? onGrow(0, ALL) : onGrow(ALL, 0))}
           />
         ))}
       {rows(o.tail)}

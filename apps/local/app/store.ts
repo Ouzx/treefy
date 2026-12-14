@@ -135,6 +135,10 @@ export interface Settings {
   dedent: boolean;
   /** Space pressed twice on a reviewed change or node unmarks it, beside Ctrl and Space. */
   doubleSpace: boolean;
+  /** A card's unchanged lines: the whole file after the change with its changes in it, or only the lines around the changes. */
+  unchanged: "whole" | "around";
+  /** A thin map at a long card's right edge: its changes and your agent's marks, the view's place, a press going there. */
+  minimap: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -156,6 +160,8 @@ export const DEFAULTS: Settings = {
   tabWidth: 4,
   dedent: true,
   doubleSpace: false,
+  unchanged: "whole",
+  minimap: true,
 };
 const keptSettings = kept.get<Partial<Settings>>("treefy:settings", {});
 export const settings = signal<Settings>({

@@ -309,3 +309,39 @@
 .named-code .ch {
   cursor: default;
 }
+/* A long card's minimap (shared/Minimap.tsx): a thin strip held at its right edge under its header as you read down it, taking no
+   room; its changes down its left, your agent's marks down its right, the view's place a frame over it */
+.minimap {
+  position: sticky;
+  top: calc(var(--stick, 0px) + 52px);
+  z-index: 2;
+  display: none;
+  justify-content: flex-end;
+  height: var(--mmh, 0px);
+  margin-bottom: calc(-1 * var(--mmh, 0px));
+  pointer-events: none;
+}
+.minimap.on {
+  display: flex;
+}
+.minimap .mm {
+  width: 10px;
+  height: var(--mmh, 0px);
+  margin-right: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--fg) 6%, var(--surface));
+  box-shadow: 0 0 0 1px var(--border);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+.minimap .mmview {
+  position: absolute;
+  top: 0;
+  right: 1px;
+  width: 14px;
+  border: 1px solid var(--fg-3);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  pointer-events: none;
+}

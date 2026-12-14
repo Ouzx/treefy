@@ -30,6 +30,7 @@ import {
 import { between, columns, indentOf } from "../../shared/lines";
 import { span, where } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
+import { Minimap } from "../../shared/Minimap";
 import { keepBelow } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ago, plural, splitPath } from "../../shared/util";
@@ -146,6 +147,17 @@ export function ChangeCard({
     hs
   );
   const top = lead ? placed.top : [];
+  // What a long card's minimap draws: each part's lines and your agent's marks on them
+  const mapParts = useMemo(
+    () =>
+      parts.map((p, k) => ({
+        h: p.h,
+        calls: placed.at[k],
+        doubts: doubted.filter((d) => d.hunk === p.it.i),
+      })),
+    [parts, placed.at.flat().length, doubted.length]
+  );
+  const inner = useRef<HTMLDivElement>(null);
   const fold = settings.value.fold;
   const [open, setOpen] = useState(!(done && fold));
   // Reviewed, its body eases shut and opened again eases open; a long one at once: it draws only the lines in view, so it opens
@@ -433,9 +445,11 @@ export function ChangeCard({
       {drawn.shown && (
         <div class={`cbody ${big ? "big" : drawn.state}`}>
           <div
+            ref={inner}
             class={`${pins ? "pins" : ""} ${cut ? "cut" : ""}`}
             style={cut ? { "--cut": String(cut) } : undefined}
           >
+            {settings.value.minimap && <Minimap of={inner} parts={mapParts} />}
             {/* Since your review or the whole, floating at the card's top right under its header as you read down it */}
             {prior.some(Boolean) && (
               <div class="sincefloat">

@@ -49,7 +49,7 @@ test("a change's check at the right takes the header's right end, as the left on
   expect(rule(".chz.end")).toContain("margin: -8px -12px -8px 0;");
 });
 
-test("your agent's marks, the edge down its lines and its popover wear its own color, never a call's diff color, and nothing else wears it (ADR-079)", () => {
+test("your agent's marks, the edge down its lines and its popover wear its own color, a call's mark its call's shade, and nothing else wears it (ADR-079)", () => {
   const tokens = readFileSync(
     join(import.meta.dirname, "../../../packages/look/tokens.css"),
     "utf-8"
@@ -65,13 +65,20 @@ test("your agent's marks, the edge down its lines and its popover wear its own c
     );
     expect(css, h).not.toContain(h);
   }
-  // The mark is all the agent's, its glyph too: the call is told by the glyph's shape and a shade of its color, never by a diff's
-  // green, amber or red, which read as a second color beside it
-  expect(rule(".call")).toContain("color: var(--agent);");
+  // The mark is the agent's by its shape, the dashed square with the spark, the spark always its color: ✓ and a doubt wholly in it,
+  // ? in amber and ✗ in red, so a call reads by its color too, and never as your round check, never green (round 10, ADR-079)
+  expect(rule(".call")).toContain("--call: var(--agent);");
+  expect(rule(".call")).toContain("color: var(--call);");
+  expect(rule(".call::after")).toContain("background: var(--agent);");
+  expect(rule(".call.q")).toMatch(/--call: var\(--amber\)/);
+  expect(rule(".call.x")).toMatch(/--call: var\(--red\)/);
   for (const [, sel, body] of css.matchAll(
     /^([^\n{}]*\.call\b[^\n{}]*)\{([^}]*)\}/gm
   )) {
-    expect(body, sel).not.toMatch(/var\(--(green|amber|red)/);
+    expect(body, sel).not.toMatch(/var\(--green/);
+    if (/\.call(\.ok|\.dq)?\s*$|::after/.test(sel!.trim())) {
+      expect(body, sel).not.toMatch(/var\(--(amber|red)/);
+    }
   }
   // The lines a call covers, lit whole while their numbers or its mark are hovered, in its color
   expect(css).toMatch(/\.agtlit\b[^{]*\{[^}]*var\(--agent/);
@@ -85,6 +92,42 @@ test("your agent's marks, the edge down its lines and its popover wear its own c
   expect(css).not.toMatch(/\.cl\.dbt\b/);
   // Only the agent's own things use it
   for (const [, sel] of css.matchAll(/^([^\n{}]+)\{[^}]*var\(--agent/gm)) {
-    expect(sel, sel).toMatch(/call|cpop|agt|lcall/);
+    expect(sel, sel).toMatch(/call|cpop|agt|lcall|minimap|mm/);
+  }
+});
+
+test("your agent's marks by call read in both themes: each glyph 3:1 or more against its mark's ground, ✗'s cut out of its fill too", () => {
+  const tokens = readFileSync(
+    join(import.meta.dirname, "../../../packages/look/tokens.css"),
+    "utf-8"
+  );
+  const hex = (h: string) =>
+    [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
+  const lum = (c: number[]) => {
+    const [r, g, b] = c.map((v) => {
+      const x = v / 255;
+      return x <= 0.04 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const ratio = (a: number[], b: number[]) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x! + 0.05) / (y! + 0.05);
+  };
+  const mix = (a: number[], b: number[], p: number) =>
+    a.map((v, i) => v * p + b[i]! * (1 - p));
+  // Light, then the dark the system picks (each block's first --surface and colors)
+  const blocks = tokens.split(/@media \(prefers-color-scheme: dark\)/);
+  for (const block of blocks.slice(0, 2)) {
+    const tok = (n: string) =>
+      hex(new RegExp(`--${n}: (#[0-9a-f]{6});`).exec(block)![1]!);
+    const surface = tok("surface");
+    for (const call of ["agent", "amber", "red"]) {
+      const c = tok(call);
+      // The mark's ground: 12% of its color over the surface
+      expect(ratio(c, mix(c, surface, 0.12)), call).toBeGreaterThanOrEqual(3);
+    }
+    // ✗: the glyph in the surface's color on the red fill
+    expect(ratio(surface, tok("red"))).toBeGreaterThanOrEqual(3);
   }
 });

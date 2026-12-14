@@ -513,6 +513,25 @@ function SystemTab() {
         </span>
       </Row>
       <h4>Reading code</h4>
+      <Row
+        label="Unchanged lines"
+        hint="The whole file after the change, its changes in it, or only the lines around the changes, a row opening the rest."
+      >
+        <Seg
+          value={s.unchanged}
+          onChange={(unchanged) => set({ unchanged })}
+          options={[
+            { value: "whole", label: "Whole file" },
+            { value: "around", label: "Around the changes" },
+          ]}
+        />
+      </Row>
+      <Row
+        label="Minimap"
+        hint="A thin map at a long file's right edge: its changes, your agent's marks and where you read; a press goes there."
+      >
+        {on("minimap", "Minimap")}
+      </Row>
       <Row label="Code size">
         <Seg
           value={String(s.code)}

@@ -2,8 +2,10 @@ import type { Hunk } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import {
+  ALL,
   columns,
   gapsOf,
+  startAsk,
   indentOf,
   between,
   numbered,
@@ -61,6 +63,24 @@ describe("between: the file's changes a card skips between two of its own", () =
 
 describe("opened: a gap's lines shown, from its edges", () => {
   const gap = { at: 1, from: 6, to: 30, down: true, up: true, shift: 1 };
+
+  test("the whole file by default: every gap open from the start, its row gone; around the changes, none till asked (round 10)", () => {
+    expect(opened(gap, file(40), ...startAsk(true))).toMatchObject({
+      hidden: 0,
+    });
+    expect(opened(gap, file(40), ...startAsk(true)).head).toHaveLength(25);
+    expect(opened(gap, file(40), ...startAsk(false)).hidden).toBe(25);
+    const last = { at: 2, from: 34, down: true, up: false, shift: 1 };
+    expect(
+      opened(last, file(40), ...startAsk(true)).head.map((x) => x.new)
+    ).toEqual([34, 35, 36, 37, 38, 39, 40]);
+  });
+
+  test("one press opens a whole gap, from either edge, never twenty lines at a time", () => {
+    expect(opened(gap, file(40), ALL, 0)).toMatchObject({ hidden: 0 });
+    expect(opened(gap, file(40), 0, ALL).tail).toHaveLength(25);
+    expect(opened(gap, file(40), ALL, ALL).head).toHaveLength(25);
+  });
 
   test("`top` lines from its top edge and `bottom` from its bottom, each with its line before the change, and how many stay hidden", () => {
     const o = opened(gap, file(40), 3, 2);

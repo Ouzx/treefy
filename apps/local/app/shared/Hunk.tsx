@@ -74,8 +74,8 @@ export const sideOf = (key: string, h: Hunk) =>
 export const twoSided = (h: Hunk) => h.oldLines > 0 && h.newLines > 0;
 
 /**
- * A row that shows more of what the change left alone above or below a hunk, twenty lines a press; gone once there's none left. How
- * many are left below is known once the file is read: till then it promises no number.
+ * A row that shows what the change left alone above or below a hunk, all of it in one press; gone once it's open. How many are left
+ * below is known once the file is read: till then it promises no number.
  */
 export function MoreLines({
   dir,
@@ -97,12 +97,7 @@ export function MoreLines({
       title={`Show the file's lines ${dir === "up" ? "above" : "below"} this change`}
     >
       <span class="cma">{dir === "up" ? "↑" : "↓"}</span>
-      {left === undefined
-        ? "More lines"
-        : left > 20
-          ? "20 more lines"
-          : plural(left, "more line")}
-      {left !== undefined && left > 20 && <span class="faint">of {left}</span>}
+      {left === undefined ? "More lines" : plural(left, "more line")}
     </button>
   );
 }

@@ -70,6 +70,16 @@ export const between = (ix: readonly number[], k: number) =>
       )
     : [];
 
+/** A press on a gap opens all of it, from either edge: never twenty lines at a time (round 10). */
+export const ALL = Number.MAX_SAFE_INTEGER;
+
+/**
+ * What a gap shows before any press: with the whole file (the default setting "Unchanged lines"), every line of it from its top edge,
+ * its row gone; around the changes, none till asked.
+ */
+export const startAsk = (whole: boolean): [number, number] =>
+  whole ? [ALL, 0] : [0, 0];
+
 /**
  * A gap's lines to show, from the file's lines after the change: `top` from its top edge and `bottom` from its bottom, every line
  * once they meet; and how many stay hidden, unknown while its end is.

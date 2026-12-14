@@ -1,8 +1,10 @@
 /* ── Read first: the pre-review's calls, the agent's doubts and must-read changes, before the rest ── */
-/* Your agent's mark: a square with a dashed edge and the agent's spark on its corner, never the round check you give; all of it in
-   your agent's own color, its glyph too, which says the call by its shape (✓, ?, ✗, ~ a doubt), drawn in bold strokes, on the mark's
-   own ground, so no line's green or red under it washes it out. A ✗ is the solid one, its glyph cut out of it (ADR-079) */
+/* Your agent's mark: a square with a dashed edge and the agent's spark on its corner, never the round check you give. The spark is
+   always your agent's color; the rest its call's shade: ✓ and a doubt your agent's orchid, ? amber, ✗ red, its glyph saying the call
+   by its shape too (✓, ?, ✗, ~ a doubt), drawn in bold strokes, on the mark's own ground, so no line's green or red under it washes it
+   out. A ✗ is the solid one, its glyph cut out of it (ADR-079, its update of round 10) */
 .call {
+  --call: var(--agent);
   position: relative;
   display: inline-grid;
   place-items: center;
@@ -10,10 +12,10 @@
   width: 18px;
   height: 18px;
   padding: 0;
-  border: 1px dashed var(--agent);
+  border: 1px dashed var(--call);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--agent) 12%, var(--surface));
-  color: var(--agent);
+  background: color-mix(in srgb, var(--call) 12%, var(--surface));
+  color: var(--call);
   transition: transform var(--duration-quick) var(--ease-smooth-out);
 }
 .call > svg {
@@ -34,10 +36,14 @@
     center / contain no-repeat;
   pointer-events: none;
 }
+.call.q {
+  --call: var(--amber);
+}
 /* A ✗ is solid inside its dashed edge, a hair of ground between them, so the edge and the spark still read as the agent's */
 .call.x {
+  --call: var(--red);
   padding: 1px;
-  background: var(--agent) content-box;
+  background: var(--call) content-box;
   color: var(--surface);
 }
 button.call {
