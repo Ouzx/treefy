@@ -14,6 +14,8 @@ type Shop = {
   plain?: true;
   flags?: string[];
   none?: true;
+  /** What `treefy --version` prints: 0.25.0, the first with every verb the guard names, unless given. */
+  version?: string;
   held?: string;
   /** Every treefy run, its words and folder. */
   ran?: string[];
@@ -87,6 +89,9 @@ function shop(on: On, s: Shop = {}) {
     (s.ran ??= []).push(`${words.join(" ")} in ${e.init?.cwd}`);
     if (s.none) {
       return done(127);
+    }
+    if (words[0] === "--version") {
+      return done(0, `${s.version ?? "0.25.0"}\n`);
     }
     if (words[0] === "docs") {
       return done(
@@ -290,7 +295,8 @@ for (const [tool, input] of [
       await $.tool.call({ tool, ...input } as Parameters<typeof $.tool.call>[0])
     ).toEqual({ deny: DOC_NO("/shop/docs/upload.md") });
     expect(s.tools).toBeUndefined();
-    expect(s.ran).toBeUndefined();
+    // Only whether the installed treefy has the verbs it names
+    expect(s.ran).toEqual(["--version in /shop/docs"]);
   });
 }
 
@@ -344,6 +350,24 @@ test("a file in the store, the outermost repo's .git/treefy/, is refused before 
   ).toEqual({ deny: STORE_NO("/shop/.git/treefy/tours/new/t.md") });
   expect(s.tools).toBeUndefined();
 });
+
+for (const [what, given] of [
+  ["no treefy installed", { none: true }],
+  ["a treefy older than the verbs the refusal names", { version: "0.24.0" }],
+] as const) {
+  test(`with ${what}, a tree doc's edit and the store's pass as before`, async ($, on) => {
+    const s: Shop = { ...given };
+    shop(on, s);
+    expect((await edit($, "/shop/docs/upload.md")).deny).toBeUndefined();
+    expect(
+      (await edit($, "/shop/.git/treefy/sessions/s1.json")).deny
+    ).toBeUndefined();
+    expect(s.tools).toEqual([
+      "Edit /shop/docs/upload.md",
+      "Edit /shop/.git/treefy/sessions/s1.json",
+    ]);
+  });
+}
 
 test("a folder named treefy outside the store, and the rest of the git folder, pass as before", async ($, on) => {
   const s: Shop = {};

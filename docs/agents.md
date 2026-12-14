@@ -41,7 +41,8 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   └── A verb that fails → its error is the answer, marked isError, for the model to read
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
     └── ① The guard, on every surface: the installed treefy asked for a file's flow and a stop's flags, nothing said without it → mod/guard.ts#TREEFY
-        ├── An edit of a tree doc or the store → refused before it runs, naming the verbs that write it; the core in the mod reads it, never the installed treefy (ADR-107) → mod/guard.ts#refusal
+        ├── An edit of a tree doc or the store → refused before it runs, naming the verbs that write it; the core in the mod reads it (ADR-107) → mod/guard.ts#refusal
+        │     only where the installed treefy has those verbs, 0.25.0 or newer: with none, or an older one, the edit passes as before
         │     a tree doc: a Markdown file that reads as one, or a Write whose new text does; the store: .git/treefy/ of the outermost repo (packages/core/src/git.ts#home)
         │     a doc's verbs: treefy doc edit, section set and doc add, or MCP's doc and section; the store's: treefy notes, tour, prereview and doubt
         │     an Edit, MultiEdit, Write or NotebookEdit; any other file passes, and the person's own edits never reach the hook

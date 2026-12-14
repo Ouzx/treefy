@@ -294,13 +294,15 @@ try {
       (args[0] === "edit" &&
         (args.length === 2 || (args.length === 4 && args[2] === "--title"))))
   ) {
-    // The tree on stdin, fenced or plain; doc add's title writes a new doc, doc edit's sets the title, with no tree too
+    // The tree on stdin, fenced or plain; doc add's title writes a new doc, doc edit's sets the title, with no tree too: typed in a
+    // terminal, with nothing piped in, it doesn't wait for a tree
     const add = args[0] === "add";
+    const titleAlone = !add && args.length === 4 && process.stdin.isTTY;
     process.stdout.write(
       await docOf(
         ".",
         resolve(args[1]!),
-        readFileSync(0, "utf-8"),
+        titleAlone ? "" : readFileSync(0, "utf-8"),
         add ? args[2] : args[3],
         add
       )

@@ -29,6 +29,19 @@ async function nearest($: EngineInterface, file: string) {
   return dir;
 }
 
+/** The first treefy with every verb a refusal names (doc edit --title, section set's root words): an older one, or none, refuses nothing. */
+const VERBS = [0, 25, 0];
+
+/** Whether the installed treefy, asked in a folder, has those verbs. */
+async function hasVerbs($: EngineInterface, cwd: string) {
+  const v = (await treefy($, cwd, "--version"))?.trim().split(".").map(Number);
+  if (v?.length !== 3 || v.some(Number.isNaN)) {
+    return false;
+  }
+  const i = v.findIndex((n, k) => n !== VERBS[k]);
+  return i === -1 || v[i]! > VERBS[i]!;
+}
+
 /**
  * Why an agent's edit of a file is refused before it runs, or nothing: a tree doc (a Markdown file that reads as one, or a Write
  * whose new text does) is written through treefy's doc verbs, a file in the store (.git/treefy/ of the outermost repo, the core's
@@ -39,6 +52,15 @@ export async function refusal(
   edited: string,
   written?: string
 ) {
+  const no = await refused($, edited, written);
+  return no &&
+    (await hasVerbs($, (await nearest($, edited.replaceAll("\\", "/"))) || "/"))
+    ? no
+    : undefined;
+}
+
+/** What refusal says, before it asks whether the installed treefy has the verbs it names. */
+async function refused($: EngineInterface, edited: string, written?: string) {
   const file = edited.replaceAll("\\", "/");
   if (
     /\.md$/i.test(file) &&
