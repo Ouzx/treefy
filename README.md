@@ -194,7 +194,7 @@ treefy runs no model of its own. The review session is how you talk to the agent
 
 ### Keys
 
-The keys are laid out as a game's, around the left hand, and the ones that move, the tree motions, go the same way on every page and in every dialog. Letters match by where they sit, so W A S D stay together on AZERTY or Dvorak. After a key, a line along the top of a pane says which side the keys are on. `?` in the app lists every key by where it works.
+The keys are laid out as a game's, the left hand on W A S D and the right on the arrows, and the ones that move, the tree motions, go the same way on every page and in every dialog. Letters match by where they sit, so W A S D stay together on AZERTY or Dvorak. After a key, a line along the top of a pane says which side the keys are on. `?` in the app lists every key by where it works.
 
 | Key | Does |
 | --- | --- |
@@ -202,17 +202,19 @@ The keys are laid out as a game's, around the left hand, and the ones that move,
 | `W` `S` | Up and down the list at hand: nodes, then a node's changes, its description first; steps, files, flags |
 | `A` `D` | Out and in: into a node's changes where you left them, else at its description, and back to the tree |
 | `Q` `E` | The tabs or panes within a view |
-| `↑` `↓`, `Shift` `↑` `↓`, `←` `→` | Scroll the side the keys are on, a few lines or a page; the code picked sideways |
+| `↑` `↓`, `Shift` `↑` `↓`, `←` `→` | Scroll what you read, the right side, whatever side the keys are on: a few lines or a page; the code picked sideways |
+| `Shift` `W`, `Shift` `S` | Scroll the side the keys are on, for the left hand |
 | `Space`, `Ctrl` `Space` | Mark what you picked reviewed; mark it not reviewed |
 | `Enter` twice, `Backspace` twice | In Review and the Wizard, the whole node or step reviewed; in Diff, every change listed; not reviewed |
 | `Shift` `Enter`, `Shift` `Backspace` | The next node or step, the one before; past a flow's end, into the next flow |
 | `Enter`, `Esc` | Open a row on Overview and PRs; back out, closing the top layer first |
-| `Shift` `W`, `Shift` `S` | More of the file above or below what you read |
+| `Alt` `W`, `Alt` `S` | More of the file above or below what you read, the view staying where it is |
 | `Shift` `Space`, `Shift` `Q` | Fold the card picked; a file changed since your review, what moved or the whole |
-| `Alt` `W`, `Alt` `S` | In Review, the flow before or after |
+| `Alt` `Q`, `Alt` `E` | In Review, the flow before or after |
 | `Shift` `←` `→` | In Review, the tree narrower or wider |
 | `Z` `X`, `Shift` `Z` | In Review, fold the root tree, the files' panel, the flow's tree |
-| `T`, `F` | The review session; add what you picked to it |
+| `T` or `F4`, `F` | The review session, `F4` from its text box too; add what you picked to it |
+| `Alt` `T` or `Alt` `N` | A new review session |
 | `R`, `Shift` `R` | Approve; request changes |
 | `G` | The next change whose turn is yours |
 | `Shift` `M`, `Shift` `X`, `Shift` `D` | A PR's merge when ready, clean up, review in a worktree, on the PR side and Overview's rows |

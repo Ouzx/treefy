@@ -1,6 +1,7 @@
 /**
- * The app's keys, as a game lays them out: the number row picks the view, W A S D move what's picked, the arrows scroll where it is
- * (Shift, a page), Q and E switch the tabs or panes within a view, Space does the main thing where you are, Enter opens and Esc
+ * The app's keys, as a game lays them out, for the left hand on W A S D and the right on the arrows (ADR-111): the number row picks
+ * the view, W A S D move what's picked, Shift and W or S scroll the side they're on, the arrows scroll the right side, what you read
+ * (Shift, a page), Q and E switch the tabs or panes within a view, Alt and W or S open lines, Alt and Q or E switch flows, Space does the main thing where you are, Enter opens and Esc
  * backs out; Shift with a key is its variant, Ctrl or ⌘ with it a step further; the rest sit where a game puts them, around the
  * left hand. Letters and digits match by where they sit (KeyboardEvent.code), so W A S D stay together on any layout;
  * the rest by what they type (KeyboardEvent.key). Each key is written as a chord: "Mod+K", "Shift+R", "Space", "ArrowLeft".
@@ -18,7 +19,8 @@ export const KEYS = {
   box: ["Mod+K", "Mod+P", "Mod+Shift+P", "/", "F3"],
   help: ["?", "F1"],
   settings: ["P", "F2"],
-  session: ["T"],
+  // F4 in its text box too, as F1 to F3 work in a field
+  session: ["T", "F4"],
   nextNote: ["Shift+T"],
   note: ["F"],
   yours: ["G"],
@@ -35,21 +37,24 @@ export const KEYS = {
   details: ["Shift+E"],
   // Pressed twice: the box at prs:, to switch to a PR by its name; a third, at projects:
   switchPr: ["`"],
-  // The review session's, in its field too
-  newSession: ["Alt+T"],
+  // The review session's, in its field too; Alt and N beside Alt and T, as Ctrl+N is Chrome's own, which no page sees (ADR-045)
+  newSession: ["Alt+T", "Alt+N"],
   copyNotes: ["Mod+Enter"],
   // Moving, in the list at hand
   up: ["W"],
   down: ["S"],
   out: ["A"],
   in: ["D"],
-  // Scrolling where you are: the pane what's picked is in
+  // The arrows scroll the right side, what you read, whichever side the keys are on (ADR-111)
   scrollUp: ["ArrowUp"],
   scrollDown: ["ArrowDown"],
   scrollLeft: ["ArrowLeft"],
   scrollRight: ["ArrowRight"],
   pageUp: ["Shift+ArrowUp"],
   pageDown: ["Shift+ArrowDown"],
+  // Shift and W or S scroll the side the keys are on, for the left hand
+  sideUp: ["Shift+W"],
+  sideDown: ["Shift+S"],
   prevTab: ["Q"],
   nextTab: ["E"],
   act: ["Space"],
@@ -62,13 +67,13 @@ export const KEYS = {
   unmarkNode: ["Backspace"],
   nextNode: ["Shift+Enter"],
   prevNode: ["Shift+Backspace"],
-  // A review
-  prevFlow: ["Alt+W"],
-  nextFlow: ["Alt+S"],
+  // A review: the flow before or after, as Q and E switch the tabs
+  prevFlow: ["Alt+Q"],
+  nextFlow: ["Alt+E"],
   // The card picked: what moved since your review, or the whole; more of the file around what you read, above or below
   sinceWhole: ["Shift+Q"],
-  moreUp: ["Shift+W"],
-  moreDown: ["Shift+S"],
+  moreUp: ["Alt+W"],
+  moreDown: ["Alt+S"],
   // The line between the tree and the changes
   narrower: ["Shift+ArrowLeft"],
   wider: ["Shift+ArrowRight"],
@@ -320,9 +325,10 @@ export const HELP: [
         ["close"],
       ],
       [
-        "Scroll where you are, a dialog or a menu too, a few lines; a page with Shift",
+        "Scroll the right side, what you read, whatever side the keys are on: Review's changes, the Wizard's cards, Diff's cards; a dialog or a menu too; a few lines, a page with Shift",
         ["scrollUp", "scrollDown", "pageUp", "pageDown"],
       ],
+      ["Scroll the side the keys are on, a few lines", ["sideUp", "sideDown"]],
       ["Scroll the code sideways", ["scrollLeft", "scrollRight"]],
       ["Back or forward, as the mouse's side buttons", ["back", "forward"]],
       ["Undo the last mark, resolve, delete or git action", ["undo"]],

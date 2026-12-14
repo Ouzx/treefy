@@ -135,7 +135,7 @@ function ReviewPart() {
       )}
       {row(
         <span class="dkl agt hl" />,
-        "Your agent's edge and the blue one together: its outside, the blue inside it"
+        "Your agent's edge and the blue one together: its outside, a gap, the blue inside it"
       )}
       <h4>Cards</h4>
       {row(

@@ -327,7 +327,7 @@ function Dock() {
       toast("Copy failed: your browser blocked the clipboard");
     }
   };
-  // Alt and T starts a new session, Mod and Enter copies its open notes, in its field too
+  // Alt and T or N starts a new session, Mod and Enter copies its open notes, in its field too
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const k = which(e, ["newSession", "copyNotes"]);

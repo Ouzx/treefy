@@ -169,7 +169,7 @@ describe("the keys, as a game lays them out", () => {
     // Anywhere: every node in full, the review session's new session and copy, which work in its field too, and the legend, which
     // every page has (ADR-079)
     expect(KEYS.details).toEqual(["Shift+E"]);
-    expect(KEYS.newSession).toEqual(["Alt+T"]);
+    expect(KEYS.newSession).toEqual(["Alt+T", "Alt+N"]);
     expect(KEYS.copyNotes).toEqual(["Mod+Enter"]);
     expect(KEYS.legend).toEqual(["H"]);
     expect(at("Anywhere")).toEqual(
@@ -621,5 +621,68 @@ describe("the backtick pressed in a row: twice the box at prs:, a third time at 
       undefined
     );
     expect(at?.n).toBe(3);
+  });
+});
+
+describe("keys for one hand: the left hand on W A S D, the right on the arrows (ADR-111)", () => {
+  const at = (place: string) =>
+    HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a);
+
+  test("Alt and W or S open the lines above or below the change picked, Shift and W or S scroll the side the keys are on", () => {
+    expect(KEYS.moreUp).toEqual(["Alt+W"]);
+    expect(KEYS.moreDown).toEqual(["Alt+S"]);
+    expect(KEYS.sideUp).toEqual(["Shift+W"]);
+    expect(KEYS.sideDown).toEqual(["Shift+S"]);
+    expect(hit(press("∑", "KeyW", { altKey: true }), "moreUp")).toBe(true);
+    expect(hit(press("W", "KeyW", { shiftKey: true }), "sideUp")).toBe(true);
+    expect(hit(press("W", "KeyW", { shiftKey: true }), "moreUp")).toBe(false);
+    expect(hit(press("S", "KeyS", { shiftKey: true }), "down")).toBe(false);
+    expect(at("Anywhere")).toEqual(
+      expect.arrayContaining(["sideUp", "sideDown"])
+    );
+    for (const place of ["Review", "Wizard", "Diff"]) {
+      expect(at(place)).toEqual(expect.arrayContaining(["moreUp", "moreDown"]));
+    }
+  });
+
+  test("the arrows scroll the right side, whatever side the keys are on; the keys' dialog says which", () => {
+    const row = HELP[0]![1].find(([, a]) => a.includes("scrollUp"))!;
+    expect(row[0]).toMatch(/right side/);
+    const side = HELP[0]![1].find(([, a]) => a.includes("sideUp"))!;
+    expect(side[0]).toMatch(/side the keys are on/);
+  });
+
+  test("Alt and Q or E the flow before or after, as Q and E switch the tabs", () => {
+    expect(KEYS.prevFlow).toEqual(["Alt+Q"]);
+    expect(KEYS.nextFlow).toEqual(["Alt+E"]);
+    expect(hit(press("œ", "KeyQ", { altKey: true }), "prevFlow")).toBe(true);
+    expect(hit(press("q", "KeyQ"), "prevFlow")).toBe(false);
+    expect(hit(press("e", "KeyE", { altKey: true }), "nextTab")).toBe(false);
+  });
+
+  test("Alt and N a new review session, beside Alt and T; F4 shows or hides it as T does", () => {
+    expect(hit(press("n", "KeyN", { altKey: true }), "newSession")).toBe(true);
+    expect(hit(press("n", "KeyN", { altKey: true }), "readFirst")).toBe(false);
+    expect(KEYS.session).toEqual(["T", "F4"]);
+    expect(hit(press("F4", "F4"), "session")).toBe(true);
+  });
+
+  test("none of the app's keys is one Chrome keeps for itself, which no page sees (ADR-045)", () => {
+    const chrome = [
+      "Mod+N",
+      "Mod+Shift+N",
+      "Mod+T",
+      "Mod+Shift+T",
+      "Mod+W",
+      "Mod+Shift+W",
+      "Ctrl+Tab",
+      "Ctrl+Shift+Tab",
+      "Ctrl+PageUp",
+      "Ctrl+PageDown",
+      "F11",
+      "Alt+F4",
+    ];
+    const all = Object.values(KEYS).flat() as string[];
+    expect(all.filter((c) => chrome.includes(c))).toEqual([]);
   });
 });

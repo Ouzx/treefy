@@ -258,11 +258,15 @@ function Cards({
       );
     };
     here.pane = () => pane.current;
-    return () => void ((here.note = undefined), (here.pane = undefined));
+    here.right = () => pane.current;
+    return () =>
+      void ((here.note = undefined),
+      (here.pane = undefined),
+      (here.right = undefined));
   });
   // The tree motions, as Review's changes side takes them: W and S a card at a time, never past the ends; Space marks the card and
   // goes on, Ctrl and Space unmarks it, Shift and Space folds it; Enter twice marks every change listed, Backspace twice unmarks
-  // them; Shift and W or S opens more of the file, V old beside new, Shift and Q what moved since your review
+  // them; Alt and W or S opens more of the file, V old beside new, Shift and Q what moved since your review
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || covered()) {

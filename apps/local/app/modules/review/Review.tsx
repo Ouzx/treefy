@@ -146,7 +146,7 @@ export function flipSince(card: Element | null | undefined) {
 }
 
 /**
- * Shift with W or S: more of the file around what you read, in the card picked: the gap nearest above the pane's reading line, a
+ * Alt with W or S: more of the file around what you read, in the card picked: the gap nearest above the pane's reading line, a
  * third down it, opens toward it, or the nearest below; else the card's first or last. Pressed again, the same gap opens on. The
  * view stays where it was (shared/scroll.ts#holdView).
  */

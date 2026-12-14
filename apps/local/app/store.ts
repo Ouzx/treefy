@@ -753,8 +753,10 @@ effect(() => void (name.value, loadNotes()));
 export const here: {
   note?: () => void;
   first?: () => void;
-  /** The pane the arrows scroll in this view: what you read. */
+  /** The pane Shift and W or S scroll in this view: the side the keys are on. */
   pane?: () => Element | null | undefined;
+  /** The pane the arrows scroll: the right side, what you read, whichever side the keys are on (ADR-111); else the keys' side. */
+  right?: () => Element | null | undefined;
 } = {};
 
 /** Opens the session's window; a place given joins the next note's chips, once. */

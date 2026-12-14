@@ -137,6 +137,14 @@ export function Shell() {
         }
         return;
       }
+      // F4 shows or hides the review session, as T does, from its text box or any field too
+      if (e.key === "F4" && hit(e, "session")) {
+        e.preventDefault();
+        if (!e.repeat) {
+          sessionOpen.value = !sessionOpen.value;
+        }
+        return;
+      }
       // On Review and the Wizard, the page's own find, opened and closed so; elsewhere Files' code search (modules/find/FindBar.tsx#findKey)
       if (hit(e, "searchCode")) {
         e.preventDefault();
@@ -270,8 +278,9 @@ export function Shell() {
       }
     };
     document.addEventListener("paste", paste);
-    // The arrows scroll where you are: the dialog or the menu on top, never the page under it; else the view's pane, else the one
-    // under the pointer. On the window, after every view's own keys, so a view that moves with them (the atlases' camera) has them first
+    // The arrows scroll the right side, what you read, whichever side the keys are on; Shift and W or S the side the keys are on (ADR-111).
+    // Either scrolls the dialog or the menu on top first, never the page under it; else the view's pane, else the one under the pointer.
+    // On the window, after every view's own keys, so a view that moves with them (the atlases' camera) has them first
     const pointer = { x: 0, y: 0 };
     const at = (e: PointerEvent) => (
       (pointer.x = e.clientX),
@@ -292,10 +301,13 @@ export function Shell() {
         "scrollRight",
         "pageUp",
         "pageDown",
+        "sideUp",
+        "sideDown",
       ]);
       if (!a) {
         return;
       }
+      const keysSide = a === "sideUp" || a === "sideDown";
       e.preventDefault();
       const top = [...document.querySelectorAll(".scrim .modal, .menu")].at(-1);
       const box = top
@@ -304,8 +316,10 @@ export function Shell() {
               x.scrollHeight > x.clientHeight &&
               /auto|scroll/.test(getComputedStyle(x).overflowY)
           )
-        : // The view's pane for the keys' side, else the one the keys focused in, else the one under the pointer
-          (here.pane?.() ??
+        : // The right side for the arrows, the keys' side for Shift and W or S; else the one the keys focused in, else the one under the
+          // pointer
+          ((keysSide ? undefined : here.right?.()) ??
+          here.pane?.() ??
           (document.activeElement === document.body
             ? undefined
             : scrollerOf(document.activeElement)) ??
@@ -317,8 +331,10 @@ export function Shell() {
       const dir = {
         scrollUp: "up",
         pageUp: "up",
+        sideUp: "up",
         scrollDown: "down",
         pageDown: "down",
+        sideDown: "down",
         scrollLeft: "left",
         scrollRight: "right",
       } as const;

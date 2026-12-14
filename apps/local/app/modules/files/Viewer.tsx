@@ -87,12 +87,15 @@ export function Viewer({
   }>(() => kept.get("treefy:files-panel", { open: true, tab: "outline" }));
   useEffect(() => kept.set("treefy:files-panel", panel), [panel]);
   const body$ = useRef<HTMLDivElement>(null);
-  // The arrows scroll the side the keys are on: the files' tree when W and S walk it, else the file you read
+  // Shift and W or S scroll the side the keys are on: the files' tree when W and S walk it, else the file you read; the arrows the
+  // file you read, always
   useEffect(() => {
     viewHere.pane = () =>
       roomy(scrollerOf(document.activeElement?.closest(".xtree"))) ??
       body$.current;
-    return () => void (viewHere.pane = undefined);
+    viewHere.right = () => body$.current;
+    return () =>
+      void ((viewHere.pane = undefined), (viewHere.right = undefined));
   }, []);
   // The lines picked in the view, by a selection over them: what its history tells of. A selection that ends at a line's very start leaves that line out
   const [picked, setPicked] = useState<[number, number]>();

@@ -263,11 +263,16 @@ function Walk({
   // F, anywhere, adds the step to the review session
   useEffect(() => {
     here.note = step && (() => writeNote(step.at));
-    // The arrows scroll the side the keys are on: the steps, else the step's cards
+    // Shift and W or S scroll the side the keys are on: the steps, else the step's cards
     here.pane = () =>
       roomy(pick === undefined && document.querySelector(".wside")) ??
       document.querySelector(".wmain");
-    return () => void ((here.note = undefined), (here.pane = undefined));
+    // The arrows, the step's cards whichever side the keys are on
+    here.right = () => document.querySelector(".wmain");
+    return () =>
+      void ((here.note = undefined),
+      (here.pane = undefined),
+      (here.right = undefined));
   });
   useEffect(() => document.querySelector(".wmain")?.scrollTo({ top: 0 }), [i]);
   // A rewritten change opens old beside new where the step's pane is wide enough

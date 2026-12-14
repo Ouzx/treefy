@@ -507,13 +507,18 @@ export function Panels({
     }
   };
 
-  // F, anywhere, adds what was picked here to the review session; the arrows scroll the side the keys are on, the tree or the
+  // F, anywhere, adds what was picked here to the review session; Shift and W or S scroll the side the keys are on, the tree or the
   // changes, as the line along its top says; a tree with nothing more to show leaves them the changes'
   useEffect(() => {
     here.note = comment;
     here.pane = () =>
       roomy(lastPick.current === "node" && flowRef.current) ?? chgRef.current;
-    return () => void ((here.note = undefined), (here.pane = undefined));
+    // The arrows, the changes whichever side the keys are on
+    here.right = () => chgRef.current;
+    return () =>
+      void ((here.note = undefined),
+      (here.pane = undefined),
+      (here.right = undefined));
   });
   // The card heading the changes' pane, under its held header: the change the keys start from when none is picked
   const inView = () => {
@@ -536,7 +541,7 @@ export function Panels({
   };
   // W and S walk the list at hand, the nodes or, once in them, the changes, a card at a time; D goes into a node's changes where you
   // left them, A back out to the node in the tree, where you were; Space marks what was picked, Ctrl and Space unmarks it, Shift and
-  // Space folds it; Alt and W or S changes flows, Shift and W or S opens more of the file around what you read
+  // Space folds it; Alt and Q or E changes flows, Alt and W or S opens more of the file around what you read
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (typing(e) || covered()) {

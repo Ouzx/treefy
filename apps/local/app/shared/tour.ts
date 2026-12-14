@@ -146,7 +146,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "Scroll",
-    text: "The arrows scroll the side the keys are on, a few lines at a time, [[scrollUp]] and [[scrollDown]]; a page at a time, [[pageUp]] and [[pageDown]]; the code picked sideways, [[scrollLeft]] and [[scrollRight]]. [[moreUp]] and [[moreDown]] open more of the file above or below what you read; [[narrower]] and [[wider]] move the line between the tree and the changes.",
+    text: "Your right hand scrolls what you read: the arrows always scroll the changes, whatever side the keys are on, a few lines at a time, [[scrollUp]] and [[scrollDown]]; a page at a time, [[pageUp]] and [[pageDown]]; the code picked sideways, [[scrollLeft]] and [[scrollRight]]. Your left hand scrolls the side the keys are on, [[sideUp]] and [[sideDown]]. [[moreUp]] and [[moreDown]] open the file above or below what you read, the view staying where it is; [[narrower]] and [[wider]] move the line between the tree and the changes.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },

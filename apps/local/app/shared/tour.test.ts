@@ -161,9 +161,14 @@ describe("the keys' tour: how treefy moves", () => {
       "switchPr",
       "prevFlow",
       "nextFlow",
+      "sideUp",
+      "sideDown",
     ]) {
       expect(keys, k).toContain(k);
     }
+    // The left hand on W A S D, the right on the arrows (ADR-111): the arrows scroll the changes whatever side the keys are on
+    const scroll = KEY_STEPS.find((s) => s.title === "Scroll")!;
+    expect(scroll.text).toMatch(/whatever side the keys are on/);
     const box = STEPS.find((s) => s.title === "The box")!;
     expect(box.text).toMatch(/prs:/);
     expect(keysOf(box)).toContain("switchPr");

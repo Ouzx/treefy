@@ -150,8 +150,10 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   ├── ADR-107 · The guard refuses an agent's edit of a tree doc or the store, naming the verbs; it ships once they cover every part of a doc → mod/guard.ts#refusal
 │   ├── ADR-108 · The store kept by treefy: what no change here uses is listed, deleted on request and pruned at 30 days, never marks or notes; a format version → apps/local/shared/clean.ts#stale
 │   └── ADR-109 · The skill names the verbs, not the format's rules: what they check leaves it → skills/treefy/SKILL.md
-└── A plain review, 2026-12-14
-    └── ADR-110 · Diff: a plain review, file by file, no tree docs needed; Review's parts reused, its marks shared → apps/local/app/modules/diff/Diff.tsx#DiffView
+├── A plain review, 2026-12-14
+│   └── ADR-110 · Diff: a plain review, file by file, no tree docs needed; Review's parts reused, its marks shared → apps/local/app/modules/diff/Diff.tsx#DiffView
+└── The owner's tenth review round, 2026-12-14
+    └── ADR-111 · Keys for one hand: the left on W A S D, the right on the arrows → apps/local/app/shared/keys.ts#KEYS
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -747,6 +749,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner asked for keys for the code's expanders, Shift with W and S, and what they'd do with several in one card. Shift with W and S already change flows (ADR-046).
 - **Decision:** Alt and W opens more of the file above what you read, Alt and S below: in the card picked, the expander nearest the pane's reading line, a third down it, above or below it (the card's first or last when none is), twenty lines a press, the same gap again on the next (apps/local/app/modules/review/Review.tsx#openMore). In Review and the Wizard.
 - **Update 2026-12-13:** the owner, having tried it, asked for Shift after all: Shift and W or S open the gap, and the flows before and after move to Alt and W or S (apps/local/app/shared/keys.ts#KEYS).
+- **Update 2026-12-14:** keys for one hand (ADR-111): Alt and W or S open the gap again, the view kept where it was, what was in view staying in view; Shift and W or S scroll the side the keys are on; the flows before and after move to Alt and Q or E.
 - **Consequences:** changing flows takes Alt now, as Shift with W and S did before (ADR-046). A gap with nothing left goes away; one opened above keeps what you read where it was, its row brought into view.
 
 ## ADR-095 · The description is the changes' first stop, where D lands
@@ -773,6 +776,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 
 - **Context:** the owner asked for Ctrl+Shift+P and Ctrl+P beside Ctrl+K.
 - **Decision:** Ctrl or ⌘ and P open the box as Ctrl or ⌘ and K do, and close it pressed again; with Shift, it opens at `>`, its commands, as VS Code's command palette does (apps/local/app/shared/keys.ts#KEYS, apps/local/app/modules/shell/Shell.tsx).
+- **Update 2026-12-14:** keys for one hand (ADR-111): beside F1 to F3, F4 shows or hides the review session, in a field too; Alt and N starts a new one beside Alt and T, Ctrl+N being Chrome's own; Ctrl or ⌘ and P stay the box's.
 - **Consequences:** the browser's print is gone from the app's window; P alone stays the settings.
 
 ## ADR-099 · A review session emptied of its notes leaves the list
@@ -848,3 +852,9 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner's v3 plan, step 6 (design/v3-managed.md, A plain review): Review already had every part a PR review needs, the cards with their checks, the agent's calls and doubts, since-your-review, the expanders, old beside new, the session and undo, the files' list, the noise filter and the keys, but it lays a change out by its flows. A repo with no tree docs, or a reviewer who wants GitHub's order, had none of it laid out plainly.
 - **Decision:** a seventh top tab, Diff, `7`, on a change picked as Review's: the change's code file by file, in the order its files' list shows them, folders first, each file Review's `ChangeCard` whole, beside Review's `FilesPane`, with Review's noise filter, title, keys and verdict (apps/local/app/modules/diff/Diff.tsx#DiffView, apps/local/app/modules/diff/diff.ts#diffItems). Its marks are Review's units, so a check in either counts in both (apps/local/app/modules/diff/diff.ts#keysOf); its verdict is Review's bar and keys, kept by the change's entry, so a verdict given in either is the other's (apps/local/app/modules/review/Verdict.tsx#judgeKey): a plain PR review ends in Approve or Request changes. Its own code is the list's order and the keys' wiring; the parts it takes stay in Review's module, as the Wizard's do, Review's title line shared as `ChangeTitle` (apps/local/app/modules/review/Review.tsx#ChangeTitle). The card and the files' list leave out "no node explains it" in a repo with no tree docs, where a quiet line offers Overview's Initialize treefy now instead (apps/local/app/modules/overview/Overview.tsx#InitNow). A note written there keeps `diff` as its view, the core's type and the server's check taking it.
 - **Consequences:** any PR reviews in treefy, flows or not, with the same marks, calls and session; with tree docs, Diff still shows no flows, only each card's chips into Review. The tree docs a change edits are its flows and stay Review's. The flows, the tree diff, the flags, the map, the Wizard's tour, the read-first row, a branch's commits and rounds, and the find in the page stay Review's and the Wizard's: each a small step from Review's parts if Diff needs it later.
+
+## ADR-111 · Keys for one hand: the left on W A S D, the right on the arrows
+
+- **Context:** the owner reviews with the left hand on W A S D (design/round-10.md, Keys for one hand). Shift with W or S opened lines (ADR-094) and the arrows scrolled the side the keys were on, so reading the code while the keys stood on the tree took the other hand or a move of the pick.
+- **Decision:** Alt and W or S open the lines above or below the change picked, as the flows' keys were; Shift and W or S scroll the side the keys are on, as the arrows did; the arrows, a page with Shift, always scroll the right side, what you read: Review's changes, the Wizard's cards, Diff's cards, Files' file, whatever side the keys are on (apps/local/app/store.ts#here, apps/local/app/modules/shell/Shell.tsx#Shell). Alt and Q or E go to the flow before or after, as Q and E switch the tabs. Alt and N starts a new review session beside Alt and T, as Ctrl+N and Ctrl+Shift+N are Chrome's own, which no page sees (ADR-045). F4 shows or hides the review session as T does, from its text box too, as F1 to F3 work in a field. Every key is checked against the others of its place and against what Chrome keeps (apps/local/app/shared/keys.test.ts); the keys' dialog, the keys' tour and README's table say the same.
+- **Consequences:** the right hand stays on the arrows over the code, the left on W A S D; changing flows takes Alt and Q or E. On Windows and Linux Alt and E opens Chrome's menu only when the page leaves the key, and the app takes it. On a Mac Option with a letter types a character in a field; the keys match where the letter sits, so they work outside one.
