@@ -17,6 +17,23 @@ type Shop = {
   held?: string;
   /** Every treefy run, its words and folder. */
   ran?: string[];
+  /** Every tool that ran, and its file. */
+  tools?: string[];
+};
+
+/** The shop's tree doc, and a Markdown file that isn't one. */
+const UPLOAD = t(
+  "# Uploads",
+  "",
+  "```tree",
+  "Upload job",
+  "└── send it → src/upload.ts#send",
+  "```",
+  ""
+);
+const FILES: Record<string, string> = {
+  "/shop/docs/upload.md": UPLOAD,
+  "/shop/docs/notes.md": "# Notes\n\nWords, no tree.\n",
 };
 
 const DOCS: Record<string, string> = {
@@ -48,12 +65,20 @@ function shop(on: On, s: Shop = {}) {
     const [cmd, ...rest] = e.argv;
     if (cmd === "git") {
       const dir = rest[1]!;
-      return dir === "/shop" || dir.startsWith("/shop/")
-        ? done(
-            0,
-            `/shop\n${dir.slice("/shop/".length)}${dir === "/shop" ? "" : "/"}\n`
-          )
-        : done(128);
+      if (!(dir === "/shop" || dir.startsWith("/shop/"))) {
+        return done(128);
+      }
+      // Where the store is: the shop's git folder, and no superproject around it
+      if (rest.includes("--git-common-dir")) {
+        return done(0, "/shop/.git\n");
+      }
+      if (rest.includes("--show-superproject-working-tree")) {
+        return done(0);
+      }
+      return done(
+        0,
+        `/shop\n${dir.slice("/shop/".length)}${dir === "/shop" ? "" : "/"}\n`
+      );
     }
     if (cmd !== "sh" || rest[1] !== TREEFY) {
       return done(1);
@@ -88,9 +113,28 @@ function shop(on: On, s: Shop = {}) {
       : done(0);
   });
   on("fs.exists", (_, e) => ({
-    value: ["/shop", "/shop/src", "/shop/docs"].includes(e.path),
+    value: [
+      "/shop",
+      "/shop/src",
+      "/shop/docs",
+      "/shop/.git",
+      "/shop/.git/treefy",
+      "/shop/.git/treefy/sessions",
+    ].includes(e.path),
   }));
-  on("tool.call", () => ({ result: {} }));
+  on("fs.read", (_, e) => {
+    const text = FILES[e.path];
+    if (text === undefined) {
+      throw new Error(`ENOENT: ${e.path}`);
+    }
+    return { value: text };
+  });
+  on("tool.call", (_, e) => {
+    (s.tools ??= []).push(
+      `${e.tool} ${"notebook_path" in e ? e.notebook_path : "file_path" in e ? e.file_path : ""}`
+    );
+    return { result: {} };
+  });
   on("classic.Stop", () => (s.held ? { block: s.held } : {}));
   on("session.end", (_, e) => ({ sessionId: e.sessionId }));
 }
@@ -223,4 +267,91 @@ test("a change with no open flags stops at once", async ($, on) => {
   shop(on, { flags: [] });
   await edit($, "/shop/src/upload.ts");
   expect((await stop($)).block).toBeUndefined();
+});
+
+const DOC_NO = (file: string) =>
+  `treefy: ${file} is a tree doc, written through treefy, not as a file: its tree with treefy doc edit ${file} (the tree on stdin; --title <title> for its title), a node's section with treefy section set ${file}#<label> (the words on stdin; no label for the root's words), a new doc with treefy doc add <path> <title>; or treefy's MCP tools doc and section.`;
+const STORE_NO = (file: string) =>
+  `treefy: ${file} is in treefy's store, which only treefy writes: use treefy notes, tour, prereview and doubt instead.`;
+
+for (const [tool, input] of [
+  [
+    "Edit",
+    { file_path: "/shop/docs/upload.md", old_string: "a", new_string: "b" },
+  ],
+  ["Write", { file_path: "/shop/docs/upload.md", content: "Plain words.\n" }],
+  ["MultiEdit", { file_path: "/shop/docs/upload.md", edits: [] }],
+  ["NotebookEdit", { notebook_path: "/shop/docs/upload.md", new_source: "" }],
+] as const) {
+  test(`an agent's ${tool} of a tree doc is refused before it runs, naming the doc verbs`, async ($, on) => {
+    const s: Shop = {};
+    shop(on, s);
+    expect(
+      await $.tool.call({ tool, ...input } as Parameters<typeof $.tool.call>[0])
+    ).toEqual({ deny: DOC_NO("/shop/docs/upload.md") });
+    expect(s.tools).toBeUndefined();
+    expect(s.ran).toBeUndefined();
+  });
+}
+
+test("a Write whose new text reads as a tree doc is refused, a new file's too; a Windows path's names the file with slashes", async ($, on) => {
+  const s: Shop = {};
+  shop(on, s);
+  expect(
+    await $.tool.call({
+      tool: "Write",
+      file_path: "/shop/docs/new.md",
+      content: UPLOAD,
+    })
+  ).toEqual({ deny: DOC_NO("/shop/docs/new.md") });
+  expect(await edit($, "/shop\\docs\\upload.md")).toEqual({
+    deny: DOC_NO("/shop/docs/upload.md"),
+  });
+  expect(s.tools).toBeUndefined();
+});
+
+test("Markdown that isn't a tree doc, a Write of plain words, and a tree doc's text in a file that isn't Markdown pass as before", async ($, on) => {
+  const s: Shop = {};
+  shop(on, s);
+  expect((await edit($, "/shop/docs/notes.md")).deny).toBeUndefined();
+  for (const [file_path, content] of [
+    ["/shop/docs/notes.md", "# Notes\n\nMore words.\n"],
+    ["/shop/src/upload.ts", UPLOAD],
+  ] as const) {
+    expect(
+      (await $.tool.call({ tool: "Write", file_path, content })).deny
+    ).toBeUndefined();
+  }
+  expect(s.tools).toEqual([
+    "Edit /shop/docs/notes.md",
+    "Write /shop/docs/notes.md",
+    "Write /shop/src/upload.ts",
+  ]);
+});
+
+test("a file in the store, the outermost repo's .git/treefy/, is refused before it runs, naming the store's verbs; a new one in a new folder too", async ($, on) => {
+  const s: Shop = {};
+  shop(on, s);
+  expect(await edit($, "/shop/.git/treefy/sessions/s1.json")).toEqual({
+    deny: STORE_NO("/shop/.git/treefy/sessions/s1.json"),
+  });
+  expect(
+    await $.tool.call({
+      tool: "Write",
+      file_path: "/shop/.git/treefy/tours/new/t.md",
+      content: "# A tour\n",
+    })
+  ).toEqual({ deny: STORE_NO("/shop/.git/treefy/tours/new/t.md") });
+  expect(s.tools).toBeUndefined();
+});
+
+test("a folder named treefy outside the store, and the rest of the git folder, pass as before", async ($, on) => {
+  const s: Shop = {};
+  shop(on, s);
+  expect((await edit($, "/shop/src/treefy/a.ts")).deny).toBeUndefined();
+  expect((await edit($, "/shop/.git/config")).deny).toBeUndefined();
+  expect(s.tools).toEqual([
+    "Edit /shop/src/treefy/a.ts",
+    "Edit /shop/.git/config",
+  ]);
 });

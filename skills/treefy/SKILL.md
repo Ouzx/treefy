@@ -125,6 +125,7 @@ When you change code:
 
 1. Before: `treefy docs <file>...` lists the tree docs whose nodes name the files you will touch, with those nodes. Read those docs first. With no files, it lists every tree doc.
 2. In the same change, update the nodes, sections and references it makes wrong. A process you touch that has no tree doc gets one, drafted from the code (and from its old doc, which the tree doc replaces). A typo or a version bump touches no process.
+   Write tree docs through treefy, never as files: `treefy doc edit <path>` (the tree on stdin; `--title <title>` for its title), `treefy section set <path>#<label>` (the words on stdin; `<path>#` for the root's), `treefy doc add <path> <title>` for a new one, or MCP's `doc` and `section`; the treefy plugin enforces it.
    Where you guess as you go (an assumption, a choice you couldn't check, a case you didn't try), say so: `treefy doubt <file>:<first>[-<last>] "<why>"`. The person reads it first, on the change that adds those lines, and the PR body carries it. `treefy doubt` lists the change's; `treefy doubt --drop <id>` removes one you've since settled. Always in must-read code.
 3. After: `treefy review` shows each flow the change touches beside its code, and flags what doesn't match. It reviews the current branch's own commits, or the uncommitted changes before its first; a word names another branch, worktree or commit. Fix what the flags point at:
    - a change no node explains → point the node that explains it at the code, or add that node

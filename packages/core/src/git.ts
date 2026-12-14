@@ -3,7 +3,7 @@
  * submodule, or in a worktree of one, meet. Anchors' paths start at its root; the store is a folder in its git folder.
  */
 export async function home(
-  io: Io,
+  io: Pick<Io, "git">,
   dir: string
 ): Promise<{ root: string; store: string }> {
   const common = (

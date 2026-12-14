@@ -40,7 +40,11 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── A call → its verb on its repo, an absolute path of any folder in it → apps/cli/verbs/mcp.ts#tool
 │   └── A verb that fails → its error is the answer, marked isError, for the model to read
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
-    └── ① The guard, on every surface: the installed treefy asked, nothing said without it → mod/guard.ts#TREEFY
+    └── ① The guard, on every surface: the installed treefy asked for a file's flow and a stop's flags, nothing said without it → mod/guard.ts#TREEFY
+        ├── An edit of a tree doc or the store → refused before it runs, naming the verbs that write it; the core in the mod reads it, never the installed treefy (ADR-107) → mod/guard.ts#refusal
+        │     a tree doc: a Markdown file that reads as one, or a Write whose new text does; the store: .git/treefy/ of the outermost repo (packages/core/src/git.ts#home)
+        │     a doc's verbs: treefy doc edit, section set and doc add, or MCP's doc and section; the store's: treefy notes, tour, prereview and doubt
+        │     an Edit, MultiEdit, Write or NotebookEdit; any other file passes, and the person's own edits never reach the hook
         ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it → mod/guard.ts#handOver
         │     a repo with no tree docs, or Markdown, or a test: nothing
         └── A stop after edits → held once while the change has open flags, each to fix or answer in the PR body → mod/guard.ts#flagsOf
@@ -72,7 +76,7 @@ Any agent gets the verbs from `treefy mcp`, named as a server in its MCP setting
 
 ## The skill
 
-The plugin carries it, and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version. The review itself lives in the app: the plugin draws the trees in Claude's replies and gives an agent no tools of its own; its guard hands an agent a file's flow and holds a stop on open flags, through the same installed treefy (ADR-052).
+The plugin carries it, and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version. The review itself lives in the app: the plugin draws the trees in Claude's replies and gives an agent no tools of its own; its guard hands an agent a file's flow and holds a stop on open flags, through the same installed treefy (ADR-052), and refuses an agent's edit of a tree doc or the store, naming the verb that writes it (ADR-107).
 
 ## Setting treefy up in a repo
 

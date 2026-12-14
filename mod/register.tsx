@@ -2,7 +2,7 @@ import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
-import { flagsAsk, flagsOf, handOver } from "./guard";
+import { flagsAsk, flagsOf, handOver, refusal } from "./guard";
 import { ROOM, START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
@@ -121,8 +121,9 @@ export const register: Register = (on) => {
     // replaying `next` would keep only its last part.
   }).catch(() => ({ type: "engine", ref: 0 }));
 
-  // The guard, on every surface: an edit's file gets its flow once, found while the edit waits (mod/guard.ts); the repos with
-  // tree docs whose files changed since a stop last checked them
+  // The guard, on every surface: an edit of a tree doc or the store is refused, naming the verb that writes it; any other edit's
+  // file gets its flow once, found while the edit waits (mod/guard.ts); the repos with tree docs whose files changed since a stop
+  // last checked them
   const found = new Map<string, ReturnType<typeof handOver>>();
   const told = new Set<string>();
   const changed = new Set<string>();
@@ -138,6 +139,14 @@ export const register: Register = (on) => {
             : undefined;
       if (typeof file !== "string") {
         return next(e);
+      }
+      const no = await refusal(
+        $,
+        file,
+        "content" in e && typeof e.content === "string" ? e.content : undefined
+      ).catch(() => undefined);
+      if (no) {
+        return { deny: no };
       }
       if (!found.has(file)) {
         found.set(

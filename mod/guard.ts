@@ -1,9 +1,10 @@
 import type { EngineInterface } from "claude-code";
 
-import { isTest } from "../packages/core/src";
+import { home, isTest, treeDoc } from "../packages/core/src";
 
-// The guard: an agent's first edit of a file gets the tree-doc nodes that name it, and its stop is held once while the change it
-// made has open flags. Both ask the installed treefy, so the guard and the CLI agree on one version; with none, the guard says nothing.
+// The guard: an agent's edit of a tree doc or the store is refused, read by the core here; its first edit of any other file gets the
+// tree-doc nodes that name it, and its stop is held once while the change it made has open flags. Those two ask the installed treefy,
+// so the guard and the CLI agree on one version; with none, they say nothing.
 
 /** Runs the installed treefy with the words after it: on the PATH or where its installer puts it; exit 127 when there's none. */
 export const TREEFY = `for t in treefy "$HOME/.local/bin/treefy"; do
@@ -19,6 +20,50 @@ async function treefy($: EngineInterface, cwd: string, ...words: string[]) {
   return ran?.exitCode === 0 ? ran.stdout : undefined;
 }
 
+/** The nearest folder there is around a file, "" for the top: a Write makes the folders it needs. */
+async function nearest($: EngineInterface, file: string) {
+  let dir = file;
+  do {
+    dir = dir.slice(0, dir.lastIndexOf("/"));
+  } while (dir && !(await $.fs.exists(dir)));
+  return dir;
+}
+
+/**
+ * Why an agent's edit of a file is refused before it runs, or nothing: a tree doc (a Markdown file that reads as one, or a Write
+ * whose new text does) is written through treefy's doc verbs, a file in the store (.git/treefy/ of the outermost repo, the core's
+ * `home`) through its notes, tour, prereview and doubt. Anything else passes.
+ */
+export async function refusal(
+  $: EngineInterface,
+  edited: string,
+  written?: string
+) {
+  const file = edited.replaceAll("\\", "/");
+  if (
+    /\.md$/i.test(file) &&
+    ((written !== undefined && treeDoc(written)) ||
+      treeDoc((await $.fs.read(file).catch(() => undefined)) ?? ""))
+  ) {
+    return `treefy: ${file} is a tree doc, written through treefy, not as a file: its tree with treefy doc edit ${file} (the tree on stdin; --title <title> for its title), a node's section with treefy section set ${file}#<label> (the words on stdin; no label for the root's words), a new doc with treefy doc add <path> <title>; or treefy's MCP tools doc and section.`;
+  }
+  // The store is a folder named treefy: a path with none is never in it, and asks git nothing
+  if (!file.includes("/treefy/")) {
+    return undefined;
+  }
+  const git = async (args: string[]) => {
+    const ran = await $.process.run(["git", ...args]);
+    if (ran.exitCode > 1) {
+      throw new Error(ran.stderr);
+    }
+    return ran.stdout;
+  };
+  const { store } = await home({ git }, (await nearest($, file)) || "/");
+  return file.startsWith(`${store}/`)
+    ? `treefy: ${file} is in treefy's store, which only treefy writes: use treefy notes, tour, prereview and doubt instead.`
+    : undefined;
+}
+
 /**
  * What the first edit of a file hands over: the tree-doc nodes that name it, as `treefy docs <file>` lists them, to read and update in
  * the same change, and a word on doubts when one is must-read; where none does, a nudge to name it in its flow (Markdown and tests
@@ -30,11 +75,7 @@ export async function handOver(
 ): Promise<{ root?: string; note?: string }> {
   // Windows paths use \, git and the folder math here use /
   const file = edited.replaceAll("\\", "/");
-  // The nearest folder there is: a Write makes the folders it needs
-  let dir = file;
-  do {
-    dir = dir.slice(0, dir.lastIndexOf("/"));
-  } while (dir && !(await $.fs.exists(dir)));
+  const dir = await nearest($, file);
   const top = await $.process
     .run([
       "git",
