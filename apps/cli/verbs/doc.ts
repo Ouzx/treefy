@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, relative } from "node:path";
+import { dirname, relative } from "node:path";
 
 import { newDoc, review, setSection, setTitle, setTree } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 
-import { linkedAt, topOf } from "../shared/repo";
+import { inRepo, linkedAt, topOf } from "../shared/repo";
 
 /** The flags the doc verbs report, each with its fix; none refuses a write, as a flow can be written before its code. */
 const FIX = {
@@ -31,7 +31,7 @@ async function write(
   const at = from(root, path);
   let text: string;
   try {
-    if (at.startsWith("../") || isAbsolute(at)) {
+    if (!inRepo(root, path)) {
       throw new Error(`outside the repo at ${root}`);
     }
     text = make(existsSync(path) ? readFileSync(path, "utf-8") : undefined);

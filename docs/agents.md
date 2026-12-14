@@ -21,6 +21,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   │     a doc's title, with its tree or alone: its title line, the rest byte for byte; over MCP, a title makes a new doc where there's none (packages/core/src/edit.ts#setTitle, apps/cli/verbs/mcp.ts#tool)
 │   │     a node's section by its label, a new one where the tree's order puts it; no label, the root's words between the tree and the first section; no words remove them (apps/cli/verbs/doc.ts#sectionOf, packages/core/src/edit.ts#setSection)
 │   │     refused, nothing written: no tree, more than one, a diff tree, a doc already there to add, a file that isn't a tree doc, words for a label no node has, a title that isn't one line
+│   │     and a path outside the repo by its real path, so a link the repo commits can't lead a write out of it; treefy init's too (apps/cli/shared/repo.ts#inRepo)
 │   │     then the review's stale, orphan and unreachable flags on that doc, each with its fix, read in the uncommitted change of the repo or worktree that holds it; none refuses: a flow can come before its code
 │   ├── next → what to do now in the change where it runs, one call, a line each with the command that settles it (ADR-115) → apps/cli/verbs/next.ts#nextOf
 │   │     the open notes of the session the app shows, the change's doubts, then what treefy ready lists, its notes on the change said once (apps/cli/verbs/next.ts#nextText)

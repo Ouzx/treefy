@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { t } from "@treefy/core/test/shape";
 import { expect, test } from "vitest";
@@ -198,4 +198,10 @@ test("treefy diff reads CRLF docs, and trees in fences indented under a list ite
     )
   );
   expect(treefy(["diff", `${dir}/after.md`, `${dir}/after.md`])).toBe("");
+});
+
+test("a word that starts with - is a path or a revision, never one of git's options", () => {
+  const dir = repo({ "job.ts": "a\n" }, { "job.ts": "b\n" });
+  treefy(["diff", `--output=${dir}/out.txt`, `${samples}/flow.txt`], dir);
+  expect(existsSync(`${dir}/out.txt`)).toBe(false);
 });

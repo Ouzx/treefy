@@ -124,7 +124,7 @@ try {
     const open = await commitFlags(".", args[1]!);
     if (open.length) {
       throw new Error(
-        `This commit leaves these flags neither fixed nor answered. Fix each, or answer it in the message: a "Flags answered:" paragraph, a line each naming its place (a file, or a doc › node) and why:\n${open
+        `This commit leaves these flags neither fixed nor answered. Fix each, or answer it in the message: a "Flags answered:" paragraph, a line each naming its place (a file, or a doc › node), then ": " and why:\n${open
           .slice(0, SHOWN)
           .map((f) => `- ${quiet(f.text)}`)
           .join(

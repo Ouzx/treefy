@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 import { t } from "@treefy/core/test/shape";
 import { expect, test } from "vitest";
@@ -84,4 +84,43 @@ test("treefy files links a file whose name holds $& or a quote, and escapes the 
   ).toContain(
     `└── <a href="https://github.com/o/r/pull/1/files?w=&quot;1&quot;&amp;x#${anchor}">x$&amp;y&quot;.ts</a> ... +1 −1`
   );
+});
+
+test("a renamed file is listed once, by its new path, linked to its hunk as GitHub anchors it", () => {
+  const ten = Array.from({ length: 10 }, (_, i) => `line ${i + 1}\n`).join("");
+  const dir = repo(
+    { "src/old-name.ts": ten },
+    {
+      "src/old-name.ts": null,
+      "src/new-name.ts": ten.replace("line 5", "line five"),
+    }
+  );
+  const anchor = `diff-${createHash("sha256").update("src/new-name.ts").digest("hex")}R5`;
+  expect(
+    treefy(["files", "main", "https://github.com/o/r/pull/1/files"], dir)
+  ).toBe(
+    t(
+      "<pre>",
+      "Changed files ... +1 −1",
+      "└── src",
+      `    └── <a href="https://github.com/o/r/pull/1/files#${anchor}">new-name.ts</a> ... +1 −1`,
+      "</pre>",
+      ""
+    )
+  );
+});
+
+test("a base that starts with - is a revision, never one of git's options", () => {
+  const dir = repo({ "job.ts": "a\n" }, { "job.ts": "b\n" });
+  expect(
+    treefy(
+      [
+        "files",
+        `--output=${dir}/out.txt`,
+        "https://github.com/o/r/pull/1/files",
+      ],
+      dir
+    )
+  ).toContain("treefy:");
+  expect(existsSync(`${dir}/out.txt`)).toBe(false);
 });

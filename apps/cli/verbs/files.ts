@@ -18,7 +18,9 @@ export function files(base: string, url: string) {
       "diff-tree",
       "-r",
       "--merge-base",
+      "-M",
       ...opts,
+      "--end-of-options",
       base,
       "HEAD"
     );
@@ -33,15 +35,17 @@ export function files(base: string, url: string) {
       first.set(path, hunk[3] === "0" ? `L${hunk[1]}` : `R${hunk[2]}`);
     }
   }
-  const list = changes("--numstat", "-z")
-    .split("\0")
-    .filter(Boolean)
-    .map((entry) => {
-      const [, add, del, path] = /^(\S+)\t(\S+)\t(.*)$/s.exec(
-        entry
-      ) as unknown as [string, string, string, string]; // binary files count as - -
-      return { add, del, path };
-    });
+  // Each file's lines added and removed (a binary's count as - -); a renamed one's paths after it, old then new
+  const parts = changes("--numstat", "-z").split("\0");
+  const list: { add: string; del: string; path: string }[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const [, add = "", del = "", named] =
+      /^(\S+)\t(\S+)\t(.*)$/s.exec(parts[i]!) ?? [];
+    if (named !== undefined) {
+      i += named ? 0 : 2;
+      list.push({ add, del, path: named || parts[i]! });
+    }
+  }
   const sum = (key: "add" | "del") =>
     list.reduce((n, f) => n + (Number(f[key]) || 0), 0);
   // Each directory, then its files; Tidy draws the rails and lines up the dots

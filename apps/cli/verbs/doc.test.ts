@@ -1,9 +1,11 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
 
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import { describe, expect, test } from "vitest";
 
+import { inRepo } from "../shared/repo";
 import { JOB, SEND, run, workspace } from "../shared/workspace";
 
 const JOB_DOC = t(
@@ -101,6 +103,37 @@ describe("treefy doc add, treefy doc edit and treefy section set", () => {
     expect(
       run(["doc", "add", "../elsewhere.md", "Away"], ws, "A\n└── b\n")
     ).toEqual([1, `treefy: ../elsewhere.md: outside the repo at ${ws}\n`]);
+  });
+
+  test("a folder or a doc the repo holds as a link out of it is outside the repo by its real path: refused, nothing written there", () => {
+    const dir = fixture();
+    const out = fx.scratch();
+    fx.write(out, { "ext.md": JOB_DOC });
+    symlinkSync(out, join(dir, "docs/shared"));
+    symlinkSync(join(out, "ext.md"), join(dir, "docs/ext.md"));
+    symlinkSync(join(out, "new.md"), join(dir, "docs/new.md"));
+    fx.git(dir, "add", "-A");
+    fx.git(dir, "commit", "-qm", "links");
+    for (const [args, path] of [
+      [["doc", "add", "docs/shared/x.md", "Away"], "docs/shared/x.md"],
+      [["doc", "add", "docs/new.md", "Away"], "docs/new.md"],
+      [["doc", "edit", "docs/ext.md"], "docs/ext.md"],
+      [["section", "set", "docs/ext.md#send it"], "docs/ext.md"],
+    ] as const) {
+      expect(run([...args], dir, "A\n└── b\n")).toEqual([
+        1,
+        `treefy: ${path}: outside the repo at ${dir}\n`,
+      ]);
+    }
+    expect(readdirSync(out)).toEqual(["ext.md"]);
+    expect(read(out, "ext.md")).toBe(JOB_DOC);
+    // In-process, as the CLI's coverage counts what its tests load (ADR-114); a link to a file inside is inside
+    symlinkSync(join(dir, "docs/job.md"), join(dir, "docs/same.md"));
+    expect(
+      ["docs/shared/x.md", "docs/new.md", "docs/same.md", "docs/a/b.md"].map(
+        (p) => inRepo(dir, join(dir, p))
+      )
+    ).toEqual([false, false, true, true]);
   });
 
   test("treefy doc add refuses a file already there and a tree that isn't one, writing nothing", () => {

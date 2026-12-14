@@ -2,11 +2,11 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
-import { docsNaming, newDoc, rootDoc } from "@treefy/core";
+import { docsNaming, newDoc, plural, rootDoc } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { home, opened } from "@treefy/local/shared/notes";
 
-import { topOf } from "../shared/repo";
+import { inRepo, topOf } from "../shared/repo";
 
 const GUARD =
   "guard has agents write tree docs and the store through treefy's verbs";
@@ -39,7 +39,7 @@ export async function initOf(dir: string) {
   const docs = (await docsNaming(io, top, [])).map((d) => d.path);
   if (docs.length) {
     const root = rootDoc(docs);
-    return `Nothing written: the repo has ${docs.length} tree doc${docs.length === 1 ? "" : "s"}, ${root ? `the root ${root}` : "and no root tree (docs/index.md or index.md)"}.\n${plugin()}\n`;
+    return `Nothing written: the repo has ${plural(docs.length, "tree doc")}, ${root ? `the root ${root}` : "and no root tree (docs/index.md or index.md)"}.\n${plugin()}\n`;
   }
   const name = basename(top);
   const readme = readdirSync(top).find((f) => /^readme(?:\.|$)/i.test(f));
@@ -51,6 +51,9 @@ export async function initOf(dir: string) {
     ),
   };
   for (const path of Object.keys(files)) {
+    if (!inRepo(top, `${top}/${path}`)) {
+      throw new Error(`${path} is outside the repo at ${top}: nothing written`);
+    }
     if (existsSync(`${top}/${path}`)) {
       throw new Error(
         `${path} is there already and isn't a tree doc: nothing written`

@@ -1,6 +1,4 @@
-import { doubtsIn, kindWord, review } from "@treefy/core";
-import { io } from "@treefy/local/shared/io";
-import { linkedRepos } from "@treefy/local/shared/links";
+import { doubtsIn, kindWord } from "@treefy/core";
 import { active, doubts, notes } from "@treefy/local/shared/notes";
 
 import { changeAt } from "../shared/repo";
@@ -20,8 +18,8 @@ export interface Step {
  * the review session the app shows, the change's doubts, then what `treefy ready` lists, its notes on the change left out as said.
  */
 export async function nextOf(dir: string, word?: string) {
-  const { entry, left } = await readyOf(dir, word);
-  const { root, store, target } = await changeAt(dir, word);
+  const { entry, left, whole } = await readyOf(dir, word);
+  const { store } = await changeAt(dir, word);
   const id = active(store);
   const steps: Step[] = (id ? notes(store, id) : [])
     .filter((n) => !n.resolved)
@@ -30,8 +28,7 @@ export async function nextOf(dir: string, word?: string) {
       text: `Note ${n.id}${n.kind ? ` (${kindWord(n.kind)})` : ""}: ${n.text.split("\n")[0]!.trim()}`,
       command: `treefy notes --resolve ${n.id} --reply "<what you did>"`,
     }));
-  const files = (await review(io, root, target, linkedRepos(store))).files;
-  for (const d of doubtsIn(files, doubts(store))) {
+  for (const d of doubtsIn(whole.files, doubts(store))) {
     const [a, b] = d.lines;
     steps.push({
       kind: "doubt",

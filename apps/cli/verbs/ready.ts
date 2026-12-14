@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { basename, join } from "node:path";
 
-import { idOf, integration, placeText, review } from "@treefy/core";
+import { idOf, integration, placeText, plural, review } from "@treefy/core";
 import type { Tour } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
@@ -33,7 +33,7 @@ function prOf(top: string, branch: string) {
  * as the core reviews it from the home's top: a branch in every repo that has it. In each repo, the flags its own open PR's body
  * doesn't answer (a stacked PR's read since its base) and that body's flows once out of date; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; the notes
- * open on it. Its entry, and nothing left once it's ready.
+ * open on it. Its entry, nothing left once it's ready, and the whole change's review.
  */
 export async function readyOf(dir: string, word?: string) {
   const { root, store, target } = await changeAt(dir, word);
@@ -42,8 +42,6 @@ export async function readyOf(dir: string, word?: string) {
   const whole = await review(io, root, target, linked);
   const name = target.kind === "branch" ? target.name : undefined;
   const repos = name ? whole.repos : [{ path: "" }];
-  const count = (n: number, what: string) =>
-    `${n} ${what}${n === 1 ? "" : "s"}`;
   const list = (head: string, items: string[]) =>
     items.length ? [`- ${head}`, ...items.map((x) => `  - ${x}`)] : [];
   // Each repo's part, as treefy review --body and treefy check read it there; the home's own is the whole change
@@ -78,7 +76,7 @@ export async function readyOf(dir: string, word?: string) {
       const open = pr ? unanswered(r, pr.body) : r.flags;
       return [
         ...list(
-          `${count(open.length, "open flag")}${where}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"`,
+          `${plural(open.length, "open flag")}${where}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"`,
           open.map((f) => quiet(f.text))
         ),
         ...(pr &&
@@ -159,15 +157,15 @@ export async function readyOf(dir: string, word?: string) {
         ]
       : []),
     ...list(
-      `${count(wrong.length, "place")} the pre-review calls ✗: fix each and pre-review again, or say why in the PR body`,
+      `${plural(wrong.length, "place")} the pre-review calls ✗: fix each and pre-review again, or say why in the PR body`,
       wrong.map(
         (s) => `${s.title}${placeText(s.at) ? ` (${placeText(s.at)})` : ""}`
       )
     ),
     ...list(
-      `${count(notesOn.length, "open note")} on it: act on each, then treefy notes --resolve <id> --reply "<what you did>"`,
+      `${plural(notesOn.length, "open note")} on it: act on each, then treefy notes --resolve <id> --reply "<what you did>"`,
       notesOn.map((n) => `${n.id}: ${n.text.split("\n")[0]}`)
     ),
   ];
-  return { entry, left };
+  return { entry, left, whole };
 }

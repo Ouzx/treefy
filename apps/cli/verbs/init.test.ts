@@ -1,5 +1,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, delimiter, join } from "node:path";
 
 import * as fx from "@treefy/core/test/fixture";
@@ -158,5 +164,16 @@ describe("treefy init", () => {
       expect(fx.git(dir, "status", "--porcelain")).toBe("");
       expect(existsSync(`${dir}/.git/treefy`)).toBe(false);
     }
+  });
+
+  test("a docs folder the repo holds as a link out of it is outside the repo by its real path: nothing written there", () => {
+    const out = fx.scratch();
+    const dir = fx.repo({ "README.md": "# Shop\n" });
+    symlinkSync(out, join(dir, "docs"));
+    expect(init(dir, env(listed(true)))).toEqual([
+      1,
+      `treefy: docs/index.md is outside the repo at ${dir}: nothing written\n`,
+    ]);
+    expect(readdirSync(out)).toEqual([]);
   });
 });

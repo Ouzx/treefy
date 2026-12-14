@@ -8,7 +8,7 @@ import { git } from "../shared/repo";
 export const trees = (path: string) => {
   const text = existsSync(path)
     ? readFileSync(path, "utf-8")
-    : git("show", path); // a path, or <rev>:<path>
+    : git("show", "--end-of-options", path); // a path, or <rev>:<path>
   const fenced = blocks(text).flatMap((block) =>
     block.code === undefined ? [] : [block.code]
   );

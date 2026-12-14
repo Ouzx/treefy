@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
 
 import { targetOf } from "@treefy/core";
 import type { Target } from "@treefy/core";
@@ -15,6 +16,23 @@ export const git = (...args: string[]) =>
 /** The repo's top folder around a folder. */
 export const topOf = (dir: string) =>
   git("-C", dir, "rev-parse", "--show-toplevel").trim();
+
+/**
+ * Whether a path to write is inside the repo at `root` by its real path, as io's `inside` reads: the path or its nearest folder
+ * that is there, links resolved, so a link the repo commits can't lead a write out of it; a link that leads nowhere is outside.
+ */
+export function inRepo(root: string, path: string) {
+  let at = resolve(path);
+  while (!lstatSync(at, { throwIfNoEntry: false })) {
+    at = dirname(at);
+  }
+  try {
+    const [top, real] = [realpathSync(root), realpathSync(at)];
+    return real === top || real.startsWith(top + sep);
+  } catch {
+    return false;
+  }
+}
 
 /** A word for what to review: a path to a worktree starts with . or /; any other word is a name. */
 export const folder = (word?: string, from = ".") =>
