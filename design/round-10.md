@@ -13,7 +13,8 @@ Round 10: the owner's review of v0.28.0, agreed 2026-12-14, built in one go and 
 ├── 7. Hooks heavy, CI light → done on 2026-12-14: pre-push runs what CI ran, a commit-msg gate on flags, coverage with thresholds; CI one backstop job
 ├── 8. Your agent's tools → done on 2026-12-14: open notes handed over when a session starts; treefy next, what to do now
 ├── 9. The site → done on 2026-12-14: a line on the reading polish under Diff; the /try previews rebuilt on the owner's PC after the round
-└── How it's built → test first, tree docs through the verbs, every check before each push, one release at the end
+└── How it's built → test first, tree docs through the verbs, every check before each push, one release at the end: v0.29.0 on 2026-12-14
+      installing it on the owner's PC, the workspace's pointer and the /try previews wait for the owner's machine
 ```
 
 ## Bugs and polish
