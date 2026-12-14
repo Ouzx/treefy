@@ -1,8 +1,14 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+} from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
 
-import { scratch } from "@treefy/core/test/fixture";
+import { scratch, write } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { serve } from "./server";
@@ -390,5 +396,65 @@ describe("guards and the app", () => {
     await expect(
       serve({ root: fixture(), port: 0, dist: scratch() })
     ).rejects.toThrow(/no build in .*: run `pnpm build` in apps\/local\//);
+  });
+});
+
+describe("the store kept by treefy", () => {
+  const DAY = 86_400_000;
+  const tour = (entry: string) =>
+    `.git/treefy/tours/${encodeURIComponent(entry)}.json`;
+  /** Files written into a repo's folder, the ones named last written that many days ago. */
+  const aged = (dir: string, files: Record<string, string>, days = 31) => {
+    write(dir, files);
+    const at = (Date.now() - days * DAY) / 1000;
+    for (const f of Object.keys(files)) {
+      utimesSync(`${dir}/${f}`, at, at);
+    }
+  };
+
+  test("a project opened prunes its store once, after its project answers: what clean lists, last written over 30 days ago; never marks or notes", async () => {
+    const dir = fixture();
+    aged(dir, {
+      [tour("branch:wt/gone")]: "{}",
+      [tour("branch:wt/send")]: "{}",
+      ".git/treefy/sessions/s1.json": JSON.stringify([NOTE]),
+      ".git/treefy/sessions/s2.json": "[]",
+      ".git/treefy/sessions/active": "s1\n",
+      ".git/treefy/review.json": JSON.stringify({ version: 1, projects: {} }),
+    });
+    aged(dir, { [tour("branch:wt/new")]: "{}" }, 1);
+    await start(dir, { warm: true });
+    for (
+      const end = Date.now() + 10_000;
+      existsSync(`${dir}/${tour("branch:wt/gone")}`) && Date.now() < end;
+    ) {
+      await sleep(50);
+    }
+    expect(readdirSync(`${dir}/.git/treefy/tours`).sort()).toEqual([
+      "branch%3Awt%2Fnew.json",
+      "branch%3Awt%2Fsend.json",
+    ]);
+    expect(readdirSync(`${dir}/.git/treefy/sessions`).sort()).toEqual([
+      "active",
+      "s1.json",
+    ]);
+    expect(existsSync(`${dir}/.git/treefy/review.json`)).toBe(true);
+  });
+
+  test("a store a newer treefy wrote: the app reads it, and writes nothing in it", async () => {
+    const dir = fixture();
+    write(dir, {
+      ".git/treefy/version": "2\n",
+      ".git/treefy/cache/its/r/project.json": "{}",
+    });
+    const { get } = await start(dir);
+    expect((await get("/api/project")).status).toBe(200);
+    await sleep(200);
+    // Not even another version's copies go, as they do from a store of this version
+    expect(readdirSync(`${dir}/.git/treefy`).sort()).toEqual([
+      "cache",
+      "version",
+    ]);
+    expect(readdirSync(`${dir}/.git/treefy/cache`)).toEqual(["its"]);
   });
 });

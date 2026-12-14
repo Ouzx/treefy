@@ -2,8 +2,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
-import { docsNaming, home, newDoc, rootDoc } from "@treefy/core";
+import { docsNaming, newDoc, rootDoc } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
+import { home, opened } from "@treefy/local/shared/notes";
 
 import { topOf } from "../shared/repo";
 
@@ -30,8 +31,8 @@ function plugin() {
 
 /**
  * treefy init: in a repo with no tree doc, the root tree, docs/index.md, linking a first flow, docs/overview.md, whose node names
- * the README when there is one, and the store's folder; what to do next. A repo with tree docs is left alone, and said so. Either
- * way, whether the treefy plugin is on.
+ * the README when there is one, and the store's folder, stamped with its format's version; what to do next. A repo with tree docs
+ * is left alone, and said so. Either way, whether the treefy plugin is on.
  */
 export async function initOf(dir: string) {
   const top = topOf(dir);
@@ -62,6 +63,7 @@ export async function initOf(dir: string) {
   }
   const { store } = await home(io, top);
   mkdirSync(store, { recursive: true });
+  opened(store);
   return [
     `Wrote docs/index.md, the root tree, and docs/overview.md, its first flow; made the store, ${store}.`,
     "Next, each flow a tree doc of its own: treefy doc add docs/<flow>.md <title>, its tree on stdin; then link it from the root, a node with [[docs/<flow>]], through treefy doc edit docs/index.md.",

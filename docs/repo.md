@@ -17,6 +17,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     treefy diff <before> <after>: a diff block for each tree that changed, its trees each fenced block's, or the whole file's (apps/cli/verbs/diff.ts#compare, apps/cli/verbs/diff.ts#trees)
 │   │     treefy doc add, doc edit and section set: a tree doc written through treefy, its tree, title or a section's words, checked, then its flags (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf) ← see [[docs/agents]]
 │   │     treefy init: a repo with no tree doc gets its root tree, a first flow and the store; whether the treefy plugin is on (apps/cli/verbs/init.ts#initOf) ← see [[docs/agents]]
+│   │     treefy clean and remove: the store kept, what's stale listed and deleted with --yes, the store removed once confirmed (apps/cli/verbs/clean.ts#cleanOf, apps/cli/verbs/clean.ts#removeOf) ← see [[docs/notes]]
 │   └── The app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │         Git and the files on disk, as the server and the CLI reach them (apps/local/shared/io.ts)
 └── 3. Tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)

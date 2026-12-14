@@ -36,10 +36,11 @@ import { repoAt } from "./modules/repos/repo";
 import type { Repo, Served } from "./modules/repos/repo";
 import { reposRoutes } from "./modules/repos/repos.routes";
 import { reviewRoutes } from "./modules/review/review.routes";
+import { pruneOld } from "./shared/clean";
 import { safe } from "./shared/data";
 import { fail, hashOf, message } from "./shared/http";
 import { io } from "./shared/io";
-import { got, home } from "./shared/notes";
+import { got, home, writable } from "./shared/notes";
 
 /**
  * Builds the UI into `dist` when it has no build made from the code as it is: none yet, or one from before a pull changed the app.
@@ -182,9 +183,10 @@ export async function serve({
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
   }
 
-  // Each store's folder of copies for this version, the other versions' removed the first time
+  // Each store's folder of copies for this version, the other versions' removed the first time; none in a store a newer treefy wrote
   const cleared = new Set<string>();
   const cacheOf = async (store: string) => {
+    writable(store);
     const dir = join(store, "cache");
     if (!cleared.has(dir)) {
       cleared.add(dir);
@@ -213,6 +215,8 @@ export async function serve({
   );
   const listed = (): string[] => got(list) ?? [];
   const repos = new Map<string, Repo>();
+  // The stores pruned in this run
+  const pruned = new Set<string>();
   // The trees handed over to draw on a page of their own (treefy draw, a paste), by a hash of their text: the newest 50, for this run
   const drawn = new Map<string, string>();
   // The GitHub repos being cloned, by their folder, and the history searches running, by repo: what a second ask waits for, or stops
@@ -232,6 +236,17 @@ export async function serve({
     repos.set(name, repo);
     if (warm) {
       repo.ahead();
+      // Its store pruned once a run, after its project answers: what treefy clean lists, last written over 30 days ago
+      void repo.project
+        .value()
+        .then(() => home(io, top))
+        .then(async ({ root, store }) => {
+          if (!pruned.has(store)) {
+            pruned.add(store);
+            await pruneOld(store, root);
+          }
+        })
+        .catch(() => {});
     }
     if (listeners.size) {
       repo.watching(true);

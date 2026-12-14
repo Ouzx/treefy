@@ -30,6 +30,8 @@ import {
   deleteNote,
   home,
   notes,
+  opened,
+  putText,
   resolveNote,
   reviewed,
   saveNote,
@@ -37,7 +39,9 @@ import {
   saveTour,
   sessions,
   setResolved,
+  STORE,
   tour,
+  writable,
 } from "./notes";
 
 const note = (
@@ -393,33 +397,6 @@ describe("the store", () => {
     ]);
   });
 
-  test("notes kept before sessions become a session of their own", () => {
-    const store = `${scratch()}/treefy`;
-    write(store, {
-      "notes.json": JSON.stringify([
-        {
-          id: "x",
-          entry: "branch:wt/send",
-          at: {},
-          text: "Old.",
-          created: "2026-11-24T09:00:00.000Z",
-        },
-      ]),
-    });
-    expect(sessions(store).map((x) => x.id)).toEqual(["earlier"]);
-    expect(notes(store, "earlier")).toEqual([
-      {
-        id: "x",
-        session: "earlier",
-        entry: "branch:wt/send",
-        at: {},
-        text: "Old.",
-        created: "2026-11-24T09:00:00.000Z",
-      },
-    ]);
-    expect(existsSync(`${store}/notes.json`)).toBe(false);
-  });
-
   test("tours: one file each, by entry, which no entry can lead out of the folder", () => {
     const store = `${scratch()}/treefy`;
     const entry = "worktree:/x/../../../y";
@@ -498,5 +475,69 @@ describe("the store", () => {
       writeFileSync(file, '{"version":2,"projects":{}}');
       reviewed(store, "");
     }).toThrow(/version 2/);
+  });
+});
+
+describe("the store's format version", () => {
+  const OLD = {
+    id: "x",
+    entry: "branch:wt/send",
+    at: {},
+    text: "Old.",
+    created: "2026-11-24T09:00:00.000Z",
+  };
+
+  test("a store from before the version, opened: notes.json moves into the session earlier, then it is stamped version 1", () => {
+    const store = write(`${scratch()}/treefy`, {
+      "notes.json": JSON.stringify([OLD]),
+    });
+    // Read before it's opened, it isn't migrated: that runs as treefy opens it
+    expect(sessions(store)).toEqual([]);
+    opened(store);
+    expect(sessions(store).map((x) => x.id)).toEqual(["earlier"]);
+    expect(notes(store, "earlier")).toEqual([{ ...OLD, session: "earlier" }]);
+    expect(existsSync(`${store}/notes.json`)).toBe(false);
+    expect(readFileSync(`${store}/version`, "utf-8")).toBe(`${STORE}\n`);
+    expect(STORE).toBe(1);
+  });
+
+  test("home opens the store it finds; a store not made yet is left alone", async () => {
+    const dir = repo({ "a.ts": "a\n" });
+    expect((await home(io, dir)).store).toBe(`${dir}/.git/treefy`);
+    expect(existsSync(`${dir}/.git/treefy`)).toBe(false);
+    write(`${dir}/.git/treefy`, { "notes.json": JSON.stringify([OLD]) });
+    await home(io, `${dir}/`);
+    expect(readdirSync(`${dir}/.git/treefy`).sort()).toEqual([
+      "sessions",
+      "version",
+    ]);
+  });
+
+  test("a newer store, or one whose version isn't a number, is read as it is and never written: each write says to update treefy", () => {
+    for (const version of ["2", "next"]) {
+      const store = write(`${scratch()}/treefy`, {
+        version: `${version}\n`,
+        "notes.json": JSON.stringify([OLD]),
+        "sessions/s1.json": JSON.stringify([note("a", "s1", OLD.created)]),
+      });
+      opened(store);
+      expect(notes(store, "s1").map((n) => n.id)).toEqual(["a"]);
+      const refusal = `${store} is store version ${version}, and this treefy writes version 1: update treefy`;
+      expect(() => saveNote(store, note("b", "s1", OLD.created))).toThrow(
+        refusal
+      );
+      expect(() => activate(store, "s1")).toThrow(refusal);
+      expect(() => putText(`${store}/sessions/s2.json`, "[]")).toThrow(refusal);
+      expect(() => writable(store)).toThrow(refusal);
+      // Nothing moved, nothing stamped
+      expect(readdirSync(store).sort()).toEqual([
+        "notes.json",
+        "sessions",
+        "version",
+      ]);
+      expect(readdirSync(`${store}/sessions`)).toEqual(["s1.json"]);
+      // A store beside it, whose name starts the same, is written as before
+      saveNote(`${store}2`, note("c", "s1", OLD.created));
+    }
   });
 });

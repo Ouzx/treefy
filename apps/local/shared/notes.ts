@@ -13,24 +13,74 @@ import {
 import { dirname, join } from "node:path";
 
 import {
+  home as homeOf,
   ID,
   listing as listingOf,
   newestFirst,
   reviewFile,
   summary,
 } from "@treefy/core";
-import type { Doubt, ReviewNote as Note, Session, Tour } from "@treefy/core";
+import type {
+  Doubt,
+  Io,
+  ReviewNote as Note,
+  Session,
+  Tour,
+} from "@treefy/core";
 
 import { resolvedAs } from "../app/types";
 import type { PrLink, Reviewed } from "../app/types";
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
 
-// The store's home is the core's, so the mod finds it too; and what every part reads of notes and tours
-export { home, ID, named, tourFor, tourText } from "@treefy/core";
+// What every part reads of notes and tours
+export { ID, named, tourFor, tourText } from "@treefy/core";
+
+/** The store's format, written in its file `version`; a store with none is version 0, every store before this one. */
+export const STORE = 1;
+
+/** The stores a newer treefy wrote, by their folder, with the version each says: read as they are, never written. */
+const newer = new Map<string, string>();
+
+/** Refuses a write in a store a newer treefy wrote, saying to update treefy. */
+export function writable(path: string) {
+  for (const [store, version] of newer) {
+    if (`${path}/`.startsWith(`${store}/`)) {
+      throw new Error(
+        `${store} is store version ${version}, and this treefy writes version ${STORE}: update treefy`
+      );
+    }
+  }
+}
+
+/**
+ * The store as treefy opens it: an older one migrated, then stamped with this version; a newer one, or one whose version isn't a
+ * number, read as it is and never written (`writable`). A store not made yet is left alone.
+ */
+export function opened(store: string) {
+  if (!existsSync(store)) {
+    return;
+  }
+  const file = join(store, "version");
+  const version = existsSync(file) ? readFileSync(file, "utf-8").trim() : "0";
+  if (!/^\d+$/.test(version) || Number(version) > STORE) {
+    newer.set(store, version);
+  } else if (Number(version) < STORE) {
+    migrate(store);
+    putText(file, `${STORE}\n`);
+  }
+}
+
+/** Where the store is for a folder, as the core's `home` finds it, so the mod finds it too; the store opened (`opened`). */
+export async function home(io: Pick<Io, "git">, dir: string) {
+  const found = await homeOf(io, dir);
+  opened(found.store);
+  return found;
+}
 
 /** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one. */
 export function putText(path: string, text: string) {
+  writable(path);
   const temp = `${path}.${process.pid}.tmp`;
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(temp, text);
@@ -55,6 +105,7 @@ const pause = new Int32Array(new SharedArrayBuffer(4));
  * synchronous, so they never meet.
  */
 export function locked<T>(path: string, change: () => T): T {
+  writable(path);
   const lock = `${path}.lock`;
   const taking = `${path}.stale.lock`;
   mkdirSync(dirname(path), { recursive: true });
@@ -129,7 +180,7 @@ const fileOf = (store: string, id: string) => {
 const byDate = (a: Note, b: Note) =>
   Date.parse(a.created) - Date.parse(b.created);
 
-/** Notes kept before sessions, all in one notes.json, become the session "earlier". */
+/** Notes kept before sessions, all in one notes.json, become the session "earlier": a version 0 store's move to 1, as it opens. */
 function migrate(store: string) {
   const old = join(store, "notes.json");
   if (!existsSync(old)) {
@@ -156,7 +207,6 @@ const own = (notes: Note[] | undefined, session: string) =>
 
 /** A session's notes, oldest first. */
 export function notes(store: string, session: string): Note[] {
-  migrate(store);
   return own(got(fileOf(store, session)), session);
 }
 
@@ -166,7 +216,6 @@ function change(
   session: string,
   fn: (all: Note[]) => Note[] | undefined
 ) {
-  migrate(store);
   return edit<Note[]>(fileOf(store, session), (all) => fn(own(all, session)));
 }
 
@@ -189,7 +238,6 @@ export function saveNote(store: string, note: Note) {
 
 /** Removes a note from whichever session holds it: false when none does. */
 export function deleteNote(store: string, id: string) {
-  migrate(store);
   return ids(store).some(
     (s) =>
       change(store, s, (all) =>
@@ -202,7 +250,6 @@ export function deleteNote(store: string, id: string) {
 
 /** A note by its id, in whichever session holds it. */
 export function noteById(store: string, id: string) {
-  migrate(store);
   return ids(store)
     .flatMap((s) => notes(store, s))
     .find((n) => n.id === id);
@@ -244,7 +291,6 @@ export const setResolved = (
 
 /** Sessions with files, newest first: when each began, its first note's first line, how many notes, how many still open. */
 function kept(store: string): Session[] {
-  migrate(store);
   return ids(store)
     .map((id) => summary(id, notes(store, id)))
     .sort(newestFirst);
@@ -339,6 +385,11 @@ const doubtFile = (store: string) => join(store, "doubts.json");
 export const doubts = (store: string): Doubt[] => got(doubtFile(store)) ?? [];
 export const saveDoubt = (store: string, d: Doubt) =>
   edit<Doubt[]>(doubtFile(store), (all = []) => [...all, d].slice(-500));
+/** Drops these doubts from the file, the others kept. */
+export const dropDoubts = (store: string, ids: Set<string>) =>
+  edit<Doubt[]>(doubtFile(store), (all = []) =>
+    all.filter((d) => !ids.has(d.id))
+  );
 export function dropDoubt(store: string, id: string) {
   edit<Doubt[]>(doubtFile(store), (all = []) => {
     if (!all.some((d) => d.id === id)) {

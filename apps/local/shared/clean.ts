@@ -1,0 +1,179 @@
+import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { gone, ID, idOf, unheld } from "@treefy/core";
+import type { Review } from "@treefy/core";
+
+import { io } from "./io";
+import { active, doubts, dropDoubts, got, locked, writable } from "./notes";
+
+// Keeping the store: what no change here uses any more, which treefy clean lists and deletes, and the app prunes once it's old.
+// Never marks, notes, the active session, linked repos, PR links or a file it doesn't know (design/v3-managed.md)
+
+/** Something stale in the store: its path from the store's folder, why, and when it was last written (ms); a doubt by its id. */
+export interface Stale {
+  path: string;
+  why: string;
+  at: number;
+  doubt?: string;
+}
+
+/** How long the app leaves what's stale before it prunes it: last written this long ago. */
+const OLD = 30 * 86_400_000;
+
+const KIND: Record<string, string> = {
+  branch: "a branch",
+  worktree: "a worktree",
+  commit: "a commit",
+};
+
+/** A folder's names, none when there's no folder. */
+const names = (dir: string) => (existsSync(dir) ? readdirSync(dir) : []);
+
+/** What `read` makes of it, or undefined when that throws: a name that won't decode, a file gone or not JSON. */
+const maybe = <T>(read: () => T) => {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour or a
+ * pre-review whose entry is gone; a doubt no change holds; a session with no note that isn't the active one; a review's copy whose
+ * entry is gone. What's gone is the core's (`gone`, `unheld`).
+ */
+export async function stale(
+  store: string,
+  root: string,
+  before = Infinity
+): Promise<Stale[]> {
+  const at = (path: string) =>
+    maybe(() => statSync(join(store, path)).mtimeMs) ?? Number.NaN;
+  // Each file of a change last written before then: its path, what it is and its entry
+  const files: { path: string; what: string; entry: string }[] = [];
+  for (const [folder, what] of [
+    ["tours", "the tour of"],
+    ["prereviews", "the pre-review of"],
+  ] as const) {
+    for (const name of names(join(store, folder))) {
+      const entry =
+        name.endsWith(".json") &&
+        maybe(() => decodeURIComponent(name.slice(0, -5)));
+      if (entry && at(`${folder}/${name}`) < before) {
+        files.push({ path: `${folder}/${name}`, what, entry });
+      }
+    }
+  }
+  const copies: typeof files = [];
+  for (const version of names(join(store, "cache"))) {
+    for (const repo of names(join(store, "cache", version))) {
+      for (const name of names(join(store, "cache", version, repo))) {
+        const path = `cache/${version}/${repo}/${name}`;
+        const target =
+          /^review-.*\.json$/.test(name) &&
+          at(path) < before &&
+          maybe(() => (got(join(store, path)) as Review).target);
+        if (target) {
+          copies.push({
+            path,
+            what: "a copy of the review of",
+            entry: idOf(target),
+          });
+        }
+      }
+    }
+  }
+  const lost = await gone(
+    io,
+    root,
+    [...files, ...copies].map((f) => f.entry)
+  );
+  const of = (list: typeof files) =>
+    list.flatMap((f) =>
+      lost.has(f.entry)
+        ? [
+            {
+              path: f.path,
+              why: `${f.what} ${f.entry}, ${KIND[f.entry.slice(0, f.entry.indexOf(":"))]} that's gone`,
+              at: at(f.path),
+            },
+          ]
+        : []
+    );
+  const old = doubts(store).filter((d) => Date.parse(d.created) < before);
+  const loose = await unheld(io, root, old);
+  const on = active(store);
+  return [
+    ...of(files),
+    ...old.flatMap((d) =>
+      loose.has(d.id)
+        ? [
+            {
+              path: "doubts.json",
+              doubt: d.id,
+              why: `doubt ${d.id} on ${d.file}:${d.line}, which no change here holds`,
+              at: Date.parse(d.created),
+            },
+          ]
+        : []
+    ),
+    ...names(join(store, "sessions")).flatMap((name) => {
+      const path = `sessions/${name}`;
+      return name.endsWith(".json") &&
+        ID.test(name.slice(0, -5)) &&
+        name.slice(0, -5) !== on &&
+        at(path) < before &&
+        empty(join(store, path))
+        ? [
+            {
+              path,
+              why: "a session with no note, not the active one",
+              at: at(path),
+            },
+          ]
+        : [];
+    }),
+    ...of(copies),
+  ];
+}
+
+/** A session's file that holds no note. */
+const empty = (path: string) =>
+  maybe(() => got(path) as unknown[])?.length === 0;
+
+/**
+ * Deletes what `stale` listed, and gives what it deleted: a session only while it's still empty and not the active one, read again
+ * under its lock; doubts dropped from doubts.json under its lock, the others kept. A store a newer treefy wrote is never touched.
+ */
+export function prune(store: string, list: Stale[]): Stale[] {
+  writable(store);
+  const dropped = new Set(list.flatMap((s) => s.doubt ?? []));
+  if (dropped.size) {
+    dropDoubts(store, dropped);
+  }
+  return list.filter((s) => {
+    if (s.doubt) {
+      return true;
+    }
+    const path = join(store, s.path);
+    if (s.path.startsWith("sessions/")) {
+      return locked(path, () => {
+        const still =
+          empty(path) &&
+          active(store) !== s.path.slice("sessions/".length, -".json".length);
+        if (still) {
+          rmSync(path);
+        }
+        return still;
+      });
+    }
+    rmSync(path, { force: true });
+    return true;
+  });
+}
+
+/** The app's prune: what's stale and was last written over 30 days ago, deleted. */
+export const pruneOld = async (store: string, root: string) =>
+  prune(store, await stale(store, root, Date.now() - OLD));

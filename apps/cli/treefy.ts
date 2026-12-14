@@ -26,6 +26,7 @@ import pkg from "./package.json";
 import { body, quiet, unanswered } from "./shared/body";
 import { linkedAt, targetIn, topOf } from "./shared/repo";
 import { appAt, askApp, portOf } from "./verbs/app";
+import { cleanOf, removeOf, terminal } from "./verbs/clean";
 import { compare, trees } from "./verbs/diff";
 import { docOf, sectionOf } from "./verbs/doc";
 import { docs } from "./verbs/docs";
@@ -323,6 +324,17 @@ try {
         readFileSync(0, "utf-8")
       )
     );
+  } else if (
+    (command === "clean" || command === "remove") &&
+    (!args.length || (args.length === 1 && args[0] === "--yes"))
+  ) {
+    // remove asks on a terminal, unless --yes; with neither, it refuses
+    const yes = args[0] === "--yes";
+    process.stdout.write(
+      command === "clean"
+        ? await cleanOf(".", yes)
+        : await removeOf(".", yes, process.stdin.isTTY ? terminal : undefined)
+    );
   } else if (command === "init" && !args.length) {
     process.stdout.write(await initOf("."));
   } else if (command === "mcp" && !args.length) {
@@ -359,6 +371,8 @@ function usage(): never {
       "       treefy doc add <path> <title>   (a new tree doc: its title, then the tree on stdin, fenced or plain, as Tidy draws it)",
       "       treefy doc edit <path> [--title <title>]   (the doc's tree from stdin, as Tidy draws it; its words and sections kept, its title too unless given; a title alone with nothing on stdin)",
       "       treefy section set <path>#[<label>]   (the node's section, or with no label the root's words, on stdin; nothing on stdin removes them)",
+      "       treefy clean [--yes]   (what's stale in the store: tours, pre-reviews, doubts, emptied sessions and copies of changes that are gone; --yes deletes them, never marks or notes)",
+      "       treefy remove [--yes]   (deletes the store, after a y/N on a terminal or with --yes; never a tree doc)",
       "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, link, doc and section, each on the repo it names)",
     ].join("\n")
   );

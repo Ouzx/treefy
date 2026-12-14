@@ -102,7 +102,8 @@ describe("treefy init", () => {
         ""
       )
     );
-    expect(existsSync(`${dir}/.git/treefy`)).toBe(true);
+    // The store made, stamped with its format's version
+    expect(readFileSync(`${dir}/.git/treefy/version`, "utf-8")).toBe("1\n");
     expect(run(["docs", "README.md"], dir)[1]).toMatch(
       /^docs\/overview\.md: Overview\n- What it does \(\.\/README\.md\)/
     );

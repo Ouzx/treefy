@@ -11,8 +11,16 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/shared/notes.ts#prereview
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
-│   ├── notes.json ........... notes from before sessions, moved into the session "earlier" → apps/local/shared/notes.ts#migrate
+│   ├── notes.json ........... notes from before sessions, moved into the session "earlier" as a version 0 store opens → apps/local/shared/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/modules/repos/keep.ts#keep
+│   ├── version .............. the store's format, 1: an older store migrated as treefy opens it, then stamped; a newer one read, never written → apps/local/shared/notes.ts#opened, apps/local/shared/notes.ts#writable
+│   │     opened wherever treefy finds the store: every verb, the MCP server and the app's server (apps/local/shared/notes.ts#home)
+│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale
+│   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
+│   │     never marks, notes, the active session, linked repos or PR links ← see [[design/v3-managed]]
+│   │   ├── treefy clean → a line each with why; --yes deletes them → apps/cli/verbs/clean.ts#cleanOf, apps/local/shared/clean.ts#prune
+│   │   ├── The app's prune → once a run for each store, after a project in it answers: only what was last written over 30 days ago → apps/local/server.ts#serve, apps/local/shared/clean.ts#pruneOld
+│   │   └── treefy remove → the store folder whole, the cache in it, after a y/N on a terminal or --yes; never a tree doc → apps/cli/verbs/clean.ts#removeOf
 │   └── A write → whole or not at all: a temp file, renamed over the old one → apps/local/shared/notes.ts#putText
 │         a change, read, made and written under the file's lock, so writers in other processes lose nothing → apps/local/shared/notes.ts#locked
 │         a lock a dead writer left is taken over by one waiter at a time, under a second lock, so two never both get in
