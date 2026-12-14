@@ -21,6 +21,7 @@ treefy v3: an agent never writes tree docs or the store as plain files, and any 
 │     done in v0.26.0 (ADR-108)
 ├── 5. The skill cut down → the verbs carry the format's rules, so the skill says which verb, not how to draw; trees in replies keep a short example
 │     about two thirds less to read on each load (191 lines, ~5,000 tokens, today)
+│     done in v0.27.0 (ADR-109): 98 lines, half, as the PR's commands and the tour's format stay
 └── 6. A plain review → a Diff tab, the last at the top: any PR file by file, with the keys, marks, calls, the session, since-your-review and expanders, no tree docs needed
       then the site, the README and its pictures say it: better PR reviews than GitHub's, flows or not
 ```
