@@ -107,6 +107,30 @@ describe("flags: what a machine can tell before anyone reads", () => {
     expect(flags(await wt("wt/b"), "overlap")).toEqual([]);
   });
 
+  test("a worktree stacked on another worktree's branch holds its commits: its uncommitted change to their doc is no overlap", async () => {
+    dir = base();
+    const [a, b] = [`${scratch()}/wt-a`, `${scratch()}/wt-b`];
+    git(dir, "worktree", "add", "-q", "-b", "wt/a", a, "main");
+    commit(a, {
+      "src/job.ts": SEND,
+      "docs/job.md": doc(...NODES).replace("Upload job", "Upload jobs"),
+    });
+    git(dir, "worktree", "add", "-q", "-b", "wt/b", b, "wt/a");
+    write(b, {
+      "docs/job.md": doc(...NODES).replace("Upload job", "Upload work"),
+    });
+    expect(
+      flags(await review(io, dir, { kind: "worktree", path: b }), "overlap")
+    ).toEqual([]);
+    // What the branch below hasn't committed is still its own
+    write(a, {
+      "docs/job.md": doc(...NODES).replace("send it", "send them"),
+    });
+    expect(
+      flags(await review(io, dir, { kind: "worktree", path: b }), "overlap")
+    ).toEqual([`docs/job.md: also changed in the worktree ${a} (wt/a)`]);
+  });
+
   test("a worktree whose folder is gone is left out", async () => {
     dir = base();
     const gone = `${scratch()}/wt-gone`;

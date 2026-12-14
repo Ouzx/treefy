@@ -133,8 +133,9 @@ Review ... target, repos, docs, files, links, flags
 ├── Repo ......... path ('' for the repo reviewed), base, head ('' for the working tree)
 ├── DocChange .... path, from?, status, title, tree, sections, attach: a tree doc the change touched, or one that explains a hunk ("unchanged")
 │   └── Attach ... node (its id in the tree), doc, at? (the label after #): a node that opens another tree in place, as of its own version
-├── FileChange ... path, from?, status, binary?, blob?, hunks, unread?: every other changed file
-│                    (blob: the new blob id of a file shown with no lines, a binary or one too big; unread: why an untracked file's lines weren't read)
+├── FileChange ... path, from?, status, binary?, blob?, size?, hunks, unread?: every other changed file
+│                    (blob: the new blob id of a file shown with no lines, a binary, one too big or an untracked link with no file to read;
+│                    size: an untracked file's past the first 300; unread: why an untracked file's lines weren't read)
 │   └── Hunk ... old, oldLines, new, newLines, context, lines (each led by ` `, `+`, `-`, or `\` for no newline at the end)
 ├── Link ......... file, hunk (-1 for a file with no hunks), doc, node (its id in the doc's tree), ref, by ("symbol" or "path"), lines?
 │                    (by symbol: the symbol's first and last line, in the file after the change, side "+", or before it, "-")

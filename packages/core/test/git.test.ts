@@ -321,6 +321,83 @@ describe("symbolLines: where a symbol is defined, to the end of its block", () =
     );
   });
 
+  test("outside its type's block, a member is one whose receiver or qualifier names the type: never another type's of its name", () => {
+    const go = t(
+      "type Job struct {",
+      "\tID int",
+      "}",
+      "",
+      "type Worker struct {",
+      "\tName string",
+      "}",
+      "",
+      "func (j *Job) String() string {",
+      '\treturn "job"',
+      "}",
+      "",
+      "func (w *Worker) String() string {",
+      "\treturn w.Name",
+      "}",
+      "",
+      "func (j Job) Run() {",
+      "}"
+    );
+    expect(symbolLines(go, "Job.String")).toEqual([9, 11]);
+    expect(symbolLines(go, "Worker.String")).toEqual([13, 15]);
+    expect(symbolLines(go, "Job.Run")).toEqual([17, 18]);
+    expect(symbolLines(go, "Worker.Run")).toBeUndefined();
+    const ts = t(
+      "class Upload {",
+      "  start() {",
+      "    go()",
+      "  }",
+      "}",
+      "class Download {",
+      "  stop() {}",
+      "}",
+      "function Job() {}",
+      "Job.prototype.run = function () {",
+      "  return 1",
+      "}"
+    );
+    expect(symbolLines(ts, "Download.start")).toBeUndefined();
+    expect(symbolLines(ts, "Upload.stop")).toBeUndefined();
+    expect(symbolLines(ts, "Job.run")).toEqual([10, 12]);
+    const rust = t(
+      "struct Job {",
+      "    id: u32,",
+      "}",
+      "",
+      "struct Worker;",
+      "",
+      "impl Job {",
+      "    fn run(&self) {",
+      "    }",
+      "}",
+      "",
+      "impl fmt::Display for Worker {",
+      "    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {",
+      "        Ok(())",
+      "    }",
+      "}"
+    );
+    expect(symbolLines(rust, "Job.run")).toEqual([8, 9]);
+    expect(symbolLines(rust, "Worker.fmt")).toEqual([13, 15]);
+    expect(symbolLines(rust, "Job.fmt")).toBeUndefined();
+    expect(symbolLines(rust, "Worker.run")).toBeUndefined();
+    const cpp = t(
+      "struct Job {",
+      "  int id;",
+      "};",
+      "",
+      "void Job::start() {",
+      "  Worker::stop();",
+      "}"
+    );
+    expect(symbolLines(cpp, "Job.start")).toEqual([5, 7]);
+    expect(symbolLines(cpp, "Job.stop")).toBeUndefined();
+  });
+
   test("JavaScript's void before a call is no type: a bare void line defines its name only with typed parameters or a block", () => {
     expect(
       symbolLines(

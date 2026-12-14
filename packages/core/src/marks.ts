@@ -23,11 +23,11 @@ export const hash = (s: string) => {
 /**
  * A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes
  * it doesn't. A hunk its file holds again, line for line, is numbered from its second time (`:2`), so each is its own. A file with no
- * hunks is marked by its new blob id when it has one (a binary), else by its status.
+ * hunks is marked by its new blob id when it has one (a binary), else by its status, and its size when it has one.
  */
 export function changeMark(f: FileChange, i: number) {
   if (i < 0) {
-    return `c:${f.path}:${f.blob ? hash(f.blob) : f.status}`;
+    return `c:${f.path}:${f.blob ? hash(f.blob) : f.status}${f.size === undefined ? "" : `:${f.size}`}`;
   }
   const { lines } = f.hunks[i]!;
   const before = f.hunks

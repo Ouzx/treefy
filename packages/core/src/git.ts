@@ -56,7 +56,8 @@ export interface Hunk {
 /**
  * A changed file: its path (after the change), the path it had before a rename, and its hunks; a binary file has none. One shown
  * with no lines, a binary or an untracked file not read, keeps its new blob id when it has one, so its mark follows its content;
- * `unread` says why an untracked file's lines weren't read.
+ * an untracked file past the ones read keeps its size instead, where the `Io` gives one. `unread` says why an untracked file's
+ * lines weren't read.
  */
 export interface FileChange {
   path: string;
@@ -64,6 +65,7 @@ export interface FileChange {
   status: Status;
   binary?: true;
   blob?: string;
+  size?: number;
   hunks: Hunk[];
   unread?: string;
 }

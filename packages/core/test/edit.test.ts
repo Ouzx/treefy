@@ -105,6 +105,22 @@ describe("doc edit: a tree doc's tree set from a given tree", () => {
       )
     ).toThrow("a diff tree given: write the tree as it should read");
   });
+
+  test("it refuses a doc whose tree is a diff tree: its lines say what changed, which a tree written in it would drop", () => {
+    const diffDoc = t(
+      "# Uploads",
+      "",
+      "```diff",
+      " Upload job",
+      "-└── 1. send it",
+      "+└── 2. send it",
+      "```",
+      ""
+    );
+    expect(() => setTree(diffDoc, MESSY)).toThrow(
+      "the tree is a diff tree: edit its lines by hand"
+    );
+  });
 });
 
 describe("doc edit --title: a tree doc's title", () => {
@@ -336,6 +352,25 @@ describe("section set: a node's section", () => {
     expect(setSection(doc(), "", "")).toBe(t("# Uploads", "", TREE, ""));
     const none = t("# Uploads", "", TREE, "", "", "## retry", "Thrice.");
     expect(setSection(none, "", "")).toBe(none);
+  });
+
+  test("a label ending in # is written so its heading reads back as the label: set again, it replaces its section", () => {
+    const md = t(
+      "# Uploads",
+      "",
+      "```tree",
+      "Upload job",
+      "└── 1. send it #",
+      "```",
+      ""
+    );
+    const once = setSection(md, "send it #", "Words.");
+    expect(treeDoc(once)?.sections).toEqual([
+      { heading: "send it #", body: "Words." },
+    ]);
+    expect(setSection(once, "send it #", "More.")).toBe(
+      once.replace("Words.", "More.")
+    );
   });
 
   test("it refuses words for a label no node has, and a file that isn't a tree doc", () => {

@@ -447,6 +447,43 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ]);
   });
 
+  test("a link from another repo of the workspace, one the review leaves out or one it reviews too, to a node or a doc the change renamed, is stale", async () => {
+    const index = t(
+      "# Docs",
+      "```text",
+      "Docs",
+      "├── uploads → [[lib/docs/job#send it]]",
+      "└── more ← see [[lib/docs/job]]",
+      "```",
+      ""
+    );
+    dir = repo({ "docs/index.md": index });
+    git(dir, "submodule", "add", "-q", base(), "lib");
+    git(dir, "commit", "-qm", "add lib");
+    const lib = `${dir}/lib`;
+    // The top repo has no branch by the name: the review leaves it out
+    git(lib, "checkout", "-qb", "wt/rename", "main");
+    commit(lib, {
+      "docs/job.md": doc(NODES[0]!, "└── 2. send them → src/job.ts#send"),
+      "src/job.ts": SEND,
+    });
+    expect(flags(await wt("wt/rename"), "stale")).toEqual([
+      "docs/index.md › uploads: [[lib/docs/job#send it]]: no send it in lib/docs/job.md",
+    ]);
+    git(lib, "checkout", "-qb", "wt/move", "main");
+    commit(lib, { "docs/job.md": null, "docs/jobs.md": doc(...NODES) });
+    expect(flags(await wt("wt/move"), "stale")).toEqual([
+      "docs/index.md › uploads: [[lib/docs/job#send it]]: no tree doc lib/docs/job",
+      "docs/index.md › more: [[lib/docs/job]]: no tree doc lib/docs/job",
+    ]);
+    // Both repos have the branch: the top repo's part checks its links to the docs the submodule's part changed
+    git(lib, "checkout", "-q", "wt/rename");
+    branch(dir, "wt/rename", { "notes.txt": "later\n" });
+    expect(flags(await wt("wt/rename"), "stale")).toEqual([
+      "docs/index.md › uploads: [[lib/docs/job#send it]]: no send it in lib/docs/job.md",
+    ]);
+  });
+
   test("a submodule with a root tree of its own: its root, not the workspace's, reaches its docs, in the review and the catalog", async () => {
     const tree = (title: string, ...kids: string[]) =>
       t(`# ${title}`, "```text", title, ...kids, "```", "");

@@ -17,6 +17,10 @@ const starts = (md: string) => [
 /** A text's lines joined by a doc's own line ending. */
 const lined = (text: string, eol: string) => text.split(LINE).join(eol);
 
+/** Whether a fence line opens a diff tree, whose lines say what changed. */
+const diffFence = (line: string) =>
+  opener(line)?.info.split(/\s/)[0] === "diff";
+
 /** The one tree a text holds, fenced or plain, as Tidy draws it; none, more than one, or a diff tree is refused. */
 function oneTree(text: string) {
   const trees = treesIn(text);
@@ -28,7 +32,7 @@ function oneTree(text: string) {
   if (trees.length > 1) {
     throw new Error(`${trees.length} trees given: give one`);
   }
-  if (opener(trees[0]!.split(LINE)[0]!)?.info.split(/\s/)[0] === "diff") {
+  if (diffFence(trees[0]!.split(LINE)[0]!)) {
     throw new Error("a diff tree given: write the tree as it should read");
   }
   return tidy(parse(trees[0]!));
@@ -92,6 +96,9 @@ export function setTree(md: string, tree: string) {
   const drawn = oneTree(tree);
   const [head, block] = blocks(md);
   const open = head!.source.split("\n").length;
+  if (diffFence(md.split(LINE)[open]!)) {
+    throw new Error("the tree is a diff tree: edit its lines by hand");
+  }
   const close = open + block!.source.split("\n").length - 1;
   const at = starts(md);
   const eol = LINE.exec(md)![0];
@@ -142,7 +149,8 @@ export function setSection(md: string, name: string, words: string) {
     if (!text) {
       return md;
     }
-    const section = `## ${want}${eol}${eol}${lined(text, eol)}${eol}`;
+    // A label that ends in a # keeps it with a closing # after it, so the heading reads back as the label
+    const section = `## ${want}${/ #+$/.test(want) ? " #" : ""}${eol}${eol}${lined(text, eol)}${eol}`;
     const k = heads.findIndex((h) => labels.indexOf(key(h.heading)) > mine);
     return k === -1
       ? `${md.replace(/(?:\r\n?|\n)*$/, "")}${eol}${eol}${section}`

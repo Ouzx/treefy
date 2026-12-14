@@ -5,6 +5,7 @@ import {
   orphans,
   overlaps,
   stale,
+  strays,
   unbacked,
   unexplained,
   unreachable,
@@ -23,13 +24,14 @@ async function one(
   c: Loaded,
   ws: Workspace,
   mine: string | undefined,
-  far: Far
+  far: Far,
+  changed: ReadonlySet<string>
 ) {
   const links = await linksOf(c);
   const flags = [
     ...unexplained(c, links),
     ...unbacked(c, links),
-    ...(await stale(c, ws, far)),
+    ...(await stale(c, ws, far, changed)),
     ...orphans(c),
     ...unreachable(c, ws),
     ...(await overlaps(c, mine)),
@@ -102,6 +104,17 @@ export async function review(
     "-": shelve(side("-"), self),
   };
   const far = linkedDocs(io, linked, target, self);
+  // The tree docs the change touched, in every repo it reviews, by their paths after it and before
+  const changed = new Set(
+    loaded.flatMap((c) =>
+      c.docs
+        .filter(({ doc }) => doc.status !== "unchanged")
+        .flatMap(({ doc }) => [
+          c.out(doc.path),
+          ...(doc.from ? [c.out(doc.from)] : []),
+        ])
+    )
+  );
   const mine = target.kind === "worktree" ? target.path : undefined;
   const out: Review = {
     target,
@@ -118,17 +131,18 @@ export async function review(
         ? (await worktrees(io, p.dir)).find((w) => w.branch === target.name)
             ?.path
         : mine;
-    const r = await one(c, ws, own, far);
+    const r = await one(c, ws, own, far, changed);
     out.repos.push({ path: p.prefix.slice(0, -1), base: p.base, head: p.head });
     out.docs.push(...r.docs);
     out.files.push(...r.files);
     out.links.push(...r.links);
     out.flags.push(...r.flags);
   }
-  // A doc of a repo the review left out, which its root reached before the change and can't after it
+  // A doc of a repo the review left out: one its root reached before the change and can't after it, and a link of it the change broke
   for (const { path } of others) {
     out.flags.push(...cutOff(ws, path, false));
   }
+  out.flags.push(...(await strays(others, ws, far, changed)));
   const order: Flag["kind"][] = [
     "unexplained",
     "unbacked",

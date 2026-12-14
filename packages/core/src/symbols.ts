@@ -1,9 +1,10 @@
+import { escapeRegExp } from "./view";
+
 /** Words that may lead a definition before its keyword or name. */
 const MOD = String.raw`(?:(?:export|default|async|static|public|private|protected|internal|pub(?:\([^)]*\))?|override|abstract|readonly|declare|final|open|inline|unsafe|extern|virtual|const|partial|sealed)\s+)*`;
 /** Keywords that open a definition, across languages. */
 const KEYWORD = String.raw`(?:function\*?|def|fn|fun|func|class|interface|type|enum|struct|trait|impl|module|namespace|const|let|var|val|sub|proc|object|record)`;
 
-const escape = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const indent = (line: string) => line.length - line.trimStart().length;
 
 /**
@@ -82,7 +83,7 @@ function find(
   from: number,
   to: number
 ): number | undefined {
-  const n = escape(name);
+  const n = escapeRegExp(name);
   const { keyword, typed, member } = defines(n);
   const heading = new RegExp(String.raw`^#{1,6}\s+${n}\s*#*\s*$`);
   // A signature with no body, an overload or a prototype: no `{` in its lines, and a `;` ends them
@@ -140,24 +141,72 @@ function end(lines: string[], at: number): number {
 }
 
 /**
- * Where a symbol is defined in a file, as [first, last] line numbers from 1: `send`, or `Job.run` for `run` inside `Job`.
+ * Outside its type's block, the line that defines `name` as the type's member: one whose receiver or qualifier names the type, Go's
+ * `func (j *Job) run(`, JavaScript's `Job.prototype.run =` or C++'s `void Job::run(`; or one inside Rust's `impl Job` or
+ * `impl Trait for Job`.
+ */
+function member(
+  lines: string[],
+  type: string,
+  name: string
+): number | undefined {
+  const [t, n] = [escapeRegExp(type), escapeRegExp(name)];
+  const named = new RegExp(
+    String.raw`^\s*(?:func\s*\(\s*(?:[\w$]+\s+)?\*?${t}(?:\[[^\]]*\])?\s*\)\s*${n}\s*\(|${t}\.prototype\.${n}\s*=|(?!.*;\s*$)(?:[\w$<>,*&:]+\s+)*[*&]*${t}(?:<[^>]*>)?::${n}\s*\()`
+  );
+  const impl = new RegExp(
+    String.raw`^\s*${MOD}impl(?:<[^>]*>)?\s+(?:[\w$:<>, ']+?\s+for\s+)?${t}(?:<[^>]*>)?\s*(?:\{|where\b|$)`
+  );
+  for (let i = 0; i < lines.length; i++) {
+    if (named.test(lines[i]!)) {
+      return i;
+    }
+    const at = impl.test(lines[i]!)
+      ? find(lines, name, i + 1, end(lines, i) + 1)
+      : undefined;
+    if (at !== undefined) {
+      return at;
+    }
+  }
+  return undefined;
+}
+
+/** The texts last split, so a file whose symbols are found one by one is split once. */
+const split = new Map<string, string[]>();
+const linesOf = (text: string) => {
+  let lines = split.get(text);
+  if (!lines) {
+    lines = text.split("\n");
+    split.set(text, lines);
+    if (split.size > 8) {
+      split.delete(split.keys().next().value!);
+    }
+  }
+  return lines;
+};
+
+/**
+ * Where a symbol is defined in a file, as [first, last] line numbers from 1: `send`, or `Job.run` for `run` inside `Job`, else,
+ * outside it, a `run` whose receiver or qualifier names `Job` (`member`), never another type's `run`.
  * A heuristic across languages: a definition opens on its keyword or its name, and its block runs while lines are indented deeper.
  */
 export function symbolLines(
   text: string,
   symbol: string
 ): [number, number] | undefined {
-  const lines = text.split("\n");
+  const lines = linesOf(text);
   let [from, to] = [0, lines.length];
   let at: number | undefined;
+  let up: string | undefined;
   for (const part of symbol.split(".")) {
     at =
       find(lines, part, from, to) ??
-      (from > 0 ? find(lines, part, 0, lines.length) : undefined);
+      (up === undefined ? undefined : member(lines, up, part));
     if (at === undefined) {
       return undefined;
     }
     [from, to] = [at + 1, end(lines, at) + 1];
+    up = part;
   }
   return [lead(lines, at!) + 1, end(lines, at!) + 1];
 }

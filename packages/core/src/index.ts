@@ -111,6 +111,7 @@ export { tidy } from "./tidy";
 export {
   changed,
   count,
+  escapeRegExp,
   hits,
   markers,
   matches,

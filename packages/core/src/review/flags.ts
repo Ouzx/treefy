@@ -1,15 +1,16 @@
-import { label } from "../doc";
+import { docDiff, label } from "../doc";
+import type { TreeDoc } from "../doc";
 import type { FileChange, Io } from "../git";
 import { attached, resolveLink } from "../links";
 import type { Diff, Node } from "../parse";
 import { symbolLines } from "../symbols";
 import type { Loaded } from "./load";
 import { resolve } from "./paths";
-import { name } from "./refs";
+import { name, walk } from "./refs";
 import type { Ref } from "./refs";
-import { baseOf, uncommitted, worktrees, z } from "./repo";
+import { EMPTY, baseOf, uncommitted, worktrees, z } from "./repo";
 import type { Flag, Link } from "./types";
-import type { Far, Workspace } from "./workspace";
+import type { Far, Shelved, Workspace } from "./workspace";
 
 export const isTest = (path: string) =>
   /(^|[/.])(tests?|__tests__|__snapshots__|spec)\//i.test(path) ||
@@ -169,22 +170,50 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
   return flags;
 }
 
-/** References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file or doc it touched. */
+/** Why a link, from a doc of the repo at `prefix`, names nothing in a version, '+' after the change or '-' before it. */
+async function unlinked(
+  r: Ref,
+  prefix: string,
+  ws: Workspace,
+  far: Far,
+  side: Diff
+): Promise<string | undefined> {
+  // A doc here, its own name as its first folder too, else one in the repo linked by the link's first folder
+  const here = resolveLink(ws[side].paths, r.doc!, prefix, ws[side].self);
+  const to = here === undefined ? await far(r.doc!) : ws[side].shelf.get(here);
+  if (!to) {
+    return `no tree doc ${r.doc}`;
+  }
+  if (
+    r.node &&
+    !to.all.some(([, n]) => label(n) === r.node!.replaceAll(/\s+/g, " "))
+  ) {
+    return `no ${r.node} in ${to.path}`;
+  }
+  return undefined;
+}
+
+/** Whether a link, from a doc of the repo at `prefix`, named a tree doc the change touched (`changed`) before it. */
+const touches = (
+  r: Ref,
+  prefix: string,
+  ws: Workspace,
+  changed: ReadonlySet<string>
+) =>
+  changed.has(resolveLink(ws["-"].paths, r.doc!, prefix, ws["-"].self) ?? "");
+
+/**
+ * References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file or
+ * a doc it touched, `changed` holding the tree docs it touched in every repo it reviews.
+ */
 export async function stale(
   { p, at, files, docs, out }: Loaded,
   ws: Workspace,
-  far: Far
+  far: Far,
+  changed: ReadonlySet<string>
 ): Promise<Flag[]> {
   const touched = new Set(
     p.changes.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])])
-  );
-  const changed = new Set(
-    docs
-      .filter((d) => d.doc.status !== "unchanged")
-      .flatMap((d) => [
-        out(d.doc.path),
-        ...(d.doc.from ? [out(d.doc.from)] : []),
-      ])
   );
   /** Why a reference names nothing in a version, '+' after the change or '-' before it. */
   const why = async (
@@ -193,20 +222,7 @@ export async function stale(
     side: Diff = "+"
   ): Promise<string | undefined> => {
     if (r.doc !== undefined) {
-      // A doc here, its own name as its first folder too, else one in the repo linked by the link's first folder
-      const here = resolveLink(ws[side].paths, r.doc, p.prefix, ws[side].self);
-      const to =
-        here === undefined ? await far(r.doc) : ws[side].shelf.get(here);
-      if (!to) {
-        return `no tree doc ${r.doc}`;
-      }
-      if (
-        r.node &&
-        !to.all.some(([, n]) => label(n) === r.node!.replaceAll(/\s+/g, " "))
-      ) {
-        return `no ${r.node} in ${to.path}`;
-      }
-      return undefined;
+      return unlinked(r, p.prefix, ws, far, side);
     }
     const hit = resolve(files[side], from, r.path!);
     if (!hit.length) {
@@ -234,9 +250,7 @@ export async function stale(
   const mine = (r: Ref, doc: string) =>
     r.path
       ? resolve(files["-"], doc, r.path).some((f) => touched.has(f))
-      : changed.has(
-          resolveLink(ws["-"].paths, r.doc!, p.prefix, ws["-"].self) ?? ""
-        );
+      : touches(r, p.prefix, ws, changed);
   const flags: Flag[] = [];
   for (const { doc, all, byId, refs } of docs) {
     if (doc.status === "deleted") {
@@ -262,6 +276,46 @@ export async function stale(
             node: id,
             ref: r.text,
             text: `${out(doc.path)} › ${name(byId.get(id)!)}: ${r.text}: ${reason}`,
+          });
+        }
+      }
+    }
+  }
+  return flags;
+}
+
+/**
+ * In the docs of the repos a review leaves out, as their working trees hold them, the links the change broke: to a tree doc it
+ * touched (`changed`), naming nothing there after the change where it held before.
+ */
+export async function strays(
+  docs: (Shelved & { doc: TreeDoc })[],
+  ws: Workspace,
+  far: Far,
+  changed: ReadonlySet<string>
+): Promise<Flag[]> {
+  const flags: Flag[] = [];
+  for (const d of changed.size ? docs : []) {
+    const { all, byId, refs } = walk({
+      path: d.path,
+      status: "unchanged",
+      title: d.doc.title,
+      ...docDiff(d.doc, d.doc),
+      attach: [],
+    });
+    for (const [id] of all) {
+      for (const r of refs.get(id)!) {
+        if (r.doc === undefined || !touches(r, d.prefix, ws, changed)) {
+          continue;
+        }
+        const reason = await unlinked(r, d.prefix, ws, far, "+");
+        if (reason && !(await unlinked(r, d.prefix, ws, far, "-"))) {
+          flags.push({
+            kind: "stale",
+            doc: d.path,
+            node: id,
+            ref: r.text,
+            text: `${d.path} › ${name(byId.get(id)!)}: ${r.text}: ${reason}`,
           });
         }
       }
@@ -320,7 +374,8 @@ async function changesOf(
 
 /**
  * Tree docs the change touches that another worktree changes too. A worktree whose head holds the change's own head (its branch,
- * or one stacked on it) is not another; for one whose head ours holds, only what it hasn't committed counts.
+ * or one stacked on it) is not another; for one whose head ours holds, only what it hasn't committed counts. In a worktree's
+ * review, ours is the worktree's HEAD, so a worktree stacked on another's branch holds that branch's commits.
  */
 export async function overlaps(
   { io, p, docs, out }: Loaded,
@@ -332,12 +387,14 @@ export async function overlaps(
   if (!ours.length) {
     return [];
   }
+  // Ours: the change's head; in a worktree's review, the HEAD its uncommitted changes sit on
+  const ourHead = p.head || (p.base === EMPTY ? "" : p.base);
   /** The newest commit both heads hold. */
   const shared = async (head: string) =>
-    p.head && head
+    ourHead && head
       ? (
           await io
-            .git(["-C", p.dir, "merge-base", p.head, head])
+            .git(["-C", p.dir, "merge-base", ourHead, head])
             .catch(() => "")
         ).trim()
       : "";

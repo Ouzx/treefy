@@ -16,7 +16,10 @@ export const idOf = (t: Target) =>
 const BIG = 2 ** 20;
 const MANY = 300;
 
-/** A file git doesn't track yet, as an added file: its lines, unless it is over 1 MB; that one and a binary by their blob id. */
+/**
+ * A file git doesn't track yet, as an added file: its lines, unless it is over 1 MB; that one and a binary by their blob id, and a
+ * link with no file inside the folder to read (one out of it, or dangling) by its own, as git would add it.
+ */
 export async function untracked(
   io: Io,
   dir: string,
@@ -32,7 +35,29 @@ export async function untracked(
     return blob ? { blob } : {};
   };
   const big = ((await io.size?.(dir, path)) ?? 0) > BIG;
-  const text = big ? "" : ((await io.read(dir, path)) ?? "");
+  const read = big ? "" : await io.read(dir, path);
+  if (read === undefined) {
+    // git diffs a link as its target's path, never following it (hash-object would read a link to /dev/zero forever)
+    const blob = /^index 0+\.\.([0-9a-f]+)/m.exec(
+      await io
+        .git([
+          "-C",
+          dir,
+          "diff",
+          "--no-index",
+          "--no-color",
+          "--no-ext-diff",
+          "--no-textconv",
+          "--full-index",
+          "--",
+          "/dev/null",
+          path,
+        ])
+        .catch(() => "")
+    )?.[1];
+    return { path, status: "added", ...(blob && { blob }), hunks: [] };
+  }
+  const text = read;
   if (big || text.length > BIG) {
     return {
       path,
@@ -112,13 +137,19 @@ export async function parts(
     const loose = z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
     );
+    // Past the first ones read, each by its size, so a change to it is a new mark: asked at once, as each is only a stat
+    const sizes = await Promise.all(
+      loose.slice(MANY).map((path) => io.size?.(dir, path))
+    );
     for (const [i, path] of loose.entries()) {
+      const size = sizes[i - MANY];
       changes.push(
         i < MANY
           ? await untracked(io, dir, path)
           : {
               path,
               status: "added",
+              ...(size !== undefined && { size }),
               hunks: [],
               unread: `past the first ${MANY} untracked files`,
             }

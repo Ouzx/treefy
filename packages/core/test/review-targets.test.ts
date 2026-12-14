@@ -1,10 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  symlinkSync,
+  unlinkSync,
+} from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
 import {
   catalog,
+  changeMark,
   docsNaming,
   idOf,
   named,
@@ -355,6 +362,7 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(got.get("many/298.ts")).toEqual({
       path: "many/298.ts",
       status: "added",
+      size: 21,
       hunks: [],
       unread: "past the first 300 untracked files",
     });
@@ -362,6 +370,34 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(
       reads.filter((p) => p === "big.txt" || p.startsWith("many/29"))
     ).toEqual([...Array(8).keys()].map((i) => `many/29${i}.ts`));
+  });
+
+  test("an untracked file shown with no lines, past the first 300 or a link with nothing to read, is marked by more than its path: a change to it is a new mark", async () => {
+    dir = base();
+    const files: Files = {};
+    for (let i = 0; i < 301; i++) {
+      files[`many/${String(i).padStart(3, "0")}.ts`] =
+        `export const n = ${i}\n`;
+    }
+    write(dir, files);
+    symlinkSync("/nowhere/a", `${dir}/link`);
+    const marks = async () => {
+      const r = await review(io, dir, { kind: "worktree", path: dir });
+      return ["link", "many/299.ts"].map((p) =>
+        changeMark(
+          r.files.find((f) => f.path === p)!,
+          -1
+        )
+      );
+    };
+    const before = await marks();
+    expect(await marks()).toEqual(before);
+    unlinkSync(`${dir}/link`);
+    symlinkSync("/nowhere/b", `${dir}/link`);
+    write(dir, { "many/299.ts": "export const n = 2999\n" });
+    const after = await marks();
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[1]).not.toBe(before[1]);
   });
 
   test("one commit, against its parent; the first commit against nothing", async () => {

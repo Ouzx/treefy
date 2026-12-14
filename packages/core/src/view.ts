@@ -18,17 +18,20 @@ export const count = (n: Node): number =>
 /** The markers on a node's line and its notes, each once. */
 export const markers = (n: Node) => [...new Set(own(n).flatMap(found))];
 
+/** A text as a pattern that matches it literally. */
+export const escapeRegExp = (s: string) =>
+  s.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /**
  * Where a search query matches a text, in any case, as [start, end) in the text as written:
  * lower-casing can change a text's length (İ), so positions found in a lower-cased copy would drift.
  */
 export const hits = (text: string, query: string): [number, number][] =>
   query
-    ? [
-        ...text.matchAll(
-          new RegExp(query.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu")
-        ),
-      ].map((m) => [m.index, m.index + m[0].length])
+    ? [...text.matchAll(new RegExp(escapeRegExp(query), "giu"))].map((m) => [
+        m.index,
+        m.index + m[0].length,
+      ])
     : [];
 
 /** Whether a search query is on a node's line or one of its notes: code without backticks, any case. */

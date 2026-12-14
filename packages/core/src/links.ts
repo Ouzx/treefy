@@ -23,6 +23,27 @@ export const attached = (n: Node) =>
     find(list, false)
   );
 
+const fileOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+type Index = { all: Set<string>; byName: Map<string, string[]> };
+const indexed = new WeakMap<readonly string[], Index>();
+/** A list of docs as a set and by file name, made the first time a link is looked up in it, so a review makes it once. */
+function indexOf(docs: readonly string[]): Index {
+  let index = indexed.get(docs);
+  if (!index) {
+    index = { all: new Set(docs), byName: new Map() };
+    for (const d of docs) {
+      const list = index.byName.get(fileOf(d));
+      if (list) {
+        list.push(d);
+      } else {
+        index.byName.set(fileOf(d), [d]);
+      }
+    }
+    indexed.set(docs, index);
+  }
+  return index;
+}
+
 /**
  * The tree doc a link names among these paths: its path from the linking doc's repo (`base`, a submodule's path with a slash)
  * or from the top, with or without `.md`; else, when its first folder is a name the repo itself goes by (`self`), the rest of its
@@ -34,8 +55,9 @@ export function resolveLink(
   base = "",
   self: readonly string[] = []
 ): string | undefined {
+  const index = indexOf(docs);
   const p = link.replace(/^\.?\//, "").replace(/\.md$/i, "");
-  const exact = [`${base}${p}.md`, `${p}.md`].find((x) => docs.includes(x));
+  const exact = [`${base}${p}.md`, `${p}.md`].find((x) => index.all.has(x));
   if (exact) {
     return exact;
   }
@@ -44,7 +66,9 @@ export function resolveLink(
   if (to && self.includes(to.repo)) {
     return resolveLink(docs, to.rest);
   }
-  const ends = docs.filter((d) => d.endsWith(`/${p}.md`));
+  const ends = (index.byName.get(fileOf(`${p}.md`)) ?? []).filter((d) =>
+    d.endsWith(`/${p}.md`)
+  );
   return ends.length === 1 ? ends[0] : undefined;
 }
 

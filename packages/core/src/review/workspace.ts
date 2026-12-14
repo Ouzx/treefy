@@ -102,12 +102,12 @@ export async function working(io: Io, repos: [string, string][]) {
   return out;
 }
 
-/** The tree docs of the repos a review leaves out, as their working trees hold them, so links across repos resolve. */
+/** The tree docs of the repos a review leaves out, as their working trees hold them, so links across repos resolve; each with its doc. */
 export async function around(
   io: Io,
   root: string,
   inside: Part[]
-): Promise<Shelved[]> {
+): Promise<(Shelved & { doc: TreeDoc })[]> {
   const repos: [string, string][] = [
     [root, ""],
     ...(await submodules(io, root)),
@@ -121,6 +121,7 @@ export async function around(
     path: `${w.prefix}${w.path}`,
     prefix: w.prefix,
     all: nodes(parse(w.doc.tree)),
+    doc: w.doc,
   }));
 }
 
