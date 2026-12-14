@@ -233,8 +233,18 @@ const twoSided = (change?: Change) =>
     </aside>
   </div>
 </div>
+<!-- Under the demo, a line on what the app is made for: reading code -->
+<p class="df-made">{m.diff_made({}, options)}</p>
 
 <style is:global>
+  .df-made {
+    margin: 1.25rem auto 0;
+    max-width: 40rem;
+    color: var(--fg-2);
+    font-size: var(--text-md);
+    text-align: center;
+    text-wrap: balance;
+  }
   .diff-demo {
     display: grid;
     container-type: inline-size;

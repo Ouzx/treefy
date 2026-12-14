@@ -462,6 +462,7 @@
   "diff_files_count": "{count} changed files",
   "diff_reviewed": "Reviewed",
   "diff_not_reviewed": "Not reviewed",
+  "diff_made": "Made for reading code: the app's scale, line height and fonts, its colors and diff colors, its glass and its sounds are each tuned for a long review.",
   "atlas_heading": "Every PR and branch on one map.",
   "atlas_text": "The PR atlas draws open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map does. A stack reads at a glance, and so does a PR with a conflict or one that needs a restack. Sibling repos with worktrees on the same branch read as one change, linked by themselves.",
   "atlas_title": "PR atlas",
