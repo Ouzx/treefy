@@ -18,6 +18,7 @@ treefy v3: an agent never writes tree docs or the store as plain files, and any 
 │     done in v0.25.0 (ADR-107)
 ├── 4. The store kept by treefy → treefy clean lists what's stale and deletes only with --yes; the app prunes the cache and files of changes gone 30 days, never marks or notes
 │     treefy remove deletes the store after a confirmation, never a tree doc; the store has a format version, and treefy migrates it
+│     done in v0.26.0 (ADR-108)
 ├── 5. The skill cut down → the verbs carry the format's rules, so the skill says which verb, not how to draw; trees in replies keep a short example
 │     about two thirds less to read on each load (191 lines, ~5,000 tokens, today)
 └── 6. A plain review → a Diff tab, the last at the top: any PR file by file, with the keys, marks, calls, the session, since-your-review and expanders, no tree docs needed
@@ -49,7 +50,7 @@ A guard that refuses edits before the verbs exist would leave an agent no way to
 
 What each does, the tests' source:
 
-- `treefy init`, in a repo with no tree doc: writes `docs/index.md`, the root tree, its tree a root naming the repo and one node linking `docs/overview.md`, and that first flow: its title Overview, its tree a root and one node naming the README when there is one; makes the store's folder; says what it wrote and what to do next (each flow with `treefy doc add`, linked from the root with `treefy doc edit`).
+- `treefy init`, in a repo with no tree doc: writes `docs/index.md`, the root tree, its tree a root naming the repo and one node linking the first flow, an overview beside it in docs, and that flow: its title Overview, its tree a root and one node naming the README when there is one; makes the store's folder; says what it wrote and what to do next (each flow with `treefy doc add`, linked from the root with `treefy doc edit`).
 - In a repo that has a tree doc, it writes nothing and says so: how many, and the root.
 - Either way it says whether the treefy plugin is on in Claude Code (`claude plugin list`), as the guard is the plugin's; with no `claude`, that it wasn't found.
 - `treefy doc edit <path> --title "<title>"` sets the title too, or alone with nothing on stdin; `treefy section set <path>#`, an empty label, sets the root's words, the ones between the tree and the first section, none removing them.
