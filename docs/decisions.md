@@ -145,11 +145,13 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-104 · How the app looks and how fast it draws, checked by hand, never in CI → apps/local/e2e/playwright.config.ts
 ├── The codebase in modules, 2026-12-14
 │   └── ADR-105 · Feature modules: a module's code, tests and styles together, what two use in shared; the stylesheet's parts in their order → apps/local/app/styles.css
-└── Agents write tree docs through treefy, 2026-12-14
-    ├── ADR-106 · Tree docs written through verbs that check them: a format error refuses, a flag only reports → apps/cli/verbs/doc.ts#docOf
-    ├── ADR-107 · The guard refuses an agent's edit of a tree doc or the store, naming the verbs; it ships once they cover every part of a doc → mod/guard.ts#refusal
-    ├── ADR-108 · The store kept by treefy: what no change here uses is listed, deleted on request and pruned at 30 days, never marks or notes; a format version → apps/local/shared/clean.ts#stale
-    └── ADR-109 · The skill names the verbs, not the format's rules: what they check leaves it → skills/treefy/SKILL.md
+├── Agents write tree docs through treefy, 2026-12-14
+│   ├── ADR-106 · Tree docs written through verbs that check them: a format error refuses, a flag only reports → apps/cli/verbs/doc.ts#docOf
+│   ├── ADR-107 · The guard refuses an agent's edit of a tree doc or the store, naming the verbs; it ships once they cover every part of a doc → mod/guard.ts#refusal
+│   ├── ADR-108 · The store kept by treefy: what no change here uses is listed, deleted on request and pruned at 30 days, never marks or notes; a format version → apps/local/shared/clean.ts#stale
+│   └── ADR-109 · The skill names the verbs, not the format's rules: what they check leaves it → skills/treefy/SKILL.md
+└── A plain review, 2026-12-14
+    └── ADR-110 · Diff: a plain review, file by file, no tree docs needed; Review's parts reused, its marks shared → apps/local/app/modules/diff/Diff.tsx#DiffView
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -839,3 +841,9 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner's v3 plan, step 5: once agents write tree docs through verbs that check them (ADR-106, ADR-107) and treefy keeps its own store (ADR-108), the skill's format rules are the verbs' to enforce. The skill was 192 lines and about 3,700 words, read whole each time Claude draws a tree, changes code or opens a PR.
 - **Decision:** the skill names the verbs and keeps only what they can't check: how to draw a tree in a reply and name it, session stories, what a node is and what it points at, must-read, linking repos, setting a repo up with `treefy init`, the steps of a change, its PR, its tour and pre-review, and `treefy ready` (skills/treefy/SKILL.md). The rules of a doc's shape, its sections' headings and Tidy's drawing, and the fix for each flag, are left to the verbs, which list each flag with its fix.
 - **Consequences:** the skill is 98 lines and about 1,900 words, half what it was: the PR's commands and the tour's format stay, as no verb writes them. A rule a verb doesn't check yet is still the skill's to say until one does.
+
+## ADR-110 · Diff: a plain review, file by file, no tree docs needed; Review's parts reused, its marks shared
+
+- **Context:** the owner's v3 plan, step 6 (design/v3-managed.md, A plain review): Review already had every part a PR review needs, the cards with their checks, the agent's calls and doubts, since-your-review, the expanders, old beside new, the session and undo, the files' list, the noise filter and the keys, but it lays a change out by its flows. A repo with no tree docs, or a reviewer who wants GitHub's order, had none of it laid out plainly.
+- **Decision:** a seventh top tab, Diff, `7`, on a change picked as Review's: the change's code file by file, in the order its files' list shows them, folders first, each file Review's `ChangeCard` whole, beside Review's `FilesPane`, with Review's noise filter, title and keys (apps/local/app/modules/diff/Diff.tsx#DiffView, apps/local/app/modules/diff/diff.ts#diffItems). Its marks are Review's units, so a check in either counts in both (apps/local/app/modules/diff/diff.ts#keysOf). Its own code is the list's order and the keys' wiring; the parts it takes stay in Review's module, as the Wizard's do, Review's title line shared as `ChangeTitle` (apps/local/app/modules/review/Review.tsx#ChangeTitle). The card and the files' list leave out "no node explains it" in a repo with no tree docs, where a quiet line offers Overview's Initialize treefy now instead (apps/local/app/modules/overview/Overview.tsx#InitNow). A note written there keeps `diff` as its view, the core's type and the server's check taking it.
+- **Consequences:** any PR reviews in treefy, flows or not, with the same marks, calls and session; with tree docs, Diff still shows no flows, only each card's chips into Review. The tree docs a change edits are its flows and stay Review's. The flows, the tree diff, the flags, the map, the Wizard's tour, the read-first row, the verdict, a branch's commits and rounds, and the find in the page stay Review's and the Wizard's: each a small step from Review's parts if Diff needs it later.

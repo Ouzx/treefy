@@ -214,6 +214,10 @@ test("a tree drawn goes to the server, which keeps it for its run, and the page 
   expect(store.route.value).toEqual({ view: "draw", id: "k1" });
   expect(store.toHash(store.route.value)).toBe("#draw?id=k1");
   expect(store.fromHash("#draw?id=k1")).toEqual({ view: "draw", id: "k1" });
+  // Diff's address: the change, and the card picked, as Review's
+  expect(
+    store.fromHash("#diff?entry=branch%3Awt%2Fx&file=src%2Fa.ts&hunk=0")
+  ).toEqual({ view: "diff", entry: "branch:wt/x", file: "src/a.ts", hunk: 0 });
   expect(await store.drawing("k1")).toBe("Root\n└── a");
   kept.set("k2", "Other\n└── b");
   expect(await store.drawing("k2")).toBe("Other\n└── b");

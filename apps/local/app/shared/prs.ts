@@ -252,7 +252,7 @@ export function leadEntry(
   );
 }
 
-/** Where a view opens: on the change open; Review and the Wizard on the lead change when none is; the PRs on the open change's PR, picked. */
+/** Where a view opens: on the change open; Review, the Wizard and Diff on the lead change when none is; the PRs on the open change's PR, picked. */
 export function viewOn(
   view: View,
   entries: readonly Entry[],
@@ -261,7 +261,7 @@ export function viewOn(
 ): Route {
   const entry =
     open ??
-    (view === "review" || view === "wizard"
+    (view === "review" || view === "wizard" || view === "diff"
       ? leadEntry(entries, by)?.id
       : undefined);
   const pr =

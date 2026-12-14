@@ -27,6 +27,7 @@ import {
   Columns,
   Command,
   Commit as CommitIcon,
+  Diff,
   External,
   FileIcon,
   Gear,
@@ -109,6 +110,7 @@ const VIEWS: [Tab, string, ComponentChildren][] = [
   ["prs", "PRs", <Branch />],
   ["files", "Files", <Code />],
   ["docs", "Docs", <Orbit />],
+  ["diff", "Diff", <Diff />],
 ];
 
 /** What each scope's query asks for, said in the box while it's empty. */

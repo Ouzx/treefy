@@ -19,6 +19,7 @@
 @import "./modules/shell/views.css";
 @import "./shared/overlays.css";
 @import "./modules/review/panels.css";
+@import "./modules/diff/diff.css";
 @import "./shared/trees.css";
 @import "./modules/help/legend.css";
 @import "./shared/tree-rows.css";

@@ -1,0 +1,29 @@
+/* Diff: the change's cards, file by file, beside its files' list: Review's changes and files panes, in two columns */
+.diffpanes {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(300px, 1fr) 260px;
+}
+.diffpanes.nofiles {
+  grid-template-columns: minmax(0, 1fr);
+}
+.diffpanes > .pane {
+  grid-column: auto;
+}
+/* No tree docs: a quiet line over the cards, and the button that asks your agent to set them up */
+.nodocs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+@media (max-width: 900px) {
+  .diffpanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The cards alone: the files' list, and its toggle, wait for a wider window */
+  .diffpanes > .filespane,
+  .diffpanes .ptoggle {
+    display: none;
+  }
+}

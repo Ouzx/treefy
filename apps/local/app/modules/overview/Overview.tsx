@@ -53,6 +53,25 @@ import { goLink, needLink } from "../settings/LinkedRepos";
 import { firstEntry, prsHere } from "../shell/Shell";
 import { EntryRow, InboxRow } from "./InboxRow";
 
+/** Initialize treefy now: a note asks your agent to set treefy up here, as the skill says; Overview's health and Diff offer it. */
+export function InitNow() {
+  return (
+    <button
+      type="button"
+      class="btn small init-now"
+      onClick={() =>
+        void initTreefy().catch((e: unknown) =>
+          toast(
+            `The note wasn't saved: ${e instanceof Error ? e.message : String(e)}`
+          )
+        )
+      }
+    >
+      <Sparkles size={14} /> Initialize treefy now
+    </button>
+  );
+}
+
 /** Each section's name, and what sorts a change into it; the legend says them too (modules/help/Legend.tsx). */
 export const SECTION: Record<Section, { title: string; about: string }> = {
   yours: { title: "Your turn", about: "ready, or new since you looked" },
@@ -449,19 +468,7 @@ export function Overview() {
                     <>
                       Add docs/index.md that attaches every flow, so reach can
                       be checked; or have your agent set treefy up here.
-                      <button
-                        type="button"
-                        class="btn small init-now"
-                        onClick={() =>
-                          void initTreefy().catch((e: unknown) =>
-                            toast(
-                              `The note wasn't saved: ${e instanceof Error ? e.message : String(e)}`
-                            )
-                          )
-                        }
-                      >
-                        <Sparkles size={14} /> Initialize treefy now
-                      </button>
+                      <InitNow />
                     </>
                   )}
                 </Health>

@@ -168,7 +168,7 @@ The tour your agent wrote with `treefy tour --write`, a step at a time: its word
 
 treefy runs no model of its own. The review session is how you talk to the agent you already use, from where you review: a must-fix, a question or an FYI on a node, a change, some lines, a flag, or nothing at all. Press `T` to open it and `F` to add what you picked. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and answers each note beside yours. A must-fix keeps the change from approval while it's open.
 
-### The PR atlas, Files and Docs
+### The PR atlas, Files, Docs and Diff
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/prs-dark.webp">
@@ -180,6 +180,7 @@ treefy runs no model of its own. The review session is how you talk to the agent
 | PRs | Open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map draws them, with their checks and conflicts. **Merge when ready**, **Restack** and **Clean up** each ask first and say exactly what will change |
 | Files | Every file as VS Code's explorer lists them, each line under the nodes whose symbol holds it; blame, a line's history, a peek at a definition and its uses, and a search of the code and its history |
 | Docs | The tree docs as an atlas around the root tree, lit along the paths to a change |
+| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session and keys, no tree docs needed; a repo with none offers to set them up |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">
@@ -192,13 +193,13 @@ The keys are laid out as a game's, around the left hand, and the ones that move,
 
 | Key | Does |
 | --- | --- |
-| `1` to `6` | Overview, Review, Wizard, PRs, Files, Docs |
+| `1` to `7` | Overview, Review, Wizard, PRs, Files, Docs, Diff |
 | `W` `S` | Up and down the list at hand: nodes, then a node's changes, its description first; steps, files, flags |
 | `A` `D` | Out and in: into a node's changes where you left them, else at its description, and back to the tree |
 | `Q` `E` | The tabs or panes within a view |
 | `↑` `↓`, `Shift` `↑` `↓`, `←` `→` | Scroll the side the keys are on, a few lines or a page; the code picked sideways |
 | `Space`, `Ctrl` `Space` | Mark what you picked reviewed; mark it not reviewed |
-| `Enter` twice, `Backspace` twice | In Review and the Wizard, the whole node or step reviewed; not reviewed |
+| `Enter` twice, `Backspace` twice | In Review and the Wizard, the whole node or step reviewed; in Diff, every change listed; not reviewed |
 | `Shift` `Enter`, `Shift` `Backspace` | The next node or step, the one before; past a flow's end, into the next flow |
 | `Enter`, `Esc` | Open a row on Overview and PRs; back out, closing the top layer first |
 | `Shift` `W`, `Shift` `S` | More of the file above or below what you read |

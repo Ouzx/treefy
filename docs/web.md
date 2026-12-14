@@ -503,6 +503,13 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     (apps/local/app/modules/files/BinaryFile.tsx#BinaryFile, apps/local/app/shared/files.ts#kindOf, apps/local/app/shared/files.ts#bytes, apps/local/app/source.ts#api)
 │   │     an image drawn instead, from the server: before and after side by side for a modified one, its one side when added or deleted (apps/local/app/modules/files/BinaryFile.tsx#ImageFile, apps/local/app/shared/files.ts#imageSides)
 │   │     each an <img> of /api/image's bytes, never inlined, with its kind, size and pixels; an SVG's source a press away; over 10 MB its size alone
+│   ├── Diff → a plain review: a change file by file, as GitHub's Files changed, with Review's cards, marks and keys, no tree docs needed → apps/local/app/modules/diff/Diff.tsx#DiffView, apps/local/app/modules/diff/diff.ts#diffItems
+│   │     the last tab, 7; its change picked as Review's, the card picked the route's file and hunk, a note written there saying Diff (apps/local/app/shared/prs.ts#viewOn, apps/local/app/shared/from.ts#fromRoute)
+│   │     its cards in the order its files' list shows them, folders first; each Review's change card whole, its check Review's marks, so reviewing in either counts in both (apps/local/app/modules/diff/diff.ts#keysOf, apps/local/app/modules/review/ChangeCard.tsx#ChangeCard)
+│   │     beside them Review's files' list, on at first, X or its button hiding it, gone on a narrow screen; Review's noise filter; Review's title, the files reviewed counted (apps/local/app/modules/review/FilesPane.tsx#FilesPane, apps/local/app/modules/review/Review.tsx#ChangeTitle)
+│   │     the keys as Review's changes side takes them: W and S a card at a time, Space, Enter twice the whole list, Shift and W or S, V, Shift and Q, F; its legend Review's (apps/local/app/shared/keys.ts#HELP, apps/local/app/modules/help/places.ts#placeOf)
+│   │     with tree docs no flows, a card's chips opening its node in Review; with none, a line offers Overview's Initialize treefy now, and nothing says no node explains it (apps/local/app/modules/overview/Overview.tsx#InitNow)
+│   │     and the rest of its files (apps/local/app/modules/diff/Diff.tsx, apps/local/app/modules/diff/diff.css)
 │   ├── A peek → Ctrl or Cmd and a click, or F12, on a name in Files or a change's lines: its definition under the line → apps/local/app/modules/peek/Peek.tsx#PeekKeys, apps/local/app/modules/peek/Peek.tsx
 │   │     or See references and uses, in our right-click menu on a name there (apps/local/app/modules/peek/Peek.tsx#peekableAt, apps/local/app/modules/peek/Peek.tsx#peekWord, apps/local/app/modules/session/Mention.tsx)
 │   │     Shift+F12, or Shift with the click, shows its uses as VS Code's references do: the files on the right, each ruled off, each line picking, a double click opening it there; the picked file on the left (apps/local/app/modules/peek/Peek.tsx#Places)
@@ -535,6 +542,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         palette's (apps/local/app/modules/palette/palette.css)
 │         draw's (apps/local/app/modules/draw/draw.css)
 │         find's (apps/local/app/modules/find/find.css)
+│         diff's (apps/local/app/modules/diff/diff.css)
 │         Geist and Geist Mono served with the app, the geist package's variable fonts, so it needs no internet for its type; a snapshot's page holds them as data (apps/local/app/fonts/Geist-Variable.woff2, apps/local/app/fonts/GeistMono-Variable.woff2, apps/local/app/fonts/OFL.txt, apps/local/vite.config.ts)
 │         one type scale, 11px to 34px, body text at 14px; space on a 4px grid; the colors measured in both themes
 │         text at 4.5:1 and icons at 3:1 or more on every surface, the diff's rows too; a fill that carries white in its own darker color

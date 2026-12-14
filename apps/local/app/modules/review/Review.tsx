@@ -1,5 +1,6 @@
 import { doubtsIn, revOf } from "@treefy/core";
 import type { Catalog, Doubt, Doubted, Review } from "@treefy/core";
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo } from "preact/hooks";
 
 import { Badge, Empty, EntryIcon, Loading, Ring, Seg } from "../../shared/bits";
@@ -406,26 +407,9 @@ function Workspace({
       <PrStack entry={entry?.id} />
       <div class="rhead">
         <div class="rtitle">
-          <div class="l1">
-            {pr ? (
-              <>
-                <PullRequest size={16} />
-                <span class="rpr">
-                  <span class="faint">#{pr.number}</span> {pr.title}
-                </span>
-                <span class="mono faint rbranch">{entry?.label}</span>
-              </>
-            ) : (
-              <>
-                <EntryIcon entry={entry} size={16} />
-                <span class="mono">{entry?.label ?? what(review)}</span>
-              </>
-            )}
-            {review.target.kind === "worktree" && (
-              <Badge tone="amber">uncommitted</Badge>
-            )}
+          <ChangeTitle review={review} entry={entry}>
             {entry?.target.kind === "branch" && <Commits entry={id} />}
-          </div>
+          </ChangeTitle>
           <div class="l2">
             {repo && (
               <span>
@@ -514,6 +498,41 @@ function Workspace({
       ) : (
         <Panels review={review} views={views} u={u} />
       )}
+    </div>
+  );
+}
+
+/** A change's title, Review's and Diff's: its PR's number and title, its branch after; else the change; uncommitted changes say so. */
+export function ChangeTitle({
+  review,
+  entry,
+  children,
+}: {
+  review: Review;
+  entry?: Entry;
+  children?: ComponentChildren;
+}) {
+  const pr = entry && prsHere().get(entry.id);
+  return (
+    <div class="l1">
+      {pr ? (
+        <>
+          <PullRequest size={16} />
+          <span class="rpr">
+            <span class="faint">#{pr.number}</span> {pr.title}
+          </span>
+          <span class="mono faint rbranch">{entry?.label}</span>
+        </>
+      ) : (
+        <>
+          <EntryIcon entry={entry} size={16} />
+          <span class="mono">{entry?.label ?? what(review)}</span>
+        </>
+      )}
+      {review.target.kind === "worktree" && (
+        <Badge tone="amber">uncommitted</Badge>
+      )}
+      {children}
     </div>
   );
 }

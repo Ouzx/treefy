@@ -10,6 +10,9 @@ export const PLACES = [
 ] as const;
 export type Place = (typeof PLACES)[number]["value"];
 
-/** The legend's place of a page: its own, else everywhere's (a drawn tree's page). */
+/** The legend's place of a page: its own, Review's for Diff, whose cards are Review's, else everywhere's (a drawn tree's page). */
 export const placeOf = (view: string): Place =>
-  PLACES.find((p) => p.value === view && p.value !== "all")?.value ?? "all";
+  view === "diff"
+    ? "review"
+    : (PLACES.find((p) => p.value === view && p.value !== "all")?.value ??
+      "all");

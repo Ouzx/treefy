@@ -17,6 +17,7 @@ export function FilesPane({
   u,
   gen,
   current,
+  unexplained = true,
   onPick,
   onClose,
 }: {
@@ -24,6 +25,8 @@ export function FilesPane({
   u: Units;
   gen: (path: string) => boolean;
   current?: string;
+  /** Whether a file some of which no node explains says so: not in a repo with no tree docs, where none does (Diff). */
+  unexplained?: boolean;
   onPick: (path: string) => void;
   onClose: () => void;
 }) {
@@ -94,7 +97,7 @@ export function FilesPane({
           const lines = f.hunks.flatMap((h) => h.lines);
           return (
             <>
-              {loose.has(f.path) && (
+              {unexplained && loose.has(f.path) && (
                 <span class="dot amber" title="Some of it no node explains" />
               )}
               <span class="num cnt">

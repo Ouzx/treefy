@@ -153,6 +153,19 @@ describe("a note's place in the app, from the route it was written on", () => {
     );
   });
 
+  test("Diff: the change and the card picked, and its file in words", () => {
+    expect(
+      fromRoute({ view: "diff", entry: ENTRY, file: "src/pour.ts", hunk: 0 })
+    ).toEqual({
+      view: "diff",
+      entry: ENTRY,
+      file: "src/pour.ts",
+      hunk: 0,
+      label: "Diff › pour.ts",
+    });
+    expect(fromRoute({ view: "diff", entry: ENTRY })?.label).toBe("Diff");
+  });
+
   test("a tour on screen: the tour and its step, whatever its route", () => {
     expect(
       fromRoute({ view: "overview" }, { tour: { name: "The app", step: 3 } })
@@ -196,6 +209,7 @@ describe("the route a note's place goes back to", () => {
       { view: "docs", doc: "docs/brew.md", node: "0.1" },
       { view: "prs", pr: "pr:12" },
       { view: "overview" },
+      { view: "diff", entry: ENTRY, file: "src/pour.ts", hunk: 0 },
     ];
     for (const r of routes) {
       expect(routeOf(fromRoute(r, { review, flows })!)).toEqual(r);

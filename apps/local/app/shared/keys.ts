@@ -13,6 +13,7 @@ export const KEYS = {
   prs: ["4"],
   files: ["5"],
   docs: ["6"],
+  diff: ["7"],
   // Ctrl or ⌘ and P as VS Code's Quick Open, and with Shift its commands: the box at >
   box: ["Mod+K", "Mod+P", "Mod+Shift+P", "/", "F3"],
   help: ["?", "F1"],
@@ -293,8 +294,8 @@ export const HELP: [
     "Anywhere",
     [
       [
-        "Overview, Review, Wizard, PRs, Files, Docs",
-        ["overview", "review", "wizard", "prs", "files", "docs"],
+        "Overview, Review, Wizard, PRs, Files, Docs, Diff",
+        ["overview", "review", "wizard", "prs", "files", "docs", "diff"],
       ],
       ["The box: anything a few keys away", ["box"]],
       [
@@ -488,6 +489,35 @@ export const HELP: [
       ],
       ["Open it on GitHub; link it to another PR", ["github", "link"]],
       ["Read the PRs again", ["reread"]],
+    ],
+  ],
+  [
+    "Diff",
+    [
+      [
+        "Up or down the cards, never past the first or the last",
+        ["up", "down"],
+      ],
+      [
+        "Mark the card picked reviewed, and on to the next one left; it never unmarks",
+        ["act"],
+      ],
+      ["Fold or unfold the card picked, its mark kept", ["fold"]],
+      ["Mark the card picked not reviewed", ["uncheck"]],
+      ["Twice: every change listed reviewed", ["markNode"]],
+      ["Twice: every change listed not reviewed", ["unmarkNode"]],
+      [
+        "The card picked: what moved since your review, or the whole",
+        ["sinceWhole"],
+      ],
+      [
+        "More of the file above or below what you read: the gap nearest it",
+        ["moreUp", "moreDown"],
+      ],
+      ["The card picked old beside new, or back", ["split"]],
+      ["Hide or show whitespace-only changes", ["space"]],
+      ["Hide the noise: reviewed, tests, generated, deleted", ["filter"]],
+      ["The files' list", ["rightPanel"]],
     ],
   ],
   [

@@ -43,9 +43,37 @@ describe("the keys, as a game lays them out", () => {
       "prs",
       "files",
       "docs",
+      "diff",
     ];
     views.forEach((v, i) =>
       expect(hit(press(String(i + 1), `Digit${i + 1}`), v)).toBe(true)
+    );
+  });
+
+  test("Diff, the last tab: its cards take the keys Review's changes side does, and the keys' dialog says so", () => {
+    const anywhere = HELP[0]![1].find(([, a]) => a.includes("overview"))!;
+    expect(anywhere[1].at(-1)).toBe("diff");
+    expect(anywhere[0]).toMatch(/, Diff$/);
+    const diff = HELP.find(([place]) => place === "Diff")![1].flatMap(
+      ([, a]) => a
+    );
+    expect(diff).toEqual(
+      expect.arrayContaining([
+        "up",
+        "down",
+        "act",
+        "uncheck",
+        "fold",
+        "markNode",
+        "unmarkNode",
+        "moreUp",
+        "moreDown",
+        "split",
+        "space",
+        "sinceWhole",
+        "filter",
+        "rightPanel",
+      ])
     );
   });
 
@@ -475,7 +503,10 @@ describe("the keys' dialog, searched", () => {
         place,
         rows.map(([label]) => label),
       ])
-    ).toEqual([["Review", ["Hide or show whitespace-only changes"]]]);
+    ).toEqual([
+      ["Review", ["Hide or show whitespace-only changes"]],
+      ["Diff", ["Hide or show whitespace-only changes"]],
+    ]);
   });
 
   test("finds a key by its caps, as the keyboard labels them", () => {
@@ -497,7 +528,7 @@ describe("the keys' dialog, searched", () => {
   });
 
   test("every word must match, in any order; nothing typed is every key", () => {
-    expect(findKeys("changes whitespace hide", false)).toHaveLength(1);
+    expect(findKeys("changes whitespace hide review", false)).toHaveLength(1);
     expect(findKeys("whitespace zebra", false)).toEqual([]);
     expect(findKeys("  ", false)).toEqual(HELP);
   });

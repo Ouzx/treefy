@@ -412,6 +412,22 @@ describe("notes and tours", () => {
         })
       ).status
     ).toBe(200);
+    // Diff's: the change, and the card picked
+    expect(
+      (
+        await post({
+          ...NOTE,
+          id: "n-diff",
+          from: {
+            view: "diff",
+            entry: "branch:wt/send",
+            file: "src/job.ts",
+            hunk: 0,
+            label: "Diff › job.ts",
+          },
+        })
+      ).status
+    ).toBe(200);
   });
 
   test("/api/tour: the tour the store holds for an entry, else 404", async () => {

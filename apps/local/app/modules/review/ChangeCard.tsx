@@ -93,6 +93,7 @@ export function ChangeCard({
   lead = true,
   skip,
   here,
+  unexplained = true,
   onPick,
   onCheck,
   onNode,
@@ -110,6 +111,8 @@ export function ChangeCard({
   skip?: { doc: string; node: string };
   /** The node picked beside it, by id: no link to where you already are. */
   here?: { doc: string; id: string };
+  /** Whether a change no node explains says so: not in a repo with no tree docs, where none does (Diff). */
+  unexplained?: boolean;
   /** Picks it: the keys are on it then, in Review and in the Wizard. */
   onPick?: () => void;
   onCheck: () => void;
@@ -181,6 +184,7 @@ export function ChangeCard({
     }
     return [...seen.values()];
   }, [review, f, ix.join(","), names]);
+  const loose = unexplained && !explains.length;
   const links = explains.filter(
     (l) => !(here && l.doc === here.doc && l.node === here.id)
   );
@@ -447,7 +451,7 @@ export function ChangeCard({
                 </span>
               </div>
             )}
-            {(h?.context || links.length > 0 || !explains.length) && (
+            {(h?.context || links.length > 0 || loose) && (
               <div class="cx">
                 {h?.context && <span class="ctx mono">{h.context}</span>}
                 {links.map((l) => (
@@ -468,7 +472,7 @@ export function ChangeCard({
                     {short(names.get(l.doc)?.get(l.node) ?? l.node)}
                   </button>
                 ))}
-                {!explains.length && (
+                {loose && (
                   <span class="chip flag">
                     <Alert size={11} /> no node explains it
                   </span>

@@ -32,11 +32,13 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/modules/session/Session.tsx#nextKind
 │   │   ├── Where it was written → the note, and each place as it's added, keep where in the app it was: the view and what it showed, or a tour's step, and the part in words → packages/core/src/notes.ts#NoteFrom, apps/local/app/store.ts#fromHere, apps/local/app/shared/from.ts#fromRoute
 │   │   │     the view, the change and its mode, the doc and node, the file and hunk, the side and lines, the Wizard's step, the PR; never Files' search
-│   │   │     in words, as the note shows it: "Review › Hold › hold.ts 37–48", "Wizard › step 3", "Tour › The app › step 4"
+│   │   │     the view each of the app's tabs, Diff's too, or a tour (apps/local/app/shared/from.ts#VIEWS)
+│   │   │     in words, as the note shows it: "Review › Hold › hold.ts 37–48", "Wizard › step 3", "Diff › pour.ts", "Tour › The app › step 4"
 │   │   │     the app's to go back to, then to the place itself there, its lines lit (apps/local/app/modules/find/FindBar.tsx#showPlace); the agent reads where the note points, as before (packages/core/src/notes.ts#noteText)
 │   │   └── Not a note → 400, nothing saved → apps/local/modules/notes/notes.routes.ts#flaw
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
 │   │         a suggestion not on lines of a file, a place in the app with a view, a pick or words it doesn't know or out of bounds; not sent as JSON → 415
+│   │         the views it knows the app's, Diff's too, and the tours (apps/local/modules/notes/notes.routes.ts#WRITTEN_IN)
 │   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/shared/notes.ts#saveNote
 │   │     resolved in the app, or opened again, only that changes, as the file holds the note under its lock: an agent's reply written since stays → POST /api/notes/resolve (apps/local/shared/notes.ts#setResolved, apps/local/app/types.ts#resolvedAs)
 │   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/shared/notes.ts#activate

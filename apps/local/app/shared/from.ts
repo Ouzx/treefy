@@ -35,6 +35,7 @@ const VIEWS: Record<Exclude<NoteFrom["view"], "tour">, string> = {
   files: "Files",
   docs: "Docs",
   prs: "PRs",
+  diff: "Diff",
 };
 const base = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 const fileWords = (file: string, lines?: [number, number], symbol?: string) =>
@@ -102,9 +103,10 @@ export function fromRoute(
     files: [],
     docs: [r.doc && docWords(r.doc), node],
     prs: [],
+    diff: [],
   }[r.view];
   const shown =
-    r.view === "review"
+    r.view === "review" || r.view === "diff"
       ? r.file && base(r.file)
       : r.view === "files"
         ? r.file &&

@@ -8,6 +8,7 @@ const views = {
   wizard: "#wizard?entry=branch%3Awt%2Fsteep-alarm&step=1",
   files: "#files?entry=branch%3Awt%2Fbig&file=src%2Fbrew.ts",
   prs: "#prs",
+  diff: "#diff?entry=branch%3Awt%2Fsteep-alarm",
 };
 const widths = [390, 768, 1024, 1440];
 

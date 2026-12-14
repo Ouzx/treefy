@@ -26,6 +26,7 @@ export type View =
   | "docs"
   | "prs"
   | "files"
+  | "diff"
   | "draw";
 /** The views with a tab and a key: all but a drawn tree's page, which is reached by a paste or a link. */
 export type Tab = Exclude<View, "draw">;
@@ -37,19 +38,20 @@ const VIEWS: View[] = [
   "prs",
   "files",
   "docs",
+  "diff",
   "draw",
 ];
 
 /** Where the app stands: the view, and what it shows. */
 export interface Route {
   view: View;
-  /** The review entry (review, wizard, atlas, files at a review's side). */
+  /** The review entry (review, wizard, diff, atlas, files at a review's side). */
   entry?: string;
   /** The tree doc shown (review's flow, docs page). */
   doc?: string;
   /** A node id: in the review's diff tree, or in the docs page's tree. */
   node?: string;
-  /** Review: the selected change's file. Files: the path shown. */
+  /** Review and Diff: the selected change's file. Files: the path shown. */
   file?: string;
   hunk?: number;
   mode?: Mode;

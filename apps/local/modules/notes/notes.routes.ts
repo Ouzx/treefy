@@ -28,6 +28,7 @@ const WRITTEN_IN = [
   "files",
   "docs",
   "prs",
+  "diff",
   "tour",
 ];
 const FROM_KEYS = [

@@ -7,6 +7,7 @@ import {
   Branch,
   Code,
   Columns,
+  Diff,
   Folder,
   Logo,
   Monitor,
@@ -53,6 +54,7 @@ import {
 } from "../../store";
 import type { Tab, View } from "../../store";
 import type { Entry } from "../../types";
+import { DiffView } from "../diff/Diff";
 import { Draw, pasted } from "../draw/Draw";
 import { Files } from "../files/Files";
 import { FindBar, findKey } from "../find/FindBar";
@@ -82,6 +84,7 @@ const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
   { view: "prs", label: "PRs", icon: <Branch size={15} /> },
   { view: "files", label: "Files", icon: <Code size={15} /> },
   { view: "docs", label: "Docs", icon: <Orbit size={15} /> },
+  { view: "diff", label: "Diff", icon: <Diff size={15} /> },
 ];
 
 /** The entry a review opens on when none is picked: the first variant, else the newest commit. */
@@ -176,6 +179,7 @@ export function Shell() {
               "prs",
               "files",
               "docs",
+              "diff",
               "box",
               "session",
               "nextNote",
@@ -360,6 +364,7 @@ export function Shell() {
             (r.view === "review" ||
               r.view === "wizard" ||
               r.view === "docs" ||
+              r.view === "diff" ||
               (r.view === "files" && r.entry)) && (
               <>
                 <span class="slash">/</span>
@@ -491,6 +496,9 @@ function Page({ view }: { view: View }) {
   }
   if (view === "files") {
     return <Files />;
+  }
+  if (view === "diff") {
+    return <DiffView />;
   }
   return <Overview />;
 }

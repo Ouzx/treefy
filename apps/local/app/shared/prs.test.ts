@@ -433,6 +433,15 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
       entry: "branch:pour",
     });
     expect(viewOn("files", list, by)).toEqual({ view: "files" });
+    // Diff, a plain review, picks its change as Review does
+    expect(viewOn("diff", list, by)).toEqual({
+      view: "diff",
+      entry: "branch:pour",
+    });
+    expect(viewOn("diff", list, by, "branch:wide")).toEqual({
+      view: "diff",
+      entry: "branch:wide",
+    });
   });
 
   test("titleOf: a PR's number and title, its branch and the branch it merges into beneath; else the branch and its newest commit's subject", () => {

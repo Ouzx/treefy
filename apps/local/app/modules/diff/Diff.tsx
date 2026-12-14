@@ -1,0 +1,562 @@
+import { revOf } from "@treefy/core";
+import type { Review } from "@treefy/core";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+import { Empty, Loading, Ring } from "../../shared/bits";
+import { docView, hk, stats } from "../../shared/derive";
+import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
+import {
+  Alert,
+  Check,
+  Diff as DiffIcon,
+  FileIcon,
+  PanelRight,
+} from "../../shared/icons";
+import {
+  controlOf,
+  keyName,
+  spaceDoes,
+  stepTo,
+  twice,
+  typing,
+  which,
+} from "../../shared/keys";
+import { filesDone, filesOf, span, stateOf, units } from "../../shared/marks";
+import { covered } from "../../shared/Modal";
+import { tally } from "../../shared/noise";
+import {
+  flip,
+  hidden,
+  hides,
+  NoiseMenu,
+  useGenerated,
+} from "../../shared/NoiseMenu";
+import { flash, reveal } from "../../shared/scroll";
+import { pressKey, tip } from "../../shared/Tip";
+import { plural, store as kept } from "../../shared/util";
+import {
+  errors,
+  fill,
+  go,
+  here,
+  loadPrereview,
+  loadReview,
+  marks,
+  patch,
+  project,
+  reviews,
+  revNow,
+  route,
+  sessionOpen,
+  settings,
+  toast,
+  writeNote,
+} from "../../store";
+import type { Entry } from "../../types";
+import { findOpen } from "../find/FindBar";
+import { InitNow } from "../overview/Overview";
+import { cardsOf } from "../review/cards";
+import type { Item } from "../review/cards";
+import { ChangeCard, pressed } from "../review/ChangeCard";
+import { FilesPane } from "../review/FilesPane";
+import {
+  ChangeTitle,
+  check,
+  flipSince,
+  hunkIn,
+  openMore,
+  said,
+  titlesOf,
+} from "../review/Review";
+import { useLooked } from "../review/Verdict";
+import { firstEntry } from "../shell/Shell";
+import { diffItems, keysOf } from "./diff";
+
+/** Diff: a plain review of a change, file by file as GitHub's Files changed, with Review's cards and keys; no tree docs needed. */
+export function DiffView() {
+  const p = project.value!;
+  const r = route.value;
+  const id = r.entry ?? firstEntry(p.entries)?.id;
+  useEffect(() => {
+    if (!r.entry && id) {
+      fill({ entry: id });
+    }
+  }, [r.entry, id]);
+  useEffect(() => {
+    if (id) {
+      loadReview(id).catch(() => {});
+      void loadPrereview(id);
+    }
+  }, [id]);
+  if (!id) {
+    return (
+      <Empty icon={<DiffIcon />} title="Nothing to review">
+        This repo has no branch, worktree or commit to review yet.
+      </Empty>
+    );
+  }
+  const review = reviews.value.get(id);
+  const err = errors.value.get(id);
+  if (!review && err) {
+    return (
+      <Empty icon={<Alert />} title="This change can't be read">
+        {err}
+      </Empty>
+    );
+  }
+  if (!review) {
+    return <Loading text="Reading the change…" />;
+  }
+  return (
+    <Cards
+      key={id}
+      id={id}
+      review={review}
+      entry={p.entries.find((e) => e.id === id)}
+    />
+  );
+}
+
+/** The change's cards, a file each, beside its files' list; the keys walk the cards as they walk Review's changes. */
+function Cards({
+  id,
+  review,
+  entry,
+}: {
+  id: string;
+  review: Review;
+  entry?: Entry;
+}) {
+  const p = project.value!;
+  const r = route.value;
+  const s = settings.value;
+  const m = marks.value;
+  const views = useMemo(
+    () => review.docs.map((d) => docView(review, d)),
+    [review]
+  );
+  // Review's marks: a card's check here marks what Review's does
+  const u = useMemo(() => units(review, views), [review, views]);
+  const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
+  const names = useMemo(
+    () => new Map(views.map((v) => [v.doc.path, v.m.names])),
+    [views]
+  );
+  // A look here is a look at the change, and marks made here remember its revision, as in Review
+  useLooked(id, review);
+  useEffect(() => void (revNow.value = revOf(review)), [review]);
+  const all = useMemo(() => diffItems(review), [review]);
+  const st = useMemo(() => stats(review), [review]);
+  // The files, as the header counts them: each one reviewed once every change in it is marked
+  const byFile = useMemo(
+    () =>
+      filesOf(all.map((x) => ({ path: x.f.path, mark: u.change.get(x.key) }))),
+    [all, u]
+  );
+  const done = filesDone(byFile, m);
+  // The noise filter, Review's: what it hides, apart from the card picked
+  const gen = useGenerated(review);
+  const sel =
+    r.file !== undefined && r.hunk !== undefined
+      ? hk(r.file, r.hunk)
+      : undefined;
+  const items = all.filter(
+    (it) =>
+      it.key === sel ||
+      !hides(it.f, m.has(u.change.get(it.key) ?? ""), gen, it.i)
+  );
+  const cards = cardsOf(items);
+  const selItem = items.find((x) => x.key === sel);
+  const cardOf = (it: Item) =>
+    cards.find((c) => c.its.includes(it))?.its ?? [it];
+  const left = stateOf(keysOf(items, u), m);
+  // The files' list beside the cards: on at first, kept as you leave it
+  const [showFiles, setShowFiles] = useState(() =>
+    kept.get("treefy:diff-files", true)
+  );
+  useEffect(() => kept.set("treefy:diff-files", showFiles), [showFiles]);
+  const pane = useRef<HTMLElement>(null);
+  // A rewritten change opens old beside new where the pane is wide enough
+  useWidth(pane);
+  // The card a check just marked, kept in sight above the next; a press that waits for its second, and the word that a lone one didn't do it
+  const acted = useRef<string>(undefined);
+  const space = useRef<{ what: string; at: number }>(undefined);
+  const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pick = (it: Item) => patch({ file: it.f.path, hunk: it.i });
+  const cardEl = (key?: string) =>
+    key === undefined ? undefined : hunkIn(pane.current, key)?.closest(".chg");
+  // What the keys pick heads the pane, the card a check marked above it, shut; a press on a card moves nothing
+  useLayoutEffect(() => {
+    const marked = cardEl(acted.current);
+    const quiet = pressed();
+    acted.current = undefined;
+    if (!quiet && sel) {
+      reveal(marked ?? cardEl(sel), true, !!marked);
+    }
+  }, [sel]);
+  // A card's check, as Review's: on to the next one left
+  const checkCard = (its: Item[], to?: boolean) => {
+    const keys = keysOf(its, u);
+    const has = (k: string) => marks.value.has(k);
+    if (!keys.length) {
+      return;
+    }
+    const on = to ?? !keys.every(has);
+    if (on ? keys.every(has) : !keys.some(has)) {
+      return said(on);
+    }
+    check(keys, on, u, titles, "code", true);
+    if (!on || !s.advance) {
+      return;
+    }
+    const i = items.indexOf(its.at(-1)!);
+    const next = [...items.slice(i + 1), ...items.slice(0, i)].find(
+      (x) => !its.includes(x) && !has(u.change.get(x.key) ?? "")
+    );
+    if (next) {
+      if (items.indexOf(next) > i) {
+        acted.current = its[0]!.key;
+      }
+      pick(next);
+    }
+  };
+  // The card heading the pane, under its held header: where the keys start when none is picked
+  const inView = () => {
+    const box = pane.current;
+    if (!box) {
+      return;
+    }
+    const top = Math.max(
+      box.getBoundingClientRect().top,
+      ...[...box.children].flatMap((c) =>
+        getComputedStyle(c).position === "sticky"
+          ? [c.getBoundingClientRect().bottom]
+          : []
+      )
+    );
+    const card = [...box.querySelectorAll<HTMLElement>(".chg[data-hunk]")].find(
+      (c) => c.getBoundingClientRect().bottom > top + 1
+    );
+    return card && items.find((x) => x.key === card.dataset.hunk);
+  };
+  // F, anywhere, adds the card picked to the review session; the arrows scroll the cards
+  useEffect(() => {
+    here.note = () => {
+      const h =
+        selItem && selItem.i >= 0 ? selItem.f.hunks[selItem.i] : undefined;
+      writeNote(
+        selItem &&
+          (cardOf(selItem).length > 1
+            ? { file: selItem.f.path }
+            : { file: selItem.f.path, lines: span(h) })
+      );
+    };
+    here.pane = () => pane.current;
+    return () => void ((here.note = undefined), (here.pane = undefined));
+  });
+  // The tree motions, as Review's changes side takes them: W and S a card at a time, never past the ends; Space marks the card and
+  // goes on, Ctrl and Space unmarks it, Shift and Space folds it; Enter twice marks every change listed, Backspace twice unmarks
+  // them; Shift and W or S opens more of the file, V old beside new, Shift and Q what moved since your review
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (typing(e) || covered()) {
+        return;
+      }
+      // Space and Enter on a control the keys focused are the control's; after a click they're the pick's
+      const control = controlOf(e.target, document.documentElement);
+      const k = which(e, [
+        "up",
+        "down",
+        "uncheck",
+        "fold",
+        "sinceWhole",
+        "moreUp",
+        "moreDown",
+        "split",
+        "space",
+        "filter",
+        "rightPanel",
+        ...(control ? [] : (["act"] as const)),
+        // Never while a field is open beside it: the review session's, the find's
+        ...(control || sessionOpen.value || findOpen.value
+          ? []
+          : (["markNode", "unmarkNode"] as const)),
+      ]);
+      if (!k) {
+        return;
+      }
+      e.preventDefault();
+      // What a key picks comes into view, whatever a press picked before it; a press only counts twice with no key between
+      pressed();
+      acted.current = undefined;
+      const last = space.current;
+      space.current = undefined;
+      clearTimeout(lone.current);
+      const item = selItem ?? inView();
+      const card = item && cardOf(item);
+      const el = () => card && cardEl(card[0]!.key);
+      if (k === "up" || k === "down") {
+        // The card heading the pane, not picked yet, is picked first; at an end, it blinks and says so
+        const list = cards.map((c) => c.its);
+        const i = card ? list.indexOf(card) : -1;
+        const j = selItem ? stepTo(list.length, i, k === "down") : i;
+        const next = j === undefined ? undefined : list[j]?.[0];
+        if (next) {
+          pick(next);
+        } else {
+          flash(el(), "edge");
+          toast(`The ${k === "down" ? "last" : "first"} change`, "edge");
+        }
+      } else if (k === "act" || k === "uncheck") {
+        if (!card) {
+          return;
+        }
+        // What it marks comes into view first, lit when it was out of sight. With Double Space on, one Space only waits
+        const what = card[0]!.key;
+        const does =
+          k === "uncheck"
+            ? "unmark"
+            : spaceDoes(
+                s.doubleSpace,
+                !e.repeat && twice(last, what, e.timeStamp)
+              );
+        if (!selItem) {
+          pick(card[0]!);
+        }
+        if (reveal(el(), false)) {
+          flash(el());
+        }
+        if (does === "wait") {
+          space.current = { what, at: e.timeStamp };
+          lone.current = setTimeout(
+            () =>
+              toast(
+                "Double Space is on: Space twice marks it reviewed, or unmarks it"
+              ),
+            450
+          );
+        } else {
+          checkCard(
+            card,
+            does === "mark" ? true : does === "unmark" ? false : undefined
+          );
+        }
+      } else if (k === "markNode" || k === "unmarkNode") {
+        // Twice, every change listed, as the list's All: the must-read ones left for their own check. Once, it says so
+        const on = k === "markNode";
+        if (e.repeat || !twice(last, k, e.timeStamp)) {
+          space.current = { what: k, at: e.timeStamp };
+          lone.current = setTimeout(
+            () =>
+              toast(
+                `${keyName(k)} twice marks every change listed ${on ? "reviewed" : "not reviewed"}`
+              ),
+            450
+          );
+        } else if (items.length) {
+          check(keysOf(items, u), on, u, titles, "code");
+        }
+      } else if (k === "fold") {
+        const c = el();
+        if (c) {
+          c.querySelector<HTMLElement>(":scope > .ch")?.click();
+          requestAnimationFrame(() => reveal(c, false, true));
+        }
+      } else if (k === "sinceWhole") {
+        flipSince(el());
+      } else if (k === "moreUp" || k === "moreDown") {
+        openMore(el(), pane.current, k === "moreUp");
+      } else if (k === "split") {
+        // As the card's button: only a card with old and new lines both turns
+        const parts = selItem ? cardOf(selItem).filter((x) => x.i >= 0) : [];
+        const hs = parts.map((x) => x.f.hunks[x.i]!);
+        if (hs.some(twoSided)) {
+          const on = !parts.some((x, j) => sideOf(x.key, hs[j]!));
+          sides.value = new Map([
+            ...sides.value,
+            ...parts.map((x) => [x.key, on] as const),
+          ]);
+        }
+      } else if (k === "space") {
+        flip("space");
+        toast(
+          hidden.value.includes("space")
+            ? "Whitespace-only changes hidden"
+            : "Whitespace changes shown"
+        );
+      } else if (k === "filter") {
+        pressKey(k, document);
+      } else {
+        setShowFiles(!showFiles);
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
+  const repo = review.repos[0];
+  // A repo with tree docs: no flows here, but the chips to the nodes that explain a change; with none, a line offers to set them up
+  const docs = p.catalog.flows.length > 0;
+  return (
+    <div class="review">
+      <div class="rhead">
+        <div class="rtitle">
+          <ChangeTitle review={review} entry={entry} />
+          <div class="l2">
+            {repo && (
+              <span>
+                <span class="sha">{repo.base.slice(0, 7)}</span> →{" "}
+                <span class="sha">
+                  {repo.head ? repo.head.slice(0, 7) : "working tree"}
+                </span>
+              </span>
+            )}
+            <span>{plural(byFile.size, "file")}</span>
+            <span>
+              <span class="plus">+{st.added}</span>{" "}
+              <span class="minus">−{st.removed}</span>
+            </span>
+            {entry?.subject && <span class="faint">{entry.subject}</span>}
+          </div>
+        </div>
+        <div class="tools">
+          <span
+            class="progress"
+            {...tip(
+              "Files reviewed: a file counts once every change in it is marked, here or in Review"
+            )}
+          >
+            <Ring done={done} total={byFile.size} />
+            <span class="num">
+              {done}/{byFile.size} files reviewed
+            </span>
+          </span>
+        </div>
+      </div>
+      <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
+        <section class="pane chgpane" ref={pane} aria-label="The changes">
+          <div class="phead">
+            <div class="pt">
+              <div class="t">Files changed</div>
+              <div class="p">every change, file by file</div>
+            </div>
+            <div class="r">
+              {left && left !== "done" && items.length > 1 && (
+                <button
+                  type="button"
+                  class="btn small ghost"
+                  {...tip(
+                    "Mark every change listed reviewed; a must-read one only by its own check"
+                  )}
+                  onClick={() =>
+                    check(keysOf(items, u), true, u, titles, "code")
+                  }
+                >
+                  <Check size={13} /> All
+                </button>
+              )}
+              <NoiseMenu
+                counts={tally(
+                  all.map((it) => [
+                    it.f,
+                    m.has(u.change.get(it.key) ?? ""),
+                    it.i,
+                  ]),
+                  gen
+                )}
+                off={all.length - items.length}
+                what="changes"
+              />
+              <button
+                type="button"
+                class="iconbtn ptoggle"
+                onClick={() => setShowFiles(!showFiles)}
+                aria-pressed={showFiles}
+                aria-label="The changed files' list"
+                {...tip(
+                  showFiles
+                    ? "The changed files' list is on: hide it"
+                    : "Show the changed files' list",
+                  "rightPanel"
+                )}
+              >
+                <PanelRight />
+              </button>
+            </div>
+          </div>
+          {!docs && (
+            <div class="ncunder faint nodocs">
+              No tree docs here yet, so the changes read file by file. Set
+              treefy up, and Review reads them by their flows.
+              <InitNow />
+            </div>
+          )}
+          {cards.length ? (
+            <div class="chglist">
+              {cards.map(({ its, lead }) => (
+                <ChangeCard
+                  key={its[0]!.key}
+                  its={its}
+                  review={review}
+                  u={u}
+                  names={names}
+                  titles={titles}
+                  sel={its.some((x) => x.key === sel)}
+                  lead={lead}
+                  unexplained={docs}
+                  onPick={() => pick(its[0]!)}
+                  onCheck={() => checkCard(its)}
+                  // A chip to a node that explains it opens that node in Review
+                  onNode={(doc, node) =>
+                    go({ view: "review", mode: "split", entry: id, doc, node })
+                  }
+                />
+              ))}
+            </div>
+          ) : all.length ? (
+            <Empty
+              icon={<Check size={20} />}
+              title={`${plural(all.length - items.length, "change")} hidden`}
+            >
+              The filter hides every change.{" "}
+              <button
+                type="button"
+                class="linkish"
+                onClick={() => (hidden.value = [])}
+              >
+                Show everything
+              </button>
+            </Empty>
+          ) : (
+            <Empty icon={<FileIcon />} title="No code changed">
+              This change only touches tree docs: Review reads them.
+            </Empty>
+          )}
+        </section>
+        {showFiles && (
+          <aside class="pane filespane" aria-label="Changed files">
+            <FilesPane
+              review={review}
+              u={u}
+              gen={gen}
+              current={r.file}
+              unexplained={docs}
+              onPick={(path) => {
+                const it = all.find((x) => x.f.path === path);
+                if (it) {
+                  pick(it);
+                }
+              }}
+              onClose={() => setShowFiles(false)}
+            />
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -36,7 +36,15 @@ export interface Anchor {
  */
 export interface NoteFrom {
   /** The view, or one of the app's tours. */
-  view: "overview" | "review" | "wizard" | "files" | "docs" | "prs" | "tour";
+  view:
+    | "overview"
+    | "review"
+    | "wizard"
+    | "files"
+    | "docs"
+    | "prs"
+    | "diff"
+    | "tour";
   /** The change open: a review entry. */
   entry?: string;
   /** Review's mode. */

@@ -72,7 +72,7 @@ describe("the tour's words: keys drawn as keys, and the idea treefy is built on"
 
   test("a step's keys are the ones it shows, so pressing one there is noticed; the tour's own keys are no step's", () => {
     const views = STEPS.find((s) => s.title === "The views")!;
-    expect(keysOf(views)).toEqual(expect.arrayContaining(["overview", "docs"]));
+    expect(keysOf(views)).toEqual(expect.arrayContaining(["overview", "diff"]));
     for (const s of ALL) {
       expect(keysOf(s), s.title).not.toContain("out");
       expect(keysOf(s), s.title).not.toContain("in");
