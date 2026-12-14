@@ -24,6 +24,7 @@ treefy v3: an agent never writes tree docs or the store as plain files, and any 
 │     done in v0.27.0 (ADR-109): 98 lines, half, as the PR's commands and the tour's format stay
 └── 6. A plain review → a Diff tab, the last at the top: any PR file by file, with the keys, marks, calls, the session, since-your-review and expanders, no tree docs needed
       then the site, the README and its pictures say it: better PR reviews than GitHub's, flows or not
+      the Diff tab done in v0.28.0 (ADR-110), with the verdict
 ```
 
 The owner's plan, written on 2026-12-13 after the ninth review round, with the order and the changes agreed in the same talk: the guard after the verbs, a format check that blocks while a flag only reports, the verbs before the node verbs.
