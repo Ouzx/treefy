@@ -47,12 +47,13 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
     └── ① The guard, on every surface: the installed treefy asked for a file's flow and a stop's flags, nothing said without it → mod/guard.ts#TREEFY
         ├── An edit of a tree doc or the store → refused before it runs, naming the verbs that write it; the core in the mod reads it (ADR-107) → mod/guard.ts#refusal
-        │     only where the installed treefy has those verbs, 0.25.0 or newer: with none, or an older one, the edit passes as before
-        │     a tree doc: a Markdown file that reads as one, or a Write whose new text does; the store: .git/treefy/ of the outermost repo (packages/core/src/git.ts#home)
+        │     only where the installed treefy has those verbs, 0.25.0 or newer, a pre-release by its first three numbers: with none, or an older one, the edit passes as before
+        │     a tree doc: a Markdown file that reads as one, or a Write whose new text does, in a repo that uses treefy, one with a store or a root doc; outside a repo, or in one that doesn't, it passes
+        │     the store: .git/treefy/ of the outermost repo (packages/core/src/git.ts#home), by where the path lands, its links followed and its .. folded
         │     a doc's verbs: treefy doc edit, section set and doc add, or MCP's doc and section; the store's: treefy notes, tour, prereview and doubt
         │     an Edit, MultiEdit, Write or NotebookEdit; any other file passes, and the person's own edits never reach the hook
         ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it → mod/guard.ts#handOver
-        │     a repo with no tree docs, or Markdown, or a test: nothing
+        │     a repo with no tree docs, or Markdown, or a test: nothing; whether a repo has tree docs, asked once a session
         ├── A stop after edits → held once while the change has open flags, each to fix or answer in the PR body → mod/guard.ts#flagsOf
         │     the stop after a hold goes through (ADR-052)
         └── A session's start → in a repo with treefy's store, the open notes the person left in the app handed to the agent once, as treefy notes prints them (ADR-115) → mod/guard.ts#notesAtStart

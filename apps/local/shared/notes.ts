@@ -8,6 +8,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -45,9 +46,20 @@ export const STORE = 2;
 
 /** The stores a newer treefy wrote, by their folder, with the version each says: read as they are, never written. */
 const newer = new Map<string, string>();
+/** Each store opened, by its folder, with its version file as it was then: a newer treefy that stamps it later is seen. */
+const seen = new Map<string, string>();
+const stamp = (store: string) => {
+  const s = statSync(join(store, "version"), { throwIfNoEntry: false });
+  return s ? `${s.ino}:${s.mtimeMs}` : "";
+};
 
-/** Refuses a write in a store a newer treefy wrote, saying to update treefy. */
+/** Refuses a write in a store a newer treefy wrote, saying to update treefy; a store whose version file changed is opened again. */
 export function writable(path: string) {
+  for (const [store, was] of seen) {
+    if (`${path}/`.startsWith(`${store}/`) && stamp(store) !== was) {
+      opened(store);
+    }
+  }
   for (const [store, version] of newer) {
     if (`${path}/`.startsWith(`${store}/`)) {
       throw new Error(
@@ -62,11 +74,13 @@ export function writable(path: string) {
  * number, read as it is and never written (`writable`). A store not made yet is left alone.
  */
 export function opened(store: string) {
+  seen.set(store, stamp(store));
   if (!existsSync(store)) {
     return;
   }
   const file = join(store, "version");
   const version = existsSync(file) ? readFileSync(file, "utf-8").trim() : "0";
+  newer.delete(store);
   if (!/^\d+$/.test(version) || Number(version) > STORE) {
     newer.set(store, version);
   } else if (Number(version) < STORE) {

@@ -86,6 +86,23 @@ describe("watchRepo", () => {
     expect(await w.told(2)).toBe(true);
   });
 
+  test("a file git ignores, written in a folder it tracks, is no change: an editor's swap file, a build's output; a file it doesn't ignore beside them still is", async () => {
+    const dir = repo({ ".gitignore": "*.swp\n*.js\n", "src/job.ts": "a\n" });
+    let lists = 0;
+    const w = watched(dir, {
+      ...io,
+      git: (args) => (args.includes("-co") && lists++, io.git(args)),
+    });
+    await w.ready;
+    write(dir, { "src/.job.ts.swp": "x", "src/job.js": "x", "a.js": "x" });
+    rmSync(join(dir, "src/.job.ts.swp"));
+    expect(await w.told(1, 500 * slow)).toBe(false);
+    // Not even its folders listed again
+    expect(lists).toBe(1);
+    write(dir, { "src/job.js": "y", "src/job.ts": "b\n" });
+    expect(await w.told(1)).toBe(true);
+  });
+
   test("an agent's edit in a worktree of a submodule is told, as a workspace's tasks run there", async () => {
     const lib = repo({ "l.ts": "l\n" });
     const ws = repo({ ".gitignore": "worktrees/\n" });

@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
   symlinkSync,
   utimesSync,
@@ -544,6 +545,21 @@ describe("the store's format version", () => {
       saveNote(`${store}2`, note("c", "s1", OLD.created));
     }
   });
+});
+
+test("a store a newer treefy stamps while this one runs is read again: from then on it is never written, each write saying to update treefy", () => {
+  const store = write(`${scratch()}/treefy`, { version: `${STORE}\n` });
+  opened(store);
+  saveNote(store, note("a", "s1", "2026-11-25T09:00:00.000Z"));
+  // As the newer treefy writes its version: a file of its own, renamed over this one's
+  writeFileSync(`${store}/version.tmp`, "3\n");
+  renameSync(`${store}/version.tmp`, `${store}/version`);
+  expect(() =>
+    saveNote(store, note("b", "s1", "2026-11-25T09:00:00.000Z"))
+  ).toThrow(
+    `${store} is store version 3, and this treefy writes version 2: update treefy`
+  );
+  expect(notes(store, "s1").map((n) => n.id)).toEqual(["a"]);
 });
 
 describe("a session's name, and what your agent has read of it (round 10)", () => {

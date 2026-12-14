@@ -50,7 +50,9 @@ export async function applyHunk(
   );
   writeFileSync(
     temp,
-    `--- a/${path}\n+++ b/${path}\n@@ -${h.old},${h.oldLines} +${h.new},${h.newLines} @@${h.context ? ` ${h.context}` : ""}\n${h.lines.join("\n")}\n`
+    `--- a/${path}\n+++ b/${path}\n@@ -${h.old},${h.oldLines} +${h.new},${h.newLines} @@${h.context ? ` ${h.context}` : ""}\n${h.lines.join("\n")}\n`,
+    // Your file's lines, in a folder every account can read
+    { mode: 0o600 }
   );
   try {
     const out = await io.git([

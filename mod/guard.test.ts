@@ -23,6 +23,8 @@ type Shop = {
   tools?: string[];
   /** What `treefy notes` prints of the open notes the person left in the app; none open when unset. */
   notes?: string;
+  /** More files to read, by their path. */
+  files?: Record<string, string>;
 };
 
 /** The shop's tree doc, and a Markdown file that isn't one. */
@@ -38,6 +40,54 @@ const UPLOAD = t(
 const FILES: Record<string, string> = {
   "/shop/docs/upload.md": UPLOAD,
   "/shop/docs/notes.md": "# Notes\n\nWords, no tree.\n",
+  // A repo that doesn't use treefy, its README read as a tree doc: a title, a layout tree, a section
+  "/plain/README.md": t(
+    "# plain",
+    "",
+    "```tree",
+    "plain",
+    "└── src/ → the code",
+    "```",
+    "",
+    "## Setup",
+    "",
+    "Run it.",
+    ""
+  ),
+};
+
+/** The folders there are, a link among them: /shop/notes leads to the store's sessions. */
+const DIRS = [
+  "/shop",
+  "/shop/src",
+  "/shop/docs",
+  "/shop/notes",
+  "/shop/.git",
+  "/shop/.git/treefy",
+  "/shop/.git/treefy/sessions",
+  "/plain",
+  "/plain/docs",
+  "/plain/.git",
+];
+const LINKS: Record<string, string> = {
+  "/shop/notes": "/shop/.git/treefy/sessions",
+};
+
+/** Where a path lands, its . and .. folded and its links followed. */
+const landing = (path: string) => {
+  const out: string[] = [];
+  for (const p of path.split("/")) {
+    if (p === "..") {
+      out.pop();
+    } else if (p !== ".") {
+      out.push(p);
+    }
+  }
+  const folded = out.join("/");
+  const link = Object.keys(LINKS).find(
+    (l) => folded === l || folded.startsWith(`${l}/`)
+  );
+  return link ? LINKS[link] + folded.slice(link.length) : folded;
 };
 
 const DOCS: Record<string, string> = {
@@ -69,19 +119,23 @@ function shop(on: On, s: Shop = {}) {
     const [cmd, ...rest] = e.argv;
     if (cmd === "git") {
       const dir = rest[1]!;
-      if (!(dir === "/shop" || dir.startsWith("/shop/"))) {
+      const top = ["/shop", "/plain"].find(
+        (r) => dir === r || dir.startsWith(`${r}/`)
+      );
+      if (!top) {
         return done(128);
       }
-      // Where the store is: the shop's git folder, and no superproject around it
+      // Where the store is: the repo's git folder, and no superproject around it
       if (rest.includes("--git-common-dir")) {
-        return done(0, "/shop/.git\n");
+        return done(0, `${top}/.git\n`);
       }
       if (rest.includes("--show-superproject-working-tree")) {
         return done(0);
       }
+      const prefix = `${dir.slice(top.length + 1)}${dir === top ? "" : "/"}`;
       return done(
         0,
-        `/shop\n${dir.slice("/shop/".length)}${dir === "/shop" ? "" : "/"}\n`
+        rest.includes("--show-prefix") ? `${top}\n${prefix}\n` : `${top}\n`
       );
     }
     if (cmd !== "sh" || rest[1] !== TREEFY) {
@@ -128,18 +182,25 @@ function shop(on: On, s: Shop = {}) {
         }
       : done(0);
   });
-  on("fs.exists", (_, e) => ({
-    value: [
-      "/shop",
-      "/shop/src",
-      "/shop/docs",
-      "/shop/.git",
-      "/shop/.git/treefy",
-      "/shop/.git/treefy/sessions",
-    ].includes(e.path),
-  }));
+  on("fs.exists", (_, e) => ({ value: DIRS.includes(e.path) }));
+  on("fs.stat", (_, e) => {
+    const real = landing(e.path);
+    const file = real in FILES || real in (s.files ?? {});
+    if (!file && !DIRS.includes(real)) {
+      throw new Error(`stat ${e.path} failed: ENOENT`);
+    }
+    return {
+      value: {
+        kind: file ? "file" : "dir",
+        size: 0,
+        mtimeMs: 0,
+        isLink: e.path in LINKS,
+        ...(e.resolve && { realPath: real }),
+      },
+    };
+  });
   on("fs.read", (_, e) => {
-    const text = FILES[e.path];
+    const text = { ...FILES, ...s.files }[e.path];
     if (text === undefined) {
       throw new Error(`ENOENT: ${e.path}`);
     }
@@ -243,6 +304,16 @@ test("a file no node names gets a nudge to name it in its flow, once; a new fold
   ).toEqual([nudge("src/new/deep.ts")]);
   expect((await edit($, "/shop/docs/notes.md")).context).toBeUndefined();
   expect((await edit($, "/shop/src/log.test.ts")).context).toBeUndefined();
+});
+
+test("whether a repo has tree docs at all is asked once: the first edits of two files no node names list them once", async ($, on) => {
+  const s: Shop = {};
+  shop(on, s);
+  await edit($, "/shop/src/log.ts");
+  await edit($, "/shop/src/other.ts");
+  expect(s.ran?.filter((r) => r === "docs in /shop")).toEqual([
+    "docs in /shop",
+  ]);
 });
 
 for (const [what, s] of [
@@ -361,6 +432,50 @@ test("a file in the store, the outermost repo's .git/treefy/, is refused before 
     })
   ).toEqual({ deny: STORE_NO("/shop/.git/treefy/tours/new/t.md") });
   expect(s.tools).toBeUndefined();
+});
+
+test("a path into the store through .. or a linked folder is refused as the store, by where it lands", async ($, on) => {
+  const s: Shop = {};
+  shop(on, s);
+  for (const file of [
+    "/shop/src/../.git/treefy/sessions/s1.json",
+    "/shop/src/new/../../.git/treefy/sessions/s1.json",
+    "/shop/src/new/../../../../shop/.git/treefy/sessions/s1.json",
+    "/shop/notes/s1.json",
+  ]) {
+    expect(await edit($, file)).toEqual({ deny: STORE_NO(file) });
+  }
+  expect(s.tools).toBeUndefined();
+});
+
+test("a tree doc in a repo that doesn't use treefy, with no store and no root doc, passes: its README is the agent's to edit; outside a repo too", async ($, on) => {
+  const s: Shop = {};
+  shop(on, s);
+  expect((await edit($, "/plain/README.md")).deny).toBeUndefined();
+  for (const file_path of ["/plain/README.md", "/elsewhere/README.md"]) {
+    expect(
+      (await $.tool.call({ tool: "Write", file_path, content: UPLOAD })).deny
+    ).toBeUndefined();
+  }
+  expect(s.tools).toEqual([
+    "Edit /plain/README.md",
+    "Write /plain/README.md",
+    "Write /elsewhere/README.md",
+  ]);
+});
+
+test("a repo with a root doc uses treefy, store or not: its tree docs are refused", async ($, on) => {
+  shop(on, { files: { "/plain/docs/index.md": UPLOAD } });
+  expect(await edit($, "/plain/README.md")).toEqual({
+    deny: DOC_NO("/plain/README.md"),
+  });
+});
+
+test("a pre-release treefy has the verbs of its version: 0.30.0-rc.1 refuses as 0.30.0 does", async ($, on) => {
+  shop(on, { version: "0.30.0-rc.1" });
+  expect(await edit($, "/shop/docs/upload.md")).toEqual({
+    deny: DOC_NO("/shop/docs/upload.md"),
+  });
 });
 
 for (const [what, given] of [

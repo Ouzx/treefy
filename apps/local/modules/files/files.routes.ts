@@ -1,4 +1,10 @@
-import { existsSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 
 import { branchOf, linkedDir, LIVE, patch, targetOf } from "@treefy/core";
@@ -68,7 +74,7 @@ export async function filesRoutes(
       // A path whose first folder isn't one here but a linked repo's name, as a tour's step in another repo names one, is read
       // there, in its worktree on the review's branch (core review.ts#linkedDir); a repo by that name beside the project on that
       // branch is linked first, with no press (links.ts#autoLink)
-      const first = path.slice(0, path.indexOf("/"));
+      const first = path.slice(0, Math.max(path.indexOf("/"), 0));
       const far = async () => {
         if (!first || nameFlaw(first) || existsSync(join(repo.top, first))) {
           return undefined;
@@ -302,6 +308,10 @@ export async function filesRoutes(
         );
       }
       const text = await io.read(place.dir, place.path);
+      // Written back as UTF-8 only when its bytes are already that: a Latin-1 file's other lines would turn to U+FFFD
+      if (text !== undefined && !Buffer.from(text).equals(readFileSync(file))) {
+        return fail(400, `${n.at.file} is not UTF-8: apply it by hand`);
+      }
       const lines = text?.split("\n");
       const [was, now] = b.undo
         ? [n.suggest.to, n.suggest.from]
@@ -317,16 +327,25 @@ export async function filesRoutes(
           `${n.at.file}:${n.at.lines[0]} no longer reads as the suggestion ${b.undo ? "left it" : "expects"}: suggest again on the lines as they are`
         );
       }
+      // A suggestion that only adds lines after the ones it names still finds them once applied: done already, not again
+      const after = bare(now).split("\n");
+      if (
+        after.length > count &&
+        bare(lines.slice(at, at + after.length).join("\n")) === after.join("\n")
+      ) {
+        return fail(
+          409,
+          `${n.at.file}:${n.at.lines[0]} already ${b.undo ? "reads as before the suggestion" : "holds the suggestion"}`
+        );
+      }
       const crlf = text!.includes("\r\n");
       const last = !!block.at(-1)?.endsWith("\r");
       lines.splice(
         at,
         count,
-        ...bare(now)
-          .split("\n")
-          .map((l, i, all) =>
-            (i < all.length - 1 ? crlf : last) ? `${l}\r` : l
-          )
+        ...after.map((l, i, all) =>
+          (i < all.length - 1 ? crlf : last) ? `${l}\r` : l
+        )
       );
       writeFileSync(file, lines.join("\n"));
       return Response.json({ file: n.at.file });

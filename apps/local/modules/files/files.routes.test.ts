@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { join } from "node:path";
 
 import {
   branch,
@@ -48,6 +49,21 @@ describe("API", () => {
       [404, "application/json", '{"error":"no file README.md"}']
     );
     expect((await get("/api/file?path=src/none.ts")).status).toBe(404);
+  });
+
+  test("/api/file: a path with no folder, missing, is no linked repo's: a repo beside the project named as the path less its last letter isn't linked", async () => {
+    const around = scratch();
+    const made = (path: string) => (mkdirSync(path, { recursive: true }), path);
+    const dir = repo({ "src/job.ts": JOB }, made(join(around, "shop")));
+    git(dir, "checkout", "-qb", "wt/pay");
+    commit(dir, { "src/job.ts": SEND });
+    const web = repo({ "a.md": "a\n" }, made(join(around, "web")));
+    git(web, "worktree", "add", "-qb", "wt/pay", join(around, "wt-web-pay"));
+    const { get, json } = await start(dir);
+    expect(
+      (await get("/api/file?path=webs&entry=branch:wt/pay&side=head")).status
+    ).toBe(404);
+    expect((await json("/api/linked")).repos).toEqual({});
   });
 
   test("/api/file: a binary file's bytes never go out, only its size behind the binary mark", async () => {
@@ -490,6 +506,65 @@ describe("suggestions applied", () => {
     expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(
       `${crlf.slice(0, -2)}\r\n// sent`
     );
+  });
+
+  test("a file that isn't UTF-8 is refused, not written back as UTF-8: its other lines' bytes stay as they are", async () => {
+    // Latin-1: é and ï are one byte each, which UTF-8 would read as U+FFFD and write as three
+    const latin = Buffer.from(JOB.replace("{", "{ // café, naïve"), "latin1");
+    const dir = repo({ "src/job.ts": JOB });
+    writeFileSync(`${dir}/src/job.ts`, latin);
+    const { send, post } = await start(dir);
+    await post(suggestion("n-latin", `worktree:${dir}`));
+    const r = await ask(send, { id: "n-latin" });
+    expect([r.status, await r.json()]).toEqual([
+      400,
+      { error: "src/job.ts is not UTF-8: apply it by hand" },
+    ]);
+    expect(readFileSync(`${dir}/src/job.ts`).equals(latin)).toBe(true);
+  });
+
+  test("a suggestion that only adds lines after the ones it names is applied once: a second press, or a second undo of one that takes lines away, writes nothing", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    const { send, post } = await start(dir);
+    await post(
+      suggestion("n-add", `worktree:${dir}`, {
+        suggest: {
+          from: "  return batch.length",
+          to: "  return batch.length\n  // sent",
+        },
+      })
+    );
+    await post(
+      suggestion("n-cut", `worktree:${dir}`, {
+        at: { file: "src/job.ts", lines: [1, 2] },
+        suggest: {
+          from: "export function send(batch: string[]) {\n  return batch.length",
+          to: "export function send(batch: string[]) {",
+        },
+      })
+    );
+    const added = JOB.replace(
+      "  return batch.length\n",
+      "  return batch.length\n  // sent\n"
+    );
+    expect((await ask(send, { id: "n-add" })).status).toBe(200);
+    const again = await ask(send, { id: "n-add" });
+    expect([again.status, await again.json()]).toEqual([
+      409,
+      { error: "src/job.ts:2 already holds the suggestion" },
+    ]);
+    expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(added);
+    expect((await ask(send, { id: "n-add", undo: true })).status).toBe(200);
+    expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(JOB);
+    // Taken back, a suggestion that takes lines away puts them back once
+    expect((await ask(send, { id: "n-cut" })).status).toBe(200);
+    expect((await ask(send, { id: "n-cut", undo: true })).status).toBe(200);
+    const twice = await ask(send, { id: "n-cut", undo: true });
+    expect([twice.status, await twice.json()]).toEqual([
+      409,
+      { error: "src/job.ts:1 already reads as before the suggestion" },
+    ]);
+    expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(JOB);
   });
 
   test("a suggestion is written into its file in place: its mode kept, and through a link to the file it names in this workspace, the link kept", async () => {

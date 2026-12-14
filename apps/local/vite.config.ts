@@ -48,4 +48,19 @@ export default defineConfig(({ mode }) => ({
   },
   oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
   root: app,
+  // In dev, /@fs/ serves only what the app loads, never the rest of the checkout (apps/api/.dev.vars among it): no key guards
+  // the page's files
+  server: {
+    fs: {
+      allow: [
+        import.meta.dirname,
+        ...[
+          "apps/cli/shared",
+          "packages/core",
+          "packages/look",
+          "node_modules",
+        ].map((p) => join(import.meta.dirname, "../..", p)),
+      ],
+    },
+  },
 }));

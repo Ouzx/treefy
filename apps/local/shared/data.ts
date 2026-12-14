@@ -4,6 +4,8 @@ import { basename, join } from "node:path";
 import { catalog, idOf, integration } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
+// The core's list of a repo's worktrees, which its index doesn't export
+import { worktrees as listed } from "../../../packages/core/src/review/repo";
 import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "../app/types";
 import type { Commit, Entry, Project, Side } from "../app/types";
 import { emojify } from "./emoji";
@@ -135,31 +137,15 @@ async function staleOf(
 }
 
 /**
- * Each worktree's folder, by the branch checked out in it. The first is the repo's own checkout, which git names by its git folder
- * in a submodule it absorbed: its checkout instead.
+ * Each worktree's folder, by the branch checked out in it, as the core lists them: a repo's own checkout first, an absorbed
+ * submodule's by its checkout, not its git folder; one whose folder was deleted by hand (prunable) is none.
  */
-export async function worktrees(io: Io, root: string) {
-  const out = new Map<string, string>();
-  let at: string | undefined;
-  for (const line of (
-    await io.git(["-C", root, "worktree", "list", "--porcelain"])
-  ).split("\n")) {
-    if (line.startsWith("worktree ")) {
-      const path = line.slice(9);
-      at =
-        at === undefined
-          ? (
-              await io
-                .git(["-C", path, "rev-parse", "--show-toplevel"])
-                .catch(() => "")
-            ).trim() || path
-          : path;
-    } else if (line.startsWith("branch refs/heads/")) {
-      out.set(line.slice(18), at!);
-    }
-  }
-  return out;
-}
+export const worktrees = async (io: Io, root: string) =>
+  new Map(
+    (await listed(io, root)).flatMap((w) =>
+      w.branch ? [[w.branch, w.path] as const] : []
+    )
+  );
 
 /**
  * The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest

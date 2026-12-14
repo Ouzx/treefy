@@ -20,6 +20,17 @@ async function treefy($: EngineInterface, cwd: string, ...words: string[]) {
   return ran?.exitCode === 0 ? ran.stdout : undefined;
 }
 
+/** Git for the core: what it prints, its exit 1 a "no", a failure thrown. */
+function gitOf($: EngineInterface) {
+  return async (args: string[]) => {
+    const ran = await $.process.run(["git", ...args]);
+    if (ran.exitCode > 1) {
+      throw new Error(ran.stderr);
+    }
+    return ran.stdout;
+  };
+}
+
 /** The nearest folder there is around a file, "" for the top: a Write makes the folders it needs. */
 async function nearest($: EngineInterface, file: string) {
   let dir = file;
@@ -32,10 +43,13 @@ async function nearest($: EngineInterface, file: string) {
 /** The first treefy with every verb a refusal names (doc edit --title, section set's root words): an older one, or none, refuses nothing. */
 const VERBS = [0, 25, 0];
 
-/** Whether the installed treefy, asked in a folder, has those verbs. */
+/** Whether the installed treefy, asked in a folder, has those verbs: a pre-release (0.30.0-rc.1) by its first three numbers. */
 async function hasVerbs($: EngineInterface, cwd: string) {
-  const v = (await treefy($, cwd, "--version"))?.trim().split(".").map(Number);
-  if (v?.length !== 3 || v.some(Number.isNaN)) {
+  const v = /^(\d+)\.(\d+)\.(\d+)/
+    .exec((await treefy($, cwd, "--version"))?.trim() ?? "")
+    ?.slice(1)
+    .map(Number);
+  if (!v) {
     return false;
   }
   const i = v.findIndex((n, k) => n !== VERBS[k]);
@@ -59,32 +73,81 @@ export async function refusal(
     : undefined;
 }
 
+/** Where a path lands: its own real path, or its nearest folder's and the rest, with . and .. folded, as a Write makes them. */
+async function landing($: EngineInterface, file: string) {
+  const real = async (p: string) =>
+    (
+      await $.fs.stat(p, { resolve: true }).catch(() => undefined)
+    )?.realPath?.replaceAll("\\", "/");
+  const own = await real(file);
+  if (own) {
+    return own;
+  }
+  const dir = await nearest($, file);
+  const base = (await real(dir || "/")) ?? dir;
+  const out: string[] = [];
+  for (const p of `${base}/${file.slice(dir.length)}`.split("/")) {
+    // Its root, "" or a drive's, stays, as .. there is the root again
+    if (p === ".." && out.length > 1) {
+      out.pop();
+    } else if (p !== ".." && p !== "." && (p || !out.length)) {
+      out.push(p);
+    }
+  }
+  return out.join("/");
+}
+
+/**
+ * Whether the repo around a file uses treefy: its home has a store, or its top a root doc (index.md or docs/index.md, a tree doc).
+ * Outside a repo, it doesn't.
+ */
+async function usesTreefy($: EngineInterface, file: string) {
+  const dir = (await nearest($, file)) || "/";
+  const top = await $.process
+    .run(["git", "-C", dir, "rev-parse", "--show-toplevel"])
+    .catch(() => undefined);
+  if (top?.exitCode !== 0) {
+    return false;
+  }
+  if (await $.fs.exists((await home({ git: gitOf($) }, dir)).store)) {
+    return true;
+  }
+  for (const doc of ["index.md", "docs/index.md"]) {
+    const at = `${top.stdout.trim()}/${doc}`;
+    if (treeDoc((await $.fs.read(at).catch(() => undefined)) ?? "")) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** What refusal says, before it asks whether the installed treefy has the verbs it names. */
 async function refused($: EngineInterface, edited: string, written?: string) {
   const file = edited.replaceAll("\\", "/");
   if (
     /\.md$/i.test(file) &&
     ((written !== undefined && treeDoc(written)) ||
-      treeDoc((await $.fs.read(file).catch(() => undefined)) ?? ""))
+      treeDoc((await $.fs.read(file).catch(() => undefined)) ?? "")) &&
+    (await usesTreefy($, file))
   ) {
     return `treefy: ${file} is a tree doc, written through treefy, not as a file: its tree with treefy doc edit ${file} (the tree on stdin; --title <title> for its title), a node's section with treefy section set ${file}#<label> (the words on stdin; no label for the root's words), a new doc with treefy doc add <path> <title>; or treefy's MCP tools doc and section.`;
   }
-  // The store is a folder named treefy: a path with none is never in it, and asks git nothing
-  if (!file.includes("/treefy/")) {
+  // The store is a folder named treefy: a path that lands in none is never in it, and asks git nothing
+  const real = await landing($, file);
+  if (!real.includes("/treefy/")) {
     return undefined;
   }
-  const git = async (args: string[]) => {
-    const ran = await $.process.run(["git", ...args]);
-    if (ran.exitCode > 1) {
-      throw new Error(ran.stderr);
-    }
-    return ran.stdout;
-  };
-  const { store } = await home({ git }, (await nearest($, file)) || "/");
-  return file.startsWith(`${store}/`)
+  const { store } = await home(
+    { git: gitOf($) },
+    (await nearest($, real)) || "/"
+  );
+  return real.startsWith(`${store}/`)
     ? `treefy: ${file} is in treefy's store, which only treefy writes: use treefy notes, tour, prereview and doubt instead.`
     : undefined;
 }
+
+/** The repos, by their top folder, that have tree docs, as `treefy docs` lists them: a repo keeps them, so each is asked once. */
+const docful = new Set<string>();
 
 /**
  * What the first edit of a file hands over: the tree-doc nodes that name it, as `treefy docs <file>` lists them, to read and update in
@@ -129,9 +192,12 @@ export async function handOver(
       ].join("\n"),
     };
   }
-  // No tree docs at all: treefy isn't set up in this repo, and there's nothing to keep true
-  if (!(await treefy($, root, "docs"))?.trim()) {
-    return {};
+  // No tree docs at all: treefy isn't set up in this repo, and there's nothing to keep true. One that has them is asked once
+  if (!docful.has(root)) {
+    if (!(await treefy($, root, "docs"))?.trim()) {
+      return {};
+    }
+    docful.add(root);
   }
   return {
     root,
@@ -167,14 +233,7 @@ export async function flagsOf($: EngineInterface, root: string) {
  * the installed `treefy notes` prints them, which marks them read; none open, no store or no treefy, nothing (ADR-115).
  */
 export async function notesAtStart($: EngineInterface, cwd: string) {
-  const git = async (args: string[]) => {
-    const ran = await $.process.run(["git", ...args]);
-    if (ran.exitCode > 1) {
-      throw new Error(ran.stderr);
-    }
-    return ran.stdout;
-  };
-  const store = await home({ git }, cwd).then(
+  const store = await home({ git: gitOf($) }, cwd).then(
     (h) => h.store,
     () => undefined
   );

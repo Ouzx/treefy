@@ -23,7 +23,16 @@ import {
 import { describe, expect, test } from "vitest";
 
 import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "../app/types";
-import { commits, file, image, isoDate, log, project, safe } from "./data";
+import {
+  commits,
+  file,
+  image,
+  isoDate,
+  log,
+  project,
+  safe,
+  worktrees,
+} from "./data";
 import { io } from "./io";
 
 const JOB = t(
@@ -184,6 +193,19 @@ describe("project", () => {
       at("branch:wt/own")?.worktree,
       at(`worktree:${wt}`)?.branch,
     ]).toEqual([wt, `${dir}/lib`, "wt/send"]);
+  });
+
+  test("a worktree whose folder was deleted by hand is no worktree: git lists it as prunable, and no branch names it, so Clean up never runs git in it", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    const [kept, gone] = [`${scratch()}/wt-kept`, `${scratch()}/wt-gone`];
+    git(dir, "worktree", "add", "-q", "-b", "wt/kept", kept);
+    git(dir, "worktree", "add", "-q", "-b", "wt/gone", gone);
+    rmSync(gone, { recursive: true });
+    expect(git(dir, "worktree", "list", "--porcelain")).toContain("prunable");
+    expect([...(await worktrees(io, dir))]).toEqual([
+      ["main", dir],
+      ["wt/kept", kept],
+    ]);
   });
 
   test("reading it runs no program a repo's own config names: core.fsmonitor is off for every git it runs", async () => {

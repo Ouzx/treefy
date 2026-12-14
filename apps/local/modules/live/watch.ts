@@ -27,6 +27,10 @@ export function watchRepo(
   const watchers = new Map<string, FSWatcher>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  // What changed since things last settled: a name in a git folder, or none, is a change; a worktree's files, by worktree, are
+  // one unless git ignores each (an editor's swap file, a build's output), which asks git nothing more
+  let sure = false;
+  let written = new Map<string, Set<string>>();
   const lines = (out: string) => out.split("\n").filter(Boolean);
   const arm = async () => {
     try {
@@ -78,8 +82,11 @@ export function watchRepo(
           gits.push(g);
         }
       }
-      // Each folder to watch, with what in it counts
-      const want = new Map<string, (file: string) => boolean>();
+      // Each folder to watch, with what a name in it is: a change, none, or a worktree's file, its path there
+      const want = new Map<
+        string,
+        (file: string) => boolean | [string, string]
+      >();
       for (const t of trees) {
         const ls = (...args: string[]) =>
           io
@@ -88,14 +95,14 @@ export function watchRepo(
         for (const f of (await ls("-co")).split("\0")) {
           // Its folder and those above it, where a new folder shows up
           for (let d = f && dirname(f); d && !want.has(join(t, d));) {
-            want.set(join(t, d), () => true);
+            want.set(join(t, d), inTree(t, d));
             d = d === "." ? "" : dirname(d);
           }
         }
         // A new folder with no file yet, where one may come much later
         for (const d of (await ls("-o", "--directory")).split("\0")) {
           if (d.endsWith("/") && !want.has(join(t, d.slice(0, -1)))) {
-            want.set(join(t, d.slice(0, -1)), () => true);
+            want.set(join(t, d.slice(0, -1)), inTree(t, d.slice(0, -1)));
           }
         }
       }
@@ -123,8 +130,9 @@ export function watchRepo(
               if (kind === "rename" && file === basename(dir)) {
                 (w.close(), watchers.delete(dir));
               }
-              if (!file || keep(String(file))) {
-                settle();
+              const what = file ? keep(String(file)) : true;
+              if (what) {
+                settle(what);
               }
             });
             watchers.set(dir, w);
@@ -138,12 +146,38 @@ export function watchRepo(
       }
     } catch {}
   };
+  const inTree = (t: string, d: string) => (f: string) =>
+    [t, join(d, f)] as [string, string];
+  /** Whether git ignores every file written, each in its worktree; when git can't say, they are a change. */
+  const ignored = async (files: Map<string, Set<string>>) => {
+    for (const [t, names] of files) {
+      const out = await io
+        .git(["-C", t, "check-ignore", "--", ...names])
+        .catch(() => "");
+      // A line each it ignores, an unusual name quoted on its line
+      if (out.split("\n").filter(Boolean).length < names.size) {
+        return false;
+      }
+    }
+    return true;
+  };
   // One at a time, in order, so the last to finish read git last
   let arming = arm();
-  const settle = () => {
+  const settle = (what: true | [string, string]) => {
+    if (what === true) {
+      sure = true;
+    } else {
+      written.set(what[0], (written.get(what[0]) ?? new Set()).add(what[1]));
+    }
     clearTimeout(timer);
     timer = setTimeout(() => {
-      arming = arming.then(arm).then(() => {
+      const [all, files] = [sure, written];
+      [sure, written] = [false, new Map()];
+      arming = arming.then(async () => {
+        if (!all && (await ignored(files))) {
+          return;
+        }
+        await arm();
         if (!stopped) {
           changed();
         }

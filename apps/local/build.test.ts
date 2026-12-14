@@ -5,6 +5,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { join } from "node:path";
 
 import { repo, scratch } from "@treefy/core/test/fixture";
 import { expect, test } from "vitest";
@@ -108,6 +109,26 @@ test("the dev server: Vite serves the page and the highlighter's worker from the
     ]);
     expect(await worker.text()).toContain("postMessage");
     expect(await (await get("/api/projects")).json()).toHaveLength(1);
+    // Vite serves what the app loads, and no other file of the checkout: another account's curl, with no key, reads no
+    // apps/api/.dev.vars
+    const checkout = join(import.meta.dirname, "../..");
+    const fs = async (path: string) =>
+      (await fetch(`http://127.0.0.1:${server.port}/@fs${checkout}/${path}`))
+        .status;
+    expect(
+      await Promise.all(
+        [
+          "packages/core/src/index.ts",
+          "packages/look/tokens.css",
+          "apps/cli/shared/body.ts",
+        ].map(fs)
+      )
+    ).toEqual([200, 200, 200]);
+    expect(
+      await Promise.all(
+        ["apps/api/package.json", "package.json", "apps/cli/treefy.ts"].map(fs)
+      )
+    ).toEqual([403, 403, 403]);
   } finally {
     server.stop(true);
   }
