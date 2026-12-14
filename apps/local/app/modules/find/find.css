@@ -102,6 +102,15 @@
 .cl.fd-on > .ln:first-of-type {
   box-shadow: inset 3px 0 0 var(--amber-fill);
 }
+/* Every match of the find on screen, and of Files' search in its file, lit; the one gone to stronger, over them (shared/lit.ts) */
+::highlight(fd-all),
+::highlight(sx-all) {
+  background-color: rgba(245, 166, 35, 0.22);
+}
 ::highlight(fd-hit) {
-  background-color: rgba(245, 166, 35, 0.5);
+  background-color: rgba(245, 166, 35, 0.6);
+}
+/* A selection's other places in the code on screen, as VS Code lights them: quieter than the find's */
+::highlight(sel-all) {
+  background-color: color-mix(in srgb, var(--accent) 22%, transparent);
 }

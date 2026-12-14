@@ -340,7 +340,7 @@ export const HELP: [
       ["Every node in full, or each on one line", ["details"]],
       ["Open VS Code at the line you're on", ["editor"]],
       [
-        "Find in the page: the review's flows and code, the Wizard's steps; elsewhere, search the code",
+        "Find in the page, every match on screen lit: the review's flows and code, the Wizard's steps, Diff's code; elsewhere, search the code",
         ["searchCode"],
       ],
       ["These keys", ["help"]],

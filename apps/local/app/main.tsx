@@ -6,6 +6,7 @@ import { Shell } from "./modules/shell/Shell";
 import { Unreached } from "./modules/shell/Unreached";
 import { appWindow, browserKey } from "./shared/appwin";
 import { color, warm } from "./shared/highlight";
+import { lightSelections } from "./shared/lit";
 import { pushes, restore, spotsOf, Steps, travel } from "./shared/nav";
 import type { Spots } from "./shared/nav";
 import { wake } from "./shared/sound";
@@ -214,6 +215,8 @@ void (async () => {
     return;
   }
   watchRing(document);
+  // A selection in code lights its other places on screen
+  lightSelections();
   // The chime's way out wakes as a press starts, so the chime a click brings rings on it
   for (const type of ["pointerdown", "keydown"]) {
     document.addEventListener(type, () => settings.value.sound && wake(), true);

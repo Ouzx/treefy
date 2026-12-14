@@ -92,3 +92,31 @@ test.describe("what opens on top stays inside the window, and the keys that open
     await expect(page.locator(".palette input")).toHaveValue("prs: ");
   });
 });
+
+test.describe("matches lit as VS Code lights them", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("the find lights every match in the code on screen, the one gone to stronger; a selection lights its other places", async ({
+    page,
+  }) => {
+    await open(page, views.diff);
+    await page.keyboard.press("Control+KeyF");
+    await page.keyboard.type("tea");
+    await page.waitForTimeout(400);
+    const size = (name: string) =>
+      page.evaluate((n) => CSS.highlights.get(n)?.size ?? 0, name);
+    expect(await size("fd-all")).toBeGreaterThan(1);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    expect(await size("fd-hit")).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => size("fd-all")).toBe(0);
+    await page.locator(".chgpane .cl .src").first().selectText();
+    await page.evaluate(() => {
+      const s = getSelection()!;
+      const n = s.anchorNode!;
+      s.setBaseAndExtent(n, 0, n, Math.min(3, n.textContent!.length));
+    });
+    await expect.poll(() => size("sel-all")).toBeGreaterThan(0);
+  });
+});

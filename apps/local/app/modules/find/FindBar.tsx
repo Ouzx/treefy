@@ -20,6 +20,7 @@ import {
   Wand,
   X,
 } from "../../shared/icons";
+import { light, rangesOf } from "../../shared/lit";
 import { useLayer } from "../../shared/Modal";
 import { hidden } from "../../shared/NoiseMenu";
 import { flash, reveal, scrollerOf, unreveal } from "../../shared/scroll";
@@ -49,9 +50,14 @@ export const walked = signal<
   { review: Review; steps: readonly StepLike[] } | undefined
 >(undefined);
 
-/** Where the page's find works: Review and the Wizard, whose code is drawn only near the view, so the browser's find can't reach it. */
+/**
+ * Where the page's find works: Review, the Wizard and Diff, whose code is drawn only near the view, so the browser's find can't reach
+ * it. Every match on screen is lit, the one gone to stronger (shared/lit.ts#light).
+ */
 const findable = () =>
-  route.value.view === "review" || route.value.view === "wizard";
+  route.value.view === "review" ||
+  route.value.view === "wizard" ||
+  route.value.view === "diff";
 
 /**
  * Ctrl or ⌘ and F, in a field too: on Review and the Wizard, the page's own find opens, its field picked; pressed in it, it closes,
@@ -78,7 +84,11 @@ export function FindBar() {
     }
   }, [on]);
   return on ? (
-    <Bar key={route.value.view} wizard={route.value.view === "wizard"} />
+    <Bar
+      key={route.value.view}
+      wizard={route.value.view === "wizard"}
+      diff={route.value.view === "diff"}
+    />
   ) : null;
 }
 
@@ -96,8 +106,13 @@ const at = (l: Line) =>
  * Enter or the bar's arrows, and listed by where they are; ↓ and ↑ in the field move a cursor through the rows listed, going nowhere,
  * and Enter then goes to its row. A pick goes there, its line brought into view and lit, the words marked.
  */
-function Bar({ wizard }: { wizard: boolean }) {
+function Bar({ wizard, diff }: { wizard: boolean; diff: boolean }) {
   const q = query.value;
+  // Every match in the code on screen, lit while the bar is open
+  useEffect(() => {
+    light("fd-all", q ? pattern(q) : undefined);
+    return () => light("fd-all", undefined);
+  }, [q]);
   const w = walked.value;
   const review = wizard ? w?.review : reviews.value.get(shown.value ?? "");
   const lines = useMemo(
@@ -107,7 +122,8 @@ function Bar({ wizard }: { wizard: boolean }) {
           ? stepLines(w.review, w.steps)
           : []
         : review
-          ? reviewLines(review)
+          ? // Diff shows no flows: its code alone
+            reviewLines(review).filter((l) => !diff || l.at.kind === "code")
           : [],
     [wizard ? w : review]
   );
@@ -418,37 +434,14 @@ const unmark = () => {
   CSS.highlights?.delete("fd-hit");
 };
 
-/** Marks every match in some elements' text, across the spans a line's colors split it into. */
+/** Marks every match in some elements' text, the one gone to, over the others lit (shared/lit.ts#rangesOf). */
 function mark(els: Element[], re: RegExp) {
   if (!CSS.highlights) {
     return;
   }
-  const ranges: Range[] = [];
-  for (const el of els) {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    const texts: Text[] = [];
-    const starts: number[] = [];
-    let all = "";
-    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-      starts.push(all.length);
-      texts.push(t as Text);
-      all += (t as Text).data;
-    }
-    const point = (i: number, end: boolean) => {
-      let k = texts.length - 1;
-      while (k > 0 && (end ? starts[k]! >= i : starts[k]! > i)) {
-        k--;
-      }
-      return [texts[k]!, i - starts[k]!] as const;
-    };
-    for (const m of all.matchAll(re)) {
-      const r = new Range();
-      r.setStart(...point(m.index, false));
-      r.setEnd(...point(m.index + m[0].length, true));
-      ranges.push(r);
-    }
-  }
-  CSS.highlights.set("fd-hit", new Highlight(...ranges));
+  const h = new Highlight(...rangesOf(els, re));
+  h.priority = 1;
+  CSS.highlights.set("fd-hit", h);
 }
 
 /** Waits for something to draw: asked each frame, a second and a half at most. */

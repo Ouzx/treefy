@@ -6,6 +6,7 @@ import { Seg } from "../../shared/bits";
 import { finder, search } from "../../shared/box";
 import type { Naming } from "../../shared/FileSide";
 import { Book, ChevronRight, PathIcon, Search } from "../../shared/icons";
+import { light } from "../../shared/lit";
 import { plural, splitPath } from "../../shared/util";
 import { fill, go, name, readFile, reviews, route, src } from "../../store";
 import type { Def, Hit, Side } from "../../types";
@@ -34,6 +35,11 @@ export function SearchPane({
   const q = r.find ?? "";
   const s = useMemo(() => search(q), [q]);
   const find = useMemo(() => finder(s), [s]);
+  // What it finds, lit in the file open beside it, as VS Code lights a search's matches
+  useEffect(() => {
+    light("sx-all", find);
+    return () => light("sx-all", undefined);
+  }, [find]);
   const [side, setSide] = useState<"tree" | Side>("tree");
   const [by, setBy] = useState<"file" | "node">("file");
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
