@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as fx from "@treefy/core/test/fixture";
 import { expect, test } from "vitest";
 
 import type { Snapshot } from "./app/types";
@@ -39,4 +40,24 @@ test("given a folder, the sample's repo is made there and kept, the preview's te
   } finally {
     rmSync(keep, { recursive: true, force: true });
   }
+});
+
+test("run from a git hook in a linked worktree, whose environment names that worktree's git folder and index, it never touches that worktree", async () => {
+  const dir = fx.repo({ "a.txt": "a\n" });
+  const wt = join(fx.scratch(), "wt");
+  fx.git(dir, "worktree", "add", "-qb", "wt/x", wt);
+  const head = fx.git(wt, "rev-parse", "HEAD");
+  const gitDir = fx.git(wt, "rev-parse", "--absolute-git-dir").trim();
+  const was = { ...process.env };
+  Object.assign(process.env, {
+    GIT_DIR: gitDir,
+    GIT_INDEX_FILE: join(gitDir, "index"),
+  });
+  try {
+    expect(await sample()).toBe(readFileSync(file, "utf-8"));
+  } finally {
+    process.env = was;
+  }
+  expect(fx.git(wt, "rev-parse", "HEAD")).toBe(head);
+  expect(fx.git(wt, "status", "--porcelain")).toBe("");
 });

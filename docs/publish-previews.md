@@ -4,6 +4,7 @@
 Legend: ① must read
 Publishing the previews: at each release the sample repos are snapshotted, checked for anything of the machine, uploaded to the media bucket, and the cached preview pages go by the bucket's own notice (ADR-041, ADR-050)
 ├── 1. The command → one script from the repo's root, naming each sample repo's clone, its snapshot kept beside it, never in git → scripts/preview/publish.sh
+│     a clone whose folder isn't a sample's name, as /try/<name> takes it (a-z, 0-9 and -, a letter or digit first), refused before anything is built
 │   ├── `--try <repo>` → the repos named go together in one page, `try`, which `/try` serves
 │   └── `--no-upload` → builds and checks only
 ├── 2. Built → the local app first, then each repo snapshotted into one HTML page that holds the app and the repo's data, PRs read through `gh` ← see [[docs/web]]

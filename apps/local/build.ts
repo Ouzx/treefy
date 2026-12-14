@@ -27,13 +27,14 @@ export const sources = (paths: string[]) =>
     .map((f) => `${f}\0${readFileSync(join(top, f), "utf-8")}`)
     .join("\0");
 
-/** What a build is made from, as a hash: the app, the core's code it bundles, the build itself, and the packages' lock. */
+/** What a build is made from, as a hash: the app, the core's code it bundles, the look's tokens it imports, the build itself, and the packages' lock. */
 export const source = () =>
   createHash("sha256")
     .update(
       sources([
         "apps/local/app",
         "packages/core/src",
+        "packages/look",
         "apps/local/build.ts",
         "apps/local/vite.config.ts",
         "pnpm-lock.yaml",

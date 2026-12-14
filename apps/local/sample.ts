@@ -165,9 +165,13 @@ export async function sample(keep?: string) {
     keep ?? mkdtempSync(join(tmpdir(), "treefy-sample-")),
     "tea-timer"
   );
-  // Made the same way on any machine: its config, author and dates fixed
+  // Made the same way on any machine: its config, author and dates fixed; in its own folder, whatever git folder and index a git
+  // hook's environment names (a push from a linked worktree), which would take its commits
   const env = {
     ...process.env,
+    GIT_DIR: undefined,
+    GIT_INDEX_FILE: undefined,
+    GIT_WORK_TREE: undefined,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_AUTHOR_NAME: "Robin Ash",
@@ -194,7 +198,17 @@ export async function sample(keep?: string) {
     });
   };
   // The core's git calls too, whatever this machine's own config says
-  const was = [process.env.GIT_CONFIG_GLOBAL, process.env.GIT_CONFIG_NOSYSTEM];
+  const keys = [
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_NOSYSTEM",
+    "GIT_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_WORK_TREE",
+  ] as const;
+  const was = keys.map((k) => [k, process.env[k]] as const);
+  for (const k of keys) {
+    delete process.env[k];
+  }
   Object.assign(process.env, {
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
@@ -256,10 +270,7 @@ export async function sample(keep?: string) {
     if (!keep) {
       rmSync(dirname(top), { recursive: true, force: true });
     }
-    for (const [k, v] of [
-      ["GIT_CONFIG_GLOBAL", was[0]],
-      ["GIT_CONFIG_NOSYSTEM", was[1]],
-    ] as const) {
+    for (const [k, v] of was) {
       if (v === undefined) {
         delete process.env[k];
       } else {

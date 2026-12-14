@@ -33,3 +33,6 @@ pre-push:
       run: pnpm size
     - name: the app's look and speed
       run: sh scripts/app-checks.sh
+    # The plugin's mod: its tests and a typecheck, where claude is installed
+    - name: the plugin's mod
+      run: sh scripts/mod-checks.sh

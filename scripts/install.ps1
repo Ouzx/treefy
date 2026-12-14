@@ -17,6 +17,7 @@
   # One build, x64: Windows on ARM runs it as it runs any x64 program
   $name = 'treefy-cli-windows-x64.exe'
   $dir = if ($env:TREEFY_INSTALL) { $env:TREEFY_INSTALL } else { Join-Path $env:LOCALAPPDATA 'Programs\treefy' }
+  $exe = Join-Path $dir 'treefy.exe'
 
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ("treefy-" + [guid]::NewGuid())
   New-Item -ItemType Directory -Path $tmp | Out-Null
@@ -48,20 +49,28 @@
     }
 
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    Copy-Item (Join-Path $tmp $name) (Join-Path $dir 'treefy.exe') -Force
+    # A treefy.exe that runs (treefy app) can't be written over, but it can be renamed: it moves aside, and goes at the next install
+    # once nothing runs it
+    Get-ChildItem $dir -Filter 'treefy.exe.*.old' | Remove-Item -Force -ErrorAction SilentlyContinue
+    if (Test-Path $exe) { Move-Item $exe "$exe.$([guid]::NewGuid().ToString('N')).old" }
+    Copy-Item (Join-Path $tmp $name) $exe -Force
     if ($icon) { Copy-Item (Join-Path $tmp 'treefy.ico') $icon -Force }
   } finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
-  $exe = Join-Path $dir 'treefy.exe'
   Write-Host "treefy: installed $exe"
 
-  # On the PATH of every terminal opened from now on
-  $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+  # On the PATH of every terminal opened from now on. Read and written in the registry as it is, so an entry like %USERPROFILE%\bin
+  # keeps expanding (SetEnvironmentVariable would write it expanded, as plain text); then a variable of ours removed, as that call
+  # has Windows tell the programs that start terminals the environment changed
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  $path = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
   if (-not (($path -split ';') -contains $dir)) {
-    [Environment]::SetEnvironmentVariable('Path', ((@(($path + '').TrimEnd(';'), $dir) | Where-Object { $_ }) -join ';'), 'User')
+    $key.SetValue('Path', ((@($path.TrimEnd(';'), $dir) | Where-Object { $_ }) -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    [Environment]::SetEnvironmentVariable('TREEFY_PATH_CHANGED', $null, 'User')
     Write-Host "treefy: added $dir to your PATH; open a new terminal to run treefy"
   }
+  $key.Close()
 
   # The app: a shortcut that runs `treefy app` in your home folder, its window minimized, as it is the app's server
   $shell = New-Object -ComObject WScript.Shell

@@ -44,9 +44,18 @@ publish() {
   fi
 }
 
+# A sample's name is its clone's folder, which /try/<name> takes only in this shape: checked before anything is built
+name() { basename "$(git -C "$1" rev-parse --show-toplevel)"; }
+for repo in "$@"; do
+  if [[ ! $(name "$repo") =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+    echo "treefy: $(name "$repo") isn't a sample's name (a-z, 0-9 and -, a letter or digit first): /try/ would be a 404; nothing built" >&2
+    exit 1
+  fi
+done
+
 pnpm --filter @treefy/local build
 for repo in "$@"; do
-  publish "$(basename "$(git -C "$repo" rev-parse --show-toplevel)")" "$repo"
+  publish "$(name "$repo")" "$repo"
 done
 if ((${#together[@]})); then
   publish try "${together[@]}"
