@@ -43,6 +43,7 @@ Legend: ① must read
 │   ├── A tree doc the root can't reach → its own repo's root, else the nearest one's around it → packages/core/src/review/flags.ts#unreachable
 │   │     (each repo's root: packages/core/src/links.ts#rootDoc; the docs the review leaves out: packages/core/src/review/flags.ts#cutOff)
 │   └── Two worktrees changing one tree doc → packages/core/src/review/flags.ts#overlaps
+│         a submodule whose git folder is absorbed read as its checkout, on every git (packages/core/src/review/repo.ts#worktrees)
 ├── 7. What there is to review here → packages/core/src/review/catalog.ts#catalog
 │   ├── Each branch with changes, across the repo and its submodules
 │   ├── Each worktree with uncommitted changes

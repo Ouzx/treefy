@@ -72,23 +72,17 @@ export async function worktrees(io: Io, dir: string) {
     ];
   });
   // A submodule whose git folder is absorbed (.git/modules/<name>) lists that folder as its main worktree: its checkout is where
-  // the folder's core.worktree leads
+  // the folder's core.worktree leads. Run in that folder, --git-dir says "." on every git; --is-inside-git-dir says false on 2.43
   const main = list[0];
   if (main) {
-    const [inside, top] = (
+    const [gitDir, top] = (
       await io
-        .git([
-          "-C",
-          main.path,
-          "rev-parse",
-          "--is-inside-git-dir",
-          "--show-toplevel",
-        ])
+        .git(["-C", main.path, "rev-parse", "--git-dir", "--show-toplevel"])
         .catch(() => "")
     )
       .trim()
       .split("\n");
-    if (inside === "true" && top) {
+    if (gitDir === "." && top) {
       main.path = top;
     }
   }
