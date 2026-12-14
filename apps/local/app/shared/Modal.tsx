@@ -1,5 +1,5 @@
 import type { ComponentChildren, RefObject } from "preact";
-import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
 
 import { stepTo, takesText, which } from "./keys";
 import { layers } from "./layers";
@@ -116,8 +116,9 @@ export function Modal({
   useLayer(true, onClose, box);
   // The top dialog moves as a page does: the number row its tabs, Q and E the tabs inside the one open (the legend's pages, the
   // tours), else its tabs; W and S down its controls, A and D along the row picked. Space and Enter press what's focused in it,
-  // never what's under it. A field that takes text keeps every key; the arrows scroll the dialog (modules/shell/Shell.tsx#Shell)
-  useEffect(() => {
+  // never what's under it. A field that takes text keeps every key; the arrows scroll the dialog (modules/shell/Shell.tsx#Shell).
+  // Listened for as it's drawn, before the paint: after it, a key pressed as the dialog shows (F1, then 2) was lost
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const m = box.current;
       // The number row picks its tabs, as it picks the app's views under it: 1 the first

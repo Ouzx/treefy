@@ -30,7 +30,12 @@ for (const theme of ["light", "dark"] as const) {
       test("Help's shortcuts fit their dialog", async ({ page }) => {
         await open(page, views.review, theme);
         await page.keyboard.press("F1");
+        // The number row picks a tab once the dialog is there: pressed sooner, it's lost and the shot is the Legend's
+        await expect(page.locator(".modal .dtabs")).toBeVisible();
         await page.keyboard.press("Digit2");
+        await expect(
+          page.locator(".modal .dtabs [aria-selected=true]")
+        ).toHaveText(/Shortcuts/);
         const fits = await page.evaluate(() => {
           const mb = document.querySelector(".modal .mb")!;
           return mb.scrollWidth <= mb.clientWidth + 1;

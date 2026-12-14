@@ -810,6 +810,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 
 - **Context:** the owner proposed it for the tree motions: global tabs, as the app's views, Settings' and Help's, by number; the tabs inside them by Q and E. In a dialog Q and E switched its tabs and A and D its inner pages (ADR-082), and the numbers did nothing.
 - **Decision:** the number row picks the tabs of what's on top: on a page the views, as before; in a dialog its own, 1 its first (Help's Legend, Shortcuts, Tours; Settings' System, Project). Q and E go along the tabs inside the tab open (the legend's pages, the tours); where it has none, the dialog's tabs. A and D move only along the row picked: its options, a switch, a slider (apps/local/app/shared/Modal.tsx#Modal).
+- **Update 2026-12-14:** a dialog listens for its keys as it's drawn, before the paint (apps/local/app/shared/Modal.tsx#Modal): listening after it, a number pressed as the dialog showed, F1 then 2, was lost and Help stayed on Legend.
 - **Consequences:** a dialog's inner pages leave A and D; a page's own tabs (Review's Flows, Map and Flags; Files' files and search) keep Q and E as they were.
 
 ## ADR-103 · A tab that can't reach its server says why, in the app's look
