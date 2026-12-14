@@ -515,7 +515,7 @@ export interface Source {
   /** The server only: an action on the PRs, its input as JSON; what it did, else it rejects with why it was refused. */
   act?(
     name: string,
-    action: "merge" | "restack" | "cleanup" | "checkout",
+    action: "merge" | "restack" | "cleanup" | "checkout" | "review" | "viewed",
     input: object
   ): Promise<unknown>;
   /** The connections drawn between PRs. A snapshot keeps them in this browser. */

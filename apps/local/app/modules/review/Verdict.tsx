@@ -1,13 +1,17 @@
-import { computed } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import { revOf } from "@treefy/core";
 import type { Review, Seen, Verdict } from "@treefy/core";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
-import { Check, Message } from "../../shared/icons";
+import { Check, External, Message } from "../../shared/icons";
 import { benched, rowsOf, turnFor } from "../../shared/inbox";
+import { Modal } from "../../shared/Modal";
+import { prsByEntry } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
+import { store as kept } from "../../shared/util";
 import {
   changeReview,
+  marks,
   go,
   loadReview,
   name,
@@ -17,10 +21,186 @@ import {
   reviews,
   route,
   sessionOpen,
+  settings,
+  src,
   toast,
 } from "../../store";
-import { graph } from "../prs/Prs";
+import { graph, readPrs } from "../prs/Prs";
 import { nextKind } from "../session/Session";
+import { onGitHub, viewedTurns, wordsOf } from "./github";
+
+/** A change's PR, read from gh: a branch's, a PR's own; none for a worktree's or a commit's, which have nothing on GitHub. */
+const prOf = (entry: string) =>
+  prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []).get(
+    entry
+  );
+
+/** A verdict waiting for your yes before it goes to GitHub, with what will be posted. */
+export const askingVerdict = signal<
+  | {
+      entry: string;
+      number: number;
+      title: string;
+      kind: Verdict["kind"];
+      words: string;
+    }
+  | undefined
+>(undefined);
+
+/** The changes whose verdict went to GitHub: taking one back here says GitHub keeps it. */
+const SENT = "treefy:sent-verdicts";
+
+/**
+ * Sends a verdict to GitHub as your review: gh pr review, Approve, or Request changes with its words (ADR-113). What gh says when it
+ * refuses is said, and the verdict stays here either way.
+ */
+export async function sendVerdict(
+  entry: string,
+  number: number,
+  kind: Verdict["kind"],
+  words: string
+) {
+  try {
+    await src.value!.act!(
+      name.value,
+      "review",
+      kind === "approved"
+        ? { number, verdict: "approve" }
+        : { number, verdict: "changes", body: words }
+    );
+    kept.set(SENT, [...new Set([...kept.get<string[]>(SENT, []), entry])]);
+    toast(
+      `Sent to GitHub as your review: #${number} ${kind === "approved" ? "approved" : "changes requested"}`
+    );
+  } catch (e) {
+    toast(
+      `GitHub didn't take it: ${e instanceof Error ? e.message : String(e)}. Your verdict is kept here`
+    );
+  }
+}
+
+/**
+ * A verdict given or taken back on a PR's change, as the setting says: asked first (the default), sent at once, or kept here alone;
+ * the PRs read first when nothing has read them yet.
+ */
+async function onPr(entry: string, kind: Verdict["kind"] | undefined) {
+  if (graph.value?.at !== name.value && src.value?.act) {
+    await readPrs().catch(() => {});
+  }
+  const pr = prOf(entry);
+  if (!pr?.number || !src.value?.act) {
+    return;
+  }
+  if (!kind) {
+    if (kept.get<string[]>(SENT, []).includes(entry)) {
+      toast(
+        "Taken back here; the review you sent stays on GitHub: dismiss it there"
+      );
+    }
+    return;
+  }
+  const words = wordsOf(notes.value, entry);
+  const what = onGitHub(settings.value.ghVerdict, kind, words);
+  if (what === "send") {
+    void sendVerdict(entry, pr.number, kind, words);
+  } else if (what === "ask") {
+    askingVerdict.value = {
+      entry,
+      number: pr.number,
+      title: pr.title,
+      kind,
+      words,
+    };
+  }
+}
+
+/** Asks before a verdict goes to GitHub: what will be posted, as you; Request changes' words to write or edit. Esc posts nothing. */
+export function GitHubVerdict() {
+  const a = askingVerdict.value!;
+  const [words, setWords] = useState(a.words);
+  const close = () => (askingVerdict.value = undefined);
+  const changes = a.kind === "changes";
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  return (
+    <Modal
+      cls="pask"
+      icon={<External />}
+      title="Send your verdict to GitHub?"
+      alert
+      onClose={close}
+    >
+      <div class="ghv">
+        <p>
+          <b>{changes ? "Request changes" : "Approve"}</b> on #{a.number}{" "}
+          {a.title}, posted as your review under your own name on GitHub.
+        </p>
+        {changes && (
+          <textarea
+            ref={field}
+            class="input"
+            rows={6}
+            value={words}
+            placeholder="What to change: GitHub needs words for Request changes"
+            aria-label="What to change"
+            onInput={(e) => setWords(e.currentTarget.value)}
+          />
+        )}
+        <p class="faint">
+          Esc posts nothing. Your verdict stays here either way; a review posted
+          can't be taken back on GitHub, only dismissed there.
+        </p>
+      </div>
+      <div class="pask-foot">
+        <button type="button" class="btn small ghost" onClick={close}>
+          Not on GitHub
+        </button>
+        <button
+          type="button"
+          class="btn small primary"
+          disabled={changes && !words.trim()}
+          onClick={() => {
+            close();
+            void sendVerdict(a.entry, a.number, a.kind, words);
+          }}
+        >
+          Post to GitHub
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * A PR's files marked Viewed on GitHub as you check them whole here, and unmarked as one is unchecked (the setting, on by default):
+ * told as the files checked whole change, from where they stood when the view opened. Viewed is your own, so nobody is told.
+ */
+export function useViewed(
+  entry: string | undefined,
+  files: ReadonlyMap<string, readonly string[]>
+) {
+  const m = marks.value;
+  const done = [...files]
+    .filter(([, ks]) => ks.length > 0 && ks.every((k) => m.has(k)))
+    .map(([p]) => p)
+    .sort();
+  const was = useRef<{ entry?: string; done: ReadonlySet<string> }>(undefined);
+  useEffect(() => {
+    const now = new Set(done);
+    const w = was.current;
+    const before = w && w.entry === entry ? w.done : undefined;
+    was.current = { entry, done: now };
+    const pr = entry ? prOf(entry) : undefined;
+    if (!before || !pr?.number || !settings.value.ghViewed || !src.value?.act) {
+      return;
+    }
+    for (const t of viewedTurns(before, now)) {
+      void src.value
+        .act(name.value, "viewed", { number: pr.number, ...t })
+        .catch(() => {});
+    }
+  }, [entry, done.join("\n")]);
+}
 
 /** What you said of each change, and when you last looked at it, by entry: a part of your review of each (`reviewed`). */
 export const verdicts = computed<Readonly<Record<string, Verdict>>>(() =>
@@ -64,6 +244,7 @@ export function judge(
     },
     entry
   );
+  void onPr(entry, kind);
   if (kind === "changes") {
     nextKind.value = "must-fix";
     sessionOpen.value = true;

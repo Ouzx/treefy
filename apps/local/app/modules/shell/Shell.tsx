@@ -69,7 +69,7 @@ import { Atlas } from "../prs/Atlas";
 import { graph } from "../prs/Prs";
 import { TurnBell } from "../prs/TurnBell";
 import { ReviewView } from "../review/Review";
-import { nextYours } from "../review/Verdict";
+import { askingVerdict, GitHubVerdict, nextYours } from "../review/Verdict";
 import { Mention, notePicked } from "../session/Mention";
 import { nextNote, SessionDock } from "../session/Session";
 import { SettingsButton, SettingsDialog } from "../settings/Settings";
@@ -500,6 +500,7 @@ export function Shell() {
       {helpOpen.value && <Help />}
       {settingsOpen.value && <SettingsDialog />}
       {asking.value?.kind === "github" && <GitHubLink />}
+      {askingVerdict.value && <GitHubVerdict />}
       {asking.value?.kind === "submodules" && (
         <Submodules of={asking.value.of} list={asking.value.list} />
       )}

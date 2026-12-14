@@ -9,7 +9,7 @@ Round 10: the owner's review of v0.28.0, agreed 2026-12-14, built in one go and 
 ├── 3. The session panel → done on 2026-12-14: renamed by a double-click on its name (never F2), a sent note edited back to a draft, resized from its edges
 ├── 4. Reading the code → done on 2026-12-14: the whole file by default, a minimap for long files, one press opens a whole gap, your agent's marks coloured by call
 ├── 5. Find → done on 2026-12-14: matches lit in the code on the page, and a selection's other matches lit, as VS Code does
-├── 6. GitHub → the verdict sent with gh pr review, asked each time by default; a file checked whole marked Viewed
+├── 6. GitHub → done on 2026-12-14: the verdict sent with gh pr review, asked each time by default; a file checked whole marked Viewed
 ├── 7. Hooks heavy, CI light → pre-push runs what CI ran, a commit-msg gate on flags, coverage with thresholds; CI one backstop job
 ├── 8. Your agent's tools → open notes handed over when a session starts; treefy next, what to do now
 ├── 9. The site → a line on the reading polish under Diff; the /try previews rebuilt on the owner's PC after the round

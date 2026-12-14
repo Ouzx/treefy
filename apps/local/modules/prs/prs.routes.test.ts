@@ -235,6 +235,111 @@ describe("acting on PRs", () => {
     expect(asked).toHaveLength(1);
   });
 
+  test("POST /api/prs/review sends your verdict on a PR: gh pr review --approve, or --request-changes with your words; gh's refusal in its words", async () => {
+    const dir = fixture();
+    let fails = false;
+    const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], () =>
+      fails ? new Error("GraphQL: Can not approve your own pull request") : ""
+    );
+    const { send } = await start(dir, { gh });
+    const ok = await action(send, "/api/prs/review", {
+      number: 7,
+      verdict: "approve",
+    });
+    expect(ok.status).toBe(200);
+    const changes = await action(send, "/api/prs/review", {
+      number: 7,
+      verdict: "changes",
+      body: "Retry three times, not twice.",
+    });
+    expect(changes.status).toBe(200);
+    expect(asked.map((a) => [a.args, a.cwd])).toEqual([
+      [["pr", "review", "7", "--approve"], dir],
+      [
+        [
+          "pr",
+          "review",
+          "7",
+          "--request-changes",
+          "--body",
+          "Retry three times, not twice.",
+        ],
+        dir,
+      ],
+    ]);
+    for (const [bad, status] of [
+      [{ number: 7, verdict: "changes" }, 400],
+      [{ number: 7, verdict: "changes", body: " " }, 400],
+      [{ number: 7, verdict: "comment" }, 400],
+      [{ number: 7, verdict: "approve", more: 1 }, 400],
+      [{ number: 8, verdict: "approve" }, 404],
+    ] as const) {
+      expect([
+        bad,
+        (await action(send, "/api/prs/review", bad)).status,
+      ]).toEqual([bad, status]);
+    }
+    fails = true;
+    const refused = await action(send, "/api/prs/review", {
+      number: 7,
+      verdict: "approve",
+    });
+    expect([refused.status, (await refused.json()).error]).toEqual([
+      502,
+      "GraphQL: Can not approve your own pull request",
+    ]);
+  });
+
+  test("POST /api/prs/viewed marks a file Viewed on GitHub, or not, as your own: gh api graphql's markFileAsViewed and unmarkFileAsViewed", async () => {
+    const dir = fixture();
+    const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
+      args[1] === "view" ? "PR_kwDOnode7\n" : '{"data":{}}'
+    );
+    const { send } = await start(dir, { gh });
+    for (const viewed of [true, false]) {
+      const r = await action(send, "/api/prs/viewed", {
+        number: 7,
+        path: "src/job.ts",
+        viewed,
+      });
+      expect(r.status).toBe(200);
+    }
+    expect(asked[0]!.args).toEqual([
+      "pr",
+      "view",
+      "7",
+      "--json",
+      "id",
+      "--jq",
+      ".id",
+    ]);
+    const mutations = asked.filter((a) => a.args[1] === "graphql");
+    expect(mutations).toHaveLength(2);
+    expect(mutations[0]!.args).toEqual([
+      "api",
+      "graphql",
+      "-f",
+      expect.stringMatching(/^query=mutation.*markFileAsViewed\(input/),
+      "-f",
+      "id=PR_kwDOnode7",
+      "-f",
+      "path=src/job.ts",
+    ]);
+    expect(mutations[1]!.args[3]).toMatch(/unmarkFileAsViewed\(input/);
+    // The PR's id read once
+    expect(asked.filter((a) => a.args[1] === "view")).toHaveLength(1);
+    for (const bad of [
+      { number: 7, path: "../x", viewed: true },
+      { number: 7, path: "src/job.ts" },
+      { number: 7, path: "src/job.ts", viewed: "yes" },
+    ]) {
+      expect([
+        bad,
+        (await action(send, "/api/prs/viewed", bad)).status,
+      ]).toEqual([bad, 400]);
+    }
+  });
+
   test("POST /api/prs/restack: what it would change first, with a tag; that tag runs it, only while it would change exactly that", async () => {
     const dir = repo({ "src/a.ts": "a\n", "src/b.ts": "b\n" });
     git(dir, "checkout", "-qb", "a");

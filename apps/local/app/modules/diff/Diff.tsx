@@ -74,7 +74,7 @@ import {
   said,
   titlesOf,
 } from "../review/Review";
-import { judgeKey, useLooked, VerdictBar } from "../review/Verdict";
+import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { firstEntry } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
 
@@ -150,6 +150,8 @@ function Cards({
   );
   // A look here is a look at the change, and marks made here remember its revision, as in Review
   useLooked(id, review);
+  // A PR's files checked whole here marked Viewed on GitHub
+  useViewed(id, u.files);
   useEffect(() => void (revNow.value = revOf(review)), [review]);
   const all = useMemo(() => diffItems(review), [review]);
   const st = useMemo(() => stats(review), [review]);

@@ -139,6 +139,10 @@ export interface Settings {
   unchanged: "whole" | "around";
   /** A thin map at a long card's right edge: its changes and your agent's marks, the view's place, a press going there. */
   minimap: boolean;
+  /** A PR's verdict given here sent to GitHub as your review: asked each time, always, or never (ADR-113). */
+  ghVerdict: "ask" | "always" | "never";
+  /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
+  ghViewed: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -162,6 +166,8 @@ export const DEFAULTS: Settings = {
   doubleSpace: false,
   unchanged: "whole",
   minimap: true,
+  ghVerdict: "ask",
+  ghViewed: true,
 };
 const keptSettings = kept.get<Partial<Settings>>("treefy:settings", {});
 export const settings = signal<Settings>({

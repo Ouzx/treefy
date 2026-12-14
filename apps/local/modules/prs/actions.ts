@@ -22,7 +22,7 @@ import type {
   RestackPlan,
   RestackStep,
 } from "../../app/types";
-import { worktrees } from "../../shared/data";
+import { safe, worktrees } from "../../shared/data";
 import { held, METHODS, shown } from "./prs";
 import type { Gh } from "./prs";
 
@@ -94,6 +94,141 @@ export async function merge(run: Gh, root: string, g: PrGraph, input: unknown) {
       throw new Refusal(502, e instanceof Error ? e.message : String(e));
     })
   ).trim();
+}
+
+/**
+ * Your verdict on a PR, sent to GitHub under your own name as gh is logged in: Approve, `gh pr review <n> --approve`, or Request
+ * changes, `--request-changes` with your words, which GitHub needs. An open PR only; gh's refusal comes back in its words. A review
+ * once sent stays on GitHub: taking a verdict back in treefy leaves it there.
+ */
+export async function review(
+  run: Gh,
+  root: string,
+  g: PrGraph,
+  input: unknown
+) {
+  const ok =
+    object(input) &&
+    Object.keys(input).every((k) =>
+      ["number", "verdict", "body"].includes(k)
+    ) &&
+    Number.isInteger(input.number) &&
+    (input.number as number) > 0 &&
+    (input.verdict === "approve" ||
+      (input.verdict === "changes" &&
+        typeof input.body === "string" &&
+        input.body.trim() !== "" &&
+        input.body.length <= 65_536)) &&
+    (input.verdict === "changes" || input.body === undefined);
+  if (!ok) {
+    throw new Refusal(
+      400,
+      'send {"number": <the PR>, "verdict": "approve"}, or "changes" with "body": <your words, at most 65536 characters>'
+    );
+  }
+  const { number, verdict, body } = input as {
+    number: number;
+    verdict: "approve" | "changes";
+    body?: string;
+  };
+  const p = g.prs.find((q) => q.number === number);
+  if (!p) {
+    throw new Refusal(404, `no PR #${number}`);
+  }
+  if (p.state !== "open" && p.state !== "draft") {
+    throw new Refusal(
+      409,
+      `#${number} is ${p.state}: only an open PR takes a review`
+    );
+  }
+  return (
+    await run(
+      [
+        "pr",
+        "review",
+        String(number),
+        ...(verdict === "approve"
+          ? ["--approve"]
+          : ["--request-changes", "--body", body!]),
+      ],
+      root
+    ).catch((e: unknown) => {
+      throw new Refusal(502, said(e));
+    })
+  ).trim();
+}
+
+/** Each PR's GraphQL id, by repo and number, read once: what the Viewed mutations name it by. */
+const ids = new Map<string, string>();
+
+const VIEWED = (mark: boolean) =>
+  `query=mutation($id: ID!, $path: String!) { ${mark ? "markFileAsViewed" : "unmarkFileAsViewed"}(input: {pullRequestId: $id, path: $path}) { clientMutationId } }`;
+
+/**
+ * A file of a PR marked Viewed on GitHub, or not, as your own, as its page's checkbox does: the GraphQL mutations
+ * markFileAsViewed and unmarkFileAsViewed, through `gh api graphql`. Viewed is the reviewer's own, so no one is told.
+ */
+export async function viewed(
+  run: Gh,
+  root: string,
+  g: PrGraph,
+  input: unknown
+) {
+  const ok =
+    object(input) &&
+    Object.keys(input).sort().join(",") === "number,path,viewed" &&
+    Number.isInteger(input.number) &&
+    (input.number as number) > 0 &&
+    typeof input.path === "string" &&
+    safe(input.path) &&
+    typeof input.viewed === "boolean";
+  if (!ok) {
+    throw new Refusal(
+      400,
+      'send {"number": <the PR>, "path": <a file of the repo>, "viewed": true or false}'
+    );
+  }
+  const {
+    number,
+    path,
+    viewed: on,
+  } = input as {
+    number: number;
+    path: string;
+    viewed: boolean;
+  };
+  if (!g.prs.some((q) => q.number === number)) {
+    throw new Refusal(404, `no PR #${number}`);
+  }
+  const key = `${root}#${number}`;
+  try {
+    let id = ids.get(key);
+    if (!id) {
+      id = (
+        await run(
+          ["pr", "view", String(number), "--json", "id", "--jq", ".id"],
+          root
+        )
+      ).trim();
+      ids.set(key, id);
+    }
+    await run(
+      [
+        "api",
+        "graphql",
+        "-f",
+        VIEWED(on),
+        "-f",
+        `id=${id}`,
+        "-f",
+        `path=${path}`,
+      ],
+      root
+    );
+  } catch (e) {
+    throw new Refusal(502, said(e));
+  }
+  return { number, path, viewed: on };
 }
 
 /** A folder the app shows, as git takes it: from the repo's own folder unless it's absolute. */
@@ -550,6 +685,12 @@ async function actNow(
 ): Promise<object> {
   if (action === "merge") {
     return { said: await merge(run, root, g, input) };
+  }
+  if (action === "review") {
+    return { said: await review(run, root, g, input) };
+  }
+  if (action === "viewed") {
+    return viewed(run, root, g, input);
   }
   const fields = {
     restack: ["branch", "dry", "tag"],

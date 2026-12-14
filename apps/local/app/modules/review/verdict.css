@@ -82,3 +82,13 @@
   gap: 8px;
   align-items: center;
 }
+/* Asking before a verdict goes to GitHub: what will be posted, as you, and Request changes' words (modules/review/Verdict.tsx#GitHubVerdict) */
+.ghv {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 4px;
+}
+.ghv textarea {
+  min-height: 120px;
+  resize: vertical;
+}

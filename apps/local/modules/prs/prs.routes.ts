@@ -29,6 +29,8 @@ export async function prsRoutes(
       }
     }
     case "POST /api/prs/merge":
+    case "POST /api/prs/review":
+    case "POST /api/prs/viewed":
     case "POST /api/prs/restack":
     case "POST /api/prs/cleanup":
     case "POST /api/prs/checkout": {

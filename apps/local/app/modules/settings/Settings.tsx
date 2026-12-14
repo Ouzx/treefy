@@ -598,6 +598,27 @@ function SystemTab() {
           ]}
         />
       </Row>
+      <h4>GitHub</h4>
+      <Row
+        label="Send my verdict to GitHub"
+        hint="A PR's Approve or Request changes, posted as your review under your name: asked each time, always, or never."
+      >
+        <Seg
+          value={s.ghVerdict}
+          onChange={(ghVerdict) => set({ ghVerdict })}
+          options={[
+            { value: "ask", label: "Ask" },
+            { value: "always", label: "Always" },
+            { value: "never", label: "Never" },
+          ]}
+        />
+      </Row>
+      <Row
+        label="Mark files Viewed on GitHub"
+        hint="A PR's file whose every change you checked is marked Viewed there, and unmarked when you uncheck one. Viewed is yours alone: nobody is told."
+      >
+        {on("ghViewed", "Mark files Viewed on GitHub")}
+      </Row>
       <h4>Sound</h4>
       <Row
         label="Chime when you check"

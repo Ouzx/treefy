@@ -53,7 +53,7 @@ import { MapView } from "./MapView";
 import { Panels } from "./Panels";
 import { ReadFirst } from "./ReadFirst";
 import { Rounds } from "./Rounds";
-import { judgeKey, useLooked, VerdictBar } from "./Verdict";
+import { judgeKey, useLooked, useViewed, VerdictBar } from "./Verdict";
 
 /** A node's name short enough for a chip or a title: a root's sentence is cut at its colon, anything else at 60 characters. */
 const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
@@ -336,6 +336,8 @@ function Workspace({
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
   const whole = r.commits ? full : review;
   useLooked(id, whole);
+  // A PR's files checked whole here marked Viewed on GitHub
+  useViewed(id, u.files);
   useEffect(() => void loadPrereview(id), [id]);
   // Marks made now remember this revision: the branch's, whatever commits of it are picked
   useEffect(

@@ -84,6 +84,7 @@ import {
   titlesOf,
   what,
 } from "../review/Review";
+import { useViewed } from "../review/Verdict";
 import { LinkAsk } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { autoTour, fromTour, HEAD, LEFT_OUT } from "./steps";
@@ -161,6 +162,8 @@ function Walk({
     [review]
   );
   const u = useMemo(() => units(review, views), [review, views]);
+  // A PR's files checked whole here marked Viewed on GitHub
+  useViewed(entry?.id, u.files);
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   const rank = useMemo(
     () => new Map(docRows(p.catalog, review).map((x, i) => [x.path, i])),

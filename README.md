@@ -180,7 +180,7 @@ treefy runs no model of its own. The review session is how you talk to the agent
 | PRs | Open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map draws them, with their checks and conflicts. **Merge when ready**, **Restack** and **Clean up** each ask first and say exactly what will change |
 | Files | Every file as VS Code's explorer lists them, each line under the nodes whose symbol holds it; blame, a line's history, a peek at a definition and its uses, and a search of the code and its history |
 | Docs | The tree docs as an atlas around the root tree, lit along the paths to a change |
-| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session, keys and verdict, no tree docs needed; a repo with none offers to set them up |
+| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session, keys and verdict, no tree docs needed; a repo with none offers to set them up. On a PR, your verdict goes to GitHub as your review, asked first, and a file you checked whole is marked Viewed there |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">
@@ -215,7 +215,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | `Z` `X`, `Shift` `Z` | In Review, fold the root tree, the files' panel, the flow's tree |
 | `T` or `F4`, `F` | The review session, `F4` from its text box too; add what you picked to it |
 | `Alt` `T` or `Alt` `N` | A new review session |
-| `R`, `Shift` `R` | Approve; request changes |
+| `R`, `Shift` `R` | Approve; request changes; on a PR, sent to GitHub as your review once you say so |
 | `G` | The next change whose turn is yours |
 | `Shift` `M`, `Shift` `X`, `Shift` `D` | A PR's merge when ready, clean up, review in a worktree, on the PR side and Overview's rows |
 | `Shift` `F`, `H` | In Review, the noise filter; anywhere, the legend, `H` again to close it |
