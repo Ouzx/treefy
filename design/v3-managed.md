@@ -15,6 +15,7 @@ treefy v3: an agent never writes tree docs or the store as plain files, and any 
 │     done in v0.24.0 (ADR-106)
 ├── 3. treefy init and the guard → init writes the root tree and a first flow, sets up the store, checks the plugin's hooks, and leaves a repo with tree docs alone
 │     the guard refuses an agent's Edit or Write on a tree doc or the store, naming the verb to use; it ships after the verbs, never before
+│     done in v0.25.0 (ADR-107)
 ├── 4. The store kept by treefy → treefy clean lists what's stale and deletes only with --yes; the app prunes the cache and files of changes gone 30 days, never marks or notes
 │     treefy remove deletes the store after a confirmation, never a tree doc; the store has a format version, and treefy migrates it
 ├── 5. The skill cut down → the verbs carry the format's rules, so the skill says which verb, not how to draw; trees in replies keep a short example
