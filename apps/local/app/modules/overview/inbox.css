@@ -214,6 +214,19 @@
   color: var(--ix);
   transform: scale(1.06);
 }
+/* A PR's state on its glyph, as GitHub colours it, kept on hover, the legend's too: open green, a draft grey, merged purple, closed red */
+:is(.ix-row .ix-ico, .ix-state)[data-pr="open"] {
+  color: var(--green);
+}
+:is(.ix-row .ix-ico, .ix-state)[data-pr="draft"] {
+  color: var(--fg-3);
+}
+:is(.ix-row .ix-ico, .ix-state)[data-pr="merged"] {
+  color: var(--purple);
+}
+:is(.ix-row .ix-ico, .ix-state)[data-pr="closed"] {
+  color: var(--red);
+}
 .ix-body {
   display: grid;
   gap: 4px;
@@ -234,7 +247,7 @@
   white-space: nowrap;
   font-weight: 500;
 }
-/* A PR's row: its title first, as its subject; its branch after, in the quieter place a subject had */
+/* A PR's row: its title, as its subject; its branch in the top right's source → target */
 .ix-title {
   flex: 0 1 auto;
   min-width: 0;
@@ -242,12 +255,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
-}
-.ix-name .ix-subj.mono {
-  flex: 1 1 0;
-  font-weight: 400;
-  font-size: var(--text-sm);
-  color: var(--fg-3);
 }
 .ix-num {
   flex: none;
@@ -278,7 +285,45 @@
   gap: 4px;
   font-size: var(--text-sm);
 }
+/* Its top right: where it merges, source → target, over its lines and flags */
 .ix-meta {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 240px;
+  padding-top: 14px;
+}
+.ix-ref {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ix-from {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The target, short as a base mostly is, keeps its name up to a point; the source gives way first */
+.ix-from.ix-into {
+  flex-shrink: 0;
+  max-width: 140px;
+}
+.ix-to {
+  flex: none;
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.ix-row:hover .ix-to {
+  transform: translateX(2px);
+}
+.ix-nums {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -297,13 +342,13 @@
 .ix-meta .skel {
   transition: opacity var(--duration-fast) var(--ease-smooth-out);
 }
-.ix-meta > .badge {
+.ix-nums > .badge {
   animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
 }
-.ix-pr .ptag {
+.ix-nums .ptag {
   margin-left: 0;
 }
-.ix-pr .pchk {
+.ix-nums .pchk {
   margin-top: 0;
 }
 .ix-when {
@@ -376,8 +421,18 @@
     flex: 1 0 100%;
     padding-bottom: 2px;
   }
+  /* Under its name a line of its own, then its time under it and its action on the right, the same on every row */
   .ix-meta {
+    flex: 1 1 calc(100% - 56px);
+    align-items: flex-start;
+    max-width: calc(100% - 56px);
     margin-left: 56px;
+    padding-top: 0;
+  }
+  .ix-when {
+    margin-left: 56px;
+  }
+  .ix-nums {
     justify-content: flex-start;
   }
   .ix-next {

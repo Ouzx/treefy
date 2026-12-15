@@ -266,6 +266,27 @@ export interface Lane {
   worktree?: string;
 }
 
+/**
+ * What Overview tells of a repo beyond its tree docs (ADR-119): its base's commits, its branches, worktrees and PRs counted, the
+ * repos around it, and who writes it.
+ */
+export interface About {
+  /** The branch PRs merge into, as the PRs read it, and how many commits it holds. */
+  base: string;
+  commits: number;
+  /** Its branches here; its worktrees but its own folder. */
+  branches: number;
+  worktrees: number;
+  /** Its PRs as GitHub counts them, the drafts among the open; none when gh can't read them. */
+  prs?: { open: number; merged: number; closed: number };
+  /** The repos linked to it: each one's name, folder, the branch it has out, and its name here when it's served. */
+  related: { name: string; path: string; branch?: string; project?: string }[];
+  /** The repo it's a submodule of, by its folder and its name here when served; the URL its upstream remote fetches, no password in it. */
+  parent?: { of?: { path: string; project?: string }; upstream?: string };
+  /** Who made the most commits on the base in the 90 days to its newest, by name, the five first: names and counts, no emails. */
+  contributors: { name: string; commits: number }[];
+}
+
 /** A change to an entry's review: marks made, each with what it remembers, or taken back; answers set, an empty one removing it; the verdict set, or cleared by null; when you looked. */
 export interface ReviewChange {
   entry: string;
@@ -530,6 +551,8 @@ export interface Source {
   sync?(name: string): Promise<Synced>;
   /** The server only: where the work stands, each branch against the base; kept, as a project is. */
   lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>;
+  /** The server only: what Overview tells of a repo beyond its tree docs; kept, as a project is. */
+  about?(name: string, fresh?: (a: About) => void): Promise<About>;
   /** The server only: an action on the PRs, its input as JSON; what it did, else it rejects with why it was refused. */
   act?(
     name: string,

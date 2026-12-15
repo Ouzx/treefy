@@ -44,14 +44,16 @@ import {
   src,
   toast,
 } from "../../store";
-import type { Lanes } from "../../types";
+import type { About, Lanes } from "../../types";
 import { LaneGraph } from "../prs/Lanes";
 import { MiniAtlas } from "../prs/MiniAtlas";
 import { graph, isNews, readPrs } from "../prs/Prs";
 import { seen, verdicts } from "../review/Verdict";
-import { goLink, needLink } from "../settings/LinkedRepos";
+import { goLink, linked, needLink } from "../settings/LinkedRepos";
 import { firstEntry, prsHere } from "../shell/Shell";
+import { Around } from "./Around";
 import { EntryRow, InboxRow } from "./InboxRow";
+import { pageOf, Pager } from "./pager";
 
 /** Initialize treefy now: a note asks your agent to set treefy up here, as the skill says; Overview's health and Diff offer it. */
 export function InitNow() {
@@ -110,6 +112,10 @@ function markedAll(entry: string, r: Review) {
   return keys.length > 0 && keys.every((k) => mine.has(k));
 }
 
+// Recent commits show this many at first, then a page of PER; an inbox section, a page of PER from the first
+const FIRST = 5;
+const PER = 10;
+
 // The inbox's last read of the PRs, and the one waiting its turn
 const PASS = 3000;
 let lastPass = 0;
@@ -152,21 +158,6 @@ export function Overview() {
     return () => document.removeEventListener("keydown", keys);
   }, []);
 
-  // Read each change's review in the background, a few at a time, to fill in its numbers
-  useEffect(() => {
-    let alive = true;
-    const queue = p.entries.slice(0, 16);
-    const worker = async () => {
-      while (alive && queue.length) {
-        await loadReview(queue.shift()!.id).catch(() => {});
-      }
-    };
-    void Promise.all([worker(), worker()]);
-    return () => {
-      alive = false;
-    };
-  }, [p]);
-
   // The PRs, read once a project; a change the server tells reads them again, as the store reads the reviews again, so each row follows it
   const g = graph.value?.at === name.value ? graph.value.g : undefined;
   useEffect(() => {
@@ -199,6 +190,18 @@ export function Overview() {
     const put = (l: Lanes) => name.value === at && setLanes(l);
     src.value.lanes?.(at, put).then(put, () => {});
   }, [name.value, told]);
+  // What Overview tells of the repo beyond its tree docs: read with the page, again as the server tells a change or the links change
+  const [about, setAbout] = useState<About>();
+  const links = linked.value;
+  useEffect(() => {
+    const at = name.value;
+    const put = (a: About) => name.value === at && setAbout(a);
+    src.value.about?.(at, put).then(put, () => {});
+  }, [name.value, told, links]);
+  // The page each list shows: the recent commits', each inbox section's, by its name
+  const [pages, setPages] = useState<Record<string, number>>({});
+  const turn = (list: string) => (page: number) =>
+    setPages((x) => ({ ...x, [list]: page }));
   // A change stops being written a few minutes after its last commit: the inbox looks again every half minute
   const [, setNow] = useState(0);
   useEffect(() => {
@@ -264,6 +267,31 @@ export function Overview() {
   };
 
   const commits = p.entries.filter((e) => e.target.kind === "commit");
+  const recent = pageOf(commits, pages.commits ?? 0, FIRST, PER);
+  const paged = new Map(
+    groups.map(([s, rows]) => [s, pageOf(rows, pages[s] ?? 0, PER, PER)])
+  );
+  // Each row on screen has its review read by itself, two at a time, in the order shown: the inbox's pages, then the commits';
+  // another page shown reads its rows as it shows them, and the project read again tries a row that failed
+  const shown = [
+    ...[...paged.values()].flatMap((x) =>
+      x.rows.flatMap((r) => r.entry?.id ?? [])
+    ),
+    ...recent.rows.map((e) => e.id),
+  ].join("\n");
+  useEffect(() => {
+    let alive = true;
+    const queue = shown.split("\n").filter(Boolean);
+    const worker = async () => {
+      while (alive && queue.length) {
+        await loadReview(queue.shift()!).catch(() => {});
+      }
+    };
+    void Promise.all([worker(), worker()]);
+    return () => {
+      alive = false;
+    };
+  }, [shown, p]);
   // What's next: the first change whose turn is yours, else the first branch or worktree; never a commit already in the integration branch
   const lead =
     groups.find(([s]) => s === "yours")?.[1].find((x) => x.entry)?.entry ??
@@ -355,6 +383,33 @@ export function Overview() {
             v={p.entries.length - commits.length}
             sub={commits.length ? `+ ${commits.length} commits` : undefined}
           />
+          {/* A second row, git's and GitHub's numbers, from the server alone; each waits in a skeleton until read */}
+          {src.value.about && (
+            <>
+              <Stat
+                k="Commits"
+                v={about?.commits}
+                sub={about && `on ${about.base}`}
+              />
+              <Stat
+                k="Pull requests"
+                v={about && (about.prs?.open ?? "—")}
+                sub={
+                  about &&
+                  (about.prs
+                    ? `open, ${about.prs.merged.toLocaleString()} merged, ${about.prs.closed.toLocaleString()} closed`
+                    : "no GitHub")
+                }
+                title={
+                  about && !about.prs
+                    ? "gh can't read its PRs: no GitHub remote, or gh not installed or signed out"
+                    : undefined
+                }
+              />
+              <Stat k="Branches" v={about?.branches} />
+              <Stat k="Worktrees" v={about?.worktrees} />
+            </>
+          )}
         </div>
         <div class="grid-2">
           <div class="stack">
@@ -395,7 +450,8 @@ export function Overview() {
                     ) : null;
                   }
                   const rows = groups.find(([x]) => x === s)?.[1];
-                  return rows ? (
+                  const at = paged.get(s);
+                  return rows && at ? (
                     <details key={s} class={`card ix-sec ${s}`} open>
                       <summary class="ix-head">
                         <span class="ix-dot" />
@@ -407,7 +463,7 @@ export function Overview() {
                         <ChevronRight size={14} class="ix-chev" />
                       </summary>
                       <div class="ix-rows">
-                        {rows.map((row, i) => (
+                        {at.rows.map((row, i) => (
                           <InboxRow
                             key={`${s}:${row.id}`}
                             row={row}
@@ -417,6 +473,7 @@ export function Overview() {
                           />
                         ))}
                       </div>
+                      <Pager at={at} total={rows.length} go={turn(s)} />
                     </details>
                   ) : null;
                 })}
@@ -445,9 +502,14 @@ export function Overview() {
                   <span class="aside">on {p.head.branch ?? "HEAD"}</span>
                 </div>
                 <div class="card entries">
-                  {commits.map((e) => (
-                    <EntryRow key={e.id} e={e} />
+                  {recent.rows.map((e, i) => (
+                    <EntryRow key={e.id} e={e} i={i} />
                   ))}
+                  <Pager
+                    at={recent}
+                    total={commits.length}
+                    go={turn("commits")}
+                  />
                 </div>
               </div>
             )}
@@ -541,6 +603,7 @@ export function Overview() {
                 <MiniAtlas cat={cat} review={latest} />
               </button>
             </div>
+            {about && <Around about={about} />}
           </div>
         </div>
       </div>
@@ -548,11 +611,28 @@ export function Overview() {
   );
 }
 
-const Stat = ({ k, v, sub }: { k: string; v: number; sub?: string }) => (
-  <div class="stat">
+/** A number of the strip, and a word on it; a skeleton while it's read. */
+const Stat = ({
+  k,
+  v,
+  sub,
+  title,
+}: {
+  k: string;
+  v?: number | string;
+  sub?: string;
+  title?: string;
+}) => (
+  <div class="stat" title={title}>
     <div class="k">{k}</div>
     <div class="v">
-      {v.toLocaleString()}
+      {v === undefined ? (
+        <span class="skel" />
+      ) : (
+        <span key={v} class="stat-v">
+          {v.toLocaleString()}
+        </span>
+      )}
       {sub && <small>{sub}</small>}
     </div>
   </div>

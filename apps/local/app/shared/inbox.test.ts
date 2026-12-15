@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Entry, Lane, Note, Pr } from "../types";
 import {
   benched,
+  echoes,
   groupOf,
   laneEntry,
   OVERVIEW,
@@ -590,5 +591,24 @@ describe("turnFor: whose turn a change is, as the app says it", () => {
       turn: "yours",
       why: "not reviewed yet",
     });
+  });
+});
+
+describe("echoes: a row's why that only says what its section's title does", () => {
+  test("waiting on your review under Your turn, merged under Merged lately; any why that says more stays", () => {
+    expect(echoes({ section: "yours", why: "waiting on your review" })).toBe(
+      true
+    );
+    expect(echoes({ section: "merged", why: "merged" })).toBe(true);
+    for (const [section, why] of [
+      ["yours", "new changes since you looked"],
+      ["yours", "not reviewed yet"],
+      ["yours", "changed since you looked"],
+      ["agent", "1 must-fix open"],
+      ["merged", "merged; its branch is still here"],
+      ["writing", "a draft PR"],
+    ] as const) {
+      expect(echoes({ section, why })).toBe(false);
+    }
   });
 });

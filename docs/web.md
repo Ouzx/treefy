@@ -126,6 +126,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/modules/prs/lanes.ts#lanes, apps/local/modules/prs/prs.routes.ts#prsRoutes
 │   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
 │   │   │     the base as the PRs read it (apps/local/modules/prs/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
+│   │   ├── /api/about ...... what Overview tells of a repo beyond its tree docs: its base's commits, its branches, its worktrees but its own folder, its PRs by state → apps/local/modules/overview/about.ts#aboutOf, apps/local/modules/overview/overview.routes.ts#overviewRoutes
+│   │   │     the PRs as GitHub counts them, one GraphQL ask through gh, its count kept a minute; none when gh can't (apps/local/modules/overview/about.ts#prCounts)
+│   │   │     the repos linked to it, each with the branch it has out and its name when served; the repo it's a submodule of, and its upstream remote's URL, no password in it
+│   │   │     the five who made the most commits on the base in the 90 days to its newest, by name, no emails; kept as a project is
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/shared/data.ts#commitsOf, apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → apps/local/modules/files/worktree.ts#applyHunk
@@ -264,13 +268,22 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     kept by the server for its run, so a reload keeps it; a snapshot page keeps a paste in the page (apps/local/app/store.ts#drawing)
 │   │     none, or one the server no longer keeps: a box to paste one in
 │   │     its legend's markers as filters, as the plugin's: All, then each a line uses; one picked keeps its lines and the lines above them, opened (apps/local/app/shared/tree.ts#filtered, apps/local/app/modules/draw/Draw.tsx#Drawn)
-│   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's health, a small atlas → apps/local/app/modules/overview/Overview.tsx, apps/local/app/modules/overview/InboxRow.tsx
+│   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's numbers and health, a small atlas, the repos around it → apps/local/app/modules/overview/Overview.tsx, apps/local/app/modules/overview/InboxRow.tsx
 │   │     the tree docs in numbers, worked out from the catalog (apps/local/app/shared/derive.ts#factsOf)
+│   │     a second row from the server: its base's commits, its PRs by state, its branches and worktrees, each a skeleton until read (apps/local/app/modules/overview/Overview.tsx#Overview)
+│   │     the recent commits 5 at first, then 10 a page, plain previous and next (apps/local/app/modules/overview/pager.tsx#pageOf, apps/local/app/modules/overview/pager.tsx#Pager)
+│   │     every row on screen has its review read by itself, two at a time, in the order shown; a page shown reads its rows
+│   │     under Health and the atlas, each only with something to say: the related repos, its parent, its contributors (apps/local/app/modules/overview/Around.tsx#Around)
+│   │     a related repo opened here by a press, connected first when not served; its parent opened when served (apps/local/app/modules/overview/Around.tsx)
 │   │     loose: a doc its own repo's root can't reach, as the review flags it; with no root doc, none is loose, and Overview's health counts no reach (apps/local/app/shared/derive.ts#looseOf)
 │   │     no root tree: Initialize treefy now leaves your agent a note to set treefy up as the skill says, or have you install it (apps/local/app/store.ts#initTreefy)
 │   │     repos its docs link into that aren't linked: "N repos to link" under its name, which opens Settings at them, only while there are some (apps/local/app/modules/settings/LinkedRepos.tsx#goLink)
 │   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/shared/inbox.ts#sortOf
-│   │   │     a PR read first: its number and title, its branch after; a branch with none, its name and newest commit (apps/local/app/shared/prs.ts#titleOf)
+│   │   │     a PR read first: its number and title; a branch with none, its name and newest commit (apps/local/app/shared/prs.ts#titleOf)
+│   │   │     a PR's state on its glyph, as GitHub draws it: open, a draft, merged or closed, with a title on hover (apps/local/app/modules/overview/InboxRow.tsx#PrIcon)
+│   │   │     its top right: source → target over its lines and flags, a long branch cut short, whole on hover (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
+│   │   │     a why that only repeats its section's title left out: waiting on your review, merged (apps/local/app/shared/inbox.ts#echoes)
+│   │   │     a section past ten rows shown ten a page, as the recent commits are; W and S walk the rows shown
 │   │   │     in Overview's order: the sections waiting on someone, then where work stands, then merged lately (apps/local/app/shared/inbox.ts#OVERVIEW)
 │   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week

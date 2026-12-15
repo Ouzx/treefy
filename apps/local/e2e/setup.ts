@@ -85,9 +85,134 @@ export default async function setup() {
   git("commit", "-qam", "feat: step 395 multiplies");
   process.env.TREEFY_E2E_END = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
+  // A repo with a history, for Overview's pages of commits: kettle, a submodule of the workspace harbor, made from an upstream that
+  // is no GitHub's, so gh reaches nothing; three people's commits on fixed days; and teapot beside them, to link to it
+  const run = (at: string, env: Record<string, string>, ...args: string[]) =>
+    execFileSync(
+      "git",
+      [
+        "-C",
+        at,
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "protocol.file.allow=always",
+        ...args,
+      ],
+      {
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_NOSYSTEM: "1",
+          ...env,
+        },
+      }
+    );
+  const by = (name: string, day: number) => {
+    const at = `2026-11-${String(day).padStart(2, "0")}T10:00:00Z`;
+    const email = `${name.split(" ")[0]!.toLowerCase()}@example.com`;
+    return {
+      GIT_AUTHOR_NAME: name,
+      GIT_AUTHOR_EMAIL: email,
+      GIT_COMMITTER_NAME: name,
+      GIT_COMMITTER_EMAIL: email,
+      GIT_AUTHOR_DATE: at,
+      GIT_COMMITTER_DATE: at,
+    };
+  };
+  const harbor = join(dir, "harbor");
+  const kettle = join(harbor, "kettle");
+  const teapot = join(dir, "teapot");
+  execFileSync("mkdir", ["-p", join(kettle, "src"), teapot]);
+  run(kettle, {}, "init", "-q", "-b", "main");
+  const subjects = [
+    "feat: boil to the heat a tea wants",
+    "docs: the heating flow as a tree doc",
+    "feat: a lid sensor that stops the boil",
+    "fix: the lid sensor's bounce",
+    "feat: keep warm for ten minutes",
+    "test: the keep-warm timer",
+    "feat: a chime when the heat is reached",
+    "fix: the chime's volume at night",
+    "refactor: one place for the heats",
+    "feat: green tea's 80 degrees",
+    "feat: a dry-boil guard",
+    "fix: the guard's first second",
+    "docs: the guard in the heating flow",
+    "feat: descale reminder after 30 boils",
+    "fix: count boils across restarts",
+    "feat: the base's light shows the heat",
+    "perf: read the sensor less often",
+    "chore: the heats' names in one list",
+  ];
+  const people = ["Robin Ash", "Sam Lee", "Robin Ash", "Kit Moss", "Sam Lee"];
+  subjects.forEach((subject, i) => {
+    const heat = `export const STEP_${i + 1} = ${80 + i};\n`;
+    writeFileSync(
+      join(kettle, "src/heat.ts"),
+      i ? readFileSync(join(kettle, "src/heat.ts"), "utf-8") + heat : heat
+    );
+    if (i === 1) {
+      execFileSync("mkdir", ["-p", join(kettle, "docs")]);
+      writeFileSync(
+        join(kettle, "docs/index.md"),
+        "# kettle\n\n```tree\nkettle: boils water to the heat a tea wants\n└── heating → src/heat.ts\n```\n"
+      );
+    }
+    run(kettle, {}, "add", "-A");
+    run(
+      kettle,
+      by(people[i % people.length]!, i + 1),
+      "commit",
+      "-qm",
+      subject
+    );
+  });
+  run(
+    kettle,
+    {},
+    "remote",
+    "add",
+    "upstream",
+    "https://git.example.com/kettle-base.git"
+  );
+  execFileSync("mkdir", ["-p", harbor]);
+  run(harbor, {}, "init", "-q", "-b", "main");
+  writeFileSync(join(harbor, "README.md"), "# harbor\n");
+  run(harbor, {}, "add", "README.md");
+  run(harbor, by("Robin Ash", 1), "commit", "-qm", "chore: the workspace");
+  run(
+    harbor,
+    by("Robin Ash", 1),
+    "submodule",
+    "add",
+    "-q",
+    "./kettle",
+    "kettle"
+  );
+  run(harbor, by("Robin Ash", 19), "commit", "-qm", "chore: kettle");
+  run(teapot, {}, "init", "-q", "-b", "main");
+  writeFileSync(join(teapot, "README.md"), "# teapot\n");
+  run(teapot, {}, "add", "README.md");
+  run(teapot, by("Kit Moss", 2), "commit", "-qm", "chore: a teapot");
+  run(teapot, {}, "checkout", "-q", "-b", "wt/handle");
+  Object.assign(process.env, {
+    TREEFY_E2E_KETTLE: kettle,
+    TREEFY_E2E_HARBOR: harbor,
+    TREEFY_E2E_TEAPOT: teapot,
+  });
   const server = spawn(
     "bun",
-    [join(local, "server.ts"), "--port", "8790", "--repo", repo],
+    // Another port by TREEFY_E2E_PORT, for a second worktree's checks running at once
+    [
+      join(local, "server.ts"),
+      "--port",
+      process.env.TREEFY_E2E_PORT ?? "8790",
+      "--repo",
+      repo,
+    ],
     {
       env: { ...process.env, XDG_CONFIG_HOME: join(dir, "cfg") },
     }

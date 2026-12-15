@@ -119,16 +119,26 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+/* Four a row, a second row with the server's numbers: the lines between them are the gaps over the border's colour, however many */
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: var(--border);
 }
 .stat {
   padding: 20px;
-  border-right: 1px solid var(--border);
+  background: var(--surface);
 }
-.stat:last-child {
-  border-right: 0;
+.stat-v {
+  display: inline-block;
+  animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
+}
+.stat .v .skel {
+  width: 48px;
+  height: 24px;
+  vertical-align: middle;
 }
 .stat .k {
   color: var(--fg-2);
@@ -142,8 +152,10 @@
   font-variant-numeric: tabular-nums;
 }
 .stat .v small {
+  display: inline-block;
   font-size: var(--text-md);
   font-weight: 400;
+  line-height: 1.4;
   color: var(--fg-3);
   letter-spacing: 0;
   margin-left: 4px;
@@ -167,8 +179,40 @@
   width: 100%;
   text-align: left;
 }
-.entry:last-child {
+.entry:last-of-type {
   border-bottom: 0;
+}
+/* A page of recent commits rises in, a row after another */
+.entries > .entry {
+  animation: ix-in var(--duration-medium) var(--ease-smooth-out) both;
+  animation-delay: calc(min(var(--i, 0), 12) * var(--duration-stagger) / 2);
+}
+/* Plain previous and next under a list shown a page at a time */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+.pager .btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.pager .btn svg {
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.pager .btn:first-child:hover svg {
+  transform: translateX(-2px);
+}
+.pager .btn:last-child:hover svg {
+  transform: translateX(2px);
+}
+.pager-at {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
 }
 .entry:hover {
   background: var(--bg-2);
@@ -265,4 +309,94 @@
 .hrow .init-now {
   display: flex;
   margin-top: 8px;
+}
+
+/* The repos around it and who writes it: cards under Health and the atlas (ADR-119) */
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.ov-head .btn {
+  margin-left: auto;
+}
+.ov-about {
+  margin-left: auto;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+.ov-list {
+  display: grid;
+  padding: 0 8px 10px;
+}
+.ov-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  text-align: left;
+  animation: ix-in var(--duration-medium) var(--ease-smooth-out) both;
+  animation-delay: calc(min(var(--i, 0), 12) * var(--duration-stagger) / 2);
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out);
+}
+.ov-row > svg {
+  flex: none;
+}
+button.ov-row {
+  cursor: pointer;
+}
+button.ov-row:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+button.ov-row:active {
+  transform: scale(var(--press));
+}
+/* A name stays whole up to most of its row; what follows it gives way */
+.ov-name {
+  flex: 0 0 auto;
+  max-width: 60%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  font-weight: 500;
+}
+.ov-sub {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ov-sub.num {
+  font-variant-numeric: tabular-nums;
+}
+.ov-cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-chev {
+  flex: none;
+  color: var(--fg-3);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+button.ov-row:hover .ov-chev {
+  transform: translateX(2px);
 }

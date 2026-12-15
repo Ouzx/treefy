@@ -1,6 +1,7 @@
 import { Badge, EntryIcon } from "../../shared/bits";
 import { KIND_ORDER, KINDS, stats } from "../../shared/derive";
-import { Arrow, Branch, Check, Code, PullRequest } from "../../shared/icons";
+import { Arrow, Branch, Check, Code } from "../../shared/icons";
+import { echoes } from "../../shared/inbox";
 import { pointer } from "../../shared/intent";
 import { tip } from "../../shared/Tip";
 import { ago, plural } from "../../shared/util";
@@ -51,10 +52,48 @@ function after() {
 const WORD: Record<Pr["state"], string> = {
   open: "open",
   draft: "draft",
-  local: "no PR",
+  local: "no PR yet",
   merged: "merged",
   closed: "closed",
 };
+
+/** A PR's glyph, its state drawn as GitHub draws it: open, a draft's dotted line, merged, closed's cross; its colour is its row's (inbox.css). */
+export function PrIcon({
+  state,
+  size = 14,
+}: {
+  state: Pr["state"];
+  size?: number;
+}) {
+  if (state === "merged") {
+    return <MergeIcon size={size} />;
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="6" cy="5" r="2.2" />
+      <circle cx="6" cy="19" r="2.2" />
+      <circle cx="18" cy="19" r="2.2" />
+      <path d="M6 7.2v9.6" />
+      {state === "closed" ? (
+        <path d="M18 16.8V12m-2.5-7.5 5 5m0-5-5 5" />
+      ) : state === "draft" ? (
+        <path d="M18 13.5h.01M18 8.5h.01" stroke-width="2.6" />
+      ) : (
+        <path d="M18 16.8V9a3 3 0 0 0-3-3h-4m2-2.5L10.5 6 13 8.5" />
+      )}
+    </svg>
+  );
+}
 
 /**
  * A change in the inbox: its name, why it sits where it does, its flows, its lines and flags once its review is read, its PR's
@@ -81,6 +120,12 @@ export function InboxRow({
     go(entry ? { view: "review", entry } : { view: "prs", pr: pr!.id });
   const act = src.value.act;
   const flagged = s ? KIND_ORDER.filter((k) => s.flags[k]) : [];
+  // Its lines: its review's, else GitHub's for a PR whose branch isn't here, which has none to read
+  const lines =
+    s ??
+    (!e && pr?.number
+      ? { added: pr.additions, removed: pr.deletions }
+      : undefined);
   return (
     <div
       class={`ix-row ${sorted.section}`}
@@ -97,11 +142,17 @@ export function InboxRow({
             : "Open it in the PR atlas"
         }
       >
-        <span class="ix-ico">
-          {pr?.state === "merged" ? (
-            <MergeIcon size={14} />
-          ) : pr?.number ? (
-            <PullRequest size={14} />
+        <span
+          class="ix-ico"
+          data-pr={pr?.number ? pr.state : undefined}
+          title={
+            pr
+              ? `${pr.number ? `#${pr.number}: ` : ""}${WORD[pr.state]}`
+              : undefined
+          }
+        >
+          {pr?.number ? (
+            <PrIcon state={pr.state} />
           ) : e ? (
             <EntryIcon entry={e} />
           ) : (
@@ -109,12 +160,11 @@ export function InboxRow({
           )}
         </span>
         <span class="ix-body">
-          {/* A PR's number and title first, its branch after; a branch with none, its name and newest commit */}
+          {/* A PR's number and title, its branch in the top right's source → target; a branch with none, its name and newest commit */}
           {pr?.number ? (
             <span class="ix-name">
               <span class="ix-num">#{pr.number}</span>
               <span class="ix-title">{pr.title}</span>
-              <span class="mono ix-subj">{e?.label ?? pr.head}</span>
             </span>
           ) : (
             <span class="ix-name">
@@ -124,9 +174,12 @@ export function InboxRow({
               )}
             </span>
           )}
-          <span key={sorted.why} class="ix-why">
-            {sorted.why}
-          </span>
+          {/* Said once: a why that only repeats its section's title is left out */}
+          {!echoes(sorted) && (
+            <span key={sorted.why} class="ix-why">
+              {sorted.why}
+            </span>
+          )}
           {flows.length > 0 && (
             <span class="ix-flows">
               {flows.slice(0, 3).map((f) => (
@@ -141,54 +194,56 @@ export function InboxRow({
           )}
         </span>
       </button>
+      {/* Top right: where it merges, then its lines and flags, its PR's tags and checks */}
       <span class="ix-meta">
-        {s ? (
-          <>
-            <Badge>
-              <span class="plus">+{s.added}</span>
-              <span class="minus">−{s.removed}</span>
-            </Badge>
-            {flagged.length > 0 && (
-              <Badge
-                tone={KINDS[flagged[0]!].tone}
-                title={flagged.map((k) => `${s.flags[k]} ${k}`).join(", ")}
-              >
-                {plural(s.flagCount, "flag")}
-              </Badge>
-            )}
-          </>
-        ) : failed ? (
-          <Badge tone="red" title={failed}>
-            unreadable
-          </Badge>
-        ) : (
-          e && (
-            <span
-              class="skel"
-              style={loading.value.has(e.id) ? undefined : { opacity: 0.5 }}
-            />
-          )
-        )}
         {pr && (
-          <span
-            class="ix-pr"
-            title={`${pr.number ? `#${pr.number}` : pr.head}: ${WORD[pr.state]}`}
-          >
-            <span class={`pdot ${pr.state}`} />
-            {WORD[pr.state]}
-            {pr.merge === "conflicts" ||
+          <span class="ix-ref mono" title={`${pr.head} → ${pr.base}`}>
+            <span class="ix-from">{pr.head}</span>
+            <span class="ix-to">→</span>
+            <span class="ix-from ix-into">{pr.base}</span>
+          </span>
+        )}
+        <span class="ix-nums">
+          {lines ? (
+            <>
+              <Badge>
+                <span class="plus">+{lines.added}</span>
+                <span class="minus">−{lines.removed}</span>
+              </Badge>
+              {s && flagged.length > 0 && (
+                <Badge
+                  tone={KINDS[flagged[0]!].tone}
+                  title={flagged.map((k) => `${s.flags[k]} ${k}`).join(", ")}
+                >
+                  {plural(s.flagCount, "flag")}
+                </Badge>
+              )}
+            </>
+          ) : failed ? (
+            <Badge tone="red" title={failed}>
+              unreadable
+            </Badge>
+          ) : (
+            e && (
+              <span
+                class="skel"
+                style={loading.value.has(e.id) ? undefined : { opacity: 0.5 }}
+              />
+            )
+          )}
+          {pr &&
+            (pr.merge === "conflicts" ||
             pr.conflicts?.some((c) => c.with === g?.base) ? (
               <span class="ptag conflicts">conflicts</span>
             ) : pr.merge === "behind" ? (
               <span class="ptag behind">behind</span>
-            ) : null}
-            {pr.restack && <span class="ptag behind">restack</span>}
-            <CheckDot c={pr.checks} />
-          </span>
-        )}
-        {e?.target.kind === "worktree" && (
-          <span class="ix-pr faint">uncommitted</span>
-        )}
+            ) : null)}
+          {pr?.restack && <span class="ptag behind">restack</span>}
+          <CheckDot c={pr?.checks} />
+          {e?.target.kind === "worktree" && (
+            <span class="ix-pr faint">uncommitted</span>
+          )}
+        </span>
       </span>
       <span class="ix-when">{ago(row.date)}</span>
       <span class="ix-next">
@@ -274,7 +329,8 @@ function NextAction({
   );
 }
 
-export function EntryRow({ e }: { e: Entry }) {
+/** A recent commit's row: its review's numbers once read; `i`, its place on its page, staggers its rise as a page shows. */
+export function EntryRow({ e, i = 0 }: { e: Entry; i?: number }) {
   const r = reviews.value.get(e.id);
   const s = r && stats(r);
   const failed = errors.value.get(e.id);
@@ -282,6 +338,7 @@ export function EntryRow({ e }: { e: Entry }) {
     <button
       type="button"
       class="entry"
+      style={{ "--i": i }}
       onClick={() => go({ view: "review", entry: e.id })}
       {...ahead(e.id)}
     >

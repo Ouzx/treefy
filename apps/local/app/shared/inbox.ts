@@ -61,6 +61,13 @@ export interface Sorted {
   next?: Next;
 }
 
+/** A row's why that only says what its section's title does, which its row leaves out: waiting on your review, under Your turn. */
+const ECHOES: Partial<Record<Section, string>> = {
+  yours: "waiting on your review",
+  merged: "merged",
+};
+export const echoes = (s: Sorted) => ECHOES[s.section] === s.why;
+
 const live = (p?: Pr) =>
   !!p && (p.state === "open" || p.state === "draft" || p.state === "local");
 

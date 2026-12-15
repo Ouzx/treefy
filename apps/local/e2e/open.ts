@@ -1,21 +1,31 @@
 import type { Page } from "@playwright/test";
 
-/** Opens the app at a route, in a theme, with its tour offered already and the review session folded, at a time that never moves. */
+/**
+ * Opens the app at a route, in a theme, with its tour offered already and the review session folded, at a time that never moves; on a
+ * project the server serves, else the one it started with.
+ */
 export async function open(
   page: Page,
   hash: string,
-  theme: "light" | "dark" = "dark"
+  theme: "light" | "dark" = "dark",
+  project?: string
 ) {
   const link = process.env.TREEFY_E2E_URL!;
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   await page.goto(link);
-  await page.evaluate((theme) => {
-    localStorage.setItem(
-      "treefy:settings",
-      JSON.stringify({ toured: true, theme })
-    );
-    localStorage.setItem("treefy:session-open", "false");
-  }, theme);
+  await page.evaluate(
+    ([theme, project]) => {
+      localStorage.setItem(
+        "treefy:settings",
+        JSON.stringify({ toured: true, theme })
+      );
+      localStorage.setItem("treefy:session-open", "false");
+      if (project) {
+        localStorage.setItem("treefy:project", JSON.stringify(project));
+      }
+    },
+    [theme, project] as const
+  );
   await page.goto(`${link.replace(/\?.*$/, "")}${hash}`);
   await page.reload();
   await page.locator(".topbar").waitFor();

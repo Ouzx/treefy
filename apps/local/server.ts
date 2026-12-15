@@ -28,6 +28,7 @@ import { linkedRoutes } from "./modules/linked/linked.routes";
 import { liveRoutes } from "./modules/live/live.routes";
 import { marksRoutes } from "./modules/marks/marks.routes";
 import { notesRoutes } from "./modules/notes/notes.routes";
+import { overviewRoutes } from "./modules/overview/overview.routes";
 import { gh as ghCli } from "./modules/prs/prs";
 import type { Gh } from "./modules/prs/prs";
 import { prsRoutes } from "./modules/prs/prs.routes";
@@ -325,6 +326,7 @@ export async function serve({
       marksRoutes,
       prsRoutes,
       linkedRoutes,
+      overviewRoutes,
     ]) {
       const answer = await routes(ask, repo, served);
       if (answer) {

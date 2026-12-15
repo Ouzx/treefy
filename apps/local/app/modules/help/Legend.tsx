@@ -10,6 +10,7 @@ import { hit, inField } from "../../shared/keys";
 import { Keys, tip } from "../../shared/Tip";
 import { helpOpen, route } from "../../store";
 import { tint } from "../graph/Graph";
+import { PrIcon } from "../overview/InboxRow";
 import { SECTION } from "../overview/Overview";
 import { LegendLine, LegendMark } from "../prs/GraphLegend";
 import { placeOf, PLACES } from "./places";
@@ -364,6 +365,16 @@ function OverviewPart() {
         "A dashed ring that turns: changes not committed yet"
       )}
       <h4>A change's row</h4>
+      {row(
+        <span class="dkdots">
+          {(["open", "draft", "merged", "closed"] as const).map((s) => (
+            <span key={s} class="ix-state" data-pr={s}>
+              <PrIcon state={s} size={14} />
+            </span>
+          ))}
+        </span>,
+        "Its PR: open, a draft, merged or closed"
+      )}
       {row(<Badge tone="blue">flows</Badge>, "The flows it changes")}
       {row(
         <Badge>

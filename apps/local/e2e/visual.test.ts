@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { open, overflow } from "./open";
 
@@ -559,3 +560,50 @@ test.describe("Review's PR view: the PR's own description, then treefy's part (r
     ).toBeVisible();
   });
 });
+/** Serves kettle beside the sample, and harbor, the workspace it's a submodule of, with teapot linked to it (e2e/setup.ts). */
+async function serveKettle(page: Page) {
+  const link = new URL(process.env.TREEFY_E2E_URL!);
+  const post = async (path: string, data: object) => {
+    const r = await page.request.post(`${link.origin}${path}`, {
+      data,
+      headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
+    });
+    expect(r.ok()).toBe(true);
+  };
+  await post("/api/projects", { path: process.env.TREEFY_E2E_KETTLE });
+  await post("/api/projects", { path: process.env.TREEFY_E2E_HARBOR });
+  await post("/api/linked?project=kettle", {
+    name: "teapot",
+    path: process.env.TREEFY_E2E_TEAPOT,
+  });
+}
+
+// Last, as it serves more repos than the sample: each test before it sees the sample alone
+for (const width of [390, 1440]) {
+  test.describe(`Overview of a repo with a history, ${width}px`, () => {
+    // Tall enough to hold the whole page, its right column's cards too
+    test.use({ viewport: { width, height: width < 900 ? 3000 : 1700 } });
+
+    for (const theme of ["light", "dark"] as const) {
+      test(`${theme}: each page of recent commits loads with no hover; its numbers, parent, linked repo and contributors`, async ({
+        page,
+      }) => {
+        await serveKettle(page);
+        await open(page, "#overview", theme, "kettle");
+        const commits = page.locator(".entries");
+        // Every row on the page read by itself: no skeleton waits on a hover
+        await expect(commits.locator(".skel")).toHaveCount(0);
+        await expect(commits.locator(".entry")).toHaveCount(5);
+        expect(await overflow(page)).toEqual([]);
+        await expect(page).toHaveScreenshot(`kettle-${width}-${theme}.png`);
+        await commits.getByRole("button", { name: "Next" }).click();
+        await expect(commits.locator(".skel")).toHaveCount(0);
+        await expect(commits.locator(".entry")).toHaveCount(10);
+        await page.waitForTimeout(400);
+        await expect(commits).toHaveScreenshot(
+          `kettle-commits-2-${width}-${theme}.png`
+        );
+      });
+    }
+  });
+}

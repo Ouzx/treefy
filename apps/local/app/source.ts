@@ -2,6 +2,7 @@ import type { FileChange, Hunk } from "@treefy/core";
 
 import { applied, fileKey, newestFirst, resolvedAs, summary } from "./types";
 import type {
+  About,
   Commit,
   Lanes,
   Linked,
@@ -391,6 +392,7 @@ export function api(key?: string): Source {
         body: "{}",
       }),
     lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
+    about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
     act: (name, action, input) =>
       json(`/api/prs/${action}?${of(name)}`, {
         method: "POST",
