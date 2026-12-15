@@ -2,11 +2,11 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
+import { superOf } from "../../shared/data";
 import { fail, message } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import { io } from "../../shared/io";
 import { got, put } from "../../shared/notes";
-import { superOf } from "../overview/about";
 import { orderFile, orderOf } from "./order";
 import type { Served } from "./repo";
 

@@ -138,7 +138,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/about ...... what Overview tells of a repo beyond its tree docs: its base's commits, its branches, its worktrees but its own folder, its PRs by state → apps/local/modules/overview/about.ts#aboutOf, apps/local/modules/overview/overview.routes.ts#overviewRoutes
 │   │   │     the PRs as GitHub counts them, one GraphQL ask through gh, its count kept a minute; none when gh can't (apps/local/modules/overview/about.ts#prCounts)
 │   │   │     the repos linked to it, each with the branch it has out and its name when served; the repo it's a submodule of, and its upstream remote's URL, no password in it
-│   │   │     the superproject as git names it, the switcher's lookup too (apps/local/modules/overview/about.ts#superOf)
+│   │   │     the superproject as git names it, the switcher's lookup too, so it's shared (apps/local/shared/data.ts#superOf)
 │   │   │     the five who made the most commits on the base in the 90 days to its newest, by name, no emails; kept as a project is
 │   │   │     the base's commits and who made them, which walk its history, counted once a tip of it: read again with the base where it was, neither runs (apps/local/modules/overview/about.ts#tallied)
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/shared/data.ts#commitsOf, apps/local/modules/review/review.routes.ts#reviewRoutes

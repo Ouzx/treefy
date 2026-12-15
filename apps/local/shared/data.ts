@@ -286,6 +286,13 @@ export const worktrees = async (io: Io, root: string) =>
     )
   );
 
+/** The top folder of the repo `root` is a submodule of; "" for none. */
+export const superOf = (io: Io, root: string) =>
+  io.git(["-C", root, "rev-parse", "--show-superproject-working-tree"]).then(
+    (s) => s.trim(),
+    () => ""
+  );
+
 /**
  * The repo at `root`: where HEAD is, its catalog, and what there is to review (variants, its own uncommitted changes, the newest
  * commits); a branch that is no longer anyone's turn, and a commit already in the integration branch, say so.
