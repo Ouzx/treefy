@@ -3,11 +3,11 @@ import { useEffect, useMemo } from "preact/hooks";
 
 import { ChevronRight } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
-import { stackOf } from "../../shared/prs";
+import { graph, stackOf } from "../../shared/prs";
 import { Keys } from "../../shared/Tip";
 import { go, name } from "../../store";
 import type { Pr } from "../../types";
-import { CheckDot, graph, readPrs, WORD } from "./Prs";
+import { CheckDot, readPrs, WORD } from "./Prs";
 
 /** Opens a PR of a stack: its review when its branch is here, else its card in the PR atlas. */
 const openPr = (p: Pr) =>

@@ -1,6 +1,13 @@
 import { Badge, EntryIcon } from "../../shared/bits";
 import { KIND_ORDER, KINDS, stats } from "../../shared/derive";
-import { Arrow, Branch, Check, Code } from "../../shared/icons";
+import {
+  Arrow,
+  Branch,
+  Check,
+  Code,
+  MergeIcon,
+  PrIcon,
+} from "../../shared/icons";
 import { echoes } from "../../shared/inbox";
 import { pointer } from "../../shared/intent";
 import { tip } from "../../shared/Tip";
@@ -16,13 +23,7 @@ import {
   src,
 } from "../../store";
 import type { Entry, Pr, PrGraph } from "../../types";
-import {
-  askCheckout,
-  askCleanup,
-  askMerge,
-  Broom,
-  MergeIcon,
-} from "../prs/actions";
+import { askCheckout, askCleanup, askMerge, Broom } from "../prs/actions";
 import { CheckDot, readPrs } from "../prs/Prs";
 import { TurnPill } from "../review/Verdict";
 import type { Sorting } from "./Overview";
@@ -56,44 +57,6 @@ const WORD: Record<Pr["state"], string> = {
   merged: "merged",
   closed: "closed",
 };
-
-/** A PR's glyph, its state drawn as GitHub draws it: open, a draft's dotted line, merged, closed's cross; its colour is its row's (inbox.css). */
-export function PrIcon({
-  state,
-  size = 14,
-}: {
-  state: Pr["state"];
-  size?: number;
-}) {
-  if (state === "merged") {
-    return <MergeIcon size={size} />;
-  }
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.6"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="6" cy="5" r="2.2" />
-      <circle cx="6" cy="19" r="2.2" />
-      <circle cx="18" cy="19" r="2.2" />
-      <path d="M6 7.2v9.6" />
-      {state === "closed" ? (
-        <path d="M18 16.8V12m-2.5-7.5 5 5m0-5-5 5" />
-      ) : state === "draft" ? (
-        <path d="M18 13.5h.01M18 8.5h.01" stroke-width="2.6" />
-      ) : (
-        <path d="M18 16.8V9a3 3 0 0 0-3-3h-4m2-2.5L10.5 6 13 8.5" />
-      )}
-    </svg>
-  );
-}
 
 /**
  * A change in the inbox: its name, why it sits where it does, its flows, its lines and flags once its review is read, its PR's

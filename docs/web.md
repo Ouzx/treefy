@@ -302,7 +302,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/shared/inbox.ts#sortOf
 │   │   │     a PR read first: its number and title; a branch with none, its name and newest commit (apps/local/app/shared/prs.ts#titleOf)
 │   │   │     a PR's title wrapped to three lines at most, whole in its tooltip where it's cut (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
-│   │   │     a PR's state on its glyph, as GitHub draws it: open, a draft, merged or closed, with a title on hover (apps/local/app/modules/overview/InboxRow.tsx#PrIcon)
+│   │   │     a PR's state on its glyph, as GitHub draws it: open, a draft, merged or closed, with a title on hover (apps/local/app/shared/icons.tsx#PrIcon)
 │   │   │     its right side three lines centred against its left: source → target, a long branch cut short, whole on hover; its lines and flags; its age right before its next action (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
 │   │   │     a why that only repeats its section's title left out: waiting on your review, merged (apps/local/app/shared/inbox.ts#echoes)
 │   │   │     a section past five rows shown 5 at first, then 10 a page, as the recent commits are; W and S walk the rows shown

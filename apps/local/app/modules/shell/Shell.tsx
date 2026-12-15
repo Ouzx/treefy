@@ -25,7 +25,7 @@ import {
 import { hit, inField, matches, ticks, which } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
 import { travel } from "../../shared/nav";
-import { entryIn, leadEntry, prsByEntry, viewOn } from "../../shared/prs";
+import { entryIn, graph, leadEntry, prsHere, viewOn } from "../../shared/prs";
 import { flash, scrollerOf, scrollPane } from "../../shared/scroll";
 import { Keyed, Keys, Tip, tip } from "../../shared/Tip";
 import { openInEditor } from "../../shared/where";
@@ -66,7 +66,6 @@ import { Palette } from "../palette/Palette";
 import { PeekKeys } from "../peek/Peek";
 import { Confirm } from "../prs/actions";
 import { Atlas } from "../prs/Atlas";
-import { graph } from "../prs/Prs";
 import { TurnBell } from "../prs/TurnBell";
 import { ReviewView } from "../review/Review";
 import { askingVerdict, GitHubVerdict, nextYours } from "../review/Verdict";
@@ -91,9 +90,6 @@ const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
 /** The entry a review opens on when none is picked: the first variant, else the newest commit. */
 export const firstEntry = (entries: Entry[]) => leadEntry(entries, prsHere());
 
-/** Each branch here's PR, by its review entry, as the PRs last read say; none before they're read. */
-export const prsHere = () =>
-  prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []);
 /** Whether gh answered for the project open: until then the change picker says its PRs are loading. */
 export const prsRead = () => graph.value?.at === name.value;
 

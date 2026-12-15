@@ -21,25 +21,6 @@ export const WAY: Record<Method, string> = {
   rebase: "its commits rebased",
 };
 
-/** git's merge glyph: two lines joining. */
-export const MergeIcon = ({ size = 16 }: { size?: number }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.6"
-    stroke-linecap="round"
-    aria-hidden="true"
-  >
-    <circle cx="6" cy="5" r="2.2" />
-    <circle cx="6" cy="19" r="2.2" />
-    <circle cx="18" cy="12" r="2.2" />
-    <path d="M6 7.2v9.6M6 7.5c0 3 3 4.5 9.8 4.5" />
-  </svg>
-);
-
 /** A stack's glyph going round: rebased onto what moved. */
 export const Restack = ({ size = 16 }: { size?: number }) => (
   <svg

@@ -1,7 +1,7 @@
 import { effect, signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 
-import { answered, turns } from "../../shared/prs";
+import { answered, graph, turns } from "../../shared/prs";
 import { chime } from "../../shared/sound";
 import { store as kept } from "../../shared/util";
 import {
@@ -14,7 +14,7 @@ import {
   toast,
 } from "../../store";
 import type { PrGraph } from "../../types";
-import { graph, readPrs } from "./Prs";
+import { readPrs } from "./Prs";
 
 /** Whether to tell you when it's your turn, kept in this browser; and how many times it told you, so the bell rings each time. */
 const turnsOn = signal(kept.get("treefy:turns", false));

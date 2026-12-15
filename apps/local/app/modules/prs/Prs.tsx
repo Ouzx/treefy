@@ -9,12 +9,13 @@ import {
   Code,
   External,
   Link,
+  MergeIcon,
   Message,
   Search,
   X,
 } from "../../shared/icons";
 import { units } from "../../shared/marks";
-import { headOf } from "../../shared/prs";
+import { graph, headOf } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
 import {
@@ -38,7 +39,6 @@ import {
   askMerge,
   askRestack,
   Broom,
-  MergeIcon,
   Restack,
   WAY,
 } from "./actions";
@@ -755,8 +755,6 @@ export function PrSide({
   );
 }
 
-/** The PR graph outside the atlas, by project: the strip over a stacked review reads it. */
-export const graph = signal<{ at: string; g: PrGraph } | undefined>(undefined);
 /** Reads the project's PRs: the copy the server kept, at once, then the one built behind it when it differs. */
 export async function readPrs(again = false) {
   const at = name.value;

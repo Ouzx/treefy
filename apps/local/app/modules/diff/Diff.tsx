@@ -39,7 +39,7 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
-import { entryIn } from "../../shared/prs";
+import { entryIn, prsHere } from "../../shared/prs";
 import { flash, landFirst, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
@@ -79,7 +79,7 @@ import {
   what,
 } from "../review/Review";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
-import { firstEntry, prsHere } from "../shell/Shell";
+import { firstEntry } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
 
 /** Diff: a plain review of a change, file by file as GitHub's Files changed, with Review's cards and keys; no tree docs needed. */

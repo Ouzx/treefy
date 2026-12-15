@@ -17,6 +17,7 @@ import {
   Diff,
   Info,
   Link,
+  PrIcon,
   PullRequest,
   Sparkles,
   Tree,
@@ -33,7 +34,7 @@ import type { Row, Section, Sorted } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
 import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
-import { headOf } from "../../shared/prs";
+import { graph, headOf, prsHere } from "../../shared/prs";
 import { pressKey } from "../../shared/Tip";
 import { plural } from "../../shared/util";
 import {
@@ -52,12 +53,12 @@ import {
 import type { About, Lanes } from "../../types";
 import { LaneGraph } from "../prs/Lanes";
 import { MiniAtlas } from "../prs/MiniAtlas";
-import { graph, isNews, readPrs } from "../prs/Prs";
+import { isNews, readPrs } from "../prs/Prs";
 import { seen, verdicts } from "../review/Verdict";
 import { goLink, linked, needLink } from "../settings/LinkedRepos";
-import { firstEntry, prsHere } from "../shell/Shell";
+import { firstEntry } from "../shell/Shell";
 import { Around } from "./Around";
-import { EntryRow, InboxRow, PrIcon } from "./InboxRow";
+import { EntryRow, InboxRow } from "./InboxRow";
 import { pageOf, Pager } from "./pager";
 
 /** Initialize treefy now: a note asks your agent to set treefy up here, as the skill says; Overview's health and Diff offer it. */

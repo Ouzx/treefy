@@ -1,9 +1,20 @@
 import type { Flag } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import { explainAsk, prAsk } from "../../shared/prs";
 import type { Note } from "../../types";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
+
+// shared/prs.ts reads the project open from the store, which sets the page's theme on the document: a stand-in for the browser's
+(globalThis as { document?: unknown }).document = {
+  documentElement: {
+    setAttribute() {},
+    removeAttribute() {},
+    style: { setProperty() {} },
+    classList: { toggle() {} },
+  },
+};
+(globalThis as { screen?: unknown }).screen = { width: 1440 };
+const { explainAsk, prAsk } = await import("../../shared/prs");
 
 describe("your verdict on GitHub, for a PR's change (ADR-113)", () => {
   test("asked each time by default; always sends, unless Request changes has no words to send; never sends nothing; taking back sends nothing", () => {

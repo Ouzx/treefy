@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 
+import type { Pr } from "../types";
 import { svgs } from "./charmed";
 import { iconFor } from "./files";
 
@@ -64,6 +65,63 @@ export const PullRequest = (p: P) =>
     </>,
     p
   );
+/** git's merge glyph: two lines joining. */
+export const MergeIcon = ({ size = 16 }: { size?: number }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    aria-hidden="true"
+  >
+    <circle cx="6" cy="5" r="2.2" />
+    <circle cx="6" cy="19" r="2.2" />
+    <circle cx="18" cy="12" r="2.2" />
+    <path d="M6 7.2v9.6M6 7.5c0 3 3 4.5 9.8 4.5" />
+  </svg>
+);
+
+/** A PR's glyph, its state drawn as GitHub draws it: open, a draft's dotted line, merged, closed's cross; its colour is its row's (inbox.css). */
+export function PrIcon({
+  state,
+  size = 14,
+}: {
+  state: Pr["state"];
+  size?: number;
+}) {
+  if (state === "merged") {
+    return <MergeIcon size={size} />;
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="6" cy="5" r="2.2" />
+      <circle cx="6" cy="19" r="2.2" />
+      <circle cx="18" cy="19" r="2.2" />
+      <path d="M6 7.2v9.6" />
+      {state === "closed" ? (
+        <path d="M18 16.8V12m-2.5-7.5 5 5m0-5-5 5" />
+      ) : state === "draft" ? (
+        <path d="M18 13.5h.01M18 8.5h.01" stroke-width="2.6" />
+      ) : (
+        <path d="M18 16.8V9a3 3 0 0 0-3-3h-4m2-2.5L10.5 6 13 8.5" />
+      )}
+    </svg>
+  );
+}
+
 export const Commit = (p: P) =>
   svg(
     <>

@@ -7,13 +7,13 @@ import type { DocView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
 import { Check, External, PullRequest } from "../../shared/icons";
 import { prParts } from "../../shared/md";
+import { prsHere } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { plural } from "../../shared/util";
 import { answers, go, name, src } from "../../store";
 import type { Entry } from "../../types";
 import { WORD } from "../prs/Prs";
-import { prsHere } from "../shell/Shell";
 import { PrBody } from "./FlagsView";
 import { openPr } from "./Review";
 

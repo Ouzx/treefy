@@ -2,7 +2,18 @@ import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { Entry, Note, Pr, PrGraph } from "../types";
-import {
+
+// prs.ts reads the project open from the store, which sets the page's theme on the document: a stand-in for the browser's
+(globalThis as { document?: unknown }).document = {
+  documentElement: {
+    setAttribute() {},
+    removeAttribute() {},
+    style: { setProperty() {} },
+    classList: { toggle() {} },
+  },
+};
+(globalThis as { screen?: unknown }).screen = { width: 1440 };
+const {
   answered,
   leadEntry,
   pickerGroups,
@@ -18,7 +29,7 @@ import {
   prAsk,
   stackOf,
   turns,
-} from "./prs";
+} = await import("./prs");
 
 const pr = (id: string, more: Partial<Pr> = {}): Pr => ({
   id,

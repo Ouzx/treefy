@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, External, Message } from "../../shared/icons";
 import { benched, rowsOf, turnFor } from "../../shared/inbox";
 import { Modal } from "../../shared/Modal";
-import { headOf } from "../../shared/prs";
+import { graph, headOf, prsHere } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { store as kept } from "../../shared/util";
 import {
@@ -25,9 +25,8 @@ import {
   src,
   toast,
 } from "../../store";
-import { graph, readPrs } from "../prs/Prs";
+import { readPrs } from "../prs/Prs";
 import { nextKind } from "../session/Session";
-import { prsHere } from "../shell/Shell";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
 
 /** A change's PR, read from gh: a branch's, a PR's own; none for a worktree's or a commit's, which have nothing on GitHub. */

@@ -9,9 +9,9 @@ import { count, shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
+import { prsHere } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { marks, patch, project, route } from "../../store";
-import { prsHere } from "../shell/Shell";
 import { check, LOOSE } from "./Review";
 
 /**

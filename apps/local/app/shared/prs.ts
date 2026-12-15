@@ -1,5 +1,7 @@
+import { signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
 
+import { name } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, byRank, holds } from "./inbox";
@@ -158,6 +160,13 @@ export function prsByEntry(prs: readonly Pr[]) {
   }
   return out;
 }
+
+/** The PR graph outside the atlas, by project: the strip over a stacked review reads it (modules/prs/Prs.tsx#readPrs). */
+export const graph = signal<{ at: string; g: PrGraph } | undefined>(undefined);
+
+/** Each branch here's PR, by its review entry, as the PRs last read say; none before they're read. */
+export const prsHere = () =>
+  prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []);
 
 /** Each change's PR: a branch's own, and a worktree's its branch's, the branch checked out in that worktree. */
 export function withWorktrees(

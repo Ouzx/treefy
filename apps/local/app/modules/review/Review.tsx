@@ -13,7 +13,7 @@ import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { entryIn } from "../../shared/prs";
+import { entryIn, prsHere } from "../../shared/prs";
 import { flash, holdView } from "../../shared/scroll";
 import { chime } from "../../shared/sound";
 import { pressKey, tip } from "../../shared/Tip";
@@ -40,7 +40,7 @@ import {
 import type { Mode } from "../../store";
 import type { Entry } from "../../types";
 import { PrStack } from "../prs/PrStack";
-import { firstEntry, prsHere } from "../shell/Shell";
+import { firstEntry } from "../shell/Shell";
 import { Commits, pickerOpen } from "./Commits";
 import { FlagsView } from "./FlagsView";
 import { MapView } from "./MapView";

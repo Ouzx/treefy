@@ -21,7 +21,7 @@ const { askingVerdict, judgeKey, sendVerdict, tellViewed, verdicts } =
   await import("./Verdict");
 const { name, reviewed, reviews, settings, src, toasts } =
   await import("../../store");
-const { graph } = await import("../prs/Prs");
+const { graph } = await import("../../shared/prs");
 
 // The sample the app's tour runs on, its branch read at two revisions
 const sample = JSON.parse(

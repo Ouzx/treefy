@@ -48,7 +48,7 @@ import {
 } from "../../shared/icons";
 import type { Action } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
-import { changesOf, titleOf } from "../../shared/prs";
+import { changesOf, prsHere, titleOf } from "../../shared/prs";
 import { Keys } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
@@ -81,7 +81,7 @@ import { searchCode } from "../files/Search";
 import { findOpen } from "../find/FindBar";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { openPr } from "../review/Review";
-import { flipMute, prsHere, viewTo } from "../shell/Shell";
+import { flipMute, viewTo } from "../shell/Shell";
 import { zen } from "../shell/zen";
 
 const unmarked = (m?: { score: number } | null | "") =>

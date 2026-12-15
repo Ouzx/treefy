@@ -7,13 +7,14 @@ import { Menu } from "../../shared/Menu";
 import {
   pickerGroups,
   placeMark,
+  prsHere,
   titleOf,
   withWorktrees,
 } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import type { Entry } from "../../types";
 import { readPrs } from "../prs/Prs";
-import { prsHere, prsRead } from "./Shell";
+import { prsRead } from "./Shell";
 
 export function EntryMenu({
   entries,

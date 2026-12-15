@@ -5,12 +5,19 @@ import { Badge, Pill, Seg } from "../../shared/bits";
 import { CallMark, DOUBT } from "../../shared/calls";
 import { KIND_ORDER, KINDS } from "../../shared/derive";
 import { DOTS } from "../../shared/FlowTree";
-import { Alert, Check, Flag, Info, Message, Wand } from "../../shared/icons";
+import {
+  Alert,
+  Check,
+  Flag,
+  Info,
+  Message,
+  PrIcon,
+  Wand,
+} from "../../shared/icons";
 import { hit, inField } from "../../shared/keys";
 import { Keys, tip } from "../../shared/Tip";
 import { helpOpen, route } from "../../store";
 import { tint } from "../graph/Graph";
-import { PrIcon } from "../overview/InboxRow";
 import { SECTION } from "../overview/Overview";
 import { LegendLine, LegendMark } from "../prs/GraphLegend";
 import { placeOf, PLACES } from "./places";
