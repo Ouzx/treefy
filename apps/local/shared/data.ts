@@ -130,23 +130,42 @@ async function mergedIn(
 
 /**
  * Where a branch here is (ADR-121): on origin too when it tracks an origin branch that isn't gone, or origin has one of its name,
- * with how many commits it has that origin's lacks and the other way, as its track says; else here alone.
+ * with how many commits it has that origin's lacks and the other way: as its track says, else, tracking none there, counted against
+ * origin's branch of its name; else here alone.
  */
-function whereOf(
+async function whereOf(
+  io: Io,
+  dir: string,
   name: string,
   {
     branches,
     origin,
   }: Pick<Awaited<ReturnType<typeof pulseOf>>, "branches" | "origin">
-): Pick<Entry, "place" | "ahead" | "behind"> {
+): Promise<Pick<Entry, "place" | "ahead" | "behind">> {
   const b = branches.get(name);
   const tracks =
     b?.upstream.startsWith("refs/remotes/origin/") && b.track !== "[gone]";
   if (!tracks && !origin.has(name)) {
     return { place: "local" };
   }
-  const ahead = Number(/ahead (\d+)/.exec(b?.track ?? "")?.[1] ?? 0);
-  const behind = Number(/behind (\d+)/.exec(b?.track ?? "")?.[1] ?? 0);
+  const [ahead = 0, behind = 0] = tracks
+    ? [/ahead (\d+)/, /behind (\d+)/].map((r) =>
+        Number(r.exec(b?.track ?? "")?.[1] ?? 0)
+      )
+    : (
+        await io
+          .git([
+            "-C",
+            dir,
+            "rev-list",
+            "--left-right",
+            "--count",
+            `refs/heads/${name}...refs/remotes/origin/${name}`,
+          ])
+          .catch(() => "")
+      )
+        .split(/\s+/)
+        .map(Number);
   return {
     place: "both",
     ...(ahead && { ahead }),
@@ -364,7 +383,7 @@ export async function project(
       ...(on && { branch: on }),
       ...(stale.get(v.id) && { stale: stale.get(v.id) }),
       ...(v.target.kind === "branch" &&
-        whereOf(v.target.name, await pulse(where))),
+        (await whereOf(io, where, v.target.name, await pulse(where)))),
     });
   }
   // The branches only origin has, in the repo's own folder: listed apart, so nothing but the change switcher counts them (ADR-121)

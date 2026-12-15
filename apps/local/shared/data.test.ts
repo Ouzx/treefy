@@ -365,6 +365,36 @@ describe("project", () => {
     );
   });
 
+  test("a branch pushed without tracking origin's counts against origin's branch of its name: two commits ahead is no \"the same\" (ADR-121)", async () => {
+    const from = repo({ "src/job.ts": JOB });
+    const origin = `${scratch()}/origin.git`;
+    git(from, "clone", "-q", "--bare", from, origin);
+    const dir = `${scratch()}/here`;
+    git(from, "clone", "-q", origin, dir);
+    branch(dir, "wt/loose", { "src/loose.ts": "loose\n" });
+    git(dir, "push", "-q", "origin", "wt/loose");
+    const where = async () => {
+      const e = (await project(io, dir)).entries.find(
+        (x) => x.id === "branch:wt/loose"
+      );
+      return { place: e?.place, ahead: e?.ahead, behind: e?.behind };
+    };
+    expect(await where()).toEqual({
+      place: "both",
+      ahead: undefined,
+      behind: undefined,
+    });
+    git(dir, "checkout", "-q", "wt/loose");
+    commit(dir, { "src/loose.ts": "loose, again\n" });
+    commit(dir, { "src/loose.ts": "loose, a third time\n" });
+    git(dir, "checkout", "-q", "main");
+    expect(await where()).toEqual({
+      place: "both",
+      ahead: 2,
+      behind: undefined,
+    });
+  });
+
   test("the 30 branches only origin has are the newest still to merge, merged ones dropped first; each checked again only when origin moves it (ADR-121)", async () => {
     const from = repo({ "src/job.ts": JOB });
     const origin = `${scratch()}/origin.git`;
