@@ -678,7 +678,7 @@ The app: review a change by its flows, from the local server in a window of its 
       laid out as Tidy draws them (apps/local/app/shared/tree.ts#layout); sections as safe Markdown, code colored by Shiki off the page's thread, and the rest of the app's helpers
       (apps/local/app/shared/derive.ts, apps/local/app/shared/highlight.ts, apps/local/app/shared/md.ts, apps/local/app/shared/util.ts, apps/local/app/env.d.ts)
       a section's HTML shown as text, in a code span or after a tag too, its links only to the web, mail or the page (apps/local/app/shared/md.ts#render)
-      code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens (apps/local/app/shared/highlight.ts#useTokens, apps/local/app/worker.ts)
+      code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens; a block held once, whatever number of views show it (apps/local/app/shared/highlight.ts#useTokens, apps/local/app/shared/highlight.ts#color, apps/local/app/worker.ts)
       a long block colored a chunk at a time as any other, as its views draw only the lines near their view; words in the code's own color carry no style
       so a row holds few elements; a tab as wide as the settings say (apps/local/app/shared/shiki.ts#highlight, apps/local/app/styles.css)
       colored by role, a keyword, a string, a function and the rest, each a CSS variable the color theme sets; treefy's GitHub's colors, light and dark (apps/local/app/shared/shiki.test.ts)

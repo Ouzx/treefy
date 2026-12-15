@@ -124,6 +124,40 @@ export default async function setup() {
   write();
   git("commit", "-qam", "feat: pour in two parts, steep at most ten minutes");
   process.env.TREEFY_E2E_WIDE = String(git("rev-parse", "HEAD")).trim();
+  // A 20,000-line file of 400 classes, then a line changed in 60 of them: one card of 60 changes, each side read whole
+  const shelf = (i: number, step: number) => [
+    `/** Shelf ${i}: keeps a row of jars in order, oldest first. */`,
+    `export class Shelf${i} {`,
+    "  private readonly jars: string[] = [];",
+    "  private count = 0;",
+    "",
+    "  constructor(private readonly label: string) {}",
+    "",
+    "  /** Puts a jar at the end, and says how many there are. */",
+    "  public put(jar: string): number {",
+    `    this.count += ${step};`,
+    '    this.jars.push(this.label + ":" + jar);',
+    "    return this.count;",
+    "  }",
+    ...Array.from({ length: 35 }, (_, k) =>
+      k % 4 === 3 ? "" : `  protected step${k}(n: number) { return n + ${k}; }`
+    ),
+    "}",
+    "",
+  ];
+  const changed = new Set(
+    Array.from({ length: 60 }, (_, k) => Math.round(3 + k * 6.6))
+  );
+  const shelves = (many: boolean) =>
+    Array.from({ length: 400 }, (_, i) =>
+      shelf(i, many && changed.has(i) ? 2 : 1)
+    ).flat();
+  writeFileSync(join(repo, "src/shelves.ts"), `${shelves(false).join("\n")}\n`);
+  git("add", "-A");
+  git("commit", "-qm", "feat: the shelves");
+  writeFileSync(join(repo, "src/shelves.ts"), `${shelves(true).join("\n")}\n`);
+  git("commit", "-qam", "feat: count two at a time on 60 shelves");
+  process.env.TREEFY_E2E_MANY = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
   // A workspace for Overview and the project switcher: harbor-root with its submodules harbor-api, a repo with a history (three
   // people's commits on fixed days, made from an upstream that is no GitHub's, so gh reaches nothing) and harbor-web; and teapot

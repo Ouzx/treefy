@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import type { Range } from "./words";
 
@@ -97,111 +97,123 @@ function colorer(): Colorer {
 }
 
 let ask: Colorer | undefined;
-// The newest 500 blocks colored, and the ones being colored, so a block asked for twice is colored once
-const cache = new Map<string, Tok[][]>();
-type Run = { lines: Tok[][]; shows: Set<(toks: Tok[][]) => void> };
-const runs = new Map<string, Run>();
-const keyOf = (path: string, code: string) =>
-  `${langOf(path) ?? ""}\u0000${code}`;
 
-/** Starts coloring a block: each chunk adds to its lines and goes to whoever shows it; then it's kept whole. */
-function begin(key: string, lang: string, code: string, first: number): Run {
-  const all = code.split("\n");
-  const run: Run = { lines: [], shows: new Set() };
-  runs.set(key, run);
-  const tell = () => {
-    for (const s of run.shows) {
-      s(run.lines);
+/**
+ * A block of code as every view of it shows it, held once however many show it (ADR-123): its lines, each plain until colored, the
+ * colored ones put in a chunk at a time, in a new array each time so its views draw again; `n` of them colored; while it's colored,
+ * who shows it.
+ */
+interface Block {
+  lines: Tok[][];
+  n: number;
+  shows?: Set<(lines: Tok[][]) => void>;
+  done?: true;
+}
+// The newest 500 blocks asked for, by their code, then their language: a block a card's changes and the lines around them all ask
+// for is read, split and colored once; its code keys it as it is, never copied into a longer key
+const blocks = new Map<string, Map<string, Block>>();
+
+/** A block, plain, made the first time any view asks for it. */
+function blockOf(lang: string, code: string): Block {
+  let langs = blocks.get(code);
+  if (!langs) {
+    if (blocks.size >= 500) {
+      blocks.delete(blocks.keys().next().value!);
     }
-  };
+    blocks.set(code, (langs = new Map()));
+  }
+  let b = langs.get(lang);
+  if (!b) {
+    langs.set(lang, (b = { lines: plain(code), n: 0 }));
+  }
+  return b;
+}
+
+/** Starts coloring a block: each chunk goes over its plain lines, and to whoever shows it; what it couldn't color stays plain. */
+function begin(b: Block, lang: string, code: string, first: number) {
+  const shows = new Set<(lines: Tok[][]) => void>();
+  b.shows = shows;
   const each = (toks: Tok[][]) => {
-    run.lines = run.lines.concat(toks);
-    tell();
+    const lines = b.lines.slice();
+    for (const t of toks) {
+      lines[b.n++] = t;
+    }
+    b.lines = lines;
+    for (const s of shows) {
+      s(lines);
+    }
   };
   (ask ??= colorer())(lang, code, first, each, () => {
-    runs.delete(key);
-    // What it couldn't color stays plain
-    const rest = all.slice(run.lines.length);
-    if (rest.length) {
-      run.lines = run.lines.concat(rest.map((text) => [{ text }]));
-      tell();
-    }
-    if (cache.size >= 500) {
-      cache.delete(cache.keys().next().value!);
-    }
-    cache.set(key, run.lines);
+    b.done = true;
+    b.shows = undefined;
   });
-  return run;
 }
 
 // A long block's first chunk ends a screen past where the view opens, so what shows colors in tens of milliseconds
 const SCREEN = 80;
 
 /**
- * Colors a block by the language its path names, giving `show` its colored lines as they come: a chunk at a time, `first` lines
- * first, each time with the lines before kept, so a colored line never goes plain; a block colored before, whole at once; plain
- * text where no language fits. Returns what stops the showing.
+ * Colors a block by the language its path names, giving `show` its lines whole as their colors come: a chunk at a time, `first`
+ * lines first, the rest plain until colored, the lines colored before kept, so a colored line never goes plain; a block colored
+ * before, at once; plain text where no language fits. Every view of a block is given the same lines. Returns what stops the showing.
  */
 export function color(
   path: string,
   code: string,
-  show: (toks: Tok[][]) => void,
+  show: (lines: Tok[][]) => void,
   first = SCREEN
 ): () => void {
-  const key = keyOf(path, code);
   const lang = langOf(path);
-  const whole = cache.get(key);
-  if (whole || !lang) {
-    show(whole ?? plain(code));
+  const b = blockOf(lang ?? "", code);
+  if (!lang || b.done) {
+    show(b.lines);
     return () => {};
   }
-  const run = runs.get(key) ?? begin(key, lang, code, first);
-  if (run.lines.length) {
-    show(run.lines);
+  if (!b.shows) {
+    begin(b, lang, code, first);
+  } else if (b.n) {
+    show(b.lines);
   }
-  run.shows.add(show);
-  return () => run.shows.delete(show);
+  const shows = b.shows!;
+  shows.add(show);
+  return () => shows.delete(show);
 }
 
 /**
  * A block's tokens: plain at once, colored as its colors come, a chunk of lines at a time, the first up to a screen past line
- * `at`; a block colored before, colored at once. Its views draw only the lines near their view, so a chunk redraws only those.
- * What came is kept, whatever the cache forgets. No block yet, as while its file is read: no lines.
+ * `at`; a block colored before, colored at once. Every view of a block shares its lines (a long file's card asks for it from each
+ * change and each stretch between), and draws only the lines near its view, so a chunk redraws only those. What came is kept,
+ * whatever the cache forgets. No block yet, as while its file is read: no lines.
  */
 export function useTokens(
   path: string,
   code: string | undefined,
   at = 0
 ): Tok[][] {
-  // Made once a block: a whole file's key is as long as the file
-  const key = useMemo(
-    () => (code === undefined ? "" : keyOf(path, code)),
-    [path, code]
+  const lang = langOf(path) ?? "";
+  const held = useRef<{ code: string; lang: string; lines: Tok[][] }>(
+    undefined
   );
-  const flat = useMemo(() => (code === undefined ? [] : plain(code)), [code]);
-  const held = useRef<{ key: string; toks: Tok[][] }>(undefined);
   const [, drew] = useState(0);
-  const known = cache.get(key);
-  if (known) {
-    held.current = { key, toks: known };
+  if (
+    code !== undefined &&
+    (held.current?.code !== code || held.current.lang !== lang)
+  ) {
+    held.current = { code, lang, lines: blockOf(lang, code).lines };
   }
   useEffect(() => {
-    if (code === undefined || !langOf(path) || held.current?.key === key) {
+    if (code === undefined || !lang) {
       return;
     }
-    const show = (toks: Tok[][]) => {
-      held.current = {
-        key,
-        toks:
-          toks.length < flat.length
-            ? toks.concat(flat.slice(toks.length))
-            : toks,
-      };
-      drew((n) => n + 1);
+    const show = (lines: Tok[][]) => {
+      if (held.current?.lines !== lines) {
+        held.current = { code, lang, lines };
+        drew((n) => n + 1);
+      }
     };
     return color(path, code, show, at + SCREEN);
-  }, [key]);
-  return held.current?.key === key ? held.current.toks : flat;
+  }, [code, lang]);
+  return code === undefined ? [] : held.current!.lines;
 }
 
 /** Starts the highlighter once the page is idle, with the commonest grammars, so the first file opened colors at once. */

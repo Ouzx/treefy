@@ -159,25 +159,41 @@ describe("highlight: code colored as a block, a chunk of lines at a time, off th
 describe("color: what a view shows of a block while it colors", () => {
   // Two chunks: the first ten lines, then the rest
   const SHORT = LONG.split("\n").slice(0, 999).join("\n");
+  const colored = (line: Tok[]) => line.some((t) => t.style);
 
-  test("a block comes a chunk at a time, each time the ones before them kept, colored, to the end", async () => {
+  // A long file's card asks for each side from every change and every stretch between them: one copy, however many ask (round 15)
+  test("a block comes whole from its first chunk, its lines colored so far and the rest plain, those colored kept, to the end; every view of it given the same lines", async () => {
     const shown: Tok[][][] = [];
-    await new Promise<void>((done) =>
+    const also: Tok[][][] = [];
+    await new Promise<void>((done) => {
       color(
         "a.ts",
         SHORT,
-        (toks) => (shown.push(toks), toks.length === 999 && done()),
+        (toks) => (shown.push(toks), colored(toks.at(-1)!) && done()),
         10
-      )
+      );
+      // A second view of it, asked while it colors
+      color("a.ts", SHORT, (toks) => also.push(toks));
+    });
+    expect(shown.map((s) => s.length)).toEqual([999, 999]);
+    expect(shown[0]!.findIndex((line) => !colored(line))).toBe(10);
+    expect(shown[0]!.slice(10)).toEqual(
+      SHORT.split("\n")
+        .slice(10)
+        .map((text) => [{ text }])
     );
-    expect(shown.map((s) => s.length)).toEqual([10, 999]);
-    expect(shown[0]!.every((line, j) => shown[1]![j] === line)).toBe(true);
+    expect(
+      shown[0]!.slice(0, 10).every((line, j) => shown[1]![j] === line)
+    ).toBe(true);
     // The head's colors survive the whole block: every line has some, to the last
     expect(
       shown[1]!.every(
-        (line, j) => line.some((t) => t.style) || !SHORT.split("\n")[j]!.trim()
+        (line, j) => colored(line) || !SHORT.split("\n")[j]!.trim()
       )
     ).toBe(true);
+    // The second view, the same lines each time: no copy of its own
+    expect(also).toHaveLength(2);
+    expect(also.every((lines, k) => lines === shown[k])).toBe(true);
     // Asked again, it is whole at once
     let again: Tok[][] | undefined;
     color("a.ts", SHORT, (toks) => (again = toks))();
@@ -195,18 +211,18 @@ describe("color: what a view shows of a block while it colors", () => {
         color(
           "b.ts",
           LONG,
-          (toks) => (shown.push(toks), toks.length === 12_000 && done()),
+          (toks) => (shown.push(toks), colored(toks.at(-1)!) && done()),
           10
         );
         // A second view of it, asked while it colors
         color("b.ts", LONG, (toks) => also.push(toks));
       });
-      expect(shown[0]).toHaveLength(10);
+      expect(shown[0]!.findIndex((line) => !colored(line))).toBe(10);
       expect(shown.length).toBeGreaterThan(2);
       expect(shown.at(-1)![11_000]!.some((t) => t.style)).toBe(true);
-      expect(shown[0]!.every((line, j) => shown.at(-1)![j] === line)).toBe(
-        true
-      );
+      expect(
+        shown[0]!.slice(0, 10).every((line, j) => shown.at(-1)![j] === line)
+      ).toBe(true);
       expect(also.at(-1)).toBe(shown.at(-1));
       // Asked again, it is whole at once
       let again: Tok[][] | undefined;

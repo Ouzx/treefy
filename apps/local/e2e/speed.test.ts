@@ -84,6 +84,44 @@ test("zen's slide moves the bars and the page on the compositor: the page restyl
   }
 });
 
+test("a 20,000-line file of 60 changes in one card holds each side once: under 100 MB of heap once colored, no task over 200 ms (round 15)", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { longest: number };
+    w.longest = 0;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) {
+        w.longest = Math.max(w.longest, e.duration);
+      }
+    }).observe({ type: "longtask", buffered: true });
+  });
+  await open(
+    page,
+    `#diff?entry=commit%3A${process.env.TREEFY_E2E_MANY}&file=src%2Fshelves.ts&hunk=0`,
+    "dark",
+    undefined,
+    undefined,
+    false
+  );
+  await page
+    .locator(".chg.sel:not([data-reading]) .cl .src span[style]")
+    .first()
+    .waitFor();
+  // Both sides colored to their ends meanwhile
+  await page.waitForTimeout(5000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("HeapProfiler.collectGarbage");
+  const { usedSize } = await cdp.send("Runtime.getHeapUsage");
+  // v0.34.0: every change and every stretch between held its own copies of the whole file, some 256 MB, and a 460 ms task
+  expect(Math.round(usedSize / 1e6)).toBeLessThan(100);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { longest: number }).longest
+    )
+  ).toBeLessThan(200);
+});
+
 test("folding and unfolding it takes under 150 ms each", async ({ page }) => {
   await open(page, LONG);
   for (let i = 0; i < 2; i++) {
