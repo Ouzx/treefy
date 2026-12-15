@@ -26,6 +26,9 @@ export interface Mark {
 
 const CALL_KIND = { "✗": "x", "?": "q", "✓": "ok" } as const;
 
+/** A mark's least height, in pixels: one line in thousands still shows. */
+const LEAST = 3;
+
 /**
  * The minimap's marks for a card body `height` px high drawn into a strip `strip` px high: each part's runs of added and removed lines,
  * and your agent's calls and doubts at the lines they're on after the change; a line as tall as its part shares out, so wrapped or
@@ -44,10 +47,10 @@ export function mapMarks(
       continue;
     }
     const row = p.height / n;
-    const at = (i: number, rows: number) => ({
-      y: Math.round((p.top + i * row) * k),
-      h: Math.max(2, Math.round(rows * row * k)),
-    });
+    const at = (i: number, rows: number) => {
+      const h = Math.max(LEAST, Math.round(rows * row * k));
+      return { y: Math.min(Math.round((p.top + i * row) * k), strip - h), h };
+    };
     for (let i = 0; i < n;) {
       const sign = p.lines[i]![0];
       let j = i;
@@ -104,7 +107,7 @@ export function matchMarks(
             {
               kind: "sel" as const,
               y: Math.round((r.top + i * row) * k),
-              h: Math.max(2, Math.round(row * k)),
+              h: Math.max(LEAST, Math.round(row * k)),
             },
           ]
         : []
@@ -131,6 +134,13 @@ export function viewBox(
     h: Math.max(0, Math.round((to - from) * k)),
   };
 }
+
+/**
+ * How far a strip `strip` px high, held at `top` in the window, goes up so its foot stays on its card, whose body ends at `bottom`:
+ * as the card's end comes into view, it goes up with it, as a part held in place does, never past it.
+ */
+export const lift = (top: number, strip: number, bottom: number) =>
+  Math.max(0, Math.round(top + strip - bottom));
 
 /** Where in a card body a press at the strip's `y` goes, within the body. */
 export const seek = (y: number, strip: number, bodyHeight: number) =>

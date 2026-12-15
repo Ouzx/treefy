@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { longEnough, mapMarks, matchMarks, seek, viewBox } from "./minimap";
+import {
+  lift,
+  longEnough,
+  mapMarks,
+  matchMarks,
+  seek,
+  viewBox,
+} from "./minimap";
 
 describe("a long card's minimap", () => {
   // A card 1000 px high: a hunk at 400 (two lines kept, two removed, three added), a strip 100 px high
@@ -58,5 +65,27 @@ describe("a long card's minimap", () => {
     expect(seek(200, 400, 4000)).toBe(2000);
     expect(seek(-5, 400, 4000)).toBe(0);
     expect(seek(999, 400, 4000)).toBe(4000);
+  });
+
+  test("held under the header, it goes up with the card's end as that comes into view, so the marks at its foot stay in sight (round 12)", () => {
+    // A strip 500 px high held at 100: the card ends at 900, at 450, or below the window
+    expect(lift(100, 500, 900)).toBe(0);
+    expect(lift(100, 500, 450)).toBe(150);
+    expect(lift(100, 500, 5000)).toBe(0);
+  });
+
+  test("a one-line change in a long file still a mark you see: 3 px at least (round 12)", () => {
+    // A 7,000-line card 140,000 px high, one line changed near its end, a strip 500 px high
+    const one = {
+      top: 139_000,
+      height: 60,
+      start: 6950,
+      lines: [" a", "+b", " c"],
+      calls: [],
+      doubts: [],
+    };
+    expect(mapMarks([one], 140_000, 500)).toEqual([
+      { kind: "add", y: 497, h: 3 },
+    ]);
   });
 });

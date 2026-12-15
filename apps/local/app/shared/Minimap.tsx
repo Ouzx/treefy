@@ -4,7 +4,14 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { body } from "./derive";
 import { selection } from "./lit";
-import { longEnough, mapMarks, matchMarks, seek, viewBox } from "./minimap";
+import {
+  lift,
+  longEnough,
+  mapMarks,
+  matchMarks,
+  seek,
+  viewBox,
+} from "./minimap";
 import type { MapPart, Mark } from "./minimap";
 import { scrollerOf } from "./scroll";
 
@@ -18,6 +25,9 @@ const COLOR: Record<Mark["kind"], string> = {
   dq: "--agent",
   sel: "--accent",
 };
+
+/** The room a strip leaves at the window's foot: the review session's button (session.css, 54 px, 18 px above it) and a gap. */
+const FOOT = 88;
 
 /**
  * A long card's minimap (the setting Minimap, on by default): a thin strip held at the card's right edge as you read down it, the
@@ -56,14 +66,19 @@ export function Minimap({
     let height = 0;
     let frame = 0;
     const place = () => {
+      const body = el.getBoundingClientRect();
       const b = viewBox(
-        el.getBoundingClientRect().top,
+        body.top,
         height,
         pane.getBoundingClientRect().top,
         pane.clientHeight,
         strip
       );
-      view.current!.style.transform = `translateY(${b.y}px)`;
+      // Up with the card's end once it is in view, a few pixels over it: the card would cut the strip's foot off, a change near the
+      // file's end with it
+      const up = lift(w.getBoundingClientRect().top, strip, body.bottom - 4);
+      c.style.transform = up ? `translateY(${-up}px)` : "";
+      view.current!.style.transform = `translateY(${b.y - up}px)`;
       view.current!.style.height = `${Math.max(2, b.h)}px`;
     };
     const draw = () => {
@@ -74,7 +89,14 @@ export function Minimap({
       if (!long) {
         return;
       }
-      strip = Math.max(80, pane.clientHeight - 140);
+      // Under the card's header where it sticks, down to above the review session's button, which floats over the window's foot:
+      // a change near a long file's end is marked there
+      strip = Math.max(
+        80,
+        pane.clientHeight -
+          Number(getComputedStyle(w).top.replace("px", "")) -
+          FOOT
+      );
       w.style.setProperty("--mmh", `${strip}px`);
       const top = el.getBoundingClientRect().top;
       const els = [...el.querySelectorAll<HTMLElement>(".hpart")];

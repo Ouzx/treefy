@@ -180,6 +180,48 @@ test.describe("a long card's minimap", () => {
   });
 });
 
+test.describe("a small change near a long file's end on its minimap (round 12)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: its mark is drawn and in sight, read at the change, at the card's end, or from the card's top`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        `#review?entry=commit%3A${process.env.TREEFY_E2E_END}&doc=%E2%88%85&file=src%2Fsteps.ts&hunk=0`,
+        theme
+      );
+      const strip = page.locator(".chgpane .chg.sel .minimap.on canvas");
+      await strip.waitFor();
+      // Each row of the changes' lane drawn, and whether the strip is what the window shows there: not cut off by the card's end,
+      // nor under the review session's button
+      const rows = () =>
+        strip.evaluate((c: HTMLCanvasElement) => {
+          const d = c.getContext("2d")!.getImageData(1, 0, 1, c.height).data;
+          const r = c.getBoundingClientRect();
+          const k = r.height / c.height;
+          const out: boolean[] = [];
+          for (let y = 0; y < c.height; y++) {
+            if (d[y * 4 + 3]! > 0) {
+              out.push(
+                document.elementFromPoint(r.left + 2, r.top + (y + 0.5) * k) ===
+                  c
+              );
+            }
+          }
+          return out;
+        });
+      const seen = await rows();
+      expect(seen.length).toBeGreaterThanOrEqual(2);
+      expect(seen.every(Boolean)).toBe(true);
+      await page.locator(".chgpane").evaluate((p) => (p.scrollTop = 0));
+      await page.waitForTimeout(300);
+      expect((await rows()).every(Boolean)).toBe(true);
+    });
+  }
+});
+
 test.describe("Diff, its keys and its reads", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

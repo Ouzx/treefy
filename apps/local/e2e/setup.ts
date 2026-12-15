@@ -79,6 +79,11 @@ export default async function setup() {
   writeFileSync(join(repo, "src/steps.ts"), `${steps.join("\n")}\n`);
   git("commit", "-qam", "feat: steps 30 and 370 multiply");
   process.env.TREEFY_E2E_TWO = String(git("rev-parse", "HEAD")).trim();
+  // And one line near its end, whose mark sits at the foot of the card's minimap
+  steps[394] = "export const step395 = (n: number) => n * 5;";
+  writeFileSync(join(repo, "src/steps.ts"), `${steps.join("\n")}\n`);
+  git("commit", "-qam", "feat: step 395 multiplies");
+  process.env.TREEFY_E2E_END = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
   const server = spawn(
     "bun",
