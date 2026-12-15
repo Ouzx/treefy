@@ -405,6 +405,110 @@ test.describe("the minimap On: every card's, a short one's too (round 15)", () =
   });
 });
 
+test.describe("Alt and the wheel, change to change (round 15)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  /** The change picked, as the address names it: its file and its hunk's index. */
+  const at = (page: Page) =>
+    page.evaluate(() => {
+      const q = new URLSearchParams(location.hash.split("?")[1]);
+      return `${q.get("file")}\u0000${q.get("hunk")}`;
+    });
+  /** Alt held, the wheel turned: one notch, or a trackpad's stream of small steps, a frame apart. */
+  const turn = async (page: Page, dy: number, steps = 1) => {
+    await page.keyboard.down("Alt");
+    for (let i = 0; i < steps; i++) {
+      await page.mouse.wheel(0, dy);
+      if (steps > 1) {
+        await page.waitForTimeout(16);
+      }
+    }
+    await page.keyboard.up("Alt");
+    await page.waitForTimeout(700);
+  };
+
+  test("in Diff: a notch a change, across cards, landing under the card's header; a trackpad's stream one; the wheel alone scrolls", async ({
+    page,
+  }) => {
+    await open(page, views.diff);
+    await page.locator(".chg[data-hunk]:not([data-reading])").first().waitFor();
+    await page.mouse.move(600, 500);
+    // The changes in the order the cards draw them, across their files
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".chgpane .hpart")].map(
+        (e) => e.dataset.hunk!
+      )
+    );
+    const files = new Set(order.map((k) => k.split("\u0000")[0]));
+    expect(files.size).toBeGreaterThan(1);
+    const seen: string[] = [];
+    for (let i = 0; i < Math.min(4, order.length - 1); i++) {
+      await turn(page, 100);
+      seen.push(await at(page));
+      // Where the keys land a change: under its card's header, in the pane's upper half
+      const lands = await page.evaluate((key) => {
+        const part = [...document.querySelectorAll<HTMLElement>(".hpart")].find(
+          (e) => e.dataset.hunk === key
+        )!;
+        const head = part.closest(".chg")!.querySelector(".ch")!;
+        return {
+          top: part.getBoundingClientRect().top,
+          head: head.getBoundingClientRect().bottom,
+          h: innerHeight,
+        };
+      }, seen.at(-1)!);
+      expect(lands.top).toBeGreaterThanOrEqual(lands.head - 1);
+      expect(lands.top).toBeLessThan(lands.h / 2);
+    }
+    expect(seen).toEqual(order.slice(1, seen.length + 1));
+    // Back up, a notch
+    await turn(page, -100);
+    expect(await at(page)).toBe(order[seen.length - 1]);
+    // A trackpad's stream: one change, not one a step
+    await turn(page, -4, 20);
+    expect(await at(page)).toBe(order[seen.length - 2]);
+    // The wheel alone scrolls the pane, and picks nothing
+    const was = await at(page);
+    const top = await page.locator(".chgpane").evaluate((p) => p.scrollTop);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(500);
+    expect(
+      await page.locator(".chgpane").evaluate((p) => p.scrollTop)
+    ).toBeGreaterThan(top);
+    expect(await at(page)).toBe(was);
+  });
+
+  test("in Review, a long file read whole: down to its next change and back, at once with less motion", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(
+      page,
+      `#review?entry=commit%3A${process.env.TREEFY_E2E_TWO}&doc=%E2%88%85&file=src%2Fsteps.ts&hunk=0`
+    );
+    await page.locator(".chg.sel:not([data-reading])").waitFor();
+    await page.mouse.move(900, 500);
+    const part = (i: number) =>
+      page.evaluate((i) => {
+        const p = [...document.querySelectorAll<HTMLElement>(".hpart")].find(
+          (e) => e.dataset.hunk === `src/steps.ts\u0000${i}`
+        )!;
+        return p.getBoundingClientRect().top;
+      }, i);
+    await page.keyboard.down("Alt");
+    await page.mouse.wheel(0, 100);
+    await page.keyboard.up("Alt");
+    // With less motion, it lands at once
+    await page.waitForTimeout(100);
+    expect(await at(page)).toBe("src/steps.ts\u00001");
+    expect(await part(1)).toBeLessThan(450);
+    expect(await part(1)).toBeGreaterThan(0);
+    await turn(page, -100);
+    expect(await at(page)).toBe("src/steps.ts\u00000");
+    expect(await part(0)).toBeLessThan(450);
+  });
+});
+
 test.describe("Diff, its keys and its reads", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

@@ -79,6 +79,7 @@ import {
   what,
 } from "../review/Review";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
+import { useAltWheel, wheelStop } from "../review/wheel";
 import { firstEntry } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
 
@@ -250,6 +251,32 @@ function Cards({
     );
     return card && items.find((x) => x.key === card.dataset.hunk);
   };
+  // At the list's end, the card at hand blinks and it says so
+  const atEnd = (down: boolean, card: Element | null | undefined) => {
+    flash(card, "edge");
+    toast(`The ${down ? "last" : "first"} change`, "edge");
+  };
+  // Alt and the wheel, the next change or the one before, into the next card or the one before as a file runs out (round 15)
+  useAltWheel(pane, (down) => {
+    if (!pane.current) {
+      return;
+    }
+    pressed();
+    acted.current = undefined;
+    const to = wheelStop(
+      pane.current,
+      cards.map((c) => c.its),
+      sel,
+      down
+    );
+    if (!to) {
+      atEnd(down, cardEl(sel));
+    } else if (to.key === sel) {
+      revealCard(cardEl(sel), undefined, sel);
+    } else {
+      pick(to);
+    }
+  });
   // F, anywhere, adds the card picked to the review session; the arrows scroll the cards
   useEffect(() => {
     here.note = () => {
@@ -321,8 +348,7 @@ function Cards({
         if (next) {
           pick(next);
         } else {
-          flash(el(), "edge");
-          toast(`The ${k === "down" ? "last" : "first"} change`, "edge");
+          atEnd(k === "down", el());
         }
       } else if (k === "act" || k === "uncheck") {
         if (!card) {

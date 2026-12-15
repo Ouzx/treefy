@@ -76,6 +76,9 @@ export const KEYS = {
   sinceWhole: ["Shift+Q"],
   moreUp: ["Alt+W"],
   moreDown: ["Alt+S"],
+  // Alt and the wheel over Review's or Diff's cards: the next change down, the one before up, a notch each (modules/review/wheel.ts);
+  // a wheel's, so no key press is it
+  jump: ["Alt+Wheel"],
   // The line between the tree and the changes; in the atlases, the side's (ADR-116)
   narrower: ["Shift+ArrowLeft"],
   wider: ["Shift+ArrowRight"],
@@ -137,6 +140,7 @@ const NAMES: Record<string, [mac: string, other: string]> = {
   Space: ["Space", "Space"],
   PageUp: ["PgUp", "PgUp"],
   PageDown: ["PgDn", "PgDn"],
+  Wheel: ["Wheel", "Wheel"],
 };
 
 /** A chord's caps, in the order pressed, as the keyboard of this OS labels them: Mod+Shift+F is ⌘ ⇧ F on a Mac, Ctrl Shift F elsewhere. */
@@ -372,6 +376,10 @@ export const HELP: [
         ["up", "down"],
       ],
       [
+        "Over the changes: the next change or the one before, a notch each, into the next file or the one before as one runs out",
+        ["jump"],
+      ],
+      [
         "Out to the tree, at the node you're on; or into its changes, where you left them",
         ["out", "in"],
       ],
@@ -534,6 +542,10 @@ export const HELP: [
       [
         "Up or down the cards, never past the first or the last",
         ["up", "down"],
+      ],
+      [
+        "Over the cards: the next change or the one before, a notch each, into the next card or the one before as one runs out",
+        ["jump"],
       ],
       [
         "Mark the card picked reviewed, and on to the next one left; it never unmarks",

@@ -87,6 +87,7 @@ import {
   titlesOf,
 } from "./Review";
 import { RootPane } from "./RootPane";
+import { useAltWheel, wheelStop } from "./wheel";
 
 /**
  * The flow's tree's width: auto, as a review first opens, its widest row's and never past half of it and the code (styles.css,
@@ -546,6 +547,50 @@ export function Panels({
     );
     return card && items.find((x) => x.key === card.dataset.hunk);
   };
+  // At an end of the changes: the card picked blinks, and it says where to go from there
+  const atEnd = (down: boolean, card: Element | null | undefined) => {
+    flash(card, "edge");
+    const whose = {
+      node: "This node's",
+      flow: "This flow's",
+      file: "This file's",
+      all: "The",
+      loose: "The",
+    }[scope];
+    toast(
+      `${whose} ${down ? "last" : "first"} change${scope === "node" ? (down ? `: ${keyName("nextNode")} goes to the next node` : `: ${keyName("out")} goes back to the tree`) : ""}`,
+      "edge"
+    );
+  };
+  // Alt and the wheel, the next change or the one before, into the next card or the one before as a file runs out; above the first,
+  // the node's description, as W goes there (round 15)
+  useAltWheel(chgRef, (down) => {
+    const box = chgRef.current;
+    if (!box) {
+      return;
+    }
+    pressed();
+    acted.current = undefined;
+    const to = wheelStop(
+      box,
+      cardsOf(items).map((c) => c.its),
+      selChange,
+      down
+    );
+    const card = () =>
+      selChange === undefined
+        ? undefined
+        : hunkIn(box, selChange)?.closest(".chg");
+    if (to?.key === selChange) {
+      revealCard(card(), undefined, selChange);
+    } else if (to) {
+      pickChange(to);
+    } else if (!down && headCard() && !atHead.current) {
+      toHead();
+    } else {
+      atEnd(down, card());
+    }
+  });
   // W and S walk the list at hand, the nodes or, once in them, the changes, a card at a time; D goes into a node's changes where you
   // left them, A back out to the node in the tree, where you were; Space marks what was picked, Ctrl and Space unmarks it, Shift and
   // Space folds it; Alt and Q or E changes flows, Alt and W or S opens more of the file around what you read
@@ -653,19 +698,7 @@ export function Panels({
           // Above the first change, the node's description
           toHead();
         } else {
-          // At an end: the card picked blinks, and it says where to go from there
-          flash(picked(), "edge");
-          const whose = {
-            node: "This node's",
-            flow: "This flow's",
-            file: "This file's",
-            all: "The",
-            loose: "The",
-          }[scope];
-          toast(
-            `${whose} ${k === "down" ? "last" : "first"} change${scope === "node" ? (k === "down" ? `: ${keyName("nextNode")} goes to the next node` : `: ${keyName("out")} goes back to the tree`) : ""}`,
-            "edge"
-          );
+          atEnd(k === "down", picked());
         }
       } else if (k === "in") {
         // Into the node's changes where you left them, else at its description above them; with no node card, at the first not yet

@@ -172,6 +172,10 @@ function ReviewPart() {
       )}
       {row(<Badge tone="amber">changed</Badge>, "Changed since your review")}
       {row(<span class="dkl done" />, "Reviewed: its header turns green")}
+      {row(
+        <Keys k="jump" />,
+        "Over the cards: the next change or the one before, a notch each, into the next file as one runs out"
+      )}
       <h4>Read first</h4>
       {row(
         <span class="rfk rfk-m">must</span>,
