@@ -460,6 +460,14 @@ function SystemTab() {
         {on("centered", "Center the content")}
       </Row>
       <Row
+        label="Auto zen"
+        hint={
+          <Keyed text="The top bar and the tabs slide away as you scroll down what you read; a small scroll up, the pointer at the window's top or the top of the page brings them back. [[zen]] folds them anywhere." />
+        }
+      >
+        {on("autoZen", "Auto zen")}
+      </Row>
+      <Row
         label="Line height"
         hint="The space between lines: in trees, code, the files and text."
       >

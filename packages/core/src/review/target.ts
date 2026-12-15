@@ -208,13 +208,23 @@ export async function parts(
     ];
   }
   const out: Part[] = [];
-  for (const [dir, prefix] of [[root, ""], ...(await submodules(io, root))] as [
+  const repos = [[root, ""], ...(await submodules(io, root))] as [
     string,
     string,
-  ][]) {
-    const head = (
-      await run(dir, "rev-parse", "-q", "--verify", `refs/heads/${target.name}`)
-    ).trim();
+  ][];
+  const at = (ref: string) =>
+    Promise.all(
+      repos.map(async ([dir]) =>
+        (await run(dir, "rev-parse", "-q", "--verify", ref)).trim()
+      )
+    );
+  // The branch here, in each repo that has it; else, after a fetch, origin's copy alone, read as it is, nothing checked out (ADR-121)
+  let heads = await at(`refs/heads/${target.name}`);
+  if (!heads.some(Boolean)) {
+    heads = await at(`refs/remotes/origin/${target.name}`);
+  }
+  for (const [i, [dir, prefix]] of repos.entries()) {
+    const head = heads[i];
     if (!head) {
       continue;
     }

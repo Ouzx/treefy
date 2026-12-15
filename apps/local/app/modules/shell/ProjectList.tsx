@@ -177,7 +177,10 @@ export function ProjectList({
           }}
         >
           <Avatar name={n.name} />
-          <span>{n.name}</span>
+          {/* On one line, cut short past the menu's widest, whole in its tooltip */}
+          <span class="pj-name" title={n.name}>
+            {n.name}
+          </span>
           {n.name === name.value && <span class="faint">current</span>}
         </button>
         {n.name !== startedWith.value && s.disconnect && (

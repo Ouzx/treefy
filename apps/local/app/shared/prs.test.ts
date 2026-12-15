@@ -6,6 +6,7 @@ import {
   answered,
   leadEntry,
   pickerGroups,
+  placeMark,
   prsByEntry,
   changesOf,
   viewOn,
@@ -382,6 +383,46 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
       empty: "No pull request",
       loading: false,
     });
+  });
+
+  test("pickerGroups: the branches only origin has, after a sync, after the ones here, with no PR; none given, none listed (ADR-121)", () => {
+    const theirs = { ...entry("branch:theirs"), place: "origin" as const };
+    const g = pickerGroups(entries, by, false, [theirs]);
+    expect(g[1]!.rows.map((r) => [r.entry.id, r.pr])).toEqual([
+      ["branch:wide", undefined],
+      ["worktree:/repo/worktrees/wt-x", undefined],
+      ["branch:theirs", undefined],
+    ]);
+    expect(pickerGroups([], new Map(), false, [theirs])[1]!.rows).toHaveLength(
+      1
+    );
+    expect(pickerGroups(entries, by)[1]!.rows).toHaveLength(2);
+  });
+
+  test("placeMark: a branch's place, small: here alone, origin alone, or both, with how far ahead and behind when they differ; none for a worktree or a commit (ADR-121)", () => {
+    const b = entry("branch:x");
+    expect(placeMark({ ...b, place: "local" })).toEqual({
+      text: "local",
+      title: "Here only: not on origin",
+    });
+    expect(placeMark({ ...b, place: "origin" })).toEqual({
+      text: "origin",
+      title: "On origin only: reviewed as origin has it, nothing checked out",
+    });
+    expect(placeMark({ ...b, place: "both" })).toEqual({
+      text: "both",
+      title: "Here and on origin, the same",
+    });
+    expect(placeMark({ ...b, place: "both", ahead: 2, behind: 1 })).toEqual({
+      text: "both ↑2 ↓1",
+      title: "Here and on origin: 2 commits ahead of origin's, 1 behind",
+    });
+    expect(placeMark({ ...b, place: "both", behind: 3 })?.text).toBe("both ↓3");
+    expect(placeMark({ ...b, place: "both", ahead: 1 })?.title).toBe(
+      "Here and on origin: 1 commit ahead of origin's"
+    );
+    expect(placeMark(entry("commit:abc"))).toBeUndefined();
+    expect(placeMark(b)).toBeUndefined();
   });
 
   test("pickerGroups: a worktree whose branch has a PR is listed under that PR, right after its branch, not on its own", () => {

@@ -15,6 +15,19 @@
 }
 /* The switcher's projects (ADR-119): each submodule a step in under its superproject, a faint guide down its level as the file tree
    draws one; a row's grip drags it among its siblings, lifted, the others sliding out of its way */
+/* As wide as its longest row, up to a sane width: a name stays on one line, cut short past it, its "current" and × in their places */
+.menu:has(> .pjs) {
+  width: max-content;
+  max-width: min(480px, calc(100vw - 32px));
+}
+.pj-row > .mi {
+  min-width: 0;
+}
+.pj-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .pj {
   position: relative;
   border-radius: calc(var(--radius-l) - 9px);
@@ -82,4 +95,10 @@
   box-shadow: var(--shadow-2);
   scale: 1.02;
   transition: scale var(--duration-fast) var(--ease-spring);
+}
+/* A branch's place in the change switcher (ADR-121): local, origin, or both with how far ahead and behind; small and quiet */
+.menu .mi .place {
+  font: var(--text-sm) / 1 var(--font-mono);
+  color: var(--fg-3);
+  white-space: nowrap;
 }

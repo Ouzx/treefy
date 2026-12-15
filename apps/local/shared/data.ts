@@ -57,9 +57,10 @@ const nameOf = (ref: string) =>
   ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
 
 /**
- * A repo's integration branch, as its tips (its local copy and origin's, once each when they agree) with their trees; each branch's
- * upstream track and newest commit (Unix seconds), all in one pass; and when its newest commit here or on origin was made. Another
- * remote, as a template a product was derived from, isn't its work: its commits make nothing idle.
+ * A repo's integration branch, as its refs and its tips (its local copy and origin's, once each when they agree) with their trees;
+ * each branch's upstream, its track and its newest commit (Unix seconds), and each of origin's branches' newest commit, all in one
+ * pass; and when its newest commit here or on origin was made. Another remote, as a template a product was derived from, isn't its
+ * work: its commits make nothing idle.
  */
 async function pulseOf(io: Io, dir: string) {
   const run = (...args: string[]) =>
@@ -68,7 +69,7 @@ async function pulseOf(io: Io, dir: string) {
     integration(io, dir).catch(() => [] as string[]),
     run(
       "for-each-ref",
-      "--format=%(refname)%00%(upstream:track)%00%(committerdate:unix)",
+      "--format=%(refname)%00%(upstream:track)%00%(committerdate:unix)%00%(upstream)",
       "refs/heads",
       "refs/remotes/origin"
     ),
@@ -82,19 +83,129 @@ async function pulseOf(io: Io, dir: string) {
       tips.set(tip, tree);
     }
   }
-  const branches = new Map<string, { track: string; when: number }>();
+  const branches = new Map<
+    string,
+    { track: string; when: number; upstream: string }
+  >();
+  const origin = new Map<string, number>();
   let newest = 0;
   for (const line of list.split("\n").filter(Boolean)) {
-    const [ref = "", track = "", when = ""] = line.split("\0");
+    const [ref = "", track = "", when = "", upstream = ""] = line.split("\0");
     newest = Math.max(newest, Number(when) || 0);
     if (ref.startsWith("refs/heads/")) {
       branches.set(ref.slice("refs/heads/".length), {
         track,
         when: Number(when) || 0,
+        upstream,
       });
+    } else if (ref !== "refs/remotes/origin/HEAD") {
+      origin.set(ref.slice("refs/remotes/origin/".length), Number(when) || 0);
     }
   }
-  return { tips, branches, newest };
+  return { refs, tips, branches, origin, newest };
+}
+
+/** Whether merging a ref into the integration branch would change nothing: merged, squashed or rebased in, by each of its tips. */
+async function mergedIn(
+  io: Io,
+  dir: string,
+  ref: string,
+  tips: Map<string, string>
+) {
+  const merged = await Promise.all(
+    [...tips].map(async ([tip, tree]) => {
+      const out = await io
+        .git(["-C", dir, "merge-tree", "--write-tree", tip, ref])
+        .catch(() => "");
+      // A clean merge prints its tree alone; a conflict prints a tree, then what conflicts
+      return out.trim() === tree;
+    })
+  );
+  return merged.includes(true);
+}
+
+/**
+ * Where a branch here is (ADR-121): on origin too when it tracks an origin branch that isn't gone, or origin has one of its name,
+ * with how many commits it has that origin's lacks and the other way, as its track says; else here alone.
+ */
+function whereOf(
+  name: string,
+  {
+    branches,
+    origin,
+  }: Pick<Awaited<ReturnType<typeof pulseOf>>, "branches" | "origin">
+): Pick<Entry, "place" | "ahead" | "behind"> {
+  const b = branches.get(name);
+  const tracks =
+    b?.upstream.startsWith("refs/remotes/origin/") && b.track !== "[gone]";
+  if (!tracks && !origin.has(name)) {
+    return { place: "local" };
+  }
+  const ahead = Number(/ahead (\d+)/.exec(b?.track ?? "")?.[1] ?? 0);
+  const behind = Number(/behind (\d+)/.exec(b?.track ?? "")?.[1] ?? 0);
+  return {
+    place: "both",
+    ...(ahead && { ahead }),
+    ...(behind && { behind }),
+  };
+}
+
+/** How many of the branches only origin has the change switcher lists, the newest first (ADR-121). */
+const REMOTE = 30;
+
+/**
+ * The branches only origin has, after a fetch, as the change switcher lists them (ADR-121): no branch here of their name or tracking
+ * them, nor the integration branch; none idle; the newest REMOTE first; each with commits the integration branch lacks, and that
+ * merging would bring. Each reviewed as origin has it, nothing checked out (packages/core/src/review/target.ts#parts).
+ */
+async function originOnly(
+  io: Io,
+  dir: string,
+  { refs, tips, branches, origin, newest }: Awaited<ReturnType<typeof pulseOf>>
+): Promise<Entry[]> {
+  const tracked = new Set([...branches.values()].map((b) => b.upstream));
+  const names = [...origin]
+    .filter(
+      ([name, when]) =>
+        !branches.has(name) &&
+        !tracked.has(`refs/remotes/origin/${name}`) &&
+        (newest - when) * 1000 <= IDLE
+    )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, REMOTE)
+    .map(([name]) => name);
+  const out: (Entry | undefined)[] = [];
+  for (let i = 0; i < names.length; i += 8) {
+    out.push(
+      ...(await Promise.all(
+        names.slice(i, i + 8).map(async (name) => {
+          const ref = `refs/remotes/origin/${name}`;
+          const own = Number(
+            await io
+              .git(["-C", dir, "rev-list", "--count", ref, "--not", ...refs])
+              .catch(() => "0")
+          );
+          if (!own || (await mergedIn(io, dir, ref, tips))) {
+            return undefined;
+          }
+          const tip = commits(
+            await io.git(["-C", dir, "log", "-n1", FORMAT, ref]).catch(() => "")
+          )[0];
+          const target = { kind: "branch", name } as const;
+          return {
+            id: idOf(target),
+            target,
+            label: name,
+            subject: tip?.subject,
+            author: tip?.author,
+            date: tip?.date,
+            place: "origin" as const,
+          };
+        })
+      ))
+    );
+  }
+  return out.filter((e) => e !== undefined);
 }
 
 /**
@@ -116,23 +227,9 @@ async function staleOf(
   if (b?.when && (newest - b.when) * 1000 > IDLE) {
     return "idle";
   }
-  const merged = await Promise.all(
-    [...tips].map(async ([tip, tree]) => {
-      const out = await io
-        .git([
-          "-C",
-          dir,
-          "merge-tree",
-          "--write-tree",
-          tip,
-          `refs/heads/${name}`,
-        ])
-        .catch(() => "");
-      // A clean merge prints its tree alone; a conflict prints a tree, then what conflicts
-      return out.trim() === tree;
-    })
-  );
-  return merged.includes(true) ? "merged" : undefined;
+  return (await mergedIn(io, dir, `refs/heads/${name}`, tips))
+    ? "merged"
+    : undefined;
 }
 
 /**
@@ -195,13 +292,16 @@ export async function project(
       ? [{ id: v.id, name: v.target.name, where: join(root, v.repos[0] ?? "") }]
       : []
   );
+  const pulse = (where: string) => {
+    if (!pulses.has(where)) {
+      pulses.set(where, pulseOf(io, where));
+    }
+    return pulses.get(where)!;
+  };
   for (let i = 0; i < named.length; i += 8) {
     await Promise.all(
       named.slice(i, i + 8).map(async ({ id, name, where }) => {
-        if (!pulses.has(where)) {
-          pulses.set(where, pulseOf(io, where));
-        }
-        stale.set(id, await staleOf(io, where, name, await pulses.get(where)!));
+        stale.set(id, await staleOf(io, where, name, await pulse(where)));
       })
     );
   }
@@ -239,8 +339,12 @@ export async function project(
       ...(worktree && { worktree }),
       ...(on && { branch: on }),
       ...(stale.get(v.id) && { stale: stale.get(v.id) }),
+      ...(v.target.kind === "branch" &&
+        whereOf(v.target.name, await pulse(where))),
     });
   }
+  // The branches only origin has, in the repo's own folder: listed apart, so nothing but the change switcher counts them (ADR-121)
+  const remote = await originOnly(io, root, await pulse(root));
   const here = idOf({ kind: "worktree", path: root });
   if (status.trim() && !entries.some((e) => e.id === here)) {
     entries.push({
@@ -278,6 +382,7 @@ export async function project(
     head: { branch, rev, dirty: !!status.trim() },
     catalog: cat,
     entries,
+    ...(remote.length && { remote }),
   };
 }
 

@@ -61,6 +61,11 @@ export interface Entry {
   integrated?: string;
   /** A branch that is no longer anyone's turn: all of it in the integration branch already, gone on origin, or no commit in two weeks. */
   stale?: "merged" | "gone" | "idle";
+  /** Where a branch is (ADR-121): here alone, on origin alone (reviewed as origin has it, never checked out), or both. */
+  place?: "local" | "origin" | "both";
+  /** Both: the commits this one has that origin's lacks, and the other way; none when there are none. */
+  ahead?: number;
+  behind?: number;
 }
 
 /** A repo as the UI opens it: where HEAD is, its tree docs and variants, and what there is to review. */
@@ -74,6 +79,8 @@ export interface Project {
   catalog: Catalog;
   /** The variants first (branches, worktrees with changes), then the newest commits on HEAD. */
   entries: Entry[];
+  /** The branches only origin has, after a fetch, newest first: the change switcher lists them after the ones here (ADR-121). */
+  remote?: Entry[];
 }
 
 /** A side of a review a file is read from. */

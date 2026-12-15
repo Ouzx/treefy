@@ -8,7 +8,7 @@ import {
   useState,
 } from "preact/hooks";
 
-import { Empty, Loading, Ring } from "../../shared/bits";
+import { Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
 import { docView, hk, stats } from "../../shared/derive";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
@@ -16,7 +16,9 @@ import {
   Check,
   Diff as DiffIcon,
   FileIcon,
+  Minus,
   PanelRight,
+  PullRequest,
 } from "../../shared/icons";
 import {
   controlOf,
@@ -37,7 +39,8 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
-import { flash, reveal, revealCard } from "../../shared/scroll";
+import { entryIn } from "../../shared/prs";
+import { flash, landFirst, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural, store as kept } from "../../shared/util";
@@ -67,16 +70,16 @@ import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { FilesPane } from "../review/FilesPane";
 import {
-  ChangeTitle,
   check,
   flipSince,
   hunkIn,
   openMore,
   said,
   titlesOf,
+  what,
 } from "../review/Review";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
-import { firstEntry } from "../shell/Shell";
+import { firstEntry, prsHere } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
 
 /** Diff: a plain review of a change, file by file as GitHub's Files changed, with Review's cards and keys; no tree docs needed. */
@@ -114,14 +117,7 @@ export function DiffView() {
   if (!review) {
     return <Loading text="Reading the change…" />;
   }
-  return (
-    <Cards
-      key={id}
-      id={id}
-      review={review}
-      entry={p.entries.find((e) => e.id === id)}
-    />
-  );
+  return <Cards key={id} id={id} review={review} entry={entryIn(p, id)} />;
 }
 
 /** The change's cards, a file each, beside its files' list; the keys walk the cards as they walk Review's changes. */
@@ -194,6 +190,12 @@ function Cards({
   const pick = (it: Item) => patch({ file: it.f.path, hunk: it.i });
   const cardEl = (key?: string) =>
     key === undefined ? undefined : hunkIn(pane.current, key)?.closest(".chg");
+  // Opened with no card picked, the first card's first change in view, not its file's first line
+  useLayoutEffect(() => {
+    if (!sel) {
+      landFirst(pane.current);
+    }
+  }, []);
   // What the keys pick heads the pane, the card a check marked above it, shut; a press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
@@ -412,96 +414,88 @@ function Cards({
     return () => document.removeEventListener("keydown", keys);
   });
   const repo = review.repos[0];
+  const pr = prsHere().get(id);
   // A repo with tree docs: no flows here, but the chips to the nodes that explain a change; with none, a line offers to set them up
   const docs = p.catalog.flows.length > 0;
   return (
     <div class="review">
-      <div class="rhead">
-        <div class="rtitle">
-          <ChangeTitle review={review} entry={entry} />
-          <div class="l2">
-            {repo && (
-              <span>
-                <span class="sha">{repo.base.slice(0, 7)}</span> →{" "}
-                <span class="sha">
-                  {repo.head ? repo.head.slice(0, 7) : "working tree"}
-                </span>
-              </span>
-            )}
-            <span>{plural(byFile.size, "file")}</span>
-            <span>
-              <span class="plus">+{st.added}</span>{" "}
-              <span class="minus">−{st.removed}</span>
-            </span>
-            {entry?.subject && <span class="faint">{entry.subject}</span>}
-          </div>
-        </div>
-        <div class="tools">
-          <VerdictBar entry={id} r={review} />
-          <span
-            class="progress"
-            {...tip(
-              "Files reviewed: a file counts once every change in it is marked, here or in Review"
-            )}
-          >
-            <Ring done={done} total={byFile.size} />
-            <span class="num">
-              {done}/{byFile.size} files reviewed
-            </span>
+      {/* One slim bar: the change and its size on the left, the SHAs in its tooltip; its progress, the verdict and the cards' tools on
+          the right. On a narrow screen it wraps, nothing past the window's edge (ADR-120) */}
+      <div class="dbar">
+        <span
+          class="dtitle"
+          title={
+            repo
+              ? `${pr ? `#${pr.number} ${pr.title}\n` : ""}${repo.base.slice(0, 7)} → ${repo.head ? repo.head.slice(0, 7) : "working tree"}`
+              : undefined
+          }
+        >
+          {pr ? <PullRequest size={14} /> : <EntryIcon entry={entry} />}
+          <span class="mono">
+            {pr ? `#${pr.number}` : (entry?.label ?? what(review))}
           </span>
-        </div>
+        </span>
+        <span class="dfacts">
+          <span class="plus">+{st.added}</span>{" "}
+          <span class="minus">−{st.removed}</span>
+          <span>{plural(byFile.size, "file")}</span>
+        </span>
+        <span
+          class="progress"
+          {...tip(
+            "Files reviewed: a file counts once every change in it is marked, here or in Review"
+          )}
+        >
+          <Ring done={done} total={byFile.size} />
+          <span class="num">
+            {done}/{byFile.size}
+          </span>
+        </span>
+        <VerdictBar entry={id} r={review} />
+        {/* Check all while anything listed is left, a must-read change left for its own check; Uncheck all once all is */}
+        {left && items.length > 1 && (
+          <button
+            type="button"
+            class="btn small ghost"
+            {...tip(
+              left === "done"
+                ? "Mark every change listed not reviewed"
+                : "Mark every change listed reviewed; a must-read one is left for its own check"
+            )}
+            onClick={() =>
+              check(keysOf(items, u), left !== "done", u, titles, "code")
+            }
+          >
+            {left === "done" ? <Minus size={13} /> : <Check size={13} />}
+            {left === "done" ? "Uncheck all" : "Check all"}
+          </button>
+        )}
+        <NoiseMenu
+          counts={tally(
+            all.map((it) => [it.f, m.has(u.change.get(it.key) ?? ""), it.i]),
+            gen
+          )}
+          off={all.length - items.length}
+          what="changes"
+        />
+        <button
+          type="button"
+          class="iconbtn ptoggle"
+          onClick={() => setShowFiles(!showFiles)}
+          aria-pressed={showFiles}
+          aria-label="The changed files' list"
+          {...tip(
+            showFiles
+              ? "The changed files' list is on: hide it"
+              : "Show the changed files' list",
+            "rightPanel"
+          )}
+        >
+          <PanelRight />
+        </button>
       </div>
       <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
         <section class="pane chgpane" ref={pane} aria-label="The changes">
-          <div class="phead">
-            <div class="pt">
-              <div class="t">Files changed</div>
-              <div class="p">every change, file by file</div>
-            </div>
-            <div class="r">
-              {left && left !== "done" && items.length > 1 && (
-                <button
-                  type="button"
-                  class="btn small ghost"
-                  {...tip(
-                    "Mark every change listed reviewed; a must-read one only by its own check"
-                  )}
-                  onClick={() =>
-                    check(keysOf(items, u), true, u, titles, "code")
-                  }
-                >
-                  <Check size={13} /> All
-                </button>
-              )}
-              <NoiseMenu
-                counts={tally(
-                  all.map((it) => [
-                    it.f,
-                    m.has(u.change.get(it.key) ?? ""),
-                    it.i,
-                  ]),
-                  gen
-                )}
-                off={all.length - items.length}
-                what="changes"
-              />
-              <button
-                type="button"
-                class="iconbtn ptoggle"
-                onClick={() => setShowFiles(!showFiles)}
-                aria-pressed={showFiles}
-                aria-label="The changed files' list"
-                {...tip(
-                  showFiles
-                    ? "The changed files' list is on: hide it"
-                    : "Show the changed files' list",
-                  "rightPanel"
-                )}
-              >
-                <PanelRight />
-              </button>
-            </div>
-          </div>
           {!docs && (
             <div class="ncunder faint nodocs">
               No tree docs here yet, so the changes read file by file. Set
@@ -567,7 +561,6 @@ function Cards({
                   pick(it);
                 }
               }}
-              onClose={() => setShowFiles(false)}
             />
           </aside>
         )}

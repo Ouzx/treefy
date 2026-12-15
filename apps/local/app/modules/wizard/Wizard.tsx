@@ -39,6 +39,7 @@ import { stateOf, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
+import { entryIn } from "../../shared/prs";
 import { flash, reveal, revealCard, roomy } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ancestors } from "../../shared/tree";
@@ -133,13 +134,7 @@ export function Wizard() {
     return <Loading text="Reading the tour…" />;
   }
   return (
-    <Walk
-      key={id}
-      id={id}
-      review={review}
-      tour={tour}
-      entry={p.entries.find((e) => e.id === id)}
-    />
+    <Walk key={id} id={id} review={review} tour={tour} entry={entryIn(p, id)} />
   );
 }
 

@@ -19,6 +19,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     opened again by a write once its file changed, so an app still running never writes a store a newer treefy stamped since
 │   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
+│   │     a branch only origin's copy holds is not gone, as its review reads that copy (ADR-121)
 │   │     never marks, notes, the active session, linked repos or PR links ← see [[design/v3-managed]]
 │   │   ├── treefy clean → a line each with why; --yes deletes them → apps/cli/verbs/clean.ts#cleanOf, apps/local/shared/clean.ts#prune
 │   │   ├── The app's prune → once a run for each store, after a project in it answers: only what was last written over 30 days ago → apps/local/server.ts#serve, apps/local/shared/clean.ts#pruneOld

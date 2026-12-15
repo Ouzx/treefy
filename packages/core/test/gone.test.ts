@@ -58,6 +58,21 @@ describe("gone: an entry whose change git no longer has, in the repo and its sub
     );
   });
 
+  test("a branch only origin has is kept, as its review reads origin's copy (ADR-121)", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    branch(dir, "wt/theirs", { "src/job.ts": JOB.replace("length", "size") });
+    git(
+      dir,
+      "update-ref",
+      "refs/remotes/origin/wt/theirs",
+      git(dir, "rev-parse", "wt/theirs").trim()
+    );
+    git(dir, "branch", "-qD", "wt/theirs");
+    expect(await gone(io, dir, ["branch:wt/theirs", "branch:wt/none"])).toEqual(
+      new Set(["branch:wt/none"])
+    );
+  });
+
   test("a branch, worktree or commit a submodule has is kept from the workspace's top", async () => {
     const lib = repo({ "src/job.ts": JOB });
     const ws = repo({ ".gitignore": "worktrees/\n" });

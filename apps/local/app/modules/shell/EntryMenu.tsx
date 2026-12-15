@@ -4,7 +4,12 @@ import { EntryIcon } from "../../shared/bits";
 import { ChevronRight, PullRequest, UpDown } from "../../shared/icons";
 import { hit, inField } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
-import { pickerGroups, titleOf, withWorktrees } from "../../shared/prs";
+import {
+  pickerGroups,
+  placeMark,
+  titleOf,
+  withWorktrees,
+} from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import type { Entry } from "../../types";
 import { readPrs } from "../prs/Prs";
@@ -12,10 +17,13 @@ import { prsHere, prsRead } from "./Shell";
 
 export function EntryMenu({
   entries,
+  remote = [],
   current,
   onPick,
 }: {
   entries: Entry[];
+  /** The branches only origin has, listed after the ones here (ADR-121). */
+  remote?: Entry[];
   current?: Entry;
   onPick: (e: Entry) => void;
 }) {
@@ -49,6 +57,7 @@ export function EntryMenu({
       {(close) => (
         <Picks
           entries={entries}
+          remote={remote}
           current={current}
           onPick={(e) => (close(), onPick(e))}
         />
@@ -57,13 +66,18 @@ export function EntryMenu({
   );
 }
 
-/** The picker's list: the PRs and the branches and worktrees with none; the commits behind Recent commits, or C, open while one is picked. */
+/**
+ * The picker's list: the PRs, and the branches and worktrees with none, then the branches only origin has, each branch marked by
+ * where it is (ADR-121); the commits behind Recent commits, or C, open while one is picked.
+ */
 function Picks({
   entries,
+  remote,
   current,
   onPick,
 }: {
   entries: Entry[];
+  remote: Entry[];
   current?: Entry;
   onPick: (e: Entry) => void;
 }) {
@@ -88,7 +102,7 @@ function Picks({
   }, []);
   return (
     <>
-      {pickerGroups(entries, prsHere(), !prsRead()).map((g, i) => {
+      {pickerGroups(entries, prsHere(), !prsRead(), remote).map((g, i) => {
         const shut = i === 2 && !commits;
         return (
           <div key={g.title}>
@@ -120,6 +134,7 @@ function Picks({
             {!shut &&
               g.rows.map(({ entry: e, pr }) => {
                 const t = titleOf(e, pr);
+                const at = placeMark(e);
                 return (
                   <button
                     key={e.id}
@@ -139,7 +154,13 @@ function Picks({
                         <span class={`sub ${pr ? "mono" : ""}`}>{t.sub}</span>
                       )}
                     </span>
-                    <span />
+                    {at ? (
+                      <span class="place" title={at.title}>
+                        {at.text}
+                      </span>
+                    ) : (
+                      <span />
+                    )}
                   </button>
                 );
               })}

@@ -502,6 +502,13 @@ describe("basesOf: the branch each repo's open PR from a branch merges into", ()
     expect(asked).toHaveLength(2);
   });
 
+  test("a branch only origin has asks its repo too, as its review reads origin's copy (ADR-121)", async () => {
+    const dir = repo({ "README.md": "ws\n" });
+    git(dir, "update-ref", "refs/remotes/origin/wt/o", "HEAD");
+    const run: Gh = async () => JSON.stringify([pr(6, "wt/o", "dev")]);
+    expect(await basesOf(io, dir, "wt/o", run)).toEqual({ "": "dev" });
+  });
+
   test("a gh that doesn't answer holds a review no longer than a short wait: none then, its answer kept for the next ask", async () => {
     const dir = repo({ "README.md": "slow\n" });
     git(dir, "branch", "wt/s");

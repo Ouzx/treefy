@@ -35,6 +35,8 @@ export const KEYS = {
   searchCode: ["Mod+F"],
   close: ["Escape"],
   details: ["Shift+E"],
+  // Zen mode: the top bar and the tabs folded away (ADR-120); Z and Shift and Z fold a review's panels, so Alt and Z the app's bars
+  zen: ["Alt+Z"],
   // Pressed twice: the box at prs:, to switch to a PR by its name; a third, at projects:
   switchPr: ["`"],
   // The review session's, in its field too; Alt and N beside Alt and T, as Ctrl+N is Chrome's own, which no page sees (ADR-045)
@@ -341,6 +343,10 @@ export const HELP: [
       ["Mute the chime, or let it ring", ["mute"]],
       ["Center the content, or let it fill the pane", ["center"]],
       ["Every node in full, or each on one line", ["details"]],
+      [
+        "Zen mode: fold the top bar and the tabs away, or bring them back",
+        ["zen"],
+      ],
       ["Open VS Code at the line you're on", ["editor"]],
       [
         "Find in the page, every match on screen lit: the review's flows and code, the Wizard's steps, Diff's code; elsewhere, search the code",

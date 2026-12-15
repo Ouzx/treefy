@@ -7,8 +7,16 @@
 .xbar {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 2px;
   padding: 0 8px 2px;
+}
+/* A panel's slim title, on the row of its fold (Review's and Diff's files) */
+.xbar .xtitle {
+  margin-right: auto;
+  padding: 6px 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
 }
 .xbar .iconbtn {
   width: 28px;

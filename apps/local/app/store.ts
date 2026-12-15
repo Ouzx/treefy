@@ -145,6 +145,8 @@ export interface Settings {
   ghViewed: boolean;
   /** Review's read-first row under its header; N goes to the next one to read first either way (ADR-116). */
   readFirst: boolean;
+  /** Auto zen: the top bar and the tabs slide away as you scroll down what you read, and back as you scroll up (ADR-120). */
+  autoZen: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -171,6 +173,7 @@ export const DEFAULTS: Settings = {
   ghVerdict: "ask",
   ghViewed: true,
   readFirst: false,
+  autoZen: true,
 };
 const keptSettings = kept.get<Partial<Settings>>("treefy:settings", {});
 export const settings = signal<Settings>({

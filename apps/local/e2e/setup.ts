@@ -189,6 +189,77 @@ export default async function setup() {
   }
   run(root, by("Robin Ash", 19), "commit", "-qm", "chore: its two submodules");
   run(teapot, {}, "checkout", "-q", "-b", "wt/handle");
+  // ferry, a clone of a bare origin, for the change switcher's places (ADR-121): a branch here alone, one on both a commit ahead
+  // and one behind, and one a second clone pushed, which ferry has only once the app syncs it; and a submodule with a long name,
+  // for the project switcher's width
+  const ferryOrigin = join(dir, "ferry-origin.git");
+  const ferry = join(dir, "ferry");
+  const crew = join(dir, "ferry-crew");
+  const sched = join(dir, "ferry-tide-window-scheduler");
+  execFileSync("mkdir", ["-p", sched]);
+  run(sched, {}, "init", "-q", "-b", "main");
+  writeFileSync(join(sched, "README.md"), "# ferry-tide-window-scheduler\n");
+  run(sched, {}, "add", "README.md");
+  run(sched, by("Kit Moss", 2), "commit", "-qm", "chore: a start");
+  const seed = join(dir, "ferry-seed");
+  execFileSync("mkdir", ["-p", join(seed, "src")]);
+  run(seed, {}, "init", "-q", "-b", "main");
+  writeFileSync(join(seed, "src/crossing.ts"), "export const MINUTES = 40;\n");
+  run(seed, {}, "add", "-A");
+  run(seed, by("Sam Lee", 2), "commit", "-qm", "feat: a crossing's length");
+  run(seed, {}, "clone", "-q", "--bare", seed, ferryOrigin);
+  for (const at of [ferry, crew]) {
+    run(seed, {}, "clone", "-q", ferryOrigin, at);
+  }
+  const change = (at: string, file: string, text: string, subject: string) => {
+    writeFileSync(join(at, file), text);
+    run(at, {}, "add", "-A");
+    run(at, by("Sam Lee", 3), "commit", "-qm", subject);
+  };
+  run(ferry, {}, "checkout", "-q", "-b", "wt/shared");
+  change(
+    ferry,
+    "src/shared.ts",
+    "export const DECKS = 2;\n",
+    "feat: two decks"
+  );
+  run(ferry, {}, "push", "-q", "-u", "origin", "wt/shared");
+  change(
+    ferry,
+    "src/shared.ts",
+    "export const DECKS = 3;\n",
+    "feat: three decks"
+  );
+  run(ferry, {}, "checkout", "-q", "-b", "wt/local-only", "main");
+  change(ferry, "src/local.ts", "export const CAFE = true;\n", "feat: a cafe");
+  run(ferry, {}, "checkout", "-q", "main");
+  run(crew, {}, "fetch", "-q", "origin");
+  run(crew, {}, "checkout", "-q", "-b", "wt/shared", "origin/wt/shared");
+  change(crew, "src/crew.ts", "export const CREW = 6;\n", "feat: the crew");
+  run(crew, {}, "push", "-q", "origin", "wt/shared");
+  run(crew, {}, "checkout", "-q", "-b", "wt/from-origin", "origin/main");
+  change(
+    crew,
+    "src/night.ts",
+    "export const NIGHT = 23;\n",
+    "feat: a night crossing"
+  );
+  run(crew, {}, "push", "-q", "origin", "wt/from-origin");
+  run(ferry, {}, "fetch", "-q", "origin", "wt/shared");
+  run(
+    ferry,
+    {},
+    "submodule",
+    "add",
+    "-q",
+    sched,
+    "ferry-tide-window-scheduler"
+  );
+  run(ferry, by("Kit Moss", 3), "commit", "-qm", "chore: its scheduler");
+  Object.assign(process.env, {
+    TREEFY_E2E_FERRY: ferry,
+    TREEFY_E2E_SCHED: join(ferry, "ferry-tide-window-scheduler"),
+  });
   Object.assign(process.env, {
     TREEFY_E2E_ROOT: root,
     TREEFY_E2E_API: api,

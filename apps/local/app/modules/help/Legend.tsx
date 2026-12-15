@@ -94,6 +94,16 @@ function Everywhere() {
         <span class="s-wiki">doc</span>,
         "Another tree doc: press to read it"
       )}
+      <h4>A branch in the change switcher</h4>
+      {row(<span class="dkn">local</span>, "Here only: not on origin")}
+      {row(
+        <span class="dkn">origin</span>,
+        "On origin only, after a sync: reviewed as origin has it, nothing checked out"
+      )}
+      {row(
+        <span class="dkn">both ↑2 ↓1</span>,
+        "Here and on origin: 2 commits ahead of origin's, 1 behind; both alone, the same"
+      )}
       <h4>Flags: what treefy asks about a change</h4>
       {KIND_ORDER.map((k) =>
         row(

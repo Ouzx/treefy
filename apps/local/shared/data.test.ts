@@ -280,6 +280,91 @@ describe("project", () => {
     });
   });
 
+  test("each branch says where it is, here, on origin or both, how far ahead and behind; the ones only origin has listed apart, newest first, none merged or with nothing of its own (ADR-121)", async () => {
+    const from = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
+    const origin = `${scratch()}/origin.git`;
+    git(from, "clone", "-q", "--bare", from, origin);
+    const dir = `${scratch()}/here`;
+    git(from, "clone", "-q", origin, dir);
+    const other = `${scratch()}/other`;
+    git(from, "clone", "-q", origin, other);
+    // Here alone; pushed and the same on both; pushed, then a commit more on each side
+    branch(dir, "wt/mine", { "src/mine.ts": "mine\n" });
+    branch(dir, "wt/synced", { "src/synced.ts": "synced\n" });
+    git(dir, "push", "-q", "-u", "origin", "wt/synced");
+    branch(dir, "wt/both", { "src/both.ts": "both\n" });
+    git(dir, "push", "-q", "-u", "origin", "wt/both");
+    git(dir, "checkout", "-q", "wt/both");
+    commit(dir, { "src/both.ts": "both, again\n" });
+    git(dir, "checkout", "-q", "main");
+    git(other, "fetch", "-q", "origin");
+    git(other, "checkout", "-qb", "wt/both", "origin/wt/both");
+    commit(other, { "src/theirs.ts": "theirs\n" });
+    git(other, "push", "-q", "origin", "wt/both");
+    // On origin alone: one of their own, one squashed into main since, one with nothing of its own
+    git(other, "checkout", "-qb", "wt/theirs", "origin/main");
+    commit(other, { "src/job.ts": SEND }, "send only full batches");
+    git(other, "push", "-q", "origin", "wt/theirs");
+    git(other, "checkout", "-qb", "wt/done", "origin/main");
+    commit(other, { "src/done.ts": "done\n" }, "done");
+    git(
+      other,
+      "push",
+      "-q",
+      "origin",
+      "wt/done",
+      "origin/main:refs/heads/wt/empty"
+    );
+    git(other, "checkout", "-q", "main");
+    git(other, "merge", "-q", "--squash", "wt/done");
+    git(other, "commit", "-qm", "done (#2)");
+    git(other, "push", "-q", "origin", "main");
+    const before = await project(io, dir);
+    expect(before.remote).toBeUndefined();
+    git(dir, "fetch", "-q", "origin");
+    const p = await project(io, dir);
+    expect(
+      p.entries
+        .filter((e) => e.target.kind === "branch")
+        .map(({ id, place, ahead, behind }) => ({ id, place, ahead, behind }))
+    ).toEqual([
+      { id: "branch:wt/both", place: "both", ahead: 1, behind: 1 },
+      {
+        id: "branch:wt/mine",
+        place: "local",
+        ahead: undefined,
+        behind: undefined,
+      },
+      {
+        id: "branch:wt/synced",
+        place: "both",
+        ahead: undefined,
+        behind: undefined,
+      },
+    ]);
+    expect(p.remote).toEqual([
+      {
+        id: "branch:wt/theirs",
+        target: { kind: "branch", name: "wt/theirs" },
+        label: "wt/theirs",
+        subject: "send only full batches",
+        author: "t",
+        date: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+        place: "origin",
+      },
+    ]);
+    // Its review reads origin's copy, and nothing is checked out for it
+    const r = await review(
+      io,
+      dir,
+      await targetOf(io, dir, "branch:wt/theirs")
+    );
+    expect(r.files.map((f) => f.path)).toEqual(["src/job.ts"]);
+    expect(r.repos[0]!.head).toBe(
+      git(dir, "rev-parse", "origin/wt/theirs").trim()
+    );
+  });
+
   test("a branch whose merge into main conflicts is not merged, even when git's conflicted tree keeps main's side", async () => {
     // A binary changed on both sides: merge-tree exits 1 and its first line is main's own tree
     const dir = repo({ "logo.png": "PNG\0first\n" });

@@ -84,6 +84,16 @@ const data = (html: string) =>
   ) as Snapshot;
 
 describe("snapshot", () => {
+  test("names no branch only origin has: it holds no review of one (ADR-121)", async () => {
+    const { dir } = fixture();
+    git(dir, "update-ref", "refs/remotes/origin/wt/theirs", "wt/send");
+    git(dir, "branch", "-qD", "wt/send");
+    const out = data(await snapshot(io, [dir], { commits: 1, dist: build() }));
+    const p = out.projects[basename(dir)]!;
+    expect(p.project.remote).toBeUndefined();
+    expect(Object.keys(p.reviews)).not.toContain("branch:wt/theirs");
+  });
+
   test("holds the project, a review of every entry, the files they read and the logs of the flows", async () => {
     const { dir, other } = fixture();
     const name = basename(dir);

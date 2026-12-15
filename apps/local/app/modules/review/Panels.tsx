@@ -40,6 +40,7 @@ import { flip, hidden, hides, useGenerated } from "../../shared/NoiseMenu";
 import { asked, explainAsk } from "../../shared/prs";
 import {
   flash,
+  landFirst,
   resizeDrag,
   reveal,
   revealCard,
@@ -309,6 +310,10 @@ export function Panels({
     if (chgRef.current) {
       unreveal(chgRef.current);
       chgRef.current.scrollTop = 0;
+      // With no change picked, the first card's first change in view, not its file's first line
+      if (!selChange) {
+        landFirst(chgRef.current);
+      }
     }
   }, [scope, selNode, path, picked]);
   useLayoutEffect(() => {
@@ -1158,7 +1163,6 @@ export function Panels({
               gen={gen}
               current={picked ?? r.file}
               onPick={pickFile}
-              onClose={() => setShowFiles(false)}
             />
           </aside>
         )}

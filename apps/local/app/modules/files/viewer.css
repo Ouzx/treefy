@@ -67,3 +67,29 @@
   color: var(--fg-2);
   min-height: 40px;
 }
+/* A hovered line's nodes, with no row above the code to hold them: floating over its top right, held there as it scrolls either
+   way, taking no clicks, so the code never moves under the pointer */
+.covfloat-at {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  height: 0;
+}
+.covfloat {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: min(60%, 520px);
+  padding: 4px;
+  border-radius: var(--radius-s);
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  animation: fade var(--duration-quick) var(--ease-smooth-out);
+}

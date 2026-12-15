@@ -1,3 +1,60 @@
+/* Its one slim bar (ADR-120): the change, its lines and files on the left, small; its progress, the verdict and the cards' tools on
+   the right. A narrow screen wraps it, nothing past the window's edge */
+.dbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 44px;
+  padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px
+    max(16px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  font-size: var(--text-md);
+  color: var(--fg-2);
+}
+.dbar .dtitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg);
+  font-weight: 500;
+}
+.dbar .dtitle .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dbar .dfacts {
+  display: inline-flex;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+/* The right side starts at the progress: pushed to the edge, or to a line of its own when the window is narrow */
+.dbar .progress {
+  margin-left: auto;
+  gap: 8px;
+}
+.dbar .ring {
+  width: 20px;
+  height: 20px;
+}
+/* A phone's two lines: the change and its progress, then the verdict and the tools, a little tighter, their words without icons */
+@media (max-width: 480px) {
+  .dbar .btn.small {
+    padding-inline: 8px;
+  }
+  .dbar .btn.small:not(.nfilt) > svg {
+    display: none;
+  }
+}
+/* The cards' headers hold at the pane's top: no pane header above them any more */
+.diffpanes > .chgpane {
+  --stick: 0px;
+}
 /* Diff: the change's cards, file by file, beside its files' list: Review's changes and files panes, in two columns */
 .diffpanes {
   display: grid;
@@ -28,7 +85,7 @@
   }
   /* The cards alone: the files' list, and its toggle, wait for a wider window */
   .diffpanes > .filespane,
-  .diffpanes .ptoggle {
+  .dbar .ptoggle {
     display: none;
   }
 }

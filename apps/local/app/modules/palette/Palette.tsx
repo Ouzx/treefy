@@ -30,6 +30,7 @@ import {
   Diff,
   External,
   FileIcon,
+  Fit,
   Gear,
   History,
   Message,
@@ -78,6 +79,7 @@ import { findOpen } from "../find/FindBar";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { openPr } from "../review/Review";
 import { flipMute, prsHere, viewTo } from "../shell/Shell";
+import { zen } from "../shell/zen";
 
 const unmarked = (m?: { score: number } | null | "") =>
   m ? { score: m.score, hits: [] as number[] } : null;
@@ -303,6 +305,12 @@ export function Palette() {
       "theme"
     );
     act("Mute the chime, or let it ring", <Volume />, flipMute, "mute");
+    act(
+      "Zen mode: fold the top bar and the tabs away, or bring them back",
+      <Fit />,
+      () => (zen.value = !zen.value),
+      "zen"
+    );
     act("Filter the files", <Code />, filterFiles, "filter");
     act("Settings", <Gear />, () => (settingsOpen.value = true), "settings");
     act(

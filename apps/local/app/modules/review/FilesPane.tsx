@@ -4,18 +4,17 @@ import { useMemo } from "preact/hooks";
 import { hk } from "../../shared/derive";
 import { FileTree } from "../../shared/FileTree";
 import { CheckButton } from "../../shared/FlowTree";
-import { X } from "../../shared/icons";
 import { shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
-import { tally } from "../../shared/noise";
-import { hides, NoiseMenu } from "../../shared/NoiseMenu";
+import { hides } from "../../shared/NoiseMenu";
 import { plural } from "../../shared/util";
 import { marks } from "../../store";
 import { check } from "./Review";
 
 /**
  * The changed files, by folder: each one's lines, whether some of it no node explains, and its check, how much of it is reviewed,
- * which a press turns, as a node's in the tree.
+ * which a press turns, as a node's in the tree. Under a slim title and its fold: the filter, and the button that shows or hides it,
+ * are the changes' own, beside them (round 13).
  */
 export function FilesPane({
   review,
@@ -25,7 +24,6 @@ export function FilesPane({
   current,
   unexplained = true,
   onPick,
-  onClose,
 }: {
   review: Review;
   u: Units;
@@ -35,7 +33,6 @@ export function FilesPane({
   /** Whether a file some of which no node explains says so: not in a repo with no tree docs, where none does (Diff). */
   unexplained?: boolean;
   onPick: (path: string) => void;
-  onClose: () => void;
 }) {
   const m = marks.value;
   const loose = useMemo(
@@ -68,28 +65,8 @@ export function FilesPane({
   );
   return (
     <>
-      <div class="phead">
-        <div class="pt">
-          <div class="t">Files</div>
-          <div class="p">{plural(review.files.length, "changed file")}</div>
-        </div>
-        <div class="r">
-          <NoiseMenu
-            counts={tally(all, gen)}
-            off={all.length - shown.length}
-            what="files"
-          />
-          <button
-            type="button"
-            class="iconbtn"
-            onClick={onClose}
-            aria-label="Hide the files"
-          >
-            <X size={15} />
-          </button>
-        </div>
-      </div>
       <FileTree
+        title={plural(review.files.length, "file")}
         paths={paths}
         current={current}
         onPick={onPick}

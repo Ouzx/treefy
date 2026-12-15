@@ -559,9 +559,18 @@ export async function basesOf(
   const found = await Promise.all(
     ["", ...subs].map(async (path) => {
       const dir = path ? join(top, path) : top;
+      // The branch here, or origin's copy, which a branch only origin has is reviewed as (ADR-121)
       const has = (
         await io
-          .git(["-C", dir, "rev-parse", "-q", "--verify", `refs/heads/${name}`])
+          .git([
+            "-C",
+            dir,
+            "for-each-ref",
+            "--count=1",
+            "--format=%(refname)",
+            `refs/heads/${name}`,
+            `refs/remotes/origin/${name}`,
+          ])
           .catch(() => "")
       ).trim();
       return [path, has && (await openIn(dir, run, wait)).get(name)] as const;

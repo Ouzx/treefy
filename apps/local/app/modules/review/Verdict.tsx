@@ -422,7 +422,6 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
   const approved = v?.kind === "approved" && v.rev === revOf(r);
   return (
     <span class="verdict">
-      <TurnPill entry={entry} r={r} />
       <button
         type="button"
         class={`btn small vbtn ok ${approved ? "on" : ""}`}

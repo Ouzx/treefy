@@ -34,11 +34,13 @@ export async function gone(
         "for-each-ref",
         "--format=%(refname)",
         "refs/heads",
+        "refs/remotes/origin",
       ])
     )
       .split("\n")
       .filter(Boolean)
-      .map((r) => r.slice("refs/heads/".length))
+      // A branch only origin has is still reviewed, as origin's copy (ADR-121)
+      .map((r) => r.replace(/^refs\/(heads|remotes\/origin)\//, ""))
   );
   const trees = await each(async (d) =>
     (await worktrees(io, d)).map((w) => w.path)

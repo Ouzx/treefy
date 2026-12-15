@@ -13,6 +13,7 @@ import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
+import { entryIn } from "../../shared/prs";
 import { flash, holdView } from "../../shared/scroll";
 import { chime } from "../../shared/sound";
 import { pressKey, tip } from "../../shared/Tip";
@@ -119,7 +120,7 @@ export function ReviewView() {
       key={view}
       review={review}
       full={reviews.value.get(id)}
-      entry={p.entries.find((e) => e.id === id)}
+      entry={entryIn(p, id)}
     />
   );
 }

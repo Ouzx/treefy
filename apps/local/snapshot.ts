@@ -37,7 +37,8 @@ async function gather(
   root: string,
   commits: number
 ): Promise<Snapshot["projects"][string]> {
-  const p = await project(io, root, commits);
+  // The branches only origin has left out: a page holds no review of them, so it names none (ADR-121)
+  const p = { ...(await project(io, root, commits)), remote: undefined };
   const { root: top, store } = await home(io, root);
   // Its tours' places from its own top: the CLI writes them from the home's
   const path = relative(top, root).replaceAll("\\", "/");

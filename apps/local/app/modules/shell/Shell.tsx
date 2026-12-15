@@ -25,7 +25,7 @@ import {
 import { hit, inField, matches, ticks, which } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
 import { travel } from "../../shared/nav";
-import { leadEntry, prsByEntry, viewOn } from "../../shared/prs";
+import { entryIn, leadEntry, prsByEntry, viewOn } from "../../shared/prs";
 import { flash, scrollerOf, scrollPane } from "../../shared/scroll";
 import { Keyed, Keys, Tip, tip } from "../../shared/Tip";
 import { openInEditor } from "../../shared/where";
@@ -76,6 +76,7 @@ import { SettingsButton, SettingsDialog } from "../settings/Settings";
 import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
+import { watchZen, zen } from "./zen";
 
 const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
   { view: "overview", label: "Overview", icon: <Pulse size={15} /> },
@@ -213,6 +214,7 @@ export function Shell() {
               "mute",
               "editor",
               "details",
+              "zen",
             ] as const)),
       ]);
       if (!a) {
@@ -266,6 +268,8 @@ export function Shell() {
         flipMute();
       } else if (a === "editor") {
         void openInEditor();
+      } else if (a === "zen") {
+        zen.value = !zen.value;
       } else {
         goView(a);
       }
@@ -357,11 +361,19 @@ export function Shell() {
     };
   }, []);
 
+  // Zen mode (ADR-120): the bars folded away as auto zen or the key says; a new page, or auto zen turned off, opens with them
+  useEffect(() => watchZen(() => settings.value.autoZen), []);
+  useEffect(
+    () => void document.documentElement.classList.toggle("zen", zen.value),
+    [zen.value]
+  );
+  const auto = settings.value.autoZen;
+  useEffect(() => void (zen.value = false), [r.view, auto]);
   // A drawn tree's page is its own: treefy's mark and the tree, no header
   if (r.view === "draw") {
     return <Draw />;
   }
-  const entry = p?.entries.find((e) => e.id === r.entry);
+  const entry = p && entryIn(p, r.entry);
   return (
     <div>
       <header class="topbar">
@@ -387,7 +399,9 @@ export function Shell() {
                   aria-busy={!p && !failure.value}
                 >
                   <Avatar name={name.value || "treefy"} />
-                  <span class="label">{name.value || "…"}</span>
+                  <span class="label" title={name.value}>
+                    {name.value || "…"}
+                  </span>
                   {/* A project opened says it's loading until it's read */}
                   {!p && !failure.value ? (
                     <span class="spinner small" aria-label="Loading" />
@@ -410,6 +424,7 @@ export function Shell() {
                 <span class="slash">/</span>
                 <EntryMenu
                   entries={p.entries}
+                  remote={p.remote}
                   current={entry}
                   // Another change: nothing picked in the old one carries over
                   onPick={(e) =>
@@ -464,7 +479,6 @@ export function Shell() {
               aria-label={t.label}
               aria-current={r.view === t.view ? "page" : undefined}
               onClick={() => goView(t.view)}
-              {...tip(t.label, t.view)}
             >
               {t.icon}
               <span class="tlbl">{t.label}</span>

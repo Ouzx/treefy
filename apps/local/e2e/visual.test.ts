@@ -128,6 +128,29 @@ test.describe("a long file read whole", () => {
     expect(at.change).toBeLessThan(at.h / 2);
   });
 
+  test("opened with no card picked, the first card lands at its first change, not its file's first line; a press after it moves nothing (round 13)", async ({
+    page,
+  }) => {
+    // Its file read late, as one among many is: it lands once the lines above its change are drawn
+    await page.route(/\/api\/file/, async (r) => {
+      await new Promise((done) => setTimeout(done, 600));
+      await r.continue();
+    });
+    await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`);
+    await page.locator(".chg[data-hunk]:not([data-reading])").first().waitFor();
+    await page.waitForTimeout(400);
+    const pane = page.locator(".diffpanes > .chgpane");
+    const line = page.locator(".chg .cl", { hasText: "n * 2" });
+    await expect(line).toBeInViewport();
+    const top = await pane.evaluate((el) => el.scrollTop);
+    expect(top).toBeGreaterThan(1000);
+    const box = (await line.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(600);
+    expect(await pane.evaluate((el) => el.scrollTop)).toBe(top);
+    await expect(line).toBeInViewport();
+  });
+
   test("a change picked that isn't its card's first opens at that change, under the card's header, its file read late", async ({
     page,
   }) => {
@@ -811,6 +834,202 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+test.describe("Diff's header, one slim bar (round 13)", () => {
+  for (const width of [390, 1440]) {
+    test.describe(`${width}px`, () => {
+      test.use({ viewport: { width, height: width < 900 ? 844 : 900 } });
+
+      test("the change and its size on the left, the SHAs in its tooltip; its progress, the verdict and the cards' tools on the right; no title row or subject", async ({
+        page,
+      }) => {
+        await open(page, views.diff);
+        const bar = page.locator(".dbar");
+        await expect(bar.locator(".dtitle")).toHaveText("wt/steep-alarm");
+        await expect(bar.locator(".dtitle")).toHaveAttribute(
+          "title",
+          /^[0-9a-f]{7} → [0-9a-f]{7}$/
+        );
+        await expect(bar.locator(".dfacts")).toHaveText(/^\+\d+ −\d+4 files$/);
+        await expect(bar.locator(".progress .num")).toHaveText("0/4");
+        for (const name of ["Approve", "Request changes"]) {
+          await expect(bar.getByRole("button", { name })).toBeVisible();
+        }
+        await expect(bar.locator(".nfilt")).toBeVisible();
+        await expect(bar).not.toContainText("feat:");
+        for (const gone of [".rhead", ".phead", ".turn"]) {
+          await expect(page.locator(`.review ${gone}`), gone).toHaveCount(0);
+        }
+        // One line, or two on a phone, and nothing past the window's edge
+        const h = (await bar.boundingBox())!.height;
+        expect(h).toBeLessThanOrEqual(width < 900 ? 84 : 45);
+        expect(await overflow(page)).toEqual([]);
+        if (width > 900) {
+          // The files' panel: a slim title and one fold, its filter and its toggle the bar's
+          const files = page.locator(".filespane");
+          await expect(files.locator(".xbar .xtitle")).toHaveText("4 files");
+          await expect(files.locator(".xbar button")).toHaveCount(1);
+          await expect(
+            files.getByRole("button", { name: "Fold all folders" })
+          ).toBeVisible();
+          await files.getByRole("button", { name: "Fold all folders" }).click();
+          await expect(
+            files.getByRole("button", { name: "Unfold all folders" })
+          ).toBeVisible();
+          await expect(files.locator(".xr.file")).toHaveCount(0);
+          await files
+            .getByRole("button", { name: "Unfold all folders" })
+            .click();
+          await expect(files.locator(".xr.file")).toHaveCount(4);
+          await expect(files.locator(".nfilt")).toHaveCount(0);
+          await expect(
+            files.getByRole("button", { name: "Hide the files" })
+          ).toHaveCount(0);
+        }
+      });
+    });
+  }
+
+  test("Check all marks every change listed, then reads Uncheck all, which unmarks them again", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, views.diff);
+    const bar = page.locator(".dbar");
+    await bar.getByRole("button", { name: "Check all" }).click();
+    await expect(bar.locator(".progress .num")).toHaveText("4/4");
+    await bar.getByRole("button", { name: "Uncheck all" }).click();
+    await expect(bar.locator(".progress .num")).toHaveText("0/4");
+    await expect(bar.getByRole("button", { name: "Check all" })).toBeVisible();
+  });
+});
+
+test.describe("Files with no hint row (round 13)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("no row over the code to hover a blue bar; a hovered line's nodes float over it, and the code never moves", async ({
+    page,
+  }) => {
+    await open(page, views.files);
+    await expect(page.locator(".viewer .covtip")).toHaveCount(0);
+    await expect(page.locator(".viewer")).not.toContainText("Hover a line");
+    const line = page.locator('.vbody .fl[data-line="8"]');
+    const y = (await line.boundingBox())!.y;
+    await line.hover();
+    await expect(page.locator(".covfloat .chip")).toContainText(
+      "Brewing a cup"
+    );
+    expect((await line.boundingBox())!.y).toBe(y);
+    await page.mouse.move(150, 880);
+    await expect(page.locator(".covfloat")).toHaveCount(0);
+  });
+});
+
+test.describe("zen mode and auto zen (round 13)", () => {
+  for (const width of [390, 1440]) {
+    test.describe(`${width}px`, () => {
+      const height = width < 900 ? 844 : 900;
+      test.use({ viewport: { width, height } });
+      const hidden = (page: Page) =>
+        page.evaluate(
+          () =>
+            document.querySelector(".topbar")!.getBoundingClientRect().bottom <=
+            0
+        );
+      const barTop = (page: Page) =>
+        page
+          .locator(".dbar")
+          .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+      const wheel = async (page: Page, dy: number) => {
+        const box = (await page
+          .locator(".diffpanes > .chgpane")
+          .boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.wheel(0, dy);
+      };
+
+      test("Alt and Z folds the top bar and the tabs away, the page taking their height; again, they're back", async ({
+        page,
+      }) => {
+        await open(page, views.diff);
+        expect(await barTop(page)).toBe(101);
+        await page.keyboard.press("Alt+KeyZ");
+        await expect.poll(() => hidden(page)).toBe(true);
+        await expect.poll(() => barTop(page)).toBe(0);
+        expect(
+          await page
+            .locator(".diffpanes")
+            .evaluate((el) => Math.round(el.getBoundingClientRect().bottom))
+        ).toBe(height);
+        expect(await overflow(page)).toEqual([]);
+        await page.keyboard.press("Alt+KeyZ");
+        await expect.poll(() => barTop(page)).toBe(101);
+        expect(await hidden(page)).toBe(false);
+      });
+
+      test("auto zen: a scroll down the cards folds the bars away, a small scroll up brings them back, as does the box's Zen mode", async ({
+        page,
+      }) => {
+        await open(page, views.diff);
+        await wheel(page, 300);
+        await expect.poll(() => hidden(page)).toBe(true);
+        await page.waitForTimeout(500);
+        await wheel(page, -40);
+        await expect.poll(() => hidden(page)).toBe(false);
+        await page.waitForTimeout(500);
+        await page.keyboard.press("Control+Shift+KeyP");
+        await page.keyboard.type("Zen");
+        await expect(page.locator(".palette .pi.on .pl")).toHaveText(
+          /^Zen mode/
+        );
+        await page.keyboard.press("Enter");
+        await expect.poll(() => hidden(page)).toBe(true);
+      });
+
+      test("with auto zen off, a scroll down keeps the bars; the key still folds them", async ({
+        page,
+      }) => {
+        await open(page, views.diff);
+        await page.evaluate(() =>
+          localStorage.setItem(
+            "treefy:settings",
+            JSON.stringify({ toured: true, theme: "dark", autoZen: false })
+          )
+        );
+        await page.reload();
+        await page.locator(".dbar").waitFor();
+        await wheel(page, 300);
+        await page.waitForTimeout(600);
+        expect(await hidden(page)).toBe(false);
+        await page.keyboard.press("Alt+KeyZ");
+        await expect.poll(() => hidden(page)).toBe(true);
+      });
+    });
+  }
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`1440px, ${theme}: the bars shown, then folded away after a scroll down`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, views.diff, theme);
+      await expect(page).toHaveScreenshot(`zen-shown-${theme}.png`);
+      const box = (await page.locator(".diffpanes > .chgpane").boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 300);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document.querySelector(".topbar")!.getBoundingClientRect().bottom
+          )
+        )
+        .toBeLessThanOrEqual(0);
+      await page.waitForTimeout(400);
+      await expect(page).toHaveScreenshot(`zen-hidden-${theme}.png`);
+    });
+  }
+});
+
 /** The run's key and the server's origin, from the link the server printed (e2e/setup.ts). */
 function server() {
   const link = new URL(process.env.TREEFY_E2E_URL!);
@@ -934,4 +1153,100 @@ test.describe("the project switcher", () => {
       .poll(order)
       .toEqual(["harbor-root", "harbor-web", "harbor-api", "tea-timer"]);
   });
+});
+
+/** Serves ferry, a clone of a bare origin, and its submodule with a long name (e2e/setup.ts); last, after the switcher's order test. */
+async function serveFerry(page: Page) {
+  const { origin, headers } = server();
+  for (const at of ["FERRY", "SCHED"]) {
+    const r = await page.request.post(`${origin}/api/projects`, {
+      data: { path: process.env[`TREEFY_E2E_${at}`] },
+      headers,
+    });
+    expect(r.ok()).toBe(true);
+  }
+}
+
+test.describe("the project switcher as wide as its names (round 13)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: a long nested name on one line, "current" and × in their places`, async ({
+      page,
+    }) => {
+      await serveFerry(page);
+      await open(page, "#overview", theme, "ferry-tide-window-scheduler");
+      await page.locator(".topbar [aria-label='Switch project']").click();
+      const row = page.locator(
+        '[data-project="ferry-tide-window-scheduler"] > .pj-row'
+      );
+      await expect(row.locator(".pj-name")).toHaveText(
+        "ferry-tide-window-scheduler"
+      );
+      const fits = await row.evaluate((r) => {
+        const name = r.querySelector<HTMLElement>(".pj-name")!;
+        const tag = r.querySelector<HTMLElement>(".mi .faint")!;
+        const a = name.getBoundingClientRect();
+        const b = tag.getBoundingClientRect();
+        return {
+          whole: name.scrollWidth <= name.clientWidth,
+          oneLine: a.height < 24,
+          beside: Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 4,
+        };
+      });
+      expect(fits).toEqual({ whole: true, oneLine: true, beside: true });
+      expect(await overflow(page)).toEqual([]);
+      await page.waitForTimeout(300);
+      await expect(page.locator(".menu")).toHaveScreenshot(
+        `switcher-wide-${theme}.png`
+      );
+    });
+  }
+});
+
+test.describe("the change switcher, hybrid: here, origin or both (round 13)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: after the sync, a branch only origin has is listed and reviewed as origin has it; each branch marked by where it is`, async ({
+      page,
+    }) => {
+      await serveFerry(page);
+      await open(page, "#diff?entry=branch%3Awt%2Flocal-only", theme, "ferry");
+      const menu = page.locator(
+        ".topbar [aria-label='Switch the change under review']"
+      );
+      const place = (name: string) =>
+        page.locator(".menu .mi", { hasText: name }).locator(".place");
+      // The sync as the project opens brings origin's new branch in; the switcher lists it once the project is read again
+      await expect
+        .poll(
+          async () => {
+            await page.keyboard.press("Escape");
+            await menu.click();
+            return page
+              .locator(".menu .mi", { hasText: "wt/from-origin" })
+              .count();
+          },
+          { timeout: 20_000 }
+        )
+        .toBe(1);
+      await expect(place("wt/local-only")).toHaveText("local");
+      await expect(place("wt/shared")).toHaveText("both ↑1 ↓1");
+      await expect(place("wt/shared")).toHaveAttribute(
+        "title",
+        "Here and on origin: 1 commit ahead of origin's, 1 behind"
+      );
+      await expect(place("wt/from-origin")).toHaveText("origin");
+      await page.waitForTimeout(300);
+      await expect(page.locator(".menu")).toHaveScreenshot(
+        `switcher-places-${theme}.png`
+      );
+      await page.locator(".menu .mi", { hasText: "wt/from-origin" }).click();
+      await expect(page.locator(".dbar .dtitle")).toHaveText("wt/from-origin");
+      await expect(page.locator(".chg[data-hunk]").first()).toContainText(
+        "NIGHT"
+      );
+    });
+  }
 });

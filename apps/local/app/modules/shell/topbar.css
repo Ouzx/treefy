@@ -58,7 +58,7 @@
   background: none;
   font-weight: 500;
   letter-spacing: -0.01em;
-  max-width: 280px;
+  max-width: 360px;
   min-width: 0;
 }
 .switch:hover {
@@ -72,4 +72,28 @@
 .switch .chev {
   color: var(--fg-3);
   flex: none;
+}
+/* Zen (ADR-120): the top bar and the tabs fold away, the page's work area taking their height. --top, their height, slides to 0:
+   the bars and the page move as one, so nothing reflows under the reader; with reduced motion, shown or hidden at once */
+@property --top {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 101px;
+}
+:root {
+  transition: --top var(--duration-fast) var(--ease-smooth-out);
+}
+:root.zen {
+  --top: 0px;
+}
+.topbar {
+  translate: 0 calc(var(--top) - 101px);
+}
+.topbar + main {
+  margin-top: calc(var(--top) - 101px);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
 }

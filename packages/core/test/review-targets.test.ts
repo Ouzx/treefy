@@ -550,6 +550,36 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
   });
 
+  test("a branch only origin has, after a fetch, reviews as origin has it, nothing checked out; a branch here of its name comes first (ADR-121)", async () => {
+    const from = base();
+    const origin = `${scratch()}/origin.git`;
+    git(from, "clone", "-q", "--bare", from, origin);
+    dir = `${scratch()}/here`;
+    git(from, "clone", "-q", origin, dir);
+    // Pushed by someone else: this clone has origin's copy alone, once fetched
+    const other = `${scratch()}/other`;
+    git(from, "clone", "-q", origin, other);
+    git(other, "checkout", "-qb", "wt/theirs");
+    const tip = commit(other, { "src/job.ts": SEND });
+    git(other, "push", "-q", "origin", "wt/theirs");
+    await expect(wt("wt/theirs")).rejects.toThrow("no branch wt/theirs");
+    git(dir, "fetch", "-q", "origin");
+    const r = await wt("wt/theirs");
+    expect(r.repos).toEqual([
+      { path: "", base: git(dir, "rev-parse", "main").trim(), head: tip },
+    ]);
+    expect(r.files.map((f) => f.path)).toEqual(["src/job.ts"]);
+    expect(git(dir, "branch", "--format=%(refname:short)").trim()).toBe("main");
+    // A branch here of that name is the one reviewed, whatever origin's copy holds
+    git(dir, "branch", "wt/theirs", "main");
+    commit(dir, { "src/mine.ts": "mine\n" });
+    git(dir, "branch", "-f", "wt/theirs", "HEAD");
+    git(dir, "reset", "-q", "--hard", "origin/main");
+    expect((await wt("wt/theirs")).files.map((f) => f.path)).toEqual([
+      "src/mine.ts",
+    ]);
+  });
+
   test("a branch in the repo and in its submodules reviews as one group", async () => {
     const lib = repo({
       "lib.ts": "export function load() {\n  return 1\n}\n",

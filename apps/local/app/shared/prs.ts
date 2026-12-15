@@ -1,7 +1,7 @@
 import type { Review } from "@treefy/core";
 
 import type { Route, View } from "../store";
-import type { Entry, Note, Pr, PrGraph } from "../types";
+import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, byRank, holds } from "./inbox";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
@@ -177,13 +177,14 @@ export function withWorktrees(
 
 /**
  * The change picker's groups: the PRs first, each once with its worktree right after it, then the branches and worktrees with none,
- * then the commits; each with what it says when it has none. While gh hasn't answered (`loading`), the PRs say so, and the branches
- * say nothing of having none, as some of them may be PRs.
+ * then the branches only origin has (`remote`, ADR-121), then the commits; each with what it says when it has none. While gh hasn't
+ * answered (`loading`), the PRs say so, and the branches say nothing of having none, as some of them may be PRs.
  */
 export function pickerGroups(
   entries: readonly Entry[],
   by: ReadonlyMap<string, Pr>,
-  loading = false
+  loading = false,
+  remote: readonly Entry[] = []
 ) {
   const all = withWorktrees(entries, by);
   const rows = (keep: (e: Entry) => boolean) =>
@@ -201,7 +202,10 @@ export function pickerGroups(
     },
     {
       title: "Branches and worktrees",
-      rows: rows((e) => e.target.kind !== "commit" && !all.has(e.id)),
+      rows: [
+        ...rows((e) => e.target.kind !== "commit" && !all.has(e.id)),
+        ...remote.map((entry) => ({ entry, pr: undefined })),
+      ],
       empty: loading ? "" : "No other branch",
       loading: false,
     },
@@ -212,6 +216,48 @@ export function pickerGroups(
       loading: false,
     },
   ];
+}
+
+/** A change by its id: one here, else a branch only origin has (ADR-121). */
+export const entryIn = (
+  p: Pick<Project, "entries" | "remote">,
+  id: string | undefined
+) => [...p.entries, ...(p.remote ?? [])].find((e) => e.id === id);
+
+/**
+ * A branch's place in the change picker, small and quiet (ADR-121): here alone, origin alone, or both, with how far it is ahead of
+ * origin's and behind it when they differ; its words in full for its tooltip. None for a worktree or a commit, which are here.
+ */
+export function placeMark(e: Entry) {
+  if (e.place === "local") {
+    return { text: "local", title: "Here only: not on origin" };
+  }
+  if (e.place === "origin") {
+    return {
+      text: "origin",
+      title: "On origin only: reviewed as origin has it, nothing checked out",
+    };
+  }
+  if (e.place !== "both") {
+    return undefined;
+  }
+  const { ahead = 0, behind = 0 } = e;
+  const off = [
+    ...(ahead
+      ? [`${ahead} commit${ahead === 1 ? "" : "s"} ahead of origin's`]
+      : []),
+    ...(behind ? [`${behind} behind`] : []),
+  ];
+  return {
+    text: [
+      "both",
+      ...(ahead ? [`↑${ahead}`] : []),
+      ...(behind ? [`↓${behind}`] : []),
+    ].join(" "),
+    title: off.length
+      ? `Here and on origin: ${off.join(", ")}`
+      : "Here and on origin, the same",
+  };
 }
 
 /** Every change in the picker's order, as the box lists them: the PRs first, then the branches and worktrees with none, then the commits. */

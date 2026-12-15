@@ -59,6 +59,7 @@ export function FileTree({
   all,
   folded,
   shown = [],
+  title,
 }: {
   paths: readonly string[];
   current?: string;
@@ -71,6 +72,8 @@ export function FileTree({
   /** Folders start closed, as in a whole repo, but the ones that hold `shown`. */
   folded?: boolean;
   shown?: readonly string[];
+  /** A slim title on the row that holds its fold: a panel's own, as "4 files". */
+  title?: ComponentChildren;
 }) {
   const tree = useMemo(() => fileTree(paths), [paths]);
   const dirs = useMemo(() => {
@@ -104,6 +107,8 @@ export function FileTree({
     );
   }, [current]);
   const rows = rowsOf(tree, isOpen);
+  const fold = dirs.length > 0 && !all;
+  const open = dirs.some(isOpen);
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (current) {
@@ -180,26 +185,21 @@ export function FileTree({
   };
   return (
     <div class="xtree" role="tree" ref={box} onKeyDown={keys}>
-      {dirs.length > 0 && !all && (
+      {/* One fold, as its folders stand: any open, it folds them all; all folded, it opens them; beside its title, if it has one */}
+      {(title || fold) && (
         <div class="xbar">
-          <button
-            type="button"
-            class="iconbtn"
-            title="Fold every folder"
-            aria-label="Fold every folder"
-            onClick={() => foldAll(false)}
-          >
-            <FoldAll size={14} />
-          </button>
-          <button
-            type="button"
-            class="iconbtn"
-            title="Unfold every folder"
-            aria-label="Unfold every folder"
-            onClick={() => foldAll(true)}
-          >
-            <UpDown size={14} />
-          </button>
+          {title && <span class="xtitle">{title}</span>}
+          {fold && (
+            <button
+              type="button"
+              class="iconbtn"
+              title={open ? "Fold all folders" : "Unfold all folders"}
+              aria-label={open ? "Fold all folders" : "Unfold all folders"}
+              onClick={() => foldAll(!open)}
+            >
+              {open ? <FoldAll size={14} /> : <UpDown size={14} />}
+            </button>
+          )}
         </div>
       )}
       {rows.map((r, j) =>

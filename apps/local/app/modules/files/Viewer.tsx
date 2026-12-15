@@ -541,67 +541,69 @@ export function Viewer({
           <PanelRight size={15} />
         </button>
       </div>
-      <div class={`covtip ${step ? "bl-past" : ""}`}>
-        {step ? (
-          <>
-            <History size={13} />
-            <span>
-              The blame before <b class="mono">{step.before}</b>:{" "}
-              <span class="mono">{step.path}</span> as{" "}
-              <span class="mono">{step.rev.slice(0, 7)}</span> left it
-            </span>
-            <span class="spacer" />
-            {steps.length > 1 && (
+      {/* A row only for what stays: the blame before a commit, the blame's word, or the nodes over the whole file; a hovered line's
+          nodes in it then, else floating over the code, so nothing moves under the pointer */}
+      {(step ||
+        (typeof blamed === "string" && blameOn.value) ||
+        cover.whole.length > 0) && (
+        <div class={`covtip ${step ? "bl-past" : ""}`}>
+          {step ? (
+            <>
+              <History size={13} />
+              <span>
+                The blame before <b class="mono">{step.before}</b>:{" "}
+                <span class="mono">{step.path}</span> as{" "}
+                <span class="mono">{step.rev.slice(0, 7)}</span> left it
+              </span>
+              <span class="spacer" />
+              {steps.length > 1 && (
+                <button
+                  type="button"
+                  class="btn small ghost"
+                  onClick={() => setSteps(steps.slice(0, -1))}
+                >
+                  Back a step
+                </button>
+              )}
               <button
                 type="button"
-                class="btn small ghost"
-                onClick={() => setSteps(steps.slice(0, -1))}
+                class="btn small"
+                onClick={() => setSteps([])}
               >
-                Back a step
+                Back to now
               </button>
-            )}
-            <button
-              type="button"
-              class="btn small"
-              onClick={() => setSteps([])}
-            >
-              Back to now
-            </button>
-          </>
-        ) : typeof blamed === "string" && blameOn.value ? (
-          <span class="faint">{blamed}</span>
-        ) : tip?.length ? (
-          tip.map((n) => (
-            <button
-              type="button"
-              key={`${n.doc}#${n.id}`}
-              class="chip link"
-              onClick={() => go({ view: "docs", doc: n.doc, node: n.id })}
-              title={n.title}
-            >
-              <Book size={11} /> {n.node}
-            </button>
-          ))
-        ) : cover.whole.length ? (
-          <>
-            <span>The whole file:</span>
-            {cover.whole.map((n) => (
+            </>
+          ) : typeof blamed === "string" && blameOn.value ? (
+            <span class="faint">{blamed}</span>
+          ) : tip?.length ? (
+            tip.map((n) => (
               <button
                 type="button"
                 key={`${n.doc}#${n.id}`}
-                class="chip"
+                class="chip link"
                 onClick={() => go({ view: "docs", doc: n.doc, node: n.id })}
+                title={n.title}
               >
-                {n.node}
+                <Book size={11} /> {n.node}
               </button>
-            ))}
-          </>
-        ) : (
-          <span class="faint">
-            Hover a line with a blue bar to see the nodes that cover it.
-          </span>
-        )}
-      </div>
+            ))
+          ) : (
+            <>
+              <span>The whole file:</span>
+              {cover.whole.map((n) => (
+                <button
+                  type="button"
+                  key={`${n.doc}#${n.id}`}
+                  class="chip"
+                  onClick={() => go({ view: "docs", doc: n.doc, node: n.id })}
+                >
+                  {n.node}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
       <div class="vmain">
         <div
           class="vbody"
@@ -635,6 +637,21 @@ export function Viewer({
           {tip && (
             <style>{`.vbody .fl[data-cov="${groups.get(tip)}"] { background: var(--accent-soft); }`}</style>
           )}
+          {/* With no row above, a hovered line's nodes float over the code's top right, held there as it scrolls */}
+          {!step &&
+            !(typeof blamed === "string" && blameOn.value) &&
+            !cover.whole.length &&
+            !!tip?.length && (
+              <div class="covfloat-at">
+                <div class="covfloat" aria-hidden="true">
+                  {tip.map((n) => (
+                    <span key={`${n.doc}#${n.id}`} class="chip link">
+                      <Book size={11} /> {n.node}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           {run && (
             <style>{`.vbody .fl[data-rev="${run}"] > .bl { background: var(--hover); color: var(--fg-2); }`}</style>
           )}

@@ -306,12 +306,14 @@ export function scrollPane(
 /**
  * A card picked, at its change `key`, brought into view where it lands (landing); the card a check just marked, at its top, at once.
  * A card still reading its file (`data-reading`, a file read whole) draws the lines between its changes once read, which moves the
- * change: it lands again then, unless a newer pick, the keys or your own scrolling moved the pane first.
+ * change: it lands again then, unless a newer pick, the keys or your own scrolling moved the pane first. `first`: a pane's first card,
+ * its cards shown with none picked, lands at its first change at once, only when that change would be out of view (round 13).
  */
 export const revealCard = (
   card: Element | null | undefined,
   marked?: Element | null,
-  key?: string
+  key?: string,
+  first = false
 ): boolean => {
   waiting?.();
   if (marked) {
@@ -321,7 +323,7 @@ export const revealCard = (
   if (card?.hasAttribute("data-reading") && box) {
     const read = new MutationObserver(() => {
       if (!card.hasAttribute("data-reading")) {
-        revealCard(card, undefined, key);
+        revealCard(card, undefined, key, first);
       }
     });
     const off = () => {
@@ -338,5 +340,13 @@ export const revealCard = (
     waiting = off;
   }
   const [el, under] = landing(card, key);
-  return reveal(el, true, false, under);
+  // A short file's first change in view already: the pane stays at its top
+  if (first && el === card) {
+    return false;
+  }
+  return reveal(el, true, first, under);
 };
+
+/** A pane's cards shown with none picked: its first card's first change in view, as revealCard lands it (round 13). */
+export const landFirst = (box: Element | null | undefined) =>
+  revealCard(box?.querySelector(".chg[data-hunk]"), undefined, undefined, true);
