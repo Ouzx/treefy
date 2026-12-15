@@ -27,6 +27,12 @@ import type {
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
+// This browser's kept settings, from before the minimap was Auto, On or Off: it was turned off
+(globalThis as { localStorage?: unknown }).localStorage = {
+  getItem: (k: string) =>
+    k === "treefy:settings" ? JSON.stringify({ minimap: false }) : null,
+  setItem() {},
+};
 const store = await import("./store");
 
 /** A made-up repo's source: each review at the head it holds now, and the reviews it was asked for. */
@@ -286,7 +292,16 @@ test("a change's check sits at its header's right by default, where GitHub's Vie
 
 test("a card shows the whole file by default, a minimap on a long one; around the changes and no minimap are settings (round 10)", () => {
   expect(store.DEFAULTS.unchanged).toBe("whole");
-  expect(store.DEFAULTS.minimap).toBe(true);
+  expect(store.DEFAULTS.minimap).toBe("auto");
+});
+
+test("the minimap is Auto, On or Off, Auto by default; a switch kept from before reads as it was, on as Auto, off as Off (round 15)", () => {
+  expect(store.minimapOf(true)).toBe("auto");
+  expect(store.minimapOf(false)).toBe("off");
+  expect(store.minimapOf("on")).toBe("on");
+  expect(store.minimapOf(undefined)).toBe("auto");
+  // This browser kept it off before round 15: it opens on Off
+  expect(store.settings.value.minimap).toBe("off");
 });
 
 test("Review's read-first row is a setting, off by default (round 11): N goes to the next one either way", () => {

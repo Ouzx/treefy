@@ -157,6 +157,25 @@ export default async function setup() {
   git("commit", "-qm", "feat: the shelves");
   writeFileSync(join(repo, "src/shelves.ts"), `${shelves(true).join("\n")}\n`);
   git("commit", "-qam", "feat: count two at a time on 60 shelves");
+  process.env.TREEFY_E2E_SHELVES = String(git("rev-parse", "HEAD")).trim();
+  // A big PR's spread: 150 files of 120 lines, each then changed in one line, so each card, read whole, is long and has its minimap
+  const many = Array.from({ length: 150 }, (_, f) =>
+    Array.from({ length: 120 }, (_, i) => `export const cup${f}x${i} = ${i};`)
+  );
+  const pour = () => {
+    for (const [f, lines] of many.entries()) {
+      writeFileSync(join(repo, `src/cups/cup${f}.ts`), `${lines.join("\n")}\n`);
+    }
+  };
+  execFileSync("mkdir", ["-p", join(repo, "src/cups")]);
+  pour();
+  git("add", "-A");
+  git("commit", "-qm", "feat: a hundred and fifty cups");
+  for (const lines of many) {
+    lines[60] = lines[60]!.replace(" = 60;", " = 61;");
+  }
+  pour();
+  git("commit", "-qam", "fix: each cup's sixty-first");
   process.env.TREEFY_E2E_MANY = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
   // A workspace for Overview and the project switcher: harbor-root with its submodules harbor-api, a repo with a history (three

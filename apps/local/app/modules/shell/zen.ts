@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 
 import { takesText } from "../../shared/keys";
+import { sliding } from "../../shared/scroll";
 
 /** How far a run down a page's main area goes before auto zen folds the bars away, and a run up before it brings them back, in pixels. */
 export const DOWN = 48;
@@ -89,6 +90,7 @@ export function slide(on: boolean) {
   ) {
     root.classList.toggle("zen", on);
     letGo();
+    sliding.value = false;
     return;
   }
   // Folding from shown: where each scrolled box stood before the layout changed, so one the taller page scrolled back is held there
@@ -130,6 +132,7 @@ export function slide(on: boolean) {
     )
   );
   moves = mine;
+  sliding.value = true;
   // A held pane scrolls back as the page slides up, so what it shows stays put; what you scroll meanwhile is yours. Cut short, it
   // stays where it got to, its room kept till the next slide ends
   let done = 0;
@@ -154,6 +157,7 @@ export function slide(on: boolean) {
     }
     moves = [];
     letGo();
+    sliding.value = false;
   };
 }
 

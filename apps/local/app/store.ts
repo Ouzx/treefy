@@ -168,8 +168,8 @@ export interface Settings {
   doubleSpace: boolean;
   /** A card's unchanged lines: the whole file after the change with its changes in it, or only the lines around the changes. */
   unchanged: "whole" | "around";
-  /** A thin map at a long card's right edge: its changes and your agent's marks, the view's place, a press going there. */
-  minimap: boolean;
+  /** A thin map at a card's right edge, its changes and your agent's marks, the view's place, a press going there: on a long card, every card, or none. */
+  minimap: "auto" | "on" | "off";
   /** A PR's verdict given here sent to GitHub as your review: asked each time, always, or never (ADR-113). */
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
@@ -201,18 +201,24 @@ export const DEFAULTS: Settings = {
   dedent: true,
   doubleSpace: false,
   unchanged: "whole",
-  minimap: true,
+  minimap: "auto",
   ghVerdict: "ask",
   ghViewed: true,
   readFirst: false,
   autoZen: true,
 };
+/** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */
+export const minimapOf = (
+  kept: Settings["minimap"] | boolean | undefined
+): Settings["minimap"] =>
+  kept === true ? "auto" : kept === false ? "off" : (kept ?? DEFAULTS.minimap);
 const keptSettings = kept.get<Partial<Settings>>("treefy:settings", {});
 export const settings = signal<Settings>({
   ...DEFAULTS,
   theme: kept.get("treefy:theme", DEFAULTS.theme),
   ...keptSettings,
   code: codeSize(keptSettings.code ?? DEFAULTS.code),
+  minimap: minimapOf(keptSettings.minimap),
 });
 export const set = (s: Partial<Settings>) =>
   (settings.value = { ...settings.value, ...s });

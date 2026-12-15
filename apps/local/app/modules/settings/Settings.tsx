@@ -563,9 +563,17 @@ function SystemTab() {
       </Row>
       <Row
         label="Minimap"
-        hint="A thin map at a long file's right edge: its changes, your agent's marks and where you read; a press goes there."
+        hint="A thin map at a file's right edge: its changes, your agent's marks and where you read; a press goes there. Auto, on a long file only."
       >
-        {on("minimap", "Minimap")}
+        <Seg
+          value={s.minimap}
+          onChange={(minimap) => set({ minimap })}
+          options={[
+            { value: "auto", label: "Auto" },
+            { value: "on", label: "On" },
+            { value: "off", label: "Off" },
+          ]}
+        />
       </Row>
       <Row label="Code size">
         <Seg

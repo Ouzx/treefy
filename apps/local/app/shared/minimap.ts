@@ -115,6 +115,17 @@ export function matchMarks(
   });
 }
 
+/** The room a strip leaves at its pane's foot: the review session's button over the window's foot (session.css, 54 px, 18 px above it) and a gap. */
+const FOOT = 88;
+
+/**
+ * How long a strip shows, its top `top` px down a pane whose part in sight is `foot` px high, on a card body `height` px high: down
+ * to FOOT over the pane's foot, wherever its top sits (held under the card's header, lower with the card's top in sight, or as zen's
+ * slide moves the page), so its foot stays put; 80 px at least, and never longer than its card, less 4 px.
+ */
+export const reach = (top: number, foot: number, height: number) =>
+  Math.round(Math.min(height - 4, Math.max(80, foot - FOOT - top)));
+
 /** Whether a card is long enough for a minimap: more than about two screens of its pane. */
 export const longEnough = (height: number, pane: number) => height > 2 * pane;
 

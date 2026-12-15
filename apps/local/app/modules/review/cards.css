@@ -325,9 +325,9 @@
 .named-code .ch {
   cursor: default;
 }
-/* A long card's minimap (shared/Minimap.tsx): a thin strip held at its right edge under its header as you read down it, taking no
-   room; its changes down its left, a selection's matches beside them, your agent's marks down its right, the view's place a frame
-   over it */
+/* A card's minimap (shared/Minimap.tsx): a thin strip held at its right edge under its header as you read down it, taking no room;
+   its changes down its left, a selection's matches beside them, your agent's marks down its right, the view's place a frame over
+   it. Shorter by scale from its top while its foot holds its place */
 .minimap {
   position: sticky;
   top: calc(var(--stick, 0px) + 52px);
@@ -351,6 +351,7 @@
   pointer-events: auto;
   cursor: pointer;
   touch-action: none;
+  transform-origin: top;
 }
 .minimap .mmview {
   position: absolute;

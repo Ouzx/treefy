@@ -14,6 +14,9 @@ const views = {
   pr: "#review?entry=branch%3Awt%2Fsteep-alarm&mode=pr",
 };
 const widths = [390, 768, 1024, 1440];
+/** The 7,000-line card. */
+const LONG_CARD =
+  "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md&node=0.2&file=src%2Fmeta%2Fsnapshot.json&hunk=0";
 
 for (const theme of ["light", "dark"] as const) {
   for (const width of widths) {
@@ -245,6 +248,161 @@ test.describe("a small change near a long file's end on its minimap (round 12)",
       expect((await rows()).every(Boolean)).toBe(true);
     });
   }
+});
+
+test.describe("a long card's strip ends in one place (round 15)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  /** How far over the window's foot the strip picked ends, in the page's own pixels, the app's size undone. */
+  const foot = (page: Page) =>
+    page.evaluate(() => {
+      const c = document.querySelector(".chgpane .chg.sel .minimap.on canvas")!;
+      const z = Number(getComputedStyle(document.documentElement).zoom) || 1;
+      return (innerHeight - c.getBoundingClientRect().bottom) / z;
+    });
+
+  for (const size of [1, 1.2]) {
+    test(`at ${size * 100}%: 88 px over the pane's foot, the card's top in sight or its header held, in zen and while it slides`, async ({
+      page,
+    }) => {
+      await open(page, LONG_CARD);
+      await page.evaluate((scale) => {
+        const k = JSON.parse(localStorage.getItem("treefy:settings")!);
+        localStorage.setItem(
+          "treefy:settings",
+          JSON.stringify({ ...k, scale })
+        );
+      }, size);
+      await page.reload();
+      await page.locator(".chgpane .chg.sel .minimap.on canvas").waitFor();
+      // The card's top in sight under the node above it, its header held, and far down it
+      for (const top of [200, 5000, 30_000]) {
+        await page
+          .locator(".chgpane")
+          .evaluate((p, y) => (p.scrollTop = y), top);
+        await page.waitForTimeout(150);
+        expect(Math.abs((await foot(page)) - 88), `at ${top}`).toBeLessThan(1);
+      }
+      // Zen by its key, then back, and by auto zen on a scroll down: each frame of the slide, then settled. In v0.34.0 the foot went
+      // 101 px down at each turn, 13 px past the window's
+      const slide = async (go: () => Promise<void>) => {
+        await page.evaluate(() => {
+          const w = window as unknown as { feet: number[] };
+          w.feet = [];
+          const c = document.querySelector(
+            ".chgpane .chg.sel .minimap.on canvas"
+          )!;
+          const z =
+            Number(getComputedStyle(document.documentElement).zoom) || 1;
+          const end = performance.now() + 500;
+          const f = () => {
+            w.feet.push((innerHeight - c.getBoundingClientRect().bottom) / z);
+            if (performance.now() < end) {
+              requestAnimationFrame(() => setTimeout(f, 0));
+            }
+          };
+          requestAnimationFrame(() => setTimeout(f, 0));
+        });
+        await go();
+        await page.waitForTimeout(700);
+        const feet = await page.evaluate(
+          () => (window as unknown as { feet: number[] }).feet
+        );
+        // A frame's move of the slide at most, as a frame may be read before the strip follows the page in it
+        expect(Math.max(...feet.map((x) => Math.abs(x - 88)))).toBeLessThan(40);
+        expect(Math.abs((await foot(page)) - 88)).toBeLessThan(1);
+      };
+      await slide(() => page.keyboard.press("Alt+KeyZ"));
+      await slide(() => page.keyboard.press("Alt+KeyZ"));
+      await page.mouse.move(700, 500);
+      await slide(() => page.mouse.wheel(0, 300));
+      expect(
+        await page.evaluate(() =>
+          document.documentElement.classList.contains("zen")
+        )
+      ).toBe(true);
+      // At the card's end, it goes up with the end, its foot 4 px over it
+      await page
+        .locator(".chgpane")
+        .evaluate((p) => (p.scrollTop = p.scrollHeight));
+      await page.waitForTimeout(200);
+      const end = await page.evaluate(() => {
+        const card = document.querySelector(".chgpane .chg.sel")!;
+        const z = Number(getComputedStyle(document.documentElement).zoom) || 1;
+        return (
+          (card.querySelector(".cbody")!.getBoundingClientRect().bottom -
+            card.querySelector(".minimap canvas")!.getBoundingClientRect()
+              .bottom) /
+          z
+        );
+      });
+      expect(Math.abs(end - 4)).toBeLessThan(1.5);
+    });
+  }
+});
+
+test.describe("the minimap On: every card's, a short one's too (round 15)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: as long as the card's body, its marks on it, the view's frame over all of it`, async ({
+      page,
+    }) => {
+      await open(page, views.diff, theme);
+      await page.evaluate(() => {
+        const k = JSON.parse(localStorage.getItem("treefy:settings")!);
+        localStorage.setItem(
+          "treefy:settings",
+          JSON.stringify({ ...k, minimap: "on" })
+        );
+      });
+      await page.reload();
+      await page.waitForTimeout(800);
+      const cards = page.locator(".chgpane .chg[data-hunk]");
+      const first = cards.first();
+      await first.locator(".minimap.on canvas").waitFor();
+      const at = await first.evaluate((card) => {
+        const body = card.querySelector(".cbody")!.getBoundingClientRect();
+        const c = card.querySelector<HTMLCanvasElement>(".minimap canvas")!;
+        const r = c.getBoundingClientRect();
+        const f = card.querySelector(".mmview")!.getBoundingClientRect();
+        // The changes' lane: how many of its pixels are drawn
+        const d = c.getContext("2d")!.getImageData(1, 0, 1, c.height).data;
+        let drawn = 0;
+        for (let i = 3; i < d.length; i += 4) {
+          drawn += d[i]! > 0 ? 1 : 0;
+        }
+        return {
+          top: r.top - body.top,
+          foot: body.bottom - r.bottom,
+          frame: [f.top - r.top, r.bottom - f.bottom],
+          drawn,
+          short: body.height < innerHeight,
+        };
+      });
+      expect(at.short).toBe(true);
+      expect(Math.abs(at.top)).toBeLessThan(1);
+      expect(Math.abs(at.foot - 4)).toBeLessThan(1);
+      expect(at.drawn).toBeGreaterThan(0);
+      expect(Math.max(...at.frame.map(Math.abs))).toBeLessThan(2);
+      await expect(first).toHaveScreenshot(`minimap-on-${theme}.png`);
+      // Every card has one
+      expect(await page.locator(".chgpane .chg .minimap.on").count()).toBe(
+        await cards.count()
+      );
+    });
+  }
+
+  test("Off: none, a long card's neither", async ({ page }) => {
+    await open(page, LONG_CARD);
+    await page.locator(".chgpane .chg.sel .minimap.on").waitFor();
+    await page.keyboard.press("KeyP");
+    await page
+      .locator(".modal.settings .srow", { hasText: "Minimap" })
+      .getByRole("button", { name: "Off" })
+      .click();
+    await expect(page.locator(".chgpane .minimap")).toHaveCount(0);
+  });
 });
 
 test.describe("Diff, its keys and its reads", () => {

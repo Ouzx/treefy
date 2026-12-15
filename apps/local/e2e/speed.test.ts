@@ -98,7 +98,7 @@ test("a 20,000-line file of 60 changes in one card holds each side once: under 1
   });
   await open(
     page,
-    `#diff?entry=commit%3A${process.env.TREEFY_E2E_MANY}&file=src%2Fshelves.ts&hunk=0`,
+    `#diff?entry=commit%3A${process.env.TREEFY_E2E_SHELVES}&file=src%2Fshelves.ts&hunk=0`,
     "dark",
     undefined,
     undefined,
@@ -138,5 +138,50 @@ test("folding and unfolding it takes under 150 ms each", async ({ page }) => {
         })
     );
     expect(took).toBeLessThan(150);
+  }
+});
+
+test("a Diff of 150 long cards folds zen away and back with no slow frame: only the cards near the view draw their minimaps (round 15)", async ({
+  page,
+}) => {
+  await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_MANY}`);
+  await page.locator(".chgpane .chg .minimap.on").first().waitFor();
+  await page.locator(".chgpane").evaluate((el) => el.scrollBy(0, 40_000));
+  await page.waitForTimeout(500);
+  // The longest frame while the bars fold away, then while they come back, Alt and Z pressed in its first: in v0.34.0 every card
+  // drew its strip again in the frame zen resized the pane, a frame of some 400 ms here, at each turn of the scroll with auto zen
+  for (const folded of [true, false]) {
+    const longest = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let last = performance.now();
+          let most = 0;
+          const end = last + 600;
+          const step = (now: number) => {
+            most = Math.max(most, now - last);
+            last = now;
+            if (now < end) {
+              requestAnimationFrame(step);
+            } else {
+              done(most);
+            }
+          };
+          requestAnimationFrame(step);
+          document.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "z",
+              code: "KeyZ",
+              altKey: true,
+              bubbles: true,
+            })
+          );
+        })
+    );
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.classList.contains("zen")
+      )
+    ).toBe(folded);
+    expect(longest, folded ? "folding" : "coming back").toBeLessThan(100);
   }
 });

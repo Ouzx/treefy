@@ -5,6 +5,7 @@ import {
   longEnough,
   mapMarks,
   matchMarks,
+  reach,
   seek,
   viewBox,
 } from "./minimap";
@@ -87,5 +88,20 @@ describe("a long card's minimap", () => {
     expect(mapMarks([one], 140_000, 500)).toEqual([
       { kind: "add", y: 497, h: 3 },
     ]);
+  });
+
+  test("its foot 88 px over the pane's foot wherever its top sits, under the header or lower, at the card's top (round 15)", () => {
+    // A pane 678 px high, the 196,000-px card's strip held 107 px down, or lower as the card's top is in sight, or in zen's slide
+    expect(reach(107, 678, 196_000)).toBe(483);
+    for (const top of [107, 150, 389.6, 500]) {
+      expect(top + reach(top, 678, 196_000)).toBeCloseTo(678 - 88, 0);
+    }
+    // With little room, 80 px still
+    expect(reach(600, 678, 196_000)).toBe(80);
+  });
+
+  test("never longer than its card: a short card's strip as long as its body, less 4 px (round 15)", () => {
+    expect(reach(0, 678, 300)).toBe(296);
+    expect(reach(0, 678, 40)).toBe(36);
   });
 });

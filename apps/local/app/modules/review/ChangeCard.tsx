@@ -155,7 +155,7 @@ export function ChangeCard({
     [pre, f.path, hs, skip?.doc, skip?.node]
   );
   const top = lead ? placed.top : [];
-  // What a long card's minimap draws, and each part's Lines: its lines and your agent's marks on them
+  // What the card's minimap draws, and each part's Lines: its lines and your agent's marks on them
   const mapParts = useMemo(
     () =>
       parts.map((p, k) => ({
@@ -458,8 +458,13 @@ export function ChangeCard({
             class={`${pins ? "pins" : ""} ${cut ? "cut" : ""}`}
             style={cut ? { "--cut": String(cut) } : undefined}
           >
-            {settings.value.minimap && (
-              <Minimap of={inner} parts={mapParts} gaps={gaps.runs} />
+            {settings.value.minimap !== "off" && (
+              <Minimap
+                of={inner}
+                parts={mapParts}
+                gaps={gaps.runs}
+                every={settings.value.minimap === "on"}
+              />
             )}
             {/* Since your review or the whole, floating at the card's top right under its header as you read down it */}
             {prior.some(Boolean) && (

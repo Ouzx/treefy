@@ -1,4 +1,12 @@
+import { signal } from "@preact/signals";
+
 import { aim, zoomOf } from "./util";
+
+/**
+ * Whether zen's slide is moving the page by a transform (modules/shell/zen.ts#slide): what holds a place in the window, as the
+ * minimap's foot does, follows it each frame meanwhile, as no scroll or resize says the page moved.
+ */
+export const sliding = signal(false);
 
 /**
  * Holds what's under a card in place on screen while the card folds, for `ms` and a little more, when the card's top is above the
