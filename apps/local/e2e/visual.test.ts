@@ -1320,3 +1320,98 @@ test.describe("a change's colors come from its whole file (round 14)", () => {
     await expect(word("await this.wait({ until", "await")).toHaveCount(1);
   });
 });
+
+test.describe("color themes, each a palette in light and dark (round 14)", () => {
+  for (const colors of ["kiln", "sage"]) {
+    for (const theme of ["light", "dark"] as const) {
+      for (const width of [390, 1440]) {
+        test.describe(`${colors}, ${width}px, ${theme}`, () => {
+          test.use({ viewport: { width, height: width < 900 ? 844 : 900 } });
+
+          const shown = Object.entries(views).filter(
+            ([name]) =>
+              ["review", "diff"].includes(name) ||
+              (width > 900 && name === "prs")
+          );
+          for (const [name, hash] of shown) {
+            test(`${name}: in its palette, nothing past the window's edge`, async ({
+              page,
+            }) => {
+              await open(page, hash, theme, undefined, colors);
+              expect(await overflow(page)).toEqual([]);
+              await expect(page).toHaveScreenshot(
+                `${colors}-${name}-${width}-${theme}.png`
+              );
+            });
+          }
+        });
+      }
+    }
+  }
+
+  test.describe("picked", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test("Settings' swatches pick one, A and D one along; the page and its code wear it, treefy's none", async ({
+      page,
+    }) => {
+      await open(page, views.diff, "light");
+      const html = page.locator("html");
+      const keyword = page.locator('.src [style*="--syn-keyword"]').first();
+      const color = () => keyword.evaluate((el) => getComputedStyle(el).color);
+      const bg = () =>
+        page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      // treefy's: the tokens' white page, GitHub's keyword red
+      expect(await color()).toBe("rgb(207, 34, 46)");
+      expect(await bg()).toBe("rgb(255, 255, 255)");
+      await page.keyboard.press("KeyP");
+      const pick = (name: string) =>
+        page.locator(".swpick .seg button", { hasText: name });
+      await expect(pick("treefy")).toHaveAttribute("aria-pressed", "true");
+      await pick("Kiln").click();
+      await expect(html).toHaveAttribute("data-colors", "kiln");
+      await expect(pick("Kiln")).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".srow", { has: pick("Kiln") })).toContainText(
+        "Kiln, warm"
+      );
+      await expect.poll(color).toBe("rgb(163, 58, 20)");
+      await expect.poll(bg).toBe("rgb(251, 248, 243)");
+      // Each swatch shows its own palette's panes' ground, whatever the page wears
+      const ground = (name: string) =>
+        pick(name)
+          .locator(".cswatch")
+          .evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(await ground("treefy")).toBe("rgb(246, 246, 248)");
+      expect(await ground("Ink")).toBe("rgb(243, 243, 243)");
+      expect(await ground("Tarn")).toBe("rgb(237, 241, 246)");
+      await page.waitForTimeout(400);
+      await expect(page.locator(".modal.settings")).toHaveScreenshot(
+        "colors-settings-kiln-light.png"
+      );
+      await page.keyboard.press("KeyD");
+      await expect(html).toHaveAttribute("data-colors", "tarn");
+      // A press lands once the fade has the page: a frame after the one before
+      await page.keyboard.press("KeyA");
+      await expect(html).toHaveAttribute("data-colors", "kiln");
+      await page.keyboard.press("KeyA");
+      await expect(html).not.toHaveAttribute("data-colors");
+      expect(await color()).toBe("rgb(207, 34, 46)");
+    });
+
+    test("the box's Switch color theme goes one along and says which; the dark keeps the palette", async ({
+      page,
+    }) => {
+      await open(page, views.diff, "dark", undefined, "tarn");
+      expect(
+        await page.evaluate(
+          () => getComputedStyle(document.body).backgroundColor
+        )
+      ).toBe("rgb(14, 20, 27)");
+      await page.keyboard.press("Control+k");
+      await page.locator(".palette input").fill("switch color theme");
+      await page.keyboard.press("Enter");
+      await expect(page.locator("html")).toHaveAttribute("data-colors", "sage");
+      await expect(page.locator(".toast").last()).toContainText("Colors: Sage");
+    });
+  });
+});

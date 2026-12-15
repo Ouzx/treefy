@@ -1,0 +1,250 @@
+/*
+ * The color themes (Settings › Look › Colors): palettes, each in light and dark, which the theme (system, light or dark) picks
+ * between. treefy's own is the tokens' (packages/look/tokens.css), which the site shares; the others are the app's alone, on the
+ * root once picked (store.ts) and on a swatch, which shows one in Settings. Each sets every color token and the code's roles as
+ * light-dark(), so one block serves both modes; the tokens' shadows, motion and sizes stay. Measured: shared/palettes.test.ts.
+ */
+/* treefy's code colors: GitHub's light and dark, by the role each plays (shared/shiki.ts) */
+:root {
+  --syn-fg: light-dark(#1f2328, #e6edf3);
+  --syn-comment: light-dark(#6e7781, #8b949e);
+  --syn-keyword: light-dark(#cf222e, #ff7b72);
+  --syn-string: light-dark(#0a3069, #a5d6ff);
+  --syn-function: light-dark(#8250df, #d2a8ff);
+  --syn-constant: light-dark(#0550ae, #79c0ff);
+  --syn-type: light-dark(#953800, #ffa657);
+  --syn-tag: light-dark(#116329, #7ee787);
+  --syn-invalid: light-dark(#82071e, #ffa198);
+}
+/* A swatch of treefy's own, whatever the root wears: the tokens it shows */
+.cswatch[data-colors="treefy"] {
+  --bg-2: light-dark(#f6f6f8, #17171b);
+  --border-2: light-dark(#b3b3bd, #565663);
+  --accent: light-dark(#005fcc, #72b7ff);
+  --green: light-dark(#16722f, #4cd07f);
+  --red: light-dark(#c21f2a, #ff7b72);
+}
+/* Kiln: warm, fired clay on paper, a copper accent; the dark a kiln's charcoal */
+:is(:root, .cswatch)[data-colors="kiln"] {
+  --bg: light-dark(#fbf8f3, #171310);
+  --bg-2: light-dark(#f4efe7, #1d1814);
+  --surface: light-dark(#fffdf9, #231d18);
+  --hover: light-dark(#efe8dd, #2d2620);
+  --active: light-dark(#e6ddcf, #372f28);
+  --border: light-dark(#e0d5c6, #3d342c);
+  --border-2: light-dark(#bcae9c, #5c5045);
+  --fg: light-dark(#221a14, #f3ece4);
+  --fg-2: light-dark(#54483d, #cfc3b6);
+  --fg-3: light-dark(#6d6053, #a69888);
+  --grid: light-dark(rgba(60, 40, 20, 0.06), rgba(255, 240, 220, 0.06));
+  --accent: light-dark(#a8401a, #f39468);
+  --accent-fill: light-dark(#b0441b, #a8421a);
+  --accent-soft: light-dark(rgba(176, 68, 27, 0.09), rgba(243, 148, 104, 0.14));
+  --accent-soft-2: light-dark(
+    rgba(176, 68, 27, 0.17),
+    rgba(243, 148, 104, 0.26)
+  );
+  --green: light-dark(#2f6b26, #8fd27f);
+  --green-fill: light-dark(#357a2c, #2f7029);
+  --green-soft: light-dark(rgba(53, 122, 44, 0.11), rgba(143, 210, 127, 0.15));
+  --red: light-dark(#b01f3c, #ff8193);
+  --red-fill: light-dark(#b8213f, #bd2a45);
+  --red-soft: light-dark(rgba(184, 33, 63, 0.09), rgba(255, 129, 147, 0.15));
+  --amber: light-dark(#855a00, #f1c75e);
+  --amber-fill: light-dark(#e8a317, #e3a42c);
+  --amber-soft: light-dark(rgba(232, 163, 23, 0.15), rgba(241, 199, 94, 0.16));
+  --purple: light-dark(#6f3fa6, #cbaaf2);
+  --purple-soft: light-dark(
+    rgba(111, 63, 166, 0.09),
+    rgba(203, 170, 242, 0.15)
+  );
+  --teal: light-dark(#1d6a61, #74d3c3);
+  --teal-soft: light-dark(rgba(29, 106, 97, 0.09), rgba(116, 211, 195, 0.14));
+  --teal-fill: light-dark(#22756b, #1f6c63);
+  --agent: light-dark(#a1217f, #f185d4);
+  --agent-soft: light-dark(rgba(161, 33, 127, 0.1), rgba(241, 133, 212, 0.16));
+  --add-bg: light-dark(#edf4e3, rgba(143, 210, 127, 0.12));
+  --add-strong: light-dark(#d3e6c1, rgba(143, 210, 127, 0.22));
+  --del-bg: light-dark(#f9ebe9, rgba(255, 129, 147, 0.11));
+  --del-strong: light-dark(#f1d0cd, rgba(255, 129, 147, 0.22));
+  --scrim: light-dark(rgba(244, 239, 231, 0.6), rgba(0, 0, 0, 0.55));
+  --add-word: light-dark(rgba(53, 122, 44, 0.22), rgba(143, 210, 127, 0.32));
+  --del-word: light-dark(rgba(184, 33, 63, 0.18), rgba(255, 129, 147, 0.3));
+  --syn-fg: light-dark(#2a211a, #ece3d8);
+  --syn-comment: light-dark(#756657, #a89c90);
+  --syn-keyword: light-dark(#a33a14, #f28f62);
+  --syn-string: light-dark(#486813, #b9d37c);
+  --syn-function: light-dark(#7a3a9e, #d3a6f0);
+  --syn-constant: light-dark(#1d5c88, #86c2ec);
+  --syn-type: light-dark(#7d5e00, #ebb760);
+  --syn-tag: light-dark(#1d6b6b, #83d2c8);
+  --syn-invalid: light-dark(#9a1b2f, #ff9eab);
+}
+/* Tarn: cool, a mountain lake's slate and glacier blue */
+:is(:root, .cswatch)[data-colors="tarn"] {
+  --bg: light-dark(#f6f8fb, #0e141b);
+  --bg-2: light-dark(#edf1f6, #131a22);
+  --surface: light-dark(#fbfcfe, #18212b);
+  --hover: light-dark(#e7edf4, #212c38);
+  --active: light-dark(#dde5ee, #2a3745);
+  --border: light-dark(#d1dae5, #2f3c4b);
+  --border-2: light-dark(#a2afc0, #4c5c6f);
+  --fg: light-dark(#0f1a26, #eef3f8);
+  --fg-2: light-dark(#3d4b5b, #c0ccd8);
+  --fg-3: light-dark(#586678, #93a3b4);
+  --grid: light-dark(rgba(15, 40, 70, 0.05), rgba(200, 225, 255, 0.06));
+  --accent: light-dark(#08639a, #6cc4f0);
+  --accent-fill: light-dark(#0a6ca6, #156aa0);
+  --accent-soft: light-dark(
+    rgba(10, 108, 166, 0.08),
+    rgba(108, 196, 240, 0.14)
+  );
+  --accent-soft-2: light-dark(
+    rgba(10, 108, 166, 0.16),
+    rgba(108, 196, 240, 0.26)
+  );
+  --green: light-dark(#116c42, #5fd39a);
+  --green-fill: light-dark(#157a4a, #1b7a49);
+  --green-soft: light-dark(rgba(21, 122, 74, 0.1), rgba(95, 211, 154, 0.15));
+  --red: light-dark(#bd2340, #ff7f8e);
+  --red-fill: light-dark(#c42643, #c2283f);
+  --red-soft: light-dark(rgba(196, 38, 67, 0.09), rgba(255, 127, 142, 0.15));
+  --amber: light-dark(#825300, #f4c05a);
+  --amber-fill: light-dark(#f0a81f, #eaa62a);
+  --amber-soft: light-dark(rgba(240, 168, 31, 0.15), rgba(244, 192, 90, 0.16));
+  --purple: light-dark(#6643c0, #b6a6ff);
+  --purple-soft: light-dark(
+    rgba(102, 67, 192, 0.09),
+    rgba(182, 166, 255, 0.15)
+  );
+  --teal: light-dark(#0b6a70, #62d6d4);
+  --teal-soft: light-dark(rgba(11, 106, 112, 0.09), rgba(98, 214, 212, 0.14));
+  --teal-fill: light-dark(#0e757b, #0f6e73);
+  --agent: light-dark(#a4209a, #ef82e0);
+  --agent-soft: light-dark(rgba(164, 32, 154, 0.1), rgba(239, 130, 224, 0.16));
+  --add-bg: light-dark(#e5f4ec, rgba(95, 211, 154, 0.13));
+  --add-strong: light-dark(#c2e7d2, rgba(95, 211, 154, 0.23));
+  --del-bg: light-dark(#fbebee, rgba(255, 127, 142, 0.12));
+  --del-strong: light-dark(#f5cfd6, rgba(255, 127, 142, 0.23));
+  --scrim: light-dark(rgba(237, 241, 246, 0.6), rgba(0, 4, 10, 0.55));
+  --add-word: light-dark(rgba(21, 122, 74, 0.22), rgba(95, 211, 154, 0.34));
+  --del-word: light-dark(rgba(196, 38, 67, 0.18), rgba(255, 127, 142, 0.32));
+  --syn-fg: light-dark(#14202c, #e1e9f1);
+  --syn-comment: light-dark(#5b6a7b, #95a4b5);
+  --syn-keyword: light-dark(#7d33b5, #c4a0ff);
+  --syn-string: light-dark(#07645b, #72d9c9);
+  --syn-function: light-dark(#0057ad, #7fc1ff);
+  --syn-constant: light-dark(#9c4212, #ffa772);
+  --syn-type: light-dark(#a3345c, #f59ac0);
+  --syn-tag: light-dark(#3d6b12, #b4dd84);
+  --syn-invalid: light-dark(#b0213a, #ff9aa7);
+}
+/* Sage: calm, soft grey-green, its text a step quieter than treefy's, every text still 4.5:1 or more */
+:is(:root, .cswatch)[data-colors="sage"] {
+  --bg: light-dark(#f2f3ee, #1c201d);
+  --bg-2: light-dark(#eaece4, #212521);
+  --surface: light-dark(#f6f7f2, #252a26);
+  --hover: light-dark(#e4e7de, #2d332e);
+  --active: light-dark(#dbdfd3, #353c36);
+  --border: light-dark(#d3d8cb, #3a413b);
+  --border-2: light-dark(#a5ac9b, #575f57);
+  --fg: light-dark(#2e352f, #d8ddd5);
+  --fg-2: light-dark(#485049, #b8bfb4);
+  --fg-3: light-dark(#5a625a, #a4aca0);
+  --grid: light-dark(rgba(40, 60, 40, 0.05), rgba(220, 235, 220, 0.05));
+  --accent: light-dark(#3a6276, #94bccc);
+  --accent-fill: light-dark(#3d687c, #3f6a7d);
+  --accent-soft: light-dark(
+    rgba(61, 104, 124, 0.09),
+    rgba(148, 188, 204, 0.13)
+  );
+  --accent-soft-2: light-dark(
+    rgba(61, 104, 124, 0.17),
+    rgba(148, 188, 204, 0.24)
+  );
+  --green: light-dark(#3c6838, #97c58e);
+  --green-fill: light-dark(#44743f, #406f3a);
+  --green-soft: light-dark(rgba(68, 116, 63, 0.1), rgba(151, 197, 142, 0.14));
+  --red: light-dark(#a3404a, #e4a19e);
+  --red-fill: light-dark(#a8434d, #a3454c);
+  --red-soft: light-dark(rgba(168, 67, 77, 0.09), rgba(228, 161, 158, 0.14));
+  --amber: light-dark(#76561a, #d9b872);
+  --amber-fill: light-dark(#d6a345, #c99c45);
+  --amber-soft: light-dark(rgba(214, 163, 69, 0.15), rgba(217, 184, 114, 0.15));
+  --purple: light-dark(#66508d, #bba9d8);
+  --purple-soft: light-dark(
+    rgba(102, 80, 141, 0.09),
+    rgba(187, 169, 216, 0.14)
+  );
+  --teal: light-dark(#376661, #8fc4bd);
+  --teal-soft: light-dark(rgba(55, 102, 97, 0.09), rgba(143, 196, 189, 0.13));
+  --teal-fill: light-dark(#3a6c66, #3a6a64);
+  --agent: light-dark(#8f3d7b, #dc9bc9);
+  --agent-soft: light-dark(rgba(143, 61, 123, 0.09), rgba(220, 155, 201, 0.14));
+  --add-bg: light-dark(#e5ede0, rgba(151, 197, 142, 0.11));
+  --add-strong: light-dark(#cddfc6, rgba(151, 197, 142, 0.2));
+  --del-bg: light-dark(#f2e6e4, rgba(228, 161, 158, 0.1));
+  --del-strong: light-dark(#e7cfcc, rgba(228, 161, 158, 0.2));
+  --scrim: light-dark(rgba(234, 236, 228, 0.6), rgba(0, 0, 0, 0.5));
+  --add-word: light-dark(rgba(68, 116, 63, 0.2), rgba(151, 197, 142, 0.28));
+  --del-word: light-dark(rgba(168, 67, 77, 0.16), rgba(228, 161, 158, 0.26));
+  --syn-fg: light-dark(#2e352f, #d6dbd2);
+  --syn-comment: light-dark(#5f675d, #a0a89c);
+  --syn-keyword: light-dark(#8a4458, #e09da6);
+  --syn-string: light-dark(#4d6a24, #b0cb86);
+  --syn-function: light-dark(#3b5f8f, #98bbe4);
+  --syn-constant: light-dark(#8a5424, #ddb083);
+  --syn-type: light-dark(#734c8a, #c9a8d9);
+  --syn-tag: light-dark(#1f6d70, #84c9c6);
+  --syn-invalid: light-dark(#a0404a, #e8a3a0);
+}
+/* Ink: high contrast, black on white and white on black, its text 7:1 and more, its edges plain to see */
+:is(:root, .cswatch)[data-colors="ink"] {
+  --bg: light-dark(#ffffff, #000000);
+  --bg-2: light-dark(#f3f3f3, #0b0b0b);
+  --surface: light-dark(#ffffff, #121212);
+  --hover: light-dark(#ececec, #1e1e1e);
+  --active: light-dark(#dedede, #2a2a2a);
+  --border: light-dark(#b5b5b5, #4d4d4d);
+  --border-2: light-dark(#6b6b6b, #8c8c8c);
+  --fg: light-dark(#000000, #ffffff);
+  --fg-2: light-dark(#262626, #e3e3e3);
+  --fg-3: light-dark(#444444, #c0c0c0);
+  --grid: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.08));
+  --accent: light-dark(#0040c0, #80c4ff);
+  --accent-fill: light-dark(#0046d2, #0a58d0);
+  --accent-soft: light-dark(rgba(0, 70, 210, 0.1), rgba(128, 196, 255, 0.18));
+  --accent-soft-2: light-dark(rgba(0, 70, 210, 0.2), rgba(128, 196, 255, 0.3));
+  --green: light-dark(#005a1d, #62f08d);
+  --green-fill: light-dark(#006a23, #0f7330);
+  --green-soft: light-dark(rgba(0, 106, 35, 0.12), rgba(98, 240, 141, 0.18));
+  --red: light-dark(#ad001d, #ff8e8e);
+  --red-fill: light-dark(#b6001f, #c01b2a);
+  --red-soft: light-dark(rgba(182, 0, 31, 0.1), rgba(255, 142, 142, 0.18));
+  --amber: light-dark(#663d00, #ffd166);
+  --amber-fill: light-dark(#f0a000, #f2b300);
+  --amber-soft: light-dark(rgba(240, 160, 0, 0.18), rgba(255, 209, 102, 0.2));
+  --purple: light-dark(#5419ad, #d8baff);
+  --purple-soft: light-dark(rgba(84, 25, 173, 0.1), rgba(216, 186, 255, 0.18));
+  --teal: light-dark(#00564f, #5ff2dc);
+  --teal-soft: light-dark(rgba(0, 86, 79, 0.1), rgba(95, 242, 220, 0.16));
+  --teal-fill: light-dark(#00645c, #006b62);
+  --agent: light-dark(#8c007c, #ff8ff0);
+  --agent-soft: light-dark(rgba(140, 0, 124, 0.1), rgba(255, 143, 240, 0.18));
+  --add-bg: light-dark(#e2f6e7, rgba(98, 240, 141, 0.15));
+  --add-strong: light-dark(#bdebc9, rgba(98, 240, 141, 0.26));
+  --del-bg: light-dark(#fde7ea, rgba(255, 142, 142, 0.14));
+  --del-strong: light-dark(#f8c8cf, rgba(255, 142, 142, 0.26));
+  --scrim: light-dark(rgba(255, 255, 255, 0.7), rgba(0, 0, 0, 0.7));
+  --add-word: light-dark(rgba(0, 106, 35, 0.26), rgba(98, 240, 141, 0.4));
+  --del-word: light-dark(rgba(182, 0, 31, 0.22), rgba(255, 142, 142, 0.38));
+  --syn-fg: light-dark(#000000, #ffffff);
+  --syn-comment: light-dark(#575757, #b4b4b4);
+  --syn-keyword: light-dark(#a8001c, #ff958d);
+  --syn-string: light-dark(#00306c, #b8deff);
+  --syn-function: light-dark(#5620b5, #e2c6ff);
+  --syn-constant: light-dark(#005c66, #6fe3ef);
+  --syn-type: light-dark(#743000, #ffc380);
+  --syn-tag: light-dark(#00531e, #92f59d);
+  --syn-invalid: light-dark(#6b0015, #ffb3ab);
+}

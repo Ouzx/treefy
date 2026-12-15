@@ -33,7 +33,7 @@ const FOOT = 88;
  * A long card's minimap (the setting Minimap, on by default): a thin strip held at the card's right edge as you read down it, the
  * card's changes on it, removed red and added green, a selection's other matches beside them in its highlight's accent, your agent's
  * marks by call at its right, and the view's place drawn; a press or a drag there scrolls that part of the card to the view's middle. Only for a card longer than about two screens; drawn on a canvas,
- * again as the card's size or the theme changes, so a card of thousands of lines costs a few rectangles.
+ * again as the card's size, the theme or the color theme changes, so a card of thousands of lines costs a few rectangles.
  */
 export function Minimap({
   of,
@@ -138,11 +138,16 @@ export function Minimap({
       c.height = strip * dpr;
       const g = c.getContext("2d");
       if (g) {
+        // Each kind's color as the page draws it: a palette's token is light-dark(), which only a property's computed color resolves
         const css = getComputedStyle(c);
+        const fill = (token: string) => (
+          (c.style.color = `var(${token})`),
+          css.color
+        );
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, 14, strip);
         for (const m of [...mapMarks(map, height, strip), ...found]) {
-          g.fillStyle = css.getPropertyValue(COLOR[m.kind]).trim();
+          g.fillStyle = fill(COLOR[m.kind]);
           // The changes down its left, a selection's matches beside them, your agent's marks down its right
           const [x, w] =
             m.kind === "add" || m.kind === "del"
@@ -161,10 +166,10 @@ export function Minimap({
     const sized = new ResizeObserver(later);
     sized.observe(el);
     sized.observe(pane);
-    // The theme switched, by L or by the system's: drawn again in its colors
+    // The theme or the color theme switched, by L, the system or Settings: drawn again in its colors
     const themed = new MutationObserver(later);
     themed.observe(document.documentElement, {
-      attributeFilter: ["data-theme"],
+      attributeFilter: ["data-theme", "data-colors"],
     });
     const dark = matchMedia("(prefers-color-scheme: dark)");
     dark.addEventListener("change", later);

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Review } from "@treefy/core";
@@ -289,6 +291,40 @@ test("a card shows the whole file by default, a minimap on a long one; around th
 
 test("Review's read-first row is a setting, off by default (round 11): N goes to the next one either way", () => {
   expect(store.DEFAULTS.readFirst).toBe(false);
+});
+
+test("a color theme is a setting of its own beside the theme, treefy's by default: the root wears another's name, treefy's none (round 14)", () => {
+  expect(store.DEFAULTS.colors).toBe("treefy");
+  expect(store.COLORS[0].id).toBe("treefy");
+  const root = document.documentElement as unknown as Record<string, unknown>;
+  const was = { set: root.setAttribute, remove: root.removeAttribute };
+  const attrs = new Map<string, string>();
+  root.setAttribute = (k: string, v: string) => attrs.set(k, v);
+  root.removeAttribute = (k: string) => attrs.delete(k);
+  store.set({ colors: "kiln" });
+  expect(attrs.get("data-colors")).toBe("kiln");
+  store.set({ colors: "treefy" });
+  expect(attrs.has("data-colors")).toBe(false);
+  Object.assign(root, { setAttribute: was.set, removeAttribute: was.remove });
+  // Each named here has its palette in the sheet, light and dark
+  const sheet = readFileSync(
+    join(import.meta.dirname, "shared/palettes.css"),
+    "utf-8"
+  );
+  for (const c of store.COLORS) {
+    expect(sheet, c.id).toContain(`[data-colors="${c.id}"]`);
+  }
+});
+
+test("the box's Switch color theme goes one along, past the last to treefy's, and says which (round 14)", () => {
+  const { COLORS, cycleColors, set, settings, toasts } = store;
+  set({ colors: COLORS.at(-1)!.id });
+  cycleColors();
+  expect(settings.value.colors).toBe("treefy");
+  cycleColors();
+  expect(settings.value.colors).toBe(COLORS[1].id);
+  expect(toasts.value.at(-1)!.text).toContain(COLORS[1].name);
+  set({ colors: "treefy" });
 });
 
 test("undo goes back where the step was taken and says what it took back", async () => {

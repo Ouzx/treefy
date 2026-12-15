@@ -33,7 +33,7 @@ describe("highlight: code colored as a block, a chunk of lines at a time, off th
       "/* two",
       "lines */",
     ]);
-    expect(lines[0]![0]!.style).toMatch(/^color:light-dark\(/);
+    expect(lines[0]![0]!.style).toMatch(/^color:var\(--syn-/);
     // A comment's second line is still a comment: the block is read whole
     expect(lines[2]![0]!.style).toBe(lines[1]![0]!.style);
   });

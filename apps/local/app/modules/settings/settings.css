@@ -99,3 +99,58 @@
   width: 112px;
   accent-color: var(--fg);
 }
+/* The color themes: each option its palette's swatch over its name, in the mode on screen, its panes' ground, edge, accent, green
+   and red (shared/palettes.css); the one picked draws its bars in, a beat apart */
+.swpick .seg button {
+  flex-direction: column;
+  height: auto;
+  gap: 4px;
+  padding: 6px 8px 5px;
+  font-size: var(--text-xs);
+}
+.cswatch {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  width: 40px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-2);
+  box-shadow: inset 0 0 0 1px var(--border-2);
+  transition: transform var(--duration-quick) var(--ease-smooth-out);
+}
+.cswatch > i {
+  height: 4px;
+  border-radius: 2px;
+  transform-origin: left;
+}
+.cswatch > :nth-child(1) {
+  width: 60%;
+  background: var(--accent);
+}
+.cswatch > :nth-child(2) {
+  --n: 1;
+  width: 85%;
+  background: var(--green);
+}
+.cswatch > :nth-child(3) {
+  --n: 2;
+  width: 45%;
+  background: var(--red);
+}
+.swpick button:hover .cswatch {
+  transform: translateY(-1px);
+}
+.swpick button:active .cswatch {
+  transform: scale(var(--press));
+}
+.swpick [aria-pressed="true"] .cswatch > i {
+  animation: swatch-draw var(--duration-medium) var(--ease-spring) backwards;
+  animation-delay: calc(var(--n, 0) * var(--duration-stagger));
+}
+@keyframes swatch-draw {
+  from {
+    transform: scaleX(0.2);
+  }
+}

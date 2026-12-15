@@ -5,9 +5,9 @@
   --row: round(calc(var(--code-size, 13px) * 1.6 * var(--space, 1)), 1px);
   tab-size: var(--tab, 4);
 }
-/* Code in the theme's own color, as the highlighter's theme draws it: words in it carry no style of their own (shared/shiki.ts) */
+/* Code in the code's own color, the color theme's (shared/palettes.css): words in it carry no style of their own (shared/shiki.ts) */
 :is(.cl, .fl, .pk-l, .ss-l) .src {
-  color: light-dark(#1f2328, #e6edf3);
+  color: var(--syn-fg);
 }
 /* One column as wide as the longest line: each row's color runs the whole way when the code scrolls sideways */
 .lines {

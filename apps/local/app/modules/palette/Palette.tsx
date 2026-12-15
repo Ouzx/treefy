@@ -41,6 +41,7 @@ import {
   Pulse,
   Question,
   Search,
+  Swatches,
   Tree,
   Volume,
   Wand,
@@ -54,6 +55,8 @@ import { ago, fuzzy, store as kept, plural } from "../../shared/util";
 import { openInEditor, openOnGitHub } from "../../shared/where";
 import {
   boxQuery,
+  COLORS,
+  cycleColors,
   cycleTheme,
   go,
   helpOpen,
@@ -303,6 +306,12 @@ export function Palette() {
       <Monitor />,
       cycleTheme,
       "theme"
+    );
+    const palettes = COLORS.map((c) => c.name);
+    act(
+      `Switch color theme: ${palettes.slice(0, -1).join(", ")} or ${palettes.at(-1)}`,
+      <Swatches />,
+      cycleColors
     );
     act("Mute the chime, or let it ring", <Volume />, flipMute, "mute");
     act(

@@ -1,12 +1,11 @@
-import { createHighlighterCore } from "shiki/core";
+import { createHighlighterCore, getTokenStyleObject } from "shiki/core";
 import type {
   GrammarState,
   HighlighterCore,
   LanguageInput,
   ThemedToken,
 } from "shiki/core";
-import dark from "shiki/dist/themes/github-dark-default.mjs";
-import light from "shiki/dist/themes/github-light-default.mjs";
+import github from "shiki/dist/themes/github-light-default.mjs";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
 import type { Tok } from "./highlight";
@@ -39,19 +38,48 @@ const LONGEST = 2000;
 let shiki: Promise<HighlighterCore> | undefined;
 const loaded: Record<string, Promise<void>> = {};
 /**
- * A token's inline style, its colors as CSS light-dark() and without Shiki's own custom properties; none for text in the theme's
- * own color (`plain`), which the code's own color draws (styles.css, .src), so a row holds fewer elements.
+ * GitHub's colors by the role each plays, a CSS variable a palette sets for light and dark (shared/palettes.css, --syn-*): treefy's
+ * own set them to GitHub's light and dark, so its code looks as GitHub's themes draw it. GitHub's dark theme gives each scope the
+ * same role as its light, so its light colors name them. Its few others (a bracket matcher's, a carriage return's) and its
+ * backgrounds style scopes no grammar here gives.
  */
-const styleOf = (t: ThemedToken, plain: string) => {
-  const css = Object.entries(t.htmlStyle ?? {}).filter(
-    ([k]) => !k.startsWith("--")
-  );
-  return css.length === 1 &&
-    css[0]![0] === "color" &&
-    css[0]![1].toLowerCase() === plain
-    ? undefined
-    : css.map(([k, v]) => `${k}:${v}`).join(";") || undefined;
+const ROLES: Record<string, string> = {
+  "#1f2328": "fg",
+  "#6e7781": "comment",
+  "#cf222e": "keyword",
+  "#0a3069": "string",
+  "#8250df": "function",
+  "#0550ae": "constant",
+  "#953800": "type",
+  "#116329": "tag",
+  "#82071e": "invalid",
 };
+const FG = "var(--syn-fg)";
+const theme = {
+  name: "treefy",
+  fg: FG,
+  bg: "var(--surface)",
+  settings: github.tokenColors!.map(
+    ({ scope, settings: { foreground, fontStyle } }) => ({
+      scope,
+      settings: {
+        foreground:
+          foreground && ROLES[foreground] && `var(--syn-${ROLES[foreground]})`,
+        fontStyle,
+      },
+    })
+  ),
+};
+
+/**
+ * A token's inline style: its role's color, and its font's style; none for text in the code's own color, which the code's own color
+ * draws (code.css, .src), so a row holds fewer elements.
+ */
+const styleOf = (t: ThemedToken) =>
+  Object.entries(getTokenStyleObject(t))
+    .filter(([k, v]) => !(k === "color" && v === FG))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(";") || undefined;
 
 /** A line's tokens, those of one style in a row joined into one. */
 const joined = (line: Tok[]) =>
@@ -66,7 +94,7 @@ const joined = (line: Tok[]) =>
   }, []);
 
 /**
- * Code's lines as tokens, colored as VS Code's grammars and GitHub's themes read them, a chunk of lines at a time: the first
+ * Code's lines as tokens, colored as VS Code's grammars and GitHub's themes read them, by role, a chunk of lines at a time: the first
  * `first` lines, then CHUNK more each, each chunk going on from the grammar's state where the one before ended, so a comment or
  * a string over a boundary stays one. Each chunk is colored in a task of its own, so other work has its turn between them, and
  * goes to `each`. False for a language with no grammar.
@@ -82,7 +110,7 @@ export async function highlight(
     return false;
   }
   const s = await (shiki ??= createHighlighterCore({
-    themes: [light, dark],
+    themes: [theme],
     engine: createJavaScriptRegexEngine(),
   }));
   await (loaded[lang] ??= s.loadLanguage(grammar));
@@ -92,17 +120,14 @@ export async function highlight(
     await new Promise((turn) => setTimeout(turn, 0));
     const out = s.codeToTokens(lines.slice(at, at + size).join("\n"), {
       lang,
-      themes: { light: "github-light-default", dark: "github-dark-default" },
-      defaultColor: "light-dark()",
+      theme: "treefy",
       grammarState,
       tokenizeMaxLineLength: LONGEST,
     });
     grammarState = out.grammarState;
-    // The theme's own color, as Shiki names it: light-dark(#1f2328, #e6edf3), then its custom properties
-    const plain = (out.fg ?? "").split(";")[0]!.toLowerCase();
     each(
       out.tokens.map((line) =>
-        joined(line.map((t) => ({ text: t.content, style: styleOf(t, plain) })))
+        joined(line.map((t) => ({ text: t.content, style: styleOf(t) })))
       )
     );
   }

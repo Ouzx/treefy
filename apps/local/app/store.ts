@@ -96,9 +96,40 @@ export const toasts = signal<
   { id: number; text: string; kind: string; out?: boolean }[]
 >([]);
 
+/** The color themes, each a palette in light and dark (shared/palettes.css): treefy's own first, the tokens' look. */
+export const COLORS = [
+  {
+    id: "treefy",
+    name: "treefy",
+    idea: "the default: quiet greys, a clear blue, GitHub's code colors",
+  },
+  {
+    id: "kiln",
+    name: "Kiln",
+    idea: "warm: fired clay on paper, a copper accent",
+  },
+  {
+    id: "tarn",
+    name: "Tarn",
+    idea: "cool: a mountain lake's slate and glacier blue",
+  },
+  {
+    id: "sage",
+    name: "Sage",
+    idea: "calm: soft grey-green, its text a step quieter",
+  },
+  {
+    id: "ink",
+    name: "Ink",
+    idea: "high contrast: black and white, text at 7:1",
+  },
+] as const;
+
 /** How the app looks and behaves, kept in this browser. */
 export interface Settings {
   theme: "system" | "light" | "dark";
+  /** The color theme, a palette the theme picks the light or the dark of. */
+  colors: (typeof COLORS)[number]["id"];
   /** Trees drawn with lines and dots, or with the text rails the docs hold. */
   tree: "modern" | "classic";
   /** Every node in full; else each on one line, the picked one in full. */
@@ -150,6 +181,7 @@ export interface Settings {
 }
 export const DEFAULTS: Settings = {
   theme: "system",
+  colors: "treefy",
   tree: "modern",
   details: false,
   sound: true,
@@ -220,6 +252,11 @@ effect(() => {
     root.removeAttribute("data-theme");
   }
   ours = s.theme !== "system";
+  if (s.colors === "treefy") {
+    root.removeAttribute("data-colors");
+  } else {
+    root.setAttribute("data-colors", s.colors);
+  }
   root.style.setProperty("--code-size", `${s.code}px`);
   root.style.setProperty("--space", String(s.space));
   root.style.setProperty("--indent", String(s.indent));
@@ -240,6 +277,26 @@ export const cycleTheme = () =>
           ? "dark"
           : "system",
   });
+
+/** A color theme picked: the page cross-fades to it, as a View Transition, at once where the system asks for less motion. */
+export function pickColors(colors: Settings["colors"]) {
+  const go = () => void set({ colors });
+  if (
+    document.startViewTransition &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    document.startViewTransition(go);
+  } else {
+    go();
+  }
+}
+/** The box's Switch color theme: the next palette, past the last to treefy's, saying which. */
+export function cycleColors() {
+  const at = COLORS.findIndex((c) => c.id === settings.value.colors);
+  const next = COLORS[(at + 1) % COLORS.length]!;
+  pickColors(next.id);
+  toast(`Colors: ${next.name}, ${next.idea}`, "colors");
+}
 
 let next = 0;
 export function toast(text: string, kind = text) {

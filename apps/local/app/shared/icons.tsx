@@ -163,6 +163,16 @@ export const Monitor = (p: P) =>
     </>,
     p
   );
+/** The color themes: three swatches, overlapping. */
+export const Swatches = (p: P) =>
+  svg(
+    <>
+      <circle cx="8.5" cy="9" r="4.5" />
+      <circle cx="15.5" cy="9" r="4.5" />
+      <circle cx="12" cy="15.5" r="4.5" />
+    </>,
+    p
+  );
 export const Command = (p: P) =>
   svg(
     <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z" />,

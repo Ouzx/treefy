@@ -9,11 +9,13 @@ import { Keyed, tip } from "../../shared/Tip";
 import { autoSize, CODE_SIZES, plural } from "../../shared/util";
 import {
   active,
+  COLORS,
   DEFAULTS,
   mark,
   marked,
   marks,
   name,
+  pickColors,
   project,
   set,
   settings,
@@ -416,6 +418,7 @@ export function SettingsDialog() {
 /** The app as this browser keeps it: the look, reading code, the review's behaviour, the sound. */
 function SystemTab() {
   const s = settings.value;
+  const picked = COLORS.find((c) => c.id === s.colors) ?? COLORS[0];
   const on = (key: keyof Settings, label: string) => (
     <Toggle on={!!s[key]} label={label} onChange={(v) => set({ [key]: v })} />
   );
@@ -432,6 +435,30 @@ function SystemTab() {
             { value: "dark", label: "Dark" },
           ]}
         />
+      </Row>
+      <Row
+        label="Colors"
+        hint={`${picked.name}, ${picked.idea}; the theme picks its light or dark.`}
+      >
+        <span class="swpick">
+          <Seg
+            value={s.colors}
+            onChange={pickColors}
+            options={COLORS.map((c) => ({
+              value: c.id,
+              label: (
+                <>
+                  <span class="cswatch" data-colors={c.id} aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  {c.name}
+                </>
+              ),
+            }))}
+          />
+        </span>
       </Row>
       <Row
         label="Size"

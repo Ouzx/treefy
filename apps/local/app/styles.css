@@ -1,4 +1,5 @@
 @import "@treefy/look/tokens.css";
+@import "./shared/palettes.css";
 
 @import "./shared/base.css";
 @import "./modules/shell/topbar.css";
