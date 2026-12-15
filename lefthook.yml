@@ -17,12 +17,15 @@ commit-msg:
 pre-push:
   piped: true
   jobs:
+    # The messages built first: the lint reads their generated module, and a string just added must be in it
+    - name: messages
+      run: pnpm --filter @orkide/i18n build
     - name: lint and format
       run: pnpm check
     - name: catalog
       run: pnpm exec sherif
     - name: unused code
-      run: pnpm --filter @orkide/i18n build && pnpm exec knip
+      run: pnpm exec knip
     - name: typecheck
       run: pnpm exec turbo run typecheck --output-logs=errors-only
     - name: test, with coverage
