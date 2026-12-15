@@ -44,10 +44,18 @@ export function ProjectList({
       .filter((n) => !known.some((p) => p.name === n))
       .map((n) => ({ name: n })),
   ];
+  // A save's answer drawn only while it is the latest save's: an older one coming back last never undoes a newer move
+  const saves = useRef(0);
   const save = (order: string[]) => {
     const by = new Map(list.map((p) => [p.name, p]));
     setPlaced(order.map((n) => by.get(n)!));
-    run(async () => setPlaced(await s.reorder!(order)));
+    const me = ++saves.current;
+    run(async () => {
+      const got = await s.reorder!(order);
+      if (me === saves.current) {
+        setPlaced(got);
+      }
+    });
   };
   const [drag, setDrag] = useState<Drag>();
   const dragging = useRef<Drag>(undefined);

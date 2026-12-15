@@ -1304,6 +1304,50 @@ test.describe("the project switcher", () => {
     });
   }
 
+  test("two quick moves: the list keeps the second's order when the first's answer comes back last (round 15)", async ({
+    page,
+  }) => {
+    await serveHarbor(page);
+    await open(page, "#overview");
+    // Both saves reach the server in order; the first's answer is held until the second's is in
+    let held: (() => Promise<void>) | undefined;
+    let both = false;
+    await page.route("**/api/projects/order", async (route) => {
+      if (route.request().method() !== "PUT") {
+        return route.fallback();
+      }
+      const got = await route.fetch();
+      if (!held) {
+        held = () => route.fulfill({ response: got });
+        return;
+      }
+      await route.fulfill({ response: got });
+      await page.waitForTimeout(100);
+      await held();
+      both = true;
+    });
+    const order = () =>
+      page
+        .locator(".pjs .pj")
+        .evaluateAll((all) =>
+          all.map((p) => (p as HTMLElement).dataset.project)
+        );
+    await page.locator(".topbar [aria-label='Switch project']").click();
+    const start = ["tea-timer", "harbor-root", "harbor-api", "harbor-web"];
+    await expect.poll(order).toEqual(start);
+    // harbor-api down past harbor-web, then at once back up
+    await page.locator('[data-project="harbor-api"] > .pj-row > .mi').focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect
+      .poll(order)
+      .toEqual(["tea-timer", "harbor-root", "harbor-web", "harbor-api"]);
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect.poll(() => both).toBe(true);
+    await page.waitForTimeout(300);
+    // v0.34.0 drew the first save's answer, the older order, once it came
+    expect(await order()).toEqual(start);
+  });
+
   // Its order kept by the server: the last test of the file, as it changes the order the ones after would see
   test("Alt and ↓ and a drag reorder it, a root with its submodules and a submodule among its siblings; a reload keeps the order", async ({
     page,
