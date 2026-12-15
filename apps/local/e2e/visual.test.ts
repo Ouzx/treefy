@@ -284,38 +284,69 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         expect(Math.abs((await foot(page)) - 88), `at ${top}`).toBeLessThan(1);
       }
       // Zen by its key, then back, and by auto zen on a scroll down: each frame of the slide, then settled. In v0.34.0 the foot went
-      // 101 px down at each turn, 13 px past the window's
-      const slide = async (go: () => Promise<void>) => {
-        await page.evaluate(() => {
+      // 101 px down at each turn, 13 px past the window's. Each frame read as it is painted, after every frame callback and the
+      // layout: by a resize observer on a speck resized each frame
+      const slide = async (go: () => Promise<void>, key: boolean) => {
+        await page.evaluate((key) => {
           const w = window as unknown as { feet: number[] };
           w.feet = [];
+          const root = document.documentElement;
           const c = document.querySelector(
             ".chgpane .chg.sel .minimap.on canvas"
           )!;
-          const z =
-            Number(getComputedStyle(document.documentElement).zoom) || 1;
-          const end = performance.now() + 500;
-          const f = () => {
-            w.feet.push((innerHeight - c.getBoundingClientRect().bottom) / z);
-            if (performance.now() < end) {
-              requestAnimationFrame(() => setTimeout(f, 0));
-            }
+          const z = Number(getComputedStyle(root).zoom) || 1;
+          const read = () => {
+            const end = performance.now() + 500;
+            const speck = document.body.appendChild(
+              document.createElement("i")
+            );
+            speck.style.cssText = "position:fixed;top:0;left:0;height:1px";
+            const seen = new ResizeObserver(() =>
+              w.feet.push((innerHeight - c.getBoundingClientRect().bottom) / z)
+            );
+            seen.observe(speck);
+            const f = () => {
+              speck.style.width = speck.style.width === "1px" ? "2px" : "1px";
+              if (performance.now() < end) {
+                requestAnimationFrame(f);
+              } else {
+                seen.disconnect();
+                speck.remove();
+              }
+            };
+            requestAnimationFrame(f);
           };
-          requestAnimationFrame(() => setTimeout(f, 0));
-        });
+          if (key) {
+            root.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "z",
+                code: "KeyZ",
+                altKey: true,
+                bubbles: true,
+              })
+            );
+            read();
+          } else {
+            const turned = new MutationObserver(() => {
+              turned.disconnect();
+              read();
+            });
+            turned.observe(root, { attributeFilter: ["class"] });
+          }
+        }, key);
         await go();
         await page.waitForTimeout(700);
         const feet = await page.evaluate(
           () => (window as unknown as { feet: number[] }).feet
         );
-        // A frame's move of the slide at most, as a frame may be read before the strip follows the page in it
-        expect(Math.max(...feet.map((x) => Math.abs(x - 88)))).toBeLessThan(40);
+        expect(feet.length).toBeGreaterThan(5);
+        expect(Math.max(...feet.map((x) => Math.abs(x - 88)))).toBeLessThan(2);
         expect(Math.abs((await foot(page)) - 88)).toBeLessThan(1);
       };
-      await slide(() => page.keyboard.press("Alt+KeyZ"));
-      await slide(() => page.keyboard.press("Alt+KeyZ"));
+      await slide(async () => {}, true);
+      await slide(async () => {}, true);
       await page.mouse.move(700, 500);
-      await slide(() => page.mouse.wheel(0, 300));
+      await slide(() => page.mouse.wheel(0, 300), false);
       expect(
         await page.evaluate(() =>
           document.documentElement.classList.contains("zen")

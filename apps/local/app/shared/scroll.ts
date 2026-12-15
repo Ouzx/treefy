@@ -2,11 +2,17 @@ import { signal } from "@preact/signals";
 
 import { aim, zoomOf } from "./util";
 
+/** Zen's slide (modules/shell/zen.ts#slide): how far it moves the page down, in the page's pixels, how long, and its easing. */
+export interface Slide {
+  by: number;
+  ms: number;
+  easing: string;
+}
 /**
- * Whether zen's slide is moving the page by a transform (modules/shell/zen.ts#slide): what holds a place in the window, as the
- * minimap's foot does, follows it each frame meanwhile, as no scroll or resize says the page moved.
+ * Zen's slide under way, moving the page by a transform on the compositor, where no scroll or resize says so: what holds its place in
+ * the window, as the minimap's foot does, moves with it, in step.
  */
-export const sliding = signal(false);
+export const sliding = signal<Slide | undefined>(undefined);
 
 /**
  * Holds what's under a card in place on screen while the card folds, for `ms` and a little more, when the card's top is above the

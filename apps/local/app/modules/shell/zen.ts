@@ -90,7 +90,7 @@ export function slide(on: boolean) {
   ) {
     root.classList.toggle("zen", on);
     letGo();
-    sliding.value = false;
+    sliding.value = undefined;
     return;
   }
   // Folding from shown: where each scrolled box stood before the layout changed, so one the taller page scrolled back is held there
@@ -118,21 +118,22 @@ export function slide(on: boolean) {
   // The motion tokens', a slide cut short taking its share of the time
   const css = getComputedStyle(root);
   const time = msOf(css.getPropertyValue("--duration-fast"));
+  const motion = {
+    duration: (time * Math.abs(to - at)) / BARS,
+    easing: css.getPropertyValue("--ease-smooth-out"),
+  };
   const mine = moved.map((el) =>
     el.animate(
       [
         { transform: `translateY(${at}px)` },
         { transform: `translateY(${to}px)` },
       ],
-      {
-        duration: (time * Math.abs(to - at)) / BARS,
-        easing: css.getPropertyValue("--ease-smooth-out"),
-        fill: "forwards",
-      }
+      { ...motion, fill: "forwards" }
     )
   );
   moves = mine;
-  sliding.value = true;
+  // Started in the same task as the page's, so what moves with it starts with it
+  sliding.value = { by: to - at, ms: motion.duration, easing: motion.easing };
   // A held pane scrolls back as the page slides up, so what it shows stays put; what you scroll meanwhile is yours. Cut short, it
   // stays where it got to, its room kept till the next slide ends
   let done = 0;
@@ -157,7 +158,7 @@ export function slide(on: boolean) {
     }
     moves = [];
     letGo();
-    sliding.value = false;
+    sliding.value = undefined;
   };
 }
 
