@@ -587,6 +587,12 @@ export function Panels({
       pickChange(to);
     } else if (!down && headCard() && !atHead.current) {
       toHead();
+    } else if (!down && atHead.current) {
+      flash(headCard(), "edge");
+      toast(
+        `This node's description: ${keyName("out")} goes back to the tree`,
+        "edge"
+      );
     } else {
       atEnd(down, card());
     }
