@@ -126,7 +126,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the number a PR's, digits alone, else 400; gh's failure → 500 (apps/local/modules/prs/prs.routes.ts#prsRoutes)
 │   │   ├── /api/sync ....... POST syncs the repo with its remote: git fetch --prune, then the PRs read again however young the graph kept, one sync at a time (ADR-117) → apps/local/modules/repos/sync.ts#fetchRemote, apps/local/modules/repos/repo.ts#repoAt
 │   │   │     origin, else the remote it has; a repo with none fetches nothing, its PRs read again all the same (apps/local/modules/repos/keep.ts#keep)
-│   │   │     git never asks for a password, GIT_TERMINAL_PROMPT=0, and is ended after a minute; a fetch that fails gives git's words, or that the remote didn't answer
+│   │   │     nothing asks for a password, git nor ssh, on a terminal or in a window: no askpass (GIT_ASKPASS empty), credential.interactive off, ssh in batch mode on your ssh command
+│   │   │     ended after a minute with all it started, its own process group; a fetch that fails gives git's words, or that the remote didn't answer
 │   │   │     an ask while one runs gets that one; the answer says when, whether there is a remote, and why the fetch failed (apps/local/modules/prs/prs.routes.ts#prsRoutes)
 │   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/modules/prs/lanes.ts#lanes, apps/local/modules/prs/prs.routes.ts#prsRoutes
 │   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
