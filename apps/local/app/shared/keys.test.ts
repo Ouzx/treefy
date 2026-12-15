@@ -293,7 +293,6 @@ describe("the keys, as a game lays them out", () => {
       "filter",
       "details",
       "legend",
-      "rounds",
       "showFlag",
       "merge",
       "cleanup",
@@ -592,6 +591,12 @@ describe("the keys move the same way on every page, in every dialog and menu, an
         "scrollLeft",
         "scrollRight",
       ])
+    );
+  });
+
+  test("the atlases' side, where W and S walk: Shift and the side arrows move its line, as they move Review's tree's (round 11)", () => {
+    expect(at("PRs and Docs")).toEqual(
+      expect.arrayContaining(["narrower", "wider"])
     );
   });
 

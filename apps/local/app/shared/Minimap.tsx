@@ -3,7 +3,8 @@ import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { body } from "./derive";
-import { longEnough, mapMarks, seek, viewBox } from "./minimap";
+import { selection } from "./lit";
+import { longEnough, mapMarks, matchMarks, seek, viewBox } from "./minimap";
 import type { MapPart, Mark } from "./minimap";
 import { scrollerOf } from "./scroll";
 
@@ -15,26 +16,31 @@ const COLOR: Record<Mark["kind"], string> = {
   q: "--amber",
   ok: "--agent",
   dq: "--agent",
+  sel: "--accent",
 };
 
 /**
  * A long card's minimap (the setting Minimap, on by default): a thin strip held at the card's right edge as you read down it, the
- * card's changes on it, removed red and added green, your agent's marks beside them by call, and the view's place drawn; a press or a
- * drag there scrolls that part of the card to the view's middle. Only for a card longer than about two screens; drawn on a canvas,
+ * card's changes on it, removed red and added green, a selection's other matches beside them in its highlight's accent, your agent's
+ * marks by call at its right, and the view's place drawn; a press or a drag there scrolls that part of the card to the view's middle. Only for a card longer than about two screens; drawn on a canvas,
  * again as the card's size or the theme changes, so a card of thousands of lines costs a few rectangles.
  */
 export function Minimap({
   of,
   parts,
+  gaps,
 }: {
-  /** The card's body, whose `.hpart`s are its parts, in `parts`' order. */
+  /** The card's body, whose `.hpart`s are its parts, in `parts`' order, and whose `.cgaps` are its gaps, in `gaps`' order. */
   of: RefObject<HTMLElement | null>;
   parts: readonly {
     h: Hunk;
     calls?: readonly TourStep[];
     doubts?: readonly Doubted[];
   }[];
+  /** The lines opened in each gap the card draws (modules/review/gaps.tsx#useGaps). */
+  gaps: readonly (readonly string[])[];
 }) {
+  const sel = selection.value;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -85,19 +91,44 @@ export function Minimap({
           doubts: (p.doubts ?? []).map((d) => ({ lines: d.lines })),
         };
       });
+      // A selection's matches: in the changes' lines and in the lines opened around them
+      const gapEls = [...el.querySelectorAll<HTMLElement>(".cgaps")];
+      const found = sel
+        ? matchMarks(
+            [
+              ...map.map((p) => ({
+                top: p.top,
+                height: p.height,
+                lines: p.lines.map((l) => l.slice(1)),
+              })),
+              ...(gapEls.length === gaps.length ? gaps : []).map((lines, i) => {
+                const r = gapEls[i]!.getBoundingClientRect();
+                return { top: r.top - top, height: r.height, lines };
+              }),
+            ],
+            sel,
+            height,
+            strip
+          )
+        : [];
       const dpr = devicePixelRatio || 1;
-      c.width = 10 * dpr;
+      c.width = 14 * dpr;
       c.height = strip * dpr;
       const g = c.getContext("2d");
       if (g) {
         const css = getComputedStyle(c);
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        g.clearRect(0, 0, 10, strip);
-        for (const m of mapMarks(map, height, strip)) {
+        g.clearRect(0, 0, 14, strip);
+        for (const m of [...mapMarks(map, height, strip), ...found]) {
           g.fillStyle = css.getPropertyValue(COLOR[m.kind]).trim();
-          // The changes down its left, your agent's marks down its right
-          const agent = m.kind !== "add" && m.kind !== "del";
-          g.fillRect(agent ? 6 : 0, m.y, agent ? 4 : 5, m.h);
+          // The changes down its left, a selection's matches beside them, your agent's marks down its right
+          const [x, w] =
+            m.kind === "add" || m.kind === "del"
+              ? [0, 5]
+              : m.kind === "sel"
+                ? [6, 3]
+                : [10, 4];
+          g.fillRect(x, m.y, w, m.h);
         }
       }
       place();
@@ -124,7 +155,7 @@ export function Minimap({
       dark.removeEventListener("change", later);
       pane.removeEventListener("scroll", place);
     };
-  }, [parts]);
+  }, [parts, gaps, sel]);
   // A press or a drag on the strip: that part of the card to the view's middle
   const go = (e: PointerEvent) => {
     const el = of.current;

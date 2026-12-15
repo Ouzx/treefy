@@ -13,10 +13,10 @@ describe("a selection's other matches, lit as VS Code does", () => {
     expect(selected(" ab ")).toBe(" ab ");
   });
 
-  test("matched as written, case and all: a dot or a bracket is itself", () => {
+  test("matched as written, a dot or a bracket itself, in any case (round 11)", () => {
     const re = literal("a.b[0]");
-    expect("x a.b[0] y a.b[0]".match(re)).toHaveLength(2);
+    expect("x a.b[0] y A.B[0]".match(re)).toHaveLength(2);
     expect("aXb[0]".match(re)).toBeNull();
-    expect("Retry retry".match(literal("retry"))).toHaveLength(1);
+    expect("Retry retry RETRY".match(literal("retry"))).toHaveLength(3);
   });
 });

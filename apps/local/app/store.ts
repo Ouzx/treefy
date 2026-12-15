@@ -143,6 +143,8 @@ export interface Settings {
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
   ghViewed: boolean;
+  /** Review's read-first row under its header; N goes to the next one to read first either way (ADR-116). */
+  readFirst: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -168,6 +170,7 @@ export const DEFAULTS: Settings = {
   minimap: true,
   ghVerdict: "ask",
   ghViewed: true,
+  readFirst: false,
 };
 const keptSettings = kept.get<Partial<Settings>>("treefy:settings", {});
 export const settings = signal<Settings>({

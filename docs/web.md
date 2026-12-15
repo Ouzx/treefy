@@ -288,14 +288,16 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/shared/intent.ts#pointer, apps/local/app/shared/intent.ts#REST)
 │   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
 │   ├── Review → the change, its progress, and three ways to read it → apps/local/app/modules/review/Review.tsx#ReviewView, apps/local/app/modules/review/Review.tsx#Workspace
-│   │     its header's two parts from the top: the title and facts, and GitHub, the verdict, the progress and the tabs (apps/local/app/modules/review/review.css)
+│   │     its header the change and its progress alone: its title and facts, the progress ring; nothing else, the rest a setting, keys or the box (apps/local/app/modules/review/review.css)
+│   │     its tabs Flows, Map and Flags switched by Q and E, or the box's commands of their names; the flags counted in their view alone (apps/local/app/modules/palette/Palette.tsx)
 │   │     its title its PR's, the number and title before the branch; opened on the first change with an open or draft PR, else the first branch the inbox doesn't leave out, else a commit (apps/local/app/shared/prs.ts#leadEntry)
-│   │     a PR's GitHub button opens it there, Shift+G too
+│   │     a PR opened on GitHub by Shift+G, or the box's Open its PR on GitHub (apps/local/app/modules/review/Review.tsx#openPr)
 │   │     its progress in files, as its header counts them: a file reviewed once every change in it is marked, a tree doc's no code backs too; the changes pane's the same of what it lists (apps/local/app/shared/marks.ts#filesDone, apps/local/app/shared/marks.ts#filesOf)
 │   │     and the rest of its file, its imports among them (apps/local/app/modules/review/Review.tsx)
 │   │     a stacked branch's review opens under its stack, from the bottom up, each with its state; PgUp and PgDn open the one above or below (apps/local/app/modules/prs/PrStack.tsx#PrStack, apps/local/app/shared/prs.ts#stackOf)
 │   │   ├── Read first → a row under its header: the pre-review's ✗ calls, its ?, then the agent's doubts and the must-read changes on changes not yet checked → apps/local/app/modules/review/ReadFirst.tsx#ReadFirst, apps/local/app/shared/first.ts#readFirst ← see [[docs/review]]
-│   │   │     each opens what it points at, N the next, from the box too; none, no row; no pre-review, a button asks your agent for one (apps/local/app/modules/review/ReadFirst.tsx#openFirst, apps/local/app/modules/review/ReadFirst.tsx#askPrereview)
+│   │   │     the row a setting, Read first, off at first; N and the box go to the next one either way (apps/local/app/store.ts#DEFAULTS)
+│   │   │     each opens what it points at; none, no row; no pre-review, a button asks your agent for one (apps/local/app/modules/review/ReadFirst.tsx#openFirst, apps/local/app/modules/review/ReadFirst.tsx#askPrereview)
 │   │   │     the pre-review and the doubts read as the tours are, again as the server tells a change (apps/local/app/store.ts#loadPrereview, apps/local/app/store.ts#loadDoubts)
 │   │   ├── Flows → four panels, the flow driving the changes; the line between the flow and the changes drags → apps/local/app/modules/review/Panels.tsx#Panels
 │   │   │     the flow's tree as wide as its widest row's step, name and badges, at least 260px and never past a third of it and the code; dragged, a share kept in this browser
@@ -303,6 +305,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     nor do the flags, sections and notes around the tree count: they wrap to it (apps/local/app/styles.css)
 │   │   │     the root tree's panel on at first, as an agent's change often touches several trees, the files' off; each as you last left it, kept in this browser; their buttons edged, lit while on, Z and X too
 │   │   │     a double click on the line between them puts the panes back as they first open, the tree's width auto again; every resize line drags so (apps/local/app/shared/scroll.ts#resizeDrag)
+│   │   │     the files' panel's inner edge a line too, dragged as that one, a double click putting it back; its width kept in this browser, as Diff's files' (apps/local/app/shared/SideLine.tsx#SideLine, apps/local/app/shared/sideline.css)
 │   │   │     the flow's tree folds to a strip by Shift and Z or its edge dragged all the way narrow, the code taking its width; kept in this browser (apps/local/app/shared/util.ts#flowDrag)
 │   │   │     the strip's centred double chevron opens it again, with its tip and key, by the keyboard too; no button of its own in the header
 │   │   │     the snap shows as the edge is dragged, the button still held: the tree eases to its strip, the chevron sliding in; back out undoes it
@@ -352,6 +355,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     the whole file by default, the setting Unchanged lines: its text after the change with its changes in it, old beside new too, read as the card draws, no gap or row left (apps/local/app/shared/lines.ts#startAsk)
 │   │   │   │     around the changes, a row at its edges and between them opens all of a gap at once, read from its file after the change, as far as its start and end; its whole file opens in Files (apps/local/app/shared/lines.ts#ALL)
 │   │   │   │     a long card's minimap, a setting on by default: a thin strip at its right edge held as you read, its changes and your agent's marks by call, the view's place; a press or a drag goes there (apps/local/app/shared/Minimap.tsx#Minimap, apps/local/app/shared/minimap.ts#mapMarks, apps/local/app/modules/review/ChangeCard.tsx)
+│   │   │   │     a selection's other matches beside its changes, in the highlight's accent: its changes' lines and those opened around them (apps/local/app/shared/minimap.ts#matchMarks, apps/local/app/modules/review/gaps.tsx#useGaps)
 │   │   │   │     only for a card longer than about two screens; drawn on a canvas as the card's size or the theme changes (apps/local/app/shared/minimap.ts#longEnough, apps/local/app/shared/minimap.ts#viewBox, apps/local/app/shared/minimap.ts#seek)
 │   │   │   │     the file read once for the change shown, however often its cards draw, and again once its changes move (one undone here, the agent's edit), so the lines are the file's now; none in a file the change emptied
 │   │   │   │     the lines between two changes of a card, one row that opens all of them (apps/local/app/modules/review/gaps.tsx#useGaps, apps/local/app/modules/review/gaps.tsx#GapRows)
@@ -386,8 +390,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the view stays where it was: lines opened below open under it, what was in view stays as lines open above (apps/local/app/shared/scroll.ts#holdView)
 │   │   │     (apps/local/app/shared/Hunk.tsx#priorOf, apps/local/app/shared/Hunk.tsx#SinceLines, packages/core/src/marks.ts#since, packages/core/src/marks.ts#lastReviewed)
 │   │   │     each earlier mark compared with a hunk once, kept by the mark and the hunk's lines, so a check elsewhere diffs neither again
-│   │   │     a branch's rounds: a chip for each revision you marked at, which diffs with now, or with another on shift; Shift+C the last, then the one before (apps/local/app/modules/review/Rounds.tsx#Rounds)
+│   │   │     a branch's rounds: Shift+C diffs the revision you last marked at with now, again the one before, and on round; no chips (apps/local/app/modules/review/Rounds.tsx#Rounds)
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/modules/review/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
+│   │   │     its bar, the turn with it, in Diff's header alone; R and ⇧R in Review too (apps/local/app/modules/diff/Diff.tsx)
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/modules/review/Verdict.tsx#judge, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │   │     on a PR's change, sent to GitHub as your review, the setting Send my verdict to GitHub: ask each time (the default), always, never (apps/local/app/modules/review/github.ts#onGitHub)
 │   │   │     asking shows what will be posted, under your name, Request changes' words from the session's open notes on it, must-fixes first, not the app's own asks to your agent; Esc posts nothing (apps/local/app/modules/review/Verdict.tsx#GitHubVerdict, apps/local/app/modules/review/github.ts#wordsOf)
@@ -434,7 +439,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its line brought to the middle by the list that draws it, a reviewed card unfolded; the row lit amber, the words marked as text, never a row redrawn
 │   │     every match in the code on screen lit too, as VS Code lights them, the one gone to stronger; lit again as rows draw or scroll in (apps/local/app/shared/lit.ts#light, apps/local/app/shared/lit.ts#rangesOf)
 │   │     Files' search lights what it finds in the file open beside it the same way (apps/local/app/modules/files/Search.tsx#SearchPane)
-│   │     a selection in code lights its other places on screen, a quarter second after it stops: two characters or more, one line, never whitespace alone; it goes with the selection (apps/local/app/shared/lit.ts#lightSelections, apps/local/app/shared/lit.ts#selected)
+│   │     a selection in code lights its other places on screen, in any case, a quarter second after it stops: two characters or more, one line, never whitespace alone; it goes with the selection (apps/local/app/shared/lit.ts#lightSelections, apps/local/app/shared/lit.ts#selected, apps/local/app/shared/lit.ts#literal)
 │   │     (apps/local/app/modules/find/find.ts#rowOf, apps/local/app/shared/VList.tsx#vlists, apps/local/app/modules/find/FindBar.tsx#goTo, apps/local/app/modules/find/FindBar.tsx#linesIn)
 │   ├── The review session → a window floating on every page: notes, questions and references for your agent in order, its answers beside them → apps/local/app/modules/session/Session.tsx ← see [[docs/notes]]
 │   │     how you talk to your agent from treefy: its button in the app's blue, T or F4 opens it, F4 from its text box too, F adds what you picked (apps/local/app/modules/session/Session.tsx#SessionDock)
@@ -449,7 +454,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     System: the look, reading code, the review, the sound, and a reset (apps/local/app/modules/settings/Settings.tsx#SystemTab)
 │   │     the look: the theme, the app's size, the content centered (⇧L) or filling its pane, the space between lines, the trees' style and detail, how far a tree's level steps in
 │   │     reading code: its size, a tab's width, long lines wrapped, the indentation every shown line shares left out
-│   │     the review: going on after a check, Double Space, reviewed changes folded, a file split by its changes, where a change's check sits; the sound: the chime
+│   │     the review: going on after a check, Double Space, reviewed changes folded, a file split by its changes, Review's read-first row, where a change's check sits; the sound: the chime
+│   │     each group's title over its rows, plain to see: a step larger than their words, bolder, in the text's own colour (apps/local/app/modules/settings/settings.css)
 │   │     Project: the repos linked to it, and its review marks cleared; opened from a link, a badge or the Overview's notice, Settings opens there (apps/local/app/modules/settings/Settings.tsx#ProjectTab)
 │   │     Linked repos, for the project open: each by its name and folder, to remove, and a name and a path to link one; a refusal said in place (apps/local/app/modules/settings/Settings.tsx#LinkedRepos, apps/local/app/modules/settings/LinkedRepos.tsx#loadLinked)
 │   │     Needs linking first: each repo the docs link into that isn't linked, its links and the docs they're in; one press links the folder found, else Browse… picks it and links it; or "Not a repo I have" dismisses it (apps/local/app/modules/settings/Settings.tsx)
@@ -497,6 +503,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the view fits the whole graph as it opens and as the data changes; it glides to a pick only as you make one, and to the wheel
 │   │     a press on the background, esc or the picked card's close lets the pick go; its controls stay in the window at any size
 │   │     W and S walk the list beside it, the map gliding to each, A and D out and in; the arrows move around, as a camera pans, Q and E change the shape, = and - zoom, Space fits it all
+│   │     that side's inner edge a line to drag, a double click putting it back, its width kept: the PRs', the docs' list's, a doc read's (apps/local/app/shared/SideLine.tsx#SideLine)
+│   │     where W and S walk it, Shift and ← or → move that line a step, as Review's tree's; a narrow window lays the side over the map, as before (apps/local/app/shared/SideLine.tsx#SIDES)
 │   │     with nothing to draw, it says what's missing and how to get some (apps/local/app/modules/prs/AtlasEmpty.tsx#AtlasEmpty)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (apps/local/app/modules/prs/Prs.tsx#PrSide)
 │   │     the tab, its key and the box open on the PR of the change open, a worktree's its branch's (apps/local/app/shared/prs.ts#viewOn, apps/local/app/modules/shell/Shell.tsx#goView)
@@ -520,6 +528,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (apps/local/app/shared/Crumbs.tsx#Crumbs)
 │   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope
 │   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit (apps/local/app/shared/FileSide.tsx#Outline)
+│   │     the outline and history's inner edge a line to drag, a double click putting it back, its width kept in this browser (apps/local/app/shared/SideLine.tsx#SideLine)
 │   │     B: who last changed each line, a run of one commit's lines under its subject, warmer the newer (apps/local/app/modules/files/Files.tsx#blameOn)
 │   │     a Markdown file reads as it renders, its trees drawn as trees; Source, a line aimed at or the blame shows its lines (apps/local/app/shared/md.ts#parts)
 │   │     a commit opens its review, with its flows; a step goes to the blame before it, the file as the commit before left it
@@ -537,7 +546,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the last tab, 7; its change picked as Review's, the card picked the route's file and hunk, a note written there saying Diff (apps/local/app/shared/prs.ts#viewOn, apps/local/app/shared/from.ts#fromRoute)
 │   │     its cards in the order its files' list shows them, folders first; each Review's change card whole, its check Review's marks, so reviewing in either counts in both (apps/local/app/modules/diff/diff.ts#keysOf, apps/local/app/modules/review/ChangeCard.tsx#ChangeCard)
 │   │     beside them Review's files' list, on at first, X or its button hiding it, gone on a narrow screen; Review's noise filter; Review's title, the files reviewed counted (apps/local/app/modules/review/FilesPane.tsx#FilesPane, apps/local/app/modules/review/Review.tsx#ChangeTitle)
-│   │     Review's verdict in its header, R and Shift and R too: kept by the change's entry, so a verdict given in either tab is the other's (apps/local/app/modules/review/Verdict.tsx#VerdictBar, apps/local/app/modules/review/Verdict.tsx#judgeKey)
+│   │     the list's inner edge a line to drag, wider for long names, a double click putting it back; its width kept in this browser (apps/local/app/shared/SideLine.tsx#SideLine)
+│   │     the verdict's bar in its header, the one in the app since Review's header lost it, R and Shift and R too: kept by the change's entry, so a verdict given in either tab is the other's (apps/local/app/modules/review/Verdict.tsx#VerdictBar, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │     the keys as Review's changes side takes them: W and S a card at a time, Space, Enter twice the whole list, Shift and W or S, V, Shift and Q, F; its legend Review's (apps/local/app/shared/keys.ts#HELP, apps/local/app/modules/help/places.ts#placeOf)
 │   │     with tree docs no flows, a card's chips opening its node in Review; with none, a line offers Overview's Initialize treefy now, and nothing says no node explains it (apps/local/app/modules/overview/Overview.tsx#InitNow)
 │   │     and the rest of its files (apps/local/app/modules/diff/Diff.tsx, apps/local/app/modules/diff/diff.css)

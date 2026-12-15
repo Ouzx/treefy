@@ -47,7 +47,7 @@
   --t-root: 0px;
 }
 .panes4.withfiles {
-  --t-files: 260px;
+  --t-files: min(var(--side-w, 260px), 40%);
 }
 /* The flow's tree folded, by Shift+Z or its edge dragged all the way narrow: a strip whose double chevron, centred, opens it again,
    the code taking the width; its edge stays, to drag it back out to any width. While the edge is dragged past the snap it takes the
@@ -124,8 +124,13 @@
   background: var(--bg-2);
   --stick: 55px;
 }
-.filespane {
+/* Its line over its own border, in its grid area (shared/SideLine.tsx) */
+.filespane,
+.panes4 > .sideline {
   grid-column: 5;
+  grid-row: 1;
+}
+.filespane {
   border-left: 1px solid var(--border);
   background: var(--bg-2);
 }

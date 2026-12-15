@@ -74,7 +74,7 @@ export const KEYS = {
   sinceWhole: ["Shift+Q"],
   moreUp: ["Alt+W"],
   moreDown: ["Alt+S"],
-  // The line between the tree and the changes
+  // The line between the tree and the changes; in the atlases, the side's (ADR-116)
   narrower: ["Shift+ArrowLeft"],
   wider: ["Shift+ArrowRight"],
   leftPanel: ["Z"],
@@ -495,6 +495,10 @@ export const HELP: [
         ["scrollUp", "scrollLeft", "scrollDown", "scrollRight"],
       ],
       ["The shape before or after", ["prevTab", "nextTab"]],
+      [
+        "The line beside the map left or right: the side wider or narrower",
+        ["narrower", "wider"],
+      ],
       ["Zoom in or out", ["zoomIn", "zoomOut"]],
       ["Fit the whole map in view", ["act"]],
       ["Review the PR picked; read the doc picked", ["open"]],

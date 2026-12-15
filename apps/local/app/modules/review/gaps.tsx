@@ -26,6 +26,7 @@ interface Read {
  * once however often its cards draw, and drawn at once by a card drawn again.
  */
 const lines = new WeakMap<FileChange, Read>();
+const NONE: string[][] = [];
 
 /**
  * The file around a card's changes, read from its side after the change: with the whole file (the setting "Unchanged lines", its
@@ -98,10 +99,11 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
       read();
     }
   };
-  const texts = useMemo(
+  // Each gap's lines opened, in the order the card draws the gaps
+  const runs = useMemo(
     () =>
       opens
-        ? gaps.flatMap((g) => {
+        ? gaps.map((g) => {
             const [t, b] = asks[`${g.at}:${g.from}`] ?? startAsk(whole);
             const o = opened(g, text ?? undefined, t, b);
             return [...o.head, ...o.tail].map((r) => r.text);
@@ -109,9 +111,14 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
         : [],
     [opens, gaps, asks, text, whole]
   );
+  const texts = useMemo(() => runs.flat(), [runs]);
+  // The whole file's gaps draw once it's read: no row that opens them meanwhile
+  const drawn = opens && !(whole && !text);
   return {
     /** The text of every line opened around the card's changes. */
     texts,
+    /** The lines opened in each gap the card draws, in its order: what a long card's minimap reads its gaps' matches from. */
+    runs: drawn ? runs : NONE,
     /** Whether the whole file is still being read, its gaps drawn once it is. */
     reading: whole && could && text === undefined,
     /**
@@ -136,9 +143,7 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
           onGrow={(t, b) => grow(g, t, b)}
         />
       );
-      // The whole file's gaps draw once it's read: no row that opens them meanwhile
-      const here =
-        opens && !(whole && !text) ? gaps.filter((g) => g.at === k) : [];
+      const here = drawn ? gaps.filter((g) => g.at === k) : [];
       return [
         ...here.filter((g) => g.down).map(row),
         skipped,

@@ -76,6 +76,7 @@ import { blameOn, filterFiles } from "../files/Files";
 import { searchCode } from "../files/Search";
 import { findOpen } from "../find/FindBar";
 import { canTour, openTours, startTour } from "../help/Tour";
+import { openPr } from "../review/Review";
 import { flipMute, prsHere, viewTo } from "../shell/Shell";
 
 const unmarked = (m?: { score: number } | null | "") =>
@@ -370,13 +371,27 @@ export function Palette() {
       );
     }
     if (r.view === "review") {
-      act("Show the flags and the PR body", <Command />, () =>
-        patch({ mode: "flags" })
-      );
-      act("Show the coverage map", <Command />, () => patch({ mode: "map" }));
-      act("Show flows beside code", <Command />, () =>
+      // Review's tabs, by their names, as Q and E switch them; its PR on GitHub, as Shift and G opens it (ADR-116)
+      act("Flows: the flows beside the code", <Command />, () =>
         patch({ mode: "split" })
       );
+      act(
+        "Map: the coverage map, each flow against the files",
+        <Command />,
+        () => patch({ mode: "map" })
+      );
+      act("Flags: the flags and the PR body", <Command />, () =>
+        patch({ mode: "flags" })
+      );
+      const pr = r.entry ? prsHere().get(r.entry) : undefined;
+      if (pr?.url) {
+        act(
+          "Open its PR on GitHub",
+          <PullRequest />,
+          () => openPr(pr.url),
+          "github"
+        );
+      }
       act(
         "Read first: the next call, doubt or must-read change",
         <Command />,

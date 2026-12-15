@@ -14,6 +14,7 @@ import { Fit, Minus, Plus, Search, X } from "../../shared/icons";
 import { controlOf, which as keyOf, stepTo, inField } from "../../shared/keys";
 import { outline } from "../../shared/outline";
 import { reveal } from "../../shared/scroll";
+import { SideLine } from "../../shared/SideLine";
 import { tip as keyTip, pressKey } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
 import { fuzzy, store as kept, plural, zoomOf } from "../../shared/util";
@@ -787,6 +788,8 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           )}
         </div>
       </div>
+      {/* Its line, where W and S walk the side: Shift and the side arrows move it too */}
+      <SideLine name={which === "prs" ? "prs" : r.doc ? "doc" : "docs"} keys />
       {which === "docs" && r.doc ? (
         <aside class="atlas-side" {...side}>
           <DocPanel

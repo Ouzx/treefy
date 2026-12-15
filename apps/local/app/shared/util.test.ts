@@ -9,6 +9,7 @@ import {
   inView,
   runs,
   rowOf,
+  sideWidth,
   sizeOf,
 } from "./util";
 
@@ -79,6 +80,14 @@ describe("flowDrag: where Review's line between the flow's tree and the code goe
   test("between the snap and the tree's least width, and past the code's least width, it stays where it was", () => {
     expect(flowDrag(180, 1000)).toEqual({});
     expect(flowDrag(1000, 200)).toEqual({});
+  });
+});
+
+describe("sideWidth: a side panel's width as its inner edge is dragged or moved by the keys (round 11)", () => {
+  test("a whole pixel, between the panel's least and most", () => {
+    expect(sideWidth(340.4, 180, 640)).toBe(340);
+    expect(sideWidth(120, 180, 640)).toBe(180);
+    expect(sideWidth(900, 180, 640)).toBe(640);
   });
 });
 

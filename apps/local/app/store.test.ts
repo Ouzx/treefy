@@ -287,6 +287,10 @@ test("a card shows the whole file by default, a minimap on a long one; around th
   expect(store.DEFAULTS.minimap).toBe(true);
 });
 
+test("Review's read-first row is a setting, off by default (round 11): N goes to the next one either way", () => {
+  expect(store.DEFAULTS.readFirst).toBe(false);
+});
+
 test("undo goes back where the step was taken and says what it took back", async () => {
   const { go, replace, route, step, toasts, undo } = store;
   replace({ view: "review", entry: "branch:x", file: "a.ts", hunk: 0 });

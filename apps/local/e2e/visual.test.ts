@@ -9,6 +9,7 @@ const views = {
   files: "#files?entry=branch%3Awt%2Fbig&file=src%2Fbrew.ts",
   prs: "#prs",
   diff: "#diff?entry=branch%3Awt%2Fsteep-alarm",
+  docs: "#docs?doc=docs%2Fbrew.md",
 };
 const widths = [390, 768, 1024, 1440];
 
@@ -42,6 +43,14 @@ for (const theme of ["light", "dark"] as const) {
         });
         expect(fits).toBe(true);
         await expect(page).toHaveScreenshot(`help-${width}-${theme}.png`);
+      });
+
+      test("Settings: its groups' titles plain to see", async ({ page }) => {
+        await open(page, views.overview, theme);
+        await page.keyboard.press("KeyP");
+        await expect(page.locator(".modal.settings h4").first()).toBeVisible();
+        await page.waitForTimeout(300);
+        await expect(page).toHaveScreenshot(`settings-${width}-${theme}.png`);
       });
     });
   }
@@ -232,5 +241,169 @@ test.describe("matches lit as VS Code lights them", () => {
       s.setBaseAndExtent(n, 0, n, Math.min(3, n.textContent!.length));
     });
     await expect.poll(() => size("sel-all")).toBeGreaterThan(0);
+  });
+});
+
+test.describe("side panels resize as Review's tree does: dragged, put back by a double click, kept (round 11)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const sides = [
+    ["Diff's files", views.diff, ".diffpanes", ".filespane"],
+    ["Review's files", views.review, ".panes4", ".filespane"],
+    ["the PRs' side", views.prs, ".atlas-wrap", ".atlas-side"],
+    ["the docs' side", "#docs", ".atlas-wrap", ".atlas-side"],
+    ["a doc read", views.docs, ".atlas-wrap", ".atlas-side"],
+    ["Files' outline and history", views.files, ".vmain", ".vside"],
+  ] as const;
+  for (const [name, hash, box, panel] of sides) {
+    test(`${name}: a drag of its inner edge widens it, kept as the page opens again; a double click puts it back`, async ({
+      page,
+    }) => {
+      await open(page, hash);
+      if (box === ".panes4") {
+        // The files' panel is off at first in Review
+        await page.keyboard.press("KeyX");
+      }
+      const side = page.locator(`${box} > ${panel}`);
+      // No room of its own: there, over the panel's border, though no box of its own shows
+      const line = page.locator(`${box} > .sideline`);
+      await side.waitFor();
+      await line.waitFor({ state: "attached" });
+      const width = async () => (await side.boundingBox())!.width;
+      const w0 = await width();
+      const at = async () => {
+        const b = (await line.boundingBox())!;
+        return { x: b.x, y: b.y + b.height / 2 };
+      };
+      const { x, y } = await at();
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 120, y, { steps: 6 });
+      await page.mouse.up();
+      await expect.poll(width).toBeGreaterThan(w0 + 110);
+      const w1 = await width();
+      await page.reload();
+      await side.waitFor();
+      await page.waitForTimeout(500);
+      expect(Math.abs((await width()) - w1)).toBeLessThan(2);
+      const back = await at();
+      await page.mouse.dblclick(back.x, back.y);
+      await expect
+        .poll(async () => Math.abs((await width()) - w0))
+        .toBeLessThan(2);
+    });
+  }
+
+  test("the PRs' side, where W and S walk: Shift and ← move its line left, the side wider; Shift and → back", async ({
+    page,
+  }) => {
+    await open(page, views.prs);
+    const side = page.locator(".atlas-wrap > .atlas-side");
+    const width = async () => (await side.boundingBox())!.width;
+    const w0 = await width();
+    await page.keyboard.press("Shift+ArrowLeft");
+    await expect.poll(width).toBeCloseTo(w0 + 48, 0);
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect.poll(width).toBeCloseTo(w0, 0);
+  });
+});
+
+test.describe("Review's header: the change and its progress, the rest a setting, keys or the box (round 11)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const steep = views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm");
+
+  test("its title, its facts and its progress ring; no verdict, tabs, rounds, GitHub link or read-first row", async ({
+    page,
+  }) => {
+    await open(page, steep);
+    const head = page.locator(".rhead");
+    await expect(head.locator(".l1")).toBeVisible();
+    await expect(head.locator(".l2")).toBeVisible();
+    await expect(head.locator(".progress .ring")).toBeVisible();
+    for (const gone of [".verdict", ".seg", ".rounds", ".rfirst", "a[href]"]) {
+      await expect(head.locator(gone), gone).toHaveCount(0);
+    }
+  });
+
+  test("N goes to the first read-first change with the row hidden; the setting shows the row", async ({
+    page,
+  }) => {
+    await open(page, steep);
+    await page.keyboard.press("KeyN");
+    await expect
+      .poll(() => page.evaluate(() => location.hash))
+      .toMatch(/file=src%2Ftimer\.ts/);
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "treefy:settings",
+        JSON.stringify({ toured: true, theme: "dark", readFirst: true })
+      )
+    );
+    await page.reload();
+    await expect(page.locator(".rhead .rfirst")).toBeVisible();
+  });
+
+  test("the box's commands Flows, Map and Flags switch its tabs", async ({
+    page,
+  }) => {
+    await open(page, steep);
+    for (const [name, shows] of [
+      ["Flags", ".flags"],
+      ["Map", ".map"],
+      ["Flows", ".panes4"],
+    ] as const) {
+      await page.keyboard.press("Control+Shift+KeyP");
+      await page.keyboard.type(name);
+      await expect(page.locator(".palette .pi.on .pl"), name).toHaveText(
+        new RegExp(`^${name}`)
+      );
+      await page.keyboard.press("Enter");
+      await expect(page.locator(shows).first(), name).toBeVisible();
+    }
+  });
+});
+
+test.describe("a selection's other matches on a long card's minimap (round 11)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("marked down the strip beside the changes, gone with the selection", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md&node=0.2&file=src%2Fmeta%2Fsnapshot.json&hunk=0"
+    );
+    const strip = page.locator(".chgpane .chg.sel .minimap.on canvas");
+    await strip.waitFor();
+    // The lane beside the changes: how many of its pixels are drawn
+    const lane = () =>
+      strip.evaluate((c: HTMLCanvasElement) => {
+        const d = c
+          .getContext("2d")!
+          .getImageData(Math.round(7 * (c.width / 14)), 0, 1, c.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) {
+          n += d[i]! > 0 ? 1 : 0;
+        }
+        return n;
+      });
+    expect(await lane()).toBe(0);
+    // "schema", in every record of the file
+    await page.evaluate(() => {
+      const src = [...document.querySelectorAll(".chg.sel .cl .src")].find(
+        (e) => e.textContent!.includes("schema")
+      )!;
+      const walk = document.createTreeWalker(src, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        const i = t.textContent!.indexOf("schema");
+        if (i !== -1) {
+          getSelection()!.setBaseAndExtent(t, i, t, i + 6);
+          return;
+        }
+      }
+    });
+    await expect.poll(lane).toBeGreaterThan(100);
+    await page.evaluate(() => getSelection()!.removeAllRanges());
+    await expect.poll(lane).toBe(0);
   });
 });

@@ -163,6 +163,10 @@ export function flowDrag(a: number, b: number): { fr?: number; fold?: true } {
   return a > 220 && b > 280 ? { fr: Math.min(3, Math.max(0.3, a / b)) } : {};
 }
 
+/** A side panel's width as its inner edge is dragged or moved by the keys: a whole pixel, between the panel's least and most. */
+export const sideWidth = (w: number, min: number, max: number) =>
+  Math.round(Math.min(max, Math.max(min, w)));
+
 /**
  * How far a pane scrolls to bring what the keys picked (`el`, its top and bottom) into its open part (`pane`, under its held header):
  * `top` puts it a little under the header wherever it is (a card, read from its top); else only when it's out of view, a quarter of

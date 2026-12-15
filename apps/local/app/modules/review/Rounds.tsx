@@ -5,8 +5,7 @@ import { body } from "../../shared/derive";
 import { X } from "../../shared/icons";
 import { hit, inField } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
-import { tip } from "../../shared/Tip";
-import { ago, plural } from "../../shared/util";
+import { plural } from "../../shared/util";
 import { marked, name, revNow, route, src } from "../../store";
 
 /** The revisions of a branch you marked at, oldest first, each with when you last marked at it, the one on screen apart. */
@@ -26,15 +25,14 @@ function roundsOf(now: string) {
 }
 
 /**
- * The rounds of a branch you reviewed (R1): a chip for each revision you marked at, and now. A press diffs it with now; shift and a
- * press on another diffs the two; what came only with the base, as a rebase brings it, is gray.
+ * The rounds of a branch you reviewed (R1): Shift and C diffs your last round, the revision you last marked at, with now, pressed
+ * again the round before it, and on round; what came only with the base, as a rebase brings it, is gray. No chips: Review's header
+ * holds the change and its progress alone (ADR-116).
  */
 export function Rounds({ review }: { review: Review }) {
   const now = revNow.value;
   const rounds = roundsOf(now);
   const [pair, setPair] = useState<[string, string] | undefined>();
-  const [first, setFirst] = useState<string | undefined>();
-  // Shift and C: your last round against now, then the one before it, and on round
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (
@@ -50,66 +48,13 @@ export function Rounds({ review }: { review: Review }) {
       const i = rounds.findIndex(([rev]) => rev === pair?.[0]);
       const [rev] = rounds[(i <= 0 ? rounds.length : i) - 1]!;
       setPair([rev, now]);
-      setFirst(rev);
     };
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
-  if (
-    review.target.kind !== "branch" ||
-    !rounds.length ||
-    !src.value.interdiff
-  ) {
-    return null;
-  }
-  // Two rounds diff oldest first, now the newest
-  const t = (r: string) =>
-    r === now ? "~" : (rounds.find(([x]) => x === r)?.[1] ?? "");
-  const press = (rev: string, more: boolean) => {
-    setPair(
-      more && first && first !== rev
-        ? ([first, rev].sort((a, b) => (t(a) < t(b) ? -1 : 1)) as [
-            string,
-            string,
-          ])
-        : [rev, now]
-    );
-    setFirst(rev);
-  };
-  return (
-    <span
-      class="rounds"
-      title="Your rounds of this branch: press one to see what changed since; shift and press another to diff the two"
-    >
-      <span class="faint">rounds</span>
-      {rounds.map(([rev, at]) => (
-        <button
-          type="button"
-          key={rev}
-          class={`round ${pair?.includes(rev) ? "on" : ""}`}
-          onClick={(e) => press(rev, e.shiftKey)}
-          {...tip(
-            "What changed since this round; shift and press another to diff the two",
-            "rounds"
-          )}
-        >
-          <span class="rdot" />
-          {ago(at)} <span class="mono">{rev.slice(0, 7)}</span>
-        </button>
-      ))}
-      <span class="round now">
-        <span class="rdot" />
-        now <span class="mono">{now.slice(0, 7)}</span>
-      </span>
-      {pair && (
-        <Interdiff
-          from={pair[0]}
-          to={pair[1]}
-          onClose={() => setPair(undefined)}
-        />
-      )}
-    </span>
-  );
+  return pair ? (
+    <Interdiff from={pair[0]} to={pair[1]} onClose={() => setPair(undefined)} />
+  ) : null;
 }
 
 /** What changed in a branch's files from one of its heads to another, in a sheet: the lines that came with the base gray. */

@@ -157,7 +157,7 @@ function ReviewPart() {
       <h4>Read first</h4>
       {row(
         <span class="rfk rfk-m">must</span>,
-        "Before the rest: your agent's ✗ and ? calls, its doubts and must-read changes, each with its mark; N goes to the next"
+        "Before the rest: your agent's ✗ and ? calls, its doubts and must-read changes, each with its mark; N goes to the next, and a setting lists them under the header"
       )}
     </>
   );

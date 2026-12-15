@@ -458,7 +458,9 @@ export function ChangeCard({
             class={`${pins ? "pins" : ""} ${cut ? "cut" : ""}`}
             style={cut ? { "--cut": String(cut) } : undefined}
           >
-            {settings.value.minimap && <Minimap of={inner} parts={mapParts} />}
+            {settings.value.minimap && (
+              <Minimap of={inner} parts={mapParts} gaps={gaps.runs} />
+            )}
             {/* Since your review or the whole, floating at the card's top right under its header as you read down it */}
             {prior.some(Boolean) && (
               <div class="sincefloat">

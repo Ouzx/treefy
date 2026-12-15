@@ -27,7 +27,7 @@ describe("the app's tour: a few steps over its main parts, on the sample", () =>
       expect(s.text.length, s.title).toBeGreaterThan(20);
       expect(s.target, s.title).toBeTruthy();
       expect(
-        ["overview", "review", "wizard", "docs", "prs", "files"],
+        ["overview", "review", "wizard", "docs", "prs", "files", "diff"],
         s.title
       ).toContain(s.route.view);
     }
@@ -172,6 +172,12 @@ describe("the keys' tour: how treefy moves", () => {
     const box = STEPS.find((s) => s.title === "The box")!;
     expect(box.text).toMatch(/prs:/);
     expect(keysOf(box)).toContain("switchPr");
+  });
+
+  test("the verdict's keys point at its bar in Diff, where it lives since Review's header lost it (round 11)", () => {
+    const variant = KEY_STEPS.find((s) => s.title === "A key's variant")!;
+    expect(variant.route.view).toBe("diff");
+    expect(variant.target).toBe(".verdict");
   });
 
   test("Space's step says Double Space, off at first, unmarks what's reviewed by a second press", () => {

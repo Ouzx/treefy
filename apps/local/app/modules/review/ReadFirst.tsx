@@ -19,6 +19,7 @@ import {
   marks,
   patch,
   prereviews,
+  settings,
   toast,
 } from "../../store";
 import { doubtsOf, hunkIn, LOOSE, short } from "./Review";
@@ -94,7 +95,8 @@ const nodeId = (r: Review, doc: string, label: string) => {
 
 /**
  * Read first: one line of what to read before the rest, in order: the pre-review's ✗ calls, its ? calls, the agent's doubts, the
- * must-read changes not yet checked; each opens what it points at, and N goes to the next. Nothing when there's nothing.
+ * must-read changes not yet checked; each opens what it points at, and N goes to the next. Nothing when there's nothing; the row only
+ * with its setting on, off at first, while N and the box's Read first go on either way (ADR-116).
  */
 export function ReadFirst({
   review,
@@ -145,7 +147,7 @@ export function ReadFirst({
       document.removeEventListener("keydown", keys);
     };
   });
-  if (!list.length) {
+  if (!(list.length && settings.value.readFirst)) {
     return null;
   }
   const byName = (p: string) => p.split("/").pop() ?? p;

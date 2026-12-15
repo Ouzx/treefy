@@ -2,13 +2,18 @@
 .diffpanes {
   display: grid;
   min-height: 0;
-  grid-template-columns: minmax(300px, 1fr) 260px;
+  grid-template-columns: minmax(300px, 1fr) min(var(--side-w, 260px), 50%);
 }
 .diffpanes.nofiles {
   grid-template-columns: minmax(0, 1fr);
 }
-.diffpanes > .pane {
-  grid-column: auto;
+.diffpanes > .chgpane {
+  grid-column: 1;
+}
+/* The files' list and its line over its border, in one grid area (shared/SideLine.tsx) */
+.diffpanes > :is(.filespane, .sideline) {
+  grid-column: 2;
+  grid-row: 1;
 }
 /* No tree docs: a quiet line over the cards, and the button that asks your agent to set them up */
 .nodocs {

@@ -11,7 +11,8 @@
   .atlas-wrap {
     grid-template-columns: 1fr;
   }
-  .atlas-side {
+  .atlas-side,
+  .atlas-wrap > .sideline {
     display: none;
   }
   /* A doc being read or a PR picked: its panel over the map, from the right, the whole width on a phone */

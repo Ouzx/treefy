@@ -3,17 +3,10 @@ import type { Catalog, Doubt, Doubted, Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo } from "preact/hooks";
 
-import { Badge, Empty, EntryIcon, Loading, Ring, Seg } from "../../shared/bits";
+import { Badge, Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
 import { docView, flagAfter, stats } from "../../shared/derive";
 import { bulk } from "../../shared/first";
-import {
-  Alert,
-  Columns,
-  External,
-  Flag as FlagIcon,
-  Grid,
-  PullRequest,
-} from "../../shared/icons";
+import { Alert, Columns, PullRequest } from "../../shared/icons";
 import { caps, hit, KEYS, inField, which } from "../../shared/keys";
 import { filesDone, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
@@ -53,7 +46,7 @@ import { MapView } from "./MapView";
 import { Panels } from "./Panels";
 import { ReadFirst } from "./ReadFirst";
 import { Rounds } from "./Rounds";
-import { judgeKey, useLooked, useViewed, VerdictBar } from "./Verdict";
+import { judgeKey, useLooked, useViewed } from "./Verdict";
 
 /** A node's name short enough for a chip or a title: a root's sentence is cut at its colon, anything else at 60 characters. */
 const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
@@ -345,7 +338,7 @@ function Workspace({
     [whole, review]
   );
   // Q and E switch the tabs; in Flags, W and S go to the flag before, or the next with no answer; R approves, Shift and R asks for
-  // changes, each pressed again taking it back; Shift and G opens its PR on GitHub
+  // changes, each pressed again taking it back, the verdict's bar Diff's; Shift and G opens its PR on GitHub
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       // Nothing open over the page, but C closing the commits picker it opened
@@ -369,7 +362,7 @@ function Workspace({
       }
       e.preventDefault();
       if (k === "github") {
-        pressKey(k, document.querySelector(".rhead"));
+        openPr(pr?.url);
       } else if (k === "prevTab" || k === "nextTab") {
         const i = MODES.indexOf(mode);
         patch({ mode: MODES[(i + (k === "nextTab" ? 1 : 2)) % 3] });
@@ -418,22 +411,10 @@ function Workspace({
               <span class="minus">−{st.removed}</span>
             </span>
             {entry?.subject && <span class="faint">{entry.subject}</span>}
-            <Rounds review={review} />
           </div>
+          <Rounds review={review} />
         </div>
         <div class="tools">
-          {pr?.url && (
-            <a
-              class="btn small ghost"
-              href={pr.url}
-              target="_blank"
-              rel="noreferrer noopener"
-              {...tip("Open its PR on GitHub", "github")}
-            >
-              <External size={14} /> GitHub
-            </a>
-          )}
-          {id && whole && <VerdictBar entry={id} r={whole} />}
           <span
             class="progress"
             {...tip(
@@ -444,41 +425,6 @@ function Workspace({
             <span class="num">
               {done}/{u.files.size} files reviewed
             </span>
-          </span>
-          <span {...tip("Flows, Map or Flags", "prevTab", "nextTab")}>
-            <Seg<Mode>
-              value={mode}
-              onChange={(m) => patch({ mode: m })}
-              options={[
-                {
-                  value: "split",
-                  label: (
-                    <>
-                      <Columns size={14} /> Flows
-                    </>
-                  ),
-                },
-                {
-                  value: "map",
-                  label: (
-                    <>
-                      <Grid size={14} /> Map
-                    </>
-                  ),
-                },
-                {
-                  value: "flags",
-                  label: (
-                    <>
-                      <FlagIcon size={14} /> Flags{" "}
-                      {review.flags.length ? (
-                        <Badge tone="amber">{review.flags.length}</Badge>
-                      ) : null}
-                    </>
-                  ),
-                },
-              ]}
-            />
           </span>
         </div>
         <ReadFirst review={review} u={u} id={id} />
@@ -493,6 +439,12 @@ function Workspace({
     </div>
   );
 }
+
+/** Opens a change's PR on GitHub, as Shift and G and the box do in Review; a change with none says so. */
+export const openPr = (url: string | undefined) =>
+  url
+    ? void open(url, "_blank", "noopener")
+    : toast("This change has no PR on GitHub");
 
 /** A change's title, Review's and Diff's: its PR's number and title, its branch after; else the change; uncommitted changes say so. */
 export function ChangeTitle({

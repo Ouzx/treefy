@@ -30,6 +30,7 @@ import {
 import { inField, which } from "../../shared/keys";
 import { parts } from "../../shared/md";
 import { roomy, scrollerOf } from "../../shared/scroll";
+import { SideLine } from "../../shared/SideLine";
 import { tip as keyTip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { ago, store as kept, plural } from "../../shared/util";
@@ -729,6 +730,7 @@ export function Viewer({
             />
           )}
         </div>
+        {panel.open && shown && <SideLine name="outline" />}
         {panel.open && shown && (
           <aside
             class="vside"

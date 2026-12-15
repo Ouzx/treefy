@@ -148,7 +148,7 @@ Every branch, worktree and PR in one inbox, by whose move it waits on: yours, th
   <img alt="Reviewing a PR: the root tree on the left, the Settings flow as a diff tree with its added Toggle node picked, and the code that node explains on the right" src="apps/web/public/media/readme/review-light.webp">
 </picture>
 
-The root tree, the flow a change touches as a diff tree, and the code changes each node explains. Press a node, check its changes off (a code card's whole header is its check), answer the flags; the PR body the app writes carries the answers. Progress counts files, as GitHub's header does: `1/5 files reviewed`. A row under the header says what to read first: a fresh agent's pre-review calls (`✗` wrong, `?` worth a look), the places your agent doubted, and the must-read changes; `N` goes to the next, and a must-read change is checked on its own, never with its node or flow. Code no node explains has an entry of its own under the root tree, with a button that asks your agent to explain it. The flow's tree folds to a strip when the code needs the room. A stacked PR shows its stack, a map draws each flow against the files, and a branch's rounds show what changed since the revision you last marked.
+The root tree, the flow a change touches as a diff tree, and the code changes each node explains. Press a node, check its changes off (a code card's whole header is its check), answer the flags; the PR body the app writes carries the answers. Progress counts files, as GitHub's header does: `1/5 files reviewed`; the header holds the change and its progress alone. `N` goes to what to read first: a fresh agent's pre-review calls (`✗` wrong, `?` worth a look), the places your agent doubted, and the must-read changes, which a setting lists in a row under the header; a must-read change is checked on its own, never with its node or flow. Code no node explains has an entry of its own under the root tree, with a button that asks your agent to explain it. The flow's tree folds to a strip when the code needs the room. A side panel's inner edge drags to resize it, a double click putting it back. A stacked PR shows its stack, a map draws each flow against the files, and `Shift` `C` shows what changed in a branch since the revision you last marked.
 
 ### The Wizard: your agent's tour
 
@@ -211,7 +211,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | `Alt` `W`, `Alt` `S` | More of the file above or below what you read, the view staying where it is |
 | `Shift` `Space`, `Shift` `Q` | Fold the card picked; a file changed since your review, what moved or the whole |
 | `Alt` `Q`, `Alt` `E` | In Review, the flow before or after |
-| `Shift` `←` `→` | In Review, the tree narrower or wider |
+| `Shift` `←` `→` | In Review, the tree narrower or wider; in PRs and Docs, the side wider or narrower |
 | `Z` `X`, `Shift` `Z` | In Review, fold the root tree, the files' panel, the flow's tree |
 | `T` or `F4`, `F` | The review session, `F4` from its text box too; add what you picked to it |
 | `Alt` `T` or `Alt` `N` | A new review session |

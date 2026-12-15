@@ -586,6 +586,14 @@ function SystemTab() {
         {on("split", "Split a file by its changes")}
       </Row>
       <Row
+        label="Read first"
+        hint={
+          <Keyed text="A row under Review's header: your agent's calls, its doubts and the must-read changes to read before the rest. Off, [[readFirst]] still goes to the next one." />
+        }
+      >
+        {on("readFirst", "Read first")}
+      </Row>
+      <Row
         label="A change's check"
         hint="Where it sits in the change's header: at its right end, where GitHub puts Viewed, or at its left, before the file."
       >

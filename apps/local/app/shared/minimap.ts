@@ -14,9 +14,12 @@ export interface MapPart {
   doubts: readonly { lines: readonly [number, number] }[];
 }
 
-/** What the minimap draws: a run of added or removed lines, or your agent's mark by its call (a doubt's dq), at a strip's y and height. */
+/**
+ * What the minimap draws: a run of added or removed lines, your agent's mark by its call (a doubt's dq), or a line that holds a match
+ * of the selection (sel), at a strip's y and height.
+ */
 export interface Mark {
-  kind: "add" | "del" | "x" | "q" | "ok" | "dq";
+  kind: "add" | "del" | "x" | "q" | "ok" | "dq" | "sel";
   y: number;
   h: number;
 }
@@ -78,6 +81,35 @@ export function mapMarks(
     }
   }
   return out;
+}
+
+/**
+ * The lines of a card body `height` px high that hold a match of `re`, a selection's, as marks on a strip `strip` px high: each run
+ * of lines the card draws, its changes' or those opened around them, where it sits in the card and its lines' text, a line as tall
+ * as its run shares out.
+ */
+export function matchMarks(
+  runs: readonly { top: number; height: number; lines: readonly string[] }[],
+  re: RegExp,
+  height: number,
+  strip: number
+): Mark[] {
+  const k = height > 0 ? strip / height : 0;
+  const one = new RegExp(re.source, re.flags.replace("g", ""));
+  return runs.flatMap((r) => {
+    const row = r.height / Math.max(1, r.lines.length);
+    return r.lines.flatMap((l, i) =>
+      one.test(l)
+        ? [
+            {
+              kind: "sel" as const,
+              y: Math.round((r.top + i * row) * k),
+              h: Math.max(2, Math.round(row * k)),
+            },
+          ]
+        : []
+    );
+  });
 }
 
 /** Whether a card is long enough for a minimap: more than about two screens of its pane. */

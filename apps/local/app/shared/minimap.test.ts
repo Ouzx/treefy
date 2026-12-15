@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { longEnough, mapMarks, seek, viewBox } from "./minimap";
+import { longEnough, mapMarks, matchMarks, seek, viewBox } from "./minimap";
 
 describe("a long card's minimap", () => {
   // A card 1000 px high: a hunk at 400 (two lines kept, two removed, three added), a strip 100 px high
@@ -31,6 +31,20 @@ describe("a long card's minimap", () => {
     expect(marks.filter((m) => m.kind === "dq")).toEqual([
       { kind: "dq", y: 52, h: 4 },
     ]);
+  });
+
+  test("a selection's other matches, in any case, at the lines that hold them, the lines opened around the changes too (round 11)", () => {
+    // The change's lines, then a gap of 4 unchanged lines under it, 160 px high
+    const runs = [
+      { top: 400, height: 280, lines: part.lines.map((l) => l.slice(1)) },
+      { top: 680, height: 160, lines: ["x", "the D", "y", "d d"] },
+    ];
+    expect(matchMarks(runs, /d/gi, 1000, 100)).toEqual([
+      { kind: "sel", y: 52, h: 4 },
+      { kind: "sel", y: 72, h: 4 },
+      { kind: "sel", y: 80, h: 4 },
+    ]);
+    expect(matchMarks(runs, /zz/gi, 1000, 100)).toEqual([]);
   });
 
   test("shown only for a card longer than about two screens", () => {

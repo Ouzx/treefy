@@ -46,6 +46,7 @@ import {
   roomy,
   unreveal,
 } from "../../shared/scroll";
+import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
 import { ancestors, rootOf } from "../../shared/tree";
 import { flowDrag, store as kept } from "../../shared/util";
@@ -1147,6 +1148,7 @@ export function Panels({
             onFiles={() => setShowFiles(!showFiles)}
           />
         </section>
+        {showFiles && <SideLine name="files" />}
         {showFiles && (
           <aside class="pane filespane" aria-label="Changed files">
             <FilesPane

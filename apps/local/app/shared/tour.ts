@@ -158,8 +158,8 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "A key's variant",
-    text: "A key with its capital does the next thing along: [[approve]] approves the change, [[changes]] asks for changes; [[note]] adds what you picked to the review session, [[nextNote]] goes where its next note points.",
-    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
+    text: "A key with its capital does the next thing along: [[approve]] approves the change, [[changes]] asks for changes, in Review too, their bar here in Diff; [[note]] adds what you picked to the review session, [[nextNote]] goes where its next note points.",
+    route: { view: "diff", entry: BRANCH },
     target: ".verdict",
   },
   {

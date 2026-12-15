@@ -310,7 +310,8 @@
   cursor: default;
 }
 /* A long card's minimap (shared/Minimap.tsx): a thin strip held at its right edge under its header as you read down it, taking no
-   room; its changes down its left, your agent's marks down its right, the view's place a frame over it */
+   room; its changes down its left, a selection's matches beside them, your agent's marks down its right, the view's place a frame
+   over it */
 .minimap {
   position: sticky;
   top: calc(var(--stick, 0px) + 52px);
@@ -325,7 +326,7 @@
   display: flex;
 }
 .minimap .mm {
-  width: 10px;
+  width: 14px;
   height: var(--mmh, 0px);
   margin-right: 3px;
   border-radius: 3px;
@@ -339,7 +340,7 @@
   position: absolute;
   top: 0;
   right: 1px;
-  width: 14px;
+  width: 18px;
   border: 1px solid var(--fg-3);
   border-radius: 3px;
   background: color-mix(in srgb, var(--fg) 10%, transparent);

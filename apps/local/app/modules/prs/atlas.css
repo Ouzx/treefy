@@ -3,7 +3,13 @@
   position: relative;
   height: calc(calc(100 * var(--vh)) - var(--top));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) min(var(--side-w, 320px), 60%);
+}
+/* The side and its line over its border, in one grid area, where the side shows beside the map (shared/SideLine.tsx) */
+@media (min-width: 1181px) {
+  .atlas-wrap > :is(.atlas-side, .sideline) {
+    grid-area: 1 / 2;
+  }
 }
 .atlas-stage {
   position: relative;
@@ -199,7 +205,10 @@
 }
 /* A doc read in the docs atlas's side, which widens for it */
 .atlas-wrap.reading {
-  grid-template-columns: minmax(0, 1fr) min(640px, calc(46 * var(--vw)));
+  grid-template-columns: minmax(0, 1fr) min(
+      var(--side-w, min(640px, calc(46 * var(--vw)))),
+      70%
+    );
 }
 .docpanel {
   display: flex;

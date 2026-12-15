@@ -1,0 +1,38 @@
+/* A side panel's inner edge, a line to drag as Review's tree's is (shared/SideLine.tsx): no room of its own, laid over the panel's
+   own border in its grid area or beside it, wider to the pointer than it looks; its grip Review's line's, as it's hovered or held.
+   Only where the panel shows beside what it serves: a narrow window keeps its layout (shared/narrow.css) */
+.sideline {
+  position: relative;
+  z-index: 7;
+  width: 0;
+  justify-self: start;
+  cursor: col-resize;
+  touch-action: none;
+}
+/* Mostly over the panel, so the scrollbar of what it serves, at its right edge, stays the scrollbar's */
+.sideline::before {
+  content: "";
+  position: absolute;
+  inset: 0 -5px 0 -2px;
+}
+.sideline::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  width: 3px;
+  height: 32px;
+  margin-top: -16px;
+  border-radius: 3px;
+  background: var(--border-2);
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.sideline:is(:hover, :active)::after {
+  opacity: 1;
+}
+@media (max-width: 900px) {
+  .sideline {
+    display: none;
+  }
+}

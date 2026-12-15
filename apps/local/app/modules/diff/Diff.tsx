@@ -38,6 +38,7 @@ import {
   useGenerated,
 } from "../../shared/NoiseMenu";
 import { flash, reveal, revealCard } from "../../shared/scroll";
+import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural, store as kept } from "../../shared/util";
 import {
@@ -550,6 +551,7 @@ function Cards({
             </Empty>
           )}
         </section>
+        {showFiles && <SideLine name="files" />}
         {showFiles && (
           <aside class="pane filespane" aria-label="Changed files">
             <FilesPane

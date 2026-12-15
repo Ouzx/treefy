@@ -1,5 +1,6 @@
 /* Beside a file: its outline, the symbol in view lit, a dot where the change touches one, the nodes that name it */
 .vmain {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -10,7 +11,7 @@
   min-width: 0;
 }
 .vside {
-  width: 280px;
+  width: min(var(--side-w, 280px), 50%);
   flex: none;
   min-height: 0;
   overflow: auto;
@@ -137,7 +138,7 @@
 }
 @media (max-width: 1180px) {
   .vside {
-    width: 220px;
+    width: min(var(--side-w, 220px), 50%);
   }
 }
 @media (max-width: 900px) {

@@ -3,13 +3,17 @@
  * on screen (Review's, the Wizard's and Diff's cards, Files' file), each pattern its own CSS highlight, drawn again as rows draw
  * or scroll into view. Rows are drawn only near the view (shared/VList.tsx), so only those are read: a long file costs what it shows.
  */
+import { signal } from "@preact/signals";
 import { escapeRegExp } from "@treefy/core";
 
 /** The code drawn on the page: a change's lines, a gap's, Files' lines. */
 const CODE = ".cl .src, .fl .src";
 
-/** A text as itself: its characters as written, case and all. */
-export const literal = (text: string) => new RegExp(escapeRegExp(text), "g");
+/** A text as itself: its characters as written, a dot or a bracket itself, in any case. */
+export const literal = (text: string) => new RegExp(escapeRegExp(text), "gi");
+
+/** The selection's pattern while one in code lights its other places: what a long card's minimap marks too (shared/Minimap.tsx). */
+export const selection = signal<RegExp | undefined>(undefined);
 
 /** What a selection lights the other places of: two characters or more, on one line, never whitespace alone. */
 export const selected = (text: string) =>
@@ -101,8 +105,9 @@ export function light(name: string, re: RegExp | undefined) {
 }
 
 /**
- * A selection in code lights every other place its text appears in the code on screen, after a short pause: two characters or
- * more, never whitespace alone; it goes when the selection does. Started once, as the app starts.
+ * A selection in code lights every other place its text appears in the code on screen, in any case, after a short pause, and a
+ * long card's minimap marks them all: two characters or more, never whitespace alone; it goes when the selection does. Started
+ * once, as the app starts.
  */
 export function lightSelections() {
   let wait = 0;
@@ -116,7 +121,8 @@ export function lightSelections() {
         s && !s.isCollapsed && el?.closest(CODE)
           ? selected(s.toString())
           : undefined;
-      light("sel-all", text ? literal(text) : undefined);
+      selection.value = text ? literal(text) : undefined;
+      light("sel-all", selection.value);
     }, 250);
   });
 }
