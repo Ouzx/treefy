@@ -267,6 +267,12 @@ test.describe("Diff, its keys and its reads", () => {
     page,
   }) => {
     await open(page, views.diff);
+    let saved = 0;
+    page.on("response", (r) => {
+      if (r.url().includes("/api/marks?") && r.request().method() === "POST") {
+        saved++;
+      }
+    });
     const row = page.locator(".filespane .xtree .xr.file").first();
     const circle = row.locator(".ck");
     const path = (await row.getAttribute("data-path"))!;
@@ -290,6 +296,8 @@ test.describe("Diff, its keys and its reads", () => {
     await circle.click();
     await expect(circle).toHaveAttribute("aria-pressed", "false");
     await expect.poll(cards).not.toContain(true);
+    // Both saved before the page goes, or the next check opens on the check still there
+    await expect.poll(() => saved).toBe(2);
   });
 
   test("opened again, it reads none of its files again: each is read once for the change shown", async ({
@@ -787,8 +795,104 @@ for (const width of widths) {
       expect(wrong).toEqual([]);
       expect(await overflow(page)).toEqual([]);
     });
+
+    test("a row's time sits right before its next action, on that line; a long title wraps to three lines at most, whole in its tooltip (round 14)", async ({
+      page,
+    }) => {
+      await fakePrs(
+        page,
+        {
+          "wt/steep-alarm": { number: 12, state: "open", title: LONG_TITLE },
+          "wt/big": { number: 13, state: "open", title: "A big record" },
+        },
+        AWAY.slice(0, 2)
+      );
+      await open(page, "#overview");
+      await expect(page.locator(".ix-row .skel")).toHaveCount(0);
+      const wrong = await page.evaluate(() => {
+        const out: string[] = [];
+        for (const row of document.querySelectorAll(".ix-row")) {
+          const name = row.querySelector(".ix-name")?.textContent;
+          const when = row.querySelector(".ix-when")!.getBoundingClientRect();
+          const go = row.querySelector(".ix-go")?.getBoundingClientRect();
+          if (row.querySelector(".ix-nums .ix-when")) {
+            out.push(`the time of ${name} beside its lines`);
+          }
+          if (
+            go &&
+            (when.right > go.left ||
+              go.left - when.right > 16 ||
+              Math.abs(when.top + when.bottom - go.top - go.bottom) > 2)
+          ) {
+            out.push(`the time of ${name} not right before its action`);
+          }
+        }
+        return out;
+      });
+      expect(wrong).toEqual([]);
+      // The long title: more than a line, three at most, cut; its tooltip whole once the pointer is on it. A short one, one line, none
+      const long = page.locator(".ix-title", { hasText: /^A reminder/ });
+      const short = page.locator(".ix-title", { hasText: "A big record" });
+      // In lines, as tall as its number beside it
+      const lines = (el: HTMLElement) =>
+        Math.round(
+          el.getBoundingClientRect().height /
+            el.previousElementSibling!.getBoundingClientRect().height
+        );
+      expect(await long.evaluate(lines)).toBe(3);
+      expect(await short.evaluate(lines)).toBe(1);
+      await long.hover();
+      await expect(long).toHaveAttribute("title", LONG_TITLE);
+      await short.hover();
+      await expect(short).not.toHaveAttribute("title");
+      expect(await overflow(page)).toEqual([]);
+    });
+
+    test("each number's icon sits faint behind it in its cell's corner, cut at the cell's edge (round 14)", async ({
+      page,
+    }) => {
+      await fakePrs(page, {});
+      await open(page, "#overview");
+      await expect(page.locator(".band .stat")).toHaveCount(8);
+      await expect(page.locator(".band .skel")).toHaveCount(0);
+      const wrong = await page.evaluate(() => {
+        const out: string[] = [];
+        for (const stat of document.querySelectorAll(".band .stat")) {
+          const k = stat.querySelector(".k")!.textContent;
+          const cell = stat.getBoundingClientRect();
+          const clip = stat.querySelector(".stat-ico")!;
+          const c = clip.getBoundingClientRect();
+          const icon = clip.querySelector("svg")!.getBoundingClientRect();
+          if (
+            getComputedStyle(clip).overflow !== "hidden" ||
+            Math.abs(c.left - cell.left) + Math.abs(c.right - cell.right) > 1 ||
+            Math.abs(c.top - cell.top) + Math.abs(c.bottom - cell.bottom) > 1
+          ) {
+            out.push(`${k}: its icon isn't cut at its cell`);
+          }
+          if (icon.right <= cell.right && icon.bottom <= cell.bottom) {
+            out.push(`${k}: its icon is all inside its cell`);
+          }
+          if (icon.left < cell.left + cell.width / 3 || icon.top < cell.top) {
+            out.push(`${k}: its icon isn't in its corner`);
+          }
+          if (
+            Number(getComputedStyle(clip.querySelector("svg")!).opacity) > 0.15
+          ) {
+            out.push(`${k}: its icon isn't faint`);
+          }
+        }
+        return out;
+      });
+      expect(wrong).toEqual([]);
+      expect(await overflow(page)).toEqual([]);
+    });
   });
 }
+
+/** A PR title long enough to wrap past three lines at any width, made up. */
+const LONG_TITLE =
+  "A reminder a minute before the cup is ready, with a chime that grows a little louder each second until someone stops it, a second one for the milk, a third for the sugar, a setting for the quiet hours when none of them ring at all, so a late cup never wakes the house, and a short note in the log of every cup brewed that day, its leaves, its water and how long it steeped";
 
 for (const theme of ["light", "dark"] as const) {
   for (const [width, zoom] of [
@@ -1010,7 +1114,15 @@ test.describe("zen mode and auto zen (round 13)", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, views.diff.replace("steep-alarm", "big"));
+    // Each frame as the browser draws it: the bars' slide and a held pane's scroll in step
+    await open(
+      page,
+      views.diff.replace("steep-alarm", "big"),
+      "dark",
+      undefined,
+      undefined,
+      false
+    );
     // Each frame of a slide, from just before Alt and Z: the bars' foot, a line's top, the cards' foot and where they're scrolled
     const slide = () =>
       page.evaluate(

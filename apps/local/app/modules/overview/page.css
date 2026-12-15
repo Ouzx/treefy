@@ -139,6 +139,7 @@
 /* A number wrapped to a line of its own has a whole hairline over it; on the band's first line that one is clipped too */
 .stat {
   position: relative;
+  isolation: isolate;
   flex: 1 0 auto;
   margin-top: -1px;
   padding: 12px 20px;
@@ -170,6 +171,34 @@
   display: inline-block;
   animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
 }
+/* Each number's icon, large and faint behind it in its cell's bottom right corner, partly past the cell and cut at its edge; on hover
+   it lifts and turns a little, and shows a shade more */
+.stat-ico {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.stat-ico svg {
+  position: absolute;
+  right: -4px;
+  bottom: -8px;
+  stroke-width: 1.2;
+  color: var(--fg);
+  opacity: 0.09;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.stat:hover .stat-ico svg {
+  opacity: 0.14;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stat:hover .stat-ico svg {
+    transform: translate(-3px, -4px) rotate(-8deg);
+  }
+}
 .stat .v .skel {
   width: 40px;
   height: 20px;
@@ -178,6 +207,11 @@
 @media (max-width: 560px) {
   .stat {
     padding: 10px 16px;
+  }
+  /* A narrow cell's icon smaller, clear of its numbers */
+  .stat-ico svg {
+    width: 40px;
+    height: 40px;
   }
 }
 /* The PRs as three small counts, each in its state's colour beside its glyph, as the rows draw them */

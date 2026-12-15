@@ -8,12 +8,19 @@ import { docView, factsOf } from "../../shared/derive";
 import {
   Alert,
   Arrow,
+  Book,
   Branch,
   Check,
   ChevronRight,
+  Code,
+  Commit,
+  Diff,
   Info,
   Link,
+  PullRequest,
   Sparkles,
+  Tree,
+  Worktree,
 } from "../../shared/icons";
 import {
   groupOf,
@@ -349,6 +356,7 @@ export function Overview() {
           <div class="band-group">
             <Stat
               k="Tree docs"
+              icon={<Book size={BIG} />}
               v={cat.flows.length}
               title={
                 facts.rooted
@@ -356,9 +364,10 @@ export function Overview() {
                   : undefined
               }
             />
-            <Stat k="Nodes" v={facts.nodes} />
+            <Stat k="Nodes" icon={<Tree size={BIG} />} v={facts.nodes} />
             <Stat
               k="References"
+              icon={<Code size={BIG} />}
               v={facts.refs}
               title={`in ${plural(facts.files, "file")}`}
             />
@@ -366,6 +375,7 @@ export function Overview() {
           <div class="band-group">
             <Stat
               k="Open changes"
+              icon={<Diff size={BIG} />}
               v={p.entries.length - commits.length}
               title={
                 commits.length
@@ -377,11 +387,13 @@ export function Overview() {
               <>
                 <Stat
                   k="Commits"
+                  icon={<Commit size={BIG} />}
                   v={about?.commits}
                   title={about && `on ${about.base}`}
                 />
                 <Stat
                   k="Pull requests"
+                  icon={<PullRequest size={BIG} />}
                   v={
                     about &&
                     (about.prs ? (
@@ -408,8 +420,16 @@ export function Overview() {
                       : undefined
                   }
                 />
-                <Stat k="Branches" v={about?.branches} />
-                <Stat k="Worktrees" v={about?.worktrees} />
+                <Stat
+                  k="Branches"
+                  icon={<Branch size={BIG} />}
+                  v={about?.branches}
+                />
+                <Stat
+                  k="Worktrees"
+                  icon={<Worktree size={BIG} />}
+                  v={about?.worktrees}
+                />
               </>
             )}
           </div>
@@ -614,17 +634,23 @@ export function Overview() {
   );
 }
 
-/** A number of the band under its word, what more there is to say in its title; a skeleton while it's read. */
+/** The size of a number's icon in the band, behind it in its cell's corner. */
+const BIG = 48;
+
+/** A number of the band under its word, its icon behind it, what more there is to say in its title; a skeleton while it's read. */
 const Stat = ({
   k,
+  icon,
   v,
   title,
 }: {
   k: string;
+  icon: ComponentChildren;
   v?: ComponentChildren;
   title?: string;
 }) => (
   <div class="stat" title={title}>
+    <span class="stat-ico">{icon}</span>
     <div class="k">{k}</div>
     <div class="v">
       {v === undefined ? (

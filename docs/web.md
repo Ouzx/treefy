@@ -286,6 +286,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its name, and on its row Review and the change next: its PR's number and branch, else its name; under them its branch and commit (apps/local/app/modules/overview/Overview.tsx#Overview)
 │   │     its numbers one slim band (ADR-122): the docs' cluster, tree docs, nodes and references, worked out from the catalog (apps/local/app/shared/derive.ts#factsOf)
 │   │     then the repo's: its open changes, and from the server its base's commits, its PRs as three counts in their states' colours, its branches and worktrees, each a skeleton until read (apps/local/app/modules/overview/Overview.tsx#Overview)
+│   │     each number with its icon behind it, large and faint in its cell's corner, cut at its edge, lifting a little on hover (apps/local/app/modules/overview/page.css)
 │   │     every list 5 at first, then 10 a page, plain previous and next: the recent commits and each inbox section (apps/local/app/modules/overview/pager.tsx#pageOf, apps/local/app/modules/overview/pager.tsx#Pager)
 │   │     every row on screen has its review read by itself, two at a time, in the order shown; a page shown reads its rows
 │   │     under Health and the atlas, each only with something to say: the related repos, its parent, its contributors (apps/local/app/modules/overview/Around.tsx#Around)
@@ -295,8 +296,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     repos its docs link into that aren't linked: "N repos to link" under its name, which opens Settings at them, only while there are some (apps/local/app/modules/settings/LinkedRepos.tsx#goLink)
 │   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/shared/inbox.ts#sortOf
 │   │   │     a PR read first: its number and title; a branch with none, its name and newest commit (apps/local/app/shared/prs.ts#titleOf)
+│   │   │     a PR's title wrapped to three lines at most, whole in its tooltip where it's cut (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
 │   │   │     a PR's state on its glyph, as GitHub draws it: open, a draft, merged or closed, with a title on hover (apps/local/app/modules/overview/InboxRow.tsx#PrIcon)
-│   │   │     its right side three lines centred against its left: source → target, a long branch cut short, whole on hover; its lines, flags and age; its next action (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
+│   │   │     its right side three lines centred against its left: source → target, a long branch cut short, whole on hover; its lines and flags; its age right before its next action (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
 │   │   │     a why that only repeats its section's title left out: waiting on your review, merged (apps/local/app/shared/inbox.ts#echoes)
 │   │   │     a section past five rows shown 5 at first, then 10 a page, as the recent commits are; W and S walk the rows shown
 │   │   │     in Overview's order: the sections waiting on someone, then where work stands, then merged lately (apps/local/app/shared/inbox.ts#OVERVIEW)

@@ -164,7 +164,20 @@ export function InboxRow({
           {pr?.number ? (
             <span class="ix-name">
               <span class="ix-num">#{pr.number}</span>
-              <span class="ix-title">{pr.title}</span>
+              {/* Up to three lines; cut, it's whole in its tooltip */}
+              <span
+                class="ix-title"
+                onPointerEnter={(ev) => {
+                  const t = ev.currentTarget;
+                  if (t.scrollHeight > t.clientHeight) {
+                    t.title = pr.title;
+                  } else {
+                    t.removeAttribute("title");
+                  }
+                }}
+              >
+                {pr.title}
+              </span>
             </span>
           ) : (
             <span class="ix-name">
@@ -194,7 +207,7 @@ export function InboxRow({
           )}
         </span>
       </button>
-      {/* Its right side, a stack of three lines centred against its left: where it merges, its lines, flags and age, its next action */}
+      {/* Its right side, a stack of three lines centred against its left: where it merges, its lines and flags, its age and next action */}
       <span class="ix-side">
         {pr && (
           <span class="ix-ref mono" title={`${pr.head} → ${pr.base}`}>
@@ -243,9 +256,9 @@ export function InboxRow({
           {e?.target.kind === "worktree" && (
             <span class="ix-pr faint">uncommitted</span>
           )}
-          <span class="ix-when">{ago(row.date)}</span>
         </span>
         <span class="ix-next">
+          <span class="ix-when">{ago(row.date)}</span>
           <NextAction row={row} g={g} act={!!act} open={open} />
         </span>
       </span>

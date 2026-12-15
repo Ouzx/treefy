@@ -250,13 +250,16 @@
   white-space: nowrap;
   font-weight: 500;
 }
-/* A PR's row: its title, as its subject; its branch in the top right's source → target */
+/* A PR's row: its title, as its subject, wrapped to three lines at most beside its number; its branch in the top right's source →
+   target */
 .ix-title {
   flex: 0 1 auto;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-weight: 500;
 }
 .ix-num {
@@ -288,8 +291,8 @@
   gap: 4px;
   font-size: var(--text-sm);
 }
-/* Its right side, three lines right-aligned (ADR-122): source → target, its lines, flags and age, its next action; the same 12px above
-   and below as its left block, so its pills never meet the row's edge */
+/* Its right side, three lines right-aligned (ADR-122): source → target, its lines and flags, its age right before its next action;
+   the same 12px above and below as its left block, so its pills never meet the row's edge */
 .ix-side {
   display: flex;
   flex-direction: column;
@@ -363,10 +366,10 @@
 }
 .ix-next {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-}
-.ix-next:empty {
-  display: none;
+  gap: 8px;
 }
 .ix-go:hover {
   transform: translateY(-1px);

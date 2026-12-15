@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Opens the app at a route, in a theme, with its tour offered already and the review session folded, at a time that never moves; on a
+ * Opens the app at a route, in a theme, with its tour offered already and the review session folded, at a time that never moves, or
+ * not `fixed`, on the browser's own timers: a fixed clock runs each frame's callbacks as timers of its own, apart from the frame; on a
  * project the server serves, else the one it started with; in a color theme, else treefy's.
  */
 export async function open(
@@ -9,10 +10,13 @@ export async function open(
   hash: string,
   theme: "light" | "dark" = "dark",
   project?: string,
-  colors?: string
+  colors?: string,
+  fixed = true
 ) {
   const link = process.env.TREEFY_E2E_URL!;
-  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  if (fixed) {
+    await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  }
   await page.goto(link);
   await page.evaluate(
     ([theme, project, colors]) => {
