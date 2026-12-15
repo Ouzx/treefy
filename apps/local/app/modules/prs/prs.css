@@ -315,6 +315,12 @@ a.pfail:hover {
   gap: 8px;
   flex-wrap: wrap;
 }
+/* When the repo last synced with its remote, quietly at the row's end (ADR-117) */
+.psynced {
+  align-self: center;
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
 .prow.prestack {
   gap: 8px;
   color: var(--amber);

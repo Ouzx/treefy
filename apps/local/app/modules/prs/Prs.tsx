@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals";
+import { effect, signal, untracked } from "@preact/signals";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { Badge } from "../../shared/bits";
@@ -31,7 +31,7 @@ import {
   writeNote,
   reviewed as yourReview,
 } from "../../store";
-import type { Checks, Pr, PrGraph, PrLink } from "../../types";
+import type { Checks, Pr, PrGraph, PrLink, Synced } from "../../types";
 import {
   askCheckout,
   askCleanup,
@@ -42,6 +42,8 @@ import {
   Restack,
   WAY,
 } from "./actions";
+import { syncDue } from "./sync";
+import type { Why } from "./sync";
 
 export const STATES: Pr["state"][] = [
   "open",
@@ -317,8 +319,11 @@ export function PrSide({
           <button
             type="button"
             class="btn small ghost"
-            onClick={() => reload(true)}
-            {...tip("Read the PRs from GitHub again", "reread")}
+            onClick={() => void sync(name.value, "asked")}
+            {...tip(
+              "Fetch the remote's branches, and read the PRs from GitHub again",
+              "reread"
+            )}
           >
             Read again
           </button>
@@ -335,6 +340,7 @@ export function PrSide({
               <Broom /> Clean up <span class="num faint">{merged}</span>
             </button>
           )}
+          <SyncedLine />
         </div>
       </div>
       {connecting && (
@@ -757,4 +763,85 @@ export async function readPrs(again = false) {
   const put = (g: PrGraph) =>
     void (name.value === at && (graph.value = { at, g }));
   put(await src.value.prs(at, again, put));
+}
+
+/** Each project's last sync as the server said it, and the ones syncing now: the PRs tab says when, quietly. */
+export const synced = signal<Readonly<Record<string, Synced>>>({});
+export const syncing = signal<ReadonlySet<string>>(new Set());
+const asked = new Map<string, number>();
+
+/**
+ * Syncs a project with its remote, when due (ADR-117): the server fetches it, never two at once, and reads its PRs again; then the
+ * page reads them, and the project, so the change switcher and the PR lists show what landed. A failure is said where the time is,
+ * once, never as a toast. A snapshot has no remote: Read again reads its PRs again.
+ */
+export async function sync(at: string, why: Why) {
+  const s = src.value;
+  if (!at || !syncDue(why, asked.get(at), Date.now())) {
+    return;
+  }
+  if (!s.sync) {
+    return why === "asked" ? readPrs(true).catch(() => {}) : undefined;
+  }
+  asked.set(at, Date.now());
+  syncing.value = new Set(syncing.value).add(at);
+  const done = await s.sync(at).catch((e: unknown): Synced => ({
+    at: new Date().toISOString(),
+    remote: true,
+    error: e instanceof Error ? e.message : String(e),
+  }));
+  const still = new Set(syncing.value);
+  still.delete(at);
+  synced.value = { ...synced.value, [at]: done };
+  syncing.value = still;
+  if (name.value === at) {
+    await Promise.all([
+      readPrs().catch(() => {}),
+      s
+        .project(at, (p) => name.value === at && (project.value = p), true)
+        .catch(() => {}),
+    ]);
+  }
+}
+
+/** Syncs the project open as the app runs (ADR-117): as it opens, every five minutes, and as the window comes back after five or more. */
+export function keepSynced() {
+  effect(() => {
+    const at = name.value;
+    untracked(() => void sync(at, "open"));
+  });
+  setInterval(() => void sync(name.peek(), "tick"), 30_000);
+  const front = () =>
+    document.visibilityState === "visible" && void sync(name.peek(), "front");
+  document.addEventListener("visibilitychange", front);
+  addEventListener("focus", front);
+}
+
+/** When the project open last synced with its remote, quietly, beside Read again: syncing, a minute ago, or that it couldn't, and why. */
+function SyncedLine() {
+  // Said again as time passes, so its "ago" keeps up
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const s = synced.value[name.value];
+  if (syncing.value.has(name.value)) {
+    return <span class="psynced faint">Syncing…</span>;
+  }
+  if (!s?.remote) {
+    return null;
+  }
+  return s.error ? (
+    <span class="psynced faint" title={`The remote wasn't fetched: ${s.error}`}>
+      Not synced
+    </span>
+  ) : (
+    <span
+      class="psynced faint"
+      title="The remote's branches fetched, and the PRs read again: by itself every five minutes, or by Read again"
+    >
+      Synced {ago(s.at)}
+    </span>
+  );
 }

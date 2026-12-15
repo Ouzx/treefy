@@ -16,6 +16,7 @@ import type {
   Side,
   Snapshot,
   Source,
+  Synced,
   Tour,
   Doubt,
 } from "./types";
@@ -376,6 +377,12 @@ export function api(key?: string): Source {
       }),
     prs: (name, again, fresh) =>
       kept<PrGraph>(`/api/prs?${of(name)}${again ? "&again=1" : ""}`, fresh),
+    sync: (name) =>
+      json<Synced>(`/api/sync?${of(name)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
     lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
     act: (name, action, input) =>
       json(`/api/prs/${action}?${of(name)}`, {

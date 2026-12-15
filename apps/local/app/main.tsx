@@ -1,6 +1,7 @@
 import { effect } from "@preact/signals";
 import { render } from "preact";
 
+import { keepSynced } from "./modules/prs/Prs";
 import { watchRing } from "./modules/shell/ring";
 import { Shell } from "./modules/shell/Shell";
 import { Unreached } from "./modules/shell/Unreached";
@@ -241,6 +242,8 @@ void (async () => {
     [asked, last].find((n) => names.value.includes(n)) ?? names.value[0];
   // Listening first: a tour started while the first repo reads swaps the source, and its sample has no events to listen to
   listen();
+  // The project open synced with its remote, as it opens and every five minutes (ADR-117)
+  keepSynced();
   if (first) {
     await open(first);
   }

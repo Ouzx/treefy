@@ -6,7 +6,7 @@ import { deleteLink, links, saveLink } from "../../shared/notes";
 import type { Repo, Served } from "../repos/repo";
 import { act, Refusal } from "./actions";
 
-/** A repo's PRs and where its work stands, each as kept; a PR acted on; the links drawn between PRs. */
+/** A repo's PRs and where its work stands, each as kept; the repo synced with its remote; a PR acted on; the links drawn between PRs. */
 export async function prsRoutes(
   { req, url, q }: Ask,
   repo: Repo,
@@ -20,6 +20,9 @@ export async function prsRoutes(
       } catch (e) {
         return fail(500, `the PRs weren't read: ${message(e)}`);
       }
+    }
+    case "POST /api/sync": {
+      return Response.json(await repo.sync());
     }
     case "GET /api/lanes": {
       try {

@@ -70,6 +70,8 @@ export function keep<T>(
   return {
     /** The copy kept, else the one being built, else a new one. */
     value: async () => (await load(), last ?? (await run())).value,
+    /** A build that starts now, or after the one running, however young the copy kept: what it built. */
+    again: async () => (await anew()).value,
     /** The answer to an ask: after a tag, the build behind it; with again, a new build. */
     async answer(after: string, again = false): Promise<Response> {
       await load();

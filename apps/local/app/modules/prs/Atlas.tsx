@@ -39,7 +39,7 @@ import { docsGraph, prsGraph } from "../graph/graphs";
 import { AtlasEmpty } from "./AtlasEmpty";
 import { DocTip } from "./DocTip";
 import { GraphLegend } from "./GraphLegend";
-import { isNews, PrSide, shownStates, STATES } from "./Prs";
+import { isNews, PrSide, shownStates, STATES, sync } from "./Prs";
 import { ShapePicker } from "./ShapePicker";
 import { layout, lighting } from "./stars";
 
@@ -666,7 +666,11 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           <DocTip api={tip} stage={stage} cat={cat} lit={lit} review={review} />
         )}
         {none && (
-          <AtlasEmpty kind={which} g={prs} reload={() => loadPrs(true)} />
+          <AtlasEmpty
+            kind={which}
+            g={prs}
+            reload={() => void sync(name.value, "asked").then(() => loadPrs())}
+          />
         )}
         {hidden && (
           <div class="atlas-empty">

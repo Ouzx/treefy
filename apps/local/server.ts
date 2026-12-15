@@ -35,6 +35,7 @@ import { pickFolder } from "./modules/repos/pick";
 import { repoAt } from "./modules/repos/repo";
 import type { Repo, Served } from "./modules/repos/repo";
 import { reposRoutes } from "./modules/repos/repos.routes";
+import { fetchRemote } from "./modules/repos/sync";
 import { reviewRoutes } from "./modules/review/review.routes";
 import { pruneOld } from "./shared/clean";
 import { safe } from "./shared/data";
@@ -157,6 +158,7 @@ export async function serve({
   dev = false,
   dist = join(import.meta.dirname, "dist"),
   gh = ghCli,
+  fetch = fetchRemote,
   pick = pickFolder,
   show,
   launch = openFile,
@@ -169,6 +171,8 @@ export async function serve({
   dev?: boolean;
   dist?: string;
   gh?: Gh;
+  /** Fetches a repo's remote, as the app asks it to (modules/repos/sync.ts#fetchRemote); a test gives its own, so none goes out. */
+  fetch?: (top: string) => Promise<boolean>;
   pick?: () => Promise<string | undefined>;
   show?: (page: string) => void;
   /** Opens a file in the OS's default app (open.ts#openFile); a test gives its own, so none opens for real. */
@@ -232,7 +236,7 @@ export async function serve({
     for (let i = 2; repos.has(name); i++) {
       name = `${basename(top)}-${i}`;
     }
-    const repo = repoAt(top, name, { gh, cacheOf, tell });
+    const repo = repoAt(top, name, { gh, fetch, cacheOf, tell });
     repos.set(name, repo);
     if (warm) {
       repo.ahead();

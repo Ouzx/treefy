@@ -224,6 +224,13 @@ export interface PrGraph {
   method?: Method;
 }
 
+/** A repo synced with its remote (ADR-117): when, whether it has a remote to fetch, and why the fetch failed, when it did. */
+export interface Synced {
+  at: string;
+  remote: boolean;
+  error?: string;
+}
+
 /** A connection you draw between two PRs (or branches), with a word on why. */
 export interface PrLink {
   from: string;
@@ -510,6 +517,8 @@ export interface Source {
     again?: boolean,
     fresh?: (g: PrGraph) => void
   ): Promise<PrGraph>;
+  /** The server only: syncs a repo with its remote, its branches fetched and its PRs read again, one sync at a time (ADR-117). */
+  sync?(name: string): Promise<Synced>;
   /** The server only: where the work stands, each branch against the base; kept, as a project is. */
   lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>;
   /** The server only: an action on the PRs, its input as JSON; what it did, else it rejects with why it was refused. */

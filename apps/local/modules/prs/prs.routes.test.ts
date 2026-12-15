@@ -97,6 +97,91 @@ describe("notes and tours", () => {
   });
 });
 
+describe("syncing with the remote (ADR-117)", () => {
+  /** A stand-in fetch that counts its runs and waits until let go, failing with `fail` when given, as a remote that isn't there. */
+  const fetcher = (remote = true) => {
+    const f = {
+      runs: 0,
+      fail: "",
+      go: () => {},
+      fetch: async () => {
+        f.runs++;
+        await new Promise<void>((r) => (f.go = r));
+        if (f.fail) {
+          throw new Error(f.fail);
+        }
+        return remote;
+      },
+    };
+    return f;
+  };
+  const sync = (send: Awaited<ReturnType<typeof start>>["send"]) =>
+    send("POST", "/api/sync", "{}", { "content-type": "application/json" });
+
+  test("POST /api/sync fetches the remote, one at a time, then reads the PRs again, kept a minute or not: a branch's new PR shows as a PR", async () => {
+    let listed: object[] = [];
+    const f = fetcher();
+    const { send, json } = await start(fixture(), {
+      gh: async () => JSON.stringify(listed),
+      fetch: f.fetch,
+    });
+    const before = await json("/api/prs");
+    expect(before.prs.map((p: { id: string }) => p.id)).toEqual([
+      "branch:wt/send",
+    ]);
+    // The PR opened since, on GitHub; two asks while the fetch runs share it
+    listed = [PR];
+    const [a, b] = [sync(send), sync(send)];
+    for (let i = 0; i < 100 && !f.runs; i++) {
+      await sleep(5);
+    }
+    f.go();
+    const said = await Promise.all([a, b].map(async (r) => (await r).json()));
+    expect(f.runs).toBe(1);
+    expect(said[0]).toEqual(said[1]);
+    expect(said[0]).toEqual({ at: expect.any(String), remote: true });
+    expect(Date.parse(said[0].at)).toBeGreaterThan(Date.now() - 5000);
+    // Under a minute after the last read, the PRs as read again
+    const after = await json("/api/prs");
+    expect(after.prs.map((p: { id: string }) => p.id)).toEqual(["pr:7"]);
+  });
+
+  test("a fetch that fails says so, the PRs read again all the same; a repo with no remote says it has none", async () => {
+    const f = fetcher();
+    f.fail = "could not read from remote repository";
+    let reads = 0;
+    const { send } = await start(fixture(), {
+      gh: async (args) => (
+        args.includes("all") && reads++,
+        JSON.stringify([PR])
+      ),
+      fetch: f.fetch,
+    });
+    const r = sync(send);
+    for (let i = 0; i < 100 && !f.runs; i++) {
+      await sleep(5);
+    }
+    f.go();
+    expect(await (await r).json()).toEqual({
+      at: expect.any(String),
+      remote: true,
+      error: "could not read from remote repository",
+    });
+    expect(reads).toBe(1);
+    const none = fetcher(false);
+    const other = await start(fixture(), { fetch: none.fetch });
+    const n = sync(other.send);
+    for (let i = 0; i < 100 && !none.runs; i++) {
+      await sleep(5);
+    }
+    none.go();
+    expect(await (await n).json()).toEqual({
+      at: expect.any(String),
+      remote: false,
+    });
+  });
+});
+
 describe("acting on PRs", () => {
   const SHA = "a".repeat(40);
   /** A stand-in gh: it lists the PRs given and the repo's merge method, and answers anything else with `act`, keeping what it was asked. */

@@ -64,6 +64,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each folder of git's, each holding tracked or new unignored files and the folders above them watched, not each file, as git replaces a ref's; found again once changes settle, the ones that stay kept, then the change told (apps/local/modules/live/watch.ts#watchRepo)
 │   │   │     in the repo, its submodules and the worktrees of each, an agent's among them; a submodule's git folder kept in its checkout too; a new folder still empty
 │   │   │     a file git ignores, written in a folder it tracks, is no change: an editor's swap file, a build's output, as git check-ignore says; nothing read again for it
+│   │   │     a fetch that brings nothing is no change: FETCH_HEAD, which every fetch writes (apps/local/modules/live/watch.ts)
 │   │   │     its review file told apart, {"project", "marks": true}, whoever wrote it, so a page reads your review alone again (apps/local/modules/live/watch.ts#watchReview)
 │   │   │     a submodule served on its own told of its home's store too, outside its git folder: sessions, tours, pre-reviews, doubts (apps/local/modules/live/watch.ts#watchStore)
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/shared/data.ts#file
@@ -116,6 +117,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     every open PR, and the hundred newest of any state, each once
 │   │   │     a fork's PR is no branch here of its name, unless that branch is at its head, as gh pr checkout leaves it
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, one from a fork, nor round a loop of bases
+│   │   ├── /api/sync ....... POST syncs the repo with its remote: git fetch --prune, then the PRs read again however young the graph kept, one sync at a time (ADR-117) → apps/local/modules/repos/sync.ts#fetchRemote, apps/local/modules/repos/repo.ts#repoAt
+│   │   │     origin, else the remote it has; a repo with none fetches nothing, its PRs read again all the same (apps/local/modules/repos/keep.ts#keep)
+│   │   │     git never asks for a password, GIT_TERMINAL_PROMPT=0, and is ended after a minute; a fetch that fails gives git's words, or that the remote didn't answer
+│   │   │     an ask while one runs gets that one; the answer says when, whether there is a remote, and why the fetch failed (apps/local/modules/prs/prs.routes.ts#prsRoutes)
 │   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/modules/prs/lanes.ts#lanes, apps/local/modules/prs/prs.routes.ts#prsRoutes
 │   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
 │   │   │     the base as the PRs read it (apps/local/modules/prs/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
@@ -507,6 +512,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     that side's inner edge a line to drag, a double click putting it back, its width kept: the PRs', the docs' list's, a doc read's (apps/local/app/shared/SideLine.tsx#SideLine)
 │   │     where W and S walk it, Shift and ← or → move that line a step, as Review's tree's; a narrow window lays the side over the map, as before (apps/local/app/shared/SideLine.tsx#SIDES)
 │   │     with nothing to draw, it says what's missing and how to get some (apps/local/app/modules/prs/AtlasEmpty.tsx#AtlasEmpty)
+│   │     Read again, or R, syncs the repo with its remote, then reads the PRs; beside it, quietly, when it last synced, or Not synced, git's words in its tip, never a toast (apps/local/app/modules/prs/Prs.tsx#sync, apps/local/app/modules/prs/Prs.tsx#SyncedLine)
+│   │     the project open synced as it opens, every five minutes, and as the window comes back five minutes or more after the last; the switcher and the PR lists then read again (apps/local/app/modules/prs/sync.ts#syncDue, apps/local/app/modules/prs/Prs.tsx#keepSynced)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (apps/local/app/modules/prs/Prs.tsx#PrSide)
 │   │     the tab, its key and the box open on the PR of the change open, a worktree's its branch's (apps/local/app/shared/prs.ts#viewOn, apps/local/app/modules/shell/Shell.tsx#goView)
 │   │     each PR's checks as one glyph, "conflicts" or "behind", and bold when it changed since you looked, which this browser keeps (apps/local/app/modules/prs/Prs.tsx#CheckDot, apps/local/app/modules/prs/Prs.tsx#isNews)

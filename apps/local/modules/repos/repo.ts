@@ -3,8 +3,9 @@ import { join, relative } from "node:path";
 import { review, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
+import type { Synced } from "../../app/types";
 import { project as projectOf } from "../../shared/data";
-import { hashOf } from "../../shared/http";
+import { hashOf, message } from "../../shared/http";
 import { io } from "../../shared/io";
 import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
@@ -20,10 +21,13 @@ export const repoAt = (
   name: string,
   {
     gh,
+    fetch,
     cacheOf,
     tell,
   }: {
     gh: Gh;
+    /** Fetches the repo's remote, false when it has none (sync.ts#fetchRemote). */
+    fetch: (top: string) => Promise<boolean>;
     cacheOf: (store: string) => Promise<string>;
     tell: (project: string, marks?: boolean) => void;
   }
@@ -44,6 +48,18 @@ export const repoAt = (
   );
   // The PRs, read again behind the graph kept once it is a minute old
   const prs = keep(() => prGraph(io, top, gh), 60_000, disk("prs"));
+  // Synced with its remote, as the app asks (ADR-117): fetched, then the PRs read again, however young the graph kept, so a branch's
+  // new PR shows as one; one at a time, an ask while one runs getting that one. A failed fetch says why, the PRs read all the same
+  let syncing: Promise<Synced> | undefined;
+  const sync = () =>
+    (syncing ??= (async (): Promise<Synced> => {
+      let error: string | undefined;
+      const remote = await fetch(top).catch(
+        (e: unknown) => ((error = message(e)), true)
+      );
+      await prs.again().catch(() => {});
+      return { at: new Date().toISOString(), remote, ...(error && { error }) };
+    })().finally(() => (syncing = undefined)));
   // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
   const lanes = keep(() => lanesOf(io, top), 0, disk("lanes"));
   // Each entry's review, a commit's too, as each reads the tree docs around it as their working trees hold them; files read the
@@ -133,6 +149,7 @@ export const repoAt = (
     path,
     project,
     prs,
+    sync,
     lanes,
     reviewOf,
     /** Drops the reviews held, so each is read again: the repos linked to the project changed. */

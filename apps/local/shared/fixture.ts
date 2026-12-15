@@ -102,6 +102,7 @@ export const start = async (
     config = scratch(),
     data = scratch(),
     gh,
+    fetch,
     pick,
     show,
     launch,
@@ -111,6 +112,7 @@ export const start = async (
     config?: string;
     data?: string;
     gh?: Gh;
+    fetch?: (top: string) => Promise<boolean>;
     pick?: () => Promise<string | undefined>;
     show?: (url: string) => void;
     launch?: (path: string) => void;
@@ -130,6 +132,8 @@ export const start = async (
       (async () => {
         throw new Error("no gh in a test");
       }),
+    // Never a remote's fetch for real in a test: none, unless a test gives its own
+    fetch: fetch ?? (async () => false),
     pick,
     show,
     // Never the OS's opener for real in a test: one that opens nothing, unless a test gives its own

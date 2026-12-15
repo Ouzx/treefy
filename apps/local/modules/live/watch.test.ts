@@ -140,4 +140,14 @@ describe("watchRepo", () => {
     git(dir, "branch", "-f", "x", "HEAD");
     expect(await w.told(2)).toBe(true);
   });
+
+  test("a fetch that brings nothing is no change: git writes FETCH_HEAD each time; a ref it moves still is (ADR-117)", async () => {
+    const dir = repo({ "src/job.ts": "a\n" });
+    const w = watched(dir);
+    await w.ready;
+    write(dir, { ".git/FETCH_HEAD": "x\n" });
+    expect(await w.told(1, 400 * slow)).toBe(false);
+    git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    expect(await w.told(1)).toBe(true);
+  });
 });

@@ -4,10 +4,10 @@ import { basename, dirname, join } from "node:path";
 
 import type { Io } from "@treefy/core";
 
-// In the git folder: what changes as git reads, as objects pile up, or as the server keeps its copies, which no review shows; and
-// the review file, which watchReview tells apart
+// In the git folder: what changes as git reads, as objects pile up, as a fetch writes what it brought (FETCH_HEAD, each time, if
+// nothing), or as the server keeps its copies, which no review shows; and the review file, which watchReview tells apart
 const QUIET =
-  /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$|^treefy$|^treefy\/cache(\/|$)|^treefy\/review\.json/;
+  /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$|(^|\/)FETCH_HEAD$|^treefy$|^treefy\/cache(\/|$)|^treefy\/review\.json/;
 
 /**
  * Watches a repo for what a review would show: each folder of its git folder (refs, HEAD, its worktrees' and submodules' own, the
