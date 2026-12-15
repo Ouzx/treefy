@@ -21,6 +21,7 @@ const fake = (answers: Record<string, string>, asked: string[] = []): Io => ({
 
 const ROOT = "/work/kettle";
 const NEWEST = Date.parse("2026-11-18T10:00:00Z") / 1000;
+const TIP = "a".repeat(40);
 const SINCE = new Date(NEWEST * 1000 - 90 * 86_400_000).toISOString();
 const repo = (more: Record<string, string> = {}) => ({
   [`${ROOT}: symbolic-ref --short refs/remotes/origin/HEAD`]: "origin/main\n",
@@ -34,7 +35,7 @@ const repo = (more: Record<string, string> = {}) => ({
     "worktree /work/wt-spout\nHEAD ddd\ndetached\n",
   ].join("\n"),
   [`${ROOT}: rev-parse --git-dir --show-toplevel`]: `.git\n${ROOT}\n`,
-  [`${ROOT}: log -1 --format=%ct main`]: `${NEWEST}\n`,
+  [`${ROOT}: log -1 --format=%H %ct main`]: `${TIP} ${NEWEST}\n`,
   [`${ROOT}: shortlog -sn --since=${SINCE} main`]:
     "    12\tRobin Ash\n     7\tSam Lee\n     3\tKit Moss\n     2\tAl Fern\n     1\tJo Reed\n     1\tMo Tran\n",
   ...more,
@@ -80,7 +81,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
         [`${ROOT}: for-each-ref --format=%(refname:short) refs/heads`]:
           "wt/lid\n",
         [`${ROOT}: rev-list --count origin/main`]: "40\n",
-        [`${ROOT}: log -1 --format=%ct origin/main`]: `${NEWEST}\n`,
+        [`${ROOT}: log -1 --format=%H %ct origin/main`]: `${"b".repeat(40)} ${NEWEST}\n`,
         [`${ROOT}: shortlog -sn --since=${SINCE} origin/main`]:
           "    40\tRobin Ash\n",
       }),
@@ -179,6 +180,27 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
       { prs: Promise.resolve(undefined), linked: {}, served: () => undefined }
     );
     expect(sub.parent).toEqual({ of: { path: "/work/harbor" } });
+  });
+
+  test("its base's commits and who made them, which walk its history, are counted once a tip: asked again with the base where it was, neither runs", async () => {
+    const log = `${ROOT}: log -1 --format=%H %ct main`;
+    const answers = repo({ [log]: `${"c".repeat(40)} ${NEWEST}\n` });
+    const asked: string[] = [];
+    const ask = () =>
+      aboutOf(fake(answers, asked), ROOT, {
+        prs: Promise.resolve(undefined),
+        linked: {},
+        served: () => undefined,
+      });
+    const first = await ask();
+    expect(asked.filter((a) => /rev-list|shortlog/.test(a))).toHaveLength(2);
+    asked.length = 0;
+    expect(await ask()).toEqual(first);
+    expect(asked.filter((a) => /rev-list|shortlog/.test(a))).toEqual([]);
+    // The base moved: counted again
+    answers[log] = `${"d".repeat(40)} ${NEWEST}\n`;
+    answers[`${ROOT}: rev-list --count main`] = "1235\n";
+    expect((await ask()).commits).toBe(1235);
   });
 
   test("a repo with no commit yet: nothing counted, no one wrote it, and no parent", async () => {

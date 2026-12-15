@@ -10,6 +10,15 @@ const CONTRIBUTED = 90 * 86_400_000;
 /** How many of them Overview shows. */
 const TOP = 5;
 
+/**
+ * Each repo's base counted, by the base's tip: its commits, and who made them, the two that walk its history, asked again only once
+ * the base moves, so Overview's read again on every change an agent writes costs neither.
+ */
+const tallied = new Map<
+  string,
+  { tip: string; commits: string; shortlog: string }
+>();
+
 const QUERY =
   "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { open: pullRequests(states: OPEN) { totalCount } merged: pullRequests(states: MERGED) { totalCount } closed: pullRequests(states: CLOSED) { totalCount } } }";
 
@@ -76,13 +85,17 @@ export async function aboutOf(
   const base = await baseOf(io, root, heads);
   // The base as git finds it: its branch here, else origin's, where a clone has no branch of its own for it
   const ref = heads.includes(base) ? base : `origin/${base}`;
-  const newest = Number(await line(run("log", "-1", "--format=%ct", ref)));
-  const [commits, trees, sup, upstream, shortlog, related, counted] =
-    await Promise.all([
+  const [tip = "", when = ""] = (
+    await line(run("log", "-1", "--format=%H %ct", ref))
+  ).split(" ");
+  const newest = Number(when);
+  const tally = async () => {
+    const was = tallied.get(root);
+    if (tip && was?.tip === tip) {
+      return was;
+    }
+    const [commits, shortlog] = await Promise.all([
       line(run("rev-list", "--count", ref)),
-      worktrees(io, root).catch(() => []),
-      superOf(io, root),
-      line(run("remote", "get-url", "upstream")),
       newest
         ? line(
             run(
@@ -93,6 +106,18 @@ export async function aboutOf(
             )
           )
         : "",
+    ]);
+    if (tip && commits) {
+      tallied.set(root, { tip, commits, shortlog });
+    }
+    return { commits, shortlog };
+  };
+  const [{ commits, shortlog }, trees, sup, upstream, related, counted] =
+    await Promise.all([
+      tally(),
+      worktrees(io, root).catch(() => []),
+      superOf(io, root),
+      line(run("remote", "get-url", "upstream")),
       Promise.all(
         Object.entries(linked).map(async ([name, path]) => {
           const branch = await line(
