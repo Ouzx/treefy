@@ -109,7 +109,7 @@ function flaw(x: unknown): string | undefined {
       f.mode !== undefined &&
       !["split", "map", "flags", "pr"].includes(f.mode as string)
     ) {
-      return `${name}.mode is split, map or flags`;
+      return `${name}.mode is split, map, flags or pr`;
     }
     if (f.side !== undefined && f.side !== "base" && f.side !== "head") {
       return `${name}.side is base or head`;

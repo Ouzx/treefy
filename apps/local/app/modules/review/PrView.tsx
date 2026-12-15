@@ -105,36 +105,46 @@ export function PrView({
             onClick={onProse as unknown as (e: Event) => void}
           >
             {pr ? (
-              shown === undefined && src.value.prBody ? (
-                <p class="faint">Reading its description from GitHub…</p>
-              ) : shown === null ? (
-                <p class="faint">
-                  Its description couldn't be read from GitHub.
-                </p>
-              ) : md.length ? (
-                md.map((p, i) =>
-                  "tree" in p ? (
-                    <div class="treecard" key={i}>
-                      <FlowTree
-                        tree={model(p.tree).tree}
-                        onRef={(pl) =>
-                          go({
-                            view: "files",
-                            file: pl.path,
-                            line: pl.line,
-                            symbol: pl.symbol,
-                            entry: id,
-                            side: "head",
-                          })
-                        }
+              src.value.prBody ? (
+                shown === undefined ? (
+                  <p class="faint">Reading its description from GitHub…</p>
+                ) : shown === null ? (
+                  <p class="faint">
+                    Its description couldn't be read from GitHub.
+                  </p>
+                ) : md.length ? (
+                  md.map((p, i) =>
+                    "tree" in p ? (
+                      <div class="treecard" key={i}>
+                        <FlowTree
+                          tree={model(p.tree).tree}
+                          onRef={(pl) =>
+                            go({
+                              view: "files",
+                              file: pl.path,
+                              line: pl.line,
+                              symbol: pl.symbol,
+                              entry: id,
+                              side: "head",
+                            })
+                          }
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        key={i}
+                        dangerouslySetInnerHTML={{ __html: p.html }}
                       />
-                    </div>
-                  ) : (
-                    <div key={i} dangerouslySetInnerHTML={{ __html: p.html }} />
+                    )
                   )
+                ) : (
+                  <p class="faint">No description.</p>
                 )
               ) : (
-                <p class="faint">No description.</p>
+                <p class="faint">
+                  This page holds no description: treefy app reads it from
+                  GitHub.
+                </p>
               )
             ) : (
               <p>
