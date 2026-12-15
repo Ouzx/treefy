@@ -1,6 +1,6 @@
 import { isTree } from "@treefy/core";
 import { Marked } from "marked";
-import type { Token, Tokens } from "marked";
+import type { Token, Tokens, TokensList } from "marked";
 
 import { escape } from "./highlight";
 
@@ -12,82 +12,170 @@ const safeHref = (href: string) =>
 const REF =
   /^([\w./~-]*\/[\w./~-]*\.[A-Za-z]\w*|[\w./~-]+\.[A-Za-z]\w*(?=[:#]))(?::(\d+)(?:-\d+)?|#([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*))?$/;
 
-const md = new Marked({ gfm: true });
-md.use({
-  extensions: [
-    {
-      name: "wikilink",
-      level: "inline",
-      start: (src: string) => src.indexOf("[["),
-      tokenizer(src: string) {
-        const m =
-          /^\[\[([^[\]|#\n]+)(?:#([^[\]|\n]+))?(?:\|([^[\]\n]+))?\]\]/.exec(
-            src
-          );
-        return m
-          ? {
-              type: "wikilink",
-              raw: m[0],
-              doc: m[1]!.trim(),
-              node: m[2]?.trim(),
-              display: m[3]?.trim(),
-            }
-          : undefined;
-      },
-      renderer(t: Tokens.Generic) {
-        const words = t.display ?? (t.node ? `${t.doc} › ${t.node}` : t.doc);
-        return `<button type="button" class="s-wiki" data-doc="${escape(t.doc)}"${t.node ? ` data-node="${escape(t.node)}"` : ""}>${escape(words)}</button>`;
-      },
-    },
-  ],
-  renderer: {
-    // Raw HTML in a doc shows as text: a repo's Markdown never runs script here
-    html: (t: Tokens.HTML | Tokens.Tag) => escape(t.text),
-    image: (t: Tokens.Image) => escape(t.text || ""),
-    link(
-      this: { parser: { parseInline(tokens: Tokens.Generic[]): string } },
-      t: Tokens.Link
-    ) {
-      const text = this.parser.parseInline(t.tokens);
-      const href = safeHref(t.href);
-      return href
-        ? `<a href="${escape(href)}" target="_blank" rel="noreferrer noopener">${text}</a>`
-        : text;
-    },
-    // A code span's text comes as written, so it's escaped here
-    codespan(t: Tokens.Codespan) {
-      const m = REF.exec(t.text);
-      if (!m) {
-        return `<code>${escape(t.text)}</code>`;
+/** A link that opens outside the app, in the browser: its opening tag, and with its words. */
+const opens = (href: string) =>
+  `<a href="${escape(href)}" target="_blank" rel="noreferrer noopener">`;
+const outside = (href: string, text: string) => `${opens(href)}${text}</a>`;
+
+/** A web address, http or https, else none. */
+const web = (href = "") =>
+  /^https?:/i.test(href.trim()) ? href.trim() : undefined;
+
+/** An image as its alt text, a link to it when it's on the web: none loads. */
+const picture = (src: string | undefined, alt: string) => {
+  const href = web(src);
+  return href ? outside(href, escape(alt || "image")) : escape(alt || "image");
+};
+
+/** The tags a PR's description may use that the app draws, as GitHub does: written again, with no attribute but a link's and details' open. */
+const TAGS = new Set([
+  "pre",
+  "code",
+  "a",
+  "details",
+  "summary",
+  "br",
+  "b",
+  "strong",
+  "i",
+  "em",
+  "sub",
+  "sup",
+]);
+const ATTR = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+const NAMED: Record<string, string> = {
+  amp: "&",
+  quot: '"',
+  "#39": "'",
+  lt: "<",
+  gt: ">",
+};
+
+/**
+ * HTML a PR's description holds, as the app draws it: a tag of TAGS written again, an image as `picture`, a comment left out, as
+ * GitHub hides it; any other tag shows as text, and the text keeps its entities, its `<`, `>` and bare `&` escaped.
+ */
+const subset = (html: string) =>
+  html.replaceAll(
+    /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][a-z\d]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>|[^<]+|</gi,
+    (m: string, close?: string, tag?: string, attrs?: string) => {
+      if (m.startsWith("<!--")) {
+        return "";
       }
-      const attrs = `data-path="${escape(m[1]!)}"${m[2] ? ` data-line="${m[2]}"` : ""}${m[3] ? ` data-symbol="${escape(m[3])}"` : ""}`;
-      return `<code class="s-coderef" ${attrs}>${escape(t.text)}</code>`;
-    },
-  },
-  // marked passes text after an inline <kbd>, <code>, <pre> or <script> through as HTML: it's escaped as any other text
-  walkTokens: (t) => {
-    if (t.type === "text") {
-      t.escaped = false;
+      if (!tag) {
+        return m.replaceAll(
+          /&(?!#?\w+;)|[<>]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!
+        );
+      }
+      const name = tag.toLowerCase();
+      const at = Object.fromEntries(
+        [...(attrs ?? "").matchAll(ATTR)].map(([, k, ...v]) => [
+          k!.toLowerCase(),
+          (v.find((x) => x !== undefined) ?? "").replaceAll(
+            /&(amp|quot|#39|lt|gt);/g,
+            (_, c: string) => NAMED[c]!
+          ),
+        ])
+      );
+      if (name === "img" && !close) {
+        return picture(at.src, at.alt ?? "");
+      }
+      if (!TAGS.has(name)) {
+        return escape(m);
+      }
+      if (close) {
+        return `</${name}>`;
+      }
+      const href = name === "a" ? web(at.href) : undefined;
+      return href
+        ? opens(href)
+        : `<${name}${name === "details" && "open" in at ? " open" : ""}>`;
     }
-  },
-});
+  );
+
+/** The app's Markdown: a tree doc's, its raw HTML and images as text; or, with `pr`, a PR description's, GitHub's small set drawn (`subset`). */
+function marked(pr: boolean) {
+  const md = new Marked({ gfm: true });
+  md.use({
+    extensions: [
+      {
+        name: "wikilink",
+        level: "inline",
+        start: (src: string) => src.indexOf("[["),
+        tokenizer(src: string) {
+          const m =
+            /^\[\[([^[\]|#\n]+)(?:#([^[\]|\n]+))?(?:\|([^[\]\n]+))?\]\]/.exec(
+              src
+            );
+          return m
+            ? {
+                type: "wikilink",
+                raw: m[0],
+                doc: m[1]!.trim(),
+                node: m[2]?.trim(),
+                display: m[3]?.trim(),
+              }
+            : undefined;
+        },
+        renderer(t: Tokens.Generic) {
+          const words = t.display ?? (t.node ? `${t.doc} › ${t.node}` : t.doc);
+          return `<button type="button" class="s-wiki" data-doc="${escape(t.doc)}"${t.node ? ` data-node="${escape(t.node)}"` : ""}>${escape(words)}</button>`;
+        },
+      },
+    ],
+    renderer: {
+      // Raw HTML in a doc shows as text, in a PR's description its small set: a repo's Markdown never runs script here
+      html: (t: Tokens.HTML | Tokens.Tag) =>
+        pr ? subset(t.text) : escape(t.text),
+      image: (t: Tokens.Image) =>
+        pr ? picture(t.href, t.text) : escape(t.text || ""),
+      link(
+        this: { parser: { parseInline(tokens: Tokens.Generic[]): string } },
+        t: Tokens.Link
+      ) {
+        const text = this.parser.parseInline(t.tokens);
+        const href = safeHref(t.href);
+        return href ? outside(href, text) : text;
+      },
+      // A code span's text comes as written, so it's escaped here
+      codespan(t: Tokens.Codespan) {
+        const m = REF.exec(t.text);
+        if (!m) {
+          return `<code>${escape(t.text)}</code>`;
+        }
+        const attrs = `data-path="${escape(m[1]!)}"${m[2] ? ` data-line="${m[2]}"` : ""}${m[3] ? ` data-symbol="${escape(m[3])}"` : ""}`;
+        return `<code class="s-coderef" ${attrs}>${escape(t.text)}</code>`;
+      },
+    },
+    // marked passes text after an inline <kbd>, <code>, <pre> or <script> through as HTML: it's escaped as any other text
+    walkTokens: (t) => {
+      if (t.type === "text") {
+        t.escaped = false;
+      }
+    },
+  });
+
+  return md;
+}
+const md = marked(false);
+const gh = marked(true);
 
 /** A section's Markdown as safe HTML. */
 export const render = (src: string) =>
   md.parse(src, { async: false }) as string;
 
-/** A Markdown file in parts: its prose as safe HTML, and each fenced tree apart, to draw as a tree. */
-export function parts(src: string): ({ html: string } | { tree: string })[] {
-  const all = md.lexer(src);
+/** Tokens in parts, `kept` of them: prose as safe HTML, and each fenced tree apart, to draw as a tree. */
+function split(m: Marked, all: TokensList, kept: Token[] = all) {
   const out: ({ html: string } | { tree: string })[] = [];
   let run: Token[] = [];
   const flush = () => {
     if (run.length) {
-      out.push({ html: md.parser(Object.assign(run, { links: all.links })) });
+      out.push({ html: m.parser(Object.assign(run, { links: all.links })) });
     }
     run = [];
   };
-  for (const t of all) {
+  for (const t of kept) {
     if (t.type === "code" && isTree(t.text)) {
       flush();
       out.push({ tree: t.text });
@@ -97,4 +185,37 @@ export function parts(src: string): ({ html: string } | { tree: string })[] {
   }
   flush();
   return out;
+}
+
+/** A Markdown file in parts: its prose as safe HTML, and each fenced tree apart, to draw as a tree. */
+export const parts = (src: string) => split(md, md.lexer(src));
+
+/** The sections `treefy review --body` and `treefy files --body` write into a PR body: the PR view draws them from the review. */
+const TREEFY = new Set(["Flow", "Flags", "Changed files"]);
+
+/**
+ * A PR's description in parts, as `parts`, its author's words alone: each of treefy's sections left out, from its heading to the next
+ * of its level or above, and under Changed files the tree of links `treefy files` puts there; GitHub's small set of HTML drawn.
+ */
+export function prParts(src: string) {
+  const all = gh.lexer(src);
+  let drop: false | "section" | "files" = false;
+  return split(
+    gh,
+    all,
+    all.filter((t) => {
+      if (t.type === "heading" && t.depth <= 2) {
+        drop =
+          t.depth === 2 &&
+          TREEFY.has(t.text) &&
+          (t.text === "Changed files" ? "files" : "section");
+        return !drop;
+      }
+      if (drop === "files" && t.type !== "space") {
+        drop = false;
+        return !(t.type === "html" && /^<pre[\s>]/i.test(t.text));
+      }
+      return !drop;
+    })
+  );
 }

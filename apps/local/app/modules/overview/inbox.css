@@ -134,7 +134,7 @@
 /* A row: its columns line up down the section; an edge of the section's color slides in on hover; rows rise in one after another */
 .ix-rows {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .ix-row {
   position: relative;
@@ -142,7 +142,7 @@
   display: grid;
   grid-template-columns: subgrid;
   align-items: center;
-  column-gap: 12px;
+  column-gap: 16px;
   padding-right: 16px;
   border-bottom: 1px solid var(--border);
   transition: background-color var(--duration-quick) var(--ease-smooth-out);
@@ -178,12 +178,15 @@
   outline-offset: -2px;
   border-radius: var(--radius-s);
 }
-/* W and S bring the row they focus into view below the held top bar, never under it */
+/* Its left block fills the row's height, a press anywhere on it opening the change, its words centred against the right side; W and S
+   bring the row they focus into view below the held top bar, never under it */
 .ix-main {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  align-content: center;
+  align-self: stretch;
   min-width: 0;
   padding: 12px 0 12px 16px;
   border: 0;
@@ -285,16 +288,17 @@
   gap: 4px;
   font-size: var(--text-sm);
 }
-/* Its top right: where it merges, source → target, over its lines and flags */
-.ix-meta {
-  align-self: start;
+/* Its right side, three lines right-aligned (ADR-122): source → target, its lines, flags and age, its next action; the same 12px above
+   and below as its left block, so its pills never meet the row's edge */
+.ix-side {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
   min-width: 0;
-  max-width: 240px;
-  padding-top: 14px;
+  max-width: 260px;
+  padding: 12px 0;
 }
 .ix-ref {
   display: flex;
@@ -339,7 +343,7 @@
   white-space: nowrap;
 }
 /* S2 Read ahead on intent: a row's skeleton brightens as its review is read, its numbers fade in once it's there */
-.ix-meta .skel {
+.ix-side .skel {
   transition: opacity var(--duration-fast) var(--ease-smooth-out);
 }
 .ix-nums > .badge {
@@ -360,6 +364,9 @@
 .ix-next {
   display: flex;
   justify-content: flex-end;
+}
+.ix-next:empty {
+  display: none;
 }
 .ix-go:hover {
   transform: translateY(-1px);
@@ -410,33 +417,25 @@
   .ix-rows {
     display: block;
   }
+  /* Its right side under its words, at their indent, its three lines left-aligned */
   .ix-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    padding: 0 16px 12px 0;
+    padding: 0 16px 0 0;
   }
   .ix-main {
     flex: 1 0 100%;
-    padding-bottom: 2px;
+    padding-bottom: 8px;
   }
-  /* Under its name a line of its own, then its time under it and its action on the right, the same on every row */
-  .ix-meta {
+  .ix-side {
     flex: 1 1 calc(100% - 56px);
     align-items: flex-start;
     max-width: calc(100% - 56px);
     margin-left: 56px;
     padding-top: 0;
   }
-  .ix-when {
-    margin-left: 56px;
-  }
   .ix-nums {
     justify-content: flex-start;
-  }
-  .ix-next {
-    margin-left: auto;
   }
   .ix-about,
   .ix-aside {

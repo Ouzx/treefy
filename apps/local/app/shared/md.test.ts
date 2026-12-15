@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import { parts, render } from "./md";
+import { parts, prParts, render } from "./md";
 
 test("a code span's HTML shows as text, as written", () => {
   expect(render("`<img src=x onerror=alert(1)>` and `&amp;`")).toBe(
@@ -43,4 +43,93 @@ test("a Markdown file in parts: its prose as HTML, each fenced tree apart to dra
       html: '<pre><code class="language-ts">const a = 1\n</code></pre>\n<p>&lt;b&gt;x&lt;/b&gt;</p>\n',
     },
   ]);
+});
+
+describe("a PR's description (round 13)", () => {
+  const html = (src: string) =>
+    prParts(src)
+      .map((p) => ("html" in p ? p.html : `[tree]`))
+      .join("");
+
+  test("its author's words alone: treefy's Flow, Flags and Changed files left out, the tree of links under it too; Doubts and the lines after kept", () => {
+    const body = [
+      "Steeping rings a minute early now.",
+      "",
+      "## Flow",
+      "",
+      "### docs/brew.md: Brewing a cup (modified)",
+      "",
+      "```diff",
+      " Brewing a cup",
+      "+└── a minute before, a reminder",
+      "```",
+      "",
+      "## Flags",
+      "",
+      "- src/log.ts: 1 hunk no node explains → a debug log",
+      "",
+      "## Doubts",
+      "",
+      "- `src/timer.ts:3`: the minute's length",
+      "",
+      "## Changed files",
+      "",
+      "<pre>",
+      'src/\n└── <a href="https://example.com/pull/7/files#diff-1">timer.ts</a> ... +4 −1',
+      "</pre>",
+      "",
+      "Made with a tea timer.",
+      "",
+    ].join("\r\n");
+    const out = html(body);
+    expect(out).toContain("<p>Steeping rings a minute early now.</p>");
+    expect(out).toContain("<h2>Doubts</h2>");
+    expect(out).toContain("<p>Made with a tea timer.</p>");
+    for (const gone of [
+      "Flow",
+      "Flags",
+      "Changed files",
+      "Brewing a cup",
+      "a debug log",
+      "<pre>",
+      "timer.ts</a>",
+    ]) {
+      expect(out).not.toContain(gone);
+    }
+  });
+
+  test("GitHub's small set of HTML drawn: pre, code, a, details and summary, br, b, strong, i, em, sub and sup", () => {
+    expect(
+      html(
+        '<details open>\n<summary>The <b>long</b> part</summary>\n\nH<sub>2</sub>O at 10<sup>2</sup> °C, <i>never</i> <em>boiled</em>,<br/><strong>see</strong> <a href="https://example.com/a?b=1&amp;c=2" title="x">the kettle</a> &amp; <code>heat()</code>\n\n</details>\n\n<pre>\n├── a &lt; b\n</pre>\n'
+      )
+    ).toBe(
+      '<details open>\n<summary>The <b>long</b> part</summary><p>H<sub>2</sub>O at 10<sup>2</sup> °C, <i>never</i> <em>boiled</em>,<br><strong>see</strong> <a href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="noreferrer noopener">the kettle</a> &amp; <code>heat()</code></p>\n</details><pre>\n├── a &lt; b\n</pre>\n'
+    );
+  });
+
+  test("anything else as text, and never run: a script, any other tag, an on-handler, a javascript: link; comments hidden", () => {
+    const out = html(
+      '<script>alert(1)</script>\n\n<div onclick="alert(1)">a <b onmouseover="alert(1)">b</b> <a href="javascript:alert(1)">c</a> <a href=" JavaScript:alert(1)">d</a> <svg/onload=alert(1)></div>\n\n<!-- the template\'s note -->\n\nText <iframe src="https://example.com"></iframe> <!-- inline -->end'
+    );
+    expect(out).toBe(
+      "&lt;script&gt;alert(1)&lt;/script&gt;&lt;div onclick=&quot;alert(1)&quot;&gt;a <b>b</b> <a>c</a> <a>d</a> &lt;svg/onload=alert(1)&gt;&lt;/div&gt;<p>Text &lt;iframe src=&quot;https://example.com&quot;&gt;&lt;/iframe&gt; end</p>\n"
+    );
+  });
+
+  test("an image is its alt text, a link to it, and none loads", () => {
+    expect(
+      html(
+        '![a full cup](https://example.com/cup.png) <img src="https://example.com/pot.png" alt="the pot"> <img src="data:x" alt="inline"> ![](javascript:alert(1))'
+      )
+    ).toBe(
+      '<p><a href="https://example.com/cup.png" target="_blank" rel="noreferrer noopener">a full cup</a> <a href="https://example.com/pot.png" target="_blank" rel="noreferrer noopener">the pot</a> inline image</p>\n'
+    );
+  });
+
+  test("a tree doc's section still shows its HTML as text", () => {
+    expect(render("<details><summary>x</summary></details>")).toBe(
+      "&lt;details&gt;&lt;summary&gt;x&lt;/summary&gt;&lt;/details&gt;"
+    );
+  });
 });

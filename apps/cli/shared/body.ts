@@ -70,17 +70,25 @@ const doubted = (list: Doubted[]) =>
 export const body = (r: Review, doubts: Doubted[] = []) =>
   `${[...(r.docs.length ? ["## Flow", "", ...flows(r, "###", quiet)] : []), ...flagged(r, quiet), ...doubted(doubts), "## Changed files"].join("\n")}\n`;
 
-/** The flags a PR body leaves unanswered: each must be a line of it, `- <flag> → <answer>`, the flag written as the body writes it. */
-export const unanswered = (r: Review, body: string) => {
+/** Each flag's answer a PR body gives, by the flag's text: a line of it, `- <flag> → <answer>`, the flag written as the body writes it. */
+export const answered = (r: Review, body: string) => {
   const lines = body.split("\n");
-  return r.flags.filter(
-    (f) =>
-      !lines.some(
-        (l) =>
-          l.startsWith(`- ${quiet(f.text)} → `) &&
-          l.slice(quiet(f.text).length + 5).trim()
-      )
+  return Object.fromEntries(
+    r.flags.flatMap((f) => {
+      const head = `- ${quiet(f.text)} → `;
+      const said = lines
+        .find((l) => l.startsWith(head) && l.slice(head.length).trim())
+        ?.slice(head.length)
+        .trim();
+      return said ? [[f.text, said]] : [];
+    })
   );
+};
+
+/** The flags a PR body leaves unanswered (`answered`). */
+export const unanswered = (r: Review, body: string) => {
+  const said = answered(r, body);
+  return r.flags.filter((f) => !said[f.text]);
 };
 
 /**

@@ -274,9 +274,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     none, or one the server no longer keeps: a box to paste one in
 │   │     its legend's markers as filters, as the plugin's: All, then each a line uses; one picked keeps its lines and the lines above them, opened (apps/local/app/shared/tree.ts#filtered, apps/local/app/modules/draw/Draw.tsx#Drawn)
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the repo's numbers and health, a small atlas, the repos around it → apps/local/app/modules/overview/Overview.tsx, apps/local/app/modules/overview/InboxRow.tsx
-│   │     the tree docs in numbers, worked out from the catalog (apps/local/app/shared/derive.ts#factsOf)
-│   │     a second row from the server: its base's commits, its PRs by state, its branches and worktrees, each a skeleton until read (apps/local/app/modules/overview/Overview.tsx#Overview)
-│   │     the recent commits 5 at first, then 10 a page, plain previous and next (apps/local/app/modules/overview/pager.tsx#pageOf, apps/local/app/modules/overview/pager.tsx#Pager)
+│   │     its name, and on its row Review and the change next: its PR's number and branch, else its name; under them its branch and commit (apps/local/app/modules/overview/Overview.tsx#Overview)
+│   │     its numbers one slim band (ADR-122): the docs' cluster, tree docs, nodes and references, worked out from the catalog (apps/local/app/shared/derive.ts#factsOf)
+│   │     then the repo's: its open changes, and from the server its base's commits, its PRs as three counts in their states' colours, its branches and worktrees, each a skeleton until read (apps/local/app/modules/overview/Overview.tsx#Overview)
+│   │     every list 5 at first, then 10 a page, plain previous and next: the recent commits and each inbox section (apps/local/app/modules/overview/pager.tsx#pageOf, apps/local/app/modules/overview/pager.tsx#Pager)
 │   │     every row on screen has its review read by itself, two at a time, in the order shown; a page shown reads its rows
 │   │     under Health and the atlas, each only with something to say: the related repos, its parent, its contributors (apps/local/app/modules/overview/Around.tsx#Around)
 │   │     a related repo opened here by a press, connected first when not served; its parent opened when served (apps/local/app/modules/overview/Around.tsx)
@@ -286,9 +287,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/shared/inbox.ts#sortOf
 │   │   │     a PR read first: its number and title; a branch with none, its name and newest commit (apps/local/app/shared/prs.ts#titleOf)
 │   │   │     a PR's state on its glyph, as GitHub draws it: open, a draft, merged or closed, with a title on hover (apps/local/app/modules/overview/InboxRow.tsx#PrIcon)
-│   │   │     its top right: source → target over its lines and flags, a long branch cut short, whole on hover (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
+│   │   │     its right side three lines centred against its left: source → target, a long branch cut short, whole on hover; its lines, flags and age; its next action (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
 │   │   │     a why that only repeats its section's title left out: waiting on your review, merged (apps/local/app/shared/inbox.ts#echoes)
-│   │   │     a section past ten rows shown ten a page, as the recent commits are; W and S walk the rows shown
+│   │   │     a section past five rows shown 5 at first, then 10 a page, as the recent commits are; W and S walk the rows shown
 │   │   │     in Overview's order: the sections waiting on someone, then where work stands, then merged lately (apps/local/app/shared/inbox.ts#OVERVIEW)
 │   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
@@ -444,8 +445,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/shared/prs.ts#prAsk)
 │   │   └── PR → the PR as GitHub opens on it: its own description as its author wrote it, then treefy's part, a page of its own (ADR-118) → apps/local/app/modules/review/PrView.tsx#PrView
 │   │         reached by Q and E after Flags, the box's PR, or the row naming the PR atop the left column (apps/local/app/modules/review/RootPane.tsx#RootPane)
-│   │         its description read through the server by gh pr view, kept a minute as the PRs are, as Markdown: its fenced trees drawn as the app draws trees, a code reference opening its file (apps/local/app/shared/md.ts#parts)
+│   │         its description read through the server by gh pr view, kept a minute as the PRs are, as Markdown: its fenced trees drawn as the app draws trees, a code reference opening its file (apps/local/app/shared/md.ts#prParts)
+│   │         its author's words alone: the Flow, Flags and Changed files treefy wrote into it, and the tree of links under Changed files, left out, as its part draws them (ADR-122)
+│   │         GitHub's small set of HTML, written again by the app's renderer: pre, code, a web link opening outside, details and summary, br, b, strong, i, em, sub, sup; any other tag as text, an image its alt text as a link
 │   │         treefy's part as Flags shows the PR body: the flows it changes as diff trees, each flag with its answer, then the changed files, each opening in Diff (apps/local/app/modules/review/FlagsView.tsx#PrBody, apps/local/app/modules/review/FlagsView.tsx#withAnswers)
+│   │         a flag's answer the description's, where it gives one, else yours (apps/cli/shared/body.ts#answered)
 │   │         a branch with no PR says so, and still shows treefy's part; in a column that reads, its look in its own part of the stylesheet (apps/local/app/modules/review/pr-view.css)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → apps/local/app/modules/wizard/Wizard.tsx
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)

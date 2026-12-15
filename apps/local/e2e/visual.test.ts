@@ -518,27 +518,12 @@ test.describe("Review's PR view: the PR's own description, then treefy's part (r
     page,
   }) => {
     // GitHub's answers, as gh would give them: the branch's PR, and its description
-    await page.route(/\/api\/prs\?/, async (route) => {
-      const r = await route.fetch();
-      // A copy the same as the page's is none at all
-      if (r.status() !== 200) {
-        return route.fulfill({ response: r });
-      }
-      const g = (await r.json()) as { source: string; prs: object[] };
-      g.source = "github";
-      g.prs = g.prs.map((p) =>
-        (p as { head: string }).head === "wt/steep-alarm"
-          ? {
-              ...p,
-              id: "pr:12",
-              number: 12,
-              state: "open",
-              title: "A reminder a minute before",
-              url: "https://example.com/12",
-            }
-          : p
-      );
-      await route.fulfill({ response: r, json: g });
+    await fakePrs(page, {
+      "wt/steep-alarm": {
+        number: 12,
+        state: "open",
+        title: "A reminder a minute before",
+      },
     });
     await page.route(/\/api\/pr\?/, (route) =>
       route.fulfill({
@@ -559,7 +544,272 @@ test.describe("Review's PR view: the PR's own description, then treefy's part (r
       view.locator(".prbody h2", { hasText: "Flags" })
     ).toBeVisible();
   });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: a description treefy wrote shows its author's words alone, GitHub's small set of HTML drawn, the rest as text; its answers beside the flags (round 13)`, async ({
+      page,
+    }) => {
+      await fakePrs(page, {
+        "wt/steep-alarm": {
+          number: 12,
+          state: "open",
+          title: "A reminder a minute before",
+        },
+      });
+      await page.route(/\/api\/pr\?/, (route) =>
+        route.fulfill({ json: { body: TREEFY_BODY } })
+      );
+      await open(page, views.pr, theme);
+      const prd = page.locator(".prview .prd");
+      await expect(prd).toContainText("Steeping now rings a minute early");
+      await expect(prd).toContainText("Made with a tea timer.");
+      // treefy's own sections and the tree of links under Changed files are its part's, drawn below from the review
+      await expect(prd.locator("h2, pre")).toHaveCount(0);
+      for (const gone of ["Flow", "Flags", "Changed files", "a debug log"]) {
+        await expect(prd).not.toContainText(gone);
+      }
+      // A script or a tag outside the set shows as text, and never runs
+      await expect(prd.locator("script, div[onclick], img")).toHaveCount(0);
+      await expect(prd).toContainText(
+        '<script>document.title = "ran"</script>'
+      );
+      expect(await page.title()).not.toBe("ran");
+      await prd.locator("details summary").click();
+      await expect(prd.locator("details b")).toHaveText("a minute");
+      const link = prd.locator(
+        'details a[href="https://example.com/tea-notes"]'
+      );
+      await expect(link).toHaveAttribute("rel", "noreferrer noopener");
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(
+        prd.locator('details a[href="https://example.com/cup.png"]')
+      ).toHaveText("a full cup");
+      // The description's answer beside its flag, so the part passes treefy check
+      await expect(page.locator(".prview .prb-flags li").first()).toContainText(
+        "→ a debug log, gone before merge"
+      );
+      await expect(page.locator(".prview .prt .ph")).toContainText(
+        "passes treefy check"
+      );
+      await page.waitForTimeout(400);
+      await expect(page).toHaveScreenshot(`pr-body-1440-${theme}.png`);
+    });
+  }
 });
+
+/** A PR body treefy wrote, made up: the author's words, a details block, a script; then treefy's Flow, Flags and Changed files. */
+const TREEFY_BODY = [
+  "Steeping now rings a minute early, so the tea never sits past its time.",
+  "",
+  "<details>",
+  "<summary>How it was tried</summary>",
+  "",
+  'Three cups of green, each rang <b>a minute</b> early: <a href="https://example.com/tea-notes">the tea notes</a>. <img src="https://example.com/cup.png" alt="a full cup">',
+  "",
+  "</details>",
+  "",
+  '<script>document.title = "ran"</script>',
+  "",
+  "## Flow",
+  "",
+  "### docs/brew.md: Brewing a cup (modified)",
+  "",
+  "```diff",
+  " Brewing a cup",
+  "+      a minute before, a reminder (src/timer.ts#SOON)",
+  "```",
+  "",
+  "## Flags",
+  "",
+  "- src/log.ts: 1 hunk no node explains → a debug log, gone before merge",
+  "",
+  "## Changed files",
+  "",
+  "<pre>",
+  "src/",
+  '└── <a href="https://example.com/pull/12/files#diff-1">timer.ts</a> ... +12 −2',
+  "</pre>",
+  "",
+  "Made with a tea timer.",
+  "",
+].join("\n");
+
+/**
+ * GitHub's PRs, as gh would give them: the branches here named in `by` as those PRs, and `extra`, PRs whose branches aren't here;
+ * the repo's PR counts with them.
+ */
+async function fakePrs(
+  page: Page,
+  by: Record<string, { number: number; state: string; title: string }>,
+  extra: object[] = []
+) {
+  await page.route(/\/api\/prs\?/, async (route) => {
+    const r = await route.fetch();
+    // A copy the same as the page's is none at all
+    if (r.status() !== 200) {
+      return route.fulfill({ response: r });
+    }
+    const g = (await r.json()) as { source: string; prs: object[] };
+    g.source = "github";
+    g.prs = [
+      ...g.prs.map((p) => {
+        const as = by[(p as { head: string }).head];
+        return as
+          ? {
+              ...p,
+              ...as,
+              id: `pr:${as.number}`,
+              url: `https://example.com/${as.number}`,
+            }
+          : p;
+      }),
+      ...extra,
+    ];
+    await route.fulfill({ response: r, json: g });
+  });
+  await page.route(/\/api\/about\?/, async (route) => {
+    const r = await route.fetch();
+    if (r.status() !== 200) {
+      return route.fulfill({ response: r });
+    }
+    await route.fulfill({
+      response: r,
+      json: { ...(await r.json()), prs: { open: 4, merged: 128, closed: 9 } },
+    });
+  });
+}
+
+/** Six PRs whose branches aren't here, made up: one with a long branch name and more lines, as a row's right side must hold. */
+const AWAY = Array.from({ length: 6 }, (_, i) => ({
+  id: `pr:${20 + i}`,
+  number: 20 + i,
+  state: "open",
+  title: i ? `Cup size ${i}` : "Milk first, a setting",
+  base: "main",
+  head: i ? `wt/cup-${i}` : "wt/milk-first-setting-with-a-long-branch-name",
+  author: "Kit Moss",
+  created: "2026-11-30T10:00:00Z",
+  updated: `2026-11-30T1${i}:00:00Z`,
+  additions: i || 52,
+  deletions: i ? 0 : 9,
+  files: ["src/brew.ts"],
+  mentions: [],
+  url: `https://example.com/${20 + i}`,
+}));
+
+for (const width of widths) {
+  test.describe(`Overview's band and rows, ${width}px (round 13)`, () => {
+    test.use({ viewport: { width, height: width < 900 ? 2400 : 1600 } });
+
+    test("each row's right side three lines, centred against its left, no pill touching or crossing the row's edge; 5 rows a section at first", async ({
+      page,
+    }) => {
+      await fakePrs(
+        page,
+        {
+          "wt/steep-alarm": {
+            number: 12,
+            state: "open",
+            title: "A reminder a minute before the cup is ready",
+          },
+          "wt/big": { number: 13, state: "draft", title: "A big record" },
+        },
+        AWAY
+      );
+      await open(page, "#overview");
+      await expect(page.locator(".ix-row .skel")).toHaveCount(0);
+      const yours = page.locator(".ix-sec.yours");
+      await expect(yours.locator(".ix-row")).toHaveCount(5);
+      // Seven PRs at least, the page's own reads deciding where the draft sorts
+      const all = Number(await yours.locator(".ix-count").textContent());
+      expect(all).toBeGreaterThan(5);
+      await expect(yours.locator(".pager-at")).toHaveText(`1–5 of ${all}`);
+      await expect(page.locator(".band .ix-state")).toHaveText([
+        "4",
+        "128",
+        "9",
+      ]);
+      const wrong = await page.evaluate((wide) => {
+        const out: string[] = [];
+        for (const row of document.querySelectorAll(".ix-row")) {
+          const r = row.getBoundingClientRect();
+          const name = row.querySelector(".ix-name")?.textContent;
+          for (const pill of row.querySelectorAll<HTMLElement>(
+            ".badge, .ptag, .btn, .chip"
+          )) {
+            const p = pill.getBoundingClientRect();
+            if (
+              p.top < r.top + 4 ||
+              p.bottom > r.bottom - 4 ||
+              p.left < r.left + 4 ||
+              p.right > r.right - 4
+            ) {
+              out.push(`${pill.textContent} in ${name}`);
+            }
+          }
+          const side = row.querySelector(".ix-side")!;
+          const lines = [...side.children].filter(
+            (x) => x.getBoundingClientRect().height
+          );
+          if (lines.length !== (row.querySelector(".ix-ref") ? 3 : 2)) {
+            out.push(`${lines.length} lines on the right of ${name}`);
+          }
+          const s = side.getBoundingClientRect();
+          if (wide && Math.abs(s.top + s.bottom - r.top - r.bottom) > 2) {
+            out.push(`the right of ${name} off centre`);
+          }
+        }
+        return out;
+      }, width > 900);
+      expect(wrong).toEqual([]);
+      expect(await overflow(page)).toEqual([]);
+    });
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const [width, zoom] of [
+    [1440, 1],
+    [1000, 1.2],
+    [390, 1],
+  ] as const) {
+    test.describe(`Overview with PRs, ${Math.round(width * zoom)}px at ${zoom * 100}%, ${theme} (round 13)`, () => {
+      test.use({
+        viewport: { width, height: width < 900 ? 2400 : 1500 },
+        deviceScaleFactor: zoom,
+      });
+
+      test("its band, its header and its rows, as they looked", async ({
+        page,
+      }) => {
+        await fakePrs(
+          page,
+          {
+            "wt/steep-alarm": {
+              number: 12,
+              state: "open",
+              title: "A reminder a minute before the cup is ready",
+            },
+            "wt/big": { number: 13, state: "open", title: "A big record" },
+          },
+          AWAY.slice(0, 1)
+        );
+        await open(page, "#overview", theme);
+        await expect(page.locator(".ix-row .skel")).toHaveCount(0);
+        await expect(page.locator(".hero-top .hero-go")).toHaveText(
+          /^Review #1[23] wt\/(steep-alarm|big)/
+        );
+        await expect(page.locator(".hero")).not.toContainText("root");
+        await expect(page.locator(".hero")).not.toContainText("atlas");
+        expect(await overflow(page)).toEqual([]);
+        await page.waitForTimeout(400);
+        await expect(page).toHaveScreenshot(
+          `overview-prs-${Math.round(width * zoom)}-${zoom * 100}-${theme}.png`
+        );
+      });
+    });
+  }
+}
 
 /** The run's key and the server's origin, from the link the server printed (e2e/setup.ts). */
 function server() {

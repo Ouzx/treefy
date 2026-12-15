@@ -8,13 +8,11 @@ import { docView, factsOf } from "../../shared/derive";
 import {
   Alert,
   Arrow,
-  Book,
   Branch,
   Check,
   ChevronRight,
   Info,
   Link,
-  Orbit,
   Sparkles,
 } from "../../shared/icons";
 import {
@@ -28,7 +26,7 @@ import type { Row, Section, Sorted } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
 import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
-import { headOf, titleOf } from "../../shared/prs";
+import { headOf } from "../../shared/prs";
 import { pressKey } from "../../shared/Tip";
 import { plural } from "../../shared/util";
 import {
@@ -52,7 +50,7 @@ import { seen, verdicts } from "../review/Verdict";
 import { goLink, linked, needLink } from "../settings/LinkedRepos";
 import { firstEntry, prsHere } from "../shell/Shell";
 import { Around } from "./Around";
-import { EntryRow, InboxRow } from "./InboxRow";
+import { EntryRow, InboxRow, PrIcon } from "./InboxRow";
 import { pageOf, Pager } from "./pager";
 
 /** Initialize treefy now: a note asks your agent to set treefy up here, as the skill says; Overview's health and Diff offer it. */
@@ -111,10 +109,6 @@ function markedAll(entry: string, r: Review) {
   const mine = marksIn(entry);
   return keys.length > 0 && keys.every((k) => mine.has(k));
 }
-
-// Recent commits show this many at first, then a page of PER; an inbox section, a page of PER from the first
-const FIRST = 5;
-const PER = 10;
 
 // The inbox's last read of the PRs, and the one waiting its turn
 const PASS = 3000;
@@ -267,9 +261,9 @@ export function Overview() {
   };
 
   const commits = p.entries.filter((e) => e.target.kind === "commit");
-  const recent = pageOf(commits, pages.commits ?? 0, FIRST, PER);
+  const recent = pageOf(commits, pages.commits ?? 0);
   const paged = new Map(
-    groups.map(([s, rows]) => [s, pageOf(rows, pages[s] ?? 0, PER, PER)])
+    groups.map(([s, rows]) => [s, pageOf(rows, pages[s] ?? 0)])
   );
   // Each row on screen has its review read by itself, two at a time, in the order shown: the inbox's pages, then the commits';
   // another page shown reads its rows as it shows them, and the project read again tries a row that failed
@@ -297,119 +291,128 @@ export function Overview() {
     groups.find(([s]) => s === "yours")?.[1].find((x) => x.entry)?.entry ??
     firstEntry(p.entries.filter((e) => !e.integrated));
   const latest = lead && reviews.value.get(lead.id);
+  const leadPr = lead && prsHere().get(lead.id);
   const empty = SECTIONS.filter((s) => !groups.some(([x]) => x === s));
   return (
     <>
       <section class="hero">
         <div class="hero-in">
-          <div style={{ minWidth: 0 }}>
+          {/* The repo's name, and on its row the change to review next: its PR's number and branch, else its name */}
+          <div class="hero-top">
             <h1>{p.name}</h1>
-            <div class="sub">
-              <span>
-                <Branch size={15} />
-                <span class="mono" style={{ fontSize: "var(--text-md)" }}>
-                  {p.head.branch ?? "detached"}
-                </span>
-                <span class="mono faint" style={{ fontSize: "var(--text-md)" }}>
-                  {p.head.rev.slice(0, 7)}
-                </span>
-                {p.head.dirty && (
-                  <Badge tone="amber">uncommitted changes</Badge>
-                )}
-              </span>
-              <span>
-                <Book size={15} /> root{" "}
-                {cat.root ? (
-                  <span class="mono" style={{ fontSize: "var(--text-md)" }}>
-                    {cat.root}
-                  </span>
-                ) : (
-                  <Badge tone="amber">none</Badge>
-                )}
-              </span>
-              {/* The repos its docs link into that aren't linked: their number, a press from Settings' list */}
-              {needLink.value.length > 0 && (
-                <button
-                  type="button"
-                  class="lk-ov"
-                  onClick={() => goLink()}
-                  title="Link them in Settings › Linked repos, so their links open"
-                >
-                  <Link size={15} />
-                  {plural(needLink.value.length, "repo")} to link
-                  <ChevronRight size={14} />
-                </button>
-              )}
-            </div>
-          </div>
-          <div class="actions">
-            <button
-              type="button"
-              class="btn"
-              onClick={() => go({ view: "docs", entry: lead?.id })}
-            >
-              <Orbit size={15} /> Open the atlas
-            </button>
             {lead && (
               <button
                 type="button"
-                class="btn primary"
+                class="btn primary hero-go"
                 onClick={() => go({ view: "review", entry: lead.id })}
               >
                 <span class="hero-lead">
-                  Review {titleOf(lead, prsHere().get(lead.id)).title}
+                  Review{" "}
+                  {leadPr?.number
+                    ? `#${leadPr.number} ${leadPr.head}`
+                    : lead.label}
                 </span>{" "}
                 <Arrow size={15} />
+              </button>
+            )}
+          </div>
+          <div class="sub">
+            <span>
+              <Branch size={15} />
+              <span class="mono" style={{ fontSize: "var(--text-md)" }}>
+                {p.head.branch ?? "detached"}
+              </span>
+              <span class="mono faint" style={{ fontSize: "var(--text-md)" }}>
+                {p.head.rev.slice(0, 7)}
+              </span>
+              {p.head.dirty && <Badge tone="amber">uncommitted changes</Badge>}
+            </span>
+            {/* The repos its docs link into that aren't linked: their number, a press from Settings' list */}
+            {needLink.value.length > 0 && (
+              <button
+                type="button"
+                class="lk-ov"
+                onClick={() => goLink()}
+                title="Link them in Settings › Linked repos, so their links open"
+              >
+                <Link size={15} />
+                {plural(needLink.value.length, "repo")} to link
+                <ChevronRight size={14} />
               </button>
             )}
           </div>
         </div>
       </section>
       <div class="page">
-        <div class="card stats" style={{ marginBottom: "28px" }}>
-          <Stat
-            k="Tree docs"
-            v={cat.flows.length}
-            sub={facts.rooted ? `${facts.reached} reached` : undefined}
-          />
-          <Stat k="Nodes" v={facts.nodes} />
-          <Stat
-            k="Code references"
-            v={facts.refs}
-            sub={`${facts.files} files`}
-          />
-          <Stat
-            k="Open changes"
-            v={p.entries.length - commits.length}
-            sub={commits.length ? `+ ${commits.length} commits` : undefined}
-          />
-          {/* A second row, git's and GitHub's numbers, from the server alone; each waits in a skeleton until read */}
-          {src.value.about && (
-            <>
-              <Stat
-                k="Commits"
-                v={about?.commits}
-                sub={about && `on ${about.base}`}
-              />
-              <Stat
-                k="Pull requests"
-                v={about && (about.prs?.open ?? "—")}
-                sub={
-                  about &&
-                  (about.prs
-                    ? `open, ${about.prs.merged.toLocaleString()} merged, ${about.prs.closed.toLocaleString()} closed`
-                    : "no GitHub")
-                }
-                title={
-                  about && !about.prs
-                    ? "gh can't read its PRs: no GitHub remote, or gh not installed or signed out"
-                    : undefined
-                }
-              />
-              <Stat k="Branches" v={about?.branches} />
-              <Stat k="Worktrees" v={about?.worktrees} />
-            </>
-          )}
+        {/* The repo in numbers, one slim band: the docs' cluster, then the repo's, git's and GitHub's from the server alone (ADR-122) */}
+        <div class="card band">
+          <div class="band-group">
+            <Stat
+              k="Tree docs"
+              v={cat.flows.length}
+              title={
+                facts.rooted
+                  ? `${facts.reached} reached from the root`
+                  : undefined
+              }
+            />
+            <Stat k="Nodes" v={facts.nodes} />
+            <Stat
+              k="References"
+              v={facts.refs}
+              title={`in ${plural(facts.files, "file")}`}
+            />
+          </div>
+          <div class="band-group">
+            <Stat
+              k="Open changes"
+              v={p.entries.length - commits.length}
+              title={
+                commits.length
+                  ? `and ${plural(commits.length, "recent commit")}`
+                  : undefined
+              }
+            />
+            {src.value.about && (
+              <>
+                <Stat
+                  k="Commits"
+                  v={about?.commits}
+                  title={about && `on ${about.base}`}
+                />
+                <Stat
+                  k="Pull requests"
+                  v={
+                    about &&
+                    (about.prs ? (
+                      <span class="band-prs">
+                        {(["open", "merged", "closed"] as const).map((s) => (
+                          <span
+                            key={s}
+                            class="ix-state"
+                            data-pr={s}
+                            title={`${about.prs![s].toLocaleString()} ${s}`}
+                          >
+                            <PrIcon state={s} size={13} />
+                            {about.prs![s].toLocaleString()}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      "—"
+                    ))
+                  }
+                  title={
+                    about && !about.prs
+                      ? "gh can't read its PRs: no GitHub remote, or gh not installed or signed out"
+                      : undefined
+                  }
+                />
+                <Stat k="Branches" v={about?.branches} />
+                <Stat k="Worktrees" v={about?.worktrees} />
+              </>
+            )}
+          </div>
         </div>
         <div class="grid-2">
           <div class="stack">
@@ -611,16 +614,14 @@ export function Overview() {
   );
 }
 
-/** A number of the strip, and a word on it; a skeleton while it's read. */
+/** A number of the band under its word, what more there is to say in its title; a skeleton while it's read. */
 const Stat = ({
   k,
   v,
-  sub,
   title,
 }: {
   k: string;
-  v?: number | string;
-  sub?: string;
+  v?: ComponentChildren;
   title?: string;
 }) => (
   <div class="stat" title={title}>
@@ -629,11 +630,10 @@ const Stat = ({
       {v === undefined ? (
         <span class="skel" />
       ) : (
-        <span key={v} class="stat-v">
-          {v.toLocaleString()}
+        <span key={typeof v === "number" ? v : undefined} class="stat-v">
+          {typeof v === "number" ? v.toLocaleString() : v}
         </span>
       )}
-      {sub && <small>{sub}</small>}
     </div>
   </div>
 );

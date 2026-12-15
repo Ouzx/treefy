@@ -194,8 +194,8 @@ export function InboxRow({
           )}
         </span>
       </button>
-      {/* Top right: where it merges, then its lines and flags, its PR's tags and checks */}
-      <span class="ix-meta">
+      {/* Its right side, a stack of three lines centred against its left: where it merges, its lines, flags and age, its next action */}
+      <span class="ix-side">
         {pr && (
           <span class="ix-ref mono" title={`${pr.head} → ${pr.base}`}>
             <span class="ix-from">{pr.head}</span>
@@ -243,11 +243,11 @@ export function InboxRow({
           {e?.target.kind === "worktree" && (
             <span class="ix-pr faint">uncommitted</span>
           )}
+          <span class="ix-when">{ago(row.date)}</span>
         </span>
-      </span>
-      <span class="ix-when">{ago(row.date)}</span>
-      <span class="ix-next">
-        <NextAction row={row} g={g} act={!!act} open={open} />
+        <span class="ix-next">
+          <NextAction row={row} g={g} act={!!act} open={open} />
+        </span>
       </span>
     </div>
   );

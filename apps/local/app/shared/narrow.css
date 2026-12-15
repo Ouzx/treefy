@@ -106,9 +106,6 @@
   .split2[data-mobile="list"] > :not(aside.side, .mbar) {
     display: none;
   }
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .flags-in {
     grid-template-columns: minmax(0, 1fr);
   }

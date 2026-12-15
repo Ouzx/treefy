@@ -1,12 +1,12 @@
 import type { Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { unanswered } from "../../../../cli/shared/body";
+import { answered, unanswered } from "../../../../cli/shared/body";
 import { Badge } from "../../shared/bits";
 import type { DocView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
 import { Check, External, PullRequest } from "../../shared/icons";
-import { parts } from "../../shared/md";
+import { prParts } from "../../shared/md";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { plural } from "../../shared/util";
@@ -19,8 +19,9 @@ import { openPr } from "./Review";
 
 /**
  * The PR, as GitHub's own page opens on it (ADR-118): its description as its author wrote it, read from GitHub, as Markdown, its
- * fenced trees drawn as the app draws trees; then treefy's part, the flows it changes as diff trees, the flags each with its answer,
- * and the changed files, each opening in Diff. A branch with no PR says so, and still shows treefy's part.
+ * fenced trees drawn as the app draws trees, the sections treefy writes left out (ADR-122); then treefy's part, the flows it changes
+ * as diff trees, the flags each with its answer, the description's where it gives one, and the changed files, each opening in Diff.
+ * A branch with no PR says so, and still shows treefy's part.
  */
 export function PrView({
   review,
@@ -45,8 +46,9 @@ export function PrView({
     src.value.prBody(at, n, put).then(put, () => put(null));
   }, [at, pr?.number]);
   const shown = pr && body && body.n === pr.number ? body.text : undefined;
-  const md = useMemo(() => (shown ? parts(shown) : []), [shown]);
-  const a = answers.value;
+  const md = useMemo(() => (shown ? prParts(shown) : []), [shown]);
+  // Each flag's answer: the description's, else the one written here
+  const a = { ...answers.value, ...answered(review, shown ?? "") };
   const names = new Map(views.map((v) => [v.doc.path, v.m.names]));
   const open = unanswered(review, withAnswers(review, a));
   const id = entry?.id ?? "";

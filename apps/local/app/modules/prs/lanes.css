@@ -256,7 +256,7 @@ button.lg-row:active .lg-label {
   .ix-why,
   .ix-count,
   .ix-none,
-  .ix-meta > .badge,
+  .ix-nums > .badge,
   .ix-sec.yours > .ix-head .ix-dot,
   .ix-sec.writing > .ix-head .ix-dot::after {
     animation: none;
