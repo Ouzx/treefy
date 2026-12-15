@@ -132,8 +132,14 @@ export function slide(on: boolean) {
     )
   );
   moves = mine;
-  // Started in the same task as the page's, so what moves with it starts with it
-  sliding.value = { by: to - at, ms: motion.duration, easing: motion.easing };
+  // Said in the same task, so what moves with it starts with it
+  sliding.value = {
+    page: main,
+    from: at,
+    to,
+    ms: motion.duration,
+    easing: motion.easing,
+  };
   // A held pane scrolls back as the page slides up, so what it shows stays put; what you scroll meanwhile is yours. Cut short, it
   // stays where it got to, its room kept till the next slide ends
   let done = 0;

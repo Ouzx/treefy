@@ -2,9 +2,14 @@ import { signal } from "@preact/signals";
 
 import { aim, zoomOf } from "./util";
 
-/** Zen's slide (modules/shell/zen.ts#slide): how far it moves the page down, in the page's pixels, how long, and its easing. */
+/**
+ * Zen's slide (modules/shell/zen.ts#slide): the page it moves; how far down from where its layout puts it the page stands as it
+ * starts and as it ends, in the page's pixels; how long, and its easing.
+ */
 export interface Slide {
-  by: number;
+  page: Element;
+  from: number;
+  to: number;
   ms: number;
   easing: string;
 }

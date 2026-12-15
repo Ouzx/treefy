@@ -113,6 +113,10 @@ export function Minimap({
     };
     const draw = () => {
       frame = 0;
+      // Asked for before a slide started: its motion is the strip's as drawn, so it waits for the slide's end, which draws
+      if (moving) {
+        return;
+      }
       height = el.offsetHeight;
       if (!(every || longEnough(height, pane.clientHeight))) {
         strip = 0;
@@ -201,8 +205,9 @@ export function Minimap({
       }
     };
     // Zen's slide moves the page by a transform on the compositor, where no scroll or resize says so: the strip moves with it, from
-    // where it stands to where the slide leaves it, in the slide's time and easing, its foot in one place all the way; placed, and
-    // drawn again for the layout it leaves, once it ends
+    // where the slide starts the page to where it leaves it, in the slide's time and easing, its foot in one place all the way.
+    // Measured from where the page's layout puts it, whatever of the slide's motion the page shows yet; a frame drawn before that
+    // motion applies shows the page there, and the strip there too. Placed, and drawn again for the layout it leaves, once it ends
     const slid = (s: Slide | undefined) => {
       moving?.cancel();
       moving = undefined;
@@ -210,8 +215,16 @@ export function Minimap({
         return;
       }
       if (s) {
+        const now = new DOMMatrix(getComputedStyle(s.page).transform).m42;
+        const still = where(-now);
+        c.style.transform = still.strip;
+        v.style.transform = still.frame;
+        v.style.height = still.h;
         moving = c.animate(
-          [{ transform: where().strip }, { transform: where(s.by).strip }],
+          [
+            { transform: where(s.from - now).strip },
+            { transform: where(s.to - now).strip },
+          ],
           { duration: s.ms, easing: s.easing, fill: "forwards" }
         );
       } else {
@@ -248,7 +261,24 @@ export function Minimap({
     });
     const dark = matchMedia("(prefers-color-scheme: dark)");
     dark.addEventListener("change", later);
-    const scrolled = () => near && place();
+    // Placed each frame from a scroll till the strip holds still three frames: a smooth scroll's last steps move the card by parts of
+    // a pixel that no scroll event says, and with the card's top in sight would leave the foot that far off
+    let settle = 0;
+    const scrolled = () => {
+      if (!near || settle) {
+        return;
+      }
+      let was = Number.NaN;
+      let calm = 0;
+      const step = () => {
+        const at = w.getBoundingClientRect().top;
+        place();
+        calm = at === was ? calm + 1 : 0;
+        was = at;
+        settle = calm < 3 ? requestAnimationFrame(step) : 0;
+      };
+      settle = requestAnimationFrame(step);
+    };
     pane.addEventListener("scroll", scrolled, { passive: true });
     // Drawn now when its card is in sight already, as it first shows
     const r = el.getBoundingClientRect();
@@ -274,6 +304,7 @@ export function Minimap({
       themed.disconnect();
       dark.removeEventListener("change", later);
       pane.removeEventListener("scroll", scrolled);
+      cancelAnimationFrame(settle);
     };
   }, [parts, gaps, sel, every]);
   // A press or a drag on the strip: that part of the card to the view's middle

@@ -98,6 +98,8 @@ describe("a long card's minimap", () => {
     }
     // With little room, 80 px still
     expect(reach(600, 678, 196_000)).toBe(80);
+    // A pane on a half pixel, its part in sight 677.5 px: the foot where it should be, not half a pixel past it
+    expect(reach(107, 677.5, 196_000)).toBe(482.5);
   });
 
   test("never longer than its card: a short card's strip as long as its body, less 4 px (round 15)", () => {

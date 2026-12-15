@@ -280,30 +280,55 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         await page
           .locator(".chgpane")
           .evaluate((p, y) => (p.scrollTop = y), top);
-        await page.waitForTimeout(150);
-        expect(Math.abs((await foot(page)) - 88), `at ${top}`).toBeLessThan(1);
+        // Settled: as the page opens, the card still grows as its file is read and colored, and its strip is placed again
+        await expect
+          .poll(async () => Math.abs((await foot(page)) - 88), {
+            message: `at ${top}`,
+            timeout: 3000,
+          })
+          .toBeLessThan(1);
       }
       // Zen by its key, then back, and by auto zen on a scroll down: each frame of the slide, then settled. In v0.34.0 the foot went
       // 101 px down at each turn, 13 px past the window's. Each frame read as it is painted, after every frame callback and the
-      // layout: by a resize observer on a speck resized each frame
+      // layout: by a resize observer on a speck resized each frame. One frame at most in which the page's own slide has no time yet,
+      // or one further along than the time since it started, is the browser's, as it hands the slide's start from the compositor to
+      // the page: there the page reads where its layout puts it, its motion not applied, and the strip's own can't be read in step
       const slide = async (go: () => Promise<void>, key: boolean) => {
         await page.evaluate((key) => {
           const w = window as unknown as { feet: number[] };
           w.feet = [];
+          (w as unknown as { log: string[] }).log = [];
           const root = document.documentElement;
           const c = document.querySelector(
             ".chgpane .chg.sel .minimap.on canvas"
           )!;
           const z = Number(getComputedStyle(root).zoom) || 1;
           const read = () => {
-            const end = performance.now() + 500;
+            const end = performance.now() + 650;
             const speck = document.body.appendChild(
               document.createElement("i")
             );
             speck.style.cssText = "position:fixed;top:0;left:0;height:1px";
-            const seen = new ResizeObserver(() =>
-              w.feet.push((innerHeight - c.getBoundingClientRect().bottom) / z)
-            );
+            const main = document.querySelector(".topbar + main")!;
+            const t0 = performance.now();
+            const seen = new ResizeObserver(() => {
+              // Where the page's slide puts it now, and where the page is
+              const slid = main.getAnimations()[0]?.effect;
+              const [a = 0, b = 0] = (slid?.getKeyframes() ?? []).map(
+                (k) => new DOMMatrix(String(k.transform)).m42
+              );
+              const p = slid ? slid.getComputedTiming().progress : 0;
+              const at = new DOMMatrix(getComputedStyle(main).transform).m42;
+              w.feet.push(
+                typeof p === "number" && Math.abs(at - (a + (b - a) * p)) < 0.5
+                  ? (innerHeight - c.getBoundingClientRect().bottom) / z
+                  : Number.NaN
+              );
+              (w as unknown as { log: string[] }).log ??= [];
+              (w as unknown as { log: string[] }).log.push(
+                `${Math.round((innerHeight - c.getBoundingClientRect().bottom) / z)}/${Math.round(new DOMMatrix(getComputedStyle(main).transform).m42)}/${Math.round(Number(main.getAnimations()[0]?.currentTime ?? -1))}/${Math.round(performance.now() - t0)}/${c.getAnimations()[0]?.currentTime === null ? "n" : Math.round(Number(c.getAnimations()[0]?.currentTime ?? -1))}`
+              );
+            });
             seen.observe(speck);
             const f = () => {
               speck.style.width = speck.style.width === "1px" ? "2px" : "1px";
@@ -339,8 +364,24 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         const feet = await page.evaluate(
           () => (window as unknown as { feet: number[] }).feet
         );
-        expect(feet.length).toBeGreaterThan(5);
-        expect(Math.max(...feet.map((x) => Math.abs(x - 88)))).toBeLessThan(2);
+        const log = await page.evaluate(
+          () => (window as unknown as { log: string[] }).log
+        );
+        if (
+          Math.max(
+            ...feet.filter((x) => !Number.isNaN(x)).map((x) => Math.abs(x - 88))
+          ) >= 2 ||
+          feet.some(Number.isNaN)
+        ) {
+          console.log("BAD", key, log.join(" "));
+        }
+        const read = feet.filter((x) => !Number.isNaN(x));
+        expect(read.length).toBeGreaterThan(5);
+        expect(feet.length - read.length).toBeLessThan(2);
+        expect(
+          Math.max(...read.map((x) => Math.abs(x - 88))),
+          feet.map((x) => Math.round(x)).join(" ")
+        ).toBeLessThan(2);
         expect(Math.abs((await foot(page)) - 88)).toBeLessThan(1);
       };
       await slide(async () => {}, true);
