@@ -6,11 +6,11 @@ import Icon from "@/shared/components/Icon.astro";
 import CallMark from "@/shared/tree/CallMark.astro";
 
 import Code from "./Code.astro";
-import { flowChanges, parts, preReview, reviewChanges } from "./samples.ts";
+import { preReview, reviews } from "./samples.ts";
 import type { Change, Why } from "./samples.ts";
 
 /*
- * Diff, drawn still: the change the review above reads (#41), file by file as the app's Diff tab lays it out
+ * Diff, drawn still: the change the review above reads (orders-api's #212), file by file as the app's Diff tab lays it out
  * (apps/local/app/modules/diff/Diff.tsx#DiffView), in a repo with no tree docs yet. Review's bar with its verdict and the files
  * reviewed, a quiet line offering to set treefy up, then a card a file, in the order of the files' list beside them, each Review's
  * card in ReviewView's look (its classes, which the page holds): your check, your agent's call, what changed since your review, a
@@ -25,15 +25,16 @@ const WORDS = {
   "✗": m.review_call_x({}, options),
 };
 const WHY: Record<Why, string> = {
-  cap: m.review_why_cap({}, options),
-  log: m.review_why_log({}, options),
-  online: m.review_why_online({}, options),
+  debug: m.hook_why_debug({}, options),
+  hour: m.hook_why_hour({}, options),
+  repeat: m.hook_why_repeat({}, options),
+  twice: m.hook_why_twice({}, options),
+  tx: m.hook_why_tx({}, options),
 };
-// #41's parts by id, the review's own changes taking the place of those it shows whole
-const changes = new Map(
-  [...flowChanges, ...reviewChanges].map((change) => [change.id, change])
-);
-// Each file: its change by id, which names its agent's call too, and its state here; one reviewed is folded shut
+const { branch, changes: hunks, pr, repo } = reviews.hook;
+const changes = new Map(hunks.map((change) => [change.id, change]));
+// Each file, in the order of the files' list: its change by id, which names its agent's call too, and its state here; one
+// reviewed is folded shut
 const files: {
   path: string;
   id: string;
@@ -43,20 +44,17 @@ const files: {
   notes?: number;
   sel?: true;
 }[] = [
-  { added: true, id: "log", notes: 1, path: "src/log.ts" },
-  { added: true, done: true, id: "online", path: "src/net.ts" },
-  { added: true, done: true, id: "test", path: "src/retry.test.ts" },
-  { id: "delay", path: "src/retry.ts", sel: true, since: true },
-  { id: "upload", path: "src/upload.ts" },
+  { id: "debug", notes: 1, path: "cmd/server/main.go" },
+  { id: "events", path: "store/events.go", sel: true, since: true },
+  { added: true, done: true, id: "test", path: "webhook/apply_test.go" },
+  { done: true, id: "apply", path: "webhook/handler.go" },
 ];
-const countOf = (path: string, key: "add" | "del") =>
-  parts
-    .filter((part) => part.path === path)
-    .reduce((sum, part) => sum + part[key], 0);
+const countOf = (id: string, mark: "+" | "-") =>
+  changes.get(id)?.lines.filter((line) => line.mark === mark).length ?? 0;
 const total = files.length;
 const done = files.filter((file) => file.done).length;
-const added = files.reduce((sum, file) => sum + countOf(file.path, "add"), 0);
-const removed = files.reduce((sum, file) => sum + countOf(file.path, "del"), 0);
+const added = files.reduce((sum, file) => sum + countOf(file.id, "+"), 0);
+const removed = files.reduce((sum, file) => sum + countOf(file.id, "-"), 0);
 const callOf = (id: string) => {
   const call = preReview.changes[id];
   return (
@@ -70,6 +68,10 @@ const callOf = (id: string) => {
   );
 };
 const slash = (path: string) => path.lastIndexOf("/") + 1;
+// The files' list by folder, as the app's FilesPane
+const folders = Map.groupBy(files, (file) =>
+  file.path.slice(0, slash(file.path) - 1)
+);
 const twoSided = (change?: Change) =>
   change?.lines.some((line) => line.mark === "-") &&
   change.lines.some((line) => line.mark === "+");
@@ -79,9 +81,13 @@ const twoSided = (change?: Change) =>
   <div class="rv-bar">
     <div class="rv-what">
       <Icon name="branch" size={15} />
-      <b class="mono">wt/backoff</b>
-      <span class="badge outline">#41</span>
-      <span class="rv-title">{m.review_pr_title({}, options)}</span>
+      <b class="mono">{branch}</b>
+      <span class="badge outline">#{pr}</span>
+      <span class="rv-title">{m.hook_pr_title({}, options)}</span>
+      <span class="repo-tag">
+        <b>{repo.name}</b>
+        {repo.language}
+      </span>
       <span class="rv-meta">
         <span>{m.review_files({ count: String(total) }, options)}</span>
         <span class="num">
@@ -162,8 +168,8 @@ const twoSided = (change?: Change) =>
                   </span>
                 </span>
                 <span class="counts num">
-                  <span class="plus">+{countOf(file.path, "add")}</span>
-                  <span class="minus">−{countOf(file.path, "del")}</span>
+                  <span class="plus">+{countOf(file.id, "+")}</span>
+                  <span class="minus">−{countOf(file.id, "-")}</span>
                 </span>
                 <span
                   class={`df-cm${file.notes ? " has" : ""}`}
@@ -188,7 +194,7 @@ const twoSided = (change?: Change) =>
                         </span>
                       </div>
                     )}
-                    <Code lines={change.lines} two />
+                    <Code lines={change.lines} path={change.path} two />
                   </div>
                 </div>
               )}
@@ -204,32 +210,36 @@ const twoSided = (change?: Change) =>
           <span>{m.diff_files_count({ count: String(total) }, options)}</span>
         </div>
       </div>
-      <p class="df-dir">src</p>
-      <ul class="df-list">
-        {files.map((file) => (
-          <li class={`df-f${file.sel ? " at" : ""}`}>
-            <FileIcon path={file.path} />
-            <span class="df-nm">{file.path.slice(slash(file.path))}</span>
-            <span class="num">
-              <span class="plus">+{countOf(file.path, "add")}</span>{" "}
-              <span class="minus">−{countOf(file.path, "del")}</span>
-            </span>
-            <span class={`df-gst${file.added ? " added" : ""}`}>
-              {file.added ? "A" : "M"}
-            </span>
-            <span
-              class={`df-fst${file.done ? " done" : ""}`}
-              title={
-                file.done
-                  ? m.diff_reviewed({}, options)
-                  : m.diff_not_reviewed({}, options)
-              }
-            >
-              {file.done && <Icon name="check" size={9} />}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {[...folders].map(([folder, inside]) => (
+        <>
+          <p class="df-dir">{folder}</p>
+          <ul class="df-list">
+            {inside.map((file) => (
+              <li class={`df-f${file.sel ? " at" : ""}`}>
+                <FileIcon path={file.path} />
+                <span class="df-nm">{file.path.slice(slash(file.path))}</span>
+                <span class="num">
+                  <span class="plus">+{countOf(file.id, "+")}</span>{" "}
+                  <span class="minus">−{countOf(file.id, "-")}</span>
+                </span>
+                <span class={`df-gst${file.added ? " added" : ""}`}>
+                  {file.added ? "A" : "M"}
+                </span>
+                <span
+                  class={`df-fst${file.done ? " done" : ""}`}
+                  title={
+                    file.done
+                      ? m.diff_reviewed({}, options)
+                      : m.diff_not_reviewed({}, options)
+                  }
+                >
+                  {file.done && <Icon name="check" size={9} />}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
     </aside>
   </div>
 </div>
@@ -299,7 +309,7 @@ const twoSided = (change?: Change) =>
     font-size: var(--text-md);
   }
   .df-list {
-    margin: 0 0 0.75rem;
+    margin: 0 0 0.25rem;
     padding: 0;
     list-style: none;
   }

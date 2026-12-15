@@ -1,5 +1,5 @@
-import { lines, textOf } from "@treefy/core";
-import type { Diff, Span } from "@treefy/core";
+import { lines, mustRead, parse, textOf } from "@treefy/core";
+import type { Diff, Node, Span } from "@treefy/core";
 
 /** Your agent's call on a place, as a pre-review makes it: ✗ wrong, ? worth a look, ✓ fine to skim (CallMark.astro). */
 export type Call = "✗" | "?" | "✓";
@@ -29,13 +29,17 @@ export interface Row {
   rails: string;
   /** Its words as the doc writes them, for the text style. */
   spans: Span[];
-  /** Its words as the drawn style shows them: its step, its name, what it says, and the code it names. */
+  /** Its words as the drawn style shows them: its step or option, its name, what it says, and the code it names. */
   step?: string;
+  /** Its option's letter, A to H, as a decision lays its choices out. */
+  option?: string;
   name: Span[];
   desc: Span[];
   refs: Extract<Span, { kind: "coderef" }>[];
   /** Its name as plain text, for labels. */
   label: string;
+  /** Under a marker the legend names must read, its own or a node's above it. */
+  must: boolean;
 }
 
 type Ref = Extract<Span, { kind: "coderef" }>;
@@ -71,9 +75,11 @@ const trimEnd = (list: Span[]): Span[] => {
 const split = (spans: Span[]) => {
   const refs: Ref[] = [];
   const [first] = spans;
-  const step =
-    first?.kind === "step" ? first.text.replace(/\.$/u, "") : undefined;
-  const rest = step ? spans.slice(1) : spans;
+  const lead =
+    first?.kind === "step" || first?.kind === "option"
+      ? first.text.replace(/\.$/u, "")
+      : undefined;
+  const rest = lead ? spans.slice(1) : spans;
   const cut = rest.findIndex((s) => s.kind === "arrow" || s.kind === "leader");
   const head = strip(cut === -1 ? rest : rest.slice(0, cut), refs);
   const tail = strip(cut === -1 ? [] : rest.slice(cut + 1), refs);
@@ -99,14 +105,33 @@ const split = (spans: Span[]) => {
   return {
     desc: desc.every((s) => !("spans" in s) && !s.text.trim()) ? [] : desc,
     name,
+    option: first?.kind === "option" ? lead : undefined,
     refs,
-    step,
+    step: first?.kind === "step" ? lead : undefined,
   };
+};
+
+/** Whether each node is must-read (the core's `mustRead`), in the order of a plain tree's nodes, as `rows` lists them. */
+const mustOf = (src: string): boolean[] => {
+  const tree = parse(src);
+  const must = mustRead(tree);
+  const out: boolean[] = [];
+  const walk = (node: Node, id: string) => {
+    out.push(must.has(id));
+    for (const [i, child] of node.children.entries()) {
+      walk(child, `${id}.${i}`);
+    }
+  };
+  for (const [i, root] of tree.roots.entries()) {
+    walk(root, String(i));
+  }
+  return out;
 };
 
 /** The nodes of a tree written in the treefy format (a `diff` fence marks what changed), in order. */
 export const rows = (src: string): Row[] => {
   const out: Row[] = [];
+  const must = mustOf(src.trim());
   for (const line of lines(src.trim())) {
     if (line.kind !== "root" && line.kind !== "node") {
       continue;
@@ -123,6 +148,7 @@ export const rows = (src: string): Row[] => {
       kids: false,
       label: textOf(words.name).trim(),
       last: own === undefined ? undefined : own.startsWith("└"),
+      must: must[out.length] ?? false,
       rails: line.rails,
       spans: line.spans,
     });

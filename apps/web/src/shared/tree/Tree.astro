@@ -1,4 +1,5 @@
 ---
+import { m } from "@orkide/i18n/messages";
 import type { Diff } from "@treefy/core";
 
 import Icon from "@/shared/components/Icon.astro";
@@ -10,7 +11,7 @@ import type { CallSaid } from "./tree.ts";
 
 /**
  * A tree as treefy's web app draws it (apps/local/app/shared/FlowTree.tsx#FlowTree), rendered on the server: drawn, each level's line and a
- * dot a node, its steps as badges; or as text, the rails the doc holds (the app's classic style). The page has no inline styles
+ * dot a node, its steps and options as badges, a must-read node and a node's flag as chips; or as text, the rails the doc holds (the app's classic style). The page has no inline styles
  * (its CSP is hashed), so a node's depth and each line's column are classes (d0…d4, k0…k4) rather than custom properties.
  */
 interface Props {
@@ -35,6 +36,8 @@ interface Props {
   checkLabel?: (name: string) => string;
   /** Your agent's call on a node, its mark beside your check (CallMark.astro). */
   calls?: Record<number, CallSaid>;
+  /** A node's flag: its kind in a word on its chip, and what it says, on the chip and on the row for a demo to say. */
+  flags?: Record<number, { kind: string; text: string }>;
   /** Show each node's code as chips after its words. */
   refs?: boolean;
   /** Drawn for looking, not using: no focus or presses (the hero's demo, played by its own script). */
@@ -56,12 +59,14 @@ const {
   checks = {},
   checkLabel = (name: string) => name,
   calls = {},
+  flags = {},
   refs = true,
   still = false,
   class: extra = "",
 } = Astro.props;
 
 const list = rows(src);
+const { locale } = Astro.locals;
 // One tab stop a tree, as the ARIA tree pattern has it: the picked row, else the root (keys.ts moves it with the arrows)
 const entry = sel ?? 0;
 const TONES = { "+": "add", "-": "del" } as const;
@@ -120,6 +125,7 @@ const classes = (...names: (string | false | undefined)[]) =>
         data-node={r.id}
         data-depth={r.depth}
         data-name={r.label}
+        data-flag={flags[r.id]?.text}
         role="treeitem"
         aria-level={r.depth + 1}
         aria-selected={press && !still ? sel === r.id : undefined}
@@ -135,6 +141,11 @@ const classes = (...names: (string | false | undefined)[]) =>
             </span>
             <span class="gt">
               {r.step && <span class="s-step">{r.step}</span>}
+              {r.option && (
+                <span class="s-option" data-o={r.option}>
+                  {r.option}
+                </span>
+              )}
               <span class="nm">
                 <Spans spans={r.name} />
               </span>
@@ -156,8 +167,26 @@ const classes = (...names: (string | false | undefined)[]) =>
                 </span>
               )}
             </span>
-            {(counts[r.id] || checks[r.id] || calls[r.id]) && (
+            {(counts[r.id] ||
+              checks[r.id] ||
+              calls[r.id] ||
+              flags[r.id] ||
+              r.must) && (
               <span class="gside">
+                {r.must && (
+                  <span
+                    class="chip must"
+                    title={m.tree_must_title({}, { locale })}
+                  >
+                    {m.tree_must({}, { locale })}
+                  </span>
+                )}
+                {flags[r.id] && (
+                  <span class="chip flag" title={flags[r.id]?.text}>
+                    <Icon name="flag" size={11} />
+                    {flags[r.id]?.kind}
+                  </span>
+                )}
                 {counts[r.id] && (
                   <span class="chip link" title={String(counts[r.id])}>
                     {counts[r.id]}

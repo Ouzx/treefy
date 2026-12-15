@@ -1,8 +1,9 @@
 /**
  * Checks, as the app keeps them (ReviewView.astro): a change is reviewed or not; a node is done once every change it explains is, a
  * pie while some are, and its check marks them all reviewed, or, once they all are, none. The code no node explains is a row of
- * its own (`loose`), checked the same way. A reviewed change folds to its header. Every change reviewed opens Approve. The section's demo is pressed by
- * the visitor, the hero's by its drawn cursor (stage.ts), both through these same handlers.
+ * its own (`loose`), checked the same way. A reviewed change folds to its header. Every change reviewed opens Approve. A node picked
+ * lights its changes; a change pressed, anywhere but its check, lights the nodes that explain it (or the code no node explains). The
+ * section's demo is pressed by the visitor, the hero's by its drawn cursor (stage.ts), both through these same handlers.
  */
 type State = "todo" | "part" | "done";
 
@@ -103,12 +104,27 @@ export const bindReview = (
     for (const row of rows) {
       const on = row.dataset.node === id;
       row.classList.toggle("sel", on);
+      row.classList.remove("linked");
       row.setAttribute("aria-selected", String(on));
     }
     const picked = new Set(id ? changesOf(id) : []);
     for (const change of changes) {
       change.classList.toggle("sel", picked.has(change));
     }
+  };
+
+  /** A change pressed: it alone picked, and the rows of the nodes that explain it lit. */
+  const light = (change: HTMLElement) => {
+    pick("");
+    const ids = nodesOf(change);
+    for (const row of rows) {
+      const id = row.dataset.node ?? "";
+      row.classList.toggle(
+        "linked",
+        ids.size > 0 ? ids.has(id) : id === "loose"
+      );
+    }
+    change.classList.add("sel");
   };
 
   /** The changes of these nodes ("loose", the code no node explains) reviewed, or not. */
@@ -127,26 +143,29 @@ export const bindReview = (
       ?.closest<HTMLElement>("[data-change]");
     const fold = target.closest<HTMLElement>(".ch-fold");
     const row = target.closest<HTMLElement>(".grp[data-node]");
+    const change = target.closest<HTMLElement>("[data-change]");
     if (target.closest("[data-approve]")) {
       return;
     }
     if (nodeCheck) {
       const own = changesOf(nodeCheck.dataset.check ?? "");
       const done = !own.every(isDone);
-      for (const change of own) {
-        mark(change, done);
+      for (const each of own) {
+        mark(each, done);
       }
       draw();
     } else if (changeCheck) {
       mark(changeCheck, !isDone(changeCheck));
       draw();
-    } else if (fold) {
-      const change = fold.closest<HTMLElement>("[data-change]");
-      const open = !change?.classList.contains("open");
-      change?.classList.toggle("open", open);
-      fold.setAttribute("aria-expanded", String(open));
     } else if (row && !target.closest(".tm.can")) {
       pick(row.dataset.node ?? "");
+    } else if (change) {
+      if (fold) {
+        const open = !change.classList.contains("open");
+        change.classList.toggle("open", open);
+        fold.setAttribute("aria-expanded", String(open));
+      }
+      light(change);
     }
   });
   demo.addEventListener("keydown", (event) => {

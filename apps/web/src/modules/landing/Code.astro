@@ -6,16 +6,19 @@ import type { CodeLine } from "./samples.ts";
 
 /**
  * Lines of code as the app's code pane draws them (.lines, .cl): the number, the diff mark, the code in GitHub's colors, added
- * lines green and removed ones red. `two` shows the old and new numbers side by side, as a change does.
+ * lines green and removed ones red, in the language its file's extension names. `two` shows the old and new numbers side by side,
+ * as a change does.
  */
 interface Props {
   lines: CodeLine[];
+  /** The file the lines are from, whose extension names their language. */
+  path: string;
   two?: boolean;
   /** The node picked when the page opens: its lines start lit. */
   lit?: number;
 }
 
-const { lines, two = false, lit } = Astro.props;
+const { lines, path, two = false, lit } = Astro.props;
 const { locale } = Astro.locals;
 const SIGNS = { "+": "+", "-": "−" } as const;
 ---
@@ -45,7 +48,7 @@ const SIGNS = { "+": "+", "-": "−" } as const;
           {line.mark ? SIGNS[line.mark] : ""}
         </span>
         <span class="src">
-          {highlight(line.text).map((token) =>
+          {highlight(line.text, path).map((token) =>
             token.cls ? <span class={token.cls}>{token.text}</span> : token.text
           )}
         </span>

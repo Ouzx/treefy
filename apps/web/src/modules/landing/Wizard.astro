@@ -5,8 +5,10 @@ import Icon from "@/shared/components/Icon.astro";
 import CallMark from "@/shared/tree/CallMark.astro";
 import type { Call } from "@/shared/tree/tree.ts";
 
+import { reviews } from "./samples.ts";
+
 /*
- * The Wizard's order, drawn still: the steps of the change the review above reads (#41), as the app's Wizard walks them when your
+ * The Wizard's order, drawn still: the steps of the change the review above reads (orders-api's #212), as the app's Wizard walks them when your
  * agent wrote no tour (apps/local/app/shared/first.ts#byReading): the pre-review's ✗ first, then its ?, then by weight, the core
  * before the tests, its ✓ last. Each step says why it sits where it does: your agent's call, its mark and its words, or its weight.
  * The calls are the review demo's own (samples.ts#preReview). Nothing here moves or is pressed; it shows an order.
@@ -18,12 +20,17 @@ const WORDS = {
   "✓": m.review_call_ok({}, options),
   "✗": m.review_call_x({}, options),
 };
+const { repo } = reviews.hook;
 const steps: { title: string; at: string; call?: Call }[] = [
-  { at: "src/log.ts", call: "✗", title: m.wizard_s1({}, options) },
-  { at: "src/retry.ts#delay", call: "?", title: m.wizard_s2({}, options) },
-  { at: "src/retry.ts#retry", title: m.wizard_s3({}, options) },
-  { at: "src/retry.test.ts", title: m.wizard_s4({}, options) },
-  { at: "src/net.ts#online", call: "✓", title: m.wizard_s5({}, options) },
+  { at: "store/events.go#keepFor", call: "✗", title: m.wizard_s1({}, options) },
+  { at: "cmd/server/main.go", call: "✗", title: m.wizard_s2({}, options) },
+  { at: "webhook/apply_test.go", call: "?", title: m.wizard_s3({}, options) },
+  { at: "store/events.go#Remember", title: m.wizard_s4({}, options) },
+  {
+    at: "webhook/handler.go#apply",
+    call: "✓",
+    title: m.wizard_s5({}, options),
+  },
 ];
 ---
 
@@ -33,7 +40,11 @@ const steps: { title: string; at: string; call?: Call }[] = [
       <Icon name="wand" size={14} />
       {m.wizard_name({}, options)}
     </span>
-    <b>{m.review_pr_title({}, options)}</b>
+    <b>{m.hook_pr_title({}, options)}</b>
+    <span class="repo-tag">
+      <b>{repo.name}</b>
+      {repo.language}
+    </span>
     <span class="wo-order">{m.wizard_order({}, options)}</span>
   </div>
   <ol class="wo-list" aria-label={m.wizard_steps({}, options)}>
@@ -83,7 +94,7 @@ const steps: { title: string; at: string; call?: Call }[] = [
     color: var(--purple);
     font-weight: 500;
   }
-  .wo-h b {
+  .wo-h > b {
     font-weight: 600;
   }
   .wo-order {

@@ -9,21 +9,22 @@ import { rows } from "@/shared/tree/tree.ts";
 import type { CallSaid } from "@/shared/tree/tree.ts";
 
 import Code from "./Code.astro";
-import { preReview, reviewChanges } from "./samples.ts";
-import type { Change, Why } from "./samples.ts";
+import { preReview, reviews } from "./samples.ts";
+import type { Change, Sample, Why } from "./samples.ts";
 
 /**
  * A change reviewed node by node, as the app's Review shows it: the bar with whose turn it is and how far it is reviewed, the flow
  * as a diff tree, and each code change under the nodes that explain it (review.ts plays the checks); under the tree, as in the app,
- * the code no node explains, with a check of its own, so checking every node leaves nothing unreviewed. Laid out by its own width,
- * so it fits a section and the hero's window alike. `still` draws it for looking at: its controls are spans, with no focus, and the
- * hero's script presses them. `changes` are what it reviews; `bar` the bar above, with Approve. `calls` puts your agent's
- * pre-review beside your checks, its mark on the nodes and changes it called; `keys` lets the demo take the tree motions while it
- * has focus (motions.ts), named by a strip of keys under it, with the marks' legend.
+ * the code no node explains, with a check of its own, so checking every node leaves nothing unreviewed. Pick a node and its changes
+ * light; pick a change and its nodes do. Laid out by its own width, so it fits a section and the hero's window alike. `still` draws
+ * it for looking at: its controls are spans, with no focus, and the hero's script presses them. `sample` is the made-up change it
+ * reviews (samples.ts#reviews): the hero's shoebox, the review's orders-api, the three ways' meter-ingest; `bar` the bar above,
+ * with Approve. `calls` puts your agent's pre-review beside your checks, its mark on the nodes and changes it called; `keys` lets
+ * the demo take the tree motions while it has focus (motions.ts), named by a strip of keys under it, with the marks' legend.
  */
 interface Props {
   still?: boolean;
-  changes?: Change[];
+  sample?: Sample;
   bar?: boolean;
   calls?: boolean;
   keys?: boolean;
@@ -31,13 +32,39 @@ interface Props {
 
 const {
   still = false,
-  changes = reviewChanges,
+  sample = "backoff",
   bar = true,
   calls = false,
   keys = false,
 } = Astro.props;
 const { locale } = Astro.locals;
 const options = { locale };
+const review = reviews[sample];
+const { changes } = review;
+// Each sample's words: its flow, its tree doc's title, its PR's title, and the answer to its flag
+const TEXT = {
+  backoff: {
+    answer: m.review_answer,
+    doc: m.review_doc_title,
+    label: m.review_tree_label,
+    title: m.review_pr_title,
+    tree: m.review_tree,
+  },
+  hook: {
+    answer: m.hook_answer,
+    doc: m.hook_doc_title,
+    label: m.hook_tree_label,
+    title: m.hook_pr_title,
+    tree: m.hook_tree,
+  },
+  ingest: {
+    answer: m.ingest_answer,
+    doc: m.ingest_doc_title,
+    label: m.ingest_tree_label,
+    title: m.ingest_pr_title,
+    tree: m.ingest_tree,
+  },
+}[sample];
 // Your agent's calls, as its marks say them: the call in words and why
 const WORDS = {
   "?": m.review_call_q({}, options),
@@ -45,9 +72,11 @@ const WORDS = {
   "✗": m.review_call_x({}, options),
 };
 const WHY: Record<Why, string> = {
-  cap: m.review_why_cap({}, options),
-  log: m.review_why_log({}, options),
-  online: m.review_why_online({}, options),
+  debug: m.hook_why_debug({}, options),
+  hour: m.hook_why_hour({}, options),
+  repeat: m.hook_why_repeat({}, options),
+  twice: m.hook_why_twice({}, options),
+  tx: m.hook_why_tx({}, options),
 };
 const said = ({ call, why }: { call: CallSaid["call"]; why: Why }) => ({
   call,
@@ -62,7 +91,7 @@ const changeCall = (id: string) => {
   const call = calls ? preReview.changes[id] : undefined;
   return call && said(call);
 };
-const reviewTree = m.review_tree({}, options);
+const reviewTree = TEXT.tree({}, options);
 const tree = rows(reviewTree);
 // Each node with changes to review gets a check and a count; the change's totals for the header.
 const checked: Record<number, "todo"> = {};
@@ -76,7 +105,6 @@ for (const change of changes) {
 const names = new Map(tree.map((row) => [row.id, row.label]));
 const total = changes.length;
 const countOf = (change: Change, mark: "+" | "-") =>
-  change.counts?.[mark === "+" ? "add" : "del"] ??
   change.lines.filter((line) => line.mark === mark).length;
 const loose = changes.filter((change) => change.nodes.length === 0).length;
 const marks = { "+": 0, "-": 0 };
@@ -103,9 +131,15 @@ const press = (label: string) =>
     <div class="rv-bar">
       <div class="rv-what">
         <Icon name="branch" size={15} />
-        <b class="mono">wt/backoff</b>
-        <span class="badge outline">#41</span>
-        <span class="rv-title">{m.review_pr_title({}, options)}</span>
+        <b class="mono">{review.branch}</b>
+        <span class="badge outline">#{review.pr}</span>
+        <span class="rv-title">{TEXT.title({}, options)}</span>
+        {!still && (
+          <span class="repo-tag">
+            <b>{review.repo.name}</b>
+            {review.repo.language}
+          </span>
+        )}
         <span class="rv-meta">
           <span>{m.review_flows({}, options)}</span>
           <span>{m.review_files({ count: String(total) }, options)}</span>
@@ -160,22 +194,22 @@ const press = (label: string) =>
   <div class="rv-body">
     <div class="rv-flow">
       <div class="pane-h">
-        <FileIcon path="docs/retry.md" />
+        <FileIcon path={review.doc} />
         <div class="title">
-          <b>{m.review_doc_title({}, options)}</b>
-          <span>docs/retry.md</span>
+          <b>{TEXT.doc({}, options)}</b>
+          <span>{review.doc}</span>
         </div>
         <span class="badge amber">{m.review_modified({}, options)}</span>
       </div>
       <Tree
         src={reviewTree}
-        label={m.review_tree_label({}, options)}
+        label={TEXT.label({}, options)}
         press
         fold
         wrap
         still={still}
         refs={false}
-        kinds={{ 3: "code" }}
+        kinds={review.kinds}
         counts={counts}
         checks={checked}
         checkLabel={(name) => m.review_check_node({ name }, options)}
@@ -280,12 +314,12 @@ const press = (label: string) =>
                       {m.review_flag({}, options)}
                     </span>
                     <span class="answer" data-answer>
-                      → {m.review_answer({}, options)}
+                      → {TEXT.answer({}, options)}
                     </span>
                   </>
                 )}
               </div>
-              <Code lines={change.lines} two />
+              <Code lines={change.lines} path={change.path} two />
             </div>
           </div>
         </article>
@@ -342,9 +376,14 @@ const press = (label: string) =>
           </span>
           {m.review_yours({}, options)}
         </span>
-        <span>
-          <CallMark call="?" title={m.review_agents({}, options)} decor />
+        <span class="rk-calls">
           {m.review_agents({}, options)}
+          {(["✗", "?", "✓"] as const).map((call) => (
+            <span>
+              <CallMark call={call} title={WORDS[call]} decor />
+              {WORDS[call]}
+            </span>
+          ))}
         </span>
       </p>
     )}
@@ -379,7 +418,7 @@ const press = (label: string) =>
     min-width: 0;
     flex: 1 1 22.5rem;
   }
-  .rv-what b {
+  .rv-what > b {
     font-size: var(--text-md);
     font-weight: 600;
   }
@@ -703,6 +742,16 @@ const press = (label: string) =>
   }
   .rk-legend .ck {
     pointer-events: none;
+  }
+  .rk-calls,
+  .rk-calls > span {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+  }
+  .rk-calls > span {
+    gap: 0.5rem;
   }
   .rk-note {
     flex-basis: 100%;

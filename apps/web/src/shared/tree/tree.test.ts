@@ -73,4 +73,30 @@ describe(rows, () => {
       ["give up", undefined],
     ]);
   });
+
+  it("reads an option's letter as a step's number, for its badge", () => {
+    const [a, b] = rows(
+      "Find the file\n└── look in turn\n    ├── A. a flag → that file\n    └── B. else the default"
+    ).slice(2);
+
+    expect([a?.option, a?.label, b?.option, b?.step]).toStrictEqual([
+      "A",
+      "a flag",
+      "B",
+      undefined,
+    ]);
+  });
+
+  it("marks a must-read node, and every node under it, as the legend names its marker", () => {
+    const list = rows(
+      "Legend: ① must read\nConfig\n├── read the file\n└── ① the token never comes from it\n    └── a token in the file is refused"
+    );
+
+    expect(list.map((row) => row.must)).toStrictEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
 });

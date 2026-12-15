@@ -57,6 +57,7 @@ html {
   --ci-teal: #3aa1e8;
   --ci-green: #59b557;
   --ci-orange: #ee6b41;
+  --ci-yellow: #e3881b;
   --ci-gray: #9595ac;
   --ci-yellow-folder: #ff9b20;
   /* Glass: a surface over the page's backdrops lets them through, blurred, under a hairline and a lit top edge */
@@ -90,6 +91,7 @@ html {
     --ci-teal: #5cbafd;
     --ci-green: #84d877;
     --ci-orange: #ff845b;
+    --ci-yellow: #ffad4c;
     --glass-edge: rgba(255, 255, 255, 0.09);
     --glass-lit: rgba(255, 255, 255, 0.07);
     --glow-a: rgba(57, 135, 229, 0.16);
@@ -119,6 +121,7 @@ html {
   --ci-teal: #5cbafd;
   --ci-green: #84d877;
   --ci-orange: #ff845b;
+  --ci-yellow: #ffad4c;
   --glass-edge: rgba(255, 255, 255, 0.09);
   --glass-lit: rgba(255, 255, 255, 0.07);
   --glow-a: rgba(57, 135, 229, 0.16);
@@ -488,6 +491,10 @@ kbd {
   background: var(--amber-soft);
   color: var(--amber);
 }
+.chip.must {
+  background: var(--red-soft);
+  color: var(--red);
+}
 .chip.link {
   background: var(--accent-soft);
   color: var(--accent);
@@ -647,20 +654,22 @@ button.chip:hover {
     stroke-dashoffset: 21;
   }
 }
-/* Your agent's mark (CallMark.astro), as the app draws it (apps/local/app/styles.css): a square with a dashed edge and the agent's
-   spark on its corner, never the round check you give; all of it in your agent's own color, its glyph too, which says the call by
-   its shape (✓, ?, ✗), on its own ground. A ✗ is the solid one, its glyph cut out of it (ADR-079, ADR-083) */
+/* Your agent's mark (CallMark.astro), as the app draws it (apps/local/app/shared/calls.css): a square with a dashed edge and the
+   agent's spark on its corner, never the round check you give. The spark is always your agent's color; the rest its call's shade,
+   ✓ your agent's orchid, ? amber, ✗ red, its glyph saying the call by its shape too (✓, ?, ✗), on its own ground. A ✗ is the solid
+   one, its glyph cut out of it (ADR-079, ADR-083, ADR-112) */
 .call {
+  --call: var(--agent);
   position: relative;
   display: inline-grid;
   place-items: center;
   flex: none;
   width: 1.125rem;
   height: 1.125rem;
-  border: 1px dashed var(--agent);
+  border: 1px dashed var(--call);
   border-radius: 0.3125rem;
-  background: color-mix(in srgb, var(--agent) 12%, var(--surface));
-  color: var(--agent);
+  background: color-mix(in srgb, var(--call) 12%, var(--surface));
+  color: var(--call);
   transition: transform var(--duration-quick) var(--ease-spring);
 }
 .call > svg {
@@ -682,9 +691,13 @@ button.chip:hover {
   pointer-events: none;
   transition: transform var(--duration-medium) var(--ease-spring);
 }
+.call.q {
+  --call: var(--amber);
+}
 .call.x {
+  --call: var(--red);
   padding: 1px;
-  background: var(--agent) content-box;
+  background: var(--call) content-box;
   color: var(--surface);
 }
 .call:hover {
@@ -747,6 +760,24 @@ button.chip:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A made-up repo's name and its language, beside a demo's title: each demo is a project of its own */
+.repo-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.375rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.repo-tag b {
+  color: var(--fg-2);
+  font: 500 var(--text-sm) var(--font-mono);
 }
 /* Glass: a surface the backdrops behind it show through, blurred, with a hairline and a lit top edge. Only a surface over
    something worth blurring takes it, so the page never blurs much at once */
@@ -1209,6 +1240,31 @@ body::before {
 .grp.done .gl .s-step {
   background: var(--green-soft);
   color: var(--green);
+}
+/* An option's letter, A to H, as the app draws it: a step's badge tinted in the letter's hue, none of them the diff's colors */
+.modern .s-option {
+  --o: #4f86e0;
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: 0.5rem;
+  border-radius: var(--radius-s);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--o) 45%, transparent);
+  background: color-mix(in srgb, var(--o) 16%, transparent);
+  color: var(--o);
+  font: 700 var(--text-sm) / 1.25rem var(--font-sans);
+  vertical-align: 1px;
+}
+.s-option[data-o="B"] {
+  --o: #9b6bd6;
+}
+.s-option[data-o="C"] {
+  --o: #22998c;
+}
+.grp.sel .gl .s-option {
+  background: var(--o);
+  color: #fff;
 }
 .nm {
   font-weight: 500;

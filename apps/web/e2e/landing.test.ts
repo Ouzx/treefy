@@ -73,7 +73,7 @@ test("the hero's install names the three systems by their marks", async ({
   await expect(install.getByText(/install\.ps1/u)).toBeVisible();
 });
 
-test("one change, A to Z, by flow and on the agent's tour, each the visitor's to use", async ({
+test("one change, A to Z, by flow and on the agent's tour, each the visitor's to use, a check counting in all three", async ({
   page,
 }) => {
   await page.goto("/#grouped");
@@ -81,31 +81,47 @@ test("one change, A to Z, by flow and on the agent's tour, each the visitor's to
   // The page opens by flow: the app's review, the doc's own change the tree itself
   const flow = box.locator('[data-view="flow"]');
   await expect(flow).toBeVisible();
-  await expect(box.locator('[data-part="doc"]')).toBeHidden();
+  await expect(box.locator('.gp-part[data-part="doc"]')).toBeHidden();
   // Folding a node by its dot hides what hangs under it
-  const tryAgain = flow.locator('.grp[data-node="3"]');
-  await tryAgain.locator(".tm").click();
-  await expect(tryAgain).toHaveAttribute("aria-expanded", "false");
+  const parse = flow.locator('.grp[data-node="2"]');
+  await parse.locator(".tm").click();
+  await expect(parse).toHaveAttribute("aria-expanded", "false");
   await expect(flow.locator('.grp[data-node="4"]')).toHaveClass(/\bgone\b/u);
+  await parse.locator(".tm").click();
   // Checking a node reviews its changes
-  await flow.locator('[data-check="2"]').click();
-  await expect(flow.locator('[data-change="delay"]')).toHaveClass(/\bdone\b/u);
+  await flow.locator('[data-check="4"]').click();
+  await expect(flow.locator('[data-change="park"]')).toHaveClass(/\bdone\b/u);
 
   await box.getByRole("button", { name: "A to Z" }).click();
   const files = box.locator('[data-view="az"] .gp-part');
   await expect(files).toHaveCount(7);
-  await expect(files.first()).toContainText("docs/retry.md");
+  await expect(files.first()).toContainText("docs/ingest.md");
   await expect(flow).toBeHidden();
+  // The flow's check is A to Z's too; a file opens to its code, and its check is the flow's
+  await expect(box.locator('[data-az-check="park"]')).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  const parsed = box.locator('.gp-part[data-part="parse"]');
+  await parsed.locator("summary").click();
+  await expect(
+    parsed.locator(".cl", { hasText: "park(row, str(err), run_id)" })
+  ).toBeVisible();
+  await box.locator('[data-az-check="limit"]').click();
+  await expect(flow.locator('[data-change="limit"]')).toHaveClass(/\bdone\b/u);
 
-  // The tour, a step at a time
+  // The tour, a step at a time, its steps checked as the other two checked them
   await box.getByRole("button", { name: "The agent's tour" }).click();
   const tour = box.locator('[data-view="tour"]');
   await expect(tour.locator("[data-step]:visible h4")).toHaveText(
     "The flow first"
   );
+  await expect(tour.locator("[data-tour-done]")).toHaveText("2");
   await tour.getByRole("button", { name: /Mark reviewed, next/u }).click();
-  await expect(tour.locator("[data-step]:visible h4")).toHaveText("The rule");
-  await expect(tour.locator("[data-tour-done]")).toHaveText("1");
+  await expect(tour.locator("[data-step]:visible h4")).toHaveText(
+    "Where a bad reading goes"
+  );
+  await expect(tour.locator("[data-tour-done]")).toHaveText("3");
   await tour.getByRole("button", { name: "Back" }).click();
   await expect(tour.locator("[data-step]:visible h4")).toHaveText(
     "The flow first"
@@ -114,23 +130,79 @@ test("one change, A to Z, by flow and on the agent's tour, each the visitor's to
   await expect(tour.locator("[data-step]:visible h4")).toHaveText("One flag");
 });
 
+test("a flow beside its code: a node lights its lines, a line its nodes, a stale name says so, and it folds", async ({
+  page,
+}) => {
+  await page.goto("/#flows");
+  const demo = page.locator("[data-flow-demo]");
+  const lit = demo.locator(".cl.hl");
+  // An option lights its own line
+  await demo.locator('.grp[data-node="3"] .nm').click();
+  await expect(lit).toHaveCount(1);
+  await expect(lit).toContainText("flag.map(Path::to_path_buf)");
+  // A line lights the nodes that explain it, the deepest picked: the must-read token
+  await demo.locator(".cl", { hasText: "MOORLINE_TOKEN" }).click();
+  const token = demo.locator('.grp[data-node="10"]');
+  await expect(token).toHaveClass(/\bsel\b/u);
+  await expect(token.locator(".chip.must")).toBeVisible();
+  await expect(demo.locator('.grp[data-node="0"]')).toHaveClass(/\blinked\b/u);
+  // A stale name lights nothing, and the line under the tree says why
+  await demo.locator('.grp[data-node="8"] .nm').click();
+  await expect(lit).toHaveCount(0);
+  await expect(demo.locator("[data-hint]")).toContainText("Stale");
+  // By the keys: the code's last line, picked with Enter
+  await demo.locator(".fd-code").focus();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(token).toHaveClass(/\bsel\b/u);
+  // A step with options under it folds by its dot
+  const find = demo.locator('.grp[data-node="2"]');
+  await find.locator(".tm").click();
+  await expect(find).toHaveAttribute("aria-expanded", "false");
+  await expect(demo.locator('.grp[data-node="3"]')).toHaveClass(/\bgone\b/u);
+});
+
 test("checking every node of a review, the code no node explains too, leaves nothing unreviewed", async ({
   page,
 }) => {
   await page.goto("/#review");
   const review = page.locator("#review [data-review]");
-  for (const id of ["1", "4", "loose"]) {
+  for (const id of ["3", "4", "loose"]) {
     // oxlint-disable-next-line no-await-in-loop -- one check after another, as the visitor presses them.
     await review.locator(`[data-check="${id}"]`).click();
   }
   // A node whose changes another's check reviewed shows done already
-  await expect(review.locator('[data-check="2"]')).toHaveAttribute(
+  await expect(review.locator('[data-check="5"]')).toHaveAttribute(
     "aria-pressed",
     "true"
   );
   await expect(review.locator("[data-change]:not(.done)")).toHaveCount(0);
-  await expect(review.locator("[data-done]")).toHaveText("3");
+  await expect(review.locator("[data-done]")).toHaveText("4");
   await expect(review.getByRole("button", { name: "Approve" })).toBeEnabled();
+});
+
+test("a change pressed in the review lights the nodes that explain it", async ({
+  page,
+}) => {
+  await page.goto("/#review");
+  const review = page.locator("#review [data-review]");
+  await review.locator('[data-change="events"] .cl').first().click();
+  await expect(review.locator(".grp.linked")).toHaveCount(2);
+  await expect(review.locator('.grp[data-node="4"]')).toHaveClass(
+    /\blinked\b/u
+  );
+  await expect(review.locator('.grp[data-node="5"]')).toHaveClass(
+    /\blinked\b/u
+  );
+  await expect(review.locator('[data-change="events"]')).toHaveClass(
+    /\bsel\b/u
+  );
+  // Code no node explains lights its own row
+  await review.locator('[data-change="debug"] .cl').first().click();
+  await expect(review.locator(".grp.linked")).toHaveAttribute(
+    "data-node",
+    "loose"
+  );
 });
 
 test("the review marks your agent's calls beside your checks, and takes the tree motions only while it has focus", async ({
@@ -138,27 +210,35 @@ test("the review marks your agent's calls beside your checks, and takes the tree
 }) => {
   await page.goto("/#review");
   const review = page.locator("#review [data-review]");
-  // Your agent's marks: a ✗ on the debug line, beside your round checks
+  // Your agent's marks, all three calls, beside your round checks
   await expect(
     review.getByRole("img", { name: /Your agent's call: wrong/u })
-  ).toHaveCount(1);
+  ).toHaveCount(3);
+  await expect(
+    review.getByRole("img", { name: /Your agent's call: worth a look/u })
+  ).toHaveCount(2);
+  await expect(
+    review.getByRole("img", { name: /Your agent's call: fine to skim/u })
+  ).toHaveCount(2);
   // Never page-wide: before the demo has focus, S picks nothing in it
   await page.keyboard.press("s");
   await expect(review.locator(".grp.sel")).toHaveCount(0);
   // Clicked into: S moves the pick down the tree, Space marks what's picked
   await review.locator(".rv-code .cx").first().click();
-  for (const key of ["s", "s", "s"]) {
+  for (const key of ["s", "s", "s", "s"]) {
     // oxlint-disable-next-line no-await-in-loop -- one key after another, as the visitor presses them.
     await page.keyboard.press(key);
   }
-  await expect(review.locator(".grp.sel")).toHaveAttribute("data-node", "2");
+  await expect(review.locator(".grp.sel")).toHaveAttribute("data-node", "3");
   await page.keyboard.press(" ");
-  await expect(review.locator('[data-change="delay"]')).toHaveClass(
+  await expect(review.locator('[data-change="apply"]')).toHaveClass(
     /\bdone\b/u
   );
   // Up to the root, then Enter twice marks the whole flow, Backspace twice unmarks it
-  await page.keyboard.press("w");
-  await page.keyboard.press("w");
+  for (const key of ["w", "w", "w"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one key after another, as the visitor presses them.
+    await page.keyboard.press(key);
+  }
   await expect(review.locator(".grp.sel")).toHaveAttribute("data-node", "0");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
@@ -167,6 +247,69 @@ test("the review marks your agent's calls beside your checks, and takes the tree
   await page.keyboard.press("Backspace");
   await expect(review.locator("[data-done]")).toHaveText("0");
 });
+
+/** A computed color as red, green and blue from 0 to 255: `rgb(…)`, `color(srgb …)` or `#rrggbb`. */
+const rgb = (color: string) => {
+  const c = color.trim();
+  if (c.startsWith("#")) {
+    return [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16));
+  }
+  const parts = (c.match(/[\d.]+/gu) ?? []).map(Number).slice(0, 3);
+  return c.startsWith("color(") ? parts.map((v) => v * 255) : parts;
+};
+const luminance = (color: number[]) => {
+  const [r = 0, g = 0, b = 0] = color.map((v) => {
+    const x = v / 255;
+    return x <= 0.04 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: number[], b: number[]) => {
+  const [x = 0, y = 0] = [luminance(a), luminance(b)].toSorted((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const near = (a: number[], b: number[]) =>
+  a.every((v, i) => Math.abs(v - (b[i] ?? 0)) < 2);
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`your agent's marks wear their call's color in ${scheme}, the spark always its own, each glyph 3:1 or more on its ground`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/#review");
+    const tokens = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      return {
+        agent: root.getPropertyValue("--agent"),
+        amber: root.getPropertyValue("--amber"),
+        red: root.getPropertyValue("--red"),
+      };
+    });
+    const marks = await page.locator("#review .call").evaluateAll((els) =>
+      els.map((el) => ({
+        color: getComputedStyle(el).color,
+        ground: getComputedStyle(el).backgroundColor,
+        kind: [...el.classList].find((c) => c !== "call") ?? "",
+        spark: getComputedStyle(el, "::after").backgroundColor,
+      }))
+    );
+    const SHADE: Record<string, string> = {
+      ok: tokens.agent,
+      q: tokens.amber,
+      x: tokens.red,
+    };
+    expect(new Set(marks.map((mark) => mark.kind))).toEqual(
+      new Set(["ok", "q", "x"])
+    );
+    for (const { color, ground, kind, spark } of marks) {
+      const shade = rgb(SHADE[kind] ?? "");
+      // ✗ is solid in its shade, its glyph cut out of it; ✓ and ? draw their glyph in it
+      expect(near(rgb(kind === "x" ? ground : color), shade), kind).toBe(true);
+      expect(near(rgb(spark), rgb(tokens.agent)), kind).toBe(true);
+      expect(contrast(rgb(color), rgb(ground)), kind).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
 
 test("Diff lays the change out file by file with no tree docs: your checks, your agent's calls, the verdict", async ({
   page,
@@ -179,28 +322,29 @@ test("Diff lays the change out file by file with no tree docs: your checks, your
       .locator("article[data-file]")
       .evaluateAll((cards) => cards.map((card) => card.dataset.file))
   ).toEqual([
-    "src/log.ts",
-    "src/net.ts",
-    "src/retry.test.ts",
-    "src/retry.ts",
-    "src/upload.ts",
+    "cmd/server/main.go",
+    "store/events.go",
+    "webhook/apply_test.go",
+    "webhook/handler.go",
   ]);
   // No tree docs: a line offers to set treefy up, and no card is flagged for want of a node
   await expect(diff.getByText(/^No tree docs here yet/u)).toBeVisible();
   await expect(diff.getByText("Initialize treefy now")).toBeVisible();
   await expect(diff.getByText("No node explains it")).toHaveCount(0);
-  // Your checks beside your agent's calls, and the verdict with the files reviewed
+  // Your checks beside your agent's calls, all three, and the verdict with the files reviewed
   await expect(diff.locator("article.done")).toHaveCount(2);
   await expect(
     diff.getByRole("img", { name: /Your agent's call: wrong/u })
-  ).toHaveCount(1);
+  ).toHaveCount(2);
+  await expect(diff.locator(".call.q")).toHaveCount(1);
+  await expect(diff.locator(".call.ok")).toHaveCount(1);
   await expect(diff.getByText("changed since your review")).toBeVisible();
   await expect(diff.getByText("Request changes")).toBeVisible();
-  await expect(diff.getByText("2/5 files reviewed")).toBeVisible();
+  await expect(diff.getByText("2/4 files reviewed")).toBeVisible();
   // The files' list beside the cards where there's room for both, as in the app
   const files = diff.locator(".df-files");
   await ((page.viewportSize()?.width ?? 0) >= 1440
-    ? expect(files.locator("li")).toHaveCount(5)
+    ? expect(files.locator("li")).toHaveCount(4)
     : expect(files).toBeHidden());
 });
 
@@ -232,6 +376,8 @@ test("pointing at a line of the tree lights the words it stands for", async ({
 }) => {
   // From the top, not the section's address: a page still easing to an anchor moves the words from under the pointer
   await page.goto("/");
+  // Once the fonts are in: a font swapped in later reflows the code above, moving the line from under the pointer
+  await page.evaluate(() => document.fonts.ready);
   const pair = page.locator('[data-pair="reply"]');
   await pair.locator('.grp[data-node="2"]').hover();
   await expect(pair.locator('[data-seg="3"]')).toHaveClass(/\blit\b/u);

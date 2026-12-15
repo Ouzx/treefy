@@ -5,34 +5,51 @@ import FileIcon from "@/shared/components/FileIcon.astro";
 import Tree from "@/shared/tree/Tree.astro";
 
 import Code from "./Code.astro";
-import { flowCode } from "./samples.ts";
+import { flowCode, flowRepo, flowStale } from "./samples.ts";
 
 /*
- * A flow beside the code it explains, as the app's Review shows them: pick a node and the lines of the symbols it names light and
- * come into view; pick a line and the nodes that explain it light.
+ * A flow beside the code it explains, as the app's Review shows them, in moorline, a made-up Rust CLI: pick a node and the lines of
+ * the symbols it names light and come into view; pick a line and the nodes that explain it light, the deepest picked. The arrows
+ * walk the tree's rows, and the code's lines once it has focus; Enter or Space picks. A node with steps under it folds by its dot.
+ * Its options are lettered, its must-read node says so, and a node naming a symbol the code no longer has is flagged stale: picked,
+ * it lights nothing, and the line under the tree says why.
  */
 const { locale } = Astro.locals;
 const options = { locale };
-const picked = 3;
+const picked = 2;
+const hint = m.flow_hint({}, options);
 ---
 
 <div class="pane flow-demo" data-flow-demo>
   <div class="fd-side">
     <div class="pane-h">
-      <FileIcon path="docs/upload.md" />
+      <FileIcon path="docs/config.md" />
       <div class="title">
         <b>{m.flow_doc_title({}, options)}</b>
-        <span>docs/upload.md</span>
+        <span>docs/config.md</span>
       </div>
+      <span class="repo-tag">
+        <b>{flowRepo.name}</b>
+        {flowRepo.language}
+      </span>
     </div>
     <Tree
       src={m.flow_tree({}, options)}
       label={m.flow_tree_label({}, options)}
       press
+      fold
       sel={picked}
       wrap
+      flags={{
+        [flowStale]: {
+          kind: m.tree_stale({}, options),
+          text: m.flow_stale({}, options),
+        },
+      }}
     />
-    <p class="fd-hint">{m.flow_hint({}, options)}</p>
+    <p class="fd-hint" role="status" data-hint={hint}>
+      {hint}
+    </p>
   </div>
   <div
     class="fd-code"
@@ -46,7 +63,7 @@ const picked = 3;
           <FileIcon path={file.path} />
           <span class="mono">{file.path}</span>
         </div>
-        <Code lines={file.lines} lit={picked} />
+        <Code lines={file.lines} path={file.path} lit={picked} />
       </div>
     ))}
   </div>
@@ -67,6 +84,10 @@ const picked = 3;
     padding: 0.25rem 1rem 1rem;
     color: var(--fg-3);
     font-size: var(--text-sm);
+  }
+  .fd-hint.flagged {
+    color: var(--amber);
+    animation: view-in var(--duration-fast) var(--ease-smooth-out);
   }
   .fd-code {
     position: relative;
@@ -107,6 +128,10 @@ const picked = 3;
   .fd-code .cl:hover:not(.hl) {
     background-color: color-mix(in srgb, var(--fg) 3%, transparent);
   }
+  .fd-code .cl:focus-visible {
+    outline: 0;
+    box-shadow: inset 0 0 0 0.125rem var(--accent);
+  }
   @media (min-width: 900px) {
     .flow-demo {
       grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
@@ -115,23 +140,36 @@ const picked = 3;
       border-bottom: 0;
       border-right: 1px solid var(--border);
     }
+    /* As tall as the tree beside it, never taller: its own lines scroll */
     .fd-code {
       max-height: none;
-      height: 100%;
       min-height: 23.75rem;
+      contain: size;
     }
   }
 </style>
 
 <script>
-  // Picking a node lights the code it names, and brings it into view; picking a line lights the nodes that explain it.
+  // Picking a node lights the code it names, and brings it into view; picking a line lights the nodes that explain it. A stale
+  // node lights nothing and says why under the tree. The code's lines are one tab stop: the arrows walk them, Enter or Space picks.
   const nodesOf = (line: HTMLElement) =>
     new Set((line.dataset.nodes ?? "").split(" "));
+  const MOVES = new Set(["ArrowDown", "ArrowUp", "Home", "End"]);
 
   const link = (demo: HTMLElement) => {
     const code = demo.querySelector<HTMLElement>(".fd-code");
+    const hint = demo.querySelector<HTMLElement>("[data-hint]");
     const rows = [...demo.querySelectorAll<HTMLElement>(".grp[data-node]")];
     const lines = [...demo.querySelectorAll<HTMLElement>(".cl[data-nodes]")];
+    for (const line of lines) {
+      line.tabIndex = -1;
+    }
+    const say = (row: HTMLElement | undefined) => {
+      if (hint) {
+        hint.textContent = row?.dataset.flag ?? hint.dataset.hint ?? "";
+        hint.classList.toggle("flagged", Boolean(row?.dataset.flag));
+      }
+    };
     const pick = (id: string, scroll: boolean) => {
       for (const row of rows) {
         const on = row.dataset.node === id;
@@ -139,6 +177,7 @@ const picked = 3;
         row.setAttribute("aria-selected", String(on));
         row.classList.remove("linked");
       }
+      say(rows.find((row) => row.dataset.node === id));
       let first: HTMLElement | undefined;
       for (const line of lines) {
         const lit = nodesOf(line).has(id);
@@ -154,30 +193,51 @@ const picked = 3;
         });
       }
     };
+    // The deepest node shown that explains the line is picked; the ones above it light as linked
+    const pickLine = (line: HTMLElement) => {
+      const ids = nodesOf(line);
+      const shown = rows.filter(
+        (row) =>
+          ids.has(row.dataset.node ?? "") && !row.classList.contains("gone")
+      );
+      const deepest = shown.at(-1)?.dataset.node ?? "";
+      pick(deepest, false);
+      for (const row of shown) {
+        row.classList.toggle("linked", row.dataset.node !== deepest);
+      }
+    };
     demo.addEventListener("click", (event) => {
       const target = event.target as Element;
       const picked = target.closest<HTMLElement>(".grp[data-node]");
       const line = target.closest<HTMLElement>(".cl[data-nodes]");
-      if (picked) {
+      if (picked && !target.closest(".tm.can")) {
         pick(picked.dataset.node ?? "", true);
       } else if (line?.dataset.nodes) {
-        // The deepest node that explains the line is picked; the ones above it light as linked.
-        const ids = nodesOf(line);
-        const deepest = [...ids].at(-1) ?? "";
-        pick(deepest, false);
-        for (const row of rows) {
-          const id = row.dataset.node ?? "";
-          row.classList.toggle("linked", id !== deepest && ids.has(id));
-        }
+        pickLine(line);
       }
     });
     demo.addEventListener("keydown", (event) => {
-      const row = (event.target as Element).closest<HTMLElement>(
-        ".grp[data-node]"
-      );
-      if (row && (event.key === "Enter" || event.key === " ")) {
+      const target = event.target as HTMLElement;
+      const row = target.closest<HTMLElement>(".grp[data-node]");
+      const line = target.closest<HTMLElement>(".cl[data-nodes]");
+      if (event.key === "Enter" || event.key === " ") {
+        if (row) {
+          event.preventDefault();
+          pick(row.dataset.node ?? "", true);
+        } else if (line) {
+          event.preventDefault();
+          pickLine(line);
+        }
+      } else if (MOVES.has(event.key) && code?.contains(target)) {
         event.preventDefault();
-        pick(row.dataset.node ?? "", true);
+        const at = line ? lines.indexOf(line) : -1;
+        const to = {
+          ArrowDown: Math.min(lines.length - 1, at + 1),
+          ArrowUp: Math.max(0, at - 1),
+          End: lines.length - 1,
+          Home: 0,
+        }[event.key as "ArrowDown"];
+        lines[to]?.focus();
       }
     });
   };
